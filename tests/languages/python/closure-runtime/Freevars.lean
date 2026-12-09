@@ -9,7 +9,7 @@ private abbrev callerLayout : Layout := ⟨1, 1, 0⟩
 private abbrev codeLayout : Layout := ⟨0, 0, 1⟩
 private abbrev emptyLayout : Layout := ⟨0, 0, 0⟩
 private def captured : CellId := ⟨0⟩
-private def heap : Heap := ⟨1, fun _ => some (.int 7), []⟩
+private def heap : Heap := ⟨1, fun _ => some (.int 7), [], []⟩
 private def closure (key : Nat) : Value := .function ⟨⟨key, codeLayout⟩, #v[captured]⟩
 private def emptyClosure : Value := .function ⟨⟨2, emptyLayout⟩, #v[]⟩
 private def aliasSlot : Slot callerLayout := .local 0

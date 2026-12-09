@@ -1,0 +1,7 @@
+// A bare string literal defaults to a [mut i8] array built with array.new_fixed.
+#[export = "hello"]
+fn hello() -> i32 {
+    let s = "hello";
+    s[0] = 'H';
+    s.length();
+}

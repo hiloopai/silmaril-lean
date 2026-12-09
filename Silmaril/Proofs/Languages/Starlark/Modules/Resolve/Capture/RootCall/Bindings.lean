@@ -161,11 +161,15 @@ theorem writes_run_and_keep (program : Program) (host : Catalog)
 
 private theorem defined_slots (program : Program) (state next : State) (target : Binding) (id : Nat)
     (created : define program target id [] state = .ok .next next) : next.slots = state.slots := by
-  unfold define at created
-  split at created <;> try contradiction
-  split at created <;> try contradiction
-  cases created
-  exact write_slots _ _ _
+  cases found : program[id]? with
+  | none => simp [define, createClosure, found] at created
+  | some declaration =>
+    cases captures : declaration.free.mapM (captureName state) with
+    | error => simp [define, createClosure, found, captures] at created
+    | ok =>
+      simp [define, createClosure, found, captures] at created
+      subst next
+      exact write_slots _ _ _
 
 private theorem definition_declared {commands : List Command} {globals : List String} (chain : Forwarding.Chain)
     (binders : ModuleBinders commands globals)

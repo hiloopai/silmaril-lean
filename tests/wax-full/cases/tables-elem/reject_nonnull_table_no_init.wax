@@ -1,0 +1,3 @@
+// Rejects a non-nullable typed table without an initializer.
+type unary = fn(i32) -> i32;
+table t: &unary [1];

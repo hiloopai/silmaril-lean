@@ -1,0 +1,5 @@
+// A string with control bytes and an invalid UTF-8 byte sequence via \x escapes.
+type chars = [i8];
+
+#[export = "bin"]
+fn bin() -> &chars { chars # "\x00\x01\xff\xfe"; }

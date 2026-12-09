@@ -18,7 +18,8 @@ theorem run_result {scope : Source.Scope} {space : Namespace} {context : CallCon
       (arguments.map lowerCallOperand) = .ok (.function closure, values))
     (profile : factoryOperands values = some operands)
     (notFactory : context.acceptsFactory closure operands.length = false)
-    (admitted : context.acceptsTupleResult closure operands.length = true) :
+    (admitted : context.acceptsTupleResult closure operands.length = true)
+    (nonTuple : capturedTupleFlat context name = false) :
     runInstructionsIn space context (.call (.bindGlobal target) name arguments :: rest) lists =
       match ordinaryCall space context closure operands with
       | .finished heap (.ok (.tuple items)) =>
@@ -38,7 +39,8 @@ theorem run_result {scope : Source.Scope} {space : Namespace} {context : CallCon
       | .faulted heap _ fault => ⟨applyGlobalWrites space heap, .error (.directCallFault fault), [], heap.clearGlobalWrites, lists⟩
       | .running heap .. | .delivering heap .. | .receiving heap .. =>
         ⟨applyGlobalWrites space heap, .error .directCallFuelExhausted, [], heap.clearGlobalWrites, lists⟩ := by
-  simp only [runInstructionsIn, effectWithLists, effect, observeFlatCallIn, resolved, invokeFlatCall, profile, notFactory,
+  simp only [runInstructionsIn, effectWithLists, effect, observeModuleFlatCallIn, nonTuple, capturedFlatOperands?,
+    observeFlatCallIn, resolved, invokeFlatCall, profile, notFactory,
     admitted, Bool.false_eq_true, ite_false, ite_true]
   generalize ordinaryCall space context closure operands = state
   cases state with

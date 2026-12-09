@@ -1,0 +1,12 @@
+// Value-type aliases (including an alias of an alias and of a reference type) erase to their types.
+type word = i64;
+type count = word;
+type cellref = &?cell;
+type cell = { value: mut word };
+
+#[export = "bump"]
+fn bump(c: cellref, n: count) -> word {
+    let r: word = c!.value + n;
+    c!.value = r;
+    return r;
+}

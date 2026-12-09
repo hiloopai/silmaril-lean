@@ -1,0 +1,11 @@
+// Module-level #[if]/#[else] defining the same function name in both branches; -D debug keeps the then-branch.
+#[if(debug)]
+{
+    #[export = "size"]
+    fn size() -> i32 { 16; }
+}
+#[else]
+{
+    #[export = "size"]
+    fn size() -> i32 { 20; }
+}

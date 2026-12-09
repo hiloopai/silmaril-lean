@@ -1,0 +1,11 @@
+// A function returning two values, bound with a tuple let at the call site.
+fn divmod(a: i32, b: i32) -> (i32, i32) {
+    a /s b;
+    a %s b;
+}
+
+#[export = "sum_divmod"]
+fn sum_divmod(a: i32, b: i32) -> i32 {
+    let (q, r) = divmod(a, b);
+    q + r;
+}

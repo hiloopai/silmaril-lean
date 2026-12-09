@@ -1,0 +1,11 @@
+// A non-null local assigned in a statement-level dispatch's trailing arm is initialized after it; the arms inside the blocks keep theirs.
+type cell = { v: i32 };
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    let p: &cell;
+    dispatch x [ 'a, else 'b ] {
+        'b: { p = {cell| v: 4}; }
+        'a: { p = {cell| v: 3}; }
+    }
+    p.v
+}

@@ -38,12 +38,12 @@ fn write(root: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
 
 fn tree(cas: &dyn Cas, trees: &Trees, cid: Link, root: &Path, depth: usize) -> Result<()> {
     if depth > 128 {
-        bail!("source tree too deep");
+        bail!("filesystem tree too deep");
     }
     let directory = trees
         .load(cid)
         .into_diagnostic()?
-        .ok_or_else(|| miette!("missing source directory {cid}"))?;
+        .ok_or_else(|| miette!("missing filesystem directory {cid}"))?;
     for entry in directory.children() {
         let name = relative(std::str::from_utf8(&entry.name).into_diagnostic()?)?;
         if name.components().count() != 1 {
@@ -136,6 +136,33 @@ fn restore(cas: Arc<dyn Cas>, cid: Link, root: &Path, depth: usize) -> Result<()
             if let Some(storage) = verify::fields(&projection)?.get(field) {
                 let bytes = verify::storage_bytes(cas.as_ref(), storage)?;
                 write(root, Path::new(path), &bytes)?;
+            }
+        }
+        if let Some(site) = verify::fields(&projection)?.get("site") {
+            // Restore what a gateway serves: the tree, then each mounted blob.
+            let site = store::record(cas.as_ref(), schema::link(site)?)?;
+            let out = root.join("_site");
+            fs::create_dir(&out).into_diagnostic()?;
+            tree(
+                cas.as_ref(),
+                &trees,
+                schema::link(field(&site, "tree")?)?,
+                &out,
+                0,
+            )?;
+            if let Some(blobs) = verify::fields(&site)?.get("blobs") {
+                for (path, storage) in verify::fields(blobs)? {
+                    super::site::components(path)?;
+                    let path = out.join(relative(&path[1..])?);
+                    fs::create_dir_all(path.parent().expect("path under root"))
+                        .into_diagnostic()?;
+                    let mut file = fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(path)
+                        .into_diagnostic()?;
+                    verify::storage_copy(cas.as_ref(), storage, &mut file)?;
+                }
             }
         }
     }

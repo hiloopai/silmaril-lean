@@ -39,7 +39,7 @@ private theorem reboundBack {i : Nat} {s t u s' : State} (same : StateMatch 0 s 
 private theorem reboundThrough {start : Nat} {u t v : State}
     (keep : ∀ b, ¬ Scratch start b → t.bindings b = v.bindings b) :
     StateMatch start (rebind u t.bindings) (rebind u v.bindings) :=
-  ⟨rfl, rfl, rfl, keep⟩
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, keep⟩
 
 private theorem seq_eq (program : Program) (available : List DeclarationId)
     (first rest : Body) (state : State) :
@@ -843,7 +843,7 @@ theorem preserves {program : Program} {available : List DeclarationId} {state : 
         denoteBody program available (lower expression destination start).code state = .error error targetState ∧
         StateMatch 0 s targetState := by
   have ih := simulates ran
-  have related : StateMatch 0 state state := ⟨rfl, rfl, rfl, fun _ _ => rfl⟩
+  have related : StateMatch 0 state state := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
   have h := ih.2 start destination state related free (visible ∘ scratch_mono (Nat.zero_le _))
   cases out with
   | ok value s =>
@@ -871,7 +871,7 @@ theorem stage_preserves {program : Program} {available : List DeclarationId} {st
     | .error error s => ∃ final, denoteBody program available code state = .error error final ∧
         StateMatch 0 s final := by
   have semantics := simulates ran
-  have same : StateMatch 0 state state := ⟨rfl, rfl, rfl, fun _ _ => rfl⟩
+  have same : StateMatch 0 state state := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl⟩
   cases out with
   | ok value s =>
     obtain ⟨final, evaluated, related, stored⟩ := save_ok semantics start same free
@@ -887,6 +887,13 @@ private theorem restoreStage {caller source lowered : State}
     restoreCaller caller lowered = source := by
   have heap := matched.heap.symm
   have iterators := matched.iterators.symm
+  have reports := matched.reports.symm
+  have printTrace := matched.printTrace.symm
+  have callableRender := matched.callableRender.symm
+  have frozenListIndexDiagnostic := matched.frozenListIndexDiagnostic.symm
+  have recursiveCallDiagnostic := matched.recursiveCallDiagnostic.symm
+  have boundSearchIdentity := matched.boundSearchIdentity.symm
+  have setCardinality := matched.setCardinality.symm
   have ⟨bindings, slots⟩ := scope
   cases caller
   cases source

@@ -193,6 +193,48 @@ variable {V : Type u₁} {C : Type u₂}
 local notation "Env" => ctxObj M Γ
 local notation "Result" => labelObj M K
 
+theorem dispatch_slot_map {Q : Fin (k + 1) → τ} {Δ : VCtx τ} {K' : LCtx τ}
+    (env : ctxObj M Γ ⟶ ctxObj M Δ) (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i))
+    (out : labelObj M K ⟶ labelObj M K')
+    {e : J.obj (ctxObj M Γ) ⟶ J.obj (labelObj M (List.ofFn P ++ K))}
+    {e' : J.obj (ctxObj M Δ) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))}
+    {b : ∀ i, J.obj (ctxObj M (P i :: Γ)) ⟶ J.obj (labelObj M (List.ofFn P ++ K))}
+    {b' : ∀ i, J.obj (ctxObj M (Q i :: Δ)) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))}
+    {all : J.obj (ctxObj M Γ ⊗ finiteLabelObj M P) ⟶ J.obj (labelObj M (List.ofFn P ++ K))}
+    {all' : J.obj (ctxObj M Δ ⊗ finiteLabelObj M Q) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))}
+    (sc : CollectiveDenotes J M Γ P K b all) (wc : CollectiveDenotes J M Δ Q K' b' all')
+    (entryRoute : J.map env ≫ e' ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+      e ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫ J.map (coprod.map out (mapSlotLabels M slot)))
+    (rowRoutes : ∀ i, J.map (env ⊗ₘ slot i) ≫ b' i ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+      b i ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫ J.map (coprod.map out (mapSlotLabels M slot))) :
+    cfgDispatchArrow J M P e all ≫ J.map out = J.map env ≫ cfgDispatchArrow J M Q e' all' := by
+  let h := mapSlotLabels M slot
+  let hf := mapSlotFinite M P slot
+  let cut := labelAppendSplit M (List.ofFn P) K
+  let cut' := labelAppendSplit M (List.ofFn Q) K'
+  have row_eq : J.map (env ⊗ₘ hf) ≫ all' ≫ J.map cut' =
+      all ≫ J.map cut ≫ J.map (coprod.map out h) := by
+    apply collective_ext J M k Γ P
+    intro i
+    have slide :
+        ((𝟙 Env) ⊗ₘ finiteLabelInject M P i) ≫ (env ⊗ₘ hf) =
+          (env ⊗ₘ slot i) ≫ ((𝟙 (ctxObj M Δ)) ⊗ₘ finiteLabelInject M Q i) := by
+      simp only [MonoidalCategory.tensorHom_comp_tensorHom, Category.id_comp, Category.comp_id,
+        hf, mapSlot_finite_inject]
+    rw [← J.map_comp_assoc, slide, J.map_comp_assoc, ← Category.assoc _ all', wc.restrict i,
+      ← Category.assoc _ all, sc.restrict i]
+    exact rowRoutes i
+  have slide :
+      (env ⊗ₘ h) ≫ ((𝟙 (ctxObj M Δ)) ⊗ₘ labelObjToFinite M Q) =
+        ((𝟙 Env) ⊗ₘ labelObjToFinite M P) ≫ (env ⊗ₘ hf) := by
+    simp only [MonoidalCategory.tensorHom_comp_tensorHom, Category.id_comp, Category.comp_id,
+      h, hf, mapSlot_toFinite]
+  unfold cfgDispatchArrow
+  apply cfgDispatch_of_context_state_exit_square J env h out
+  · simpa only [Category.assoc] using entryRoute.symm
+  · rw [← J.map_comp_assoc, slide, J.map_comp_assoc, row_eq]
+    simp only [Category.assoc, cut]
+
 theorem slot_map {Q : Fin (k + 1) → τ} {Δ : VCtx τ}
     (env : Env ⟶ ctxObj M Δ)
     (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) {K' : LCtx τ}
@@ -220,34 +262,9 @@ theorem slot_map {Q : Fin (k + 1) → τ} {Δ : VCtx τ}
     {g : J.obj (ctxObj M Δ) ⟶ J.obj (labelObj M K')}
     (small : CfgDenotesAt J M P entry rows f)
     (wide : CfgDenotesAt J M Q entry' rows' g) : f ≫ J.map out = J.map env ≫ g := by
-  let h := mapSlotLabels M slot
-  let hf := mapSlotFinite M P slot
-  let cut := labelAppendSplit M (List.ofFn P) K
-  let cut' := labelAppendSplit M (List.ofFn Q) K'
   obtain ⟨_, _, e, b, all, se, sb, sc, rfl⟩ := small
   obtain ⟨_, _, e', b', all', we, wb, wc, rfl⟩ := wide
-  have row_eq : J.map (env ⊗ₘ hf) ≫ all' ≫ J.map cut' =
-      all ≫ J.map cut ≫ J.map (coprod.map out h) := by
-    apply collective_ext J M k Γ P
-    intro i
-    have slide :
-        ((𝟙 Env) ⊗ₘ finiteLabelInject M P i) ≫ (env ⊗ₘ hf) =
-          (env ⊗ₘ slot i) ≫ ((𝟙 (ctxObj M Δ)) ⊗ₘ finiteLabelInject M Q i) := by
-      simp only [MonoidalCategory.tensorHom_comp_tensorHom, Category.id_comp, Category.comp_id,
-        hf, mapSlot_finite_inject]
-    rw [← J.map_comp_assoc, slide, J.map_comp_assoc, ← Category.assoc _ all', wc.restrict i,
-      ← Category.assoc _ all, sc.restrict i]
-    exact rowRoutes i (sb i) (wb i)
-  have slide :
-      (env ⊗ₘ h) ≫ ((𝟙 (ctxObj M Δ)) ⊗ₘ labelObjToFinite M Q) =
-        ((𝟙 Env) ⊗ₘ labelObjToFinite M P) ≫ (env ⊗ₘ hf) := by
-    simp only [MonoidalCategory.tensorHom_comp_tensorHom, Category.id_comp, Category.comp_id,
-      h, hf, mapSlot_toFinite]
-  unfold cfgDispatchArrow
-  apply cfgDispatch_of_context_state_exit_square J env h out
-  · simpa only [Category.assoc] using (entryRoute se we).symm
-  · rw [← J.map_comp_assoc, slide, J.map_comp_assoc, row_eq]
-    simp only [Category.assoc, cut]
+  exact dispatch_slot_map J M env slot out sc wc (entryRoute se we) (fun i => rowRoutes i (sb i) (wb i))
 
 end SlotSquare
 

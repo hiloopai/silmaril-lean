@@ -1,0 +1,91 @@
+diff --git a/backend/bmc/bmc_incremental.ml b/backend/bmc/bmc_incremental.ml
+index 32cb51a..54cb5f1 100644
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -5497,6 +5497,78 @@ module BmcConcActions = struct
+
+     return vcs
+
++  (* Opt-in observer of the generated skeleton, before memory constraints or
++     model extraction. Read AST constructors; do not render or simplify them. *)
++  let capture_skeleton fn actions raw_po deps (p : preexec) =
++    match Sys.getenv_opt "SILMARIL_BMC_SKELETON_V1" with
++    | None -> ()
++    | Some path ->
++      let reject what = failwith ("skeleton v1: unsupported " ^ what) in
++      let list f xs = "(" ^ String.concat " " (List.map f xs) ^ ")" in
++      let hex s =
++        "h" ^ String.concat "" (List.init (String.length s)
++          (fun i -> sprintf "%02x" (Char.code s.[i]))) in
++      let name n =
++        if not (Symbol.is_string_symbol n) then reject "guard symbol kind";
++        hex (Symbol.get_string n) in
++      let sort s = match Sort.get_sort_kind s with
++        | Z3enums.BOOL_SORT -> "bool"
++        | Z3enums.DATATYPE_SORT -> "(datatype " ^ name (Sort.get_name s) ^ ")"
++        | _ -> reject "guard term sort" in
++      let rec guard e =
++        match AST.get_ast_kind (Expr.ast_of_expr e) with
++        | Z3enums.APP_AST ->
++          let d = Expr.get_func_decl e in
++          let ty = sort (Expr.get_sort e) in
++          let named tag = tag ^ " " ^ name (FuncDecl.get_name d) in
++          let args = Expr.get_args e in
++          let app op = list (fun x -> x) (op :: List.map guard args) in
++          begin match FuncDecl.get_decl_kind d, args with
++          | Z3enums.OP_TRUE, [] -> "true"
++          | Z3enums.OP_FALSE, [] -> "false"
++          | Z3enums.OP_NOT, [_] -> app "not"
++          | Z3enums.OP_AND, _ -> app "and"
++          | Z3enums.OP_OR, _ -> app "or"
++          | Z3enums.OP_UNINTERPRETED, [] -> app (named "const" ^ " " ^ ty)
++          | Z3enums.OP_DT_IS, [_] ->
++            let ctor = match FuncDecl.get_parameters d with
++              | [FuncDecl.Parameter.P_Fdl c] -> c
++              | _ -> reject "datatype tester parameter" in
++            app ("is " ^ name (FuncDecl.get_name ctor))
++          | _ -> reject "guard application"
++          end
++        | _ -> reject "guard AST kind" in
++      let row (BmcAction(pol, g, a) as ba) =
++        let signed ct mo k = match ct, mo with
++          | Ctype.Ctype (_, Ctype.Basic (Integer (Signed Int_))), C_mem_order NA -> k
++          | _ -> reject "action type or memory order" in
++        let kind = match a with
++          | Load (_,_,mo,_,_,ct) -> signed ct mo "load-int-na"
++          | Store (_,_,mo,_,_,ct) -> signed ct mo "store-int-na"
++          | Memop (_,_,Memop_PtrValidForDeref _) -> "ptr-valid-for-deref"
++          | _ -> reject "action constructor" in
++        if not (Boolean.is_bool g) then reject "non-Boolean guard";
++        sprintf "(%d %d %s %s %s)" (aid_of_bmcaction ba) (tid_of_bmcaction ba) kind
++          (match pol with Pos -> "pos" | Neg -> "neg") (guard g) in
++      let edge (a,b) = sprintf "(%d %d)" a b in
++      let projected label es = "(" ^ label ^ " " ^ list edge (List.map aid_of_bmcaction_rel es) ^ ")" in
++      let id ba = string_of_int (aid_of_bmcaction ba) in
++      let key = symbol_to_int fn in
++      let text = String.concat "\n" ["(skeleton-v1";
++        "(stage conc-actions-after-mk-preexec-before-memory)";
++        "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
++        sprintf "(function-key %d)" key;
++        sprintf "(initial-tid %d)" initial_tid;
++        "(rows " ^ list row actions ^ ")";
++        "(initial " ^ list id p.initial_actions ^ ")";
++        "(ordinary " ^ list id p.actions ^ ")";
++        "(raw-po " ^ list edge raw_po ^ ")";
++        "(raw-ctrl " ^ list edge deps.ctrl ^ ")";
++        projected "po" p.po; projected "asw" p.asw; projected "ctrl" p.ctrl; ")\n"] in
++      if String.length text > 128 * 1024 then reject "size";
++      let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out text)
++
+   let do_file (file: unit typed_file) (fn_to_check: sym_ty)
+               : (preexec * Expr.expr list * bmc_vc list * 't option) eff =
+     mapM do_actions_globs file.globs >>= fun globs_actions ->
+@@ -5521,6 +5593,7 @@ module BmcConcActions = struct
+               @ (List.concat globs_po) @ fn_po in
+     get_assertions >>= fun assertions ->
+     mk_preexec actions po fn_deps >>= fun preexec ->
++    capture_skeleton fn_to_check actions po fn_deps preexec;
+     bmc_debug_print 6 (pp_preexec preexec);
+
+     (* TODO *)

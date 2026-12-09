@@ -1,0 +1,12 @@
+// Version comparison `>=` against a tuple, resolved by -D ocaml_version=5.1.0 (boundary is inclusive).
+#[if(ocaml_version >= (5, 1, 0))]
+{
+    const header_size: i32 = 16;
+}
+#[else]
+{
+    const header_size: i32 = 20;
+}
+
+#[export = "header_size"]
+fn get() -> i32 { header_size; }

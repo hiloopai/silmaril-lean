@@ -1,0 +1,3 @@
+// The two branches of a value-producing `if` must agree with its result type.
+#[export = "f"]
+fn f(c: i32) -> i32 { if c => i32 { 1; } else { (2 : i64); }; }

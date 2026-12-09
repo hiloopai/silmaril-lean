@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Consequence.Resolution.Defs
 public import Silmaril.Logic.Smt.SExpr.Defs
+public import Silmaril.Logic.Smt.SExpr.Literal.Defs
 
 /-!
 # Alethe proofs: a documented propositional fragment, read and checked
@@ -22,6 +23,10 @@ problem's assertions. It returns the assertions, which the proof then **refutes*
 (assume NAME TERM)
 (step NAME (cl TERM*) :rule RULE [:premises (NAME*)] [:args (ARG*)])
 ```
+
+The proof is read with `readData`, which keeps SMT-LIB string literals apart from symbols. A
+string literal may only occur as an element of `:args`, where it becomes `Arg.string` (for example
+the rewrite name of `rare_rewrite`); anywhere else it is a syntax error.
 
 Terms may carry `(! t :named @n)` annotations, which define `@n` as `t` for the rest of the proof;
 they are expanded (`expand`). Each `assume` must be one of the problem's assertions. Premises
@@ -49,7 +54,7 @@ assertions, a step the checker rejects, and a proof that does not end with the e
 
 namespace Silmaril.ProofFormats.Alethe
 
-open Silmaril.Logic.Smt (SE readForms)
+open Silmaril.Logic.Smt (SE Datum readForms readData)
 open Silmaril.Consequence Silmaril.Consequence.Resolution
 
 /-- Why an Alethe proof was not accepted. -/
@@ -111,10 +116,27 @@ def problemAssertions : List SE → Except AletheError (List SE)
     else throw (.problem s!"unsupported command {c}")
   | _ :: _ => throw (.problem "a command that is not a list headed by a name")
 
+/-- An argument of a step: a term or an SMT-LIB string literal. -/
+inductive Arg where
+  | term (t : SE)
+  | string (s : String)
+  deriving DecidableEq
+
+/-- A term of the proof: a datum without string literals. -/
+def term (step : String) (d : Datum) : Except AletheError SE :=
+  match d.toSE? with
+  | some t => .ok t
+  | none => .error (.syntax s!"{step}: a string literal outside :args")
+
+/-- A step argument: string literals stay strings, everything else must be a term. -/
+def arg (step : String) : Datum → Except AletheError Arg
+  | .string s => .ok (.string s)
+  | d => .term <$> term step d
+
 /-- Keyword arguments of a step: `:key value` pairs. -/
-def keywords : List SE → Except AletheError (List (String × SE))
+def keywords : List Datum → Except AletheError (List (String × Datum))
   | [] => .ok []
-  | .atom k :: v :: rest =>
+  | .symbol k :: v :: rest =>
     if k.startsWith ":" then return (k, v) :: (← keywords rest)
     else throw (.syntax s!"expected a keyword, got {k}")
   | _ => throw (.syntax "malformed keyword arguments")
@@ -123,20 +145,20 @@ def keywords : List SE → Except AletheError (List (String × SE))
 def indexOf? (x : SE) (xs : List SE) : Option Nat := xs.findIdx? (· == x)
 
 /-- Resolution pivots `p₁ b₁ p₂ b₂ …`. -/
-def pivots (step : String) (env : Env) : List SE → Except AletheError (List (SE × Bool))
+def pivots (step : String) (env : Env) : List Arg → Except AletheError (List (SE × Bool))
   | [] => .ok []
-  | p :: .atom b :: rest => do
+  | .term p :: .term (.atom b) :: rest => do
     let pos ← match b with
       | "true" => pure true
       | "false" => pure false
       | _ => throw (.badArgs step s!"pivot polarity {b}")
     let (p', _) ← expand env p
     return (p', pos) :: (← pivots step env rest)
-  | _ => throw (.badArgs step "pivots must come in pairs")
+  | _ => throw (.badArgs step "pivots must come in term and polarity pairs")
 
 /-- **Elaborate a step's rule** from its name, arguments, premises and conclusion. Untrusted: the
 result is checked. -/
-def elabRule (step rule : String) (args : List SE) (prems : List Clause) (c : Clause)
+def elabRule (step rule : String) (args : List Arg) (prems : List Clause) (c : Clause)
     (env : Env) : Except AletheError Rule :=
   match rule, prems, c with
   | "resolution", _, _ | "th_resolution", _, _ =>
@@ -146,7 +168,7 @@ def elabRule (step rule : String) (args : List SE) (prems : List Clause) (c : Cl
   | "or", _, _ => pure .orElim
   | "and", [[.list (.atom "and" :: as)]], [a] =>
     match args with
-    | [.atom i] => match i.toNat? with
+    | [.term (.atom i)] => match i.toNat? with
       | some i => pure (.andElim i)
       | none => throw (.badArgs step s!"index {i}")
     | [] => match indexOf? a as with
@@ -173,9 +195,9 @@ def elabRule (step rule : String) (args : List SE) (prems : List Clause) (c : Cl
   | r, _, _ => throw (.unsupportedRule step r)
 
 /-- The proof's commands, after an optional `unsat`, in one list or at top level. -/
-def proofCommands : List SE → Except AletheError (List SE)
-  | [.atom "unsat", .list cs] => .ok cs
-  | .atom "unsat" :: cs => .ok cs
+def proofCommands : List Datum → Except AletheError (List Datum)
+  | [.symbol "unsat", .list cs] => .ok cs
+  | .symbol "unsat" :: cs => .ok cs
   | [.list cs@(.list _ :: _)] => .ok cs
   | cs => .ok cs
 
@@ -186,26 +208,26 @@ structure State where
   clauses : List Clause
 
 /-- Translate commands with the rule elaborator of the chosen checker. -/
-def translateWith {R : Type} (elaborate : String → String → List SE → List Clause →
+def translateWith {R : Type} (elaborate : String → String → List Arg → List Clause →
     Clause → Env → Except AletheError R) (assertions : List SE) :
-    State → Nat → List SE → Except AletheError (List (Line R Clause))
+    State → Nat → List Datum → Except AletheError (List (Line R Clause))
   | _, _, [] => .ok []
-  | st, i, .list [.atom "assume", .atom n, φ] :: cs => do
+  | st, i, .list [.symbol "assume", .symbol n, φ] :: cs => do
     if n ∈ st.names then throw (.duplicateName n)
-    let (φ', env) ← expand st.env φ
+    let (φ', env) ← expand st.env (← term n φ)
     unless φ' ∈ assertions do throw (.notAnAssertion n)
     let rest ← translateWith elaborate assertions ⟨env, st.names ++ [n], st.clauses ++ [[φ']]⟩ (i + 1) cs
     return .assume [φ'] :: rest
-  | st, i, .list (.atom "step" :: .atom n :: .list (.atom "cl" :: lits) :: kws) :: cs => do
+  | st, i, .list (.symbol "step" :: .symbol n :: .list (.symbol "cl" :: lits) :: kws) :: cs => do
     if n ∈ st.names then throw (.duplicateName n)
     let kv ← keywords kws
     unless (kv.map Prod.fst).Nodup do throw (.command i s!"step {n} repeats a keyword")
     for (k, _) in kv do
       unless k ∈ [":rule", ":premises", ":args"] do
         throw (.command i s!"step {n} has {k} (subproofs and other keywords are not supported)")
-    let some (.atom rule) := kv.lookup ":rule" | throw (.syntax s!"step {n} has no :rule")
+    let some (.symbol rule) := kv.lookup ":rule" | throw (.syntax s!"step {n} has no :rule")
     let premNames ← match kv.lookup ":premises" with
-      | some (.list ps) => ps.mapM fun | .atom p => pure p | _ => throw (.syntax s!"step {n}: premises")
+      | some (.list ps) => ps.mapM fun | .symbol p => pure p | _ => throw (.syntax s!"step {n}: premises")
       | none => pure []
       | some _ => throw (.syntax s!"step {n}: premises")
     let ixs ← premNames.mapM fun p =>
@@ -213,15 +235,15 @@ def translateWith {R : Type} (elaborate : String → String → List SE → List
       | some k => pure k
       | none => throw (.unknownPremise n p)
     let args ← match kv.lookup ":args" with
-      | some (.list as) => pure as
+      | some (.list as) => as.mapM (arg n)
       | none => pure []
       | some _ => throw (.syntax s!"step {n}: args")
-    let (c, env) ← expandList st.env lits
+    let (c, env) ← expandList st.env (← lits.mapM (term n))
     let prems := ixs.filterMap (st.clauses[·]?)
     let r ← elaborate n rule args prems c env
     let rest ← translateWith elaborate assertions ⟨env, st.names ++ [n], st.clauses ++ [c]⟩ (i + 1) cs
     return .infer r c ixs :: rest
-  | _, i, .list (.atom h :: _) :: _ => throw (.command i s!"unsupported command {h}")
+  | _, i, .list (.symbol h :: _) :: _ => throw (.command i s!"unsupported command {h}")
   | _, i, _ :: _ => throw (.command i "not a command")
 
 /-- Translate commands for the propositional checker. -/
@@ -235,10 +257,10 @@ def finish (assertions : List SE) (ls : List (Line Rule Clause)) : Except Alethe
   else .error .rejected
 
 /-- Read a proof for a chosen checker against an already constructed list of assertions. -/
-def readProofWith {R : Type} (elaborate : String → String → List SE → List Clause →
+def readProofWith {R : Type} (elaborate : String → String → List Arg → List Clause →
     Clause → Env → Except AletheError R) (assertions : List SE) (proof : List UInt8) :
     Except AletheError (List (Line R Clause)) := do
-  let some forms := readForms proof | throw (.syntax "the proof is not S-expressions")
+  let some forms := readData proof | throw (.syntax "the proof is not S-expressions")
   let cs ← proofCommands forms
   translateWith elaborate assertions ⟨[], [], []⟩ 0 cs
 

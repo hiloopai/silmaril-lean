@@ -1,0 +1,22 @@
+// switch transfers control to another continuation; a resume enables the tag with an on-switch handler.
+rec {
+    type to_ft = fn(&?back_ct) -> i32;
+    type to_ct = cont to_ft;
+    type back_ft = fn(i32) -> i32;
+    type back_ct = cont back_ft;
+}
+tag hop() -> i32;
+
+#[export = "sw"]
+fn sw(k: &?to_ct) -> i32 { k.switch(tag: hop); }
+
+rec {
+    type sft = fn(&?sct) -> i32;
+    type sct = cont sft;
+}
+tag swap() -> i32;
+
+fn body: sft (k: &?sct) -> i32 { 0; }
+
+#[export = "onsw"]
+fn onsw(k: &?sct) -> i32 { sct::new(body).resume(k) on [swap -> switch]; }

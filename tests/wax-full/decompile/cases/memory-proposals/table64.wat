@@ -1,0 +1,15 @@
+;; A 64-bit table with table.get/set/size/grow/fill and an indirect call through an i64 index.
+(module
+  (type $op (func (param i32) (result i32)))
+  (table $fns i64 4 funcref)
+  (elem (i64.const 0) $inc $dec)
+  (func $inc (type $op) (i32.add (local.get 0) (i32.const 1)))
+  (func $dec (type $op) (i32.sub (local.get 0) (i32.const 1)))
+  (func $apply (export "apply") (param $i i64) (param $x i32) (result i32)
+    (call_indirect $fns (type $op) (local.get $x) (local.get $i)))
+  (func $extend (export "extend") (result i64)
+    (table.set $fns (i64.const 2) (table.get $fns (i64.const 0)))
+    (table.fill $fns (i64.const 3) (ref.null func) (i64.const 1))
+    (drop (table.grow $fns (ref.func $dec) (i64.const 2)))
+    (table.size $fns))
+)

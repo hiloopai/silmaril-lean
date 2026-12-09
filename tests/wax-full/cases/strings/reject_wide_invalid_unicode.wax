@@ -1,0 +1,4 @@
+// An i16 string must be valid Unicode; a lone \xff byte is not valid UTF-8 text.
+type wide = [i16];
+#[export = "f"]
+fn f() -> &wide { wide # "\xff"; }

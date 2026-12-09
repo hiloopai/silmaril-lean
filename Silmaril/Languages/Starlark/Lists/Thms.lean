@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Lists.Denotation.Defs
+public import Silmaril.Languages.Starlark.Lists.Core.Thms
 public import Silmaril.Languages.Starlark.Lists.Comparison.Thms
 public import Silmaril.Languages.Starlark.Lists.Freeze.Defs
 public import Silmaril.Languages.Starlark.Lists.Operational.Defs
@@ -8,6 +9,10 @@ import Silmaril.Proofs.Languages.Starlark.Lists.Dictionary
 import Silmaril.Proofs.Languages.Starlark.Lists.Eval
 import Silmaril.Proofs.Languages.Starlark.Lists.Freeze
 import Silmaril.Proofs.Languages.Starlark.Lists.Methods
+import Silmaril.Languages.Starlark.Lists.GoSet.Difference.Thms
+import Silmaril.Languages.Starlark.Lists.GoSet.Union.Thms
+import Silmaril.Languages.Starlark.Lists.GoSet.Intersection.Thms
+import Silmaril.Languages.Starlark.Lists.GoSet.SymmetricDifference.Thms
 import Silmaril.Proofs.Languages.Starlark.Lists.Range
 import Silmaril.Proofs.Languages.Starlark.Lists.Sequence
 import Silmaril.Proofs.Languages.Starlark.Lists.Union
@@ -34,6 +39,34 @@ theorem ScalarOp.runs_iff_apply (op : ScalarOp) (args : Outcome (List Value)) (o
     op.Runs args out ↔ Outcome.resume args op.apply = out :=
   ⟨Proofs.Languages.Starlark.Lists.apply_eq_of_runs,
     fun h => h ▸ Proofs.Languages.Starlark.Lists.runs_apply op args⟩
+
+/-- Ordinary binary subtraction on exactly two reached sets uses the
+independent ordered difference judgment, including its full outcome state. -/
+theorem ScalarOp.setMinus_iff (state : State) (left right : Address) (out : Outcome Value) :
+    (ScalarOp.binary .sub).Runs (.ok [.set left, .set right] state) out ↔
+      GoSet.Differences state left (.set right) out :=
+  (ScalarOp.runs_iff_apply _ _ _).trans (GoSet.differences_iff ..).symm
+
+/-- Ordinary `|` on exactly two reached sets uses the independent one-set
+union judgment, including allocation and refusal outcomes. -/
+theorem ScalarOp.setPipe_iff (state : State) (left right : Address) (out : Outcome Value) :
+    (ScalarOp.binary .bitOr).Runs (.ok [.set left, .set right] state) out ↔
+      GoSet.Unions state left (some (.set right)) out :=
+  (ScalarOp.runs_iff_apply _ _ _).trans (GoSet.unions_iff ..).symm
+
+/-- Ordinary `&` on two reached sets agrees on the entire outcome with the
+independent intersection judgment. -/
+theorem ScalarOp.setAmp_iff (state : State) (left right : Address) (out : Outcome Value) :
+    (ScalarOp.binary .bitAnd).Runs (.ok [.set left, .set right] state) out ↔
+      GoSet.Intersections state left (.set right) out :=
+  (ScalarOp.runs_iff_apply _ _ _).trans (GoSet.intersections_iff ..).symm
+
+/-- Ordinary `^` on two reached sets agrees on the entire outcome with the
+independent symmetric difference judgment. -/
+theorem ScalarOp.setXor_iff (state : State) (left right : Address) (out : Outcome Value) :
+    (ScalarOp.binary .bitXor).Runs (.ok [.set left, .set right] state) out ↔
+      GoSet.SymmetricDifferences state left (.set right) out :=
+  (ScalarOp.runs_iff_apply _ _ _).trans (GoSet.symmetricDifferences_iff ..).symm
 
 /-- The append primitive agrees with the live-cell, mutation-guard and update rules. -/
 theorem appends_iff_appendAt (state : State) (address : Address) (value : Value) (out : Outcome Value) :
@@ -74,22 +107,11 @@ theorem RangeValue.contains_iff (span : RangeValue) (value : Int) :
   Proofs.Languages.Starlark.Lists.range_contains_iff span value
 
 /-- Freezing is the unique pointwise update prescribed by live graph reachability. -/
-theorem freezes_iff_freeze (heap : Heap) (roots : List Address) (after : Heap) :
-    Freezes heap roots after ↔ heap.freeze roots = after :=
+theorem freezes_iff_freeze (heap : Heap) (roots : List Address) (after : Heap)
+    (mode : FreezeMode := .publication) :
+    Freezes heap roots after mode ↔ heap.freeze roots mode = after :=
   ⟨Proofs.Languages.Starlark.Lists.eq_freeze_of_freezes,
     fun h => h ▸ Proofs.Languages.Starlark.Lists.freezes_freeze heap roots⟩
-
-/-- Scalar key encodings agree exactly with language equality, independently of the store. -/
-theorem scalar_key_eq_iff_eq (s t : State) (left right : Starlark.Value) :
-    s.keyOf (.scalar left) = t.keyOf (.scalar right) ↔
-      Starlark.applyBinary .eq left right = .ok (.bool true) :=
-  Proofs.Languages.Starlark.Lists.scalar_key_eq_iff_eq s t left right
-
-/-- The equality test used by dictionary lookup agrees with scalar language equality. -/
-theorem scalar_key_match_iff_eq {s t : State} {left right : Starlark.Value} {a b : Key}
-    (first : s.keyOf (.scalar left) = .ok a) (second : t.keyOf (.scalar right) = .ok b) :
-    (a == b) = true ↔ Starlark.applyBinary .eq left right = .ok (.bool true) := by
-  simpa only [first, second, Except.ok.injEq, beq_iff_eq] using scalar_key_eq_iff_eq s t left right
 
 /-- An update preserves iteration order and an insertion adds its key at the end. -/
 theorem putEntry_keys (entry : Entry) (entries : List Entry) :
@@ -99,8 +121,9 @@ theorem putEntry_keys (entry : Entry) (entries : List Entry) :
   Proofs.Languages.Starlark.Lists.putEntry_keys entry entries
 
 /-- Freezing preserves key eligibility and the canonical encoding of every key. -/
-theorem keyOf_freeze (state : State) (roots : List Value) (value : Value) :
-    (state.freeze roots).keyOf value = state.keyOf value :=
+theorem keyOf_freeze (state : State) (roots : List Value) (value : Value)
+    (mode : FreezeMode := .publication) :
+    (state.freeze roots mode).keyOf value = state.keyOf value :=
   Proofs.Languages.Starlark.Lists.keyOf_freeze state roots value
 
 /-- A frozen cell rejects an edit without inspecting the edit result. -/

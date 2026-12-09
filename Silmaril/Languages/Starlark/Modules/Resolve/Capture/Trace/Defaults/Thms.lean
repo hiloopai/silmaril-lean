@@ -66,7 +66,7 @@ theorem checked_prepare_positional {commands : List Command} {linked : Program} 
     (binding : Binds (parameters.slots defaults) actuals result) :
     prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) state =
       match result with
-      | .error error => .error error state
+      | .error error => .error (declaration.bindingError error) state
       | .ok assigned => .ok (.closure ⟨id, permitted, declaration.body⟩)
         (activate state declaration captures assigned) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.checked_prepare_positional
@@ -91,7 +91,7 @@ theorem checked_prepare_signature {commands : List Command} {linked : Program} {
     ∃ permitted : id ∈ available,
       prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) state =
         match result with
-        | .error error => .error error state
+        | .error error => .error (declaration.bindingError error) state
         | .ok assigned => .ok (.closure ⟨id, permitted, declaration.body⟩)
           (activate state declaration captures assigned) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.checked_prepare_signature checked id
@@ -114,7 +114,7 @@ theorem checked_prepare_saved {commands : List Command} {linked : Program} {reso
     ∃ permitted : id ∈ available,
       prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) state =
         match result with
-        | .error error => .error error state
+        | .error error => .error ((definition.emitted codes).bindingError error) state
         | .ok assigned => .ok (.closure ⟨id, permitted, (definition.emitted codes).body⟩)
           (activate state (definition.emitted codes) [] assigned) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.checked_prepare_saved
@@ -142,7 +142,7 @@ theorem checked_installed_defaults {commands : List Command} {linked : Program} 
           ∃ permitted : id ∈ available,
             prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) later =
               match result with
-              | .error error => .error error later
+              | .error error => .error ((definition.emitted codes).bindingError error) later
               | .ok assigned => .ok (.closure ⟨id, permitted, (definition.emitted codes).body⟩)
                 (activate later (definition.emitted codes) [] assigned) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.checked_installed_defaults

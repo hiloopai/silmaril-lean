@@ -1,0 +1,7 @@
+// The conditional expression `c ? a : b` lowers to select; `(e : t)` pins a literal's type without an instruction.
+#[export = "f"]
+fn f(c: i32, a: i64, x: f32, y: f32) -> i64 {
+    let k = (1 : i64);
+    let m = c ? x : y;
+    (c ? a : k) + (m as i64_s) + (c ? 2 : 3);
+}

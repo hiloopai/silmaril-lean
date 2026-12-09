@@ -118,16 +118,18 @@ stops short or overruns halts at the compare traversal's own reject label.
 
 ## What remains
 
-1. **Edge deduplication** (`q.edges.Nodup`): a scan nested in a scan, comparing whole edges —
-   the lockstep compare at two cursors, plus a field-by-field comparison.
+1. ~~**Edge deduplication**~~ (`q.edges.Nodup`): since **decided**, by
+   [the deduplication pass](pds-dedup.md) — which compares the obligation lists through the
+   declared states rather than at two cursors, because canonicality makes that faithful.
 2. **`q.final.all (· ∈ q.states)`** and the **queried root** (`queryState.isLeft` and in
    scope): this topic's shape, each needing a traversal copy that reaches field 5 or 6.
 3. **The solver.** Nothing here saturates anything.
 
 **No validation claim, no machine reachability claim, no complexity-class claim.** With this
 pass, `Checker.valid`'s rules conjunct and *all four* of `edgeOk`'s conjuncts are decided by a
-verified machine with an explicit polynomial bound; `edges.Nodup`, the final states and the
-queried root are not.
+verified machine with an explicit polynomial bound; `edges.Nodup` followed in
+[the next slice](pds-dedup.md), and the final states and the queried root are still not
+decided.
 
 ## The edges' conjunct, in full
 
@@ -139,4 +141,5 @@ With canonicality decided, the machine decides `Checker.valid`'s **whole** edges
 obligations' scope the membership clause tests is implied by canonicality (`canon_subset`), and
 its tag test **is** `Checker.edgeNoRoot`. So of `Checker.valid`'s six conjuncts, the rules' and
 the edges' are decided and `edges.Nodup`, the final states' scope and the queried root's two
-conditions are not.
+conditions are not. [Deduplication](pds-dedup.md) decides the first of those and
+[the validator slice](pds-validator.md) the rest.

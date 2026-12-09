@@ -1,0 +1,9 @@
+{
+  "name": "silmaril-ecmascript-differential",
+  "private": true,
+  "description": "Pinned oracle for tests/parse/ecmascript-differential (opt-in; see README.md).",
+  "type": "module",
+  "dependencies": {
+    "acorn": "8.19.0"
+  }
+}

@@ -1,0 +1,3 @@
+// Signed comparison `<s` does not apply to floats.
+#[export = "f"]
+fn f(a: f32, b: f32) -> i32 { a <s b; }

@@ -4,12 +4,19 @@ public import Silmaril.Formats.Dasl.AsmFuncType.Thms
 public import Silmaril.Formats.Dasl.BasicIr.Thms
 public import Silmaril.Formats.Dasl.CallGraph.Defs
 public import Silmaril.Formats.Dasl.FunctionBag.Thms
+public import Silmaril.Formats.Dasl.FunctionBag.Wire.Thms
 
-/-! # Kernel-checked positive and negative tests for DASL assembly types, basic IR, and function bags
+/-! # Kernel-checked positive and negative tests for abstract-name DASL bags, IR, and BDASL boundary
 
-Exercises value and canonical DRISL wire round-trips, mutually recursive bags
-with acyclic content links, dialect extensibility without envelope changes, and
-malformed/foreign/dangling/tampered/mismatched rejection cases.
+Exercises:
+1. Abstract-name (`Name := Nat`) `AsmFuncType`, `BasicIr`, and `FunctionBag`
+   round-trips, dialect extensibility, mutually recursive bags with acyclic
+   object links, and fail-closed schema/interface/dangling/foreign checks —
+   with zero CID or digest assumptions.
+2. Typed BDASL wire boundary (`Name := Wire.BdaslCid`, `casOfBdasl`) showing
+   canonical DRISL round-trip, raw (`0x55`) vs object (`0x71`) codec
+   disjointness, malformed CBOR rejection, and rejection of BLAKE3 (`0x1e`)
+   CIDs by the SHA-256-only DASL profile.
 -/
 
 @[expose] public section
@@ -21,22 +28,9 @@ open Silmaril.Formats.Dasl
 open Silmaril.Formats.Dasl.AsmFuncType
 open Silmaril.Formats.Dasl.BasicIr
 open Silmaril.Formats.Dasl.FunctionBag
+open Silmaril.Formats.Dasl.FunctionBag.Wire
 
-/-! ### Deterministic test CIDs (codec 0x71 object vs 0x55 raw blob) -/
-
-def digestOfByte (b : UInt8) : List UInt8 := List.replicate 32 b
-
-theorem digestOfByte_len (b : UInt8) : (digestOfByte b).length = 32 := by
-  simp [digestOfByte]
-
-def objCid (b : UInt8) : Wire.Cid := mkObjectCid (digestOfByte b) (digestOfByte_len b)
-def blobCid (b : UInt8) : Wire.Cid := mkRawCid (digestOfByte b) (digestOfByte_len b)
-
-/-- Canonical wire bytes emitted by the DRISL model for a shallow tree. -/
-def canonicalBytes (tree : Shallow Wire.Cid) : ByteArray :=
-  (Wire.canonicalModel tree).encode.toByteArray
-
-/-! ### 1. Positive `AsmFuncType` checks and wire round-trips -/
+/-! ### 1. Positive & negative `AsmFuncType` checks -/
 
 theorem sysvVoidToI32Pure_wf : (sysvVoidToI32Pure).WF := by decide +kernel
 theorem sysvPtrToI32ReadOnly_wf : (sysvPtrToI32ReadOnly).WF := by decide +kernel
@@ -45,62 +39,53 @@ theorem sysvPtrToVoidReadWrite_wf : (sysvPtrToVoidReadWrite).WF := by decide +ke
 
 def checkedVoidI32 : CheckedFuncType := ⟨sysvVoidToI32Pure, sysvVoidToI32Pure_wf⟩
 
-theorem checkedVoidI32_wire_encodes :
-    AsmFuncType.wireEncode? checkedVoidI32 = some (canonicalBytes (AsmFuncType.toDasl checkedVoidI32)) := by
-  have hlinks : Drisl.links (Wire.toOrdered (AsmFuncType.toDasl (Ref := Link Wire.Cid) (Name := Empty) checkedVoidI32)) = [] := by
-    decide
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered (AsmFuncType.toDasl checkedVoidI32)), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel (AsmFuncType.toDasl checkedVoidI32)).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact (wire_canonical_pair _ hvalid hbound rfl).1
+theorem checkedVoidI32_bdasl_wire_roundtrip :
+    let tree : Shallow Dasl.Wire.BdaslCid := AsmFuncType.toDasl checkedVoidI32
+    Dasl.Wire.Profile.bdasl.render? tree = some (bdaslBytes tree) ∧
+      (Dasl.Wire.Profile.bdasl.parse? (bdaslBytes tree)).bind AsmFuncType.fromDasl? =
+        some checkedVoidI32 := by
+  have hsmall : smallNoDictB (AsmFuncType.toDasl (Ref := Link Dasl.Wire.BdaslCid) (Name := Empty)
+      checkedVoidI32) = true := by decide +kernel
+  have hlinks : allBdaslLinksSupportedB (AsmFuncType.toDasl (Ref := Link Dasl.Wire.BdaslCid)
+      (Name := Empty) checkedVoidI32) = true := by decide +kernel
+  obtain ⟨hr, hp⟩ := bdasl_roundtrip_pair _ hsmall hlinks
+  refine ⟨hr, ?_⟩
+  rw [hp]
+  exact AsmFuncType.dasl_roundtrip checkedVoidI32
 
-theorem checkedVoidI32_wire_decodes :
-    AsmFuncType.wireDecode? (canonicalBytes (AsmFuncType.toDasl checkedVoidI32)) = some checkedVoidI32 :=
-  AsmFuncType.wire_roundtrip checkedVoidI32_wire_encodes
-
-/-! ### 2. Negative `AsmFuncType` validation checks -/
-
-/-- Clobbered and preserved register overlap (`rax` in both) is rejected. -/
 def badOverlapType : FuncType :=
   { sysvVoidToI32Pure with
     abi := { sysvVoidToI32Pure.abi with clobbered := [.rax], preserved := [.rax, .rbx] } }
 
 theorem badOverlapType_rejected : badOverlapType.check = false := by decide +kernel
 
-/-- Return register (`rax`) declared preserved is rejected. -/
 def badReturnPreservedType : FuncType :=
   { sysvVoidToI32Pure with
     abi := { sysvVoidToI32Pure.abi with clobbered := [], preserved := [.rax, .rbx] } }
 
 theorem badReturnPreservedType_rejected : badReturnPreservedType.check = false := by decide +kernel
 
-/-- Parameter arity mismatch between `TypeSig` and `AbiBinding` is rejected. -/
 def badArityType : FuncType :=
   { sysvPtrToI32ReadOnly with abi := { sysvPtrToI32ReadOnly.abi with paramLocs := [] } }
 
 theorem badArityType_rejected : badArityType.check = false := by decide +kernel
 
-/-- Width incompatibility (`ptr` bound to 32-bit register) is rejected. -/
 def badWidthType : FuncType :=
   { sysvPtrToI32ReadOnly with abi := { sysvPtrToI32ReadOnly.abi with paramLocs := [.reg .rdi 32] } }
 
 theorem badWidthType_rejected : badWidthType.check = false := by decide +kernel
 
-/-- Binding `rsp` as a scalar value register is rejected. -/
 def badRspParamType : FuncType :=
   { sysvPtrToI32ReadOnly with abi := { sysvPtrToI32ReadOnly.abi with paramLocs := [.reg .rsp 64] } }
 
 theorem badRspParamType_rejected : badRspParamType.check = false := by decide +kernel
 
-/-- Non-canonical unsorted clobbered register order is rejected. -/
 def badUnsortedRegsType : FuncType :=
   { sysvVoidToI32Pure with
     abi := { sysvVoidToI32Pure.abi with clobbered := [.rcx, .rax], preserved := [.rbx] } }
 
 theorem badUnsortedRegsType_rejected : badUnsortedRegsType.check = false := by decide +kernel
 
-/-- Duplicate annotation keys are rejected. -/
 def badDupAnnType : FuncType :=
   sysvVoidToI32Pure [⟨"note", "a"⟩, ⟨"note", "b"⟩]
 
@@ -110,74 +95,57 @@ theorem badDupAnnType_rejected : badDupAnnType.check = false := by
   have hc := h.2.2.2.2.2.2.2.2.2.2.2
   simp [badDupAnnType, sysvVoidToI32Pure] at hc
 
-/-- Unknown top-level version tag for `AsmFuncType` is rejected. -/
 theorem asmFuncType_unknown_version_rejected :
     AsmFuncType.fromDasl?
       (Encode.list.encode [.string "silmaril/asm-func-type/v99",
-        AsmFuncType.Shape.body.encode sysvVoidToI32Pure] : Shallow Wire.Cid) = none := by
+        AsmFuncType.Shape.body.encode sysvVoidToI32Pure] : Shallow Nat) = none := by
   decide +kernel
 
-/-- Unknown calling convention tag is rejected. -/
 theorem asmFuncType_unknown_conv_rejected :
-    AsmFuncType.Shape.callingConv.decode? (.string "win64" : Shallow Wire.Cid) = none := rfl
+    AsmFuncType.Shape.callingConv.decode? (.string "win64" : Shallow Nat) = none := rfl
 
-/-! ### 3. Positive & negative `BasicIr` checks (scalar-expr, scalar-cfg, opaque, extensibility) -/
+/-! ### 2. Positive & negative `BasicIr` checks over abstract `Name := Nat` -/
 
 def constOneExpr : ScalarExpr := .constI32 1
-def constOneEnv : IrEnvelope :=
+def constOneEnv {Name : Type} : IrEnvelope Name :=
   scalarExprDialect.encodeEnvelope ⟨[], [.i32]⟩ [pureNoMemExt] constOneExpr
 
-theorem constOneEnv_strict_ok :
-    decodeIr .strict constOneEnv = .ok (.scalarExpr constOneExpr) := rfl
-
-theorem constOneEnv_wire_roundtrip :
-    IrEnvelope.wireDecode? (canonicalBytes (BasicIr.Shape.envelope.encode constOneEnv)) =
-      some constOneEnv := by
-  have hlinks : Drisl.links (Wire.toOrdered (BasicIr.Shape.envelope.encode constOneEnv)) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered (BasicIr.Shape.envelope.encode constOneEnv)),
-      Wire.ValidLink l := by simp [hlinks]
-  have hbound : (Wire.canonicalModel (BasicIr.Shape.envelope.encode constOneEnv)).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact BasicIr.envelope_wire_roundtrip (wire_canonical_pair _ hvalid hbound rfl).1
+theorem constOneEnv_strict_ok {Name : Type} :
+    decodeIr .strict (constOneEnv (Name := Name)) = .ok (.scalarExpr constOneExpr) := rfl
 
 def loadSwapExpr : ScalarExpr := .bswap32 (.loadLE32 (.param 0))
-def loadSwapEnv : IrEnvelope :=
+def loadSwapEnv {Name : Type} : IrEnvelope Name :=
   scalarExprDialect.encodeEnvelope ⟨[.ptr], [.i32]⟩ [] loadSwapExpr
 
-theorem loadSwapEnv_strict_ok :
-    decodeIr .strict loadSwapEnv = .ok (.scalarExpr loadSwapExpr) := rfl
+theorem loadSwapEnv_strict_ok {Name : Type} :
+    decodeIr .strict (loadSwapEnv (Name := Name)) = .ok (.scalarExpr loadSwapExpr) := rfl
 
-/-- Critical extension `pure-no-mem/v1` rejects a memory-reading `loadLE32` expression. -/
-def loadSwapBadPureEnv : IrEnvelope :=
+def loadSwapBadPureEnv : IrEnvelope Nat :=
   scalarExprDialect.encodeEnvelope ⟨[.ptr], [.i32]⟩ [pureNoMemExt] loadSwapExpr
 
 theorem loadSwap_rejected_under_pureNoMem :
     decodeIr .strict loadSwapBadPureEnv = .error .payloadInvalid := rfl
 
-/-- Unrecognized critical extension MUST be rejected. -/
-def unknownCriticalEnv : IrEnvelope :=
+def unknownCriticalEnv : IrEnvelope Nat :=
   scalarExprDialect.encodeEnvelope ⟨[], [.i32]⟩ ["simd-avx512/v1"] constOneExpr
 
 theorem unknown_critical_ext_rejected :
     decodeIr .strict unknownCriticalEnv = .error (.unsupportedCriticalExt "simd-avx512/v1") := rfl
 
-/-- Unrecognized IR dialect tag MUST be rejected. -/
-def unknownDialectEnv : IrEnvelope :=
+def unknownDialectEnv : IrEnvelope Nat :=
   ⟨"vendor/llvm-ir/v1", 1, ⟨[], [.i32]⟩, [], .string "ret i32 1", []⟩
 
 theorem unknown_dialect_rejected :
     decodeIr .strict unknownDialectEnv = .error (.unknownDialect "vendor/llvm-ir/v1") := rfl
 
-/-- Unknown scalar expression op tag fails payload decoding. -/
 theorem unknown_scalar_op_rejected :
     ScalarExpr.decode? (Encode.list.encode [.string "udiv", .string "w32", .i64 1, .i64 2] :
-      Shallow Wire.Cid) = none := rfl
+      Shallow Nat) = none := rfl
 
-/-- Out-of-bounds parameter index and type mismatch fail `ScalarExpr.WF`. -/
-def badParamExprEnv : IrEnvelope :=
+def badParamExprEnv : IrEnvelope Nat :=
   scalarExprDialect.encodeEnvelope ⟨[], [.i32]⟩ [] (.param 0)
 
-def badTypeAddEnv : IrEnvelope :=
+def badTypeAddEnv : IrEnvelope Nat :=
   scalarExprDialect.encodeEnvelope ⟨[], [.i32]⟩ [] (.add .w32 (.constI64 1) (.constI32 2))
 
 theorem bad_param_expr_rejected :
@@ -186,7 +154,6 @@ theorem bad_param_expr_rejected :
 theorem bad_type_add_rejected :
     decodeIr .strict badTypeAddEnv = .error .payloadInvalid := rfl
 
-/-- Tiny 3-block diamond SSA CFG (`i64 -> i32`) accepted under `"acyclic/v1"`. -/
 def diamondCfg : ScalarCfg where
   blocks :=
     [⟨0, [⟨0, .i64⟩],
@@ -195,43 +162,32 @@ def diamondCfg : ScalarCfg where
      ⟨1, [], [⟨3, .i32, .constI32 1⟩], .ret (some 3)⟩,
      ⟨2, [], [⟨4, .i32, .constI32 0⟩], .ret (some 4)⟩]
 
-def diamondCfgEnv : IrEnvelope :=
+def diamondCfgEnv {Name : Type} : IrEnvelope Name :=
   scalarCfgDialect.encodeEnvelope ⟨[.i64], [.i32]⟩ [acyclicExt] diamondCfg
 
 theorem diamondCfg_strict_ok :
-    decodeIr .strict diamondCfgEnv = .ok (.scalarCfg diamondCfg) := by
+    decodeIr .strict (diamondCfgEnv (Name := Nat)) = .ok (.scalarCfg diamondCfg) := by
   have hwf : ScalarCfg.WF ⟨[.i64], [.i32]⟩ [acyclicExt] diamondCfg := by decide +kernel
-  have hdec := dialect_roundtrip scalarCfgDialect ⟨[.i64], [.i32]⟩ [acyclicExt] diamondCfg []
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hwf
-  have henv : diamondCfgEnv.WF :=
+  have hdec := dialect_roundtrip (Name := Nat) scalarCfgDialect ⟨[.i64], [.i32]⟩ [acyclicExt]
+    diamondCfg [] (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hwf
+  have henv : (diamondCfgEnv (Name := Nat)).WF :=
     ⟨by decide, by decide, by decide, by decide, by decide⟩
   unfold decodeIr
   simp only [henv, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  have hd : diamondCfgEnv.dialect = scalarCfgDialectTag := rfl
+  have hd : (diamondCfgEnv (Name := Nat)).dialect = scalarCfgDialectTag := rfl
   have hne : scalarCfgDialectTag ≠ scalarExprDialectTag := by decide
   simp only [hd, hne, ↓reduceIte]
   exact congrArg (Except.map DecodedIr.scalarCfg) hdec
 
-theorem diamondCfg_wire_roundtrip :
-    IrEnvelope.wireDecode? (canonicalBytes (BasicIr.Shape.envelope.encode diamondCfgEnv)) =
-      some diamondCfgEnv := by
-  have hlinks : Drisl.links (Wire.toOrdered (BasicIr.Shape.envelope.encode diamondCfgEnv)) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered (BasicIr.Shape.envelope.encode diamondCfgEnv)),
-      Wire.ValidLink l := by simp [hlinks]
-  have hbound : (Wire.canonicalModel (BasicIr.Shape.envelope.encode diamondCfgEnv)).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact BasicIr.envelope_wire_roundtrip (wire_canonical_pair _ hvalid hbound rfl).1
-
-/-- Cyclic CFG (back-edge `bb1 -> bb0`) is rejected under `"acyclic/v1"`, accepted without it. -/
 def loopCfg : ScalarCfg where
   blocks :=
     [⟨0, [⟨0, .i64⟩], [], .br 1 [0]⟩,
      ⟨1, [⟨1, .i64⟩], [], .br 0 [1]⟩]
 
-def loopCfgAcyclicEnv : IrEnvelope :=
+def loopCfgAcyclicEnv : IrEnvelope Nat :=
   scalarCfgDialect.encodeEnvelope ⟨[.i64], [.i32]⟩ [acyclicExt] loopCfg
 
-def loopCfgGeneralEnv : IrEnvelope :=
+def loopCfgGeneralEnv : IrEnvelope Nat :=
   scalarCfgDialect.encodeEnvelope ⟨[.i64], [.i32]⟩ [] loopCfg
 
 theorem loopCfg_rejected_under_acyclic :
@@ -252,7 +208,7 @@ theorem loopCfg_rejected_under_acyclic :
 theorem loopCfg_accepted_without_acyclic :
     decodeIr .strict loopCfgGeneralEnv = .ok (.scalarCfg loopCfg) := by
   have hwf : ScalarCfg.WF ⟨[.i64], [.i32]⟩ [] loopCfg := by decide +kernel
-  have hdec := dialect_roundtrip scalarCfgDialect ⟨[.i64], [.i32]⟩ [] loopCfg []
+  have hdec := dialect_roundtrip (Name := Nat) scalarCfgDialect ⟨[.i64], [.i32]⟩ [] loopCfg []
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hwf
   have henv : loopCfgGeneralEnv.WF :=
     ⟨by decide, by decide, by decide, by decide, by decide⟩
@@ -263,19 +219,19 @@ theorem loopCfg_accepted_without_acyclic :
   simp only [hd, hne, ↓reduceIte]
   exact congrArg (Except.map DecodedIr.scalarCfg) hdec
 
-/-- Undefined SSA value use in `ScalarCfg` is rejected. -/
 def undefVarCfg : ScalarCfg where
   blocks := [⟨0, [], [⟨1, .i32, .add .w32 99 99⟩], .ret (some 1)⟩]
 
 theorem undefVarCfg_rejected :
-    decodeIr .strict (scalarCfgDialect.encodeEnvelope ⟨[], [.i32]⟩ [] undefVarCfg) =
+    decodeIr .strict ((scalarCfgDialect (Name := Nat)).encodeEnvelope ⟨[], [.i32]⟩ [] undefVarCfg) =
       .error .payloadInvalid := by
   have hnotwf : ¬ ScalarCfg.WF ⟨[], [.i32]⟩ [] undefVarCfg := by decide +kernel
-  have henv : (scalarCfgDialect.encodeEnvelope ⟨[], [.i32]⟩ [] undefVarCfg).WF :=
+  have henv : ((scalarCfgDialect (Name := Nat)).encodeEnvelope ⟨[], [.i32]⟩ [] undefVarCfg).WF :=
     ⟨by decide, by decide, by decide, by decide, by decide⟩
   unfold decodeIr
   simp only [henv, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  have hd : (scalarCfgDialect.encodeEnvelope ⟨[], [.i32]⟩ [] undefVarCfg).dialect = scalarCfgDialectTag := rfl
+  have hd : ((scalarCfgDialect (Name := Nat)).encodeEnvelope ⟨[], [.i32]⟩ [] undefVarCfg).dialect =
+      scalarCfgDialectTag := rfl
   have hne : scalarCfgDialectTag ≠ scalarExprDialectTag := by decide
   simp only [hd, hne, ↓reduceIte]
   unfold DialectSpec.decodeEnvelope
@@ -283,21 +239,21 @@ theorem undefVarCfg_rejected :
   simp [DialectSpec.encodeEnvelope, scalarCfgDialect, firstUnsupportedExt,
     CfgShape.scalarCfg.recovers, hnotwf, Except.map]
 
-/-- Branch argument type mismatch (`i64` passed to `i32` block param) is rejected. -/
 def badBranchArgCfg : ScalarCfg where
   blocks :=
     [⟨0, [⟨0, .i64⟩], [], .br 1 [0]⟩,
      ⟨1, [⟨1, .i32⟩], [], .ret (some 1)⟩]
 
 theorem badBranchArgCfg_rejected :
-    decodeIr .strict (scalarCfgDialect.encodeEnvelope ⟨[.i64], [.i32]⟩ [] badBranchArgCfg) =
+    decodeIr .strict ((scalarCfgDialect (Name := Nat)).encodeEnvelope ⟨[.i64], [.i32]⟩ [] badBranchArgCfg) =
       .error .payloadInvalid := by
   have hnotwf : ¬ ScalarCfg.WF ⟨[.i64], [.i32]⟩ [] badBranchArgCfg := by decide +kernel
-  have henv : (scalarCfgDialect.encodeEnvelope ⟨[.i64], [.i32]⟩ [] badBranchArgCfg).WF :=
+  have henv : ((scalarCfgDialect (Name := Nat)).encodeEnvelope ⟨[.i64], [.i32]⟩ [] badBranchArgCfg).WF :=
     ⟨by decide, by decide, by decide, by decide, by decide⟩
   unfold decodeIr
   simp only [henv, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  have hd : (scalarCfgDialect.encodeEnvelope ⟨[.i64], [.i32]⟩ [] badBranchArgCfg).dialect = scalarCfgDialectTag := rfl
+  have hd : ((scalarCfgDialect (Name := Nat)).encodeEnvelope ⟨[.i64], [.i32]⟩ [] badBranchArgCfg).dialect =
+      scalarCfgDialectTag := rfl
   have hne : scalarCfgDialectTag ≠ scalarExprDialectTag := by decide
   simp only [hd, hne, ↓reduceIte]
   unfold DialectSpec.decodeEnvelope
@@ -305,20 +261,19 @@ theorem badBranchArgCfg_rejected :
   simp [DialectSpec.encodeEnvelope, scalarCfgDialect, firstUnsupportedExt,
     CfgShape.scalarCfg.recovers, hnotwf, Except.map]
 
-/-- Explicit opaque IR is rejected under `.strict` and admitted under `.allowOpaque`. -/
 def sampleOpaque : OpaqueBody := ⟨"untranslated switch dispatch", "x86-64/raw"⟩
-def sampleOpaqueEnv : IrEnvelope :=
+def sampleOpaqueEnv {Name : Type} : IrEnvelope Name :=
   opaqueDialect.encodeEnvelope ⟨[.ptr], []⟩ [] sampleOpaque
 
-theorem opaque_rejected_strict :
-    decodeIr .strict sampleOpaqueEnv = .error .opaqueRejected := rfl
+theorem opaque_rejected_strict {Name : Type} :
+    decodeIr .strict (sampleOpaqueEnv (Name := Name)) = .error .opaqueRejected := rfl
 
-theorem opaque_accepted_allowOpaque :
-    decodeIr .allowOpaque sampleOpaqueEnv = .ok (.opaque sampleOpaque) := rfl
+theorem opaque_accepted_allowOpaque {Name : Type} :
+    decodeIr .allowOpaque (sampleOpaqueEnv (Name := Name)) = .ok (.opaque sampleOpaque) := rfl
 
-/-- Extensibility proof: a third external dialect plugs into `IrEnvelope` without
-altering `IrEnvelope` or its wire codec. -/
-def toyConstDialect : DialectSpec UInt64 where
+/-- Extensibility proof: a third external dialect plugs into `IrEnvelope Name`
+without altering `IrEnvelope` or its codec. -/
+def toyConstDialect {Name : Type} : DialectSpec Name UInt64 where
   tag := "example/ir/const-tag/v1"
   profileVersion := 1
   supportedCritical := []
@@ -326,28 +281,30 @@ def toyConstDialect : DialectSpec UInt64 where
   WF sig _ _ := sig.returns = [.i64]
   decWF := fun _ _ _ => inferInstance
 
-def toyEnv : IrEnvelope := toyConstDialect.encodeEnvelope ⟨[], [.i64]⟩ [] 42
+def toyEnv : IrEnvelope Dasl.Wire.BdaslCid :=
+  toyConstDialect.encodeEnvelope ⟨[], [.i64]⟩ [] 42
 
-theorem toyDialect_wire_roundtrip :
-    (IrEnvelope.wireDecode? (canonicalBytes (BasicIr.Shape.envelope.encode toyEnv))).bind
+theorem toyDialect_bdasl_wire_roundtrip :
+    (IrEnvelope.wireDecode? Dasl.Wire.Profile.bdasl
+        (bdaslBytes (BasicIr.Shape.envelope.encode toyEnv))).bind
       (fun e => (toyConstDialect.decodeEnvelope e).toOption) = some 42 := by
-  have hlinks : Drisl.links (Wire.toOrdered (BasicIr.Shape.envelope.encode toyEnv)) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered (BasicIr.Shape.envelope.encode toyEnv)),
-      Wire.ValidLink l := by simp [hlinks]
-  have hbound : (Wire.canonicalModel (BasicIr.Shape.envelope.encode toyEnv)).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  have hdec : IrEnvelope.wireDecode? (canonicalBytes (BasicIr.Shape.envelope.encode toyEnv)) =
-      some toyEnv :=
-    BasicIr.envelope_wire_roundtrip (wire_canonical_pair _ hvalid hbound rfl).1
+  have hsmall : smallNoDictB (BasicIr.Shape.envelope.encode toyEnv) = true := by decide +kernel
+  have hlinks : allBdaslLinksSupportedB (BasicIr.Shape.envelope.encode toyEnv) = true := by decide +kernel
+  obtain ⟨_, hp⟩ := bdasl_roundtrip_pair _ hsmall hlinks
+  have hdec : IrEnvelope.wireDecode? Dasl.Wire.Profile.bdasl
+      (bdaslBytes (BasicIr.Shape.envelope.encode toyEnv)) = some toyEnv := by
+    unfold IrEnvelope.wireDecode? Dasl.Wire.Profile.decode?
+    rw [hp]
+    exact BasicIr.envelope_dasl_roundtrip toyEnv
   rw [hdec]
   decide
 
-/-! ### 4. Mutually recursive bag with cyclic logical wires and acyclic content links -/
+/-! ### 3. Abstract-name (`Name := Nat`) mutually recursive bag & acyclic object links -/
 
 def pingId : LogicalId := ⟨0, 1⟩
 def pongId : LogicalId := ⟨0, 2⟩
 
-def pingObj : FunctionObj where
+def pingObj {Name : Type} : FunctionObj Name where
   id := pingId
   funcType := sysvVoidToI32Pure
   provenance := none
@@ -355,7 +312,7 @@ def pingObj : FunctionObj where
   claims := []
   annotations := []
 
-def pongObj : FunctionObj where
+def pongObj {Name : Type} : FunctionObj Name where
   id := pongId
   funcType := sysvVoidToI32Pure
   provenance := none
@@ -363,209 +320,175 @@ def pongObj : FunctionObj where
   claims := []
   annotations := []
 
-def pingCid : Wire.Cid := objCid 0x11
-def pongCid : Wire.Cid := objCid 0x22
-def cyclicBagCid : Wire.Cid := objCid 0x33
-
-def pingBytes : ByteArray := canonicalBytes pingObj.toDasl
-def pongBytes : ByteArray := canonicalBytes pongObj.toDasl
-
-theorem pingBytes_pair :
-    pingObj.wireEncode? = some pingBytes ∧ Wire.parse? pingBytes = some pingObj.toDasl := by
-  have hlinks : Drisl.links (Wire.toOrdered pingObj.toDasl) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered pingObj.toDasl), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel pingObj.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact wire_canonical_pair _ hvalid hbound rfl
-
-theorem pongBytes_pair :
-    pongObj.wireEncode? = some pongBytes ∧ Wire.parse? pongBytes = some pongObj.toDasl := by
-  have hlinks : Drisl.links (Wire.toOrdered pongObj.toDasl) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered pongObj.toDasl), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel pongObj.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact wire_canonical_pair _ hvalid hbound rfl
-
-def cyclicStore : ByteStore := storeOfList [(pingCid, pingBytes), (pongCid, pongBytes)]
-
-/-- Mutually recursive bag: `ping -> ping`, `ping -> pong`, `pong -> ping` in
-logical `wires`, while content links point strictly downward to `pingCid`, `pongCid`. -/
-def cyclicBag : BagManifest where
+/-- Mutually recursive bag over abstract `Name`: `ping -> ping`, `ping -> pong`,
+`pong -> ping` in logical `wires`, while object links point strictly downward. -/
+def cyclicBag {Name : Type} (pingName pongName padBlobName : Name) : BagManifest Name where
   bagName := "mutual-recursion-example"
   provenance := none
   members :=
-    [⟨pingId, sysvVoidToI32Pure, pingCid⟩,
-     ⟨pongId, sysvVoidToI32Pure, pongCid⟩]
+    [⟨pingId, sysvVoidToI32Pure, pingName⟩,
+     ⟨pongId, sysvVoidToI32Pure, pongName⟩]
   wires :=
     [⟨pingId, 0x0, pingId, .call⟩,
      ⟨pingId, 0x5, pongId, .call⟩,
      ⟨pongId, 0x0, pingId, .tail⟩]
   imports := []
   exports := [⟨"ping", pingId, none, "ping", sysvVoidToI32Pure⟩]
-  residual := [⟨0, "pad-0", some (blobCid 0x99), "alignment padding"⟩]
+  residual := [⟨0, "pad-0", some padBlobName, "alignment padding"⟩]
   annotations := []
 
-theorem cyclicBag_wf : cyclicBag.WF := by decide +kernel
+def natCyclicBag : BagManifest Nat := cyclicBag 10 20 99
 
-theorem cyclicBag_shape_valid : cyclicBag.toShape.Valid :=
-  bagManifest_wf_toShape_valid cyclicBag_wf
+theorem natCyclicBag_wf : natCyclicBag.WF := by decide +kernel
 
-theorem cyclicBag_wire_roundtrip :
-    BagManifest.wireDecode? (canonicalBytes cyclicBag.toDasl) = some cyclicBag := by
-  have hlinks : Drisl.links (Wire.toOrdered cyclicBag.toDasl) =
-      [.obj pingCid, .obj pongCid, .blob (blobCid 0x99)] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered cyclicBag.toDasl), Wire.ValidLink l := by
-    rw [hlinks]
-    intro l hl
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
-    rcases hl with rfl | rfl | rfl <;> rfl
-  have hbound : (Wire.canonicalModel cyclicBag.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact bagManifest_wire_roundtrip (wire_canonical_pair _ hvalid hbound rfl).1
+theorem natCyclicBag_shape_valid : natCyclicBag.toShape.Valid :=
+  bagManifest_wf_toShape_valid natCyclicBag_wf
 
-/-- Concrete integrity policy matching our two test CIDs against their exact bytes. -/
-def cyclicIntegrity : IntegrityPolicy :=
-  .verifyWith fun cid bs =>
-    (cid == pingCid && bs == pingBytes) || (cid == pongCid && bs == pongBytes)
+def natCyclicStore : CasStore Nat :=
+  CasStore.ofLists
+    [(30, natCyclicBag.toDasl), (10, (pingObj (Name := Nat)).toDasl),
+     (20, (pongObj (Name := Nat)).toDasl)]
+    [(99, ⟨#[0x90, 0x90]⟩)]
 
-theorem cyclicBag_resolves_strict :
-    ∃ rb, resolveBag cyclicIntegrity (some .strict) cyclicStore cyclicBag = .ok rb ∧
+theorem natCyclicBag_resolves_root :
+    ∃ rb, resolveBagRoot (some .strict) natCyclicStore 30 = .ok ⟨natCyclicBag, rb⟩ ∧
       rb.lookup pingId = some pingObj ∧ rb.lookup pongId = some pongObj := by
-  have h1 : resolveMember cyclicIntegrity (some .strict) cyclicStore
-      ⟨pingId, sysvVoidToI32Pure, pingCid⟩ = .ok pingObj := by
+  have h1 : resolveMember (some .strict) natCyclicStore ⟨pingId, sysvVoidToI32Pure, 10⟩ =
+      .ok pingObj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid pingCid := rfl
-    have hst : cyclicStore pingCid = some pingBytes := by simp [cyclicStore, storeOfList]
-    have hint : cyclicIntegrity.check pingCid pingBytes = true := by
-      simp [cyclicIntegrity, IntegrityPolicy.check]
-    have hwf : pingObj.check = true := by decide
-    have hid : pingObj.id = pingId := rfl
-    have hty : pingObj.funcType = sysvVoidToI32Pure := rfl
-    have henv : pingObj.impl.envelope? = some constOneEnv := rfl
-    simp [hobj, hst, hint, pingBytes_pair.2, functionObj_dasl_roundtrip, hwf, hid, hty, henv,
-      constOneEnv_strict_ok]
-  have h2 : resolveMember cyclicIntegrity (some .strict) cyclicStore
-      ⟨pongId, sysvVoidToI32Pure, pongCid⟩ = .ok pongObj := by
+    have hst : natCyclicStore.readObj 10 = .found (pingObj (Name := Nat)).toDasl := rfl
+    have hwf : (pingObj (Name := Nat)).check = true := by decide
+    have hid : (pingObj (Name := Nat)).id = pingId := rfl
+    have hty : (pingObj (Name := Nat)).funcType = sysvVoidToI32Pure := rfl
+    have henv : (pingObj (Name := Nat)).impl.envelope? = some constOneEnv := rfl
+    simp [hst, functionObj_dasl_roundtrip, hwf, hid, hty, henv, constOneEnv_strict_ok]
+  have h2 : resolveMember (some .strict) natCyclicStore ⟨pongId, sysvVoidToI32Pure, 20⟩ =
+      .ok pongObj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid pongCid := rfl
-    have hne : (pingCid == pongCid) = false := by decide
-    have hst : cyclicStore pongCid = some pongBytes := by
-      simp [cyclicStore, storeOfList, List.find?, hne]
-    have hint : cyclicIntegrity.check pongCid pongBytes = true := by
-      simp [cyclicIntegrity, IntegrityPolicy.check]
-    have hwf : pongObj.check = true := by decide
-    have hid : pongObj.id = pongId := rfl
-    have hty : pongObj.funcType = sysvVoidToI32Pure := rfl
-    have henv : pongObj.impl.envelope? = some constOneEnv := rfl
-    simp [hobj, hst, hint, pongBytes_pair.2, functionObj_dasl_roundtrip, hwf, hid, hty, henv,
-      constOneEnv_strict_ok]
-  have hres : resolveMembers cyclicIntegrity (some .strict) cyclicStore cyclicBag.members =
-      .ok [(⟨pingId, sysvVoidToI32Pure, pingCid⟩, pingObj),
-           (⟨pongId, sysvVoidToI32Pure, pongCid⟩, pongObj)] := by
-    simp [cyclicBag, resolveMembers, h1, h2]
-  refine ⟨⟨cyclicBag_wf, _, resolveMembers_map_fst hres⟩, resolveBag_eq_ok_of_members cyclicBag_wf hres, ?_, ?_⟩
+    have hst : natCyclicStore.readObj 20 = .found (pongObj (Name := Nat)).toDasl := rfl
+    have hwf : (pongObj (Name := Nat)).check = true := by decide
+    have hid : (pongObj (Name := Nat)).id = pongId := rfl
+    have hty : (pongObj (Name := Nat)).funcType = sysvVoidToI32Pure := rfl
+    have henv : (pongObj (Name := Nat)).impl.envelope? = some constOneEnv := rfl
+    simp [hst, functionObj_dasl_roundtrip, hwf, hid, hty, henv, constOneEnv_strict_ok]
+  have hres : resolveMembers (some .strict) natCyclicStore natCyclicBag.members =
+      .ok [(⟨pingId, sysvVoidToI32Pure, 10⟩, pingObj),
+           (⟨pongId, sysvVoidToI32Pure, 20⟩, pongObj)] := by
+    simp [natCyclicBag, cyclicBag, resolveMembers, h1, h2]
+  have hblobs : resolveResiduals natCyclicStore natCyclicBag.residual = .ok () := rfl
+  have hbag := resolveBag_eq_ok_of_members natCyclicBag_wf hres hblobs
+  refine ⟨⟨natCyclicBag_wf, _, resolveMembers_map_fst hres⟩,
+    resolveBagRoot_eq_ok rfl hbag, ?_, ?_⟩
   · simp [ResolvedBag.lookup]
   · have hne : (pingId == pongId) = false := by decide
     simp [ResolvedBag.lookup, hne]
 
-/-- Concrete DASL `Store` for `cyclicBag`: manifest -> {pingCid, pongCid},
-with no outgoing `Link.obj` edges from `pingObj` or `pongObj`, proving the
-content-link graph is strictly acyclic despite the 2-cycle in `cyclicBag.wires`. -/
-def cyclicDaslStore : Store Wire.Cid where
-  objects c tree :=
-    (c = cyclicBagCid ∧ tree = cyclicBag.toDasl) ∨
-    (c = pingCid ∧ tree = pingObj.toDasl) ∨
-    (c = pongCid ∧ tree = pongObj.toDasl)
-  blobs _ _ := False
-
-theorem pingObj_no_obj_links (child : Wire.Cid) :
-    Link.obj child ∉ pingObj.toDasl.directLinks := by
+theorem pingObj_no_obj_links (child : Nat) :
+    Link.obj child ∉ (pingObj (Name := Nat)).toDasl.directLinks := by
   rw [mem_directLinks_iff_mem_drisl_links]
-  have h : Drisl.links (Wire.toOrdered pingObj.toDasl) = [] := rfl
+  have h : Drisl.links (Dasl.Wire.toOrdered (pingObj (Name := Nat)).toDasl) = [] := rfl
   simp [h]
 
-theorem pongObj_no_obj_links (child : Wire.Cid) :
-    Link.obj child ∉ pongObj.toDasl.directLinks := by
+theorem pongObj_no_obj_links (child : Nat) :
+    Link.obj child ∉ (pongObj (Name := Nat)).toDasl.directLinks := by
   rw [mem_directLinks_iff_mem_drisl_links]
-  have h : Drisl.links (Wire.toOrdered pongObj.toDasl) = [] := rfl
+  have h : Drisl.links (Dasl.Wire.toOrdered (pongObj (Name := Nat)).toDasl) = [] := rfl
   simp [h]
 
-theorem cyclicBag_no_self_link :
-    Link.obj cyclicBagCid ∉ cyclicBag.toDasl.directLinks := by
+theorem natCyclicBag_no_self_link :
+    Link.obj (30 : Nat) ∉ natCyclicBag.toDasl.directLinks := by
   rw [mem_directLinks_iff_mem_drisl_links]
-  have h : Drisl.links (Wire.toOrdered cyclicBag.toDasl) =
-      [.obj pingCid, .obj pongCid, .blob (blobCid 0x99)] := rfl
+  have h : Drisl.links (Dasl.Wire.toOrdered natCyclicBag.toDasl) =
+      [.obj 10, .obj 20, .blob 99] := rfl
   rw [h]
   decide
 
-theorem cyclicBag_object_links_acyclic :
-    ∀ c, ¬ _root_.Relation.TransGen (fun parent child => Depends cyclicDaslStore child parent) c c := by
-  apply depthOne_store_depends_acyclic (manifestCid := cyclicBagCid)
+/-- The content-link graph over abstract `Nat` names is strictly acyclic despite
+the mutual-recursion cycle and self-loop in `natCyclicBag.wires`. -/
+theorem natCyclicBag_object_links_acyclic :
+    ∀ c, ¬ _root_.Relation.TransGen
+      (fun parent child => Depends natCyclicStore.toDaslStore child parent) c c := by
+  apply depthOne_store_depends_acyclic (manifestName := (30 : Nat))
   · intro c tree hne hobj child
-    rcases hobj with ⟨rfl, _⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact absurd rfl hne
-    · exact pingObj_no_obj_links child
-    · exact pongObj_no_obj_links child
+    unfold CasStore.toDaslStore natCyclicStore CasStore.ofLists at hobj
+    dsimp only [List.find?] at hobj
+    have hne30 : (30 == c) = false := beq_false_of_ne (Ne.symm hne)
+    simp only [hne30] at hobj
+    by_cases h10 : 10 = c
+    · subst h10; simp at hobj; subst hobj; exact pingObj_no_obj_links child
+    · have hne10 : (10 == c) = false := beq_false_of_ne h10
+      simp only [hne10] at hobj
+      by_cases h20 : 20 = c
+      · subst h20; simp at hobj; subst hobj; exact pongObj_no_obj_links child
+      · have hne20 : (20 == c) = false := beq_false_of_ne h20
+        simp [hne20] at hobj
   · intro tree hobj
-    have h1 : cyclicBagCid ≠ pingCid := by decide
-    have h2 : cyclicBagCid ≠ pongCid := by decide
-    rcases hobj with ⟨_, rfl⟩ | ⟨heq, _⟩ | ⟨heq, _⟩
-    · exact cyclicBag_no_self_link
-    · exact absurd heq h1
-    · exact absurd heq h2
+    have htree : tree = natCyclicBag.toDasl := by
+      unfold CasStore.toDaslStore natCyclicStore CasStore.ofLists at hobj
+      simp at hobj
+      exact hobj.symm
+    subst htree
+    exact natCyclicBag_no_self_link
 
-/-! ### 5. Negative resolver, malformed/foreign payload, dangling link, and mismatch tests -/
+/-! ### 4. Abstract-CAS negative tests (missing root, dangling member/blob, foreign schema, mismatch) -/
 
-/-- Unknown top-level bag version tag is rejected. -/
 theorem bag_unknown_version_rejected :
     BagManifest.fromDasl?
-      (Encode.list.encode [.string "silmaril/function-bag/v99", .null] : Shallow Wire.Cid) = none := by
-  decide +kernel
+      (Encode.list.encode [.string "silmaril/function-bag/v99", .null] : Shallow Nat) = none := rfl
 
-/-- Dangling CID link (absent from store) fails with `.danglingLink`. -/
-def emptyStore : ByteStore := fun _ => none
+def emptyNatStore : CasStore Nat := CasStore.ofLists [] []
 
-theorem dangling_link_rejected :
-    resolveBag .decodeOnly (some .strict) emptyStore cyclicBag =
-      .error (.danglingLink pingId pingCid) := by
-  have h1 : resolveMember .decodeOnly (some .strict) emptyStore
-      ⟨pingId, sysvVoidToI32Pure, pingCid⟩ = .error (.danglingLink pingId pingCid) := by
-    simp [resolveMember, emptyStore, Wire.IsObjectCid, pingCid, objCid, mkObjectCid,
-      objectCidBytesOfDigest]
-  exact resolveBag_eq_error_of_members cyclicBag_wf (by simp [cyclicBag, resolveMembers, h1])
+theorem missing_root_rejected :
+    resolveBagRoot (some .strict) emptyNatStore 30 = .error (.missingRoot 30) := rfl
 
-/-- Raw blob CID (`0x55`) placed in a member target slot fails both `WF` and `resolveMember`. -/
-def rawCidMember : MemberEntry := ⟨pingId, sysvVoidToI32Pure, blobCid 0x44⟩
+theorem dangling_member_rejected :
+    resolveBag (some .strict) emptyNatStore natCyclicBag = .error (.danglingLink pingId 10) := by
+  have h1 : resolveMember (some .strict) emptyNatStore ⟨pingId, sysvVoidToI32Pure, 10⟩ =
+      .error (.danglingLink pingId 10) := rfl
+  exact resolveBag_eq_error_of_members natCyclicBag_wf
+    (by simp [natCyclicBag, cyclicBag, resolveMembers, h1])
 
-theorem raw_cid_in_member_rejected_wf :
-    ({ cyclicBag with members := [rawCidMember] } : BagManifest).check = false := by
-  decide +kernel
+/-- Missing residual raw blob fails closed with `.danglingBlobLink`. -/
+def missingBlobStore : CasStore Nat :=
+  CasStore.ofLists
+    [(30, natCyclicBag.toDasl), (10, (pingObj (Name := Nat)).toDasl),
+     (20, (pongObj (Name := Nat)).toDasl)]
+    []
 
-theorem raw_cid_in_member_rejected_resolve :
-    resolveMember .decodeOnly (some .strict) emptyStore rawCidMember =
-      .error (.badLinkCodec pingId (blobCid 0x44)) := by
-  have hnot : ¬ Wire.IsObjectCid (blobCid 0x44) := by
-    simp [Wire.IsObjectCid, blobCid, mkRawCid, rawCidBytesOfDigest]
-  simp [resolveMember, rawCidMember, hnot]
+theorem dangling_blob_rejected :
+    resolveBag (some .strict) missingBlobStore natCyclicBag =
+      .error (.danglingBlobLink "pad-0" 99) := by
+  have h1 : resolveMember (some .strict) missingBlobStore ⟨pingId, sysvVoidToI32Pure, 10⟩ =
+      .ok pingObj := by
+    unfold resolveMember
+    have hst : missingBlobStore.readObj 10 = .found (pingObj (Name := Nat)).toDasl := rfl
+    have hwf : (pingObj (Name := Nat)).check = true := by decide
+    have hid : (pingObj (Name := Nat)).id = pingId := rfl
+    have hty : (pingObj (Name := Nat)).funcType = sysvVoidToI32Pure := rfl
+    have henv : (pingObj (Name := Nat)).impl.envelope? = some constOneEnv := rfl
+    simp [hst, functionObj_dasl_roundtrip, hwf, hid, hty, henv, constOneEnv_strict_ok]
+  have h2 : resolveMember (some .strict) missingBlobStore ⟨pongId, sysvVoidToI32Pure, 20⟩ =
+      .ok pongObj := by
+    unfold resolveMember
+    have hst : missingBlobStore.readObj 20 = .found (pongObj (Name := Nat)).toDasl := rfl
+    have hwf : (pongObj (Name := Nat)).check = true := by decide
+    have hid : (pongObj (Name := Nat)).id = pongId := rfl
+    have hty : (pongObj (Name := Nat)).funcType = sysvVoidToI32Pure := rfl
+    have henv : (pongObj (Name := Nat)).impl.envelope? = some constOneEnv := rfl
+    simp [hst, functionObj_dasl_roundtrip, hwf, hid, hty, henv, constOneEnv_strict_ok]
+  have hres : resolveMembers (some .strict) missingBlobStore natCyclicBag.members =
+      .ok [(⟨pingId, sysvVoidToI32Pure, 10⟩, pingObj),
+           (⟨pongId, sysvVoidToI32Pure, 20⟩, pongObj)] := by
+    simp [natCyclicBag, cyclicBag, resolveMembers, h1, h2]
+  have hblobs : resolveResiduals missingBlobStore natCyclicBag.residual =
+      .error (.danglingBlobLink "pad-0" 99) := rfl
+  unfold resolveBag
+  simp only [natCyclicBag_wf, ↓reduceDIte]
+  split
+  · rename_i herr; rw [hres] at herr; cases herr
+  · rename_i ps hps; rw [hres] at hps; injection hps with heq; subst heq; rw [hblobs]
 
-/-- Malformed / noncanonical CBOR bytes (indefinite-length array `0x9f 0xff`) fail with `.invalidWire`. -/
-def malformedCborStore : ByteStore :=
-  storeOfList [(pingCid, ⟨#[0x9f, 0xff]⟩), (pongCid, pongBytes)]
-
-theorem malformed_wire_rejected :
-    resolveBag .decodeOnly (some .strict) malformedCborStore cyclicBag =
-      .error (.invalidWire pingId pingCid) := by
-  have hbad : Wire.parse? ⟨#[0x9f, 0xff]⟩ = none := by decide +kernel
-  have h1 : resolveMember .decodeOnly (some .strict) malformedCborStore
-      ⟨pingId, sysvVoidToI32Pure, pingCid⟩ = .error (.invalidWire pingId pingCid) := by
-    simp [resolveMember, malformedCborStore, storeOfList, IntegrityPolicy.check, hbad,
-      Wire.IsObjectCid, pingCid, objCid, mkObjectCid, objectCidBytesOfDigest]
-  exact resolveBag_eq_error_of_members cyclicBag_wf (by simp [cyclicBag, resolveMembers, h1])
-
-/-- Foreign DASL payload: a valid canonical `silmaril/call-graph/v1` wire object stored at a
-member's CID fails with `.foreignOrBadSchema` (NOT `.invalidWire`). -/
+/-- Foreign DASL schema (`silmaril/call-graph/v1`) stored at root or member is rejected. -/
 def foreignCallGraph : CallGraph.Graph where
   provenance := ⟨String.ofList (List.replicate 64 '0'), "m/v1", "s/v1"⟩
   nodes := []
@@ -573,95 +496,66 @@ def foreignCallGraph : CallGraph.Graph where
 
 theorem foreignCallGraph_wf : foreignCallGraph.WF := by decide +kernel
 
-def foreignCallGraphTree : Shallow Wire.Cid :=
+def foreignCallGraphTree {Name : Type} : Shallow Name :=
   CallGraph.toDasl ⟨foreignCallGraph, foreignCallGraph_wf⟩
 
-def foreignCallGraphWire : ByteArray := canonicalBytes foreignCallGraphTree
+def foreignRootStore : CasStore Nat := CasStore.ofLists [(30, foreignCallGraphTree)] []
+def foreignMemberStore : CasStore Nat :=
+  CasStore.ofLists [(10, foreignCallGraphTree), (20, (pongObj (Name := Nat)).toDasl)] []
 
-theorem foreignCallGraphWire_parses :
-    Wire.parse? foreignCallGraphWire = some foreignCallGraphTree := by
-  have hlinks : Drisl.links (Wire.toOrdered foreignCallGraphTree) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered foreignCallGraphTree), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel foreignCallGraphTree).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact (wire_canonical_pair _ hvalid hbound rfl).2
+theorem foreign_root_rejected :
+    resolveBagRoot (some .strict) foreignRootStore 30 = .error (.foreignRootSchema 30) := rfl
 
-def foreignPayloadStore : ByteStore :=
-  storeOfList [(pingCid, foreignCallGraphWire), (pongCid, pongBytes)]
+theorem foreign_member_rejected :
+    resolveBag (some .strict) foreignMemberStore natCyclicBag =
+      .error (.foreignOrBadSchema pingId 10) := by
+  have h1 : resolveMember (some .strict) foreignMemberStore ⟨pingId, sysvVoidToI32Pure, 10⟩ =
+      .error (.foreignOrBadSchema pingId 10) := rfl
+  exact resolveBag_eq_error_of_members natCyclicBag_wf
+    (by simp [natCyclicBag, cyclicBag, resolveMembers, h1])
 
-theorem foreign_payload_rejected :
-    resolveBag .decodeOnly (some .strict) foreignPayloadStore cyclicBag =
-      .error (.foreignOrBadSchema pingId pingCid) := by
-  have hnotfn : FunctionObj.fromDasl? foreignCallGraphTree = none := rfl
-  have h1 : resolveMember .decodeOnly (some .strict) foreignPayloadStore
-      ⟨pingId, sysvVoidToI32Pure, pingCid⟩ = .error (.foreignOrBadSchema pingId pingCid) := by
-    simp [resolveMember, foreignPayloadStore, storeOfList, IntegrityPolicy.check,
-      foreignCallGraphWire_parses, hnotfn, Wire.IsObjectCid, pingCid, objCid, mkObjectCid,
-      objectCidBytesOfDigest]
-  exact resolveBag_eq_error_of_members cyclicBag_wf (by simp [cyclicBag, resolveMembers, h1])
+/-- Logical ID mismatch (same object reused across two different logical IDs). -/
+def swappedMemberStore : CasStore Nat :=
+  CasStore.ofLists [(10, (pongObj (Name := Nat)).toDasl), (20, (pongObj (Name := Nat)).toDasl)] []
 
-/-- Tampered bytes failing integrity check return `.digestMismatch`. -/
-def tamperedStore : ByteStore :=
-  storeOfList [(pingCid, pongBytes), (pongCid, pongBytes)]
-
-theorem tampered_bytes_rejected_by_integrity :
-    resolveBag cyclicIntegrity (some .strict) tamperedStore cyclicBag =
-      .error (.digestMismatch pingId pingCid) := by
-  have hobj : Wire.IsObjectCid pingCid := rfl
-  have hst : tamperedStore pingCid = some pongBytes := by simp [tamperedStore, storeOfList]
-  have hchk : cyclicIntegrity.check pingCid pongBytes = false := by decide +kernel
-  have h1 : resolveMember cyclicIntegrity (some .strict) tamperedStore
-      ⟨pingId, sysvVoidToI32Pure, pingCid⟩ = .error (.digestMismatch pingId pingCid) := by
-    unfold resolveMember
-    simp [hobj, hst, hchk]
-  exact resolveBag_eq_error_of_members cyclicBag_wf (by simp [cyclicBag, resolveMembers, h1])
-
-/-- Duplicate CID / logical ID mismatch: `pingCid` resolves to `pongObj` (whose `id` is `pongId`,
-not `pingId`) -> fails with `.idMismatch` even under `.decodeOnly`! -/
 theorem id_mismatch_rejected :
-    resolveBag .decodeOnly (some .strict) tamperedStore cyclicBag =
-      .error (.idMismatch pingId pongId pingCid) := by
-  have hwf : pongObj.check = true := by decide +kernel
-  have hne : pongObj.id ≠ pingId := by decide
-  have h1 : resolveMember .decodeOnly (some .strict) tamperedStore
-      ⟨pingId, sysvVoidToI32Pure, pingCid⟩ = .error (.idMismatch pingId pongId pingCid) := by
-    simp [resolveMember, tamperedStore, storeOfList, IntegrityPolicy.check, pongBytes_pair.2,
-      functionObj_dasl_roundtrip, hwf, hne, Wire.IsObjectCid, pingCid, objCid, mkObjectCid,
-      objectCidBytesOfDigest]
+    resolveBag (some .strict) swappedMemberStore natCyclicBag =
+      .error (.idMismatch pingId pongId 10) := by
+  have hwf : (pongObj (Name := Nat)).check = true := by decide
+  have hne : (pongObj (Name := Nat)).id ≠ pingId := by decide
+  have h1 : resolveMember (some .strict) swappedMemberStore ⟨pingId, sysvVoidToI32Pure, 10⟩ =
+      .error (.idMismatch pingId pongId 10) := by
+    unfold resolveMember
+    have hst : swappedMemberStore.readObj 10 = .found (pongObj (Name := Nat)).toDasl := rfl
+    simp [hst, functionObj_dasl_roundtrip, hwf, hne]
     rfl
-  exact resolveBag_eq_error_of_members cyclicBag_wf (by simp [cyclicBag, resolveMembers, h1])
+  exact resolveBag_eq_error_of_members natCyclicBag_wf
+    (by simp [natCyclicBag, cyclicBag, resolveMembers, h1])
 
-/-- ABI/interface mismatch: manifest declares `sysvPtrToI32ReadOnly` for `pingId`,
-but stored `pingObj` has `sysvVoidToI32Pure` -> fails with `.interfaceMismatch`. -/
-def wrongInterfaceBag : BagManifest :=
-  { cyclicBag with
-    members :=
-      [⟨pingId, sysvPtrToI32ReadOnly, pingCid⟩,
-       ⟨pongId, sysvVoidToI32Pure, pongCid⟩]
+/-- ABI/interface mismatch between manifest and resolved function object. -/
+def wrongInterfaceBag : BagManifest Nat :=
+  { natCyclicBag with
+    members := [⟨pingId, sysvPtrToI32ReadOnly, 10⟩, ⟨pongId, sysvVoidToI32Pure, 20⟩]
     exports := [⟨"ping", pingId, none, "ping", sysvPtrToI32ReadOnly⟩] }
 
 theorem wrongInterfaceBag_wf : wrongInterfaceBag.WF := by decide +kernel
 
 theorem interface_mismatch_rejected :
-    resolveBag .decodeOnly (some .strict) cyclicStore wrongInterfaceBag =
-      .error (.interfaceMismatch pingId pingCid) := by
-  have hwf : pingObj.check = true := by decide +kernel
-  have hid : pingObj.id = pingId := rfl
-  have htyNe : pingObj.funcType ≠ sysvPtrToI32ReadOnly := by decide
-  have h1 : resolveMember .decodeOnly (some .strict) cyclicStore
-      ⟨pingId, sysvPtrToI32ReadOnly, pingCid⟩ = .error (.interfaceMismatch pingId pingCid) := by
+    resolveBag (some .strict) natCyclicStore wrongInterfaceBag =
+      .error (.interfaceMismatch pingId 10) := by
+  have hwf : (pingObj (Name := Nat)).check = true := by decide
+  have hid : (pingObj (Name := Nat)).id = pingId := rfl
+  have htyNe : (pingObj (Name := Nat)).funcType ≠ sysvPtrToI32ReadOnly := by decide
+  have h1 : resolveMember (some .strict) natCyclicStore ⟨pingId, sysvPtrToI32ReadOnly, 10⟩ =
+      .error (.interfaceMismatch pingId 10) := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid pingCid := rfl
-    have hst : cyclicStore pingCid = some pingBytes := by simp [cyclicStore, storeOfList]
-    simp [hobj, hst, IntegrityPolicy.check, pingBytes_pair.2, functionObj_dasl_roundtrip, hwf,
-      hid, htyNe]
+    have hst : natCyclicStore.readObj 10 = .found (pingObj (Name := Nat)).toDasl := rfl
+    simp [hst, functionObj_dasl_roundtrip, hwf, hid, htyNe]
   exact resolveBag_eq_error_of_members wrongInterfaceBag_wf
     (by simp [wrongInterfaceBag, resolveMembers, h1])
 
-/-- Opaque IR inside a resolved function object fails under `.strict` IR policy
-with `.irValidationFailed`, and succeeds under `.allowOpaque`. -/
-def opaqueFnObj : FunctionObj where
+/-- Opaque IR rejected under `.strict` and admitted under `.allowOpaque`. -/
+def opaqueFnObj : FunctionObj Nat where
   id := pingId
   funcType := sysvPtrToVoidReadWrite
   provenance := none
@@ -669,22 +563,10 @@ def opaqueFnObj : FunctionObj where
   claims := []
   annotations := []
 
-def opaqueFnBytes : ByteArray := canonicalBytes opaqueFnObj.toDasl
-
-theorem opaqueFnBytes_pair :
-    opaqueFnObj.wireEncode? = some opaqueFnBytes ∧
-      Wire.parse? opaqueFnBytes = some opaqueFnObj.toDasl := by
-  have hlinks : Drisl.links (Wire.toOrdered opaqueFnObj.toDasl) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered opaqueFnObj.toDasl), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel opaqueFnObj.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact wire_canonical_pair _ hvalid hbound rfl
-
-def opaqueBag : BagManifest where
+def opaqueBag : BagManifest Nat where
   bagName := "opaque-ir-bag"
   provenance := none
-  members := [⟨pingId, sysvPtrToVoidReadWrite, pingCid⟩]
+  members := [⟨pingId, sysvPtrToVoidReadWrite, 10⟩]
   wires := []
   imports := []
   exports := []
@@ -692,71 +574,133 @@ def opaqueBag : BagManifest where
   annotations := []
 
 theorem opaqueBag_wf : opaqueBag.WF := by decide +kernel
-
-def opaqueStore : ByteStore := storeOfList [(pingCid, opaqueFnBytes)]
+def opaqueStore : CasStore Nat := CasStore.ofLists [(10, opaqueFnObj.toDasl)] []
 
 theorem opaque_ir_rejected_in_strict_bag :
-    resolveBag .decodeOnly (some .strict) opaqueStore opaqueBag =
+    resolveBag (some .strict) opaqueStore opaqueBag =
       .error (.irValidationFailed pingId .opaqueRejected) := by
-  have hwf : opaqueFnObj.check = true := by decide +kernel
-  have h1 : resolveMember .decodeOnly (some .strict) opaqueStore
-      ⟨pingId, sysvPtrToVoidReadWrite, pingCid⟩ =
+  have hwf : opaqueFnObj.check = true := by decide
+  have h1 : resolveMember (some .strict) opaqueStore ⟨pingId, sysvPtrToVoidReadWrite, 10⟩ =
       .error (.irValidationFailed pingId .opaqueRejected) := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid pingCid := rfl
-    have hst : opaqueStore pingCid = some opaqueFnBytes := by simp [opaqueStore, storeOfList]
+    have hst : opaqueStore.readObj 10 = .found opaqueFnObj.toDasl := rfl
     have hid : opaqueFnObj.id = pingId := rfl
     have hty : opaqueFnObj.funcType = sysvPtrToVoidReadWrite := rfl
     have henv : opaqueFnObj.impl.envelope? = some sampleOpaqueEnv := rfl
-    simp [hobj, hst, IntegrityPolicy.check, opaqueFnBytes_pair.2, functionObj_dasl_roundtrip,
-      hwf, hid, hty, henv, opaque_rejected_strict]
+    simp [hst, functionObj_dasl_roundtrip, hwf, hid, hty, henv, opaque_rejected_strict]
   exact resolveBag_eq_error_of_members opaqueBag_wf (by simp [opaqueBag, resolveMembers, h1])
 
 theorem opaque_ir_accepted_in_allowOpaque_bag :
-    ∃ rb, resolveBag .decodeOnly (some .allowOpaque) opaqueStore opaqueBag = .ok rb ∧
+    ∃ rb, resolveBag (some .allowOpaque) opaqueStore opaqueBag = .ok rb ∧
       rb.lookup pingId = some opaqueFnObj := by
-  have hwf : opaqueFnObj.check = true := by decide +kernel
-  have h1 : resolveMember .decodeOnly (some .allowOpaque) opaqueStore
-      ⟨pingId, sysvPtrToVoidReadWrite, pingCid⟩ = .ok opaqueFnObj := by
+  have hwf : opaqueFnObj.check = true := by decide
+  have h1 : resolveMember (some .allowOpaque) opaqueStore ⟨pingId, sysvPtrToVoidReadWrite, 10⟩ =
+      .ok opaqueFnObj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid pingCid := rfl
-    have hst : opaqueStore pingCid = some opaqueFnBytes := by simp [opaqueStore, storeOfList]
+    have hst : opaqueStore.readObj 10 = .found opaqueFnObj.toDasl := rfl
     have hid : opaqueFnObj.id = pingId := rfl
     have hty : opaqueFnObj.funcType = sysvPtrToVoidReadWrite := rfl
     have henv : opaqueFnObj.impl.envelope? = some sampleOpaqueEnv := rfl
-    simp [hobj, hst, IntegrityPolicy.check, opaqueFnBytes_pair.2, functionObj_dasl_roundtrip,
-      hwf, hid, hty, henv, opaque_accepted_allowOpaque]
-  have hres : resolveMembers .decodeOnly (some .allowOpaque) opaqueStore opaqueBag.members =
-      .ok [(⟨pingId, sysvPtrToVoidReadWrite, pingCid⟩, opaqueFnObj)] := by
+    simp [hst, functionObj_dasl_roundtrip, hwf, hid, hty, henv, opaque_accepted_allowOpaque]
+  have hres : resolveMembers (some .allowOpaque) opaqueStore opaqueBag.members =
+      .ok [(⟨pingId, sysvPtrToVoidReadWrite, 10⟩, opaqueFnObj)] := by
     simp [opaqueBag, resolveMembers, h1]
   exact ⟨⟨opaqueBag_wf, _, resolveMembers_map_fst hres⟩,
-    resolveBag_eq_ok_of_members opaqueBag_wf hres, by simp [ResolvedBag.lookup]⟩
+    resolveBag_eq_ok_of_members opaqueBag_wf hres rfl, by simp [ResolvedBag.lookup]⟩
 
-/-- Invalid manifest cases: duplicate member IDs, wire to missing member, export type
-disagreeing with member declaredType all fail `BagManifest.WF` and `resolveBag`. -/
-def dupMemberBag : BagManifest :=
-  { cyclicBag with
-    members := [⟨pingId, sysvVoidToI32Pure, pingCid⟩, ⟨pingId, sysvVoidToI32Pure, pingCid⟩] }
+/-- Invalid manifest shapes fail `BagManifest.WF`. -/
+def dupMemberBag : BagManifest Nat :=
+  { natCyclicBag with
+    members := [⟨pingId, sysvVoidToI32Pure, 10⟩, ⟨pingId, sysvVoidToI32Pure, 10⟩] }
 
-def missingWireTargetBag : BagManifest :=
-  { cyclicBag with wires := [⟨pingId, 0, ⟨9, 9⟩, .call⟩] }
+def missingWireTargetBag : BagManifest Nat :=
+  { natCyclicBag with wires := [⟨pingId, 0, ⟨9, 9⟩, .call⟩] }
 
-def badExportTypeBag : BagManifest :=
-  { cyclicBag with exports := [⟨"ping", pingId, none, "ping", sysvPtrToI32ReadOnly⟩] }
+def badExportTypeBag : BagManifest Nat :=
+  { natCyclicBag with exports := [⟨"ping", pingId, none, "ping", sysvPtrToI32ReadOnly⟩] }
 
 theorem dupMemberBag_rejected :
-    resolveBag .decodeOnly none cyclicStore dupMemberBag = .error .invalidManifest := by
+    resolveBag none natCyclicStore dupMemberBag = .error .invalidManifest := by
   have hbad : ¬ dupMemberBag.WF := by decide +kernel
   simp [resolveBag, hbad]
 
 theorem missingWireTargetBag_rejected :
-    resolveBag .decodeOnly none cyclicStore missingWireTargetBag = .error .invalidManifest := by
+    resolveBag none natCyclicStore missingWireTargetBag = .error .invalidManifest := by
   have hbad : ¬ missingWireTargetBag.WF := by decide +kernel
   simp [resolveBag, hbad]
 
 theorem badExportTypeBag_rejected :
-    resolveBag .decodeOnly none cyclicStore badExportTypeBag = .error .invalidManifest := by
+    resolveBag none natCyclicStore badExportTypeBag = .error .invalidManifest := by
   have hbad : ¬ badExportTypeBag.WF := by decide +kernel
   simp [resolveBag, hbad]
+
+/-! ### 5. Typed BDASL wire boundary tests (BLAKE3-coded CIDs, raw/object confusion, bad CBOR) -/
+
+def sampleBdaslObjCid (b : UInt8) : Dasl.Wire.BdaslCid :=
+  mkBdaslBlake3ObjectCid (List.replicate 32 b) (by simp)
+
+def sampleBdaslRawCid (b : UInt8) : Dasl.Wire.BdaslCid :=
+  mkBdaslBlake3RawCid (List.replicate 32 b) (by simp)
+
+/-- BLAKE3 (`0x1e`) CIDs are accepted by BDASL and rejected by the SHA-256-only DASL profile. -/
+theorem blake3_cid_accepted_bdasl_rejected_dasl :
+    Dasl.Wire.bdaslCidCodec.parse? (sampleBdaslObjCid 0x11).val = some (.obj (sampleBdaslObjCid 0x11)) ∧
+    Dasl.Wire.bdaslCidCodec.parse? (sampleBdaslRawCid 0x22).val = some (.blob (sampleBdaslRawCid 0x22)) ∧
+    Dasl.Wire.cidCodec.parse? (sampleBdaslObjCid 0x11).val = none := by
+  decide +kernel
+
+def bdaslCyclicBag : BagManifest Dasl.Wire.BdaslCid :=
+  cyclicBag (sampleBdaslObjCid 0x11) (sampleBdaslObjCid 0x22) (sampleBdaslRawCid 0x99)
+
+theorem bdaslCyclicBag_wire_roundtrip :
+    Dasl.Wire.Profile.bdasl.parse? (bdaslBytes bdaslCyclicBag.toDasl) =
+      some bdaslCyclicBag.toDasl := by
+  have hsmall : smallNoDictB bdaslCyclicBag.toDasl = true := by decide +kernel
+  have hlinks : allBdaslLinksSupportedB bdaslCyclicBag.toDasl = true := by decide +kernel
+  exact (bdasl_roundtrip_pair _ hsmall hlinks).2
+
+/-- Raw-as-object confusion at BDASL boundary: a raw `0x55` CID requested as an
+object root or member yields `.invalidRootWire` / `.invalidMemberWire`. -/
+def rawAsObjBdaslStore : CasStore Dasl.Wire.BdaslCid :=
+  casOfBdasl (readerOfList [(sampleBdaslRawCid 0x44, bdaslBytes bdaslCyclicBag.toDasl)])
+
+theorem bdasl_raw_cid_as_root_rejected :
+    resolveBagRoot (some .strict) rawAsObjBdaslStore (sampleBdaslRawCid 0x44) =
+      .error (.invalidRootWire (sampleBdaslRawCid 0x44)) := by
+  have hraw : bdaslBlobName (sampleBdaslRawCid 0x44) = true := rfl
+  have hinv := casOfBdasl_readObj_raw_invalid (readerOfList [(sampleBdaslRawCid 0x44,
+    bdaslBytes bdaslCyclicBag.toDasl)]) hraw
+  unfold resolveBagRoot rawAsObjBdaslStore
+  rw [hinv]
+
+/-- Object-as-raw confusion at BDASL boundary: an object `0x71` CID referenced in
+`residual.blobLink` yields `.invalidBlobWire`. -/
+def objAsBlobBdaslStore : CasStore Dasl.Wire.BdaslCid :=
+  casOfBdasl (readerOfList [(sampleBdaslObjCid 0x55, ⟨#[0x90]⟩)])
+
+theorem bdasl_obj_cid_as_blob_rejected :
+    resolveResiduals objAsBlobBdaslStore [⟨0, "bad-blob", some (sampleBdaslObjCid 0x55), "wrong codec"⟩] =
+      .error (.invalidBlobWire "bad-blob" (sampleBdaslObjCid 0x55)) := by
+  have hobj : Dasl.Wire.Profile.bdasl.objectName (sampleBdaslObjCid 0x55) = true := rfl
+  have hinv := casOfBdasl_readBlob_obj_invalid (readerOfList [(sampleBdaslObjCid 0x55, ⟨#[0x90]⟩)]) hobj
+  unfold resolveResiduals objAsBlobBdaslStore
+  dsimp only
+  rw [hinv]
+
+/-- Malformed / non-canonical CBOR bytes (`0x9f 0xff` indefinite array) at BDASL
+root fail with `.invalidRootWire`. -/
+def malformedBdaslStore : CasStore Dasl.Wire.BdaslCid :=
+  casOfBdasl (readerOfList [(sampleBdaslObjCid 0x66, ⟨#[0x9f, 0xff]⟩)])
+
+theorem bdasl_malformed_cbor_root_rejected :
+    resolveBagRoot (some .strict) malformedBdaslStore (sampleBdaslObjCid 0x66) =
+      .error (.invalidRootWire (sampleBdaslObjCid 0x66)) := by
+  have hbad : Dasl.Wire.Profile.bdasl.parse? ⟨#[0x9f, 0xff]⟩ = none := by decide +kernel
+  have hobj : Dasl.Wire.Profile.bdasl.objectName (sampleBdaslObjCid 0x66) = true := rfl
+  have hst : malformedBdaslStore.readObj (sampleBdaslObjCid 0x66) = .invalidWire := by
+    unfold malformedBdaslStore casOfBdasl casOfWireProfile readerOfList
+    simp [hobj, hbad]
+  unfold resolveBagRoot
+  rw [hst]
 
 end Silmaril.Formats.Dasl.FunctionBag.Examples

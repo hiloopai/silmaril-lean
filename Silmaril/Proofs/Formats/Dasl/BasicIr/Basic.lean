@@ -44,17 +44,23 @@ theorem firstUnsupportedExt_some {supported : List String} :
       subst heq
       exact ⟨List.mem_cons_self, ‹_›⟩
 
-theorem envelope_dasl_roundtrip (env : IrEnvelope) :
+theorem envelope_dasl_roundtrip {Name : Type} (env : IrEnvelope Name) :
     Shape.envelope.decode? (Shape.envelope.encode env) = some env :=
   Shape.envelope.recovers env
 
-theorem envelope_wire_roundtrip {env : IrEnvelope} {bytes : ByteArray}
-    (encoded : env.wireEncode? = some bytes) : IrEnvelope.wireDecode? bytes = some env := by
-  unfold IrEnvelope.wireDecode?
-  rw [Wire.parse_renderBounded encoded]
+theorem envelope_bdasl_wire_roundtrip {env : IrEnvelope Wire.BdaslCid}
+    (valid : Wire.BdaslEncodable (Shape.envelope.encode env)) :
+    let bytes := (Wire.canonicalBdaslModel (Shape.envelope.encode env)).encode.toByteArray
+    IrEnvelope.wireEncode? Wire.Profile.bdasl env = some bytes ∧
+      IrEnvelope.wireDecode? Wire.Profile.bdasl bytes = some env := by
+  obtain ⟨hrend, hparse⟩ := Wire.bdasl_roundtrip (Shape.envelope.encode env) valid
+  refine ⟨hrend, ?_⟩
+  unfold IrEnvelope.wireDecode? Wire.Profile.decode?
+  rw [hparse]
   exact envelope_dasl_roundtrip env
 
-theorem dialect_decode_sound {Body : Type} {d : DialectSpec Body} {env : IrEnvelope} {body : Body}
+theorem dialect_decode_sound {Name Body : Type} {d : DialectSpec Name Body}
+    {env : IrEnvelope Name} {body : Body}
     (h : d.decodeEnvelope env = .ok body) :
     env.WF ∧ env.dialect = d.tag ∧ env.profileVersion = d.profileVersion ∧
       (∀ e ∈ env.criticalExts, e ∈ d.supportedCritical) ∧
@@ -87,7 +93,7 @@ theorem dialect_decode_sound {Body : Type} {d : DialectSpec Body} {env : IrEnvel
               exact ⟨hwf', htag', hver', hcrits, rfl, ‹_›⟩
             · cases h
 
-theorem dialect_roundtrip {Body : Type} (d : DialectSpec Body) (sig : TypeSig)
+theorem dialect_roundtrip {Name Body : Type} (d : DialectSpec Name Body) (sig : TypeSig)
     (exts : List String) (body : Body) (anns : List Annotation)
     (htag : d.tag ≠ "") (hver : d.profileVersion ≠ 0)
     (hextsNonEmpty : ∀ e ∈ exts, e ≠ "") (hextsChain : exts.IsChain (· < ·))
@@ -102,7 +108,8 @@ theorem dialect_roundtrip {Body : Type} (d : DialectSpec Body) (sig : TypeSig)
   simp only [henvWF, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   simp [DialectSpec.encodeEnvelope, hcrit, d.codec.recovers, hwf]
 
-theorem dialect_rejects_unknown_critical {Body : Type} (d : DialectSpec Body) (env : IrEnvelope)
+theorem dialect_rejects_unknown_critical {Name Body : Type} (d : DialectSpec Name Body)
+    (env : IrEnvelope Name)
     (hwf : env.WF) (htag : env.dialect = d.tag) (hver : env.profileVersion = d.profileVersion)
     (ext : String) (hmem : ext ∈ env.criticalExts) (hnot : ext ∉ d.supportedCritical) :
     ∃ bad, d.decodeEnvelope env = .error (.unsupportedCriticalExt bad) ∧
@@ -115,24 +122,24 @@ theorem dialect_rejects_unknown_critical {Body : Type} (d : DialectSpec Body) (e
     refine ⟨bad, ?_, hbmem, hbnot⟩
     simp [DialectSpec.decodeEnvelope, hwf, htag, hver, hcrit]
 
-theorem decodeIr_strict_rejects_opaque (env : IrEnvelope) (hwf : env.WF)
+theorem decodeIr_strict_rejects_opaque {Name : Type} (env : IrEnvelope Name) (hwf : env.WF)
     (htag : env.dialect = opaqueDialectTag) :
     decodeIr .strict env = .error .opaqueRejected := by
   have h1 : opaqueDialectTag ≠ scalarExprDialectTag := by decide
   have h2 : opaqueDialectTag ≠ scalarCfgDialectTag := by decide
   simp [decodeIr, hwf, htag, h1, h2]
 
-theorem decodeIr_sound {policy : DecodePolicy} {env : IrEnvelope} {res : DecodedIr}
-    (h : decodeIr policy env = .ok res) :
+theorem decodeIr_sound {Name : Type} {policy : DecodePolicy} {env : IrEnvelope Name}
+    {res : DecodedIr} (h : decodeIr policy env = .ok res) :
     env.WF ∧
     match res with
     | .scalarExpr e =>
       env.dialect = scalarExprDialectTag ∧
-        (∀ ext ∈ env.criticalExts, ext ∈ scalarExprDialect.supportedCritical) ∧
+        (∀ ext ∈ env.criticalExts, ext ∈ (scalarExprDialect (Name := Name)).supportedCritical) ∧
         ScalarExpr.WF env.sig env.criticalExts e
     | .scalarCfg c =>
       env.dialect = scalarCfgDialectTag ∧
-        (∀ ext ∈ env.criticalExts, ext ∈ scalarCfgDialect.supportedCritical) ∧
+        (∀ ext ∈ env.criticalExts, ext ∈ (scalarCfgDialect (Name := Name)).supportedCritical) ∧
         ScalarCfg.WF env.sig env.criticalExts c
     | .opaque o =>
       policy = .allowOpaque ∧ env.dialect = opaqueDialectTag ∧
@@ -143,7 +150,7 @@ theorem decodeIr_sound {policy : DecodePolicy} {env : IrEnvelope} {res : Decoded
   · rename_i hwf
     have hwf' : env.WF := by simpa using hwf
     split at h
-    · cases hdec : scalarExprDialect.decodeEnvelope env with
+    · cases hdec : (scalarExprDialect (Name := Name)).decodeEnvelope env with
       | error e => simp [hdec, Except.map] at h
       | ok expr =>
         simp [hdec, Except.map] at h
@@ -151,7 +158,7 @@ theorem decodeIr_sound {policy : DecodePolicy} {env : IrEnvelope} {res : Decoded
         obtain ⟨_, htag, _, hcrits, _, hewf⟩ := dialect_decode_sound hdec
         exact ⟨hwf', htag, hcrits, hewf⟩
     · split at h
-      · cases hdec : scalarCfgDialect.decodeEnvelope env with
+      · cases hdec : (scalarCfgDialect (Name := Name)).decodeEnvelope env with
         | error e => simp [hdec, Except.map] at h
         | ok cfg =>
           simp [hdec, Except.map] at h
@@ -162,7 +169,7 @@ theorem decodeIr_sound {policy : DecodePolicy} {env : IrEnvelope} {res : Decoded
         · cases policy with
           | strict => cases h
           | allowOpaque =>
-            cases hdec : opaqueDialect.decodeEnvelope env with
+            cases hdec : (opaqueDialect (Name := Name)).decodeEnvelope env with
             | error e => simp [hdec, Except.map] at h
             | ok op =>
               simp [hdec, Except.map] at h

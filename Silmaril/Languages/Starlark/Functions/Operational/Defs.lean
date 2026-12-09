@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Functions.Expressions.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.HostObject.Store.Defs
 public import Silmaril.Languages.Starlark.Lists.Iteration.Operational.Defs
 
 public section
@@ -10,7 +11,55 @@ namespace Silmaril.Languages.Starlark.Functions
 
 open Lists
 open Lists.Iteration
-  (Flow Suite Runs Cursor CursorRuns LoopTarget BindsTarget truth acquireIterator restoreIterators enterIterator)
+  (Flow Suite Runs SequentialCursor CursorRuns LoopTarget BindsTarget truth acquireForIn restoreIterators enterIterator)
+
+/-- A named-target operation either propagates the RHS fault, takes the
+existing augmentation path, or plans a detached set result before the store. -/
+inductive FinishesNameAugment (named : Bool) (op : AugmentedOp) (target : Binding)
+    (previous : Lists.Value) : Outcome Lists.Value → Outcome Flow → Prop where
+  | rhsFault {error state} : FinishesNameAugment named op target previous (.error error state) (.error error state)
+  | ordinary {value state} : namedSetOperation named op previous value = none →
+      FinishesNameAugment named op target previous (.ok value state)
+        (Outcome.resume (applyNamedAugmented named op previous value state) fun result next =>
+          .ok .next (next.write target result))
+  | union {value state left right out} : namedSetOperation named op previous value = some (.union left right) →
+      GoSet.Unions state left (some (.set right)) out → FinishesNameAugment named op target previous (.ok value state)
+        (out.resume fun result next => .ok .next (next.write target result))
+  | difference {value state left right out} : namedSetOperation named op previous value = some (.difference left right) →
+      GoSet.Differences state left (.set right) out → FinishesNameAugment named op target previous (.ok value state)
+        (out.resume fun result next => .ok .next (next.write target result))
+  | intersection {value state left right out} : namedSetOperation named op previous value = some (.intersection left right) →
+      GoSet.Intersections state left (.set right) out → FinishesNameAugment named op target previous (.ok value state)
+        (out.resume fun result next => .ok .next (next.write target result))
+  | symmetricDifference {value state left right out} :
+      namedSetOperation named op previous value = some (.symmetricDifference left right) →
+      GoSet.SymmetricDifferences state left (.set right) out → FinishesNameAugment named op target previous (.ok value state)
+        (out.resume fun result next => .ok .next (next.write target result))
+
+/-- The detached computations are given by the ordinary independent set rules. -/
+inductive AppliesIndexedSet (state : State) : IndexedSetOperation → Outcome Lists.Value → Prop where
+  | union {left right out} : GoSet.Unions state left (some (.set right)) out →
+      AppliesIndexedSet state (.union left right) out
+  | difference {left right out} : GoSet.Differences state left (.set right) out →
+      AppliesIndexedSet state (.difference left right) out
+  | intersection {left right out} : GoSet.Intersections state left (.set right) out →
+      AppliesIndexedSet state (.intersection left right) out
+  | symmetricDifference {left right out} : GoSet.SymmetricDifferences state left (.set right) out →
+      AppliesIndexedSet state (.symmetricDifference left right) out
+
+/-- A direct indexed continuation computes the operation in the RHS state
+before attempting the store through the saved descriptor. -/
+inductive FinishesIndexAugment (target index : Lists.Value) (op : AugmentedOp) (previous : Lists.Value) :
+    Outcome Lists.Value → Outcome Flow → Prop where
+  | rhsFault {error state} : FinishesIndexAugment target index op previous (.error error state) (.error error state)
+  | ordinary {value state} : indexedSetOperation target op previous value = none →
+      FinishesIndexAugment target index op previous (.ok value state)
+        (Outcome.resume (applyAugmented op previous value state) fun result next =>
+          Outcome.resume (writeIndex target index result next) fun _ => pure .next)
+  | setOperation {value state operation out} : indexedSetOperation target op previous value = some operation →
+      AppliesIndexedSet state operation out →
+      FinishesIndexAugment target index op previous (.ok value state)
+        (Outcome.resume out fun result next => Outcome.resume (writeIndex target index result next) fun _ => pure .next)
 
 mutual
 /-- Big-step rules over the available declarations. The same declaration may
@@ -60,7 +109,7 @@ inductive Exec (program : Program) : List DeclarationId → State → Body → O
       ExecExpr program available u subscript out →
       Exec program available s (.setIndexExpr receiver subscript rhs)
         (Outcome.resume out fun index next =>
-          Outcome.resume (writeIndex target index value next) fun _ => pure .next)
+          Outcome.resume (writePlainIndex target index value next) fun _ => pure .next)
   | setIndexExprReceiverError {available : List DeclarationId} {s t u : State}
       {receiver subscript rhs : Lowering.Expr} {value : Lists.Value} {error : Error} :
       ExecExpr program available s rhs (.ok value t) →
@@ -70,16 +119,29 @@ inductive Exec (program : Program) : List DeclarationId → State → Body → O
       {receiver subscript rhs : Lowering.Expr} {error : Error} :
       ExecExpr program available s rhs (.error error t) →
       Exec program available s (.setIndexExpr receiver subscript rhs) (.error error t)
+  | setFieldExpr {available : List DeclarationId} {s t u : State}
+      {site : Modules.Resolve.FieldAssignmentSite} {receiver rhs : Lowering.Expr} {value target : Lists.Value} :
+      ExecExpr program available s rhs (.ok value t) →
+      ExecExpr program available t receiver (.ok target u) →
+      Exec program available s (.setFieldExpr site receiver rhs)
+        (Outcome.resume (Builtins.HostObject.Store.write target site.name value u) fun () => pure .next)
+  | setFieldExprReceiverError {available : List DeclarationId} {s t u : State}
+      {site : Modules.Resolve.FieldAssignmentSite} {receiver rhs : Lowering.Expr} {value : Lists.Value} {error : Error} :
+      ExecExpr program available s rhs (.ok value t) →
+      ExecExpr program available t receiver (.error error u) →
+      Exec program available s (.setFieldExpr site receiver rhs) (.error error u)
+  | setFieldExprRhsError {available : List DeclarationId} {s t : State}
+      {site : Modules.Resolve.FieldAssignmentSite} {receiver rhs : Lowering.Expr} {error : Error} :
+      ExecExpr program available s rhs (.error error t) →
+      Exec program available s (.setFieldExpr site receiver rhs) (.error error t)
   | augmentIndexExpr {available : List DeclarationId} {s t u v : State} {op : AugmentedOp}
-      {receiver subscript rhs : Lowering.Expr} {target index previous : Lists.Value} {out : Outcome Lists.Value} :
+      {receiver subscript rhs : Lowering.Expr} {target index previous : Lists.Value} {out : Outcome Lists.Value} {finished : Outcome Flow} :
       ExecExpr program available s receiver (.ok target t) →
       ExecExpr program available t subscript (.ok index u) →
       readIndex target index u = .ok previous v →
       ExecExpr program available v rhs out →
-      Exec program available s (.augmentIndexExpr op receiver subscript rhs)
-        (Outcome.resume out fun value next =>
-          Outcome.resume (applyIndexedAugment op previous value next) fun result next =>
-            Outcome.resume (writeIndex target index result next) fun _ => pure .next)
+      FinishesIndexAugment target index op previous out finished →
+      Exec program available s (.augmentIndexExpr op receiver subscript rhs) finished
   | augmentIndexExprReadError {available : List DeclarationId} {s t u v : State} {op : AugmentedOp}
       {receiver subscript rhs : Lowering.Expr} {target index : Lists.Value} {error : Error} :
       ExecExpr program available s receiver (.ok target t) →
@@ -95,17 +157,26 @@ inductive Exec (program : Program) : List DeclarationId → State → Body → O
       {receiver subscript rhs : Lowering.Expr} {error : Error} :
       ExecExpr program available s receiver (.error error t) →
       Exec program available s (.augmentIndexExpr op receiver subscript rhs) (.error error t)
+  | augmentSavedIndex {available : List DeclarationId} {state : State} {op : AugmentedOp}
+      {receiver subscript previous rhs : Binding} {target index old value : Lists.Value} {out : Outcome Flow} :
+      savedIndexOperands state receiver subscript previous rhs = .ok (target, index, old, value) →
+      FinishesIndexAugment target index op old (.ok value state) out →
+      Exec program available state (.augmentSavedIndex op receiver subscript previous rhs) out
+  | augmentSavedIndexReadError {available : List DeclarationId} {state : State} {op : AugmentedOp}
+      {receiver subscript previous rhs : Binding} {error : Error} :
+      savedIndexOperands state receiver subscript previous rhs = .error error →
+      Exec program available state (.augmentSavedIndex op receiver subscript previous rhs) (.error error state)
   | augmentNameExpr {available : List DeclarationId} {s t : State} {op : AugmentedOp}
-      {target : Binding} {rhs : Lowering.Expr} {previous : Lists.Value} {out : Outcome Lists.Value} :
+      {target : Binding} {rhs : Lowering.Expr} {previous : Lists.Value} {named : Bool}
+      {rhsOut : Outcome Lists.Value} {out : Outcome Flow} :
       s.read (.bound target) = .ok previous t →
-      ExecExpr program available t rhs out →
-      Exec program available s (.augmentNameExpr op target rhs)
-        (Outcome.resume out fun value next =>
-          Outcome.resume (applyAugmented op previous value next) fun result next => .ok .next (next.write target result))
+      ExecExpr program available t rhs rhsOut →
+      FinishesNameAugment named op target previous rhsOut out →
+      Exec program available s (.augmentNameExpr op target rhs named) out
   | augmentNameExprReadError {available : List DeclarationId} {s t : State} {op : AugmentedOp}
-      {target : Binding} {rhs : Lowering.Expr} {error : Error} :
+      {target : Binding} {rhs : Lowering.Expr} {error : Error} {named : Bool} :
       s.read (.bound target) = .error error t →
-      Exec program available s (.augmentNameExpr op target rhs) (.error error t)
+      Exec program available s (.augmentNameExpr op target rhs named) (.error error t)
   | assignIntegerAdd {available : List DeclarationId} {s : State} {target left right : Binding} :
       Exec program available s (.assignIntegerAdd target left right) (assignIntegerAdd target left right s)
   | evalExpr {available : List DeclarationId} {s : State} {value : Lowering.Expr}
@@ -150,23 +221,23 @@ inductive Exec (program : Program) : List DeclarationId → State → Body → O
       Exec program available s (.branchExpr test yes no) (.error error t)
   | forIn {available : List DeclarationId} {s t : State} {target : LoopTarget} {iterable : Lists.Expr}
       {body : Body} {value : Outcome Lists.Value} {guard : Option Address}
-      {cursor : Cursor} {out : Outcome Flow} :
-      Eval s iterable value → Outcome.resume value acquireIterator = .ok (guard, cursor) t →
+      {cursor : SequentialCursor} {out : Outcome Flow} :
+      Eval s iterable value → Outcome.resume value acquireForIn = .ok (guard, cursor) t →
       ExecCursor program available target body cursor (enterIterator t guard) out →
       Exec program available s (.forIn target iterable body) (restoreIterators t.iterators out)
   | forError {available : List DeclarationId} {s t : State} {target : LoopTarget}
       {iterable : Lists.Expr} {body : Body} {value : Outcome Lists.Value} {error : Error} :
-      Eval s iterable value → Outcome.resume value acquireIterator = .error error t →
+      Eval s iterable value → Outcome.resume value acquireForIn = .error error t →
       Exec program available s (.forIn target iterable body) (.error error t)
   | forInExpr {available : List DeclarationId} {s t : State} {target : LoopTarget}
       {iterable : Lowering.Expr} {body : Body} {value : Outcome Lists.Value} {guard : Option Address}
-      {cursor : Cursor} {out : Outcome Flow} :
-      ExecExpr program available s iterable value → Outcome.resume value acquireIterator = .ok (guard, cursor) t →
+      {cursor : SequentialCursor} {out : Outcome Flow} :
+      ExecExpr program available s iterable value → Outcome.resume value acquireForIn = .ok (guard, cursor) t →
       ExecCursor program available target body cursor (enterIterator t guard) out →
       Exec program available s (.forInExpr target iterable body) (restoreIterators t.iterators out)
   | forInExprError {available : List DeclarationId} {s t : State} {target : LoopTarget}
       {iterable : Lowering.Expr} {body : Body} {value : Outcome Lists.Value} {error : Error} :
-      ExecExpr program available s iterable value → Outcome.resume value acquireIterator = .error error t →
+      ExecExpr program available s iterable value → Outcome.resume value acquireForIn = .error error t →
       Exec program available s (.forInExpr target iterable body) (.error error t)
   | breakLoop {available : List DeclarationId} {s : State} :
       Exec program available s .breakLoop (.ok .breakLoop s)
@@ -185,10 +256,12 @@ inductive Exec (program : Program) : List DeclarationId → State → Body → O
       Exec program available s (.call target callee arguments) (completeCall s target out)
   | callBuiltin {available : List DeclarationId} {s t : State} {target : Option Binding}
       {callee : Lists.Expr} {arguments : Arguments} {operands : Outcome (List Lists.Value)}
-      {id : Builtin} {actual : Actual} {out : Outcome Lists.Value} :
+      {id : Builtin} {actual : Actual} {out : Outcome Lists.Value} {calls : Lowering.ClosureRuns available} :
       Eval s (Arguments.operands callee arguments) operands →
       Outcome.resume operands (prepare program available arguments) = .ok (.builtin id actual) t →
-      Builtins.Invokes t id actual out →
+      (∀ plan next result, calls plan next result →
+        Exec program (withoutDeclaration available plan.id) next plan.body result) →
+      Lowering.InvokesWith program available calls t id actual out →
       Exec program available s (.call target callee arguments)
         (Outcome.resume out (writeCallResult target))
   | callError {available : List DeclarationId} {s t : State} {target : Option Binding}
@@ -200,8 +273,8 @@ inductive Exec (program : Program) : List DeclarationId → State → Body → O
 
 /-- Cursor bodies execute under the caller's available declaration set. -/
 inductive ExecCursor (program : Program) :
-    List DeclarationId → LoopTarget → Body → Cursor → State → Outcome Flow → Prop where
-  | runs {available : List DeclarationId} {target : LoopTarget} {body : Body} {cursor : Cursor}
+    List DeclarationId → LoopTarget → Body → SequentialCursor → State → Outcome Flow → Prop where
+  | runs {available : List DeclarationId} {target : LoopTarget} {body : Body} {cursor : SequentialCursor}
       {s : State} {out : Outcome Flow} {bodyRuns : State → Outcome Flow → Prop} :
       (∀ state result, bodyRuns state result → Exec program available state body result) →
       CursorRuns bodyRuns target cursor s out → ExecCursor program available target body cursor s out
@@ -231,6 +304,6 @@ end
 
 abbrev ExecItems (program : Program) (available : List DeclarationId) (target : Binding)
     (body : Body) (items : List Lists.Value) : State → Outcome Flow → Prop :=
-  ExecCursor program available target body (.items items)
+  ExecCursor program available target body (.counted (.items items))
 
 end Silmaril.Languages.Starlark.Functions

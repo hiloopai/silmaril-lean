@@ -1,0 +1,171 @@
+title = "UTF-8 source text"
+scope = "Strict UTF-8 decoding of the source file and non-ASCII content: comments, character and string literals, Unicode identifiers (XID), export/import/module names; rejection of malformed byte sequences, a leading BOM, and invalid \\u{...} escapes."
+
+[[case]]
+file = "comments-multibyte.wax"
+expect = "accept"
+covers = ["utf8-comment", "multibyte-4"]
+note = "2-, 3- and 4-byte UTF-8 characters in line and block comments."
+
+[[case]]
+file = "char-literals-non-ascii.wax"
+expect = "accept"
+covers = ["char-literal", "unicode-escape", "multibyte-4"]
+note = "Multibyte character literals and \\u{...} escapes (including U+0 and U+10FFFF, with an underscore) become i32 code points."
+
+[[case]]
+file = "identifiers-unicode.wax"
+expect = "accept"
+covers = ["unicode-identifier", "xid"]
+note = "Identifiers built from XID characters, including a combining mark after the start."
+
+[[case]]
+file = "export-names-multibyte.wax"
+expect = "accept"
+covers = ["export-name", "import-name", "multibyte-4"]
+note = "Export and import names with 2-, 3- and 4-byte characters, written raw and as an escape."
+
+[[case]]
+file = "string-non-ascii.wax"
+expect = "accept"
+covers = ["string-literal", "unicode-escape"]
+note = "Raw non-ASCII text and \\u{...} escapes in a string both yield UTF-8 bytes."
+
+[[case]]
+file = "module-name-non-ascii.wax"
+expect = "accept"
+covers = ["module-name-attribute", "multibyte-4"]
+note = "A module name with non-ASCII characters."
+
+[[case]]
+file = "bom-at-start.wax"
+expect = "reject"
+covers = ["bom"]
+note = "A UTF-8 byte order mark at the start of the file is not skipped; it is an unexpected character."
+error = "Unexpected character"
+
+[[case]]
+file = "overlong-two-byte.wax"
+expect = "reject"
+covers = ["malformed-utf8", "overlong"]
+note = "An overlong 2-byte encoding (C0 AF) is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "overlong-three-byte.wax"
+expect = "reject"
+covers = ["malformed-utf8", "overlong"]
+note = "An overlong 3-byte encoding (E0 80 AF) is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "encoded-surrogate.wax"
+expect = "reject"
+covers = ["malformed-utf8", "surrogate"]
+note = "A UTF-8-encoded surrogate (ED A0 80) is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "truncated-sequence.wax"
+expect = "reject"
+covers = ["malformed-utf8", "truncated"]
+note = "A 3-byte sequence cut short by an ASCII byte is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "truncated-at-eof.wax"
+expect = "reject"
+covers = ["malformed-utf8", "truncated"]
+note = "A 4-byte sequence cut short by the end of file is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "stray-continuation-byte.wax"
+expect = "reject"
+covers = ["malformed-utf8", "continuation-byte"]
+note = "A continuation byte without a lead byte is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "above-max-code-point.wax"
+expect = "reject"
+covers = ["malformed-utf8", "above-max"]
+note = "A 4-byte sequence encoding U+110000 is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "byte-fe-ff.wax"
+expect = "reject"
+covers = ["malformed-utf8"]
+note = "Bytes FE and FF never occur in UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "invalid-in-string.wax"
+expect = "reject"
+covers = ["malformed-utf8", "string-literal"]
+note = "A lone lead byte inside a string literal is malformed UTF-8 (the source must be valid even where strings may hold arbitrary bytes via escapes)."
+error = "malformed UTF-8"
+
+[[case]]
+file = "invalid-in-identifier.wax"
+expect = "reject"
+covers = ["malformed-utf8", "unicode-identifier"]
+note = "A byte FF inside an identifier is malformed UTF-8."
+error = "malformed UTF-8"
+
+[[case]]
+file = "escape-surrogate-char.wax"
+expect = "reject"
+covers = ["unicode-escape", "surrogate"]
+note = "A \\u{D800} escape in a character literal is not a scalar value."
+error = "Malformed Unicode escape."
+
+[[case]]
+file = "escape-surrogate-string.wax"
+expect = "reject"
+covers = ["unicode-escape", "surrogate", "string-literal"]
+note = "A \\u{DFFF} escape in a string literal is not a scalar value."
+error = "Malformed Unicode escape."
+
+[[case]]
+file = "escape-too-large.wax"
+expect = "reject"
+covers = ["unicode-escape", "above-max"]
+note = "A \\u{110000} escape is above the Unicode range."
+error = "Malformed Unicode escape."
+
+[[case]]
+file = "escape-empty.wax"
+expect = "reject"
+covers = ["unicode-escape"]
+note = "An empty \\u{} escape is not a character literal; the lexer then stops at the backslash."
+error = "Unexpected character '\\'."
+
+[[case]]
+file = "char-byte-escape-non-ascii.wax"
+expect = "reject"
+covers = ["char-literal", "byte-escape"]
+note = "A \\x80 byte escape in a character literal is not a character."
+error = "Invalid Unicode character."
+
+[[case]]
+file = "identifier-emoji.wax"
+expect = "reject"
+covers = ["unicode-identifier", "xid"]
+note = "An emoji is not XID_Continue and cannot appear inside an identifier."
+error = "Unexpected character"
+
+[[case]]
+file = "identifier-combining-start.wax"
+expect = "reject"
+covers = ["unicode-identifier", "xid"]
+note = "A combining mark is not XID_Start and cannot begin an identifier."
+error = "Unexpected character"
+
+[[case]]
+file = "identifier-zero-width-space.wax"
+expect = "reject"
+covers = ["unicode-identifier", "xid"]
+note = "U+200B is neither whitespace nor an identifier character."
+error = "Unexpected character"

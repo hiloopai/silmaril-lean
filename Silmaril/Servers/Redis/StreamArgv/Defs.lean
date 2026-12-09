@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Servers.Redis.Data.Stream.AddNoMkstream.Defs
+public import Silmaril.Servers.Redis.Data.Stream.Generated.Defs
 public import Silmaril.Servers.Redis.ListArgv.Defs
 public import Silmaril.Servers.Redis.StringArgv.Defs
 
@@ -33,6 +34,8 @@ def name? (word : Bytes) : Option Name :=
 /-- The stream requests in the unclocked byte profile. -/
 inductive Request where
   | base (command : Data.Stream.Command)
+  | generated (key : Key) (ms : UInt64) (fieldValue : Bytes × Bytes)
+      (more : List (Bytes × Bytes) := []) (noMkstream : Bool := false)
   | xtrimMaxLen (key : Key) (maxlen : Nat)
   | xtrimMinID (key : Key) (cutoff : ID)
   | xaddMaxLen (key : Key) (maxlen : Nat) (entry : Entry)
@@ -43,6 +46,8 @@ inductive Request where
 /-- The selected explicit-ID and trim handlers do not read time. -/
 def Request.step (store : Data.Store) : Request → Data.Response × Data.Store
   | .base command => Data.Stream.step store command
+  | .generated key ms fieldValue more noMkstream =>
+    Data.Stream.Generated.millisecondsStep store key ms fieldValue more noMkstream
   | .xtrimMaxLen key maxlen => Data.Stream.Trim.step 0 store (.xtrimMaxLen key maxlen)
   | .xtrimMinID key cutoff => Data.Stream.TrimMinID.step 0 store (.xtrimMinID key cutoff)
   | .xaddMaxLen key maxlen entry => Data.Stream.AddMaxLen.step 0 store (.xaddMaxLen key maxlen entry)
@@ -109,6 +114,55 @@ def readEntry (word : Bytes) (payload : List Bytes) : Except Error Entry := do
   let fields ← require (.wrongArity .xadd) (StringArgv.Internal.readPairs rest [])
   if payloadSize payload > maxEntryBytes then .error .entryTooLarge
   else .ok ⟨id, (field, value), fields⟩
+
+namespace Generated
+
+def milliseconds? (word : Bytes) : Option UInt64 :=
+  match word.splitOn 0x2d with
+  | [ms, star] => if star = [0x2a] then component? ms else none
+  | _ => none
+
+def readEntry (payload : List Bytes) : Except Error (Bytes × Bytes × List (Bytes × Bytes)) := do
+  let field :: value :: rest := payload | .error (.wrongArity .xadd)
+  let fields ← require (.wrongArity .xadd) (StringArgv.Internal.readPairs rest [])
+  if payloadSize payload > maxEntryBytes then .error .entryTooLarge
+  else .ok (field, value, fields)
+
+def read (key token : Bytes) (payload : List Bytes) (noMkstream : Bool) : Except Error Request := do
+  let ms ← require .invalidID (milliseconds? token)
+  let (field, value, more) ← readEntry payload
+  return .generated key ms (field, value) more noMkstream
+
+def decodeArgs : List Bytes → Option (Except Error Request)
+  | key :: token :: payload =>
+    if Keyword token "NOMKSTREAM" then
+      match payload with
+      | token :: payload =>
+        if (milliseconds? token).isSome then some (read key token payload true) else none
+      | _ => none
+    else if (id? token).isSome then none
+    else if (milliseconds? token).isSome then some (read key token payload false)
+    else none
+  | _ => none
+
+inductive Spec : List Bytes → Request → Prop where
+  | bare {key token field value rest ms fields} :
+      ¬Keyword token "NOMKSTREAM" → id? token = none → milliseconds? token = some ms →
+      StringArgv.Grammar.Pairs rest fields →
+      payloadSize (field :: value :: rest) ≤ maxEntryBytes →
+      Spec (key :: token :: field :: value :: rest)
+        (.generated key ms (field, value) fields false)
+  | nomkstream {key modifier token field value rest ms fields} :
+      Keyword modifier "NOMKSTREAM" → milliseconds? modifier = none →
+      milliseconds? token = some ms →
+      StringArgv.Grammar.Pairs rest fields →
+      payloadSize (field :: value :: rest) ≤ maxEntryBytes →
+      Spec (key :: modifier :: token :: field :: value :: rest)
+        (.generated key ms (field, value) fields true)
+
+def decode (argv : List Bytes) : Option (Except Error Request) := decodeArgs argv
+
+end Generated
 
 def decodeBaseArgs : Name → List Bytes → Except Error Data.Stream.Command
   | .xadd, key :: word :: field :: value :: rest =>
@@ -206,6 +260,15 @@ def decodeArgs : Name → List Bytes → Except Error Request
     | some result => result
     | none => (decodeAddTrim args).getD ((decodeBaseArgs .xadd args).map Request.base)
   | name, args => (decodeBaseArgs name args).map Request.base
+
+def decodeXaddWithGenerated (args : List Bytes) : Except Error Request :=
+  (Generated.decode args).getD (decodeArgs .xadd args)
+
+def decodeWithGenerated : List Bytes → Option (Except Error Request)
+  | [] => none
+  | word :: args =>
+    (name? (foldName word)).map fun name =>
+      if name = .xadd then decodeXaddWithGenerated args else decodeArgs name args
 
 def decodeBase : List Bytes → Option (Except Error Data.Stream.Command)
   | [] => none

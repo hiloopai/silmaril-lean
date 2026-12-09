@@ -82,7 +82,7 @@ private def sequenceLengthEffects (source : Source.Module) (profile : String)
     (results : List Result) (bindings : Bindings := []) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
   let input := initial profile
-  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, []⟩
+  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let outcome := Compile.ModuleEntry.Functions.Run.Seeded.run input compiled heap
   let retained := (outcome.heap.contents 0).map Compile.ModuleEntry.Functions.Run.Seeded.seededValue
   return outcome.calls.map (·.observation.result) == results &&

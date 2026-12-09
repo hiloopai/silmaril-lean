@@ -1,0 +1,5 @@
+// #![module = "..."] names the module in the name section.
+#![module = "my_module"]
+
+#[export = "one"]
+fn one() -> i32 { 1; }

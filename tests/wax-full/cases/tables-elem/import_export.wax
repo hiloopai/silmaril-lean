@@ -1,0 +1,13 @@
+// An imported funcref table, an imported table re-exported, and an exported externref table.
+import "env" {
+    table host_funcs: &?func [1];
+}
+import "env" #[export = "again"] table views: &?extern [0, 8];
+#[export = "mine"]
+table mine: &?extern [4];
+#[export = "move"]
+fn move(i: i32) -> i32 {
+    mine[i] = views[i];
+    mine.copy(views, 0, 0, 1);
+    host_funcs.size()
+}

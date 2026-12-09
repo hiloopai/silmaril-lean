@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Formats.Tokenization.Vocabulary.Defs
+public import Silmaril.Formats.Tokenization.Vocabulary.Tiktoken.Cl100k.Ordinary.Defs
+public import Silmaril.Formats.Tokenization.Vocabulary.Tiktoken.Cl100k.Special.Defs
 
 /-! # Tiktoken vocabulary fixtures
 
@@ -12,30 +13,6 @@ Each parent is a checked finite slice of its encoding.
 @[expose] public section
 
 namespace Silmaril.Formats.Tokenization.Vocabulary.Tiktoken
-
-open Literal (utf8)
-
-/-- The rank in the upstream artifact is also the original ordinary token ID. -/
-structure Mergeable where
-  bytes : Bytes
-  rank : Nat
-
-def Mergeable.toRow (entry : Mergeable) : Nat × Row :=
-  (entry.rank, .spelled .ordinary entry.bytes)
-
-structure NamedSpecial where
-  marker : String
-  id : Nat
-
-def NamedSpecial.toRow (entry : NamedSpecial) : Nat × Row :=
-  (entry.id, .spelled .special (utf8 entry.marker))
-
-def cl100kMergeable : List Mergeable :=
-  [⟨[0x68], 71⟩, ⟨[0x68, 0x65], 383⟩,
-   ⟨[0xe2, 0x82], 16275⟩, ⟨[0xac], 105⟩, ⟨[0xe2, 0x82, 0xac], 15406⟩]
-
-def cl100kSpecials : List NamedSpecial :=
-  [⟨"<|endoftext|>", 100257⟩, ⟨"<|endofprompt|>", 100276⟩]
 
 def o200kMergeable : List Mergeable :=
   [⟨[0x68], 71⟩, ⟨[0x68, 0x65], 273⟩,

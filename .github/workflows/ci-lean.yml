@@ -7,6 +7,10 @@ on:
         type: boolean
         default: false
         description: Allow a manual cache seed to finish a cold build
+      wax-full-text:
+        type: boolean
+        default: false
+        description: Build and run the stitched Wax text conformance target
     outputs:
       full-suite:
         description: The prove job selected the full main-push test suite
@@ -22,19 +26,119 @@ env:
   # Only benchmark directories with an explicit target injection below are
   # excluded (json-kernel-bench, blake3-chunk-perf, blake3-paged-packed); all
   # other benchmark directories retain the original full-scope fallback on change.
+  # The path-scoped json-partition.yml generator job owns its workflow, tool and tests; it
+  # also runs when either checked-in generated Lean example changes. Those two Lean modules
+  # stay in Lake scope.
   SCOPE_WORKFLOW_EXCLUSIONS: >-
     scope: SCOPE_EXCLUDE += ".github/workflows/ci-lean.yml"
     ".github/workflows/sqlite-replay-ledger.yml" "tools/sqlite-replay-ledger/**"
     "examples/sqlite-named-bag/**"
     "benchmarks/json-kernel-bench/**"
     "benchmarks/blake3-chunk-perf/**" "benchmarks/blake3-paged-packed/**"
+    "tests/wax-full/text/**" "tests/wax-full/harness.py"
+    ".github/workflows/json-partition.yml" "tools/json-partition/**"
+    "tests/tools/json-partition/**"
+    ".github/workflows/jq-oracle.yml" "tests/jq/**"
   # These inputs run through the explicit Python integration target selection
   # and have no Lake module dependencies of their own.
   PYTHON_SOURCE_CHECK_INPUTS: >-
     tools/python-source/source_ast.py
+    tests/languages/python/source-scope/check_intake.py
     tests/languages/python/source-module-entry/check_function_run.py
+    tests/languages/python/source-module-entry/check_keyword_default.py
     tests/languages/python/source-module-entry/check_return_local_call.py
+    tests/languages/python/source-module-entry/check_seeded_run.py
+    tests/languages/python/closure-runtime/Cellvars.lean
+    tests/languages/python/closure-runtime/CodeNames.lean
+    tests/languages/python/closure-runtime/Freevars.lean
+    tests/languages/python/module-seeded-call/Callback.lean
+    tests/languages/python/module-seeded-call/Publication.lean
+    scripts/check-python-bool-identity.py
+    scripts/check-python-closed-guards.py
+    scripts/check-python-closure-positional-discard.py
+    scripts/check-python-closure-tuple-return.py
+    scripts/check-python-division-call-transport.py
+    scripts/check-python-flat-tuple-module-values.py
+    scripts/check-python-list-construction.py
+    scripts/check-python-literal-dictionary-get.py
+    scripts/check-python-normal-try.py
+    scripts/check-python-numeric-arguments.py
+    scripts/check-python-ordinal.py
+    scripts/check-python-persistent-dictionary.py
+    scripts/check-python-sequence-length.py
+    scripts/check-python-stock-exception-raise.py
+    scripts/check-python-try-delete-name.py
+    scripts/check-python-exception-class-test.py
+    scripts/check-python-stock-object.py
+    scripts/check-python-text-conversions.py
+    scripts/check-python-tuple-chain.py
     scripts/check-python-stock-classinfo.py
+    scripts/check-python-linked-for.py
+    scripts/check-python-linked-list.py
+    scripts/check-python-explicit-range-list.py
+    scripts/check-python-lazy-range.py
+    scripts/check-python-linked-range-loop.py
+    scripts/check-python-linked-next-break.py
+    scripts/check-python-live-cursors.py
+    scripts/check-python-identity-generator.py
+    scripts/check-python-function-generator.py
+    scripts/check-python-yield-assignment.py
+    scripts/check-python-captured-tuple-calls.py
+    scripts/check-python-generator-comprehension.py
+    scripts/check-python-text-comprehension.py
+    scripts/check-python-single-positional-collector.py
+    scripts/check-python-direct-keyword-collector.py
+    scripts/check-python-fixed-keyword-collector.py
+    scripts/check-python-keyword-spreads.py
+    scripts/check-python-dual-collectors.py
+    scripts/check-python-keyword-only-formals.py
+    scripts/check-python-keyword-only-remainder.py
+    scripts/check-python-exact-bytes.py
+    scripts/check-python-immediate-lambda.py
+    scripts/check-python-dual-collector-body.py
+    scripts/check-python-captured-call-arithmetic.py
+    scripts/check-python-decorated-definition.py
+    scripts/check-python-nullary-integer-actual.py
+    scripts/check-python-class-value-identity.py
+    scripts/check-python-classmethod-wrapper.py
+    scripts/check-python-classmethod-get.py
+    scripts/check-python-classmethod-chain.py
+    scripts/check-python-truth-raise.py
+    scripts/check-python-proxy-membership.py
+    scripts/check-python-class-own-membership.py
+    scripts/check-python-initialized-instance-membership.py
+    scripts/check-python-linked-ordering.py
+    scripts/check-python-linked-index.py
+    scripts/check-python-lexical-class-cell.py
+    scripts/check-python-class-method-freevars.py
+    scripts/check-python-function-attributes.py
+    scripts/check-python-inline-function-actual.py
+    scripts/check-python-literal-docstrings.py
+    scripts/check-python-getter-publication.py
+    scripts/check-python-class-suite-instance.py
+    scripts/check-python-linked-descriptor.py
+    scripts/check-python-linked-descriptor-readback.py
+    scripts/check-python-setter-body-identity.py
+    scripts/check-python-setter-publication.py
+    scripts/check-python-stock-class-field-store.py
+    scripts/check-python-class-field-instance-readback.py
+    scripts/check-python-module-instance-store.py
+    scripts/check-python-instance-alias-helper.py
+    scripts/check-python-attribute-actual.py
+    scripts/check-python-class-alias-actual.py
+    scripts/check-python-empty-str-subclass.py
+    scripts/check-python-captured-closure-pair.py
+    scripts/check-python-reached-chained-closure.py
+    scripts/check-python-getter-comparison.py
+    scripts/check-python-class-getter-comparison.py
+    scripts/check-python-captured-class-hooks.py
+    scripts/check-python-captured-nullary-provider.py
+    scripts/check-python-returned-receiver-store.py
+    scripts/check-python-function-module.py
+    scripts/check-python-delete-module-name.py
+    scripts/check-python-linked-parallel-assignment.py
+    scripts/check-python-class-literal-unpack.py
+    scripts/check-python-protected-name-augment.py
     scripts/replay-python-legacy.py
     docs/projects/python-source-module-entry.md
     docs/projects/python-seeded-module-runner.md
@@ -140,6 +244,9 @@ jobs:
               fi
             done
           fi
+          if [[ '${{ inputs.wax-full-text }}' == 'true' && " $targets " != *" wax-full-lean "* ]]; then
+            targets="${targets:+$targets }wax-full-lean"
+          fi
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
           echo "Lake targets: ${targets:-none, so only the source gates run}"
       - name: Install independent Wasm execution oracle
@@ -170,7 +277,7 @@ jobs:
     # from the pool, builds the targets with --wfail and runs the checks in that checkout.
     # This runner downloads no toolchain or build. It keeps the target choice, which reads Git
     # history, and runs the source gates itself when no Lake target is in scope. Main's build is
-    # published by lake-publish.yml on the same push.
+    # published by lake-publish.yml, which ci.yml starts after this run's jobs.
     if: >-
       github.repository == 'hiloopai/silmaril-lean' &&
       !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
@@ -230,6 +337,9 @@ jobs:
               fi
             done
           fi
+          if [[ '${{ inputs.wax-full-text }}' == 'true' && " $targets " != *" wax-full-lean "* ]]; then
+            targets="${targets:+$targets }wax-full-lean"
+          fi
           full=$(make -s scope)
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
           full_suite=false
@@ -252,6 +362,8 @@ jobs:
         if: env.CHECK_TARGETS != ''
         with:
           python-version: "3.14"
+          # The dependency pins are below, in the downloaded client checksums.
+          cache-dependency-glob: .github/workflows/ci-lean.yml
       - name: Install hiloop-prove
         if: env.CHECK_TARGETS != ''
         run: |
@@ -270,13 +382,22 @@ jobs:
       # The release suites write build/wasm-checks.json, which comes back for the artifact.
       - name: Build the Lake targets and run the checks they select, on prove
         if: env.CHECK_TARGETS != ''
+        # The prove client sends the paths `git diff --name-only` lists against its base, and
+        # rename detection lists only a renamed file's new path, so the worker kept the old one
+        # (#8198's PreGen/Run.lean). Without rename detection a rename is a deletion and an add.
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: diff.renames
+          GIT_CONFIG_VALUE_0: "false"
         run: |
-          check_jobs=2
-          if [[ '${{ steps.targets.outputs.full-suite }}' == 'true' ]]; then
-            check_jobs=3
-          fi
+          # Every run on prove, full or scoped, runs its check groups four at a time. Four slots
+          # split check-runtime-core and run check-source beside the groups (Makefile
+          # CHECK_GROUPS); the groups run the same recipe commands and check-prebuild builds the
+          # same targets at two and four slots. With two, a scoped TLA+ run spent 66 s in
+          # check-source and then 149 s in its six TLA+ source checks, one after the other, while
+          # the second slot idled (PR CI 47782110102).
           "$RUNNER_TEMP/prove/bin/python" scripts/ci-targets.py \
-            --prove-check-jobs "$check_jobs" "$CHECK_TARGETS"
+            --prove-check-jobs 4 "$CHECK_TARGETS"
       - name: Retain native check results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

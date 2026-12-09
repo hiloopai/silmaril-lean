@@ -1877,6 +1877,30 @@ theorem Body.letCall {ret returnL returnTy external current localCont n scope T 
   .letCallWithInclusion scheme selected args fresh labelFresh distinct fnBound bound known live
     (call_borrows_from_membership borrowsLive) declared take tail
 
+/-! A named source constructor for the common post-return cleanup shape.
+The continuation remains an inductive `Body` derivation. Its input contains
+the actual result slot, so the caller must derive the cleanup from that slot
+before the outer continuation can consume the residual frame. -/
+theorem Body.letCallDelete {ret returnL returnTy external current localCont n scope T rest fn out next}
+    (scheme : FunctionScheme n) (selected : scheme.Parameter) (args : Vector String n)
+    (fresh : out ∉ scope) (labelFresh : "_k" ∉ scope) (distinct : out ≠ "_k") (fnBound : fn ∈ scope)
+    (bound : ∀ p ∈ args.toList, p ∈ scope)
+    (known : (.var fn, .function scheme) ∈ T)
+    (live : ∀ κ ∈ current.map Prod.fst, CallLifetime current κ external)
+    (borrowsLive : (scheme.instantiate selected).borrowLifetimes ⊆ current.map Prod.fst)
+    (declared : CallOutlives current external (scheme.instantiate selected).requiredOutlives)
+    (take : ExtractInputs T (argumentContext args (scheme.instantiate selected).slots) rest)
+    (cleanup : Body ret returnL (out :: scope)
+      ((.var out, .whole (scheme.instantiate selected).result.contents) :: rest)
+      (.letIn .anon (deleteExpr ((scheme.instantiate selected).result.contents.width : Int) (.var out)) next)
+      localCont current returnTy external) :
+    Body ret returnL scope T
+      (Typing.letCall (.var fn) (args.toList.map Expr.var) (.named out)
+        (.letIn .anon (deleteExpr ((scheme.instantiate selected).result.contents.width : Int) (.var out)) next))
+      localCont current returnTy external :=
+  Body.letCall scheme selected args fresh labelFresh distinct fnBound bound known live borrowsLive
+    declared take cleanup
+
 /-- A closed main is derivable at each call lifetime supplied by the frozen function type. -/
 abbrev MainDerivation (ret : String) (e : Expr) : Prop :=
   ∀ κ : Lft, Body ret [(κ, [])] [ret] [] e

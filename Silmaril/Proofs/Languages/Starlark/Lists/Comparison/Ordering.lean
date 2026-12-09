@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Languages.Starlark.Lists.Comparison.Operational.Defs
 import Silmaril.Proofs.Languages.Starlark.Lists.Comparison.Agreement
+import Silmaril.Languages.Starlark.Lists.BinaryOrder.Thms
+import Silmaril.Languages.Starlark.Lists.Comparison.Range.Thms
 
 public section
 
@@ -85,10 +87,100 @@ theorem orderedAt_iff (heap : Heap) (op : OrderOp) (depth : Nat) (left right : V
             lexicographic_iff op (equalAt_iff heap depth) ih xs ys out
     | _ => rfl
 
+private theorem bytesCarrier {value : Value} {payload : Array UInt8} (read : value.bytes? = some payload) :
+    value = .bytes payload := by
+  cases value <;> simp_all [Value.bytes?]
+
+theorem binaryEquals_iff (left right : Value) (flag : Bool) :
+    BinaryEquals left right flag ↔ binaryEquality? left right = some flag := by
+  constructor
+  · intro ran
+    cases ran with
+    | same h => simp [binaryEquality?, Value.bytes?, Array.toList_inj.mp h]
+    | different h => simp [binaryEquality?, Value.bytes?, show _ ≠ _ from fun eq => h (Array.toList_inj.mpr eq)]
+    | left h => unfold binaryEquality?; rw [h]; rfl
+    | right h => unfold binaryEquality?; rw [h]; rfl
+  · intro eq
+    cases a : left.bytes? with
+    | none =>
+      cases b : right.bytes? with
+      | none => simp [binaryEquality?, a, b] at eq
+      | some payload =>
+        simp [binaryEquality?, a, b] at eq
+        subst flag
+        rw [bytesCarrier b]
+        exact .right a
+    | some payload =>
+      cases b : right.bytes? with
+      | none =>
+        simp [binaryEquality?, a, b] at eq
+        subst flag
+        rw [bytesCarrier a]
+        exact .left b
+      | some other =>
+        rw [bytesCarrier a, bytesCarrier b]
+        by_cases same : payload = other
+        · simp [binaryEquality?, a, b, same] at eq
+          subst flag; exact .same (Array.toList_inj.mpr same)
+        · simp [binaryEquality?, a, b, same] at eq
+          subst flag; exact .different (fun h => same (Array.toList_inj.mp h))
+
+theorem equalOperands_iff (heap : Heap) (left right : Value) (out : Except Error Bool) :
+    EqualOperands heap left right out ↔ equalOperands heap left right = out := by
+  constructor
+  · intro ran
+    cases ran with
+    | binary ran => simp [equalOperands, (binaryEquals_iff ..).mp ran]
+    | rangeSame noBytes operands same => simp [equalOperands, noBytes, operands, (RangeValue.sequenceEquals_iff ..).mpr same]
+    | @rangeDifferent a b noBytes operands different =>
+      have no : a.sequenceEquals b = false := by
+        simpa only [Bool.not_eq_true] using mt (RangeValue.sequenceEquals_iff a b).mp different
+      simp [equalOperands, noBytes, operands, no]
+    | other noBytes operands ran => simpa [equalOperands, noBytes, operands] using (equalAt_iff ..).mp ran
+  · intro result
+    cases bytes : binaryEquality? left right with
+    | some flag =>
+      simp [equalOperands, bytes] at result
+      exact result ▸ .binary ((binaryEquals_iff ..).mpr bytes)
+    | none =>
+      cases operands : rangeOperands left right with
+      | none => exact .other bytes operands ((equalAt_iff ..).mpr (by simpa [equalOperands, bytes, operands] using result))
+      | some pair =>
+        obtain ⟨a, b⟩ := pair
+        cases same : a.sequenceEquals b with
+        | false =>
+          simp [equalOperands, bytes, operands, same] at result
+          exact result ▸ .rangeDifferent bytes operands (by simp [← RangeValue.sequenceEquals_iff, same])
+        | true =>
+          simp [equalOperands, bytes, operands, same] at result
+          exact result ▸ .rangeSame bytes operands ((RangeValue.sequenceEquals_iff ..).mp same)
+
+private theorem binaryOrder_carriers {left right : Value} {a b : Array UInt8}
+    (selected : binaryOrderOperands left right = some (a, b)) :
+    left = .bytes a ∧ right = .bytes b := by
+  cases left <;> cases right <;> simp_all [binaryOrderOperands]
+
+theorem orderedOperands_iff (heap : Heap) (op : OrderOp) (left right : Value) (out : Except Error Bool) :
+    OrderedOperands heap op left right out ↔ orderedOperands heap op left right = out := by
+  constructor
+  · intro ran
+    cases ran with
+    | binary order => simp [orderedOperands, binaryOrderOperands, (BinaryOrder.compares_iff ..).mp order]
+    | other route ran => simpa [orderedOperands, route] using (orderedAt_iff ..).mp ran
+  · intro ran
+    subst out
+    cases route : binaryOrderOperands left right with
+    | none =>
+      exact .other route ((orderedAt_iff ..).mpr (by simp [orderedOperands, route]))
+    | some pair =>
+      obtain ⟨a, b⟩ := pair
+      obtain ⟨rfl, rfl⟩ := binaryOrder_carriers route
+      exact .binary ((BinaryOrder.compares_iff a b _).mpr rfl)
+
 theorem tests_iff_evaluate (heap : Heap) (left right : Value) (op : ComparisonOp)
     (out : Except Error Bool) :
     Tests heap left right op out ↔ evaluate heap op left right = out := by
-  have eq := equalAt_iff heap defaultDepth left right
+  have eq := equalOperands_iff heap left right
   have mem := containsAt_iff heap defaultDepth left right
   constructor
   · intro runs
@@ -97,7 +189,7 @@ theorem tests_iff_evaluate (heap : Heap) (left right : Value) (op : ComparisonOp
     | ne runs => simp only [evaluate, (eq _).mp runs]
     | mem runs => exact (mem _).mp runs
     | notMem runs => simp only [evaluate, (mem _).mp runs]
-    | ordered ran => exact (orderedAt_iff ..).mp ran
+    | ordered ran => exact (orderedOperands_iff ..).mp ran
   · intro runs
     subst out
     cases op with
@@ -105,6 +197,6 @@ theorem tests_iff_evaluate (heap : Heap) (left right : Value) (op : ComparisonOp
     | ne => exact .ne ((eq _).mpr rfl)
     | mem => exact .mem ((mem _).mpr rfl)
     | notMem => exact .notMem ((mem _).mpr rfl)
-    | ordered op => exact .ordered ((orderedAt_iff heap op defaultDepth left right _).mpr rfl)
+    | ordered op => exact .ordered ((orderedOperands_iff heap op left right _).mpr rfl)
 
 end Silmaril.Proofs.Languages.Starlark.Lists.Comparison

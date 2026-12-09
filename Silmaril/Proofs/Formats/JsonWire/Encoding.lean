@@ -264,7 +264,7 @@ private theorem tokens_render {index : JsonIx} (tree : Syn Decimal index) (rest 
       rw [tokensOf_quote, colon, ih _ follows, comma, tailIH _ follow]
       simp [Option.map_map, Function.comp_def, tail]
 
-private theorem mapNumbers_finite {index : JsonIx} (tree : Syn Decimal index) :
+theorem mapNumbers_finite {index : JsonIx} (tree : Syn Decimal index) :
     mapNumbers? (fun | .finite number => some number | _ => none) (tree.mapScalar addFinite) = some tree := by
   induction tree with
   | scalar atom => cases atom with

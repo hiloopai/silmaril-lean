@@ -6,6 +6,10 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.NumericArg
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Thms
 import Silmaril.Languages.Python.Core.Binary64.Thms
 import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.TextSlice
+import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.ListIdentity
+import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.LiteralDefaultLambda
+import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.LiteralTupleExpansion
+import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.SavedDefinitionReturn
 
 public section
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions
@@ -33,6 +37,49 @@ theorem lowerArgumentOperand_numeric (scope : Source.Scope) {source : Source.Exp
   unfold lowerArgumentOperand
   split <;> rename_i found <;> simp [checked] at found
   cases found; rfl
+
+/-- A successful expansion keeps all expressions in source order and
+admits at most four exact-integer positional actuals. -/
+theorem literalTupleExpansion_spec {arguments flattened : List (Source.ArgumentKind × Source.Expr)}
+    (expanded : literalTupleExpansion? arguments = some flattened) :
+    ∃ leading items, arguments = leading ++ [(.unpackIterable, .tuple items)] ∧
+      flattened = leading ++ items.map (.positional, ·) ∧ flattened.length ≤ 4 ∧
+      flattened.all (fun argument => (exactIntActual? argument).isSome) = true :=
+  Proofs.Languages.Python.Compile.ModuleEntry.Functions.literalTupleExpansion_spec expanded
+
+/-- The lambda profile checks the return separately and stores exactly the
+same ordered literal suffix as a checked definition. -/
+theorem savedLambdaDefaults_readback {scope : Source.Scope} {declaration : List Source.Parameter}
+    {body : Source.Expr} {parameters : Core.Closure.Parameters (Compile.Closure.frameLayout scope)}
+    {saved : Core.Closure.Call.PositionalDefaults parameters}
+    (checked : savedLambdaDefaults? scope declaration body = some ⟨parameters, saved⟩) :
+    savedLambdaReturn scope declaration body = true ∧
+    Compile.Closure.Body.savedIntDefaults? scope declaration = some ⟨parameters, saved⟩ ∧
+    (declaration.dropWhile (·.defaultValue.isNone)).mapM (fun parameter => match parameter.defaultValue with
+      | some (.integer value) => some (Core.Closure.Value.int value)
+      | _ => none) = some saved.values :=
+  Proofs.Languages.Python.Compile.ModuleEntry.Functions.LiteralDefaultLambda.savedLambdaDefaults_readback checked
+
+/-- The named definition admits exactly a checked tuple return and uses
+the existing ordered mixed signature checker. -/
+theorem savedDefinitionCollector_readback {scope : Source.Scope} {declaration : List Source.Parameter}
+    {source : List Source.Stmt} {parameters : Core.Closure.Parameters (Compile.Closure.frameLayout scope)}
+    {saved : Core.Closure.Call.PositionalDefaults parameters}
+    (checked : savedDefinitionCollector? scope declaration source = some ⟨parameters, saved⟩) :
+    ∃ items, source = [.return_ (some (.tuple items))] ∧
+      savedLambdaReturn scope declaration (.tuple items) = true ∧
+      Compile.Closure.Body.savedIntCollector? scope declaration = some ⟨parameters, saved⟩ :=
+  Proofs.Languages.Python.Compile.ModuleEntry.Functions.savedDefinitionCollector_readback checked
+
+/-- Each item is an own local formal; the existing tuple body translation
+relates the source and operand lists without sorting or deduplication. -/
+theorem savedLambdaTuple_items {scope : Source.Scope} {declaration : List Source.Parameter}
+    {items : List Source.Expr} (checked : savedLambdaReturn scope declaration (.tuple items) = true) :
+    items ≠ [] ∧ items.length ≤ 3 ∧
+      ∀ item ∈ items, ∃ formal slot, item = .name formal ∧
+        declaration.any (fun parameter => parameter.name == formal) = true ∧
+        ∃ binding, Compile.Closure.Body.lowerSlot scope formal = .ok ⟨.local slot, binding⟩ :=
+  Proofs.Languages.Python.Compile.ModuleEntry.Functions.LiteralDefaultLambda.savedLambdaTuple_items checked
 
 theorem Positional.length {scope : Source.Scope} {sources targets}
     (translated : Positional scope sources targets) : targets.length = sources.length :=
@@ -105,10 +152,18 @@ theorem lowerPlan_literalIf {tree : Source.ScopeTree} {index : Nat}
     (remaining : lowerPlan tree index rest = .ok ⟨tail, tailTranslation⟩) :
     (lowerPlan tree index (.if_ guard yes no :: rest)).toOption.map Subtype.val =
       some (selected.map .scalar ++ tail) := by
-  simp [lowerPlan, ClosedGuard.ordinaryIf_omitted_none checked, callSite?, binding?,
+  simp [lowerPlan, LinkedDescriptor.checkStore_if, LinkedDescriptor.checkSet_if,
+    LinkedDescriptor.checkClassFieldStore_if, LinkedDescriptor.checkFieldComparison_if, LinkedDescriptor.checkAssertRead_if,
+    ClosedGuard.ordinaryIf_omitted_none checked, callSite?, binding?,
+    FixedKeywordCollector.call?, FixedKeywordCollector.indexed?, Compile.Closure.Body.assignment?,
     Proofs.Languages.Python.Compile.ModuleEntry.Functions.ordinaryIf_textSliceGuard_none checked,
-    ModuleEntry.statements_complete checked, remaining,
-    Except.mapError, Except.toOption]
+    Proofs.Languages.Python.Compile.ModuleEntry.Functions.ordinaryIf_listIdentity_none checked,
+    ModuleClass.use_if, ModuleEntry.statements_complete checked, remaining, Except.toOption]; rfl
+
+theorem ItemMutation.mapM_storeAttribute_sourceError {α β ε : Type} (prepare : α → Except ε β)
+    (source receiver : α) (field : String) (failure : ε) (failed : prepare source = .error failure) :
+    ItemMutation.mapM prepare (.storeAttribute source receiver field) = .error failure := by
+  rw [ItemMutation.mapM, failed]
   rfl
 
 /-- The adjacent keyword proof supplies exactly the one slot of the checked definition. -/

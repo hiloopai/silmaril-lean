@@ -1,0 +1,15 @@
+;; v128 constants in every lane shape, as a vectorizer emits them for lookup masks.
+(module
+  (func $i8_mask (export "i8_mask") (result v128)
+    v128.const i8x16 0 1 2 3 4 5 6 7 -8 -7 -6 -5 -4 -3 -2 -1)
+  (func $i16_mask (export "i16_mask") (result v128)
+    v128.const i16x8 0 255 -256 32767 -32768 1 2 3)
+  (func $i32_mask (export "i32_mask") (result v128)
+    v128.const i32x4 0x7fffffff 0x80000000 -1 42)
+  (func $i64_mask (export "i64_mask") (result v128)
+    v128.const i64x2 0x0102030405060708 -9223372036854775808)
+  (func $f32_vals (export "f32_vals") (result v128)
+    v128.const f32x4 1.5 -0.0 inf nan)
+  (func $f64_vals (export "f64_vals") (result v128)
+    v128.const f64x2 0x1p-1074 -nan:0x4000000000000)
+)

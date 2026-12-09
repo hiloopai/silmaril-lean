@@ -8,7 +8,10 @@ import Silmaril.Languages.Starlark.Functions.Comprehensions.Expression.Thms
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.Branch
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.CallArguments
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.DictionaryDisplay
+import Silmaril.Proofs.Languages.Starlark.Frontend.Module.InlineSequence
+import Silmaril.Proofs.Languages.Starlark.Frontend.Module.Lambda
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.Methods
+import Silmaril.Proofs.Languages.Starlark.Frontend.Module.NestedDefinition
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.Placement
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.SequenceDisplay
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.Target
@@ -18,19 +21,142 @@ public section
 namespace Silmaril.Languages.Starlark.Frontend.Module
 
 /-- Existing module agreement applies to the normalized commands produced by the frontend. -/
-theorem initializes_iff_run (parsed : ParsedModule) (out : Modules.Resolve.Result) :
-    Modules.Resolve.Initializes parsed.toCommands (fun _ => none) {} #[] out ↔ parsed.run = out :=
-  Modules.Resolve.initializes_iff_runModule parsed.toCommands (fun _ => none) {} #[] out
+theorem initializes_iff_run (parsed : ParsedModule) (out : Modules.Resolve.Result)
+    (profile : Functions.Lowering.Resolve.Profile := {}) :
+    Modules.Resolve.InitializesWith profile parsed.toCommands (fun _ => none) {} #[] out ↔ parsed.run profile = out :=
+  Modules.Resolve.initializes_iff_runModule parsed.toCommands (fun _ => none) {} #[] out profile
 
 /-- After successful UTF-8 intake, the module judgment covers validation,
 publication and the exact residual state of the public entry point. -/
+theorem initializes_iff_runUtf8With {identifiers : IdentifierProfile} {bytes : ByteArray}
+    {parsed : ParsedModule} (parsedBytes : parseUtf8With identifiers bytes = .ok parsed)
+    (out : Modules.Resolve.Result) (profile : Functions.Lowering.Resolve.Profile := {}) :
+    Modules.Resolve.InitializesWith profile parsed.toCommands (fun _ => none) {} #[] out ↔
+      runUtf8With identifiers bytes profile = out.mapError IntakeError.validation := by
+  rw [initializes_iff_run parsed out profile, runUtf8With, parsedBytes]
+  change _ ↔ (parsed.run profile).mapError IntakeError.validation = out.mapError IntakeError.validation
+  cases parsed.run profile <;> cases out <;> simp [Except.mapError]
+
 theorem initializes_iff_runUtf8 {bytes : ByteArray} {parsed : ParsedModule}
-    (parsedBytes : parseUtf8 bytes = .ok parsed) (out : Modules.Resolve.Result) :
-    Modules.Resolve.Initializes parsed.toCommands (fun _ => none) {} #[] out ↔
-      runUtf8 bytes = out.mapError IntakeError.validation := by
-  rw [initializes_iff_run, runUtf8, parsedBytes]
-  change _ ↔ parsed.run.mapError IntakeError.validation = out.mapError IntakeError.validation
-  cases parsed.run <;> cases out <;> simp [Except.mapError]
+    (parsedBytes : parseUtf8 bytes = .ok parsed) (out : Modules.Resolve.Result)
+    (profile : Functions.Lowering.Resolve.Profile := {}) :
+    Modules.Resolve.InitializesWith profile parsed.toCommands (fun _ => none) {} #[] out ↔
+      runUtf8 bytes profile = out.mapError IntakeError.validation :=
+  initializes_iff_runUtf8With (identifiers := .legacy) parsedBytes out profile
+
+/-- Source lambda normalization retains the header and body applications in
+order, or reports the first refusal, without executing either operand. -/
+theorem normalizesLambda_iff (span : Span) (positional : List LocatedParameter)
+    (keywordOnly : Option LocatedKeywordOnly) (kwargs : Option LocatedKeywordCollector) (body : CallOperand)
+    (out : Except Diagnostic LoweredPlacement) :
+    NormalizesLambda positional keywordOnly kwargs body out ↔
+      lowerPlacement (.lambda span positional keywordOnly kwargs body) = out :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.normalizesLambdaWith_iff .moduleExpr (by decide) (by decide)
+    span positional keywordOnly kwargs body out
+
+/-- At a nested lambda site outside a generator's bound region, the same
+header and return-expression normalization rules apply. -/
+theorem normalizesNestedLambda_iff (span : Span) (positional : List LocatedParameter)
+    (keywordOnly : Option LocatedKeywordOnly) (kwargs : Option LocatedKeywordCollector) (body : CallOperand)
+    (out : Except Diagnostic LoweredPlacement) :
+    NormalizesLambda positional keywordOnly kwargs body out ↔
+      lowerLambdaBody (.lambda span positional keywordOnly kwargs body) = out :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.normalizesLambdaWith_iff .lambdaBody (by decide) (by decide)
+    span positional keywordOnly kwargs body out
+
+/-- An ordinary comprehension used as a lambda's body keeps exactly its
+existing ordered clause normalization, including application spans. -/
+theorem lowerLambdaBody_of_ordinaryComprehension (span : Span) (head : ComprehensionHead CallOperand)
+    (target : TargetPattern ⊕ CallOperand) (iterable : CallOperand) (clauses : List (ComprehensionClause CallOperand))
+    (out : Modules.Resolve.CompExpr × List ApplicationSpans)
+    (normalized : lowerComprehension head target iterable clauses = .ok out) :
+    lowerLambdaBody (.comprehension span head target iterable clauses) = .ok (.inr out.1, out.2) :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.lowerLambdaBody_of_ordinaryComprehension span head target
+    iterable clauses out normalized
+
+/-- Independent successful normalization of a recognized nested generator site. -/
+theorem normalizesReusedGenerator_iff (site : ReusedGeneratorSite) (out : LoweredPlacement) :
+    NormalizesReusedGenerator site out ↔ lowerReusedGenerator site = .ok out :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.normalizesReusedGenerator_iff site out
+
+/-- The new placement branch applies only to the certified shape after the
+ordinary comprehension path is unavailable. -/
+theorem lowerLambdaBody_reusedGenerator (span : Span) (head : ComprehensionHead CallOperand)
+    (target : TargetPattern ⊕ CallOperand) (iterable : CallOperand) (clauses : List (ComprehensionClause CallOperand))
+    (site : ReusedGeneratorSite) (error : Diagnostic)
+    (ordinary : lowerComprehension head target iterable clauses = .error error)
+    (recognized : reusedGeneratorSite? head target iterable clauses = some site) :
+    lowerLambdaBody (.comprehension span head target iterable clauses) = lowerReusedGenerator site :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.lowerLambdaBody_reusedGenerator span head target
+    iterable clauses site error ordinary recognized
+
+/-- A parsed branch normalizes to the same ordered test and suites for either
+layout, or reports the first lowering failure. -/
+theorem normalizesBranch_iff (span : Span) (test : CallOperand) (yes no : List (LocatedStmt FunctionStmt))
+    (out : Except Diagnostic LoweredBody) :
+    NormalizesBranch test yes no out ↔ lowerBodyStmt span (.branch test yes no) = out :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.normalizesBranch_iff span test yes no out
+
+/-- A suite with at least two statements sequences its first statement before
+lowering the rest in the same order, regardless of its layout. -/
+theorem loweredBody_sequence_cons (first second : LoweredBody) (rest : List LoweredBody) :
+    LoweredBody.sequence (first :: second :: rest) =
+      .seq first.statement (LoweredBody.sequence (second :: rest)) :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.loweredBody_sequence_cons first second rest
+
+open Functions Lists Iteration in
+/-- Only `next` reaches the following statement. A return or fault preserves
+the entire state reached by the prefix and never evaluates the suffix. -/
+theorem denoteSeq_iff (program : Program) (available : List DeclarationId) (first rest : Body)
+    (state : State) (out : Outcome Flow) :
+    denoteBody program available (.seq first rest) state = out ↔
+      (∃ reached, Exec program available state first (.ok .next reached) ∧ Exec program available reached rest out) ∨
+      (∃ signal reached, signal ≠ .next ∧ Exec program available state first (.ok signal reached) ∧
+        out = .ok signal reached) ∨
+      (∃ error reached, Exec program available state first (.error error reached) ∧ out = .error error reached) :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.denoteSeq_iff program available first rest state out
+
+/-- A nested source definition emits exactly the normalized lexical statement,
+or reports the first header or suite failure. -/
+theorem normalizesNestedDefinition_iff (span : Span) (fn : LocatedFunction FunctionStmt)
+    (out : Except Diagnostic LoweredBody) :
+    NormalizesNestedDefinition fn out ↔ lowerBodyStmt span (.define fn) = out :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.normalizesNestedDefinition_iff span fn out
+
+/-- The installed definition agrees with an independent execution of the
+ordered default operands. In the error case `resume` leaves the exact reached
+state unchanged and never reaches installation. -/
+theorem denoteNestedDefinition_iff (program : Functions.Program) (available : List Functions.DeclarationId)
+    (state : Lists.State) (target : Binding) (id : Functions.DeclarationId)
+    (out : Lists.Outcome Lists.Iteration.Flow) :
+    Functions.denoteBody program available (.define target id) state = out ↔
+      ∃ defaults, Functions.ExecExprs program available state (Functions.defaultOperands program id) defaults ∧
+        out = Lists.Outcome.resume defaults (Functions.define program target id) :=
+  Silmaril.Proofs.Languages.Starlark.Frontend.Module.denoteNestedDefinition_iff
+    program available state target id out
+
+/-- After parser and normalizer intake, including nested definition suites,
+the independent resolver and module evaluator specify the full public outcome. -/
+theorem initializes_iff_runUtf8_of_commands {bytes : ByteArray} {source : List LocatedFileCommand}
+    {lowered : List (Option LocatedCommand)} (parsed : parseFileUtf8 bytes = .ok source)
+    (normalized : source.mapM lowerCommand = .ok lowered) (out : Modules.Resolve.Result)
+    (profile : Functions.Lowering.Resolve.Profile := {}) :
+    Modules.Resolve.InitializesWith profile (ParsedModule.toCommands ⟨lowered.filterMap id⟩)
+      (fun _ => none) {} #[] out ↔ runUtf8 bytes profile = out.mapError IntakeError.validation :=
+  initializes_iff_runUtf8 (parseUtf8_of_commands parsed normalized) out profile
+
+/-- A runtime fault returns the restored reached state, without taking the
+publication or freezing branch. This also applies to opted-in modules. -/
+theorem runUtf8_error_of_runs {bytes : ByteArray} {parsed : ParsedModule}
+    (parsedBytes : parseUtf8 bytes = .ok parsed) (profile : Functions.Lowering.Resolve.Profile)
+    {resolved : Modules.Resolve.ResolvedModule}
+    (checked : Modules.Resolve.resolve parsed.toCommands #[] profile = .ok resolved)
+    {error : Modules.Error} {reached : Lists.State}
+    (ran : Modules.Runs resolved.program (fun _ => none) (Modules.enter resolved.source {})
+      resolved.source.commands (.error error reached)) :
+    runUtf8 bytes profile = .ok (.error error (Modules.restoreThread {} reached)) :=
+  (initializes_iff_runUtf8 parsedBytes _ profile).mp
+    (.run checked (.run (Modules.Resolve.checked_of_resolve checked).2.2.2 ran))
 
 /-- Successful lowering preserves explicit keyword names in source order,
 including any repetitions for normalized validation. -/
@@ -86,7 +212,7 @@ theorem moduleDefinitionDefaults_agrees (span : Span) (fn : LocatedFunction Func
     (bodyCode : compileBody layout.block body afterDefaults = .ok (compiled, finalBody))
     (host : Modules.Catalog) (state : Lists.State) (out : Modules.Result Unit) :
     let captures := captureNames (source.parameterNames ++ layout.locals) compiled.reads
-    let final := finalBody.push ⟨signature, layout.locals.map Modules.fileSlot, captures, compiled.code⟩
+    let final := finalBody.push ⟨signature, layout.locals.map Modules.fileSlot, captures, compiled.code, some fn.name, false⟩
     let command := Modules.Command.exec (.defineWithDefaults fn.name finalBody.size defaults)
     (lowerCommand ⟨span, .define fn⟩).map (Option.map LocatedCommand.command) =
         .ok (some (.define fn.name source body)) ∧
@@ -421,7 +547,7 @@ theorem setModuleIndex_agrees (span : Span) (receiver subscript value : CallOper
         Modules.afterCode (Lists.Outcome.resume (eval rhsCode state) fun value next =>
           Lists.Outcome.resume (eval targetCode next) fun target next =>
             Lists.Outcome.resume (eval keyCode next) fun index next =>
-              Lists.Outcome.resume (Lists.writeIndex target index value next) fun () => pure .next) = out) := by
+              Lists.Outcome.resume (Lists.writePlainIndex target index value next) fun () => pure .next) = out) := by
   refine ⟨by rw [lowerCommand_setIndex,
       Silmaril.Proofs.Languages.Starlark.Frontend.Module.lowerIndexedAssignment_ordinary
         _ _ _ _ _ _ _ _ rhsLowered targetLowered keyLowered]; rfl,
@@ -453,9 +579,7 @@ theorem augmentModuleIndex_agrees (span : Span) (op : AugmentedOp) (receiver sub
         Modules.afterCode (Lists.Outcome.resume (eval targetCode state) fun target next =>
           Lists.Outcome.resume (eval keyCode next) fun index next =>
             Lists.Outcome.resume (Lists.readIndex target index next) fun previous next =>
-              Lists.Outcome.resume (eval rhsCode next) fun value next =>
-                Lists.Outcome.resume (Functions.applyAugmented op previous value next) fun result next =>
-                  Lists.Outcome.resume (Lists.writeIndex target index result next) fun () => pure .next) = out) := by
+              Functions.finishIndexAugment target index op previous (eval rhsCode next)) = out) := by
   refine ⟨by rw [lowerCommand_augmentIndex,
       Silmaril.Proofs.Languages.Starlark.Frontend.Module.lowerIndexedAugmentation_ordinary
         _ _ _ _ _ _ _ _ targetLowered keyLowered rhsLowered]; rfl,
@@ -518,7 +642,7 @@ theorem setIndex_agrees (span : Span) (receiver subscript value : CallOperand)
         (Lists.Outcome.resume (denoteExpr program available rhsCode state) fun value next =>
           Lists.Outcome.resume (denoteExpr program available targetCode next) fun receiver next =>
             Lists.Outcome.resume (denoteExpr program available keyCode next) fun index next =>
-              Lists.Outcome.resume (Lists.writeIndex receiver index value next) fun () => pure .next) = out) := by
+              Lists.Outcome.resume (Lists.writePlainIndex receiver index value next) fun () => pure .next) = out) := by
   refine ⟨?_, rfl, Modules.Resolve.compileBody_setIndex _ _ _ _ _ _ _ _ _ _ _ rhsRead targetRead keyRead,
     exec_setIndexExpr_iff_denoteExpr _ _ _ _ _ _ _⟩
   rw [lowerBodyStmt_setIndex,
@@ -552,9 +676,7 @@ theorem augmentIndex_agrees (span : Span) (op : AugmentedOp) (receiver subscript
         (Lists.Outcome.resume (denoteExpr program available targetCode state) fun target next =>
           Lists.Outcome.resume (denoteExpr program available keyCode next) fun index next =>
             Lists.Outcome.resume (Lists.readIndex target index next) fun previous next =>
-              Lists.Outcome.resume (denoteExpr program available rhsCode next) fun value next =>
-                Lists.Outcome.resume (Functions.applyIndexedAugment op previous value next) fun result next =>
-                  Lists.Outcome.resume (Lists.writeIndex target index result next) fun () => pure .next) = out) := by
+              Functions.finishIndexAugment target index op previous (denoteExpr program available rhsCode next)) = out) := by
   refine ⟨?_, rfl, Modules.Resolve.compileBody_augmentIndex _ _ _ _ _ _ _ _ _ _ _ _ targetRead keyRead rhsRead,
     exec_augmentIndexExpr_iff_denoteExpr _ _ _ _ _ _ _ _⟩
   rw [lowerBodyStmt_augmentIndex,
@@ -581,9 +703,7 @@ theorem augmentName_agrees (span : Span) (op : AugmentedOp) (name : String) (val
       Modules.Resolve.compileBody block statement program = .ok (⟨code, slot :: reads⟩, program) ∧
       (Functions.Exec program available state code out ↔
         (Lists.Outcome.resume (state.read (.bound slot)) fun previous next =>
-          Lists.Outcome.resume (denoteExpr program available resolved next) fun value next =>
-            Lists.Outcome.resume (Functions.applyAugmented op previous value next) fun result next =>
-              .ok .next (next.write slot result)) = out) := by
+          Functions.finishNameAugment true op slot previous (denoteExpr program available resolved next)) = out) := by
   refine ⟨?_, rfl, Modules.Resolve.compileBody_augmentName _ _ _ _ _ _ _ rhsRead,
     exec_augmentNameExpr_iff_denoteExpr _ _ _ _ _ _ _⟩
   simp [lowerBodyStmt_augmentName, lowerPlacement_of_lowerOperand _ _ lowered, bind, Except.bind, pure, Except.pure]

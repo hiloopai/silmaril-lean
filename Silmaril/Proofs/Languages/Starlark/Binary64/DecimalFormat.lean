@@ -24,7 +24,7 @@ private theorem round_parts {magnitude quotient remainder : Nat}
       Nat.div_eq_of_lt fits, Nat.add_zero]
   have remainderEq : (magnitude * decimalScale) % decimalDenominator = remainder := by
     rw [decomposition, Nat.mul_add_mod', Nat.mod_eq_of_lt fits]
-  simp only [decimalRound, quotientEq, remainderEq]
+  simp only [decimalRound, roundNearestEven, quotientEq, remainderEq]
 
 private theorem round_eq {magnitude rounded : Nat} (ran : DecimalRounds magnitude rounded) :
     decimalRound magnitude = rounded := by

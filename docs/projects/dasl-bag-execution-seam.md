@@ -1,29 +1,49 @@
-# Checked DASL-bag-to-execution seam for pinned SQLite artifacts
+# Checked abstract-CAS DASL-bag-to-execution seam for pinned SQLite artifacts
 
-This seam connects canonical DRISL function-bag wire bytes and SHA-256
-content-addressed stores (`Silmaril.Formats.Dasl.FunctionBag.Sha256`) directly
-to the repository's existing ELF, x86-64, IR, and `Semantics.FunctionBag`
-execution proofs. It adds no new DASL schema, duplicates no machine semantics,
-and keeps unresolved imports, opaque bodies, and environmental premises
-explicit.
+This seam connects root-pinned abstract-name CAS stores (`CasStore Name`) — and
+concrete BDASL BLAKE3 wire stores (`casOfBdasl` over `BdaslFixture.lean`) —
+directly to the repository's existing ELF, x86-64, IR, and
+`Semantics.FunctionBag` execution proofs.
 
 - **Definitions:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Defs.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Defs.lean)
 - **Theorems:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Thms.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Thms.lean)
 - **Proofs:** [`Silmaril/Proofs/Elf/Corpus/SqliteDaslBag/Seam.lean`](../../Silmaril/Proofs/Elf/Corpus/SqliteDaslBag/Seam.lean)
+- **Single-source-of-truth BDASL BLAKE3 fixture:** [`Silmaril/Elf/Corpus/SqliteDaslBag/BdaslFixture.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/BdaslFixture.lean)
 - **Positive replays & fail-closed negative checks:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Checks.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Checks.lean)
+- **External BDASL BLAKE3 authenticator & CI test:** [`scripts/check-dasl-function-bag.py`](../../scripts/check-dasl-function-bag.py) · [`scripts/test_dasl_function_bag.py`](../../scripts/test_dasl_function_bag.py)
+
+## Architecture: abstract-name CAS in Lean + external BDASL BLAKE3 check
+
+Lean's core seam performs **no SHA-256 or BLAKE3 hashing** and makes **no
+hash-injectivity or collision-freedom assumption**:
+
+1. **Abstract `CasStore Name` inside Lean:** every seam checker and theorem is
+   polymorphic over `{Name : Type}` and takes a functional `store : CasStore Name`
+   together with a **caller-pinned `root : Name`**. `casStore_toDaslStore_binding`
+   guarantees functional, consistent `name ↦ Shallow Name` and `name ↦ ByteArray`
+   bindings in `Dasl.Store Name`.
+2. **Thin typed BDASL wire boundary (`casOfBdasl`):** adapts raw bytes and
+   `Wire.BdaslCid` names into `CasStore Wire.BdaslCid`, enforcing canonical
+   DRISL CBOR parsing and strict object (`0x71`) vs raw-blob (`0x55`) codec
+   disjointness (`casOfBdasl_disjoint_domains`, `casOfBdasl_readObj_raw_invalid`,
+   `casOfBdasl_readBlob_obj_invalid`).
+3. **External BLAKE3 authentication (trusted handoff):**
+   `scripts/check-dasl-function-bag.py` (automatically run in CI via
+   `scripts/test_dasl_function_bag.py` under `helpers / helpers`) parses
+   `BdaslFixture.lean` directly — the exact same bytes and CIDs that Lean checks
+   — and authenticates the caller-pinned root CID, every reachable member object
+   CID, and any consumed residual raw-blob CID using the repository's real
+   BLAKE3 reference (`scripts/blake3-layout/reference.py`). Claiming
+   cryptographic BDASL authentication requires running this external checker;
+   exact-digest checking is not a collision-resistance proof.
 
 ## Reusable checked seam primitives
 
-All wire entry points go through `decodeAndResolveSha256`, which parses
-canonical DRISL bytes via `BagManifest.checkedWireDecode?` and resolves every
-member against the caller's `ByteStore` under **mandatory**
-`Sha256.integrityPolicy` (never silently `.decodeOnly`):
-
 | Primitive | Soundness theorem | What it enforces |
 | --- | --- | --- |
-| `decodeAndResolveSha256` | `decodeAndResolveSha256_sound` | Canonical DRISL bag decode, `BagManifest.WF`, `toShape.Valid`, and `resolveBag Sha256.integrityPolicy (some irPolicy)`. |
-| `checkStrictPairedMember` | `checkStrictPairedMember_sound` | Member resolved by exact SHA-256 CID, exact `FuncType` (ABI/registers/effects), `.paired .x86_64` with `hasRelocations = false`, exact machine bytes, and `.strict` IR decoding (`decodeIr .strict`). Ignores `ClaimRef` strings completely. |
-| `checkOpaqueCaller` | `checkOpaqueCaller_sound` | Partial-cut caller resolved by exact SHA-256 CID with expected `FuncType` and explicit `silmaril/ir/opaque/v1` payload (never admitted as behavioral evidence). |
+| `resolveBagRoot` | `resolveBagRoot_sound` | Caller-pinned `root : Name` resolves in `store.toDaslStore.objects` to a `WF` `BagManifest Name` (`toShape.Valid`), every member resolves in `store.toDaslStore.objects`, and every residual raw blob resolves in `store.toDaslStore.blobs`. |
+| `checkStrictPairedMember` | `checkStrictPairedMember_sound` | Exact `FuncType` (ABI/registers/effects), `.paired .x86_64` with `hasRelocations = false`, exact machine bytes, and `.strict` IR decoding (`decodeIr .strict`). Ignores `ClaimRef` strings completely. |
+| `checkOpaqueCaller` | `checkOpaqueCaller_sound` | Partial-cut caller resolved with expected `FuncType` and explicit `silmaril/ir/opaque/v1` payload (never admitted as behavioral evidence). |
 | `checkOpenImport` | `checkOpenImport_sound` | Unresolved import remains explicitly present in `manifest.imports` and no wire in `manifest.wires` originates at its `(caller, site)`. |
 | `checkAmbientExport` | `checkAmbientExport_sound` | Named ambient export (`fromSite = none`) matches target ID, symbol, and `FuncType`. |
 
@@ -31,113 +51,83 @@ member against the caller's `ByteStore` under **mandatory**
 
 ### 1. Linked caller/callee cut: `computeYMD -> validJulianDay` (`julianDay_dasl_cut_exec_sound`)
 
-Given canonical `bagWire : ByteArray`, `store : ByteStore`,
-`checkJulianDayCutWire bagWire store = .ok witness`, ET_REL binding
+Polymorphic in `{Name : Type} {store : CasStore Name} {root : Name}`. Given
+`checkJulianDayCutRoot store root = .ok witness`, ET_REL binding
 `SqliteJulianDay.Bag.Call.Bound raw`, machine entry
-`SqliteJulianDay.Bag.Call.Ready raw pre`, and any `tailEffects`, the theorem
-proves simultaneously:
+`SqliteJulianDay.Bag.Call.Ready raw pre`, and any `tailEffects`, derives:
 
-1. **Content-addressed resolution**: `bagWire` decodes to `witness.manifest`
-   with `WF` and `toShape.Valid`; `validJulianDay` resolves via exact FIPS
-   180-4 SHA-256 CID with exact 20-byte machine code (`SqliteJulianDay.object.body`),
-   `hasRelocations = false`, `sysvI64ToI32Pure`, and strict acyclic
-   `validJulianDayCfg`; `computeYMD` resolves via exact SHA-256 CID with an
-   explicit `.opaque` body.
-2. **Cut & open-import coherence**: `witness.manifest.toShape.wires` equals
-   `(SqliteJulianDay.Bag.Call.link (stackSlot pre) tailEffects).flatten.wires`,
-   `"computeYMD+0x12b:datetimeError"` stays explicitly open in
-   `witness.manifest.toShape.imports` with no internal wire at
-   `(computeYMDId, 0x12b)`, and `"validJulianDay"` is exported ambiently.
-3. **Composed linked execution & resolved DASL CFG agreement**: there exists
-   `final : MState` executing both the linked native x86 run and the register-IR
-   run (`Step.Within w.flatten`) with exact `[store slot, load slot]` trace,
-   `final.core.rip = continuation`, `final.core.read .rsp = pre.core.read .rsp`,
-   confined 8-byte write `Memory.WritesOnly pre.memory final.memory slot 8`, and
-   `witness.calleeCfg.evalPure 4 [.v64 (pre.core.read .rdi)] = some (some (.v32 ((final.core.read .rax).setWidth 32)))`.
+1. `store.toDaslStore.Binding`, root binding at caller-pinned `root`,
+   `witness.manifest.WF`, and `witness.manifest.toShape.Valid`.
+2. Resolved `validJulianDay` (paired 20-byte machine code, `hasRelocations = false`,
+   `sysvI64ToI32Pure`, strict acyclic `validJulianDayCfg`) and resolved
+   `computeYMD` (explicitly `.opaque`, never admitted as behavioral evidence).
+3. Exact internal call wire agreement with `Call.link.flatten` and open
+   preservation of unresolved `"computeYMD+0x12b:datetimeError"` (no wire at
+   `(computeYMDId, 0x12b)`).
+4. Linked native x86 and register-IR runs (`Step.Within w.flatten`), exact
+   `[store slot, load slot]` trace, RIP/RSP restoration, confined 8-byte write
+   `Memory.WritesOnly pre.memory final.memory slot 8`, and exact return-value
+   equality between native `eax` and pure evaluation of the **resolved** DASL
+   `ScalarCfg`.
 
-Instantiated end-to-end on pinned `julianDayCallBagWire` + `julianDayStore` in
-`Checks.julianDay_cut_end_to_end`.
+Instantiated on BOTH abstract `Nat` names (`Checks.nat_julianDay_cut_end_to_end`)
+and the shared BDASL BLAKE3 fixture (`Checks.bdasl_julianDay_cut_end_to_end`).
 
 ### 2. Strict loader-to-execution leaf pair: `sqlite3_threadsafe` + `sqlite3Get4byte` (`ogLeafPair_dasl_exeLoaded_sound`)
 
-Given canonical `bagWire : ByteArray`, `store : ByteStore`,
-`checkOgLeafPairWire bagWire store = .ok witness` (**100% `.strict` IR**, zero
-opaque bodies admitted), and `Dyn.ExeLoaded (Og.file :: fs) (0#64 :: bs) ifn false res m.memory`,
-the theorem derives:
+Polymorphic in `{Name : Type} {store : CasStore Name} {root : Name}`. Given
+`checkOgLeafPairRoot store root = .ok witness` (**100% `.strict` IR**, zero
+opaque bodies admitted) and `Dyn.ExeLoaded (Og.file :: fs) (0#64 :: bs) ifn false res m.memory`,
+derives root/member bindings in `store.toDaslStore`, `FirstReturn` /
+`Open9.Reaches` / silent `CLI.X86Linux` + projected `PureLeaf.Canonical.Expr`
+equality for `sqlite3_threadsafe`, and `BufferLeaf.Effect .get4` +
+`BufferLeaf.IR.Implements` for `sqlite3Get4byte`.
 
-1. Exact SHA-256 content-addressed resolution and strict `scalar-expr/v1` IR
-   agreement for both `sqlite3_threadsafe` and `sqlite3Get4byte`.
-2. For `sqlite3_threadsafe` at `threadsafeDecl.extent.va` under `CallReady m exit`:
-   `FirstReturn`, `Open9.Reaches`, silent `CLI.X86Linux` process execution
-   preserving memory and descriptors, and
-   `(final.core.read .rax).setWidth 32 = witness.threadsafePureLeaf.eval xs`
-   for every input `xs`.
-3. For `sqlite3Get4byte` under `BufferLeaf.Entry`:
-   `BufferLeaf.Effect .get4 ... m exit` and
-   `BufferLeaf.IR.Implements witness.get4BufferIr .get4`.
-
-Instantiated end-to-end on pinned `ogLeafPairBagWire` + `ogLeafPairStore` in
-`Checks.ogLeafPair_end_to_end`.
+Instantiated on BOTH abstract `Nat` names (`Checks.nat_ogLeafPair_end_to_end`)
+and the shared BDASL BLAKE3 fixture (`Checks.bdasl_ogLeafPair_end_to_end`).
 
 ## Explicit assumptions, scope, and non-claims
 
-- **Hash checks are exact-digest checks only:** `Sha256.integrityPolicy` checks
-  deterministic FIPS 180-4 SHA-256 equality (`cid = objectCid bytes`); it does
-  not axiomatize collision resistance.
+- **External BLAKE3 authentication:** Lean checks abstract-CAS binding,
+  canonical BDASL wire parsing, disjoint `0x71`/`0x55` codecs, schema/ABI/IR
+  agreement, and conditional execution. Cryptographic BDASL BLAKE3 name
+  authentication is performed externally by `scripts/check-dasl-function-bag.py`
+  / `scripts/test_dasl_function_bag.py` over the exact same `BdaslFixture.lean`
+  bytes. Neither Lean nor the external checker asserts collision freedom.
 - **No opaque behavioral admission:** `computeYMD` is opaque outside the
-  relocated `+0x1d` PC32 call window justified by `Call.Bound raw`. Neither
-  `computeYMD`'s full body, its remaining seven relocations, nor the unresolved
-  `datetimeError` tail call are verified by this cut.
-- **Environmental premises stay explicit:** `julianDay_dasl_cut_exec_sound`
-  requires `Call.Bound raw` and `Call.Ready raw pre` (mapped code windows,
-  16-byte-aligned disjoint readable/writable 8-byte stack slot).
-  `ogLeafPair_dasl_exeLoaded_sound` requires zero-bias non-lazy `Dyn.ExeLoaded`
-  and `CallReady` / `BufferLeaf.Entry`.
-- **Untrusted claims:** `FunctionObj.claims` (`ClaimRef`) is never read by the
-  seam; forging a `ClaimRef` string cannot bypass wrong bytes, wrong ABI,
-  opaque bodies, wrong IR, or dropped open imports.
-- **Not whole-SQLite verification:** these theorems cover the pinned SQLite
-  3.54.1 leaves and the single `+0x1d` call cut; they make no claim about
-  arbitrary SQL queries or unverified SQLite functions.
+  relocated `+0x1d` PC32 call window justified by `Call.Bound raw`.
+- **Environmental premises stay explicit:** `Call.Bound raw` + `Call.Ready raw pre`
+  for `julianDay_dasl_cut_exec_sound`; zero-bias non-lazy `Dyn.ExeLoaded` +
+  `CallReady` / `BufferLeaf.Entry` for `ogLeafPair_dasl_exeLoaded_sound`.
+- **Untrusted claims:** `ClaimRef` strings are never trusted as proofs.
+- **Not whole-SQLite verification:** covers the pinned SQLite 3.54.1 leaves and
+  the single `+0x1d` call cut only.
 
-## Fail-closed negative checks (`Seam.Checks`)
+## Fail-closed test coverage
 
-| Test | Substitution | Observed fail-closed error |
-| --- | --- | --- |
-| `wrong_bytes_threadsafe_fails_closed` | `mov eax, 2; ret` with original `ClaimRef` and IR | `.wrongBodyBytes threadsafeId` |
-| `wrong_bytes_validJulianDay_fails_closed` | 3-byte stub with original `ClaimRef` and CFG | `.wrongBodyBytes validJulianDayId` |
-| `wrong_abi_validJulianDay_fails_closed` | `memoryEffect := .readWrite` on callee & manifest | `.wrongAbi validJulianDayId` |
-| `opaque_smuggled_callee_fails_closed` | `.opaque` IR smuggled into behavioral callee with original `ClaimRef` | `.opaqueBodyNotAdmitted validJulianDayId` |
-| `relocations_present_fails_closed` | `hasRelocations := true` on relocation-free leaf | `.relocationsPresent validJulianDayId` |
-| `wrong_ir_threadsafe_fails_closed` | `constI32 2` IR with exact bytes and original `ClaimRef` | `.irMismatch threadsafeId` |
-| `dropped_datetimeError_import_fails_closed` | Unresolved `datetimeError` removed from `imports` | `.missingOpenImport "computeYMD+0x12b:datetimeError"` |
-| `closed_datetimeError_wire_rejected_by_openImport` | Extra wire closing site `0x12b` | `.openImportClosedAsWire "computeYMD+0x12b:datetimeError"` |
-| `cross_bag_og_into_julianDay_fails_closed` / `cross_bag_julianDay_into_og_fails_closed` | Wrong bag fed into checker | `.missingMember ...` |
-| `tampered_sha256_store_fails_closed` | Swapped bytes at `validJulianDayCid` in store | `.resolveFailed (.digestMismatch ...)` |
+- **In Lean (`Seam.Checks` & `FunctionBag.Examples`):** wrong body bytes with
+  forged `ClaimRef`, wrong ABI/memory effect, opaque body smuggling, unexpected
+  relocations, mismatched strict IR, dropped or closed `datetimeError` open
+  import, cross-bag mismatch, wrong/missing pinned root, missing member,
+  raw-as-object (`0x55` at root/member), object-as-raw (`0x71` at residual blob),
+  malformed CBOR, foreign schema, and SHA-256-only DASL rejection of BLAKE3 CIDs.
+- **Externally in Python (`scripts/test_dasl_function_bag.py`, CI `helpers`):**
+  wrong caller-pinned root, missing member, tampered member bytes/digest,
+  SHA-256 (`0x12`) multihash rejected where BLAKE3 (`0x1e`) required,
+  raw-as-object and object-as-raw codec confusion, noncanonical/malformed CBOR,
+  foreign schema, opaque rejection under strict policy, and stale/modified
+  `BdaslFixture.lean` handoff detection.
 
 ## Scaling roadmap (next 3 increments)
 
 1. **Batch already-checked SQLite leaves through `checkStrictPairedMember`:**
    instantiate `MemberSpec` + `checkStrictPairedMember_sound` over the remaining
-   leaves already proved in `Silmaril.Elf.LeafBundle.Dasl` (`sqlite3Put4byte`,
-   `sqlite3_setlk_timeout` acyclic CFG, and the GCC 14 `ET_REL` leaves) so one
-   checked `BagManifest` covers the entire leaf catalog with no new schema.
-2. **Discharge a second call edge with a linked caller/callee cut:**
-   pair `checkOpenImport` and `checkStrictPairedMember` with the existing
-   `SqliteOneByteVarint` (`sqlite3BtreeParseCellNoPayload` → `sqlite3GetVarint32`)
-   or `LinkWitness` + `Validation.lift` composition, keeping all unmodeled
-   callees explicitly open in `manifest.imports`.
-3. **Cross one effectful VDBE or pager/VFS boundary:**
-   compose checked pure/buffer leaf bags underneath a stateful
-   `MemoryEffect.readWrite` caller from `Silmaril.Machine.SqliteVfs.FileView`
-   (`TableLeaf` / `VdbeLeaf`), binding explicit `MemEvent` footprint bounds at
-   the bag boundary without claiming whole-database correctness.
-
-## Reproduce checks
-
-```sh
-lake build --wfail \
-  +Silmaril.Elf.Corpus.SqliteDaslBag.Seam.Defs \
-  +Silmaril.Elf.Corpus.SqliteDaslBag.Seam.Thms \
-  +Silmaril.Elf.Corpus.SqliteDaslBag.Seam.Checks
-```
+   leaves in `Silmaril.Elf.LeafBundle.Dasl` (`sqlite3Put4byte`,
+   `sqlite3_setlk_timeout` acyclic CFG, ET_REL leaves).
+2. **Discharge a second call edge:** compose `checkOpenImport` and
+   `checkStrictPairedMember` over `SqliteOneByteVarint`
+   (`sqlite3BtreeParseCellNoPayload` → `sqlite3GetVarint32`) or `LinkWitness` +
+   `Validation.lift`, keeping remaining external calls explicitly open.
+3. **Cross one effectful VDBE or pager/VFS boundary:** bind a `MemoryEffect.readWrite`
+   caller from `Silmaril.Machine.SqliteVfs.FileView` (`TableLeaf` / `VdbeLeaf`)
+   with explicit `MemEvent` footprint summaries over checked pure/buffer helpers.

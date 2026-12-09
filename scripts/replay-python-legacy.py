@@ -119,7 +119,7 @@ private def stock (placement : Seeded.SeedPlacement) : Namespace :=
     ("callable", .builtin .callable), ("hasattr", .builtin .hasattr), ("issubclass", .builtin .issubclass),
     ("iter", .builtin (.iterator .iter)), ("next", .builtin (.iterator .next)),
     ("object", .stockObjectClass), ("type", .stockTypeClass)]
-  { base with builtins := base.builtins ++ extra }
+  Seeded.stockSliceSeed { base with builtins := base.builtins ++ extra }
 
 private def withHelpers (placement : Seeded.SeedPlacement) : Namespace :=
   let base := stock placement

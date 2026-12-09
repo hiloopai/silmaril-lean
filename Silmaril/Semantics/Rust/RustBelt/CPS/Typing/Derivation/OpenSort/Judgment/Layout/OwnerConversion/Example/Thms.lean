@@ -20,6 +20,10 @@ theorem pointee_subtype : LayoutPointeeSubtype external locals sourceType target
 theorem extraction : LayoutExtract external locals (site.inputs signature) input frame :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort.LayoutBoxSubtypeExample.extraction
 
+theorem site_inputs_singleton :
+    site.inputs signature = [argumentPath.hasty (.box targetType)] :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OpenSort.LayoutBoxSubtypeExample.site_inputs_singleton
+
 theorem specialized_extraction (width : Nat) :
     let σ : Substitution Scope Ambient := instantiateType width
     LayoutExtract (external.replace σ) (locals.replace σ)

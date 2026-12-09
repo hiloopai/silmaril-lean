@@ -1,0 +1,96 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 93676086..ed0926b6 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -529,6 +529,25 @@ module TypedOrCapture = struct
+       let base_has e = Stdlib.Option.is_some (lookup e) in
+       let scope = ref false and prop = ref false in
+       let accessor_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_ACCESSOR_CUT" = Some "1" in
++      let pnvi_cut = Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_CUT" = Some "1" in
++      let pnvi_ctors = lazy (match List.nth_opt p.queue 172 with
++        | Some q -> (match eq q with
++          | Some (_,r) when op r Z3enums.OP_DT_CONSTRUCTOR ->
++              let s = Expr.get_sort r in
++              (match Datatype.get_constructors s with
++               | [allocated;null;_] when FuncDecl.equal allocated (Expr.get_func_decl r) ->
++                   Some (s,allocated,null)
++               | _ -> None)
++          | _ -> None)
++        | _ -> None) in
++      let pnvi_constructor e allocated =
++        pnvi_cut && !scope && op e Z3enums.OP_DT_CONSTRUCTOR &&
++        (match Lazy.force pnvi_ctors with
++         | Some (s,a,n) -> Sort.equal s (Expr.get_sort e) &&
++             FuncDecl.equal (if allocated then a else n) (Expr.get_func_decl e) &&
++             List.length (Expr.get_args e) = (if allocated then 2 else 0)
++         | None -> false) in
++      let proof_null e = pnvi_constructor e false in
+       (* Anchor the bounded cut at the actual installed LHS of 689, not at a
+          reconstructed expression or at an integer declaration with a similar name. *)
+       let accessor_head = lazy (Hashtbl.to_seq_values proof_refs |> List.of_seq |> List.find_map (fun (n,e) ->
+@@ -561,7 +580,7 @@ module TypedOrCapture = struct
+         else if !prop && op e Z3enums.OP_OR then Some "or"
+         else if !prop && op e Z3enums.OP_IMPLIES then Some "implies"
+         else None in
+-      let rec representable e = base_has e || Stdlib.Option.is_some (proof_getter e) || Boolean.is_bool e && (match eq e with
++      let rec representable e = base_has e || proof_null e || Stdlib.Option.is_some (proof_getter e) || Boolean.is_bool e && (match eq e with
+         | Some (l,r) -> if !scope then representable l && representable r else base_has l && base_has r
+         | None -> Stdlib.Option.is_some (connective e) && List.for_all representable (Expr.get_args e)) in
+       let rec term e = match lookup e with
+@@ -569,7 +588,8 @@ module TypedOrCapture = struct
+         | None -> match Hashtbl.find_opt extension (id e) with
+           | Some (k,x) when Expr.equal x e -> k
+           | None ->
+-              let tag, children = match proof_getter e, eq e with
++              let tag, children = if proof_null e then "pnvi-null", [] else
++                match proof_getter e, eq e with
+                 | Some (head,x), _ -> "get-int", [head;term x]
+                 | _, Some (l,r) -> let l = term l in let r = term r in "eq", [l;r]
+                 | _, None -> match connective e with
+@@ -577,7 +597,8 @@ module TypedOrCapture = struct
+                     | None -> fail "unsupported proof term" in
+               let k = base_size + Hashtbl.length extension in
+               Hashtbl.add extension (id e) (k,e);
+-              ext_rows := sprintf "(%s %d %s)" tag k (String.concat " " (List.map string_of_int children)) :: !ext_rows;
++              ext_rows := sprintf "(%s %d%s)" tag k
++                (String.concat "" (List.map (sprintf " %d") children)) :: !ext_rows;
+               k
+           | _ -> fail "ambiguous proof term" in
+       let done_proofs = Hashtbl.create 2048 and rows = ref [] in
+@@ -621,6 +642,15 @@ module TypedOrCapture = struct
+                            (match eq t with Some (a,b) when same a l && same b r -> Some (sprintf "(symm %d)" k)
+                             | _ -> None)
+                        | _ -> None)
++                  | Z3enums.OP_PR_TRANSITIVITY_STAR, [p;q;r] when pnvi_cut && !scope && ord = 1283 ->
++                      (match accept p, accept q, accept r, eq c with
++                       | Some (1196,a), Some (1198,b), Some (1284,d), Some (l,h) ->
++                           (match eq a, eq b, eq d with
++                            | Some (w,x), Some (x',y), Some (y',z) when
++                                same w l && same x x' && same y y' && same z h ->
++                                Some "(pnvi-trans-three 1196 1198 1284)"
++                            | _ -> None)
++                       | _ -> None)
+                   | Z3enums.OP_PR_TRANSITIVITY_STAR, [p;q] ->
+                       (match accept p, accept q, eq c with
+                        | Some (k,t), Some (j,u), Some (l,r) ->
+@@ -645,6 +675,20 @@ module TypedOrCapture = struct
+                                Some "(get-int-congr 690)"
+                            | _ -> None)
+                        | _ -> None)
++                  | Z3enums.OP_PR_HYPOTHESIS, [] when pnvi_cut && !scope && ord = 1285 ->
++                      (match eq c with Some (n,_) when proof_null n -> Some "(pnvi-hypothesis)" | _ -> None)
++                  | Z3enums.OP_PR_TH_LEMMA, [p] when pnvi_cut && !scope && ord = 1282 ->
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), accept p with
++                       | [FuncDecl.Parameter.P_Sym s], Some (1283,t) when
++                           Z3.Symbol.to_string s = "datatype" && Boolean.is_false c ->
++                           (match eq t with Some (a,n) when pnvi_constructor a true && proof_null n ->
++                               Some "(pnvi-disjoint 1283)" | _ -> None)
++                       | _ -> None)
++                  | Z3enums.OP_PR_LEMMA, [p] when pnvi_cut && !scope && ord = 1281 ->
++                      (match accept p, Expr.get_args c with
++                       | Some (1282,t), [_] when Boolean.is_false t && op c Z3enums.OP_NOT ->
++                           Some "(discharge-not 1282)"
++                       | _ -> None)
+                   | Z3enums.OP_PR_HYPOTHESIS, [] when !scope -> Some "(hypothesis)"
+                   | Z3enums.OP_PR_MONOTONICITY, [p] when !scope -> one "recognizer-congr" p
+                   | Z3enums.OP_PR_TH_LEMMA, [hyp;known] when !scope ->

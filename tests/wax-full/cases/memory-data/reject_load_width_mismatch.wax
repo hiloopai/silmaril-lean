@@ -1,0 +1,4 @@
+// Rejects returning a load32 result (i32) where an i64 is expected without a widening cast.
+memory m: i32 [1];
+#[export = "f"]
+fn f(p: i32) -> i64 { m.load32(p) }

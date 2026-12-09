@@ -36,7 +36,7 @@ theorem collectFunctionLayout_eq (parent : Context) {signature : SourceSignature
     (parameterDecls : ParameterBinders signature parameters) (bodyDecls : BodyBinders body occurrences)
     (localDecls : LocalBinders parameters occurrences locals) :
     collectFunctionLayout parent signature body =
-      .ok ⟨locals, ⟨(LexicalBlock.mk (parameters ++ locals) parent.locals parent.globals).context, .local⟩⟩ :=
+      .ok ⟨locals, ⟨(LexicalBlock.mk (parameters ++ locals) parent.locals parent.globals).context parent.profile, .local⟩⟩ :=
   Proofs.Languages.Starlark.Modules.Resolve.Block.function_layout parent parameterDecls bodyDecls localDecls
 
 /-- Reads of a parameter or body binder select its owned slot throughout

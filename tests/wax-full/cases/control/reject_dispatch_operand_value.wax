@@ -1,0 +1,6 @@
+// As an operand, a dispatch is checked on its own: a value its trailing arm leaves is not its result.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    let y = dispatch x [ 'a, else 'b ] { 'b: { } 'a: { 7; } };
+    y
+}

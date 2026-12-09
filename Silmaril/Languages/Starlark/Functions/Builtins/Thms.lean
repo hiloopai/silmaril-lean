@@ -1,9 +1,10 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.DictionaryUpdate.Thms
+import Silmaril.Languages.Starlark.Functions.Builtins.StringHash.Thms
 import Silmaril.Proofs.Languages.Starlark.Functions.Builtins.Eval
 import Silmaril.Proofs.Languages.Starlark.Functions.Builtins.DictionaryMutation
-import Silmaril.Proofs.Languages.Starlark.Functions.Builtins.DictionaryUpdate
 import Silmaril.Proofs.Languages.Starlark.Functions.Builtins.ListIndexMutation
 import Silmaril.Proofs.Languages.Starlark.Functions.Builtins.ListSearch
 import Silmaril.Proofs.Languages.Starlark.Functions.Builtins.StringAffix
@@ -28,13 +29,56 @@ public section
 namespace Silmaril.Languages.Starlark.Functions.Builtins
 
 open Lists
-open Lists.Iteration (Cursor finishState)
+open Lists.Iteration (Cursor BytesTruth finishState)
+
+/-- The one-positional-argument `bool` call lifts binary truth without changing
+its reached state. Keyword and arity rejection stay in the ordinary intake. -/
+theorem invokesBoolBytes_iff (state : State) (payload : Array UInt8) (out : Outcome Lists.Value) :
+    Invokes state .bool ⟨[.bytes payload], []⟩ out ↔
+      ∃ flag, BytesTruth state payload (.ok flag state) ∧ out = .ok (boolValue flag) state :=
+  Proofs.Languages.Starlark.Functions.Builtins.invokesBoolBytes_iff state payload out
+
+/-- Exact success or fault and full reached state at the direct binary `str` call. -/
+theorem invokesBinaryStr_iff (state : State) (payload : Array UInt8) (out : Outcome Lists.Value) :
+    Invokes state (.stringRender .str) ⟨[.bytes payload], []⟩ out ↔
+      ∃ converted, BinaryStr.Converts payload converted ∧ out = fromExcept converted state :=
+  Proofs.Languages.Starlark.Functions.Builtins.invokesBinaryStr_iff state payload out
+
+/-- Direct `repr` uses a prefixed quote of the original binary payload and
+returns or refuses it without changing the reached state. -/
+theorem invokesBinaryRepr_iff (state : State) (payload : Array UInt8) (out : Outcome Lists.Value) :
+    Invokes state (.stringRender .repr) ⟨[.bytes payload], []⟩ out ↔
+      ∃ rendered, BinaryRepr.Renders payload rendered ∧ out = fromExcept rendered state :=
+  Proofs.Languages.Starlark.Functions.Builtins.invokesBinaryRepr_iff state payload out
+
+/-- Dispatch the saved byte view after all operands have been evaluated and expanded. -/
+theorem invokeElemOrds_exact (bytes : Array UInt8) (actual : Actual) (state : State) :
+    invoke (.stringElemOrds bytes) actual state =
+      match actual.keywords, actual.positional with
+      | (name, _) :: _, _ => .error (.builtinKeyword (.stringElemOrds bytes) name) state
+      | [], [] => .ok (.stringElemOrds bytes) state
+      | [], args => .error (.builtinArity (.stringElemOrds bytes) 0 0 args.length) state := by
+  rcases actual with ⟨positional, _ | ⟨⟨name, value⟩, keywords⟩⟩
+  · rcases positional with _ | ⟨one, _ | ⟨two, rest⟩⟩ <;> rfl
+  · rfl
 
 /-- Cursor rules agree with the exact reached truth tests, result or error, and state. -/
 theorem truthScans_iff_truthCursor (stop : Bool) (cursor : Cursor) (state : State) (out : Outcome Lists.Value) :
     TruthScans stop cursor state out ↔ truthCursor stop cursor state = out :=
   ⟨Proofs.Languages.Starlark.Functions.Builtins.truthCursor_eq_of_scans,
     fun h => h ▸ Proofs.Languages.Starlark.Functions.Builtins.scans_truthCursor stop cursor state⟩
+
+/-- Collection rules give the exact fields or fault and reached state. In
+particular a codepoint view does not advertise a length. -/
+theorem items_iff (id : Builtin) (state : State) (value : Lists.Value) (out : Outcome (List Lists.Value)) :
+    Items id state value out ↔ items id value state = out :=
+  Proofs.Languages.Starlark.Functions.Builtins.items_iff id state value out
+
+/-- The variable-width branch uses the same short-circuit outcome contract
+as the counted branch, without a remaining-yield count. -/
+theorem quantifies_iff (id : Builtin) (stop : Bool) (state : State) (value : Lists.Value) (out : Outcome Lists.Value) :
+    Quantifies id stop state value out ↔ quantify id stop value state = out :=
+  Proofs.Languages.Starlark.Functions.Builtins.quantifies_iff id stop state value out
 
 /-- The quantifiers preserve the entire state reached by operand evaluation, even on error. -/
 theorem quantify_finishState (id : Builtin) (stop : Bool) (state : State) (value : Lists.Value) :
@@ -101,17 +145,6 @@ in the exact post-deletion store. -/
 theorem dictPopItems_iff_popItemAt (state : State) (address : Address) (out : Outcome Lists.Value) :
     DictPopItems state address out ↔ popItemAt address state = out :=
   Proofs.Languages.Starlark.Functions.Builtins.dictPopItems_iff_popItemAt state address out
-
-/-- A single update write agrees with the canonical guarded edit. -/
-theorem updateWrites_iff_writeDict (state : State) (address : Address) (key value : Lists.Value)
-    (out : Outcome Unit) : UpdateWrites state address key value out ↔ writeDict address key value state = out :=
-  Proofs.Languages.Starlark.Functions.Builtins.updateWrites_iff_writeDict state address key value out
-
-/-- Checked update agrees on the ordered write prefix, first reached failure
-and the full reached store after iterator restoration. -/
-theorem dictUpdates_iff_updateCall (address : Address) (state : State) (actual : Actual)
-    (out : Outcome Lists.Value) : DictUpdates address state actual out ↔ updateCall address actual state = out :=
-  Proofs.Languages.Starlark.Functions.Builtins.dictUpdates_iff_updateCall address state actual out
 
 /-- List pop agrees on index validation, the first guard error, and the
 original value and exact reached store after removal. -/
@@ -279,5 +312,21 @@ theorem invokes_iff_invoke (state : State) (id : Builtin) (args : Actual) (out :
     Invokes state id args out ↔ invoke id args state = out :=
   ⟨Proofs.Languages.Starlark.Functions.Builtins.invoke_eq_of_invokes,
     fun h => h ▸ Proofs.Languages.Starlark.Functions.Builtins.invokes_invoke state id args⟩
+
+/-- The admitted binary call returns the unsigned residue and the entire
+state reached after argument evaluation and expansion. -/
+theorem invokesBinaryHash_iff (state : State) (payload : Array UInt8) (out : Outcome Lists.Value) :
+    Invokes state .hash ⟨[.bytes payload], []⟩ out ↔
+      out = .ok (.scalar (.int (Int.ofNat (Fnv32.residue payload.toList)))) state := by
+  rw [invokes_iff_invoke]
+  change (.ok (.scalar (.int (binaryHash payload))) state : Outcome Lists.Value) = out ↔ _
+  rw [binaryHash_unsigned, eq_comm]
+
+/-- No constructor error changes the state reached after argument evaluation and
+expansion. In particular neither a rejected call nor a failed member prefix
+allocates a set cell. -/
+theorem invoke_set_error_preserves {state final : State} {args : Actual} {error : Error}
+    (ran : invoke .set args state = .error error final) : final = state :=
+  Proofs.Languages.Starlark.Functions.Builtins.set_error_preserves ((invokes_iff_invoke ..).mpr ran)
 
 end Silmaril.Languages.Starlark.Functions.Builtins

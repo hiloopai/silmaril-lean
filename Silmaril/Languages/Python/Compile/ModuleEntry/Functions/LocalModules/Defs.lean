@@ -9,7 +9,8 @@ public import Silmaril.Languages.Python.Core.Closure.Defs
 One source run uses a closed registry. Modules supply bounded literal exports.
 Prepared packages supply their namespace at consumer entry. A separate cold
 profile checks and executes a small initializer and its one reentering child.
-Neither profile performs ambient search. -/
+A disjoint stock profile can provide an already initialized standard-library
+module with certified provenance. No profile performs ambient search. -/
 
 public section
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules
@@ -42,10 +43,21 @@ structure Entry where
   package : Bool
   all : Option (List Name)
 
+inductive StockProfile where
+  | types3135
+
+def StockProfile.entry : StockProfile → Entry
+  | .types3135 => ⟨LocalModule.stockTypes3135, false, none⟩
+
 structure Manifest where
   private mk ::
   entries : List Entry
   cold : Option Core.Closure.ColdPackage.Plan
+  stock : Option StockProfile
+
+/-- Closed CPython 3.13.5 environment with the audited `types` module already
+initialized and cached. No filesystem search, custom loader or mixed registry. -/
+def Manifest.stockTypes3135 : Manifest := ⟨[], none, some .types3135⟩
 
 private def inputAssignment? : Stmt → Option (Name × Expr)
   | .assign name value | .assignTargets [.name name] value => some (name, value)
@@ -76,7 +88,7 @@ private def inputEntry? (input : Input) (package : Bool) : Option Entry := do
       let all ← match assignments.lookup "__all__" with
         | none => some none
         | some source => if package then none else (wildcard? source).map some
-      return ⟨⟨input.name, input.origin, exports⟩, package, all⟩
+      return ⟨⟨input.name, input.origin, exports, .local⟩, package, all⟩
 
 /-- Bound the closed registry and require every qualified entry to have a
 declared parent package. Package inputs are literal namespace snapshots.
@@ -92,7 +104,7 @@ def Manifest.check (inputs : List Input) (packages : List Input := []) : Option 
         if parents.contains parent && flatName child then inputEntry? input false else none
       | _ => none
     let packages ← packages.mapM (inputEntry? · true)
-    return ⟨packages ++ modules, none⟩
+    return ⟨packages ++ modules, none, none⟩
 
 open Core.Closure.ColdPackage (ChildStep)
 
@@ -141,10 +153,14 @@ def Manifest.checkCold (parent child : Input) : Option Manifest := do
               | [stmt] => if integerAssertion? stmt == some (target, value) then some true else none
               | _ => none
             return ⟨[], some ⟨owner, parent.origin, childName, child.origin,
-              writes, steps, exported, value, target, checkedAssert⟩⟩
+              writes, steps, exported, value, target, checkedAssert⟩, none⟩
 
 def Manifest.entry? (manifest : Manifest) (name : Name) : Option Entry :=
-  manifest.entries.find? (·.value.name == name)
+  match manifest.stock with
+  | some profile =>
+    let entry := profile.entry
+    if entry.value.name == name then some entry else none
+  | none => manifest.entries.find? (·.value.name == name)
 
 def Manifest.resolve (manifest : Manifest) (name : Name) : Option LocalModule :=
   (manifest.entry? name).map (·.value)

@@ -1,0 +1,23 @@
+// Every scalar load and store width, signed/unsigned extension, offset and align arguments.
+memory m: i32 [1, 2];
+#[export = "loads"]
+fn loads(p: i32) -> i64 {
+    let a: i32 = m.load32(p);
+    let b: i64 = m.load64(p, offset: 8);
+    let c: f32 = m.loadf32(p, align: 1);
+    let d: f64 = m.loadf64(p, offset: 4, align: 4);
+    let e = m.load8(p) as i32_s;
+    let f = m.load8(p) as i32_u;
+    let g = m.load16(p) as i32_s;
+    let h = m.load16(p) as i32_u;
+    let i = m.load8(p) as i64_s;
+    let j = m.load8(p) as i64_u;
+    let k = m.load16(p) as i64_s;
+    let l = m.load16(p) as i64_u;
+    let n = m.load32(p) as i64_s;
+    let o = m.load32(p) as i64_u;
+    m.store8(p, a); m.store16(p, e); m.store32(p, f);
+    m.store8(p, b); m.store16(p, i); m.store32(p, j); m.store64(p, k);
+    m.storef32(p, c); m.storef64(p, d, offset: 3, align: 1);
+    l + n + o + (g + h) as i64_s;
+}

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Operational.Defs
 import Silmaril.Languages.Starlark.Functions.Builtins.StringQuote.Thms
+import Silmaril.Languages.Starlark.Binary64.GeneralFormat.Thms
 
 public section
 
@@ -9,6 +10,7 @@ namespace Silmaril.Proofs.Languages.Starlark.Functions.Builtins
 
 open Silmaril.Languages.Starlark.Functions.Builtins
 open Silmaril.Languages.Starlark.Lists
+open Silmaril.Languages.Starlark.Binary64 (generalFloatText_iff)
 
 private theorem render_string {quoted value bytes} (read : Value.stringBytes? value = some bytes) :
     renderFormat quoted value = .ok (if quoted then .quoted bytes else .bytes bytes) := by
@@ -19,14 +21,15 @@ theorem renderFormat_eq {quoted value out} (ran : RendersFormat quoted value out
   cases ran with
   | plain bytes mode => simp [render_string bytes, mode]
   | quote bytes mode => simp [render_string bytes, mode]
-  | excluded bytes notNone notBool notInt =>
+  | float spelling => simp [renderFormat, scalarRenderText, (generalFloatText_iff ..).mp spelling]
+  | excluded bytes notNone notBool notInt notFloat =>
     cases value with
     | scalar scalar =>
       cases scalar with
       | none => exact (notNone rfl).elim
       | bool => exact (notBool _ rfl).elim
       | int => exact (notInt _ rfl).elim
-      | float => rfl
+      | float => exact (notFloat _ rfl).elim
     | string | rawString => cases bytes
     | _ => rfl
   | _ => rfl
@@ -45,9 +48,9 @@ theorem rendersFormat_run (quoted : Bool) (value : Value) :
     | none => exact .none
     | bool flag => exact .boolean flag
     | int number => exact .integer number
-    | float => exact .excluded rfl (by simp) (by simp) (by simp)
+    | float => exact .float ((generalFloatText_iff ..).mpr rfl)
   | string | rawString => exact rendersString quoted rfl
-  | _ => exact .excluded rfl (by simp) (by simp) (by simp)
+  | _ => exact .excluded rfl (by simp) (by simp) (by simp) (by simp)
 
 theorem rendersFormat_iff (quoted : Bool) (value : Value) (out : Except Error FormatPiece) :
     RendersFormat quoted value out ↔ renderFormat quoted value = out :=
@@ -61,7 +64,9 @@ theorem formatPiece_size_eq_length (piece : FormatPiece) : piece.size = piece.co
 
 private theorem scalar_eq {value : Value} {text : String} (ran : ScalarRenderings value text) :
     scalarRenderText value = some text := by
-  cases ran <;> rfl
+  cases ran with
+  | float spelling => simp [scalarRenderText, (generalFloatText_iff ..).mp spelling]
+  | _ => rfl
 
 private theorem scalar_bytes {value : Value} {text : String} (ran : ScalarRenderings value text) :
     value.stringBytes? = none := by
@@ -75,8 +80,12 @@ private theorem scalar_of_eq {value : Value} {text : String} (read : scalarRende
     | none => cases read; exact .none
     | bool flag => cases read; exact .boolean flag
     | int number => cases read; exact .integer number
-    | float => cases read
+    | float => exact .float ((generalFloatText_iff ..).mpr (Option.some.inj read))
   | _ => cases read
+
+theorem scalarRenderings_iff (value : Value) (text : String) :
+    ScalarRenderings value text ↔ scalarRenderText value = some text :=
+  ⟨scalar_eq, scalar_of_eq⟩
 
 private theorem render_eq {kind : StringRender} {value : Value} {out : Except Error Value}
     (ran : StringRenders kind value out) : stringRenderQuery kind value = out := by

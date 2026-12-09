@@ -1,0 +1,3 @@
+// A branch to a label that is not in scope is rejected.
+#[export = "f"]
+fn f() { 'a: do { br 'nowhere; } }

@@ -118,7 +118,7 @@ private def outputs (source : String) (expected : List (String × Lists.Value)) 
 #guard outputs goFields [
   ("dotted", .string "literal"), ("wrap", .string "wrapped"),
   ("negative", .string "named"), ("escaped", .string "bang-first")]
-#guard (formatQuery "{!r}".toUTF8.data ⟨[.string "\t\n\"\\"], []⟩).toOption ==
+#guard (formatQuery #[] "{!r}".toUTF8.data ⟨[.string "\t\n\"\\"], []⟩).toOption ==
   some (.string r#""\t\n\"\\""#)
 #guard outputs raw [
   ("reassembled", .string "é"), ("mixed", Lists.Value.ofStringBytes ("Aé雪".toUTF8.data ++ #[195])),
@@ -143,12 +143,6 @@ private def checksFault (source : String) (trace : List Int) (check : Error → 
 #guard checksFault priority [1,2,3,4,5] fun error _ =>
   error == .formatMissingKeyword "missing".toUTF8.data.toList
 
-#guard checksFault aggregate [1,2] fun error frame =>
-  match error with
-  | .formatValue (.list addr) false =>
-    match frame.heap[addr]? with
-    | some ⟨.list [.scalar .none], false⟩ => true
-    | _ => false
-  | _ => false
+#guard outputs aggregate [("out", .string "[None]")]
 
 end Silmaril.Languages.Starlark.Frontend.Module

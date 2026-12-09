@@ -1,0 +1,2 @@
+// 2^64 does not fit in 64 bits, so it is a float literal and cannot be an i64.
+#[export = "f"] fn f() -> i64 { 18446744073709551616; }

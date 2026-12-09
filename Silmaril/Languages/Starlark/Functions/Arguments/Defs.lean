@@ -131,6 +131,7 @@ def expandStar : Option Lists.Value → Meaning (List Lists.Value)
   | some (.dict address) => (List.map Entry.key) <$> dictEntries address
   | some (.range span) => pure (Iteration.Cursor.ofRange span).collect
   | some (.stringElems bytes) => pure (Iteration.Cursor.stringElems bytes 0).collect
+  | some (.stringElemOrds bytes) => pure (Iteration.Cursor.stringElemOrds bytes 0).collect
   | some _ => throw .invalidStar
 
 def expandStarStar : Option Lists.Value → Meaning (List (String × Lists.Value))

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Defs
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain.Defs
+public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame.Defs
 
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Cleanup.EmptyMain.Defs
 
@@ -21,8 +22,8 @@ attribute [local instance] lexOrd
 
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded
-open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain (address writerTag rootTag protector written protectedState protectedTags payload)
-open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame (Let fillPool)
+open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.EmptyMain (address writerTag rootTag protector written protectedState protectedTags payload publicArg)
+open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Guarded.External.Frame (Let fillPool fillPosition)
 
 def place : Sparse.Place := ⟨address, writerTag, 1⟩
 def closeCode (value : Source.Expr) : Source.Expr :=
@@ -42,6 +43,7 @@ def singleton (code : Source.Expr) (state : Sparse.State) : Example18.Pool :=
   ⟨[.inl code], state⟩
 
 def start : Example18.Pool := singleton (OpenCall.callExpr "f" (.val [])) protectedState
+def pointerStart : Example18.Pool := singleton (OpenCall.callExpr "f" publicArg) protectedState
 def atStore : Example18.Pool := singleton writeCode protectedState
 def discard : Example18.Pool := singleton (OpenCall.seq (.val [.poison]) copyCode) (written 0)
 def hole : Example18.Pool := singleton (.copy (.place place)) (written 0)
@@ -97,7 +99,7 @@ def localResources (names : Composite.Names) : Assertion GF Phase :=
   | .closed => caller names
 
 def post (names : Composite.Names) : Assertion GF Phase :=
-  fun pos => iprop(⌜pos.slot = 0 ∧ pos.target = done ∧ pos.source = done ∧
+  fun pos => iprop(⌜pos.phase = .closed ∧ pos.slot = 0 ∧ pos.target = done ∧ pos.source = done ∧
       Source.StateWF pos.target.state ∧ Source.StateWF pos.source.state ∧
       CallResource.Public.Dead pos.target.state pos.source.state protector⌝ ∗
     Results names.borrow.tags names.publicCalls [.integer 0] [.integer 0] ∗ caller names)
@@ -105,5 +107,17 @@ def post (names : Composite.Names) : Assertion GF Phase :=
 def simulation (names : Composite.Names) : Assertion GF Phase :=
   Sim (Activation.Step (Program.denote table)) (Activation.Step (Program.denote table))
     (world names) (localResources names) (post names)
+
+def callerFrame : Let := ⟨some "returned", .var "returned"⟩
+
+def framedPosition (phase : Phase) (pool : Example18.Pool) : Position Phase :=
+  fillPosition [callerFrame] [callerFrame] (position phase pool)
+
+def framedPost (names : Composite.Names) : Assertion GF Phase :=
+  fun pos => iprop(⌜pos.phase = .closed ∧ pos.slot = 0 ∧ pos.target = fillPool [callerFrame] 0 done ∧
+      pos.source = fillPool [callerFrame] 0 done ∧
+      Source.StateWF pos.target.state ∧ Source.StateWF pos.source.state ∧
+      CallResource.Public.Dead pos.target.state pos.source.state protector⌝ ∗
+    Results names.borrow.tags names.publicCalls [.integer 0] [.integer 0] ∗ caller names)
 
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Context.Coherent.Pool.Growing.Ownership.CallResource.Simulation.Composite.WriteCopy.Example

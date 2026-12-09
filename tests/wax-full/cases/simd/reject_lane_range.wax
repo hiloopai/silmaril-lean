@@ -1,0 +1,3 @@
+// An extract_lane index beyond the lane count of the shape is rejected.
+#[export = "f"]
+fn f(v: v128) -> i32 { v.extract_lane_i32x4(4); }

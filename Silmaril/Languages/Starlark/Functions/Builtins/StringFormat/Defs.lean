@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Arguments.Defs
-public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Fragments.Defs
 
 @[expose] public section
 
@@ -85,8 +85,8 @@ def selectFormat (args : Actual) (numbering : FormatNumbering) (name : List UInt
       | .unused | .manual => formatPositional args index .manual
 
 /-- Field lookup precedes specification and conversion validation. -/
-def formatField (args : Actual) (numbering : FormatNumbering) (body : List UInt8) :
-    Except Error (FormatNumbering × FormatPiece) := do
+def formatField (heap : Heap) (args : Actual) (numbering : FormatNumbering) (body : List UInt8) :
+    Except Error (FormatNumbering × FormatFragment) := do
   let field := parseFormatField body
   let (next, value) ← selectFormat args numbering field.name
   if !field.specification.isEmpty then .error (.formatSpec field.specification)
@@ -95,51 +95,50 @@ def formatField (args : Actual) (numbering : FormatNumbering) (body : List UInt8
       if field.conversion == [115] then .ok false
       else if field.conversion == [114] then .ok true
       else .error (.formatConversion field.conversion)
-    (next, ·) <$> renderFormat quoted value
+    (next, ·) <$> renderFragment heap quoted value
 
-abbrev FormatTransition := FormatNumbering × FormatMode × Option FormatPiece
+abbrev FormatTransition := FormatNumbering × FormatMode × Option FormatFragment
 
-def advanceFormatField (args : Actual) (numbering : FormatNumbering)
+def advanceFormatField (heap : Heap) (args : Actual) (numbering : FormatNumbering)
     (reversed : List UInt8) (byte : UInt8) : Except Error FormatTransition :=
   if byte == 125 then
-    (fun (next, piece) => (next, .literal, some piece)) <$> formatField args numbering reversed.reverse
+    (fun (next, piece) => (next, .literal, some piece)) <$> formatField heap args numbering reversed.reverse
   else .ok (numbering, .field (byte :: reversed), none)
 
 /-- A pending brace needs at most one byte of lookahead. Only a reached
 field is parsed and rendered. -/
-def advanceFormat (args : Actual) (numbering : FormatNumbering) (mode : FormatMode)
+def advanceFormat (heap : Heap) (args : Actual) (numbering : FormatNumbering) (mode : FormatMode)
     (byte : UInt8) : Except Error FormatTransition :=
   match mode with
   | .literal =>
     if byte == 123 then .ok (numbering, .openBrace, none)
     else if byte == 125 then .ok (numbering, .closeBrace, none)
-    else .ok (numbering, .literal, some (.byte byte))
+    else .ok (numbering, .literal, some (.piece (.byte byte)))
   | .openBrace =>
-    if byte == 123 then .ok (numbering, .literal, some (.byte byte))
-    else advanceFormatField args numbering [] byte
+    if byte == 123 then .ok (numbering, .literal, some (.piece (.byte byte)))
+    else advanceFormatField heap args numbering [] byte
   | .closeBrace =>
-    if byte == 125 then .ok (numbering, .literal, some (.byte byte))
+    if byte == 125 then .ok (numbering, .literal, some (.piece (.byte byte)))
     else .error .formatSingleClose
-  | .field reversed => advanceFormatField args numbering reversed byte
+  | .field reversed => advanceFormatField heap args numbering reversed byte
 
 def finishFormat : FormatMode → Except Error Unit
   | .literal => .ok ()
   | .closeBrace => .error .formatSingleClose
   | .openBrace | .field _ => .error .formatUnmatchedOpen
 
-def scanFormat (args : Actual) : List UInt8 → FormatNumbering → FormatMode →
-    List FormatPiece → Except Error (List FormatPiece)
+def scanFormat (heap : Heap) (args : Actual) : List UInt8 → FormatNumbering → FormatMode →
+    List FormatFragment → Except Error (List FormatFragment)
   | [], _, mode, reversed => (fun () => reversed.reverse) <$> finishFormat mode
   | byte :: rest, numbering, mode, reversed => do
-    let (next, mode, piece) ← advanceFormat args numbering mode byte
-    scanFormat args rest next mode (match piece with | none => reversed | some part => part :: reversed)
+    let (next, mode, piece) ← advanceFormat heap args numbering mode byte
+    scanFormat heap args rest next mode (match piece with | none => reversed | some part => part :: reversed)
 
-def formatQuery (template : Array UInt8) (args : Actual) : Except Error Lists.Value := do
-  let pieces ← scanFormat args template.toList .unused .literal []
-  checkSequenceSize (pieces.map FormatPiece.size).sum
-  return Lists.Value.ofStringBytes (pieces.flatMap FormatPiece.contents).toArray
+def formatQuery (heap : Heap) (template : Array UInt8) (args : Actual) : Except Error Lists.Value := do
+  let pieces ← scanFormat heap args template.toList .unused .literal []
+  packFragments pieces
 
-def formatAt (template : Array UInt8) (args : Actual) : Meaning Lists.Value :=
-  fromExcept (formatQuery template args)
+def formatAt (template : Array UInt8) (args : Actual) : Meaning Lists.Value := fun state =>
+  fromExcept (formatQuery state.heap template args) state
 
 end Silmaril.Languages.Starlark.Functions.Builtins

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringFormat.Operational.Defs
-import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Thms
+import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Fragments.Thms
 
 public section
 
@@ -72,23 +72,21 @@ private theorem selection_run (args numbering name) :
       | manual => simpa [selectFormat, decimal] using SelectsFormat.manual (Or.inr rfl) decimal (position_run ..)
       | automatic => simpa [selectFormat, decimal] using SelectsFormat.manualAfterAutomatic decimal
 
-private theorem field_eq {args : Actual} {numbering : FormatNumbering} {body : List UInt8}
-    {out : Except Error (FormatNumbering × FormatPiece)}
-    (ran : FormatsField args numbering (parseFormatField body) out) :
-    formatField args numbering body = out := by
+private theorem field_eq {heap : Heap} {args : Actual} {numbering : FormatNumbering} {body : List UInt8}
+    {out : Except Error (FormatNumbering × FormatFragment)}
+    (ran : FormatsField heap args numbering (parseFormatField body) out) :
+    formatField heap args numbering body = out := by
   cases ran with
   | badSelection h => simp [formatField, selection_eq h, bind, Except.bind]
   | badSpec h spec =>
     simp [formatField, selection_eq h, bind, Except.bind, spec]
   | badConversion h spec plain quoted =>
     simp [formatField, selection_eq h, bind, Except.bind, spec, beq_iff_eq, plain, quoted]
-  | plain h spec conv rendered =>
-    simp [formatField, selection_eq h, bind, Except.bind, spec, conv, (rendersFormat_iff ..).mp rendered, Functor.map]
-  | quoted h spec conv rendered =>
-    simp [formatField, selection_eq h, bind, Except.bind, spec, conv, (rendersFormat_iff ..).mp rendered, Functor.map]
+  | plain h spec conv rendered | quoted h spec conv rendered =>
+    simp [formatField, selection_eq h, bind, Except.bind, spec, conv, (rendersFragment_iff ..).mp rendered, Functor.map]
 
-private theorem field_total (args : Actual) (numbering : FormatNumbering) (field : FormatField) :
-    ∃ out, FormatsField args numbering field out := by
+private theorem field_total (heap : Heap) (args : Actual) (numbering : FormatNumbering) (field : FormatField) :
+    ∃ out, FormatsField heap args numbering field out := by
   have ran := selection_run args numbering field.name
   cases selected : selectFormat args numbering field.name with
   | error => exact ⟨_, .badSelection (selected ▸ ran)⟩
@@ -96,31 +94,31 @@ private theorem field_total (args : Actual) (numbering : FormatNumbering) (field
     obtain ⟨next, value⟩ := result
     by_cases spec : field.specification = []
     · by_cases plain : field.conversion = [115]
-      · exact ⟨_, .plain (selected ▸ ran) spec plain ((rendersFormat_iff ..).mpr rfl)⟩
+      · exact ⟨_, .plain (selected ▸ ran) spec plain ((rendersFragment_iff ..).mpr rfl)⟩
       · by_cases quoted : field.conversion = [114]
-        · exact ⟨_, .quoted (selected ▸ ran) spec quoted ((rendersFormat_iff ..).mpr rfl)⟩
+        · exact ⟨_, .quoted (selected ▸ ran) spec quoted ((rendersFragment_iff ..).mpr rfl)⟩
         · exact ⟨_, .badConversion (selected ▸ ran) spec plain quoted⟩
     · exact ⟨_, .badSpec (selected ▸ ran) spec⟩
 
-private theorem advanceField_eq {args : Actual} {numbering : FormatNumbering} {reversed : List UInt8}
+private theorem advanceField_eq {heap : Heap} {args : Actual} {numbering : FormatNumbering} {reversed : List UInt8}
     {byte : UInt8} {out : Except Error FormatTransition}
-    (ran : AdvancesFormatField args numbering reversed byte out) :
-    advanceFormatField args numbering reversed byte = out := by
+    (ran : AdvancesFormatField heap args numbering reversed byte out) :
+    advanceFormatField heap args numbering reversed byte = out := by
   cases ran with
   | takeByte different => simp [advanceFormatField, beq_iff_eq, different]
   | close field => simp [advanceFormatField, field_eq field, Functor.map]
 
-private theorem advanceField_total (args : Actual) (numbering : FormatNumbering)
-    (reversed : List UInt8) (byte : UInt8) : ∃ out, AdvancesFormatField args numbering reversed byte out := by
+private theorem advanceField_total (heap : Heap) (args : Actual) (numbering : FormatNumbering)
+    (reversed : List UInt8) (byte : UInt8) : ∃ out, AdvancesFormatField heap args numbering reversed byte out := by
   by_cases closes : byte = 125
   · subst byte
-    obtain ⟨_, ran⟩ := field_total args numbering (parseFormatField reversed.reverse)
+    obtain ⟨_, ran⟩ := field_total heap args numbering (parseFormatField reversed.reverse)
     exact ⟨_, .close ran⟩
   · exact ⟨_, .takeByte closes⟩
 
-private theorem advance_eq {args : Actual} {numbering : FormatNumbering} {mode : FormatMode}
+private theorem advance_eq {heap : Heap} {args : Actual} {numbering : FormatNumbering} {mode : FormatMode}
     {byte : UInt8} {out : Except Error FormatTransition}
-    (ran : AdvancesFormat args numbering mode byte out) : advanceFormat args numbering mode byte = out := by
+    (ran : AdvancesFormat heap args numbering mode byte out) : advanceFormat heap args numbering mode byte = out := by
   cases ran with
   | literal noOpen noClose => simp [advanceFormat, beq_iff_eq, noOpen, noClose]
   | startField noOpen field => simp [advanceFormat, beq_iff_eq, noOpen, advanceField_eq field]
@@ -128,8 +126,8 @@ private theorem advance_eq {args : Actual} {numbering : FormatNumbering} {mode :
   | badClose noClose => simp [advanceFormat, beq_iff_eq, noClose]
   | _ => rfl
 
-private theorem advance_total (args : Actual) (numbering : FormatNumbering) (mode : FormatMode) (byte : UInt8) :
-    ∃ out, AdvancesFormat args numbering mode byte out := by
+private theorem advance_total (heap : Heap) (args : Actual) (numbering : FormatNumbering)
+    (mode : FormatMode) (byte : UInt8) : ∃ out, AdvancesFormat heap args numbering mode byte out := by
   cases mode with
   | literal =>
     by_cases openBrace : byte = 123
@@ -140,36 +138,36 @@ private theorem advance_total (args : Actual) (numbering : FormatNumbering) (mod
   | openBrace =>
     by_cases escape : byte = 123
     · subst byte; exact ⟨_, .openEscape⟩
-    · obtain ⟨_, field⟩ := advanceField_total args numbering [] byte
+    · obtain ⟨_, field⟩ := advanceField_total heap args numbering [] byte
       exact ⟨_, .startField escape field⟩
   | closeBrace =>
     by_cases escape : byte = 125
     · subst byte; exact ⟨_, .closeEscape⟩
     · exact ⟨_, .badClose escape⟩
   | field reversed =>
-    obtain ⟨_, field⟩ := advanceField_total args numbering reversed byte
+    obtain ⟨_, field⟩ := advanceField_total heap args numbering reversed byte
     exact ⟨_, .field field⟩
 
-private theorem scan_eq {args : Actual} {input : List UInt8} {numbering : FormatNumbering}
-    {mode : FormatMode} {out : Except Error (List FormatPiece)}
-    (ran : ScansFormat args input numbering mode out) (reversed : List FormatPiece) :
-    scanFormat args input numbering mode reversed = out.map (reversed.reverse ++ ·) := by
+private theorem scan_eq {heap : Heap} {args : Actual} {input : List UInt8} {numbering : FormatNumbering}
+    {mode : FormatMode} {out : Except Error (List FormatFragment)}
+    (ran : ScansFormat heap args input numbering mode out) (reversed : List FormatFragment) :
+    scanFormat heap args input numbering mode reversed = out.map (reversed.reverse ++ ·) := by
   induction ran generalizing reversed with
   | @done numbering mode => cases mode <;> simp [scanFormat, finishFormat, Functor.map, Except.map]
   | error step => simp [scanFormat, advance_eq step, bind, Except.bind, Except.map]
   | skip step _ ih => simpa [scanFormat, advance_eq step, bind, Except.bind] using ih reversed
   | @emit byte rest numbering next mode after piece out step _ ih =>
     rw [scanFormat, advance_eq step]
-    change scanFormat args rest next after (piece :: reversed) = _
+    change scanFormat heap args rest next after (piece :: reversed) = _
     rw [ih]
     cases out <;> simp [Except.map, List.reverse_cons, List.append_assoc]
 
-private theorem scan_total (args : Actual) (input : List UInt8) (numbering : FormatNumbering)
-    (mode : FormatMode) : ∃ out, ScansFormat args input numbering mode out := by
+private theorem scan_total (heap : Heap) (args : Actual) (input : List UInt8) (numbering : FormatNumbering)
+    (mode : FormatMode) : ∃ out, ScansFormat heap args input numbering mode out := by
   induction input generalizing numbering mode with
   | nil => exact ⟨_, .done⟩
   | cons byte rest ih =>
-    obtain ⟨result, step⟩ := advance_total args numbering mode byte
+    obtain ⟨result, step⟩ := advance_total heap args numbering mode byte
     cases result with
     | error => exact ⟨_, .error step⟩
     | ok pair =>
@@ -179,37 +177,26 @@ private theorem scan_total (args : Actual) (input : List UInt8) (numbering : For
       | none => exact ⟨_, .skip step ran⟩
       | some => exact ⟨_, .emit step ran⟩
 
-private theorem plan_size (pieces : List FormatPiece) :
-    (pieces.map FormatPiece.size).sum = (pieces.flatMap FormatPiece.contents).length := by
-  simp only [List.length_flatMap, ← formatPiece_size_eq_length]
-
-private theorem format_eq {template : Array UInt8} {args : Actual} {out : Except Error Value}
-    (ran : Formats template args out) : formatQuery template args = out := by
+private theorem format_eq {heap : Heap} {template : Array UInt8} {args : Actual} {out : Except Error Value}
+    (ran : Formats heap template args out) : formatQuery heap template args = out := by
   cases ran with
   | failed scanned =>
     simp [formatQuery, scan_eq scanned [], Except.map, bind, Except.bind]
-  | oversized scanned size =>
-    simp only [formatQuery, scan_eq scanned [], Except.map, List.reverse_nil, List.nil_append,
-      bind, Except.bind, plan_size, checkSequenceSize, ite_eq_right (Nat.not_le.mpr size)]
-  | rendered scanned size =>
-    simp only [formatQuery, scan_eq scanned [], Except.map, List.reverse_nil, List.nil_append,
-      bind, Except.bind, plan_size, checkSequenceSize, ite_eq_left size]
-    rfl
+  | packed scanned packed =>
+    simpa [formatQuery, scan_eq scanned [], Except.map, bind, Except.bind] using
+      (packsFragments_iff ..).mp packed
 
-theorem formats_iff_formatQuery (template : Array UInt8) (args : Actual) (out : Except Error Value) :
-    Formats template args out ↔ formatQuery template args = out := by
+theorem formats_iff_formatQuery (heap : Heap) (template : Array UInt8) (args : Actual) (out : Except Error Value) :
+    Formats heap template args out ↔ formatQuery heap template args = out := by
   constructor
   · exact format_eq
   · intro computed
-    suffices ∃ result, Formats template args result by
+    suffices ∃ result, Formats heap template args result by
       obtain ⟨_, ran⟩ := this
       exact ((format_eq ran).symm.trans computed) ▸ ran
-    obtain ⟨result, scanned⟩ := scan_total args template.toList .unused .literal
+    obtain ⟨result, scanned⟩ := scan_total heap args template.toList .unused .literal
     cases result with
     | error => exact ⟨_, .failed scanned⟩
-    | ok pieces =>
-      by_cases fits : (pieces.flatMap FormatPiece.contents).length ≤ sequenceSizeLimit
-      · exact ⟨_, .rendered scanned fits⟩
-      · exact ⟨_, .oversized scanned (Nat.lt_of_not_ge fits)⟩
+    | ok pieces => exact ⟨_, .packed scanned ((packsFragments_iff pieces _).mpr rfl)⟩
 
 end Silmaril.Proofs.Languages.Starlark.Functions.Builtins

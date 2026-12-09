@@ -67,7 +67,7 @@ example (input : Numeric.Ieee754.F64) :
   let posZero := Value.float 0
   let posNaN := Value.float 0x7ff8000000000021
   let negNaN := Value.float 0xfff0000000000001
-  negZero ≠ posZero ∧ posNaN ≠ negNaN ∧ Builtin.resolve "float" = none ∧
+  negZero ≠ posZero ∧ posNaN ≠ negNaN ∧ Builtin.resolve "float" = some .floatConvert ∧
     applyBinary .eq negZero posZero = .ok (.bool true) ∧
     applyBinary .eq posNaN negNaN = .ok (.bool true) ∧
     applyBinary .add negZero posZero = .ok posZero

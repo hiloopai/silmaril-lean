@@ -1,0 +1,11 @@
+fn divmod(a: i32, b: i32) -> (i32, i32) {
+    a /s b;
+    a %s b;
+}
+fn use_it() -> i32 {
+    let (q, r) = divmod(17, 5);
+    let (n: i64, _) = (1, 2);
+    let y = (q := 3) + 1;
+    let p = 1 ? q : r;
+    q + r + y + p;
+}

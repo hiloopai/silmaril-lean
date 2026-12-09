@@ -1,11 +1,21 @@
-"""A static server that behaves like GitHub Pages for the explorer's database (checked against
-https://hiloopai.github.io/silmaril-lean/ on 2026-11-13):
+"""A static server for the explorer's tests, with the behaviours of the static hosts it must work
+on (a generic static host: gzip bodies without Range, strong ETags on ranges; Hosted CAS with
+`--release-root`):
 
 * a request that accepts gzip and has no Range gets a gzip body (and a HEAD the gzip length),
   with a weak ETag; this is what hid the file length from sql.js-httpvfs;
 * a Range request gets the identity bytes, `206` and `Content-Range: bytes a-b/<length>`, with a
   strong ETag `"<mtime>-<length>"`;
 * `Cache-Control: max-age=600` everywhere, and query strings are ignored.
+
+`--release-root NAME` serves the site as the Hosted CAS gateway serves a published release (as
+https://silmaril.autoresearch.inc/ does): every response at the mutable site paths carries
+`x-cas-release: NAME` and `x-cas-release-root: /_cas/releases/NAME/` with `Cache-Control: public,
+no-cache`, and the same files are served, immutable (`Cache-Control: public, max-age=31536000,
+immutable`), under `/_cas/releases/NAME/`; any other release is 404.
+
+`--latency-ms N` delays every response by N milliseconds (a network round trip, for the
+performance test; perf.mjs).
 
 `--validators` changes what names the file's version: `strong` (the above, the default), `weak`
 (a weak ETag and Last-Modified), `lastmod` (Last-Modified only, one-second resolution) or `none`,
@@ -22,6 +32,7 @@ import gzip
 import http.server
 import json
 import os
+import time
 import urllib.parse
 
 
@@ -31,6 +42,8 @@ def main():
     ap.add_argument("--port", type=int, default=8766)
     ap.add_argument("--log", required=True)
     ap.add_argument("--validators", choices=["strong", "weak", "lastmod", "none"], default="strong")
+    ap.add_argument("--latency-ms", type=float, default=0, help="delay before each HTTP response")
+    ap.add_argument("--release-root", help="serve as a Hosted CAS release with this name")
     args = ap.parse_args()
     root = os.path.realpath(args.root)
 
@@ -64,8 +77,16 @@ def main():
                                     "bytes": n}) + "\n")
 
         def serve(self, head):
+            if args.latency_ms:
+                time.sleep(args.latency_ms / 1000)
             u = urllib.parse.urlsplit(self.path)
             key = urllib.parse.unquote(u.path)
+            pinned = False
+            if args.release_root and key.startswith("/_cas/releases/"):
+                prefix = "/_cas/releases/" + args.release_root + "/"
+                if not key.startswith(prefix):
+                    self.send_response(404); self.end_headers(); self.record(404, 0); return
+                key, pinned = "/" + key[len(prefix):], True
             if key.endswith("/"):
                 key += "index.html"
             p = files.get(key)
@@ -123,7 +144,13 @@ def main():
                 validators(tag)
             self.send_header("Content-Type", ctype)
             self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Cache-Control", "max-age=600")
+            if args.release_root:
+                self.send_header("x-cas-release", args.release_root)
+                self.send_header("x-cas-release-root", "/_cas/releases/" + args.release_root + "/")
+                self.send_header("Cache-Control", "public, max-age=31536000, immutable" if pinned
+                                 else "public, no-cache")
+            else:
+                self.send_header("Cache-Control", "max-age=600")
             self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()

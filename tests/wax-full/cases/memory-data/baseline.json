@@ -1,0 +1,321 @@
+{
+ "bulk_ops.wax": {
+  "core_bytes": 108,
+  "core_sha256": "f45b97daa0460612908cde304d84cf67a886742eba7669a30b451a0a1db5dcbe",
+  "custom": [
+   [
+    "name",
+    "727a3e4f2412b839c45b86bce885d6c3f6e9a30cca30f090de45e91e6dd340b4"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "crash_drop_block_segment.wax": {
+  "diagnostic": "internal error: File \"src/lib-conversion/to_wasm.ml\", line 223, characters 6-12: Assertion failed",
+  "exit": 125
+ },
+ "data_active_nondefault_mem64.wax": {
+  "core_bytes": 84,
+  "core_sha256": "babe0d70fee640da530d0a5e674e35e4d98379deaec5245c8cca8cc581aaf234",
+  "custom": [
+   [
+    "name",
+    "b848195f0919815eb9bf3691b7362f29409f1871b92a92d72dd2ff2b74e98281"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "data_active_passive.wax": {
+  "core_bytes": 118,
+  "core_sha256": "e37c7b9a9837cc750bc476a815fa40954c2da789de01ccb15699a83303126584",
+  "custom": [
+   [
+    "name",
+    "66d10973bb1075add253f1fb9dcf12f9a45d8123e784a48807309a9966b608f9"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "data_offset_const_exprs.wax": {
+  "core_bytes": 131,
+  "core_sha256": "08e333939e2bb7d1ec6013d3f7d162d840b95d28c2d537ca157d921a5edcdc42",
+  "custom": [
+   [
+    "name",
+    "f45ff6f05d12b640eee6b9d60599177ead7621de025db57552bc1304a9f9763d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "declarations.wax": {
+  "core_bytes": 73,
+  "core_sha256": "4f850e7c1b3a9c0b51285664fa7a0b1758f31b6e2f42407710c7a40b1b638b51",
+  "custom": [
+   [
+    "name",
+    "3ddbef1dadcabc735bb13ac97577420950083410fdbf0f0c3a0647e065c79c0b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 12",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "gc_array_data.wax": {
+  "core_bytes": 149,
+  "core_sha256": "47a4489833e437333f6daa29f4912e8c4685bcec460a24e219483ec66fadad7e",
+  "custom": [
+   [
+    "name",
+    "84ec2909808c475a79912e7f8687b26e9d0f8906c20897decef33735fc6079ef"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "import_export.wax": {
+  "core_bytes": 117,
+  "core_sha256": "3e2b3e7214a43b6bf990c289fed8daa3338eb6911823fb4e8bc0ffb334389c70",
+  "custom": [
+   [
+    "name",
+    "7806c7158c57004b06829761a9dde0d92c10ccfe5e28af06c8f2fbe5b54a1ceb"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "lane_fixture.wax": {
+  "core_bytes": 797,
+  "core_sha256": "5ac6e54eb27a19d0e45ffbd0970bdc3770e0383abd8e1ee3e48dd9a6adf7fa9e",
+  "custom": [
+   [
+    "name",
+    "d8cb2be1c5ff1470d1469d3324bb7b15f5fad410094b45c17b15f0928b169989"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "load_store_widths.wax": {
+  "core_bytes": 233,
+  "core_sha256": "38c2583d387be30dfb1d822188f0a41366f1856d67a6bf40764629f95987fd31",
+  "custom": [
+   [
+    "name",
+    "0cfa4632829523fab3600a42bce18934778d0316c3acd9cbaa1cc49699cbb168"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "memory64.wax": {
+  "core_bytes": 86,
+  "core_sha256": "b48eae9bb4ff402e6bbcf2c86dc6fefa1f09969f39410370c858a38bff0ee7c7",
+  "custom": [
+   [
+    "name",
+    "fe0921009b68057fbd9a1c82c5ed666ced02255a04f8c974df70db87683b3bb7"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "mixed_copy.wax": {
+  "core_bytes": 79,
+  "core_sha256": "defcbd7ab3393009e1a68224d3fa51c758cfeb66d712e6a14185e659f0dab022",
+  "custom": [
+   [
+    "name",
+    "5ae7cd716376b0ddd3bf23a11db62f71bf4df34eb63a63d8780a4686885900fd"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "multi_memory.wax": {
+  "core_bytes": 72,
+  "core_sha256": "55713594a76c231fcc197a50ea21f30f4fb2c31ca9d0c6d419794f128ce94299",
+  "custom": [
+   [
+    "name",
+    "c5e54423efd2e0dd8c94c82a14ed647e88c62169009a21ba9db6b1edab38f21c"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "numeric_run_leading.wax": {
+  "core_bytes": 77,
+  "core_sha256": "84a87b8c87c3ca1bb955d826d1a831780aa2751b02e21b3789b2a05bfd8ed8f0",
+  "custom": [
+   [
+    "name",
+    "b805bea7a87863a871c5f493542e1faf990a010cb98caa59c6d4f1f61b655343"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: unknown operator or unexpected token",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "numeric_runs.wax": {
+  "core_bytes": 194,
+  "core_sha256": "804daf9a9bcb8dcb36deab7aca2c0441a999d499e31dc262eb5d5f6874708c69",
+  "custom": [
+   [
+    "name",
+    "75a78f3f6e18337a8e4bb1892fa6c5df7d23157cc2d45f8b201402e37b4f5c83"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "pagesize.wax": {
+  "core_bytes": 68,
+  "core_sha256": "0a2378c61afa65bdd43cee52ddb35c3d6cf22d573daf4c920f5fa85a1b99295d",
+  "custom": [
+   [
+    "name",
+    "688e4d978241bbe70900e018dc82bacac1229073da8e0e51ed821b0c51fa8e86"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_align_too_large.wax": {
+  "diagnostic": "The memory alignment is larger than the natural alignment 4.",
+  "exit": 128
+ },
+ "reject_data_missing_memory.wax": {
+  "diagnostic": "The memory 'nomem' is not bound.",
+  "exit": 128
+ },
+ "reject_data_offset_i32_on_i64.wax": {
+  "diagnostic": "This expression has type 'i32' but is expected to have type 'i64'.",
+  "exit": 128
+ },
+ "reject_data_offset_i64_on_i32.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_hint_on_load.wax": {
+  "diagnostic": "An instruction-frequency hint may only prefix a call or a control instruction.",
+  "exit": 128
+ },
+ "reject_limits_order.wax": {
+  "diagnostic": "The memory maximum size should be larger than the minimal size.",
+  "exit": 128
+ },
+ "reject_load_width_mismatch.wax": {
+  "diagnostic": "This expression has type 'i32' but is expected to have type 'i64'.",
+  "exit": 128
+ },
+ "reject_memory64_i32_address.wax": {
+  "diagnostic": "This expression has type 'i32' but is expected to have type 'i64'.",
+  "exit": 128
+ },
+ "reject_memory_too_large.wax": {
+  "diagnostic": "The memory size is too large. It should be less than 0x10000.",
+  "exit": 128
+ },
+ "reject_pagesize.wax": {
+  "diagnostic": "The custom page size must be 1 or 65536.",
+  "exit": 128
+ },
+ "reject_run_out_of_range.wax": {
+  "diagnostic": "This value is out of range for the data run's element type 'i8'.",
+  "exit": 128
+ },
+ "reject_segment_attr_export.wax": {
+  "diagnostic": "The export annotation is not allowed here.",
+  "exit": 128
+ },
+ "reject_segment_attr_unknown_guard.wax": {
+  "diagnostic": "Unknown annotation 'foo'.",
+  "exit": 128
+ },
+ "reject_segment_attr_value.wax": {
+  "diagnostic": "The priority annotation expects an integer in the u32 range.",
+  "exit": 128
+ },
+ "reject_store_wrong_type.wax": {
+  "diagnostic": "This expression has type 'f32' but is expected to have type 'int'.",
+  "exit": 128
+ }
+}

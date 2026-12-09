@@ -73,8 +73,9 @@ spelling `-(2^3) \div 3` applies unary minus after division and gives
 `-2`. Separate equations check a negative base, a zero exponent on a
 nonzero base, and the policy cases. These theorems use unbounded
 integers. The pinned TLC Java override has its own fixed-width values
-and error behavior. The next numeric slice in the coverage matrix is
-exact decimals and the Reals/ProtoReals interpretation.
+and error behavior. [Exact decimals](tla-exact-decimals.md) extend this
+profile with the pinned Reals signature. Integer operators keep their
+contracts there and use the policy on non-integral reals.
 [Operator precedence, Table 6](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=289) ·
 [Pinned TLC Integers](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/Integers.java)
 

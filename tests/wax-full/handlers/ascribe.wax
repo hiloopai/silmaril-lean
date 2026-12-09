@@ -1,0 +1,5 @@
+type ft = fn() -> i32;
+type k = cont ft;
+fn same(c: &k) -> i32 { (c as &k).resume(); }
+fn widen(c: &k) -> &?cont { c as &?cont; }
+fn nul() -> &?k { null as &?k; }

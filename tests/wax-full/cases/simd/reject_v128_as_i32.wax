@@ -1,0 +1,3 @@
+// A v128 value cannot be used where an i32 is expected.
+#[export = "f"]
+fn f(v: v128) -> i32 { v + 1; }

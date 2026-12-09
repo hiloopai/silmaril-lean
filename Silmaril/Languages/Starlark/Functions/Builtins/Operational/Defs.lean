@@ -1,8 +1,26 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringElems.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.BytesElems.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.Defs
-public import Silmaril.Languages.Starlark.Functions.Builtins.DictionaryUpdate.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.DictionaryConstructor.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.IterableRows.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Zip.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Sorted.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Extremum.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.IntConversion.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.BytesConstruction.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.StringHash.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Ordinal.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Fail.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Report.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Print.Delivery.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Matches.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Freeze.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.ModuleObject.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.HostObject.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.FloatConversion.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.Reversed.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.ListSearch.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringAffix.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringSearch.Operational.Defs
@@ -13,12 +31,23 @@ public import Silmaril.Languages.Starlark.Functions.Builtins.StringFormat.Operat
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringJoin.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringPartition.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringRemoveAffix.Operational.Defs
-public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.BinaryStr.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringReplace.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringSplit.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringSplitLines.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringStrip.Operational.Defs
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringWhitespace.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Add.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Remove.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Clear.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Pop.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Union.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Intersection.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Difference.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.SymmetricDifference.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Superset.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Subset.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Update.Operational.Defs
 public import Silmaril.Languages.Starlark.Lists.Iteration.Operational.Defs
 public import Silmaril.Languages.Starlark.Lists.Operational.Defs
 
@@ -27,10 +56,10 @@ public section
 namespace Silmaril.Languages.Starlark.Functions.Builtins
 
 open Lists
-open Lists.Iteration (Cursor CursorCollects ExtendsFields acquireIterator isIterable truth)
+open Lists.Iteration (Cursor CursorCollects RuneCursor RuneCollects RuneTests ExtendsFields acquireIterator isIterable truth)
 
 @[expose] def IsCollection : Lists.Value → Prop
-  | .list _ | .tuple _ | .dict _ | .range _ | .stringElems _ => True
+  | .list _ | .tuple _ | .dict _ | .range _ | .stringElems _ | .stringElemOrds _ => True
   | _ => False
 
 /-- Obtain the ordered items of a collection. Dictionaries yield keys;
@@ -45,8 +74,19 @@ inductive Items (id : Builtin) (state : State) :
       CursorCollects (Cursor.ofRange span) values → Items id state (.range span) (.ok values state)
   | stringElems {bytes : Array UInt8} {values : List Lists.Value} :
       StringElements bytes.toList values → Items id state (.stringElems bytes) (.ok values state)
-  | invalid {value : Lists.Value} : ¬ IsCollection value →
-      Items id state value (.error (.builtinType id value) state)
+  | stringElemOrds (bytes : Array UInt8) :
+      Items id state (.stringElemOrds bytes)
+        (.ok (bytes.toList.map fun byte => .scalar (.int byte.toNat)) state)
+  | codepoints {ordinal bytes values} : id ≠ .len → RuneCollects ordinal ⟨⟨bytes⟩, 0⟩ values →
+      Items id state (.stringCodepoints ordinal bytes) (.ok values state)
+  | bytesElems {payload result} : id = .list → BytesElems.Collects payload result →
+      Items id state (.bytesElems payload) (fromExcept result state)
+  | bytesElemsUnsupported {payload} : id ≠ .list →
+      Items id state (.bytesElems payload) (.error (.builtinType id (.bytesElems payload)) state)
+  | noLength {ordinal bytes} : id = .len →
+      Items id state (.stringCodepoints ordinal bytes) (.error (.builtinType id (.stringCodepoints ordinal bytes)) state)
+  | invalid {value : Lists.Value} : ¬ IsCollection value → runeView? value = none →
+      (∀ payload, value ≠ .bytesElems payload) → Items id state value (.error (.builtinType id value) state)
 
 /-- The reached truth tests of one cursor, ending at exhaustion, a decisive item, or an error. -/
 inductive TruthScans (stop : Bool) : Cursor → State → Outcome Lists.Value → Prop where
@@ -65,14 +105,17 @@ inductive TruthScans (stop : Bool) : Cursor → State → Outcome Lists.Value �
 /-- Acquire the iterable before testing any items. Heap read failures retain their own category. -/
 inductive Quantifies (id : Builtin) (stop : Bool) (state : State) (value : Lists.Value) :
     Outcome Lists.Value → Prop where
+  | runes {ordinal : Bool} {cursor : RuneCursor} {flag : Bool} :
+      runeView? value = some (ordinal, cursor) → RuneTests ordinal stop cursor flag →
+      Quantifies id stop state value (.ok (boolValue flag) state)
   | scan {guard : Option Address} {cursor : Cursor} {next : State} {out : Outcome Lists.Value} :
-      acquireIterator value state = .ok (guard, cursor) next → TruthScans stop cursor next out →
-      Quantifies id stop state value out
+      runeView? value = none → acquireIterator value state = .ok (guard, cursor) next →
+      TruthScans stop cursor next out → Quantifies id stop state value out
   | nonIterable {next : State} :
-      acquireIterator value state = .error .notIterable next →
+      runeView? value = none → acquireIterator value state = .error .notIterable next →
       Quantifies id stop state value (.error (.builtinType id value) next)
   | readError {error : Error} {next : State} :
-      acquireIterator value state = .error error next → error ≠ .notIterable →
+      runeView? value = none → acquireIterator value state = .error error next → error ≠ .notIterable →
       Quantifies id stop state value (.error error next)
 
 /-- Validate the iterable carrier before any receiver cell check. The guarded
@@ -291,22 +334,67 @@ inductive ListInserts (state : State) (address : Address) (index value : Lists.V
 /-- Built-in calls on expanded arguments, with independent arity, type and
 store premises. Collection allocation reuses the shared heap primitives. -/
 inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value → Prop where
+  | setEmpty {out : Outcome Lists.Value} : GoSet.Runtime.Allocates state none out →
+      Invokes state .set ⟨[], []⟩ out
+  | setOne {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Runtime.Allocates state (some operand) out → Invokes state .set ⟨[operand], []⟩ out
   | keyword {id : Builtin} {values : List Lists.Value} {name : String}
       {value : Lists.Value} {rest : List (String × Lists.Value)} :
-      (∀ address, id ≠ .dictUpdate address) → (∀ template, id ≠ .stringFormat template) →
+      (∀ address, id ≠ .dictUpdate address) → (∀ template, id ≠ .stringFormat template) → id ≠ .sorted → id ≠ .dict →
+      (∀ kind, id ≠ .extremum kind) → id ≠ .intConvert → id ≠ .floatConvert → id ≠ .fail →
+      id ≠ .host .report → id ≠ .host .catchError → id ≠ .host .matches → id ≠ .host .freeze → id ≠ .host .makeModule →
+      id ≠ .print →
       Invokes state id ⟨values, (name, value) :: rest⟩ (.error (.builtinKeyword id name) state)
-  | missing {id : Builtin} : 0 < minArity id →
+  | missing {id : Builtin} : (0 < minArity id ∧ id ≠ .sorted ∧ ∀ kind, id ≠ .extremum kind) →
       Invokes state id ⟨[], []⟩ (.error (arityError id 0) state)
+  | unpreparedSearch {address : Address} {kind : StringSearch} {receiver : String} {value : Lists.Value} :
+      Invokes state (.boundSearch address kind receiver) ⟨[value], []⟩ (.error (.wrongCellKind address) state)
   | unaryMissing {id : Builtin} {value : Lists.Value} : 1 < minArity id →
       Invokes state id ⟨[value], []⟩ (.error (arityError id 1) state)
   | extra {id : Builtin} {first second : Lists.Value} {rest : List Lists.Value} :
-      id ≠ .range → maxArity id < (first :: second :: rest).length →
-      (∀ template, id ≠ .stringFormat template) →
+      id ≠ .range → (maxArity id < (first :: second :: rest).length ∧ id ≠ .zip ∧ id ≠ .sorted ∧ id ≠ .print) →
+      (∀ template, id ≠ .stringFormat template) → (∀ kind, id ≠ .extremum kind) → id ≠ .fail →
       Invokes state id ⟨first :: second :: rest, []⟩
         (.error (arityError id (first :: second :: rest).length) state)
   | rangeExtra {a b c d : Lists.Value} {rest : List Lists.Value} :
       Invokes state .range ⟨a :: b :: c :: d :: rest, []⟩
         (.error (arityError .range (a :: b :: c :: d :: rest).length) state)
+  | enumerateOne {source : Lists.Value} {out : Outcome Lists.Value} :
+      Enumerates state source none out → Invokes state .enumerate ⟨[source], []⟩ out
+  | enumerateTwo {source start : Lists.Value} {out : Outcome Lists.Value} :
+      Enumerates state source (some start) out → Invokes state .enumerate ⟨[source, start], []⟩ out
+  | reversed {source : Lists.Value} {out : Outcome Lists.Value} :
+      Reverses source state out → Invokes state .reversed ⟨[source], []⟩ out
+  | sorted {actual : Actual} {out : Outcome Lists.Value} :
+      Sorts state actual out → Invokes state .sorted actual out
+  | extremum {kind : ExtremumKind} {actual : Actual} {out : Outcome Lists.Value} :
+      ExtremumCalls kind actual state out → Invokes state (.extremum kind) actual out
+  | intConvert {actual : Actual} {out : Outcome Lists.Value} :
+      IntCalls actual state out → Invokes state .intConvert actual out
+  | floatConvert {actual : Actual} {out : Outcome Lists.Value} :
+      FloatCalls actual state out → Invokes state .floatConvert actual out
+  | bytesConvert {actual : Actual} {out : Outcome Lists.Value} :
+      BytesCalls state actual out → Invokes state .bytesConvert actual out
+  | fail {actual : Actual} {out : Outcome Lists.Value} :
+      FailCalls actual state out → Invokes state .fail actual out
+  | catchBare {actual : Actual} :
+      Invokes state (.host .catchError) actual (Catch.withoutDispatch actual state)
+  | matches {actual : Actual} {out : Outcome Lists.Value} :
+      Matches.Calls actual state out → Invokes state (.host .matches) actual out
+  | freeze {actual : Actual} {out : Outcome Lists.Value} :
+      Freeze.Calls actual state out → Invokes state (.host .freeze) actual out
+  | makeModule {actual : Actual} {out : Outcome Lists.Value} :
+      ModuleObject.Calls actual state out → Invokes state (.host .makeModule) actual out
+  | makeObject {kind : HostObjectKind} {out : Outcome Lists.Value} :
+      HostObject.Allocates kind state out → Invokes state (.host (.makeObject kind)) ⟨[], []⟩ out
+  | print {actual : Actual} {out : Print.Delivery.Result} :
+      Print.Delivery.Delivers actual state out → Invokes state .print actual (Print.Native.asOutcome out)
+  | report {actual : Actual} {out : Outcome Lists.Value} :
+      Report.Calls actual state out → Invokes state (.host .report) actual out
+  | dict {actual : Actual} {out : Outcome Lists.Value} :
+      ConstructsDict state actual out → Invokes state .dict actual out
+  | zip {values : List Lists.Value} {out : Outcome Lists.Value} :
+      Zips state values out → Invokes state .zip ⟨values, []⟩ out
   | rangeOne {stop : Lists.Value} :
       Invokes state .range ⟨[stop], []⟩
         (fromExcept (checkedRange (.scalar (.int 0)) stop (.scalar (.int 1))) state)
@@ -321,18 +409,36 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
   | bool {value : Lists.Value} :
       Invokes state .bool ⟨[value], []⟩ (Outcome.resume (truth value state) fun flag =>
         pure (boolValue flag))
-  | type {value : Lists.Value} : Invokes state .type ⟨[value], []⟩ (.ok (.string (typeName value)) state)
+  | type {value : Lists.Value} : Invokes state .type ⟨[value], []⟩ (.ok (.string (typeNameIn state.heap value)) state)
+  | hash {value : Lists.Value} {out : Outcome Lists.Value} :
+      Hashes state value out → Invokes state .hash ⟨[value], []⟩ out
+  | ord {value : Lists.Value} {out : Outcome Lists.Value} :
+      Ordinals state value out → Invokes state .ord ⟨[value], []⟩ out
+  | hostFloatEq {left right : Lists.Value} {result : Except Error Lists.Value} :
+      FloatEq.ChecksPair left right result →
+      Invokes state (.host .floatEq) ⟨[left, right], []⟩ (fromExcept result state)
   | lenString {text : String} :
       Invokes state .len ⟨[.string text], []⟩ (.ok (countValue text.utf8ByteSize) state)
   | lenRawString {text : RawString} :
       Invokes state .len ⟨[.rawString text], []⟩ (.ok (countValue text.bytes.size) state)
+  | lenBytes {payload : Array UInt8} :
+      Invokes state .len ⟨[.bytes payload], []⟩ (.ok (countValue payload.size) state)
   | lenStringElems {bytes : Array UInt8} :
       Invokes state .len ⟨[.stringElems bytes], []⟩ (.ok (countValue bytes.size) state)
+  | lenStringElemOrds {bytes : Array UInt8} :
+      Invokes state .len ⟨[.stringElemOrds bytes], []⟩ (.ok (countValue bytes.size) state)
   | lenRange {span : RangeValue} :
       Invokes state .len ⟨[.range span], []⟩ (.ok (countValue span.length) state)
+  | lenSetDisabled {address : Address} : state.setCardinality = false →
+      Invokes state .len ⟨[.set address], []⟩ (.error (.builtinType .len (.set address)) state)
+  | lenSet {address : Address} {observed : Except Error (List Lists.Value × Bool)} :
+      state.setCardinality = true → GoSet.Runtime.Observes state.heap address observed →
+      Invokes state .len ⟨[.set address], []⟩ (fromExcept (observed.map fun row => countValue row.1.length) state)
   | lenCollection {value : Lists.Value} {out : Outcome (List Lists.Value)} :
       (∀ text, value ≠ .string text) → (∀ text, value ≠ .rawString text) →
-      (∀ bytes, value ≠ .stringElems bytes) → (∀ span, value ≠ .range span) → Items .len state value out →
+      (∀ bytes, value ≠ .stringElems bytes) → (∀ bytes, value ≠ .stringElemOrds bytes) →
+      (∀ span, value ≠ .range span) → (∀ payload, value ≠ .bytes payload) →
+      (∀ address, value ≠ .set address) → Items .len state value out →
       Invokes state .len ⟨[value], []⟩ (Outcome.resume out fun elements =>
         pure (countValue elements.length))
   | list {value : Lists.Value} {out : Outcome (List Lists.Value)} :
@@ -413,11 +519,18 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
       StringSplits state kind receiver (some sep) (some count) out →
       Invokes state (.stringSplit kind receiver) ⟨[sep, count], []⟩ out
   | stringRender {kind : StringRender} {value : Lists.Value} {out : Except Error Lists.Value} :
-      StringRenders kind value out → Invokes state (.stringRender kind) ⟨[value], []⟩ (fromExcept out state)
+      CallStringRenders state.heap kind value out →
+      Invokes state (.stringRender kind) ⟨[value], []⟩ (fromExcept out state)
   | stringJoin {receiver : Array UInt8} {source : Lists.Value} {out : Outcome Lists.Value} :
       StringJoins state receiver source out → Invokes state (.stringJoin receiver) ⟨[source], []⟩ out
+  | bytesElems {payload : Array UInt8} :
+      Invokes state (.bytesElems payload) ⟨[], []⟩ (.ok (.bytesElems payload) state)
   | stringElems {bytes : Array UInt8} :
       Invokes state (.stringElems bytes) ⟨[], []⟩ (.ok (.stringElems bytes) state)
+  | stringElemOrds {bytes : Array UInt8} :
+      Invokes state (.stringElemOrds bytes) ⟨[], []⟩ (.ok (.stringElemOrds bytes) state)
+  | stringCodepoints {ordinal bytes} :
+      Invokes state (.stringCodepoints ordinal bytes) ⟨[], []⟩ (.ok (.stringCodepoints ordinal bytes) state)
   | stringIsSpace {receiver : String} {out : Outcome Lists.Value} :
       StringSpaceTests state receiver out → Invokes state (.stringIsSpace receiver) ⟨[], []⟩ out
   | stringCharacter {kind : StringCharacterClass} {receiver : String} {out : Outcome Lists.Value} :
@@ -457,7 +570,7 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
   | dictUpdate {address : Address} {actual : Actual} {out : Outcome Lists.Value} :
       DictUpdates address state actual out → Invokes state (.dictUpdate address) actual out
   | stringFormat {template : Array UInt8} {actual : Actual} {out : Except Error Lists.Value} :
-      Formats template actual out → Invokes state (.stringFormat template) actual (fromExcept out state)
+      Formats state.heap template actual out → Invokes state (.stringFormat template) actual (fromExcept out state)
   | dictClear {address : Address} {out : Outcome Unit} :
       DictClears state address out →
       Invokes state (.dictClear address) ⟨[], []⟩ (Outcome.resume out fun () => pure (.scalar .none))
@@ -465,7 +578,35 @@ inductive Invokes (state : State) : Builtin → Actual → Outcome Lists.Value �
       Snapshots state address kind out → Invokes state (.dictSnapshot kind address) ⟨[], []⟩ out
   | unaryExtra {id : Builtin} {value : Lists.Value} : maxArity id = 0 →
       Invokes state id ⟨[value], []⟩ (.error (arityError id 1) state)
+  | setAdd {address : Address} {key : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Adds state address key out → Invokes state (.setAdd address) ⟨[key], []⟩ out
+  | setDiscard {address : Address} {key : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Discards state address key out → Invokes state (.setDiscard address) ⟨[key], []⟩ out
+  | setClear {address : Address} {out : Outcome Lists.Value} :
+      GoSet.Clears state address out → Invokes state (.setClear address) ⟨[], []⟩ out
+  | setSymmetricDifference {address : Address} {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.SymmetricDifferences state address operand out → Invokes state (.setSymmetricDifference address) ⟨[operand], []⟩ out
+  | setSuperset {address : Address} {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.SupersetRuns state address operand out → Invokes state (.setSuperset address) ⟨[operand], []⟩ out
+  | setSubset {address : Address} {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.SubsetRuns state address operand out → Invokes state (.setSubset address) ⟨[operand], []⟩ out
+  | setUpdateZero {address : Address} {out : Outcome Lists.Value} :
+      GoSet.Updates state address none out → Invokes state (.setUpdate address) ⟨[], []⟩ out
+  | setUpdateOne {address : Address} {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Updates state address (some operand) out → Invokes state (.setUpdate address) ⟨[operand], []⟩ out
+  | setDifference {address : Address} {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Differences state address operand out → Invokes state (.setDifference address) ⟨[operand], []⟩ out
+  | setIntersection {address : Address} {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Intersections state address operand out → Invokes state (.setIntersection address) ⟨[operand], []⟩ out
+  | setUnionZero {address : Address} {out : Outcome Lists.Value} :
+      GoSet.Unions state address none out → Invokes state (.setUnion address) ⟨[], []⟩ out
+  | setUnionOne {address : Address} {operand : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Unions state address (some operand) out → Invokes state (.setUnion address) ⟨[operand], []⟩ out
+  | setPop {address : Address} {out : Outcome Lists.Value} :
+      GoSet.Pops state address out → Invokes state (.setPop address) ⟨[], []⟩ out
+  | setRemove {address : Address} {key : Lists.Value} {out : Outcome Lists.Value} :
+      GoSet.Removes state address key out → Invokes state (.setRemove address) ⟨[key], []⟩ out
   | listAppend {address : Address} {value : Lists.Value} {out : Outcome Lists.Value} :
-      Appends state address value out → Invokes state (.listAppend address) ⟨[value], []⟩ out
+      Appends state address value out → Invokes state (.listAppend address) ⟨[value], []⟩ (appendMethodResult out)
 
 end Silmaril.Languages.Starlark.Functions.Builtins

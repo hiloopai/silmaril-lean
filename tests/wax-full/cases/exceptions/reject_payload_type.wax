@@ -1,0 +1,4 @@
+// A throw payload of the wrong type is rejected.
+tag overflow(i32);
+#[export = "f"]
+fn f(x: f64) { throw overflow(x); }

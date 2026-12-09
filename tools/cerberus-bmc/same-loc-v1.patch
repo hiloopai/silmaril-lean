@@ -1,0 +1,128 @@
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+index 4cc0c08..55e54e7 100644
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -441,8 +441,10 @@ end
+ module MemoryAssertionCapture = struct
+   type row = int * int * string * Expr.expr * Expr.expr * Expr.expr * Expr.expr
+   type group = string * (int * Expr.expr) list
+-  let report : (row list * group list * Expr.expr list * int) option ref = ref None
+-  let enabled () = Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" <> None
++  type location = int * int * Expr.expr
++  let report : (row list * group list * location list * Expr.expr list * int) option ref = ref None
++  let enabled () = Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" <> None ||
++    Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" <> None
+   let reset () = report := None
+   let reject what = failwith ("memory assertions v1: unsupported " ^ what)
+   let packed f xs = "(" ^ String.concat " " (List.map f xs) ^ ")"
+@@ -454,14 +456,7 @@ module MemoryAssertionCapture = struct
+     else reject "symbol kind"
+   let ast_id e = AST.get_id (Expr.ast_of_expr e)
+
+-  let emit fn prefix generated queue =
+-    match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
+-    | None -> ()
+-    | Some path ->
+-      let rows, groups, generic, common_count = match !report with
+-        | Some r -> r | None -> reject "non-GenericModel path" in
+-      reset ();
+-      if List.map ast_id generic <> List.map ast_id generated then reject "GenericModel queue identity";
++  let emit_one path fn prefix queue rows groups locations generic common_count =
+       let local table key add = match Hashtbl.find_opt table key with
+         | Some id -> id
+         | None ->
+@@ -520,26 +515,43 @@ module MemoryAssertionCapture = struct
+         tack (string_of_int aid) (string_of_int tid :: kind :: refs) in
+       let generic_slots = List.mapi (fun i e -> i, ast_id e) generic in
+       let queue = Array.of_list queue in
+-      let assertion (aid, e) =
++      let assertion e =
+         let indexed = List.filter (fun (_, key) -> key = ast_id e) generic_slots in
+         let slot = match indexed with [slot,_] -> slot | _ -> reject "ambiguous or absent assertion" in
+         let index = prefix + slot in
+         if slot >= common_count || index >= Array.length queue || ast_id queue.(index) <> ast_id e
+         then reject "mem_bindings queue identity";
+-        packed Fun.id [string_of_int aid; string_of_int slot; string_of_int index; ref_term e] in
++        [string_of_int slot; string_of_int index; ref_term e] in
+       let rows_wire = tack "rows" [packed row rows] in
+-      let groups_wire = tack "groups" [packed (fun (name, xs) -> tack name [packed assertion xs]) groups] in
++      let header, payload = match locations with
++        | None -> "(memory-assertions-v1",
++          tack "groups" [packed (fun (name, xs) -> tack name [packed (fun (aid,e) ->
++            packed Fun.id (string_of_int aid :: assertion e)) xs]) groups]
++        | Some ps -> "(same-loc-v1", tack "pairs" [packed (fun (a,b,e) ->
++          packed Fun.id (string_of_int a :: string_of_int b :: assertion e)) ps] in
+       let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
+       let number name x = tack name [string_of_int x] in
+-      let wire = String.concat "\n" ["(memory-assertions-v1";
++      let wire = String.concat "\n" [header;
+         "(stage generic-cat-after-construction-before-solver-add)";
+         "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
+         number "function-key" (symbol_to_int fn);
+         tack "queue" (List.map string_of_int [prefix; common_count; List.length generic; Array.length queue]);
+-        rows_wire; groups_wire; table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"] in
++        rows_wire; payload; table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"] in
+       if String.length wire > 128 * 1024 then reject "size";
+       let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
+       Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire)
++
++  let emit fn prefix generated queue =
++    if enabled () then begin
++      let rows, groups, locations, generic, common_count = match !report with
++        | Some r -> r | None -> reject "non-GenericModel path" in
++      reset ();
++      if List.map ast_id generic <> List.map ast_id generated then reject "GenericModel queue identity";
++      (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
++       | None -> () | Some path -> emit_one path fn prefix queue rows groups None generic common_count);
++      (match Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" with
++       | None -> () | Some path -> emit_one path fn prefix queue rows [] (Some locations) generic common_count)
++    end
+ end
+
+ module MemoryModelCommon = struct
+@@ -857,7 +869,8 @@ module MemoryModelCommon = struct
+     ; event_map  : (aid, Expr.expr) Pmap.map
+     ; decls      : builtin_decls
+     ; fns        : builtin_fnapps
+-    ; memory_observation : (MemoryAssertionCapture.row list * MemoryAssertionCapture.group list) option
++    ; memory_observation : (MemoryAssertionCapture.row list * MemoryAssertionCapture.group list *
++                            MemoryAssertionCapture.location list) option
+     ; assertions : Expr.expr list
+
+     ; po_assert       : Expr.expr list
+@@ -1219,11 +1232,22 @@ module MemoryModelCommon = struct
+         (aid_of_bmcaction a, tid_of_bmcaction a, kind, z3action a, guard_of_bmcaction a, ptr, value) in
+       let group label actions terms = label, List.map2 (fun a e -> aid_of_bmcaction a, e) actions terms in
+       let with_addr = List.filter has_addr all_actions in
++      (* Decode endpoints from the actual equality LHS by declaration and
++         event identity, not from the position in the Cartesian products. *)
++      let aid e = match List.filter (fun a -> Expr.equal e (z3action a)) all_actions with
++        | [a] -> aid_of_bmcaction a | _ -> MemoryAssertionCapture.reject "location event" in
++      let locations = match Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" with
++        | None -> []
++        | Some _ -> List.map (fun e -> match Expr.get_args e with
++          | [lhs;_] when FuncDecl.get_id (Expr.get_func_decl lhs) = FuncDecl.get_id decls.same_loc ->
++            (match Expr.get_args lhs with
++             | [a;b] -> (aid a, aid b, e) | _ -> MemoryAssertionCapture.reject "location arity")
++          | _ -> MemoryAssertionCapture.reject "location definition") same_loc_asserts in
+       Some (List.map row all_actions,
+         [group "aid" all_actions aid_asserts; group "type" all_actions type_asserts;
+          group "guard" all_actions guard_asserts; group "base" with_addr addr_asserts;
+          group "max" with_addr addr_max_asserts; group "rval" reads rval_asserts;
+-         group "wval" writes wval_asserts; group "rf" reads well_formed_rf]) in
++         group "wval" writes wval_asserts; group "rf" reads well_formed_rf], locations) in
+     { event_sort = event_sort
+     ; event_map  = event_map
+     ; decls      = decls
+@@ -2621,8 +2645,9 @@ module GenericModel (M: CatModel) : MemoryModel = struct
+       (List.map (fun constr -> mk_undef_unless constr model) M.undefs) in*)
+     (*List.iter (fun e -> print_endline (Expr.to_string e)) assertions;*)
+     (match common.memory_observation with
+-     | Some (rows, groups) ->
+-       MemoryAssertionCapture.report := Some (rows, groups, assertions, List.length (gen_all_assertions common))
++     | Some (rows, groups, locations) ->
++       MemoryAssertionCapture.report := Some (rows, groups, locations, assertions,
++         List.length (gen_all_assertions common))
+      | None -> ());
+     {model with assertions = Some assertions;
+                 (*undefs     = M.undefs*)}

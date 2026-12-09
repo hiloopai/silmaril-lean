@@ -1,0 +1,15 @@
+// Open described types with open descriptors, subtyped in parallel (the subtype's descriptor extends the supertype's).
+rec {
+    type shape = open descriptor shape_vt { area: i32 };
+    type shape_vt = open describes shape { kind: i32 };
+    type square: shape = descriptor square_vt { area: i32, side: i32 };
+    type square_vt: shape_vt = describes square { kind: i32 };
+}
+
+#[export = "new_square"]
+fn new_square(vt: &!square_vt, s: i32) -> &shape {
+    {descriptor(vt)| area: s * s, side: s};
+}
+
+#[export = "kind"]
+fn kind(s: &shape) -> i32 { s.descriptor.kind; }

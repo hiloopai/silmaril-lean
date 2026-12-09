@@ -119,4 +119,5 @@ reference acceptors `lratNested`/`lratStream`/`farkasCheck` accept.
   `ProjectSelfTest.WasmAcceptors` modules (CI builds the whole library with `--wfail`);
 * `make project-check` (self-test; the six certificates are THM in `examples/project/check.txt`);
 * `make acceptor-report` (Wasmtime; byte-reproducible report, diffed in CI);
-* the Pages workflow's browser tests (`tests/explore/acceptor_runs.mjs` on the deployed site build).
+* the Explorer workflow's browser tests (`tests/explore/acceptor_runs.mjs` on the site it builds and
+  publishes to Hosted CAS, `.github/workflows/pages.yml`).

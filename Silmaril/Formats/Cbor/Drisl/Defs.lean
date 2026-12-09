@@ -128,6 +128,9 @@ def Profile.drislNoFloatsExactCid : Profile := ⟨false, false, .exact, .dasl⟩
 /-- The CBOR-level core of the atproto data model (no floats, signed 64-bit integers, DASL
 CIDs), exact CID boundary. -/
 def Profile.atprotoCoreExactCid : Profile := ⟨false, true, .exact, .dasl⟩
+/-- DRISL with signed-i64 integers and DRISL's admitted binary64 values. This compromise is
+separate from both ATProto core and unrestricted DRISL. -/
+def Profile.drislI64FloatsExactCid : Profile := ⟨true, true, .exact, .dasl⟩
 
 /-- A tag-42 payload the boundary and link rule allow, with its parts named: `00`, version
 `01`, a codec, a multihash code and declared digest length, the digest, and the trailing bytes

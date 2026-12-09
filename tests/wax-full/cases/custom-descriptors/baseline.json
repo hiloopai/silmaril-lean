@@ -1,0 +1,210 @@
+{
+ "alloc-without-descriptor.wax": {
+  "diagnostic": "A type with a descriptor must be allocated with a descriptor: {descriptor(d) | \u2026}.",
+  "exit": 128
+ },
+ "array-described.wax": {
+  "diagnostic": "A descriptor type must be a struct type.",
+  "exit": 128
+ },
+ "descriptor-casts.wax": {
+  "core_bytes": 237,
+  "core_sha256": "cdf130439d09b4237c5ae9e03d861b9dca90cc2828b9000c68a59fc4c9d079aa",
+  "custom": [
+   [
+    "name",
+    "baf8125969cfc4caf6ed14e96d88c3e1b7c93792e885fb6423bd5c17e8113630"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "descriptor-first.wax": {
+  "diagnostic": "A described type must be declared before its descriptor.",
+  "exit": 128
+ },
+ "descriptor-init-too-late.wax": {
+  "diagnostic": "The local variable 'k' has not been initialized.",
+  "exit": 128
+ },
+ "descriptor-init.wax": {
+  "core_bytes": 89,
+  "core_sha256": "c1992fc78508ac8baa8a2025ed8fd68c3e1447226a9155d6587f0d6f8724038f",
+  "custom": [
+   [
+    "name",
+    "8da19c546b4e9385eaee618f0da80cea6ee85d72bf98ac161ce9fbdf7a65c431"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "descriptor-pair.wax": {
+  "core_bytes": 87,
+  "core_sha256": "ce7f5ce2855e05591c2a383b1d3a8be75a69c74c4ea5aad4fabf40c0d97f81d0",
+  "custom": [
+   [
+    "name",
+    "c0445619c9b66497ca709c3271266e1b2594552be2a8cd6f59e30ddf8a92c42c"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "descriptor-subtypes.wax": {
+  "core_bytes": 122,
+  "core_sha256": "394b48d1c09533f025d3abdf72e234227871d1d339e14b58290ba37726423c57",
+  "custom": [
+   [
+    "name",
+    "4ae898e253b47c7ebaebb694306c28c0e8d7931fa49b29feb6ade66a7a93c3ac"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "exact-abstract.wax": {
+  "diagnostic": "Only a concrete type can be exact.",
+  "exit": 128
+ },
+ "exact-imports.wax": {
+  "core_bytes": 116,
+  "core_sha256": "bcce29ac4521a95890e99a1d4efcc66a0d9d02479f9b6f6f316ed96baa6c3b1f",
+  "custom": [
+   [
+    "name",
+    "66234d36b981f60642bfef77ecac1ba7ba35a66e11742d599990cbdfc2b4b36d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "exact-invariant.wax": {
+  "diagnostic": "This expression has type '&!sub' but is expected to have type '&!point'.",
+  "exit": 128
+ },
+ "exact-refs.wax": {
+  "core_bytes": 166,
+  "core_sha256": "9e2ed8a6882d3eeca6d46305276458981f7448ad52c96ced04f49a53de2fbbf6",
+  "custom": [
+   [
+    "name",
+    "370ca10253488e7d5da370cf36ae20dd1cd85e7f062908b21efab0f1b00be631"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "feature-attribute.wax": {
+  "core_bytes": 65,
+  "core_sha256": "657d994ea8eb3997122ae3bbca80817f470849fe6852f803b9650790482bc233",
+  "custom": [
+   [
+    "target_features",
+    "d00787692df015a9fef3b375f6118c57f9e329925c54816020554e590beb7a15"
+   ],
+   [
+    "name",
+    "f8ce1a73d5ca9918a1a7ad6af0bf6971d1677be144a675c7d30bec2cd45e3bb7"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "feature-both.wax": {
+  "core_bytes": 45,
+  "core_sha256": "602932146dfabf46a527bcf7af7b430fe865189ebc326fc85feba2c254caf5dc",
+  "custom": [
+   [
+    "target_features",
+    "d00787692df015a9fef3b375f6118c57f9e329925c54816020554e590beb7a15"
+   ],
+   [
+    "name",
+    "94155c23edf73c426d02fbab03b92764c3dbf62b2b48f56f4dcdc61d975d93d6"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "feature-off-conflict.wax": {
+  "diagnostic": "This module requires the custom-descriptors feature, which is disabled on the command line; drop --feature custom-descriptors=off.",
+  "exit": 128
+ },
+ "feature-unknown.wax": {
+  "diagnostic": "Unknown feature 'custom-descriptor'. Known features: custom-descriptors, compact-import-section.",
+  "exit": 128
+ },
+ "finality-mismatch.wax": {
+  "diagnostic": "A type and its descriptor must both be 'open', or neither.",
+  "exit": 128
+ },
+ "gate-descriptor.wax": {
+  "diagnostic": "This uses the custom-descriptors feature, which is not enabled; pass --feature custom-descriptors.",
+  "exit": 128
+ },
+ "gate-exact.wax": {
+  "diagnostic": "This uses the custom-descriptors feature, which is not enabled; pass --feature custom-descriptors.",
+  "exit": 128
+ },
+ "inexact-descriptor-arg.wax": {
+  "diagnostic": "Type mismatch: this produces a value of type '(ref $obj_desc)', but type '(ref null (exact $obj_desc))' is expected.",
+  "exit": 128
+ },
+ "inexact-import.wax": {
+  "diagnostic": "This expression has type 'fn(x: i32) -> i32' but is expected to have type '&!ft'.",
+  "exit": 128
+ },
+ "not-reciprocal.wax": {
+  "diagnostic": "The descriptor of this type does not describe it back.",
+  "exit": 128
+ },
+ "separate-rec.wax": {
+  "diagnostic": "The type 'obj_desc' is not bound.",
+  "exit": 128
+ },
+ "shared-descriptor.wax": {
+  "diagnostic": "The descriptor of this type does not describe it back.",
+  "exit": 128
+ }
+}

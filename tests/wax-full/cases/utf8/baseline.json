@@ -1,0 +1,180 @@
+{
+ "above-max-code-point.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "bom-at-start.wax": {
+  "diagnostic": "Unexpected character '\ufeff'.",
+  "exit": 128
+ },
+ "byte-fe-ff.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "char-byte-escape-non-ascii.wax": {
+  "diagnostic": "Invalid Unicode character.",
+  "exit": 128
+ },
+ "char-literals-non-ascii.wax": {
+  "core_bytes": 159,
+  "core_sha256": "0eb17ed059b47e18288ef2c549f92aabf1716ae9fb009c8e8eb8183b60fbb8be",
+  "custom": [
+   [
+    "name",
+    "b7651ed78a3a66b8f9ff08619b145aabcd559d99a1e331d50e78fb252b34b3fb"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "comments-multibyte.wax": {
+  "core_bytes": 34,
+  "core_sha256": "5a9722fe6067e5a2dab1195f5875cbdcc684f8956457e5d02d28c8e7cbdc19d6",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "encoded-surrogate.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "escape-empty.wax": {
+  "diagnostic": "Unexpected character '\\'.",
+  "exit": 128
+ },
+ "escape-surrogate-char.wax": {
+  "diagnostic": "Malformed Unicode escape.",
+  "exit": 128
+ },
+ "escape-surrogate-string.wax": {
+  "diagnostic": "Malformed Unicode escape.",
+  "exit": 128
+ },
+ "escape-too-large.wax": {
+  "diagnostic": "Malformed Unicode escape.",
+  "exit": 128
+ },
+ "export-names-multibyte.wax": {
+  "core_bytes": 117,
+  "core_sha256": "1abff0025812d69876eeafee090adb48328f736b2d041881b4310d84f02dfa98",
+  "custom": [
+   [
+    "name",
+    "e6b476066c4c8219317e8e486f454b905ca557703de0367a6365934dd8888b7d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "identifier-combining-start.wax": {
+  "diagnostic": "Unexpected character '\u0301'.",
+  "exit": 128
+ },
+ "identifier-emoji.wax": {
+  "diagnostic": "Unexpected character '\ud83d\ude00'.",
+  "exit": 128
+ },
+ "identifier-zero-width-space.wax": {
+  "diagnostic": "Unexpected character '\u200b'.",
+  "exit": 128
+ },
+ "identifiers-unicode.wax": {
+  "core_bytes": 49,
+  "core_sha256": "bde8ca5fe7b318ca74f112c7bfec143660825d9b71479be098eca14068abba09",
+  "custom": [
+   [
+    "name",
+    "1cc5d7618eba3aedbd0c6eef56f90252c2cd812c6ba7ca77ad76b2ad5aff4826"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "invalid-in-identifier.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "invalid-in-string.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "module-name-non-ascii.wax": {
+  "core_bytes": 34,
+  "core_sha256": "5a9722fe6067e5a2dab1195f5875cbdcc684f8956457e5d02d28c8e7cbdc19d6",
+  "custom": [
+   [
+    "name",
+    "01619bf34603553c4afa67f18e19c000e1fd603f20a7987b6a2dc6fe7681f783"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "overlong-three-byte.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "overlong-two-byte.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "stray-continuation-byte.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "string-non-ascii.wax": {
+  "core_bytes": 106,
+  "core_sha256": "16d12f65ca28c359efd8585d98bbafb4981ff057af21ba4ac83a88ff8854211d",
+  "custom": [
+   [
+    "name",
+    "3c6bdbcc46f4d3d6c2baf46f466fdf5a1bf8a21d5acbfc5d6b88dfe9df9287e6"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "truncated-at-eof.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ },
+ "truncated-sequence.wax": {
+  "diagnostic": "Input file contains malformed UTF-8 byte sequences",
+  "exit": 128
+ }
+}

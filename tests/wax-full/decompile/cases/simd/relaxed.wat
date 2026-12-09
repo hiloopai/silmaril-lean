@@ -1,0 +1,21 @@
+;; Relaxed SIMD: fused multiply-add, swizzle, laneselect, min/max, truncation and dot products.
+(module
+  (func $fma (export "fma") (param $a v128) (param $b v128) (param $c v128) (result v128)
+    (f32x4.relaxed_madd (local.get $a) (local.get $b) (local.get $c))
+    (f64x2.relaxed_nmadd (local.get $a) (local.get $b) (local.get $c))
+    f32x4.relaxed_min
+    (f64x2.relaxed_max (local.get $c)))
+  (func $select (export "select") (param $a v128) (param $b v128) (param $m v128) (result v128)
+    (i8x16.relaxed_laneselect (local.get $a) (local.get $b) (local.get $m))
+    (i64x2.relaxed_laneselect (local.get $b) (local.get $m))
+    (i8x16.relaxed_swizzle (local.get $a)))
+  (func $trunc (export "trunc") (param $v v128) (result v128)
+    (i32x4.relaxed_trunc_f32x4_s (local.get $v))
+    (i32x4.relaxed_trunc_f64x2_u_zero (local.get $v))
+    i32x4.add)
+  (func $dots (export "dots") (param $a v128) (param $b v128) (param $c v128) (result v128)
+    (i16x8.relaxed_dot_i8x16_i7x16_s (local.get $a) (local.get $b))
+    (i32x4.relaxed_dot_i8x16_i7x16_add_s (local.get $a) (local.get $b) (local.get $c))
+    (i16x8.relaxed_q15mulr_s (local.get $a))
+    i16x8.add)
+)

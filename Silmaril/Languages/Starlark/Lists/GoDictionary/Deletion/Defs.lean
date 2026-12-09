@@ -111,8 +111,10 @@ def delete (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.S
   | none => pure (none, table)
   | some item => pure (some item.2.value, table.unlink item.1)
 
-def set (heap : Heap) (table : Table) (key value : Value) (seed : Option TextHash.Seed := none) : Except Error Table := do
-  let (hash, hit) ← lookupWithHash heap table key seed
+/-- Insert using a candidate scan already performed with the supplied stored
+hash. Both entry points still check the rehashed table on growth. -/
+@[simp] def setAfterProbe (heap : Heap) (table : Table) (key value : Value) (hash : UInt32)
+    (hit : Option (Address × Row)) : Except Error Table := do
   let row : Row := ⟨hash, key, value⟩
   match hit with
   | some item => pure (table.replace item value)
@@ -123,6 +125,17 @@ def set (heap : Heap) (table : Table) (key value : Value) (seed : Option TextHas
       match ← probeTable heap expanded key hash with
       | some item => pure (expanded.replace item value)
       | none => pure (expanded.append row)
+
+def set (heap : Heap) (table : Table) (key value : Value) (seed : Option TextHash.Seed := none) : Except Error Table := do
+  let (hash, hit) ← lookupWithHash heap table key seed
+  setAfterProbe heap table key value hash hit
+
+/-- A caller with a separate checked key profile can supply its own raw word.
+The dictionary `set`/`get`/`delete` paths retain their original hash admission. -/
+def setRawHash (heap : Heap) (table : Table) (key value : Value) (raw : UInt32) : Except Error Table := do
+  let hash := storedHash raw
+  let hit ← probeTable heap table key hash
+  setAfterProbe heap table key value hash hit
 
 def contains (heap : Heap) (table : Table) (key : Value) (seed : Option TextHash.Seed := none) : Except Error Bool :=
   Option.isSome <$> observeLookup (get heap table key seed)

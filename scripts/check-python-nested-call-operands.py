@@ -47,7 +47,9 @@ private def check (source : Source.Module) (expected : Except Seeded.ModuleFailu
     spaces.all fun space =>
       let observed := Seeded.run space compiled
       let cells := (List.range observed.heap.next).map (fun i => (observed.heap.contents i).map Seeded.seededValue)
-      observed.completion == expected && cells == owned.map (some ∘ .int) &&
+      let expectedHeap : List (Option Core.Module.SeededCall.Value) := owned.zipIdx.flatMap fun (value, index) =>
+        [some (.int value), some (.closureTupleData [⟨2 * index⟩])]
+      observed.completion == expected && cells == expectedHeap &&
       observed.residual.builtins == space.builtins && observed.residual.lookupGlobal "marker" == some (.int 37) &&
       observed.residual.lookupGlobal "inner" == some (.int 99) &&
       observed.calls.map (fun event => (event.callee, event.observation.result)) == receipts &&

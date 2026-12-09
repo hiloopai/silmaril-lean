@@ -1,13 +1,15 @@
 module
 
 public import Silmaril.Formats.Dasl.AsmFuncType.Defs
+public import Silmaril.Formats.Dasl.Wire.Profile.Defs
 
 /-! # Extensible DASL basic IR envelope and tiny typed scalar dialects (`silmaril/ir/v1`)
 
-Defines a common versioned IR envelope (`IrEnvelope`) whose dialect payload is
-an arbitrary canonical DASL tree (`Shallow Wire.Cid`). New IR dialects extend
-the ecosystem by registering a namespaced dialect tag and payload `TotalCodec`
-without altering the envelope format.
+Defines a common versioned IR envelope (`IrEnvelope Name`) over an abstract CAS
+name type `Name`, whose dialect payload is an arbitrary canonical DASL tree
+(`Shallow Name`). New IR dialects extend the ecosystem by registering a
+namespaced dialect tag and payload `TotalCodec` without altering the envelope
+format.
 
 Critical extension tags (`criticalExts`) are mandatory: any strict decoder must
 reject an envelope carrying an unrecognized critical extension. An explicit
@@ -31,29 +33,30 @@ open Silmaril.Formats.Dasl.AsmFuncType
 /-- Top-level envelope tag shared by all IR dialects. -/
 def envelopeVersion : String := "silmaril/ir/v1"
 
-/-- Common versioned IR envelope. The signature is purely abstract (`TypeSig`),
-independent of machine calling convention or register bindings. -/
-structure IrEnvelope where
+/-- Common versioned IR envelope parameterized by an abstract CAS `Name`.
+The signature is purely abstract (`TypeSig`), independent of machine calling
+convention, register bindings, or CID format. -/
+structure IrEnvelope (Name : Type) where
   dialect : String
   profileVersion : UInt64
   sig : TypeSig
   criticalExts : List String
-  payload : Shallow Wire.Cid
+  payload : Shallow Name
   annotations : List Annotation
 
-def IrEnvelope.WF (env : IrEnvelope) : Prop :=
+def IrEnvelope.WF {Name : Type} (env : IrEnvelope Name) : Prop :=
   env.dialect ≠ "" ∧
   env.profileVersion ≠ 0 ∧
   (∀ e ∈ env.criticalExts, e ≠ "") ∧
   env.criticalExts.IsChain (· < ·) ∧
   AnnotationsWF env.annotations
 
-instance (env : IrEnvelope) : Decidable env.WF :=
+instance {Name : Type} (env : IrEnvelope Name) : Decidable env.WF :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _))
 
 namespace Shape
 
-def envelope : Encode.TotalCodec IrEnvelope (Shallow Wire.Cid) where
+def envelope {Name : Type} : Encode.TotalCodec (IrEnvelope Name) (Shallow Name) where
   encode env := Encode.list.encode
     [.string envelopeVersion,
       Encode.list.encode
@@ -80,11 +83,13 @@ def envelope : Encode.TotalCodec IrEnvelope (Shallow Wire.Cid) where
 
 end Shape
 
-def IrEnvelope.wireEncode? (env : IrEnvelope) : Option ByteArray :=
-  Wire.renderBounded? (Shape.envelope.encode env)
+def IrEnvelope.wireEncode? {Name : Type} (profile : Wire.Profile Name) (env : IrEnvelope Name) :
+    Option ByteArray :=
+  profile.render? (Shape.envelope.encode env)
 
-def IrEnvelope.wireDecode? (bytes : ByteArray) : Option IrEnvelope :=
-  (Wire.parse? bytes).bind Shape.envelope.decode?
+def IrEnvelope.wireDecode? {Name : Type} (profile : Wire.Profile Name) (bytes : ByteArray) :
+    Option (IrEnvelope Name) :=
+  profile.decode? Shape.envelope bytes
 
 /-! ### Generic dialect extensibility interface -/
 
@@ -99,20 +104,21 @@ inductive DialectError where
   | payloadInvalid
   deriving DecidableEq, Repr
 
-/-- A dialect plugs into `IrEnvelope` without changing the envelope schema. -/
-structure DialectSpec (Body : Type) where
+/-- A dialect plugs into `IrEnvelope Name` without changing the envelope schema. -/
+structure DialectSpec (Name Body : Type) where
   tag : String
   profileVersion : UInt64
   supportedCritical : List String
-  codec : Encode.TotalCodec Body (Shallow Wire.Cid)
+  codec : Encode.TotalCodec Body (Shallow Name)
   WF : TypeSig → List String → Body → Prop
   decWF : ∀ sig exts body, Decidable (WF sig exts body)
 
-instance {Body : Type} (d : DialectSpec Body) (sig : TypeSig) (exts : List String) (body : Body) :
-    Decidable (d.WF sig exts body) := d.decWF sig exts body
+instance {Name Body : Type} (d : DialectSpec Name Body) (sig : TypeSig) (exts : List String)
+    (body : Body) : Decidable (d.WF sig exts body) := d.decWF sig exts body
 
-def DialectSpec.encodeEnvelope {Body : Type} (d : DialectSpec Body) (sig : TypeSig)
-    (criticalExts : List String) (body : Body) (annotations : List Annotation := []) : IrEnvelope :=
+def DialectSpec.encodeEnvelope {Name Body : Type} (d : DialectSpec Name Body) (sig : TypeSig)
+    (criticalExts : List String) (body : Body) (annotations : List Annotation := []) :
+    IrEnvelope Name :=
   ⟨d.tag, d.profileVersion, sig, criticalExts, d.codec.encode body, annotations⟩
 
 def firstUnsupportedExt (supported : List String) : List String → Option String
@@ -122,8 +128,8 @@ def firstUnsupportedExt (supported : List String) : List String → Option Strin
 /-- Strict dialect decoding: verifies envelope well-formedness, exact dialect
 tag and profile version, rejects any unsupported critical extension, decodes
 the dialect payload, and checks dialect well-formedness against `env.sig`. -/
-def DialectSpec.decodeEnvelope {Body : Type} (d : DialectSpec Body) (env : IrEnvelope) :
-    Except DialectError Body :=
+def DialectSpec.decodeEnvelope {Name Body : Type} (d : DialectSpec Name Body)
+    (env : IrEnvelope Name) : Except DialectError Body :=
   if !decide env.WF then .error .envelopeMalformed
   else if env.dialect ≠ d.tag then .error (.wrongDialect d.tag env.dialect)
   else if env.profileVersion ≠ d.profileVersion then
@@ -301,7 +307,7 @@ def ScalarExpr.codec {Ref Name : Type} : Encode.TotalCodec ScalarExpr (Tree Ref 
 
 def scalarExprDialectTag : String := "silmaril/ir/scalar-expr/v1"
 
-def scalarExprDialect : DialectSpec ScalarExpr where
+def scalarExprDialect {Name : Type} : DialectSpec Name ScalarExpr where
   tag := scalarExprDialectTag
   profileVersion := 1
   supportedCritical := [pureNoMemExt]
@@ -554,7 +560,7 @@ end CfgShape
 
 def scalarCfgDialectTag : String := "silmaril/ir/scalar-cfg/v1"
 
-def scalarCfgDialect : DialectSpec ScalarCfg where
+def scalarCfgDialect {Name : Type} : DialectSpec Name ScalarCfg where
   tag := scalarCfgDialectTag
   profileVersion := 1
   supportedCritical := [acyclicExt]
@@ -674,7 +680,7 @@ instance (sig : TypeSig) (exts : List String) (o : OpaqueBody) :
     Decidable (OpaqueBody.WF sig exts o) :=
   inferInstanceAs (Decidable (_ ≠ _))
 
-def opaqueDialect : DialectSpec OpaqueBody where
+def opaqueDialect {Name : Type} : DialectSpec Name OpaqueBody where
   tag := opaqueDialectTag
   profileVersion := 1
   supportedCritical := []
@@ -693,10 +699,11 @@ inductive DecodedIr where
   | opaque (o : OpaqueBody)
   deriving DecidableEq, Repr
 
-/-- Dispatch an `IrEnvelope` to the registered built-in dialects.
+/-- Dispatch an `IrEnvelope Name` to the registered built-in dialects.
 Unknown dialects and unknown critical extensions are always rejected.
 Opaque payloads are rejected under `.strict` and admitted only under `.allowOpaque`. -/
-def decodeIr (policy : DecodePolicy) (env : IrEnvelope) : Except DialectError DecodedIr :=
+def decodeIr {Name : Type} (policy : DecodePolicy) (env : IrEnvelope Name) :
+    Except DialectError DecodedIr :=
   if !decide env.WF then .error .envelopeMalformed
   else if env.dialect = scalarExprDialectTag then
     (scalarExprDialect.decodeEnvelope env).map .scalarExpr

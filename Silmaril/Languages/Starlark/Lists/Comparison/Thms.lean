@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Lists.Comparison.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.Comparison.Range.Thms
 import Silmaril.Proofs.Languages.Starlark.Lists.Comparison.Agreement
 import Silmaril.Proofs.Languages.Starlark.Lists.Comparison.Ordering
 import Init.Data.String.Lemmas.Pattern.Find.String
@@ -30,6 +31,11 @@ theorem lexicographic_first_difference {α : Type} (op : OrderOp)
   simp [lexicographic, different]
 
 /-- Membership recognizes a contiguous substring in the valid-string profile. -/
+theorem byteStringContains_true_iff (bytes fragment : Array UInt8) (value : Value)
+    (read : value.stringBytes? = some fragment) :
+    byteStringContains bytes value = .ok true ↔ fragment.toList <:+: bytes.toList := by
+  simp [byteStringContains, read]
+
 theorem stringContains_true_iff (needle text : String) :
     stringContains text (.string needle) = .ok true ↔ needle.toList <:+: text.toList := by
   simp [stringContains]
@@ -99,11 +105,57 @@ theorem containsAt_iff (heap : Heap) (depth : Nat) (needle target : Value)
     ContainsAt heap depth needle target out ↔ containsAt heap depth needle target = out :=
   Proofs.Languages.Starlark.Lists.Comparison.containsAt_iff heap depth needle target out
 
+/-- On either operator, the entire reached state is returned unchanged.
+Only a successful result is negated by `not in`. -/
+theorem apply_setMembership (state : State) (key : Value) (address : Address) (out : Except Error Bool)
+    (ran : GoSet.Snapshot.Contains state.heap address key out) :
+    apply .mem key (.set address) state = finish out state ∧
+    apply .notMem key (.set address) state = finish (out.map (! ·)) state := by
+  have contains := (containsAt_iff state.heap defaultDepth key (.set address) out).mp (.set rfl ran)
+  constructor <;> rw [apply, evaluate, contains] <;> rfl
+
+/-- Both bytes operators use the same independent needle judgment at the
+reached state. Only a Boolean result is negated; the error and the entire
+state are identical, including the frame and all enclosing iterator guards. -/
+theorem apply_bytesMembership (state : State) (needle : Value) (target : Array UInt8)
+    (out : Except Error Bool) (ran : BinaryMembership.Contains target needle out) :
+    apply .mem needle (.bytes target) state = finish out state ∧
+    apply .notMem needle (.bytes target) state = finish (out.map (! ·)) state := by
+  have contains := (containsAt_iff state.heap defaultDepth needle (.bytes target) out).mp (.bytes rfl ran)
+  constructor <;> rw [apply, evaluate, contains] <;> rfl
+
 /-- Bounded heap ordering agrees with the independent prefix traversal rules. -/
 theorem orderedAt_iff (heap : Heap) (op : OrderOp) (depth : Nat) (left right : Value)
     (out : Except Error Bool) :
     OrderedAt heap op depth left right out ↔ orderedAt heap op depth left right = out :=
   Proofs.Languages.Starlark.Lists.Comparison.orderedAt_iff heap op depth left right out
+
+theorem orderedOperands_iff (heap : Heap) (op : OrderOp) (left right : Value) (out : Except Error Bool) :
+    OrderedOperands heap op left right out ↔ orderedOperands heap op left right = out :=
+  Proofs.Languages.Starlark.Lists.Comparison.orderedOperands_iff heap op left right out
+
+/-- Once both operands have run, binary order changes no part of the reached state. -/
+theorem apply_bytesOrder (op : OrderOp) (left right : Array UInt8) (state : State) (order : Ordering)
+    (ran : BinaryOrder.Compares left.toList right.toList order) :
+    apply (.ordered op) (.bytes left) (.bytes right) state = .ok (.scalar (.bool (op.test order))) state :=
+  congrArg (fun out => finish out state) ((orderedOperands_iff state.heap op _ _ _).mp (.binary ran))
+
+theorem binaryEquals_iff (left right : Value) (flag : Bool) :
+    BinaryEquals left right flag ↔ binaryEquality? left right = some flag :=
+  Proofs.Languages.Starlark.Lists.Comparison.binaryEquals_iff left right flag
+
+theorem equalOperands_iff (heap : Heap) (left right : Value) (out : Except Error Bool) :
+    EqualOperands heap left right out ↔ equalOperands heap left right = out :=
+  Proofs.Languages.Starlark.Lists.Comparison.equalOperands_iff heap left right out
+
+/-- Once both operands have run, direct range equality returns a Boolean
+without changing any part of the reached state. -/
+theorem apply_rangeEq (left right : RangeValue) (state : State) :
+    apply .eq (.range left) (.range right) state = .ok (.scalar (.bool (left.sequenceEquals right))) state := rfl
+
+/-- Direct range inequality complements the same test, also without effects. -/
+theorem apply_rangeNe (left right : RangeValue) (state : State) :
+    apply .ne (.range left) (.range right) state = .ok (.scalar (.bool (!left.sequenceEquals right))) state := rfl
 
 theorem tests_iff_evaluate (heap : Heap) (left right : Value) (op : ComparisonOp)
     (out : Except Error Bool) :

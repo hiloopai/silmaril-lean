@@ -53,7 +53,7 @@ private def functionCount (state : State) : Nat :=
 -- Arity rejection in the second wrapper retains the first two closures.
 #guard
   match runModule (first ++ [.assign "saved" starlark%[bridge_saved()], rows, observation]) (fun _ => none) {} with
-  | .ok (.error (.runtime (.missingArguments ["tag"])) final) => functionCount final == 2
+  | .ok (.error (.runtime (.namedMissingArguments _ ["tag"])) final) => functionCount final == 2
   | _ => false
 
 -- The leaf exists before rows has a value. The reached failure retains

@@ -12,6 +12,7 @@ constructor accepts existing scalar trees, subject to the checks below. -/
 inductive SourceExpr where
   | scalar (expression : Starlark.SourceExpr)
   | string (text : String)
+  | bytes (payload : Array UInt8)
   | list (elements : List SourceExpr)
   | tuple (elements : List SourceExpr)
   | dict (entries : List (SourceExpr × SourceExpr))
@@ -25,11 +26,23 @@ inductive SourceExpr where
   | negate (operand : SourceExpr)
   | scalarOp (op : Lists.ScalarOp) (operands : List SourceExpr)
 
+/-- Opt-ins for stock capabilities and explicitly supplied closed host operations.
+The default supplies neither print nor any host operation. -/
+structure Profile where
+  set : Bool := false
+  host : List Lists.HostBuiltin := []
+  /-- Admit the native name `print`; the reached thread still needs an explicit trace. -/
+  print : Bool := false
+  /-- Admit code emission for plain field stores after separate AST intake. -/
+  fieldStore : Bool := false
+  deriving DecidableEq, Repr
+
 /-- Names from the caller's already collected lexical scope. A nearer
 captured binding can be supplied under the name and scope it has in this frame. -/
 structure Context where
   locals : List String := []
   globals : List String := []
+  profile : Profile := {}
 
 inductive Error where
   | lexical (error : StaticError)
@@ -48,9 +61,13 @@ abbrev Tracked := StateT (List Binding) (Except Error)
     | .ok (.bound binding) => .ok (.atom (.read (.bound binding)), some binding)
     | .ok (.predeclared value) => .ok (.atom (.read (.predeclared value)), none)
     | .error error =>
-      match Lists.Builtin.resolve name with
-      | some builtin => .ok (.atom (.builtin builtin), none)
-      | none => .error (.lexical error)
+      match Lists.HostBuiltin.resolve context.profile.host name with
+      | some id => .ok (.atom (.builtin (.host id)), none)
+      | none =>
+        match (if context.profile.set && name == "set" then some .set
+          else if context.profile.print && name == "print" then some .print else Lists.Builtin.resolve name) with
+        | some builtin => .ok (.atom (.builtin builtin), none)
+        | none => .error (.lexical error)
 
 @[expose] def resolveRead (context : Context) (name : String) : Tracked Expr := fun reads =>
   (resolveReadValue context name).map fun (value, slot) => (value, slot.elim reads (· :: reads))
@@ -71,6 +88,7 @@ abbrev Tracked := StateT (List Binding) (Except Error)
 @[expose] def resolveExpr (context : Context) : SourceExpr → Tracked Expr
   | .scalar expression => resolveScalar context expression
   | .string text => pure (.atom (.string text))
+  | .bytes payload => pure (.atom (.bytes payload))
   | .list elements => do
     let resolved ← elements.attach.mapM fun element => do
       have := List.sizeOf_lt_of_mem element.property

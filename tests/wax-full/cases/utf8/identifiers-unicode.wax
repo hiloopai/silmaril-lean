@@ -1,0 +1,6 @@
+// Identifiers may use Unicode XID characters (Latin, Greek, CJK, combining marks after the start).
+#[export = "f"]
+fn café(λ: i32, 名前: i32, é: i32) -> i32 {
+    let Δx = λ + 名前;
+    Δx + é;
+}

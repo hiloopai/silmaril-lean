@@ -35,14 +35,14 @@ theorem exists_project_iff (heap : Heap) :
     let rows := Environment.Finite.encode heap.contents (List.range heap.next)
     have projects : Environment.Finite.view rows = heap.contents :=
       Environment.Finite.view_encode (fun address value found => List.mem_range.mpr (bounded address value found))
-    refine ⟨⟨heap.next, rows, ?_, heap.globalWrites⟩,
-      congrArg (fun contents => Heap.mk heap.next contents heap.globalWrites) projects⟩
+    refine ⟨⟨heap.next, rows, ?_, heap.globalWrites, heap.keywordOwners⟩,
+      congrArg (fun contents => Heap.mk heap.next contents heap.globalWrites heap.keywordOwners) projects⟩
     rw [projects]
     exact bounded
 
 theorem reserve_project (table : HeapTable) (count : Nat) :
     (table.reserve count).project = table.project.reserve count := by
-  apply congrArg (fun contents => Heap.mk (table.next + count) contents table.globalWrites)
+  apply congrArg (fun contents => Heap.mk (table.next + count) contents table.globalWrites table.keywordOwners)
   funext address
   change table.project.contents address = if address < table.next then table.project.contents address else none
   by_cases allocated : address < table.next

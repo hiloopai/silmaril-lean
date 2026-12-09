@@ -66,6 +66,19 @@ prove the SMT model extension and show how accepted LRAT certificates lift to
 the source. Executable guards pin the DIMACS body, the projected trail and atom
 sharing, and run the LRAT checker both with and without a learned arithmetic clause.
 
+The AIG skeleton is built in Std's hash-consed graph, whose cache hashes nodes with the
+opaque `mixHash`, so the kernel cannot evaluate it. `Clausification.Direct.encode` is a
+second, uncached encoder for kernel-checked use. It is structurally recursive over lists and
+reads atoms as the skeleton does, with the same `i + 1` numbering for theory atoms. Each
+connective occurrence gets its own gate, defined in both directions. `AtomTest.structural`
+shares atoms by node-by-node comparison (`Uflia.Term.same`). Both encoders are `Faithful`
+(`encode_faithful`, `skeleton_faithful`), and `unsat_of_faithful` adds learned valid clauses as
+above. `Direct.Candidate.check` validates a compiler-supplied table and CNF against the encoder.
+`Direct.unsatReduction` is the pure Boolean reduction. Only soundness is stated for the direct
+encoder.
+[Direct encoder](../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Thms.lean) ·
+[kernel goldens](../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Tests.lean)
+
 The Boolean reduction uses Tseitin's definitional encoding.
 G. S. Tseitin, *On the Complexity of Derivation in Propositional Calculus*,
 in *Automation of Reasoning*, 1983 English reprint.

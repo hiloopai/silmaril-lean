@@ -1,0 +1,45 @@
+name: JSON partition generator
+
+# The generator tests, and freshness of the data it writes into the two Lean examples, need
+# only Python. A path-scoped workflow keeps them out of the global `make check`, whose change
+# would select the full suite. The Lean examples themselves are built by the main CI.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/json-partition.yml'
+      - 'tools/json-partition/**'
+      - 'tests/tools/json-partition/**'
+      - 'docs/projects/json-partition.md'
+      - 'Silmaril/Formats/JsonWire/Manifest/Examples.lean'
+      - 'Silmaril/Machine/HDD/JsonManifest/Examples.lean'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/json-partition.yml'
+      - 'tools/json-partition/**'
+      - 'tests/tools/json-partition/**'
+      - 'docs/projects/json-partition.md'
+      - 'Silmaril/Formats/JsonWire/Manifest/Examples.lean'
+      - 'Silmaril/Machine/HDD/JsonManifest/Examples.lean'
+
+permissions:
+  contents: read
+
+jobs:
+  generator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/json-partition/
+            /tests/tools/json-partition/
+            /Silmaril/Formats/JsonWire/Manifest/Examples.lean
+            /Silmaril/Machine/HDD/JsonManifest/Examples.lean
+      - name: Generated Lean data is current
+        run: python3 -I tools/json-partition/json_partition.py lean --check
+      - name: Generator tests
+        run: python3 -I tests/tools/json-partition/test_json_partition.py -v

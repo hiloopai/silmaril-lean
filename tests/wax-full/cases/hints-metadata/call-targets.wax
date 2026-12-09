@@ -1,0 +1,13 @@
+// #[targets(...)] on an indirect call through a function reference produces metadata.code.call_targets.
+type ft = fn(i32) -> i32;
+
+#[export = "inc"]
+fn inc(x: i32) -> i32 { x + 1; }
+#[export = "dec"]
+fn dec(x: i32) -> i32 { x - 1; }
+
+#[export = "apply"]
+fn apply(p: &?ft, x: i32) -> i32 {
+    #[targets(inc: 0.73, dec: 0.21)]
+    p(x);
+}

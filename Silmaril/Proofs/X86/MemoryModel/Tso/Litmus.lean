@@ -163,6 +163,49 @@ theorem weak_fence_empty {s s' : XState Tid} {t : Tid}
   rcases h with ⟨b, a, _, hs, h₂⟩
   cases hs with | fence _ e => exact xflushes_empty_preserved h₂ e
 
+/-- A TSO fence step is exactly a no-op when the buffer is empty. -/
+theorem xstep_fence_iff {s s' : XState Tid} {t : Tid} :
+    XStep s (.fence t) s' ↔ s.buffer t = [] ∧ s' = s := by
+  constructor
+  · intro h; cases h with | fence _ e => exact ⟨e, rfl⟩
+  · rintro ⟨e, h⟩
+    subst h
+    exact .fence _ t e
+
+omit [DecidableEq Tid] in
+/-- SC fences are identity steps: they can be erased from any execution without changing
+the initial memory, non-fence event trace, or final memory. -/
+theorem sc_fence_erase {m m' : Mem} {es : List (XEvent Tid)}
+    (h : Silmaril.Memory.Execution SCStep m es m') :
+    Silmaril.Memory.Execution SCStep m (es.filter (fun e => !e.isFence)) m' := by
+  induction h with
+  | nil => exact .nil _
+  | cons step _ ih =>
+      cases step with
+      | fence _ => simpa [XEvent.isFence] using ih
+      | load t a bs hr => exact .cons (.load _ _ _ _ hr) ih
+      | store t a bs => exact .cons (.store _ _ _ _) ih
+      | rmw t a old new hr len => exact .cons (.rmw _ _ _ _ _ hr len) ih
+
+omit [DecidableEq Tid] in
+/-- A fence can be inserted at any position in an SC execution without changing the endpoints. -/
+theorem sc_fence_insert {m m' : Mem} {es : List (XEvent Tid)}
+    (h : Silmaril.Memory.Execution SCStep m es m') (t : Tid) (i : Nat) :
+    Silmaril.Memory.Execution SCStep m (es.take i ++ [.fence t] ++ es.drop i) m' := by
+  induction h generalizing i with
+  | nil s => simp; exact .cons (.fence s t) (.nil s)
+  | cons step rest ih =>
+      cases i with
+      | zero => exact .cons (.fence _ t) (.cons step rest)
+      | succ n => exact .cons step (ih n)
+
+/-- Bridge: SC fence erasure + TSO embedding. The SC model erases fences freely;
+`sb_mfence_forbidden` witnesses that TSO is strictly constrained by them. -/
+theorem sc_fence_erase_tso {m m' : Mem} {es : List (XEvent Tid)}
+    (h : Silmaril.Memory.Execution SCStep m es m') :
+    Silmaril.Memory.Execution XWeakStep (xembed m) (es.filter (fun e => !e.isFence)) (xembed m') :=
+  of_sc_x (sc_fence_erase h)
+
 end Embed
 
 /-! ## Store forwarding -/

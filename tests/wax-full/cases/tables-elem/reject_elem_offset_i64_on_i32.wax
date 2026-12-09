@@ -1,0 +1,3 @@
+table b: &?func [2];
+fn f() {}
+elem e: &?func @ b[1 as i64] = [f];

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Lists.GoDictionary.Abstraction.Defs
-import Silmaril.Languages.Starlark.Lists.Thms
+import Silmaril.Languages.Starlark.Lists.Core.Thms
 
 public section
 

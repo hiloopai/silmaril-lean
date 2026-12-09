@@ -53,7 +53,7 @@ theorem checked_finish {commands : List Command} {linked : Program} {resolved : 
   have count := Silmaril.Languages.Starlark.Modules.Resolve.Capture.RootCall.checked_command_count checked
   have complete : Runs resolved.program host (enter resolved.source caller) resolved.source.commands out := by
     simpa [← count] using ran
-  have init := Initializes.run checked (.run (checked_of_resolve checked).2.2.2 complete)
+  have init := InitializesWith.run checked (.run (checked_of_resolve checked).2.2.2 complete)
   exact ⟨init, (initializes_iff_runModule _ _ _ _ _).mp init⟩
 
 end Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Wrapper

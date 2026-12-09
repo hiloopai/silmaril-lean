@@ -1,0 +1,11 @@
+// A typed function reference parameter (&binop) called directly and stored in a global.
+type binop = fn(i32, i32) -> i32;
+
+fn sub(x: i32, y: i32) -> i32 { x - y; }
+
+const handler: &binop = sub;
+
+fn call_it(f: &binop, a: i32) -> i32 { f(a, 1); }
+
+#[export = "go"]
+fn go(a: i32) -> i32 { call_it(handler, a); }

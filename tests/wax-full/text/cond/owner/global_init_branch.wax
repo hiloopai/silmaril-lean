@@ -1,0 +1,2 @@
+#[if(p)] { const g: i32 = 1; }
+#[else] { const g: i64 = #[if(q)] { 2; } #[else] { 3; }; }

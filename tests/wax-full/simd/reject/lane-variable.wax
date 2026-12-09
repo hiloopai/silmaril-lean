@@ -1,0 +1,1 @@
+fn f(v: v128, k: i32) -> i32 { v.extract_lane_i32x4(k); }

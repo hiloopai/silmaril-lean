@@ -1,0 +1,8 @@
+// `unreachable` traps and makes the rest dead (stack-polymorphic); `nop` does nothing.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    nop;
+    if x <s 0 { unreachable; }
+    let y = 'b: do i32 { if x { br 'b x; } unreachable; };
+    y;
+}

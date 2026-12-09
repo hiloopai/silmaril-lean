@@ -3,6 +3,10 @@ module
 public import Silmaril.Languages.Starlark.Lists.Defs
 public import Silmaril.Languages.Starlark.Lists.Comparison.Operational.Defs
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Difference.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Union.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.Intersection.Operational.Defs
+public import Silmaril.Languages.Starlark.Lists.GoSet.SymmetricDifference.Operational.Defs
 
 public section
 
@@ -21,14 +25,23 @@ inductive WindowBounds (typeError : Value → Error) (overflow : Int → Error) 
       WindowBounds typeError overflow length default (some (.scalar (.int index)))
         (.ok (min length (offsetIndex length index).toNat))
 
-/-- Selection binds the receiver address without inspecting or modifying its cell. -/
+/-- Selection reads an attribute object's field or binds an ordinary receiver method. -/
 inductive Attribute.Selects (state : State) : Attribute → List Value → Outcome Value → Prop where
   | bound {selector : Attribute} {receiver : Value} {method : Builtin} :
-      selector.bind receiver = some method →
+      receiver.moduleAddress? = none → selector.bind receiver = some method →
+      Attribute.searchSelection state.boundSearchIdentity receiver method = none →
       Selects state selector [receiver] (.ok (.builtin method) state)
+  | freshSearch {selector : Attribute} {receiver : Value} {method : Builtin} {kind : StringSearch} {text : String} :
+      receiver.moduleAddress? = none → selector.bind receiver = some method →
+      Attribute.searchSelection state.boundSearchIdentity receiver method = some (kind, text) →
+      Selects state selector [receiver] (.ok (.builtin (.boundSearch state.heap.size kind text))
+        {state with heap := state.heap.push ⟨.boundSearch kind text, true⟩})
   | missing {selector : Attribute} {receiver : Value} :
-      selector.bind receiver = none →
+      receiver.moduleAddress? = none → selector.bind receiver = none →
       Selects state selector [receiver] (.error (.missingAttribute receiver selector.name) state)
+  | objectField {selector : Attribute} {address : Address} {result : Except Error Value} :
+      state.heap.objectAttr address selector.name = result →
+      Selects state selector [.moduleObj address] (fromExcept result state)
   | malformed {selector : Attribute} {values : List Value} :
       (∀ value, values ≠ [value]) →
       Selects state selector values (.error .attributeOperands state)
@@ -41,8 +54,17 @@ inductive ScalarOp.Runs : ScalarOp → Outcome (List Value) → Outcome Value �
   | unary (op : UnaryOp) (state : State) (args : List Value) :
       Runs (.unary op) (.ok args state) ((ScalarOp.unary op).apply args state)
   | binary (op : BinaryOp) (state : State) (args : List Value) :
-      percentOperands op args = none →
+      percentOperands op args = none → setMinusOperands op args = none →
+      setPipeOperands op args = none → setAmpOperands op args = none → setXorOperands op args = none →
       Runs (.binary op) (.ok args state) ((ScalarOp.binary op).apply args state)
+  | setMinus {state : State} {left right : Address} {out : Outcome Value} :
+      GoSet.Differences state left (.set right) out → Runs (.binary .sub) (.ok [.set left, .set right] state) out
+  | setPipe {state : State} {left right : Address} {out : Outcome Value} :
+      GoSet.Unions state left (some (.set right)) out → Runs (.binary .bitOr) (.ok [.set left, .set right] state) out
+  | setAmp {state : State} {left right : Address} {out : Outcome Value} :
+      GoSet.Intersections state left (.set right) out → Runs (.binary .bitAnd) (.ok [.set left, .set right] state) out
+  | setXor {state : State} {left right : Address} {out : Outcome Value} :
+      GoSet.SymmetricDifferences state left (.set right) out → Runs (.binary .bitXor) (.ok [.set left, .set right] state) out
   | percent {op : BinaryOp} {state : State} {args : List Value} {template : Array UInt8}
       {rhs : Value} {out : Except Error Value} :
       percentOperands op args = some (template, rhs) → PercentFormats state.heap template rhs out →
@@ -115,6 +137,7 @@ inductive Eval : {α : Type} → State → Code α → Outcome α → Prop where
       Eval s (.scalar value) (.ok (.scalar value) s)
   | builtin {s : State} {id : Builtin} : Eval s (.builtin id) (.ok (.builtin id) s)
   | string {s : State} {text : String} : Eval s (.string text) (.ok (.string text) s)
+  | bytes {s : State} {payload : Array UInt8} : Eval s (.bytes payload) (.ok (.bytes payload) s)
   | read {s : State} {ref : Ref} : Eval s (.read ref) (s.read ref)
   | list {s : State} {elements : Code (List Value)} {out : Outcome (List Value)} :
       Eval s elements out → Eval s (.list elements) (Outcome.resume out allocate)

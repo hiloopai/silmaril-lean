@@ -130,7 +130,7 @@ theorem defines_for_sound (program : Program) (available : List DeclarationId) (
     | failed evaluated => exact .define (operands evaluated)
     | installed evaluated captured =>
       have actual := Exec.define (target := target) (operands evaluated)
-      simpa [Outcome.resume, define, found, Capture.installs_lookup _ captured, defaultKeys, install] using actual
+      simpa [Outcome.resume, define, createClosure, found, Capture.installs_lookup _ captured, defaultKeys, install] using actual
   exact ⟨ran, (exec_iff_denoteBody _ _ _ _ _).mp ran⟩
 
 theorem defines_for_total (program : Program) (available : List DeclarationId) (target : Binding)

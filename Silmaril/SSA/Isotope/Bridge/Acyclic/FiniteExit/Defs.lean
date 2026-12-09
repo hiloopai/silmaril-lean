@@ -16,7 +16,8 @@ namespace Silmaril.Isotope.LambdaSSA.Acyclic
 variable {τ : Type u} [TypeFormers τ]
 
 /-- A branch selects a position in the external label list. A join's body
-is outside the scope of the local entry label. -/
+is outside the scope of the local entry label. `let₂` evaluates a pair
+operand once and binds its first, then its second component. -/
 inductive FiniteExit (Φ : Type v) [HasTy Φ τ] (L : LCtx τ) :
     {n : Nat} → BoundCtx τ n → Type (max u v)
   | br {n : Nat} {β : BoundCtx τ n} {i : Nat} {A : τ} :
@@ -26,6 +27,8 @@ inductive FiniteExit (Φ : Type v) [HasTy Φ τ] (L : LCtx τ) :
       FiniteExit Φ L (β.snoc B) → FiniteExit Φ L β
   | join {n : Nat} {β : BoundCtx τ n} {A : τ} :
       Code Φ β A → FiniteExit Φ L (β.snoc A) → FiniteExit Φ L β
+  | let₂ {n : Nat} {β : BoundCtx τ n} {A B : τ} :
+      Operand Φ β (product A B) → FiniteExit Φ L ((β.snoc A).snoc B) → FiniteExit Φ L β
 
 namespace FiniteExit
 
@@ -38,6 +41,7 @@ def toSSA : {n : Nat} → {β : BoundCtx τ n} → FiniteExit Φ L β → Region
   | _, _, .br (i := i) _ a => .br i (Morphism.CaseSSA.erase a.1)
   | _, _, .case e l r => .case (Morphism.CaseSSA.erase e.1) l.toSSA r.toSSA
   | _, _, .join (A := A) a b => (a.toSSA 0).linkExits [A] (fun _ => b.toSSA)
+  | _, _, .let₂ a b => .let₂ (Morphism.CaseSSA.erase a.1) b.toSSA
 
 /-- Tag an exactly typed operand by the position of its outward label. -/
 def tag (L : LCtx τ) (i : Nat) {A : τ} (hi : At L i A)
@@ -56,6 +60,7 @@ def encode : {n : Nat} → {β : BoundCtx τ n} → FiniteExit Φ L β →
   | _, _, .br (i := i) hi a => .br (tag L i hi a)
   | _, _, .case e l r => .case e l.encode r.encode
   | _, _, .join a b => .join a b.encode
+  | _, _, .let₂ a b => .let₂ a b.encode
 
 /-- Route the newest tagged value to the native exits. An impossible empty
 tail uses an abort expression at a valid outward label, so the decoder has

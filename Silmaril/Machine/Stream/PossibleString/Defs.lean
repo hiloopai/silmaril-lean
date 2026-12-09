@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Prelude.PossibleString.Basic
+public import Silmaril.Prelude.Cellwise.Basic
 public import Silmaril.Prelude.Bytes.Thms
 public import Silmaril.Prelude.Span.KBytes.Thms
 public import Silmaril.Prelude.Stream.Finite.Bytes.Thms
@@ -30,12 +30,14 @@ flattening the source to a list. These adapters are dense: each has a logical en
 
 The zero-tailed stream readers (`ByteStream.get`, `File.readByte`) also return `0`
 at EOF; these adapters keep that tail out. `toPoint` gives the deterministic
-`PossibleString.BytePoint` whose support is the set of present offsets.
+`Cellwise.BytePoint` whose support is the set of present offsets.
 -/
 
 @[expose] public section
 
 namespace Silmaril.PossibleString
+
+open Silmaril.Cellwise
 
 /-- A deterministic partial byte reader. `none` is absence; it means logical EOF only for
 the dense finite-source adapters below. -/

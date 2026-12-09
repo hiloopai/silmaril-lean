@@ -1,0 +1,12 @@
+// An imported memory, an imported-and-re-exported memory, and an exported memory64.
+import "env" {
+    memory heap: i32 [1, 16];
+}
+import "env" #[export = "shared_view"] memory view: i32 [1];
+#[export = "scratch"]
+memory scratch: i64 [1];
+#[export = "mirror"]
+fn mirror(p: i32) {
+    view.store32(p, heap.load32(p));
+    scratch.store32(p as i64_u, heap.load32(p));
+}

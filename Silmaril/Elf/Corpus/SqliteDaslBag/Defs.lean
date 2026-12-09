@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Dasl.FunctionBag.Sha256.Defs
+public import Silmaril.Formats.Dasl.FunctionBag.Thms
 public import Silmaril.Elf.Corpus.SqliteAssembly.Checks
 public import Silmaril.Elf.Corpus.SqliteBufferLeaves.Defs
 public import Silmaril.Elf.Corpus.SqliteTranslationRecord.Defs
@@ -8,29 +8,25 @@ public import Silmaril.Elf.Corpus.SqliteJulianDay.Bag.Call.Defs
 public import Silmaril.X86.PureLeaf.Canonical.Defs
 public import Silmaril.X86.BufferLeaf.IR.Defs
 
-/-! # Real SQLite 3.54.1 fixtures for DASL assembly types, basic IR, and content-linked function bags
+/-! # Abstract-name SQLite 3.54.1 fixtures for DASL function bags and IR
 
-Connects the pure DASL schemas (`AsmFuncType`, `BasicIr`, `FunctionBag`,
-`FunctionBag.Sha256`) to actual pinned SQLite 3.54.1 artifacts already
-verified in this repository:
+Connects the abstract-name DASL schemas (`AsmFuncType`, `BasicIr`,
+`FunctionBag`) to actual pinned SQLite 3.54.1 artifacts without any SHA-256 or
+BLAKE3 recomputation in Lean:
 
 1. `ogLeafPairBag`: pinned GCC `-Og` `libsqlite3.so` leaves
    `sqlite3_threadsafe` (matching `SqliteAssembly.returnOne` and
    `SqliteTranslationRecord.threadsafeDecl`) and `sqlite3Get4byte`
    (matching `SqliteBufferLeaves.Og.get4` and `SqliteTranslationRecord.getDecl`),
-   paired with `silmaril/ir/scalar-expr/v1` bodies and linked by real FIPS 180-4
-   SHA-256 DASL CIDs.
+   paired with `silmaril/ir/scalar-expr/v1` bodies.
 2. `julianDayCallBag`: pinned ET_REL caller/callee cut (`computeYMD` calling
    `validJulianDay` at `+0x1d` with open import `datetimeError` at `+0x12b`)
    from `SqliteJulianDay.Bag.Call`, where `validJulianDay` carries a 3-block
    acyclic `silmaril/ir/scalar-cfg/v1` SSA body and `computeYMD` carries an
-   explicit `silmaril/ir/opaque/v1` body (honestly reflecting that only the
-   call window is translated).
+   explicit `silmaril/ir/opaque/v1` body.
 
-Semantic proof bridges project the decoded DASL IR bodies into
-`X86.PureLeaf.Canonical.Expr`, `X86.BufferLeaf.IR.Body`, and
-`SqliteJulianDay.result` — keeping format resolution strictly separate from
-execution semantics.
+Concrete BDASL BLAKE3 wire bindings live in `BdaslFixture.lean` and are
+authenticated externally by `scripts/check-dasl-function-bag.py`.
 -/
 
 @[expose] public section
@@ -41,13 +37,8 @@ open Silmaril.Formats.Dasl
 open Silmaril.Formats.Dasl.AsmFuncType
 open Silmaril.Formats.Dasl.BasicIr
 open Silmaril.Formats.Dasl.FunctionBag
-open Silmaril.Formats.Dasl.FunctionBag.Sha256
 open Silmaril.Elf.Corpus
 open Silmaril.X86
-
-/-- Canonical DRISL wire bytes emitted by `Wire.canonicalModel`. -/
-def canonicalBytes (tree : Shallow Wire.Cid) : ByteArray :=
-  (Wire.canonicalModel tree).encode.toByteArray
 
 def bytesOfX86 (bs : List Byte) : ByteArray :=
   ⟨(bs.map fun b => b.toNat.toUInt8).toArray⟩
@@ -58,7 +49,7 @@ def threadsafeId : LogicalId := ⟨0, 2854⟩
 def get4Id : LogicalId := ⟨0, 1294⟩
 
 def threadsafeExpr : ScalarExpr := .constI32 1
-def threadsafeIrEnv : IrEnvelope :=
+def threadsafeIrEnv {Name : Type} : IrEnvelope Name :=
   scalarExprDialect.encodeEnvelope ⟨[], [.i32]⟩ [pureNoMemExt] threadsafeExpr
 
 def threadsafeProvenance : SymbolProvenance where
@@ -70,7 +61,7 @@ def threadsafeProvenance : SymbolProvenance where
   size := SqliteTranslationRecord.threadsafeDecl.extent.size
   fileKind := "shared"
 
-def threadsafeObj : FunctionObj where
+def threadsafeObj {Name : Type} : FunctionObj Name where
   id := threadsafeId
   funcType := sysvVoidToI32Pure [⟨"sqlite-profile", "gcc-Og-leaf"⟩]
   provenance := some threadsafeProvenance
@@ -81,7 +72,7 @@ def threadsafeObj : FunctionObj where
   annotations := []
 
 def get4Expr : ScalarExpr := .bswap32 (.loadLE32 (.param 0))
-def get4IrEnv : IrEnvelope :=
+def get4IrEnv {Name : Type} : IrEnvelope Name :=
   scalarExprDialect.encodeEnvelope ⟨[.ptr], [.i32]⟩ [] get4Expr
 
 def get4Provenance : SymbolProvenance where
@@ -93,7 +84,7 @@ def get4Provenance : SymbolProvenance where
   size := SqliteTranslationRecord.getDecl.extent.size
   fileKind := "shared"
 
-def get4Obj : FunctionObj where
+def get4Obj {Name : Type} : FunctionObj Name where
   id := get4Id
   funcType := sysvPtrToI32ReadOnly [⟨"sqlite-profile", "gcc-Og-buffer-leaf"⟩]
   provenance := some get4Provenance
@@ -103,34 +94,23 @@ def get4Obj : FunctionObj where
       none, "BufferLeaf.Effect .get4 from Dyn.ExeLoaded"⟩]
   annotations := []
 
-def threadsafeWire : ByteArray := canonicalBytes threadsafeObj.toDasl
-def get4Wire : ByteArray := canonicalBytes get4Obj.toDasl
-
-def threadsafeCid : Wire.Cid := objectCid threadsafeWire
-def get4Cid : Wire.Cid := objectCid get4Wire
-
-def ogLeafPairStore : ByteStore :=
-  storeOfList [(get4Cid, get4Wire), (threadsafeCid, threadsafeWire)]
-
-/-- Content-addressed DASL function bag for the pinned SQLite 3.54.1 `-Og`
-leaf pair (`sqlite3Get4byte` and `sqlite3_threadsafe`). Note canonical member
-ordering by `LogicalId`: `(0, 1294) < (0, 2854)`. -/
-def ogLeafPairBag : BagManifest where
+/-- Abstract-name DASL function bag for the pinned SQLite 3.54.1 `-Og` leaf pair
+(`sqlite3Get4byte` and `sqlite3_threadsafe`). Canonical member ordering by
+`LogicalId`: `(0, 1294) < (0, 2854)`. -/
+def ogLeafPairBag {Name : Type} (get4Name threadsafeName : Name) : BagManifest Name where
   bagName := "sqlite-3541-og-leaf-pair"
   provenance := some SqliteTranslationRecord.provenance
   members :=
-    [⟨get4Id, get4Obj.funcType, get4Cid⟩,
-     ⟨threadsafeId, threadsafeObj.funcType, threadsafeCid⟩]
+    [⟨get4Id, (get4Obj (Name := Name)).funcType, get4Name⟩,
+     ⟨threadsafeId, (threadsafeObj (Name := Name)).funcType, threadsafeName⟩]
   wires := []
   imports := []
   exports :=
-    [⟨"sqlite3Get4byte", get4Id, none, "sqlite3Get4byte", get4Obj.funcType⟩,
-     ⟨"sqlite3_threadsafe", threadsafeId, none, "sqlite3_threadsafe", threadsafeObj.funcType⟩]
+    [⟨"sqlite3Get4byte", get4Id, none, "sqlite3Get4byte", (get4Obj (Name := Name)).funcType⟩,
+     ⟨"sqlite3_threadsafe", threadsafeId, none, "sqlite3_threadsafe",
+        (threadsafeObj (Name := Name)).funcType⟩]
   residual := []
   annotations := [⟨"source-artifact", "libsqlite3.so (SQLite 3.54.1 GCC -Og)"⟩]
-
-def ogLeafPairBagWire : ByteArray := canonicalBytes ogLeafPairBag.toDasl
-def ogLeafPairBagCid : Wire.Cid := objectCid ogLeafPairBagWire
 
 /-! ### 2. Pinned SQLite 3.54.1 caller/callee bag (`computeYMD` -> `validJulianDay`) -/
 
@@ -149,10 +129,10 @@ def validJulianDayCfg : ScalarCfg where
      ⟨1, [], [⟨3, .i32, .constI32 1⟩], .ret (some 3)⟩,
      ⟨2, [], [⟨4, .i32, .constI32 0⟩], .ret (some 4)⟩]
 
-def validJulianDayIrEnv : IrEnvelope :=
+def validJulianDayIrEnv {Name : Type} : IrEnvelope Name :=
   scalarCfgDialect.encodeEnvelope ⟨[.i64], [.i32]⟩ [acyclicExt] validJulianDayCfg
 
-def validJulianDayObj : FunctionObj where
+def validJulianDayObj {Name : Type} : FunctionObj Name where
   id := validJulianDayId
   funcType := sysvI64ToI32Pure [⟨"sqlite-profile", "et-rel-retention-leaf"⟩]
   provenance := none
@@ -165,10 +145,10 @@ def validJulianDayObj : FunctionObj where
 def computeYMDOpaque : OpaqueBody :=
   ⟨"only the call window at +0x1d is translated in SqliteJulianDay.Bag.Call", "x86-64/et-rel"⟩
 
-def computeYMDIrEnv : IrEnvelope :=
+def computeYMDIrEnv {Name : Type} : IrEnvelope Name :=
   opaqueDialect.encodeEnvelope ⟨[.ptr], []⟩ [] computeYMDOpaque
 
-def computeYMDObj : FunctionObj where
+def computeYMDObj {Name : Type} : FunctionObj Name where
   id := computeYMDId
   funcType := sysvPtrToVoidReadWrite 64 [⟨"sqlite-profile", "et-rel-call-window"⟩]
   provenance := none
@@ -178,38 +158,28 @@ def computeYMDObj : FunctionObj where
       none, "witnessed PC32 call handoff at +0x1d to validJulianDay"⟩]
   annotations := []
 
-def validJulianDayWire : ByteArray := canonicalBytes validJulianDayObj.toDasl
-def computeYMDWire : ByteArray := canonicalBytes computeYMDObj.toDasl
-
-def validJulianDayCid : Wire.Cid := objectCid validJulianDayWire
-def computeYMDCid : Wire.Cid := objectCid computeYMDWire
-
-def julianDayStore : ByteStore :=
-  storeOfList [(validJulianDayCid, validJulianDayWire), (computeYMDCid, computeYMDWire)]
-
-/-- Flattened caller/callee bag mirroring `SqliteJulianDay.Bag.Call.link.flatten`:
-internal call wire `(computeYMD, 0x1d) -> validJulianDay`, open import
-`datetimeError` at `(computeYMD, 0x12b)`, and ambient export `validJulianDay`. -/
-def julianDayCallBag : BagManifest where
+/-- Flattened caller/callee bag over abstract `Name` mirroring
+`SqliteJulianDay.Bag.Call.link.flatten`: internal call wire
+`(computeYMD, 0x1d) -> validJulianDay`, open import `datetimeError` at
+`(computeYMD, 0x12b)`, and ambient export `validJulianDay`. -/
+def julianDayCallBag {Name : Type} (validJulianDayName computeYMDName : Name) : BagManifest Name where
   bagName := "sqlite-3541-julian-day-call-bag"
   provenance := none
   members :=
-    [⟨validJulianDayId, validJulianDayObj.funcType, validJulianDayCid⟩,
-     ⟨computeYMDId, computeYMDObj.funcType, computeYMDCid⟩]
+    [⟨validJulianDayId, (validJulianDayObj (Name := Name)).funcType, validJulianDayName⟩,
+     ⟨computeYMDId, (computeYMDObj (Name := Name)).funcType, computeYMDName⟩]
   wires :=
     [⟨computeYMDId, 0x1d, validJulianDayId, .call⟩]
   imports :=
     [⟨"computeYMD+0x12b:datetimeError", computeYMDId, 0x12b, some datetimeErrorId,
       "datetimeError", sysvPtrToVoidReadWrite, .tail⟩]
   exports :=
-    [⟨"validJulianDay", validJulianDayId, none, "validJulianDay", validJulianDayObj.funcType⟩]
+    [⟨"validJulianDay", validJulianDayId, none, "validJulianDay",
+        (validJulianDayObj (Name := Name)).funcType⟩]
   residual :=
     [⟨1, "computeYMD-untranslated-body", none,
       "bytes outside the +0x1d PC32 call window remain untranslated residual"⟩]
   annotations := []
-
-def julianDayCallBagWire : ByteArray := canonicalBytes julianDayCallBag.toDasl
-def julianDayCallBagCid : Wire.Cid := objectCid julianDayCallBagWire
 
 /-! ### 3. Semantic IR projection bridges (separate from DASL format codecs) -/
 

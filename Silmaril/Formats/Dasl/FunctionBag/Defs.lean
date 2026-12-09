@@ -5,30 +5,29 @@ public import Silmaril.Formats.Dasl.CallGraph.Defs
 public import Silmaril.Formats.Dasl.Resolve.Defs
 public import Silmaril.Semantics.FunctionBag.Defs
 
-/-! # DASL per-function objects and content-linked function bags
+/-! # Abstract-name DASL per-function objects and content-linked function bags
 
-Defines two versioned DASL schemas over canonical DRISL wire bytes and canonical
-DASL CID links (`Wire.Cid`):
+Defines two versioned DASL schemas parameterized by an arbitrary abstract CAS
+name type `Name : Type`, independent of wire encoding, CID format, or hash
+algorithm:
 
-1. `silmaril/asm-function/v1` (`FunctionObj`): a complete per-function object
-   separating stable logical identity (`LogicalId`), checked ABI/type interface
-   (`AsmFuncType.FuncType`), optional raw symbol/ELF provenance
-   (`SymbolProvenance`), exact implementation/body (`ImplBody`, including
-   machine bytes, extensible `BasicIr.IrEnvelope`, paired bytes+IR, or explicit
-   opaque), untrusted claim/proof references (`ClaimRef`), and optional
-   annotations.
-2. `silmaril/function-bag/v1` (`BagManifest`): a function bag manifest
-   separating stable logical member IDs, declared member ABI/types, canonical
-   DRISL Tag-42 object CID links (`Link.obj`) to complete per-function DASL
-   objects, internal call graph wires by logical ID (so recursive call sets do
-   not create cycles in hashed object CIDs), open imports, named exports, and
-   explicit residual references.
+1. `silmaril/asm-function/v1` (`FunctionObj Name`): a complete per-function
+   object separating stable logical identity (`LogicalId`), checked ABI/type
+   interface (`AsmFuncType.FuncType`), optional raw symbol/ELF provenance
+   (`SymbolProvenance`), exact implementation/body (`ImplBody Name`), untrusted
+   claim/proof references (`ClaimRef Name`), and optional annotations.
+2. `silmaril/function-bag/v1` (`BagManifest Name`): a function bag manifest
+   separating stable logical member IDs, declared member ABI/types, abstract
+   object links (`Link.obj target`) to per-function DASL objects, internal call
+   wires by logical ID (so recursive call sets do not create cycles in object
+   links), open imports, named exports, and explicit residual references with
+   optional raw-blob links (`Link.blob`).
 
-Graph/schema validity (`BagManifest.WF`), store/CID-byte resolution
-(`resolveBag`, parameterized by an explicit `IntegrityPolicy`), and execution
-semantics (supplied only by separate proof bridges) are kept strictly distinct.
-SHA-256 CID instantiation lives in `Silmaril.Formats.Dasl.FunctionBag.Sha256`
-so core schemas and proofs stay free of cryptographic dependencies.
+Inside Lean, `CasStore Name` supplies functional, consistent name↦object and
+name↦raw-blob bindings with no SHA-256 or BLAKE3 recomputation and no
+hash-injectivity assumption. Typed wire decoding (including BDASL with BLAKE3
+CIDs) lives in the thin boundary adapter `Silmaril.Formats.Dasl.FunctionBag.Wire`,
+and cryptographic name authentication is performed externally.
 -/
 
 @[expose] public section
@@ -39,34 +38,6 @@ open Silmaril.Formats
 open Silmaril.Formats.Dasl
 open Silmaril.Formats.Dasl.AsmFuncType
 open Silmaril.Formats.Dasl.BasicIr
-
-/-! ### Canonical DASL CID constructors from 32-byte digests -/
-
-/-- Binary CIDv1 bytes for a DRISL object (`codec = 0x71`, SHA-256 `0x12`, 32 bytes). -/
-def objectCidBytesOfDigest (digest : List UInt8) : List UInt8 :=
-  [0x01, 0x71, 0x12, 0x20] ++ digest
-
-/-- Binary CIDv1 bytes for a raw blob (`codec = 0x55`, SHA-256 `0x12`, 32 bytes). -/
-def rawCidBytesOfDigest (digest : List UInt8) : List UInt8 :=
-  [0x01, 0x55, 0x12, 0x20] ++ digest
-
-theorem objectCidBytesOfDigest_accepted {digest : List UInt8} (hlen : digest.length = 32) :
-    Cbor.Drisl.CidProfile.dasl.accepts (objectCidBytesOfDigest digest) = true := by
-  simp [Cbor.Drisl.CidProfile.accepts, Cbor.Drisl.cidOk, Cbor.Drisl.LinkRule.dasl,
-    objectCidBytesOfDigest, hlen]
-
-theorem rawCidBytesOfDigest_accepted {digest : List UInt8} (hlen : digest.length = 32) :
-    Cbor.Drisl.CidProfile.dasl.accepts (rawCidBytesOfDigest digest) = true := by
-  simp [Cbor.Drisl.CidProfile.accepts, Cbor.Drisl.cidOk, Cbor.Drisl.LinkRule.dasl,
-    rawCidBytesOfDigest, hlen]
-
-/-- Construct a canonical DASL object CID (`codec = 0x71`) from any 32-byte digest. -/
-def mkObjectCid (digest : List UInt8) (hlen : digest.length = 32) : Wire.Cid :=
-  ⟨objectCidBytesOfDigest digest, objectCidBytesOfDigest_accepted hlen⟩
-
-/-- Construct a canonical DASL raw-blob CID (`codec = 0x55`) from any 32-byte digest. -/
-def mkRawCid (digest : List UInt8) (hlen : digest.length = 32) : Wire.Cid :=
-  ⟨rawCidBytesOfDigest digest, rawCidBytesOfDigest_accepted hlen⟩
 
 /-! ### Logical function identity -/
 
@@ -91,7 +62,7 @@ instance : DecidableRel logicalIdLT :=
 def functionVersion : String := "silmaril/asm-function/v1"
 
 /-- Raw symbol and binary extent provenance. Explicitly distinct from both
-`LogicalId` (manifest identity) and `Wire.Cid` (content-addressed reference). -/
+`LogicalId` (manifest identity) and the CAS `Name` (content-addressed reference). -/
 structure SymbolProvenance where
   artifactSha256 : String
   rawSymbol : String
@@ -125,61 +96,55 @@ inductive Arch where
 
 /-- Exact function implementation/body, keeping raw machine code, lifted IR,
 paired machine+IR, and explicit opaque/untranslated bodies distinct. -/
-inductive ImplBody where
+inductive ImplBody (Name : Type) where
   | machineBytes (arch : Arch) (bytes : ByteArray) (hasRelocations : Bool)
-  | ir (envelope : IrEnvelope)
-  | paired (arch : Arch) (bytes : ByteArray) (hasRelocations : Bool) (envelope : IrEnvelope)
+  | ir (envelope : IrEnvelope Name)
+  | paired (arch : Arch) (bytes : ByteArray) (hasRelocations : Bool) (envelope : IrEnvelope Name)
   | opaque (reason : String)
 
-def ImplBody.envelope? : ImplBody → Option IrEnvelope
+def ImplBody.envelope? {Name : Type} : ImplBody Name → Option (IrEnvelope Name)
   | .ir env | .paired _ _ _ env => some env
   | .machineBytes .. | .opaque _ => none
 
-def ImplBody.bytes? : ImplBody → Option ByteArray
+def ImplBody.bytes? {Name : Type} : ImplBody Name → Option ByteArray
   | .machineBytes _ bs _ | .paired _ bs _ _ => some bs
   | .ir _ | .opaque _ => none
 
-def ImplBody.WF (sig : TypeSig) : ImplBody → Prop
+def ImplBody.WF {Name : Type} (sig : TypeSig) : ImplBody Name → Prop
   | .machineBytes _ bs _ => 0 < bs.size
   | .ir env => env.WF ∧ env.sig = sig
   | .paired _ bs _ env => 0 < bs.size ∧ env.WF ∧ env.sig = sig
   | .opaque reason => reason ≠ ""
 
-instance (sig : TypeSig) (impl : ImplBody) : Decidable (impl.WF sig) := by
+instance {Name : Type} (sig : TypeSig) (impl : ImplBody Name) : Decidable (impl.WF sig) := by
   cases impl <;> unfold ImplBody.WF <;> infer_instance
 
 /-- Explicitly untrusted external claim or proof/translation-record reference.
 Format decoding and bag resolution never verify the claim itself. -/
-structure ClaimRef where
+structure ClaimRef (Name : Type) where
   claimKind : String
   ref : String
-  targetLink : Option (Link Wire.Cid)
+  targetLink : Option (Link Name)
   note : String
   deriving DecidableEq
 
-def ClaimRef.WF (c : ClaimRef) : Prop :=
-  c.claimKind ≠ "" ∧ c.ref ≠ "" ∧
-    match c.targetLink with
-    | none => True
-    | some link => Wire.ValidLink link
+def ClaimRef.WF {Name : Type} (c : ClaimRef Name) : Prop :=
+  c.claimKind ≠ "" ∧ c.ref ≠ ""
 
-instance (c : ClaimRef) : Decidable c.WF := by
-  unfold ClaimRef.WF
-  cases h : c.targetLink with
-  | none => infer_instance
-  | some link =>
-    cases link <;> unfold Wire.ValidLink Wire.IsObjectCid Wire.IsRawCid <;> infer_instance
+instance {Name : Type} (c : ClaimRef Name) : Decidable c.WF :=
+  inferInstanceAs (Decidable (_ ∧ _))
 
-/-- Complete per-function DASL object (`silmaril/asm-function/v1`). -/
-structure FunctionObj where
+/-- Complete per-function DASL object (`silmaril/asm-function/v1`) over an
+abstract CAS `Name`. -/
+structure FunctionObj (Name : Type) where
   id : LogicalId
   funcType : FuncType
   provenance : Option SymbolProvenance
-  impl : ImplBody
-  claims : List ClaimRef
+  impl : ImplBody Name
+  claims : List (ClaimRef Name)
   annotations : List Annotation
 
-def FunctionObj.WF (fn : FunctionObj) : Prop :=
+def FunctionObj.WF {Name : Type} (fn : FunctionObj Name) : Prop :=
   fn.funcType.WF ∧
   (match fn.provenance with
    | none => True
@@ -192,23 +157,17 @@ def FunctionObj.WF (fn : FunctionObj) : Prop :=
   (∀ c ∈ fn.claims, c.WF) ∧
   AnnotationsWF fn.annotations
 
-instance (cid : Wire.Cid) : Decidable (Wire.IsObjectCid cid) := by
-  unfold Wire.IsObjectCid; infer_instance
-
-instance (cid : Wire.Cid) : Decidable (Wire.IsRawCid cid) := by
-  unfold Wire.IsRawCid; infer_instance
-
-instance (fn : FunctionObj) : Decidable fn.WF := by
+instance {Name : Type} (fn : FunctionObj Name) : Decidable fn.WF := by
   unfold FunctionObj.WF
   cases fn.provenance with
   | none => infer_instance
   | some _ => cases fn.impl.bytes? <;> infer_instance
 
-def FunctionObj.check (fn : FunctionObj) : Bool := decide fn.WF
+def FunctionObj.check {Name : Type} (fn : FunctionObj Name) : Bool := decide fn.WF
 
-abbrev CheckedFunctionObj := { fn : FunctionObj // fn.WF }
+abbrev CheckedFunctionObj (Name : Type) := { fn : FunctionObj Name // fn.WF }
 
-def FunctionObj.checked? (fn : FunctionObj) : Option CheckedFunctionObj :=
+def FunctionObj.checked? {Name : Type} (fn : FunctionObj Name) : Option (CheckedFunctionObj Name) :=
   if h : fn.WF then some ⟨fn, h⟩ else none
 
 /-! ### Function bag manifest (`silmaril/function-bag/v1`) -/
@@ -220,15 +179,15 @@ inductive CallKind where
   deriving DecidableEq, Repr
 
 /-- One member in a function bag manifest: stable logical ID, declared ABI/type
-interface, and canonical content-addressed object CID link to its `FunctionObj`. -/
-structure MemberEntry where
+interface, and abstract CAS object link (`Link.obj target`) to its `FunctionObj`. -/
+structure MemberEntry (Name : Type) where
   id : LogicalId
   declaredType : FuncType
-  target : Wire.Cid
+  target : Name
   deriving DecidableEq
 
 /-- Internal call-graph edge identified purely by logical `LogicalId`s and site,
-so mutually recursive functions do not induce cycles in hashed object CIDs. -/
+so mutually recursive functions do not induce cycles in CAS object links. -/
 structure BagWire where
   caller : LogicalId
   site : UInt64
@@ -264,38 +223,39 @@ structure BagExport where
   exportedType : FuncType
   deriving DecidableEq, Repr
 
-structure ResidualRef where
+structure ResidualRef (Name : Type) where
   owner : UInt64
   label : String
-  blobLink : Option Wire.Cid
+  blobLink : Option Name
   reason : String
   deriving DecidableEq
 
-/-- Function bag manifest (`silmaril/function-bag/v1`). -/
-structure BagManifest where
+/-- Function bag manifest (`silmaril/function-bag/v1`) over an abstract CAS `Name`. -/
+structure BagManifest (Name : Type) where
   bagName : String
   provenance : Option CallGraph.Provenance
-  members : List MemberEntry
+  members : List (MemberEntry Name)
   wires : List BagWire
   imports : List BagImport
   exports : List BagExport
-  residual : List ResidualRef
+  residual : List (ResidualRef Name)
   annotations : List Annotation
   deriving DecidableEq
 
-def BagManifest.memberIds (m : BagManifest) : List LogicalId :=
+def BagManifest.memberIds {Name : Type} (m : BagManifest Name) : List LogicalId :=
   m.members.map MemberEntry.id
 
-def BagManifest.findMember? (m : BagManifest) (id : LogicalId) : Option MemberEntry :=
+def BagManifest.findMember? {Name : Type} (m : BagManifest Name) (id : LogicalId) :
+    Option (MemberEntry Name) :=
   m.members.find? (·.id == id)
 
-def BagManifest.WF (m : BagManifest) : Prop :=
+def BagManifest.WF {Name : Type} (m : BagManifest Name) : Prop :=
   m.bagName ≠ "" ∧
   (match m.provenance with
    | none => True
    | some p => p.validDigest) ∧
   m.memberIds.IsChain logicalIdLT ∧
-  (∀ entry ∈ m.members, entry.declaredType.WF ∧ Wire.IsObjectCid entry.target) ∧
+  (∀ entry ∈ m.members, entry.declaredType.WF) ∧
   (m.wires.map BagWire.key).IsChain wireKeyLT ∧
   (∀ w ∈ m.wires, w.caller ∈ m.memberIds ∧ w.target ∈ m.memberIds) ∧
   (m.imports.map BagImport.portName).IsChain (· < ·) ∧
@@ -304,31 +264,26 @@ def BagManifest.WF (m : BagManifest) : Prop :=
   (∀ e ∈ m.exports,
     e.portName ≠ "" ∧ e.target ∈ m.memberIds ∧ e.exportedType.WF ∧
     ∃ entry ∈ m.members, entry.id = e.target ∧ entry.declaredType = e.exportedType) ∧
-  (∀ r ∈ m.residual, r.label ≠ "" ∧
-    match r.blobLink with
-    | none => True
-    | some cid => Wire.IsRawCid cid) ∧
+  (∀ r ∈ m.residual, r.label ≠ "") ∧
   AnnotationsWF m.annotations
 
-instance (m : BagManifest) : Decidable m.WF := by
+instance {Name : Type} (m : BagManifest Name) : Decidable m.WF := by
   unfold BagManifest.WF
-  haveI : ∀ r : ResidualRef, Decidable (r.label ≠ "" ∧ match r.blobLink with | none => True | some cid => Wire.IsRawCid cid) :=
-    fun r => by cases r.blobLink <;> infer_instance
   cases m.provenance <;> infer_instance
 
-def BagManifest.check (m : BagManifest) : Bool := decide m.WF
+def BagManifest.check {Name : Type} (m : BagManifest Name) : Bool := decide m.WF
 
-abbrev CheckedBagManifest := { m : BagManifest // m.WF }
+abbrev CheckedBagManifest (Name : Type) := { m : BagManifest Name // m.WF }
 
-def BagManifest.checked? (m : BagManifest) : Option CheckedBagManifest :=
+def BagManifest.checked? {Name : Type} (m : BagManifest Name) : Option (CheckedBagManifest Name) :=
   if h : m.WF then some ⟨m, h⟩ else none
 
 /-! ### Projection to `Silmaril.Semantics.FunctionBag.Shape` -/
 
-/-- Project a DASL `BagManifest` into the repository's semantic
+/-- Project a DASL `BagManifest Name` into the repository's semantic
 `Semantics.FunctionBag.Shape`, preserving logical IDs, wires, typed imports,
 and typed exports. -/
-def BagManifest.toShape (m : BagManifest) :
+def BagManifest.toShape {Name : Type} (m : BagManifest Name) :
     Silmaril.Semantics.FunctionBag.Shape FuncType MemoryEffect where
   members := m.members.map fun entry => entry.id.toFunctionId
   wires := m.wires.map fun w => ⟨w.caller.toFunctionId, w.site.toNat, w.target.toFunctionId⟩
@@ -341,12 +296,14 @@ def BagManifest.toShape (m : BagManifest) :
       e.symbol, e.exportedType, [e.exportedType.abi.memoryEffect]⟩
   effects := [.none, .readOnly, .readWrite]
 
-/-! ### Canonical DASL codecs -/
+/-! ### Canonical DASL codecs polymorphic in `Name` -/
 
 namespace Shape
 
-def optCodec {α : Type} (c : Encode.TotalCodec α (Shallow Wire.Cid)) :
-    Encode.TotalCodec (Option α) (Shallow Wire.Cid) where
+variable {Name : Type}
+
+def optCodec {α : Type} (c : Encode.TotalCodec α (Shallow Name)) :
+    Encode.TotalCodec (Option α) (Shallow Name) where
   encode
     | none => .null
     | some a => Encode.list.encode [.string "some", c.encode a]
@@ -358,7 +315,7 @@ def optCodec {α : Type} (c : Encode.TotalCodec α (Shallow Wire.Cid)) :
       | _ => none
   recovers o := by cases o <;> simp [Encode.list, c.recovers]
 
-def logicalId : Encode.TotalCodec LogicalId (Shallow Wire.Cid) where
+def logicalId : Encode.TotalCodec LogicalId (Shallow Name) where
   encode id := Encode.list.encode [.i64 id.owner, .i64 id.slot]
   decode? tree := do
     match ← Encode.list.decode? tree with
@@ -366,7 +323,7 @@ def logicalId : Encode.TotalCodec LogicalId (Shallow Wire.Cid) where
     | _ => none
   recovers _ := rfl
 
-def symbolProvenance : Encode.TotalCodec SymbolProvenance (Shallow Wire.Cid) where
+def symbolProvenance : Encode.TotalCodec SymbolProvenance (Shallow Name) where
   encode p := Encode.list.encode
     [.string p.artifactSha256, .string p.rawSymbol, .i64 p.sectionIndex,
       .i64 p.address, .i64 p.fileOffset, .i64 p.size, .string p.fileKind]
@@ -377,7 +334,7 @@ def symbolProvenance : Encode.TotalCodec SymbolProvenance (Shallow Wire.Cid) whe
     | _ => none
   recovers _ := rfl
 
-def arch : Encode.TotalCodec Arch (Shallow Wire.Cid) where
+def arch : Encode.TotalCodec Arch (Shallow Name) where
   encode
     | .x86_64 => .string "x86_64"
   decode?
@@ -385,7 +342,7 @@ def arch : Encode.TotalCodec Arch (Shallow Wire.Cid) where
     | _ => none
   recovers a := by cases a; rfl
 
-def implBody : Encode.TotalCodec ImplBody (Shallow Wire.Cid) where
+def implBody : Encode.TotalCodec (ImplBody Name) (Shallow Name) where
   encode
     | .machineBytes a bs rel =>
       Encode.list.encode [.string "machine-bytes", arch.encode a, .bytes bs, .bool rel]
@@ -409,7 +366,7 @@ def implBody : Encode.TotalCodec ImplBody (Shallow Wire.Cid) where
     | _ => none
   recovers impl := by cases impl <;> simp [Encode.TotalCodec.recovers]
 
-def claimRef : Encode.TotalCodec ClaimRef (Shallow Wire.Cid) where
+def claimRef : Encode.TotalCodec (ClaimRef Name) (Shallow Name) where
   encode c := Encode.list.encode
     [.string c.claimKind, .string c.ref, (optCodec Encode.link).encode c.targetLink, .string c.note]
   decode? tree := do
@@ -419,7 +376,7 @@ def claimRef : Encode.TotalCodec ClaimRef (Shallow Wire.Cid) where
     | _ => none
   recovers c := by cases c; simp [Encode.TotalCodec.recovers]
 
-def functionObj : Encode.TotalCodec FunctionObj (Shallow Wire.Cid) where
+def functionObj : Encode.TotalCodec (FunctionObj Name) (Shallow Name) where
   encode fn := Encode.list.encode
     [.string functionVersion,
       Encode.list.encode
@@ -443,7 +400,7 @@ def functionObj : Encode.TotalCodec FunctionObj (Shallow Wire.Cid) where
       | _ => none
   recovers fn := by cases fn; simp [Encode.TotalCodec.recovers]
 
-def callKind : Encode.TotalCodec CallKind (Shallow Wire.Cid) where
+def callKind : Encode.TotalCodec CallKind (Shallow Name) where
   encode
     | .call => .string "call"
     | .tail => .string "tail"
@@ -455,33 +412,33 @@ def callKind : Encode.TotalCodec CallKind (Shallow Wire.Cid) where
     | _ => none
   recovers k := by cases k <;> rfl
 
-def objCidLink : Encode.TotalCodec Wire.Cid (Shallow Wire.Cid) where
-  encode cid := .ref (.obj cid)
+def objLink : Encode.TotalCodec Name (Shallow Name) where
+  encode name := .ref (.obj name)
   decode?
-    | .ref (.obj cid) => some cid
+    | .ref (.obj name) => some name
     | _ => none
   recovers _ := rfl
 
-def rawCidLink : Encode.TotalCodec Wire.Cid (Shallow Wire.Cid) where
-  encode cid := .ref (.blob cid)
+def rawLink : Encode.TotalCodec Name (Shallow Name) where
+  encode name := .ref (.blob name)
   decode?
-    | .ref (.blob cid) => some cid
+    | .ref (.blob name) => some name
     | _ => none
   recovers _ := rfl
 
-def memberEntry : Encode.TotalCodec MemberEntry (Shallow Wire.Cid) where
+def memberEntry : Encode.TotalCodec (MemberEntry Name) (Shallow Name) where
   encode e := Encode.list.encode
-    [logicalId.encode e.id, AsmFuncType.Shape.body.encode e.declaredType, objCidLink.encode e.target]
+    [logicalId.encode e.id, AsmFuncType.Shape.body.encode e.declaredType, objLink.encode e.target]
   decode? tree := do
     match ← Encode.list.decode? tree with
     | [idTree, tyTree, linkTree] =>
       return ⟨← logicalId.decode? idTree,
         ← AsmFuncType.Shape.body.decode? tyTree,
-        ← objCidLink.decode? linkTree⟩
+        ← objLink.decode? linkTree⟩
     | _ => none
   recovers e := by cases e; simp [Encode.TotalCodec.recovers]
 
-def bagWire : Encode.TotalCodec BagWire (Shallow Wire.Cid) where
+def bagWire : Encode.TotalCodec BagWire (Shallow Name) where
   encode w := Encode.list.encode
     [logicalId.encode w.caller, .i64 w.site, logicalId.encode w.target, callKind.encode w.kind]
   decode? tree := do
@@ -491,7 +448,7 @@ def bagWire : Encode.TotalCodec BagWire (Shallow Wire.Cid) where
     | _ => none
   recovers w := by cases w; simp [Encode.TotalCodec.recovers]
 
-def bagImport : Encode.TotalCodec BagImport (Shallow Wire.Cid) where
+def bagImport : Encode.TotalCodec BagImport (Shallow Name) where
   encode i := Encode.list.encode
     [.string i.portName, logicalId.encode i.caller, .i64 i.site,
       (optCodec logicalId).encode i.target, .string i.symbol,
@@ -504,7 +461,7 @@ def bagImport : Encode.TotalCodec BagImport (Shallow Wire.Cid) where
     | _ => none
   recovers i := by cases i; simp [Encode.TotalCodec.recovers]
 
-def siteRef : Encode.TotalCodec (LogicalId × UInt64) (Shallow Wire.Cid) where
+def siteRef : Encode.TotalCodec (LogicalId × UInt64) (Shallow Name) where
   encode p := Encode.list.encode [logicalId.encode p.1, .i64 p.2]
   decode? tree := do
     match ← Encode.list.decode? tree with
@@ -512,7 +469,7 @@ def siteRef : Encode.TotalCodec (LogicalId × UInt64) (Shallow Wire.Cid) where
     | _ => none
   recovers p := by cases p; simp [Encode.TotalCodec.recovers]
 
-def bagExport : Encode.TotalCodec BagExport (Shallow Wire.Cid) where
+def bagExport : Encode.TotalCodec BagExport (Shallow Name) where
   encode e := Encode.list.encode
     [.string e.portName, logicalId.encode e.target,
       (optCodec siteRef).encode e.fromSite, .string e.symbol,
@@ -525,17 +482,17 @@ def bagExport : Encode.TotalCodec BagExport (Shallow Wire.Cid) where
     | _ => none
   recovers e := by cases e; simp [Encode.TotalCodec.recovers]
 
-def residualRef : Encode.TotalCodec ResidualRef (Shallow Wire.Cid) where
+def residualRef : Encode.TotalCodec (ResidualRef Name) (Shallow Name) where
   encode r := Encode.list.encode
-    [.i64 r.owner, .string r.label, (optCodec rawCidLink).encode r.blobLink, .string r.reason]
+    [.i64 r.owner, .string r.label, (optCodec rawLink).encode r.blobLink, .string r.reason]
   decode? tree := do
     match ← Encode.list.decode? tree with
     | [.i64 owner, .string label, linkTree, .string reason] =>
-      return ⟨owner, label, ← (optCodec rawCidLink).decode? linkTree, reason⟩
+      return ⟨owner, label, ← (optCodec rawLink).decode? linkTree, reason⟩
     | _ => none
   recovers r := by cases r; simp [Encode.TotalCodec.recovers]
 
-def bagManifest : Encode.TotalCodec BagManifest (Shallow Wire.Cid) where
+def bagManifest : Encode.TotalCodec (BagManifest Name) (Shallow Name) where
   encode m := Encode.list.encode
     [.string bagVersion,
       Encode.list.encode
@@ -565,135 +522,117 @@ def bagManifest : Encode.TotalCodec BagManifest (Shallow Wire.Cid) where
 
 end Shape
 
-def FunctionObj.toDasl (fn : FunctionObj) : Shallow Wire.Cid :=
+def FunctionObj.toDasl {Name : Type} (fn : FunctionObj Name) : Shallow Name :=
   Shape.functionObj.encode fn
 
-def FunctionObj.fromDasl? (tree : Shallow Wire.Cid) : Option FunctionObj :=
+def FunctionObj.fromDasl? {Name : Type} (tree : Shallow Name) : Option (FunctionObj Name) :=
   Shape.functionObj.decode? tree
 
-def FunctionObj.wireEncode? (fn : FunctionObj) : Option ByteArray :=
-  Wire.renderBounded? fn.toDasl
-
-def FunctionObj.wireDecode? (bytes : ByteArray) : Option FunctionObj :=
-  (Wire.parse? bytes).bind FunctionObj.fromDasl?
-
-def FunctionObj.checkedWireDecode? (bytes : ByteArray) : Option CheckedFunctionObj :=
-  (FunctionObj.wireDecode? bytes).bind FunctionObj.checked?
-
-def BagManifest.toDasl (m : BagManifest) : Shallow Wire.Cid :=
+def BagManifest.toDasl {Name : Type} (m : BagManifest Name) : Shallow Name :=
   Shape.bagManifest.encode m
 
-def BagManifest.fromDasl? (tree : Shallow Wire.Cid) : Option BagManifest :=
+def BagManifest.fromDasl? {Name : Type} (tree : Shallow Name) : Option (BagManifest Name) :=
   Shape.bagManifest.decode? tree
 
-def BagManifest.wireEncode? (m : BagManifest) : Option ByteArray :=
-  Wire.renderBounded? m.toDasl
+/-! ### Abstract CAS store and root-pinned bag resolution -/
 
-def BagManifest.wireDecode? (bytes : ByteArray) : Option BagManifest :=
-  (Wire.parse? bytes).bind BagManifest.fromDasl?
+/-- Functional abstract content-addressed store over arbitrary `Name`s.
+Separates object blocks (`Shallow Name`, accessed via `Link.obj`) from raw byte
+blobs (`ByteArray`, accessed via `Link.blob`). Name/digest authentication
+(such as BDASL BLAKE3) is performed externally at the wire boundary, never
+recomputed or assumed injective inside the core Lean kernel. -/
+structure CasStore (Name : Type) where
+  readObj : Name → Wire.ReadResult (Shallow Name)
+  readBlob : Name → Wire.ReadResult ByteArray
 
-def BagManifest.checkedWireDecode? (bytes : ByteArray) : Option CheckedBagManifest :=
-  (BagManifest.wireDecode? bytes).bind BagManifest.checked?
+/-- Project a `CasStore Name` to the repository's relational `Dasl.Store Name`. -/
+def CasStore.toDaslStore {Name : Type} (store : CasStore Name) : Store Name where
+  objects name tree := store.readObj name = .found tree
+  blobs name bytes := store.readBlob name = .found bytes
 
-/-! ### Content-addressed store resolver & interface-agreement checking -/
+/-- Construct an in-memory abstract `CasStore Name` from finite object and raw
+blob association lists. -/
+def CasStore.ofLists {Name : Type} [DecidableEq Name]
+    (objs : List (Name × Shallow Name)) (blobs : List (Name × ByteArray) := []) :
+    CasStore Name where
+  readObj name :=
+    match objs.find? (·.1 == name) with
+    | none => .missing
+    | some (_, tree) => .found tree
+  readBlob name :=
+    match blobs.find? (·.1 == name) with
+    | none => .missing
+    | some (_, bs) => .found bs
 
-abbrev ByteStore := Wire.Cid → Option ByteArray
-
-/-- Build a finite in-memory byte store from `(cid, bytes)` pairs. -/
-def storeOfList (entries : List (Wire.Cid × ByteArray)) : ByteStore :=
-  fun cid => (entries.find? (·.1 == cid)).map Prod.snd
-
-/-- Explicit byte-integrity verification policy for the store resolver:
-- `.decodeOnly`: checks link codec (`0x71`), canonical DRISL wire, schema, and
-  interface agreement; delegates digest integrity to the caller's store.
-- `.verifyWith check`: additionally verifies `check cid bytes = true` on every
-  resolved per-function byte block (e.g. exact SHA-256 CID verification from
-  `Silmaril.Formats.Dasl.FunctionBag.Sha256`). -/
-inductive IntegrityPolicy where
-  | decodeOnly
-  | verifyWith (check : Wire.Cid → ByteArray → Bool)
-
-def IntegrityPolicy.check : IntegrityPolicy → Wire.Cid → ByteArray → Bool
-  | .decodeOnly, _, _ => true
-  | .verifyWith f, cid, bytes => f cid bytes
-
-def IntegrityPolicy.Satisfied : IntegrityPolicy → Wire.Cid → ByteArray → Prop
-  | .decodeOnly, _, _ => True
-  | .verifyWith check, cid, bytes => check cid bytes = true
-
-inductive ResolveError where
+inductive ResolveError (Name : Type) where
+  | missingRoot (root : Name)
+  | invalidRootWire (root : Name)
+  | foreignRootSchema (root : Name)
   | invalidManifest
-  | badLinkCodec (id : LogicalId) (cid : Wire.Cid)
-  | danglingLink (id : LogicalId) (cid : Wire.Cid)
-  | digestMismatch (id : LogicalId) (cid : Wire.Cid)
-  | invalidWire (id : LogicalId) (cid : Wire.Cid)
-  | foreignOrBadSchema (id : LogicalId) (cid : Wire.Cid)
-  | invalidFunctionObj (id : LogicalId) (cid : Wire.Cid)
-  | idMismatch (expected actual : LogicalId) (cid : Wire.Cid)
-  | interfaceMismatch (id : LogicalId) (cid : Wire.Cid)
+  | danglingLink (id : LogicalId) (target : Name)
+  | invalidMemberWire (id : LogicalId) (target : Name)
+  | foreignOrBadSchema (id : LogicalId) (target : Name)
+  | invalidFunctionObj (id : LogicalId) (target : Name)
+  | idMismatch (expected actual : LogicalId) (target : Name)
+  | interfaceMismatch (id : LogicalId) (target : Name)
   | irValidationFailed (id : LogicalId) (err : DialectError)
+  | danglingBlobLink (label : String) (target : Name)
+  | invalidBlobWire (label : String) (target : Name)
   deriving DecidableEq
 
-/-- Resolve a single manifest member entry against `store` under `integrity` and
-optional IR dialect policy `irPolicy`, checking link codec, byte presence,
-optional CID-bytes integrity check, canonical DRISL wire,
-`silmaril/asm-function/v1` schema, `FunctionObj.WF`, logical ID equality, exact
-ABI/type interface agreement, and IR dialect validity. -/
-def resolveMember (integrity : IntegrityPolicy) (irPolicy : Option DecodePolicy)
-    (store : ByteStore) (entry : MemberEntry) : Except ResolveError FunctionObj :=
-  if !decide (Wire.IsObjectCid entry.target) then
-    .error (.badLinkCodec entry.id entry.target)
-  else
-    match store entry.target with
-    | none => .error (.danglingLink entry.id entry.target)
-    | some bytes =>
-      if !integrity.check entry.target bytes then
-        .error (.digestMismatch entry.id entry.target)
+/-- Resolve one manifest member entry against an abstract `CasStore Name`,
+checking presence, wire/kind validity, `silmaril/asm-function/v1` schema,
+`FunctionObj.WF`, logical ID equality, exact ABI/type interface agreement, and
+optional IR dialect policy. -/
+def resolveMember {Name : Type} (irPolicy : Option DecodePolicy)
+    (store : CasStore Name) (entry : MemberEntry Name) :
+    Except (ResolveError Name) (FunctionObj Name) :=
+  match store.readObj entry.target with
+  | .missing => .error (.danglingLink entry.id entry.target)
+  | .invalidWire => .error (.invalidMemberWire entry.id entry.target)
+  | .found tree =>
+    match FunctionObj.fromDasl? tree with
+    | none => .error (.foreignOrBadSchema entry.id entry.target)
+    | some fn =>
+      if !fn.check then
+        .error (.invalidFunctionObj entry.id entry.target)
+      else if fn.id ≠ entry.id then
+        .error (.idMismatch entry.id fn.id entry.target)
+      else if fn.funcType ≠ entry.declaredType then
+        .error (.interfaceMismatch entry.id entry.target)
       else
-        match Wire.parse? bytes with
-        | none => .error (.invalidWire entry.id entry.target)
-        | some tree =>
-          match FunctionObj.fromDasl? tree with
-          | none => .error (.foreignOrBadSchema entry.id entry.target)
-          | some fn =>
-            if !fn.check then
-              .error (.invalidFunctionObj entry.id entry.target)
-            else if fn.id ≠ entry.id then
-              .error (.idMismatch entry.id fn.id entry.target)
-            else if fn.funcType ≠ entry.declaredType then
-              .error (.interfaceMismatch entry.id entry.target)
-            else
-              match irPolicy, fn.impl.envelope? with
-              | some policy, some env =>
-                match decodeIr policy env with
-                | .ok _ => .ok fn
-                | .error err => .error (.irValidationFailed entry.id err)
-              | _, _ => .ok fn
+        match irPolicy, fn.impl.envelope? with
+        | some policy, some env =>
+          match decodeIr policy env with
+          | .ok _ => .ok fn
+          | .error err => .error (.irValidationFailed entry.id err)
+        | _, _ => .ok fn
 
-def resolveMembers (integrity : IntegrityPolicy) (irPolicy : Option DecodePolicy)
-    (store : ByteStore) : List MemberEntry → Except ResolveError (List (MemberEntry × FunctionObj))
+def resolveMembers {Name : Type} (irPolicy : Option DecodePolicy)
+    (store : CasStore Name) :
+    List (MemberEntry Name) → Except (ResolveError Name) (List (MemberEntry Name × FunctionObj Name))
   | [] => .ok []
   | entry :: rest =>
-    match resolveMember integrity irPolicy store entry with
+    match resolveMember irPolicy store entry with
     | .error err => .error err
     | .ok fn =>
-      match resolveMembers integrity irPolicy store rest with
+      match resolveMembers irPolicy store rest with
       | .error err => .error err
       | .ok tail => .ok ((entry, fn) :: tail)
 
-theorem resolveMembers_map_fst {integrity : IntegrityPolicy} {irPolicy : Option DecodePolicy}
-    {store : ByteStore} :
-    ∀ {members : List MemberEntry} {pairs : List (MemberEntry × FunctionObj)},
-      resolveMembers integrity irPolicy store members = .ok pairs →
+theorem resolveMembers_map_fst {Name : Type} {irPolicy : Option DecodePolicy}
+    {store : CasStore Name} :
+    ∀ {members : List (MemberEntry Name)} {pairs : List (MemberEntry Name × FunctionObj Name)},
+      resolveMembers irPolicy store members = .ok pairs →
       pairs.map Prod.fst = members
   | [], pairs, h => by simp [resolveMembers] at h; subst h; rfl
   | entry :: rest, pairs, h => by
     unfold resolveMembers at h
-    cases h1 : resolveMember integrity irPolicy store entry with
+    cases h1 : resolveMember irPolicy store entry with
     | error _ => simp [h1] at h
     | ok fn =>
       simp only [h1] at h
-      cases h2 : resolveMembers integrity irPolicy store rest with
+      cases h2 : resolveMembers irPolicy store rest with
       | error _ => simp [h2] at h
       | ok tail =>
         simp only [h2] at h
@@ -701,18 +640,34 @@ theorem resolveMembers_map_fst {integrity : IntegrityPolicy} {irPolicy : Option 
         subst heq
         simp [resolveMembers_map_fst h2]
 
-/-- A bag whose manifest is well-formed and every member CID has resolved to a
-checked `FunctionObj` agreeing on logical identity and ABI/type interface. -/
-structure ResolvedBag (manifest : BagManifest) where
+/-- Verify that every raw blob link referenced by a residual entry resolves in
+`store.readBlob` (distinguishing missing blobs from invalid/object-codec links). -/
+def resolveResiduals {Name : Type} (store : CasStore Name) :
+    List (ResidualRef Name) → Except (ResolveError Name) Unit
+  | [] => .ok ()
+  | r :: rest =>
+    match r.blobLink with
+    | none => resolveResiduals store rest
+    | some name =>
+      match store.readBlob name with
+      | .missing => .error (.danglingBlobLink r.label name)
+      | .invalidWire => .error (.invalidBlobWire r.label name)
+      | .found _ => resolveResiduals store rest
+
+/-- A bag whose manifest is well-formed and every member link has resolved in
+`CasStore Name` to a checked `FunctionObj Name` agreeing on logical identity
+and ABI/type interface. -/
+structure ResolvedBag {Name : Type} (manifest : BagManifest Name) where
   manifestWF : manifest.WF
-  entries : List (MemberEntry × FunctionObj)
+  entries : List (MemberEntry Name × FunctionObj Name)
   covers : entries.map Prod.fst = manifest.members
 
-def ResolvedBag.lookup {manifest : BagManifest} (rb : ResolvedBag manifest)
-    (id : LogicalId) : Option FunctionObj :=
+def ResolvedBag.lookup {Name : Type} {manifest : BagManifest Name} (rb : ResolvedBag manifest)
+    (id : LogicalId) : Option (FunctionObj Name) :=
   (rb.entries.find? (·.1.id == id)).map Prod.snd
 
-theorem ResolvedBag.lookup_isSome_of_mem {manifest : BagManifest} (rb : ResolvedBag manifest)
+theorem ResolvedBag.lookup_isSome_of_mem {Name : Type} {manifest : BagManifest Name}
+    (rb : ResolvedBag manifest)
     {fid : Silmaril.Semantics.FunctionBag.FunctionId} (hmem : fid ∈ manifest.toShape.members) :
     ∃ p ∈ rb.entries, p.1.id.toFunctionId = fid := by
   simp only [BagManifest.toShape, List.mem_map] at hmem
@@ -722,9 +677,10 @@ theorem ResolvedBag.lookup_isSome_of_mem {manifest : BagManifest} (rb : Resolved
   exact ⟨p, hp, hpfst.symm ▸ hfid⟩
 
 /-- Materialize a `Silmaril.Semantics.FunctionBag.Bag` from a resolved DASL bag.
-Each inventoried `FunctionId` maps directly to its resolved `FunctionObj`. -/
-def ResolvedBag.toFunctionBag {manifest : BagManifest} (rb : ResolvedBag manifest) :
-    Silmaril.Semantics.FunctionBag.Bag manifest.toShape FunctionObj ResidualRef where
+Each inventoried `FunctionId` maps directly to its resolved `FunctionObj Name`. -/
+def ResolvedBag.toFunctionBag {Name : Type} {manifest : BagManifest Name}
+    (rb : ResolvedBag manifest) :
+    Silmaril.Semantics.FunctionBag.Bag manifest.toShape (FunctionObj Name) (ResidualRef Name) where
   body f :=
     match h : rb.entries.find? (fun p => p.1.id.toFunctionId == f.val) with
     | some p => p.2
@@ -736,14 +692,35 @@ def ResolvedBag.toFunctionBag {manifest : BagManifest} (rb : ResolvedBag manifes
         simp [hfid] at this)
   residual := manifest.residual
 
-/-- Resolve a complete DASL function bag manifest against `store`. -/
-def resolveBag (integrity : IntegrityPolicy) (irPolicy : Option DecodePolicy)
-    (store : ByteStore) (manifest : BagManifest) : Except ResolveError (ResolvedBag manifest) :=
+/-- Resolve a complete DASL function bag manifest against an abstract `CasStore Name`. -/
+def resolveBag {Name : Type} (irPolicy : Option DecodePolicy)
+    (store : CasStore Name) (manifest : BagManifest Name) :
+    Except (ResolveError Name) (ResolvedBag manifest) :=
   if hwf : manifest.WF then
-    match hres : resolveMembers integrity irPolicy store manifest.members with
+    match hres : resolveMembers irPolicy store manifest.members with
     | .error err => .error err
-    | .ok entries => .ok ⟨hwf, entries, resolveMembers_map_fst hres⟩
+    | .ok entries =>
+      match resolveResiduals store manifest.residual with
+      | .error err => .error err
+      | .ok () => .ok ⟨hwf, entries, resolveMembers_map_fst hres⟩
   else
     .error .invalidManifest
+
+/-- Root-pinned bag resolution: looks up the caller-supplied `root : Name` in
+`store.readObj`, decodes the `silmaril/function-bag/v1` manifest, and resolves
+all reachable member objects and residual raw blobs. -/
+def resolveBagRoot {Name : Type} (irPolicy : Option DecodePolicy)
+    (store : CasStore Name) (root : Name) :
+    Except (ResolveError Name) ((m : BagManifest Name) × ResolvedBag m) :=
+  match store.readObj root with
+  | .missing => .error (.missingRoot root)
+  | .invalidWire => .error (.invalidRootWire root)
+  | .found tree =>
+    match BagManifest.fromDasl? tree with
+    | none => .error (.foreignRootSchema root)
+    | some manifest =>
+      match resolveBag irPolicy store manifest with
+      | .error err => .error err
+      | .ok rb => .ok ⟨manifest, rb⟩
 
 end Silmaril.Formats.Dasl.FunctionBag

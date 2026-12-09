@@ -77,7 +77,7 @@ theorem ordered_agrees {origin seed finalSeed : Program} {manifest : Manifest} {
       Modules.Loader.Runs whole.program manifest active (.initialize id) caller
         (Modules.Loader.finish id consumer.source caller.runtime out) := by
     rw [← entry] at valid ⊢
-    apply Modules.Loader.Runs.initialize bound permitted cold valid
+    apply Modules.Loader.RunsWith.initialize bound permitted cold valid
     simpa only [entry, code] using ran
   have retainedOld (address : Nat) cell (found : caller.runtime.heap[address]? = some cell) :
       ∃ flag, (resultSession prefixOut).runtime.heap[address]? = some {cell with frozen := flag} :=

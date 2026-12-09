@@ -1105,7 +1105,7 @@ def problem_list(db) -> list[dict]:
 
 LINKS = {
     "repo": "https://github.com/hiloopai/silmaril-lean",
-    "explorer": "https://hiloopai.github.io/silmaril-lean/",
+    "explorer": "https://silmaril.autoresearch.inc/",
     "routes": {"problem": "#/problem/{}", "artifact": "#/artifact/{}", "source": "#/source/{}"},
 }
 # Lean source directories of the libraries whose modules hold evidence (lakefile.toml).
@@ -1357,7 +1357,7 @@ def serve(db_path: str, host: str, port: int, viewer: str = LINKS["explorer"]) -
 
 def ingest_project(db: sqlite3.Connection, project: pathlib.Path) -> int:
     """Read the statuses of the obligations' rows from a `sil project` database (`sil project
-    sqlite`, the database the Pages explorer publishes). A row counts only when it is an instance
+    sqlite`, the database the published explorer opens). A row counts only when it is an instance
     of the obligation kind's shape (`ROW_SHAPES`) with the manifest's arguments, its status is
     THM at tier `kernel`, and its solving theorem's axioms are the standard ones."""
     uri = project.resolve().as_uri() + "?mode=ro"

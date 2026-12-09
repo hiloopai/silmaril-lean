@@ -8,7 +8,7 @@ namespace Silmaril.Machine.PossibleMemory
 
 universe u
 
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 theorem read_length {α : Type u} (m : PointMemory α) (address length : Nat) :
     (read m address length).length = length := by
@@ -172,7 +172,7 @@ theorem readFillSet_eq_map_readFill {α : Type u} (zero : α) {m : PointMemory �
 /-- On the point of a canonical `Memory`, `readFill` reads each byte with `zero` for `none`. -/
 theorem readFill_point (zero : UInt8) (m : Memory) (address length : Nat) :
     readFill zero m.point m.deterministic_point address length =
-      (List.range length).map (fun offset => (m (address + offset)).getD zero) :=
+      (List.range length).map (fun offset => (m.readByte? (address + offset)).getD zero) :=
   Proofs.Machine.PossibleMemory.readFill_point zero m address length
 
 example {α : Type} (m : PointMemory α) : (read m 4 3).length = 3 := by

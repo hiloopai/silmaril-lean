@@ -1,0 +1,3 @@
+type s = { x: i32 };
+#[if(p)] { fn mk(a: i32) -> &s { return {s| x: a}; } const g = mk; }
+#[else] { fn mk(a: i64) -> &s { return {s| x: 1}; } const g = mk; }

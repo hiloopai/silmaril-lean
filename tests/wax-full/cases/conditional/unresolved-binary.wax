@@ -1,0 +1,11 @@
+// Binary output of a module whose conditional is not resolved by -D is rejected.
+#[if(debug)]
+{
+    #[export = "size"]
+    fn size() -> i32 { 16; }
+}
+#[else]
+{
+    #[export = "size"]
+    fn size() -> i32 { 20; }
+}

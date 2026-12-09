@@ -47,6 +47,31 @@ theorem Index.block_order {input : KBytes} (index : Index input) :
       index.footer.blocks :=
   index.fits.block_order
 
+theorem readIndex_exact {limits : Limits} {input : KBytes} {index : Index input}
+    (read : readIndex limits input = .ok index) :
+    readFooterSpan limits input = .ok index.span ∧
+      readFileFooter limits (input.slice index.span.start index.span.length) = .ok index.footer ∧
+      readEnvelope limits input 8 = .ok (.metadata (index.schemaEnd - 16)) ∧
+      index.schemaEnd = 16 + (index.schemaEnd - 16) ∧
+      ∃ message, readMessage limits (input.slice 16 (index.schemaEnd - 16)) = .ok message ∧
+        message.header = .schema index.footer.fields ∧ message.bodyLength = 0 ∧
+      readEnvelope limits input (index.span.start - 8) = .ok .eos := by
+  simp only [readIndex, bind, Except.bind] at read
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  split at read <;> try contradiction
+  cases read
+  simp_all
+
 /-- Reading a checked index entry selects precisely its declared body window. -/
 theorem Index.readBlock_exact {input : KBytes} (index : Index input) (limits : Limits)
     {block : FileBlock} (member : block ∈ index.footer.blocks)

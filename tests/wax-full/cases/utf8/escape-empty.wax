@@ -1,0 +1,2 @@
+// A \u{} escape needs at least one hex digit.
+#[export = "f"] fn f() -> i32 { '\u{}'; }

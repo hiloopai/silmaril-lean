@@ -1,0 +1,11 @@
+// A table64 (i64 index type): get, set, size, grow, fill and call_indirect with i64 indices.
+type thunk = fn() -> i32;
+table big: i64 &?func [1, 100];
+fn seven() -> i32 { 7 }
+#[export = "go"]
+fn go(i: i64) -> i32 {
+    _ = big.grow(null, 2 as i64);
+    big.fill(0 as i64, seven, big.size());
+    big[i] = big[0 as i64];
+    (big[i] as &?thunk)()
+}

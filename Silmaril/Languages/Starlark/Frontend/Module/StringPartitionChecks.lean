@@ -57,12 +57,12 @@ public def stringPartitionControls : List MethodControl := [
   ⟨"string-partition-operand-error-before-dispatch", setup ++
     "out=note(1,'abc').partition(len(note(2,9)),note(3,0))", .error .argument, [7], 12⟩]
 
-/-- Go can pass the isolated leading byte to partition. CPython supplies the
-whole code point. The checked source fails when indexing would expose that byte. -/
+/-- Both interpreters reach indexing. Go partitions the isolated lead byte;
+the checked raw receiver has no `partition` attribute. CPython indexes a code point. -/
 public def partitionRawByteControl : MethodControl :=
   ⟨"string-partition-raw-byte-receiver", setup ++
     "out=7 if note(1,'é')[0].partition(note(2,'x'))[0]=='é' else 3",
-    .error .invalidStringIndexUTF8, [7], 1⟩
+    .error (.missingRawAttribute "partition" #[195]), [7], 1⟩
 
 #guard stringPartitionControls.all runControl && runControl partitionRawByteControl
 

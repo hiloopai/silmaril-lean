@@ -11,9 +11,15 @@ claims nothing beyond the cited theorems and tests.
 Snapshot: `origin/main` at `86a18540fa`, after #5765 (integrity slice),
 #5657 (ordered chunk reads), #5635 (divider sources) and #5638
 (written-image readback). Re-run the audit commands at the end after later merges.
-Since the snapshot, #6337 added a standalone WAL reader (`Formats/Sqlite/Wal`).
-The WAL row in §3 and open item 7 in §5 describe the snapshot, and no main-file
-or VFS reader consumes the new module yet.
+Since the snapshot, standalone modules have landed for WAL reading
+(`Formats/Sqlite/Wal`, #6337), `ATTACH`/`DETACH` (`Formats/Sqlite/Attach`),
+crash-atomic commit (`Formats/Sqlite/Commit`), rollback byte-range locking
+(`Formats/Sqlite/Locking`), freeblocks (`Formats/Sqlite/File/Freeblocks`), and
+extended integrity slices (`Formats/Sqlite/Integrity/{Interior,Overflow,Ownership,Tree,Integrated}`).
+The tables in §§1–5 below still describe the `86a18540fa` snapshot, and the
+main-file and VFS readers still do not consume the standalone WAL, attach,
+commit, or locking modules. For the current top-level map across all SQLite
+layers, see [the SQLite entrypoint](sqlite.md).
 
 Related pages: [Track E coverage](sqlite-track-e/coverage-v1.md) (API, VM and
 architecture), the [integrity slice](../../Silmaril/Formats/Sqlite/Integrity/README.md)

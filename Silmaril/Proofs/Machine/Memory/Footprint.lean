@@ -1,48 +1,90 @@
 module
 
 public import Silmaril.Machine.Memory.Footprint.Defs
-import Silmaril.Prelude.PossibleString.Footprint.Point.Thms
-
-/-! Proofs for `Silmaril.Machine.Memory.Footprint.Thms`. -/
+import Silmaril.Prelude.Cellwise.Footprint.Point.Thms
 
 public section
-
 namespace Silmaril.Proofs.Machine.Memory.Footprint
 
-open Silmaril.Machine Silmaril.PossibleString Silmaril.PossibleString.Footprint
+open Silmaril.Machine Silmaril.Cellwise Silmaril.Cellwise.Footprint Silmaril.Footprint
 
 variable {s : Footprint} {m : Memory} {i : Nat}
 
-private theorem point_eq (m : Memory) (i : Nat) : m.point i = {x | m i = some x} := by
-  cases h : m i
-  · rw [Memory.point_none m i h]; ext x; simp
-  · rw [Memory.point_some m i _ h]; ext x; simp [eq_comm]
+private theorem mem_point (m : Memory) (i : Nat) (x : UInt8) :
+    x ∈ m.point i ↔ m.readByte? i = some x := (m.readByte?_iff i x).symm
 
 theorem point_restrictScope' [DecidablePred (· ∈ s)] (m : Memory) :
-    (Memory.restrictScope s m).point = restrict s.cells m.point := funext fun i => by
+    (Memory.restrictScope s m).point = restrict s.cells m.point := by
+  funext i
+  apply Set.ext
+  intro x
+  rw [mem_point (Memory.restrictScope s m) i x]
+  rw [Memory.restrictScope_readByte?]
   by_cases h : i ∈ s
-  · rw [restrict_apply_of_mem h, point_eq, point_eq]; simp [Memory.restrictScope, h]
-  · rw [restrict_apply_of_not_mem h, point_eq]; ext x; simp [Memory.restrictScope, h]
+  · simp only [h]
+    rw [restrict_apply_of_mem h]
+    exact (mem_point m i x).symm
+  · simp only [h]
+    rw [restrict_apply_of_not_mem h]
+    simp
 
 theorem point_eraseScope' [DecidablePred (· ∈ s)] (m : Memory) :
-    (Memory.eraseScope s m).point = s.erase m.point := funext fun i => by
+    (Memory.eraseScope s m).point = Silmaril.Cellwise.Footprint.erase s m.point := by
+  funext i
+  apply Set.ext
+  intro x
+  rw [mem_point (Memory.eraseScope s m) i x]
+  rw [Memory.eraseScope_readByte?]
   by_cases h : i ∈ s
-  · rw [erase_apply_of_mem h, point_eq]; ext x; simp [Memory.eraseScope, h]
-  · rw [erase_apply_of_not_mem h, point_eq, point_eq]; simp [Memory.eraseScope, h]
+  · simp only [h]
+    rw [erase_apply_of_mem h]
+    simp
+  · simp only [h]
+    rw [erase_apply_of_not_mem h]
+    exact (mem_point m i x).symm
 
 theorem point_overwriteScope' [DecidablePred (· ∈ s)] (q p : Memory) :
-    (Memory.overwriteScope s q p).point = s.overwrite q.point p.point := funext fun i => by
+    (Memory.overwriteScope s q p).point = Silmaril.Cellwise.Footprint.overwrite s q.point p.point := by
+  funext i
+  apply Set.ext
+  intro x
+  rw [mem_point (Memory.overwriteScope s q p) i x]
+  rw [Memory.overwriteScope_readByte?]
   by_cases h : i ∈ s
-  · rw [overwrite_apply_of_mem h, point_eq, point_eq]; simp [Memory.overwriteScope, h]
-  · rw [overwrite_apply_of_not_mem h, point_eq, point_eq]; simp [Memory.overwriteScope, h]
+  · simp only [h]
+    rw [overwrite_apply_of_mem h]
+    exact (mem_point q i x).symm
+  · simp only [h]
+    rw [overwrite_apply_of_not_mem h]
+    exact (mem_point p i x).symm
 
 theorem point_patchDefined' (q p : Memory) :
-    (Memory.patchDefined q p).point = Footprint.patch q.point p.point := funext fun i => by
-  cases hq : q i
-  · rw [patch_apply_hole (Memory.point_none q i hq), point_eq, point_eq]
-    simp [Memory.patchDefined, hq]
-  · rw [patch_apply_of_nonempty (by rw [Memory.point_some q i _ hq]; exact Set.singleton_nonempty _),
-      point_eq, point_eq]
-    simp [Memory.patchDefined, hq]
+    (Memory.patchDefined q p).point = Silmaril.Cellwise.Footprint.patch q.point p.point := by
+  funext i
+  apply Set.ext
+  intro x
+  rw [mem_point (Memory.patchDefined q p) i x]
+  rw [Memory.patchDefined_readByte?]
+  cases hq : q.readByte? i with
+  | none =>
+    cases hp : p.readByte? i with
+    | none =>
+      rw [patch_apply_hole (Memory.point_none q i hq)]
+      simp [hp]
+    | some b =>
+      rw [patch_apply_hole (Memory.point_none q i hq)]
+      simp [hp, eq_comm]
+  | some b =>
+    cases hp : p.readByte? i with
+    | none =>
+      rw [patch_apply_of_nonempty (by
+        rw [Memory.point_some q i b hq]
+        exact Set.singleton_nonempty _)]
+      simp [hq, eq_comm]
+    | some c =>
+      rw [patch_apply_of_nonempty (by
+        rw [Memory.point_some q i b hq]
+        exact Set.singleton_nonempty _)]
+      simp [hq, eq_comm]
 
 end Silmaril.Proofs.Machine.Memory.Footprint

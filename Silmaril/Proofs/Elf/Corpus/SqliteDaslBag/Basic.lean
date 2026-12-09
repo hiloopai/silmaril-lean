@@ -8,189 +8,53 @@ public section
 
 namespace Silmaril.Proofs.Elf.Corpus.SqliteDaslBag
 
-open Silmaril.Formats.Cbor
 open Silmaril.Formats.Dasl
 open Silmaril.Formats.Dasl.AsmFuncType
 open Silmaril.Formats.Dasl.BasicIr
 open Silmaril.Formats.Dasl.FunctionBag
-open Silmaril.Formats.Dasl.FunctionBag.Sha256
 open Silmaril.Elf.Corpus
 open Silmaril.Elf.Corpus.SqliteDaslBag
 open Silmaril.X86
 
-/-! ### Helper: `Encodable` for any canonical `Wire.Cid` tag-42 value without reducing digests -/
+/-! ### 1. Abstract-name well-formedness & IR decode proofs (zero SHA-256 / BLAKE3) -/
 
-theorem daslCid_val_length (cid : Wire.Cid) : cid.val.length = 36 := by
-  have h := cid.property
-  dsimp only [Drisl.CidProfile.accepts, Drisl.cidOk, Drisl.LinkRule.dasl] at h
-  rcases hval : cid.val with _ | ⟨b0, _ | ⟨b1, _ | ⟨b2, _ | ⟨b3, rest⟩⟩⟩⟩
-  · simp [hval] at h
-  · simp [hval] at h
-  · simp [hval] at h
-  · simp [hval] at h
-  · rw [hval] at h
-    by_cases hb0 : b0 = 1
-    · subst hb0
-      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.mem_singleton,
-        Prod.mk.injEq] at h
-      obtain ⟨⟨⟨⟨_, _⟩, _⟩, ⟨_, hlen32⟩⟩, hrest⟩ := h
-      simp [hrest, hlen32]
-    · have hfalse : Drisl.cidOk .exact .dasl (0 :: b0 :: b1 :: b2 :: b3 :: rest) = false := by
-        unfold Drisl.cidOk
-        split
-        · rename_i codec code len rest' heq
-          injection heq with _ heq2
-          injection heq2 with hb0eq
-          exact absurd hb0eq hb0
-        · rfl
-      exact absurd (hfalse.symm.trans h) (by decide)
+theorem threadsafeObj_wf {Name : Type} : (threadsafeObj (Name := Name)).WF := by
+  dsimp only [FunctionObj.WF, threadsafeObj, ImplBody.WF, ImplBody.bytes?,
+    threadsafeIrEnv, DialectSpec.encodeEnvelope, scalarExprDialect, IrEnvelope.WF, ClaimRef.WF]
+  refine ⟨by decide +kernel, ⟨by decide +kernel, by decide +kernel⟩,
+    ⟨by decide +kernel, ⟨by decide, by decide, by decide, by decide, by decide⟩, rfl⟩, ?_, by decide⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  subst hc
+  dsimp only
+  exact ⟨by decide, by decide⟩
 
-/-- Computable structural check ensuring a `Shallow Wire.Cid` tree has no
-dictionaries and satisfies CBOR length bounds without inspecting CID digest bytes. -/
-def smallNoDictB : Shallow Wire.Cid → Bool
-  | .ref _ => true
-  | .obj e _ | .blob e _ => e.elim
-  | .i64 _ | .bool _ | .null => true
-  | .bytes bs => decide (bs.size < 2 ^ 64)
-  | .string s => decide (s.utf8ByteSize < 2 ^ 64)
-  | .list len children =>
-    decide (len < 2 ^ 64) && (List.finRange len).all (fun i => smallNoDictB (children i))
-  | .dict _ _ => false
+theorem get4Obj_wf {Name : Type} : (get4Obj (Name := Name)).WF := by
+  dsimp only [FunctionObj.WF, get4Obj, ImplBody.WF, ImplBody.bytes?,
+    get4IrEnv, DialectSpec.encodeEnvelope, scalarExprDialect, IrEnvelope.WF, ClaimRef.WF]
+  refine ⟨by decide +kernel, ⟨by decide +kernel, by decide +kernel⟩,
+    ⟨by decide +kernel, ⟨by decide, by decide, by decide, by decide, by decide⟩, rfl⟩, ?_, by decide⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  subst hc
+  dsimp only
+  exact ⟨by decide, by decide⟩
 
-theorem emitModel_encodable_ofList {xs : List (Drisl.OrderedATProto (Link Wire.Cid))}
-    (h : ∀ x ∈ xs, (Drisl.emitModel Drisl.i64Cbor Wire.cidCodec true x).Encodable) :
-    ListEncodable (Drisl.emitModel Drisl.i64Cbor Wire.cidCodec true (Formats.RawSyn.ofList xs)) := by
-  induction xs with
-  | nil => trivial
-  | cons hd tl ih =>
-    exact ⟨h hd List.mem_cons_self, ih fun x hx => h x (List.mem_cons_of_mem _ hx)⟩
-
-theorem emitModel_canonicalItems_ofList {xs : List (Drisl.OrderedATProto (Link Wire.Cid))}
-    (h : ∀ x ∈ xs, Drisl.canonicalMaps (Drisl.emitModel Drisl.i64Cbor Wire.cidCodec true x) = true) :
-    Drisl.canonicalItems (Drisl.emitModel Drisl.i64Cbor Wire.cidCodec true (Formats.RawSyn.ofList xs)) = true := by
-  induction xs with
-  | nil => rfl
-  | cons hd tl ih =>
-    simp [Formats.RawSyn.ofList, Drisl.emitModel, Drisl.canonicalItems,
-      h hd List.mem_cons_self, ih fun x hx => h x (List.mem_cons_of_mem _ hx)]
-
-theorem canonicalModel_encodable_and_maps :
-    ∀ (tree : Shallow Wire.Cid), smallNoDictB tree = true →
-      (Wire.canonicalModel tree).Encodable ∧ Drisl.canonicalMaps (Wire.canonicalModel tree) = true
-  | .ref (.obj cid), _ => by
-    refine ⟨⟨by decide, ?_⟩, rfl⟩
-    change (0 :: cid.val).length < 2 ^ 64
-    rw [List.length_cons, daslCid_val_length cid]
-    decide
-  | .ref (.blob cid), _ => by
-    refine ⟨⟨by decide, ?_⟩, rfl⟩
-    change (0 :: cid.val).length < 2 ^ 64
-    rw [List.length_cons, daslCid_val_length cid]
-    decide
-  | .obj e _, _ | .blob e _, _ => e.elim
-  | .i64 bits, _ => by
-    have h1 := Int64.le_toInt bits.toInt64
-    have h2 := Int64.toInt_lt bits.toInt64
-    unfold Wire.canonicalModel Drisl.emitModel Drisl.emitLeaf Wire.toOrdered Drisl.i64Cbor
-    dsimp only
-    cases hint : bits.toInt64.toInt with
-    | ofNat n =>
-      rw [hint] at h2
-      have h2' : (n : Int) < 2 ^ 63 := h2
-      refine ⟨?_, rfl⟩
-      change n < 2 ^ 64
-      omega
-    | negSucc n =>
-      rw [hint] at h1
-      have h1' : -(2 ^ 63 : Int) ≤ -(↑n + 1 : Int) := h1
-      refine ⟨?_, rfl⟩
-      change n < 2 ^ 64
-      omega
-  | .bytes bs, h => by
-    refine ⟨?_, rfl⟩
-    have hlt : bs.size < 2 ^ 64 := of_decide_eq_true h
-    change bs.data.toList.length < 2 ^ 64
-    rw [Array.length_toList]
-    exact hlt
-  | .string s, h => by
-    refine ⟨?_, rfl⟩
-    have hlt : s.utf8ByteSize < 2 ^ 64 := of_decide_eq_true h
-    change s.toUTF8.data.toList.length < 2 ^ 64
-    rw [Array.length_toList]
-    exact hlt
-  | .bool b, _ => by
-    cases b
-    · exact ⟨by change 20 < 24 ∨ (32 ≤ 20 ∧ 20 < 256); decide, rfl⟩
-    · exact ⟨by change 21 < 24 ∨ (32 ≤ 21 ∧ 21 < 256); decide, rfl⟩
-  | .null, _ => ⟨by change 22 < 24 ∨ (32 ≤ 22 ∧ 22 < 256); decide, rfl⟩
-  | .list len children, h => by
-    simp only [smallNoDictB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-    obtain ⟨hlen, hch⟩ := h
-    unfold Wire.canonicalModel Drisl.emitModel Wire.toOrdered
-    have hlenEmit : (Drisl.emitModel (index := .arr) Drisl.i64Cbor Wire.cidCodec true
-        (Formats.RawSyn.ofList (List.ofFn fun i => Wire.toOrdered (children i)))).length = len := by
-      have haux : ∀ (xs : List (Drisl.OrderedATProto (Link Wire.Cid))),
-          (Drisl.emitModel (index := .arr) Drisl.i64Cbor Wire.cidCodec true (Formats.RawSyn.ofList xs)).length = xs.length := by
-        intro xs; induction xs with
-        | nil => rfl
-        | cons hd tl ih => simp [Formats.RawSyn.ofList, Drisl.emitModel, ih]
-      rw [haux, List.length_ofFn]
-    refine ⟨⟨?_, emitModel_encodable_ofList ?_⟩, ?_⟩
-    · rw [hlenEmit]; exact hlen
-    · intro x hx
-      rw [List.mem_ofFn] at hx
-      obtain ⟨i, rfl⟩ := hx
-      exact (canonicalModel_encodable_and_maps (children i) (hch i (List.mem_finRange i))).1
-    · change Drisl.canonicalItems _ = true
-      apply emitModel_canonicalItems_ofList
-      intro x hx
-      rw [List.mem_ofFn] at hx
-      obtain ⟨i, rfl⟩ := hx
-      exact (canonicalModel_encodable_and_maps (children i) (hch i (List.mem_finRange i))).2
-  | .dict _ _, h => by simp [smallNoDictB] at h
-
-/-! ### 1. Wire round-trips for SQLite `-Og` leaf pair and bag manifest -/
-
-theorem threadsafeObj_wf : threadsafeObj.WF := by decide +kernel
-theorem get4Obj_wf : get4Obj.WF := by decide +kernel
-
-theorem threadsafeWire_pair :
-    threadsafeObj.wireEncode? = some threadsafeWire ∧
-      Wire.parse? threadsafeWire = some threadsafeObj.toDasl := by
-  have hlinks : Drisl.links (Wire.toOrdered threadsafeObj.toDasl) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered threadsafeObj.toDasl), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel threadsafeObj.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact wire_canonical_pair _ hvalid hbound rfl
-
-theorem get4Wire_pair :
-    get4Obj.wireEncode? = some get4Wire ∧
-      Wire.parse? get4Wire = some get4Obj.toDasl := by
-  have hlinks : Drisl.links (Wire.toOrdered get4Obj.toDasl) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered get4Obj.toDasl), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel get4Obj.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact wire_canonical_pair _ hvalid hbound rfl
-
-theorem ogLeafPairBag_wf : ogLeafPairBag.WF := by
-  unfold BagManifest.WF
-  refine ⟨by decide, ?_, by decide, ?_, by decide, by decide, by decide, by decide, ?_, ?_, ?_, by decide⟩
-  · show SqliteTranslationRecord.provenance.validDigest
-    decide
+theorem ogLeafPairBag_wf {Name : Type} (get4Name tsName : Name) :
+    (ogLeafPairBag get4Name tsName).WF := by
+  dsimp only [BagManifest.WF, ogLeafPairBag, BagManifest.memberIds, get4Obj, threadsafeObj]
+  simp only [List.map_cons, List.map_nil]
+  refine ⟨by decide, by decide, by decide, ?_, by decide, by decide, by decide, by decide, ?_, ?_, ?_, by decide⟩
   · intro entry hentry
-    simp only [ogLeafPairBag, List.mem_cons, List.not_mem_nil, or_false] at hentry
-    rcases hentry with rfl | rfl
-    · exact ⟨by decide +kernel, rfl⟩
-    · exact ⟨by decide +kernel, rfl⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hentry
+    rcases hentry with rfl | rfl <;> (dsimp only; decide +kernel)
   · show (["sqlite3Get4byte", "sqlite3_threadsafe"]).IsChain (· < ·)
     refine .cons_cons ?_ (.singleton _)
     rw [String.lt_iff_toList_lt]
     exact List.Lex.cons (List.Lex.cons (List.Lex.cons (List.Lex.cons
       (List.Lex.cons (List.Lex.cons (List.Lex.cons (List.Lex.rel (by decide))))))))
   · intro e he
-    simp only [ogLeafPairBag, List.mem_cons, List.not_mem_nil, or_false] at he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl
     · exact ⟨by decide, by decide, by decide +kernel, _, List.mem_cons_self, rfl, rfl⟩
     · exact ⟨by decide, by decide, by decide +kernel, _,
@@ -198,280 +62,225 @@ theorem ogLeafPairBag_wf : ogLeafPairBag.WF := by
   · intro r hr
     cases hr
 
-/-- Structural check that every link in a `Shallow Wire.Cid` tree satisfies `Wire.ValidLink`,
-without unfolding CID digests when checking link validity. -/
-def allLinksValidB : Shallow Wire.Cid → Bool
-  | .ref (.obj cid) => decide (Wire.IsObjectCid cid)
-  | .ref (.blob cid) => decide (Wire.IsRawCid cid)
-  | .obj e _ | .blob e _ => e.elim
-  | .i64 _ | .bytes _ | .string _ | .bool _ | .null => true
-  | .list len children => (List.finRange len).all (fun i => allLinksValidB (children i))
-  | .dict _ _ => false
+theorem threadsafeIr_strict_ok {Name : Type} :
+    decodeIr .strict (threadsafeIrEnv (Name := Name)) = .ok (.scalarExpr threadsafeExpr) := rfl
 
-theorem allLinksValidB_sound :
-    ∀ (tree : Shallow Wire.Cid), allLinksValidB tree = true →
-      ∀ l ∈ tree.directLinks, Wire.ValidLink l
-  | .ref (.obj cid), h, l, hl => by
-    simp only [Shallow.directLinks, Shallow.embed, Partial.links, Formats.Dasl.Tree.map,
-      Set.mem_singleton_iff, id_eq] at hl
-    subst hl
-    exact of_decide_eq_true (p := Wire.IsObjectCid cid) h
-  | .ref (.blob cid), h, l, hl => by
-    simp only [Shallow.directLinks, Shallow.embed, Partial.links, Formats.Dasl.Tree.map,
-      Set.mem_singleton_iff, id_eq] at hl
-    subst hl
-    exact of_decide_eq_true (p := Wire.IsRawCid cid) h
-  | .obj e _, _, _, _ | .blob e _, _, _, _ => e.elim
-  | .i64 _, _, _, hl | .bytes _, _, _, hl | .string _, _, _, hl | .bool _, _, _, hl | .null, _, _, hl => by
-    simp [Shallow.directLinks, Shallow.embed, Partial.links, Formats.Dasl.Tree.map] at hl
-  | .list len children, h, l, hl => by
-    simp only [allLinksValidB, List.all_eq_true] at h
-    simp only [Shallow.directLinks, Shallow.embed, Partial.links, Formats.Dasl.Tree.map,
-      Set.mem_ofPred_eq] at hl
-    obtain ⟨i, hi⟩ := hl
-    exact allLinksValidB_sound (children i) (h i (List.mem_finRange i)) l hi
-  | .dict _ _, h, _, _ => by simp [allLinksValidB] at h
+theorem get4Ir_strict_ok {Name : Type} :
+    decodeIr .strict (get4IrEnv (Name := Name)) = .ok (.scalarExpr get4Expr) := rfl
 
-/-- Canonical DRISL wire round-trip for `ogLeafPairBag`, proved without
-reducing SHA-256 digests in the kernel by using `canonicalModel_encodable_and_maps`
-and `allLinksValidB_sound`. -/
-theorem ogLeafPairBag_wire_roundtrip :
-    BagManifest.wireDecode? ogLeafPairBagWire = some ogLeafPairBag := by
-  have hsmall : smallNoDictB ogLeafPairBag.toDasl = true := by decide +kernel
-  have ⟨hbound, hord⟩ := canonicalModel_encodable_and_maps ogLeafPairBag.toDasl hsmall
-  have hvalB : allLinksValidB ogLeafPairBag.toDasl = true := by decide +kernel
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered ogLeafPairBag.toDasl), Wire.ValidLink l :=
-    fun l hl => allLinksValidB_sound ogLeafPairBag.toDasl hvalB l
-      ((mem_directLinks_iff_mem_drisl_links _).mpr hl)
-  exact bagManifest_wire_roundtrip (wire_canonical_pair _ hvalid hbound hord).1
+theorem validJulianDayObj_wf {Name : Type} : (validJulianDayObj (Name := Name)).WF := by
+  dsimp only [FunctionObj.WF, validJulianDayObj, ImplBody.WF, ImplBody.bytes?,
+    validJulianDayIrEnv, DialectSpec.encodeEnvelope, scalarCfgDialect, IrEnvelope.WF, ClaimRef.WF]
+  refine ⟨by decide +kernel, trivial,
+    ⟨by decide +kernel, ⟨by decide, by decide, by decide, by decide, by decide⟩, rfl⟩, ?_, by decide⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  subst hc
+  dsimp only
+  exact ⟨by decide, by decide⟩
 
-theorem threadsafeIr_strict_ok :
-    decodeIr .strict threadsafeIrEnv = .ok (.scalarExpr threadsafeExpr) := rfl
+theorem computeYMDObj_wf {Name : Type} : (computeYMDObj (Name := Name)).WF := by
+  dsimp only [FunctionObj.WF, computeYMDObj, ImplBody.WF, ImplBody.bytes?,
+    computeYMDIrEnv, DialectSpec.encodeEnvelope, opaqueDialect, IrEnvelope.WF, ClaimRef.WF]
+  refine ⟨by decide +kernel, trivial,
+    ⟨⟨by decide, by decide, by decide, by decide, by decide⟩, rfl⟩, ?_, by decide⟩
+  intro c hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  subst hc
+  dsimp only
+  exact ⟨by decide, by decide⟩
 
-theorem get4Ir_strict_ok :
-    decodeIr .strict get4IrEnv = .ok (.scalarExpr get4Expr) := rfl
+theorem julianDayCallBag_wf {Name : Type} (vjName cyName : Name) :
+    (julianDayCallBag vjName cyName).WF := by
+  dsimp only [BagManifest.WF, julianDayCallBag, BagManifest.memberIds, validJulianDayObj,
+    computeYMDObj]
+  simp only [List.map_cons, List.map_nil]
+  refine ⟨by decide, trivial, by decide, ?_, by decide, by decide, by decide, ?_, by decide, ?_, ?_, by decide⟩
+  · intro entry hentry
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hentry
+    rcases hentry with rfl | rfl <;> (dsimp only; decide +kernel)
+  · intro i hi
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+    subst hi
+    exact ⟨by decide, by decide, by decide +kernel⟩
+  · intro e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    subst he
+    exact ⟨by decide, by decide, by decide +kernel, _, List.mem_cons_self, rfl, rfl⟩
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    subst hr
+    dsimp only
+    decide
 
-theorem ogLeafPair_cids_distinct : (get4Cid.val == threadsafeCid.val) = false := by
-  decide +kernel
+theorem validJulianDayIr_strict_ok {Name : Type} :
+    decodeIr .strict (validJulianDayIrEnv (Name := Name)) = .ok (.scalarCfg validJulianDayCfg) := by
+  have hwf : ScalarCfg.WF ⟨[.i64], [.i32]⟩ [acyclicExt] validJulianDayCfg := by decide +kernel
+  have hdec := BasicIr.dialect_roundtrip (Name := Name) scalarCfgDialect ⟨[.i64], [.i32]⟩
+    [acyclicExt] validJulianDayCfg []
+    (by dsimp [scalarCfgDialect]; decide)
+    (by dsimp [scalarCfgDialect]; decide)
+    (by decide) (by decide)
+    (by dsimp [scalarCfgDialect]; decide)
+    (by decide) hwf
+  have henv : (validJulianDayIrEnv (Name := Name)).WF := by
+    dsimp only [validJulianDayIrEnv, DialectSpec.encodeEnvelope, scalarCfgDialect, IrEnvelope.WF]
+    exact ⟨by decide, by decide, by decide, by decide, by decide⟩
+  unfold decodeIr
+  simp only [henv, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  have hd : (validJulianDayIrEnv (Name := Name)).dialect = scalarCfgDialectTag := rfl
+  have hne : scalarCfgDialectTag ≠ scalarExprDialectTag := by decide
+  simp only [hd, hne, ↓reduceIte]
+  exact congrArg (Except.map DecodedIr.scalarCfg) hdec
 
-/-- Full SHA-256 content-addressed resolution of `ogLeafPairBag` under strict IR checking. -/
-theorem ogLeafPairBag_resolves_strict :
-    ∃ rb, resolveBag integrityPolicy (some .strict) ogLeafPairStore ogLeafPairBag = .ok rb ∧
+theorem validJulianDayIr_allowOpaque_ok {Name : Type} :
+    decodeIr .allowOpaque (validJulianDayIrEnv (Name := Name)) = .ok (.scalarCfg validJulianDayCfg) := by
+  have hwf : ScalarCfg.WF ⟨[.i64], [.i32]⟩ [acyclicExt] validJulianDayCfg := by decide +kernel
+  have hdec := BasicIr.dialect_roundtrip (Name := Name) scalarCfgDialect ⟨[.i64], [.i32]⟩
+    [acyclicExt] validJulianDayCfg []
+    (by dsimp [scalarCfgDialect]; decide)
+    (by dsimp [scalarCfgDialect]; decide)
+    (by decide) (by decide)
+    (by dsimp [scalarCfgDialect]; decide)
+    (by decide) hwf
+  have henv : (validJulianDayIrEnv (Name := Name)).WF := by
+    dsimp only [validJulianDayIrEnv, DialectSpec.encodeEnvelope, scalarCfgDialect, IrEnvelope.WF]
+    exact ⟨by decide, by decide, by decide, by decide, by decide⟩
+  unfold decodeIr
+  simp only [henv, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  have hd : (validJulianDayIrEnv (Name := Name)).dialect = scalarCfgDialectTag := rfl
+  have hne : scalarCfgDialectTag ≠ scalarExprDialectTag := by decide
+  simp only [hd, hne, ↓reduceIte]
+  exact congrArg (Except.map DecodedIr.scalarCfg) hdec
+
+theorem computeYMDIr_allowOpaque_ok {Name : Type} :
+    decodeIr .allowOpaque (computeYMDIrEnv (Name := Name)) = .ok (.opaque computeYMDOpaque) := rfl
+
+theorem computeYMDIr_strict_rejected {Name : Type} :
+    decodeIr .strict (computeYMDIrEnv (Name := Name)) = .error .opaqueRejected := rfl
+
+/-! ### 2. Abstract-name resolution lemmas for arbitrary `CasStore Name` -/
+
+theorem ogLeafPairBag_resolves_strict {Name : Type} {store : CasStore Name}
+    {rootName get4Name tsName : Name}
+    (hroot : store.readObj rootName = .found (ogLeafPairBag get4Name tsName).toDasl)
+    (hg4 : store.readObj get4Name = .found (get4Obj (Name := Name)).toDasl)
+    (hts : store.readObj tsName = .found (threadsafeObj (Name := Name)).toDasl) :
+    ∃ rb, resolveBagRoot (some .strict) store rootName = .ok ⟨ogLeafPairBag get4Name tsName, rb⟩ ∧
       rb.lookup get4Id = some get4Obj ∧ rb.lookup threadsafeId = some threadsafeObj := by
-  have hget4 : resolveMember integrityPolicy (some .strict) ogLeafPairStore
-      ⟨get4Id, get4Obj.funcType, get4Cid⟩ = .ok get4Obj := by
+  have hm1 : resolveMember (some .strict) store
+      ⟨get4Id, (get4Obj (Name := Name)).funcType, get4Name⟩ = .ok get4Obj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid get4Cid := rfl
-    have hst : ogLeafPairStore get4Cid = some get4Wire := by simp [ogLeafPairStore, storeOfList]
-    have hint : integrityPolicy.check get4Cid get4Wire = true := by
-      simp [integrityPolicy, IntegrityPolicy.check, get4Cid]
-    have hwf : get4Obj.check = true := (functionObj_check_iff get4Obj).mpr get4Obj_wf
-    have hid : get4Obj.id = get4Id := rfl
-    have henv : get4Obj.impl.envelope? = some get4IrEnv := rfl
-    simp [hobj, hst, hint, get4Wire_pair.2, functionObj_dasl_roundtrip, hwf, hid, henv,
-      get4Ir_strict_ok]
-  have hts : resolveMember integrityPolicy (some .strict) ogLeafPairStore
-      ⟨threadsafeId, threadsafeObj.funcType, threadsafeCid⟩ = .ok threadsafeObj := by
+    have hwf : (get4Obj (Name := Name)).check = true := (functionObj_check_iff _).mpr get4Obj_wf
+    have hid : (get4Obj (Name := Name)).id = get4Id := rfl
+    have henv : (get4Obj (Name := Name)).impl.envelope? = some get4IrEnv := rfl
+    simp [hg4, functionObj_dasl_roundtrip, hwf, hid, henv, get4Ir_strict_ok]
+  have hm2 : resolveMember (some .strict) store
+      ⟨threadsafeId, (threadsafeObj (Name := Name)).funcType, tsName⟩ = .ok threadsafeObj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid threadsafeCid := rfl
-    have hst : ogLeafPairStore threadsafeCid = some threadsafeWire := by
-      simp [ogLeafPairStore, storeOfList, List.find?, ogLeafPair_cids_distinct]
-    have hint : integrityPolicy.check threadsafeCid threadsafeWire = true := by
-      simp [integrityPolicy, IntegrityPolicy.check, threadsafeCid]
-    have hwf : threadsafeObj.check = true := (functionObj_check_iff threadsafeObj).mpr threadsafeObj_wf
-    have hid : threadsafeObj.id = threadsafeId := rfl
-    have henv : threadsafeObj.impl.envelope? = some threadsafeIrEnv := rfl
-    simp [hobj, hst, hint, threadsafeWire_pair.2, functionObj_dasl_roundtrip, hwf, hid, henv,
-      threadsafeIr_strict_ok]
-  have hres : resolveMembers integrityPolicy (some .strict) ogLeafPairStore ogLeafPairBag.members =
-      .ok [(⟨get4Id, get4Obj.funcType, get4Cid⟩, get4Obj),
-           (⟨threadsafeId, threadsafeObj.funcType, threadsafeCid⟩, threadsafeObj)] := by
-    simp [ogLeafPairBag, resolveMembers, hget4, hts]
-  refine ⟨⟨ogLeafPairBag_wf, _, resolveMembers_map_fst hres⟩,
-    resolveBag_eq_ok_of_members ogLeafPairBag_wf hres, ?_, ?_⟩
+    have hwf : (threadsafeObj (Name := Name)).check = true :=
+      (functionObj_check_iff _).mpr threadsafeObj_wf
+    have hid : (threadsafeObj (Name := Name)).id = threadsafeId := rfl
+    have henv : (threadsafeObj (Name := Name)).impl.envelope? = some threadsafeIrEnv := rfl
+    simp [hts, functionObj_dasl_roundtrip, hwf, hid, henv, threadsafeIr_strict_ok]
+  have hres : resolveMembers (some .strict) store (ogLeafPairBag get4Name tsName).members =
+      .ok [(⟨get4Id, (get4Obj (Name := Name)).funcType, get4Name⟩, get4Obj),
+           (⟨threadsafeId, (threadsafeObj (Name := Name)).funcType, tsName⟩, threadsafeObj)] := by
+    simp [ogLeafPairBag, resolveMembers, hm1, hm2]
+  have hbag := resolveBag_eq_ok_of_members (ogLeafPairBag_wf get4Name tsName) hres rfl
+  refine ⟨⟨ogLeafPairBag_wf get4Name tsName, _, resolveMembers_map_fst hres⟩,
+    resolveBagRoot_eq_ok hroot hbag, ?_, ?_⟩
   · simp [ResolvedBag.lookup]
   · have hne : (get4Id == threadsafeId) = false := by decide
     simp [ResolvedBag.lookup, hne]
 
-/-! ### 2. Wire round-trips and resolution for SQLite `computeYMD` -> `validJulianDay` bag -/
-
-theorem validJulianDayObj_wf : validJulianDayObj.WF := by decide +kernel
-theorem computeYMDObj_wf : computeYMDObj.WF := by decide +kernel
-
-theorem validJulianDayWire_pair :
-    validJulianDayObj.wireEncode? = some validJulianDayWire ∧
-      Wire.parse? validJulianDayWire = some validJulianDayObj.toDasl := by
-  have hlinks : Drisl.links (Wire.toOrdered validJulianDayObj.toDasl) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered validJulianDayObj.toDasl), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel validJulianDayObj.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact wire_canonical_pair _ hvalid hbound rfl
-
-theorem computeYMDWire_pair :
-    computeYMDObj.wireEncode? = some computeYMDWire ∧
-      Wire.parse? computeYMDWire = some computeYMDObj.toDasl := by
-  have hlinks : Drisl.links (Wire.toOrdered computeYMDObj.toDasl) = [] := rfl
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered computeYMDObj.toDasl), Wire.ValidLink l := by
-    simp [hlinks]
-  have hbound : (Wire.canonicalModel computeYMDObj.toDasl).Encodable :=
-    @of_decide_eq_true _ (Wire.Bounds.value _) rfl
-  exact wire_canonical_pair _ hvalid hbound rfl
-
-theorem julianDayCallBag_wf : julianDayCallBag.WF := by
-  unfold BagManifest.WF
-  refine ⟨by decide, trivial, by decide, ?_, by decide, by decide, by decide, ?_, by decide, ?_, ?_, by decide⟩
-  · intro entry hentry
-    simp only [julianDayCallBag, List.mem_cons, List.not_mem_nil, or_false] at hentry
-    rcases hentry with rfl | rfl
-    · exact ⟨by decide +kernel, rfl⟩
-    · exact ⟨by decide +kernel, rfl⟩
-  · intro i hi
-    simp only [julianDayCallBag, List.mem_cons, List.not_mem_nil, or_false] at hi
-    subst hi
-    exact ⟨by decide, by decide, by decide +kernel⟩
-  · intro e he
-    simp only [julianDayCallBag, List.mem_cons, List.not_mem_nil, or_false] at he
-    subst he
-    exact ⟨by decide, by decide, by decide +kernel, _, List.mem_cons_self, rfl, rfl⟩
-  · intro r hr
-    simp only [julianDayCallBag, List.mem_cons, List.not_mem_nil, or_false] at hr
-    subst hr
-    exact ⟨by decide, trivial⟩
-
-theorem julianDayCallBag_wire_roundtrip :
-    BagManifest.wireDecode? julianDayCallBagWire = some julianDayCallBag := by
-  have hsmall : smallNoDictB julianDayCallBag.toDasl = true := by decide +kernel
-  have ⟨hbound, hord⟩ := canonicalModel_encodable_and_maps julianDayCallBag.toDasl hsmall
-  have hvalB : allLinksValidB julianDayCallBag.toDasl = true := by decide +kernel
-  have hvalid : ∀ l ∈ Drisl.links (Wire.toOrdered julianDayCallBag.toDasl), Wire.ValidLink l :=
-    fun l hl => allLinksValidB_sound julianDayCallBag.toDasl hvalB l
-      ((mem_directLinks_iff_mem_drisl_links _).mpr hl)
-  exact bagManifest_wire_roundtrip (wire_canonical_pair _ hvalid hbound hord).1
-
-theorem validJulianDayIr_strict_ok :
-    decodeIr .strict validJulianDayIrEnv = .ok (.scalarCfg validJulianDayCfg) := by
-  have hwf : ScalarCfg.WF ⟨[.i64], [.i32]⟩ [acyclicExt] validJulianDayCfg := by decide +kernel
-  have hdec := BasicIr.dialect_roundtrip scalarCfgDialect ⟨[.i64], [.i32]⟩ [acyclicExt]
-    validJulianDayCfg [] (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hwf
-  have henv : validJulianDayIrEnv.WF := ⟨by decide, by decide, by decide, by decide, by decide⟩
-  unfold decodeIr
-  simp only [henv, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  have hd : validJulianDayIrEnv.dialect = scalarCfgDialectTag := rfl
-  have hne : scalarCfgDialectTag ≠ scalarExprDialectTag := by decide
-  simp only [hd, hne, ↓reduceIte]
-  exact congrArg (Except.map DecodedIr.scalarCfg) hdec
-
-theorem validJulianDayIr_allowOpaque_ok :
-    decodeIr .allowOpaque validJulianDayIrEnv = .ok (.scalarCfg validJulianDayCfg) := by
-  have hwf : ScalarCfg.WF ⟨[.i64], [.i32]⟩ [acyclicExt] validJulianDayCfg := by decide +kernel
-  have hdec := BasicIr.dialect_roundtrip scalarCfgDialect ⟨[.i64], [.i32]⟩ [acyclicExt]
-    validJulianDayCfg [] (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hwf
-  have henv : validJulianDayIrEnv.WF := ⟨by decide, by decide, by decide, by decide, by decide⟩
-  unfold decodeIr
-  simp only [henv, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  have hd : validJulianDayIrEnv.dialect = scalarCfgDialectTag := rfl
-  have hne : scalarCfgDialectTag ≠ scalarExprDialectTag := by decide
-  simp only [hd, hne, ↓reduceIte]
-  exact congrArg (Except.map DecodedIr.scalarCfg) hdec
-
-theorem computeYMDIr_allowOpaque_ok :
-    decodeIr .allowOpaque computeYMDIrEnv = .ok (.opaque computeYMDOpaque) := rfl
-
-theorem computeYMDIr_strict_rejected :
-    decodeIr .strict computeYMDIrEnv = .error .opaqueRejected := rfl
-
-theorem julianDay_cids_distinct : (validJulianDayCid.val == computeYMDCid.val) = false := by
-  decide +kernel
-
-theorem julianDayCallBag_resolves_allowOpaque :
-    ∃ rb, resolveBag integrityPolicy (some .allowOpaque) julianDayStore julianDayCallBag = .ok rb ∧
+theorem julianDayCallBag_resolves_allowOpaque {Name : Type} {store : CasStore Name}
+    {rootName vjName cyName : Name}
+    (hroot : store.readObj rootName = .found (julianDayCallBag vjName cyName).toDasl)
+    (hvj : store.readObj vjName = .found (validJulianDayObj (Name := Name)).toDasl)
+    (hcy : store.readObj cyName = .found (computeYMDObj (Name := Name)).toDasl) :
+    ∃ rb, resolveBagRoot (some .allowOpaque) store rootName =
+        .ok ⟨julianDayCallBag vjName cyName, rb⟩ ∧
       rb.lookup validJulianDayId = some validJulianDayObj ∧
       rb.lookup computeYMDId = some computeYMDObj := by
-  have hv : resolveMember integrityPolicy (some .allowOpaque) julianDayStore
-      ⟨validJulianDayId, validJulianDayObj.funcType, validJulianDayCid⟩ = .ok validJulianDayObj := by
+  have hm1 : resolveMember (some .allowOpaque) store
+      ⟨validJulianDayId, (validJulianDayObj (Name := Name)).funcType, vjName⟩ =
+      .ok validJulianDayObj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid validJulianDayCid := rfl
-    have hst : julianDayStore validJulianDayCid = some validJulianDayWire := by
-      simp [julianDayStore, storeOfList]
-    have hint : integrityPolicy.check validJulianDayCid validJulianDayWire = true := by
-      simp [integrityPolicy, IntegrityPolicy.check, validJulianDayCid]
-    have hwf : validJulianDayObj.check = true :=
-      (functionObj_check_iff validJulianDayObj).mpr validJulianDayObj_wf
-    have hid : validJulianDayObj.id = validJulianDayId := rfl
-    have henv : validJulianDayObj.impl.envelope? = some validJulianDayIrEnv := rfl
-    simp [hobj, hst, hint, validJulianDayWire_pair.2, functionObj_dasl_roundtrip, hwf, hid, henv,
-      validJulianDayIr_allowOpaque_ok]
-  have hc : resolveMember integrityPolicy (some .allowOpaque) julianDayStore
-      ⟨computeYMDId, computeYMDObj.funcType, computeYMDCid⟩ = .ok computeYMDObj := by
+    have hwf : (validJulianDayObj (Name := Name)).check = true :=
+      (functionObj_check_iff _).mpr validJulianDayObj_wf
+    have hid : (validJulianDayObj (Name := Name)).id = validJulianDayId := rfl
+    have henv : (validJulianDayObj (Name := Name)).impl.envelope? = some validJulianDayIrEnv := rfl
+    simp [hvj, functionObj_dasl_roundtrip, hwf, hid, henv, validJulianDayIr_allowOpaque_ok]
+  have hm2 : resolveMember (some .allowOpaque) store
+      ⟨computeYMDId, (computeYMDObj (Name := Name)).funcType, cyName⟩ = .ok computeYMDObj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid computeYMDCid := rfl
-    have hst : julianDayStore computeYMDCid = some computeYMDWire := by
-      simp [julianDayStore, storeOfList, List.find?, julianDay_cids_distinct]
-    have hint : integrityPolicy.check computeYMDCid computeYMDWire = true := by
-      simp [integrityPolicy, IntegrityPolicy.check, computeYMDCid]
-    have hwf : computeYMDObj.check = true :=
-      (functionObj_check_iff computeYMDObj).mpr computeYMDObj_wf
-    have hid : computeYMDObj.id = computeYMDId := rfl
-    have henv : computeYMDObj.impl.envelope? = some computeYMDIrEnv := rfl
-    simp [hobj, hst, hint, computeYMDWire_pair.2, functionObj_dasl_roundtrip, hwf, hid, henv,
-      computeYMDIr_allowOpaque_ok]
-  have hres : resolveMembers integrityPolicy (some .allowOpaque) julianDayStore
-      julianDayCallBag.members =
-      .ok [(⟨validJulianDayId, validJulianDayObj.funcType, validJulianDayCid⟩, validJulianDayObj),
-           (⟨computeYMDId, computeYMDObj.funcType, computeYMDCid⟩, computeYMDObj)] := by
-    simp [julianDayCallBag, resolveMembers, hv, hc]
-  refine ⟨⟨julianDayCallBag_wf, _, resolveMembers_map_fst hres⟩,
-    resolveBag_eq_ok_of_members julianDayCallBag_wf hres, ?_, ?_⟩
+    have hwf : (computeYMDObj (Name := Name)).check = true :=
+      (functionObj_check_iff _).mpr computeYMDObj_wf
+    have hid : (computeYMDObj (Name := Name)).id = computeYMDId := rfl
+    have henv : (computeYMDObj (Name := Name)).impl.envelope? = some computeYMDIrEnv := rfl
+    simp [hcy, functionObj_dasl_roundtrip, hwf, hid, henv, computeYMDIr_allowOpaque_ok]
+  have hres : resolveMembers (some .allowOpaque) store (julianDayCallBag vjName cyName).members =
+      .ok [(⟨validJulianDayId, (validJulianDayObj (Name := Name)).funcType, vjName⟩,
+              validJulianDayObj),
+           (⟨computeYMDId, (computeYMDObj (Name := Name)).funcType, cyName⟩, computeYMDObj)] := by
+    simp [julianDayCallBag, resolveMembers, hm1, hm2]
+  have hblobs : resolveResiduals store (julianDayCallBag vjName cyName).residual = .ok () := rfl
+  have hbag := resolveBag_eq_ok_of_members (julianDayCallBag_wf vjName cyName) hres hblobs
+  refine ⟨⟨julianDayCallBag_wf vjName cyName, _, resolveMembers_map_fst hres⟩,
+    resolveBagRoot_eq_ok hroot hbag, ?_, ?_⟩
   · simp [ResolvedBag.lookup]
   · have hne : (validJulianDayId == computeYMDId) = false := by decide
     simp [ResolvedBag.lookup, hne]
 
-/-- Under `.strict` IR policy, `julianDayCallBag` is honestly rejected because
-`computeYMD` carries an opaque body outside its translated call window. -/
-theorem julianDayCallBag_rejected_strict :
-    resolveBag integrityPolicy (some .strict) julianDayStore julianDayCallBag =
+theorem julianDayCallBag_rejected_strict {Name : Type} {store : CasStore Name}
+    {rootName vjName cyName : Name}
+    (hroot : store.readObj rootName = .found (julianDayCallBag vjName cyName).toDasl)
+    (hvj : store.readObj vjName = .found (validJulianDayObj (Name := Name)).toDasl)
+    (hcy : store.readObj cyName = .found (computeYMDObj (Name := Name)).toDasl) :
+    resolveBagRoot (some .strict) store rootName =
       .error (.irValidationFailed computeYMDId .opaqueRejected) := by
-  have hv : resolveMember integrityPolicy (some .strict) julianDayStore
-      ⟨validJulianDayId, validJulianDayObj.funcType, validJulianDayCid⟩ = .ok validJulianDayObj := by
+  have hm1 : resolveMember (some .strict) store
+      ⟨validJulianDayId, (validJulianDayObj (Name := Name)).funcType, vjName⟩ =
+      .ok validJulianDayObj := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid validJulianDayCid := rfl
-    have hst : julianDayStore validJulianDayCid = some validJulianDayWire := by
-      simp [julianDayStore, storeOfList]
-    have hint : integrityPolicy.check validJulianDayCid validJulianDayWire = true := by
-      simp [integrityPolicy, IntegrityPolicy.check, validJulianDayCid]
-    have hwf : validJulianDayObj.check = true :=
-      (functionObj_check_iff validJulianDayObj).mpr validJulianDayObj_wf
-    have hid : validJulianDayObj.id = validJulianDayId := rfl
-    have henv : validJulianDayObj.impl.envelope? = some validJulianDayIrEnv := rfl
-    simp [hobj, hst, hint, validJulianDayWire_pair.2, functionObj_dasl_roundtrip, hwf, hid, henv,
-      validJulianDayIr_strict_ok]
-  have hc : resolveMember integrityPolicy (some .strict) julianDayStore
-      ⟨computeYMDId, computeYMDObj.funcType, computeYMDCid⟩ =
+    have hwf : (validJulianDayObj (Name := Name)).check = true :=
+      (functionObj_check_iff _).mpr validJulianDayObj_wf
+    have hid : (validJulianDayObj (Name := Name)).id = validJulianDayId := rfl
+    have henv : (validJulianDayObj (Name := Name)).impl.envelope? = some validJulianDayIrEnv := rfl
+    simp [hvj, functionObj_dasl_roundtrip, hwf, hid, henv, validJulianDayIr_strict_ok]
+  have hm2 : resolveMember (some .strict) store
+      ⟨computeYMDId, (computeYMDObj (Name := Name)).funcType, cyName⟩ =
       .error (.irValidationFailed computeYMDId .opaqueRejected) := by
     unfold resolveMember
-    have hobj : Wire.IsObjectCid computeYMDCid := rfl
-    have hst : julianDayStore computeYMDCid = some computeYMDWire := by
-      simp [julianDayStore, storeOfList, List.find?, julianDay_cids_distinct]
-    have hint : integrityPolicy.check computeYMDCid computeYMDWire = true := by
-      simp [integrityPolicy, IntegrityPolicy.check, computeYMDCid]
-    have hwf : computeYMDObj.check = true :=
-      (functionObj_check_iff computeYMDObj).mpr computeYMDObj_wf
-    have hid : computeYMDObj.id = computeYMDId := rfl
-    have henv : computeYMDObj.impl.envelope? = some computeYMDIrEnv := rfl
-    simp [hobj, hst, hint, computeYMDWire_pair.2, functionObj_dasl_roundtrip, hwf, hid, henv,
-      computeYMDIr_strict_rejected]
-  exact resolveBag_eq_error_of_members julianDayCallBag_wf
-    (by simp [julianDayCallBag, resolveMembers, hv, hc])
+    have hwf : (computeYMDObj (Name := Name)).check = true :=
+      (functionObj_check_iff _).mpr computeYMDObj_wf
+    have hid : (computeYMDObj (Name := Name)).id = computeYMDId := rfl
+    have henv : (computeYMDObj (Name := Name)).impl.envelope? = some computeYMDIrEnv := rfl
+    simp [hcy, functionObj_dasl_roundtrip, hwf, hid, henv, computeYMDIr_strict_rejected]
+  have hbag : resolveBag (some .strict) store (julianDayCallBag vjName cyName) =
+      .error (.irValidationFailed computeYMDId .opaqueRejected) :=
+    resolveBag_eq_error_of_members (julianDayCallBag_wf vjName cyName)
+      (by simp [julianDayCallBag, resolveMembers, hm1, hm2])
+  unfold resolveBagRoot
+  rw [hroot]
+  dsimp only
+  rw [bagManifest_dasl_roundtrip]
+  dsimp only
+  rw [hbag]
 
 /-! ### 3. Semantic proof bridges to existing SQLite leaf and bag theorems -/
 
-theorem threadsafe_bytes_match_translationRecord :
-    threadsafeObj.impl.bytes? = some ⟨SqliteTranslationRecord.threadsafeDecl.sourceBytes.toArray⟩ := by
+theorem threadsafe_bytes_match_translationRecord {Name : Type} :
+    (threadsafeObj (Name := Name)).impl.bytes? =
+      some ⟨SqliteTranslationRecord.threadsafeDecl.sourceBytes.toArray⟩ := by
+  dsimp only [threadsafeObj, ImplBody.bytes?]
   decide +kernel
 
-theorem get4_bytes_match_translationRecord :
-    get4Obj.impl.bytes? = some ⟨SqliteTranslationRecord.getDecl.sourceBytes.toArray⟩ := by
+theorem get4_bytes_match_translationRecord {Name : Type} :
+    (get4Obj (Name := Name)).impl.bytes? =
+      some ⟨SqliteTranslationRecord.getDecl.sourceBytes.toArray⟩ := by
+  dsimp only [get4Obj, ImplBody.bytes?]
   decide +kernel
 
 theorem threadsafe_ir_projects_to_pureLeaf :
@@ -534,16 +343,13 @@ theorem validJulianDayCfg_eval_eq_result (x : BitVec 64) :
     simp only [decide_eq_false h, Bool.false_eq_true, ↓reduceIte, hv]
     rfl
 
-/-- Structural coherence with `SqliteJulianDay.Bag.Call.link.flatten`:
-exact agreement on wires, open import port names, and ambient export port names,
-and permutation agreement on inventoried `FunctionId` members. -/
-theorem julianDayBag_shape_matches_flattened (slot : Nat)
+theorem julianDayBag_shape_matches_flattened {Name : Type} (vjName cyName : Name) (slot : Nat)
     (tailEffects : List Silmaril.X86.MemEvent.Event) :
     let flat := (SqliteJulianDay.Bag.Call.link slot tailEffects).flatten
-    julianDayCallBag.toShape.members.Perm flat.members ∧
-    julianDayCallBag.toShape.wires = flat.wires ∧
-    julianDayCallBag.toShape.imports.map (·.cut.name) = flat.imports.map (·.cut.name) ∧
-    julianDayCallBag.toShape.exports.map (·.cut.name) = flat.exports.map (·.cut.name) := by
+    (julianDayCallBag vjName cyName).toShape.members.Perm flat.members ∧
+    (julianDayCallBag vjName cyName).toShape.wires = flat.wires ∧
+    (julianDayCallBag vjName cyName).toShape.imports.map (·.cut.name) = flat.imports.map (·.cut.name) ∧
+    (julianDayCallBag vjName cyName).toShape.exports.map (·.cut.name) = flat.exports.map (·.cut.name) := by
   refine ⟨?_, rfl, rfl, ?_⟩
   · change [SqliteJulianDay.Bag.leaf, SqliteJulianDay.Bag.Call.caller].Perm
       [SqliteJulianDay.Bag.Call.caller, SqliteJulianDay.Bag.leaf]

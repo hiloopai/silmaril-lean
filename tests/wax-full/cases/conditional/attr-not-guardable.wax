@@ -1,0 +1,3 @@
+// Only #[export] and #[start] accept an `if` guard; an unresolved guard on #[priority] is rejected.
+#[priority = 1, if(debug)]
+fn f() {}

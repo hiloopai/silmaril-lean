@@ -92,7 +92,7 @@ private theorem step_preserves {globals : List String} {head : SourceCommand} {r
     exact append_frame program (frame :: frames) found
   | @emit name signature body rest emitted _ =>
     obtain ⟨declaration, step⟩ := emitted
-    change elaborateCommand ⟨⟨[], globals⟩, .global⟩ (.define name signature body) program = _ at compiled
+    change elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ (.define name signature body) program = _ at compiled
     rw [step program] at compiled
     cases compiled
     have within := (Array.getElem?_eq_some_iff.mp found).choose
@@ -100,7 +100,7 @@ private theorem step_preserves {globals : List String} {head : SourceCommand} {r
 
   | @emitPair name signature body rest emitted _ =>
     obtain ⟨child, parent, step⟩ := emitted
-    change elaborateCommand ⟨⟨[], globals⟩, .global⟩ (.define name signature body) program = _ at compiled
+    change elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ (.define name signature body) program = _ at compiled
     rw [step program] at compiled
     cases compiled
     have within := (Array.getElem?_eq_some_iff.mp found).choose
@@ -254,14 +254,14 @@ theorem checked_pair_emission (before after : List SourceCommand) (command : Sou
     (parent : Nat → Functions.Declaration)
     (binders : ModuleBinders (before ++ command :: after) globals)
     (checked : resolve (before ++ command :: after) linked = .ok resolved) (suffix : Segment globals after)
-    (emits : ∀ program, elaborateCommand ⟨⟨[], globals⟩, .global⟩ command program =
+    (emits : ∀ program, elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ command program =
       .ok (.exec (.define name (program.size + 1)), (program.push child).push (parent program.size))) :
     ∃ id, resolved.source.commands[before.length]? = some (.exec (.define name (id + 1))) ∧
       resolved.program[id]? = some child ∧ resolved.program[id + 1]? = some (parent id) := by
   obtain ⟨earlier, later, middle, next, code, _, step, tail, commands, length⟩ :=
     split_site _ before after command linked _ _ (checked_segment binders checked)
   have compiled := emits middle
-  change elaborateCommand ⟨⟨[], globals⟩, .global⟩ command middle = _ at step
+  change elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ command middle = _ at step
   rw [compiled] at step
   cases step
   refine ⟨middle.size, by simp [commands, ← length], ?_, ?_⟩
@@ -276,7 +276,7 @@ theorem checked_eval_site (before after : List SourceCommand)
     (globals : List String) (linked : Program) (resolved : ResolvedModule)
     (binders : ModuleBinders (before ++ .eval source :: after) globals)
     (checked : resolve (before ++ .eval source :: after) linked = .ok resolved)
-    (operand : Functions.Lowering.Resolve.resolveTracked ⟨[], globals⟩ source = .ok (code, reads)) :
+    (operand : Functions.Lowering.Resolve.resolveTracked ⟨[], globals, {}⟩ source = .ok (code, reads)) :
     resolved.source.commands[before.length]? = some (.exec (.evalExpr code)) := by
   obtain ⟨earlier, later, middle, next, command, _, step, _, commands, length⟩ :=
     split_site _ before after (.eval source) linked _ _ (checked_segment binders checked)
@@ -291,7 +291,7 @@ theorem checked_assign_site (before after : List SourceCommand) (destination : S
     (globals : List String) (linked : Program) (resolved : ResolvedModule)
     (binders : ModuleBinders (before ++ .assign destination source :: after) globals)
     (checked : resolve (before ++ .assign destination source :: after) linked = .ok resolved)
-    (operand : Functions.Lowering.Resolve.resolveTracked ⟨[], globals⟩ source = .ok (code, reads)) :
+    (operand : Functions.Lowering.Resolve.resolveTracked ⟨[], globals, {}⟩ source = .ok (code, reads)) :
     resolved.source.commands[before.length]? = some (.exec (.assignExpr destination code)) := by
   obtain ⟨earlier, later, middle, next, command, _, step, _, commands, length⟩ :=
     split_site _ before after (.assign destination source) linked _ _ (checked_segment binders checked)

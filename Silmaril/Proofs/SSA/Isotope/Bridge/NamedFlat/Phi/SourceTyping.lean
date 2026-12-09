@@ -581,8 +581,8 @@ theorem operand_infer_proof {n : Nat} (names : Names N n) (ctx : BoundCtx (Ty Ba
       subst typed
       simp only [infer, value_infer_proof names ctx ty agree a arg inArg, source, ↓reduceIte]
     · cases typed
-  | inl a => simp [operand] at elaborated
-  | inr a => simp [operand] at elaborated
+  | inl a => simp [opType] at typed
+  | inr a => simp [opType] at typed
   | abort a => simp [operand] at elaborated
 
 variable [DecidableEq N]

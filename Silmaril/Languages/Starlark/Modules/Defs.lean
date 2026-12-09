@@ -26,6 +26,7 @@ inductive TopCode where
   | assignCompExpr (name : String) (expr : Comprehensions.Expression)
   | setIndexExpr (receiver subscript rhs : Lowering.Expr)
   | setIndexCompExpr (receiver subscript rhs : Comprehensions.Expression)
+  | setField (site : Resolve.FieldAssignmentSite) (receiver rhs : Comprehensions.Expression)
   | augmentIndexExpr (op : AugmentedOp) (receiver subscript rhs : Lowering.Expr)
   | addIndexCompExpr (receiver subscript rhs : Comprehensions.Expression)
   | evalExpr (value : Lowering.Expr)
@@ -50,6 +51,7 @@ def TopCode.body : TopCode → Body
   | .setIndexExpr receiver subscript rhs => .setIndexExpr receiver subscript rhs
   | .setIndexCompExpr receiver subscript rhs =>
     Comprehensions.setIndexCode receiver subscript rhs Comprehensions.directStages
+  | .setField site receiver rhs => Comprehensions.setFieldCode site receiver rhs Comprehensions.directStages
   | .augmentIndexExpr op receiver subscript rhs => .augmentIndexExpr op receiver subscript rhs
   | .addIndexCompExpr receiver subscript rhs =>
     Comprehensions.addIndexCode receiver subscript rhs Comprehensions.directStages

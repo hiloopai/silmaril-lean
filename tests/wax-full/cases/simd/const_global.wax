@@ -1,0 +1,14 @@
+// v128 constants of every lane shape, as globals and as instructions.
+#[export = "ones"]
+const ones: v128 = v128::i32x4(1, 1, 1, 1);
+#[export = "halves"]
+const halves: v128 = v128::f64x2(0.5, -0.5);
+
+#[export = "bytes"]
+fn bytes() -> v128 { v128::i8x16(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, -1); }
+#[export = "shorts"]
+fn shorts() -> v128 { v128::i16x8(0, -1, 2, -3, 4, -5, 6, -7); }
+#[export = "longs"]
+fn longs() -> v128 { v128::i64x2(1, -1); }
+#[export = "floats"]
+fn floats() -> v128 { v128::f32x4(1.5, 2.5, 3.5, 4.5); }

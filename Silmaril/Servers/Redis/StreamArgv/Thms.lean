@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Servers.Redis.StreamArgv.Defs
 import Silmaril.Proofs.Servers.Redis.StreamArgv.Decoder
+import Silmaril.Proofs.Servers.Redis.StreamArgv.Generated
 
 public section
 
@@ -93,5 +94,16 @@ theorem decode_plainXadd {word key token : Bytes} {args : List Bytes} {id : Data
 theorem decode_iff (argv : List Bytes) (request : Request) :
     decode argv = some (.ok request) ↔ Parses argv request :=
   Proofs.Servers.Redis.StreamArgv.decode_iff argv request
+
+/-- The generated decoder agrees exactly with `Generated.Spec` on arbitrary argv,
+    without assuming any `Spec` hypothesis. -/
+theorem Generated.decode_iff (argv : List Bytes) (request : Request) :
+    Generated.decode argv = some (.ok request) ↔ Generated.Spec argv request :=
+  Silmaril.Proofs.Servers.Redis.StreamArgv.Generated.decode_iff argv request
+
+theorem decodeWithGenerated_fallback {argv : List Bytes}
+    (unselected : Generated.decode argv = none) :
+    decodeXaddWithGenerated argv = decodeArgs .xadd argv := by
+  simp [decodeXaddWithGenerated, unselected]
 
 end Silmaril.Servers.Redis.StreamArgv

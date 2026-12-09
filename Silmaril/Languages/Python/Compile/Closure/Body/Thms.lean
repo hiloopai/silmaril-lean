@@ -3,11 +3,31 @@ module
 public import Silmaril.Languages.Python.Compile.Closure.Body.Defs
 import Silmaril.Proofs.Languages.Python.Compile.Closure.Body.Arity
 import Silmaril.Proofs.Languages.Python.Compile.Closure.Body.Paths
+import Silmaril.Proofs.Languages.Python.Compile.Closure.Body.SavedIntegerSuffix
 
 /-! # Call and parameter arity of lowered closure bodies -/
 
 public section
 namespace Silmaril.Languages.Python.Compile.Closure.Body
+
+/-- Source lowering certifies the same suffix that module publication checks
+and retains its exact source order. -/
+theorem savedIntDefaults_spec {scope : Source.Scope} {declaration : List Source.Parameter}
+    {parameters : Core.Closure.Parameters (frameLayout scope)}
+    {saved : Core.Closure.Call.PositionalDefaults parameters}
+    (signature : savedIntDefaults? scope declaration = some ⟨parameters, saved⟩) :
+    saved.integerSuffixProfile = true ∧
+    (declaration.dropWhile (·.defaultValue.isNone)).mapM (fun parameter => match parameter.defaultValue with
+      | some (.integer value) => some (Core.Closure.Value.int value)
+      | _ => none) = some saved.values :=
+  Proofs.Languages.Python.Compile.Closure.Body.savedIntDefaults_spec signature
+
+theorem savedIntCollector_spec {scope : Source.Scope} {declaration : List Source.Parameter}
+    {parameters : Core.Closure.Parameters (frameLayout scope)}
+    {saved : Core.Closure.Call.PositionalDefaults parameters}
+    (signature : savedIntCollector? scope declaration = some ⟨parameters, saved⟩) :
+    ∃ fixed, saved.collectorFixed? = some fixed ∧ savedIntValues? declaration.dropLast = some fixed.values :=
+  Proofs.Languages.Python.Compile.Closure.Body.savedIntCollector_spec signature
 
 theorem ArgumentsTranslation.length {scope : Source.Scope} {sources targets}
     (translated : ArgumentsTranslation scope sources targets) : targets.length = sources.length :=

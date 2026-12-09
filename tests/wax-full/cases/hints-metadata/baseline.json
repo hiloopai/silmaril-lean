@@ -1,0 +1,256 @@
+{
+ "branch-br-on.wax": {
+  "core_bytes": 69,
+  "core_sha256": "5b3fb7992f089383ad84066b09a872b389c6de9fabe700a0791bc93526c435b8",
+  "custom": [
+   [
+    "metadata.code.branch_hint",
+    "7235eff1139383e563e19636ec99301d4d97492a41d4f931adf28bbc2358a958"
+   ],
+   [
+    "name",
+    "ad1593a95b6e130029234361dd2cecbfd5cfeb36aebebcb3220a0adb42ec9393"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "branch-if.wax": {
+  "core_bytes": 81,
+  "core_sha256": "69ee5531cf5ee4ba12c8d86ca4450515efa7d12497ef77961c18286f912f0ae6",
+  "custom": [
+   [
+    "metadata.code.branch_hint",
+    "3a7eb30a5b39133c7b451f986feb84501b1cae1c367d20325537ff34f8f82ace"
+   ],
+   [
+    "name",
+    "efe26525942b617b7f8e2ecd1a0e38df450fc6e41c6b979f5ffca549396e1211"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "call-targets.wax": {
+  "core_bytes": 80,
+  "core_sha256": "635e95dd03a02d4fa547f3aba6745e32e017caa21149b9241bd33ce5b1e3a862",
+  "custom": [
+   [
+    "metadata.code.call_targets",
+    "ccd7b4db52e84f3b10dc0c484830b5181e055e0b360cfeb4ba5d2f59df88feb9"
+   ],
+   [
+    "name",
+    "817486a72a65a64c6161a0a71563e549a9bd083cff95c99cf0047448c77d0695"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "hint sections [], want ['metadata.code.call_targets']",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "freq-loop.wax": {
+  "core_bytes": 70,
+  "core_sha256": "8703fd1e1713084544dd5f0c29493c3a1f307decea4c8386085e0900d2ea58fc",
+  "custom": [
+   [
+    "metadata.code.instr_freq",
+    "55d7ab4733051b2670e264d8328f3578abe3c9f4990148e217fa522d5ee9be59"
+   ],
+   [
+    "name",
+    "633b48bfb2f576b2de9d1d5511d87fa346efb088e159942247c7d6f89d75b12e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "hint sections [], want ['metadata.code.instr_freq']",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "freq-nonfinite.wax": {
+  "diagnostic": "An instruction frequency must be a finite number.",
+  "exit": 128
+ },
+ "freq-on-binop.wax": {
+  "diagnostic": "A frequency hint may only prefix a call or a control instruction.",
+  "exit": 128
+ },
+ "freq-placement.wax": {
+  "core_bytes": 80,
+  "core_sha256": "a9e900a0de0cc28995fa1f0b58b524c08799044c37e73cec828d65ee60069b28",
+  "custom": [
+   [
+    "metadata.code.branch_hint",
+    "a2867f02140e05a49f80e5a689a3481e4a8c715400462103c9daf77dbf1f11be"
+   ],
+   [
+    "metadata.code.instr_freq",
+    "34aa751d695aa5dd4faef711a1900e75dfae44dd4761ddd415968ce665b4b6a4"
+   ],
+   [
+    "name",
+    "87e6df57c2df51beb6ab157ecef30e3864f114be697af74f98dd651def39e8de"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "hint sections ['metadata.code.branch_hint'], want ['metadata.code.branch_hint', 'metadata.code.instr_freq']",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "hints-mixed.wax": {
+  "core_bytes": 53,
+  "core_sha256": "1dc7473fbf80b9a85a0c71b19456c81a783d023b6100dba1c228c179dfd0ef95",
+  "custom": [
+   [
+    "metadata.code.branch_hint",
+    "ee7cc630b9884134f9383a7b10286428bebb9890302c194051192f0a6cd14135"
+   ],
+   [
+    "metadata.code.instr_freq",
+    "59e388092ad62269a5ee5ae3bf93be548fed52324fd3fdf1ece186cdca3ba44d"
+   ],
+   [
+    "metadata.code.compilation_priority",
+    "6585c29edc3f045f472d863a026829cefcade1c008f2b5aae9e634f3d344417a"
+   ],
+   [
+    "name",
+    "114e91f53c9a097e9c98dd3a5a2bd51639af106440da7f7507ccb39aec01d3ed"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "hint sections ['metadata.code.branch_hint'], want ['metadata.code.branch_hint', 'metadata.code.instr_freq', 'metadata.code.compilation_priority']",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "likely-on-call.wax": {
+  "diagnostic": "A branch hint may only prefix a conditional branch (if, br_if, or br_on_*).",
+  "exit": 128
+ },
+ "likely-on-field.wax": {
+  "diagnostic": "Unknown annotation 'likely'.",
+  "exit": 128
+ },
+ "module-name.wax": {
+  "core_bytes": 36,
+  "core_sha256": "ba43071cd21d65278f8edcbeb8410ccd450ed7278efaad88139881960e875f60",
+  "custom": [
+   [
+    "name",
+    "e81cbdac0e6ca8b6bcd9752e3cd50681e88993bbef8cf4a2c73e94999ce2e9db"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "optimization-alone.wax": {
+  "diagnostic": "The '#[optimization]' attribute needs a '#[priority = n]'.",
+  "exit": 128
+ },
+ "optimization-and-run-once.wax": {
+  "diagnostic": "A function states at most one optimization priority: '#[optimization = n]' or '#[run_once]', not both.",
+  "exit": 128
+ },
+ "priority-import.wax": {
+  "diagnostic": "The priority annotation is not allowed here.",
+  "exit": 128
+ },
+ "priority-max.wax": {
+  "core_bytes": 31,
+  "core_sha256": "f0991b6b86adb36c7f21232e081d05fe25542f548af1222dcbaa9ec837df1601",
+  "custom": [
+   [
+    "metadata.code.compilation_priority",
+    "94c755afc370a25625a957f5f28375f39ceec656f58cd02440dc87ad39b53a51"
+   ],
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "hint sections [], want ['metadata.code.compilation_priority']",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "priority-overflow.wax": {
+  "diagnostic": "The priority annotation expects an integer in the u32 range.",
+  "exit": 128
+ },
+ "priority.wax": {
+  "core_bytes": 84,
+  "core_sha256": "ca5e7eefebea3a39d11233e285aeb00fe098684b32878ef1cb0670dc130968b4",
+  "custom": [
+   [
+    "metadata.code.compilation_priority",
+    "a85651baae3f1eaa022930121bdf40cd7b5ea6c270135b154a10e30d2c0baf7e"
+   ],
+   [
+    "name",
+    "9b4fbfdec48890b1a0d5979df632f1f644b4cd604d53e102a745d8ee202f1bbd"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "hint sections [], want ['metadata.code.compilation_priority']",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "targets-direct.wax": {
+  "diagnostic": "A call-target hint may only prefix an indirect call. This callee is a function, so the call is direct and its target is already known.",
+  "exit": 128
+ },
+ "targets-over.wax": {
+  "diagnostic": "The call-target frequencies add up to 120%, more than 100%. A shortfall is how the hint says other, unlisted targets take the remainder.",
+  "exit": 128
+ },
+ "value-alias.wax": {
+  "core_bytes": 68,
+  "core_sha256": "3474ae94da7688152cbc5576a9094f8e30a98997b7ccf15e9b2648a19497b6ff",
+  "custom": [
+   [
+    "name",
+    "1ff06db1281a4cd0145c8085154935718a9d38f469825bb4bb49d37458982cb5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

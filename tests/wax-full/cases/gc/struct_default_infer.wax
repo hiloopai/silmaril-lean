@@ -1,0 +1,13 @@
+// Default struct creation {..}, creation typed by annotation and by field-set inference.
+type pair = { a: i64, b: &?any };
+type vec2 = { u: f32, v: f32 };
+
+#[export = "zero"]
+fn zero() -> &pair { {pair| ..}; }
+
+#[export = "annot"]
+fn annot() -> f32 {
+    let p: &pair = {a: 7, b: null};
+    let q = {u: 1.5, v: 2.5};
+    q.u + q.v + (p.a as f32_s);
+}

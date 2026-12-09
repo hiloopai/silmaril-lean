@@ -1,7 +1,14 @@
 module
 
-public import Init
+public import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
+public import Silmaril.Languages.Starlark.Frontend.Location.Defs
+public meta import Silmaril.Languages.Starlark.Frontend.Identifier.Defs
+public meta import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Bytes.Defs
+public meta import Silmaril.Languages.Starlark.Frontend.Lexer.Indentation.Defs
+public import Silmaril.Languages.Starlark.Frontend.Lexer.Quoted.Bytes.Defs
+public import Silmaril.Languages.Starlark.Frontend.Lexer.Indentation.Defs
 import Silmaril.Languages.Starlark.Binary64.Arithmetic.Defs
+import Silmaril.Languages.Starlark.IntegerText.Defs
 import Silmaril.Numeric.DecimalText
 
 /-! UTF-8 source positions, diagnostics and tokens for the scalar Starlark frontend. -/
@@ -10,19 +17,6 @@ public section
 
 namespace Silmaril.Languages.Starlark.Frontend
 
-/-- Zero-based byte offset and one-based line and Unicode scalar column. -/
-structure Position where
-  byte : Nat := 0
-  line : Nat := 1
-  column : Nat := 1
-  deriving DecidableEq, Repr, Inhabited
-
-/-- A half-open range in the original input. -/
-structure Span where
-  start : Position
-  stop : Position
-  deriving DecidableEq, Repr, Inhabited
-
 inductive Feature where
   | nonAsciiName
   | quotedLiteral
@@ -30,7 +24,7 @@ inductive Feature where
   | inlineSuite | parameters | functionFile
   | augmentedAssignment | spreadKey
   | tuple | collection | lambda | call | callArguments | subscript | attribute | operator
-  | comprehensionPosition
+  | comprehensionPosition | fieldStore
   deriving DecidableEq, Repr
 
 inductive CallOrderError where
@@ -42,6 +36,7 @@ inductive DiagnosticKind where
   | invalidUtf8
   | invalidCharacter (c : Char)
   | invalidInteger | invalidFloat | unterminatedQuote
+  | invalidQuotedEscape (error : Quoted.EscapeError)
   | unexpectedIndent | expectedIndentedSuite | tabIndent
   | mismatchedDedent (width : Nat)
   | unexpectedCloser (found : String)
@@ -68,6 +63,9 @@ inductive TokenKind where
   | float (bits : UInt64)
   /-- Unescaped text for load operands and mapping spread keys. -/
   | plainString (value : String)
+  /-- An ordinary string expression from the checked quoted decoder. -/
+  | decodedString (value : String)
+  | decodedBytes (payload : Array UInt8)
   | keyword (text : String)
   | symbol (text : String)
   | newline | indent | outdent | eof
@@ -79,23 +77,24 @@ structure Token where
   span : Span
   deriving DecidableEq, Repr, Inhabited
 
-private def isNewline (c : Char) : Bool := c == '\n' || c == '\r'
+@[expose] def isNewline (c : Char) : Bool := c == '\n' || c == '\r'
 
-private def Position.advance (p : Position) (c : Char) (width : Nat := c.utf8Size) : Position :=
+@[expose] def Position.advance (p : Position) (c : Char) (width : Nat := c.utf8Size) : Position :=
   if isNewline c then ⟨p.byte + width, p.line + 1, 1⟩
   else ⟨p.byte + width, p.line, p.column + 1⟩
 
-private structure Cursor where
+/-- Physical source cursor: a CRLF counts as two bytes but one line break. -/
+structure Cursor where
   rest : List Char
   pos : Position := {}
 
-private def Cursor.pop (s : Cursor) : Cursor :=
+@[expose] def Cursor.pop (s : Cursor) : Cursor :=
   match s.rest with
   | '\r' :: '\n' :: rest => ⟨rest, s.pos.advance '\r' 2⟩
   | c :: rest => ⟨rest, s.pos.advance c⟩
   | [] => s
 
-private def Cursor.popN (s : Cursor) (n : Nat) : Cursor :=
+@[expose] def Cursor.popN (s : Cursor) (n : Nat) : Cursor :=
   match n with
   | 0 => s
   | n + 1 => s.pop.popN n
@@ -120,42 +119,20 @@ private def containsPrefix (s : Cursor) (p : String) : Bool := p.toList.isPrefix
 private def failAt {α : Type} (kind : DiagnosticKind) (start stop : Position) :
     Except Diagnostic α := .error ⟨kind, ⟨start, stop⟩⟩
 
-private def reservedWords : List String :=
-  ["as", "assert", "async", "await", "class", "del", "except", "finally", "from", "global",
-   "import", "is", "nonlocal", "raise", "try", "while", "with", "yield"]
-
-private def keywords : List String :=
-  ["and", "break", "continue", "def", "elif", "else", "for", "if", "in", "lambda",
-   "load", "not", "or", "pass", "return"]
-
-private def asciiNameStart (c : Char) : Bool := c.isAlpha || c == '_'
-
-/-- Check the ASCII identifier spellings admitted by the text frontend. -/
-def isAsciiIdentifier (name : String) : Bool :=
-  match name.toList with
-  | [] => false
-  | first :: rest =>
-    asciiNameStart first && rest.all (fun c => asciiNameStart c || c.isDigit) &&
-      !reservedWords.contains name && !keywords.contains name
-
 private def nameStart (c : Char) : Bool := asciiNameStart c || c.toNat ≥ 128
 
-private def word (s : Cursor) : Except Diagnostic (TokenKind × Cursor) := do
+private def word (profile : IdentifierProfile) (s : Cursor) : Except Diagnostic (TokenKind × Cursor) := do
   let (name, next) := s.take (fun c => nameStart c || c.isDigit)
-  if reservedWords.contains name then
+  if profile.reserves name then
     failAt (.reservedWord name) s.pos next.pos
-  else if keywords.contains name then
+  else if identifierKeywords.contains name then
     return (.keyword name, next)
   else if name.toList.any (fun c => c.toNat ≥ 128) then
     return (.outside .nonAsciiName, next)
   else
     return (.name name, next)
 
-private def digitValue (c : Char) : Nat :=
-  if c.isDigit then c.toNat - '0'.toNat
-  else if 'a' ≤ c && c ≤ 'f' then c.toNat - 'a'.toNat + 10
-  else if 'A' ≤ c && c ≤ 'F' then c.toNat - 'A'.toNat + 10
-  else 16
+private def digitValue (c : Char) : Nat := min 16 (IntegerText.digitCode c)
 
 private def decimal (start : Position) (whole fraction : String) (rest : Cursor) :
     Except Diagnostic (TokenKind × Cursor) := do
@@ -199,36 +176,101 @@ private def quotePrefix (s : Cursor) : Nat :=
   let isQuote (c : Char) := c == '\'' || c == '"'
   match s.rest with
   | a :: b :: c :: _ =>
-    if ((a == 'r' && b == 'b') || (a == 'b' && b == 'r')) && isQuote c then 2
+    if (a == 'r' && b == 'b') && isQuote c then 2
     else if (a == 'r' || a == 'b') && isQuote b then 1 else 0
   | a :: b :: _ => if (a == 'r' || a == 'b') && isQuote b then 1 else 0
   | _ => 0
 
-/-- Find the closing delimiter without interpreting contents or escape values. -/
-private def closeQuote (start : Position) (delimiter : String) (triple : Bool) :
-    Nat → Cursor → Except Diagnostic Cursor
-  | 0, s => failAt .exhausted s.pos s.pos
-  | fuel + 1, s =>
-    if containsPrefix s delimiter then return s.popN delimiter.length
-    else match s.rest with
+/-- Delimit first. Even a bad escape cannot mask the absence of a closing
+quote. Normalize physical newlines only where they may occur: after a slash. -/
+private def singleQuoteBody (start : Position) (quote : Char) :
+    Nat → Cursor → List Char → Except Diagnostic (List Char × Cursor)
+  | 0, s, _ => failAt .exhausted s.pos s.pos
+  | fuel + 1, s, reversed =>
+    match s.rest with
     | [] => failAt .unterminatedQuote start s.pos
-    | '\\' :: _ => closeQuote start delimiter triple fuel (s.popN 2)
     | c :: _ =>
-      if !triple && isNewline c then failAt .unterminatedQuote start s.pos
-      else closeQuote start delimiter triple fuel s.pop
+      if c == quote then .ok (reversed.reverse, s.pop)
+      else if isNewline c then failAt .unterminatedQuote start s.pos
+      else if c == '\\' then
+        let after := s.pop
+        match after.rest with
+        | [] => failAt .unterminatedQuote start after.pos
+        | escaped :: _ =>
+          let normalized := if isNewline escaped then '\n' else escaped
+          singleQuoteBody start quote fuel after.pop (normalized :: '\\' :: reversed)
+      else singleQuoteBody start quote fuel s.pop (c :: reversed)
+
+/-- A delimiter is three consecutive unescaped copies of the opening quote. -/
+@[expose] def Cursor.startsTriple (s : Cursor) (quote : Char) : Bool :=
+  match s.rest with
+  | a :: b :: c :: _ => a == quote && b == quote && c == quote
+  | _ => false
+
+/-- The value of the next physical source unit. Pair with `Cursor.pop` to
+normalize CRLF and CR without discarding their original byte widths. -/
+@[expose] def Cursor.quotedChar (c : Char) : Char := if isNewline c then '\n' else c
+
+/-- Scan after the opening triple delimiter. Store normalized body characters
+in reverse order and stop at the first unescaped triple close. No escape is
+interpreted yet, so even a malformed escape cannot mask a missing close. -/
+@[expose] def tripleQuoteBody (start : Position) (quote : Char) :
+    Nat → Cursor → List Char → Except Diagnostic (List Char × Cursor)
+  | 0, s, _ => .error ⟨.exhausted, ⟨s.pos, s.pos⟩⟩
+  | fuel + 1, s, reversed =>
+    if s.startsTriple quote then .ok (reversed.reverse, s.popN 3)
+    else match s.rest with
+    | [] => .error ⟨.unterminatedQuote, ⟨start, s.pos⟩⟩
+    | c :: _ =>
+      if c == '\\' then
+        let after := s.pop
+        match after.rest with
+        | [] => .error ⟨.unterminatedQuote, ⟨start, after.pos⟩⟩
+        | escaped :: _ =>
+          tripleQuoteBody start quote fuel after.pop (Cursor.quotedChar escaped :: '\\' :: reversed)
+      else tripleQuoteBody start quote fuel s.pop (Cursor.quotedChar c :: reversed)
+
+/-- Map the body result to a token, retaining the source span rather than
+measuring the decoded string. -/
+@[expose] def decodedToken (raw : Bool) (body : List Char) (span : Span) : Except Diagnostic Token :=
+  match Quoted.decode raw body with
+  | .ok value => .ok ⟨.decodedString value, span⟩
+  | .error error => .error ⟨.invalidQuotedEscape error, span⟩
+
+/-- Scan the body and close, then decode. The budget is derived from the
+remaining source, not a literal size limit. -/
+@[expose] def tripleQuotedToken (raw : Bool) (start : Position) (quote : Char) (fuel : Nat)
+    (body : Cursor) : Except Diagnostic (Token × Cursor) := do
+  let (text, next) ← tripleQuoteBody start quote fuel body []
+  let token ← decodedToken raw text ⟨start, next.pos⟩
+  return (token, next)
+
+/-- Preserve the token span including the prefix. For a reached decoding
+fault the pin reports the opening quote after the prefix. -/
+@[expose] def decodedBytesToken (raw : Bool) (body : List Char) (span : Span) (opening : Position) :
+    Except Diagnostic Token :=
+  match Quoted.decodeBytes raw body with
+  | .ok payload => .ok ⟨.decodedBytes payload, span⟩
+  | .error error => .error ⟨.invalidQuotedEscape error, ⟨opening, span.stop⟩⟩
 
 private def quoted (fuel : Nat) (start : Cursor) (prefixLength : Nat) (c : Char) :
     Except Diagnostic (TokenKind × Cursor) := do
   let opener := start.popN prefixLength
-  let long := String.ofList [c, c, c]
-  let triple := containsPrefix opener long
-  let delimiter := if triple then long else String.singleton c
+  let triple := opener.startsTriple c
   if prefixLength == 0 && !triple then
     let (text, close) := opener.pop.take (fun ch =>
       ch != c && ch != '\\' && ch != '\x00' && !isNewline ch)
     if close.rest.head? == some c then return (.plainString text, close.pop)
-  let next ← closeQuote start.pos delimiter triple fuel (opener.popN delimiter.length)
-  return (.outside .quotedLiteral, next)
+  let raw := start.rest.head? == some 'r'
+  let binary := prefixLength == 2 || start.rest.head? == some 'b'
+  if !binary && triple then
+    let (token, next) ← tripleQuotedToken raw start.pos c fuel (opener.popN 3)
+    return (token.kind, next)
+  let (body, next) ← if triple then tripleQuoteBody start.pos c fuel (opener.popN 3) []
+    else singleQuoteBody start.pos c fuel opener.pop []
+  let span := ⟨start.pos, next.pos⟩
+  let token ← if binary then decodedBytesToken raw body span opener.pos else decodedToken raw body span
+  return (token.kind, next)
 
 -- Longest punctuation first. A standalone '!' or '\' is not punctuation.
 private def punctuation : List String :=
@@ -236,12 +278,12 @@ private def punctuation : List String :=
    "/=", "%=", "&=", "|=", "^=", "+", "-", "*", "/", "%", "~", "&", "|", "^", ".", ",", "=",
    ";", ":", "(", ")", "[", "]", "{", "}", "<", ">"]
 
-private def scanToken (fuel : Nat) (s : Cursor) (c : Char) :
+private def scanToken (profile : IdentifierProfile) (fuel : Nat) (s : Cursor) (c : Char) :
     Except Diagnostic (TokenKind × Cursor) := do
   let prefixLength := quotePrefix s
   if c == '\'' || c == '"' then quoted fuel s 0 c
   else if prefixLength != 0 then quoted fuel s prefixLength ((s.popN prefixLength).rest.headD c)
-  else if nameStart c then word s
+  else if nameStart c then word profile s
   else if c.isDigit then number s
   else if c == '.' && s.rest[1]?.any Char.isDigit then
     let (fraction, next) := s.pop.take Char.isDigit
@@ -276,12 +318,12 @@ private def popIndents (width : Nat) (point : Span) :
 
 private def isSpace (c : Char) : Bool := c == ' ' || c == '\t'
 
-private def startLine (s : Cursor) (layout : Layout) : Except Diagnostic (Cursor × Layout) := do
+private def startLine (indentation : IndentationProfile) (s : Cursor) (layout : Layout) :
+    Except Diagnostic (Cursor × Layout) := do
   let (spaces, next) := s.take isSpace
   let layout := { layout with lineStart := false }
   unless next.rest.head?.any (fun c => c != '#' && !isNewline c) do return (next, layout)
-  if spaces.toList.contains '\t' then return ← failAt .tabIndent s.pos next.pos
-  let width := spaces.length
+  let some width := Indentation.width indentation spaces.toList | failAt .tabIndent s.pos next.pos
   if width > layout.indents.headD 0 then
     let layout := { layout with indents := width :: layout.indents }
     return (next, layout.emit .indent ⟨s.pos, next.pos⟩)
@@ -314,37 +356,46 @@ private def finish (layout : Layout) (eof : Position) : Except Diagnostic (List 
   let (_, tokens) := popIndents 0 point layout.indents layout.tokens
   return (⟨.eof, point⟩ :: tokens).reverse
 
-private def scan : Nat → Cursor → Layout → Except Diagnostic (List Token)
+private def scan (profile : IdentifierProfile) (indentation : IndentationProfile) :
+    Nat → Cursor → Layout → Except Diagnostic (List Token)
   | 0, s, _ => failAt .exhausted s.pos s.pos
   | fuel + 1, s, layout => do
-    let (s, layout) ← if layout.lineStart then startLine s layout else pure (s, layout)
+    let start := if layout.lineStart then startLine indentation s layout else .ok (s, layout)
+    let (s, layout) ← start
     match s.rest with
     | [] => finish layout s.pos
     | c :: cs =>
       if isNewline c then
         let next := s.pop
-        if !layout.delimiters.isEmpty then scan fuel next layout
+        if !layout.delimiters.isEmpty then scan profile indentation fuel next layout
         else
           let layout :=
             if layout.hasCode then layout.emit .newline ⟨s.pos, next.pos⟩ else layout
-          scan fuel next { layout with lineStart := true, hasCode := false }
+          scan profile indentation fuel next { layout with lineStart := true, hasCode := false }
       else if c == '#' then
-        scan fuel (skipLine (s.pos.advance c) cs) layout
+        scan profile indentation fuel (skipLine (s.pos.advance c) cs) layout
       else if isSpace c then
-        scan fuel (s.take isSpace).2 layout
+        scan profile indentation fuel (s.take isSpace).2 layout
       else if c == '\\' && cs.head?.any isNewline then
-        scan fuel s.pop.pop layout
+        scan profile indentation fuel s.pop.pop layout
       else
-        let (kind, next) ← scanToken (fuel + 1) s c
+        let (kind, next) ← scanToken profile (fuel + 1) s c
         let span := ⟨s.pos, next.pos⟩
         let layout ← updateDelimiters layout kind span
-        scan fuel next ({ layout with hasCode := true }.emit kind span)
+        scan profile indentation fuel next ({ layout with hasCode := true }.emit kind span)
 
-/-- Lex logical lines, with space-only layout and LF, CRLF, or CR physical breaks.
-Blank and comment-only lines contribute no layout tokens. -/
-def lex (source : String) : Except Diagnostic (List Token) :=
+/-- Lex logical lines with LF, CRLF or CR physical breaks. Blank and comment-only
+lines contribute no layout tokens. Raw positions are independent of indentation. -/
+def lexWithIndentation (profile : IdentifierProfile) (indentation : IndentationProfile) (source : String) :
+    Except Diagnostic (List Token) :=
   let chars := source.toList
-  scan (chars.length + 1) ⟨chars, {}⟩ {}
+  scan profile indentation (chars.length + 1) ⟨chars, {}⟩ {}
+
+/-- Lex with the existing space-only layout rule. -/
+def lexWith (profile : IdentifierProfile) (source : String) : Except Diagnostic (List Token) :=
+  lexWithIndentation profile .spaceOnly source
+
+def lex (source : String) : Except Diagnostic (List Token) := lexWith .legacy source
 
 -- Locate the first bad sequence on the invalid-input path only.
 private def badUtf8 (bytes : ByteArray) : Nat → Position → Diagnostic
@@ -357,9 +408,15 @@ private def badUtf8 (bytes : ByteArray) : Nat → Position → Diagnostic
       badUtf8 bytes fuel (pos.advance c width)
 
 /-- Lex original file bytes, rejecting malformed UTF-8 before scanning. -/
-def lexUtf8 (bytes : ByteArray) : Except Diagnostic (List Token) :=
+def lexUtf8WithIndentation (profile : IdentifierProfile) (indentation : IndentationProfile)
+    (bytes : ByteArray) : Except Diagnostic (List Token) :=
   match String.fromUTF8? bytes with
-  | some text => lex text
+  | some text => lexWithIndentation profile indentation text
   | none => .error (badUtf8 bytes bytes.size {})
+
+def lexUtf8With (profile : IdentifierProfile) (bytes : ByteArray) : Except Diagnostic (List Token) :=
+  lexUtf8WithIndentation profile .spaceOnly bytes
+
+def lexUtf8 (bytes : ByteArray) : Except Diagnostic (List Token) := lexUtf8With .legacy bytes
 
 end Silmaril.Languages.Starlark.Frontend

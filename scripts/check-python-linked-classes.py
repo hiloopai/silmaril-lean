@@ -327,9 +327,10 @@ def controls(placements):
         assert fields == [("first", 11), ("shadow", 6), ("captured", 7), ("saved", 5), ("last", 6)]
         assert calls == [({}, {})] and calls[0][0] is not calls[0][1]
     yield source, """#guard classRun pythonSource "exercise" "stock" true .normal (.ok .none)
-  9 [(3, "C", none, [("first", .int 11), ("shadow", .int 6), ("captured", .int 7),
-    ("saved", .int 5), ("last", .int 6)]), (6, "Child", some 3, [])]
-  [(4, .linkedInstanceData ⟨⟨4⟩, ⟨3⟩⟩ (some ⟨5⟩)), (7, .linkedInstanceData ⟨⟨7⟩, ⟨6⟩⟩ (some ⟨8⟩))]"""
+  10 [(4, "C", none, [("first", .int 11), ("shadow", .int 6), ("captured", .int 7),
+    ("saved", .int 5), ("last", .int 6)]), (7, "Child", some 4, [])]
+  [(2, .closureTupleData [⟨1⟩]), (5, .linkedInstanceData ⟨⟨5⟩, ⟨4⟩⟩ (some ⟨6⟩)),
+   (8, .linkedInstanceData ⟨⟨8⟩, ⟨7⟩⟩ (some ⟨9⟩))]"""
 
     class_cases = [
         ("missing", True, "object()", "pass", ("NameError", "__build_class__ not found"),
@@ -368,9 +369,9 @@ def controls(placements):
             assert reached[0]["C"] == 9 and "tail" not in scope
             if visited and body == "v = 4":
                 assert bodies[0][1]["v"] == 4
-        cells = '[(1, .int 9), (2, .stockObject ⟨2⟩)]' if allocations else '[(1, .int 9)]'
+        cells = '[(1, .int 9), (2, .closureTupleData [⟨1⟩])' + (', (3, .stockObject ⟨3⟩)' if allocations else '') + ']'
         yield source, f"""#guard classRun pythonSource "exercise" "{builder}" {str(name).lower()}
-  (.raised ({error})) (.error (.raised (.runtime ({error})))) {2 + allocations} [] {cells} []
+  (.raised ({error})) (.error (.raised (.runtime ({error})))) {3 + allocations} [] {cells} []
   [("__build_class__", .int 8)]"""
 
     source = control_source("""
@@ -591,7 +592,7 @@ def initializer_controls(placements):
          ".raised (.runtime ERROR)", "[some (.ok (.int 5))]"),
         ("return receiver", "TypeError", "__init__() should return None, not 'C'",
          '(Core.Closure.Class.typeError "__init__() should return None, not \'C\'")',
-         ".raised (.runtime ERROR)", "[some (.ok (.linkedInstance ⟨⟨3⟩, ⟨2⟩⟩))]"),
+         ".raised (.runtime ERROR)", "[some (.ok (.linkedInstance ⟨⟨4⟩, ⟨3⟩⟩))]"),
         ("return absent", "NameError", "name 'absent' is not defined",
          '(.nameError "absent")', ".raised (.runtime ERROR)", "[some (.error ERROR)]"),
         ("assert False", "AssertionError", "",
@@ -623,9 +624,9 @@ def initializer_controls(placements):
             else:
                 assert [event[0] for event in construction] == ["construct", "call", "exception", "return"]
         yield source, f"""#guard classRun pythonSource "exercise" "stock" true (.raised {error})
-  (.error ({observation.replace('ERROR', error)})) 5 [(2, "C", none, [])]
-  [(1, .int 17), (3, .linkedInstanceData ⟨⟨3⟩, ⟨2⟩⟩ (some ⟨4⟩)),
-   (4, .dictionaryData {dictionary_entries({"saved": 6})})]
+  (.error ({observation.replace('ERROR', error)})) 6 [(3, "C", none, [])]
+  [(1, .int 17), (2, .closureTupleData [⟨1⟩]), (4, .linkedInstanceData ⟨⟨4⟩, ⟨3⟩⟩ (some ⟨5⟩)),
+   (5, .dictionaryData {dictionary_entries({"saved": 6})})]
   [] [] (some {events.replace('ERROR', error)})"""
 
     for call, expected, error, trace, frontier, cells in (

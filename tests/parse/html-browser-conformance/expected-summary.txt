@@ -1,0 +1,194 @@
+fixtures-sha256 b387df2a6edb1e90bc89718382be0deea5bd0f44911560326cd6f2122441bce2
+adoption01.dat pass 1
+adoption01.dat pass repair-sensitive 13
+adoption01.dat unsupported foreign-content 1
+adoption01.dat unsupported table 3
+adoption02.dat pass repair-sensitive 1
+adoption02.dat unsupported raw-text 1
+adoption02.dat unsupported table 2
+blocks.dat pass 48
+comments01.dat pass 12
+comments01.dat unsupported processing-instruction 3
+comments01.dat unsupported raw-text 1
+doctype01.dat pass 12
+doctype01.dat unsupported doctype-identifier 25
+domjs-unsafe.dat pass 6
+domjs-unsafe.dat unsupported foreign-content 9
+domjs-unsafe.dat unsupported frameset 3
+domjs-unsafe.dat unsupported raw-text 23
+domjs-unsafe.dat unsupported select 3
+domjs-unsafe.dat unsupported table 5
+entities01.dat pass 69
+entities01.dat unsupported named-character-reference 6
+entities02.dat pass 4
+entities02.dat unsupported named-character-reference 22
+foreign-fragment.dat unsupported foreign-content 3
+foreign-fragment.dat unsupported fragment-context 63
+html5test-com.dat pass 11
+html5test-com.dat pass repair-sensitive 1
+html5test-com.dat unsupported foreign-content 8
+html5test-com.dat unsupported named-character-reference 4
+html5test-com.dat unsupported processing-instruction 1
+html5test-com.dat unsupported raw-text 4
+html5test-com.dat unsupported table 1
+inbody01.dat pass 4
+isindex.dat pass 4
+main-element.dat pass 2
+main-element.dat unsupported foreign-content 1
+math.dat unsupported fragment-context 8
+menuitem-element.dat pass 18
+menuitem-element.dat pass repair-sensitive 1
+menuitem-element.dat unsupported select 1
+namespace-sensitivity.dat unsupported table 1
+noscript01.dat unsupported raw-text 18
+pending-spec-changes-plain-text-unsafe.dat unsupported table 1
+pending-spec-changes.dat unsupported frameset 1
+pending-spec-changes.dat unsupported table 2
+plain-text-unsafe.dat pass 10
+plain-text-unsafe.dat unsupported foreign-content 24
+plain-text-unsafe.dat unsupported fragment-context 10
+plain-text-unsafe.dat unsupported frameset 5
+plain-text-unsafe.dat unsupported raw-text 1
+plain-text-unsafe.dat unsupported select 1
+plain-text-unsafe.dat unsupported table 2
+processing-instructions.dat unsupported processing-instruction 115
+processing-instructions.dat unsupported raw-text 5
+processing-instructions.dat unsupported table 2
+processing-instructions.dat unsupported template 2
+quirks01.dat unsupported doctype-identifier 4
+ruby.dat pass 21
+scriptdata01.dat unsupported raw-text 26
+scripted_adoption01.dat skip script-on 1
+scripted_ark.dat skip script-on 1
+scripted_foster01.dat skip script-on 2
+scripted_webkit01.dat skip script-on 2
+search-element.dat pass 5
+search-element.dat pass repair-sensitive 2
+search-element.dat unsupported foreign-content 1
+svg.dat unsupported fragment-context 8
+tables01.dat unsupported table 19
+template.dat pass 1
+template.dat unsupported fragment-context 4
+template.dat unsupported frameset 1
+template.dat unsupported select 7
+template.dat unsupported table 25
+template.dat unsupported template 89
+tests1.dat pass 58
+tests1.dat pass repair-sensitive 18
+tests1.dat unsupported frameset 2
+tests1.dat unsupported processing-instruction 4
+tests1.dat unsupported raw-text 10
+tests1.dat unsupported select 3
+tests1.dat unsupported table 17
+tests10.dat unsupported foreign-content 36
+tests10.dat unsupported frameset 2
+tests10.dat unsupported select 2
+tests10.dat unsupported table 14
+tests11.dat unsupported foreign-content 13
+tests12.dat unsupported foreign-content 2
+tests14.dat pass 7
+tests15.dat pass 4
+tests15.dat pass repair-sensitive 2
+tests15.dat unsupported frameset 1
+tests15.dat unsupported raw-text 1
+tests15.dat unsupported table 6
+tests16.dat skip script-on 6
+tests16.dat unsupported raw-text 188
+tests16.dat unsupported table 3
+tests17.dat unsupported select 7
+tests17.dat unsupported table 6
+tests18.dat unsupported foreign-content 2
+tests18.dat unsupported frameset 7
+tests18.dat unsupported raw-text 9
+tests18.dat unsupported select 2
+tests18.dat unsupported table 15
+tests18.dat unsupported template 1
+tests19.dat pass 33
+tests19.dat pass repair-sensitive 2
+tests19.dat unsupported foreign-content 17
+tests19.dat unsupported frameset 38
+tests19.dat unsupported raw-text 5
+tests19.dat unsupported select 3
+tests19.dat unsupported table 9
+tests2.dat pass 37
+tests2.dat pass repair-sensitive 1
+tests2.dat unsupported frameset 4
+tests2.dat unsupported named-character-reference 4
+tests2.dat unsupported raw-text 7
+tests2.dat unsupported select 4
+tests2.dat unsupported table 6
+tests20.dat pass 42
+tests20.dat unsupported foreign-content 15
+tests20.dat unsupported raw-text 2
+tests20.dat unsupported table 5
+tests21.dat pass 1
+tests21.dat unsupported foreign-content 22
+tests22.dat pass repair-sensitive 5
+tests23.dat pass repair-sensitive 5
+tests24.dat unsupported named-character-reference 8
+tests25.dat pass 26
+tests26.dat pass 2
+tests26.dat pass repair-sensitive 8
+tests26.dat unsupported foreign-content 6
+tests26.dat unsupported table 4
+tests3.dat pass 11
+tests3.dat pass repair-sensitive 2
+tests3.dat unsupported raw-text 9
+tests3.dat unsupported table 2
+tests4.dat pass 1
+tests4.dat unsupported fragment-context 7
+tests4.dat unsupported raw-text 1
+tests5.dat skip script-on 1
+tests5.dat unsupported raw-text 16
+tests6.dat pass 8
+tests6.dat unsupported doctype-identifier 1
+tests6.dat unsupported fragment-context 11
+tests6.dat unsupported frameset 13
+tests6.dat unsupported raw-text 2
+tests6.dat unsupported table 17
+tests7.dat pass 11
+tests7.dat unsupported fragment-context 1
+tests7.dat unsupported raw-text 3
+tests7.dat unsupported select 4
+tests7.dat unsupported table 15
+tests8.dat pass 4
+tests8.dat pass repair-sensitive 2
+tests8.dat unsupported table 4
+tests9.dat unsupported foreign-content 10
+tests9.dat unsupported frameset 2
+tests9.dat unsupported select 2
+tests9.dat unsupported table 13
+tests_innerHTML_1.dat pass 3
+tests_innerHTML_1.dat unsupported fragment-context 75
+tests_innerHTML_1.dat unsupported frameset 3
+tricky01.dat pass repair-sensitive 6
+tricky01.dat unsupported table 3
+void-in-phrasing.dat pass 13
+webkit01.dat pass 32
+webkit01.dat pass repair-sensitive 1
+webkit01.dat unsupported foreign-content 6
+webkit01.dat unsupported frameset 3
+webkit01.dat unsupported raw-text 6
+webkit01.dat unsupported select 1
+webkit01.dat unsupported table 3
+webkit02.dat pass 4
+webkit02.dat pass repair-sensitive 8
+webkit02.dat skip script-on 1
+webkit02.dat unsupported foreign-content 5
+webkit02.dat unsupported fragment-context 1
+webkit02.dat unsupported raw-text 2
+webkit02.dat unsupported select 18
+webkit02.dat unsupported table 10
+TOTAL pass 525
+TOTAL pass repair-sensitive 78
+TOTAL skip script-on 14
+TOTAL unsupported doctype-identifier 30
+TOTAL unsupported foreign-content 181
+TOTAL unsupported fragment-context 188
+TOTAL unsupported frameset 85
+TOTAL unsupported named-character-reference 44
+TOTAL unsupported processing-instruction 123
+TOTAL unsupported raw-text 340
+TOTAL unsupported select 58
+TOTAL unsupported table 215
+TOTAL unsupported template 92

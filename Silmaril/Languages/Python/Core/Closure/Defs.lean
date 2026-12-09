@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Languages.Python.Core.Binary64.Defs
+public import Silmaril.Languages.Python.Core.Closure.Iterator.RangeCursor.Defs
+public import Silmaril.Languages.Python.Core.Closure.Generator.Defs
 public import Silmaril.Languages.Python.Core.Module.Dictionary.Defs
 public import Silmaril.Languages.Python.Core.Module.ListObject.Defs
 public import Silmaril.Languages.Python.Core.Module.StockSet.Defs
@@ -60,12 +62,93 @@ structure CodeRef where
 structure Function where
   code : CodeRef
   captures : Vector CellId code.layout.captures
+  /-- Tuple installed at creation. Abstract functions supplied to the call
+  interface need not carry an observable tuple. -/
+  closureTuple : Option CellId := none
+  /-- Private identity of the saved module attribute in the checked metadata profile. -/
+  moduleSlot : Option CellId := none
+  /-- Owned user attributes, separate from code, closure cells and metadata. -/
+  attributeSlot : Option CellId := none
+  deriving DecidableEq
+
+private structure FunctionShape where
+  code : CodeRef
+  captures : Vector CellId code.layout.captures
+  closureTuple : Option CellId
+  deriving Repr
+
+-- Keep the established observations of functions outside the metadata profile.
+@[no_expose] instance : Repr Function where
+  reprPrec fn prec :=
+    let shape : FunctionShape := ⟨fn.code, fn.captures, fn.closureTuple⟩
+    match fn.attributeSlot, fn.moduleSlot with
+    | none, none => reprPrec shape prec
+    | none, some slot => reprPrec (shape, slot) prec
+    | some slot, moduleSlot => reprPrec (shape, moduleSlot, slot) prec
+
+/-- A freshly allocated descriptor retaining the already constructed
+linked function, including its cells and definition-time code reference. -/
+structure ClassMethod where
+  identity : CellId
+  function : Function
+  deriving DecidableEq, Repr
+
+/-- Exact stock owner identities in the explicit classmethod binding profile. -/
+inductive ClassMethodOwner where
+  | int | float | object
+  deriving DecidableEq, Repr
+
+structure BoundClassMethod where
+  identity : CellId
+  function : Function
+  owner : ClassMethodOwner
+  deriving DecidableEq, Repr
+
+inductive ClassMethodAccess where
+  | getter (wrapper : ClassMethod)
+  | bound (method : BoundClassMethod)
   deriving DecidableEq, Repr
 
 /-- Import a compiler-produced capture list in its existing order. -/
 def Function.ofCaptureList (code : CodeRef) (captures : List CellId)
     (size : captures.length = code.layout.captures) : Function :=
-  ⟨code, ⟨captures.toArray, by simpa using size⟩⟩
+  ⟨code, ⟨captures.toArray, by simpa using size⟩, none, none, none⟩
+
+inductive HookKind where
+  | prepare | allocate | initialize
+  deriving DecidableEq, Repr
+
+def HookKind.name : HookKind → String
+  | .prepare => "__prepare__"
+  | .allocate => "__new__"
+  | .initialize => "__init__"
+
+structure RetainedFunction where
+  function : Function
+  keywordCollector : Option String
+  /-- Only positional-or-keyword names, in declaration order. A keyword
+  matching one of these would bind an already supplied positional slot. -/
+  keywordFormals : List String := []
+  deriving DecidableEq, Repr
+
+/-- The private staticmethod wrapper has the identity of this owner's sole
+`__new__` wrapper, disjoint from the function identities at that owner.
+No callable or descriptor access follows from retaining either identity. -/
+structure StaticNew where
+  owner : CellId
+  wrapped : RetainedFunction
+  deriving DecidableEq, Repr
+
+inductive HookBinding where
+  | prepare (function : RetainedFunction)
+  | staticNew (wrapper : StaticNew)
+  | initialize (function : RetainedFunction)
+  deriving DecidableEq, Repr
+
+def HookBinding.kind : HookBinding → HookKind
+  | .prepare _ => .prepare
+  | .staticNew _ => .allocate
+  | .initialize _ => .initialize
 
 inductive ExceptionClass where
   | exception
@@ -120,6 +203,49 @@ inductive StockBuiltin where
   Its stream effects are outside the checked invocation profile. -/
   | print
   | bytes
+  /-- Exact `PyGen_Type` identity; native invocation remains out of profile. -/
+  | generatorType
+  /-- Exact `PyCFunction_Type` identity, not a builtin function value. -/
+  | builtinFunctionType
+  /-- Ready `types` exports, not values or constructors of those types. -/
+  | tracebackType | codeType | frameType | functionType | methodType
+  /-- Exact builtin `PySlice_Type`; not a slice instance or constructor model. -/
+  | slice
+  /-- Exact `PyCell_Type`, not a constructor or an admissible base. -/
+  | cellType
+  /-- An explicitly supplied constructor capability; no namespace recipe installs it. -/
+  | classMethod
+  deriving DecidableEq, Repr
+
+def stockScalarStr? : Core.Module.Value → Option Core.Text
+  | .int value => Core.Text.decimal? value
+  | .bool value => some (Core.Text.ofString (if value then "True" else "False"))
+  | .none => some (Core.Text.ofString "None")
+
+/-- A fresh tuple and its two list references, not snapshots of the lists. -/
+structure ListPairTuple where
+  identity : CellId
+  left : CellId
+  right : CellId
+  deriving DecidableEq, Repr
+
+/-- A copied instance reference carries only its stable identity and class. -/
+structure LinkedInstance where
+  identity : CellId
+  classId : CellId
+  deriving DecidableEq, Repr
+
+/-- Elements of a checked object-tuple assertion message. -/
+inductive AssertionTupleElement where
+  | instanceRef (value : LinkedInstance)
+  | classRef (identity : CellId)
+  | integer (value : Int)
+  | boolean (value : Bool)
+  deriving DecidableEq, Repr
+
+structure AssertionTuple where
+  identity : CellId
+  members : List AssertionTupleElement
   deriving DecidableEq, Repr
 
 /-- Exact stock exception payloads for the checked raise forms. -/
@@ -132,11 +258,22 @@ inductive ExceptionInstance where
   | invalidEvalSyntax (text : Core.Text) (offset : Nat)
   /-- An AssertionError whose sole argument is a pair of exact strings. -/
   | assertionTextPair (left right : Core.Text)
-  /-- The pinned truth helper retains the live dictionary as its sole argument. -/
+  /-- A single actual scalar argument, including explicit `None`. -/
+  | assertionScalar (argument : Core.Module.Value)
+  | assertionBytes (contents : List UInt8)
+  /-- A single live dictionary argument, not a snapshot of its entries. -/
   | assertionDictionary (receiver : Core.Module.Dictionary.Object)
   | assertionBooleanPair (left right : Bool)
   | assertionNumericPair (left right : Core.Binary64.NumericOperand)
+  /-- One argument containing the witnessed fresh return and the closed
+  literal expectation. The actual descriptor retains its heap identity. -/
+  | assertionTuplePair (actual : Core.Module.TupleDispatch.Object) (expected : List Core.Module.TupleDispatch.Element)
   | assertionListPair (left right : CellId)
+  /-- A single live list argument, with the value's original heap identity. -/
+  | assertionList (receiver : CellId)
+  /-- An explicitly constructed tuple, passed as the sole argument to `assert`. -/
+  | assertionListTuple (argument : ListPairTuple)
+  | assertionObjectTuple (argument : AssertionTuple)
   | assertionStockClassPair (left right : StockClass)
   | assertionSetPair (left right : CellId)
   /-- The pinned membership assertion retains the key and live receiver. -/
@@ -151,8 +288,9 @@ def ExceptionInstance.classify : ExceptionInstance → ExceptionClass
   | .text _ => .exception
   | .message kind _ => kind
   | .invalidEvalSyntax .. => .syntaxError
-  | .assertionTextPair .. | .assertionDictionary .. | .assertionBooleanPair .. | .assertionNumericPair ..
-  | .assertionListPair .. | .assertionStockClassPair .. | .assertionSetPair .. | .assertionDictionaryPair .. =>
+  | .assertionScalar _ | .assertionBytes _ | .assertionTextPair .. | .assertionDictionary .. | .assertionBooleanPair .. | .assertionNumericPair ..
+  | .assertionTuplePair .. | .assertionListPair .. | .assertionList _ | .assertionListTuple _ | .assertionObjectTuple _
+  | .assertionStockClassPair .. | .assertionSetPair .. | .assertionDictionaryPair .. =>
     .assertionError
   | .unchainedStopIteration _ => .stopIteration
 
@@ -162,12 +300,50 @@ def ExceptionInstance.stockStr? : ExceptionInstance → Option Core.Text
   | .empty _ | .unchainedStopIteration _ => some (Core.Text.ofString "")
   | .text payload => some payload
   | .invalidEvalSyntax .. => some (Core.Text.ofString "invalid syntax (<string>, line 1)")
-  | .message .keyError _ | .assertionTextPair .. | .assertionDictionary ..
-  | .assertionBooleanPair .. | .assertionNumericPair .. | .assertionListPair .. | .assertionStockClassPair .. | .assertionSetPair .. | .assertionDictionaryPair .. => none
+  | .assertionScalar argument => stockScalarStr? argument
+  | .message .keyError _ | .assertionBytes _ | .assertionTextPair .. | .assertionDictionary ..
+  | .assertionBooleanPair .. | .assertionNumericPair .. | .assertionTuplePair .. | .assertionListPair ..
+  | .assertionList _ | .assertionListTuple _ | .assertionObjectTuple _
+  | .assertionStockClassPair .. | .assertionSetPair .. | .assertionDictionaryPair .. => none
   | .message _ payload => some payload
 
-/-- Immutable class data for the ordinary linked class profile. The heap
-contains the same value at its identity while references can be copied. -/
+/-- Identities of the roots and heap-linked classes in a checked base vector. -/
+inductive ClassIdentity where
+  | object | type | int | list | str | linked (identity : CellId)
+  deriving DecidableEq, Repr
+
+/-- Checked direct bases, winning layout base and C3 tail (without the new class). -/
+structure ClassHierarchy where
+  bases : List ClassIdentity
+  bestBase : ClassIdentity
+  mro : List ClassIdentity
+  deriving DecidableEq, Repr
+
+structure CopiedClassNamespace where
+  qualname : Core.Text
+  /-- The checked ordered input keys surviving the copy, not a public
+  type dictionary or mapping proxy. The qualname is held separately. -/
+  entries : List Core.Module.Dictionary.NamespaceEntry
+  /-- Live scalar updates to the class's own copy, not the original namespace.
+  Only the reached heap witness is authoritative for these writes. -/
+  ownedWrites : List (String × Core.Module.TupleDispatch.Element) := []
+  deriving DecidableEq, Repr
+
+/-- A checked suite can store real object handles as well as scalar fields.
+A class handle is an identity into the live heap, not recursive metadata. -/
+inductive SuiteField where
+  | scalar (value : Core.Module.TupleDispatch.Element)
+  | classRef (identity : CellId)
+  | instanceRef (value : LinkedInstance)
+  /-- A checked live class write retains its original slot as the alias witness. -/
+  | replacedInstance (original : LinkedInstance) (value : Core.Module.TupleDispatch.Element)
+  /-- A post-publication write on a class with no instance-valued suite.
+  Its stable creation fields remain in `LinkedClass.attributes`. -/
+  | ownScalarWrite (value : Core.Module.TupleDispatch.Element)
+  deriving DecidableEq, Repr
+
+/-- Class references carry stable creation metadata. Checked namespace
+writes may change the overlays at the heap witness. -/
 structure LinkedClass where
   identity : CellId
   name : String
@@ -175,13 +351,64 @@ structure LinkedClass where
   base : Option CellId
   attributes : List (String × Core.Module.TupleDispatch.Element)
   method : Option (String × Function) := none
+  hierarchy : Option ClassHierarchy := none
+  /-- `none` is exact stock `type`; a linked identity is distinct from the base. -/
+  metaclass : Option CellId := none
+  /-- Signature metadata for the retained, non-invocable `__prepare__` binding.
+  Its function identity is at this class's one definition site. -/
+  prepareKeywords : Option String := none
+  /-- Ordered, private bindings on a direct stock `type` subclass. -/
+  hooks : List HookBinding := []
+  copiedNamespace : Option CopiedClassNamespace := none
+  /-- Ordered own fields of an instance-valued stock suite, if used. Its
+  scalar projection is also available through the existing scalar profile. -/
+  suiteNamespace : Option (List (String × SuiteField)) := none
   deriving DecidableEq, Repr
 
-/-- A copied instance reference carries only its stable identity and class. -/
-structure LinkedInstance where
-  identity : CellId
-  classId : CellId
-  deriving DecidableEq, Repr
+/-- This native layout is admitted only with the exact stock `str` base.
+Every allocated instance of this profile has immutable empty text as its
+payload, independently of its instance dictionary. -/
+def emptyStrHierarchy : ClassHierarchy := ⟨[.str], .str, [.str, .object]⟩
+
+def LinkedClass.emptyStrProfile (cls : LinkedClass) : Bool :=
+  cls.hierarchy == some emptyStrHierarchy && cls.base.isNone && cls.method.isNone &&
+    cls.metaclass.isNone && cls.prepareKeywords.isNone && cls.hooks.isEmpty &&
+    cls.copiedNamespace.isNone && cls.suiteNamespace.isNone &&
+    cls.attributes.all (fun field => !field.1.startsWith "__")
+
+/-- No ordinary scalar attribute path may treat an object-valued suite
+field as missing, or bypass a possible descriptor via an instance entry. -/
+def LinkedClass.blocksSuiteField (cls : LinkedClass) (key : Core.Text) : Bool :=
+  match cls.suiteNamespace.bind (·.find? fun (name, _) => Core.Text.ofString name == key) with
+  | some (_, .classRef _) | some (_, .instanceRef _) | some (_, .replacedInstance ..) => true
+  | _ => false
+
+/-- A genuine suite and an overlay of post-publication scalar writes are
+separate profiles. In particular, a scalar in a real suite is not an overlay. -/
+def LinkedClass.flatWrites? (cls : LinkedClass) :
+    Option (List (String × Core.Module.TupleDispatch.Element)) :=
+  match cls.suiteNamespace with
+  | none => some []
+  | some [] => none
+  | some entries => entries.mapM fun
+    | (name, .ownScalarWrite value) => some (name, value)
+    | _ => none
+
+/-- The stable part of the class witness, compared with every saved alias. -/
+def LinkedClass.withoutOwnedWrites (cls : LinkedClass) : LinkedClass :=
+  { cls with
+    copiedNamespace := cls.copiedNamespace.map fun copy => { copy with ownedWrites := [] }
+    suiteNamespace := if cls.flatWrites?.isSome then none else
+      cls.suiteNamespace.map (List.map fun
+        | (name, .replacedInstance original _) => (name, .instanceRef original)
+        | entry => entry) }
+
+/-- Observe the ordered surviving keys of the class-owned copy. This is not
+an exposed mapping or a full stock type dictionary. -/
+def CopiedClassNamespace.ownedEntries (copy : CopiedClassNamespace) :
+    List Core.Module.Dictionary.NamespaceEntry :=
+  copy.ownedWrites.foldl (fun entries (name, value) =>
+    Core.Module.Dictionary.insertEntry (.text (Core.Text.ofString name), .atom value) entries) copy.entries
 
 /-- A linked instance method retains the receiver selected at lookup and the
 function's original capture cells. -/
@@ -225,13 +452,61 @@ inductive ListIteratorCursor where
   | exhausted
   deriving DecidableEq, Repr
 
-/-- One immutable, preinitialized module in an explicitly supplied manifest.
-Unique names in that manifest distinguish module identities. A source run
-uses a single manifest throughout. -/
+inductive ModuleProvenance where
+  | local
+  | stockTypes3135
+  deriving DecidableEq, Repr
+
+/-- One immutable module in a closed registry. Only a checked stock profile
+can supply a native provenance; a same-named local module keeps local exports. -/
 structure LocalModule where
   name : String
   origin : String
   exports : List (String × Core.Module.Dictionary.Atom)
+  provenance : ModuleProvenance := .local
+  deriving DecidableEq, Repr
+
+def LocalModule.stockTypes3135 : LocalModule :=
+  ⟨"types", "CPython 3.13.5 Lib/types.py", [], .stockTypes3135⟩
+
+/-- Exact class references retained by a positional collector. Linked entries
+carry only their identity, not a copy of their attributes or hooks. -/
+inductive ClassReference where
+  | linked (identity : CellId)
+  | object | type | int | float | str | bool | list | dict | set | tuple | bytes | range | super
+  | generator | builtinFunction | traceback | code | frame | method | slice | cell
+  | exception (kind : ExceptionClass)
+  deriving DecidableEq, Repr
+
+inductive CollectedElement where
+  | scalar (value : Core.Module.Value)
+  | classRef (value : ClassReference)
+  | emptyTuple
+  | tupleRef (object : Core.Module.TupleDispatch.Object)
+  | dictionaryRef (object : Core.Module.Dictionary.Object)
+  deriving DecidableEq, Repr
+
+/-- Nonempty tuple with checked reference members. Its allocation is
+independent of the referenced cells. -/
+structure CollectedTuple where
+  identity : CellId
+  first : CollectedElement
+  rest : List CollectedElement
+  deriving DecidableEq, Repr
+
+/-- A stock cursor retains a suffix of immutable text without constructing
+one-character objects until the cursor is read. -/
+inductive LiveIteratorCursor where
+  | text (rest : Core.Text)
+  | dictionary (receiver : Core.Module.Dictionary.Object) (expectedSize index : Nat)
+  | invalidDictionarySize (receiver : Core.Module.Dictionary.Object)
+  /-- A suspended identity genexpr before its first pull, or just after
+  yielding the retained local. The private `.0` is the reached range iterator. -/
+  | rangeGenerator (iterator : CellId) (localAfterYield : Option Int)
+  | functionGenerator (frame : Generator.Frame)
+  | blockedGenerator
+  | closedGenerator
+  | exhausted
   deriving DecidableEq, Repr
 
 inductive Value where
@@ -246,10 +521,20 @@ inductive Value where
   | exceptionTypeTuple (classes : List ExceptionClass)
   | exceptionInstance (value : ExceptionInstance)
   | function (value : Function)
+  | generatorFunction (definition : Generator.Definition)
   | tuple (items : List Core.Module.TupleDispatch.Element)
   /-- A nonempty homogeneous tuple retains each already evaluated callable. -/
   | functionTuple (first : Function) (rest : List Function)
   | tupleObject (object : Core.Module.TupleDispatch.Object)
+  /-- Internal tuple witness for a reached list-pair assertion argument. -/
+  | listPairTuple (object : ListPairTuple)
+  | assertionTuple (object : AssertionTuple)
+  | collectedTuple (object : CollectedTuple)
+  | closureTuple (identity : CellId)
+  /-- Exact cell reference from checked indexing or construction, independent of the payload. -/
+  | closureCell (identity : CellId)
+  /-- The immutable ordered cell addresses at a closure tuple's own slot. -/
+  | closureTupleData (cells : List CellId)
   | dictionary (object : Core.Module.Dictionary.Object)
   | dictionaryData (entries : List Core.Module.Dictionary.Entry)
   | namespaceDictionaryData (entries : List Core.Module.Dictionary.NamespaceEntry)
@@ -268,6 +553,8 @@ inductive Value where
   | linkedClass (value : LinkedClass)
   | linkedInstance (value : LinkedInstance)
   | boundMethod (value : BoundMethod)
+  | classMethod (value : ClassMethod)
+  | classMethodAccess (access : ClassMethodAccess)
   /-- Stored only at the instance's identity. No dictionary denotes a lazy empty namespace. -/
   | linkedInstanceData (instanceValue : LinkedInstance) (dictionary : Option Core.Module.Dictionary.Object)
   | assertEqualHelper
@@ -292,6 +579,10 @@ inductive Value where
   | boundDictionary (method : Core.Module.Dictionary.Method) (receiver : Core.Module.Dictionary.Object)
   | tupleIterator (identity : CellId)
   | listIterator (identity : CellId)
+  | rangeRef (kind : Iterator.RangeKind) (identity : CellId)
+  | rangeState (kind : Iterator.RangeKind) (cursor : Iterator.RangeCursor)
+  | liveIterator (identity : CellId)
+  | liveIteratorData (cursor : LiveIteratorCursor)
   /-- Stored at the iterator's address. An exhausted cursor retains no receiver. -/
   | listIteratorData (cursor : ListIteratorCursor)
   /-- Remaining items, stored only in the iterator's heap slot. -/
@@ -299,9 +590,11 @@ inductive Value where
   deriving Repr
 
 inductive NativeCallable where
+  | generatorFunction (definition : Generator.Definition)
   | linkedClass (value : LinkedClass)
   | linkedInstance (value : LinkedInstance)
   | boundMethod (value : BoundMethod)
+  | classMethodAccess (access : ClassMethodAccess)
   | stockObject
   | stockType
   | assertEqual
@@ -326,9 +619,11 @@ inductive NativeCallable where
   | boundDictionary (method : Core.Module.Dictionary.Method) (receiver : Core.Module.Dictionary.Object)
 
 def NativeCallable.value : NativeCallable → Value
+  | .generatorFunction definition => .generatorFunction definition
   | .linkedClass value => .linkedClass value
   | .linkedInstance value => .linkedInstance value
   | .boundMethod value => .boundMethod value
+  | .classMethodAccess access => .classMethodAccess access
   | .stockObject => .stockObjectClass
   | .stockType => .stockTypeClass
   | .assertEqual => .assertEqualHelper
@@ -353,9 +648,11 @@ def NativeCallable.value : NativeCallable → Value
   | .boundDictionary method receiver => .boundDictionary method receiver
 
 def Value.nativeCallable? : Value → Option NativeCallable
+  | .generatorFunction definition => some (.generatorFunction definition)
   | .linkedClass value => some (.linkedClass value)
   | .linkedInstance value => some (.linkedInstance value)
   | .boundMethod value => some (.boundMethod value)
+  | .classMethodAccess access => some (.classMethodAccess access)
   | .stockObjectClass => some .stockObject
   | .stockTypeClass => some .stockType
   | .assertEqualHelper => some .assertEqual
@@ -386,8 +683,11 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .int value => some (.int value)
   | .bool value => some (.bool value)
   | .none => some .none
-  | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => Option.none
-  | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _
+  | .closureTuple _ | .closureCell _ | .closureTupleData _ | .listPairTuple _ | .assertionTuple _ => Option.none
+  | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _
+  | .rangeRef .. | .rangeState .. | .liveIterator _ | .liveIteratorData _ => Option.none
+  | .generatorFunction _ | .classMethod _ | .classMethodAccess _
+  | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => Option.none
 
 def Value.ofScalar : Core.Module.Value → Value
@@ -424,6 +724,8 @@ def Value.dictionaryRead : Value → Core.Module.Dictionary.ReadValue
 def Value.ofTupleElement : Core.Module.TupleDispatch.Element → Value
   | .scalar value => Value.ofScalar value
   | .text value => .text value
+  | .intTuple Option.none values => .tuple (values.map Core.Module.TupleDispatch.Element.int)
+  | .intTuple (some address) values => .tupleObject ⟨some address, values.map Core.Module.TupleDispatch.Element.int⟩
 
 /-- Only the canonical empty tuple and tuples allocated by the checked
 module path expose an identity. An address refers to the originating run. -/
@@ -432,7 +734,7 @@ def Value.tupleObject? : Value → Option Core.Module.TupleDispatch.Object
   | .tupleObject object => some object
   | _ => Option.none
 
-/-- The checked items of a flat tuple return. -/
+/-- The checked items of a tuple display, evaluated in source order. -/
 inductive TupleItem (layout : Layout) where
   | literal (value : Core.Module.TupleDispatch.Element)
   | read (slot : Slot layout)
@@ -474,6 +776,11 @@ inductive RuntimeError where
   | integerAttributeName
   | notCallable
   | tupleArgumentNotIterable
+  /-- The checked function and actual noniterable scalar, before call entry.
+  The live function's `__module__` and `__qualname__` rendering is not modeled. -/
+  | starredArgumentNotIterable (callee : Function) (argument : Core.Module.Value)
+  /-- Pre-entry failure on the selected function, without a rendered message. -/
+  | unexpectedKeyword (callee : Function) (keyword : String)
   | zeroSliceStep
   | additionTypeError
   | multiplicationTypeError
@@ -500,7 +807,8 @@ inductive RuntimeError where
   | .unboundCapture _ | .nameError _ | .missingBuildClass => .nameError
   | .missingDictionaryKey _ => .keyError
   | .positionalArity .. | .typeArity _ | .integerAttributeName | .notCallable | .additionTypeError | .multiplicationTypeError
-  | .tupleArgumentNotIterable | .invalidHandlerClass | .invalidRaiseOperand => .typeError
+  | .tupleArgumentNotIterable | .starredArgumentNotIterable .. | .unexpectedKeyword ..
+  | .invalidHandlerClass | .invalidRaiseOperand => .typeError
   | .zeroSliceStep => .valueError
   | .arithmetic .zeroDivisionError => .zeroDivisionError
   | .overflowError => .overflowError
@@ -523,6 +831,8 @@ inductive Failure where
   | unsupportedFloatOperand
   | unsupportedDictionaryOperand
   | unsupportedStockClassReceiver
+  | unsupportedClosureReceiver
+  | invalidClosureTuple
   | unsupportedEqualityOperands
   | unsupportedStockComparisonOperands
   | unsupportedAugmentedAssignment
@@ -534,6 +844,16 @@ inductive Failure where
   | unsupportedCallable
   | unsupportedClass
   deriving DecidableEq, Repr
+
+/-- Check a flat, unstarred unpack after acquiring all RHS values, and
+before writing any target. Shared by materialized and private displays. -/
+def checkUnpackArity (expected actual : Nat) : Except Failure Unit := do
+  let arityError (message : String) := Failure.defined (.raisedInstance
+    (.message .valueError (Core.Text.ofString message)))
+  if actual < expected then
+    throw (arityError s!"not enough values to unpack (expected {expected}, got {actual})")
+  if expected < actual then
+    throw (arityError s!"too many values to unpack (expected {expected})")
 
 /-- Construct a checked tuple after all positional item reads succeed. -/
 def Value.preparedTuple (values : List Value) : Except Failure Value :=
@@ -548,8 +868,11 @@ def Value.asInt? : Value → Option Int
   | .int value => some value
   | .bool false => some 0
   | .bool true => some 1
-  | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _ => Option.none
-  | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _
+  | .closureTuple _ | .closureCell _ | .closureTupleData _ | .listPairTuple _ | .assertionTuple _ => Option.none
+  | .localModule _ | .tupleIterator _ | .listIterator _ | .tupleIteratorData _ | .listIteratorData _
+  | .rangeRef .. | .rangeState .. | .liveIterator _ | .liveIteratorData _ => Option.none
+  | .generatorFunction _ | .classMethod _ | .classMethodAccess _
+  | .none | .float64 _ | .text _ | .bytes _ | .exceptionClass _ | .exceptionTypeTuple _ | .updateSequence _ | .flatList _ | .flatListData .. | .nestedListData .. | .dictionaryView _ | .dictionaryViewData .. | .stockSet _ | .stockSetData _ | .exceptionInstance _ | .function _ | .tuple _ | .functionTuple .. | .tupleObject _ | .collectedTuple _
   | .dictionary _ | .dictionaryData _ | .namespaceDictionaryData _ | .linkedInstanceData .. | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => Option.none
 
 /-- Integer equality is checked before a comparison can consume a float. -/
@@ -558,11 +881,15 @@ def Value.equalInt : Value → Int → Except Failure Value
   | .int value, right => .ok (.bool (decide (value = right)))
   | .bool false, right => .ok (.bool (decide (0 = right)))
   | .bool true, right => .ok (.bool (decide (1 = right)))
-  | .localModule _, _ | .none, _ | .text _, _ | .bytes _, _ | .exceptionClass _, _ | .exceptionTypeTuple _, _ | .updateSequence _, _ | .flatList _, _ | .flatListData .., _ | .nestedListData .., _ | .dictionaryView _, _ | .dictionaryViewData .., _ | .stockSet _, _ | .stockSetData _, _ | .exceptionInstance _, _ | .function _, _ | .tuple _, _ | .functionTuple .., _ | .tupleObject _, _
+  | .closureTuple _, _ | .closureCell _, _ | .closureTupleData _, _
+  | .generatorFunction _, _
+  | .localModule _, _ | .none, _ | .text _, _ | .bytes _, _ | .exceptionClass _, _ | .exceptionTypeTuple _, _ | .updateSequence _, _ | .flatList _, _ | .flatListData .., _ | .nestedListData .., _ | .dictionaryView _, _ | .dictionaryViewData .., _ | .stockSet _, _ | .stockSetData _, _ | .exceptionInstance _, _ | .function _, _ | .tuple _, _ | .functionTuple .., _ | .tupleObject _, _ | .collectedTuple _, _
   | .dictionary _, _ | .dictionaryData _, _ | .namespaceDictionaryData _, _ | .stockObjectClass, _ | .stockTypeClass, _
-  | .stockObject _, _ | .linkedClass _, _ | .linkedInstance _, _ | .boundMethod _, _ | .linkedInstanceData .., _
+  | .stockObject _, _ | .linkedClass _, _ | .linkedInstance _, _ | .boundMethod _, _ | .classMethod _, _
+  | .linkedInstanceData .., _ | .classMethodAccess _, _
   | .assertEqualHelper, _ | .assertIsHelper, _ | .assertIsNotHelper, _ | .assertTrueHelper, _ | .assertFalseHelper, _ | .assertFailHelper, _ | .stockHasattr, _ | .stockIsinstance, _ | .stockBuiltin _, _ | .stockStrClass, _ | .stockBoolClass, _ | .stockListClass, _ | .stockDictClass, _ | .stockSetClass, _ | .assertInHelper, _ | .assertNotInHelper, _
-  | .stockIterator _, _ | .boundIteratorNext _, _ | .boundDictionary .., _ | .assertRaisesHelper _, _ | .tupleIterator _, _ | .listIterator _, _ | .tupleIteratorData _, _ | .listIteratorData _, _ => .ok (.bool false)
+  | .stockIterator _, _ | .boundIteratorNext _, _ | .boundDictionary .., _ | .assertRaisesHelper _, _ | .tupleIterator _, _ | .listIterator _, _ | .tupleIteratorData _, _ | .listIteratorData _, _ | .listPairTuple _, _ | .assertionTuple _, _
+  | .rangeRef .., _ | .rangeState .., _ | .liveIterator _, _ | .liveIteratorData _, _ => .ok (.bool false)
 
 /-- Equality reuses the exact flat scalar and text comparison. Evaluate the
 two operands before checking their representations. -/
@@ -619,6 +946,7 @@ operands have been saved. The divisor and shift errors retain their stock payloa
 inductive IntegerAugment where
   | add | sub | mul | trueDiv | floorDiv | modulo | pow
   | bitAnd | bitOr | bitXor | shiftLeft | shiftRight
+  deriving Repr
 
 def IntegerAugment.eval (op : IntegerAugment) (left right : Value) : Except Failure Value := do
   let .int lhs := left | throw .unsupportedAugmentedAssignment
@@ -694,8 +1022,12 @@ structure Heap where
   /-- Writes in the current module invocation, newest first. They share
   the reached state across frames without occupying heap addresses. -/
   globalWrites : List (String × Value)
+  /-- Definition-time module prefixes of checked module keyword collectors.
+  `none` records an unrepresented module name; `some ""` omits the prefix.
+  These code rows are published only once per module execution. -/
+  keywordOwners : List (CodeRef × Option String) := []
 
-def Heap.empty : Heap := ⟨0, fun _ => none, []⟩
+def Heap.empty : Heap := ⟨0, fun _ => none, [], []⟩
 
 def Heap.writeGlobal (heap : Heap) (name : String) (value : Value) : Heap :=
   { heap with globalWrites := (name, value) :: heap.globalWrites }
@@ -730,15 +1062,41 @@ reference to another cell does not make that cell an instance. -/
 def Heap.materializeStockObject (heap : Heap) : CellId × Heap :=
   heap.allocate (.stockObject ⟨heap.next⟩)
 
+/-- Resolve stable class identity at its live cell. A saved alias may carry
+an older overlay, but must agree on all creation metadata and hooks. -/
+def Heap.liveClassDefinition (heap : Heap) (definition : LinkedClass) : Option LinkedClass :=
+  match heap.lookup definition.identity with
+  | some (some (.linkedClass stored)) =>
+    if stored.withoutOwnedWrites = definition.withoutOwnedWrites then some stored else none
+  | _ => none
+
+/-- Observe the actual tuple payload, without reading or copying cell contents.
+An allocated but unbound cell is still an exact member. -/
+def Heap.closureCells? (heap : Heap) (identity : CellId) : Option (List CellId) := do
+  let some (some (.closureTupleData cells)) := heap.lookup identity | none
+  if !cells.isEmpty && cells.all (fun cell => decide (cell.address < heap.next)) then some cells else none
+
+def Heap.hasAssertionTuple (heap : Heap) (actual : AssertionTuple) : Bool :=
+  match heap.lookup actual.identity with
+  | some (some (.assertionTuple stored)) => stored == actual
+  | _ => false
+
+def Heap.hasCollectedTuple (heap : Heap) (tuple : CollectedTuple) : Bool :=
+  match heap.lookup tuple.identity with
+  | some (some (.collectedTuple stored)) => stored == tuple
+  | _ => false
+
 def Heap.hasStockObject (heap : Heap) (identity : CellId) : Bool :=
   match heap.lookup identity with
   | some (some (.stockObject stored)) => decide (identity = stored)
   | _ => false
 
-/-- This attribute read is defined for the exact stock instance witness. -/
+/-- Only the exact stock object and live cell witnesses are admitted. -/
 def Value.readStockClass (heap : Heap) : Value → Except Failure Value
   | .stockObject identity =>
     if heap.hasStockObject identity then .ok .stockObjectClass else .error .unsupportedStockClassReceiver
+  | .closureCell identity =>
+    if identity.address < heap.next then .ok (.stockBuiltin .cellType) else .error .invalidClosureTuple
   | _ => .error .unsupportedStockClassReceiver
 
 /-- Default inequality for two live exact stock instances. Subclass and
@@ -788,6 +1146,7 @@ def Heap.readNamespaceValue (heap : Heap) : Core.Module.Dictionary.NamespaceValu
       if definition.identity.address = address then .ok (.linkedClass definition)
       else .error .unsupportedClass
     | _ => .error .unsupportedClass
+  | .emptyTuple => .ok (.tuple [])
   | .buildClass => .error .unsupportedClass
 
 /-- Keep the scalar-only heap representation whenever all values fit it. -/
@@ -861,11 +1220,22 @@ def Heap.dictionaryTruth? (heap : Heap) (object : Core.Module.Dictionary.Object)
   ((heap.dictionaryEntries? object).map (!·.isEmpty)).orElse fun _ =>
     (heap.namespaceDictionaryEntries? object).map (!·.isEmpty)
 
+/-- The only native string-subclass allocation currently admitted carries
+empty text. Check the original class and object identities before exposing
+this implied immutable payload; the mutable dictionary is separate. -/
+def Heap.emptyStrPayload? (heap : Heap) (handle : LinkedInstance) : Option Core.Text := do
+  let some (.linkedInstanceData live _) ← heap.lookup handle.identity | none
+  let some (.linkedClass owner) ← heap.lookup handle.classId | none
+  if live == handle && owner.identity == handle.classId && owner.emptyStrProfile then
+    some (Core.Text.ofString "") else none
+
 def Value.checkedStockTruth (heap : Heap) : Value → Except Failure Bool
   | .dictionary object =>
     (heap.dictionaryTruth? object).elim (.error .unsupportedDictionaryOperand) .ok
   | .text contents => .ok contents.truth
   | .bytes contents => .ok (!contents.isEmpty)
+  | .linkedInstance handle => ((heap.emptyStrPayload? handle).map Core.Text.truth).elim
+      (.error .unsupportedPreparedCall) .ok
   | value => (value.scalar?.map Core.Module.Value.truth).elim (.error .unsupportedPreparedCall) .ok
 
 def invokeStockBool {Input : Type} (heap : Heap) (project : Input → Option Value)
@@ -1064,12 +1434,17 @@ def assertFailError (message : Core.Text) : RuntimeError :=
 
 /-- The checked stock string conversion is shared by the closure and seeded paths. -/
 def Value.stockStr? : Value → Option Core.Text
-  | .int value => Core.Text.decimal? value
-  | .bool value => some (Core.Text.ofString (if value then "True" else "False"))
   | .text value => some value
-  | .none => some (Core.Text.ofString "None")
   | .exceptionInstance value => value.stockStr?
-  | _ => Option.none
+  | value => value.scalar?.bind stockScalarStr?
+
+/-- Retain a reached assertion message in the existing value profile. Scalars
+keep their exact tags, and a checked dictionary keeps its live reference.
+Unsupported objects are not stringified or admitted as exceptions. -/
+def Value.assertionArgument? (heap : Heap) : Value → Option ExceptionInstance
+  | .text message => some (.message .assertionError message)
+  | .dictionary object => (heap.dictionaryEntries? object).map fun _ => .assertionDictionary object
+  | value => value.scalar?.map ExceptionInstance.assertionScalar
 
 def assertTextContains (needle haystack : Core.Text) : Except RuntimeError Unit :=
   if needle.points <:+: haystack.points then .ok ()
@@ -1123,6 +1498,29 @@ def invokeStockEval {Input : Type} (project : Input → Option Value)
       .error (typeError s!"eval() takes at most 3 arguments ({arguments.length} given)")
     else .error .unsupportedPreparedCall
 
+/-- Exact ready CPython 3.13.5 class tokens with stock metatype `type`
+and no `tp_new`, in the checked nullary call profile. This witness is
+independent of base eligibility and never consults a receiver's name. -/
+def StockBuiltin.nullaryInstantiationError? (builtin : StockBuiltin) : Option RuntimeError :=
+  let noNew (name : String) := RuntimeError.raisedInstance
+    (.message .typeError (Core.Text.ofString s!"cannot create '{name}' instances"))
+  match builtin with
+  | .generatorType => some (noNew "generator")
+  | .builtinFunctionType => some (noNew "builtin_function_or_method")
+  | .frameType => some (noNew "frame")
+  | _ => none
+
+/-- Exact nullary failures of reached CPython 3.13.5 constructor wrappers.
+The argument parser rejects before any conversion or native instance allocation;
+this is not the metatype's missing-`tp_new` check. -/
+def StockBuiltin.nullarySignatureError? (builtin : StockBuiltin) : Option RuntimeError :=
+  let message := match builtin with
+    | .tracebackType => some "traceback() missing required argument 'tb_next' (pos 1)"
+    | .functionType => some "function() missing required argument 'code' (pos 1)"
+    | .methodType => some "method expected 2 arguments, got 0"
+    | _ => none
+  message.map fun text => .raisedInstance (.message .typeError (Core.Text.ofString text))
+
 /-- Native callable operations that read the heap without changing it. -/
 def NativeCallable.invokePure (heap : Heap) (arguments : List Value) : NativeCallable → Except Failure Value
   | .stockType => invokeStockType heap some arguments
@@ -1161,7 +1559,13 @@ def NativeCallable.invokePure (heap : Heap) (arguments : List Value) : NativeCal
     | _ => .error .unsupportedPreparedCall
   | .stockBuiltin .float => invokeStockFloat some arguments
   | .stockBuiltin .eval => invokeStockEval some arguments
-  | .stockObject | .stockIsinstance | .stockBuiltin _ | .stockList | .stockDict | .stockSet | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaises _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ => .error .unsupportedPreparedCall
+  | .stockBuiltin builtin =>
+    match arguments with
+    | [] => match builtin.nullaryInstantiationError?.orElse (fun _ => builtin.nullarySignatureError?) with
+      | some error => .error (.defined error)
+      | none => .error .unsupportedPreparedCall
+    | _ :: _ => .error .unsupportedPreparedCall
+  | .generatorFunction _ | .stockObject | .stockIsinstance | .stockList | .stockDict | .stockSet | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaises _ | .linkedClass _ | .linkedInstance _ | .boundMethod _ | .classMethodAccess _ => .error .unsupportedPreparedCall
 
 def Value.truth (value : Value) (heap : Heap) : Bool :=
   match value with
@@ -1171,20 +1575,30 @@ def Value.truth (value : Value) (heap : Heap) : Bool :=
   | .float64 value => !value.val.isZero
   | .text value => value.truth
   | .bytes contents => !contents.isEmpty
-  | .localModule _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _
-  | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => true
+  | .linkedInstance handle => ((heap.emptyStrPayload? handle).map Core.Text.truth).getD true
+  | .localModule _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .generatorFunction _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _
+  | .classMethod _ | .classMethodAccess _ | .boundMethod _ | .assertEqualHelper | .assertIsHelper | .assertIsNotHelper | .assertTrueHelper | .assertFalseHelper | .assertFailHelper | .stockHasattr | .stockIsinstance | .stockBuiltin _ | .stockStrClass | .stockBoolClass | .stockListClass | .stockDictClass | .stockSetClass | .assertInHelper | .assertNotInHelper | .stockIterator _ | .boundIteratorNext _ | .boundDictionary .. | .assertRaisesHelper _ => true
   | .tuple items => !items.isEmpty
   | .functionTuple .. => true
   | .tupleObject object => !object.contents.isEmpty
+  | .collectedTuple _ | .listPairTuple _ => true
+  | .assertionTuple actual => !actual.members.isEmpty
+  | .closureTuple identity => (heap.closureCells? identity).isSome
+  | .closureCell identity => decide (identity.address < heap.next)
+  | .closureTupleData _ => false
   | .dictionary object => (heap.dictionaryTruth? object).getD false
-  | .tupleIterator _ | .listIterator _ => true
+  | .tupleIterator _ | .listIterator _ | .rangeRef .iterator _ | .liveIterator _ => true
+  | .rangeRef .value identity =>
+    match heap.contents identity.address with
+    | some (.rangeState .value cursor) => cursor.advance.isSome
+    | _ => false
   | .exceptionTypeTuple classes => !classes.isEmpty
   | .updateSequence value => !value.items.isEmpty
   | .flatList object => (heap.listMembers? object).any (!·.isEmpty)
   | .flatListData .. | .nestedListData .. => false
   | .dictionaryView identity => (heap.dictionaryViewMembers? identity).any (!·.isEmpty)
   | .stockSet identity => (heap.stockSetMembers? identity).any (!·.isEmpty)
-  | .dictionaryViewData .. | .stockSetData _ | .dictionaryData .. | .namespaceDictionaryData _ | .linkedInstanceData .. | .tupleIteratorData _ | .listIteratorData _ => false
+  | .dictionaryViewData .. | .stockSetData _ | .dictionaryData .. | .namespaceDictionaryData _ | .linkedInstanceData .. | .tupleIteratorData _ | .listIteratorData _ | .rangeState .. | .liveIteratorData _ => false
 
 def dictionaryFailure : Core.Module.Dictionary.Failure → Failure
   | .missingName name => .defined (.nameError name)
@@ -1196,9 +1610,20 @@ def evalDictionaryGet (heap : Heap) (globals : String → Option Value)
   (test.eval (fun name => (globals name).map Value.dictionaryRead) heap.dictionaryEntries?).map
     Value.ofTupleElement |>.mapError dictionaryFailure
 
+/-- A compact entry spine has no tombstones. Deletion while a key
+cursor is attached is outside its profile, even if the key is reinserted
+later at the same apparent position. -/
+def Heap.hasAttachedKeyCursor (heap : Heap) (object : Core.Module.Dictionary.Object) : Bool :=
+  (List.range heap.next).any fun address =>
+    match heap.contents address with
+    | some (.liveIteratorData (.dictionary receiver _ _)) => decide (receiver = object)
+    | _ => false
+
 def clearDictionary (heap : Heap) (globals : String → Option Core.Module.Dictionary.ReadValue)
     (call : Core.Module.Dictionary.Clear) : Except Core.Module.Dictionary.Failure Heap := do
   let object ← call.prepare globals heap.dictionaryEntries?
+  if (heap.dictionaryEntries? object).any (!·.isEmpty) && heap.hasAttachedKeyCursor object then
+    throw .unsupported
   let some reached := heap.write ⟨object.address⟩ (.dictionaryData []) | throw .unsupported
   return reached
 
@@ -1219,11 +1644,13 @@ def Heap.tupleWitness? (heap : Heap) : Core.Module.TupleDispatch.Object → Opti
 
 /-- Read exact flat tuple contents. Heap-backed descriptors require their
 witness, and the canonical empty tuple needs no allocation. -/
-def Heap.flatTupleContents? (heap : Heap) : Value → Option (List Core.Module.TupleDispatch.Element)
-  | .tuple contents => some contents
-  | .tupleObject ⟨none, []⟩ => some []
-  | .tupleObject object => (heap.tupleWitness? object).map fun _ => object.contents
-  | _ => none
+def Heap.flatTupleContents? (heap : Heap) (value : Value) : Option (List Core.Module.TupleDispatch.Element) := do
+  let contents ← match value with
+    | .tuple contents => some contents
+    | .tupleObject ⟨none, []⟩ => some []
+    | .tupleObject object => (heap.tupleWitness? object).map fun _ => object.contents
+    | _ => none
+  if contents.any (fun | .intTuple .. => true | _ => false) then none else some contents
 
 /-- Save a positive witness for the evaluated constant. Its heap slot
 records the descriptor itself, so it is distinct from a fresh-object slot
@@ -1278,7 +1705,7 @@ def Frame.captureCell (frame : Frame layout) : CaptureSlot layout → CellId
 /-- Use the child's index order and retain each selected parent identity. -/
 def Frame.closure (frame : Frame layout) (code : CodeRef)
     (select : Fin code.layout.captures → CaptureSlot layout) : Function :=
-  ⟨code, Vector.ofFn (frame.captureCell ∘ select)⟩
+  ⟨code, Vector.ofFn (frame.captureCell ∘ select), none, none, none⟩
 
 def Heap.read (heap : Heap) (identity : CellId) (unbound : RuntimeError) : Except Failure Value :=
   match heap.lookup identity with

@@ -88,8 +88,8 @@ private theorem keeps_readSequence (elements : List Value) (index : Value) :
 
 private theorem keeps_readIndex (receiver index : Value) : Preserves (readIndex receiver index) := by
   cases receiver with
-  | scalar | function | builtin => exact keeps_throw _
-  | string | rawString | stringElems | range => exact keeps_except _
+  | scalar | function | moduleObj | builtin | set | stringCodepoints | bytesElems => exact keeps_throw _
+  | string | rawString | bytes | stringElems | stringElemOrds | range => exact keeps_except _
   | list =>
     rw [readIndex]
     exact keeps_bind (keeps_project _ _) (keeps_readSequence · index)
@@ -114,17 +114,20 @@ private theorem keeps_slice (operands : List Value) : Preserves (readSliceOperan
       rw [readSlice]
       exact keeps_bind (keeps_project _ _) fun _ =>
         keeps_bind (keeps_except _) fun _ _ => rfl
-    | string | range => exact keeps_except _
+    | string | rawString | bytes | range => exact keeps_except _
     | _ => exact keeps_throw _
   next => exact keeps_throw _
 
 private theorem keeps_writeIndex (receiver index value : Value) :
     Preserves (writeIndex receiver index value) := by
   cases receiver with
-  | scalar | tuple | function | builtin | string | rawString | stringElems | range => exact keeps_throw _
-  | list =>
-    rw [writeIndex]
-    exact keeps_update _ _
+  | scalar | tuple | function | moduleObj | builtin | string | rawString | bytes | stringElems | stringElemOrds | stringCodepoints | bytesElems | range | set => exact keeps_throw _
+  | list address =>
+    intro state
+    have keeps : Preserves (writeListIndex address index value) := keeps_update address _
+    have same := keeps state
+    cases result : writeListIndex address index value state <;>
+      simpa [writeIndex, indexedListWriteResult, result, finishState] using same
   | dict =>
     rw [writeIndex]
     intro state
@@ -165,10 +168,16 @@ private theorem keeps_attributeSelect (selector : Attribute) (values : List Valu
     Preserves (selector.select values) := by
   rcases values with _ | ⟨value, _ | ⟨_, _⟩⟩
   · exact keeps_throw _
-  · rw [Attribute.select]
-    cases selector.bind value
-    · exact keeps_throw _
-    · exact keeps_pure _
+  · intro state
+    change (finishState (Attribute.finishSelection value state (selector.selectOne state.heap value))).iterators = _
+    cases selector.selectOne state.heap value with
+    | error => rfl
+    | ok item =>
+      cases item with
+      | builtin method =>
+        simp only [Attribute.finishSelection]
+        rcases Attribute.searchSelection state.boundSearchIdentity value method with _ | ⟨kind, text⟩ <;> rfl
+      | _ => rfl
   · exact keeps_throw _
 
 private theorem keeps_scalarOp (op : ScalarOp) (values : List Value) : Preserves (op.apply values) := by
@@ -176,6 +185,11 @@ private theorem keeps_scalarOp (op : ScalarOp) (values : List Value) : Preserves
   split <;> first
   | exact keeps_attributeSelect _ _
   | intro state; exact keeps_except (percentQuery state.heap _ _) state
+  | intro state; unfold GoSet.differenceAt; split <;> rfl
+  | intro state; unfold GoSet.unionAt; split <;> rfl
+  | intro state; unfold GoSet.intersectionAt; split <;> rfl
+  | intro state; unfold GoSet.symmetricDifferenceAt; split <;> rfl
+  | exact keeps_throw _
   | exact keeps_except _
   | exact keeps_bind (keeps_except _) fun _ => keeps_pure _
   | exact keeps_bind (keeps_project _ _) fun _ => keeps_bind (keeps_project _ _) fun _ _ => rfl
@@ -184,7 +198,7 @@ private theorem keeps_scalarOp (op : ScalarOp) (values : List Value) : Preserves
 
 private theorem keeps_code {α : Type} (code : Code α) : Preserves (denote code) := by
   induction code with
-  | scalar | builtin | string => exact keeps_pure _
+  | scalar | builtin | string | bytes => exact keeps_pure _
   | read ref =>
     intro state
     cases ref with
@@ -228,7 +242,7 @@ private theorem keeps_code {α : Type} (code : Code α) : Preserves (denote code
     apply keeps_bind ihReceiver
     intro value
     cases value with
-    | scalar | tuple | dict | function | builtin | string | rawString | stringElems | range => exact keeps_throw _
+    | scalar | tuple | dict | function | moduleObj | builtin | string | rawString | bytes | stringElems | stringElemOrds | stringCodepoints | bytesElems | range | set => exact keeps_throw _
     | list address => exact keeps_bind ihArgument (keeps_append address)
   | pass => exact keeps_pure _
   | eval expr ih =>
@@ -253,14 +267,15 @@ private theorem keeps_code {α : Type} (code : Code α) : Preserves (denote code
 
 private theorem keeps_truth (value : Value) : Preserves (truth value) := by
   cases value with
-  | scalar | function | builtin | string | rawString | stringElems | range => exact keeps_pure _
+  | scalar | function | moduleObj | builtin | string | bytes | rawString | stringElems | stringElemOrds | stringCodepoints | bytesElems | range => exact keeps_pure _
+  | set => exact keeps_throw _
   | list | tuple | dict =>
     rw [truth]
     exact keeps_map _ (keeps_project _ _)
 
 private theorem keeps_source (value : Value) : Preserves (iterationSource value) := by
   cases value with
-  | scalar | function | builtin | string | rawString | stringElems | range => exact keeps_throw _
+  | scalar | function | moduleObj | builtin | string | rawString | bytes | stringElems | stringElemOrds | stringCodepoints | bytesElems | range | set => exact keeps_throw _
   | list | tuple | dict =>
     rw [iterationSource]
     exact keeps_map _ (keeps_project _ _)
@@ -271,14 +286,26 @@ private theorem restore_stack (stack : List Address) (out : Outcome Flow) :
 
 private theorem keeps_acquire (value : Value) : Preserves (acquireIterator value) := by
   cases value with
-  | range | stringElems => exact keeps_pure _
+  | range | stringElems | stringElemOrds => exact keeps_pure _
   | _ => exact keeps_map _ (keeps_source _)
 
 theorem iterators_denoteForIn (target : LoopTarget) (body : Meaning Flow) (operand : Outcome Value) :
     (finishState (denoteForIn target body operand)).iterators = (finishState operand).iterators := by
+  have keeps_counted (value : Value) : Preserves (acquireCountedForIn value) := by
+    cases value with
+    | set address =>
+      intro state
+      change (finishState (fromExcept (setCursor state.heap address) state)).iterators = state.iterators
+      cases setCursor state.heap address <;> rfl
+    | _ => unfold acquireCountedForIn; exact keeps_acquire _
+  have keeps_loop (value : Value) : Preserves (acquireForIn value) := by
+    cases value with
+    | stringCodepoints => exact keeps_pure _
+    | _ => rw [acquireForIn] <;>
+        first | exact keeps_map _ (keeps_counted _) | intro _ _ eq; cases eq
   unfold denoteForIn
-  refine (resume_preserves (Outcome.resume operand acquireIterator) _ ?_).trans
-    (resume_preserves _ _ keeps_acquire)
+  refine (resume_preserves (Outcome.resume operand acquireForIn) _ ?_).trans
+    (resume_preserves _ _ keeps_loop)
   rintro ⟨guard, cursor⟩ next
   exact restore_stack _ _
 

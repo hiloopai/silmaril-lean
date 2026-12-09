@@ -1,17 +1,26 @@
-name: Explorer on GitHub Pages
+name: Explorer on Hosted CAS
 
-# Publishes the `sil project` explorer of silmaril's own project (silmaril.toml): the static
-# page `sil project explore` writes and the database it opens (`sil project sqlite --httpvfs`),
-# at https://hiloopai.github.io/silmaril-lean/. Everything in it comes from this public
-# repository: record names, Lean module and declaration names, docs, CIDs and verdicts.
+# Publishes the `sil project` explorer of silmaril's own project (silmaril.toml) to Hosted CAS: the
+# static page `sil project explore` writes, its assets and precomputed data, and the database it
+# opens (`sil project sqlite --httpvfs`), packed as a `vc.hiloop.site.v1` record (`silmaril-project
+# cas pack-site`) and published under the namespace's `refs/site` (`cas publish-site`, which reads
+# the ref back). The gateway serves the current release at https://silmaril.autoresearch.inc/
+# (production) and https://silmaril.staging.hiloop.ai/ (staging), and every release immutably under
+# `/_cas/releases/<release>/`, which it names in `x-cas-release-root`. Everything in the site comes
+# from this public repository: record names, Lean module and declaration names, docs, CIDs and
+# verdicts. GitHub Pages no longer serves it.
 #
-# It runs on every push to main, and by hand. It cannot be a `workflow_run` of CI: hiloop's prove
+# Keep this file's name and path: hiloop authz (services/authz/src/github.rs `release_publisher`)
+# admits the Hosted CAS publish tokens only for a `push` to main from exactly
+# `hiloopai/silmaril-lean/.github/workflows/pages.yml@refs/heads/main` (a workflow_dispatch run got
+# HTTP 401 there). It runs on every push to main, and by hand (a run dispatched on a branch builds
+# and tests its site without publishing it). It cannot be a `workflow_run` of CI: hiloop's prove
 # service admits a GitHub OIDC token only for the events `pull_request`, `push`, `merge_group`,
 # `workflow_dispatch` and `schedule` (authz `githubOidc.events`; `workflow_run` runs with the base
 # repository's privileges on input a fork can control, so it is never admitted, and a
 # `workflow_run` run got HTTP 401 from /v1/prove/sessions). The build on prove restores what main's
 # CI already published and builds the rest with --wfail, and `make pages` runs the full project
-# check, so a broken main fails here too. Repository settings: Pages, source "GitHub Actions".
+# check, so a broken main fails here too.
 on:
   push:
     branches: [main]
@@ -20,7 +29,7 @@ on:
 permissions:
   contents: read
 
-# One deployment at a time; a newer main waits for the running one.
+# One publication at a time; a newer main waits for the running one.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -71,38 +80,62 @@ jobs:
       # `docs/` tree (which the prove worker's Lake-only checkout does not carry). This runner
       # downloads no toolchain. The page's source links are pinned to the pushed commit.
       - name: Dump, check and write the database and the page, on prove
+        # The prove client sends the paths `git diff --name-only` lists against its base, and
+        # rename detection lists only a renamed file's new path, so the worker kept the old one
+        # (#8198's PreGen/Run.lean). Without rename detection a rename is a deletion and an add.
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: diff.renames
+          GIT_CONFIG_VALUE_0: "false"
         run: |
           hiloop-prove run --build Silmaril --build SilmarilLogicGraphData --build ProjectSelfTest --build SysVTvExample \
-            --build CompilesToExamples --build wasm-pages --build elf-pages --out pages-site.tar.gz -- \
+            --build CompilesToExamples --build wasm-pages --build elf-pages --build sqlelf-pages --out pages-site.tar.gz -- \
             env -u CARGO_TARGET_DIR make pages-archive PAGES_SOURCE_REV="$GITHUB_SHA"
           tar -xzf pages-site.tar.gz
           chmod +x _site/.silmaril-project-bin
-          _site/.silmaril-project-bin explore --db _site/project.sqlite --out _site/index.html \
+          _site/.silmaril-project-bin explore --db _site/project.sqlite --out _site/index.html --vfs-chunk 65536 \
             --source-url https://github.com/hiloopai/silmaril-lean --source-rev "$GITHUB_SHA"
+          cp _site/.silmaril-project-bin "$RUNNER_TEMP/silmaril-project"
           rm -f _site/.silmaril-project-bin
           test -f _site/_docs/projects/README.md
           test -f _site/_docs/projects/ssa.md
           test -f _site/explore-mermaid.js
           ls -l _site _site/_docs/projects | head -n 40
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          path: _site
+          name: silmaril-project-bin
+          path: ${{ runner.temp }}/silmaril-project
+          if-no-files-found: error
+      # One tarball (as a static-site artifact is), so every file and its mode come back as built.
+      - name: Archive the site
+        run: tar --dereference --hard-dereference -cf "$RUNNER_TEMP/site.tar" -C _site --exclude=.git --exclude=.github .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: explorer-site
+          path: ${{ runner.temp }}/site.tar
+          if-no-files-found: error
+          retention-days: 1
 
   # The explorer's browser tests on the site just built (tools/silmaril-project/tests/explore):
-  # the Wasm function pages' graphs, counts, links and keys, the variant fixtures, and the shared
-  # shell (navigation, source dialog, status badges, database switches). Deploying
-  # waits for them, including the corpus and compiler viewer checks.
+  # the Wasm function pages' graphs, counts, links and keys, the variant fixtures, the shared
+  # shell (navigation, source dialog, status badges, database switches), the corpus and compiler
+  # viewers, and the experience gates. Publishing waits for all of them.
   browser-tests:
     strategy:
       fail-fast: false
       matrix:
         include:
           - group: shell
-            tests: wasm_cfg wasm_cfg_variants shell snapshot range_cache provenance
+            tests: wasm_cfg wasm_cfg_variants shell snapshot range_cache provenance interaction-performance
           - group: languages
             tests: wasm_acceptors acceptor_runs wasm_languages languages attention
           - group: corpus-compiler
-            tests: elf logic formal corpus compiler compiler_artifacts containers
+            tests: elf sqlelf logic formal corpus compiler compiler_artifacts containers
+          # Every view at four screen sizes, the shell's workflows, the performance gate (each view,
+          # interaction and drill-down within 300 ms at 30 ms per request) and the design in both
+          # themes (first frame, workspace tokens, theme menu, WCAG AA contrast on every view).
+          - group: experience
+            tests: walkthrough perf theme
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -114,8 +147,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: github-pages
-          path: ${{ runner.temp }}/pages
+          name: explorer-site
+          path: ${{ runner.temp }}/explorer-site
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -131,7 +164,7 @@ jobs:
           PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
           BROWSER_TESTS: ${{ matrix.tests }}
         run: |
-          mkdir -p "$RUNNER_TEMP/site" && tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C "$RUNNER_TEMP/site"
+          mkdir -p "$RUNNER_TEMP/site" && tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
           cd tools/silmaril-project/tests/explore
           python3 -I test_pages_server.py
           for test in $BROWSER_TESTS; do
@@ -148,40 +181,109 @@ jobs:
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
 
-  deploy:
+  publish-cas-staging:
     needs: [build, browser-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hiloopai/silmaril-lean'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
-      pages: write
+      contents: read
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      # The explorer reads the database with Range requests: check that the deployed site answers
-      # one with identity bytes, a Content-Range total and the SQLite header (the page also falls
-      # back to a whole download, so this checks the fast path, not correctness).
-      - name: Check Range requests on the deployed database
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: explorer-site
+          path: ${{ runner.temp }}/explorer-site
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: silmaril-project-bin
+          path: ${{ runner.temp }}/bin
+      - name: Pack and publish the Explorer to Hosted CAS
         env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          CAS_NAMESPACE: https://otel.staging.hiloop.ai/agent-traces/v1/cas/namespaces/c-staging-be884e58a92943f7b5ef4f6da726507d
         run: |
-          url="${PAGE_URL%/}/project.sqlite"
-          # Retry until the CDN answers 206: right after a deploy it can answer 503 for a while.
-          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            headers=$(curl -sS -D - -o /tmp/head.bin -r 0-99 -H 'Accept-Encoding: identity' "$url") &&
-              echo "$headers" | grep -qi '^HTTP/[0-9.]* 206' && break
-            sleep 10
-          done
-          echo "$headers"
-          echo "$headers" | grep -qi '^HTTP/[0-9.]* 206' || { echo "no 206 for a Range request"; exit 1; }
-          echo "$headers" | grep -qi '^content-range: bytes 0-99/[0-9]' || { echo "no Content-Range total"; exit 1; }
-          head -c 15 /tmp/head.bin | grep -q 'SQLite format 3' || { echo "not the SQLite header"; exit 1; }
-          curl -sSf -o /dev/null "${PAGE_URL%/}/explore-sw.js"
-          curl -sSf -o /dev/null "${PAGE_URL%/}/explore-mermaid.js"
-          curl -sSf -o /dev/null "${PAGE_URL%/}/_docs/projects/README.md"
-          curl -sSf -o /dev/null "${PAGE_URL%/}/_docs/projects/ssa.md"
-          curl -sSf -o /dev/null "${PAGE_URL%/}/compiler/api/problems.json"
-          curl -sSf -o /dev/null "${PAGE_URL%/}/compiler/integration.json"
+          mkdir -p "$RUNNER_TEMP/site"
+          tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
+          project="$RUNNER_TEMP/bin/silmaril-project"
+          chmod +x "$project"
+          store="dir:$RUNNER_TEMP/cas-store"
+          SITE_CID=$("$project" cas pack-site --dir "$RUNNER_TEMP/site" --store "$store" --xorb-threshold 4194304)
+
+          token=$(curl -fsS --get --data-urlencode 'audience=https://cas.staging.hiloop.ai' \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+            | jq -er '.value | select(type == "string" and length > 0)')
+          echo "::add-mask::$token"
+          export SIL_CAS_TOKEN="$token"
+          # Upload the verified closure, compare-and-swap refs/site to the record, and read the ref
+          # back: it must name the record's raw BLAKE3 CID, the release the gateway then serves.
+          "$project" cas publish-site "$SITE_CID" --store "$store" \
+            --endpoint "$CAS_NAMESPACE" --ref-url "$CAS_NAMESPACE/refs/site" --cas-current
+          echo "RELEASE=$("$project" cas ref-cid "$SITE_CID")" >> "$GITHUB_ENV"
+        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Smoke-test the Hosted CAS site
+        run: tools/silmaril-project/tests/explore/cas-smoke.sh https://silmaril.staging.hiloop.ai "$RELEASE"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install Chromium for Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm install --no-save --no-audit --no-fund playwright-core@1.64.1
+          npx playwright-core install chromium
+      - name: Smoke-test every Explorer tab in cold Chromium
+        timeout-minutes: 10
+        env:
+          PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
+          SITE_URL: https://silmaril.staging.hiloop.ai/
+        run: node tools/silmaril-project/tests/explore/live-site.mjs "$SITE_URL"
+
+  publish-cas-production:
+    needs: [build, browser-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'hiloopai/silmaril-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: explorer-site
+          path: ${{ runner.temp }}/explorer-site
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: silmaril-project-bin
+          path: ${{ runner.temp }}/bin
+      - name: Pack and publish the Explorer to Hosted CAS
+        env:
+          CAS_NAMESPACE: https://otel.hiloop.ai/agent-traces/v1/cas/namespaces/c-production-76de7011ca8c4e98addcf7dd120e14a0
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
+          project="$RUNNER_TEMP/bin/silmaril-project"
+          chmod +x "$project"
+          store="dir:$RUNNER_TEMP/cas-store"
+          SITE_CID=$("$project" cas pack-site --dir "$RUNNER_TEMP/site" --store "$store" --xorb-threshold 4194304)
+
+          token=$(curl -fsS --get --data-urlencode 'audience=https://cas.hiloop.ai' \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+            | jq -er '.value | select(type == "string" and length > 0)')
+          echo "::add-mask::$token"
+          export SIL_CAS_TOKEN="$token"
+          # Upload the verified closure, compare-and-swap refs/site to the record, and read the ref
+          # back: it must name the record's raw BLAKE3 CID, the release the gateway then serves.
+          "$project" cas publish-site "$SITE_CID" --store "$store" \
+            --endpoint "$CAS_NAMESPACE" --ref-url "$CAS_NAMESPACE/refs/site" --cas-current
+          echo "RELEASE=$("$project" cas ref-cid "$SITE_CID")" >> "$GITHUB_ENV"
+        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/silmaril-project/tests/explore
+      # The release just published at https://silmaril.autoresearch.inc/ and immutably under its
+      # release root, with the database's Range reads at both.
+      - name: Smoke-test the Hosted CAS site
+        run: tools/silmaril-project/tests/explore/cas-smoke.sh https://silmaril.autoresearch.inc "$RELEASE"

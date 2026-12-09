@@ -17,6 +17,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { copyPageAssets } from "./site-assets.mjs";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
 const port = 8797;
@@ -188,6 +189,7 @@ try {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "provenance-ranges-"));
       for (const f of ["index.html", "explore-sw.js"]) if (fs.existsSync(path.join(site, f))) fs.copyFileSync(path.join(site, f), path.join(tmp, f));
       fs.copyFileSync(path.join(site, "project.sqlite"), path.join(tmp, "project.sqlite"));
+      copyPageAssets(site, tmp);
       execFileSync("python3", ["-I", "-c", "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);" +
         "c.execute('CREATE TABLE IF NOT EXISTS decl_locations(decl TEXT PRIMARY KEY, module TEXT NOT NULL, line INTEGER NOT NULL, col INTEGER NOT NULL, " +
         "end_line INTEGER NOT NULL, end_col INTEGER NOT NULL, sel_line INTEGER NOT NULL, sel_col INTEGER NOT NULL, sel_end_line INTEGER NOT NULL, sel_end_col INTEGER NOT NULL)');" +

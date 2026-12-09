@@ -167,7 +167,23 @@ def probe(path, reference, checked, node_limit, bulk_limit):
             seed(client, checked["initial"])
             client.connection.sendall(bytes(checked["plain"]))
             actual = [client.read_reply() for _ in checked["outcomes"][0]["replies"]]
-            check_snapshot(client, match_outcome(actual, checked["outcomes"]), final=True)
+            outcome_idx = next(i for i, row in enumerate(checked["outcomes"]) if row["replies"] == actual)
+            check_snapshot(client, checked["outcomes"][outcome_idx]["store"], final=True)
+
+            # Generated-aware <ms>-* replay continues from postMinEnding.
+            if "generated" in checked:
+                generated = checked["generated"]
+                client.connection.sendall(bytes(generated["plain"]))
+                gen_actual = [client.read_reply() for _ in generated["replies"]]
+                for actual_reply, expected in zip(gen_actual, generated["replies"], strict=True):
+                    if isinstance(expected, dict) and "error" in expected:
+                        assert isinstance(actual_reply, dict) and "error" in actual_reply, (actual_reply, expected)
+                        assert actual_reply["error"].startswith(expected["error"].split(" ")[0]), (actual_reply, expected)
+                    elif expected is None:
+                        assert actual_reply is None, (actual_reply, expected)
+                    else:
+                        assert actual_reply == expected, (actual_reply, expected)
+                check_store(client, generated["stores"][outcome_idx])
 
             seed(client, checked["initial"])
             compare(client, checked["queue"])
@@ -198,6 +214,8 @@ def check_counts(checked, evidence):
     assert len(checked["boundary"]) == evidence["boundary_pipelines"]
     assert len(checked["rejected_exec"]) == evidence["excluded_transactions"]
     assert all(len(case["replies"]) == 4 for case in checked["rejected_exec"])
+    if "generated" in checked:
+        assert len(checked["generated"]["replies"]) == evidence["generated_operations"]
 
 
 def main():

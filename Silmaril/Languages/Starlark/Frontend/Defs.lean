@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Defs
-public import Silmaril.Languages.Starlark.Frontend.Lexer.Defs
+public import Silmaril.Languages.Starlark.Frontend.InlineSuite.Defs
 public import Silmaril.Languages.Starlark.Lists.Defs
 
 /-! # Scalar Starlark source text
@@ -74,6 +74,29 @@ inductive ComprehensionClause (Operand : Type) (Target : Type := TargetPattern �
   | forIn (target : Target) (iterable : Operand)
   | filter (test : Operand)
 
+structure LocatedParameterOf (Operand : Type) where
+  span : Span
+  name : String
+  defaultValue : Option Operand
+  nameSpan : Span := span
+
+structure LocatedPositionalCollector where
+  span : Span
+  nameSpan : Span
+  name : String
+
+/-- The single-star boundary and the keyword-only formals after it. -/
+structure LocatedKeywordOnlyOf (Operand : Type) where
+  separator : Span
+  parameters : List (LocatedParameterOf Operand)
+  collector : Option LocatedPositionalCollector := none
+
+structure LocatedKeywordCollector where
+  span : Span
+  separator : Span
+  nameSpan : Span
+  name : String
+
 /-- Located expression trees for module calls and their supported compositions. -/
 inductive CallOperand where
   | scalar (value : LocatedArgument)
@@ -85,6 +108,7 @@ inductive CallOperand where
   | list (span : Span) (elements : List CallOperand)
   | tuple (span : Span) (elements : List CallOperand)
   | string (span : Span) (value : String)
+  | bytes (span : Span) (payload : Array UInt8)
   | index (span : Span) (receiver subscript : CallOperand)
   | slice (span : Span) (receiver : CallOperand) (start stop stride : Option CallOperand)
   | compare (span : Span) (op : Lists.ComparisonOp) (left right : CallOperand)
@@ -93,38 +117,47 @@ inductive CallOperand where
   | dict (span : Span) (entries : List (CallOperand × CallOperand))
   | comprehension (span : Span) (head : ComprehensionHead CallOperand)
       (target : TargetPattern ⊕ CallOperand) (iterable : CallOperand) (clauses : List (ComprehensionClause CallOperand))
+  | lambda (span : Span) (parameters : List (LocatedParameterOf CallOperand))
+      (keywordOnly : Option (LocatedKeywordOnlyOf CallOperand)) (kwargs : Option LocatedKeywordCollector)
+      (body : CallOperand)
+
+/-- Plain and decoded literals enter the same ordinary string expression. -/
+@[expose] def Token.stringOperand? (token : Token) : Option CallOperand :=
+  match token.kind with
+  | .plainString value | .decodedString value => some (.string token.span value)
+  | _ => none
+
+@[expose] def Token.bytesOperand? (token : Token) : Option CallOperand :=
+  match token.kind with
+  | .decodedBytes payload => some (.bytes token.span payload)
+  | _ => none
+
+/-- Recognize a single quoted value followed by a named-definition parameter
+boundary. The delimiter is not part of the value and is not consumed here. -/
+@[expose] def Token.quotedDefault? (literal delimiter : Token) : Option CallOperand :=
+  if delimiter.kind == .symbol "," || delimiter.kind == .symbol ")" then
+    literal.stringOperand? <|> literal.bytesOperand?
+  else none
 
 abbrev LocatedCallArguments := CallArguments CallOperand
 
 def CallOperand.span : CallOperand → Span
   | .scalar value => value.span
   | .display span _ | .call span .. | .logical span .. | .group span _ | .conditional span ..
-  | .list span _ | .tuple span _ | .string span _ | .index span .. | .slice span .. => span
+  | .list span _ | .tuple span _ | .string span _ | .bytes span _ | .index span .. | .slice span .. => span
   | .compare span .. | .negate span _ | .scalarOp span .. | .dict span _ => span
-  | .comprehension span .. => span
+  | .comprehension span .. | .lambda span .. => span
 
-structure LocatedParameter where
-  span : Span
-  name : String
-  defaultValue : Option CallOperand
-  nameSpan : Span := span
+abbrev LocatedParameter := LocatedParameterOf CallOperand
+abbrev LocatedKeywordOnly := LocatedKeywordOnlyOf CallOperand
 
-structure LocatedPositionalCollector where
-  span : Span
-  nameSpan : Span
-  name : String
-
-/-- The single-star boundary and the keyword-only formals after it. -/
-structure LocatedKeywordOnly where
-  separator : Span
-  parameters : List LocatedParameter
-  collector : Option LocatedPositionalCollector := none
-
-structure LocatedKeywordCollector where
-  span : Span
-  separator : Span
-  nameSpan : Span
-  name : String
+abbrev LocatedParameter.span (p : LocatedParameter) := LocatedParameterOf.span p
+abbrev LocatedParameter.name (p : LocatedParameter) := LocatedParameterOf.name p
+abbrev LocatedParameter.defaultValue (p : LocatedParameter) := LocatedParameterOf.defaultValue p
+abbrev LocatedParameter.nameSpan (p : LocatedParameter) := LocatedParameterOf.nameSpan p
+abbrev LocatedKeywordOnly.separator (p : LocatedKeywordOnly) := LocatedKeywordOnlyOf.separator p
+abbrev LocatedKeywordOnly.parameters (p : LocatedKeywordOnly) := LocatedKeywordOnlyOf.parameters p
+abbrev LocatedKeywordOnly.collector (p : LocatedKeywordOnly) := LocatedKeywordOnlyOf.collector p
 
 structure LocatedFunction (Stmt : Type := SourceStmt) where
   name : String
@@ -150,6 +183,20 @@ def CallSpans.ordered (spans : CallSpans) : List Span :=
     arguments.named.map (fun item => (item.name, ⟨item.nameSpan.start, item.value.span.stop⟩)),
     arguments.star.map LocatedSpread.span, arguments.starStar.map LocatedSpread.span⟩
 
+/-- A plain postfix field-store target, separate from a field read. The dot
+and identifier locations come from their original tokens. -/
+structure FieldStoreTarget where
+  receiver : CallOperand
+  dot : Span
+  field : LocatedString
+
+/-- Recognize only a final selector with its matching lexed name. A call,
+index, slice, or tuple at the root is not a field store. -/
+def FieldStoreTarget.ofSelector? (dot : Span) (field : LocatedString) : CallOperand → Option FieldStoreTarget
+  | .scalarOp _ (.select selector) [receiver] =>
+    if selector.name == field.text then some ⟨receiver, dot, field⟩ else none
+  | _ => none
+
 structure LocatedImport where
   exported : LocatedString
   localName : LocatedString
@@ -166,10 +213,12 @@ inductive FunctionStmt where
   | continueLoop
   | assignTarget (target : TargetPattern) (value : CallOperand)
   | assignMixedTarget (target value : CallOperand)
+  | setField (target : FieldStoreTarget) (value : CallOperand)
   | setIndex (receiver subscript value : CallOperand)
   | augmentIndex (op : AugmentedOp) (receiver subscript value : CallOperand)
   | augmentName (op : AugmentedOp) (name : String) (value : CallOperand)
   | forInMixed (target iterable : CallOperand) (body : List (LocatedStmt FunctionStmt))
+  | define (fn : LocatedFunction FunctionStmt)
 
 abbrev FunctionStmt.addIndex := FunctionStmt.augmentIndex .add
 
@@ -183,6 +232,7 @@ inductive FileCommand where
   | load (label : LocatedString) (imports : List LocatedImport)
   | assignTarget (target : TargetPattern) (value : CallOperand)
   | assignMixedTarget (target value : CallOperand)
+  | setField (target : FieldStoreTarget) (value : CallOperand)
   | setIndex (receiver subscript value : CallOperand)
   | augmentIndex (op : AugmentedOp) (receiver subscript value : CallOperand)
 
@@ -204,6 +254,14 @@ def ParsedFunction.toSourceStmt (parsed : ParsedFunction) : SourceStmt := sequen
 private structure Stream where
   remaining : List Token
   lastEnd : Position := {}
+  allowUnboundFields : Bool := false
+  allowQuotedDefaults : Bool := false
+  allowListDefaults : Bool := false
+  allowBareTupleValues : Bool := false
+  /-- Set only when the last consumed postfix is a dot/name pair.
+  Consuming any further token invalidates the pair. -/
+  lastField : Option (Span × LocatedString) := none
+  allowFieldStores : Bool := false
 
 private def Stream.peek (s : Stream) : Token :=
   s.remaining.headD ⟨.eof, ⟨s.lastEnd, s.lastEnd⟩⟩
@@ -212,7 +270,7 @@ private def Stream.pop (s : Stream) : Stream :=
   let stop := match s.peek.kind with
     | .newline | .indent | .outdent | .eof => s.lastEnd
     | _ => s.peek.span.stop
-  ⟨s.remaining.drop 1, stop⟩
+  { s with remaining := s.remaining.drop 1, lastEnd := stop, lastField := none }
 
 private def failAt {α : Type} (kind : DiagnosticKind) (s : Stream) : Except Diagnostic α :=
   .error ⟨kind, s.peek.span⟩
@@ -278,7 +336,7 @@ private structure ExprGrammar (Expr : Type) where
   compare : Span → Lists.ComparisonOp → Expr → Expr → Option Expr
   negate : Span → Expr → Expr
   tuple : Option (Span → List Expr → Expr) := none
-  atom : Stream → Except Diagnostic (Option (Expr × Stream)) := fun _ => pure none
+  atom : Nat → Stream → Except Diagnostic (Option (Expr × Stream)) := fun _ _ => pure none
   suffix : Stream → Expr → Stream → Except Diagnostic (Expr × Stream) :=
     fun _ value rest => pure (value, rest)
 
@@ -316,7 +374,7 @@ private def parseExprWith {Expr : Type} (grammar : ExprGrammar Expr) :
     let next := s.pop
     let scalar (value : SourceExpr) (rest : Stream) :=
       (grammar.scalar ⟨⟨s.peek.span.start, rest.lastEnd⟩, value⟩, rest)
-    let special ← grammar.atom s
+    let special ← grammar.atom minimum s
     let atom := special.orElse fun () => (scalarAtom s.peek.kind).map (fun value => scalar value next)
     let (left, rest) ← match atom with
       | some parsed => pure parsed
@@ -352,7 +410,7 @@ private def parseExprWith {Expr : Type} (grammar : ExprGrammar Expr) :
         | .keyword "lambda" =>
           if minimum == 0 then failAt (.unsupported .lambda) s else expect "an expression" s
         | .symbol "[" | .symbol "{" => failAt (.unsupported .collection) s
-        | .plainString _ => failAt (.unsupported .quotedLiteral) s
+        | .plainString _ | .decodedString _ | .decodedBytes _ => failAt (.unsupported .quotedLiteral) s
         | .outside feature => failAt (.unsupported feature) s
         | _ => expect "an expression" s
     let (left, rest) ← grammar.suffix s left rest
@@ -492,118 +550,11 @@ private def parseNameForTarget {Operand : Type} (fuel : Nat) (s : Stream) :
   unless marker.peek.kind == .keyword "in" do return ← expect "'in'" marker
   return (.inl target, marker)
 
-private structure SuiteGrammar (Stmt Test : Type) where
-  small : Nat → Bool → Stream → Except Diagnostic (Stmt × Stream)
-  test : Nat → Stream → Except Diagnostic (Test × Stream)
-  branch : Test → List (LocatedStmt Stmt) → List (LocatedStmt Stmt) → Stmt
-  iterable : Nat → Stream → Except Diagnostic (Test × Stream) := test
-  loopTarget : Nat → Stream → Except Diagnostic ((TargetPattern ⊕ Test) × Stream) := parseNameForTarget
-  forIn : Option ((TargetPattern ⊕ Test) → Test → List (LocatedStmt Stmt) → Stmt) := none
-  breakLoop : Option Stmt := none
-  continueLoop : Option Stmt := none
-
-private def scalarSuite : SuiteGrammar SourceStmt SourceExpr :=
-  { small := parseSmallStmt, test := fun fuel => parseExpr fuel 0,
-    branch := fun test yes no => .branch test (sequence yes) (sequence no) }
-
--- The block loop consumes one statement or newline per iteration. Each descent
--- into a compound suite consumes the heading and its layout tokens.
-mutual
-
-private def parseBlock {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test) (exprFuel : Nat) (inFunction : Bool) :
-    Nat → Bool → Stream → List (LocatedStmt Stmt) → Except Diagnostic (List (LocatedStmt Stmt) × Stream)
-  | 0, _, s, _ => failAt .exhausted s
-  | fuel + 1, lineStart, s, statements => do
-    match s.peek.kind with
-    | .eof | .outdent => return (statements.reverse, s)
-    | .newline => parseBlock grammar exprFuel inFunction fuel true s.pop statements
-    | .keyword "def" =>
-      if lineStart then failAt (.unsupported .compoundStatement) s
-      else expect "a simple statement" s
-    | .keyword "for" =>
-      unless lineStart do return ← expect "a simple statement" s
-      let some loop := grammar.forIn | failAt (.unsupported .compoundStatement) s
-      unless inFunction do return ← failAt (.unsupported .compoundStatement) s
-      let (target, marker) ← grammar.loopTarget exprFuel s.pop
-      let (iterable, afterIterable) ← grammar.iterable exprFuel marker.pop
-      let (body, rest) ← parseSuite grammar exprFuel fuel (← consumeSymbol ":" afterIterable)
-      let located := ⟨⟨s.peek.span.start, rest.lastEnd⟩, loop target iterable body⟩
-      parseBlock grammar exprFuel inFunction fuel true rest (located :: statements)
-    | .keyword "if" =>
-      unless lineStart do return ← expect "a simple statement" s
-      unless inFunction do return ← failAt .topLevelIf s
-      let (stmt, rest) ← parseBranch grammar exprFuel fuel s
-      let located := ⟨⟨s.peek.span.start, rest.lastEnd⟩, stmt⟩
-      parseBlock grammar exprFuel inFunction fuel true rest (located :: statements)
-    | _ =>
-      let control := match s.peek.kind with
-        | .keyword "break" => grammar.breakLoop
-        | .keyword "continue" => grammar.continueLoop
-        | _ => none
-      let (stmt, rest) ← match control with
-        | some stmt => pure (stmt, s.pop)
-        | none => grammar.small exprFuel inFunction s
-      let statements := ⟨⟨s.peek.span.start, rest.lastEnd⟩, stmt⟩ :: statements
-      let (lineStart, next) ← finishSmallStmt rest
-      parseBlock grammar exprFuel inFunction fuel lineStart next statements
-
-private def parseSuite {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test) (exprFuel : Nat) :
-    Nat → Stream → Except Diagnostic (List (LocatedStmt Stmt) × Stream)
-  | 0, s => failAt .exhausted s
-  | fuel + 1, s => do
-    match s.peek.kind with
-    | .eof => failAt .expectedIndentedSuite s
-    | .newline =>
-      let next := s.pop
-      unless next.peek.kind = .indent do return ← failAt .expectedIndentedSuite next
-      let (body, rest) ← parseBlock grammar exprFuel true fuel true next.pop []
-      if body.isEmpty then return ← failAt .expectedIndentedSuite rest
-      unless rest.peek.kind = .outdent do return ← expect "an outdent" rest
-      return (body, rest.pop)
-    | _ => failAt (.unsupported .inlineSuite) s
-
-private def parseBranch {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test) (exprFuel : Nat) :
-    Nat → Stream → Except Diagnostic (Stmt × Stream)
-  | 0, s => failAt .exhausted s
-  | fuel + 1, s => do
-    let (test, afterTest) ← grammar.test exprFuel s.pop
-    let (yes, rest) ← parseSuite grammar exprFuel fuel (← consumeSymbol ":" afterTest)
-    let (no, rest) ← match rest.peek.kind with
-      | .keyword "elif" => do
-        let (stmt, afterElif) ← parseBranch grammar exprFuel fuel rest
-        pure ([⟨⟨rest.peek.span.start, afterElif.lastEnd⟩, stmt⟩], afterElif)
-      | .keyword "else" => parseSuite grammar exprFuel fuel (← consumeSymbol ":" rest.pop)
-      | _ => pure ([], rest)
-    return (grammar.branch test yes no, rest)
-
-end
-
-private def parserFuel (tokens : List Token) : Nat := 2 * tokens.length + 2
-
-private def parseModuleTokens (tokens : List Token) : Except Diagnostic ParsedModule := do
-  let fuel := parserFuel tokens
-  let (statements, rest) ← parseBlock scalarSuite fuel false fuel true ⟨tokens, {}⟩ []
-  unless rest.peek.kind = .eof do return ← expect "end of file" rest
-  return ⟨statements⟩
-
-/-- Parse decoded scalar module text, retaining top-level statement spans. -/
-def parseModule (source : String) : Except Diagnostic ParsedModule := do
-  parseModuleTokens (← lex source)
-
-/-- Parse original UTF-8 file bytes with the same spans and grammar. -/
-def parseModuleUtf8 (source : ByteArray) : Except Diagnostic ParsedModule := do
-  parseModuleTokens (← lexUtf8 source)
-
 private def parseName (s : Stream) : Except Diagnostic (String × Stream) :=
   match s.peek.kind with
   | .name name => .ok (name, s.pop)
   | .outside .nonAsciiName => failAt (.unsupported .nonAsciiName) s
   | _ => expect "a name" s
-
-private def parseLocatedExpr (exprFuel : Nat) (s : Stream) :
-    Except Diagnostic (LocatedArgument × Stream) := do
-  let (expr, rest) ← parseExpr exprFuel 0 s
-  return (⟨⟨s.peek.span.start, rest.lastEnd⟩, expr⟩, rest)
 
 private abbrev DefaultParser := Nat → Stream → Except Diagnostic (CallOperand × Stream)
 
@@ -622,13 +573,13 @@ private def finishParameters (positional : List LocatedParameter) (keywordOnly :
   return (positional.reverse,
     keywordOnly.map (fun group => { group with parameters := group.parameters.reverse }), kwargs, rest)
 
-private def parseParameters (exprFuel : Nat) (parseDefault : Option DefaultParser) :
+private def parseParameters (exprFuel : Nat) (parseDefault : Option DefaultParser) (closing : String) :
     Nat → Stream → List LocatedParameter → Option LocatedKeywordOnly →
       Except Diagnostic (List LocatedParameter × Option LocatedKeywordOnly × Option LocatedKeywordCollector × Stream)
   | 0, s, _, _ => failAt .exhausted s
   | fuel + 1, s, positional, keywordOnly => do
+    if s.peek.kind = .symbol closing then return ← finishParameters positional keywordOnly none s.pop
     match s.peek.kind with
-    | .symbol ")" => finishParameters positional keywordOnly none s.pop
     | .symbol "*" =>
       unless parseDefault.isSome do return ← failAt (.unsupported .parameters) s
       if keywordOnly.isSome then return ← expect "a single '*' parameter boundary" s
@@ -641,10 +592,11 @@ private def parseParameters (exprFuel : Nat) (parseDefault : Option DefaultParse
           pure (some ⟨⟨s.peek.span.start, rest.lastEnd⟩, next.peek.span, name⟩, rest)
         | _ => pure (none, next)
       let group : LocatedKeywordOnly := ⟨s.peek.span, [], collector⟩
-      match rest.peek.kind with
-      | .symbol "," => parseParameters exprFuel parseDefault fuel rest.pop positional (some group)
-      | .symbol ")" => parseParameters exprFuel parseDefault fuel rest positional (some group)
-      | _ => expect (if collector.isSome then "',' or ')'" else "',' after '*'") rest
+      if rest.peek.kind = .symbol "," then
+        parseParameters exprFuel parseDefault closing fuel rest.pop positional (some group)
+      else if rest.peek.kind = .symbol closing then
+        parseParameters exprFuel parseDefault closing fuel rest positional (some group)
+      else expect (if collector.isSome then s!"',' or '{closing}'" else "',' after '*'") rest
     | .symbol "**" =>
       unless parseDefault.isSome do return ← failAt (.unsupported .parameters) s
       let next := s.pop
@@ -652,11 +604,9 @@ private def parseParameters (exprFuel : Nat) (parseDefault : Option DefaultParse
       if hasParameter positional keywordOnly name then
         return ← failAt (.duplicateParameter name) next
       let kwargs := ⟨⟨s.peek.span.start, rest.lastEnd⟩, s.peek.span, next.peek.span, name⟩
-      let close ← match rest.peek.kind with
-        | .symbol "," => pure rest.pop
-        | .symbol ")" => pure rest
-        | _ => expect "',' or ')'" rest
-      unless close.peek.kind = .symbol ")" do return ← expect "')' after keyword collector" close
+      let close ← if rest.peek.kind = .symbol "," then pure rest.pop
+        else if rest.peek.kind = .symbol closing then pure rest else expect s!"',' or '{closing}'" rest
+      unless close.peek.kind = .symbol closing do return ← expect s!"'{closing}' after keyword collector" close
       finishParameters positional keywordOnly (some kwargs) close.pop
     | _ =>
       let (name, rest) ← parseName s
@@ -668,38 +618,184 @@ private def parseParameters (exprFuel : Nat) (parseDefault : Option DefaultParse
           pure (some expr, rest)
         else pure (none, rest)
       let parameter := ⟨⟨s.peek.span.start, rest.lastEnd⟩, name, value, s.peek.span⟩
-      let next ← match rest.peek.kind with
-        | .symbol "," => pure rest.pop
-        | .symbol ")" => pure rest
-        | _ => expect "',' or ')'" rest
+      let next ← if rest.peek.kind = .symbol "," then pure rest.pop
+        else if rest.peek.kind = .symbol closing then pure rest else expect s!"',' or '{closing}'" rest
       match keywordOnly with
-      | none => parseParameters exprFuel parseDefault fuel next (parameter :: positional) none
+      | none => parseParameters exprFuel parseDefault closing fuel next (parameter :: positional) none
       | some group =>
-        parseParameters exprFuel parseDefault fuel next positional
+        parseParameters exprFuel parseDefault closing fuel next positional
           (some { group with parameters := parameter :: group.parameters })
 
-private def parseFunctionAt {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test)
-    (fuel : Nat) (parseDefault : Option DefaultParser) (s : Stream) :
-    Except Diagnostic (LocatedFunction Stmt × Stream) := do
-  unless s.peek.kind = .keyword "def" do return ← expect "'def'" s
-  let (name, rest) ← parseName s.pop
-  let (parameters, keywordOnly, kwargs, rest) ←
-    parseParameters fuel parseDefault fuel (← consumeSymbol "(" rest) [] none
-  let (body, rest) ← parseSuite grammar fuel fuel (← consumeSymbol ":" rest)
-  return (⟨name, parameters, ⟨s.peek.span.start, rest.lastEnd⟩, body, keywordOnly, kwargs⟩, rest)
+private structure SuiteGrammar (Stmt Test : Type) where
+  small : Nat → Bool → Stream → Except Diagnostic (Stmt × Stream)
+  test : Nat → Stream → Except Diagnostic (Test × Stream)
+  branch : Test → List (LocatedStmt Stmt) → List (LocatedStmt Stmt) → Stmt
+  iterable : Nat → Stream → Except Diagnostic (Test × Stream) := test
+  loopTarget : Nat → Stream → Except Diagnostic ((TargetPattern ⊕ Test) × Stream) := parseNameForTarget
+  forIn : Option ((TargetPattern ⊕ Test) → Test → List (LocatedStmt Stmt) → Stmt) := none
+  breakLoop : Option Stmt := none
+  continueLoop : Option Stmt := none
+  define : Option (LocatedFunction Stmt → Stmt) := none
+  defaultValue : Option DefaultParser := none
+  inlineSuite : Bool := false
+
+private def parseLocatedSmall {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test)
+    (exprFuel : Nat) (inFunction loopControl : Bool) (start : Stream) :
+    Except Diagnostic (LocatedStmt Stmt × Stream) := do
+  -- Recognize control tokens here; the resolver checks whether a loop encloses them.
+  let control := if !loopControl then none else
+    match start.peek.kind with
+    | .keyword "break" => grammar.breakLoop
+    | .keyword "continue" => grammar.continueLoop
+    | _ => none
+  let (stmt, rest) ← match control with
+    | some stmt => pure (stmt, start.pop)
+    | none => grammar.small exprFuel inFunction start
+  return (⟨⟨start.peek.span.start, rest.lastEnd⟩, stmt⟩, rest)
+
+-- A logical line, not a slice of physical source: quoted semicolons and
+-- newlines within delimiters have already been handled by the lexer.
+private def parseInlineSuite {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test)
+    (exprFuel : Nat) (loopControl : Bool) (s : Stream) : Except Diagnostic (List (LocatedStmt Stmt) × Stream) :=
+  InlineSuite.parse {
+    small := fun start =>
+      match start.peek.kind with
+      | .keyword "def" | .keyword "if" | .keyword "for" | .keyword "elif" | .keyword "else" =>
+        failAt (.unsupported .inlineSuite) start
+      | _ => parseLocatedSmall grammar exprFuel true loopControl start
+    tokens := Stream.remaining
+    resume := fun reached tail => { reached with remaining := tail }
+    point := fun start => start.peek.span
+  } exprFuel s
+
+private def scalarSuite : SuiteGrammar SourceStmt SourceExpr :=
+  { small := parseSmallStmt, test := fun fuel => parseExpr fuel 0,
+    branch := fun test yes no => .branch test (sequence yes) (sequence no) }
+
+-- The block loop consumes one statement or newline per iteration. Each descent
+-- into a compound suite consumes the heading and its layout tokens.
+mutual
+
+private def parseBlock {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test) (exprFuel : Nat) (inFunction : Bool) :
+    Nat → Bool → Stream → List (LocatedStmt Stmt) → Except Diagnostic (List (LocatedStmt Stmt) × Stream)
+  | 0, _, s, _ => failAt .exhausted s
+  | fuel + 1, lineStart, s, statements => do
+    match s.peek.kind with
+    | .eof | .outdent => return (statements.reverse, s)
+    | .newline => parseBlock grammar exprFuel inFunction fuel true s.pop statements
+    | .keyword "def" =>
+      unless lineStart do return ← expect "a simple statement" s
+      let some define := grammar.define | failAt (.unsupported .compoundStatement) s
+      unless inFunction do return ← failAt (.unsupported .compoundStatement) s
+      let (fn, rest) ← parseFunctionAt grammar exprFuel fuel s
+      parseBlock grammar exprFuel inFunction fuel true rest (⟨fn.span, define fn⟩ :: statements)
+    | .keyword "for" =>
+      unless lineStart do return ← expect "a simple statement" s
+      let some loop := grammar.forIn | failAt (.unsupported .compoundStatement) s
+      unless inFunction do return ← failAt (.unsupported .compoundStatement) s
+      let (target, marker) ← grammar.loopTarget exprFuel s.pop
+      let (iterable, afterIterable) ← grammar.iterable exprFuel marker.pop
+      let (body, rest) ← parseSuite grammar exprFuel true fuel (← consumeSymbol ":" afterIterable)
+      let located := ⟨⟨s.peek.span.start, rest.lastEnd⟩, loop target iterable body⟩
+      parseBlock grammar exprFuel inFunction fuel true rest (located :: statements)
+    | .keyword "if" =>
+      unless lineStart do return ← expect "a simple statement" s
+      unless inFunction do return ← failAt .topLevelIf s
+      let (stmt, rest) ← parseBranch grammar exprFuel fuel s
+      let located := ⟨⟨s.peek.span.start, rest.lastEnd⟩, stmt⟩
+      parseBlock grammar exprFuel inFunction fuel true rest (located :: statements)
+    | _ =>
+      let (stmt, rest) ← parseLocatedSmall grammar exprFuel inFunction true s
+      let (lineStart, next) ← finishSmallStmt rest
+      parseBlock grammar exprFuel inFunction fuel lineStart next (stmt :: statements)
+
+private def parseSuite {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test) (exprFuel : Nat)
+    (loopControl : Bool) :
+    Nat → Stream → Except Diagnostic (List (LocatedStmt Stmt) × Stream)
+  | 0, s => failAt .exhausted s
+  | fuel + 1, s => do
+    match s.peek.kind with
+    | .eof => failAt .expectedIndentedSuite s
+    | .newline =>
+      let next := s.pop
+      unless next.peek.kind = .indent do return ← failAt .expectedIndentedSuite next
+      let (body, rest) ← parseBlock grammar exprFuel true fuel true next.pop []
+      if body.isEmpty then return ← failAt .expectedIndentedSuite rest
+      unless rest.peek.kind = .outdent do return ← expect "an outdent" rest
+      return (body, rest.pop)
+    | _ =>
+      if grammar.inlineSuite then parseInlineSuite grammar exprFuel loopControl s
+      else failAt (.unsupported .inlineSuite) s
+
+private def parseBranch {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test) (exprFuel : Nat) :
+    Nat → Stream → Except Diagnostic (Stmt × Stream)
+  | 0, s => failAt .exhausted s
+  | fuel + 1, s => do
+    let (test, afterTest) ← grammar.test exprFuel s.pop
+    let (yes, rest) ← parseSuite grammar exprFuel true fuel (← consumeSymbol ":" afterTest)
+    let (no, rest) ← match InlineSuite.armAfter rest.peek.kind with
+      | .elifArm => do
+        let (stmt, afterElif) ← parseBranch grammar exprFuel fuel rest
+        pure ([⟨⟨rest.peek.span.start, afterElif.lastEnd⟩, stmt⟩], afterElif)
+      | .elseArm => parseSuite grammar exprFuel true fuel (← consumeSymbol ":" rest.pop)
+      | .none => pure ([], rest)
+    return (grammar.branch test yes no, rest)
+
+private def parseFunctionAt {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test) (exprFuel : Nat) :
+    Nat → Stream → Except Diagnostic (LocatedFunction Stmt × Stream)
+  | 0, s => failAt .exhausted s
+  | fuel + 1, s => do
+    unless s.peek.kind = .keyword "def" do return ← expect "'def'" s
+    let (name, rest) ← parseName s.pop
+    let (parameters, keywordOnly, kwargs, rest) ←
+      parseParameters exprFuel grammar.defaultValue ")" exprFuel (← consumeSymbol "(" rest) [] none
+    let (body, rest) ← parseSuite grammar exprFuel false fuel (← consumeSymbol ":" rest)
+    return (⟨name, parameters, ⟨s.peek.span.start, rest.lastEnd⟩, body, keywordOnly, kwargs⟩, rest)
+
+end
+
+private def parserFuel (tokens : List Token) : Nat := 2 * tokens.length + 2
+
+private def parseModuleTokens (tokens : List Token) : Except Diagnostic ParsedModule := do
+  let fuel := parserFuel tokens
+  let (statements, rest) ← parseBlock scalarSuite fuel false fuel true { remaining := tokens } []
+  unless rest.peek.kind = .eof do return ← expect "end of file" rest
+  return ⟨statements⟩
+
+/-- Parse decoded scalar module text, retaining top-level statement spans. -/
+def parseModuleWith (profile : IdentifierProfile) (source : String) : Except Diagnostic ParsedModule := do
+  parseModuleTokens (← lexWith profile source)
+
+def parseModule (source : String) : Except Diagnostic ParsedModule := parseModuleWith .legacy source
+
+/-- Parse original UTF-8 file bytes with the same spans and grammar. -/
+def parseModuleUtf8With (profile : IdentifierProfile) (source : ByteArray) : Except Diagnostic ParsedModule := do
+  parseModuleTokens (← lexUtf8With profile source)
+
+def parseModuleUtf8 (source : ByteArray) : Except Diagnostic ParsedModule := parseModuleUtf8With .legacy source
+
+private def parseLocatedExpr (exprFuel : Nat) (s : Stream) :
+    Except Diagnostic (LocatedArgument × Stream) := do
+  let (expr, rest) ← parseExpr exprFuel 0 s
+  return (⟨⟨s.peek.span.start, rest.lastEnd⟩, expr⟩, rest)
 
 private def parseFunctionTokens (tokens : List Token) : Except Diagnostic ParsedFunction := do
-  let (fn, rest) ← parseFunctionAt scalarSuite (parserFuel tokens) none ⟨tokens, {}⟩
+  let fuel := parserFuel tokens
+  let (fn, rest) ← parseFunctionAt scalarSuite fuel (fuel + 1) { remaining := tokens }
   unless rest.peek.kind = .eof do return ← failAt (.unsupported .functionFile) rest
-  return ⟨fn.name, fn.parameters.map LocatedParameter.name, fn.span, fn.body⟩
+  return ⟨fn.name, fn.parameters.map LocatedParameterOf.name, fn.span, fn.body⟩
 
 /-- Parse a file containing one scalar function with an indented body. -/
-def parseFunction (source : String) : Except Diagnostic ParsedFunction := do
-  parseFunctionTokens (← lex source)
+def parseFunctionWith (profile : IdentifierProfile) (source : String) : Except Diagnostic ParsedFunction := do
+  parseFunctionTokens (← lexWith profile source)
+
+def parseFunction (source : String) : Except Diagnostic ParsedFunction := parseFunctionWith .legacy source
 
 /-- Parse a standalone function from original UTF-8 file bytes. -/
-def parseFunctionUtf8 (source : ByteArray) : Except Diagnostic ParsedFunction := do
-  parseFunctionTokens (← lexUtf8 source)
+def parseFunctionUtf8With (profile : IdentifierProfile) (source : ByteArray) : Except Diagnostic ParsedFunction := do
+  parseFunctionTokens (← lexUtf8With profile source)
+
+def parseFunctionUtf8 (source : ByteArray) : Except Diagnostic ParsedFunction := parseFunctionUtf8With .legacy source
 
 private def hasExprSuffix (s : Stream) : Bool :=
   (infixOperator s).isSome || match s.peek.kind with
@@ -731,7 +827,7 @@ private def moduleExpressionGrammar : ExprGrammar CallOperand where
   tuple := some .tuple
 
 private def callableSuffixHead : CallOperand → Bool
-  | .index .. | .slice .. | .scalarOp _ (.select _) _ => true
+  | .index .. | .slice .. | .scalarOp _ (.select _) _ | .lambda .. => true
   | .group _ body => callableSuffixHead body
   | _ => false
 
@@ -837,8 +933,14 @@ private def parsePostfix (exprFuel : Nat) :
     | .symbol "." => do
       let field := s.pop
       let .name name := field.peek.kind | return ← expect "an attribute name" field
-      let some selector := Lists.Attribute.resolve name | return ← failAt (.unsupported .attribute) s
+      let selector ← match Lists.Attribute.resolve name with
+        | some selector => pure selector
+        | none =>
+          if s.allowUnboundFields then pure (.unbound name)
+          else failAt (.unsupported .attribute) s
       let rest := field.pop
+      let rest := if s.allowFieldStores then
+        { rest with lastField := some (s.peek.span, ⟨field.peek.span, name⟩) } else rest
       parsePostfix exprFuel fuel true (.scalarOp ⟨head.span.start, rest.lastEnd⟩ (.select selector) [head]) rest
     | .symbol "[" => do
       let bound := parseSliceBound (parseModuleOperand exprFuel fuel 0)
@@ -860,9 +962,16 @@ private def parseModuleOperand (exprFuel : Nat) :
   | fuel + 1, minimum, s =>
     parseExprWith
       { moduleExpressionGrammar with
-        atom := fun head => do
+        atom := fun minimum head => do
+          if let some literal := head.peek.stringOperand? <|> head.peek.bytesOperand? then
+            return some (literal, head.pop)
           match head.peek.kind with
-          | .plainString value => return some (.string head.peek.span value, head.pop)
+          | .keyword "lambda" =>
+            if minimum != 0 then return none
+            let (parameters, keywordOnly, kwargs, start) ← parseParameters exprFuel
+              (some fun _ => parseModuleOperand exprFuel fuel 0) ":" exprFuel head.pop [] none
+            let (body, rest) ← parseModuleOperand exprFuel fuel 0 start
+            return some (.lambda ⟨head.peek.span.start, rest.lastEnd⟩ parameters keywordOnly kwargs body, rest)
           | .symbol "{" =>
             let entry (next : Stream) := do
               let (key, colon) ← parseModuleOperand exprFuel fuel 0 next
@@ -951,6 +1060,10 @@ private def parseModuleExpr (exprFuel : Nat) (s : Stream) : Except Diagnostic (C
 
 -- Keep the scalar default grammar and admit one direct call at its root.
 private def parsePlainModuleDefault : DefaultParser := fun fuel s => do
+  if s.allowQuotedDefaults then
+    let next := s.pop
+    if let some operand := s.peek.quotedDefault? next.peek then
+      return (operand, next)
   match s.remaining with
   | ⟨.name _, _⟩ :: ⟨.symbol "(", _⟩ :: _ =>
     let (value, rest) ← parseModuleExpr fuel s
@@ -973,21 +1086,27 @@ private def parseModuleDefault : DefaultParser := fun fuel s => do
       rest.peek.kind == .symbol "," || rest.peek.kind == .symbol ")") then
     return ← ordinary
   if let .ok (value, rest) := parseModuleExpr fuel s then
+    if s.allowListDefaults && s.peek.kind == .symbol "[" then
+      if let .list .. := value then
+        if rest.peek.kind == .symbol "," || rest.peek.kind == .symbol ")" then
+          return (value, rest)
     let consumed := s.remaining.takeWhile (fun token => token.span.start.byte < rest.lastEnd.byte)
     if consumed.any (fun token => token.kind == .keyword "for") then
       return (value, rest)
   ordinary
 
 private def startsModuleExpr : TokenKind → Bool
-  | .name _ | .integer _ | .float _ | .plainString _ => true
+  | .name _ | .integer _ | .float _ | .plainString _ | .decodedString _ | .decodedBytes _ => true
   | .symbol token => ["(", "[", "{", "+", "-", "~"].contains token
-  | .keyword token => token == "not"
+  | .keyword token => token == "not" || token == "lambda"
   | _ => false
 
-private def parseNonScalarModuleExpr (exprFuel : Nat) (s : Stream) :
+private def parseNonScalarModuleExpr (exprFuel : Nat) (s : Stream) (valueSite : Bool := false) :
     Except Diagnostic (Option (CallOperand × Stream)) := do
   unless startsModuleExpr s.peek.kind do return none
-  let (value, rest) ← parseModuleExpr exprFuel s
+  let parse := parseModuleExpr exprFuel
+  let (value, rest) ← if valueSite && s.allowBareTupleValues then
+    parseAssignmentValue parse exprFuel s else parse s
   if let .scalar _ := value then return none
   if rest.peek.kind = .symbol "," then failAt (.unsupported .tuple) rest
   else if hasExprSuffix rest then failAt (.unsupported .call) rest
@@ -1036,14 +1155,21 @@ private def assignmentTarget {α : Type}
 private def parseTargetAssignment {α : Type} (fuel : Nat) (s : Stream)
     (indexed : Option AugmentedOp → CallOperand → CallOperand → CallOperand → α)
     (mixed : CallOperand → CallOperand → α)
-    (named : Option (AugmentedOp → String → CallOperand → α) := none) :
+    (named : Option (AugmentedOp → String → CallOperand → α) := none)
+    (field : Option (FieldStoreTarget → CallOperand → α) := none) :
     Except Diagnostic (Option (α × Stream)) := do
   let parse := parseModuleExpr fuel
   if let .ok (target, marker) := parseAssignmentValue parse fuel s then
-    let emit :=
+    let ordinary :=
       if marker.peek.kind == .symbol "=" && assignmentPatternHasIndex false target == some true then
         some (mixed target)
       else assignmentTarget indexed named marker.peek.kind target
+    let store := if marker.peek.kind == .symbol "=" then (do
+      let emit ← field
+      let (dot, name) ← marker.lastField
+      let target ← FieldStoreTarget.ofSelector? dot name target
+      return emit target) else none
+    let emit := ordinary <|> store
     if let some emit := emit then
       let (value, rest) ← parseAssignmentValue parse fuel marker.pop
       return some (emit value, rest)
@@ -1054,16 +1180,17 @@ private def parseFunctionSmall (exprFuel : Nat) (inFunction : Bool) (s : Stream)
   if inFunction then
     match s.remaining with
     | ⟨.keyword "return", _⟩ :: _ =>
-      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop then
+      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop true then
         return (.returnCall value, rest)
     | ⟨.name target, _⟩ :: ⟨.symbol "=", _⟩ :: _ =>
-      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop.pop then
+      if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s.pop.pop true then
         return (.assignCall target value, rest)
     | _ =>
       if let some (target, value, rest) ← parsePatternAssignment exprFuel s then
         return (.assignTarget target value, rest)
       if let some parsed ← parseTargetAssignment exprFuel s
-          (fun op => op.elim FunctionStmt.setIndex FunctionStmt.augmentIndex) .assignMixedTarget (some .augmentName) then
+          (fun op => op.elim FunctionStmt.setIndex FunctionStmt.augmentIndex)
+          .assignMixedTarget (some .augmentName) (some .setField) then
         return parsed
       if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s then
         return (.evalCall value, rest)
@@ -1079,12 +1206,15 @@ private def moduleSuite : SuiteGrammar FunctionStmt CallOperand where
   forIn := some (Sum.elim FunctionStmt.forIn FunctionStmt.forInMixed)
   breakLoop := some .breakLoop
   continueLoop := some .continueLoop
+  define := some .define
+  defaultValue := some parseModuleDefault
+  inlineSuite := true
 
 private def parseFileSmall (exprFuel : Nat) (s : Stream) : Except Diagnostic (FileCommand × Stream) := do
   match s.remaining with
   | ⟨.name target, _⟩ :: ⟨.symbol "=", _⟩ :: _ =>
     let rhs := s.pop.pop
-    if let some (value, rest) ← parseNonScalarModuleExpr exprFuel rhs then
+    if let some (value, rest) ← parseNonScalarModuleExpr exprFuel rhs true then
       return (.assignCall target value, rest)
     let (stmt, rest) ← parseSmallStmt exprFuel false s
     return (.simple stmt, rest)
@@ -1092,7 +1222,8 @@ private def parseFileSmall (exprFuel : Nat) (s : Stream) : Except Diagnostic (Fi
     if let some (target, value, rest) ← parsePatternAssignment exprFuel s then
       return (.assignTarget target value, rest)
     if let some parsed ← parseTargetAssignment exprFuel s
-        (fun op => op.elim FileCommand.setIndex FileCommand.augmentIndex) .assignMixedTarget then
+        (fun op => op.elim FileCommand.setIndex FileCommand.augmentIndex)
+        .assignMixedTarget none (some .setField) then
       return parsed
     if let some (value, rest) ← parseNonScalarModuleExpr exprFuel s then
       return (.evalCall value, rest)
@@ -1103,69 +1234,204 @@ private def parseLoadString (description : String) (s : Stream) :
     Except Diagnostic (LocatedString × Stream) :=
   match s.peek.kind with
   | .plainString value => .ok (⟨s.peek.span, value⟩, s.pop)
-  | .outside .quotedLiteral => failAt (.unsupported .quotedLiteral) s
+  | .decodedString _ | .decodedBytes _ | .outside .quotedLiteral => failAt (.unsupported .quotedLiteral) s
   | _ => expect description s
 
-private def parseLoadExport (s : Stream) : Except Diagnostic (LocatedString × Stream) := do
+private def parseLoadExport (profile : IdentifierProfile) (s : Stream) :
+    Except Diagnostic (LocatedString × Stream) := do
   let (name, rest) ← parseLoadString "a quoted export name" s
   if name.text.toList.any (fun c => c.toNat ≥ 128) then
     return ← failAt (.unsupported .nonAsciiName) s
-  unless isAsciiIdentifier name.text do return ← failAt (.invalidImportName name.text) s
+  unless isAsciiIdentifierWith profile name.text do return ← failAt (.invalidImportName name.text) s
   return (name, rest)
 
-private def parseLoadImport (s : Stream) : Except Diagnostic (LocatedImport × Stream) := do
+private def parseLoadImport (profile : IdentifierProfile) (s : Stream) :
+    Except Diagnostic (LocatedImport × Stream) := do
   match s.peek.kind with
   | .name alias =>
-    let (name, rest) ← parseLoadExport (← consumeSymbol "=" s.pop)
+    let (name, rest) ← parseLoadExport profile (← consumeSymbol "=" s.pop)
     return (⟨name, ⟨s.peek.span, alias⟩⟩, rest)
   | .outside .nonAsciiName => failAt (.unsupported .nonAsciiName) s
   | _ =>
-    let (name, rest) ← parseLoadExport s
+    let (name, rest) ← parseLoadExport profile s
     return (⟨name, name⟩, rest)
 
-private def parseLoad (fuel : Nat) (s : Stream) : Except Diagnostic (FileCommand × Stream) := do
+private def parseLoad (profile : IdentifierProfile) (fuel : Nat) (s : Stream) :
+    Except Diagnostic (FileCommand × Stream) := do
   let (label, rest) ← parseLoadString "a quoted module label" (← consumeSymbol "(" s.pop)
   if rest.peek.kind = .symbol ")" then return ← expect "an imported name" rest
   let next ← consumeSymbol "," rest
   if next.peek.kind = .symbol ")" then return ← expect "an imported name" next
-  let (imports, rest) ← parseDisplayItems parseLoadImport ")" fuel next []
+  let (imports, rest) ← parseDisplayItems (parseLoadImport profile) ")" fuel next []
   return (.load label imports, rest)
 
-private def parseFileCommands (exprFuel : Nat) :
+private def parseFileCommands (profile : IdentifierProfile) (exprFuel : Nat) :
     Nat → Bool → Bool → Stream → List LocatedFileCommand → Except Diagnostic (List LocatedFileCommand)
   | 0, _, _, s, _ => failAt .exhausted s
   | fuel + 1, lineStart, leading, s, commands => do
     match s.peek.kind with
     | .eof => return commands.reverse
-    | .newline => parseFileCommands exprFuel fuel true leading s.pop commands
+    | .newline => parseFileCommands profile exprFuel fuel true leading s.pop commands
     | .keyword "def" =>
       unless lineStart do return ← expect "a simple statement" s
-      let (fn, rest) ← parseFunctionAt moduleSuite exprFuel (some parseModuleDefault) s
-      parseFileCommands exprFuel fuel true false rest (⟨fn.span, .define fn⟩ :: commands)
+      let (fn, rest) ← parseFunctionAt moduleSuite exprFuel (exprFuel + 1) s
+      parseFileCommands profile exprFuel fuel true false rest (⟨fn.span, .define fn⟩ :: commands)
     | .keyword "if" | .keyword "for" =>
       unless lineStart do return ← expect "a simple statement" s
       if s.peek.kind = .keyword "if" then failAt .topLevelIf s
       else failAt (.unsupported .compoundStatement) s
     | _ =>
       let isLoad := s.peek.kind == .keyword "load"
-      let (command, rest) ← if isLoad then do
+      let small := if isLoad then do
           unless leading do return ← failAt (.unsupported .lateLoad) s
-          parseLoad exprFuel s
+          parseLoad profile exprFuel s
         else parseFileSmall exprFuel s
+      let (command, rest) ← small
       let located := ⟨⟨s.peek.span.start, rest.lastEnd⟩, command⟩
       let (lineStart, next) ← finishSmallStmt rest
-      parseFileCommands exprFuel fuel lineStart isLoad next (located :: commands)
+      parseFileCommands profile exprFuel fuel lineStart isLoad next (located :: commands)
 
-private def parseFileTokens (tokens : List Token) : Except Diagnostic (List LocatedFileCommand) :=
+private def parseFileTokens (profile : IdentifierProfile) (tokens : List Token) :
+    Except Diagnostic (List LocatedFileCommand) :=
   let fuel := parserFuel tokens
-  parseFileCommands fuel fuel true true ⟨tokens, {}⟩ []
+  parseFileCommands profile fuel fuel true true { remaining := tokens } []
 
 /-- Parse a file with leading loads, function definitions, and postfix call statements. -/
-def parseFile (source : String) : Except Diagnostic (List LocatedFileCommand) := do
-  parseFileTokens (← lex source)
+def parseFileWith (profile : IdentifierProfile) (source : String) : Except Diagnostic (List LocatedFileCommand) := do
+  parseFileTokens profile (← lexWith profile source)
 
-/-- Parse a file with leading loads, function definitions, and postfix call statements from UTF-8 bytes. -/
-def parseFileUtf8 (source : ByteArray) : Except Diagnostic (List LocatedFileCommand) := do
-  parseFileTokens (← lexUtf8 source)
+def parseFile (source : String) : Except Diagnostic (List LocatedFileCommand) := parseFileWith .legacy source
+
+/-- Parse a file directly from UTF-8 bytes, preserving original source spans. -/
+def parseFileUtf8With (profile : IdentifierProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  parseFileTokens profile (← lexUtf8With profile source)
+
+@[expose] def parseFileUtf8 (source : ByteArray) : Except Diagnostic (List LocatedFileCommand) :=
+  parseFileUtf8With .legacy source
+
+private def parseFileFieldTokens (profile : IdentifierProfile) (tokens : List Token) :
+    Except Diagnostic (List LocatedFileCommand) :=
+  match parseFileTokens profile tokens with
+  | .error ⟨.unsupported .attribute, _⟩ =>
+    let fuel := parserFuel tokens
+    parseFileCommands profile fuel fuel true true { remaining := tokens, allowUnboundFields := true } []
+  | acceptedOrOtherError => acceptedOrOtherError
+
+/-- Admit unbound field names in the existing module postfix grammar. On a
+stock attribute refusal only, retry on the same spanned tokens. Neither pass
+resolves names or executes source. -/
+def parseFileUtf8WithFields (profile : IdentifierProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  parseFileFieldTokens profile (← lexUtf8With profile source)
+
+/-- Independent source-intake options for complete module files. No option
+provisions modules, host bindings, or a runtime carrier. -/
+structure FileProfile where
+  identifiers : IdentifierProfile := .legacy
+  indentation : IndentationProfile := .spaceOnly
+  unboundFields : Bool := false
+  deriving DecidableEq, Repr
+
+private def parseProfileTokens (profile : FileProfile) (tokens : List Token) :
+    Except Diagnostic (List LocatedFileCommand) :=
+  if profile.unboundFields then parseFileFieldTokens profile.identifiers tokens
+  else parseFileTokens profile.identifiers tokens
+
+/-- Parse original bytes with the selected lexical and postfix policies. -/
+def parseFileUtf8WithProfile (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  parseProfileTokens profile (← lexUtf8WithIndentation profile.identifiers profile.indentation source)
+
+/-- Admit plain `receiver.field = rhs` at the raw AST boundary only.
+Previously accepted files keep their original trees and spans. The retry
+uses the same tokens and identifier/postfix policy; it does not enable
+field-store execution, augmented or destructuring field targets. -/
+def parseFileUtf8WithFieldStores (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  let tokens ← lexUtf8WithIndentation profile.identifiers profile.indentation source
+  match parseProfileTokens profile tokens with
+  | .ok commands => return commands
+  | .error _ =>
+    let fuel := parserFuel tokens
+    parseFileCommands profile.identifiers fuel fuel true true
+      { remaining := tokens, allowUnboundFields := profile.unboundFields, allowFieldStores := true } []
+
+/-- The opt-in leaves every previously accepted located command unchanged. -/
+theorem parseFileUtf8WithFieldStores_retains {profile : FileProfile} {source : ByteArray}
+    {commands : List LocatedFileCommand} (accepted : parseFileUtf8WithProfile profile source = .ok commands) :
+    parseFileUtf8WithFieldStores profile source = .ok commands := by
+  cases scan : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
+    simp_all [parseFileUtf8WithProfile, parseFileUtf8WithFieldStores, bind, Except.bind, pure, Except.pure]
+
+private def parseQuotedDefaultTokens (profile : FileProfile) (tokens : List Token) :
+    Except Diagnostic (List LocatedFileCommand) :=
+  match parseProfileTokens profile tokens with
+  | .error ⟨.unsupported .quotedLiteral, _⟩ =>
+    let fuel := parserFuel tokens
+    parseFileCommands profile.identifiers fuel fuel true true
+      { remaining := tokens, allowUnboundFields := profile.unboundFields, allowQuotedDefaults := true } []
+  | other => other
+
+/-- Opt into whole, directly quoted text or bytes defaults in named definitions.
+Retry only a quoted-literal refusal and use the same spanned tokens. -/
+def parseFileUtf8WithQuotedDefaults (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  parseQuotedDefaultTokens profile (← lexUtf8WithIndentation profile.identifiers profile.indentation source)
+
+/-- Quoted-default admission does not change any previously accepted commands or spans. -/
+theorem parseFileUtf8WithQuotedDefaults_retains {profile : FileProfile} {source : ByteArray}
+    {commands : List LocatedFileCommand} (accepted : parseFileUtf8WithProfile profile source = .ok commands) :
+    parseFileUtf8WithQuotedDefaults profile source = .ok commands := by
+  cases scanned : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
+    simp_all [parseFileUtf8WithProfile, parseFileUtf8WithQuotedDefaults, parseQuotedDefaultTokens, bind, Except.bind]
+
+private def parseListDefaultTokens (profile : FileProfile) (tokens : List Token) :
+    Except Diagnostic (List LocatedFileCommand) :=
+  match parseQuotedDefaultTokens profile tokens with
+  | .error ⟨.unsupported .collection, _⟩ =>
+    let fuel := parserFuel tokens
+    parseFileCommands profile.identifiers fuel fuel true true
+      { remaining := tokens, allowUnboundFields := profile.unboundFields,
+        allowQuotedDefaults := true, allowListDefaults := true } []
+  | other => other
+
+/-- In addition to quoted defaults, admit a whole list display as a default
+in a named definition. Only a collection refusal triggers another parse of
+these same tokens; parsing does not evaluate the display. -/
+def parseFileUtf8WithListDefaults (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  parseListDefaultTokens profile (← lexUtf8WithIndentation profile.identifiers profile.indentation source)
+
+/-- The additional intake path preserves every previously accepted token tree
+and its spans, including those requiring the quoted-default opt-in. -/
+theorem parseFileUtf8WithListDefaults_retains {profile : FileProfile} {source : ByteArray}
+    {commands : List LocatedFileCommand}
+    (accepted : parseFileUtf8WithQuotedDefaults profile source = .ok commands) :
+    parseFileUtf8WithListDefaults profile source = .ok commands := by
+  cases scanned : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
+    simp_all [parseFileUtf8WithListDefaults, parseListDefaultTokens, parseFileUtf8WithQuotedDefaults, bind, Except.bind]
+
+/-- Allow an unparenthesized tuple on the right of a simple name assignment
+or as a return value. Only a tuple refusal retries the same spanned tokens.
+Commas in call arguments, lambda bodies and defaults keep their grammar. -/
+def parseFileUtf8WithBareTupleValues (profile : FileProfile) (source : ByteArray) :
+    Except Diagnostic (List LocatedFileCommand) := do
+  let tokens ← lexUtf8WithIndentation profile.identifiers profile.indentation source
+  match parseListDefaultTokens profile tokens with
+  | .error ⟨.unsupported .tuple, _⟩ =>
+    let fuel := parserFuel tokens
+    parseFileCommands profile.identifiers fuel fuel true true
+      { remaining := tokens, allowUnboundFields := profile.unboundFields,
+        allowQuotedDefaults := true, allowListDefaults := true, allowBareTupleValues := true } []
+  | other => other
+
+/-- No previously accepted token tree or location is changed. -/
+theorem parseFileUtf8WithBareTupleValues_retains {profile : FileProfile} {source : ByteArray}
+    {commands : List LocatedFileCommand}
+    (accepted : parseFileUtf8WithListDefaults profile source = .ok commands) :
+    parseFileUtf8WithBareTupleValues profile source = .ok commands := by
+  cases scanned : lexUtf8WithIndentation profile.identifiers profile.indentation source <;>
+    simp_all [parseFileUtf8WithListDefaults, parseFileUtf8WithBareTupleValues, bind, Except.bind]
 
 end Silmaril.Languages.Starlark.Frontend

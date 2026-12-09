@@ -55,6 +55,36 @@ noncomputable def Value.tail (invalid : SequencePolicy.{u}) (s : Value.{u}) : Va
   | some (_ :: xs) => .tuple xs
   | _ => invalid .tail [s]
 
+/-- The pinned `Len(s) == CHOOSE n \in Nat : DOMAIN s = 1..n`, with the
+caller's choice and the fixed `DOMAIN` and interval policies. Unlike
+`Value.len`, a non-sequence goes through the reference body. -/
+noncomputable def Value.lenChoice (policy : Unspecified.{u}) (choice : Data.ChoicePolicy Value.{u})
+    (s : Value.{u}) : Value.{u} :=
+  choice.choose fun n => n.mem (.set SetData.naturals) ∧
+    s.domain policy = interval policy (integer 1) n
+
+/-- The pinned `s \o t` body at the integer lengths `a` and `b`:
+`[i \in 1..(a + b) |-> IF i \leq a THEN s[i] ELSE t[i - a]]`. -/
+noncomputable def Value.concatBody (policy : Unspecified.{u}) (s t : Value.{u}) (a b : Int) :
+    Value.{u} := open Classical in
+  .function (Graph.ofFn (SetData.intRange 1 (a + b)) fun i =>
+    if (le policy i (integer a)).isTrue then apply policy s i
+    else apply policy t (sub policy i (integer a)))
+
+/-- The pinned `SubSeq(s, m, n) == [i \in 1..(1+n-m) |-> s[i+m-1]]` at integer
+bounds. TLA+ gives `-` a higher precedence than `+`, so the bound is
+`1 + (n - m)` and the index is `i + (m - 1)`. It is defined for every `s`: a
+position outside `DOMAIN s`, or any position of a non-function, uses the
+fixed application policy. -/
+noncomputable def Value.subSeq (policy : Unspecified.{u}) (s : Value.{u}) (m n : Int) : Value.{u} :=
+  .function (Graph.ofFn (SetData.intRange 1 (1 + (n - m))) fun i =>
+    apply policy s (add policy i (sub policy (integer m) (integer 1))))
+
+/-- The arm of the pinned `Tail(s) == CASE s # << >> -> [i \in 1..(Len(s)-1) |-> s[i+1]]`
+at an integer length `n`. Like `Value.subSeq`, it is defined for every `s`. -/
+noncomputable def Value.tailBody (policy : Unspecified.{u}) (s : Value.{u}) (n : Int) : Value.{u} :=
+  .function (Graph.ofFn (SetData.intRange 1 (n - 1)) fun i => apply policy s (add policy i (integer 1)))
+
 /-- The prefix recurrence in `Sequences.SelectSeq`: start with the empty
 sequence and append the current element when the test holds. The fold visits
 the entries at keys `1` through `Len(s)` in order. -/

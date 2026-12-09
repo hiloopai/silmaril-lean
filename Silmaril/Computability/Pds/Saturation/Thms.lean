@@ -129,6 +129,53 @@ theorem mem_satCandidates_iff {states : List (P ⊕ X)} {s : System P Γ}
         e = ⟨Sum.inl r.source, r.pop, canon states parts.flatten⟩ :=
   Proofs.Computability.Pds.Saturation.mem_satCandidates_iff
 
+/-! ### Edge membership is all a round reads
+
+`Automaton.Leads` mentions the automaton only through `e ∈ A.edges`, so two tables with the same
+edge **members** propose the same candidates and leave the same round. That is what makes one
+round's output usable as the next round's input: a machine that inserts the candidates one record
+at a time leaves a table that is member-equal to `satStep`'s, not equal to it. -/
+
+omit [DecidableEq Γ] in
+theorem leads_edges_congr {B C : Automaton S Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (w : List Γ) (q : S) (T : List S) (hL : B.Leads q w T) : C.Leads q w T :=
+  Proofs.Computability.Pds.Saturation.leads_edges_congr h w q T hL
+
+theorem satCandidates_mem_congr {states : List (P ⊕ X)} {s : System P Γ}
+    {B C : Automaton (P ⊕ X) Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (e : Edge (P ⊕ X) Γ) :
+    e ∈ satCandidates states s B ↔ e ∈ satCandidates states s C :=
+  Proofs.Computability.Pds.Saturation.satCandidates_mem_congr h e
+
+theorem saturate_final {states : List (P ⊕ X)} {s : System P Γ} (n : Nat)
+    (A : Automaton (P ⊕ X) Γ) : (saturate states s A n).final = A.final :=
+  Proofs.Computability.Pds.Saturation.saturate_final n A
+
+theorem satStep_mem_congr {states : List (P ⊕ X)} {s : System P Γ}
+    {B C : Automaton (P ⊕ X) Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (x : Edge (P ⊕ X) Γ) :
+    x ∈ (satStep states s B).edges ↔ x ∈ (satStep states s C).edges :=
+  Proofs.Computability.Pds.Saturation.satStep_mem_congr h x
+
+theorem saturate_mem_congr {states : List (P ⊕ X)} {s : System P Γ} (n : Nat)
+    {B C : Automaton (P ⊕ X) Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (x : Edge (P ⊕ X) Γ) :
+    x ∈ (saturate states s B n).edges ↔ x ∈ (saturate states s C n).edges :=
+  Proofs.Computability.Pds.Saturation.saturate_mem_congr n h x
+
+/-- **Rounds compose**: `k + n` rounds are `n` rounds on what `k` rounds leave. -/
+theorem saturate_add {states : List (P ⊕ X)} {s : System P Γ} (n k : Nat)
+    (A : Automaton (P ⊕ X) Γ) :
+    saturate states s A (k + n) = saturate states s (saturate states s A k) n :=
+  Proofs.Computability.Pds.Saturation.saturate_add n k A
+
+/-- **One round, then the rest**: rounding and then iterating is iterating and then rounding, so
+a machine that runs a round and loops on what it leaves computes `saturate`. -/
+theorem saturate_succ_shift {states : List (P ⊕ X)} {s : System P Γ} (n : Nat)
+    (A : Automaton (P ⊕ X) Γ) :
+    saturate states s A (n + 1) = saturate states s (satStep states s A) n :=
+  Proofs.Computability.Pds.Saturation.saturate_succ_shift n A
+
 /-- **The empty branch set, explicitly.** A rule with no targets contributes an edge with an
 empty obligation set, which accepts whatever follows — matching the rule's own vacuous
 reachability. -/
@@ -218,6 +265,34 @@ theorem Automaton.accepts_cons_iff {A : Automaton S Γ} {q : S} {γ : Γ} {w : L
     A.Accepts q (γ :: w) ↔
       ∃ e ∈ A.edges, e.source = q ∧ e.letter = γ ∧ ∀ t ∈ e.targets, A.Accepts t w :=
   Proofs.Computability.Pds.Saturation.accepts_cons_iff
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **Acceptance is a final obligation set**: reading the word and then accepting nothing is
+exactly some obligation set the word leads to being entirely final. That is what a machine can
+decide from a suffix table — one set at a time, one declaration at a time. -/
+theorem accepts_iff_exists_leads_final {A : Automaton S Γ} (q : S) (w : List Γ) :
+    A.Accepts q w ↔ ∃ T, A.Leads q w T ∧ ∀ p ∈ T, p ∈ A.final :=
+  Proofs.Computability.Pds.Saturation.accepts_iff_exists_leads_final q w
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **The obligation sets stay inside the declarations.** -/
+theorem leads_mem_states {A : Automaton S Γ} {states : List S}
+    (hstates : ∀ e ∈ A.edges, ∀ q ∈ e.targets, q ∈ states) (w : List Γ) (q : S)
+    (hq : q ∈ states) (T : List S) (hL : A.Leads q w T) : ∀ p ∈ T, p ∈ states :=
+  Proofs.Computability.Pds.Saturation.leads_mem_states hstates w q hq T hL
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **Acceptance reads the edges only through membership.** Two automata with the same final
+states whose edge lists have the same members accept the same words — which is what lets a machine
+whose table is only *member-equal* to the saturation's decide the saturation's own question. -/
+theorem accepts_edges_congr {B C : Automaton S Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (hf : B.final = C.final) (q : S) (w : List Γ) : B.Accepts q w ↔ C.Accepts q w :=
+  Proofs.Computability.Pds.Saturation.accepts_edges_congr h hf q w
+
+/-- **And so does the executable check.** -/
+theorem acceptsCheck_edges_congr {B C : Automaton S Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (hf : B.final = C.final) (q : S) (w : List Γ) : acceptsCheck B q w = acceptsCheck C q w :=
+  Proofs.Computability.Pds.Saturation.acceptsCheck_edges_congr h hf q w
 
 /-- **The Boolean acceptance check decides acceptance.** -/
 theorem acceptsCheck_eq_true_iff {A : Automaton S Γ} {w : List Γ} {q : S} :

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Denotation.Defs
+public import Silmaril.Languages.Starlark.Frontend.Module.Defs
 
 public section
 
@@ -9,6 +10,32 @@ namespace Silmaril.Proofs.Languages.Starlark.Frontend.Module
 open Silmaril.Languages.Starlark
 open Functions Functions.Lowering
 open Lists (Outcome)
+
+open Silmaril.Languages.Starlark.Frontend Silmaril.Languages.Starlark.Frontend.Module in
+theorem normalizesBranch_iff (span : Span) (test : CallOperand) (yes no : List (LocatedStmt FunctionStmt))
+    (out : Except Diagnostic LoweredBody) :
+    NormalizesBranch test yes no out ↔ lowerBodyStmt span (.branch test yes no) = out := by
+  rw [lowerBodyStmt_branch_eq]
+  constructor
+  · intro h
+    cases h with
+    | testError test | trueError test left | falseError test left right | emit test left right =>
+      simp [*, bind, Except.bind, pure, Except.pure]
+  · rintro rfl
+    cases header : lowerPlacement test with
+    | error error => simpa [header, bind, Except.bind] using
+        (NormalizesBranch.testError (yes := yes) (no := no) header)
+    | ok placed =>
+      obtain ⟨operand, calls⟩ := placed
+      cases left : yes.mapM (fun stmt => lowerBodyStmt stmt.span stmt.stmt) with
+      | error error => simpa [header, left, bind, Except.bind] using
+          (NormalizesBranch.trueError (no := no) header left)
+      | ok trueSuite =>
+        cases right : no.mapM (fun stmt => lowerBodyStmt stmt.span stmt.stmt) with
+        | error error => simpa [header, left, right, bind, Except.bind] using
+            (NormalizesBranch.falseError header left right)
+        | ok falseSuite => simpa [header, left, right, bind, Except.bind, pure, Except.pure] using
+            (NormalizesBranch.emit header left right)
 
 theorem denoteBranchExpr_order (program : Program) (available : List DeclarationId)
     (test : Expr) (yes no : Body) (state : Lists.State) :

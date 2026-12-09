@@ -115,11 +115,80 @@ def StringRender.name : StringRender → String
   | .repr => "repr"
   | .str => "str"
 
+inductive ExtremumKind where
+  | minimum | maximum
+  deriving DecidableEq, BEq, ReflBEq, LawfulBEq, Repr
+
+def ExtremumKind.name : ExtremumKind → String
+  | .minimum => "min"
+  | .maximum => "max"
+
+def ExtremumKind.order : ExtremumKind → OrderOp
+  | .minimum => .lt
+  | .maximum => .gt
+
+/-- Tags for admitted host-object protocols, distinct from a module display name. -/
+inductive HostObjectKind where
+  | hasFields
+  deriving DecidableEq, BEq, ReflBEq, LawfulBEq, Repr
+
+def HostObjectKind.name : HostObjectKind → String
+  | .hasFields => "hasfields"
+
+/-- Closed host operations that can be explicitly installed for a source
+module. None is a universal name, and no entry carries an external callback. -/
+inductive HostBuiltin where
+  | floatEq
+  | report
+  | catchError
+  | matches
+  | freeze
+  | makeModule
+  | makeObject (kind : HostObjectKind)
+  deriving DecidableEq, BEq, ReflBEq, LawfulBEq, Repr
+
+def HostBuiltin.sourceName : HostBuiltin → String
+  | .floatEq => "_floateq"
+  | .report => "error"
+  | .catchError => "catch"
+  | .matches => "matches"
+  | .freeze => "_freeze"
+  | .makeModule => "module"
+  | .makeObject kind => kind.name
+
+/-- Find an explicitly supplied capability by its canonical source name. -/
+def HostBuiltin.resolve (supplied : List HostBuiltin) (name : String) : Option HostBuiltin :=
+  supplied.find? (fun id => id.sourceName == name)
+
+@[simp] theorem HostBuiltin.resolve_empty (name : String) : HostBuiltin.resolve [] name = none := rfl
+
+theorem HostBuiltin.resolve_name {supplied : List HostBuiltin} {name : String} {id : HostBuiltin}
+    (found : HostBuiltin.resolve supplied name = some id) : id.sourceName = name :=
+  beq_iff_eq.mp (List.find?_some (p := fun entry : HostBuiltin => entry.sourceName == name) found)
+
 /-- Built-in callables supported by the resolved shared-store profile. Only
 receiver-free entries can be resolved as universal names. -/
 inductive Builtin where
-  | bool | len | type | list | tuple | range | abs | any | all
+  | bool | len | type | list | tuple | dict | range | abs | any | all | set | enumerate | zip | sorted
+  | extremum (kind : ExtremumKind)
+  | intConvert
+  | floatConvert
+  | hash | ord | fail | bytesConvert | print
+  | host (id : HostBuiltin)
+  | reversed
   | stringRender (kind : StringRender)
+  | setAdd (receiver : Address)
+  | setDiscard (receiver : Address)
+  | setRemove (receiver : Address)
+  | setClear (receiver : Address)
+  | setPop (receiver : Address)
+  | setUnion (receiver : Address)
+  | setIntersection (receiver : Address)
+  | setDifference (receiver : Address)
+  | setSymmetricDifference (receiver : Address)
+  | setSuperset (receiver : Address)
+  | setSubset (receiver : Address)
+  | setUpdate (receiver : Address)
   | listAppend (receiver : Address)
   | listExtend (receiver : Address)
   | listClear (receiver : Address)
@@ -137,6 +206,7 @@ inductive Builtin where
   | stringAffix (kind : StringAffix) (receiver : String)
   | stringRemoveAffix (kind : StringAffix) (receiver : String)
   | stringSearch (kind : StringSearch) (receiver : String)
+  | boundSearch (address : Address) (kind : StringSearch) (receiver : String)
   | stringPartition (kind : StringPartition) (receiver : String)
   | stringReplace (receiver : String)
   | stringJoin (separator : Array UInt8)
@@ -149,6 +219,9 @@ inductive Builtin where
   | stringSplitLines (receiver : String)
   | stringStrip (kind : StringStrip) (receiver : String)
   | stringElems (bytes : Array UInt8)
+  | stringElemOrds (bytes : Array UInt8)
+  | stringCodepoints (ordinal : Bool) (bytes : Array UInt8)
+  | bytesElems (payload : Array UInt8)
   deriving DecidableEq, BEq, ReflBEq, LawfulBEq, Repr
 
 def Builtin.name : Builtin → String
@@ -157,16 +230,48 @@ def Builtin.name : Builtin → String
   | .type => "type"
   | .list => "list"
   | .tuple => "tuple"
+  | .dict => "dict"
+  | .set => "set"
   | .range => "range"
   | .abs => "abs"
   | .any => "any"
   | .all => "all"
+  | .enumerate => "enumerate"
+  | .zip => "zip"
+  | .sorted => "sorted"
+  | .extremum kind => kind.name
+  | .intConvert => "int"
+  | .floatConvert => "float"
+  | .hash => "hash"
+  | .ord => "ord"
+  | .host .floatEq => "floateq"
+  | .host .report => "error"
+  | .host .catchError => "catch"
+  | .host .matches => "matches"
+  | .host .freeze => "freeze"
+  | .host .makeModule => "module"
+  | .host (.makeObject kind) => kind.name
+  | .bytesConvert => "bytes"
+  | .fail => "fail"
+  | .print => "print"
+  | .reversed => "reversed"
   | .stringRender kind => kind.name
+  | .setAdd _ => "add"
+  | .setDiscard _ => "discard"
+  | .setRemove _ => "remove"
+  | .setClear _ => "clear"
+  | .setUnion _ => "union"
+  | .setIntersection _ => "intersection"
+  | .setDifference _ => "difference"
+  | .setSymmetricDifference _ => "symmetric_difference"
+  | .setSuperset _ => "issuperset"
+  | .setSubset _ => "issubset"
+  | .setUpdate _ => "update"
   | .listAppend _ => "append"
   | .listExtend _ => "extend"
   | .listClear _ | .dictClear _ => "clear"
   | .dictGet _ => "get"
-  | .listPop _ | .dictPop _ => "pop"
+  | .listPop _ | .dictPop _ | .setPop _ => "pop"
   | .listInsert _ => "insert"
   | .listRemove _ => "remove"
   | .listIndex _ => "index"
@@ -176,7 +281,7 @@ def Builtin.name : Builtin → String
   | .dictSnapshot kind _ => kind.name
   | .stringAffix kind _ => kind.name
   | .stringRemoveAffix kind _ => kind.removeName
-  | .stringSearch kind _ => kind.name
+  | .stringSearch kind _ | .boundSearch _ kind _ => kind.name
   | .stringPartition kind _ => kind.name
   | .stringReplace _ => "replace"
   | .stringJoin _ => "join"
@@ -188,11 +293,15 @@ def Builtin.name : Builtin → String
   | .stringSplit kind _ => kind.name
   | .stringSplitLines _ => "splitlines"
   | .stringStrip kind _ => kind.name
-  | .stringElems _ => "elems"
+  | .stringElems _ | .bytesElems _ => "elems"
+  | .stringElemOrds _ => "elem_ords"
+  | .stringCodepoints ordinal _ => if ordinal then "codepoint_ords" else "codepoints"
 
 /-- Resolve a name after lexical lookup has ruled out a shadowing binding. -/
 def Builtin.resolve (name : String) : Option Builtin :=
-  ([.bool, .len, .type, .list, .tuple, .range, .abs, .any, .all, .stringRender .repr, .stringRender .str] : List Builtin).find?
+  ([.bool, .len, .type, .list, .tuple, .dict, .range, .abs, .any, .all, .enumerate, .zip, .sorted,
+    .extremum .minimum, .extremum .maximum, .intConvert, .floatConvert, .hash, .ord, .fail, .bytesConvert, .reversed,
+    .stringRender .repr, .stringRender .str] : List Builtin).find?
     (fun id => id.name == name)
 
 /-- A checked immutable range, represented without an element list or heap cell. -/
@@ -235,11 +344,21 @@ inductive Value where
   | list (address : Address)
   | tuple (address : Address)
   | dict (address : Address)
+  | set (address : Address)
   | function (address : Address)
+  /-- An attribute object reference, not an export table or a mapping. Its historical constructor name is
+  retained; its live cell distinguishes a module from a host object. -/
+  | moduleObj (address : Address)
   | builtin (id : Builtin)
   | string (text : String)
   | rawString (text : RawString)
+  /-- Distinct immutable binary value, even when its payload is valid UTF-8. -/
+  | bytes (payload : Array UInt8)
+  /-- Immutable view of raw octets as integers, not an indexable string view. -/
+  | bytesElems (payload : Array UInt8)
   | stringElems (bytes : Array UInt8)
+  | stringElemOrds (bytes : Array UInt8)
+  | stringCodepoints (ordinal : Bool) (bytes : Array UInt8)
   | range (span : RangeValue)
   deriving DecidableEq, Repr
 
@@ -256,9 +375,20 @@ def Value.stringBytes? : Value → Option (Array UInt8)
   | .rawString text => some text.bytes
   | _ => none
 
+/-- Observe only distinct bytes, never an ordinary string. -/
+def Value.bytes? : Value → Option (Array UInt8)
+  | .bytes payload => some payload
+  | _ => none
+
 /-- The heap edge followed when a value is published or frozen. -/
 def Value.address? : Value → Option Address
-  | .list address | .tuple address | .dict address | .function address => some address
+  | .list address | .tuple address | .dict address | .set address | .function address
+  | .moduleObj address => some address
+  | .builtin (.setAdd receiver) | .builtin (.setDiscard receiver)
+  | .builtin (.setRemove receiver) | .builtin (.setClear receiver) | .builtin (.setPop receiver)
+  | .builtin (.setUnion receiver) | .builtin (.setIntersection receiver) | .builtin (.setDifference receiver)
+  | .builtin (.setSymmetricDifference receiver) | .builtin (.setSuperset receiver) | .builtin (.setSubset receiver)
+  | .builtin (.setUpdate receiver) => some receiver
   | .builtin (.listAppend receiver) | .builtin (.listExtend receiver)
   | .builtin (.listClear receiver) | .builtin (.dictGet receiver)
   | .builtin (.listPop receiver) | .builtin (.listInsert receiver)
@@ -266,7 +396,12 @@ def Value.address? : Value → Option Address
   | .builtin (.dictClear receiver) | .builtin (.dictSnapshot _ receiver)
   | .builtin (.dictPop receiver) | .builtin (.dictPopItem receiver)
   | .builtin (.dictSetDefault receiver) | .builtin (.dictUpdate receiver) => some receiver
-  | .scalar _ | .builtin _ | .string _ | .rawString _ | .stringElems _ | .range _ => none
+  | .scalar _ | .builtin _ | .string _ | .rawString _ | .bytes _ | .stringElems _ | .stringElemOrds _
+  | .stringCodepoints _ _ | .bytesElems _ | .range _ => none
+
+def Value.moduleAddress? : Value → Option Address
+  | .moduleObj a => some a
+  | _ => none
 
 /-- Canonical scalar dictionary codes. Integers and floats share the numeric tag. -/
 inductive ScalarKey where
@@ -283,7 +418,8 @@ def ScalarKey.ofValue : Starlark.Value → ScalarKey
   | .int value => .int value
   | .float bits => .number (Binary64.decode bits)
 
-/-- Canonical key encoding for tagged scalars and well-bracketed tuples. -/
+/-- Canonical key encoding for tagged leaves and well-bracketed tuples.
+A direct binary key is disjoint from both text carriers. -/
 inductive KeyPart where
   | scalar (value : ScalarKey)
   | openTuple
@@ -292,6 +428,7 @@ inductive KeyPart where
   | builtin (id : Builtin)
   | string (text : String)
   | rawString (text : RawString)
+  | binary (payload : Array UInt8)
   deriving DecidableEq, BEq, ReflBEq, LawfulBEq, Repr
 
 abbrev Key := List KeyPart
@@ -319,14 +456,21 @@ inductive Contents where
   | list (elements : List Value)
   | tuple (elements : List Value) (keyCode : Option Key)
   | dict (entries : List Entry)
+  /-- Published ordered member snapshot. No same-kind write is admitted. -/
+  | set (members : List Value)
   | binding (value : Option Value)
   | function (closure : Closure)
+  | boundSearch (kind : StringSearch) (receiver : String)
+  | moduleObj (name : Array UInt8) (members : List (String × Value))
+  | hostObject (kind : HostObjectKind) (members : List (String × Value))
   deriving DecidableEq, Repr
 
 def Contents.children : Contents → List Address
-  | .list elements | .tuple elements _ => elements.filterMap Value.address?
+  | .list elements | .tuple elements _ | .set elements => elements.filterMap Value.address?
   | .dict entries => (entries.flatMap fun entry => [entry.key, entry.value]).filterMap Value.address?
   | .binding value => value.toList.filterMap Value.address?
+  | .moduleObj _ members | .hostObject _ members => members.filterMap (fun field => field.2.address?)
+  | .boundSearch .. => []
   | .function closure =>
     (closure.captures.filterMap fun capture =>
       if capture.localCell then some capture.address else none) ++
@@ -343,6 +487,13 @@ structure Cell where
 
 abbrev Heap := Array Cell
 
+/-- A bound string-search reference must name its immutable identity cell and
+agree with the method stored there. -/
+def Heap.checkBoundSearch (heap : Heap) (address : Address) (kind : StringSearch) (receiver : String) : Bool :=
+  match heap[address]? with
+  | some cell => decide (cell.contents = .boundSearch kind receiver)
+  | none => false
+
 inductive Slot where
   | owned (address : Address)
   | captured (address : Address) (localCell : Bool)
@@ -355,15 +506,79 @@ structure State where
   heap : Heap := #[]
   bindings : Binding → Option Value := fun _ => none
   slots : Binding → Option Slot := fun _ => none
-  /-- One entry per active list iterator, with the innermost iterator first. -/
+  /-- One entry per guarded iterator, with the innermost iterator first. -/
   iterators : List Address := []
+  /-- Explicit report sink, in emission order. `none` installs no sink.
+  Entries are body bytes, not stack traces or formatted diagnostics. -/
+  reports : Option (Array (Array UInt8)) := none
+  /-- Explicit print sink, separate from assertion reports. Each entry is
+  one complete payload; an empty entry is still an event. -/
+  printTrace : Option (Array (Array UInt8)) := none
+  /-- Opt in to program-aware callable leaves in source `str` and `repr`. -/
+  callableRender : Bool := false
+  /-- Retain the operation kind on a reached frozen indexed list write. -/
+  frozenListIndexDiagnostic : Bool := false
+  /-- Opt in to linked source names when the host catches a re-entry fault. -/
+  recursiveCallDiagnostic : Bool := false
+  /-- Opt in to fresh identity for admitted bound string-search selections. -/
+  boundSearchIdentity : Bool := false
+  /-- Opt in to the live set cardinality case of the existing `len` builtin. -/
+  setCardinality : Bool := false
+
+inductive MatchesParameter where
+  | pattern | str
+  deriving Repr, DecidableEq
+
+/-- Recognized Go regexp syntax errors, not omissions or model bounds. -/
+inductive RegexInvalid where
+  | utf8 | trailingBackslash | escape | missingRepeat | nestedRepeat
+  deriving Repr, DecidableEq
+
+/-- Which evaluated operand was bytes in a rejected bytes/string addition. -/
+inductive BytesTextOrder where
+  | bytesLeft | bytesRight
+  deriving Repr, DecidableEq
 
 inductive Error where
+  | moduleMemberLimit (count : Nat)
+  | missingEmptyHostField (kind : HostObjectKind) (name : String)
+  | fieldStoreReceiver (name receiverType : String)
+  | fieldStoreFrozen (kind : HostObjectKind)
+  | fieldStoreName (name : String) (suggestion : Option String)
+  | fieldStoreNameProfile (name : String)
+  | fieldStoreMemberLimit (count : Nat)
+  | freezeKeywords
+  | freezeHeapLimit (size : Nat)
+  | freezeFieldLimit (size : Nat)
+  | matchesMissing (parameter : MatchesParameter)
+  | matchesDuplicate (parameter : MatchesParameter)
+  | matchesKeyword (name : String)
+  | matchesType (parameter : MatchesParameter) (keyword : Bool) (value : Value)
+  | regexInvalid (kind : RegexInvalid)
+  | regexUnsupported (token : Char)
+  | regexParserBudget
+  | regexByteLimit (parameter : MatchesParameter) (size : Nat)
+  | catchMissing
+  | catchDuplicate
+  | catchKeyword (name : String)
+  | catchType (keyword : Bool) (value : Value)
+  | catchNeedsDispatch
+  | reportSinkMissing
+  | reportLimit (limit : Nat)
+  | printUnexpectedKeyword (name : String)
+  | printDuplicateSeparator
+  | printSeparatorType (value : Value)
+  | printArgumentLimit (supplied : Nat)
+  | printSinkMissing
+  | printTraceLimit
   | uninitialized (binding : Binding)
   | danglingAddress (address : Address)
   | indexTarget
   | indexType
   | indexRange (index : Int) (length : Nat)
+  | stringIndexOverflow (index : Int)
+  | bytesIndexOverflow (index : Int)
+  | bytesIndexRange (original : Int) (length : Nat)
   | listPopIndexOverflow (index : Int)
   | listInsertIndexOverflow (index : Int)
   | listIndexBoundType (start : Bool) (value : Value)
@@ -420,25 +635,48 @@ inductive Error where
   | formatSpec (specification : List UInt8)
   | formatConversion (conversion : List UInt8)
   | formatValue (value : Value) (quoted : Bool)
+  | renderListCycle (address : Address)
+  | renderDictCycle (address : Address)
+  | renderDepthLimit
+  | renderWorkLimit
+  | setOperand (value : Value)
+  | setKeyProfile (value : Value)
+  | setWorkLimit
+  | setRemoveMissing
+  | setPopEmpty
+  | setUnionOperand (value : Value)
+  | setIntersectionOperand (value : Value)
+  | setDifferenceOperand (value : Value)
+  | setSymmetricDifferenceOperand (value : Value)
+  | setSupersetOperand (value : Value)
+  | setSubsetOperand (value : Value)
+  | setUpdateOperand (value : Value)
+  | setTruthUnsupported
   | stringStripCutsetType (kind : StringStrip) (value : Value)
   | listValueNotFound (method : Builtin) (value : Value)
-  | invalidIndexUTF8
   | sliceTarget
   | sliceStartType (value : Value)
   | sliceStopType (value : Value)
   | sliceStrideType (value : Value)
+  | stringSliceStartOverflow (index : Int)
+  | stringSliceStopOverflow (index : Int)
+  | stringSliceStrideOverflow (index : Int)
   | zeroSliceStride
   | zeroRangeStep
   | invalidSliceUTF8
   | assignmentTarget
+  | bytesAssignmentTarget
   | integerAddType (left right : Value)
   | augmentedType (op : AugmentedOp) (left right : Value)
   | augmentedArithmetic (error : Starlark.RuntimeError)
   | scalarOperation (error : Starlark.RuntimeError)
+  | bytesTextAdd (order : BytesTextOrder)
   | repeatCountOutOfRange (count : Int)
   | sequenceSizeLimit (size : Nat)
   | appendTarget
   | frozen (address : Address)
+  | frozenListAppend (address : Address)
+  | frozenListIndex (address : Address)
   | activeIteration (address : Address)
   | notIterable
   | unpackTarget (value : Value)
@@ -446,8 +684,12 @@ inductive Error where
   | wrongCellKind (address : Address)
   | unhashableKey (value : Value)
   | comparisonType (left right : Value)
+  | ordTextLength (runes : Nat)
+  | ordBytesLength (bytes : Nat)
   | membershipTarget (value : Value)
   | stringMembershipNeedle (value : Value)
+  | bytesMembershipNeedle (value : Value)
+  | bytesMembershipRange (ordinal : Int)
   | rangeMembershipNeedle (value : Value)
   | comparisonDepth
   | missingKey (key : Value)
@@ -462,15 +704,62 @@ inductive Error where
   | notCallable
   | arity (expected supplied : Nat)
   | recursiveCall (declaration : Nat)
+  /-- No remaining activation permit in the bounded recursive profile. This
+  is not a host stack-overflow diagnostic. -/
+  | recursiveActivationLimit (declaration : Nat)
   | invalidStar
   | invalidStarStar
   | keywordMustBeString (key : Value)
   | unexpectedKeyword (name : String)
   | multipleArgumentValues (name : String)
+  | namedDuplicateArgument (functionName parameter : String)
   | missingArguments (names : List String)
+  | namedMissingArguments (functionName : String) (parameters : List String)
   | builtinArity (id : Builtin) (minimum maximum supplied : Nat)
   | builtinKeyword (id : Builtin) (name : String)
   | builtinType (id : Builtin) (value : Value)
+  | floatEqArgument (position : Nat) (value : Value)
+  | failSeparatorType (value : Value)
+  /-- The complete explicit `fail` message, including the fixed prefix. -/
+  | explicitFail (message : Array UInt8)
+  | enumerateStartType (value : Value)
+  | enumerateStartOverflow (index : Int)
+  | enumerateWorkLimit (items : Nat)
+  | enumerateSequentialLimit (limit : Nat)
+  | zipIterable (position : Nat) (value : Value)
+  | zipWorkLimit (rows : Nat)
+  | zipSequentialLimit (limit : Nat)
+  | sortedKeyType (value : Value)
+  | sortedReverseType (value : Value)
+  | sortedKeyUnsupported
+  | sortedWorkLimit (items : Nat)
+  | sortedSequentialLimit (limit : Nat)
+  | extremumNoArguments (kind : ExtremumKind)
+  | extremumEmpty (kind : ExtremumKind)
+  | extremumIterable (kind : ExtremumKind) (value : Value)
+  | extremumUnexpectedKeyword (kind : ExtremumKind) (name : String)
+  | extremumKeyType (kind : ExtremumKind) (value : Value)
+  | extremumKeyUnsupported (kind : ExtremumKind)
+  | extremumWorkLimit (kind : ExtremumKind) (limit : Nat)
+  | intExplicitBase
+  | intBaseType (value : Value)
+  | intBaseRange (base : Int)
+  | intLiteral (base : Nat) (text : Value)
+  | intTextLimit (bytes : Nat)
+  | floatKeyword
+  | floatEmptyText
+  | floatLiteral (text : Value)
+  | floatIntegerRange
+  | floatTextRange
+  | floatTextLimit (bytes : Nat)
+  | bytesElementType (index : Nat) (value : Value)
+  | bytesElementRange (index : Nat) (value : Int)
+  | bytesWorkLimit (limit : Nat)
+  | floatExponentLimit (adjusted : Int)
+  | reversedWorkLimit (length : Nat)
+  | reversedSequentialLimit (limit : Nat)
+  | intInfinity
+  | intNaN
   deriving DecidableEq, Repr
 
 abbrev Outcome := EStateM.Result Error State
@@ -570,25 +859,38 @@ def State.keyOf (state : State) (value : Value) : Except Error Key :=
     | some ⟨.tuple _ (some key), _⟩ => .ok key
     | some ⟨.tuple _ none, _⟩ => .error (.unhashableKey value)
     | some _ => .error (.wrongCellKind address)
-  | .list _ | .dict _ | .range _ | .stringElems _ => .error (.unhashableKey value)
+  | .bytes payload => .ok [.binary payload]
+  | .list _ | .dict _ | .set _ | .range _ | .stringElems _ | .stringElemOrds _
+  | .stringCodepoints _ _ | .bytesElems _ | .moduleObj _ => .error (.unhashableKey value)
   | .function address => .ok [.function address]
+  | .builtin (.setAdd _) | .builtin (.setDiscard _) | .builtin (.setRemove _) | .builtin (.setClear _) | .builtin (.setPop _)
+  | .builtin (.setUnion _) | .builtin (.setIntersection _) | .builtin (.setDifference _) | .builtin (.setSymmetricDifference _) | .builtin (.setSuperset _) | .builtin (.setSubset _) | .builtin (.setUpdate _)
   | .builtin (.listAppend _) | .builtin (.listExtend _)
   | .builtin (.listClear _) | .builtin (.listPop _) | .builtin (.listInsert _) | .builtin (.dictGet _)
   | .builtin (.listRemove _) | .builtin (.listIndex _)
   | .builtin (.dictClear _) | .builtin (.dictSnapshot _ _) | .builtin (.dictPop _)
   | .builtin (.dictSetDefault _) | .builtin (.dictPopItem _) | .builtin (.dictUpdate _)
   | .builtin (.stringAffix _ _) | .builtin (.stringRemoveAffix _ _)
-  | .builtin (.stringSearch _ _) | .builtin (.stringPartition _ _) | .builtin (.stringReplace _)
+  | .builtin (.stringSearch _ _) | .builtin (.boundSearch ..)
+  | .builtin (.stringPartition _ _) | .builtin (.stringReplace _)
   | .builtin (.stringSplit _ _) | .builtin (.stringSplitLines _) | .builtin (.stringStrip _ _)
   | .builtin (.stringJoin _) | .builtin (.stringFormat _) | .builtin (.stringIsSpace _) | .builtin (.stringCharacter _ _)
-  | .builtin (.stringCase _ _) | .builtin (.stringCaseConversion _ _) | .builtin (.stringElems _) =>
+  | .builtin (.stringCase _ _) | .builtin (.stringCaseConversion _ _) | .builtin (.stringElems _)
+  | .builtin (.stringElemOrds _) | .builtin (.stringCodepoints _ _) | .builtin (.bytesElems _) =>
     .error (.unhashableKey value)
   | .builtin id => .ok [.builtin id]
   | .string text => .ok [.string text]
   | .rawString text => .ok [.rawString text]
 
+/-- Tuple allocation retains the narrower field-key profile: admitting a
+binary dictionary key does not admit binary leaves in cached tuple keys. -/
+def State.tupleFieldKey (state : State) (value : Value) : Option Key :=
+  match value with
+  | .bytes _ => none
+  | _ => (state.keyOf value).toOption
+
 def allocateTuple (elements : List Value) : Meaning Value := fun state =>
-  let key := (elements.mapM fun value => (state.keyOf value).toOption).map
+  let key := (elements.mapM state.tupleFieldKey).map
     fun parts => .openTuple :: parts.flatten ++ [.closeTuple]
   .ok (.tuple state.heap.size) { state with heap := state.heap.push ⟨.tuple elements key, false⟩ }
 
@@ -666,9 +968,9 @@ def fromExcept {α : Type} : Except Error α → Meaning α
   | .ok value => pure value
   | .error error => throw error
 
-/-- Stock attributes admitted by the checked heap language. -/
+/-- Stock method selectors and field names with no binding in the checked heap language. -/
 inductive Attribute where
-  | append | extend | clear | get | pop | insert | remove | index | popitem | setdefault | update
+  | append | extend | clear | get | pop | insert | remove | index | popitem | setdefault | update | add | discard | union | intersection | difference | symmetricDifference | superset | subset
   | snapshot (kind : DictSnapshot)
   | affix (kind : StringAffix)
   | removeAffix (kind : StringAffix)
@@ -678,19 +980,32 @@ inductive Attribute where
   | character (kind : StringCharacterClass)
   | stringCase (kind : StringCasePredicate)
   | stringCaseConversion (kind : StringCaseConversion)
-  | find | rfind | rindex | count | replace | splitlines | join | format | isspace | elems
+  | find | rfind | rindex | count | replace | splitlines | join | format | isspace | elems | elemOrds
+  | codepoints (ordinal : Bool)
+  | unbound (name : String)
   deriving DecidableEq, Repr
 
 def Attribute.bind : Attribute → Value → Option Builtin
+  | .add, .set address => some (.setAdd address)
+  | .discard, .set address => some (.setDiscard address)
+  | .union, .set address => some (.setUnion address)
+  | .intersection, .set address => some (.setIntersection address)
+  | .difference, .set address => some (.setDifference address)
+  | .symmetricDifference, .set address => some (.setSymmetricDifference address)
+  | .superset, .set address => some (.setSuperset address)
+  | .subset, .set address => some (.setSubset address)
   | .append, .list address => some (.listAppend address)
   | .extend, .list address => some (.listExtend address)
   | .clear, .list address => some (.listClear address)
   | .clear, .dict address => some (.dictClear address)
+  | .clear, .set address => some (.setClear address)
   | .get, .dict address => some (.dictGet address)
   | .pop, .list address => some (.listPop address)
   | .pop, .dict address => some (.dictPop address)
+  | .pop, .set address => some (.setPop address)
   | .insert, .list address => some (.listInsert address)
   | .remove, .list address => some (.listRemove address)
+  | .remove, .set address => some (.setRemove address)
   | .index, .list address => some (.listIndex address)
   | .index, .string text => some (.stringSearch .index text)
   | .find, .string text => some (.stringSearch .find text)
@@ -701,6 +1016,7 @@ def Attribute.bind : Attribute → Value → Option Builtin
   | .popitem, .dict address => some (.dictPopItem address)
   | .setdefault, .dict address => some (.dictSetDefault address)
   | .update, .dict address => some (.dictUpdate address)
+  | .update, .set address => some (.setUpdate address)
   | .snapshot kind, .dict address => some (.dictSnapshot kind address)
   | .affix kind, .string text => some (.stringAffix kind text)
   | .removeAffix kind, .string text => some (.stringRemoveAffix kind text)
@@ -718,9 +1034,22 @@ def Attribute.bind : Attribute → Value → Option Builtin
   | .strip kind, .string text => some (.stringStrip kind text)
   | .elems, .string text => some (.stringElems text.toUTF8.data)
   | .elems, .rawString text => some (.stringElems text.bytes)
+  | .elems, .bytes payload => some (.bytesElems payload)
+  | .elemOrds, .string text => some (.stringElemOrds text.toUTF8.data)
+  | .elemOrds, .rawString text => some (.stringElemOrds text.bytes)
+  | .codepoints ordinal, .string text => some (.stringCodepoints ordinal text.toUTF8.data)
+  | .codepoints ordinal, .rawString text => some (.stringCodepoints ordinal text.bytes)
   | _, _ => none
 
 def Attribute.name : Attribute → String
+  | .add => "add"
+  | .discard => "discard"
+  | .union => "union"
+  | .intersection => "intersection"
+  | .difference => "difference"
+  | .symmetricDifference => "symmetric_difference"
+  | .superset => "issuperset"
+  | .subset => "issubset"
   | .append => "append"
   | .extend => "extend"
   | .clear => "clear"
@@ -747,31 +1076,93 @@ def Attribute.name : Attribute → String
   | .format => "format"
   | .isspace => "isspace"
   | .elems => "elems"
+  | .elemOrds => "elem_ords"
+  | .codepoints ordinal => if ordinal then "codepoint_ords" else "codepoints"
   | .character kind => kind.name
   | .stringCase kind => kind.name
   | .stringCaseConversion kind => kind.name
   | .strip kind => kind.name
+  | .unbound name => name
 
 def Attribute.resolve (name : String) : Option Attribute :=
   let selectors : List Attribute :=
-    [.append, .extend, .clear, .get, .pop, .insert, .remove, .index, .popitem, .setdefault, .update,
-     .snapshot .keys, .snapshot .values, .snapshot .items, .affix .prefix, .affix .suffix,
+    [.append, .extend, .clear, .get, .pop, .insert, .remove, .index, .popitem, .setdefault, .update, .add, .discard,
+     .union, .intersection, .difference, .symmetricDifference, .superset, .subset, .snapshot .keys, .snapshot .values, .snapshot .items, .affix .prefix, .affix .suffix,
      .find, .rfind, .rindex, .count, .partition .first, .partition .last,
      .removeAffix .prefix, .removeAffix .suffix, .replace, .split .left, .split .right,
-     .strip .both, .strip .left, .strip .right, .splitlines, .join, .format, .isspace, .elems,
+     .strip .both, .strip .left, .strip .right, .splitlines, .join, .format, .isspace, .elems, .elemOrds, .codepoints false, .codepoints true,
      .character .alpha, .character .digit, .character .alnum,
      .stringCase .lower, .stringCase .upper, .stringCase .title,
      .stringCaseConversion .lower, .stringCaseConversion .upper,
      .stringCaseConversion .capitalize, .stringCaseConversion .title]
   selectors.find? (fun selector => selector.name == name)
 
-/-- Bind a receiver by address. The cell's contents and mutation guards are
-read only when the callable is applied. -/
-def Attribute.select (selector : Attribute) : List Value → Meaning Value
-  | [receiver] =>
+/-- Read one named object's data without consulting ambient module exports. -/
+def Heap.moduleData (heap : Heap) (address : Address) : Except Error (Array UInt8 × List (String × Value)) :=
+  match heap[address]? with
+  | none => .error (.danglingAddress address)
+  | some ⟨.moduleObj name members, _⟩ => .ok (name, members)
+  | some _ => .error (.wrongCellKind address)
+
+/-- Constructed module members are stored in ascending name order. No field
+lookup binds a new receiver or copies a stored value. -/
+def Heap.moduleAttrNames (heap : Heap) (address : Address) : Except Error (List String) :=
+  (heap.moduleData address).map fun data => data.2.map Prod.fst
+
+def Heap.moduleAttr (heap : Heap) (address : Address) (name : String) : Except Error Value := do
+  let (_, members) ← heap.moduleData address
+  let some field := members.find? (fun field => field.1 == name) |
+    throw (.missingAttribute (.moduleObj address) name)
+  return field.2
+
+inductive ObjectTag where
+  | module (displayName : Array UInt8)
+  | host (kind : HostObjectKind)
+  deriving DecidableEq, Repr
+
+/-- Read one live attribute object. `moduleData` remains restricted to modules. -/
+def Heap.objectData (heap : Heap) (address : Address) : Except Error (ObjectTag × List (String × Value)) :=
+  match heap[address]? with
+  | none => .error (.danglingAddress address)
+  | some ⟨.moduleObj name members, _⟩ => .ok (.module name, members)
+  | some ⟨.hostObject kind members, _⟩ => .ok (.host kind, members)
+  | some _ => .error (.wrongCellKind address)
+
+/-- A hit returns the live field reference. A missing field on an empty host
+object has no candidate for a spelling suggestion. -/
+def Heap.objectAttr (heap : Heap) (address : Address) (name : String) : Except Error Value := do
+  let (tag, members) ← heap.objectData address
+  match members.find? (fun field => field.1 == name), tag, members with
+  | some field, _, _ => return field.2
+  | none, .host kind, [] => throw (.missingEmptyHostField kind name)
+  | none, _, _ => throw (.missingAttribute (.moduleObj address) name)
+
+/-- An attribute object reads its actual named member. On other carriers,
+selection binds a known method without reading a heap cell. -/
+def Attribute.selectOne (selector : Attribute) (heap : Heap) (receiver : Value) : Except Error Value :=
+  match receiver.moduleAddress? with
+  | some address => heap.objectAttr address selector.name
+  | none =>
     match selector.bind receiver with
-    | some method => pure (.builtin method)
-    | none => throw (.missingAttribute receiver selector.name)
+    | some method => .ok (.builtin method)
+    | none => .error (.missingAttribute receiver selector.name)
+
+/-- Fresh binding belongs to selection from a concrete text receiver, not to
+reading a previously stored callable from an attribute object. -/
+def Attribute.searchSelection (enabled : Bool) : Value → Builtin → Option (StringSearch × String)
+  | .string _, .stringSearch kind text => if enabled then some (kind, text) else none
+  | _, _ => none
+
+def Attribute.finishSelection (receiver : Value) (state : State) : Except Error Value → Outcome Value
+  | .ok (.builtin method) =>
+    match searchSelection state.boundSearchIdentity receiver method with
+    | some (kind, text) => .ok (.builtin (.boundSearch state.heap.size kind text))
+        {state with heap := state.heap.push ⟨.boundSearch kind text, true⟩}
+    | none => .ok (.builtin method) state
+  | result => fromExcept result state
+
+def Attribute.select (selector : Attribute) : List Value → Meaning Value
+  | [receiver] => fun state => finishSelection receiver state (selector.selectOne state.heap receiver)
   | _ => throw .attributeOperands
 
 /-- Shared ordinary operators, including the heap operations on values. -/
@@ -842,16 +1233,44 @@ def readDict (address : Address) (key : Value) : Meaning Value := do
       | some entry => .ok entry.value state
       | none => .error (.missingKey key) state
 
+/-- A byte ordinal is unsigned, including bytes in a raw string fragment. -/
+def byteOrdinal (byte : UInt8) : Value := .scalar (.int byte.toNat)
+
+/-- Signed 32-bit conversion precedes byte bounds for byte-backed sequences. -/
+def normalizeStringIndex (length : Nat) (index : Value) : Except Error (Fin length) :=
+  match index with
+  | .scalar (.int i) =>
+    if -2147483648 ≤ i ∧ i ≤ 2147483647 then normalizeIndex length index
+    else .error (.stringIndexOverflow i)
+  | _ => .error .indexType
+
+def readStringIndex (bytes : Array UInt8) (index : Value) : Except Error Value := do
+  let offset ← normalizeStringIndex bytes.size index
+  pure (Value.ofStringBytes #[bytes[offset.val]'(offset.isLt)])
+
+/-- Only binary index reads attach the bytes receiver kind. Bounds retain
+both the signed original index (not the offset) and the reached byte count. -/
+def binaryIndexError : Error → Error
+  | .stringIndexOverflow index => .bytesIndexOverflow index
+  | .indexRange original length => .bytesIndexRange original length
+  | error => error
+
+def readBytesIndex (bytes : Array UInt8) (index : Value) : Except Error Value := do
+  let offset ← (normalizeStringIndex bytes.size index).mapError binaryIndexError
+  pure (.bytes #[bytes[offset.val]'(offset.isLt)])
+
 def readIndex (receiver index : Value) : Meaning Value :=
   match receiver with
-  | .scalar _ | .function _ | .builtin _ => throw .indexTarget
-  | .string text => fromExcept do
-    let bytes := text.toUTF8
-    let offset ← normalizeIndex bytes.size index
-    decodeString ⟨#[bytes[offset.val]'(offset.isLt)]⟩ .invalidIndexUTF8
-  | .stringElems bytes | .rawString ⟨bytes, _⟩ => fromExcept do
+  | .scalar _ | .function _ | .moduleObj _ | .builtin _ | .set _ | .stringCodepoints _ _ | .bytesElems _ => throw .indexTarget
+  | .bytes bytes => fromExcept (readBytesIndex bytes index)
+  | .string text => fromExcept (readStringIndex text.toUTF8.data index)
+  | .rawString text => fromExcept (readStringIndex text.bytes index)
+  | .stringElems bytes => fromExcept do
     let offset ← normalizeIndex bytes.size index
     pure (Value.ofStringBytes #[bytes[offset.val]'(offset.isLt)])
+  | .stringElemOrds bytes => fromExcept do
+    let offset ← normalizeIndex bytes.size index
+    pure (byteOrdinal (bytes[offset.val]'(offset.isLt)))
   | .range span => fromExcept do
     let offset ← normalizeIndex span.length index
     pure (.scalar (.int (span.atOffset offset.val)))
@@ -869,6 +1288,14 @@ def sliceBound (length low high default : Int) (bound : Option Int) : Int :=
   | none => default
   | some index => max low (min high (offsetIndex length index))
 
+def normalizeSliceBounds (length : Nat) (lo hi : Option Int) (step : Int)
+    (nonzero : step ≠ 0) : RangeValue :=
+  let n : Int := length
+  if step > 0 then
+    ⟨sliceBound n 0 n 0 lo, sliceBound n 0 n n hi, step, nonzero⟩
+  else
+    ⟨sliceBound n (-1) (n - 1) (n - 1) lo, sliceBound n (-1) (n - 1) (-1) hi, step, nonzero⟩
+
 /-- Check stride, start and stop in that order and normalize them in index space. -/
 def normalizeSlice (length : Nat) (start stop stride : Value) : Except Error RangeValue := do
   let step := (← sliceInteger .sliceStrideType stride).getD 1
@@ -876,28 +1303,53 @@ def normalizeSlice (length : Nat) (start stop stride : Value) : Except Error Ran
   else
     let lo ← sliceInteger .sliceStartType start
     let hi ← sliceInteger .sliceStopType stop
-    let n : Int := length
-    if step > 0 then
-      return ⟨sliceBound n 0 n 0 lo, sliceBound n 0 n n hi, step, zero⟩
-    else
-      return ⟨sliceBound n (-1) (n - 1) (n - 1) lo, sliceBound n (-1) (n - 1) (-1) hi, step, zero⟩
+    return normalizeSliceBounds length lo hi step zero
 
 /-- Visit the input in index order, returning selected elements in stride order. -/
-def sliceElements {α : Type} (elements : List α) (start stop stride : Value) : Except Error (List α) := do
-  let offsets ← normalizeSlice elements.length start stop stride
+def sliceFields {α : Type} (elements : List α) (offsets : RangeValue) : List α :=
   if offsets.step > 0 then
-    return elements.zipIdx.filterMap fun (value, i) =>
+    elements.zipIdx.filterMap fun (value, i) =>
       let index : Int := i
       if offsets.start ≤ index ∧ index < offsets.stop ∧ (index - offsets.start) % offsets.step = 0
       then some value else none
   else
-    return (elements.zipIdx.filterMap fun (value, i) =>
+    (elements.zipIdx.filterMap fun (value, i) =>
       let index : Int := i
       if offsets.stop < index ∧ index ≤ offsets.start ∧ (offsets.start - index) % (-offsets.step) = 0
       then some value else none).reverse
 
+def sliceElements {α : Type} (elements : List α) (start stop stride : Value) : Except Error (List α) := do
+  return sliceFields elements (← normalizeSlice elements.length start stop stride)
+
+def stringSliceInteger (typeError : Value → Error) (overflow : Int → Error)
+    (value : Value) : Except Error (Option Int) := do
+  let bound ← sliceInteger typeError value
+  match bound with
+  | some i => if i < -2147483648 || i > 2147483647 then .error (overflow i) else .ok bound
+  | none => .ok none
+
+/-- Byte-backed slices (ordinary strings and distinct bytes) use signed 32-bit
+bounds. The legacy slice diagnostics apply to either receiver; Go does not
+include the receiver's type in these errors. Other slice profiles are unchanged. -/
+def normalizeStringSlice (length : Nat) (start stop stride : Value) : Except Error RangeValue := do
+  let step := (← stringSliceInteger .sliceStrideType .stringSliceStrideOverflow stride).getD 1
+  if zero : step = 0 then throw .zeroSliceStride
+  else
+    let lo ← stringSliceInteger .sliceStartType .stringSliceStartOverflow start
+    let hi ← stringSliceInteger .sliceStopType .stringSliceStopOverflow stop
+    return normalizeSliceBounds length lo hi step zero
+
+def readStringSlice (source : Array UInt8) (start stop stride : Value) : Except Error Value := do
+  let offsets ← normalizeStringSlice source.size start stop stride
+  return Value.ofStringBytes (sliceFields source.toList offsets).toArray
+
+def readBytesSlice (source : Array UInt8) (start stop stride : Value) : Except Error Value := do
+  let offsets ← normalizeStringSlice source.size start stop stride
+  return .bytes (sliceFields source.toList offsets).toArray
+
 /-- Read a slice after all operands have run. Lists and tuples get a fresh
-shallow copy. Strings validate the selected UTF-8 bytes. Ranges compose descriptors. -/
+shallow copy. Byte-backed sequences preserve their selected bytes and type.
+Ranges compose descriptors. -/
 def readSlice (receiver start stop stride : Value) : Meaning Value :=
   match receiver with
   | .list address => do
@@ -906,9 +1358,9 @@ def readSlice (receiver start stop stride : Value) : Meaning Value :=
   | .tuple address => do
     let elements ← tupleElements address
     allocateTuple (← fromExcept (sliceElements elements start stop stride))
-  | .string text => fromExcept do
-    let bytes ← sliceElements text.toUTF8.toList start stop stride
-    decodeString bytes.toByteArray .invalidSliceUTF8
+  | .string text => fromExcept (readStringSlice text.toUTF8.data start stop stride)
+  | .rawString text => fromExcept (readStringSlice text.bytes start stop stride)
+  | .bytes bytes => fromExcept (readBytesSlice bytes start stop stride)
   | .range span => fromExcept do
     let offsets ← normalizeSlice span.length start stop stride
     pure (.range (span.slice offsets))
@@ -987,18 +1439,53 @@ def insertDisplayEntry (receiver key value : Value) : Meaning Unit :=
     editCell address fun _ => .ok (.dict extended)
   | _ => throw .assignmentTarget
 
+/-- Refine only the frozen guard from a validated indexed list write. Its
+reached state and address are unchanged; other operations keep `.frozen`. -/
+def indexedListWriteError (enabled : Bool) (error : Error) : Error :=
+  if enabled then
+    match error with
+    | .frozen address => .frozenListIndex address
+    | other => other
+  else error
+
+def indexedListWriteResult (enabled : Bool) : Outcome Unit → Outcome Unit
+  | .error error state => .error (indexedListWriteError enabled error) state
+  | .ok value state => .ok value state
+
+def writeListIndex (address : Address) (index value : Value) : Meaning Unit :=
+  updateCell address fun elements => do
+    let i ← normalizeIndex elements.length index
+    pure (elements.set i.val value)
+
 def writeIndex (receiver index value : Value) : Meaning Unit :=
   match receiver with
-  | .scalar _ | .tuple _ | .function _ | .builtin _ | .string _ | .rawString _ | .stringElems _ | .range _ => throw .assignmentTarget
-  | .list address =>
-    updateCell address fun elements => do
-      let i ← normalizeIndex elements.length index
-      pure (elements.set i.val value)
+  | .scalar _ | .tuple _ | .function _ | .moduleObj _ | .builtin _ | .string _ | .rawString _ | .bytes _
+  | .stringElems _ | .stringElemOrds _ | .stringCodepoints _ _ | .bytesElems _ | .range _ | .set _ => throw .assignmentTarget
+  | .list address => fun state =>
+    indexedListWriteResult state.frozenListIndexDiagnostic (writeListIndex address index value state)
   | .dict address => writeDict address index value
+
+/-- Plain source stores discriminate the reached receiver before interpreting
+its key. Immutable bytes never enter a mutable or indexed-store branch. -/
+def writePlainIndex (receiver index value : Value) : Meaning Unit :=
+  match receiver with
+  | .bytes _ => throw .bytesAssignmentTarget
+  | _ => writeIndex receiver index value
 
 def appendAt (address : Address) (value : Value) : Meaning Value := do
   updateCell address fun elements => .ok (elements ++ [value])
   return .scalar .none
+
+/-- Retain the operation name for a reached frozen bound-method append.
+The generic list mutation primitive and every other outcome stay unchanged. -/
+def appendMethodResult : Outcome Value → Outcome Value
+  | .error err state => .error (match err with
+    | .frozen address => .frozenListAppend address
+    | other => other) state
+  | .ok value state => .ok value state
+
+def appendMethodAt (address : Address) (value : Value) : Meaning Value :=
+  fun state => appendMethodResult (appendAt address value state)
 
 inductive ComparisonOp where
   | eq | ne | mem | notMem
@@ -1011,6 +1498,7 @@ inductive Code : Type → Type where
   | scalar (value : Starlark.Value) : Code Value
   | builtin (id : Builtin) : Code Value
   | string (text : String) : Code Value
+  | bytes (payload : Array UInt8) : Code Value
   | read (ref : Ref) : Code Value
   | list (elements : Code (List Value)) : Code Value
   | tuple (elements : Code (List Value)) : Code Value

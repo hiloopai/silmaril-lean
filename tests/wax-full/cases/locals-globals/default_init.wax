@@ -1,0 +1,9 @@
+// Locals declared without an initializer start at the zero value or null of their type.
+type s = { x: i32 };
+#[export = "f"]
+fn f() -> i32 {
+    let a: i32; let b: i64; let c: f32; let d: f64; let v: v128;
+    let r: &?s; let e: &?extern; let g: &?func; let i: &?i31;
+    _ = v;
+    a + (b as i32) + (c as i32_s) + (d as i32_s) + !r + !e + !g + !i;
+}

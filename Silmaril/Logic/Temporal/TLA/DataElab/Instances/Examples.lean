@@ -159,6 +159,7 @@ private meta def quoteSite (site : Site) : Elab.Term.TermElabM Lean.Expr := do
     | .member i => pure (mkApp (mkConst ``Step.member) (toExpr i))
     | .operand i => pure (mkApp (mkConst ``Step.operand) (toExpr i))
     | .substitution i => pure (mkApp (mkConst ``Step.substitution) (toExpr i))
+    | .letDecl i => pure (mkApp (mkConst ``Step.letDecl) (toExpr i))
     | .body => pure (mkConst ``Step.body)
     | _ => throwError "unexpected site step: {reprStr step}"
   return mkApp2 (mkConst ``Site.mk) (toExpr site.moduleId) (← Meta.mkListLit (mkConst ``Step) steps)
@@ -174,6 +175,12 @@ private meta partial def quoteTerm (term : Term signature) : Elab.Term.TermElabM
     return node ``Term.flexible #[mkApp (mkConst ``BindingId.declared) (← quoteSite site)]
   | .rigid (.declared site) =>
     return node ``Term.rigid #[mkApp (mkConst ``BindingId.declared) (← quoteSite site)]
+  | .witness slot => return node ``Term.witness #[toExpr slot]
+  | .quant kind slot none body =>
+    let kind := mkConst (match kind with
+      | .exists => ``Surface.Quantifier.exists | .forall => ``Surface.Quantifier.forall)
+    return node ``Term.quant #[kind, toExpr slot, mkApp (mkConst ``Option.none [0]) (init ``Term),
+      ← quoteTerm body]
   | .boolean value => return node ``Term.boolean #[toExpr value]
   | .ite cond yes no => return node ``Term.ite #[← quoteTerm cond, ← quoteTerm yes, ← quoteTerm no]
   | .eq negated left right => return node ``Term.eq #[toExpr negated, ← quoteTerm left, ← quoteTerm right]
@@ -318,6 +325,91 @@ private theorem theorem_instance_endpoints_eq {V : Type u} (ops : DataOperations
   ⟨rfl, rfl⟩
 
 #print axioms theorem_instance_endpoints_eq
+
+/-! ### Nullary LET INSTANCE replay
+
+`Read` binds `x` under the substituted constant. Each WITH replacement is
+lowered in the LET declaration's context, so it denotes the caller's binding.
+A capturing substitution would read `\A x : x = x` instead. -/
+
+private meta def letLibrary : Fixture :=
+  ⟨"library", "Lib", "CONSTANT c\nLOCAL Hidden == c\nRead == \\A x : c = x\nVal == c", []⟩
+
+private meta def letHost : List Fixture := [letLibrary,
+  ⟨"middle", "Mid", "CONSTANT d\nOut == LET K == INSTANCE Lib WITH c <- d IN K!Read",
+    [("Lib", "library")]⟩,
+  ⟨"root", "Root",
+    "CONSTANT x\nVARIABLE v\nTest == LET I == INSTANCE Lib WITH c <- x IN I!Read\n\
+     Nested == LET I == INSTANCE Lib WITH c <- x\n  J == INSTANCE Lib WITH c <- I!Val IN J!Read\n\
+     State == LET I == INSTANCE Lib WITH c <- v IN I!Read\n\
+     H == INSTANCE Mid WITH d <- x\nVia == H!Out\n\
+     Primed == LET I == INSTANCE Lib WITH c <- v' IN I!Val = v",
+    [("Lib", "library"), ("Mid", "middle")]⟩]
+
+private meta def letBinders : List Fixture := [letLibrary,
+  ⟨"root", "Root",
+    "Bound == \\E x : LET I == INSTANCE Lib WITH c <- x IN I!Read\n\
+     Implicit == \\E c : LET J == INSTANCE Lib IN J!Read\n\
+     Under == \\E z : LET I == INSTANCE Lib WITH c <- z IN \\A x : I!Read",
+    [("Lib", "library")]⟩]
+
+private noncomputable def letTest : CheckedExpr signature := by_elab emit letHost "Test" false
+private noncomputable def letNested : CheckedExpr signature := by_elab emit letHost "Nested" false
+private noncomputable def letState : CheckedExpr signature := by_elab emit letHost "State" false
+private noncomputable def letVia : CheckedExpr signature := by_elab emit letHost "Via" false
+private noncomputable def letPrimed : Endpoints.CheckedAction signature :=
+  by_elab emit letHost "Primed" true
+private noncomputable def letBound : CheckedExpr signature := by_elab emit letBinders "Bound" false
+private noncomputable def letImplicit : CheckedExpr signature :=
+  by_elab emit letBinders "Implicit" false
+private noncomputable def letUnder : CheckedExpr signature := by_elab emit letBinders "Under" false
+
+/-- The replacement is the host constant `x` or variable `v`, compared with the
+home binder. Nested LET instances and a LET instance replayed through a
+module-level instance keep the same caller binding. -/
+private theorem let_instance_host_eq {V : Type u} (ops : DataOperations V) (B : Booleans V)
+    (ρ : Valuation V) :
+    let x : BindingId := .declared ⟨"root", [.unit 0, .member 0]⟩
+    let v : BindingId := .declared ⟨"root", [.unit 1, .member 0]⟩
+    letTest.eval ops B noExternal ρ = B.ofProp (∀ a, B.holds (B.ofProp (ρ.rigid x = a))) ∧
+    letNested.eval ops B noExternal ρ = B.ofProp (∀ a, B.holds (B.ofProp (ρ.rigid x = a))) ∧
+    letVia.eval ops B noExternal ρ = B.ofProp (∀ a, B.holds (B.ofProp (ρ.rigid x = a))) ∧
+    letState.eval ops B noExternal ρ = B.ofProp (∀ a, B.holds (B.ofProp (ρ.flexible v = a))) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+/-- A primed replacement is read at the target endpoint. -/
+private theorem let_instance_primed_eq {V : Type u} (ops : DataOperations V) (B : Booleans V)
+    (ρ : Endpoints.EndpointValuation V) :
+    let v : BindingId := .declared ⟨"root", [.unit 1, .member 0]⟩
+    letPrimed.eval ops B noExternal ρ = B.ofProp (ρ.target v = ρ.source v) := rfl
+
+/-- A binder at the declaration is the replacement, explicitly or by the implicit
+`c <- c`. A same-named binder around the call does not reach the home body. -/
+private theorem let_instance_binder_eq {V : Type u} (ops : DataOperations V) (B : Booleans V)
+    (ρ : Valuation V) :
+    letBound.eval ops B noExternal ρ =
+      B.ofProp (∃ a : V, B.holds (B.ofProp (∀ b : V, B.holds (B.ofProp (a = b))))) ∧
+    letImplicit.eval ops B noExternal ρ =
+      B.ofProp (∃ a : V, B.holds (B.ofProp (∀ b : V, B.holds (B.ofProp (a = b))))) ∧
+    letUnder.eval ops B noExternal ρ = B.ofProp (∃ a : V, B.holds (B.ofProp (∀ _b : V,
+      B.holds (B.ofProp (∀ d : V, B.holds (B.ofProp (a = d))))))) :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- Over Booleans the substituted reading is false for every host value. The
+captured reading `\A x : x = x` would be true. -/
+private theorem let_instance_no_capture (ops : DataOperations Bool) (ρ : Valuation Bool) :
+    letTest.eval ops boolModel noExternal ρ = false ∧
+    letBound.eval ops boolModel noExternal ρ = false := by
+  rw [(let_instance_host_eq ops boolModel ρ).1, (let_instance_binder_eq ops boolModel ρ).1]
+  simp [boolModel, Booleans.ofProp]
+
+open Lean in
+run_cmd do
+  for name in [``let_instance_host_eq, ``let_instance_primed_eq, ``let_instance_binder_eq,
+      ``let_instance_no_capture] do
+    let axioms ← collectAxioms name
+    unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
+      throwError "unexpected LET INSTANCE axioms for {name}: {axioms}"
 
 private theorem operator_instance_endpoints_eq (ops : DataOperations Bool)
     (v : Endpoints.EndpointValuation Bool) :

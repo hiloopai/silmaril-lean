@@ -1,0 +1,3 @@
+// a lone lead byte inside a string literal
+type bytes = [mut i8];
+#[export = "s"] fn s() -> &bytes { "aÃ"; }

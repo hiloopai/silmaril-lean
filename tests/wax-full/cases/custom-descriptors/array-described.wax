@@ -1,0 +1,5 @@
+// Only struct types take part in descriptors.
+rec {
+    type obj = descriptor obj_desc [i32];
+    type obj_desc = describes obj { };
+}

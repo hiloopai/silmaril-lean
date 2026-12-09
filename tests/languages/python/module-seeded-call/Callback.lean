@@ -23,10 +23,11 @@ private def table (tail : Body top.ref.layout) (parameters : Parameters top.ref.
 private def initial : Namespace :=
   ⟨[], [("expect", .helper (.assertRaises .empty)), ("AssertionError", .exceptionClass .assertionError)]⟩
 
-private def inputHeap : Heap := ⟨1, fun address => if address = 0 then some (.int 17) else none, []⟩
+private def inputHeap : Heap := ⟨1, fun address => if address = 0 then some (.int 17) else none, [], []⟩
 private def writeFresh (heap : Heap) : Heap :=
   ⟨heap.next + 1, fun address =>
-    if address = heap.next then some (.int 7) else (heap.reserve 1).contents address, heap.globalWrites⟩
+    if address = heap.next then some (.int 7) else (heap.reserve 1).contents address,
+    heap.globalWrites, heap.keywordOwners⟩
 
 private def residualHeap : Heap := writeFresh inputHeap
 

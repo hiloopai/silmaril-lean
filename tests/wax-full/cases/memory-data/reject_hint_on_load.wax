@@ -1,0 +1,2 @@
+memory m: i32 [1];
+fn f(p: i32) -> i32 { #[freq = 1] m.load32(p); }

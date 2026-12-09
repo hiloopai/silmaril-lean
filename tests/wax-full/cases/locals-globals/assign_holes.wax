@@ -1,0 +1,14 @@
+// A plain assignment reads nothing before its value, so its holes are permitted (bare, ascribed, or first operand); a hole-free compound assignment follows.
+let g: i32 = 0;
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    7;
+    x = _;
+    8;
+    g = (_ : i32);
+    9;
+    x = _ - x;
+    x -= 5;
+    g += x;
+    x + g
+}

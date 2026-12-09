@@ -1,0 +1,4 @@
+// Rejects atomic_store64 of an i32 value: a 64-bit access needs an i64 operand.
+memory m: i32 [1, 1] shared;
+#[export = "f"]
+fn f(p: i32, v: i32) { m.atomic_store64(p, v); }

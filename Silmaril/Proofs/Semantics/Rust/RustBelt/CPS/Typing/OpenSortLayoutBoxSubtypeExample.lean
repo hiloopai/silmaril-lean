@@ -30,6 +30,10 @@ theorem width_syntax_distinct : (.sizeOf sourceType : LayoutWidth Scope) ≠ .si
 theorem extraction : LayoutExtract external locals (site.inputs signature) input frame :=
   ((LayoutExtract.box_here argumentPath pointee_subtype []).further (x := linear)).further (x := callable)
 
+theorem site_inputs_singleton :
+    site.inputs signature = [argumentPath.hasty (.box targetType)] := by
+  rfl
+
 theorem transfer : LayoutIncl (external.replace Substitution.weakenVal) (locals.replace Substitution.weakenVal)
     (site.result signature :: frame.subst Substitution.weakenVal) contract.demand :=
   .frameRight (frame.subst Substitution.weakenVal)

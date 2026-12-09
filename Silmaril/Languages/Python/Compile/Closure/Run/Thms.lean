@@ -43,7 +43,12 @@ theorem Compiled.resolve_reference {source : Source.Module} (compiled : Compiled
           freevars := definition.freevars
           cellvars := definition.cellvars
           codeNames := definition.codeNames
-          varnames := definition.varnames } :=
+          varnames := definition.varnames
+          fixedNames := definition.fixedNames
+          collectPositionals := definition.collectPositionals
+          savedPositionals := definition.savedPositionals,
+          exactNullary := definition.exactNullary
+          keywordCollector := definition.keywordCollector } :=
   Proofs.Languages.Python.Compile.Closure.Run.resolve_reference compiled emitted
 
 theorem run_path {source : Source.Module} {compiled : Compiled source} {arguments : List Value}
@@ -55,16 +60,18 @@ theorem run_path {source : Source.Module} {compiled : Compiled source} {argument
     simpa [run, started] using observed
   simpa only [exactRun] using Core.Closure.Executor.run_path compiled.table fuel initial
 
-/-- Returning a newly created closure reads only the current frame to
-build its descriptor. The next state delivers that descriptor and the same heap. -/
+/-- Returning a newly created closure delivers the function with the reached
+heap, including a tuple when the closure has a single capture. -/
 theorem returnClosure_delivers {layout : Layout} (table : Core.Closure.Executor.CodeTable)
     (globals : Core.Closure.Executor.GlobalLookup) (heap : Core.Closure.Heap)
     (frame : Core.Closure.Frame layout) (ref : CodeRef)
     (captures : Fin ref.layout.captures → Core.Closure.CaptureSlot layout)
-    (stack : Core.Closure.Executor.Stack) :
+    (stack : Core.Closure.Executor.Stack) {reached : Core.Closure.Heap} {value : Value}
+    (created : Core.Closure.Executor.createClosureWith .ordinary heap (frame.closure ref captures) =
+      .ok value reached) :
     Core.Closure.Executor.StepIn table globals (.running heap frame (.ret (.closure ref captures)) stack)
-      none (.delivering heap stack (.ok (.function (frame.closure ref captures)))) :=
-  .ret (.closure heap ref captures)
+      none (.delivering reached stack (.ok value)) :=
+  .ret (created ▸ .closure heap ref captures)
 
 /-- The lexical descriptor uses the current frame, then operands are read
 in order. Dispatch enters the child with an ordinary return continuation. -/
@@ -75,25 +82,30 @@ theorem returnClosureCall_enters {table : Core.Closure.Executor.CodeTable}
     {stack : Core.Closure.Executor.Stack} {operands : List (Core.Closure.Executor.Operand layout)}
     {values : List Value} {active : Core.Closure.Dispatch.Active Core.Closure.Executor.Body
       Core.Closure.Executor.Continuation}
-    (arguments : Core.Closure.Executor.ArgumentsIn globals frame heap operands (.ok values reached))
+    {afterCreation : Core.Closure.Heap} {value : Value}
+    (created : Core.Closure.Executor.createClosureWith .ordinary heap (frame.closure ref captures) =
+      .ok value afterCreation)
+    (arguments : Core.Closure.Executor.ArgumentsIn globals frame afterCreation operands (.ok values reached))
     (entered : Core.Closure.Dispatch.Dispatches table values reached ⟨layout, frame, none⟩ stack
-      (.function (frame.closure ref captures)) active) :
+      value active) :
     Core.Closure.Executor.StepIn table globals
       (.running heap frame (.returnCall (.closure ref captures) operands) stack)
-      (some (.enter (.function (frame.closure ref captures)))) (Core.Closure.Executor.enter active) :=
-  .call (.ok (.closure heap ref captures) arguments) entered
+      (some (.enter value)) (Core.Closure.Executor.enter active) :=
+  .call (.ok (created ▸ .closure heap ref captures) arguments) entered
 
 theorem returnClosureCall_argumentError {table : Core.Closure.Executor.CodeTable}
     {globals : Core.Closure.Executor.GlobalLookup} {heap reached : Core.Closure.Heap}
     {layout : Layout} {frame : Core.Closure.Frame layout} {ref : CodeRef}
     {captures : Fin ref.layout.captures → Core.Closure.CaptureSlot layout}
     {stack : Core.Closure.Executor.Stack} {operands : List (Core.Closure.Executor.Operand layout)}
-    {error : Core.Closure.RuntimeError}
-    (failed : Core.Closure.Executor.ArgumentsIn globals frame heap operands (.error (.defined error) reached)) :
+    {error : Core.Closure.RuntimeError} {afterCreation : Core.Closure.Heap} {value : Value}
+    (created : Core.Closure.Executor.createClosureWith .ordinary heap (frame.closure ref captures) =
+      .ok value afterCreation)
+    (failed : Core.Closure.Executor.ArgumentsIn globals frame afterCreation operands (.error (.defined error) reached)) :
     Core.Closure.Executor.StepIn table globals
       (.running heap frame (.returnCall (.closure ref captures) operands) stack)
       none (.delivering reached stack (.error error)) :=
-  .callError (.argumentError (.closure heap ref captures) failed)
+  .callError (.argumentError (by rw [← created]; exact .closure heap ref captures) failed)
 
 theorem returnClosureCall_forwards (table : Core.Closure.Executor.CodeTable)
     (globals : Core.Closure.Executor.GlobalLookup) (heap : Core.Closure.Heap)

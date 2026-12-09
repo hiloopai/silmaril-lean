@@ -98,7 +98,7 @@ theorem observe_tuple {seed : Option Seed} (heap : Heap) (depth : Nat) (address 
             subst out
             exact ⟨fields, children, frozen, rfl, (aligned_mapM ..).mpr readChildren, same, rfl⟩
           · simp [observeAt, read, readChildren, same] at seen
-    | list | dict | binding | function => simp [observeAt, read] at seen
+    | list | dict | set | binding | function | boundSearch | moduleObj | hostObject => simp [observeAt, read] at seen
 
 theorem observe_canonical {seed : Option Seed} (heap : Heap) (depth : Nat) (key : Value) (out : RawObservation)
     (seen : observeAt heap depth key seed = some out) :

@@ -69,7 +69,7 @@ structure Site (parent : LexicalBlock) (keywords : List PlainKeywordParameter :=
       keywordOnly := keywords.map PlainKeywordParameter.resolved
       varargs := varargs.map fileSlot
       kwargs := kwargs.map fileSlot },
-    site.locals.map fileSlot, site.free, site.body.code⟩
+    site.locals.map fileSlot, site.free, site.body.code, some site.name, false⟩
 
 @[expose] def Site.defaultSources {parent : LexicalBlock} {keywords : List PlainKeywordParameter} {varargs kwargs : Option String} {scope : Scope}
     (site : Site parent keywords varargs kwargs scope) : List (String × Expr) :=

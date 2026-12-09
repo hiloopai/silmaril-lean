@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringFormat.Defs
-public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Operational.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Fragments.Operational.Defs
 
 public section
 
@@ -54,84 +54,81 @@ inductive SelectsFormat (args : Actual) : FormatNumbering → List UInt8 →
       SelectsFormat args numbering (first :: rest) (out.map (numbering, ·))
 
 /-- Selection is completed before the two formatting suffixes are checked. -/
-inductive FormatsField (args : Actual) (numbering : FormatNumbering) (field : FormatField) :
-    Except Error (FormatNumbering × FormatPiece) → Prop where
+inductive FormatsField (heap : Heap) (args : Actual) (numbering : FormatNumbering) (field : FormatField) :
+    Except Error (FormatNumbering × FormatFragment) → Prop where
   | badSelection {error : Error} : SelectsFormat args numbering field.name (.error error) →
-      FormatsField args numbering field (.error error)
+      FormatsField heap args numbering field (.error error)
   | badSpec {next : FormatNumbering} {value : Lists.Value} :
       SelectsFormat args numbering field.name (.ok (next, value)) → field.specification ≠ [] →
-      FormatsField args numbering field (.error (.formatSpec field.specification))
+      FormatsField heap args numbering field (.error (.formatSpec field.specification))
   | badConversion {next : FormatNumbering} {value : Lists.Value} :
       SelectsFormat args numbering field.name (.ok (next, value)) → field.specification = [] →
       field.conversion ≠ [115] → field.conversion ≠ [114] →
-      FormatsField args numbering field (.error (.formatConversion field.conversion))
-  | plain {next : FormatNumbering} {value : Lists.Value} {out : Except Error FormatPiece} :
+      FormatsField heap args numbering field (.error (.formatConversion field.conversion))
+  | plain {next : FormatNumbering} {value : Lists.Value} {out : Except Error FormatFragment} :
       SelectsFormat args numbering field.name (.ok (next, value)) → field.specification = [] →
       field.conversion = [115] →
-      RendersFormat false value out → FormatsField args numbering field (out.map (next, ·))
-  | quoted {next : FormatNumbering} {value : Lists.Value} {out : Except Error FormatPiece} :
+      RendersFragment heap false value out → FormatsField heap args numbering field (out.map (next, ·))
+  | quoted {next : FormatNumbering} {value : Lists.Value} {out : Except Error FormatFragment} :
       SelectsFormat args numbering field.name (.ok (next, value)) → field.specification = [] →
       field.conversion = [114] →
-      RendersFormat true value out → FormatsField args numbering field (out.map (next, ·))
+      RendersFragment heap true value out → FormatsField heap args numbering field (out.map (next, ·))
 
 /-- A field closes at the first closing brace. Nonclosing input is retained
 verbatim for selector and conversion parsing. -/
-inductive AdvancesFormatField (args : Actual) (numbering : FormatNumbering)
+inductive AdvancesFormatField (heap : Heap) (args : Actual) (numbering : FormatNumbering)
     (reversed : List UInt8) : UInt8 → Except Error FormatTransition → Prop where
   | takeByte {byte : UInt8} : byte ≠ 125 →
-      AdvancesFormatField args numbering reversed byte (.ok (numbering, .field (byte :: reversed), none))
-  | close {out : Except Error (FormatNumbering × FormatPiece)} :
-      FormatsField args numbering (parseFormatField reversed.reverse) out →
-      AdvancesFormatField args numbering reversed 125
+      AdvancesFormatField heap args numbering reversed byte (.ok (numbering, .field (byte :: reversed), none))
+  | close {out : Except Error (FormatNumbering × FormatFragment)} :
+      FormatsField heap args numbering (parseFormatField reversed.reverse) out →
+      AdvancesFormatField heap args numbering reversed 125
         (out.map fun (next, piece) => (next, .literal, some piece))
 
 /-- Ordinary text, escaped braces, and reached replacement fields are distinct
 steps, so a suffix cannot preempt an earlier field failure. -/
-inductive AdvancesFormat (args : Actual) (numbering : FormatNumbering) :
+inductive AdvancesFormat (heap : Heap) (args : Actual) (numbering : FormatNumbering) :
     FormatMode → UInt8 → Except Error FormatTransition → Prop where
-  | openBrace : AdvancesFormat args numbering .literal 123 (.ok (numbering, .openBrace, none))
-  | closeBrace : AdvancesFormat args numbering .literal 125 (.ok (numbering, .closeBrace, none))
+  | openBrace : AdvancesFormat heap args numbering .literal 123 (.ok (numbering, .openBrace, none))
+  | closeBrace : AdvancesFormat heap args numbering .literal 125 (.ok (numbering, .closeBrace, none))
   | literal {byte : UInt8} : byte ≠ 123 → byte ≠ 125 →
-      AdvancesFormat args numbering .literal byte (.ok (numbering, .literal, some (.byte byte)))
-  | openEscape : AdvancesFormat args numbering .openBrace 123 (.ok (numbering, .literal, some (.byte 123)))
+      AdvancesFormat heap args numbering .literal byte (.ok (numbering, .literal, some (.piece (.byte byte))))
+  | openEscape : AdvancesFormat heap args numbering .openBrace 123 (.ok (numbering, .literal, some (.piece (.byte 123))))
   | startField {byte : UInt8} {out : Except Error FormatTransition} : byte ≠ 123 →
-      AdvancesFormatField args numbering [] byte out →
-      AdvancesFormat args numbering .openBrace byte out
-  | closeEscape : AdvancesFormat args numbering .closeBrace 125 (.ok (numbering, .literal, some (.byte 125)))
+      AdvancesFormatField heap args numbering [] byte out →
+      AdvancesFormat heap args numbering .openBrace byte out
+  | closeEscape : AdvancesFormat heap args numbering .closeBrace 125 (.ok (numbering, .literal, some (.piece (.byte 125))))
   | badClose {byte : UInt8} : byte ≠ 125 →
-      AdvancesFormat args numbering .closeBrace byte (.error .formatSingleClose)
+      AdvancesFormat heap args numbering .closeBrace byte (.error .formatSingleClose)
   | field {reversed : List UInt8} {byte : UInt8} {out : Except Error FormatTransition} :
-      AdvancesFormatField args numbering reversed byte out →
-      AdvancesFormat args numbering (.field reversed) byte out
+      AdvancesFormatField heap args numbering reversed byte out →
+      AdvancesFormat heap args numbering (.field reversed) byte out
 
 /-- Consume input left to right, emitting a plan in source order. -/
-inductive ScansFormat (args : Actual) : List UInt8 → FormatNumbering → FormatMode →
-    Except Error (List FormatPiece) → Prop where
+inductive ScansFormat (heap : Heap) (args : Actual) : List UInt8 → FormatNumbering → FormatMode →
+    Except Error (List FormatFragment) → Prop where
   | done {numbering : FormatNumbering} {mode : FormatMode} :
-      ScansFormat args [] numbering mode ((finishFormat mode).map fun () => [])
+      ScansFormat heap args [] numbering mode ((finishFormat mode).map fun () => [])
   | error {byte : UInt8} {rest : List UInt8} {numbering : FormatNumbering} {mode : FormatMode} {error : Error} :
-      AdvancesFormat args numbering mode byte (.error error) →
-      ScansFormat args (byte :: rest) numbering mode (.error error)
+      AdvancesFormat heap args numbering mode byte (.error error) →
+      ScansFormat heap args (byte :: rest) numbering mode (.error error)
   | skip {byte : UInt8} {rest : List UInt8} {numbering next : FormatNumbering} {mode after : FormatMode}
-      {out : Except Error (List FormatPiece)} :
-      AdvancesFormat args numbering mode byte (.ok (next, after, none)) →
-      ScansFormat args rest next after out → ScansFormat args (byte :: rest) numbering mode out
+      {out : Except Error (List FormatFragment)} :
+      AdvancesFormat heap args numbering mode byte (.ok (next, after, none)) →
+      ScansFormat heap args rest next after out → ScansFormat heap args (byte :: rest) numbering mode out
   | emit {byte : UInt8} {rest : List UInt8} {numbering next : FormatNumbering} {mode after : FormatMode}
-      {piece : FormatPiece} {out : Except Error (List FormatPiece)} :
-      AdvancesFormat args numbering mode byte (.ok (next, after, some piece)) →
-      ScansFormat args rest next after out →
-      ScansFormat args (byte :: rest) numbering mode (out.map (piece :: ·))
+      {piece : FormatFragment} {out : Except Error (List FormatFragment)} :
+      AdvancesFormat heap args numbering mode byte (.ok (next, after, some piece)) →
+      ScansFormat heap args rest next after out →
+      ScansFormat heap args (byte :: rest) numbering mode (out.map (piece :: ·))
 
 /-- The bound applies to the length of the logical output, after all reached
 syntax, selection and rendering checks succeed. -/
-inductive Formats (template : Array UInt8) (args : Actual) : Except Error Lists.Value → Prop where
-  | failed {error : Error} : ScansFormat args template.toList .unused .literal (.error error) →
-      Formats template args (.error error)
-  | oversized {pieces : List FormatPiece} : ScansFormat args template.toList .unused .literal (.ok pieces) →
-      sequenceSizeLimit < (pieces.flatMap FormatPiece.contents).length →
-      Formats template args (.error (.sequenceSizeLimit (pieces.flatMap FormatPiece.contents).length))
-  | rendered {pieces : List FormatPiece} : ScansFormat args template.toList .unused .literal (.ok pieces) →
-      (pieces.flatMap FormatPiece.contents).length ≤ sequenceSizeLimit →
-      Formats template args (.ok (Lists.Value.ofStringBytes (pieces.flatMap FormatPiece.contents).toArray))
+inductive Formats (heap : Heap) (template : Array UInt8) (args : Actual) : Except Error Lists.Value → Prop where
+  | failed {error : Error} : ScansFormat heap args template.toList .unused .literal (.error error) →
+      Formats heap template args (.error error)
+  | packed {pieces : List FormatFragment} {out : Except Error Lists.Value} :
+      ScansFormat heap args template.toList .unused .literal (.ok pieces) → PacksFragments pieces out →
+      Formats heap template args out
 
 end Silmaril.Languages.Starlark.Functions.Builtins

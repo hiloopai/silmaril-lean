@@ -41,8 +41,8 @@ private def required (slots : List Binding) : Signature :=
 private def getters : Program := #[
   ⟨required [loc "x"], [loc "get", loc "before"], [], body
     [.define (loc "get") 1, call "before" "get", set "x" (int 2),
-     ret (tuple [read "before", read "get"])]⟩,
-  ⟨required [], [], [⟨loc "x", loc "x"⟩], ret (read "x")⟩]
+     ret (tuple [read "before", read "get"])], none, false⟩,
+  ⟨required [], [], [⟨loc "x", loc "x"⟩], ret (read "x"), none, false⟩]
 
 -- The first call sees the original value. An escaped closure sees the later write.
 #guard
@@ -57,7 +57,7 @@ private def getters : Program := #[
     (finishState outcome).slots (loc "x") = none
 
 private def moduleReader : Program :=
-  #[⟨required [], [], [⟨glob "x", glob "x"⟩], ret (.read (.bound (glob "x")))⟩]
+  #[⟨required [], [], [⟨glob "x", glob "x"⟩], ret (.read (.bound (glob "x"))), none, false⟩]
 
 -- The capture acquires the declared slot even before the module initializes it.
 #guard
@@ -70,10 +70,10 @@ private def moduleReader : Program :=
     (finishState ok).bindingValue (loc "out") = .ok (.scalar (.int 42))
 
 private def reentry : Program := #[
-  ⟨required [loc "other"], [loc "f"], [], body [.define (loc "f") 1, ret (read "f")]⟩,
+  ⟨required [loc "other"], [loc "f"], [], body [.define (loc "f") 1, ret (read "f")], none, false⟩,
   ⟨required [loc "x"], [loc "out"], [⟨loc "other", loc "other"⟩],
-    body [call "out" "other" [read "x"], ret (read "out")]⟩,
-  ⟨required [loc "x"], [], [], ret (read "x")⟩]
+    body [call "out" "other" [read "x"], ret (read "out")], none, false⟩,
+  ⟨required [loc "x"], [], [], ret (read "x"), none, false⟩]
 
 -- a and b are different closure objects of declaration 1.
 #guard
@@ -86,7 +86,7 @@ private def reentry : Program := #[
 
 private def sideEffect : Program := #[⟨required [loc "xs"], [], [], .total (.seq
   (.atomic (.eval (.append (read "xs") (int 7))))
-  (.ret (.index (read "xs") (int 12))))⟩]
+  (.ret (.index (read "xs") (int 12)))), none, false⟩]
 
 #guard
     let initial := stateWith (["f", "container", "out"].map loc)
@@ -98,9 +98,9 @@ private def sideEffect : Program := #[⟨required [loc "xs"], [], [], .total (.s
 
 private def makers : Program := #[
   ⟨required [], [loc "xs", loc "appender"], [], body [set "xs" (list []),
-    .define (loc "appender") 1, ret (read "appender")]⟩,
+    .define (loc "appender") 1, ret (read "appender")], none, false⟩,
   ⟨required [], [], [⟨loc "xs", loc "xs"⟩],
-    .total (.atomic (.eval (.append (read "xs") (int 1))))⟩]
+    .total (.atomic (.eval (.append (read "xs") (int 1)))), none, false⟩]
 
 #guard
     let initial := stateWith (["factory", "f", "out"].map loc)

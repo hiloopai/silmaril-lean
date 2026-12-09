@@ -18,7 +18,8 @@ theorem lowerPlacement_of_lowerOperand (operand : CallOperand) (value : LoweredO
   | group span body =>
     rw [lowerPlacement_group]
     exact lowerPlacement_of_lowerOperand body value (by simpa only [lowerOperand.eq_6] using ran)
-  | _ => simp [lowerPlacement, ran, pure, Except.pure]
+  | lambda => simp [lowerOperand] at ran
+  | _ => simp [lowerPlacement, lowerPlacementWith, ran, pure, Except.pure]
 termination_by sizeOf operand
 
 theorem lowerIndexedAssignment_ordinary {Assignment : Type}

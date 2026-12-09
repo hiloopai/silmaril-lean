@@ -1,0 +1,351 @@
+{
+ "alias-narrow.wax": {
+  "core_bytes": 68,
+  "core_sha256": "30c86d6aaf2d068eac074b7ff47b275f3fc1e75c25c6dd0e24966e054713dbc0",
+  "custom": [
+   [
+    "name",
+    "c690e9c33fc21a7175af36542420bacf1f8c9cd006bd606c7b70ff589768ec6c"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "alias-wide.wax": {
+  "core_bytes": 59,
+  "core_sha256": "ae8c4c5d35f21b3b5d27864897e7c7fbda86caee04e8bed18cf3e50353909159",
+  "custom": [
+   [
+    "name",
+    "ea4e0f303396aaa4ad6df0c2eeb7679aef4c417d4cd7696b32e16ccb0dc8ff32"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "attr-not-guardable.wax": {
+  "diagnostic": "A conditional guard is only allowed on an export or start annotation, not on priority.",
+  "exit": 128
+ },
+ "bad-operator.wax": {
+  "diagnostic": "Expecting '(', ')', ',', or a comparison operator.",
+  "exit": 128
+ },
+ "combinators-else.wax": {
+  "core_bytes": 43,
+  "core_sha256": "e6d1255552b6fe9938ff19431b5ef7b0e9619d516126c1139ef92b0852f87053",
+  "custom": [
+   [
+    "name",
+    "3b65a32b15d04d6376a06822fc414723172a088cd57c562597d802a5616d724d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "combinators.wax": {
+  "core_bytes": 45,
+  "core_sha256": "d932c44488ef70c682aad1511c62cc1beb6acc63cf36f21f01d85fe96360cada",
+  "custom": [
+   [
+    "name",
+    "0826e6f1ec17cf60d9f2baaa13ee9d27dc04b6e02545d12c15115ea7359e1e2e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dup_type_branch_off.wax": {
+  "core_bytes": 35,
+  "core_sha256": "a68e24dcddf7449f176cc1153d43bb5a0967ddaa23fa8dcad5246a5e6df5873e",
+  "custom": [
+   [
+    "name",
+    "293d66c440745c6c8328b503e50d1ff463e3d11347150532a97adef2c060a287"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dup_type_disjoint.wax": {
+  "core_bytes": 31,
+  "core_sha256": "f0991b6b86adb36c7f21232e081d05fe25542f548af1222dcbaa9ec837df1601",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "export-guard.wax": {
+  "core_bytes": 53,
+  "core_sha256": "f9ef9bf087f036dd47b552930fa9c7d21e7a229e2563a91e7cfa882bb116c0ac",
+  "custom": [
+   [
+    "name",
+    "a09b532ea020de696dbb70b8b07b8934bc985f90423e9d68f8c3a13200be8cf5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "items-else.wax": {
+  "core_bytes": 65,
+  "core_sha256": "ab30ad5ea00531e8cd06466d235280a9558f5d486c655568b8a0f7126a07c733",
+  "custom": [
+   [
+    "name",
+    "3e8c269ff06f6218062ea8c82d7f0e5706f57bfa994bb39ccb8079d2a241cda6"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "items-then.wax": {
+  "core_bytes": 37,
+  "core_sha256": "5c02f189e7e45a3ee42664eb04dffc63f6174ba45d931b3c0fa4280205fda259",
+  "custom": [
+   [
+    "name",
+    "cbf9721238b9ff7f272a8ac645122a32249f69c805419e47868bda42e53b2353"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "keyword-var.wax": {
+  "core_bytes": 37,
+  "core_sha256": "44e5abce43c5da784c1456195d696e659691764c0abd474f727446f2d6bd6955",
+  "custom": [
+   [
+    "name",
+    "a78b1d6a3744db26fc7546f0180dade582f828bfff5c7b26f168fd4f22b9b189"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "let-in-branch.wax": {
+  "diagnostic": "A let binding is not allowed inside a conditional annotation; declare the local before the conditional.",
+  "exit": 128
+ },
+ "let-resolved.wax": {
+  "core_bytes": 41,
+  "core_sha256": "c775728a47a29e49635fe2d4fa79cd0bc5dec795d279d80082a6cfda8d70e414",
+  "custom": [
+   [
+    "name",
+    "27497c69f33cea85f1f44ee1108bbb3ba8bc1adf13ba077266af44702441d954"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "missing-braces.wax": {
+  "diagnostic": "Expecting a field group.",
+  "exit": 128
+ },
+ "partially-resolved.wax": {
+  "diagnostic": "Conditional annotations cannot be emitted to the WebAssembly binary format.",
+  "exit": 128
+ },
+ "priority-guard-resolved.wax": {
+  "core_bytes": 31,
+  "core_sha256": "f0991b6b86adb36c7f21232e081d05fe25542f548af1222dcbaa9ec837df1601",
+  "custom": [
+   [
+    "metadata.code.compilation_priority",
+    "e79629c31f543363ae212198506ffa0f8d2cd28e05e16a7412f2258f9251f0c9"
+   ],
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "hint sections [], want ['metadata.code.compilation_priority']",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "pruned-type-error.wax": {
+  "core_bytes": 35,
+  "core_sha256": "bcb1898d1a772cb6d796a8d55f503211813344e78eefa18cc1a6490baacdde42",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_dup_type_branch.wax": {
+  "diagnostic": "A type named 'shape' is already bound.",
+  "exit": 128
+ },
+ "reject_dup_type_overlap.wax": {
+  "diagnostic": "A type named 't' is already bound.",
+  "exit": 128
+ },
+ "start-guard.wax": {
+  "core_bytes": 62,
+  "core_sha256": "9d82a1dcc3b5b0d92d2290c9528a83f18b3ff54544c5710bf33ff25faa512a46",
+  "custom": [
+   [
+    "name",
+    "c39a85d9f3bc6891f5e8a0fb9c94cb1d3496bdb6ec66e60e3d5e80428ee667f2"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "string-eq.wax": {
+  "core_bytes": 77,
+  "core_sha256": "f6e6ec19c651fa462225a9bcb2e1c074a096772e62e41a44550e52813b1de5a8",
+  "custom": [
+   [
+    "name",
+    "1105d3f376bc63bd2f7fdd3c7b06ad9c21e48ac86c777c411f10ea62410432b5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "two-starts.wax": {
+  "diagnostic": "A module can have at most one start function.",
+  "exit": 128
+ },
+ "type-error-one-config.wax": {
+  "diagnostic": "This expression has type 'float' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "unbound-guarded.wax": {
+  "diagnostic": "The variable 'g' is not bound.",
+  "exit": 128
+ },
+ "unknown-combinator.wax": {
+  "diagnostic": "Expected 'all', 'any', or 'not(<cond>)' in a condition.",
+  "exit": 128
+ },
+ "unresolved-binary.wax": {
+  "diagnostic": "Conditional annotations cannot be emitted to the WebAssembly binary format.",
+  "exit": 128
+ },
+ "version-ge.wax": {
+  "core_bytes": 52,
+  "core_sha256": "b8cf6f30c5d8d713dbe898c19e8ef3560e712b518c5cb2a5115e1263a3192242",
+  "custom": [
+   [
+    "name",
+    "0a261fbbea2111de78462c37fad0648b57f58e9f4fa36f3d39d82d3b298e3ba8"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "version-kind-mismatch.wax": {
+  "diagnostic": "Variable $ocaml_version is not set to a version but compared with one here.",
+  "exit": 128
+ },
+ "version-lt.wax": {
+  "core_bytes": 55,
+  "core_sha256": "71dc05afa02e76cbab4d711e2f37f7b24aab84932d70c4d6c2ede7d14694be02",
+  "custom": [
+   [
+    "name",
+    "f1d57ec85e2b38fa3ab8150a73332f05dedb3511e47fb4408f7599685a114a55"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "version-short-tuple.wax": {
+  "diagnostic": "Expecting ','.",
+  "exit": 128
+ }
+}

@@ -1,0 +1,6 @@
+// A plainly imported function is not exact, so its reference does not have type &!ft.
+type ft = fn(i32) -> i32;
+import "env" { fn k(x: i32) -> i32; }
+
+#[export = "rk"]
+fn rk() -> &!ft { k; }

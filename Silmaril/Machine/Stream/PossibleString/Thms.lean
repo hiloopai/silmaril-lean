@@ -23,6 +23,7 @@ interior holes, so no such law is stated for it.
 
 namespace Silmaril.PossibleString.ByteObservation
 
+open Silmaril.Cellwise
 open Silmaril.Streams
 open Silmaril.Machine.HDD (File)
 

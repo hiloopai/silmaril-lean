@@ -46,7 +46,7 @@ private theorem returns_child_exact (program : Program) (available : List Declar
   have lookup : child.declaration.free.mapM (captureName active) = .ok selected :=
     installs_lookup active addresses
   have exactDefinition : define program (fileSlot childName) id [] active = .ok .next next := by
-    simp only [define, found, lookup]
+    simp only [define, createClosure, found, lookup]
     simp [installChild, next, Frame.declaration, requiredSignature, Signature.defaulted, Signature.named,
       List.filterMap_map]
   obtain ⟨expected, ran, read, stored⟩ :=
@@ -190,12 +190,12 @@ theorem native_walk_denotes {program : Program} {state : State} {address : Addre
   | rejected prepare =>
     rw [denoteWalk]
     dsimp only
-    simp [Lowering.denoteDispatchWith, prepare, Outcome.resume]
+    simp [Lowering.denoteDispatchWith, Lowering.denoteDispatchUsing, prepare, Outcome.resume]
   | returned prepare ran _ ih =>
     have denoted := (exec_iff_denoteBody _ _ _ _ _).mp ran
     rw [denoteWalk]
     dsimp only
-    simpa [Lowering.denoteDispatchWith, prepare, denoted, Outcome.resume, Lowering.callValue] using ih
+    simpa [Lowering.denoteDispatchWith, Lowering.denoteDispatchUsing, prepare, denoted, Outcome.resume, Lowering.callValue] using ih
 
 theorem checked_root_object (after : List Command) (chain : Chain) (globals : List String)
     (linked : Program) (resolved : ResolvedModule)

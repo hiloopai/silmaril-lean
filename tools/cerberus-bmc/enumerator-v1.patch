@@ -1,0 +1,462 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -209,6 +209,7 @@
+     let simplified_bindings =
+       List.map (fun e -> Expr.simplify e None) bindings in
+
++    EnumeratorCapture.return_source ret_expr bindings simplified_bindings;
+     bmc_debug_print 7 "Done BmcRet phase";
+     put {st with ret_expr = Some ret_expr;
+                  ret_bindings = Some simplified_bindings}
+@@ -333,7 +334,9 @@
+      let before = Solver.get_assertions solver in
+      Solver.add solver ImplFunctions.all_asserts;
+      capture_signed_int_bounds path before (Solver.get_assertions solver));
++  EnumeratorCapture.added solver "impl" ImplFunctions.all_asserts;
+   Solver.add solver BinaryExponFunctions.all_asserts;
++  EnumeratorCapture.added solver "binary" BinaryExponFunctions.all_asserts;
+   let params = Params.mk_params g_ctx in
+   Params.add_bool params (mk_sym "macro_finder") g_macro_finder;
+   Solver.set_parameters solver params
+@@ -343,6 +346,7 @@
+              (ail_opt: GenTypes.genTypeCategory AilSyntax.ail_program option) =
+   let initial_state : BmcM.state =
+     BmcM.mk_initial_state file fn_to_check ail_opt in
++  EnumeratorCapture.begin_original g_solver fn_to_check;
+   initialise_solver g_solver;
+   let (>>=) = BmcM.(>>=) in
+   let (>>) = BmcM.(>>) in
+@@ -405,7 +409,10 @@
+      Solver.add g_solver queued;
+      if ids (Solver.get_assertions g_solver) <> ids (before @ queued)
+      then reject "installed BindLet order/identity");
+-  Solver.add g_solver (Option.get final_state.ret_bindings);
++  EnumeratorCapture.added g_solver "bind-let" queued;
++  let return_bindings = Option.get final_state.ret_bindings in
++  Solver.add g_solver return_bindings;
++  EnumeratorCapture.added g_solver "return" return_bindings;
+
+   Solver.push g_solver;
+   bmc_debug_print 3 "START FIRST CHECK WITHOUT MEMORY ACTIONS";
+@@ -418,7 +425,9 @@
+       failwith (sprintf "ERROR: status unknown. Reason: %s"
+                         (Solver.get_reason_unknown g_solver))
+   end;
+-  Solver.add g_solver (Option.get final_state.mem_bindings);
++  let memory_bindings = Option.get final_state.mem_bindings in
++  Solver.add g_solver memory_bindings;
++  EnumeratorCapture.added g_solver "memory" memory_bindings;
+   (if g_incremental_smt then
+     begin
+     bmc_debug_print 3 "START FIRST CHECK WITH MEMORY ACTIONS";
+@@ -442,6 +451,7 @@
+         mk_fresh_const loc_string boolean_sort) assumes
+     ) in
+   Solver.assert_and_track_l g_solver constraints bool_constants;
++  EnumeratorCapture.tracked g_solver constraints bool_constants;
+
+   let error_opt =
+     begin match Solver.check g_solver [] with
+@@ -475,6 +485,7 @@
+     Option.get error_opt (* Exit cleanly *)
+   else begin
+     let model = Option.get (Solver.get_model g_solver) in
++    EnumeratorCapture.note_checkpoint g_solver model;
+     (if (!!bmc_conf.debug_lvl >= 7) then
+       begin
+         print_endline "BINDING MODEL:";
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -451,7 +451,10 @@
+     Sys.getenv_opt "SILMARIL_BMC_CAT_SOURCE_V1" <> None
+   let cat_enabled () = Sys.getenv_opt "SILMARIL_BMC_CAT_SOURCE_V1" <> None
+   let cat_entries : (string * int * int * Expr.expr * bool) list ref = ref []
+-  let reset () = report := None; cat_entries := []
++  type installed_slice = { queue : Expr.expr list; prefix : int; common : int; generic : int;
++                           cat : (string * int * int * int * Expr.expr) list }
++  let installed_slice : installed_slice option ref = ref None
++  let reset () = report := None; cat_entries := []; installed_slice := None
+   let po_pairs = [1,2;2,3;2,4;1,3;1,4;3,5;4,5]
+   let hb_pairs = [1,2;1,3;1,4;3,5;4,5]
+   let stale_pairs = [2,1;5,3;5,4]
+@@ -548,7 +551,7 @@
+       if (aid = 0 && cs <> []) || (aid <> 0 && List.length cs <> 6) then reject "payload constant inventory";
+       List.sort (fun (_,a,_,_,_) (_,b,_,_,_) -> Int.compare a b) (List.map (find aid) cs)) rows
+
+-  let emit_one ?pointer ?payload ?rf ?cat path fn prefix queue rows groups locations generic common_count =
++  let ast_table () =
+       let local table key add = match Hashtbl.find_opt table key with
+         | Some id -> id
+         | None ->
+@@ -602,6 +605,11 @@
+             | _ -> reject "expression AST kind" in
+           record term_defs id repr) in
+       let ref_term e = string_of_int (term 64 e) in
++      let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
++      sort, decl, ref_term, (fun () -> [table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs])
++
++  let emit_one ?pointer ?payload ?rf ?cat path fn prefix queue rows groups locations generic common_count =
++      let sort, decl, ref_term, tables = ast_table () in
+       let row (aid, tid, kind, event, guard, ptr, value) =
+         let refs = List.map ref_term [event; guard; ptr; value] in
+         tack (string_of_int aid) (string_of_int tid :: kind :: refs) in
+@@ -663,14 +671,13 @@
+         [tack "cat" [packed (fun (key,a,b,e,installed) -> tack key
+           (string_of_int a :: string_of_int b ::
+             (if installed then assertion ~common:false e else [ref_term e]))) xs]] in
+-      let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
+       let number name x = tack name [string_of_int x] in
+       let wire = String.concat "\n" ([header;
+         "(stage generic-cat-after-construction-before-solver-add)";
+         "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
+         number "function-key" (symbol_to_int fn);
+         tack "queue" (List.map string_of_int [prefix; common_count; List.length generic; Array.length queue]);
+-        rows_wire; payload] @ inventory @ cat @ [table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"]) in
++        rows_wire; payload] @ inventory @ cat @ tables () @ [")\n"]) in
+       if String.length wire > 128 * 1024 then reject "size";
+       let out = open_out_gen [Open_wronly; Open_creat; Open_excl; Open_binary] 0o644 path in
+       Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire)
+@@ -724,6 +731,18 @@
+       let cat = !cat_entries in
+       reset ();
+       if List.map ast_id generic <> List.map ast_id generated then reject "GenericModel queue identity";
++      (if Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_V1" <> None then begin
++         let q = Array.of_list queue in
++         let slots = List.mapi (fun i e -> i,e) generic in
++         let attached = List.filter_map (fun (key,a,b,e,installed) ->
++           if not installed then None else
++           match List.filter (fun (_,x) -> Expr.equal e x) slots with
++           | [i,_] when prefix + i < Array.length q && Expr.equal e q.(prefix + i) -> Some (key,a,b,i,e)
++           | _ -> reject "CAT/installed memory slice identity") cat in
++         if List.length attached = 0 then reject "missing installed CAT slice";
++         installed_slice := Some {queue;prefix;common=common_count;generic=List.length generic;
++           cat=List.sort (fun (k,a,b,_,_) (l,c,d,_,_) -> compare (k,a,b) (l,c,d)) attached}
++       end);
+       (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
+        | None -> () | Some path -> emit_one path fn prefix queue rows groups None generic common_count);
+       (match Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" with
+@@ -749,6 +768,274 @@
+     end
+ end
+
++(* Opt-in observer of the real enumerator. It never calls Solver.check or
++   Solver.add. In-memory provenance uses the original Expr/model objects;
++   the receipt uses compact capture-local identities, not raw Z3 IDs. *)
++module EnumeratorCapture = struct
++  let enabled () = Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_V1" <> None
++  let probing () = Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_PROBE" <> None
++  let fail what = failwith ("enumerator receipt v1: " ^ what)
++  let require b what = if not b then fail what
++  let same xs ys = List.length xs = List.length ys && List.for_all2 Expr.equal xs ys
++  let take n xs = List.filter_map (fun (i,x) -> if i < n then Some x else None) (List.mapi (fun i x -> i,x) xs)
++  let drop n xs = List.filter_map (fun (i,x) -> if i < n then None else Some x) (List.mapi (fun i x -> i,x) xs)
++  type roots = { role : string; input : Expr.expr list; observed : Expr.expr list }
++  type return_source = { expr : Expr.expr; constructed : Expr.expr list; simplified : Expr.expr list }
++  type sample = { owner : Model.model; queue : Expr.expr list; mutable reads : (Expr.expr * Expr.expr) list;
++                  mutable extractor_return : (Expr.expr * Expr.expr) option }
++  type observation = { queue : Expr.expr list; evaluated : Expr.expr; returned : Expr.expr;
++                       number : string; checked : int; payloads : int; read_count : int;
++                       completed : int; block_input : Expr.expr; block : Expr.expr }
++  type state = { solver : Solver.solver; function_key : int; mutable batches : roots list;
++                 mutable source : return_source option; mutable track : (Expr.expr * Expr.expr * Expr.expr) list;
++                 mutable sample : sample option; mutable models : observation list;
++                 mutable checkpoint : Model.model option }
++  let state : state option ref = ref None
++  let original s = List.concat_map (fun r -> r.observed) s.batches
++  let blocks s = List.rev_map (fun r -> r.block) s.models
++  let check_snapshot solver expected =
++    let actual = Solver.get_assertions solver in
++    require (same actual expected) "solver assertion slot/order/AST identity";
++    actual
++  let get solver =
++    match !state with
++    | Some s when s.solver == solver -> s
++    | _ -> fail "solver provenance"
++  let begin_original solver fn =
++    if enabled () then begin
++      require (!state = None) "multiple runs";
++      let initial = Solver.get_assertions solver in
++      state := Some {solver; function_key = symbol_to_int fn;
++        batches = [{role="initial";input=initial;observed=initial}];
++        source=None; track=[]; sample=None; models=[]; checkpoint=None}
++    end
++  let added solver role input =
++    if enabled () then begin
++      let s = get solver in
++      let previous = original s in
++      if role = "memory" then begin
++        match !(MemoryAssertionCapture.installed_slice) with
++        | Some slice -> require (same input slice.queue) "mem_bindings construction vs installation identity"
++        | None -> fail "missing mem_bindings provenance"
++      end;
++      let actual = check_snapshot solver (previous @ input) in
++      s.batches <- s.batches @ [{role;input;observed=drop (List.length previous) actual}]
++    end
++  let note_checkpoint solver model =
++    if enabled () && probing () then (get solver).checkpoint <- Some model
++  let return_source expr constructed simplified =
++    if enabled () then match !state with
++    | Some s when s.source = None && List.length constructed = List.length simplified ->
++      s.source <- Some {expr;constructed;simplified}
++    | _ -> fail "return construction provenance/count"
++  let tracked_matches payload tracker assertion =
++    Expr.equal payload assertion ||
++    match FuncDecl.get_decl_kind (Expr.get_func_decl assertion), Expr.get_args assertion with
++    | Z3enums.OP_IMPLIES,[t;p] -> Expr.equal t tracker && Expr.equal p payload
++    | _ -> false
++  let tracked solver payloads trackers =
++    if enabled () then begin
++      let s = get solver in
++      let prefix = original s in
++      let now = Solver.get_assertions solver in
++      require (same prefix (take (List.length prefix) now)) "tracked changed original prefix";
++      let installed = drop (List.length prefix) now in
++      let pairs = List.combine payloads trackers in
++      require (List.length installed = List.length pairs) "tracked slot count";
++      s.track <- List.map2 (fun (p,t) a ->
++        require (tracked_matches p t a) "tracked payload/literal/slot identity"; (p,t,a)) pairs installed;
++      s.batches <- s.batches @ [{role="tracked";input=payloads;observed=installed}]
++    end
++  let get_source s = match s.source with Some r -> r | None -> fail "missing return construction"
++  let check_return_source s ret = require (Expr.equal ret (get_source s).expr) "enumerator return expression provenance"
++  let open_model solver model ret =
++    if enabled () then begin
++      let s = get solver in
++      let r = get_source s in
++      check_return_source s ret;
++      (match List.filter (fun x -> x.role = "return") s.batches with
++       | [x] -> require (same r.simplified x.input && same r.simplified x.observed) "installed return identity"
++       | _ -> fail "return installation batches");
++      require (s.sample = None && List.length s.models < 32) "model count or overlapping extraction";
++      let queue = check_snapshot solver (original s @ blocks s) in
++      require (List.length queue < 4096) "assertion count";
++      s.sample <- Some {owner=model;queue;reads=[];extractor_return=None}
++    end
++  let active model = match !state with
++    | Some {sample=Some m;_} when m.owner == model -> m
++    | _ -> fail "extractor model provenance"
++  let observe model expr value =
++    if enabled () then begin
++      let m = active model in
++      match value with
++      | Some v -> m.reads <- (expr,v) :: m.reads
++      | None -> fail "extractor expression has no value without completion"
++    end;
++    value
++  let note_ret model expr value =
++    if enabled () then begin
++      let m = active model in
++      require (m.extractor_return = None) "multiple extractor returns";
++      m.extractor_return <- Some (expr,value)
++    end
++  let true_value model e completion = match Model.eval model e completion with
++    | Some v -> Boolean.is_true v
++    | None -> false
++  let signed_result e =
++    let expected = LoadedInteger.mk_specified (Integer.mk_numeral_i g_ctx 0) in
++    match Expr.get_args e with
++    | [arg] when Sort.equal (Expr.get_sort expected) (Expr.get_sort e) &&
++                 FuncDecl.equal (Expr.get_func_decl e) (Expr.get_func_decl expected) &&
++                 Arithmetic.is_int arg && AST.get_ast_kind (Expr.ast_of_expr arg) = Z3enums.NUMERAL_AST ->
++      Z.to_string (Integer.get_big_int arg)
++    | _ -> fail "typed signed-int return constructor/value"
++  let validate model checks =
++    List.iteri (fun i e -> require (true_value model e true)
++      (sprintf "model assertion or tracked payload at validation index %d is not true" i)) checks
++  let reject_mutation reason f =
++    match f () with
++    | exception Failure got when got = ("enumerator receipt v1: " ^ reason) -> ()
++    | _ -> fail ("mutation was not rejected as expected: " ^ reason)
++  let probe_model s (m : sample) solver model result =
++    if probing () then begin
++      let wrong = match s.checkpoint with Some owner -> owner | None -> fail "missing checkpoint model probe" in
++      reject_mutation "extractor model provenance" (fun () -> ignore (active wrong));
++      reject_mutation "enumerator return expression provenance" (fun () -> check_return_source s result);
++      let swapped = match m.queue with
++        | a::b::rest when not (Expr.equal a b) -> b::a::rest
++        | _ -> fail "missing distinct slots for probe" in
++      reject_mutation "solver assertion slot/order/AST identity" (fun () -> ignore (check_snapshot solver swapped));
++      let payload = mk_false in
++      let implication = mk_implies mk_false payload in
++      validate model [implication];
++      reject_mutation "model assertion or tracked payload at validation index 1 is not true"
++        (fun () -> validate model [implication;payload]);
++    end
++  let finish_model solver model ret returned block_input block =
++    if enabled () then begin
++      let s = get solver in
++      let m = active model in
++      ignore (check_snapshot solver m.queue);
++      let expr,evaluated = match m.extractor_return with Some x -> x | None -> fail "no GenericModel return readout" in
++      require (Expr.equal ret expr && Expr.equal (get_source s).expr expr && Expr.equal evaluated returned)
++        "return source/evaluation/execution identity";
++      let number = signed_result evaluated in
++      let checks = m.queue @ List.map (fun (p,_,_) -> p) s.track in
++      (* Take all no-completion checks before the first completing evaluation. *)
++      let plain = List.map (true_value model) checks in
++      let plain = List.map (fun f -> f false) plain in
++      let count_missing = List.length (List.filter not plain) in
++      validate model checks;
++      List.iter (fun (e,v) -> match Model.eval model e true with
++        | Some completed -> require (Expr.equal v completed) "extractor readout differs with completion"
++        | None -> fail "extractor readout missing with completion") m.reads;
++      require (true_value model block_input false) "execution blocker input is not true in its model";
++      (match FuncDecl.get_decl_kind (Expr.get_func_decl block), Expr.get_args block with
++       | Z3enums.OP_NOT,[e] -> require (Expr.equal e block_input) "blocking complement provenance"
++       | _ -> fail "blocking complement syntax");
++      probe_model s m solver model evaluated;
++      s.models <- {queue=m.queue; evaluated; returned; number; checked=List.length m.queue;
++        payloads=List.length s.track; read_count=List.length m.reads; completed=count_missing; block_input;block} :: s.models;
++      s.sample <- None
++    end
++  let check_block solver =
++    if enabled () then begin
++      let s = get solver in
++      ignore (check_snapshot solver (original s @ blocks s));
++      if probing () then begin
++        let latest = List.hd s.models in
++        reject_mutation "solver assertion slot/order/AST identity"
++          (fun () -> ignore (check_snapshot solver (latest.queue @ [latest.block_input])))
++      end
++    end
++  let finish solver status =
++    if enabled () then begin
++      let s = get solver in
++      require (s.sample = None && s.models <> []) "enumeration did not yield a receipt";
++      let open MemoryAssertionCapture in
++      let path = Option.get (Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_V1") in
++      let r = get_source s in
++      let ids = Hashtbl.create 2048 in
++      let ident e =
++        let k = ast_id e in
++        match Hashtbl.find_opt ids k with
++        | Some j -> string_of_int j
++        | None -> let j = Hashtbl.length ids in Hashtbl.add ids k j; string_of_int j in
++      let num = string_of_int in
++      let refs xs = packed ident xs in
++      let original_entries = List.concat_map (fun r -> List.mapi (fun i e -> r.role,i,e) r.observed) s.batches in
++      let slots = tack "slots" [packed Fun.id (List.mapi (fun i (role,slot,e) ->
++        tack (num i) [role;num slot;ident e]) original_entries)] in
++      let batches = tack "inputs" [packed (fun batch -> tack batch.role [refs batch.input]) s.batches] in
++      let slice = match !installed_slice with Some x -> x | None -> fail "missing memory slice" in
++      let mem_start = List.length (List.filter (fun (role,_,_) ->
++        role <> "memory" && role <> "tracked") original_entries) in
++      let mem = tack "memory" (List.map num [mem_start;slice.prefix;slice.common;slice.generic;List.length slice.queue] @
++        [packed Fun.id (List.map (fun (key,a,b,g,e) -> tack key
++          (List.map num [a;b;g;slice.prefix+g;mem_start+slice.prefix+g] @ [ident e])) slice.cat)]) in
++      let _, _, term, tables = ast_table () in
++      let typed e = packed Fun.id [ident e;term e] in
++      let track = tack "tracked" [packed (fun (p,t,a) -> packed typed [p;t;a]) s.track] in
++      let raw = packed typed r.constructed and installed = packed typed r.simplified in
++      let ret = tack "return" [typed r.expr; raw; installed] in
++      let receipt = tack "iterations" [packed Fun.id (List.mapi (fun i (x : observation) ->
++        let queue = refs x.queue in
++        let reval = tack "revalidated" (List.map num [x.checked;x.payloads;x.read_count;x.completed]) in
++        let values = tack "return" [typed r.expr; typed x.evaluated; typed x.returned;
++          tack "specified-int" [x.number]] in
++        let block = tack "block" [typed x.block_input;typed x.block] in
++        tack (num i) [queue;reval;values;block]) (List.rev s.models))] in
++      let status = match status with Solver.UNSATISFIABLE -> "unsat-status"
++        | Solver.UNKNOWN -> "unknown-status" | Solver.SATISFIABLE -> fail "nonterminal enumeration status" in
++      let binary = match Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_BINARY" with
++        | Some "1" ->
++            let roots = List.filter_map (fun (role,_,e) ->
++              if role = "binary" then Some e else None) original_entries in
++            [tack "binary-typed" [packed typed roots]]
++        | _ -> [] in
++      let dependencies = match Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_DEPENDENCIES" with
++        | Some "1" ->
++            let roots = List.filter_map (fun (role,slot,e) ->
++              if role = "memory" && slot >= slice.prefix && slot < slice.prefix + 108
++              then Some e else None) original_entries in
++            [tack "dependencies-typed" [packed typed roots]]
++        | _ -> [] in
++      let implementation = match Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_IMPL" with
++        | Some "1" ->
++            let open ImplFunctions in
++            let target = (Ocaml_implementation.get ()).name in
++            require (target = "clang9_x86_64-apple-darwin16.7.0") "unexpected implementation target";
++            (match impl.impl_binary_mode with Two'sComplement -> () | _ -> fail "unexpected integer representation");
++            let roots = List.filter_map (fun (role,_,e) -> if role = "impl" then Some e else None) original_entries in
++            let lookup m = List.map (fun ity -> Pmap.find ity m) in
++            let lhs = lookup ivmin_map ity_list @ lookup ivmax_map ity_list @ lookup sizeof_map ity_list @
++              lookup is_unsigned_map (signed_ibt_list @ unsigned_ibt_list) in
++            require (List.length roots = 60 && List.length lhs = 60 &&
++              List.for_all2 (fun c eq ->
++                match Expr.get_args eq with
++                | [a;_] -> FuncDecl.get_decl_kind (Expr.get_func_decl eq) = Z3enums.OP_EQ &&
++                            ast_id a = ast_id c
++                | _ -> false) lhs roots) "installed implementation roots do not match producer maps";
++            [tack "impl-typed" [target; packed typed roots]]
++        | _ -> [] in
++      let wire = String.concat "\n" (["(enumerator-v1";
++        "(stage original-installation-and-enumerator-before-block)";
++        "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
++        tack "function-key" [num s.function_key]; slots;batches;track;mem;ret;receipt;tack "terminal" [status]] @
++        tables () @ binary @ dependencies @ implementation @ [")\n"]) in
++      require (String.length wire <= 128 * 1024) "receipt size";
++      let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire);
++      (match Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_PROBE" with
++       | None -> ()
++       | Some path ->
++         let f = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++         Fun.protect ~finally:(fun () -> close_out f) (fun () ->
++           output_string f "wrong-slot rejected\ncheckpoint-model rejected\nsubstituted-return rejected\nfalse-tracked-payload rejected\nstale-blocker rejected\n"));
++      state := None
++    end
++end
++
+ module MemoryModelCommon = struct
+   let mk_event_sort (actions: bmc_action list) =
+     Enumeration.mk_sort g_ctx
+@@ -1500,13 +1787,18 @@
+       : string * string list * bool =
+     Solver.push solver;
+     let rec aux ret =
+-      if Solver.check solver [] = SATISFIABLE then begin
++      match Solver.check solver [] with
++      | SATISFIABLE ->
+         let model = Option.get (Solver.get_model solver) in
++        EnumeratorCapture.open_model solver model ret_value;
+         let execution = extract_execution model mem ret_value metadata_opt in
+-        Solver.add solver [mk_not execution.z3_asserts];
++        let block = mk_not execution.z3_asserts in
++        EnumeratorCapture.finish_model solver model ret_value execution.ret execution.z3_asserts block;
++        Solver.add solver [block];
++        EnumeratorCapture.check_block solver;
+         aux (execution :: ret)
+-        end
+-      else
++      | status ->
++        EnumeratorCapture.finish solver status;
+         ret
+     in
+     let executions = aux [] in
+@@ -2864,7 +3156,8 @@
+                         (mem: z3_memory_model)
+                         (ret_value: Expr.expr)
+                         (metadata_opt: (alloc, allocation_metadata) Pmap.map option)=
+-    let interp (expr: Expr.expr) = Option.get (Model.eval model expr false) in
++    let eval expr = EnumeratorCapture.observe model expr (Model.eval model expr false) in
++    let interp (expr: Expr.expr) = Option.get (eval expr) in
+     let fns = mem.builtin_fns in
+     let proj_fst = (fun (p1,p2) -> (fst p1, fst p2))  in
+     let get_bool (b: Expr.expr) = match Boolean.get_bool_value b with
+@@ -2877,7 +3170,7 @@
+       if is_some metadata_opt then
+         MemoryModelCommon.get_address_ranges
+             (Pmap.bindings_list (Option.get metadata_opt))
+-            (fun expr -> Model.eval model expr false)
++            eval
+       else
+         []
+     in
+@@ -3025,6 +3318,7 @@
+       ) co in
+
+     let ret = interp ret_value in
++    EnumeratorCapture.note_ret model ret_value ret;
+     bmc_debug_print 4 (sprintf "RET_VALUE: %s\n" (Expr.to_string ret));
+
+     let race_free = List.fold_left (fun acc (_, rel) ->

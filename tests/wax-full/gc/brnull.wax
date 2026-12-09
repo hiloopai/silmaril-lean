@@ -1,0 +1,4 @@
+type point = open {x: i32, y: mut i32};
+type point3: point = {x: i32, y: mut i32, z: i64};
+fn n1(p: &?point) -> i32 { 'l: do { let q = br_on_null 'l p; return q.x; } 0; }
+fn n2(p: &?point) -> &point { 'l: do &point { br_on_non_null 'l p; unreachable; } }

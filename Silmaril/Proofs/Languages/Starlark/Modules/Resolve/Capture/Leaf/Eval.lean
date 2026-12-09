@@ -84,7 +84,7 @@ private theorem raw_store (program : Program) (available : List DeclarationId) (
     (recv : state.bindingValue receiver = .ok collection) (sub : state.bindingValue index = .ok offset)
     (right : state.bindingValue rhs = .ok value) :
     denoteBody program available (.setIndexExpr (readOperand receiver) (readOperand index) (readOperand rhs)) state =
-      Outcome.resume (writeIndex collection offset value state) fun () => pure .next := by
+      Outcome.resume (writePlainIndex collection offset value state) fun () => pure .next := by
   have resolved (binding : Binding) (value : Value) (read : state.bindingValue binding = .ok value) :
       ExecExpr program available state (readOperand binding) (.ok value state) := by
     simpa [State.read, read] using read_exec program available state binding
@@ -98,11 +98,11 @@ private theorem frame_eq (edits : Edits) (start finish : State)
 private theorem stored_frame (state stateWithTemp : State) (edits : Edits)
     (collection offset value : Value) :
     completeCall (patch edits state) none
-      (Outcome.resume (writeIndex collection offset value (withFrame state stateWithTemp))
+      (Outcome.resume (writePlainIndex collection offset value (withFrame state stateWithTemp))
         fun () => pure .next) =
-      mapState (patch edits) (Outcome.resume (writeIndex collection offset value state) fun () => pure .next) := by
+      mapState (patch edits) (Outcome.resume (writePlainIndex collection offset value state) fun () => pure .next) := by
   rw [write_with_frame]
-  cases h : writeIndex collection offset value state with
+  cases h : writePlainIndex collection offset value state with
   | error err final =>
     obtain ⟨slots, bindings⟩ := write_frame (successValue := ()) (.inr h)
     change EStateM.Result.error _ (withFrame final (patch edits state)) = .error _ (patch edits final)
@@ -185,7 +185,7 @@ private theorem staged_store (program : Program) (available : List DeclarationId
         (patch_read_found edit₃ c offset state (clean _ (private_argument _)) (by simp [a, b, c, edit₃, edit₂, edit₁]))
         (patch_read_found edit₃ a value state (clean _ (private_argument _)) (by simp [a, b, c, edit₃, edit₂, edit₁, List.lookup_cons]))]
       change completeCall (patch edits state) none
-        (Outcome.resume (writeIndex collection offset value (withFrame state (patch edit₃ state)))
+        (Outcome.resume (writePlainIndex collection offset value (withFrame state (patch edit₃ state)))
           fun () => pure .next) = _
       rw [stored_frame]
       simp [store, State.read, receiver, index, Outcome.resume]
@@ -243,7 +243,7 @@ private theorem store_fields (plan : Plan) (value : Value) (state final : State)
       obtain ⟨_, _, rfl⟩ := done
       exact ⟨rfl, rfl⟩
     | ok offset =>
-      cases write : writeIndex collection offset value state with
+      cases write : writePlainIndex collection offset value state with
       | ok result next =>
         cases result
         simp [State.read, receiver, index, Outcome.resume, write, pure, EStateM.pure] at done

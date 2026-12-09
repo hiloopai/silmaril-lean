@@ -70,7 +70,8 @@ terminator pair.
 roundtrip between arbitrary bit lists and numbers is claimed here, and none is used: the
 stage is initialized from a bit list, which is exactly what `Turing.initList` provides.
 Turning a token string into the `word` of a number needs a sentinel or an explicit word
-encoding with its own proof, and that remains open.
+encoding with its own proof. [The representation bridge](pds-represent.md) now supplies one: a
+final `true` sentinel, its round trip, and a finite-stack wrapper that strips it.
 
 ## Computed
 
@@ -97,7 +98,7 @@ now done for the number reader:
    are done for one field by [the list stage](pds-list-stage.md); the nested fields of the
    grammar, the work lists, the validator's scans and rebuilds and the solver core are
    not.
-4. **The number-to-word adapter** above.
+4. ~~**The number-to-word adapter**~~: [the representation bridge](pds-represent.md).
 5. **Fuel arithmetic, allocation and simulation overhead**: still uncharged and
    unimplemented.
 6. **A charged clock**: `Complexity.EXPTIME` is `HasTimeDecider .exponential`, which needs a

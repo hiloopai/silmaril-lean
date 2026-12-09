@@ -59,12 +59,12 @@ public def stringRemoveAffixControls : List MethodControl := [
     "out=note(1,'abc').removeprefix(len(note(2,9)),note(3,0))", .error .argument, [7], 12⟩]
 
 /-- Go can remove an isolated leading byte and return the remaining fragment.
-CPython uses the whole code point. Checked Starlark rejects the index before
-the call can reach dispatch. -/
+CPython uses the whole code point. Checked Starlark reaches the method's
+existing text-only affix check, which rejects the raw argument. -/
 public def removeAffixRawByteControl : MethodControl :=
   ⟨"string-remove-affix-raw-byte-affix", setup ++
     "result=note(1,'éx').removeprefix(note(2,'é')[0])\nout=7 if result=='x' else (3 if len(result)==2 else 0)",
-    .error .invalidStringIndexUTF8, [7], 12⟩
+    .error (.removeAffixType .prefix (Lists.Value.ofStringBytes #[195])), [7], 12⟩
 
 #guard stringRemoveAffixControls.all runControl && runControl removeAffixRawByteControl
 

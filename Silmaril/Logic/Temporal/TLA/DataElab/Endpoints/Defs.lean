@@ -49,7 +49,8 @@ end
 
 private def select (selection : Selection) (registry : CheckedRegistry)
     (externalLevels : Levels.ExternalLevels) (signature : ExternalSignature) (fragment : Fragment)
-    (maxDepth : Nat) (id : BindingId) (profile : Lowering signature fragment := {}) :
+    (maxDepth : Nat) (id : BindingId) (profile : Lowering signature fragment := {})
+    (allowInstances : Bool := false) :
     Except Diagnostic (CheckedExpr signature fragment) := do
   let (home, body) ← (definitionBody registry id).mapError .lowering
   let checked ← (Levels.check registry externalLevels).mapError .levels
@@ -63,13 +64,16 @@ private def select (selection : Selection) (registry : CheckedRegistry)
     | .state => level.atMost .state
     | .action => level = .action
   unless accepted do throw (.wrongLevel site selection level)
-  (lowerBody registry signature fragment true maxDepth home body (profile := profile)).mapError .lowering
+  (lowerBody registry signature fragment true maxDepth home body allowInstances profile).mapError
+    .lowering
 
 private def lowerStateIn (registry : CheckedRegistry) (externalLevels : Levels.ExternalLevels)
     (signature : ExternalSignature) (fragment : Fragment)
-    (maxDepth : Nat) (id : BindingId) (profile : Lowering signature fragment := {}) :
+    (maxDepth : Nat) (id : BindingId) (profile : Lowering signature fragment := {})
+    (allowInstances : Bool := false) :
     Except Diagnostic (CheckedExpr signature fragment) := do
   let expression ← select .state registry externalLevels signature fragment maxDepth id profile
+    allowInstances
   if let some site := expression.term.firstPrime then throw (.primeInState site)
   return expression
 

@@ -1,0 +1,3 @@
+type ft = fn(&cont);
+type ct = cont ft;
+fn f(g: &ct) { let k: &ct; (k := g).resume(k); }

@@ -2,6 +2,10 @@ module
 
 public import Silmaril.Languages.Starlark.Lists.Operational.Defs
 import Silmaril.Languages.Starlark.Lists.PercentFormat.Thms
+import Silmaril.Languages.Starlark.Lists.GoSet.Difference.Thms
+import Silmaril.Languages.Starlark.Lists.GoSet.Union.Thms
+import Silmaril.Languages.Starlark.Lists.GoSet.Intersection.Thms
+import Silmaril.Languages.Starlark.Lists.GoSet.SymmetricDifference.Thms
 
 public section
 
@@ -13,7 +17,24 @@ theorem select_eq_of_selects {state : State} {selector : Attribute} {values : Li
     {out : Outcome Value} (ran : selector.Selects state values out) :
     selector.select values state = out := by
   cases ran with
-  | bound selected | missing selected => rw [Attribute.select, selected]; rfl
+  | @bound value method ordinary selected legacy =>
+    change Attribute.finishSelection value state (selector.selectOne state.heap value) = _
+    rw [Attribute.selectOne, ordinary, selected]
+    simp only [Attribute.finishSelection, legacy]
+  | @freshSearch value method kind text ordinary selected takes =>
+    change Attribute.finishSelection value state (selector.selectOne state.heap value) = _
+    rw [Attribute.selectOne, ordinary, selected]
+    simp only [Attribute.finishSelection, takes]
+  | @missing value ordinary selected =>
+    change Attribute.finishSelection value state (selector.selectOne state.heap value) = _
+    rw [Attribute.selectOne, ordinary, selected]
+    rfl
+  | @objectField address result selected =>
+    change Attribute.finishSelection (.moduleObj address) state (state.heap.objectAttr address selector.name) = _
+    rw [selected]
+    cases result with
+    | error => rfl
+    | ok value => cases value <;> rfl
   | malformed noSingle =>
     rcases values with _ | ⟨value, _ | ⟨_, _⟩⟩
     · rfl
@@ -24,10 +45,26 @@ theorem selects_select (selector : Attribute) (state : State) (values : List Val
     selector.Selects state values (selector.select values state) := by
   rcases values with _ | ⟨value, _ | ⟨_, _⟩⟩
   · exact .malformed (by intro _ h; cases h)
-  · rw [Attribute.select]
-    cases selected : selector.bind value with
-    | none => exact .missing selected
-    | some method => exact .bound selected
+  · change selector.Selects state [value] (Attribute.finishSelection value state (selector.selectOne state.heap value))
+    cases ha : value.moduleAddress? with
+    | none =>
+      rw [Attribute.selectOne, ha]
+      cases selected : selector.bind value with
+      | none => exact .missing ha selected
+      | some method =>
+        cases takes : Attribute.searchSelection state.boundSearchIdentity value method with
+        | none => simpa only [Attribute.finishSelection, takes] using Attribute.Selects.bound ha selected takes
+        | some pair =>
+          rcases pair with ⟨kind, text⟩
+          simpa only [Attribute.finishSelection, takes] using Attribute.Selects.freshSearch ha selected takes
+    | some address =>
+      have eq : value = .moduleObj address := by cases value <;> simp_all [Value.moduleAddress?]
+      subst value
+      change selector.Selects state [.moduleObj address]
+        (Attribute.finishSelection (.moduleObj address) state (state.heap.objectAttr address selector.name))
+      cases selected : state.heap.objectAttr address selector.name with
+      | error => exact .objectField selected
+      | ok field => cases field <;> exact .objectField selected
   · exact .malformed (by intro _ h; cases h)
 
 private theorem apply_eq_of_percentOperands {op : Silmaril.Languages.Starlark.BinaryOp}
@@ -38,9 +75,53 @@ private theorem apply_eq_of_percentOperands {op : Silmaril.Languages.Starlark.Bi
   rcases args with _ | ⟨left, _ | ⟨right, _ | ⟨_, _⟩⟩⟩ <;> try (cases selected)
   all_goals cases left <;> cases selected <;> rfl
 
+private theorem setMinusOperands_shape {op : Silmaril.Languages.Starlark.BinaryOp}
+    {args : List Value} {left right : Address} (selected : setMinusOperands op args = some (left, right)) :
+    op = .sub ∧ args = [.set left, .set right] := by
+  cases op <;> try (simp [setMinusOperands] at selected)
+  rcases args with _ | ⟨lhs, _ | ⟨rhs, _ | ⟨third, more⟩⟩⟩
+  · cases selected
+  · cases lhs <;> cases selected
+  · cases lhs <;> cases rhs <;> cases selected <;> exact ⟨rfl, rfl⟩
+  · cases lhs <;> cases rhs <;> cases selected
+
+private theorem setPipeOperands_shape {op : Silmaril.Languages.Starlark.BinaryOp}
+    {args : List Value} {left right : Address} (selected : setPipeOperands op args = some (left, right)) :
+    op = .bitOr ∧ args = [.set left, .set right] := by
+  cases op <;> try (simp [setPipeOperands] at selected)
+  rcases args with _ | ⟨lhs, _ | ⟨rhs, _ | ⟨third, more⟩⟩⟩
+  · cases selected
+  · cases lhs <;> cases selected
+  · cases lhs <;> cases rhs <;> cases selected <;> exact ⟨rfl, rfl⟩
+  · cases lhs <;> cases rhs <;> cases selected
+
+private theorem setAmpOperands_shape {op : Silmaril.Languages.Starlark.BinaryOp}
+    {args : List Value} {left right : Address} (selected : setAmpOperands op args = some (left, right)) :
+    op = .bitAnd ∧ args = [.set left, .set right] := by
+  cases op <;> try (simp [setAmpOperands] at selected)
+  rcases args with _ | ⟨lhs, _ | ⟨rhs, _ | ⟨third, more⟩⟩⟩
+  · cases selected
+  · cases lhs <;> cases selected
+  · cases lhs <;> cases rhs <;> cases selected <;> exact ⟨rfl, rfl⟩
+  · cases lhs <;> cases rhs <;> cases selected
+
+private theorem setXorOperands_shape {op : Silmaril.Languages.Starlark.BinaryOp}
+    {args : List Value} {left right : Address} (selected : setXorOperands op args = some (left, right)) :
+    op = .bitXor ∧ args = [.set left, .set right] := by
+  cases op <;> try (simp [setXorOperands] at selected)
+  rcases args with _ | ⟨lhs, _ | ⟨rhs, _ | ⟨third, more⟩⟩⟩
+  · cases selected
+  · cases lhs <;> cases selected
+  · cases lhs <;> cases rhs <;> cases selected <;> exact ⟨rfl, rfl⟩
+  · cases lhs <;> cases rhs <;> cases selected
+
 theorem apply_eq_of_runs {op : ScalarOp} {args : Outcome (List Value)} {out : Outcome Value}
     (ran : op.Runs args out) : Outcome.resume args op.apply = out := by
   cases ran with
+  | setMinus ran => exact (GoSet.differences_iff ..).mp ran
+  | setPipe ran => exact (GoSet.unions_iff ..).mp ran
+  | setAmp ran => exact (GoSet.intersections_iff ..).mp ran
+  | setXor ran => exact (GoSet.symmetricDifferences_iff ..).mp ran
   | percent selected formatted =>
     exact (congrFun (apply_eq_of_percentOperands selected) _).trans (percentAt_eq_of_formats _ formatted)
   | select selected =>
@@ -56,7 +137,31 @@ theorem runs_apply (op : ScalarOp) (args : Outcome (List Value)) :
     | unary => exact .unary _ _ _
     | binary op =>
       cases selected : percentOperands op values with
-      | none => exact .binary _ _ _ selected
+      | none =>
+        cases minus : setMinusOperands op values with
+        | none =>
+          cases pipe : setPipeOperands op values with
+          | none =>
+            cases amp : setAmpOperands op values with
+            | none =>
+              cases xor : setXorOperands op values with
+              | none => exact .binary _ _ _ selected minus pipe amp xor
+              | some addresses =>
+                obtain ⟨left, right⟩ := addresses
+                obtain ⟨rfl, rfl⟩ := setXorOperands_shape xor
+                exact .setXor ((GoSet.symmetricDifferences_iff ..).mpr rfl)
+            | some addresses =>
+              obtain ⟨left, right⟩ := addresses
+              obtain ⟨rfl, rfl⟩ := setAmpOperands_shape amp
+              exact .setAmp ((GoSet.intersections_iff ..).mpr rfl)
+          | some addresses =>
+            obtain ⟨left, right⟩ := addresses
+            obtain ⟨rfl, rfl⟩ := setPipeOperands_shape pipe
+            exact .setPipe ((GoSet.unions_iff ..).mpr rfl)
+        | some addresses =>
+          obtain ⟨left, right⟩ := addresses
+          obtain ⟨rfl, rfl⟩ := setMinusOperands_shape minus
+          exact .setMinus ((GoSet.differences_iff ..).mpr rfl)
       | some operands =>
         obtain ⟨template, rhs⟩ := operands
         simp only [Outcome.resume, apply_eq_of_percentOperands selected]

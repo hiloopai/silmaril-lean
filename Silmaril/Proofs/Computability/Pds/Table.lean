@@ -147,6 +147,29 @@ theorem step_flagCont_nil (L cont : Λ) (hL : M L = flagContStmt cont) (s : St)
     TM2.step M (cfg s L bs o cs) = some (hlt .reject bs o cs) :=
   step_flagContOn_nil L cont hL s bs o cs h
 
+/-- **An empty counter continues**; a nonempty one rejects. `flagContOn`'s mirror: on a
+countdown it says the countdown came out **exactly** even, and on a key's tag that the key is a
+control root. -/
+theorem step_emptyContOn_nil (L cont : Λ) {d : Ctr} (hL : M L = emptyContOn d cont) (s : St)
+    (bs o : List Bool) (cs : Ctr → List Unit) (h : cs d = []) :
+    TM2.step M (cfg s L bs o cs) = some (cfg .start cont bs o cs) := by
+  have hcs : stks bs o cs (Stk.ctr d) = [] := h
+  show some (TM2.stepAux (M L) s (stks bs o cs)) = _
+  rw [hL, emptyContOn]
+  simp only [TM2.stepAux, hcs, List.head?_nil, List.tail_nil]
+  rw [upd_ctr, ctr_eq_self cs d h]
+  rfl
+
+theorem step_emptyContOn_cons (L cont : Λ) {d : Ctr} (hL : M L = emptyContOn d cont) (s : St)
+    (bs o : List Bool) (cs : Ctr → List Unit) (u : List Unit) (h : cs d = () :: u) :
+    TM2.step M (cfg s L bs o cs) = some (hlt .reject bs o (Function.update cs d u)) := by
+  have hcs : stks bs o cs (Stk.ctr d) = () :: u := h
+  show some (TM2.stepAux (M L) s (stks bs o cs)) = _
+  rw [hL, emptyContOn]
+  simp only [TM2.stepAux, hcs, List.head?_cons, List.tail_cons]
+  rw [upd_ctr]
+  rfl
+
 theorem step_accept (L : Λ) (hL : M L = acceptStmt) (s : St) (bs o : List Bool)
     (cs : Ctr → List Unit) :
     TM2.step M (cfg s L bs o cs) = some (hlt .accept bs o cs) := by
@@ -739,6 +762,73 @@ theorem verdict_tagged (site : SwSite Λ) (bs : List Bool) (rvdT : Λ)
       exact ⟨1 + 1, hlt .reject [] bs.reverse (vflT i m' key 0), by omega,
         RunsTo.trans h1 (RunsTo.one (step_flagContOn_nil (M := M) (d := Ctr.keyTag) rvdT
           site.clrF hrvdT .start [] bs.reverse (vflT i m' key 0) rfl)),
+        Silmaril.Proofs.Computability.Pds.Grammar.halted_hlt _ _ _ _, by
+          rw [Silmaril.Proofs.Computability.Pds.Grammar.accepts_hlt]; simp⟩
+
+/-- **The membership-and-root verdict**: the key must be in the table **and** carry **no**
+tag — which is `Sum.isLeft` for a serialized state, decided from the tag the key was read
+with, with no second scan. `verdict_tagged`'s mirror. -/
+theorem verdict_left (site : SwSite Λ) (bs : List Bool) (rvdT : Λ)
+    (hrvd : M site.rvd = flagContStmt rvdT)
+    (hrvdT : M rvdT = emptyContOn .keyTag site.clrF)
+    (hclrF : M site.clrF = clearStmt .flag site.clrF site.clrK) (i m key tag : Nat) :
+    ((0 < m ∧ tag = 0) → ∃ (j : Nat), j ≤ m + 2 ∧
+      RunsTo M j (cfg .start site.rvd [] bs.reverse (vflT i m key tag))
+        (cfg .start site.clrK [] bs.reverse (vflT i 0 key 0))) ∧
+    (¬ (0 < m ∧ tag = 0) → ∃ (j : Nat) (c : TM2.Cfg alph Λ St), j ≤ 2 ∧
+      RunsTo M j (cfg .start site.rvd [] bs.reverse (vflT i m key tag)) c ∧ Halted M c ∧
+      accepts c = false) := by
+  refine ⟨?_, ?_⟩
+  · intro ⟨hm, ht⟩
+    obtain ⟨m', hm'⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+    subst hm'
+    subst ht
+    have h1 : RunsTo M 1 (cfg .start site.rvd [] bs.reverse (vflT i (m' + 1) key 0))
+        (cfg .start rvdT [] bs.reverse (vflT i m' key 0)) := by
+      have h' := step_flagCont_cons (M := M) site.rvd rvdT hrvd .start [] bs.reverse
+        (vflT i (m' + 1) key 0) (List.replicate m' ())
+        (by rw [vflT_flag_val]; exact List.replicate_succ ..)
+      rw [vflT_flag] at h'
+      exact RunsTo.one h'
+    have h2 : RunsTo M 1 (cfg .start rvdT [] bs.reverse (vflT i m' key 0))
+        (cfg .start site.clrF [] bs.reverse (vflT i m' key 0)) :=
+      RunsTo.one (step_emptyContOn_nil (M := M) (d := Ctr.keyTag) rvdT site.clrF hrvdT .start []
+        bs.reverse (vflT i m' key 0) rfl)
+    have h3 : RunsTo M (m' + 1) (cfg .start site.clrF [] bs.reverse (vflT i m' key 0))
+        (cfg .start site.clrK [] bs.reverse (vflT i 0 key 0)) := by
+      have h' := Silmaril.Proofs.Computability.Pds.Work.clear_run (M := M) (L := site.clrF)
+        (cont := site.clrK) (d := Ctr.flag) hclrF m' .start [] bs.reverse
+        (vflT i m' key 0) rfl
+      rw [show ([] : List Unit) = List.replicate 0 () from rfl, vflT_flag] at h'
+      exact h'
+    exact ⟨1 + 1 + (m' + 1), by omega, RunsTo.trans (RunsTo.trans h1 h2) h3⟩
+  · intro hbad
+    by_cases hm : m = 0
+    · subst hm
+      exact ⟨1, hlt .reject [] bs.reverse (vflT i 0 key tag), by omega,
+        RunsTo.one (step_flagCont_nil (M := M) site.rvd rvdT hrvd .start [] bs.reverse
+          (vflT i 0 key tag) rfl),
+        Silmaril.Proofs.Computability.Pds.Grammar.halted_hlt _ _ _ _, by
+          rw [Silmaril.Proofs.Computability.Pds.Grammar.accepts_hlt]; simp⟩
+    · obtain ⟨t', ht'⟩ : ∃ t', tag = t' + 1 := ⟨tag - 1, by
+        rcases Nat.eq_zero_or_pos tag with h | h
+        · exact absurd ⟨by omega, h⟩ hbad
+        · omega⟩
+      obtain ⟨m', hm'⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+      subst hm'
+      subst ht'
+      have h1 : RunsTo M 1 (cfg .start site.rvd [] bs.reverse (vflT i (m' + 1) key (t' + 1)))
+          (cfg .start rvdT [] bs.reverse (vflT i m' key (t' + 1))) := by
+        have h' := step_flagCont_cons (M := M) site.rvd rvdT hrvd .start [] bs.reverse
+          (vflT i (m' + 1) key (t' + 1)) (List.replicate m' ())
+          (by rw [vflT_flag_val]; exact List.replicate_succ ..)
+        rw [vflT_flag] at h'
+        exact RunsTo.one h'
+      refine ⟨1 + 1, hlt .reject [] bs.reverse
+        (Function.update (vflT i m' key (t' + 1)) Ctr.keyTag (List.replicate t' ())),
+        by omega, RunsTo.trans h1 (RunsTo.one (step_emptyContOn_cons (M := M) (d := Ctr.keyTag)
+          rvdT site.clrF hrvdT .start [] bs.reverse (vflT i m' key (t' + 1))
+          (List.replicate t' ()) (by rw [vflT_keyTag_val]; exact List.replicate_succ ..))),
         Silmaril.Proofs.Computability.Pds.Grammar.halted_hlt _ _ _ _, by
           rw [Silmaril.Proofs.Computability.Pds.Grammar.accepts_hlt]; simp⟩
 

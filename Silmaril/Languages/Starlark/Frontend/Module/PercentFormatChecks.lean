@@ -136,12 +136,6 @@ private def checkFault (source : String) (trace : List Int) (check : Error → S
 
 #guard cases.all fun (_, source, expected) => checkFault source [1, 2] fun error _ => error == expected
 #guard checkFault leftFault [1] fun error _ => error == .percentNotEnough
-#guard checkFault aggregate [1, 2] fun error frame =>
-  match error with
-  | .formatValue (.tuple address) false =>
-    match frame.heap.tupleFields address with
-    | .ok [.scalar (.int 1), .scalar (.int 2)] => true
-    | _ => false
-  | _ => false
+#guard observations aggregate [("out", .string "(1, 2)")]
 
 end Silmaril.Languages.Starlark.Frontend.Module

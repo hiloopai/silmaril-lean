@@ -1,0 +1,86 @@
+{
+ "blocktype_index.wasm": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "differs: section ids 10",
+  "fixpoint": "ok",
+  "input_sha256": "dac8716ff7790f35508ddcf94282c95a8349fa0de086c3c837727ffc4c5864d7",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 10",
+  "validate": "ok",
+  "wax_sha256": "45add558a12f27ce4c4a44cbed92d908770b00ffb57e1deb2053d58f63359f6d"
+ },
+ "empty_sections.wasm": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "normalized",
+  "fixpoint": "ok",
+  "input_sha256": "423e50e7b59315e2d312b37c9146fd91a71cb0c9744396202e0bc95530707637",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "normalized",
+  "validate": "ok",
+  "wax_sha256": "85e945fdfa1638016bcc403706538f83940fca0f07159a60bde30c13880405fa"
+ },
+ "padded_immediates.wasm": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "normalized",
+  "fixpoint": "ok",
+  "input_sha256": "5d9de753911e159580577783dd0a3ef7334db2d618357ffbf653a13f32076581",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "normalized",
+  "validate": "ok",
+  "wax_sha256": "85e945fdfa1638016bcc403706538f83940fca0f07159a60bde30c13880405fa"
+ },
+ "padded_memarg.wasm": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "normalized",
+  "fixpoint": "ok",
+  "input_sha256": "a8d032ca069165ea55402d15e2cebe5a1312932bcd83442b13fc90818b12abf2",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "normalized",
+  "validate": "ok",
+  "wax_sha256": "acc320cbf64c433459c999a1a670736fa58afc2f99912c2a95de05f097e1165d"
+ },
+ "padded_signed.wasm": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "normalized",
+  "fixpoint": "ok",
+  "input_sha256": "3c1147a435ec06cad574b53c54454c33dad3769a0f8f0743c0d8b37b3c1f34b8",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "normalized",
+  "validate": "ok",
+  "wax_sha256": "24ad968d4523e74d33ed917747212ca97ab5acc1d9879574e11e87af5af4ea2b"
+ },
+ "padded_sizes.wasm": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "normalized",
+  "fixpoint": "ok",
+  "input_sha256": "669ffd6d0f52253c9d04e32707100ce9713e1ab0dbd8b71ce4e44a89b56f56dd",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "normalized",
+  "validate": "ok",
+  "wax_sha256": "85e945fdfa1638016bcc403706538f83940fca0f07159a60bde30c13880405fa"
+ },
+ "split_local_runs.wasm": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "differs: section ids 10",
+  "fixpoint": "ok",
+  "input_sha256": "fcc102d803c2f549e2c2bf10a778553938026da1ae30e4f81324d9563aacd0d5",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 10",
+  "validate": "ok",
+  "wax_sha256": "b69499a3c1e928420d17611e5baf82ab9a5bbd9b1a184e2291131b52999ca0cf"
+ }
+}

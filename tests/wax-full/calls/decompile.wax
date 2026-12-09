@@ -1,0 +1,7 @@
+type ft = fn(x: i32) -> i32;
+table t: &?ft [4];
+fn a(i: i32) -> i32 { 7; t[i]; _(_); }
+fn b(i: i32) -> i32 { let r = t[i]; r(7); }
+fn c(i: i32) -> i32 { t[i](7); }
+fn d(i: i32) -> i32 { (t[i] as &?ft)(7); }
+fn e(i: i32) -> i32 { (t[i] as &ft)(7); }

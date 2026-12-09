@@ -47,7 +47,7 @@ private def chainEvidence (space : Core.Module.SeededCall.Namespace) (middle : I
   let .ok compiled := Run.compile source | return false
   let [_, .assertTupleChain test, _] := compiled.instructions | return false
   let actual := TupleChain.evaluate (tupleLookup space) test
-  let heap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, []⟩
+  let heap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
   let outcome := run space compiled heap (lists := lists)
   let preserved := space.bindGlobal "keep" (.int 7)

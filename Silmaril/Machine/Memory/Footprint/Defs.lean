@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Machine.Memory.Defs
-public import Silmaril.Prelude.PossibleString.Footprint.Point.Defs
+public import Silmaril.Prelude.Cellwise.Footprint.Point.Defs
 
 /-!
 # Executable scope operations on memories
@@ -18,8 +18,8 @@ membership is decidable (for example `ofInterval`, `ofFinset` or `single`):
 * `patchDefined q p` reads `q` where it returns a byte and `p` elsewhere.
 
 Each has, under `Memory.point`, the meaning of the set-valued operation of
-`PossibleString.Footprint.Point` (`point_overwriteScope`, …), with restriction the
-canonical `PossibleString.restrict`. No second reader-to-point embedding is defined, and
+`Cellwise.Footprint.Point` (`point_overwriteScope`, …), with restriction the
+canonical `Cellwise.restrict`. No second reader-to-point embedding is defined, and
 no executable inverse is claimed: `Memory.determinize` and `Memory.ofPoint` are
 noncomputable and are not used here.
 
@@ -30,22 +30,38 @@ Theorems are in `Silmaril.Machine.Memory.Footprint.Thms`.
 
 namespace Silmaril.Machine.Memory
 
-open Silmaril.PossibleString
+open Silmaril.Cellwise Silmaril.Footprint
 
 /-- Read inside the scope; `none` outside. -/
 def restrictScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
-  fun i => if i ∈ s then m i else none
+  Memory.ofReader (fun i => if i ∈ s then m.readByte? i else none)
 
 /-- `none` inside the scope; read outside. -/
 def eraseScope (s : Footprint) [DecidablePred (· ∈ s)] (m : Memory) : Memory :=
-  fun i => if i ∈ s then none else m i
+  Memory.ofReader (fun i => if i ∈ s then none else m.readByte? i)
 
 /-- Read `q` inside the scope, `none` included, and `p` outside. -/
 def overwriteScope (s : Footprint) [DecidablePred (· ∈ s)] (q p : Memory) : Memory :=
-  fun i => if i ∈ s then q i else p i
+  Memory.ofReader (fun i => if i ∈ s then q.readByte? i else p.readByte? i)
 
 /-- Read `q` where it returns a byte and `p` elsewhere. Named apart from
 `PossibleMemory.patch` (an offset copy) and `Footprint.patch` (its set-valued meaning). -/
-def patchDefined (q p : Memory) : Memory := fun i => (q i).or (p i)
+def patchDefined (q p : Memory) : Memory :=
+  Memory.ofReader (fun i => (q.readByte? i).or (p.readByte? i))
+
+@[simp] theorem restrictScope_readByte? (s : Footprint) [DecidablePred (· ∈ s)]
+    (m : Memory) (i : Nat) :
+    (restrictScope s m).readByte? i = if i ∈ s then m.readByte? i else none := rfl
+
+@[simp] theorem eraseScope_readByte? (s : Footprint) [DecidablePred (· ∈ s)]
+    (m : Memory) (i : Nat) :
+    (eraseScope s m).readByte? i = if i ∈ s then none else m.readByte? i := rfl
+
+@[simp] theorem overwriteScope_readByte? (s : Footprint) [DecidablePred (· ∈ s)]
+    (q p : Memory) (i : Nat) :
+    (overwriteScope s q p).readByte? i = if i ∈ s then q.readByte? i else p.readByte? i := rfl
+
+@[simp] theorem patchDefined_readByte? (q p : Memory) (i : Nat) :
+    (patchDefined q p).readByte? i = (q.readByte? i).or (p.readByte? i) := rfl
 
 end Silmaril.Machine.Memory

@@ -37,7 +37,7 @@ private def tupleOutcome (source : Source.Module) (space : Namespace) (status : 
     (bindings : Bindings) (calls : List (String × Core.Module.SeededCall.Result))
     (allocated : List Value := []) (appendedLists : List (List Core.Module.Value) := []) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
-  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, []⟩
+  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
   let result := Compile.ModuleEntry.Functions.Run.Seeded.run space compiled heap (lists := lists)
   let completion := match result.completion with
@@ -83,7 +83,7 @@ private def ordinaryBindings (source : Source.Module)
     (completion : Compile.ModuleEntry.Functions.Run.Completion)
     (bindings : List (String × Option Value)) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
-  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, []⟩
+  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
   let session := { Compile.ModuleEntry.Functions.Run.seed .empty heap with lists := lists }
   let .finished residual observed := (Compile.ModuleEntry.Functions.Run.runPrefix compiled.table 1000

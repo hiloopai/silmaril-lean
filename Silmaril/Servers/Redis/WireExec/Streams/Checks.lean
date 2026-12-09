@@ -4,6 +4,7 @@ public import Silmaril.Servers.Redis.WireExec.Streams.Defs
 import Silmaril.Servers.Redis.WireExec.Streams.Thms
 import Silmaril.Servers.Redis.WireExec.Thms
 import Silmaril.Servers.Redis.WireHistory.Streams.Thms
+import Silmaril.Servers.Redis.WireHistory.Thms
 import Silmaril.Servers.Redis.Trace.Thms
 import Silmaril.Servers.Redis.Wire.Thms
 import all Silmaril.Servers.Redis.Data.Stream.Defs
@@ -1013,6 +1014,221 @@ theorem excludedRoutes :
     argv.all (fun args => (StreamArgv.decode args).isNone &&
       (WireHistory.Streams.decode args).toOption.isNone) = true := by cbv
 
+/-! ## Generated-aware `<ms>-*` replay
+
+Exercise `decodeGenerated` and `wireReplayGenerated` with canonical generated milliseconds
+XADD. Starting from `postMinEnding false`:
+- `maxKey` has `[fourteenth]` with `lastGenerated = ⟨5, 1⟩`
+- `absent` is not present
+- `wrong` has a string
+- `binary` has `[]` with `lastGenerated = ID.max` (exhausted)
+
+The operations mix generated and explicit-ID commands through the same decoder and step
+function, checking both request encodings, the advancing and same-ms sequence derivation,
+the non-increasing rejection for earlier ms, wrong-type, NOMKSTREAM null on a missing key,
+0-1 derived on 0-*, and exhaustion. -/
+
+private def genEntry (id : Data.Stream.ID) : Entry := { third with id }
+
+private def genAdd (key : Key) (msToken : Bytes) (uv : UInt64) (reply : Response) : Call :=
+  ⟨[ascii "xAdD", key, msToken, b, a],
+    .inr (.generated key uv (b, a) [] false), reply⟩
+
+private def genAddNoMk (key : Key) (msToken : Bytes) (uv : UInt64) (reply : Response) : Call :=
+  ⟨[ascii "xAdD", key, ascii "nOmKsTrEaM", msToken, b, a],
+    .inr (.generated key uv (b, a) [] true), reply⟩
+
+private def genOps1 := keep (postMinEnding false) maxKey
+  [fourteenth, genEntry ⟨6, 0⟩] ⟨6, 0⟩
+private def genOps2 := keep genOps1 maxKey
+  [fourteenth, genEntry ⟨6, 0⟩, genEntry ⟨6, 1⟩] ⟨6, 1⟩
+private def genOps3 := keep genOps2 absent [genEntry ⟨0, 1⟩] ⟨0, 1⟩
+private def genOps4 := keep genOps3 absent [genEntry ⟨0, 1⟩, genEntry ⟨0, 2⟩] ⟨0, 2⟩
+private def genOps5 := keep genOps4 absent [] ⟨0, 2⟩
+private def genFinal := keep genOps5 absent [genEntry ⟨0, 3⟩] ⟨0, 3⟩
+
+private def generatedOperations : List Call :=
+  [-- 0: advancing ms on existing stream (5-1 → 6-0)
+   genAdd maxKey (ascii "6-*") 6 (.ok (ID.reply ⟨6, 0⟩)),
+   -- 1: same ms, incrementing seq (6-0 → 6-1)
+   genAdd maxKey (ascii "6-*") 6 (.ok (ID.reply ⟨6, 1⟩)),
+   -- 2: earlier ms → non-increasing
+   genAdd maxKey (ascii "5-*") 5 (.error .streamIDNotIncreasing),
+   -- 3: wrong type
+   genAdd wrong (ascii "7-*") 7 (.error .wrongType),
+   -- 4: NOMKSTREAM on missing key → null
+   genAddNoMk absent (ascii "1-*") 1 (.ok .null),
+   -- 5: 0-* on missing key → derives 0-1
+   genAdd absent (ascii "0-*") 0 (.ok (ID.reply ⟨0, 1⟩)),
+   -- 6: 0-* on existing (0-1 → 0-2)
+   genAdd absent (ascii "0-*") 0 (.ok (ID.reply ⟨0, 2⟩)),
+   -- 7: exhausted key (binary at ID.max)
+   genAdd binary (ascii "999-*") 999 (.error .streamIDExhausted),
+   -- 8: XLEN maxKey → 3 entries
+   lens maxKey (int 3),
+   -- 9: XRANGE maxKey - + → all entries
+   allRange maxKey none false (rows [fourteenth, genEntry ⟨6, 0⟩, genEntry ⟨6, 1⟩]),
+   -- 10: XDEL absent to drain and retain last ID
+   del absent ⟨0, 1⟩ [⟨0, 2⟩] (int 2),
+   -- 11: 0-* on drained key (retained 0-2 → 0-3)
+   genAdd absent (ascii "0-*") 0 (.ok (ID.reply ⟨0, 3⟩)),
+   -- 12: XLEN absent → 1
+   lens absent (int 1)]
+
+private def genSlots : List Slot :=
+  generatedOperations.mapIdx fun i _ => ⟨500 + 3 * i, 2 + 2 * i, 3 + 2 * i⟩
+private def genCalls : History Request :=
+  (genSlots.zip generatedOperations).map fun (slot, command) => invoke 0 slot command.request
+private def genReplies : List Response := generatedOperations.map Call.reply
+private def genBytes (inline : Bool) : Bytes :=
+  generatedOperations.flatMap (frame inline ∘ Call.argv)
+private def genExecSlot : Slot :=
+  ⟨700, 2 + 2 * generatedOperations.length, 3 + 2 * generatedOperations.length⟩
+private def genBatch : Batch Request := ⟨multiSlot, genCalls, genExecSlot⟩
+private def genTransaction (inline : Bool) : ClientLog :=
+  ⟨0, multiBytes inline ++ genBytes inline ++ execBytes inline,
+    .transaction [] multiSlot genSlots genExecSlot []⟩
+
+private def genReplyAt (id : Nat) : Response :=
+  ((genSlots.zip genReplies).find? fun (slot, _) => slot.id == id).map Prod.snd |>.getD (.ok .null)
+
+private def genExecReplyAt (id : Nat) : FrameReply :=
+  if id == multiSlot.id then .multiOK
+  else if id == genExecSlot.id then .exec genReplies
+  else .queued
+
+private def genExecHistory : Completed Action ActionReply :=
+  ⟨[genBatch.call 0], FrameReply.actionReply ∘ genExecReplyAt⟩
+
+set_option maxHeartbeats 8000000 in
+private theorem genDecodedLogGenerated (inline : Bool) :
+    WireHistory.Streams.decodeLogGenerated 0 (genBytes inline) genSlots = some genCalls := by
+  cases inline <;> cbv
+
+set_option maxHeartbeats 8000000 in
+private theorem genFifoLegal :
+    State.Legal (WireHistory.Streams.atomic limits) (postMinEnding false)
+      (batchLog genBatch.fifo genReplies) genFinal := by
+  refine ⟨genOps1, ?s0, genOps2, ?s1, genOps2, ?s2, genOps2, ?s3,
+    genOps2, ?s4, genOps3, ?s5, genOps4, ?s6, genOps4, ?s7,
+    genOps4, ?s8, genOps4, ?s9, genOps5, ?s10, genFinal, ?s11,
+    genFinal, ?s12, rfl⟩
+  case s0 => rfl
+  case s1 => rfl
+  case s2 => rfl
+  case s3 => rfl
+  case s4 => rfl
+  case s5 => rfl
+  case s6 => rfl
+  case s7 => rfl
+  case s8 => rfl
+  case s9 => rfl
+  case s10 => rfl
+  case s11 => rfl
+  case s12 => rfl
+
+set_option maxHeartbeats 8000000 in
+/-- Generated-aware unbatched replay from `postMinEnding false` through all 13 generated
+operations, exercising both encoding orientations. -/
+theorem generatedUnbatchedReplay (inline : Bool) :
+    ∃ choices, WireHistory.Streams.wireReplayGenerated limits (postMinEnding false)
+      [⟨0, genBytes inline, genSlots⟩] genReplyAt choices
+      (serialLog genReplyAt genCalls, genFinal) := by
+  apply (WireHistory.wireOutcomesWith_iff _ _
+    (WireHistory.Streams.observedStep_eq limits) ..).mpr
+  refine ⟨⟨genCalls, genReplyAt⟩, ?_, genCalls, ?_, rfl, ?_, genFifoLegal⟩
+  · have decoded := genDecodedLogGenerated inline
+    have ordered : genSlots.Pairwise (fun a b => a.invoked < b.invoked) :=
+      of_decide_eq_true (by cbv)
+    simp [WireHistory.completeWithAt, ordered, decoded, bind, Option.bind, pure]
+  · have scheduled : Trace.scSchedule? genCalls (List.replicate generatedOperations.length 0) =
+        some genCalls := by cbv
+    exact (Trace.scSchedule_sound scheduled).1
+  · intro op member
+    obtain ⟨_, _, rfl⟩ := List.mem_map.mp member
+    rfl
+
+set_option maxHeartbeats 12000000 in
+/-- Generated-aware clean EXEC replay. -/
+theorem generatedExecReplay (inline : Bool) :
+    wireReplayGenerated limits (postMinEnding false) [genTransaction inline] genExecReplyAt [0]
+      (serialLog genExecHistory.reply [genBatch.call 0], genFinal) := by
+  refine ⟨genExecHistory, ?complete, ?replay⟩
+  case complete =>
+    show WireExec.completeWith WireHistory.Streams.decodeGenerated
+      [genTransaction inline] genExecReplyAt = some genExecHistory
+    cases inline <;> cbv
+  case replay =>
+    simp only [WireHistory.Streams.observedStep_eq]
+    exact ⟨_, rfl, rfl, .cons ⟨rfl, genFifoLegal⟩ (.nil _)⟩
+
+/-- FIFO origins for generated operations. -/
+theorem generatedFifoOrigins :
+    (genBatch.occurrences genReplies).map Prod.fst = genSlots.map Slot.id ∧
+    ((genBatch.occurrences genReplies).map Prod.snd).map State.Op.req = genBatch.fifo ∧
+    ((genBatch.occurrences genReplies).map Prod.snd).map State.Op.resp = genReplies := by
+  cbv
+
+/-- Generated XADD occurrences keep their exact FIFO origins and typed requests. -/
+theorem generatedOccurrences :
+    -- advancing ms (6 > 5): appends
+    (genBatch.occurrences genReplies)[0]? =
+      some (500, ⟨0, .inr (.generated maxKey 6 (b, a) [] false), .ok (ID.reply ⟨6, 0⟩)⟩) ∧
+    -- same ms, seq+1: appends
+    (genBatch.occurrences genReplies)[1]? =
+      some (503, ⟨1, .inr (.generated maxKey 6 (b, a) [] false), .ok (ID.reply ⟨6, 1⟩)⟩) ∧
+    -- earlier ms: non-increasing
+    (genBatch.occurrences genReplies)[2]? =
+      some (506, ⟨2, .inr (.generated maxKey 5 (b, a) [] false), .error .streamIDNotIncreasing⟩) ∧
+    -- wrong type
+    (genBatch.occurrences genReplies)[3]? =
+      some (509, ⟨3, .inr (.generated wrong 7 (b, a) [] false), .error .wrongType⟩) ∧
+    -- NOMKSTREAM null
+    (genBatch.occurrences genReplies)[4]? =
+      some (512, ⟨4, .inr (.generated absent 1 (b, a) [] true), .ok .null⟩) ∧
+    -- 0-* derives 0-1 on missing key
+    (genBatch.occurrences genReplies)[5]? =
+      some (515, ⟨5, .inr (.generated absent 0 (b, a) [] false), .ok (ID.reply ⟨0, 1⟩)⟩) ∧
+    -- exhausted
+    (genBatch.occurrences genReplies)[7]? =
+      some (521, ⟨7, .inr (.generated binary 999 (b, a) [] false), .error .streamIDExhausted⟩) ∧
+    -- retained last ID after drain → 0-3
+    (genBatch.occurrences genReplies)[11]? =
+      some (533, ⟨11, .inr (.generated absent 0 (b, a) [] false), .ok (ID.reply ⟨0, 3⟩)⟩) := by
+  cbv
+
+/-! ### Generated-aware frame rejection with exact nonempty suffix
+
+Demonstrate on the generated-aware frame path a rejected request with exact nonempty suffix,
+exercising both inline and RESP2.  Uses a milliseconds token (`6-*`) that enters the generated
+decoder's `readEntry` path, which rejects the short payload. -/
+
+/-- A generated-aware boundary: `XADD key 6-*` has wrong arity (needs field + value). -/
+private def genBoundary : List Bytes := [ascii "XADD", maxKey, ascii "6-*"]
+
+private def genBoundaryMatches (inline : Bool) : Bool :=
+  match WireHistory.Streams.decodeFrameGenerated (frame inline genBoundary ++ readBytes inline) with
+  | .ok (.error (.inr reason), rest) => reason == .wrongArity .xadd && rest == readBytes inline
+  | _ => false
+
+private theorem genBoundaryMatches_sound {inline : Bool} (h : genBoundaryMatches inline = true) :
+    WireHistory.Streams.decodeFrameGenerated (frame inline genBoundary ++ readBytes inline) =
+      .ok (.error (.inr (.wrongArity .xadd)), readBytes inline) := by
+  unfold genBoundaryMatches at h
+  split at h
+  · rename_i reason rest decoded
+    obtain ⟨reasonEq, restEq⟩ := Bool.and_eq_true_iff.mp h
+    rw [decoded, beq_iff_eq.mp reasonEq, beq_iff_eq.mp restEq]
+  · cases h
+
+set_option maxHeartbeats 8000000 in
+/-- A rejected generated-aware XADD frame with exact nonempty suffix for both inline and RESP2. -/
+theorem generatedFrameRejection (inline : Bool) :
+    WireHistory.Streams.decodeFrameGenerated (frame inline genBoundary ++ readBytes inline) =
+      .ok (.error (.inr (.wrongArity .xadd)), readBytes inline) := by
+  apply genBoundaryMatches_sound
+  cases inline <;> cbv
+
 public def probeOperations (inline chooseB : Bool) : List (Bytes × Response) :=
   ((operations chooseB ++ exactOperations).map fun item => (frame inline item.argv, item.reply)) ++
     noMkFrames inline
@@ -1025,6 +1241,14 @@ private def keys : List Key := [binary, [], stable, wrong, zkey, pool, flipped, 
 public def probeInitial : List (Key × Option Data.Value) := keys.map fun key => (key, initial key)
 public def probeStore (chooseB : Bool) : List (Key × Option Data.Value) :=
   keys.map fun key => (key, postMinEnding chooseB key)
+
+public def probeGeneratedOperations (inline : Bool) : List (Bytes × Response) :=
+  generatedOperations.map fun item => (frame inline item.argv, item.reply)
+
+public def probeGeneratedStore (chooseB : Bool) : List (Key × Option Data.Value) :=
+  keys.map fun key => (key,
+    if key == pool then postMinEnding chooseB key
+    else genFinal key)
 
 public def probeBoundaries (inline : Bool) : List (Bytes × Except String Data.Reply) :=
   allBoundaries.map fun (argv, _, reply) => (frame inline argv ++ readBytes inline, reply)

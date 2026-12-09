@@ -132,11 +132,15 @@ theorem initialize_refines (program : Functions.Program) (host : Modules.Catalog
 theorem intake_error_iff (seed : Seed) (source : ByteArray) (error : Frontend.Module.IntakeError) :
     runUtf8 seed source = .error error ↔ Frontend.Module.runUtf8 source = .error error := by
   cases parsed : Frontend.Module.parseUtf8 source with
-  | error fault => simp [runUtf8, Frontend.Module.runUtf8, parsed, Except.mapError, bind, Except.bind]
+  | error fault =>
+    have legacy : Frontend.Module.parseUtf8With .legacy source = .error fault := parsed
+    simp [runUtf8, Frontend.Module.runUtf8, Frontend.Module.runUtf8With, parsed, legacy,
+      Except.mapError, bind, Except.bind]
   | ok file =>
+    have legacy : Frontend.Module.parseUtf8With .legacy source = .ok file := parsed
     cases checked : Modules.Resolve.resolve file.toCommands <;>
-      simp [runUtf8, Frontend.Module.runUtf8, Frontend.Module.ParsedModule.run, Modules.Resolve.runModule,
-        parsed, checked, Except.mapError, bind, Except.bind, pure, Except.pure]
+      simp [runUtf8, Frontend.Module.runUtf8, Frontend.Module.runUtf8With, Frontend.Module.ParsedModule.run,
+        Modules.Resolve.runModule, parsed, legacy, checked, Except.mapError, bind, Except.bind, pure, Except.pure]
 
 theorem runUtf8_refines (seed : Seed) (source : ByteArray) (out : Modules.Result Modules.Published)
     (observed : (runUtf8 seed source).map Source.Result.toCanonical = .ok (some out)) :
@@ -151,7 +155,9 @@ theorem runUtf8_refines (seed : Seed) (source : ByteArray) (out : Modules.Result
           some out := by
         simpa [runUtf8, parsed, checked, Except.map, Except.mapError, bind, Except.bind, pure, Except.pure]
           using observed
-      simp [Frontend.Module.runUtf8, Frontend.Module.ParsedModule.run, Modules.Resolve.runModule, parsed,
-        checked, Except.mapError, bind, Except.bind, initialize_refines _ _ _ _ _ _ projected]
+      change Frontend.Module.parseUtf8With .legacy source = .ok file at parsed
+      simp [Frontend.Module.runUtf8, Frontend.Module.runUtf8With, Frontend.Module.ParsedModule.run,
+        Modules.Resolve.runModule, parsed, checked, Except.mapError, bind, Except.bind,
+        initialize_refines _ _ _ _ _ _ projected]
 
 end Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Evaluator.Source.Sequence

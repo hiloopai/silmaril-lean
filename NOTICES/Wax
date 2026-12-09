@@ -1,0 +1,13 @@
+The Wax formalization (Silmaril/Wasm/Wax, tools/wax, tests/wax, docs/projects/wasm-wax.md)
+transcribes the grammar, abstract syntax and lowering rules of Wax, and its test inputs
+include examples from the Wax README and documentation, from
+
+  ocsigen/wax, tag v0.3.0, commit a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047
+  https://github.com/ocsigen/wax
+  Licensed under the Apache License, Version 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0).
+
+tests/wax/valid/string_equal.wax reproduces the decompiled `caml_string_equal` shown in
+"Wax: A User-Friendly Syntax for WebAssembly" (Jérôme Vouillon, Tarides, 26 November 2026,
+https://tarides.com/blog/2026-11-26-wax/), itself derived from the wasm_of_ocaml runtime
+(https://github.com/ocsigen/js_of_ocaml, runtime/wasm/string.wat), quoted for testing.

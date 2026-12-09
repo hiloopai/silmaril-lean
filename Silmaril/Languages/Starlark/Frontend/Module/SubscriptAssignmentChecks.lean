@@ -1535,13 +1535,13 @@ private def retainedTupleWrite (frozen : Bool) : Bool :=
   | .ok (.error (.runtime (.unhashableKey (.list _))) _) => true
   | _ => false
 #guard match runUtf8 byteFragmentMembership.toUTF8 with
-  | .ok (.error (.runtime .invalidSliceUTF8) _) => true
+  | .ok (.ok published _) => published.exports.lookup "out" == some (int 7)
   | _ => false
 #guard match runUtf8 wideSubscript.toUTF8 with
   | .ok (.ok published _) => published.exports.lookup "out" == some (int 0)
   | _ => false
 #guard match runUtf8 incompleteUTF8Subscript.toUTF8 with
-  | .ok (.error (.runtime .invalidIndexUTF8) _) => true
+  | .ok (.ok published _) => published.exports.lookup "out" == some (int 1)
   | _ => false
 
 private def publishesInt (source : String) (result : Int) : Bool :=
@@ -1551,9 +1551,7 @@ private def publishesInt (source : String) (result : Int) : Bool :=
 
 #guard publishesInt wideSliceStart 0 && publishesInt wideSliceStride 1
 #guard publishesInt wideRangeMembership 7
-#guard match runUtf8 incompleteUTF8Slice.toUTF8 with
-  | .ok (.error (.runtime .invalidSliceUTF8) _) => true
-  | _ => false
+#guard publishesInt incompleteUTF8Slice 1
 
 private def sliceHeapIdentity : Bool := Id.run do
   let .ok (.ok published state) := runUtf8 sliceFreshness.source.toUTF8 | return false

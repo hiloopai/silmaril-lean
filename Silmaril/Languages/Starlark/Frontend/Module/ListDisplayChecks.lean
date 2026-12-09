@@ -46,7 +46,7 @@ private def successTrace : Option (List (List (Option Int))) :=
 
 private def failureTrace : Option (List (List (Option Int))) :=
   match runUtf8 failure.toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["required"])) state) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["required"])) state) =>
     if state.heap.any (fun cell =>
       match cell.contents with | .binding (some (.scalar (.int 99))) => true | _ => false)
     then none

@@ -1,0 +1,11 @@
+// An arm whose completion does not match the next arm's entry stack is rejected.
+tag overflow(i32);
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    try i32 {
+        k;
+    } catch {
+        overflow => { _; }
+        _ => { 0; }
+    };
+}

@@ -1,0 +1,3 @@
+// Float to integer needs a signedness suffix: a plain `as i32` on an f32 is rejected.
+#[export = "f"]
+fn f(a: f32) -> i32 { a as i32; }

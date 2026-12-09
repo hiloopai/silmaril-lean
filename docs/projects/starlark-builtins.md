@@ -31,8 +31,8 @@ declaration-stack entry.
 | `bool` | Zero or one | Existing truth rules for all supported values. The zero-argument result is `False`. |
 | `len` | Exactly one | List, tuple or range length, dictionary entry count, or string and element-view byte length. Other represented types give a type error. |
 | `type` | Exactly one | A string naming the existing value tag, including `NoneType`, `function` and `builtin_function_or_method`. |
-| `repr` | Exactly one | Bounded quoted text for UTF-8 or raw Starlark strings and exact spellings for the admitted scalars. |
-| `str` | Exactly one | Passes existing Starlark strings through and shares the admitted scalar spellings with `repr`. |
+| `repr` | Exactly one | Bounded quoted string text, scalar spellings, and bounded acyclic list, tuple, dictionary, and set text. |
+| `str` | Exactly one | Passes existing strings through, transcodes direct `bytes` to ordinary text, and shares the supported scalar and aggregate spellings with `repr`. |
 | `list` | Zero or one | Allocates a fresh mutable list. The optional iterable is a list, tuple, dictionary, range or string element view. |
 | `tuple` | Zero or one | Returns an immutable tuple over the same iterable domain. The internal tuple cell carries its structural key when hashable. |
 | `range` | One to three | Checks integer parameters in order, rejects a zero step, and returns an immutable range without allocating a heap cell. |
@@ -62,8 +62,9 @@ reached keyword or arity. Dispatch adds no language heap cell and
 preserves the full state reached during argument preparation.
 [Pinned repr spec][spec-repr] · [Pinned str spec][spec-str] · [Pinned Go repr][go-repr] · [Pinned Go str][go-str] · [Pinned positional checks][go-positional-unpack]
 
-Both builtins share the decimal integer, Boolean, and `None` spellings
-with `format`. For Starlark strings, `repr` uses the same
+Both builtins share the decimal integer, Boolean, `None`, and
+[scalar float spellings](#scalar-float-text) with `format`. For Starlark
+strings, `repr` uses the same
 [checked quoting](#bound-string-format) as `!r`. It returns ordinary
 UTF-8 text, including for raw inputs. It escapes malformed bytes and
 preserves the valid encoding of U+FFFD where printable. The quoting
@@ -73,15 +74,932 @@ bytes for either new result, whereas pinned Go also returns larger
 results. `str` returns its existing string value with the original
 bytes and carrier. No new string is constructed and there is no size
 check on that identity path. A separate host control checks this on a
-65,537-byte raw string. The Starlark `bytes` type and its `str`
-transcoding rule remain outside the admitted domain.
+65,537-byte raw string. Direct binary arguments use the separate
+[transcoding contract](#binary-str), not this identity or quoting path.
 [Renderer and state theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/StringRender/Thms.lean) · [UTF-8 quote theorem](../../Silmaril/Languages/Starlark/Functions/Builtins/StringQuote/Thms.lean)
 
-Floats, collections including cycles, ranges, views and callables raise
-a typed operand fault in the checked profile. Pinned Go additionally
-renders these inputs. The same-source oracle checks Go's cyclic-list
-and float results alongside the reached operand effects.
-[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringRenderChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#stock-repr-and-str)
+[Scalar and call controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringRenderChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#stock-repr-and-str)
+
+### Acyclic list and tuple text
+
+Pinned Go's stock `repr` and `str` call the list/tuple's `String` method,
+which starts `writeValue` with an empty ancestor path. Lists use brackets;
+tuples use parentheses, with a comma before the closing parenthesis only
+for a singleton. Both join fields in order with `, ` and quote nested
+strings even under `str`. The scalar float spelling is unchanged. A list
+address on the active path marks a cycle, including through a tuple.
+Sibling references to the same list are not cycles: each renders the
+contents of that address in the reached heap. Go writes `[...]` for the
+reentered list; the checked slice rejects it with `renderListCycle`, not
+an abbreviated output. Tuples do not add a path entry in either renderer.
+[Pinned Go writer][go-write-value] · [Pinned list][go-list-string] · [Pinned tuple][go-tuple-string]
+
+The renderer computes an ordered plan in the reached heap without
+changing it, for stock `repr` and `str` and for the supported text fields.
+It reuses the checked scalar and string quote rules and visits children
+left to right. Unsupported leaf values, including ranges, views, and
+callables, fault at that leaf. Reached address and kind errors are distinct.
+The checked profile allows 64 entering containers on a branch and
+262,144 traversal tasks per call (visits, continuations, and separately
+emitted delimiters).
+After a successful traversal it also limits the sum of quoted input bytes
+across occurrences to 262,144, then measures the exact output and checks
+the existing 65,536-byte cap before assembly. Call argument/arity faults
+still precede rendering, and reached leaf or cycle faults precede output
+preflight. Go does not impose these profile limits.
+
+[Stock heap and reached-state agreement](../../Silmaril/Languages/Starlark/Functions/Builtins/StringRender/Aggregate/Thms.lean) · [Stock source controls](../../Silmaril/Languages/Starlark/Frontend/Module/AggregateTextChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#acyclic-list-and-tuple-text)
+
+### Ordered dictionary text
+
+A dictionary renders as `{key: value, ...}` in the order of its live
+entries. Its stored key is printed before its value, using the same
+recursive quoting and scalar spelling for both; cached equality codes are
+not printed or used to sort. Pinned Go follows the table's insertion chain:
+new entries append, an overwrite retains the key and its position, deletion
+unlinks it, and rehashing reinserts in chain order. The checked heap already
+stores entries in this order (`putEntry` retains the old key on overwrite,
+`eraseEntry` removes it, and reinsertion appends). For example, writing `1`
+over a stored `1.0` keeps `1.0` in the rendering until that entry is deleted.
+[Pinned writer](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1473-L1502) · [Insertion and growth](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L78-L175) · [Deletion](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L285-L326)
+
+The ancestor path distinguishes lists and dictionaries, including cycles
+that go through both and through tuples. As in Go, dictionary value descent
+adds its dictionary to the path; key descent retains the incoming path
+(checked hashable keys cannot contain mutable containers). Sibling aliases
+render independently. Reentering a dictionary faults with `renderDictCycle`
+rather than Go's `{...}`. The depth and traversal budgets also apply to
+keys and values, and both contribute to the quoted-input allowance. A key
+or value without checked text support remains a first reached fault.
+
+Go sets also use the table's insertion chain; see [ordered set text](#ordered-set-text).
+[Source and oracle controls](../../scripts/starlark/unicode/README.md#aggregate-interpolation-fields)
+
+### Ordered set storage prerequisite
+
+Pinned Go's `Set.Insert` inserts an element as a key with `None` as the
+payload. Its writer emits `set([`, the live stored members' recursive
+`repr` spellings in insertion order separated by `, `, then `])`.
+The empty spelling is `set([])`. Duplicate insertion leaves the original
+representative and its position intact (including `1.0` followed by `1`).
+Removal unlinks the selected member, reinsertion appends, and growth
+rehashes in the existing chain order.
+[Pinned insertion](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1229-L1236) · [Pinned writer][go-write-value]
+
+`Lists.GoSet.Storage` reuses the checked Go table model. Its detached
+operations read key data from the reached heap and return separate
+successor storage without editing the language state; the independent
+rules specify the linked member sequence, updates, faults, and exact
+reached-state behavior. The inherited hash/probe profile admits scalars
+and supported tuple keys, and admits supported text keys with a supplied
+hash seed. The detached model does not mutate the runtime heap.
+
+The [heap allocator](../../Silmaril/Languages/Starlark/Lists/GoSet/Runtime/Thms.lean)
+projects omitted, list, or tuple operands from the reached state. Its
+seed-free scalar-key profile admits `None`, Booleans, integers, and floats.
+List, dictionary, set, and range keys fault as unhashable; other key
+families are outside this profile. It charges one step per input occurrence,
+even for a duplicate, and stops before reading key 1,025. It inserts into
+ordered storage and appends one fresh set cell only after success. That cell
+stores the live member projection, not a reconstructed bucket layout.
+All faults preserve the full reached state. Existing aliases share an
+address and freeze flag; distinct allocations do not. A guard-only check
+reads a correctly typed cell before checking frozen and active iteration,
+in that order. No code can edit a published set through the generic cell
+edit. The allocator does not acquire a language iterator or expose
+methods or general set operators.
+
+[Storage rules and proofs](../../Silmaril/Languages/Starlark/Lists/GoSet/Thms.lean) · [Storage oracle](../../scripts/starlark/unicode/README.md#ordered-set-storage) · [Heap oracle](../../scripts/starlark/unicode/README.md#host-set-heap)
+
+### Opt-in set constructor
+
+`Frontend.Module.runUtf8 source (profile := { set := true })` admits the
+stock `set` value; the default still rejects an unbound `set`. The flag
+only affects the universal lookup after lexical resolution rules out a
+shadowing binding. The builtin can be aliased and called through that alias.
+This matches the gate of pinned modern Go's `ExecFileOptions` with
+`FileOptions{Set: true}` (legacy `ExecFile` has a different default).
+[Pinned resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L438-L447)
+
+The ordinary call rules evaluate the callee and admitted argument expressions
+in order and expand admitted spreads before builtin dispatch. The constructor
+then rejects the first keyword, checks for at most one positional operand,
+and only then projects it from the reached heap. An earlier argument fault
+wins over these checks. The independent `Invokes` rules compose with the
+ordered argument and expansion rules and the heap allocator's `Allocates`
+judgment; `invokes_iff_invoke` includes the full result and state, and
+`invoke_set_error_preserves` rules out any edit by a failed constructor.
+The module returns the restored residual state without publication on error.
+[Pinned constructor](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L998-L1015) · [Pinned call checks](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/unpack.go#L205-L235)
+
+Only omitted, list and tuple constructor operands, the scalar-key profile,
+and at most 1,024 input occurrences are checked. Go accepts additional
+iterables and keys and has no such occurrence bound. The constructor
+oracle compares **individual ordered members** through host observation,
+not whole-set text or language iteration. It uses Go's partial globals only
+to observe effects on an error, not as a Lean publication model.
+[Constructor source and oracle controls](../../scripts/starlark/unicode/README.md#opt-in-source-set-constructor)
+
+### Read-only set membership
+
+`key in target` and `key not in target` now admit reached set cells. Each
+operand evaluates once, left before right; an operand fault skips the
+lookup. The typed set read precedes query validation. An unhashable query
+faults even against an empty set, and `not in` negates only success. The
+lookup leaves the entire reached state unchanged, including the heap,
+iterator bookkeeping, and aliases. It also works on frozen or active cells.
+The opt-in flag still affects only resolution of the stock `set` binding.
+
+At the Go pin, ordinary binary compilation emits the left expression, the
+right expression, then the operator; `not in` is `in` followed by `not`.
+`Set.Has` delegates to the table lookup: hash the query before checking for
+an empty table, reserve zero, scan matching hashes in the selected bucket,
+and propagate hashing or equality faults (unlike mapping membership).
+Tuple hashing recursively hashes the fields; reached tuple equality can
+fault on depth. The checked runtime only admits `None`, Booleans, integers,
+and floats as queries, just as for construction. It uses the same scalar
+codes as the storage profile, with exact integer/float aliases, equal signed
+zeros, Go's NaN equality, and Booleans separate from numbers. It does not
+hash rendered text, rebuild a table, or consult tuple key caches.
+[Pinned compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1438-L1442) · [Evaluator](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1030-L1072) · [Lookup](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L177-L202) · [Set.Has](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1229-L1238)
+
+List, dictionary, set, and range queries give `.unhashableKey`. Other
+non-scalars, including strings, tuples, functions and methods, give
+`.setKeyProfile`, even when Go would return a miss or fault while hashing a
+tuple field. Each lookup validates the entire stored snapshot in order,
+visiting at most 1,024 members before a `.setWorkLimit` fault. This checks
+malformed host cells even after an early matching representative; an early
+invalid member faults before later work. A stock constructor cannot publish
+an oversized or non-scalar snapshot. This is a checked bound on member
+visits, not a Go bound or a wall-clock limit on exact scalar arithmetic.
+
+`contains_iff` covers exact Boolean and fault rules; `apply_setMembership`
+returns that result (or its successful negation) in the exact reached state.
+`collected_related` and `membership_related` connect the published member
+projection to the checked table's scalar lookup contract. The frontend's
+existing comparison and module rules account for operand effects and
+nonpublication on failure. This slice does not add mutation, language
+iteration, other set operators, or cycle text.
+[Rules](../../Silmaril/Languages/Starlark/Lists/GoSet/Snapshot/Thms.lean) · [Storage agreement](../../Silmaril/Languages/Starlark/Lists/GoSet/Membership/Thms.lean) · [Same-source Go oracle](../../scripts/starlark/unicode/README.md#read-only-set-membership)
+
+### Bounded set iteration
+
+Function-body `for` suites and admitted list and dictionary comprehension
+clauses can iterate a reached set cell. The source expression runs once,
+before acquisition. The typed read checks the entire ordered snapshot
+against the existing scalar profile and 1,024-member limit, before binding
+any item or running a body, even if the body would break immediately.
+A bad address/kind or member fails in the reached operand state; a 1,025th
+member faults before reading its key. Valid cursors yield the original
+stored representatives (for example `1.0` and `-0.0`), not their numeric
+codes, in insertion order. This is a per-acquisition bound, not a global
+limit on nested iterations, body work, or scalar arithmetic.
+
+At the Go pin, `Set.Iterate` delegates to the hash table. Every acquisition
+starts at the head and follows the insertion chain. Unfrozen iterators
+increment the shared table count; `Done` decrements only while unfrozen.
+Mutation checks frozen before active. The compiler sends `continue` back
+to the same cursor and `break` or exhaustion to `ITERPOP`; the interpreter
+retires the remaining iterators on return or error. A frozen table can be
+iterated without counting a mutable guard.
+[Pinned set](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1229-L1238) · [Hash-table guard](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L330-L340) · [Iterator](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L393-L418) · [Compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1174-L1195) · [Interpreter](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L397-L425) · [Deferred cleanup](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L105-L112)
+
+The checked snapshot is safe to traverse: no method can edit a frozen set
+or a set with an active address guard. An empty `set.clear` can succeed
+under either guard, but it never writes.
+Unfrozen acquisitions install one address guard
+per loop; nested aliases own separate cursors and duplicate guards. A
+frozen acquisition installs no guard. `acquiresSet_iff` gives exact typed
+read, snapshot validation, and cursor/guard agreement. `setForRuns_iff`
+composes it with the independent cursor rules, preserving the full body
+outcome except for restoring the operand's iterator stack on exhaustion,
+break, return, target-binding fault or body fault. A nested loop restores
+its enclosing guard, not just an empty stack. This proof composes with the
+existing expression, suite, and module correspondence; a failing module
+still does not publish.
+
+Only the loop/comprehension acquisition path is extended. Unpacking a set
+itself, positional spread, list extension, and other iterable builtins
+remain unsupported. Wider keys, other set operators, and cycle text are not added.
+The opt-in still affects only stock `set` name resolution.
+[Iteration rules](../../Silmaril/Languages/Starlark/Lists/Iteration/Thms.lean) · [Same-source Go oracle](../../scripts/starlark/unicode/README.md#bounded-set-iteration)
+
+### Bound `set.add`
+
+`target.add` binds the set address without inspecting its current members.
+A saved method and other aliases see the same cell; exporting the method
+also freezes its receiver. The opt-in flag still only gates resolution of
+the stock `set` name. `.add` on a non-set receiver is a missing attribute;
+the checked set method surface is `add`, `discard`, `remove`, `clear`, `pop`,
+`union`, `intersection`, `difference`, `symmetric_difference`, `issuperset`,
+`issubset`, and `update`.
+
+The ordinary call path evaluates the callee and then the admitted arguments
+and spreads. Their faults win over builtin checks. `add` rejects keywords,
+then requires exactly one positional value. On that reached state it
+checks cell kind, frozen status and active iteration, in that order,
+before key validation, even for an equal existing key. The positional key
+uses the constructor's scalar profile. Lists, dictionaries, sets and ranges
+are unhashable; strings, tuples, functions, methods and other non-scalars
+are outside the profile, even when Go would accept them.
+
+The edit checks the entire ordered snapshot up to 1,024 members. A duplicate
+returns `None` without writing, preserving the representative (including
+`1.0` or `-0.0`) and its position, even at exactly 1,024 members. A fresh
+member appends at the same address if there is room; otherwise it faults
+with `.setWorkLimit`. No fault writes or rolls back earlier receiver or
+argument effects. This is a per-edit member bound, not a Go bound or a
+bound on exact scalar arithmetic. No set unpack/spread or other iterable
+path is widened.
+
+At the Go pin, `Set.Attr` selects `add` from `setMethods` and binds the
+actual receiver. After argument normalization, `set_add` checks mutability
+before `Has`, returns `None` on a hit without calling `Insert`, and otherwise
+inserts `None` as the payload, appending on the insertion chain. The runtime
+uses the ordered projection and shared scalar codes, not reconstructed
+buckets. `planAdd_related` connects the duplicate and fresh cases below the
+cap to detached scalar storage. `adds_iff` covers exact outcomes and full
+reached state; `addAt_append_alias` identifies the sole updated cell and
+proves the frame and bound. The existing builtin, expression and module
+correspondences account for argument effects and module nonpublication.
+
+[Go method table and binding](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L143-L165) · [Go `set_add`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2190-L2213) · [Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Add/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setadd)
+
+### Bound `set.discard`
+
+`target.discard` binds the receiver address, just like `set.add`. Ordinary
+callee and argument evaluation and admitted spreads happen first. The
+method rejects keywords, then requires one positional value. At the reached
+receiver it checks kind, frozen state, and active iteration, in that order,
+before the query or any stored key, even for an absent key.
+
+The pinned Go method is in `setMethods`. It checks mutability with the
+verb `delete from`, then calls `Has` (hashing even on an empty set). A
+miss returns `None` without calling `Delete`. A hit calls `Delete`, which
+unlinks only the matched row from the insertion chain, then returns `None`.
+[Pinned method](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2289-L2311) · [Pinned deletion and guard](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L285-L340)
+
+The checked path uses the same scalar codes and 1,024-member whole-snapshot
+validation as membership. Later malformed members still fault after an early
+hit; key 1,025 is not read. A hit removes the original equal-code member,
+leaving the prefix and suffix unchanged and updating only the same heap
+address. A miss returns `None` with no write, including at capacity.
+Re-adding a removed key appends a new representative at the tail. No fault
+writes or rolls back earlier callee or argument effects. Lists, dictionaries,
+sets and ranges remain unhashable; other non-scalar keys are explicitly
+outside the checked profile. The bound is not a Go limit.
+
+`planDiscard_removes_one` proves the exact survivor order and the deleted
+representative. `planDiscard_contains` composes with the existing scalar
+lookup agreement; `discards_iff`, `discardAt_absent`, and
+`discardAt_remove_alias` give the reached-state agreement and frame. Both
+methods share the guarded snapshot edit. This does not expose buckets,
+introduce other set operators, or admit new iterable consumers.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Discard/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setdiscard)
+
+### Bound `set.remove`
+
+The same bound `.remove` selector still dispatches to list removal on lists;
+on sets it retains the reached receiver address and uses `discard`'s scalar
+validation, ordered deletion, and guarded commit. After ordinary callee and
+argument evaluation and admitted spread expansion, reject keywords, then
+require exactly one positional value. Typed receiver, frozen and active
+iteration checks precede the scalar query and full snapshot validation.
+A hit writes the same successor as `discard` and returns `None`. A validated
+miss raises `.setRemoveMissing` without writing. Every earlier fault is
+preserved, with no rollback of already reached effects.
+
+Go registers `remove` in `setMethods`; unlike `discard`, it calls `Delete`
+directly. Go wraps all delete errors with the method name. A miss reports
+exactly `remove: missing key`, without rendering or quoting the key of any
+scalar kind. The checked error accordingly has no key payload and is distinct
+from the dictionary missing-key error. Go checks frozen then active before
+checking for an uninitialized table; on a *never-populated* table it can
+report a miss without hashing the query. This shortcut does not affect
+admitted scalar queries. Checked snapshots do not track bucket history and
+still refuse out-of-profile queries on all cells. For example, with a list
+key, `set().remove([])` is a Go miss but a checked unhashable-key fault;
+a set drained after insertion still hashes and reports the list fault in Go.
+[Pinned method table](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L143-L165) · [Pinned `set_remove`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2329-L2341) · [Pinned deletion and guard](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L285-L340)
+
+`removes_iff` gives the exact checked result and reached state.
+`removeAt_hit_alias` reuses the discard frame and proves the 1,024-member
+bound and same-cell update. `removeAt_preserves_discard_fault` and
+`removeAt_missing` separate all earlier faults from a validated miss.
+Stock constructor options and admitted key families are unchanged.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Remove/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setremove)
+
+### Bound `set.clear`
+
+The `.clear` selector still dispatches to the existing list and dictionary
+methods on those receivers. On a set it binds the actual address, so aliases
+and saved methods share the same reached cell. After ordinary callee and
+argument evaluation and admitted spread expansion, reject keywords, then
+require zero positional values. These checks apply even to an empty set.
+
+The pinned Go wrapper then checks `Len()`: a bound call on an empty set
+returns `None` without checking mutability, even if empty and frozen or
+actively iterated. This is not the contract of Go's host `Set.Clear`.
+For nonempty sets, Go checks frozen before active iteration, then clears
+in place and returns `None`.
+[Pinned method](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2214-L2225) · [Guard and clear](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L330-L354)
+
+The checked method first reads the typed receiver. An empty snapshot is a
+no-op with the exact same state, independent of the guards. A nonempty
+snapshot takes the ordinary frozen/active guard path, then validates at most
+1,024 scalar members before replacing only that cell with an empty set.
+It refuses malformed or larger host snapshots even though Go can clear its
+wider tables without inspecting keys. This is a checked profile bound, not a
+Go bucket or timing bound. Every fault preserves the reached state, including
+effects from the receiver and arguments. Clearing again is a no-op; iteration,
+membership, rendering and subsequent additions see the surviving address
+and start from an empty member sequence.
+
+Go resets bucket contents (including overflow links), the insertion chain,
+and the length; the initialized primary allocation is retained. The checked
+heap does not expose bucket allocation or history. One observable difference
+outside the scalar profile is Go's `remove([])` after clearing a once-populated
+table (hash fault) versus clearing a virgin table (miss); both remain explicit
+unhashable-key refusals in the checked profile. No key, constructor, or
+iterable boundary is widened.
+
+`clears_iff` gives exact outcome and state agreement; `clearAt_empty` and
+`clearAt_nonempty_alias` establish empty success, same-cell replacement,
+frame and idempotence. The guard rules and call correspondence establish
+priority and argument effect preservation.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Clear/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setclear)
+
+### Bound `set.pop`
+
+`.pop` on a set binds its actual address, without changing list or dictionary
+`.pop`. After ordinary callee and argument evaluation and admitted spread
+expansion, it rejects keywords, then requires zero positional values. The
+pinned Go method reads the insertion chain's head (`ht.first`), not a hash
+bucket. A missing head gives `pop: empty set` before any mutation check,
+even when frozen or actively iterated. A present head goes through
+`Set.Delete`, which checks frozen before active iteration, then hashes and
+compares the stored key to unlink it. The wrapper returns the original head,
+not the dictionary payload, canonical key, or a newly chosen representative.
+[Pinned method](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2312-L2327) · [Head, delete and guards](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L270-L340)
+
+The checked method first reads a typed receiver (bad address or kind is not
+emptiness). For a live nonempty set it applies the existing guarded edit,
+validates the entire snapshot of at most 1,024 scalar members, and replaces
+only that cell with its original tail. `planPop_discards_head` relates the
+tail to checked deletion of the validated first member without a second
+lookup. The result is the stored `Value`, preserving e.g. float `1.0` over
+an equal later `1`, signed zero and NaN payloads. Repeated pop, iteration,
+text and later insertion observe the exact surviving sequence at the same
+address. `pops_iff`, `popAt_empty`, `popAt_nonempty_alias`, and
+`popAt_error_preserves` establish exact outcomes, frame and fault behavior.
+The call and module agreement preserve earlier effects without publishing
+a failed module. Go can pop wider host sets; malformed or oversized checked
+snapshots refuse without returning a value or editing the cell. This is
+not a physical bucket equivalence or a language-wide ordering guarantee.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Pop/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setpop)
+
+### Bound `set.union`
+
+The pinned `set_union` clones the receiver in insertion order, then calls
+`setUpdate` on the clone. It rejects keywords with `union: does not accept
+keyword arguments`, then visits each positional operand in order, requiring
+an iterable and retiring its iterator even if insertion fails. Zero operands
+is a plain copy. The clone is not returned or otherwise published on failure.
+[Pinned wrapper](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2358-L2366) · [Clone](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1304-L1329) · [Update](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2474-L2493)
+
+The checked selector binds only a set. Ordinary callee and argument effects
+and admitted spreads complete before any builtin checks. Reject keywords,
+then require zero or one positional value. The latter is a checked arity
+bound, not a Go diagnostic. In the reached heap, read and scan the receiver
+before the optional operand. That operand must be exactly a set reference;
+other Go iterables are not admitted. Neither set is mutated or acquired as
+an iterator in the checked implementation, so frozen and actively iterated
+sets are allowed and no caller guard is added or retired. Go does acquire
+and release a temporary iterator on the right, with no lasting guard change
+in this slice.
+
+Detached ordered storage scans at most 1,024 members from each input, and
+success is limited to 1,024 distinct result members. An equal later key
+keeps its first stored representative and position; a fresh key appends its
+actual value. A full set can self-union. Success appends exactly one fresh
+mutable cell, including zero operands, self-union, and frozen inputs. Earlier
+operand effects persist on fault; refusal adds no cell and edits nothing.
+`put_union_keys`, `scansUnion_input_bound`, `unions_iff`, and
+`unionAt_fresh_frame` certify those properties. No set operators, other
+iterable consumers, key families, or default provisioning are added.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Union/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setunion)
+
+### Bound `set.intersection`
+
+The pinned method rejects keywords, then requires exactly one positional
+argument, then requires an iterable. It acquires the operand's iterator,
+queries the receiver for each yielded value, and inserts the **yielded value**
+on a hit. The result therefore follows the **operand's** insertion order and
+uses the operand's stored representatives, not the receiver's. For example,
+`set([1.0, -0.0, 7]).intersection(set([7, 0, 1]))` gives `set([7, 0, 1])`;
+reversing the call gives `set([1.0, -0.0, 7])`. Go retires the temporary
+iterator after success or fault and never returns a partially built result.
+[Pinned wrapper](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2243-L2257) · [Pinned loop](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1366-L1382)
+
+The checked call uses normal callee/operand/spread evaluation and the same
+keyword/arity priority. It then requires one exact reached set reference,
+checks its cell before the receiver's, validates the receiver codes, and
+walks the operand in order. Both scalar snapshots are bounded at 1,024
+members, even for no hits; this is a checked limit, not a Go limit. Lookup
+uses codes only for matching. `SelectsHits` retains the original operand
+values, and the detached ordered collector keeps the first matching
+representative and its order. The result is bounded by the input and is
+appended as one fresh mutable cell, even for empty, aliased, frozen or
+actively iterated inputs. Neither input is mutated. The checked call takes
+no language iterator and preserves the caller's guard stack exactly.
+`intersections_iff` proves exact agreement; `intersectionAt_error_preserves`
+shows a refusal does not allocate or edit anything. Caller effects that
+already happened are retained, and no module is published on a fault.
+No wider keys, iterable consumers, set operators, or default provisioning
+are admitted.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Intersection/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setintersection)
+
+### Bound `set.difference`
+
+After normal callee and argument/spread evaluation, the pinned bound method
+rejects keywords, requires exactly one positional argument, then checks
+iterable type. It acquires that operand's iterator, clones the receiver in
+insertion order, and deletes each yielded key from the private clone, with
+`Done` deferred on success or failure. Unlike `intersection`, this keeps
+**the receiver's** surviving values and order. An equal differently typed
+key removes the stored value; it never replaces any representative. The
+result is fresh and mutable even with an empty or aliased operand, or with
+frozen or actively iterated inputs.
+[Pinned wrapper](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2227-L2241) · [Clone and delete loop](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1304-L1343)
+
+Go's delete skips hashing on an uninitialized clone. A receiver that is
+already empty (virgin or previously cleared) clones to such a table. But a
+clone that starts nonempty and is drained by this call retains table storage
+and still hashes later items. Thus `set().difference([[]])` succeeds, while
+`set([1]).difference([1, []])` faults. These are wider iterable controls, not
+part of the checked set-only profile.
+
+The checked method requires one exact reached set reference. It checks the
+operand's typed cell, then the receiver's, then validates the receiver and
+operand snapshots in that order. Both are capped at 1,024 scalar members,
+even if nothing can survive. The result is the stable subsequence of original
+receiver values whose codes are absent from the operand. The detached ordered
+collector preserves the first surviving representative; only success appends
+one new mutable cell, leaving both operands and the exact caller frame
+untouched. No checked iterator is acquired. `keepsAbsent_iff` and
+`differences_iff` certify both stages and the exact reached outcome; refusal
+allocates nothing and keeps prior operand effects without publication. This
+adds no zero-argument case, other iterable support, operator, key family, or
+default provisioning.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/Difference/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setdifference)
+
+### Bound `set.symmetric_difference`
+
+After normal callee and argument/spread evaluation, the pinned method
+rejects keywords, requires exactly one positional argument, then checks
+iterable type. It acquires the operand iterator and defers its cleanup,
+clones the receiver in insertion order, then toggles each yielded key:
+delete an existing equal key or append the actual yielded value on a miss.
+With a set operand there is one visit per key. Receiver-only survivors keep
+receiver order and representations, followed by operand-only values in
+operand order and representations. Equal keys, even with different stored
+representations, disappear from both sides. Reversal can change order, and
+self-difference yields a fresh mutable empty set.
+[Pinned wrapper](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2343-L2356) · [Pinned toggle](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1384-L1397)
+
+The checked method requires an exact reached set, checks its typed cell
+before the receiver's, and validates the receiver and operand scalar
+snapshots in that order (at most 1,024 members each). It selects the two
+stable disjoint subsequences by scalar code, then uses detached ordered
+collection. It refuses a distinct **final** result over 1,024 members, not
+an intermediate toggle count or the sum of both input lengths. Success
+appends exactly one fresh mutable set, even with empty, frozen, aliased,
+or actively iterated inputs. Failure appends nothing. Neither operand nor
+the caller's iterator stack is changed, and earlier call-operand effects
+are retained on failure without module publication. `symmetricDifferences_iff`
+proves exact operational and denotational agreement.
+
+Go's wider iterable toggles are not admitted: repeated list keys can delete
+then reinsert with new position and representation. On an initially empty
+clone, `Delete` skips hashing; the wrapper's loop ignores the ensuing insert
+error, whose insertion attempt initializes the table. Thus one unhashable
+list item can be skipped, but the next such item faults on deletion. These
+are differential controls only. No operators, other iterable access, key
+families, or default provisioning are added.
+[Rules and proof](../../Silmaril/Languages/Starlark/Lists/GoSet/SymmetricDifference/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setsymmetric_difference)
+
+### Bound `set.issuperset`
+
+The pinned `Set: true` [method table](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L143-L157)
+does not expose `isdisjoint`; the checked selector remains absent too.
+The checked profile admits the two exposed Boolean inclusion methods.
+After ordinary operand/spread evaluation, the [Go wrapper](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2274-L2287)
+rejects keywords, requires one positional argument, then checks iterable
+shape. It acquires the right iterator and defers cleanup. The
+[host scan](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1344-L1356)
+checks each yielded key against the receiver and stops at the first miss
+or lookup error. Empty right returns true; empty left still hashes the
+first yielded key, if any. With a wider list, a miss before an unhashable
+key hides the later fault; the reverse order need not do so.
+
+Checked `issuperset` requires an exact reached set operand. It reads the
+operand cell before the receiver cell, validates all receiver codes before
+all operand codes, and caps each snapshot at 1,024 members. Only then does
+it test inclusion of the right codes in the left, stopping at the first
+miss. Full snapshot validation is checked policy, not Go behavior on
+wider iterables: a bad later key in a host-built cell is refused even
+after a would-be miss, and an oversized receiver is refused even for an
+empty operand. Equivalence is the existing scalar code equivalence;
+no representative is rebuilt or changed. The Boolean result has no
+allocation, mutation, or checked iterator acquisition. Both success and
+failure preserve the full reached state, including effects of evaluating
+the operands; a failed module does not publish.
+[Rules and proofs](../../Silmaril/Languages/Starlark/Lists/GoSet/Superset/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setissuperset)
+
+### Bound `set.issubset`
+
+The pinned [wrapper](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2259-L2272)
+uses the same call priority as `issuperset`: after ordinary callee and
+operand/spread effects, reject keywords, require exactly one positional
+argument, then check `Iterable`. It acquires and defers cleanup of the
+operand iterator. The [count scan](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L205-L251)
+hashes yielded operand keys and compares them against stored receiver keys
+in that order. It counts distinct matched receiver entries with temporary
+bitsets; a miss does not stop the scan and duplicate matches do not advance
+coverage. It scans all same-hash entries in the bucket chain, not just up
+to the first hit. Exhaustion returns false unless every receiver entry was
+covered. In `Next(&key) && count != len`, `Next` runs first: full coverage
+can pull one more item without hashing or comparing it. A virgin receiver
+skips all pulls; a cleared initialized receiver can pull once but does not
+hash. Both return true for an empty receiver, with cleanup in either case.
+
+These behaviors are observable with wider operands. For example,
+`set([1]).issubset([88, []])` reaches a list hash fault, whereas `issuperset`
+on those same inputs returns false at `88`. With `[88, 1.0, []]`, `issubset`
+returns true after coverage without hashing the final list.
+
+The checked method requires one exact reached set. It reads the typed
+operand before the receiver, then validates receiver and operand snapshots
+in that order, each capped at 1,024 members. It reuses the scalar-code
+inclusion test with the receiver codes as the keys to test, not the
+`issuperset` call with its arguments flipped. Full validation is checked
+policy even when the receiver is empty or a prefix would suffice for true
+in Go. No allocation, mutation, or checked iterator acquisition occurs;
+success and refusal preserve the full reached state and do not roll back
+any operand effects. Wider iterable operands are not admitted.
+[Rules and proofs](../../Silmaril/Languages/Starlark/Lists/GoSet/Subset/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setissubset)
+
+### Bound `set.update`
+
+Unlike `union`, [Go `update`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2367-L2373)
+mutates its bound receiver and returns `None` on success. After ordinary
+callee and operand/spread effects, [`setUpdate`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2474-L2493)
+rejects keywords, then tests each argument for `Iterable` when reached.
+There is no Go arity cap: a later operand type, hash, or guard fault can
+leave earlier insertions visible. Each operand iterator is retired even
+on failure. Zero operands, or an operand yielding no key, make no
+insertion attempt and therefore do not check the receiver's write guard.
+
+On each yielded key, [`Insert`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/hashtable.go#L78-L151)
+checks frozen before active iteration, both before hashing or detecting a
+duplicate. A nonempty mutable self-update therefore fails on its first
+key: acquiring the operand iterator has already guarded the receiver. A
+frozen nonempty self-update reports frozen instead; empty self-update
+succeeds. A distinct active or frozen operand can be read. Duplicates
+retain the original stored key and position; new keys append in operand
+order as their actual yielded values.
+
+The checked method admits zero or one exact reached set. A zero call is
+a no-op. With one argument it checks shape and reads the operand cell;
+an empty operand returns `None` without a receiver guard. For a nonempty
+operand it models the temporary self guard without editing the caller's
+iterator stack. The distinct case uses the ordinary guarded receiver
+edit. After the guard, checked policy validates the receiver then operand
+snapshots (at most 1,024 each), selects and collects missing operand keys
+in order, and caps the final receiver at 1,024. Only a complete nonempty
+suffix changes the original receiver cell; a duplicate-only plan does
+not write. There is no allocation, operand mutation or frame change.
+All checked refusals leave the reached state as is, preserving earlier
+call-operand effects. Atomic checked snapshot/cap refusal is not a claim
+about Go's partial writes on wider calls. No new iterable consumers,
+operators, key families or default provisioning are admitted.
+[Rules and proofs](../../Silmaril/Languages/Starlark/Lists/GoSet/Update/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#bound-setupdate)
+
+### Ordinary set subtraction (`left - right`)
+
+The pinned `Set: true` [bound table](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L143-L157)
+is covered by the 12 checked method slices above. `difference_update`,
+`intersection_update`, `symmetric_difference_update`, and `isdisjoint`
+are not in the table and remain absent. Scalar `in` and `not in` already
+use checked snapshots.
+
+The pinned [binary `-` branch](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L819-L850)
+accepts two exact sets, not the iterable accepted by the bound method.
+The left expression runs before the right; both must return before
+binary dispatch, so a right-hand fault precedes the type check and a
+right-hand effect can change the reached left snapshot. Go iterates the
+right operand with deferred cleanup, clones the left, then deletes equal
+keys in the clone. It never guards either operand for a write. The result
+is fresh and mutable even with frozen or actively iterated inputs, and
+self-subtraction returns a fresh empty set. Surviving left keys retain
+their original representatives and order.
+
+The checked exact-set branch reuses the bound difference plan and its
+independent operational judgment *after* operand evaluation and type
+dispatch. It reads the right typed cell before the left, validates the
+left then the right scalar snapshot (1,024 members each), and allocates
+exactly one fresh unfrozen cell on success. Refusal allocates nothing and
+preserves the reached state, including operand effects. The checked
+operation does not acquire a language iterator. Caps and malformed host
+cells are checked-only; they do not describe Go table errors. Mixed
+operands keep the ordinary binary type rejection. Numeric subtraction
+and default provisioning are unchanged.
+[Operator correspondence](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#ordinary-set-subtraction)
+
+### Ordinary set union (`left | right`)
+
+The pinned [binary `|` branch](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1049-L1068)
+keeps the integer and dictionary cases separate and requires two exact
+sets for set union. The left expression runs before the right; a fault
+in either operand preempts type dispatch. Go acquires the right iterator,
+then [`Set.Union`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1304-L1321)
+clones the left in insertion order and inserts the yielded right keys.
+Equal keys keep their left representative and position; unseen keys append
+in right order as yielded. The right iterator is retired on exit. The
+bound `union` method has a different wrapper (clone before argument checks
+and acquisition), but on one already reached exact set, it has the same
+ordered fresh result and leaves both inputs unchanged. Frozen, active and
+aliased inputs all work because only the fresh clone is written.
+
+The checked exact-set operator reuses the one-set union plan and independent
+`Unions` judgment after dispatch. It types and scans the reached left
+snapshot before looking up the right cell, then scans the right snapshot.
+Each input is capped at 1,024 members; the distinct final result is capped
+at 1,024 too, so full self-union still succeeds. Success appends exactly
+one unfrozen cell without changing either input or the caller's frame.
+Refusal appends nothing and preserves earlier operand effects. There is
+no checked iterator acquisition. The caps and malformed snapshot errors
+are checked-only; integer and dictionary dispatch, mixed-type refusal,
+other operators, keys and default provisioning are unchanged.
+[Operator correspondence](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#ordinary-set-union)
+
+### Ordinary set intersection (`left & right`)
+
+Pinned [binary `&`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1069-L1081)
+dispatches to integer AND or to `Set.Intersection` on two exact sets. The
+operator and the bound method both acquire the right iterator and defer
+its retirement. [`Set.Intersection`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1366-L1381)
+tests each yielded key against the left set and inserts the **right-hand**
+value on a hit, in right-hand order. For example, `set([1.0, -0.0]) &
+set([0, 1])` retains `[0, 1]`; reversing the operands retains
+`[1.0, -0.0]`. Neither input is edited, even if frozen, actively iterated,
+or aliased. Mixed types still fault after both operands run, left to right.
+
+The checked branch reuses the independent intersection rules and planner
+only after ordinary exact-set dispatch. It reads the right cell before the
+left, validates the left snapshot, then checks every right key, including
+misses. Each snapshot is capped at 1,024 members, which also bounds the
+result. There is no checked iterator acquisition: success appends one
+unfrozen set cell and preserves the frame; a fault adds no cell and keeps
+all reached operand effects. Integer `&`, other operators, keys, iterables
+and default provisioning are unchanged.
+[Operator correspondence](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#ordinary-set-intersection)
+
+### Ordinary set symmetric difference (`left ^ right`)
+
+Pinned [binary `^`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1083-L1096)
+keeps integer XOR separate and requires two exact sets for symmetric
+difference. Both operand expressions run left to right before dispatch.
+Like the bound method on a set, the operator acquires the right iterator,
+[clones the left and toggles each yielded key](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1384-L1399),
+and retires the iterator on exit. With unique scalar keys on each side,
+shared keys cancel (including equal int/float values and signed zeros).
+The result retains left-only values in left order and then right-only
+values in right order. Reversing operands swaps these two subsequences.
+Self-XOR returns a fresh empty set.
+
+The checked operator reuses the exact-set symmetric-difference plan and
+its independent rules. It reads the right cell before the left, then
+validates the left and right snapshots in that order. Each input and the
+distinct final result are independently capped at 1,024; a transient Go
+clone size of 1,025 is not a checked refusal if the final plan fits.
+Success adds just one unfrozen cell without changing either operand or
+the caller's frame, even with frozen or active inputs. Refusal adds no
+result and preserves earlier operand effects. Integer XOR, other operators,
+keys, iterables and default provisioning are unchanged.
+[Operator correspondence](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#ordinary-set-symmetric-difference)
+
+### Named set union assignment (`name |= right`)
+
+Pinned Go compiles a named augmented target as load, RHS, `INPLACE_PIPE`,
+then store. [Only dictionary pairs mutate in `INPLACE_PIPE`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L245-L272).
+Exact set pairs fall back to ordinary binary union: clone the saved old
+left set in its reached state, retain its representatives, and append
+unseen right values. The final store rebinds the name to a fresh set. Old
+aliases keep the old set, including for self-union, and frozen or active
+operands do not prevent rebinding. Integer `|=` and in-place dictionary
+`|=` still use their existing branches. A target-load fault skips the RHS;
+a RHS fault precedes the operation; a mixed pair faults without a store.
+
+For existing local named targets, the checked branch runs the same bounded union plan on two reached sets, then performs
+only the ordinary lexical write. A local stored in an owned binding cell
+writes that cell; neither operand cell is edited. Faults
+leave the reached RHS state intact. Each snapshot and the final result cap
+at 1,024. A staged indexed store's temporary name remains excluded from
+this lexical route.
+[Exact continuation and frame](../../Silmaril/Languages/Starlark/Functions/NamedAugment/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#named-set-union-assignment)
+
+### Direct list-indexed set union assignment (`list[index] |= right`)
+
+The pin evaluates the receiver and index once, duplicates those values,
+reads the old slot, evaluates the RHS, computes ordinary set union, then
+attempts `SETINDEX`. Replacing the source binding or the slot on the RHS
+cannot replace the saved receiver or old set. Mutations to either operand
+set are visible to union. Write-back reuses the raw index and normalizes it
+against the reached list length, so RHS growth can change where `-1` writes
+and shrinkage can make an initially valid index invalid.
+
+For two exact sets, the direct checked list route uses the certified union
+plan (each input and final result independently capped at 1,024). The plan
+preserves original representatives. Refusal allocates nothing and skips the
+store. A successful union appends one fresh mutable cell before attempting
+write-back. Invalid index precedes the frozen/active store guards. If the
+store fails, the checked state retains the fresh cell and all earlier effects;
+this retention is a checked-heap fact, not an observation of Go's garbage
+collector. A successful write changes only the selected list slot in addition
+to allocating the union; it does not edit either operand.
+
+[Continuation correspondence](../../Silmaril/Languages/Starlark/Functions/IndexedAugment/Thms.lean) · [Write-back and fault frame](../../Silmaril/Languages/Starlark/Functions/AugmentedSequence/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#direct-list-indexed-set-union-assignment)
+
+### Named set subtraction (`name -= right`)
+
+The pinned [compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1112-L1166)
+loads the name before the RHS, then emits ordinary binary subtraction and
+stores its result. There is no in-place subtraction branch. On two
+exact sets, the ordinary difference clones the reached left set, removes
+equal right keys from the clone, and preserves the left survivors' order
+and stored values. The store rebinds only the name; old aliases keep the
+original set, even for self-subtraction or frozen or active inputs.
+
+For an existing local named target, the checked continuation uses the
+same independent difference rules and plan on the RHS's reached state.
+Both snapshots have a 1,024-member cap; the result is bounded by the left
+snapshot. Success appends one unfrozen cell and performs the lexical
+write. A target-load fault skips the RHS, a RHS fault skips the operation,
+and refusal leaves the whole reached state unchanged without storing.
+Numeric and mixed-type dispatch, other operators, keys, iterables and
+default provisioning are unchanged.
+[Exact continuation and frame](../../Silmaril/Languages/Starlark/Functions/NamedAugment/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#named-set-subtraction)
+
+### Named set intersection (`name &= right`)
+
+Pinned Go loads the local before evaluating the RHS, then runs ordinary
+binary `&` and stores the result. The exact-set branch iterates the
+reached right operand, tests each key against the reached left, and inserts
+matching **right-hand values in right-hand order** into a fresh set.
+The store rebinds the name rather than mutating the original. Old aliases
+still refer to the original set, including for self-intersection; frozen
+and actively iterated inputs are valid. Integer `&=` is unchanged.
+
+The checked local named-target continuation uses the same intersection
+plan and independent rules as ordinary `&`. It takes the RHS's reached
+state, reads the right typed cell before the left, then validates left
+before right. Each snapshot is capped at 1,024 members, including misses.
+Success appends one unfrozen cell and performs only the lexical store.
+Failure leaves the whole reached state intact, without allocation or
+store. This lexical rule does not extend to comprehension-staged stores.
+[Exact continuation and frame](../../Silmaril/Languages/Starlark/Functions/NamedAugment/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#named-set-intersection)
+
+### Named set symmetric difference (`name ^= right`)
+
+Pinned Go loads the old local, evaluates the RHS, runs ordinary binary
+`^`, then stores its result. On exact sets it clones the reached left and
+toggles each reached right key. Equal values cancel, including int/float
+aliases and signed zeros. The result keeps original left-only members in
+left order, followed by original right-only members in right order. The
+store rebinds the name to a fresh result; old aliases still see the original
+set even on self-XOR. Frozen and active inputs work without mutation.
+Integer `^=` and mixed-type dispatch are unchanged.
+
+The checked route uses the certified symmetric difference plan and
+independent rules in the RHS's reached state. It bounds each snapshot and
+the distinct final result at 1,024; transient Go clone size is not the final
+cap. Success appends one mutable result and performs only the ordinary
+lexical store. Refusal appends nothing, skips the store, and preserves the
+reached state. This lexical rule does not extend to comprehension-staged
+stores.
+[Exact continuation and frame](../../Silmaril/Languages/Starlark/Functions/NamedAugment/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#named-set-symmetric-difference)
+
+### Direct list-indexed set difference, intersection and symmetric difference
+
+Direct list-indexed `-=`, `&=`, and `^=` on two exact sets reuse the
+[union assignment staging and write-back](#direct-list-indexed-set-union-assignment-listindex--right).
+The pin runs the ordinary binary operation between the RHS and `SETINDEX`.
+The operation sees both reached set cells, not a fresh read of the target
+slot. Difference keeps original left survivors in left order;
+intersection keeps matching right representatives in right order;
+symmetric difference keeps left-only followed by right-only originals in
+their respective orders. Equal keys include signed-zero and int/float
+aliases, and neither old set is edited by the operation.
+
+Each snapshot is independently capped at 1,024. Difference and intersection
+are bounded by their source snapshots; symmetric difference also caps the
+final distinct result, not the intermediate clone size. A plan refusal skips
+allocation and store. A successful plan allocates before normalizing the
+saved raw index against the reached list length and checking store guards.
+A failed store retains the fresh set and all earlier effects in the checked
+heap. Integer and other non-set paths are unchanged; no keys, iterables
+or default provisioning are widened.
+[Shared exact-state law](../../Silmaril/Languages/Starlark/Functions/IndexedAugment/Thms.lean) · [Per-operator oracle](../../scripts/starlark/unicode/README.md#direct-list-indexed-set-difference-intersection-and-symmetric-difference)
+
+### Direct dictionary-slot set augmentation
+
+For direct `table[key] op= rhs` with exact sets and `|=`, `-=`, `&=`, or
+`^=`, evaluate the dictionary and key once and read the old value before
+RHS evaluation. Missing and invalid keys fail at this read; neither runs
+the RHS. The set operation uses the saved old set and the RHS set in the
+reached heap, not a fresh lookup of the row. `|=` on two sets takes the
+ordinary union branch, not the mutating dictionary-pair branch.
+
+On a valid plan, append one fresh set and attempt the ordinary dictionary
+store with the saved key. If an equal key is present, its reached row
+keeps its key object and position. If the RHS removed the row, the saved
+key is appended at the tail. For example, an integer `1` can replace a
+row whose stored key is `1.0`; after removal the same write appends `1`.
+The final store checks frozen, then active, before key validation. A
+refused plan appends nothing; a refused store retains the fresh set and
+all previous effects in the checked heap. Other dictionary rows, operand
+set objects, and old aliases are not changed by the augmentation.
+
+This reuses the existing dictionary key profile and ordered writes, and
+adds no iterable or default builtin. Direct list and non-set paths are
+unchanged by the dictionary extension.
+[Exact dictionary continuation](../../Silmaril/Languages/Starlark/Functions/IndexedAugment/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#direct-dictionary-slot-set-augmentation)
+
+### Comprehension-staged indexed set augmentation
+
+The existing comprehension-bearing receiver, index and RHS placements
+also support `|=`, `-=`, `&=`, and `^=` on exact sets in list or dictionary
+slots. The same stages evaluate the receiver and raw index or key once,
+read the old slot, and evaluate the RHS. The final instruction reads the
+four saved values without reloading the slot. It uses the same independent
+set rules and ordinary indexed store as the direct route. For example, a
+yield expression can change the old set, replace the slot, or shrink the
+list; the operation sees the mutated old set and the store can still fail.
+
+A comprehension or enclosing RHS error (including a set-constructor
+limit) skips the operation and store. The stage restores the caller's
+bindings and slot map, keeping the reached heap and iterator state after
+the comprehension's own cleanup. If the plan succeeds but the store
+fails, the checked heap still contains the fresh result. Ordinary integer
+and mixed-type dispatch, key and iterable profiles, placements, and
+default provisioning are unchanged.
+[Exact evaluation order and RHS handoff](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Same-source oracle](../../scripts/starlark/unicode/README.md#comprehension-staged-indexed-set-augmentation)
+
+### Ordered set text
+
+Stock `str` and `repr`, percent `%s`/`%r`, and brace default/`!s`/`!r`
+all use the same reached-heap plan for set values, including sets nested
+inside lists, tuples, or dictionary values. The set visit emits `set([`,
+then recursively renders the stored representatives in order, then emits
+`])`. No key is recanonicalized or rehashed. For example, a set built from
+`[1.0, 1, -0.0, 0]` renders as `set([1.0, -0.0])`. Members use ordinary
+nested quoting and spelling. Sets, like tuples, retain the incoming path;
+existing list and dictionary cycle faults and sibling alias handling are
+unchanged. The constructor cannot make cyclic set members; a malformed
+host self-reference is bounded by depth, not by a Go cycle placeholder.
+
+`setRuns_iff` ties the independent traversal to the exact stored member
+sequence. The allocator stores the ordered representatives certified by the
+storage rules; read-only rendering never replaces them. A set counts as one
+container against the existing 64-container branch depth; the synthetic
+`[` in its spelling is not another heap node. Traversal tasks and quoted
+input bytes have the existing 262,144 allowances, and packing applies the
+65,536-byte cap to the final output, not individual fields. Scanning and
+operand effects retain their existing order. These bounds are checked-profile
+limits, not Go behavior. Set mutation, language iteration, operators and
+Go cycle placeholders are not part of this slice.
+[Plan and state theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/StringRender/Aggregate/Thms.lean) · [Whole-set source controls](../../scripts/starlark/unicode/README.md#ordered-set-text)
+
+### Aggregate interpolation fields
+
+Go percent `%s`/`%r` and brace default/`!s`/`!r` use the same recursive
+writer. The checked scanners select and validate fields in their original
+order, then plan the selected value against the reached heap. Each
+aggregate field starts a fresh ancestor path, with the same depth and
+traversal-task allowance as stock rendering. A reached cycle, bad cell,
+unsupported leaf, or traversal exhaustion faults at that field.
+
+A successful field contributes fragments, not a packed string. The
+262,144-byte quoted-input allowance is shared across aggregate field
+occurrences and checked only after a successful scan, before measuring
+quotes. Top-level scalar fields do not use this new allowance. The
+65,536-byte output cap applies once to the exact complete byte count,
+including literals and scalar fields. Neither size check can mask a later
+semantic field fault or the percent surplus-argument check. These limits
+are checked-profile bounds, not Go behavior. `print` and string `%=` are
+not added here.
+[Fragment rules](../../Silmaril/Languages/Starlark/Functions/Builtins/StringRender/Fragments/Thms.lean) · [Percent agreement](../../Silmaril/Languages/Starlark/Lists/PercentFormat/Thms.lean) · [Brace agreement](../../Silmaril/Languages/Starlark/Functions/Builtins/StringFormat/Thms.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#aggregate-interpolation-fields)
 
 ## String percent formatting
 
@@ -90,20 +1008,23 @@ The written interpolation grammar uses a single conversion byte after
 an operand. A tuple on the right supplies its immediate fields in order.
 Every other value supplies one positional argument. To use a tuple as a
 single conversion argument, the source must wrap it in a singleton tuple.
-The inner tuple then reaches the rendering rule, where aggregate values
-remain outside the checked profile.
+The inner tuple then reaches the [aggregate text rule](#aggregate-interpolation-fields)
+for `%s` or `%r`.
 [Pinned interpolation spec][spec-percent] · [Pinned Go parser][go-percent]
 
 Ordinary `%` with a text or raw Starlark string on the left uses the
 same checked rendering pieces as `format`. `%s` copies string bytes
-and uses the common integer, Boolean and `None` spellings. `%r`
-quotes Starlark strings, including malformed bytes. The integer forms
+and uses the common integer, Boolean, `None`, and float spellings. `%r`
+shares those scalar spellings and quotes Starlark strings, including malformed bytes. The integer forms
 `%d`, `%i`, `%o`, `%x`, and `%X` use exact signed integer
 spellings without prefixes. They accept integers and truncate finite
-binary64 values toward zero. Booleans fault in those forms. The fixed decimal
-fields follow the pinned Go behavior described below. Aggregate rendering
-and the remaining float forms stay outside this slice.
-Flags, width, precision and length modifiers are outside the grammar.
+binary64 values toward zero. Booleans fault in those forms. The `%f`, `%F`,
+`%e`, `%E`, `%g`, and `%G` fields follow the pinned Go behavior described
+below. The written format grammar uses a single conversion
+letter, not flags, width, or padding specifiers. Pinned Go likewise
+supports no precision, width, flag, or length syntax: at a reached field
+it reports the first such byte as an unknown conversion (for example,
+`%.2g` faults on `.`), after positional availability or named lookup.
 Numeric modulo and the existing augmentation rules retain their dispatch.
 
 Pinned Go adds `%(key)` to the written positional grammar. The checked
@@ -168,30 +1089,105 @@ grid compares both fields against Go across all exponents, both signs,
 and eight representative fractions.
 [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatDecimalChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#fixed-precision-float-fields)
 
-#### Remaining float spelling sites
+#### Scientific float fields
 
-Pinned `%e` and `%E` round to seven significant digits, printing one
-digit before the point and six after it. They normalize the exponent
-after carry, retain the finite sign, and print a signed exponent with
-at least two digits. The marker uses the conversion's case.
-`%g` and `%G` instead request the shortest round-tripping significand.
-Go's shortest-mode threshold for scientific notation is a decimal
-exponent below −4 or at least 6. Otherwise it uses fixed notation.
-Starlark appends `.0` when the shortest result has neither a point nor
-an exponent. The marker is uppercase for `%G`, and the special spellings
-remain lowercase for all six conversions.
-[Pinned Starlark-Go renderer][go-float-display] · [Go shortest and notation code][go-decimal-dispatch] · [Go exponent spelling][go-decimal-exponent]
+Checked `%e` and `%E` start from the exact represented binary64 value, not
+from the source token or a shortest decimal. For a nonzero magnitude `x`,
+the independent rules locate the unique decade `k` with `10^k ≤ x < 10^(k+1)`
+by inequalities on integers after clearing denominators. They round
+`(x / 10^k) × 10^6` to the nearest integer (even at a tie). A coefficient
+of `10^7` becomes `10^6` and increments `k`; every other nonzero result
+already has seven digits. Zero prints `0.000000` at exponent `+00`, with
+its original sign bit. The suffix has the conversion's `e`/`E`, an
+explicit sign, and at least two decimal digits. The Lean theorem proves
+agreement for every input word, including signed zeros, infinities and
+NaNs. The percent proof then connects those rules to field dispatch and
+the same first-fault scan, reached state, and 65,536-byte cap.
+[Scientific rules and agreement](../../Silmaril/Languages/Starlark/Binary64/ScientificFormat/Thms.lean)
 
-Stock `str(float)` and `repr(float)` use the lowercase shortest path
-in pinned Go. The same spelling applies to percent `%s` and `%r`, and to
-default, `!s`, or `!r` format fields for float operands. Stock calls check
-expanded arguments, keywords and arity before rendering. A reached format
-field resolves its operand before validating its spec and conversion.
-Nonempty format specs remain unsupported by pinned Go. The checked
-profile still excludes these float operands at those sites. Scientific
-normalization and its carry rule are the next fixed-precision step.
-Shortest roundtrip selection is a separate proof obligation, as is
-recursive aggregate rendering.
+The [written spec][spec-percent] specifies exponential format and case,
+but leaves the detailed `%e` rules unspecified. Pinned Starlark-Go uses
+`AsFloat`: float operands keep their represented value, integers round
+once to binary64 (including signed overflow to infinity), and Booleans
+fault. Go passes finite operands to `strconv.FormatFloat` with precision
+six; it intercepts nonfinite operands first and prints `+inf`, `-inf`,
+and `nan` in both cases. CPython agrees on the sampled finite default
+spellings but omits the positive-infinity sign, prints uppercase specials
+for `%E`, accepts Booleans and flags/width/precision, and raises
+`OverflowError` for integers that overflow binary64.
+[Pinned Go parser][go-percent] · [Go integer conversion][go-int-float] · [Go exponent spelling][go-decimal-exponent] · [Source and oracle controls](../../scripts/starlark/unicode/README.md#scientific-float-fields)
+
+#### General float fields
+
+`shortestDecimal?` takes stored bits and returns a sign and a normalized
+coefficient/exponent pair for each finite value, including signed zero.
+It returns `none` for either infinity or any NaN. Its exact rational
+selection reuses the Numeric library's 1–17 digit search, not its CPython
+text layout. For nonzero magnitudes the cell is bounded by neighboring
+midpoints, with both endpoints included only for an even low bit. The
+cell handles unequal spacing at powers of two and excludes the overflow
+midpoint at maximum finite. Zero's cell starts at zero and includes the
+tie with the least positive subnormal. The cell theorem works in both
+directions against nearest-even conversion. The selected coefficient and
+exponent round back via the checked source literal converter with the sign
+reattached. The normalized result is globally shortest and nearest among
+shortest round-trippers; equal-distance neighbors on the selected decimal
+grid use the even coefficient **before** normalization.
+[Selection and conversion proofs](../../Silmaril/Languages/Starlark/Binary64/ShortestDecimal/Thms.lean) · [Decimal grid tie proof](../../Silmaril/Numeric/Ieee754/DecimalTie.lean)
+
+Pinned Starlark-Go routes `%g` and `%G` through the same `AsFloat` coercion
+as the fixed-precision fields: integers round once to binary64 with
+nearest-even ties and signed infinity at overflow; Booleans fault. It
+intercepts specials and calls `strconv.FormatFloat` on finite operands
+with precision `-1`. Go's Ryū path uses asymmetric
+bounds at normal powers of two (except the smallest normal), parity to
+admit exact binary endpoints, and decimal coefficient parity for exact
+rounding ties. The multiprecision fallback has corresponding midpoint
+and shortest-digit rules. This audit and the differential oracle are not
+an equivalence proof for these Go algorithms.
+[Go Ryū bounds and tie logic][go-ryu-shortest] · [Go multiprecision fallback][go-shortest-fallback]
+
+Notation is a separate decision, made from the **selected** digits. The
+checked layout uses scientific notation when `decimalPoint - 1 < -4` or
+`decimalPoint - 1 ≥ 6`; otherwise it uses fixed notation. The scientific
+significand has a point only if it has fractional digits. Its exponent
+has an explicit sign, at least two digits, and `E` for `%G`. Fixed layout
+inserts the point within the digits or pads the appropriate side with
+zeros. It ends in `.0` when the unadorned fixed result would be integral,
+including `0.0` and `-0.0`. Both cases spell the specials `+inf`, `-inf`,
+and `nan`. The written spec describes compact, shortest notation but
+does not fix these thresholds or special spellings.
+
+Independent layout rules characterize each point placement and scientific
+spelling. The Lean theorem equates them with the executable for all
+encodings and both markers, using the exact selector above. The existing
+percent agreement uses that result without changing dispatch priority,
+operand effects, or the 65,536-byte cap. The oracle compares actual
+checked formatter bytes against pinned Go, not just parsed decimal values.
+[Pinned Starlark-Go renderer][go-float-display] · [Go notation][go-decimal-dispatch] · [Go exponent spelling][go-decimal-exponent] · [Layout and spelling proof](../../Silmaril/Languages/Starlark/Binary64/GeneralFormat/Thms.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#general-float-fields)
+
+#### Scalar float text
+
+Pinned Go's `Float.String()` calls the same lowercase shortest formatter
+as `%g`. `str(float)` and `repr(float)` use `Float.String()` directly;
+percent `%s`/`%r` and `.format` default/`!s`/`!r` reach it via `writeValue`.
+There is no spelling difference from `%g` for float operands: fixed integral
+text ends in `.0` (including `0.0` and `-0.0`), the scientific thresholds
+are exponent `< -4` or `≥ 6`, and specials are `+inf`, `-inf`, and `nan`.
+`%G` alone uses an uppercase exponent marker. Unlike `%g`/`%G`, the scalar
+routes do not coerce integer operands to binary64; they print the exact integer.
+[Pinned float formatter][go-float-display] · [Pinned `writeValue`][go-write-value]
+
+The checked paths share one scalar branch and the existing independent
+`GeneralFloatText` rules. The `str`/`repr` call and the percent and `.format`
+result/reached-state agreements still apply with these float rules. No
+argument checks, first-fault priority, or output bounds changed. The
+source oracle also checks Go's `print`: `writeValue` shares the same float
+spelling, but keyword handling, separators and delivery through `Thread.Print`
+are outside the checked builtin profile. [List and tuple text](#acyclic-list-and-tuple-text)
+and [ordered dictionary text](#ordered-dictionary-text) also serve the
+admitted interpolation fields; string `%=` remains outside.
+[Renderer and state theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/StringRender/Thms.lean) · [Pinned print][go-print] · [Oracle reproduction](../../scripts/starlark/unicode/README.md#scalar-float-text)
 [Stock calls](#stock-repr-and-str) · [Format field order](#bound-string-format) · [Pinned Go repr][go-repr] · [Pinned Go str][go-str] · [Pinned Go format][go-string-format]
 
 ### Float operands in integer percent fields
@@ -256,9 +1252,6 @@ check. The shared renderer keeps the 65,536-byte preflight and preserves
 the full reached state on either exit.
 [Character and interpolation proofs](../../Silmaril/Languages/Starlark/Lists/PercentFormat/Thms.lean)
 
-The remaining float spellings and aggregate rendering are tracked with
-the [fixed-precision fields](#fixed-precision-float-fields).
-
 ## Materializing ranges
 
 `list(range(...))` and `tuple(range(...))` consume the same exact cursor as
@@ -312,6 +1305,86 @@ counts in Lean, and Go's range constructor uses host-width integers.
 The fixtures compare range results within that shared domain and exercise
 a larger lazy range only in Lean.
 [Pinned spec for abs][abs] · [Pinned spec for any and all][any] · [Pinned Go argument checks][go-unpack] · [Pinned Go range][go-range]
+
+## Integer conversion
+
+Default `int(x[, base])` uses ordinary operand evaluation and expansion.
+Both parameters can be named. Excess positionals fail first; keywords
+are checked in received order for unknown or duplicate names, then `x`
+is required. Conversion starts only after binding. An explicit base
+(including `None`) with a non-string is rejected before type or numeric
+conversion of either value.
+
+With a string, omitted base means 10. An explicit base must be a
+signed 32-bit Starlark integer (not a bool), then must be zero or in
+2–36. The [pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L549-L649)
+checks those constraints before parsing the string. Parsing accepts one
+leading sign and case-insensitive ASCII digits; it does not trim space,
+accept separators, or accept non-ASCII digits. A `0b`, `0o` or `0x` prefix
+is stripped only if followed by another byte and the base is auto or
+matches. Otherwise it remains in the numeral (so `int("0b0", 16)` is
+176). Auto-base without a recognized prefix rejects a multi-byte
+leading-zero numeral unless it is all zeros. No source-token grammar
+changes: the lexer only shares the ASCII digit decoder.
+
+Without a base, integers pass through, Booleans become 0 or 1, and
+finite binary64 values truncate toward zero from the exact stored
+value. No intermediate decimal roundtrip or machine-width integer
+conversion occurs; the result is unbounded, including for finite floats
+outside signed 64-bit range. Both infinities and NaN fault. Other
+carriers are rejected; bytes and host protocols are not added.
+
+The text work bound is **4,096 input bytes**, checked after validation
+of the base and before inspecting the digits. It does not cap integer
+arguments or result magnitude. `DigitsValue` interprets each digit by
+its positional weight; `scanDigits_iff` proves exact Horner
+accumulation. `readsInteger_iff` covers sign and prefix selection;
+`convertsInt_iff` and `intCalls_iff` cover the exact success or fault.
+`intCall_state` preserves the entire reached operand state on both
+exits, with no heap allocation or change to iterator guards.
+
+## Float conversion
+
+Default `float()` returns positive zero. `float(x)` maps Booleans to zero
+or one, uses exact nearest-even conversion for integers, and returns an
+existing binary64 value unchanged, even for signed zero and NaN payloads.
+After ordinary operand evaluation and expansion, any keyword faults before
+arity or conversion. With no keywords, excess positionals fault before
+conversion. Non-numeric, non-string carriers are rejected.
+
+The [pinned Go builtin](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L391-L444)
+and [Go 1.25.14 text grammar](https://github.com/golang/go/blob/go1.25.14/src/strconv/atof.go)
+separate special spellings from finite numerals. The checked text parser
+accepts an optional ASCII sign, decimal significands with optional `e`
+exponents, and `0x` hexadecimal significands with mandatory `p` exponents.
+Either may use a point; the significand needs at least one digit. Separators
+must join digits, except that a hexadecimal prefix may precede one before a
+hex digit. Exponent digits are decimal. Exact case-insensitive `Inf`,
+`Infinity` and `NaN` accept either sign; signed NaN spellings yield the same
+pinned `0x7ff8000000000001` word. No trimming or Unicode digits/signs are
+admitted. An empty string has its own fault. These are runtime string rules,
+not changes to source tokens.
+
+`FloatText.ReadsToken` specifies signed coefficients and exact scales.
+Only after recognition does rounding use a rational and the certified
+binary64 nearest-even converter, including subnormal ties, carry to the
+least normal, and the overflow midpoint. A finite spelling that rounds to
+infinity faults (as does an overflowing integer, with a distinct fault).
+An invalid suffix wins over overflow. Underflow to zero retains the text
+sign. There is no host floating-point parse or intermediate rounding.
+
+Text is checked up to **768 bytes**; a valid nonzero finite token is rounded
+only when the absolute adjusted exponent is at most **4,096** (decimal or
+binary powers, after subtracting the fractional digit scale). The length
+check precedes scanning; invalid syntax wins over the exponent cutoff; zero
+coefficients need no exponentiation. Bounds are checked-only faults and
+apply neither to integer inputs nor to existing float values. Bytes, host
+values and optional provisioning are unchanged.
+
+See [`readsToken_iff`](../../Silmaril/Languages/Starlark/FloatText/Thms.lean)
+and [`roundsFloat_iff`, `convertsFloat_iff`, `floatCalls_iff` and `floatCall_state`](../../Silmaril/Languages/Starlark/Functions/Builtins/FloatConversion/Thms.lean).
+The call rules preserve the complete state reached by operand evaluation on
+success or failure, with no allocation or guard change.
 
 ## Resolved binary64 values
 
@@ -697,10 +1770,9 @@ allocations and edits. An operand failure prevents dispatch.
 `partitionMatch_boundaries` proves that a nonempty UTF-8 separator at a
 checked byte occurrence has both endpoints at valid code-point boundaries.
 This makes the checked output decodes succeed for all admitted strings.
-The string carrier contains well-formed UTF-8. A byte-producing operation
-such as indexing into a multibyte scalar can fail before the call if it
-would expose an invalid string. The defensive output rejection is
-unreachable on admitted values. `stringPartitions_iff_stringPartitionAt`
+The checked partition inputs contain well-formed UTF-8. Ordinary indexing
+can also produce raw string fragments; a raw receiver does not yet bind
+this method. The defensive output rejection is unreachable on admitted values. `stringPartitions_iff_stringPartitionAt`
 relates the independent field, failure, and exact fresh-cell rules to the
 regular builtin and tuple allocator.
 [Proof headers](../../Silmaril/Languages/Starlark/Functions/Builtins/Thms.lean) · [UTF-8 source controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringPartitionChecks.lean)
@@ -880,6 +1952,91 @@ string carrier.
 
 [Pinned strip spec][spec-string-strip] · [Pinned lstrip spec][spec-string-lstrip] · [Pinned rstrip spec][spec-string-rstrip] · [Pinned Go strip][go-string-strip]
 
+## `print` with an explicit output profile
+
+`Print.prepare` takes an already-expanded call and the reached heap. It binds
+only `sep`, in keyword order, with one ASCII space as the default. `None` and
+bytes are not separators; ordinary and raw-byte Starlark strings are. The
+first unknown keyword, bad separator type, or duplicate separator wins before
+rendering. No Go diagnostic text is projected by this API.
+
+Successful preparation yields one byte payload, which may be empty. Top-level
+strings and bytes are copied as octets; other arguments use the checked repr
+plan, so strings inside aggregates are quoted. Separators occur only between
+positionals. There is no UTF-8 repair or appended newline. This profile limits
+positionals to 1,024 and total result size to 65,536 bytes, with shared scan and
+quote-work preflights and the existing depth limit. Go has a wider rendering
+profile (including nested bytes, range and callable spellings, and cycle
+markers). This port retains the checked renderer’s faults for those cases.
+
+`prepares_iff` relates the direct judgment to the pure function. `pack_ok`
+identifies the exact concatenated octets and preflight bounds. `prepareAt_iff`
+and `prepareAt_staged` preserve the reached state and give the same result
+once operands have been evaluated and expanded in related states. Neither
+installs a name in the resolver nor adds evaluator output or a `None` return.
+
+`Print.Delivery.deliver` is the separate reached-state output step. It runs
+preparation before checking the explicitly configured `State.printTrace` sink.
+Success appends one payload (including an empty payload) and returns `None`.
+An absent sink or a trace with 1,024 or more entries is a checked fault,
+not a silent drop; all failures return the same reached state. The trace
+is distinct from assert-module `report`; this API makes no claim about
+cross-channel interleaving. The delivery judgment and its pure function
+agree, and the staged relation observes exact output bytes and faults after
+equal operand expansion. Caller and module restoration retain the reached
+trace, and the loader theorem for a cache hit preserves the whole session.
+
+Set `Lowering.Resolve.Profile.print := true` on each source entry that
+should resolve the native `print` name. For linked source, put that profile
+on `Frontend.Module.Loader.ConfiguredEntry.resolve`. Locals, captures and
+module bindings (including imports) shadow the universal. A producer's
+profile does not enable the name in an importer, but a producer can export a
+callable value or a closure that uses it. Such calls use the reached session's
+sink. Supply `State.printTrace := some #[]` explicitly in the caller or
+`Loader.Session.runtime`; selecting the name alone never creates a sink.
+
+`print` dispatch uses ordinary callee and operand evaluation, then argument
+expansion (`**` checked before `*`), and then preparation and delivery. It
+returns `None` on success and preserves prior events if a later step fails.
+Preparation and sink refusals are typed runtime faults, not a projection of
+Go error text. Cold imports run in the same session and append to its trace;
+a cache hit does not replay events. The operational invocation rule uses the
+independent delivery judgment, and the existing expression agreement and
+staging theorems transport the exact trace, ignoring only compiler scratch.
+
+Go invokes its thread callback once, or falls back to stderr without a callback.
+The Lean profile does not use that fallback or a hidden host. In pinned
+`function.star` chunk 9, the only `print(x)` faults while reading its
+uninitialized operand, before invocation; the other two assertions catch
+independent uninitialized reads. The default profile still refuses the name.
+With the output profile, the checked local-read diagnostic below permits this
+chunk to complete without any print events; that is not whole-file completion.
+
+### Uninitialized local reads in `catch`
+
+When a reached read produces `.uninitialized` for a local binding with an
+admitted ASCII source identifier, `catch` returns the bytes of
+`local variable NAME referenced before assignment`, inserting the actual
+binding's unquoted spelling. This covers a direct local, an empty owned cell
+and an empty captured cell; pinned Go uses the same message for `LOCAL`,
+`LOCALCELL` and `FREE`. The fault already carries the binding from the read,
+so the projection neither rereads the slot after frame restoration nor
+changes resolution, evaluation order, assignment, or the uncaught typed fault.
+Global faults, unresolved names, invalid or compiler-internal spellings,
+dangling addresses and wrong cell kinds are not projected by this rule.
+
+The reached state (including the two output traces and iterator guards) is
+preserved by projection. A failed `print` operand still prevents delivery,
+while successful earlier prints survive. With the explicit output profile,
+unchanged `function.star` chunk 9 and `assign.star` chunk 27 can test the
+local message with no callback events. Native print admission is unchanged.
+
+[Pinned Go read instructions](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L631-L669) · [Catch proofs](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/Thms.lean)
+
+[Delivery proof header](../../Silmaril/Languages/Starlark/Functions/Builtins/Print/Delivery/Thms.lean)
+
+[Proof header](../../Silmaril/Languages/Starlark/Functions/Builtins/Print/Thms.lean) · [Pinned Go print](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L798-L825)
+
 ## Bound string splitlines
 
 Ordinary UTF-8 source admits direct and saved `splitlines` with stock
@@ -888,6 +2045,17 @@ its immutable receiver. After reached operand evaluation, dispatch checks
 keywords, positional arity, and then the optional `keepends` value.
 Omission supplies `False`. An explicit argument must be a Boolean,
 including on an empty receiver.
+
+The reached `.stringSplitLinesKeepEndsType` fault projects through explicit
+`catch` as `splitlines: for parameter 1: got TYPE, want bool`, using the
+argument's pinned type name, without inspecting its value or the receiver.
+This is a diagnostic rule, not a conversion. A saved method retains the
+same name. Receiver, operand and expansion faults precede binding; keyword
+and excess positional failures remain typed but unprojected. Without
+`catch`, the same type error escapes as a typed runtime fault. The
+[dispatch and call contracts](../../Silmaril/Languages/Starlark/Functions/Builtins/StringSplitLines/Thms.lean)
+show exact state preservation at refusal and preservation up to scratch
+under staging, including the previous assignment destination.
 
 Pinned Go treats LF as the only delimiter. Each LF emits a line, even
 when its payload is empty, and `True` keeps that LF on the emitted line.
@@ -978,7 +2146,8 @@ nested opening brace. Nonempty specifications and conversions other than
 `s` and `r` raise typed faults.
 
 Default substitution and `!s` copy Starlark strings byte for byte, including
-raw fragments. Both conversions admit `None`, Booleans, and integers.
+raw fragments. All three conversions admit `None`, Booleans, integers, and
+[scalar floats](#scalar-float-text).
 `!r` quotes ordinary UTF-8 and raw-byte Starlark strings using the pinned
 Go rules. It always escapes double quotes and backslashes. Printable
 scalars retain their UTF-8. Named controls use the corresponding
@@ -998,8 +2167,7 @@ standalone checked quotes obey the same 65,536-byte cap. The data is
 generated from Go 1.25.14's Unicode 15.0.0 `strconv.IsPrint`.
 [Renderer and proof](../../Silmaril/Languages/Starlark/Functions/Builtins/StringQuote/Thms.lean) · [Table reproduction and exact-byte oracle](../../scripts/starlark/unicode/README.md#string-quoting)
 
-Float spelling and rendering collections, ranges, views, functions and
-builtins remain open. A reached excluded value raises a format-value
+Rendering ranges, `.elems()` views, functions and builtins remains open. A reached excluded value raises a format-value
 fault. The same renderer serves [stock repr and str](#stock-repr-and-str).
 [String `%`](#string-percent-formatting) also uses the shared rendering pieces.
 
@@ -1018,9 +2186,81 @@ Pinned Go also renders excluded values and returns over-cap strings. The
 same UTF-8 controls show CPython allowing nonempty format specifications,
 `!a` and element access, choosing different repr quotes, and evaluating a
 starred argument before an earlier explicit keyword in the tested call.
-Raw-fragment controls compare Lean and Go byte observations. Pinned Go's
-`elem_ords`, `codepoints`, and `codepoint_ords` remain unchecked.
+Raw-fragment controls compare Lean and Go byte observations.
 [Format controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringFormatChecks.lean) · [Unicode and raw quote controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringQuoteChecks.lean) · [Oracle reproduction](../../scripts/starlark/unicode/README.md#string-format)
+
+## Bound string codepoint views
+
+`string.codepoints()` yields single-scalar strings; `string.codepoint_ords()`
+yields their integer ordinals. Both are saved zero-argument bound methods on
+text and raw strings. Actual expressions run before keyword validation,
+which precedes the positional arity check. The view retains the exact input
+bytes and mode, reports type `string.codepoints`, and is truthy even when
+empty. Equality compares mode and original bytes, not decoded output;
+ordering, hashing, `len`, indexing, slicing and membership in the view fail.
+Stock and nested rendering quote those same bytes and append the method suffix.
+
+`RuneCursor` starts at byte offset zero. A canonical UTF-8 scalar prefix
+consumes its width; if no scalar starts there, it emits U+FFFD and consumes
+exactly one byte, including for a truncated prefix. A literal U+FFFD consumes
+three bytes. End-of-input is the only exhaustion condition on a reached cursor.
+`RuneSteps` specifies the transitions in terms of canonical scalar encodings,
+independently of the decoder call. `runeSteps_iff` checks both directions.
+`RuneCollects` specifies ordered, complete traversal and `RuneTests` specifies
+short-circuiting traversal without any premise about the unread suffix.
+Their agreement theorems connect the relations to the executable.
+[Cursor contracts](../../Silmaril/Languages/Starlark/Lists/Iteration/Codepoints/Thms.lean)
+
+| Consumer | Checked contract or current boundary |
+|---|---|
+| `list`, `tuple` | Traverse forward once, then allocate the fresh result; no length query or pre-count. These materializers retain their existing uncapped collection profile. |
+| `any`, `all` | Visit only until decisive or exhausted. An ordinal NUL is false; a one-scalar text value, even NUL, is true. The reached state is unchanged. |
+| `enumerate` | [Bounded sequential collection](#enumerate) admits up to 1,024 yields. It uses byte-offset exhaustion only to distinguish equality from exceeding the bound. |
+| `reversed` | [Bounded sequential collection](#reversed) saves up to 1,024 yields in forward order, then reverses them on exhaustion. The existing counted contract is unchanged. |
+| `sorted` | [Bounded sequential collection](#sorted-and-callable-keys) admits up to 20 yields, then runs the ordinary key and stable-insertion phases. A live cutoff does not invoke keys. |
+| `zip` | [Mixed rows](#zip) step left to right through the shortest input's first EOF, retaining the discarded prefix in the step trace. Up to 1,024 complete rows; the all-counted path is unchanged. |
+| `min`, `max` | [Streaming extrema](#streaming-min-and-max) use the same 1,024-item budget and visit/key/comparison order as counted inputs, with byte-offset exhaustion. No unused tail is collected. |
+| Loops and lowered comprehensions | [Sequential traversal](starlark-functions.md#codepoint-view-traversal) decodes one item before binding and running the body, with early exits and exact guard restoration. |
+| Unpacking, `*` spread, `join`, collection edits and constructors | The counted cursor paths are unchanged. Convert explicitly with `list` or `tuple` when appropriate. |
+
+The byte-based termination measure is separate from the counted cursor API.
+No mutable iterator guard is acquired by a codepoint view. Host and optional
+iterables are not enabled. Source controls wrap the expressions extracted
+from pinned Go `starlark/testdata/string.star:50–54,59–63`, including raw
+slices. The wider controls distinguish consumer refusals from an unchanged
+literal-escape refusal.
+[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringCodepointChecks.lean) · [Oracle fixture exporter](../../scripts/starlark/frontend/StringCodepointFixtures.lean)
+
+## Bound string elem_ords
+
+`str.elem_ords()` captures the exact byte source in a saved zero-argument
+method. Actual operands are evaluated and expanded by the ordinary call
+rules; keyword rejection precedes positional arity. Dispatch allocates
+nothing and preserves the reached state on success and failure. The resulting
+immutable `string.elems` view is always truthy, has the byte length, and
+normalizes negative indices using that length. It yields an integer in
+`0..255` per byte, even for invalid UTF-8 fragments. The cursor retains the
+source array and current offset without copying or decoding the suffix, and
+acquisition installs no heap guard. Existing consumers impose their own
+work limits and retain their own guards. The cursor suffix theorem compares
+against an independent map of unsigned bytes; indexing specifies the exact
+error or value and state.
+
+The pinned Go `stringElems` is a comparable value struct with the string
+and ordinal flag. Separately constructed ordinal views of equal byte
+strings compare equal, but an ordinal view and an `.elems()` view do not.
+The ordinal view rejects ordering, slicing, membership as a target, and
+hashing. Stock and field rendering reuse the bounded quote planner: the
+source is quoted and followed by `.elem_ords()`, including inside a
+collection. This is not a general claim about bound-callable equality or
+unrelated value pairs.
+
+The default Go oracle runs expressions extracted from `string.star:68–74`
+in `out` assignments, without the host assertion harness. The raw-slice
+expression now also agrees: [string slicing](starlark-functions.md#string-slice-reads)
+preserves the continuation bytes and ordinary concatenation preserves them.
+Codepoint views, bytes values, optional sets and provisioning are unchanged.
+[Cursor and index theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/StringElems/Thms.lean) · [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringElemOrdsChecks.lean)
 
 ## Bound string isspace
 
@@ -1191,7 +2431,7 @@ Both evaluators run all reached operand expressions, validate the mapping
 spread first, and bind arity after successful expansion.
 [Pinned Go unpack](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L508-L532) · [Pinned Go spreads](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L325-L375)
 
-The same cursor serves `list`, `tuple`, `any`, `all`, `join`, `list.extend`,
+The same cursor serves `list`, `tuple`, `enumerate`, `zip`, `any`, `all`, `join`, `list.extend`,
 in-place list `+=` and dictionary update. Update accepts a view of length
 two as a pair. Used as the outer iterator, a nonempty view yields a
 plain string first, which fails the pair iterator check. Plain strings
@@ -1201,9 +2441,616 @@ in either storage representation remain noniterable.
 Further byte-aware string operations remain open, including ordinary
 concatenation, slicing, membership, text methods and raw
 keyword names. The standalone Go dictionary bridge retains its UTF-8 key
-family. Other iterable consumers such as `enumerate`, `zip`, `sorted`
-and `reversed` still need their checked builtin implementations.
-Starlark `bytes` and Go's other string views remain separate families.
+family. [`reversed`](#reversed) also consumes this byte view. Starlark
+`bytes` and Go's other string views remain separate families.
+
+## Enumerate
+
+Default source resolves `enumerate` through the ordinary universal-name
+fallback, after lexical and predeclared bindings. Standard call preparation
+runs operands before dispatch, with its existing spread and call-error rules.
+`enumerate(iterable[, start])` rejects keywords before arity, a noniterable
+carrier before `start`, and an invalid `start` before cursor acquisition. The
+start must be an integer in the signed 64-bit range (not `bool`); the default
+is zero and successive indices wrap as in the pinned Go build on 64-bit hosts.
+
+The existing list, tuple, dictionary-key, range, and string-element-view
+cursors determine row order. Their exact-length preflight still rejects over
+1,024 items before any advance. Optional set and host iterators are outside
+this materialization cursor contract.
+
+Both codepoint views use a separate sequential path, starting at byte zero
+without a guard. Each advance yields the original scalar or ordinal (or one
+replacement yield per malformed byte). The index increments per yield, not
+per byte. The collector takes at most 1,024 ordered yields and tests the
+frontier for exhaustion without decoding item 1,025. A live frontier returns
+`.enumerateSequentialLimit 1024` without allocating result objects; no exact
+total is inferred. The counted cutoff retains `.enumerateWorkLimit items`.
+Both happen after argument effects and validation. Go has no corresponding
+cutoff. Its unknown-length branch advances and appends an indexed pair per
+yield until EOF; the checked model stages the shallow values before publishing
+any rows and exposes no allocator or iterator callbacks during collection.
+
+On success both paths allocate fresh two-field tuples in order, then a fresh
+outer list, even for empty input. The fields retain the original item values
+or references. Acquired exits restore the exact incoming iterator stack,
+including already-active guards on the same input.
+
+`enumerates_iff` relates the independent cursor/row rules to
+exact operational outcomes, including allocation and failure priority.
+`enumeratesCursor_layout` gives consecutive row addresses, their fields, the
+fresh list address, and preservation of the old heap prefix. The common builtin
+and call correspondence lemmas compose this boundary without changes to source
+grammar or argument normalization. `boundedPrefix_iff` specifies the reached
+values and frontier independently of collection, and `boundedPrefix_length`
+proves that a live frontier consumed exactly the yield budget. The sequential
+branch uses the same tuple-row allocation judgment. This is not an assertion
+about Go heap layout.
+[Proof contract](../../Silmaril/Languages/Starlark/Functions/Builtins/IterableRows/Thms.lean) ·
+[Source and state checks](../../Silmaril/Languages/Starlark/Frontend/Module/EnumerateChecks.lean) ·
+[Pinned Go][go-library]
+
+To replay the source controls, build `+Silmaril.Languages.Starlark.Frontend.Module.EnumerateChecks`
+with `lake build --wfail`, then run
+`lake env lean --run scripts/starlark/frontend/EnumerateFixtures.lean <output-dir>`.
+In the pinned starlark-go checkout, run `go run` on this repository's
+[`inline-def-oracle.go`](../../scripts/starlark/frontend/inline-def-oracle.go)
+with that output directory. The first two fixtures preserve the exact corpus
+call expressions but replace the test-host assertions with `out` assignments.
+The oracle reports the 1,025-item case as a wider Go control, not a shared
+success. `CodepointEnumerateChecks` and `CodepointEnumerateFixtures.lean`
+add unchanged custom rune-view witnesses for signed wraparound, malformed
+UTF-8, exact cap, validation/effect priority, result freshness and enclosing
+guards. Its mixed-codepoint `zip` controls also replay against the mixed-row contract below.
+
+## Zip
+
+`zip(*iterables)` takes zero or more positional arguments. Standard call
+preparation evaluates operands (including keyword values) before dispatch;
+`zip` rejects keywords before inspecting any iterable. It acquires every
+column left to right, reporting a one-based position for the first
+noniterable. An earlier empty iterable does not mask a later invalid column.
+
+For all-counted inputs (list, tuple, dictionary keys, range, or string element
+view), the shortest exact length determines how many rows to advance, in
+left-to-right column order. With no arguments there are no rows. This is the
+pinned Go sized path and the checked `commonRemaining` / `synchronizedRows`
+schedule is unchanged. Setup uses the existing snapshots and advances no
+cursor. The exact shortest length is checked against the 1,024-row cap
+**after setup and before any advance or row allocation**.
+
+Either codepoint view selects the unknown-length path, even alongside a
+known-empty column. There is no rune pre-count. After successful setup, each
+row starts at the first column and stops at the first EOF, even if earlier
+columns already advanced. `zip([], view)` never advances the view, while
+`zip(view, [])` can advance it once and discard that value. The independent
+`SequentialRowSteps` judgment records the yielded values, their advanced
+cursors, the EOF column, and the untouched suffix. Only complete rows are
+candidates for the result.
+
+At 1,024 complete mixed rows, non-decoding exhaustion tests look for the
+first empty frontier. If there is one, the ordinary final partial row still
+steps exactly its prefix and then stops. If all columns can yield, the
+checked path returns `.zipSequentialLimit 1024` without stepping row 1,025
+or allocating any result objects. Thus a later invalid carrier or acquisition
+fault wins before the scan, and EOF at the bound wins over cutoff. The
+lookahead is an intentional difference from unbounded Go, which just calls
+`Next` and would produce the extra complete row. There are no user callbacks
+or step faults in the checked carriers, and no unused suffix is decoded.
+
+Every row is a fresh tuple containing the yielded references in argument
+order, followed by one fresh mutable list. Tuple/list allocation preserves
+the prior heap prefix, not Go's packed tuple representation. Go retires all
+acquired iterators in argument order, including on a later setup failure.
+The checked acquisition judgment records guard occurrences in argument order
+(including aliases); a codepoint cursor owns no guard. With no retirement
+callbacks, the model restores the original iterator stack at once, including
+duplicate enclosing guards. This holds after success, late setup failure,
+and either cutoff. An error returns exactly the state reached by argument
+evaluation. Arbitrary unknown-length and host iterators, optional set
+materialization, bytes, and other unprovisioned families remain excluded.
+
+[Counted row schedule](../../Silmaril/Languages/Starlark/Lists/Iteration/Synchronized/Thms.lean) ·
+[Mixed row and cutoff trace](../../Silmaril/Languages/Starlark/Lists/Iteration/Synchronized/Sequential/Thms.lean) ·
+[Exact results and cleanup](../../Silmaril/Languages/Starlark/Functions/Builtins/Zip/Thms.lean) ·
+[Checked UTF-8 fixtures](../../Silmaril/Languages/Starlark/Frontend/Module/ZipChecks.lean) ·
+[Pinned Go zip](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L1157-L1210)
+
+To replay, build `+Silmaril.Languages.Starlark.Frontend.Module.ZipChecks` with
+`lake build --wfail`, run `lake env lean --run scripts/starlark/frontend/ZipFixtures.lean <output-dir>`,
+then run the same pinned [`inline-def-oracle.go`](../../scripts/starlark/frontend/inline-def-oracle.go)
+on that directory. Corpus controls use exact call expressions without the
+test host, plus a standalone path pairing program using the `paths.star`
+loop header. For mixed controls, build `CodepointZipChecks` and replay
+`CodepointZipFixtures.lean` with the same commands. Those controls cover
+malformed data, both placements of an empty column, late errors and guard
+retirement, exact-cap EOF at different positions, and wider Go at 1,025 rows.
+
+## Distinct bytes observations
+
+[Binary literals](starlark-frontend.md#distinct-bytes-literals) produce an
+immutable immediate byte array with no heap edge. It is never an ordinary
+string, even if the payload is valid UTF-8 or happens to match an ordinary
+raw string byte-for-byte. Direct `==`/`!=` compare the entire byte sequences
+of two binary operands; exactly one binary operand compares unequal.
+Composite equality, collection element comparison, and ordering do not use
+this direct rule. [Binary membership](starlark-lists.md#binary-bytes-membership)
+and [subscript reads](starlark-functions.md#binary-subscript-reads) have their
+own byte-level rules.
+`type` returns `"bytes"` and `len` counts bytes, including NUL and invalid
+UTF-8. The reached observations use ordinary operand evaluation and call
+delivery, then leave the reached state unchanged.
+
+[`BinaryEquals`](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean)
+and [`bytesObservations_exact`, `bytesComparison_exact`](../../Silmaril/Languages/Starlark/Frontend/Module/Bytes/Thms.lean)
+state the direct observations. Binary `repr`, aggregate rendering of binary
+leaves, hashing (including dictionary keys), arithmetic, ordering, and direct
+iteration over binary carriers remain outside this profile.
+
+### Binary truth
+
+A binary payload is false exactly when it has zero bytes. Truth tests do not
+decode the payload: a single NUL or malformed UTF-8 byte is true. The shared
+[`BytesTruth` judgment and `bytesTruth_iff`](../../Silmaril/Languages/Starlark/Lists/Iteration/Thms.lean)
+state the exact result and preservation of the entire reached state.
+`bool` uses this same test after ordinary argument delivery and validation;
+[`invokesBoolBytes_iff`](../../Silmaril/Languages/Starlark/Functions/Builtins/Thms.lean)
+relates a one-positional-argument call to the judgment. Tests in branches,
+conditional expressions, and comprehension filters use the same rule. `not`
+negates the test; `and` and `or` still return the selected operand, not a
+converted Boolean. `all` and `any` can test binary elements of admitted
+containers but cannot iterate a binary payload directly.
+
+At go.starlark.net revision `4f4267fb140d1e8b91c9bce55cee2f809e8840dd`,
+`starlark/testdata/bytes.star:44–46` tests truth after constructing the
+binary values. It is not a standalone default-host module: its line 3
+loads the upstream test-only `assert.star`. Go without a loader stops on
+that `load`. Lean reports reserved `assert` at `10:1` on the full file;
+its unchanged prefix through line 9 instead rejects the imported name
+at `3:21`. The four assignments on lines 6–9 pass independently. Operand
+probes use `bool(hello)`, `bool(goodbye)`, and the unchanged `not empty`
+expression outside the assertion harness. These probes do not establish
+whole-file support. Direct [`str`](#binary-str), [`repr`](#binary-repr), and
+[ordering](starlark-lists.md#direct-byte-ordering) are separate contracts,
+as are dictionary keys and public hash.
+
+### Binary str
+
+`str(bytes)` converts a reached binary payload to an ordinary UTF-8 string.
+The shared rune decoder retains valid scalar encodings (including NUL and
+an already encoded U+FFFD), replacing each malformed input byte with one
+U+FFFD. It does not quote, emit `b` syntax, or pass a malformed raw string
+through. The ordinary-string `str` path, including raw strings, is still
+identity. The output cap is 65,536 bytes, measured after transcoding. The
+scan retains only a fitting prefix; once the cap is crossed, it measures
+the remaining decoded widths for the exact `.sequenceSizeLimit` fault
+without building an oversized result. Go has no corresponding cap.
+
+[`BinaryStr.converts_iff`](../../Silmaril/Languages/Starlark/Functions/Builtins/BinaryStr/Thms.lean)
+checks the complete transcode against independent canonical-prefix and
+malformed-byte steps. [`invokesBinaryStr_iff`](../../Silmaril/Languages/Starlark/Functions/Builtins/Thms.lean)
+relates the exact result or fault to the full state after ordinary argument
+preparation. Only direct calls to `str` take this transcoding path. The
+binary literal renderer below is separate from it, as are format fields,
+aggregate leaves, and `fail`.
+
+At Go pin `4f4267fb140d1e8b91c9bce55cee2f809e8840dd`, the six calls in
+`bytes.star:50–55` run independently of the assertion host. Line 51 preserves
+`hello, 世` and emits two replacement scalars for the truncated suffix;
+line 55 emits three for `ed b0 80`. These are exact call operands in result
+assignments, not execution of the original assertion statements. The
+[frontend boundary](starlark-frontend.md#leading-loads-and-utf-8-graphs) is unchanged.
+
+### Binary repr
+
+`repr(bytes)` returns an ordinary string containing the pinned Go
+`syntax.Quote` spelling with a lowercase `b` before the opening double
+quote. ASCII named controls, double quote and backslash use their named
+escapes; other non-printing ASCII and each malformed byte use lowercase
+`\xhh`. Valid UTF-8 prefixes are recognized only to choose the quote
+fragment: printable scalars keep their encoding, and other scalars use
+`\u` or `\U` plus lowercase hex. An encoded U+FFFD and a malformed input
+byte are not interchangeable. There is no conversion of the input payload
+to a text value or replacement transcode; the generated quote is text.
+The shared measuring pass counts the prefix and both delimiters against
+65,536 bytes before assembly and reports the exact excess size. String
+`repr` has no `b` prefix; `str(bytes)` stays unquoted. Aggregate leaves,
+format fields and `fail` do not gain binary rendering in this slice.
+
+[`BinaryRepr.renders_iff`](../../Silmaril/Languages/Starlark/Functions/Builtins/BinaryRepr/Thms.lean)
+relates the renderer to the existing scalar and malformed-byte quote rules.
+[`invokesBinaryRepr_iff`](../../Silmaril/Languages/Starlark/Functions/Builtins/Thms.lean)
+connects that result to successful argument preparation without altering
+the reached state.
+
+## Bound bytes elems view
+
+For a `bytes` receiver, `.elems` binds the original octets. A nullary
+call returns an immutable `bytes.elems` value, not a list. Direct `str`
+and `repr` quote the bytes and append `.elems()`; neither decodes the
+payload to construct the elements. The view is truthy even when empty,
+unhashable, non-callable, and has no length, indexing, slicing, or item
+assignment. Same-type view equality compares the raw payload. Saved
+methods keep their original receiver, but builtin identity comparison
+(including a saved method compared to itself) is still outside this
+profile; Go compares bound builtin pointers.
+
+The admitted consumers are `list(view)` and `bytes(view)`. Each starts
+at offset zero on the same pure octet cursor and reads unsigned integers
+in order, including NUL and malformed UTF-8. `list` checks the 65,536-row
+limit before collecting and allocates one list. `bytes` goes through the
+existing scanner and its 1,024-live-element cutoff, allocating no heap
+cell. Direct rendering checks the 65,536-byte limit including the suffix.
+These are Lean profile limits, not Go limits. Bare `bytes` is still not
+iterable, and this slice does not admit the view in loops, comprehensions
+as an iterator source, `*` expansion, or other iterable consumers.
+
+The element, reconstruction, invocation, and staging contracts are in
+`Functions/Builtins/BytesElems/Thms.lean`,
+`Functions/Builtins/BytesElems/Invocation/Thms.lean`, and
+`Functions/BytesElems/Thms.lean`. Call operands and spreads use the normal
+ordered call rules; neither the view nor its consumers introduce callbacks.
+
+## Bytes construction
+
+`bytes(x)` uses ordinary operand evaluation and spread delivery. On the
+reached actuals it rejects keywords first, then requires exactly one
+positional argument. An existing binary payload passes through unchanged,
+even when it contains invalid UTF-8. Valid ordinary text contributes its UTF-8
+bytes. A raw *ordinary string* is scanned over the complete joined byte input:
+valid prefixes keep their encoding, and each malformed byte contributes one
+UTF-8 U+FFFD. This distinguishes an encoded replacement scalar, an invalid
+sequence's individual bytes, and NUL. The text path is linear in input size
+and has no extra work cap.
+
+For list and tuple inputs, the constructor borrows the ordinary cursor in
+yield order. Each visited element must be an actual integer in `0..255`;
+there is no wrapping, coercion from bool or float, or suffix validation after
+a reached fault. At the 1,024-visit limit, EOF succeeds; a live frontier
+refuses without stepping or inspecting the next value. No result is published
+before successful completion, and the constructor retires its cursor on every
+exit. This admits neither the pin's general iterable path (including ranges,
+dictionaries and string views) nor `.elems()` on binary values.
+
+[`TranscodesBytes`, `ReadsByte`, `ScansBytes`, `BuildsBytes`, and `BytesCalls`](../../Silmaril/Languages/Starlark/Functions/Builtins/BytesConstruction/Thms.lean)
+characterize the exact payload or reached failure. `bytesCall_state` leaves
+the complete reached state unchanged, preserving earlier operand effects and
+all enclosing guards, including duplicate addresses. `bytes.star:6–9` are
+checked as unchanged statements; the rest of the constructor/control evidence
+uses original operands in wrappers rather than the upstream `assert` harness.
+
+## Ordinal conversion
+
+[`ord(x)` in the pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L768-L795)
+rejects keywords before requiring exactly one positional argument. These checks
+run after ordinary operand evaluation and expansion. Other argument types
+fail before any length check.
+
+- A distinct `bytes` argument must have exactly one byte. Its value is the
+  unsigned integer in `0..255`, even when the byte is not valid UTF-8.
+  The wrong-length error records the exact byte count.
+- An ordinary string must decode to exactly one rune. Valid UTF-8 consumes
+  the scalar's full encoding; each malformed byte consumes one byte and
+  supplies U+FFFD. Thus one malformed byte and the literal replacement rune
+  both yield `65533`, but the latter consumes three bytes. An incomplete
+  fragment containing multiple invalid bytes reports its full decoded count,
+  counting each invalid byte separately. The decoder reads the entire joined
+  ordinary payload; fragments that join into valid UTF-8 decode as one rune.
+
+The length-fault scan runs without materializing a sequence, acquiring an
+iterator or imposing a new count cap. [`Ordinal.ReadsBinary`, `Ordinal.ReadsText`
+and `OrdCalls`](../../Silmaril/Languages/Starlark/Functions/Builtins/Ordinal/Thms.lean)
+characterize the exact result or first reached error and preserve all reached
+state. The source differential wraps the unchanged operands in
+`bytes.star:110–112` and `string.star:40–47,53`; it does not enable the upstream
+assert/loader or unrelated binary operations.
+
+## Deterministic string hash
+
+`hash(x)` accepts one positional string (including raw byte fragments) or
+`bytes`. Ordinary call delivery evaluates operands first, rejects keywords
+before arity, then checks the carrier. Dispatch does not change the reached
+state. For text it returns a signed 32-bit integer. It does not expose the
+heap key hash: for example, `hash("Aa") == hash("BB")` while a dictionary
+retains both distinct keys.
+
+The [pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L507-L545)
+starts from zero and folds `31*h + rune` with signed 32-bit wrapping. Its
+`utf16.IsSurrogate` test is false for decoded Unicode scalars, including
+supplementary characters: the pin returns `128512` for `hash("😀")`, not
+the Java UTF-16 string hash. Each malformed byte yields U+FFFD; an encoded
+U+FFFD yields the same coefficient but consumes three bytes. The checked
+scan uses `RuneCursor`, one pass and a bounded word accumulator, without
+building an intermediate sequence or acquiring a mutable iterator guard.
+There is no new input cap or change to pre-existing string limits.
+
+[`StringHash.Polynomial` and `hashes_iff`](../../Silmaril/Languages/Starlark/Functions/Builtins/StringHash/Thms.lean)
+relate the independent unbounded polynomial over rune steps to its unique
+signed 32-bit representative and the exact outcome/state. The full pinned
+`string.star:162–169` block runs unchanged, including its key of 100 NUL
+bytes from the [checked `\0` literal](starlark-frontend.md#ordinary-quoted-string-literals).
+A separate `%c` witness keeps testing NUL produced at runtime.
+
+### Binary hash
+
+For `bytes`, the pinned builtin always calls the deterministic software
+FNV-1a. Starting at 2166136261, it XORs each original octet into the word,
+multiplies by 16777619, and wraps modulo 2³². It widens the resulting
+unsigned word to a Starlark integer, so `hash(b"a")` returns 3826002220,
+not a negative signed-32 result. No decoding, normalization, length cutoff
+or new input cap is involved. A resulting zero stays zero. The physical
+Go table instead uses a seeded hash at 12 or more bytes and reserves a
+nonzero slot hash. The canonical dictionary's key codes are also unchanged.
+
+[`Fnv32.word_toNat`](../../Silmaril/Languages/Starlark/Lists/Fnv32/Thms.lean)
+checks the word fold against the natural-number recurrence;
+[`invokesBinaryHash_iff`](../../Silmaril/Languages/Starlark/Functions/Builtins/Thms.lean)
+fixes the integer and exact reached state of the one-argument call.
+
+## Explicit failure
+
+`fail(*args, sep=" ")` is a default-profile builtin. The ordinary call path
+evaluates operands and validates and expands the argument groups before
+entering `fail`. It then examines the delivered keywords in order. Only
+`sep` is accepted, at most once, with an ordinary string value (including
+raw string bytes). `None` is not omission. Repeated explicit keyword syntax
+is still rejected before evaluation; a duplicate delivered by `**` is a
+runtime fault. Keyword faults retain their typed names and values rather
+than implementing Go's diagnostic spelling suggestions.
+
+Once keywords are valid, `fail` renders positional arguments left to right
+against the reached heap. Top-level strings are unquoted bytes; nonstrings
+use the checked stock renderer, which quotes nested strings. The result is
+always an error, not a write to a sink. An explicit failure carries the
+complete bytes, including `fail: `, separators between arguments only,
+and any NUL or split UTF-8 bytes. No result is published, and `fail` itself
+changes no state and owns no iteration guards or frames.
+
+The existing stock-renderer limits still apply per argument, including
+its cycle refusals and unsupported carriers. The complete message uses
+the existing 65,536-byte sequence limit, including prefix and reached
+separators. A render fault takes priority over the append check for that
+argument; either fault suppresses later renders. Go can render cycles and
+ranges and produce longer messages, so these remain wider controls.
+[`FailSeparates`, `FailWrites`, and `FailCalls`](../../Silmaril/Languages/Starlark/Functions/Builtins/Fail/Thms.lean)
+relate exact validation, rendering and state to the ordinary dispatch rule.
+The four unchanged blocks of `builtins.star:233–240` include the unreachable
+division after `fail()`.
+
+## Reversed
+
+Default `reversed(iterable)` takes exactly one positional argument. After
+ordinary operand evaluation and expansion, a keyword faults before arity;
+arity faults before the carrier check or heap access. The
+[pinned Go builtin](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L975-L996)
+unpacks an `Iterable`, not a `Sequence` or an `Indexable`. It acquires the
+iterator before asking `Len` for an optional capacity hint, takes `Next`
+values in forward order until exhaustion, reverses the saved references,
+constructs a new list, and then runs deferred `Done`. A length hint does
+not determine the number of yields. Plain strings are not iterable despite having length
+and indexed bytes.
+
+The checked materialization carriers are lists, tuples, ordered dictionary
+keys, lazy ranges, and string `.elems()` byte views. Dictionary keys come
+from the original entry spine in insertion order; values are not read and
+the keys are not copied during acquisition. The remaining count is exact
+for these cursors, not a host hint. As for `enumerate` and `zip`, at most
+**1,024** yielded items may be materialized. Oversized cursors fault after
+acquisition and before collecting any elements or allocating a result.
+The range size check does not enumerate a range. Optional sets, bytes
+views and host iterators remain outside the contract.
+
+Both codepoint views acquire an unguarded cursor at byte zero. Collection
+records up to 1,024 forward yields, then tests the frontier for exhaustion
+without decoding the next item. On EOF the collector has the complete
+sequence; otherwise `.reversedSequentialLimit 1024` returns before result
+allocation or decoding yield 1,025. This checked bound counts yields, not
+bytes: 1,024 four-byte scalars fit, while malformed bytes can consume the
+budget earlier. Go has no corresponding cutoff.
+
+One fresh mutable list is appended to the reached heap on success, even
+with an empty or frozen source. Its fields are the actual yielded values
+in reverse order: shared objects are not copied. Acquisition and collection
+run without user callbacks. The enclosing iterator stack is restored on
+both exits, preserving duplicate guards. Read or cutoff faults retain
+operand effects and change none of the state reached by the call.
+[`Reverses`, `reverses_iff`, `reverses_exact`](../../Silmaril/Languages/Starlark/Functions/Builtins/Reversed/Thms.lean)
+certify the rule, exact heap change, and preservation of the rest of the
+state. `reversesRune_trace` additionally identifies the reached forward
+prefix and EOF or live frontier; `boundedPrefix_collect` relates that prefix
+to the full specification without traversing the unused suffix at runtime.
+The model restores the guard stack after reversal and list construction,
+not before them. These claims do not identify checked guards or heap layout
+with Go's implementation.
+
+`CodepointReversedChecks` and `CodepointReversedFixtures.lean` exercise
+malformed and valid inputs, exact-bound success, wider Go, and preservation
+of enclosing guards. The counted corpus expression from `builtins.star:77`
+and plain-string rejection from `string.star:429` retain their meaning.
+
+## Sorted and callable keys
+
+Default `sorted(iterable[, key, reverse])` uses the standard evaluated and
+expanded call operands. It checks at most three positional arguments, then
+types of supplied positional parameters, keywords in call order (unknown
+names and duplicates included), and finally the required `iterable`. The
+keyword spelling `iterable=` is accepted. A supplied `key` must be callable
+(`None` is not omitted), and `reverse` must be boolean. No iterator is acquired
+on a parameter fault, but effects from operand evaluation survive.
+
+Pinned Go acquires the iterator, defers `Done`, and uses any positive `Len`
+only as a capacity hint. It collects forward through EOF before applying a
+key, then sorts and constructs the result before deferred `Done`. A key
+fault returns earlier and still runs `Done`. The checked counted guard
+stays live through key calls, comparisons, and result allocation. Each reached key receives one
+positional argument, the original yielded value. Ordinary dispatch binds a
+closure in its own frame, prohibits re-entry under the current declaration
+set, restores the caller frame on either exit, and keeps the callee's heap
+and other reached effects. A direct builtin key also uses ordinary
+preparation; its one positional argument cannot itself supply a sort key.
+`Builtins.invoke`, the primitive entry point with no closure interpreter,
+still explicitly refuses keyed sorting; ordinary language calls support it.
+
+The saved keys decorate the original values without language-level pair
+allocations. A key fault skips both the remaining keys and comparisons. If
+all keys return, comparisons use their saved values in the **final callback
+heap**; later keys can mutate a separate object returned by an earlier key.
+Sorting never invokes a key again. The **20-item cap** keeps Go's adjacent
+comparison schedule within the pinned toolchain's single stable-insertion
+block. A failed comparison behaves like false but records the error; a
+later fault can replace it. Descending order swaps comparator operands, so
+it preserves each tie class in input order. For counted cursors above 20,
+the existing exact-size check stops after acquisition, before collection.
+Both codepoint views acquire an unguarded cursor at byte zero. They collect
+at most 20 yields in forward order and test for EOF without decoding item
+21. Only EOF starts decoration or comparison. A live frontier returns
+`.sortedSequentialLimit 20` with the exact pre-sort state. Go has no such
+bound: it may call a key, report a key fault, or use `SymMerge` above 20.
+The checked runtime does not substitute insertion sort for that schedule.
+
+Success allocates one fresh mutable result list permuting the exact original
+references. The checked runtime allocates no sort result on fault or cutoff.
+Pinned Go's builtin constructs a list alongside a comparison error, but
+Starlark calls do not publish it. Callback allocations and mutations that
+occurred before a fault survive, and the
+exact incoming iterator stack is restored, including duplicate enclosing
+guards. The checked comparator retains its existing carrier and depth
+limits. Neither host iterators nor optional sets are added here.
+
+[Stable insertion](../../Silmaril/Languages/Starlark/Lists/StableSort/Thms.lean) ·
+[Bounded collection and decoration](../../Silmaril/Languages/Starlark/Lists/Iteration/Decorate/Thms.lean) ·
+[Keyed exact-state and stability laws](../../Silmaril/Languages/Starlark/Functions/Builtins/Sorted/Key/Thms.lean) ·
+[No-key agreement](../../Silmaril/Languages/Starlark/Functions/Builtins/Sorted/Thms.lean) ·
+[Pinned Go sorted](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L1019-L1087)
+
+`WithSortRunes` and `withSortRunes_trace` record the exact forward prefix,
+the EOF continuation or live cutoff, and the reached outcome/state after
+retirement. `CodepointSortedChecks` and `CodepointSortedFixtures.lean`
+exercise both views, malformed bytes, forward key effects, reverse ties,
+exact-cap success, wider Go, and enclosing guard retirement.
+
+Replay the `SortedChecks` and `SortedKeyChecks` modules in
+`Silmaril.Languages.Starlark.Frontend.Module`, export the exact UTF-8 bytes
+with `lake env lean --run scripts/starlark/frontend/SortedKeyFixtures.lean <output-dir>`
+(and `SortedFixtures.lean`), then run the pinned
+[Go oracle](../../scripts/starlark/frontend/inline-def-oracle.go). Corpus
+controls include the extracted `builtins.star` `key=len` and `key=lambda`
+calls without the test host. The standalone live-guard witness records its
+first item then fails on an append to the source list; a post-error observer
+can append to that same list after guard retirement.
+
+## Dictionary construction
+
+Default `dict([source], **keywords)` accepts zero or one positional
+argument. The ordinary call machinery evaluates and expands all operands
+first. The constructor rejects excess positional arguments before reading
+the source. It takes a shallow, ordered copy of a dictionary, or consumes
+an admitted iterable of two-item iterables. In the latter case it checks
+one row's length and key before advancing to the next. An oversized range
+used as a pair fails its length check without materialization; an outer
+range fails on its first integer row. This adds no new iterable or key type.
+
+`dict` shares the [ordered update rules](#bound-dictionary-update): a
+repeated key keeps its first representative and insertion position while
+replacing its value. Keyword rows are applied in received order after the
+source. A keyword may overwrite a source key; a repeated name among the
+keywords (for example, from an explicit keyword and `**mapping`) faults
+after the keyword writes. A positional source or row fault takes priority.
+
+The update receiver is private to construction. There are no callbacks
+and no language-visible intermediate dictionary. On success the reached
+ordered rows are published as a single fresh mutable cell, with the
+original key and value references. The source is not changed, even if it
+is frozen or being iterated. On failure the constructor publishes no cell
+and returns the exact post-operand state. The ordered write prefix is
+still represented in the private update derivation. In both cases the
+caller's iterator stack, including enclosing guards, is preserved. This
+is a checked heap observation, not a claim about Go's temporary allocation
+strategy.
+
+[Operational and exact-state theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/DictionaryConstructor/Thms.lean) ·
+[Unchanged-source controls](../../Silmaril/Languages/Starlark/Frontend/Module/DictionaryConstructorChecks.lean) ·
+[Pinned Go constructor](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L300-L310) ·
+[Pinned Go update kernel](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L2409-L2467)
+
+Replay with `lake build --wfail +Silmaril.Languages.Starlark.Frontend.Module.DictionaryConstructorChecks`,
+`lake env lean --run scripts/starlark/frontend/DictionaryConstructorFixtures.lean <output-dir>`,
+and the [pinned Go oracle](../../scripts/starlark/frontend/inline-def-oracle.go).
+The controls include exact corpus calls in `out` assignment wrappers,
+an unchanged shallow-copy inventory program, a direct binary-key case,
+and invalid argument order.
+
+## Streaming min and max
+
+Default `min(x, key=...)` and `max(x, key=...)` use the ordinary call
+binder. One positional operand is an iterable; two or more positional
+operands are themselves the sequence, without allocating a tuple.
+No positionals faults before keyword checks. Only `key` is accepted, and
+explicit `None` is not a callable. Keywords are checked in received order,
+before acquiring the source; an empty source never calls the key.
+
+A reached unknown keyword produces `.extremumUnexpectedKeyword` with the
+builtin identity and the original name. Explicit `catch` projects the pinned
+Go message for ASCII identifier spellings of at most 256 bytes, including
+names delivered by `**`. The optional ` (did you mean key?)` suffix is not a
+binding rule: only literal `key` is accepted. Under the admitted spelling
+profile, folding lowercases ASCII and drops underscores. The suffix is present
+exactly when the unit-cost edit distance to `key` is **strictly** less than
+`(folded byte length + 1) / 2`. Only folded lengths three through five can
+satisfy this test; at most two edits are examined. The rule does not use the
+Go message as input. Other name spellings and lengths are still typed but
+unprojected, as are unrelated arity, type, expansion and keyword faults.
+Go's spelling helper also folds Unicode and compares the resulting UTF-8 bytes.
+
+The [keyword contracts](../../Silmaril/Languages/Starlark/Functions/Builtins/Extremum/Keyword/Thms.lean)
+characterize the bounded edit test, the first unknown keyword after successful
+binding of its prefix, and the exact expanded caller state on rejection.
+The fault occurs before acquiring an iterator or calling a key; lowering
+preserves the reached effects and does not write the destination.
+
+The [pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L699-L766)
+advances once, calls the key once if supplied, and immediately compares the
+new key on the left against the saved incumbent key (`<` for `min`, `>`
+for `max`). The initial item skips comparison. Later callbacks can mutate
+saved key objects: comparison reads the heap after the current callback,
+not a snapshot of either key. Only strict improvement replaces the pair.
+Success returns the actual first winning item, not its key or a copied
+container. Callback and comparison faults stop immediately, with no later
+advance or call. The live iterator guard spans the scan; the exact enclosing
+stack is restored on success, fault, or cutoff. Reached callback effects
+survive and ordinary caller-frame restoration applies.
+
+The budget is **1,024 reached items**, not a length preflight. With an
+unvisited tail, the checked scan faults before advancing item 1,025; earlier
+key or comparison faults still take precedence. It does not sort, collect
+cursor yields, measure the unchecked tail, or allocate a result container.
+The cursor uses list/tuple spines, dictionary entry spines with keys
+projected on advance, lazy ranges, and string element or codepoint views.
+`SequentialCursor` lifts the existing counted step and exhaustion tests
+unchanged, or uses the canonical rune step and tests the byte offset against
+the source size without decoding. At visit 1,024 a multibyte input may have
+consumed more than 1,024 bytes; only a remaining yield triggers cutoff.
+Each rune step advances one to four bytes, and the separate visit budget
+counts reached keys (including a faulting key), not bytes. No bound is added
+to Go, which can reach a key beyond the checked cap. Comparisons use the
+existing checked order at depth 10. Plain strings are not
+iterable. Sets, bytes and host iterators are not added by this
+contract. The primitive builtin interface without a closure interpreter
+explicitly refuses callable-key invocations; ordinary source dispatch admits
+them through `denoteUnary`.
+
+`ChoosesExtremum`, `ScansExtremum` and `Extremizes` give independent step
+rules for strict selection, immediate faults, and a cutoff with no next
+step. `scansExtremum_iff` and `extremizes_iff` identify the exact outcome,
+including state. `scan_visits_prefix` bounds the ordered trace by the visit
+budget, `scan_reference` certifies a reached representative, and
+`scan_exit_state` accounts for state changes by the last reached callback.
+`identityExtremum_state` proves the unkeyed scan leaves the entire state
+unchanged. `extremum_iterators` certifies exact stack restoration. The ordinary builtin
+agreement and lowering theorems apply to reached keys. The codepoint source
+controls test raw slices, first ties, reentrant cursors, a live outer guard,
+key and comparison faults, exact exhaustion and the first unvisited item.
+[Sequential contracts](../../Silmaril/Languages/Starlark/Lists/Iteration/Sequential/Thms.lean) · [Extremum contracts](../../Silmaril/Languages/Starlark/Functions/Builtins/Extremum/Thms.lean) · [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/CodepointExtremumChecks.lean)
 
 ## Bound dictionary get and clear
 
@@ -1404,11 +3251,9 @@ guides.
 Calls can [spread ranges as positional arguments](starlark-functions.md#argument-binding).
 Loops can [unpack items into nested name patterns](starlark-functions.md#loop-target-patterns).
 Additional value types include bytes, sets, other iterable views and host values.
-The other pinned universal
-functions are `bytes`, `dict`, `dir`,
-`enumerate`, `fail`, `float`, `getattr`, `hasattr`, `hash`, `int`,
-`max`, `min`, `print`, `reversed`, `set`,
-`sorted` and `zip`. The coverage guide lists the remaining methods.
+Other pending pinned universal functions are `bytes`, `dir`, `getattr`,
+and `hasattr`. Sets and native `print` remain optional. Larger inputs to `sorted` or `reversed`, and more than
+1,024 visits by `min` or `max`, are also open. The coverage guide lists the remaining methods.
 [Lazy range subscript reads](starlark-functions.md#lazy-range-subscript-reads) · [Coverage obligations](starlark.md#coverage-obligations)
 
 ## Checks
@@ -1568,7 +3413,13 @@ git -C "$oracle" checkout --detach 4f4267fb140d1e8b91c9bce55cee2f809e8840dd
 [go-percent]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1525-L1646
 
 [go-float-display]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L435-L471
+[go-write-value]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1407-L1507
+[go-list-string]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L985
+[go-tuple-string]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1166
+[go-print]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L798-L822
 [go-int-float]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/int.go#L207-L236
 [go-decimal-dispatch]: https://github.com/golang/go/blob/go1.25.14/src/strconv/ftoa.go#L106-L235
 [go-decimal-tie]: https://github.com/golang/go/blob/go1.25.14/src/strconv/decimal.go#L335-L357
 [go-decimal-exponent]: https://github.com/golang/go/blob/go1.25.14/src/strconv/ftoa.go#L381-L418
+[go-ryu-shortest]: https://github.com/golang/go/blob/go1.25.14/src/strconv/ftoaryu.go#L227-L364
+[go-shortest-fallback]: https://github.com/golang/go/blob/go1.25.14/src/strconv/ftoa.go#L236-L378

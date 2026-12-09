@@ -1,0 +1,41 @@
+type ft = fn(x: i32) -> i32;
+table t: &?ft [4];
+table u: &?func [4];
+table t64: i64 &?ft [4];
+fn id(x: i32) -> i32 { x; }
+fn id2(x: i32) -> i32 { x; }
+fn named: ft { 1; }
+fn multi(a: i32, b: i64) -> (i32, i64) { a; b; }
+fn none() { }
+fn apply(g: &ft, x: i32) -> i32 { g(x); }
+fn direct(a: i32) -> i32 { id(a + 1); }
+fn tail(a: i32) -> i32 { become id(a); }
+fn viaref(g: &ft, a: i32) -> i32 { g(a); }
+fn tailref(g: &ft, a: i32) -> i32 { become g(a); }
+fn indirect(i: i32) -> i32 { t[i](7); }
+fn indirect2(i: i32) -> i32 { (u[i] as &ft)(7); }
+fn indirect3(i: i32) -> i32 { (u[i] as &fn(i32) -> i32)(7); }
+fn tailind(i: i32) -> i32 { become t[i](7); }
+fn shadow(id: &ft) -> i32 { id(3); }
+fn hinted(g: &ft) -> i32 { #[targets(id: 0.6)] g(1); }
+fn p() -> i32 { apply(named, 2); }
+fn usemulti() -> (i32, i64) { multi(1, 2); }
+fn callnone() { none(); }
+fn exactref(g: &!ft) -> i32 { g(5); }
+fn wide(a: i64, b: i64) -> (i64, i64) { i64::mul_wide_s(a, b); }
+fn wide4(a: i64, b: i64) -> (i64, i64) { become i64::add128(a, b, a, b); }
+fn fence() { atomic::fence(); }
+fn h2(g: &ft) -> i32 { #[targets(id: 0.25, id2: 0.5)] become g(1); }
+fn nested(a: i32) -> i32 { id(id2(a)); }
+fn ind64() -> i32 { t64[0](7); }
+fn apply2(g: &?ft, x: i32) -> i32 { g(x); }
+fn widen(g: &ft) -> i32 { apply2(g, 2); }
+fn tailfence() { become atomic::fence(); }
+type obj = { f: &ft };
+fn field(s: &obj) -> i32 { s.f(1); }
+fn nullarg() -> i32 { apply2(null, 2); }
+type q = { x: i32 };
+type q2 = { x: i32 };
+fn fq(a: &q2) -> i32 { 0; }
+fn lit() -> i32 { fq({x: 1}); }
+fn ifbecome(c: i32) -> i32 { if c { become id(1); } else { become id(2); } }

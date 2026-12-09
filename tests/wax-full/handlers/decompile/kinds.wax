@@ -1,0 +1,75 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ft1 = fn(i32) -> i32;
+type k1 = cont ft1;
+tag yield(i32) -> i32;
+tag myexn(i32);
+tag e0();
+tag sw() -> i32;
+fn catch_2(x: i32) -> i32 {
+    'h: do {
+        try {
+            throw myexn(x);
+        } catch [ myexn -> 'h]
+        0;
+    }
+}
+fn catch_ref(x: i32) -> (i32, &exn) {
+    'h: do () -> (i32, &exn) {
+        try {
+            throw myexn(x);
+        } catch [ myexn & -> 'h]
+        throw e0();
+    }
+}
+fn catch_all(x: i32) -> i32 {
+    'h: do {
+        try {
+            throw e0();
+        } catch [ _ -> 'h]
+        throw e0();
+    }
+    1;
+}
+fn catch_all_ref() -> &exn {
+    'h: do {
+        try {
+            throw e0();
+        } catch [ _ & -> 'h]
+        throw e0();
+    }
+}
+fn legacy(k: i32) -> i32 {
+    try_legacy {
+        k;
+    } catch {
+        myexn => {}
+        e0 => {
+            1;
+        }
+        _ => {
+            0;
+        }
+    }
+}
+fn rethrow(e: &exn) {
+    throw_ref e;
+}
+fn on_label(c: &k0) -> (i32, &k1) {
+    'h: do () -> (i32, &k1) {
+        c.resume() on [yield -> 'h];
+        throw e0();
+    }
+}
+fn on_switch(c: &k0) -> i32 {
+    c.resume() on [sw -> switch];
+}
+fn rt_on(c: &k0) -> (i32, &k1) {
+    'h: do () -> (i32, &k1) {
+        c.resume_throw(myexn(3)) on [yield -> 'h];
+        throw e0();
+    }
+}
+fn rtr_on(c: &k0, e: &?exn) -> i32 {
+    c.resume_throw_ref(e) on [sw -> switch];
+}

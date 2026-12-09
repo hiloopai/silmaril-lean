@@ -14,4 +14,8 @@ theorem parseCanonical?_sound {x : Text.SExp} {m : Wasm.Module}
     (h : parseCanonical? x = some m) : Text.Core.ModuleT x m :=
   moduleSyntax?_sound (parseCanonical?_reifies h)
 
+theorem parseCanonicalWith?_sound {p : CanonicalPolicy} {x : Text.SExp} {m : Wasm.Module}
+    (h : parseCanonicalWith? p x = some m) : Text.Core.ModuleT x m :=
+  moduleSyntax?_sound (parseCanonicalWith?_reifies h)
+
 end Silmaril.Wasm.Binaryen.Toolkit.Wat

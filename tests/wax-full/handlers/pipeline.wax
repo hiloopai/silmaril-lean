@@ -1,0 +1,5 @@
+tag myexn(i32);
+tag e0();
+fn b2(k: i32) -> i32 { try { k; } catch { e0 => { 0; } } }
+fn tt(k: i32) -> i32 { try { return 1; } catch [] }
+fn tc(k: i32) -> i32 { try { return 1; } catch { _ => { return 2; } } }

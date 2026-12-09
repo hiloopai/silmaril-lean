@@ -1,0 +1,2 @@
+// A NaN payload wider than 23 bits does not fit f32.
+#[export = "f"] fn f() -> f32 { nan:0x80_0000; }

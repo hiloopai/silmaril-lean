@@ -8,7 +8,7 @@ namespace Silmaril.Proofs.Machine.PossibleMemory
 
 open Silmaril.Machine
 open Silmaril.Machine.PossibleMemory
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 universe u
 
@@ -86,12 +86,12 @@ theorem readFillSet_eq_map_readFill (zero : α) {m : PointMemory α} (hm : Deter
 
 theorem readFill_point (zero : UInt8) (m : Memory) (address length : Nat) :
     readFill zero m.point m.deterministic_point address length =
-      (List.range length).map (fun offset => (m (address + offset)).getD zero) := by
+      (List.range length).map (fun offset => (m.readByte? (address + offset)).getD zero) := by
   apply List.ext_getElem?
   intro offset
   by_cases h : offset < length
   · rw [List.getElem?_map, List.getElem?_range h, Option.map_some]
-    cases hm : m (address + offset) with
+    cases hm : m.readByte? (address + offset) with
     | none =>
       exact readFill_getElem?_of_eq_empty zero _ h (Memory.point_none m _ hm)
     | some byte =>

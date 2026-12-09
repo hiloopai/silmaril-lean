@@ -10,6 +10,17 @@ namespace Silmaril.Proofs.Languages.Python.Core.Module.Functions
 open Silmaril.Languages.Python.Core.Closure
 open Silmaril.Languages.Python.Core.Module.Functions
 
+theorem deleteGlobal_fallback (session reached : Session) (name : GlobalName)
+    (deleted : session.deleteGlobal name = .ok reached) :
+    reached.globals name = session.moduleGlobals.bind
+      (fun space => (space.fallback session.heap.clearGlobalWrites name).toOption.getD none) := by
+  unfold Session.deleteGlobal at deleted
+  split at deleted
+  · cases deleted
+    cases layer : session.moduleGlobals <;>
+      simp [Session.reached, reachedSession, ModuleNamespace.reached, layer]
+  · cases deleted
+
 theorem publish_iff {session updated : Session} {table : Executor.CodeTable} {name : GlobalName}
     {function : TopFunction} : session.publish table name function = .ok updated ↔
       (∃ definition, Dispatch.Resolves table function.ref definition) ∧
@@ -28,8 +39,9 @@ theorem publish_iff {session updated : Session} {table : Executor.CodeTable} {na
 
 private theorem selected {invocation : Invocation} {observation : Observation}
     (ran : invocation.finish? = some observation) :
-    Settles invocation.globals invocation.lists invocation.classBuilder invocation.destination invocation.state observation := by
-  obtain ⟨globals, destination, state, lists, builder⟩ := invocation
+    Settles invocation.globals invocation.lists invocation.classBuilder invocation.moduleGlobals
+      invocation.destination invocation.state observation := by
+  obtain ⟨globals, destination, state, lists, builder, moduleGlobals⟩ := invocation
   cases state with
   | running heap frame body stack => simp [Invocation.finish?] at ran
   | delivering heap stack result => simp [Invocation.finish?] at ran
@@ -67,8 +79,9 @@ private theorem selected {invocation : Invocation} {observation : Observation}
 
 private theorem of_settles {globals : Executor.GlobalLookup} {builder : Class.Builder} {destination : Destination}
     {state : Executor.State} {lists : Silmaril.Languages.Python.Core.Module.ListHeap} {observation : Observation}
-    (delivered : Settles globals lists builder destination state observation) :
-    (Invocation.mkWithLists globals destination state lists builder).finish? = some observation := by
+    {moduleGlobals : Option ModuleNamespace}
+    (delivered : Settles globals lists builder moduleGlobals destination state observation) :
+    (Invocation.mkWithLists globals destination state lists builder moduleGlobals).finish? = some observation := by
   cases delivered with
   | assertTrue heap value tested => simp [Invocation.finish?, tested]
   | assertFalse heap value tested => simp [Invocation.finish?, tested]
@@ -76,7 +89,8 @@ private theorem of_settles {globals : Executor.GlobalLookup} {builder : Class.Bu
 
 theorem finish_iff {invocation : Invocation} {observation : Observation} :
     invocation.finish? = some observation ↔
-      Settles invocation.globals invocation.lists invocation.classBuilder invocation.destination invocation.state observation :=
+      Settles invocation.globals invocation.lists invocation.classBuilder invocation.moduleGlobals
+        invocation.destination invocation.state observation :=
   ⟨selected, of_settles⟩
 
 end Silmaril.Proofs.Languages.Python.Core.Module.Functions

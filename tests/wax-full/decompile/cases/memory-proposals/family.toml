@@ -1,0 +1,104 @@
+title = "Memory proposals"
+scope = "memory64, multiple memories, custom page sizes, shared memory and atomics, wide arithmetic, bulk memory, table64, imported and exported memories, data segments in non-zero memories."
+
+[[case]]
+file = "memory64.wat"
+input = "valid"
+expect = "accept"
+covers = ["memory64", "i64-address", "offset-above-4gib", "memory.size", "memory.grow", "memory-max"]
+note = "An i64 memory with offsets above 4 GiB, a narrow store with a non-natural alignment, and memory.size/grow in i64 pages."
+
+[[case]]
+file = "memory64_bulk.wat"
+input = "valid"
+expect = "accept"
+covers = ["memory64", "memory.init", "data.drop", "memory.fill", "memory.copy", "passive-data"]
+note = "Bulk memory operations on an i64 memory, with i64 destinations and lengths and an i32 segment offset."
+
+[[case]]
+file = "multi_memory.wat"
+input = "valid"
+expect = "accept"
+covers = ["multi-memory", "memory.copy-between", "memidx-load", "memidx-store", "memory.size", "memory.grow"]
+note = "Two memories with loads and stores naming each, memory.copy in both directions, and per-memory size/grow."
+
+[[case]]
+file = "multi_memory_data.wat"
+input = "valid"
+expect = "accept"
+covers = ["multi-memory", "active-data-nonzero-memory", "passive-data", "memory.fill", "memory.init"]
+note = "Active data segments targeting memory 1 and memory 0 out of order, and fill/init on the second memory."
+
+[[case]]
+file = "memory_import_export.wat"
+input = "valid"
+expect = "accept"
+covers = ["imported-memory", "exported-memory", "reexport-import", "multi-memory"]
+roundtrip = "limit: the inline export of the defined memory, first in the input's export section, is emitted last (the reference orders exports by its Wax item order: the import, the function, then the defined memory)"
+faithful = "limit: --faithful keeps the same export reordering"
+note = "An imported memory re-exported under a new name beside a defined, exported second memory, as wasm-ld --import-memory produces."
+
+[[case]]
+file = "custom_page_sizes.wat"
+input = "valid"
+expect = "accept"
+features = "custom-page-sizes"
+covers = ["custom-page-sizes", "pagesize-1", "pagesize-65536", "memory.size", "memory.grow"]
+note = "A memory with one-byte pages next to one with an explicit default page size."
+
+[[case]]
+file = "atomics_rmw.wat"
+input = "valid"
+expect = "accept"
+covers = ["shared-memory", "atomic-load", "atomic-store", "atomic-rmw", "narrow-atomics", "exported-memory"]
+roundtrip = "limit: the memory export, first in the input's export section, is emitted after the function export (the reference orders exports by its Wax item order)"
+faithful = "limit: --faithful keeps the same export reordering"
+note = "Atomic loads, stores and add/sub/and/or/xor/xchg read-modify-writes in 8-, 16-, 32- and 64-bit widths."
+
+[[case]]
+file = "atomics_sync.wat"
+input = "valid"
+expect = "accept"
+covers = ["shared-memory", "cmpxchg", "memory.atomic.wait32", "memory.atomic.wait64", "memory.atomic.notify", "atomic.fence"]
+roundtrip = "limit: the memory export, first in the input's export section, is emitted after the function exports (the reference orders exports by its Wax item order)"
+faithful = "limit: --faithful keeps the same export reordering"
+names = "limit: the reference names the unnamed memory `m` and renames the input's parameters `m` to `m_2`, so the recompiled name section loses the input's local names"
+note = "A futex-style lock with cmpxchg, wait32, notify, a fence and a narrow 64-bit cmpxchg feeding wait64."
+
+[[case]]
+file = "atomics_memory64.wat"
+input = "valid"
+expect = "accept"
+covers = ["shared-memory", "memory64", "atomic-rmw", "memory.atomic.notify", "offset-above-4gib"]
+note = "Atomic fetch-add with an offset above 4 GiB and notify on a shared i64 memory."
+
+[[case]]
+file = "wasm_init_memory.wat"
+input = "valid"
+expect = "accept"
+covers = ["imported-shared-memory", "start", "br_table", "cmpxchg", "memory.init", "data.drop", "memory.atomic.wait32", "memory.atomic.notify", "data-count"]
+names = "limit: the data segment names `.tdata` and `.rodata` are not Wax identifiers, so the decompiler names them `d` and `d_2` and the recompiled name section carries those"
+note = "The __wasm_init_memory start function wasm-ld emits for threads: a cmpxchg-dispatched once-only memory.init on an imported shared memory."
+
+[[case]]
+file = "wide_arithmetic.wat"
+input = "valid"
+expect = "accept"
+covers = ["wide-arithmetic", "i64.add128", "i64.sub128", "i64.mul_wide_s", "i64.mul_wide_u", "multi-value"]
+note = "128-bit add and subtract and both widening multiplies, one with its low half dropped."
+
+[[case]]
+file = "bulk_memory.wat"
+input = "valid"
+expect = "accept"
+covers = ["bulk-memory", "passive-data", "active-data", "memory.init", "data.drop", "memory.copy", "memory.fill", "data-count"]
+note = "Passive and active segments with memory.init/data.drop, and memmove/memset as memory.copy/memory.fill."
+
+[[case]]
+file = "table64.wat"
+input = "valid"
+expect = "accept"
+covers = ["table64", "call_indirect-i64", "table.get", "table.set", "table.fill", "table.grow", "table.size", "elem-active"]
+roundtrip = "limit: the flag-0 element segment `(i64.const 0) func 0 1` (funcref, index list) decompiles at the tightened type `&func` and recompiles as a flag-6 segment with an explicit table and `(ref func)` expressions"
+faithful = "limit: --faithful re-encodes the element segment the same way (flag 6, `(ref func)` expressions)"
+note = "A 64-bit funcref table with an active element segment, table.get/set/fill/grow/size and call_indirect through an i64 index."

@@ -1,0 +1,9 @@
+// A nullable typed table `&?ft`: slots are set from functions and cast-called through call_indirect.
+type unary = fn(i32) -> i32;
+fn neg(x: i32) -> i32 { 0 - x }
+table slots: &?unary [1];
+#[export = "run"]
+fn run(x: i32) -> i32 {
+    slots[0] = neg;
+    (slots[0] as &?unary)(x)
+}

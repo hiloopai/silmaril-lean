@@ -1,23 +1,30 @@
-//! `sil project explore`: one static HTML page over the project database.
+//! `sil project explore`: a static site over the project database.
 //!
-//! The page (`explore.html`, next to this file) holds no data: it opens a separate SQLite file
-//! in the browser, with pinned scripts from cdnjs/jsdelivr. Over http(s) it tries `?db=<url>`,
-//! then the `db_urls` written here (relative to the page). It reads the file lazily with
-//! sql.js-httpvfs (HTTP Range requests for page-aligned blocks) when the server supports
-//! Range, and downloads it whole into sql.js otherwise. Over `file://`, where browsers block
-//! `fetch`, the file is chosen with a file picker or dropped onto the page.
+//! The page (`explore.html`, next to this file) holds no data: it opens a separate SQLite file in
+//! the browser. Over http(s) it tries `?db=<url>`, then the `db_urls` written here (relative to the
+//! page). It reads the file lazily with sql.js-httpvfs (HTTP Range requests for page-aligned
+//! blocks) when the server supports Range, and downloads it whole into sql.js otherwise. Over
+//! `file://`, where browsers block `fetch`, the file is chosen with a file picker or dropped onto
+//! the page.
 //!
-//! The page's script is bundled from [`SCRIPTS`] (files in `explore/`), in order, into one
-//! `<script>`: the shared shell (loading, routing, components) first, then one file per group of
-//! views, each registering its views with `registerView`, then `main.js`, which starts the page.
-//! A new view is a new file in `explore/views/` and one line in [`SCRIPTS`] (before `main.js`).
-//! The Lean source layer (`explore/lean/`: tokens, the text-search locator, HTML lines) comes
-//! before `provenance.js`, which uses it; its files are DOM-free and load in Node's tests too.
+//! Everything the page loads is written next to it, so it makes no request elsewhere:
+//! - `explore-assets/`: the app shell (`explore-app/dist`: Preact and its styles; system fonts), the view
+//!   runtime `legacy.js` bundled from [`SCRIPTS`] (files in `explore/`), and the pinned libraries of
+//!   `explore/vendor/` (sql.js, sql.js-httpvfs, cytoscape, dagre);
+//! - `explore-data/`: data precomputed for the default database (`explore_data.rs`) and the source
+//!   links' module map;
+//! - `explore-sw.js` (the range cache) and `explore-mermaid.js`.
+//!
+//! The runtime's script is bundled from [`SCRIPTS`], in order: the shared runtime (loading,
+//! routing, components) first, then one file per group of views, each registering its views with
+//! `registerView`, then `main.js`, the bridge to the shell. A new view is a new file in
+//! `explore/views/` and one line in [`SCRIPTS`] (before `main.js`). The Lean source layer
+//! (`explore/lean/`: tokens, the text-search locator, HTML lines) comes before `provenance.js`,
+//! which uses it; its files are DOM-free and load in Node's tests too.
 
 use std::path::{Component, Path};
 
 const TEMPLATE: &str = include_str!("explore.html");
-const SHELL_STYLE: &str = include_str!("explore/shell.css");
 
 /// One file of the page's script, by its path in `explore/`.
 macro_rules! script {
@@ -56,7 +63,6 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     script!("views/ir.js"),
     script!("views/graph.js"),
     script!("views/lists.js"),
-    script!("views/browse.js"),
     script!("views/details.js"),
     script!("views/artifact.js"),
     script!("views/machine.js"),
@@ -64,6 +70,7 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     script!("views/component-tests.js"),
     script!("views/wast.js"),
     script!("views/acceptors.js"),
+    script!("sqlelf_status.js"),
     script!("elf_regions.js"),
     script!("views/elf.js"),
     script!("views/compiler-artifact.js"),
@@ -75,13 +82,15 @@ pub const SCRIPTS: &[(&str, &str)] = &[
     script!("views/named-logic.js"),
     script!("views/sql.js"),
     script!("views/source.js"),
+    script!("shards.js"),
     script!("main.js"),
 ];
 
-/// The bundled script: every file of [`SCRIPTS`], each after a comment naming it.
-fn script() -> String {
+/// The view runtime (`explore-assets/legacy.js`): every file of [`SCRIPTS`], each after a comment
+/// naming it.
+pub fn script() -> String {
     let mut out = format!(
-        "const LEAN_STANDARD_AXIOMS = {};\n",
+        "\"use strict\";\nconst LEAN_STANDARD_AXIOMS = {};\n",
         script_json(&serde_json::json!(crate::project::schema::STANDARD_AXIOMS))
     );
     for (name, text) in SCRIPTS {
@@ -108,6 +117,55 @@ pub const MERMAID_BUNDLE: &[u8] = include_bytes!("explore/vendor/mermaid.min.js"
 /// The local Mermaid bundle's file name, next to the page.
 pub const MERMAID_BUNDLE_NAME: &str = "explore-mermaid.js";
 
+/// The directory of the page's assets, next to it.
+pub const ASSETS_DIR: &str = "explore-assets";
+/// The marker file of a directory `sil project explore` owns (it replaces it on every run).
+const OWNED_MARKER: &str = ".silmaril-explore-generated";
+
+/// The app shell (`explore-app`, built by `npm run build` into `explore-app/dist`), by its path in
+/// `explore-assets/`.
+pub const APP_ASSETS: &[(&str, &[u8])] = &[
+    ("app.js", include_bytes!("../../explore-app/dist/app.js")),
+    ("app.css", include_bytes!("../../explore-app/dist/app.css")),
+];
+
+/// The pinned libraries (`explore/vendor/README.md` lists their versions and SRI hashes), by
+/// their path in `explore-assets/`.
+pub const VENDOR_ASSETS: &[(&str, &[u8])] = &[
+    (
+        "vendor/sql.js-httpvfs/index.js",
+        include_bytes!("explore/vendor/sql.js-httpvfs/index.js"),
+    ),
+    (
+        "vendor/sql.js-httpvfs/sqlite.worker.js",
+        include_bytes!("explore/vendor/sql.js-httpvfs/sqlite.worker.js"),
+    ),
+    (
+        "vendor/sql.js-httpvfs/sql-wasm.wasm",
+        include_bytes!("explore/vendor/sql.js-httpvfs/sql-wasm.wasm"),
+    ),
+    (
+        "vendor/sql.js/sql-wasm.js",
+        include_bytes!("explore/vendor/sql.js/sql-wasm.js"),
+    ),
+    (
+        "vendor/sql.js/sql-wasm.wasm",
+        include_bytes!("explore/vendor/sql.js/sql-wasm.wasm"),
+    ),
+    (
+        "vendor/cytoscape/cytoscape.min.js",
+        include_bytes!("explore/vendor/cytoscape/cytoscape.min.js"),
+    ),
+    (
+        "vendor/dagre/dagre.min.js",
+        include_bytes!("explore/vendor/dagre/dagre.min.js"),
+    ),
+    (
+        "vendor/cytoscape-dagre/cytoscape-dagre.js",
+        include_bytes!("explore/vendor/cytoscape-dagre/cytoscape-dagre.js"),
+    ),
+];
+
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -131,8 +189,35 @@ fn script_json(v: &serde_json::Value) -> String {
 /// database from different deploys are reported, not mixed) and verifies whole downloads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DbMeta {
+    pub build_id: Option<String>,
     pub size: u64,
     pub sha256: String,
+}
+
+/// Hash only the published file, in bounded memory even for a large corpus.
+pub fn database_meta(path: &Path) -> std::io::Result<Option<DbMeta>> {
+    use sha2::{Digest, Sha256};
+    let mut file = match std::fs::File::open(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        result => result?,
+    };
+    let mut hash = Sha256::new();
+    use std::io::Read;
+    let mut buffer = [0u8; 65536];
+    let mut size = 0;
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buffer[..n]);
+        size += n as u64;
+    }
+    Ok(Some(DbMeta {
+        build_id: None,
+        size,
+        sha256: super::hash::hex(&hash.finalize()),
+    }))
 }
 
 /// Where the project's Lean sources are published, for links from problems and answers to the
@@ -157,6 +242,31 @@ pub struct ProjectMeta {
     pub help_doc: Option<String>,
     pub docs_index: Option<String>,
     pub docs_dirs: Vec<String>,
+    pub home: Option<HomeLink>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct HomeLink {
+    pub href: String,
+    pub label: String,
+}
+
+pub fn home_href(href: &str) -> Result<String, String> {
+    let path = href.split(['?', '#']).next().unwrap_or_default();
+    let valid = !href
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+        && if let Some(rest) = path.strip_prefix("https://") {
+            let authority = rest.split('/').next().unwrap_or_default();
+            !authority.contains('@') && authority.parse::<ureq::http::uri::Authority>().is_ok()
+        } else {
+            !path.is_empty()
+                && !path.starts_with("//")
+                && !path.split('/').next().unwrap_or_default().contains(':')
+        };
+    valid
+        .then(|| href.to_owned())
+        .ok_or_else(|| "expected a relative path or an HTTPS URL with a host".into())
 }
 
 /// Whether `repo` is a GitHub repository URL the page may link to and read raw files from.
@@ -181,42 +291,192 @@ pub fn source_rev_ok(rev: &str) -> bool {
 
 /// The page titled `title`, which tries `db_urls` (relative to the page) in order; `meta`
 /// describes the first of them, when it was readable at generation time; `source`, when given,
-/// lets the page link declarations to their Lean sources; `project`, when given, supplies optional
-/// manifest description, help and packaged documentation entry points.
+/// lets the page link declarations to their Lean sources (the repository and commit are in the
+/// page; the module map is `explore-data/source-meta.json`, see [`write_site`]); `project`, when
+/// given, supplies optional manifest description, help and packaged documentation entry points.
+#[cfg(test)]
 pub fn page(
     title: &str,
     db_urls: &[String],
+    vfs_chunk: Option<u32>,
     meta: Option<&DbMeta>,
     source: Option<&SourceMeta>,
     project: Option<&ProjectMeta>,
 ) -> String {
-    let source = source.map_or(
+    page_with_data(title, db_urls, vfs_chunk, meta, source, project, &[])
+}
+
+/// [`page`], preloading the files of `explore-data/` the page reads first (`data`: their paths
+/// in that directory, as [`crate::project::explore_data::Precomputed`] lists them).
+pub fn page_with_data(
+    title: &str,
+    db_urls: &[String],
+    vfs_chunk: Option<u32>,
+    meta: Option<&DbMeta>,
+    source: Option<&SourceMeta>,
+    project: Option<&ProjectMeta>,
+    data: &[&str],
+) -> String {
+    let build = meta.and_then(|m| m.build_id.clone());
+    let meta = meta.map_or(
+        serde_json::Value::Null,
+        |m| serde_json::json!({ "url": db_urls.first(), "size": m.size, "buildId": m.build_id, "sha256": m.sha256 }),
+    );
+    let mut project_json = project.map_or_else(
+        || serde_json::json!({}),
+        |p| {
+            serde_json::json!({
+                "name": p.name,
+                "description": p.description,
+                "help": p.help,
+                "helpDoc": p.help_doc,
+                "docsIndex": p.docs_index,
+                "docsDirs": p.docs_dirs,
+            })
+        },
+    );
+    if let Some(s) = source {
+        project_json["sourceRepo"] = serde_json::json!(s.repo);
+        project_json["sourceRev"] = serde_json::json!(s.rev);
+    }
+    if let Some(home) = project.and_then(|p| p.home.as_ref()) {
+        project_json["home"] = serde_json::json!(home);
+    }
+    let project_json = if project.is_none() && source.is_none() {
+        serde_json::Value::Null
+    } else {
+        project_json
+    };
+    let name = project.and_then(|p| p.name.as_deref()).unwrap_or("Project");
+    // The first view reads these: fetch them with the app, in parallel.
+    // the published collection manifest (explore_index.rs), which the navigation reads
+    let manifest = build.map_or_else(String::new, |b| {
+        format!(
+            "<link rel=\"preload\" href=\"data/bootstrap.json?v={b}\" as=\"fetch\" crossorigin>\n"
+        )
+    });
+    let preloads: String = manifest
+        + &["bootstrap.json", "problems.json"]
+            .iter()
+            .filter(|f| data.contains(f))
+            .map(|f| {
+                format!(
+                    "<link rel=\"preload\" href=\"{}/{f}\" as=\"fetch\" crossorigin>\n",
+                    crate::project::explore_data::DATA_DIR
+                )
+            })
+            .collect::<String>()
+        + &format!("<link rel=\"preload\" href=\"{ASSETS_DIR}/legacy.js\" as=\"script\">");
+    TEMPLATE
+        .replace("__TITLE__", &html_escape(title))
+        .replace("__NAME__", &html_escape(name))
+        .replace(
+            "__VFS_CHUNK__",
+            &vfs_chunk.map_or_else(String::new, |n| n.to_string()),
+        )
+        .replace("__PRELOADS__", &preloads)
+        .replace("__DB_URLS__", &script_json(&serde_json::json!(db_urls)))
+        .replace("__DB_META__", &script_json(&meta))
+        .replace("__PROJECT_META__", &script_json(&project_json))
+}
+
+/// The module map of the source links (`explore-data/source-meta.json`), or `null`.
+pub fn source_meta_json(source: Option<&SourceMeta>) -> String {
+    let v = source.map_or(
         serde_json::Value::Null,
         |s| serde_json::json!({ "repo": s.repo, "rev": s.rev, "modules": s.modules }),
     );
-    let meta = meta.map_or(
-        serde_json::Value::Null,
-        |m| serde_json::json!({ "url": db_urls.first(), "size": m.size, "sha256": m.sha256 }),
-    );
-    let project = project.map_or(serde_json::Value::Null, |p| {
-        serde_json::json!({
-            "name": p.name,
-            "description": p.description,
-            "help": p.help,
-            "helpDoc": p.help_doc,
-            "docsIndex": p.docs_index,
-            "docsDirs": p.docs_dirs,
-        })
-    });
-    // The script goes in last, so that no placeholder text inside it is replaced.
-    TEMPLATE
-        .replace("__TITLE__", &html_escape(title))
-        .replace("__DB_URLS__", &script_json(&serde_json::json!(db_urls)))
-        .replace("__DB_META__", &script_json(&meta))
-        .replace("__SOURCE_META__", &script_json(&source))
-        .replace("__PROJECT_META__", &script_json(&project))
-        .replace("__EXPLORE_SHELL_STYLE__", SHELL_STYLE)
-        .replace("__EXPLORE_SCRIPT__", &script())
+    serde_json::to_string(&v).expect("JSON value serializes")
+}
+
+/// Check that `dir` is absent or a directory this tool made (it has [`OWNED_MARKER`]); an
+/// existing directory without it, a symlink or a file is refused and left untouched.
+fn validate_owned_dir(dir: &Path) -> std::io::Result<bool> {
+    let meta = match std::fs::symlink_metadata(dir) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            format!("{} exists and is not a directory", dir.display()),
+        ));
+    }
+    match std::fs::symlink_metadata(dir.join(OWNED_MARKER)) {
+        Ok(m) if m.is_file() && !m.file_type().is_symlink() => Ok(true),
+        _ => Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            format!(
+                "refusing to overwrite or adopt existing unmarked directory {}",
+                dir.display()
+            ),
+        )),
+    }
+}
+
+/// Replace the owned directory `dir` with `files` (paths relative to it).
+fn write_owned_dir(dir: &Path, files: &[(String, Vec<u8>)]) -> std::io::Result<()> {
+    if validate_owned_dir(dir)? {
+        std::fs::remove_dir_all(dir)?;
+    }
+    std::fs::create_dir(dir)?;
+    write_regular_file_bounded(dir, &dir.join(OWNED_MARKER), b"silmaril-explore\n")?;
+    for (rel, bytes) in files {
+        write_regular_file_bounded(dir, &dir.join(rel), bytes)?;
+    }
+    Ok(())
+}
+
+/// The page's files besides itself, next to `out_path`: `explore-assets/` (the shell, the view
+/// runtime, the pinned libraries), `explore-data/` (`data`, and the source links' module map),
+/// the service worker and the Mermaid bundle.
+pub fn write_site(
+    out_parent: &Path,
+    out_path: &Path,
+    source: Option<&SourceMeta>,
+    data: &[(String, Vec<u8>)],
+) -> std::io::Result<()> {
+    let mut assets: Vec<(String, Vec<u8>)> = APP_ASSETS
+        .iter()
+        .chain(VENDOR_ASSETS)
+        .map(|(n, b)| (n.to_string(), b.to_vec()))
+        .collect();
+    assets.push(("legacy.js".into(), script().into_bytes()));
+    // A page opened from a file cannot fetch the whole-file sql.js WASM: a script carries it.
+    let wasm = VENDOR_ASSETS
+        .iter()
+        .find(|(n, _)| *n == "vendor/sql.js/sql-wasm.wasm")
+        .map(|(_, b)| *b)
+        .expect("sql.js WASM is vendored");
+    assets.push((
+        "vendor/sql.js/sql-wasm.wasm.js".into(),
+        format!(
+            "window.__silmarilSqlJsWasm=\"{}\";\n",
+            data_encoding::BASE64.encode(wasm)
+        )
+        .into_bytes(),
+    ));
+    write_owned_dir(&out_parent.join(ASSETS_DIR), &assets)?;
+    let mut data_files: Vec<(String, Vec<u8>)> = data.to_vec();
+    data_files.push((
+        "source-meta.json".into(),
+        source_meta_json(source).into_bytes(),
+    ));
+    write_owned_dir(
+        &out_parent.join(crate::project::explore_data::DATA_DIR),
+        &data_files,
+    )?;
+    write_regular_file_bounded(
+        out_parent,
+        &out_path.with_file_name(SERVICE_WORKER_NAME),
+        SERVICE_WORKER.as_bytes(),
+    )?;
+    write_regular_file_bounded(
+        out_parent,
+        &out_path.with_file_name(MERMAID_BUNDLE_NAME),
+        MERMAID_BUNDLE,
+    )
 }
 
 /// `target` relative to the directory `from`, when both are relative paths without `..`.
@@ -237,7 +497,7 @@ pub fn relative_url(from: &Path, target: &Path) -> Option<String> {
     Some(parts.join("/"))
 }
 
-fn ensure_no_symlink_ancestors(dir: &Path) -> std::io::Result<()> {
+pub(super) fn ensure_no_symlink_ancestors(dir: &Path) -> std::io::Result<()> {
     let mut cur = std::path::PathBuf::new();
     for comp in dir.components() {
         match comp {
@@ -288,7 +548,8 @@ fn ensure_no_symlink_ancestors(dir: &Path) -> std::io::Result<()> {
 /// every existing ancestor of `out_parent` must be a real directory (not a symlink or file),
 /// none of the generated explorer file destinations (`out_path`, `explore-sw.js`,
 /// `explore-mermaid.js`) may be a symlink or existing directory, and if `<out_parent>/_docs`
-/// already exists it must be our marked staging directory.
+/// already exists it must be our marked staging directory (likewise `explore-assets/` and
+/// `explore-data/`).
 pub fn preflight_explore_output(out_parent: &Path, out_path: &Path) -> std::io::Result<()> {
     if out_path.file_name().is_none() {
         return Err(std::io::Error::new(
@@ -335,6 +596,8 @@ pub fn preflight_explore_output(out_parent: &Path, out_path: &Path) -> std::io::
         }
     }
     validate_staged_docs_dir(&out_parent.join("_docs"))?;
+    validate_owned_dir(&out_parent.join(ASSETS_DIR))?;
+    validate_owned_dir(&out_parent.join(crate::project::explore_data::DATA_DIR))?;
     Ok(())
 }
 
@@ -1217,12 +1480,12 @@ mod tests {
             assert!(!lower.contains("<!--"), "{name} contains <!--");
             for p in [
                 "__TITLE__",
+                "__NAME__",
+                "__VFS_CHUNK__",
+                "__PRELOADS__",
                 "__DB_URLS__",
                 "__DB_META__",
-                "__SOURCE_META__",
                 "__PROJECT_META__",
-                "__EXPLORE_SHELL_STYLE__",
-                "__EXPLORE_SCRIPT__",
             ] {
                 assert!(!text.contains(p), "{name} contains {p}");
             }
@@ -1240,10 +1503,71 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), n, "a view id is registered twice");
-        assert!(ids.contains(&"summary"), "the default view");
-        let p = page("t", &["project.sqlite".into()], None, None, None);
-        assert!(p.contains("// ===== explore/main.js ====="));
-        assert!(!p.contains("__EXPLORE_SCRIPT__"));
+        // the shell draws these itself (explore-app views/*.tsx); the runtime registers the rest,
+        // including the problem page for databases without explore-data/
+        for native in ["summary", "statuses", "browse", "problems", "sql"] {
+            assert!(!ids.contains(&native), "{native} is the shell's view");
+        }
+        assert!(ids.contains(&"problem") && ids.contains(&"schema") && ids.contains(&"graph"));
+        assert!(all.starts_with("\"use strict\";"));
+        assert!(all.contains("// ===== explore/main.js ====="));
+        let p = page("t", &["project.sqlite".into()], None, None, None, None);
+        // the page loads the shell and the runtime from next to itself, and nothing from elsewhere
+        assert!(
+            p.contains(r#"src="explore-assets/app.js""#)
+                && p.contains(r#"href="explore-assets/legacy.js""#)
+        );
+        assert!(!p.contains("https://") && !p.contains("__"), "{p}");
+        let d = page_with_data("t", &[], None, None, None, None, &["bootstrap.json"]);
+        assert!(
+            d.contains(r#"href="explore-data/bootstrap.json""#) && !d.contains("problems.json")
+        );
+    }
+
+    /// `explore-assets/` and `explore-data/` are replaced on every run, but only when this tool
+    /// made them: an unmarked directory of the same name is refused and left as it is.
+    #[test]
+    fn site_directories_are_owned() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("index.html");
+        write_site(
+            dir.path(),
+            &out,
+            None,
+            &[("bootstrap.json".into(), b"{}".to_vec())],
+        )
+        .unwrap();
+        let assets = dir.path().join(ASSETS_DIR);
+        for (name, bytes) in APP_ASSETS.iter().chain(VENDOR_ASSETS) {
+            assert_eq!(&std::fs::read(assets.join(name)).unwrap(), bytes, "{name}");
+        }
+        assert!(
+            std::fs::read_to_string(assets.join("legacy.js"))
+                .unwrap()
+                .contains("explore/main.js")
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("explore-data/source-meta.json")).unwrap(),
+            "null"
+        );
+        // a second run replaces stale files
+        std::fs::write(dir.path().join("explore-data/stale.json"), "x").unwrap();
+        write_site(dir.path(), &out, None, &[]).unwrap();
+        assert!(!dir.path().join("explore-data/stale.json").exists());
+        assert!(
+            dir.path().join("explore-sw.js").is_file()
+                && dir.path().join("explore-mermaid.js").is_file()
+        );
+        // an unmarked directory is never adopted
+        let other = tempfile::tempdir().unwrap();
+        std::fs::create_dir(other.path().join(ASSETS_DIR)).unwrap();
+        std::fs::write(other.path().join(ASSETS_DIR).join("mine.txt"), "keep").unwrap();
+        assert!(preflight_explore_output(other.path(), &other.path().join("index.html")).is_err());
+        assert!(write_site(other.path(), &other.path().join("index.html"), None, &[]).is_err());
+        assert_eq!(
+            std::fs::read_to_string(other.path().join(ASSETS_DIR).join("mine.txt")).unwrap(),
+            "keep"
+        );
     }
 
     /// The service worker and the VFS use the same strong validator and cache tag.
@@ -1256,6 +1580,32 @@ mod tests {
         let transport = include_str!("explore/vfs-transport.js");
         for name in ["strongETag", "versionOf"] {
             assert_eq!(def(transport, name), def(SERVICE_WORKER, name));
+        }
+    }
+
+    #[test]
+    fn home_link_accepts_paths_and_https() {
+        for good in [
+            "/",
+            "../",
+            "./index.html",
+            "landing.html?a=b#top",
+            "https://example.org:8443/a#b",
+        ] {
+            assert_eq!(home_href(good).unwrap(), good);
+        }
+        for bad in [
+            "",
+            "javascript:alert(1)",
+            "java\tscript:alert(1)",
+            "data:text/html,hello",
+            "http://example.org",
+            "//example.org",
+            "/\\example.org",
+            " https://example.org",
+            "https:///example.org",
+        ] {
+            assert!(home_href(bad).is_err(), "{bad:?}");
         }
     }
 
@@ -1279,9 +1629,13 @@ mod tests {
             rev: "0123456789abcdef".into(),
             modules: [("M.N".to_string(), "x/</script>.lean".to_string())].into(),
         };
-        let p = page("t", &[], None, Some(&s), None);
-        assert!(p.contains(r#""rev":"0123456789abcdef""#));
-        assert!(!p.contains("x/</script>") && !p.contains("__SOURCE_META__"));
+        let p = page("t", &[], None, None, Some(&s), None);
+        assert!(p.contains(r#""sourceRev":"0123456789abcdef""#));
+        assert!(!p.contains("x/</script>") && !p.contains("x/\\u003c/script"));
+        let m = source_meta_json(Some(&s));
+        assert!(
+            m.contains(r#""rev":"0123456789abcdef""#) && m.contains(r#""M.N":"x/</script>.lean""#)
+        );
     }
 
     #[test]
@@ -1289,13 +1643,16 @@ mod tests {
         let p = page(
             "a<b",
             &["../x/</script>.sqlite".into(), "project.sqlite".into()],
+            Some(65_536),
             Some(&DbMeta {
+                build_id: None,
                 size: 3,
                 sha256: "ab".into(),
             }),
             None,
             None,
         );
+        assert!(p.contains(r#"data-vfs-chunk="65536""#));
         assert!(p.contains(r#""size":3"#));
         assert!(p.contains("<title>a&lt;b</title>"));
         assert!(!p.contains("x/</script>"));

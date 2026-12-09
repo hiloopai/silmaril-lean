@@ -1,0 +1,432 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 18934c19..2378dce8 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -413,8 +413,25 @@ let bmc_file (file              : unit typed_file)
+         print_endline (Model.to_string model)
+       end);
+     let ret_value = Model.eval model (Option.get final_state.ret_expr) false in
++    (* Snapshot only the real concurrent, all-executions caller. The callee
++       owns push/pop; this observer neither checks nor mutates the solver. *)
++    let typed_wire = Sys.getenv_opt "SILMARIL_BMC_RESTORED_TYPED_V1" in
++    let restored_wire = match typed_wire with
++      | Some _ -> typed_wire
++      | None -> Sys.getenv_opt "SILMARIL_BMC_RESTORED_MODEL_V1" in
++    let checked_wire = match restored_wire with
++      | Some _ -> restored_wire
++      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" in
++    let observe_vc = match checked_wire with
++      | Some _ -> checked_wire
++      | None -> Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_V1" in
++    let enum_base = Option.map (fun _ ->
++      if not (!!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
++              is_some final_state.extract_executions) then
++        failwith "post-pop VC observer requires concurrent enumeration";
++      Solver.get_assertions g_solver) observe_vc in
+     (* Extract executions *)
+-    let (exec_output_str, dots, race_free) =
++    let extract () =
+       (if !!bmc_conf.concurrent_mode && !!bmc_conf.find_all_execs &&
+           (is_some final_state.extract_executions) then begin
+
+@@ -431,6 +448,10 @@ let bmc_file (file              : unit typed_file)
+        else
+         ("",[], true))
+     in
++    let (exec_output_str, dots, race_free), retained = match restored_wire with
++      | None -> extract (), None
++      | Some _ -> let result, sample = RestoredModelCapture.around g_solver extract in
++                  result, Some sample in
+     (*
+     print_endline "====SOLVER";
+     print_endline (Solver.to_string g_solver);
+@@ -438,6 +459,7 @@ let bmc_file (file              : unit typed_file)
+     (* Check for races *)
+     if not race_free then
+       begin
++      if is_some retained then failwith "restored model: expected race-free branch";
+       (* We can skip the VC check; races are UB *)
+       (* TODO: give more informative output *)
+       print_endline "Error(s) found:";
+@@ -447,12 +469,331 @@ let bmc_file (file              : unit typed_file)
+       end
+     else begin
+       (* Actually check for VCS *)
+-      let vcs = List.map fst
+-        ((Option.get final_state.vcs) @ (Option.get final_state.mem_vcs)) in
+-      Solver.assert_and_track
+-        g_solver
+-        (Expr.simplify (mk_not (mk_and vcs)) None)
+-        (Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort);
++      (match observe_vc, enum_base with
++      | None, _ ->
++          let vcs = List.map fst
++            ((Option.get final_state.vcs) @ (Option.get final_state.mem_vcs)) in
++          Solver.assert_and_track
++            g_solver
++            (Expr.simplify (mk_not (mk_and vcs)) None)
++            (Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort)
++      | Some path, Some base ->
++          let body_vcs = Option.get final_state.vcs in
++          let mem_vcs = Option.get final_state.mem_vcs in
++          let vcs = List.map fst (body_vcs @ mem_vcs) in
++          let post = Solver.get_assertions g_solver in
++          (* Match right-to-left argument evaluation at this call on the
++             pinned OCaml: allocate the tracker before constructing the payload. *)
++          let tracker = Expr.mk_fresh_const g_ctx "negated_vcs" boolean_sort in
++          let conjunction = mk_and vcs in
++          let negation = mk_not conjunction in
++          let payload = Expr.simplify negation None in
++          Solver.assert_and_track g_solver payload tracker;
++          let same xs ys = List.length xs = List.length ys && List.for_all2 Expr.equal xs ys in
++          let assert_or_fail b msg = if not b then failwith ("post-pop VC observer: " ^ msg) in
++          assert_or_fail (same base post) "base assertion order or identity changed after pop";
++          let after = Solver.get_assertions g_solver in
++          let installed = match List.rev after with
++            | root :: prefix when same post (List.rev prefix) -> root
++            | _ -> failwith "post-pop VC observer: tracked installation is not a single appended slot" in
++          let wrapper = match FuncDecl.get_decl_kind (Expr.get_func_decl installed), Expr.get_args installed with
++            | Z3enums.OP_IMPLIES,[p;q] when Expr.equal p tracker && Expr.equal q payload -> "tracking-implication"
++            | _ when Expr.equal installed payload -> "payload"
++            | _ -> failwith "post-pop VC observer: tracked assertion root does not use the actual payload" in
++          let id x = AST.get_id (Expr.ast_of_expr x) in
++          let with_out write =
++            let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++            Fun.protect ~finally:(fun () -> close_out out) (fun () -> write out) in
++          (match checked_wire with
++          | Some _ ->
++              let args op e xs =
++                FuncDecl.get_decl_kind (Expr.get_func_decl e) = op && same (Expr.get_args e) xs in
++              assert_or_fail (wrapper = "tracking-implication") "expected a tracking implication";
++              assert_or_fail (args Z3enums.OP_AND conjunction vcs &&
++                              args Z3enums.OP_NOT negation [conjunction]) "raw VC layout";
++              assert_or_fail (Expr.is_const tracker &&
++                FuncDecl.get_decl_kind (Expr.get_func_decl tracker) = Z3enums.OP_UNINTERPRETED)
++                "tracker is not a Boolean constant";
++              let ids = Hashtbl.create 2048 in
++              let nodes = ref [] in
++              let intern e =
++                assert_or_fail (Boolean.is_bool e) "expected a Boolean reference";
++                let k = id e in
++                match Hashtbl.find_opt ids k with
++                | Some r -> r
++                | None -> let r = Hashtbl.length ids in
++                    Hashtbl.add ids k r; nodes := e :: !nodes; r in
++              (* Dense references follow first occurrence in this fixed traversal;
++                 no Z3 allocation IDs or printed SMT expressions enter the wire. *)
++              let base_refs = List.map intern base in
++              let post_refs = List.map intern post in
++              let after_refs = List.map intern after in
++              let body_refs = List.map (fun (p,_) -> intern p) body_vcs in
++              let mem_refs = List.map (fun (p,_) -> intern p) mem_vcs in
++              let con = intern conjunction in
++              let neg = intern negation in
++              let pay = intern payload in
++              let tr = intern tracker in
++              let root = intern installed in
++              let refs xs = String.concat " " (List.map string_of_int xs) in
++              let term e =
++                if Expr.equal e conjunction then "(bool and (" ^ refs (body_refs @ mem_refs) ^ "))"
++                else if Expr.equal e negation then sprintf "(bool not %d)" con
++                else if Expr.equal e tracker then "(bool tracker-const)"
++                else if Expr.equal e installed then sprintf "(bool implies %d %d)" tr pay
++                else "(bool opaque)" in
++              let terms = List.rev_map term !nodes in
++              let restored = match retained with
++              | None -> ""
++              | Some sample ->
++                  let require b m = assert_or_fail b ("restored model: " ^ m) in
++                  require (same sample.queue post) "first SAT queue does not match every restored slot";
++                  let unchanged () = Model.to_string sample.model = sample.snapshot in
++                  require (unchanged ()) "model changed between SAT acquisition and post-pop";
++                  let read label e =
++                    require (Boolean.is_bool e) (label ^ " is not Boolean");
++                    match Model.eval sample.model e false with
++                    | Some r when Boolean.is_true r -> true
++                    | Some r when Boolean.is_false r -> false
++                    | _ -> failwith ("restored model: missing or nonliteral Boolean " ^ label) in
++                  let read_list name xs = List.mapi (fun i e -> read (sprintf "%s[%d]" name i) e) xs in
++                  let prefix = List.mapi (fun i e ->
++                    let label = sprintf "restored[%d]" i in
++                    let ok = read label e in
++                    require ok (label ^ " is false"); ok) post in
++                  let body = read_list "body" (List.map fst body_vcs) in
++                  let memory = read_list "memory" (List.map fst mem_vcs) in
++                  let c = read "conjunction" conjunction in
++                  let n = read "raw negation" negation in
++                  let p = read "simplified payload" payload in
++                  require (c = List.for_all Fun.id (body @ memory) && n = not c) "raw aggregate evaluation";
++                  require (p = n) "simplified payload differs from raw negation in this model";
++                  require (unchanged ()) "model changed during strict replay";
++                  let bit = function true -> "true" | false -> "false" in
++                  let cell i b = sprintf "(%d %s)" i (bit b) in
++                  let cells is bs = String.concat " " (List.map2 cell is bs) in
++                  sprintf "(restored-model-v1\n(stage first-enumerator-sat-revalidated-after-pop)\n(queue (%s))\n(body (%s))\n(memory (%s))\n(aggregate %s %s %s))\n"
++                    (cells post_refs prefix) (cells body_refs body) (cells mem_refs memory)
++                    (cell con c) (cell neg n) (cell pay p) in
++              let typed_rows = ref [] in
++              (* Walk the actual typed global initializer, not the debug dump
++                 or a pre-block receipt's numeric identifiers. *)
++              let producers = Option.map (fun _ ->
++                let fail where = failwith ("restored typed producers: " ^ where) in
++                let action e = match e with Expr (_, Eaction (Paction (_, Action (_, _, a)))) -> a
++                  | _ -> fail "expected initializer action" in
++                let create, pointer, bound, literal, store =
++                  match final_state.file.globs with
++                  | [_, GlobalDef (_, Expr (_, Esseq (Pattern (_, CaseBase (Some pointer, _)), create,
++                      Expr (_, Esseq (Pattern (_, CaseBase (Some literal, _)), bound,
++                        Expr (_, Esseq (_, store, _)))))))] -> create, pointer, bound, literal, store
++                  | _ -> fail "initializer paths 0, 1.0, 1.1.0" in
++                (match action create, action store, bound with
++                 | Create _, Store0 (false, _, Pexpr (_, _, PEsym p), _, Cmm_csem.NA),
++                   Expr (_, Ebound (Expr (_, Epure (Pexpr (_, _, PEval (Vloaded (LVspecified (OVinteger _))))))))
++                     when p = pointer -> ()
++                 | _ -> fail "initializer create, literal, or Store0 operand shape");
++                let lookup key table label = match Pmap.lookup key (Option.get table) with
++                  | Some x -> x | None -> fail label in
++                let p = match lookup (get_id_expr store) final_state.action_map "Store0 action_map UID" with
++                  | BmcZ3.IStore (_, _, _, p, _, Cmm_csem.NA) -> p
++                  | _ -> fail "Store0 IStore translation" in
++                let allocation = lookup (get_id_expr create) final_state.expr_map "Create expr_map UID" in
++                let value = lookup (get_id_expr bound) final_state.expr_map "bound expr_map UID" in
++                let symbol = lookup literal final_state.sym_expr_table "literal SSA symbol" in
++                (p,allocation),(symbol,value)) typed_wire in
++              let check_producer local absolute q lhs rhs (left,right) =
++                let at xs i = List.nth_opt xs i in
++                let is_root = function Some e -> Expr.equal e q | None -> false in
++                let same_operands l r = Expr.equal l lhs && Expr.equal r rhs in
++                assert_or_fail (is_root (at (Option.get final_state.bindings) local) &&
++                                is_root (at post absolute)) "typed producer binding root/slot";
++                assert_or_fail (same_operands left right) "typed producer operand AST identity";
++                (* The wrong producer is the other side of the equality. The
++                   caller additionally checks that both sides read identically. *)
++                assert_or_fail (not (same_operands left left) && not (is_root (at post (absolute+1))))
++                  "typed producer wrong-operand/slot control" in
++              let eval_ground sort decode e =
++                let sample = Option.get retained in
++                assert_or_fail (Sort.equal (Expr.get_sort e) sort) "typed producer input sort";
++                match Model.eval sample.model e false with
++                | Some value when Sort.equal (Expr.get_sort value) sort -> decode value
++                | _ -> failwith "typed producer: missing read or wrong result sort" in
++              let ground_int e =
++                assert_or_fail (Arithmetic.is_int_numeral e) "typed producer non-ground integer";
++                Z.to_string (Arithmetic.Integer.get_big_int e) in
++              let body3 = match (if is_some producers then typed_wire else Sys.getenv_opt "SILMARIL_BMC_BODY_VC3_V1") with
++              | None -> ""
++              | Some _ ->
++                  let require b m = assert_or_fail b ("body VC 3: " ^ m) in
++                  let fail m = failwith ("post-pop VC observer: body VC 3: " ^ m) in
++                  let decl = Expr.get_func_decl in
++                  let children e op n label =
++                    require (Boolean.is_bool e && FuncDecl.get_decl_kind (decl e) = op) label;
++                    let xs = Expr.get_args e in
++                    require (List.length xs = n) label; xs in
++                  let v = match List.nth_opt vcs 3, List.nth_opt body_vcs 3 with
++                    | Some v, Some (b,_) when Expr.equal v b -> v
++                    | _ -> fail "missing body-list slot 3" in
++                  let q = match List.nth_opt post 169 with
++                    | Some q -> q | None -> fail "missing restored slot 169" in
++                  let xs = children v Z3enums.OP_OR 2 "expected ordered OR" in
++                  let s = List.nth xs 0 in
++                  let xs = children (List.nth xs 1) Z3enums.OP_AND 2 "expected ordered AND" in
++                  let ns = List.hd (children (List.nth xs 0) Z3enums.OP_NOT 1 "expected NOT") in
++                  let u = List.nth xs 1 in
++                  require (Expr.equal ns s) "NOT does not reuse the first recognizer application";
++                  let unary e label = match Expr.get_args e with [x] -> x | _ -> fail label in
++                  let x = unary s "specified recognizer arity" in
++                  let y = unary u "unspecified recognizer arity" in
++                  let sort = Expr.get_sort x in
++                  require (Sort.equal sort LoadedInteger.mk_sort) "not the actual LoadedInteger sort";
++                  let (ctor,rs,ru) = match Datatype.get_constructors sort, Datatype.get_recognizers sort with
++                    | [c;d],[rs;ru] when
++                        (match FuncDecl.get_domain c with
++                         | [ty] -> Sort.equal ty integer_sort | _ -> false) &&
++                        (match FuncDecl.get_domain d with
++                         | [ty] -> Sort.equal ty CtypeSort.mk_sort | _ -> false) -> c,rs,ru
++                    | _ -> fail "unexpected LoadedInteger datatype declaration" in
++                  require (FuncDecl.equal (decl s) rs && FuncDecl.equal (decl u) ru)
++                    "not the two actual datatype recognizers in order";
++                  require (Expr.equal x y) "recognizers do not share the scrutinee";
++                  let sides = children q Z3enums.OP_EQ 2 "restored slot 169 is not an equality" in
++                  let lhs = List.nth sides 0 and rhs = List.nth sides 1 in
++                  require (Expr.equal lhs x) "restored equality LHS is not the shared scrutinee";
++                  require (Sort.equal (Expr.get_sort rhs) sort && FuncDecl.equal (decl rhs) ctor)
++                    "restored equality RHS is not the actual specified constructor";
++                  let n = unary rhs "specified constructor arity" in
++                  require (Arithmetic.is_int_numeral n) "constructor field is not an integer numeral";
++                  let ids = Hashtbl.create 4 in
++                  let refer e =
++                    let k = id e in
++                    match Hashtbl.find_opt ids k with
++                    | Some i -> i
++                    | None -> let i = Hashtbl.length ids in Hashtbl.add ids k i; i in
++                  let sx = refer x in
++                  let sy = refer y in
++                  let lx = refer lhs in
++                  Stdlib.Option.iter (fun (_, producer) ->
++                    check_producer 76 169 q lhs rhs producer;
++                    let decode e =
++                      assert_or_fail (FuncDecl.equal (decl e) ctor) "typed producer LoadedInt constructor";
++                      ground_int (unary e "ground LoadedInt constructor arity") in
++                    let left = eval_ground sort decode lhs in
++                    let right = eval_ground sort decode rhs in
++                    assert_or_fail (left = right) "typed producer LoadedInt sides disagree";
++                    typed_rows := sprintf "(loaded (path 1 0) (slot 76 169 %d) (reads (lhs %d %s) (rhs %s)))"
++                      (intern q) lx left right :: !typed_rows) producers;
++                  sprintf "(body-vc3-v1\n(vc 3 %d (or (specified %d) (and (not (specified %d)) (unspecified %d))))\n(binding 169 %d (eq (loaded-int %d) (specified-int %s))))\n"
++                    (intern v) sx (refer (unary ns "negated recognizer arity")) sy (intern q) lx
++                    (Z.to_string (Arithmetic.Integer.get_big_int n)) in
++              let body1 = match (if is_some producers then typed_wire else Sys.getenv_opt "SILMARIL_BMC_BODY_VC1_V1") with
++              | None -> ""
++              | Some _ ->
++                  let require b m = assert_or_fail b ("body VC 1: " ^ m) in
++                  let fail m = failwith ("post-pop VC observer: body VC 1: " ^ m) in
++                  let decl = Expr.get_func_decl in
++                  let args e op n label =
++                    require (Boolean.is_bool e && FuncDecl.get_decl_kind (decl e) = op) label;
++                    let xs = Expr.get_args e in
++                    require (List.length xs = n) label; xs in
++                  let unary e label = match Expr.get_args e with [x] -> x | _ -> fail label in
++                  let v = match List.nth_opt body_vcs 1, List.nth_opt vcs 1 with
++                    | Some (v,_), Some u when Expr.equal v u -> v
++                    | _ -> fail "missing body-list slot 1" in
++                  let q = match List.nth_opt post 172 with
++                    | Some q -> q | None -> fail "missing restored slot 172" in
++                  let xs = args v Z3enums.OP_AND 2 "expected ordered AND" in
++                  let neg e label = List.hd (args e Z3enums.OP_NOT 1 label) in
++                  let is_null = neg (List.nth xs 0) "expected negated null check" in
++                  let le = neg (List.nth xs 1) "expected negated provenance comparison" in
++                  let cmp = args le Z3enums.OP_LE 2 "expected ordered integer <=" in
++                  let proj = List.nth cmp 0 and bound = List.nth cmp 1 in
++                  let x = unary is_null "null recognizer arity" in
++                  let y = unary proj "provenance accessor arity" in
++                  let sort = Expr.get_sort x in
++                  require (Sort.equal sort PointerSort.mk_sort && Sort.get_sort_kind sort = Z3enums.DATATYPE_SORT)
++                    "not the actual pointer datatype";
++                  let (ctor, null_tester, prov_accessor) =
++                    match Datatype.get_constructors sort, Datatype.get_recognizers sort, Datatype.get_accessors sort with
++                    | [p;n;f],[_;rn;_],[[a;_];[];[]]
++                      when FuncDecl.get_domain_size n = 0 && FuncDecl.get_domain_size f = 0 -> p,rn,a
++                    | _ -> fail "unexpected PNVI datatype structure" in
++                  let addr_sort = PointerSort.mk_addr_sort in
++                  require (match FuncDecl.get_domain ctor with
++                    | [p;a] -> Sort.equal p integer_sort && Sort.equal a addr_sort | _ -> false)
++                    "unexpected allocated-pointer constructor domain";
++                  require (FuncDecl.equal (decl is_null) null_tester) "not the null recognizer";
++                  require (FuncDecl.equal (decl proj) prov_accessor && Sort.equal (Expr.get_sort proj) integer_sort)
++                    "not the integer provenance field accessor";
++                  require (Expr.equal x y) "null check and provenance accessor use different operands";
++                  let sides = args q Z3enums.OP_EQ 2 "restored slot 172 is not an equality" in
++                  let lhs = List.nth sides 0 and rhs = List.nth sides 1 in
++                  require (Expr.equal lhs x) "restored equality LHS is not the shared pointer";
++                  require (Sort.equal (Expr.get_sort rhs) sort && FuncDecl.equal (decl rhs) ctor)
++                    "RHS is not the allocated-pointer constructor";
++                  let field, addr = match Expr.get_args rhs with
++                    | [p;a] when Sort.equal (Expr.get_sort a) addr_sort -> p,a
++                    | _ -> fail "constructor provenance/address operands" in
++                  require (Arithmetic.is_int_numeral field && Arithmetic.is_int_numeral bound)
++                    "provenance field or comparison bound is not an integer numeral";
++                  let num e = Arithmetic.Integer.get_big_int e in
++                  require (Z.lt (num bound) (num field)) "binding provenance does not exceed bound";
++                  let ids = Hashtbl.create 4 in
++                  let refer e =
++                    let k = id e in
++                    match Hashtbl.find_opt ids k with
++                    | Some i -> i
++                    | None -> let i = Hashtbl.length ids in Hashtbl.add ids k i; i in
++                  let xx = refer x in let yy = refer y in let ll = refer lhs in let aa = refer addr in
++                  Stdlib.Option.iter (fun (producer, _) ->
++                    check_producer 79 172 q lhs rhs producer;
++                    let ac = match Datatype.get_constructors addr_sort with
++                      | [c] -> c | _ -> fail "Addr_PNVI constructor declaration" in
++                    let decode e =
++                      require (FuncDecl.equal (decl e) ctor) "ground allocated PNVI constructor";
++                      match Expr.get_args e with
++                      | [p;a] when Sort.equal (Expr.get_sort a) addr_sort && FuncDecl.equal (decl a) ac ->
++                          ground_int p, ground_int (unary a "Addr_PNVI index field")
++                      | _ -> fail "ground PNVI provenance/address fields" in
++                    let lp,la = eval_ground sort decode lhs in
++                    let rp,ra = eval_ground sort decode rhs in
++                    require (lp = rp && la = ra) "typed producer PNVI sides disagree";
++                    typed_rows := sprintf "(pointer (create 0) (store 1 1 0) (slot 79 172 %d) (reads (lhs %d %s %s) (rhs %d %s %s)))"
++                      (intern q) ll lp la aa rp ra :: !typed_rows) producers;
++                  sprintf "(body-vc1-v1\n(vc 1 %d (and (not (is-null %d)) (not (le (provenance %d) %s))))\n(binding 172 %d (eq (pnvi %d) (allocated %s (address %d)))))\n"
++                    (intern v) xx yy (Z.to_string (num bound)) (intern q) ll (Z.to_string (num field)) aa in
++              let typed = match producers with
++              | None -> ""
++              | Some _ ->
++                  let sample = Option.get retained in
++                  assert_or_fail (Model.to_string sample.model = sample.snapshot) "model changed during typed replay";
++                  sprintf "(restored-typed-v1\n%s)\n" (String.concat "\n" !typed_rows) in
++              with_out (fun out ->
++                fprintf out "(post-pop-vc-slice-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
++                fprintf out "(base (%s))\n(post-pop (%s))\n(post-track (%s))\n"
++                  (refs base_refs) (refs post_refs) (refs after_refs);
++                fprintf out "(body (%s))\n(memory (%s))\n" (refs body_refs) (refs mem_refs);
++                fprintf out "(install %d %d %d %d %d %d)\n(terms (\n%s\n)))\n"
++                  (List.length post) con neg pay tr root (String.concat "\n" terms);
++                output_string out body3;
++                output_string out body1;
++                output_string out restored;
++                output_string out typed)
++          | None ->
++          let show_ids xs = String.concat " " (List.map (fun x -> string_of_int (id x)) xs) in
++          let term out role x = fprintf out "(%s %d %S)\n" role (id x) (Expr.to_string x) in
++          with_out (fun out ->
++            fprintf out "(post-pop-vc-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n";
++            fprintf out "(enumeration-base %s)\n(post-pop %s)\n" (show_ids base) (show_ids post);
++            fprintf out "(body-count %d)\n(memory-count %d)\n" (List.length body_vcs) (List.length mem_vcs);
++            List.iter (fun (p,_) -> term out "body-vc" p) body_vcs;
++            List.iter (fun (p,_) -> term out "memory-vc" p) mem_vcs;
++            term out "conjunction" conjunction; term out "negation" negation;
++            term out "simplified-payload" payload; term out "tracker" tracker;
++            term out wrapper installed;
++            fprintf out "(installed-slot %d)\n(post-track %s)\n)\n" (List.length post) (show_ids after)))
++      | Some _, None -> failwith "post-pop VC observer: missing pre-enumeration queue");
+       bmc_debug_print 1 "==== Checking VCS";
+       begin match Solver.check g_solver [] with
+       | SATISFIABLE ->
+diff --git a/backend/bmc/bmc_conc.ml b/backend/bmc/bmc_conc.ml
+index d8f85e28..169666f3 100644
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -437,6 +437,31 @@ module type MemoryModel = sig
+                            -> string * string list * bool
+ end
+
++(* A bounded callback around this invocation only. Nothing acquires a new
++   model: remember the first object returned by the original SAT branch. *)
++module RestoredModelCapture = struct
++  type sample = { model : Model.model; queue : Expr.expr list; snapshot : string }
++  let active : (Solver.solver * sample option ref) option ref = ref None
++
++  let first solver model =
++    match !active with
++    | None -> ()
++    | Some (owner, cell) ->
++        if owner != solver then failwith "restored model: wrong enumeration solver";
++        if Stdlib.Option.is_none !cell then
++          cell := Some { model; queue = Solver.get_assertions solver;
++                         snapshot = Model.to_string model }
++
++  let around solver run =
++    if Stdlib.Option.is_some !active then failwith "restored model: nested capture";
++    let cell = ref None in
++    active := Some (solver, cell);
++    let result = Fun.protect ~finally:(fun () -> active := None) run in
++    match !cell with
++    | Some sample -> result, sample
++    | None -> failwith "restored model: no enumerator SAT model"
++end
++
+ module MemoryModelCommon = struct
+   let mk_event_sort (actions: bmc_action list) =
+     Enumeration.mk_sort g_ctx
+@@ -1160,6 +1185,7 @@ module MemoryModelCommon = struct
+     let rec aux ret =
+       if Solver.check solver [] = SATISFIABLE then begin
+         let model = Option.get (Solver.get_model solver) in
++        RestoredModelCapture.first solver model;
+         let execution = extract_execution model mem ret_value metadata_opt in
+         Solver.add solver [mk_not execution.z3_asserts];
+         aux (execution :: ret)

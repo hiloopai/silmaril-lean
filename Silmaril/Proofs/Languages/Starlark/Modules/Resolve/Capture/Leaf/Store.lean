@@ -91,11 +91,18 @@ private theorem insensitive_edit (address : Address) (edit : Contents → Except
 
 private theorem insensitive_list_write (address : Address) (index value : Value) :
     Insensitive (writeIndex (.list address) index value) := by
-  apply insensitive_bind (insensitive_project address _)
-  intro elements
-  apply insensitive_bind (insensitive_from_except _)
-  intro replacement
-  exact insensitive_edit _ _
+  have action : Insensitive (writeListIndex address index value) := by
+    unfold writeListIndex updateCell
+    apply insensitive_bind (insensitive_project address _)
+    intro elements
+    apply insensitive_bind (insensitive_from_except _)
+    intro replacement
+    exact insensitive_edit _ _
+  intro state bindings
+  simp only [writeIndex, action state bindings]
+  change indexedListWriteResult state.frozenListIndexDiagnostic
+    (mapState (fun final => withFrame final bindings) (writeListIndex address index value state)) = _
+  cases writeListIndex address index value state <;> rfl
 
 private theorem insensitive_dict_write (address : Address) (key value : Value) :
     Insensitive (writeIndex (.dict address) key value) := by
@@ -114,18 +121,19 @@ private theorem insensitive_dict_write (address : Address) (key value : Value) :
   exact equal ▸ insensitive_edit address (edit state) state bindings
 
 theorem write_with_frame (receiver index value : Value) (state : State) (bindings : State) :
-    writeIndex receiver index value (withFrame state bindings) =
-      mapState (fun final => withFrame final bindings) (writeIndex receiver index value state) :=
-  (show Insensitive (writeIndex receiver index value) from by
+    writePlainIndex receiver index value (withFrame state bindings) =
+      mapState (fun final => withFrame final bindings) (writePlainIndex receiver index value state) :=
+  (show Insensitive (writePlainIndex receiver index value) from by
     cases receiver with
     | list address => exact insensitive_list_write address _ _
     | dict address => exact insensitive_dict_write address _ _
-    | scalar | tuple | function | builtin | string | rawString | stringElems | range => exact insensitive_throw _) state bindings
+    | scalar | tuple | function | moduleObj | builtin | string | rawString | bytes | stringElems | stringElemOrds | stringCodepoints | bytesElems | range | set =>
+      exact insensitive_throw _) state bindings
 
 theorem write_frame {receiver index value : Value} {state : State} {successValue : Unit}
     {error : Error} {next : State}
-    (ran : writeIndex receiver index value state = .ok successValue next ∨
-      writeIndex receiver index value state = .error error next) :
+    (ran : writePlainIndex receiver index value state = .ok successValue next ∨
+      writePlainIndex receiver index value state = .error error next) :
     next.slots = state.slots ∧ next.bindings = state.bindings := by
   have same := write_with_frame receiver index value state state
   have self : withFrame state state = state := by cases state; rfl

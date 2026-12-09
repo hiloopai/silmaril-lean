@@ -3,7 +3,9 @@ module
 public import Silmaril.Languages.Starlark.Lists.PercentFormat.Operational.Defs
 import Silmaril.Languages.Starlark.Binary64.Truncation.Thms
 import Silmaril.Languages.Starlark.Binary64.DecimalFormat.Thms
-import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Thms
+import Silmaril.Languages.Starlark.Binary64.ScientificFormat.Thms
+import Silmaril.Languages.Starlark.Binary64.GeneralFormat.Thms
+import Silmaril.Languages.Starlark.Functions.Builtins.StringRender.Fragments.Thms
 import Silmaril.Proofs.Languages.Starlark.Lists.PercentFormat.Character
 
 public section
@@ -81,43 +83,77 @@ private theorem decimal_run (byte : UInt8) (upper : Bool) (value : Value) :
       DecimalPercents.rendered (read ▸ operand) ((decimalFloatText_iff ..).mpr rfl)
   | error => exact decimal_eq (.fault (read ▸ operand)) ▸ DecimalPercents.fault (read ▸ operand)
 
+private theorem scientific_eq {byte upper} {value : Value} {out} (ran : ScientificPercents byte upper value out) :
+    percentScientific byte upper value = out := by
+  cases ran with
+  | rendered operand rendered =>
+    simp [percentScientific, floatOperand_eq operand, (scientificFloatText_iff ..).mp rendered, Except.map]
+  | fault operand => simp [percentScientific, floatOperand_eq operand, Except.map]
+
+private theorem scientific_run (byte : UInt8) (upper : Bool) (value : Value) :
+    ScientificPercents byte upper value (percentScientific byte upper value) := by
+  have operand := floatOperand_run byte value
+  cases read : percentFloatOperand byte value with
+  | ok =>
+    have ran := ScientificPercents.rendered (read ▸ operand) ((scientificFloatText_iff _ upper _).mpr rfl)
+    exact scientific_eq ran ▸ ran
+  | error => exact scientific_eq (.fault (read ▸ operand)) ▸ ScientificPercents.fault (read ▸ operand)
+
+private theorem general_eq {byte upper} {value : Value} {out} (ran : GeneralPercents byte upper value out) :
+    percentGeneral byte upper value = out := by
+  cases ran with
+  | rendered operand rendered =>
+    simp [percentGeneral, floatOperand_eq operand, (generalFloatText_iff ..).mp rendered, Except.map]
+  | fault operand => simp [percentGeneral, floatOperand_eq operand, Except.map]
+
+private theorem general_run (byte : UInt8) (upper : Bool) (value : Value) :
+    GeneralPercents byte upper value (percentGeneral byte upper value) := by
+  have operand := floatOperand_run byte value
+  cases read : percentFloatOperand byte value with
+  | ok =>
+    have ran := GeneralPercents.rendered (read ▸ operand) ((generalFloatText_iff _ upper _).mpr rfl)
+    exact general_eq ran ▸ ran
+  | error => exact general_eq (.fault (read ▸ operand)) ▸ GeneralPercents.fault (read ▸ operand)
+
 private theorem numeric_eq {byte} {value : Value} {out} (ran : NumericPercents byte value out) :
     percentNumeric byte value = out := by
   cases ran with
   | converted style operand => simp [percentNumeric, style, operand_eq operand]
-  | excluded style supported | unknown style supported => simp [percentNumeric, style, supported]
+  | unknown style => simp [percentNumeric, style]
 
 private theorem numeric_run (byte : UInt8) (value : Value) :
     NumericPercents byte value (percentNumeric byte value) := by
   cases style : percentIntegerStyle byte with
-  | none =>
-    cases excluded : percentExcludedConversion byte
-    · exact numeric_eq (.unknown style excluded) ▸ NumericPercents.unknown style excluded
-    · exact numeric_eq (.excluded style excluded) ▸ NumericPercents.excluded style excluded
+  | none => exact numeric_eq (.unknown style) ▸ NumericPercents.unknown style
   | some kind =>
     obtain ⟨_, _⟩ := kind
     have ran := NumericPercents.converted style (operand_run byte value)
     exact numeric_eq ran ▸ ran
 
-private theorem converts_eq {byte} {value : Value} {out} (ran : PercentConverts value byte out) :
-    percentConversion byte value = out := by
+private theorem converts_eq {heap byte} {value : Value} {out} (ran : PercentConverts heap value byte out) :
+    percentConversion heap byte value = out := by
   cases ran with
-  | plain rendered | quoted rendered => exact (rendersFormat_iff ..).mp rendered
+  | plain rendered | quoted rendered => exact (rendersFragment_iff ..).mp rendered
   | percent => rfl
-  | character rendered => exact (percentCharacters_iff ..).mp rendered
+  | character rendered =>
+    exact congrArg (Except.map FormatFragment.piece) ((percentCharacters_iff ..).mp rendered)
   | decimal notPlain notQuote notPercent notChar style decimal =>
     simp [percentConversion, notPlain, notQuote, notPercent, notChar, style, decimal_eq decimal]
-  | numeric notPlain notQuote notPercent notChar style numeric =>
-    simp [percentConversion, notPlain, notQuote, notPercent, notChar, style, numeric_eq numeric]
+  | scientific notPlain notQuote notPercent notChar fixed style scientific =>
+    simp [percentConversion, notPlain, notQuote, notPercent, notChar, fixed, style, scientific_eq scientific]
+  | general notPlain notQuote notPercent notChar fixed scientific style general =>
+    simp [percentConversion, notPlain, notQuote, notPercent, notChar, fixed, scientific, style, general_eq general]
+  | numeric notPlain notQuote notPercent notChar fixed scientific style numeric =>
+    simp [percentConversion, notPlain, notQuote, notPercent, notChar, fixed, scientific, style, numeric_eq numeric]
 
-private theorem converts_run (byte : UInt8) (value : Value) :
-    PercentConverts value byte (percentConversion byte value) := by
+private theorem converts_run (heap : Heap) (byte : UInt8) (value : Value) :
+    PercentConverts heap value byte (percentConversion heap byte value) := by
   by_cases plain : byte = 115
   · subst byte
-    exact .plain ((rendersFormat_iff ..).mpr rfl)
+    exact .plain ((rendersFragment_iff ..).mpr rfl)
   · by_cases quoted : byte = 114
     · subst byte
-      exact .quoted ((rendersFormat_iff ..).mpr rfl)
+      exact .quoted ((rendersFragment_iff ..).mpr rfl)
     · by_cases percent : byte = 37
       · subst byte; exact .percent
       · by_cases character : byte = 99
@@ -125,13 +161,25 @@ private theorem converts_run (byte : UInt8) (value : Value) :
           exact .character ((percentCharacters_iff ..).mpr rfl)
         · cases style : percentDecimalStyle byte with
           | none =>
-            simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
-              ite_eq_right character, style] using
-              PercentConverts.numeric plain quoted percent character style (numeric_run byte value)
+            cases scientific : percentScientificStyle byte with
+            | none =>
+              cases general : percentGeneralStyle byte with
+              | none =>
+                simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
+                  ite_eq_right character, style, scientific, general] using
+                  PercentConverts.numeric (heap := heap) plain quoted percent character style scientific general (numeric_run byte value)
+              | some upper =>
+                simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
+                  ite_eq_right character, style, scientific, general] using
+                  PercentConverts.general (heap := heap) plain quoted percent character style scientific general (general_run byte upper value)
+            | some upper =>
+              simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
+                ite_eq_right character, style, scientific] using
+                PercentConverts.scientific (heap := heap) plain quoted percent character style scientific (scientific_run byte upper value)
           | some upper =>
             simpa only [percentConversion, ite_eq_right plain, ite_eq_right quoted, ite_eq_right percent,
               ite_eq_right character, style] using
-              PercentConverts.decimal plain quoted percent character style (decimal_run byte upper value)
+              PercentConverts.decimal (heap := heap) plain quoted percent character style (decimal_run byte upper value)
 
 private theorem names_eq {heap rhs key out} (ran : PercentNames heap rhs key out) :
     percentNamed heap rhs key = out := by
@@ -184,13 +232,13 @@ private theorem advance_total (heap : Heap) (rhs : Value) (args : List Value) (m
       · subst byte; exact ⟨_, .keyStart⟩
       · cases args with
         | nil => exact ⟨_, .missing marker key⟩
-        | cons value _ => exact ⟨_, .positional marker key (converts_run byte value)⟩
+        | cons value _ => exact ⟨_, .positional marker key (converts_run heap byte value)⟩
   | key reversed =>
     by_cases closes : byte = 41
     · subst byte
       exact ⟨_, .keyEnd (names_run heap rhs reversed.reverse)⟩
     · exact ⟨_, .keyByte closes⟩
-  | named value => exact ⟨_, .named (converts_run byte value)⟩
+  | named value => exact ⟨_, .named (converts_run heap byte value)⟩
 
 private theorem finish_eq {rhs args mode out} (ran : FinishesPercent rhs args mode out) :
     finishPercent rhs args mode = out := by
@@ -215,7 +263,7 @@ private theorem finish_total (rhs : Value) (args : List Value) (mode : PercentMo
   | named => exact ⟨_, .incompleteNamed⟩
 
 private theorem scan_eq {heap rhs input args mode out} (ran : ScansPercent heap rhs input args mode out)
-    (reversed : List FormatPiece) :
+    (reversed : List FormatFragment) :
     scanPercent heap rhs input args mode reversed = out.map (reversed.reverse ++ ·) := by
   induction ran generalizing reversed with
   | @done args mode finishedOut finished =>
@@ -257,23 +305,15 @@ private theorem arguments_eq {heap rhs out} (ran : PercentArguments heap rhs out
 private theorem arguments_run (heap : Heap) (rhs : Value) : PercentArguments heap rhs (percentArguments heap rhs) := by
   cases rhs <;> first | exact .tuple rfl | exact .single (by intro _ h; cases h)
 
-private theorem plan_size (pieces : List FormatPiece) :
-    (pieces.map FormatPiece.size).sum = (pieces.flatMap FormatPiece.contents).length := by
-  simp only [List.length_flatMap, ← formatPiece_size_eq_length]
-
 private theorem query_eq {heap template rhs out} (ran : PercentFormats heap template rhs out) :
     percentQuery heap template rhs = out := by
   cases ran with
   | argumentsError read => simp [percentQuery, arguments_eq read, bind, Except.bind]
   | scanError read scan =>
     simp [percentQuery, arguments_eq read, scan_eq scan [], Except.map, bind, Except.bind]
-  | oversized read scan size =>
-    simp only [percentQuery, arguments_eq read, scan_eq scan [], Except.map, List.reverse_nil, List.nil_append,
-      bind, Except.bind, plan_size, checkSequenceSize, ite_eq_right (Nat.not_le.mpr size)]
-  | rendered read scan size =>
-    simp only [percentQuery, arguments_eq read, scan_eq scan [], Except.map, List.reverse_nil, List.nil_append,
-      bind, Except.bind, plan_size, checkSequenceSize, ite_eq_left size]
-    rfl
+  | packed read scan packed =>
+    simpa [percentQuery, arguments_eq read, scan_eq scan [], Except.map, bind, Except.bind] using
+      (packsFragments_iff ..).mp packed
 
 theorem percentFormats_iff (heap : Heap) (template : Array UInt8) (rhs : Value) (out : Except Error Value) :
     PercentFormats heap template rhs out ↔ percentQuery heap template rhs = out := by
@@ -290,9 +330,6 @@ theorem percentFormats_iff (heap : Heap) (template : Array UInt8) (rhs : Value) 
       obtain ⟨result, scanned⟩ := scan_total heap rhs template.toList values .literal
       cases result with
       | error => exact ⟨_, .scanError (unpacked ▸ args) scanned⟩
-      | ok pieces =>
-        by_cases fits : (pieces.flatMap FormatPiece.contents).length ≤ sequenceSizeLimit
-        · exact ⟨_, .rendered (unpacked ▸ args) scanned fits⟩
-        · exact ⟨_, .oversized (unpacked ▸ args) scanned (Nat.lt_of_not_ge fits)⟩
+      | ok pieces => exact ⟨_, .packed (unpacked ▸ args) scanned ((packsFragments_iff pieces _).mpr rfl)⟩
 
 end Silmaril.Proofs.Languages.Starlark.Lists

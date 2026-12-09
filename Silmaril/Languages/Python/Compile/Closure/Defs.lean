@@ -86,6 +86,21 @@ def parameterName (scope : Scope) :
   | .local index => (ordinaryNames scope)[index]
   | .owned index => scope.cells[index]
 
+/-- Check the spelling and order against the slots in the actual linked
+parameter vector, not against the fast-local introspection tuple. -/
+def fixedNames? (scope : Scope) (parameters : Core.Closure.Parameters (frameLayout scope))
+    (declaration : List Source.Parameter) :
+    Option {names : List Name // names = parameters.slots.map (parameterName scope) ∧
+      names = scope.context.parameters ∧ names = declaration.map Source.Parameter.name ∧ names.Nodup ∧
+      declaration.all (fun parameter => match parameter.kind with
+        | .positionalOrKeyword => true | _ => false) = true} :=
+  let names := parameters.slots.map (parameterName scope)
+  if checked : names = scope.context.parameters ∧ names = declaration.map Source.Parameter.name ∧ names.Nodup ∧
+      declaration.all (fun parameter => match parameter.kind with
+        | .positionalOrKeyword => true | _ => false) = true then
+    some ⟨names, rfl, checked⟩
+  else none
+
 inductive SlotTranslation (scope : Scope) (name : Name) :
     Core.Closure.Slot (frameLayout scope) → Prop where
   | localName (parameter : ParameterSlot scope) (named : parameter.name = name) :

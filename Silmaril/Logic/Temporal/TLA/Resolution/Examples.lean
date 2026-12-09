@@ -212,6 +212,8 @@ private def rootImports (names : List Ident) (links : ImportMap) : ModuleId × M
   [.unit 1, .body, .update 1, .updateComponent 0, .argument 0] .oldValueOutOfScope
 #guard rejects "A == []TRUE" [.unit 0, .body] (.unsupported .actionOrTemporal)
 #guard rejects "A == TRUE ~> TRUE" [.unit 0, .body] (.unsupported .actionOrTemporal)
+#guard rejects "A == TRUE \\cdot TRUE" [.unit 0, .body] (.unsupported .actionOrTemporal)
+#guard rejects "A == TRUE -+-> TRUE" [.unit 0, .body] (.unsupported .actionOrTemporal)
 #guard rejects "A == WF_(TRUE)(TRUE)" [.unit 0, .body] (.unsupported .actionOrTemporal)
 
 #guard match resolve [("root", .parsed ⟨"Root", [], [.variables []]⟩ [])] "root" with

@@ -1,0 +1,6 @@
+// A module may have at most one #[start] function.
+#[start]
+fn a() { }
+
+#[start]
+fn b() { }

@@ -14,6 +14,7 @@ inductive Op (S : Signature) : Nat → Type
   | user {n : Nat} (f : S.Symbol n) : Op S n
   | nil : Op S 0
   | truth : Op S 0
+  | int (value : Int) : Op S 0
   | cons : Op S 2
   | car : Op S 1
   | cdr : Op S 1
@@ -27,6 +28,7 @@ def Op.map (σ : S ⟶ T) : Op S n → Op T n
   | .user f => .user (σ.symbol f)
   | .nil => .nil
   | .truth => .truth
+  | .int value => .int value
   | .cons => .cons
   | .car => .car
   | .cdr => .cdr
@@ -39,6 +41,7 @@ def Op.term (op : Op S n) (args : Fin n → Term S k) : Term S k :=
   | .user f => .app f args
   | .nil => .nil
   | .truth => .truth
+  | .int value => .int value
   | .cons => .cons (args 0) (args 1)
   | .car => .car (args 0)
   | .cdr => .cdr (args 0)
@@ -52,6 +55,7 @@ def Op.eval (M : Model S) (op : Op S n) (args : Fin n → M.primitives.Value) :
   | .user f => M.interpret f args
   | .nil => M.primitives.nil
   | .truth => M.primitives.truth
+  | .int value => M.primitives.integer value
   | .cons => M.primitives.cons (args 0) (args 1)
   | .car => M.primitives.car (args 0)
   | .cdr => M.primitives.cdr (args 0)

@@ -35,7 +35,7 @@ public inductive MethodFailure where
   | missingSubstring (kind : Lists.StringSearch)
   | partitionSeparatorType (kind : Lists.StringPartition) (source : Lists.Value)
   | emptyPartitionSeparator (kind : Lists.StringPartition)
-  | invalidStringIndexUTF8
+  | missingRawAttribute (name : String) (bytes : Array UInt8)
   | removeAffixType (kind : Lists.StringAffix) (source : Lists.Value)
   | replaceArgumentType (old : Bool) (source : Lists.Value)
   | replaceCountType (source : Lists.Value)
@@ -107,7 +107,7 @@ public def MethodFailure.goMessage : MethodFailure → String
   | .partitionSeparatorType kind source =>
     s!"{kind.name}: for parameter 1: got {Functions.Builtins.typeName source}, want string"
   | .emptyPartitionSeparator kind => s!"{kind.name}: empty separator"
-  | .invalidStringIndexUTF8 => "string index would produce invalid UTF-8"
+  | .missingRawAttribute name _ => s!"string has no .{name} field or method"
   | .removeAffixType kind source =>
     s!"{kind.removeName}: for parameter 1: got {Functions.Builtins.typeName source}, want string"
 
@@ -291,7 +291,8 @@ private def failureMatches (address : Address) (expected : MethodFailure) (actua
   | .partitionSeparatorType kind input, .stringPartitionSeparatorType actualKind value =>
     kind == actualKind && sameArgument input value
   | .emptyPartitionSeparator kind, .emptyPartitionSeparator actualKind => kind == actualKind
-  | .invalidStringIndexUTF8, .invalidIndexUTF8 => true
+  | .missingRawAttribute name bytes, .missingAttribute (.rawString fragment) actual =>
+    name == actual && bytes == fragment.bytes
   | .removeAffixType kind input, .stringRemoveAffixType actualKind value =>
     kind == actualKind && sameArgument input value
   | .replaceArgumentType old input, .stringReplaceArgumentType actualOld value =>
@@ -352,7 +353,7 @@ public def appendFrozenConsumer :=
     #[⟨appendProducer.toUTF8, []⟩, ⟨appendFrozenConsumer.toUTF8, [(appendProducerLabel, 0)]⟩]
   let .ok prepared := Loader.prepare entries | return false
   match prepared.load 1 ⟨caller, []⟩ with
-  | .error (.initialization 1 (.runtime (.frozen target))) final =>
+  | .error (.initialization 1 (.runtime (.frozenListAppend target))) final =>
     let some producer := final.cache.lookup 0 | return false
     let some (.builtin (.listAppend bound)) := producer.exports.lookup "saved" | return false
     return target == bound && final.cache.map Prod.fst == [0] &&

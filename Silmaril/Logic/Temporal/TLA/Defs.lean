@@ -12,7 +12,7 @@ in Lean. See `docs/projects/tla.md` for the fragments and semantic contracts.
 
 namespace Silmaril.Logic.Temporal.TLA
 
-universe u v
+universe u v w
 
 variable {S : Type u} {V : Type v}
 
@@ -29,7 +29,25 @@ def suffix (σ : Behavior S) (n : Nat) : Behavior S := fun i => σ (n + i)
 
 def map (f : S → V) (σ : Behavior S) : Behavior V := fun i => f (σ i)
 
+/-- `PrefixSat(n, H)` of book §16.2.4 (p. 316): some behavior over the whole state
+space agrees with `σ` on the `n` states `σ 0, …, σ (n - 1)` and satisfies `H`.
+Prefix lengths count states. The prefix of length `0` is empty, so
+`σ.PrefixSat 0 H` only says that `H` is satisfiable. -/
+def PrefixSat (σ : Behavior S) (n : Nat) (H : Behavior S → Prop) : Prop :=
+  ∃ τ : Behavior S, (∀ i, i < n → τ i = σ i) ∧ H τ
+
+/-- The linear-time safety closure of `H`: every finite prefix of `σ` extends to an
+`H` behavior. Book §10.7 calls it the safety property of `H`. -/
+def closure (H : Behavior S → Prop) (σ : Behavior S) : Prop := ∀ n, σ.PrefixSat n H
+
 end Behavior
+
+/-- The guarantee operator `F -+-> G` of book §16.2.4 (p. 316): `F ⇒ G` holds, and
+whenever the first `n` states of `σ` extend to an `F` behavior, the first `n + 1`
+states extend to a `G` behavior. `n` ranges over every natural number, including
+the empty prefix `n = 0`. -/
+def guarantees (F G : Behavior S → Prop) (σ : Behavior S) : Prop :=
+  (F σ → G σ) ∧ ∀ n, σ.PrefixSat n F → σ.PrefixSat (n + 1) G
 
 namespace Action
 
@@ -41,6 +59,15 @@ def prime (f : StateExpr S V) (_ t : S) : V := f t
 
 /-- The action admits some successor in the state space. -/
 def enabled (A : Action S) : StatePred S := fun s => ∃ t, A s t
+
+/-- Action composition `A \cdot B` (book §16.2.3): one intermediate state of the
+whole space ends an `A` step and starts a `B` step. -/
+def compose (A B : Action S) : Action S := fun s t => ∃ m, A s m ∧ B m t
+
+/-- Read a target-space action through a state map: both endpoints are images
+under `f`. `(A.comap f).enabled` therefore chooses its successor among the
+images of `f`, which is the naive pullback of `ENABLED` through a substitution. -/
+def comap (f : S → V) (A : Action V) : Action S := fun s t => A (f s) (f t)
 
 def unchanged (f : StateExpr S V) : Action S := fun s t => prime f s t = current f s t
 
@@ -125,10 +152,39 @@ def weakFair {V : Type u} (A : Action S) (f : StateExpr S V) : Formula S :=
   let disabled := Formula.state fun s => ¬ (A.angle f).enabled s
   disj (.always (eventuallyAngle A f)) (.always (eventually disabled))
 
+/-- `WF_f(A)` with the enabledness test of `⟨A⟩_f` supplied as a state predicate:
+repeatedly take an angle step or repeatedly fail the test. `weakFair A f` is the
+case `(A.angle f).enabled` (`Formula.weakFair_eq_weakFairWhen`). -/
+def weakFairWhen {V : Type u} (A : Action S) (f : StateExpr S V) (enabled : StatePred S) : Formula S :=
+  disj (.always (eventuallyAngle A f)) (.always (eventually (.state fun s => ¬ enabled s)))
+
+/-- `I!WF_f(A)` (book §§16.2.4, 17.8) for a home action `A` and subscript `f`, read
+through the state map `g`. Its angle steps are host steps whose images are
+`⟨A⟩_f` steps. Its enabledness test is the replayed `ENABLED ⟨A⟩_f`, whose
+successor ranges over the whole home space at `g s`, not over images of `g`. -/
+def weakFairFrom {W : Type w} {V : Type u} (g : S → W) (A : Action W) (f : StateExpr W V) :
+    Formula S :=
+  weakFairWhen (A.comap g) (fun s => f (g s)) fun s => (A.angle f).enabled (g s)
+
 /-- `SF_f(A)`: repeatedly take an angle step or eventually stay disabled. -/
 def strongFair {V : Type u} (A : Action S) (f : StateExpr S V) : Formula S :=
   let disabled := Formula.state fun s => ¬ (A.angle f).enabled s
   disj (.always (eventuallyAngle A f)) (eventually (.always disabled))
+
+/-- `SF_f(A)` with the enabledness test of `⟨A⟩_f` supplied as a state predicate:
+repeatedly take an angle step or eventually fail the test forever. `strongFair A f`
+is the case `(A.angle f).enabled` (`Formula.strongFair_eq_strongFairWhen`). It
+differs from `weakFairWhen` only in the cadence of the failed test. -/
+def strongFairWhen {V : Type u} (A : Action S) (f : StateExpr S V) (enabled : StatePred S) :
+    Formula S :=
+  disj (.always (eventuallyAngle A f)) (eventually (.always (.state fun s => ¬ enabled s)))
+
+/-- `I!SF_f(A)` (book §§16.2.4, 17.8), the strong counterpart of `weakFairFrom`:
+the same actual host steps and the same replayed `ENABLED ⟨A⟩_f` test, whose
+successor ranges over the whole home space at `g s`, with the SF cadence. -/
+def strongFairFrom {W : Type w} {V : Type u} (g : S → W) (A : Action W) (f : StateExpr W V) :
+    Formula S :=
+  strongFairWhen (A.comap g) (fun s => f (g s)) fun s => (A.angle f).enabled (g s)
 
 /-- The usual `Init ∧ □[Next]_f ∧ Live` shape. Supply a conjunction of fairness clauses
 for `Live`, or the constantly true state predicate for a safety-only spec. -/

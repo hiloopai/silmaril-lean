@@ -1,0 +1,138 @@
+title = "Hints and metadata"
+scope = "Branch hints (#[likely]/#[unlikely]), compilation hints (#[freq], #[never_opt], #[always_opt], #[targets], #[priority], #[optimization], #[run_once]) and the code-metadata custom sections they produce; the #![module] name; value-type aliases; misplaced or invalid hints."
+
+[[case]]
+file = "branch-if.wax"
+expect = "accept"
+covers = ["branch-hint", "hint-if", "hint-br-if"]
+note = "Hints on `if` and `br_if` are emitted in metadata.code.branch_hint."
+
+[[case]]
+file = "branch-br-on.wax"
+expect = "accept"
+covers = ["branch-hint", "hint-br-on-null", "hint-br-on-cast"]
+note = "br_on_null and br_on_cast accept branch hints, including on a nested operand."
+
+[[case]]
+file = "freq-loop.wax"
+expect = "accept"
+covers = ["instr-freq", "never-opt", "always-opt"]
+note = "Frequency hints and the two reserved values on a loop and calls are emitted in metadata.code.instr_freq."
+wat_metadata = "limit: wasm-tools 1.262 parse drops the (@metadata.code.*) compilation-hint annotations other than branch hints; the reference keeps them (wat_self)"
+
+[[case]]
+file = "freq-placement.wax"
+expect = "accept"
+covers = ["instr-freq", "branch-hint", "hint-placement", "hint-stacking"]
+note = "Hints on a let initialiser, a parenthesised operand, and stacked hints on an `if`."
+wat_metadata = "limit: wasm-tools 1.262 parse keeps metadata.code.branch_hint but drops the other compilation-hint annotations"
+
+[[case]]
+file = "call-targets.wax"
+expect = "accept"
+covers = ["call-targets", "call-ref"]
+note = "#[targets] on an indirect call is emitted in metadata.code.call_targets."
+wat_metadata = "limit: wasm-tools 1.262 parse drops the (@metadata.code.*) compilation-hint annotations other than branch hints; the reference keeps them (wat_self)"
+
+[[case]]
+file = "priority.wax"
+expect = "accept"
+covers = ["compilation-priority", "run-once", "optimization"]
+note = "Per-function priority with run_once, optimization, or alone, in metadata.code.compilation_priority."
+wat_metadata = "limit: wasm-tools 1.262 parse drops the (@metadata.code.*) compilation-hint annotations other than branch hints; the reference keeps them (wat_self)"
+
+[[case]]
+file = "priority-max.wax"
+expect = "accept"
+covers = ["compilation-priority", "u32-bound"]
+note = "Priority 4294967295 (u32 max) is accepted."
+wat_metadata = "limit: wasm-tools 1.262 parse drops the (@metadata.code.*) compilation-hint annotations other than branch hints; the reference keeps them (wat_self)"
+
+[[case]]
+file = "module-name.wax"
+expect = "accept"
+covers = ["module-name", "name-section"]
+note = "#![module] names the module; the name lives in the name custom section only."
+
+[[case]]
+file = "value-alias.wax"
+expect = "accept"
+covers = ["type-alias", "alias-chain", "alias-ref"]
+note = "Aliases of a number type, of another alias and of a reference type erase in the binary."
+
+[[case]]
+file = "hints-mixed.wax"
+expect = "accept"
+covers = ["branch-hint", "instr-freq", "compilation-priority", "module-name"]
+note = "Branch, frequency and priority hints coexist in one module, each in its own custom section."
+wat_metadata = "limit: wasm-tools 1.262 parse keeps metadata.code.branch_hint but drops the other compilation-hint annotations"
+
+[[case]]
+file = "freq-on-binop.wax"
+expect = "reject"
+covers = ["instr-freq", "hint-placement"]
+error = "A frequency hint may only prefix a call or a control instruction."
+note = "`#[freq = 4] a(x) + 1` attaches the hint to the `+`, which is not hintable."
+
+[[case]]
+file = "likely-on-call.wax"
+expect = "reject"
+covers = ["branch-hint", "hint-placement"]
+error = "A branch hint may only prefix a conditional branch (if, br_if, or br_on_*)."
+note = "A branch hint on a call is rejected."
+
+[[case]]
+file = "targets-direct.wax"
+expect = "reject"
+covers = ["call-targets", "hint-placement"]
+error = "A call-target hint may only prefix an indirect call."
+note = "#[targets] on a direct call is rejected."
+
+[[case]]
+file = "targets-over.wax"
+expect = "reject"
+covers = ["call-targets", "hint-value"]
+error = "The call-target frequencies add up to 120%, more than 100%."
+note = "Call-target fractions summing above 1 are rejected."
+
+[[case]]
+file = "optimization-alone.wax"
+expect = "reject"
+covers = ["optimization", "compilation-priority"]
+error = "The '#[optimization]' attribute needs a '#[priority = n]'."
+note = "An optimization priority without a compilation priority is rejected."
+
+[[case]]
+file = "optimization-and-run-once.wax"
+expect = "reject"
+covers = ["optimization", "run-once"]
+error = "A function states at most one optimization priority"
+note = "#[optimization] and #[run_once] together are rejected."
+
+[[case]]
+file = "priority-import.wax"
+expect = "reject"
+covers = ["compilation-priority", "import"]
+error = "The priority annotation is not allowed here."
+note = "A priority on an imported function (no body) is rejected."
+
+[[case]]
+file = "priority-overflow.wax"
+expect = "reject"
+covers = ["compilation-priority", "u32-bound", "hint-value"]
+error = "The priority annotation expects an integer in the u32 range."
+note = "Priority 4294967296 is out of the u32 range."
+
+[[case]]
+file = "likely-on-field.wax"
+expect = "reject"
+covers = ["branch-hint", "hint-placement"]
+error = "Unknown annotation 'likely'."
+note = "#[likely] is not a field attribute."
+
+[[case]]
+file = "freq-nonfinite.wax"
+expect = "reject"
+covers = ["instr-freq", "hint-value"]
+error = "An instruction frequency must be a finite number."
+note = "#[freq = inf] is rejected."

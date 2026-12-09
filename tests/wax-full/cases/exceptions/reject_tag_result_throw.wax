@@ -1,0 +1,4 @@
+// Throwing a tag that declares a result type.
+tag yield(i32) -> i32;
+#[export = "f"]
+fn f() { throw yield(1); }

@@ -2,25 +2,24 @@ module
 
 public import Silmaril.Machine.Memory.Agrees.Defs
 public import Silmaril.Machine.Memory.Thms
-public import Silmaril.Prelude.PossibleString.PackedSlice.Thms
+public import Silmaril.Prelude.Cellwise.PackedSlice.Thms
 public import Silmaril.Prelude.PackedNat.Bytes.Thms
 
 public section
 
 namespace Silmaril.Proofs.Machine.Memory.Agrees
 
-open Silmaril Silmaril.Machine Silmaril.PossibleString
+open Silmaril Silmaril.Machine Silmaril.Cellwise
 
 variable {m m' : Memory}
 
 theorem mem_point (m : Memory) (a : Nat) (b : UInt8) :
     b ∈ m.point a ↔ m.readByte? a = some b :=
-  Memory.mem_point_iff_readByte? m a b
+  (m.readByte?_iff a b).symm
 
 theorem agrees_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
-    m.Agrees s v ↔ ∀ i < s.length, m.readByte? (s.start + i) = some (v.getByte i) := by
-  unfold Memory.Agrees
-  rw [PackedSlice.agrees_iff]
+    m.toExtension.Agrees s v ↔ ∀ i < s.length, m.readByte? (s.start + i) = some (v.getByte i) := by
+  rw [m.toNondet.coherent, PackedSlice.agrees_iff]
   simp only [mem_point]
 
 theorem readBytes?_eq_some_iff (m : Memory) : ∀ (a n : Nat) (bs : List UInt8),
@@ -52,7 +51,7 @@ theorem readBytes?_eq_some_iff (m : Memory) : ∀ (a n : Nat) (bs : List UInt8),
         simpa using this
 
 theorem readPacked?_eq_some_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
-    m.readPacked? s = some v ↔ m.Agrees s v := by
+    m.readPacked? s = some v ↔ m.toExtension.Agrees s v := by
   rw [agrees_iff]
   simp only [Memory.readPacked?, Option.bind_eq_some_iff]
   constructor
@@ -74,13 +73,14 @@ theorem readPacked?_eq_none_iff (m : Memory) (s : Span.Absolute) :
     ext v
     simp only [Set.mem_empty_iff_false, iff_false]
     intro hv
-    rw [(readPacked?_eq_some_iff m s v).mpr hv] at h
+    rw [(readPacked?_eq_some_iff m s v).mpr ((m.toNondet.coherent _ _).mpr hv)] at h
     cases h
   · intro h
     cases hr : m.readPacked? s with
     | none => rfl
     | some v =>
-      have hv : v ∈ PackedSlice.read m.point s := (readPacked?_eq_some_iff m s v).mp hr
+      have hv : v ∈ PackedSlice.read m.point s :=
+        (m.toNondet.coherent _ _).mp ((readPacked?_eq_some_iff m s v).mp hr)
       rw [h] at hv
       exact hv.elim
 
@@ -112,13 +112,21 @@ theorem readPacked?_of_within {s t : Span.Absolute} {v : PackedNat (8 * s.length
     (h : m.readPacked? s = some v) (ht : t.Within s) :
     m.readPacked? t = some (PackedSlice.sub v (t.start - s.start) t.length) :=
   (readPacked?_eq_some_iff m t _).mpr
-    (PackedSlice.agrees_sub_of_within ((readPacked?_eq_some_iff m s v).mp h) ht)
+    ((m.coherent _ _).mpr (PackedSlice.agrees_sub_of_within
+      ((m.coherent _ _).mp ((readPacked?_eq_some_iff m s v).mp h)) ht))
 
 theorem readPacked?_join_iff {a n k : Nat} (v₁ : PackedNat (8 * n)) (v₂ : PackedNat (8 * k)) :
     m.readPacked? ⟨a, n + k⟩ = some (PackedSlice.join v₁ v₂) ↔
       m.readPacked? ⟨a, n⟩ = some v₁ ∧ m.readPacked? ⟨a + n, k⟩ = some v₂ := by
   rw [readPacked?_eq_some_iff, readPacked?_eq_some_iff, readPacked?_eq_some_iff]
-  exact PackedSlice.agrees_join_iff v₁ v₂
+  constructor
+  · intro h
+    have hp := PackedSlice.agrees_join_iff v₁ v₂ |>.mp ((m.coherent _ _).mp h)
+    exact ⟨(m.coherent _ _).mpr hp.1, (m.coherent _ _).mpr hp.2⟩
+  · intro h
+    apply (m.coherent _ _).mpr
+    exact PackedSlice.agrees_join_iff v₁ v₂ |>.mpr
+      ⟨(m.coherent _ _).mp h.1, (m.coherent _ _).mp h.2⟩
 
 theorem readPacked?_subset_iff {s : Span.Absolute} :
     (∀ t : Span.Absolute, t.Within s → ∀ v, m.readPacked? t = some v → m'.readPacked? t = some v) ↔
@@ -127,8 +135,16 @@ theorem readPacked?_subset_iff {s : Span.Absolute} :
   have key : (∀ t : Span.Absolute, t.Within s →
       ∀ v, m.readPacked? t = some v → m'.readPacked? t = some v) ↔
       ∀ t : Span.Absolute, t.Within s → PackedSlice.read m.point t ⊆ PackedSlice.read m'.point t := by
-    simp only [readPacked?_eq_some_iff]
-    rfl
+    constructor
+    · intro h t ht v hv
+      exact (m'.coherent _ _).mp
+        ((readPacked?_eq_some_iff m' t v).mp
+          (h t ht v ((readPacked?_eq_some_iff m t v).mpr
+            ((m.coherent _ _).mpr hv))))
+    · intro h t ht v hv
+      exact (readPacked?_eq_some_iff m' t v).mpr
+        ((m'.coherent _ _).mpr
+          (h t ht ((m.coherent _ _).mp ((readPacked?_eq_some_iff m t v).mp hv))))
   rw [key, PackedSlice.read_subset_iff]
   constructor
   · intro h i hi b hb

@@ -1,0 +1,3 @@
+// A surrogate \u{...} escape is rejected in strings too.
+type bytes = [mut i8];
+#[export = "s"] fn s() -> &bytes { "\u{DFFF}"; }

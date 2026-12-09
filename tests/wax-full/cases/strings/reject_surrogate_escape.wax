@@ -1,0 +1,4 @@
+// A \u{...} escape naming a surrogate code point is rejected.
+type chars = [i8];
+#[export = "f"]
+fn f() -> &chars { chars # "\u{D800}"; }

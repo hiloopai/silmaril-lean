@@ -1,0 +1,2 @@
+// Rejects a custom page size other than 1 or 65536.
+memory m: i32 [1] pagesize 4096;

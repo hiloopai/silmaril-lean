@@ -294,9 +294,9 @@ tail = 9
     for helpers, preamble in placements:
         error, scope, allocations, _ = execute(source, helpers, preamble)
         assert error is None and allocations == 0 and scope["tail"] == 9 and "wrong" not in scope
-    yield source, """#guard tryRun pythonSource .normal 2 3
+    yield source, """#guard tryRun pythonSource .normal 3 3
   ["factory", "called", "___assertEqual", "called", "___assertEqual"] []
-  [(1, .int 4)] [("tail", .int 9)] ["wrong"]"""
+  [(1, .int 4), (2, .closureTupleData [⟨1⟩])] [("tail", .int 9)] ["wrong"]"""
 
 
 def main():

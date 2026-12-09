@@ -21,7 +21,7 @@ private def table : CodeTable :=
 private def initial : Namespace :=
   ⟨[("kept", .int 5)], [("f", .helper .assertEqual), ("AssertionError", .exceptionClass .assertionError)]⟩
 
-private def heap : Heap := ⟨1, fun address => if address = 0 then some (.int 17) else none, []⟩
+private def heap : Heap := ⟨1, fun address => if address = 0 then some (.int 17) else none, [], []⟩
 
 private def instructions (scope : Source.Scope) : List (Instruction scope) := [.publish "f" top]
 

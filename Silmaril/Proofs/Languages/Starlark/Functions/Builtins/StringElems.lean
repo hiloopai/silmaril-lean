@@ -83,6 +83,32 @@ theorem stringElemsSuffix_iff (bytes : Array UInt8) (offset : Nat) (values : Lis
       (Cursor.stringElems bytes offset).collect = values := by
   rw [stringElements_iff, (cursorCollects_iff_collect _ _).mp (stringElemsCursor_yields bytes offset)]
 
+private theorem byteOrdinals_yield (bytes : Array UInt8) (offset : Nat) :
+    CursorCollects (.stringElemOrds bytes offset)
+      ((bytes.toList.drop offset).map fun byte => .scalar (.int byte.toNat)) := by
+  by_cases inBounds : offset < bytes.size
+  · have inList : offset < bytes.toList.length := by simpa using inBounds
+    rw [List.drop_eq_getElem_cons inList, List.map_cons, Array.getElem_toList]
+    exact .next (by simp [Cursor.advance, inBounds, byteOrdinal]) (byteOrdinals_yield bytes (offset + 1))
+  · have exhausted : bytes.toList.length ≤ offset := by simpa using Nat.le_of_not_lt inBounds
+    rw [List.drop_of_length_le exhausted, List.map_nil]
+    exact .done (by simp [Cursor.advance, inBounds])
+termination_by bytes.size - offset
+decreasing_by omega
+
+theorem byteOrdinalsSuffix_exact (bytes : Array UInt8) (offset : Nat) :
+    (Cursor.stringElemOrds bytes offset).collect =
+      (bytes.toList.drop offset).map (fun byte => .scalar (.int byte.toNat)) :=
+  (cursorCollects_iff_collect ..).mp (byteOrdinals_yield bytes offset)
+
+theorem readStringElemOrds_exact (state : State) (bytes : Array UInt8) (index : Value) :
+    readIndex (.stringElemOrds bytes) index state =
+      match normalizeIndex bytes.size index with
+      | .error error => .error error state
+      | .ok offset => .ok (.scalar (.int (bytes[offset.val]'(offset.isLt)).toNat)) state := by
+  cases checked : normalizeIndex bytes.size index <;>
+    simp [readIndex, checked, fromExcept, bind, Except.bind, pure, Except.pure, byteOrdinal] <;> rfl
+
 theorem stringElements_observe {bytes : List UInt8} {values : List Value}
     (elements : StringElements bytes values) :
     values.map Value.stringBytes? = bytes.map (fun byte => some (#[byte] : Array UInt8)) := by

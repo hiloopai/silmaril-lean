@@ -134,12 +134,13 @@ theorem fRules_spec (s : Sweep) : (fRules s).spec = fQRules.spec := rfl
 
 /-! ## The scans and the sweeps' bookkeeping -/
 
-theorem cmpState_ok (s : Sweep) (hs : s ≠ .s2) (hs5 : s ≠ .s5) :
+theorem cmpState_ok (s : Sweep) (hs : s ≠ .s2) (hs5 : s ≠ .s5) (hs16 : s ≠ .s16) :
     CmpOk clProgram (cmpState s) where
   hloop := by
     cases s with
     | s2 => exact absurd rfl hs
     | s5 => exact absurd rfl hs5
+    | s16 => exact absurd rfl hs16
     | _ => rfl
   hdupK := by cases s <;> rfl
   hdupKT := by cases s <;> rfl
@@ -153,8 +154,9 @@ theorem cmpState_ok (s : Sweep) (hs : s ≠ .s2) (hs5 : s ≠ .s5) :
   hclrIT := by cases s <;> rfl
   hclrAT := by cases s <;> rfl
 
-theorem cmpNum_ok (s : Sweep) (hs : s = .s2 ∨ s = .s5) : CmpOk clProgram (cmpNum s) where
-  hloop := by rcases hs with h | h <;> rw [h] <;> rfl
+theorem cmpNum_ok (s : Sweep) (hs : s = .s2 ∨ s = .s5 ∨ s = .s16) :
+    CmpOk clProgram (cmpNum s) where
+  hloop := by rcases hs with h | h | h <;> rw [h] <;> rfl
   hdupK := by cases s <;> rfl
   hdupKT := by cases s <;> rfl
   hrstK := by cases s <;> rfl
@@ -168,24 +170,20 @@ theorem cmpNum_ok (s : Sweep) (hs : s = .s2 ∨ s = .s5) : CmpOk clProgram (cmpN
   hclrAT := by cases s <;> rfl
 
 /-- The declared-states table, for a sweep that scans it. -/
-theorem tblStates_ok (s : Sweep) (hs : s ≠ .s2) (hs5 : s ≠ .s5) (hs7 : s ≠ .s7) :
+theorem tblStates_ok (s : Sweep)
+    (hs : s = .s1 ∨ s = .s3 ∨ s = .s4 ∨ s = .s6 ∨ s = .s17 ∨ s = .s18) :
     TblGenOk clProgram (tblStates s) encStateB (fun x => 2 * idxOf x + 4) idxOf tagOf where
-  hpark := by cases s <;> rfl
-  hrst2 := by
-    cases s with
-    | s2 => exact absurd rfl hs
-    | s5 => exact absurd rfl hs5
-    | s7 => exact absurd rfl hs7
-    | _ => rfl
-  htl1 := by cases s <;> rfl
-  htl2 := by cases s <;> rfl
-  hcmp := cmpState_ok s hs hs5
+  hpark := by rcases hs with h | h | h | h | h | h <;> rw [h] <;> rfl
+  hrst2 := by rcases hs with h | h | h | h | h | h <;> rw [h] <;> rfl
+  htl1 := by rcases hs with h | h | h | h | h | h <;> rw [h] <;> rfl
+  htl2 := by rcases hs with h | h | h | h | h | h <;> rw [h] <;> rfl
+  hcmp := cmpState_ok s (by rcases hs with h | h | h | h | h | h <;> rw [h] <;> decide)
+    (by rcases hs with h | h | h | h | h | h <;> rw [h] <;> decide)
+    (by rcases hs with h | h | h | h | h | h <;> rw [h] <;> decide)
   hitem := by
-    cases s with
-    | s2 => exact absurd rfl hs
-    | s5 => exact absurd rfl hs5
-    | _ => exact Work.itemOk_stateAt (M := clProgram) rfl rfl rfl rfl
-  hfin := by cases s <;> rfl
+    rcases hs with h | h | h | h | h | h <;> rw [h] <;>
+      exact Work.itemOk_stateAt (M := clProgram) rfl rfl rfl rfl
+  hfin := by rcases hs with h | h | h | h | h | h <;> rw [h] <;> rfl
 
 /-- The alphabet table, with the states field as its prelude — the second and fifth sweeps. -/
 theorem tblLettersAt_ok (s : Sweep) (hs : s = .s2 ∨ s = .s5) :
@@ -197,7 +195,7 @@ theorem tblLettersAt_ok (s : Sweep) (hs : s = .s2 ∨ s = .s5) :
   hcmp := by
     rcases hs with h | h
     · rw [h]; exact cmpNum_ok .s2 (Or.inl rfl)
-    · rw [h]; exact cmpNum_ok .s5 (Or.inr rfl)
+    · rw [h]; exact cmpNum_ok .s5 (Or.inr (Or.inl rfl))
   hitem := by rcases hs with h | h <;> rw [h] <;> exact Work.itemOk_num (M := clProgram) rfl rfl
   hfin := by cases s <;> rfl
 
@@ -802,7 +800,7 @@ theorem pass1 {bs : List Bool} {t : QueryTuple} (h : specQuery bs = some (t, [])
     rw [h3]
     show r.1 ≤ bs.length
     omega
-  have hp := Table.sweep_pass sw1 sw1_ok (tblStates_ok .s1 (by decide) (by decide) (by decide)) bs []
+  have hp := Table.sweep_pass sw1 sw1_ok (tblStates_ok .s1 (by decide)) bs []
     bs r1 t.1 0 (by rw [List.nil_append]) hdec
     (fun i ki ti => by
       rw [List.reverse_nil]
@@ -1583,7 +1581,7 @@ theorem pass3 {bs : List Bool} {t : QueryTuple} (h : specQuery bs = some (t, [])
   obtain ⟨r1, hdec⟩ := statesTable h
   obtain ⟨hitems, hasle⟩ := states_idx_le h
   have hbs2 := bs_pos h
-  have hp := Table.sweep_pass sw3 sw3_ok (tblStates_ok .s3 (by decide) (by decide) (by decide)) bs []
+  have hp := Table.sweep_pass sw3 sw3_ok (tblStates_ok .s3 (by decide)) bs []
     bs r1 t.1 0 (by rw [List.nil_append]) hdec
     (fun i ki ti => by
       rw [List.reverse_nil]
@@ -2562,7 +2560,7 @@ theorem pass4 {bs : List Bool} {t : QueryTuple} (h : specQuery bs = some (t, [])
       exact hmem
     rw [h3]
     omega
-  have hp := Table.sweep_pass sw4 sw4_ok (tblStates_ok .s4 (by decide) (by decide) (by decide)) bs []
+  have hp := Table.sweep_pass sw4 sw4_ok (tblStates_ok .s4 (by decide)) bs []
     bs r1 t.1 0 (by rw [List.nil_append]) hdec
     (fun i ki ti => by
       rw [List.reverse_nil]
@@ -2757,7 +2755,7 @@ theorem pass6 {bs : List Bool} {t : QueryTuple} (h : specQuery bs = some (t, [])
     have h1 := edge_bits h e he
     have h2 := eob_bits e k (by rw [eobKeys] at hmem; exact hmem)
     omega
-  have hp := Table.sweep_pass sw6 sw6_ok (tblStates_ok .s6 (by decide) (by decide) (by decide)) bs []
+  have hp := Table.sweep_pass sw6 sw6_ok (tblStates_ok .s6 (by decide)) bs []
     bs r1 t.1 0 (by rw [List.nil_append]) hdec
     (fun i ki ti => by
       rw [List.reverse_nil]

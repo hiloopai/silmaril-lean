@@ -7,12 +7,13 @@ public section
 namespace Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Assignment
 
 open Silmaril.Languages.Starlark (Binding Scope)
+open Silmaril.Languages.Starlark.Lists (HostBuiltin)
 open Silmaril.Languages.Starlark.Modules.Resolve
 open Silmaril.Languages.Starlark.Modules.Resolve.Assignment
 open Silmaril.Languages.Starlark.Functions (Program)
 open Silmaril.Languages.Starlark.Functions.Lowering (Expr)
 open Silmaril.Languages.Starlark.Functions.Lowering.Resolve
-  (resolveReadValue resolveRead resolveScalar resolveExpr resolveTracked)
+  (Profile resolveReadValue resolveRead resolveScalar resolveExpr resolveTracked)
 open Silmaril.Languages.Starlark.Functions.Comprehensions (AssignmentPattern Expression)
 
 local notation "SourceOperand" => Silmaril.Languages.Starlark.Functions.Lowering.Resolve.SourceExpr
@@ -39,8 +40,27 @@ private theorem ok_mapError {ε δ α : Type} {first : Except ε α} {f : ε →
     have eq := Except.ok.inj (show Except.ok value = Except.ok result from ran)
     rw [eq]
 
+theorem read_set (context : Silmaril.Languages.Starlark.Functions.Lowering.Resolve.Context) :
+    resolveReadValue context "set" =
+      if "set" ∈ context.locals then .ok (.atom (.read (.bound ⟨.local, "set"⟩)), some ⟨.local, "set"⟩)
+      else if "set" ∈ context.globals then .ok (.atom (.read (.bound ⟨.global, "set"⟩)), some ⟨.global, "set"⟩)
+      else if context.profile.set then .ok (.atom (.builtin .set), none)
+      else .error (.lexical (.undefinedName "set")) := by
+  have absent : Silmaril.Languages.Starlark.Lists.Builtin.resolve "set" = none := rfl
+  have noHost : HostBuiltin.resolve context.profile.host "set" = none := by
+    cases h : HostBuiltin.resolve context.profile.host "set" with
+    | none => rfl
+    | some id =>
+      have named := HostBuiltin.resolve_name h
+      cases id <;> simp [HostBuiltin.sourceName] at named
+      rename_i kind
+      cases kind <;> simp [Silmaril.Languages.Starlark.Lists.HostObjectKind.name] at named
+  by_cases localName : "set" ∈ context.locals <;> by_cases globalName : "set" ∈ context.globals <;>
+    by_cases enabled : context.profile.set <;>
+    simp [resolveReadValue, Silmaril.Languages.Starlark.resolveName, localName, globalName, absent, enabled, noHost]
+
 theorem read_sound (block : LexicalBlock) (name : String) (value : ResolvedOperand) (slot : Option Binding)
-    (ran : resolveReadValue block.context name = .ok (value, slot)) :
+    {dialect : Profile} (ran : resolveReadValue (block.context dialect) name = .ok (value, slot)) :
     name.toList.head? ≠ some '$' ∧ ReadResolves block name value slot.toList := by
   have legal : name.toList.head? ≠ some '$' := by
     intro banned
@@ -79,29 +99,53 @@ theorem read_sound (block : LexicalBlock) (name : String) (value : ResolvedOpera
       owned, enclosing, global] at ran
     rcases ran with ⟨rfl, rfl⟩
     exact .constant owned enclosing global .false
-  have undefined : Silmaril.Languages.Starlark.resolveName block.context.locals block.context.globals name =
-      .error (.undefinedName name) := by
+  have undefined : Silmaril.Languages.Starlark.resolveName (block.context dialect).locals
+      (block.context dialect).globals name = .error (.undefinedName name) := by
     unfold Silmaril.Languages.Starlark.resolveName
-    have localAbsent : ¬ name ∈ block.context.locals := by simp [LexicalBlock.context, owned, enclosing]
-    have globalAbsent : ¬ name ∈ block.context.globals := global
+    have localAbsent : ¬ name ∈ (block.context dialect).locals := by simp [LexicalBlock.context, owned, enclosing]
+    have globalAbsent : ¬ name ∈ (block.context dialect).globals := global
     simp [localAbsent, globalAbsent]
-  simp only [resolveReadValue, legal, ite_false, undefined] at ran
-  split at ran
-  · rename_i builtin found
-    cases ran
-    exact .builtin owned enclosing global (by
-      have matching := List.find?_some found
-      exact beq_iff_eq.mp matching)
-  · contradiction
+  change Silmaril.Languages.Starlark.resolveName (block.owned ++ block.enclosing) block.globals name = _ at undefined
+  simp only [resolveReadValue, legal, ite_false, LexicalBlock.context, undefined] at ran
+  cases host : HostBuiltin.resolve dialect.host name with
+  | some id =>
+    simp only [host, Except.ok.injEq, Prod.mk.injEq] at ran
+    rcases ran with ⟨rfl, rfl⟩
+    exact .host owned enclosing global (HostBuiltin.resolve_name host)
+  | none =>
+    simp only [host] at ran
+    by_cases enabled : (dialect.set && name == "set") = true
+    · have named : name = "set" := by
+        simp only [Bool.and_eq_true, beq_iff_eq] at enabled
+        exact enabled.2
+      simp only [enabled, ite_true, Except.ok.injEq, Prod.mk.injEq] at ran
+      rcases ran with ⟨rfl, rfl⟩
+      exact .builtin owned enclosing global named.symm
+    simp only [enabled] at ran
+    by_cases printing : (dialect.print && name == "print") = true
+    · have named : name = "print" := by
+        simp only [Bool.and_eq_true, beq_iff_eq] at printing
+        exact printing.2
+      simp only [printing, ite_true] at ran
+      cases ran
+      exact .builtin owned enclosing global named.symm
+    simp only [printing] at ran
+    split at ran
+    · rename_i builtin found
+      cases ran
+      exact .builtin owned enclosing global (by
+        have matching := List.find?_some found
+        exact beq_iff_eq.mp matching)
+    · contradiction
 
 private theorem operand_from_accumulator (block : LexicalBlock) {source : SourceOperand}
     (profile : OperandInProfile source) (initial : List Binding) (value : ResolvedOperand) (final : List Binding)
-    (ran : resolveExpr block.context source initial = .ok (value, final)) :
+    {dialect : Profile} (ran : resolveExpr (block.context dialect) source initial = .ok (value, final)) :
     ∃ reads, OperandResolves block source value reads ∧ final = reads.reverse ++ initial := by
   induction profile generalizing initial value final with
   | read name =>
     rw [Silmaril.Languages.Starlark.Functions.Lowering.Resolve.resolveExpr.eq_def] at ran
-    change resolveScalar block.context (.read name) initial = _ at ran
+    change resolveScalar (block.context dialect) (.read name) initial = _ at ran
     rw [resolveScalar, resolveRead] at ran
     obtain ⟨⟨resolved, slot⟩, found, equal⟩ := ok_map ran
     have ⟨legal, resolution⟩ := read_sound block name resolved slot found
@@ -109,7 +153,7 @@ private theorem operand_from_accumulator (block : LexicalBlock) {source : Source
     exact ⟨slot.toList, .read legal resolution, by cases slot <;> rfl⟩
   | int n =>
     rw [Silmaril.Languages.Starlark.Functions.Lowering.Resolve.resolveExpr.eq_def] at ran
-    change resolveScalar block.context (.int n) initial = _ at ran
+    change resolveScalar (block.context dialect) (.int n) initial = _ at ran
     rw [resolveScalar] at ran
     change Except.ok (Expr.atom (.scalar (.int n)), initial) = _ at ran
     cases ran
@@ -122,8 +166,8 @@ private theorem operand_from_accumulator (block : LexicalBlock) {source : Source
   | @index receiver index _ _ readReceiver readIndex =>
     rw [Silmaril.Languages.Starlark.Functions.Lowering.Resolve.resolveExpr.eq_def] at ran
     change (do
-      let (recv, middle) ← resolveExpr block.context receiver initial
-      let (sub, final') ← resolveExpr block.context index middle
+      let (recv, middle) ← resolveExpr (block.context dialect) receiver initial
+      let (sub, final') ← resolveExpr (block.context dialect) index middle
       pure (Expr.index recv sub, final')) = _ at ran
     obtain ⟨⟨recv, middle⟩, first, ran⟩ := ok_bind ran
     obtain ⟨⟨sub, final'⟩, second, equal⟩ := ok_bind ran
@@ -135,7 +179,7 @@ private theorem operand_from_accumulator (block : LexicalBlock) {source : Source
   | @call callee _ readCallee =>
     rw [Silmaril.Languages.Starlark.Functions.Lowering.Resolve.resolveExpr.eq_def] at ran
     change (do
-      let (resolved, final') ← resolveExpr block.context callee initial
+      let (resolved, final') ← resolveExpr (block.context dialect) callee initial
       pure (Expr.call resolved [] [] none none, final')) = _ at ran
     obtain ⟨⟨resolved, final'⟩, first, equal⟩ := ok_bind ran
     obtain ⟨reads, resolution, finalEq⟩ := readCallee _ _ _ first
@@ -144,7 +188,7 @@ private theorem operand_from_accumulator (block : LexicalBlock) {source : Source
 
 theorem operand_sound (block : LexicalBlock) {source : SourceOperand}
     (profile : OperandInProfile source) {value : ResolvedOperand} {reads : List Binding}
-    (ran : resolveTracked block.context source = .ok (value, reads)) :
+    {dialect : Profile} (ran : resolveTracked (block.context dialect) source = .ok (value, reads)) :
     OperandResolves block source value reads := by
   unfold resolveTracked at ran
   obtain ⟨⟨resolved, final⟩, evaluated, equal⟩ := ok_map ran
@@ -200,7 +244,7 @@ theorem shape_sound (scope : Scope) (source : SourceOperand)
           (fun child member output h =>
             ih child (by simp_wf; have := List.sizeOf_lt_of_mem member; omega) output h) shapes evaluated
         first | exact .list related | exact .tuple related
-      | string _ | dict _ | slice _ _ _ _ | call _ _ _ _ _ | conditional _ _ _
+      | string _ | bytes _ | dict _ | slice _ _ _ _ | call _ _ _ _ _ | conditional _ _ _
       | logical _ _ _ | compare _ _ _ | negate _ | scalarOp _ _ =>
         rw [parseAssignmentPattern.eq_def] at ran
         cases ran
@@ -236,7 +280,7 @@ theorem shape_complete (scope : Scope) (source : SourceOperand)
 
 theorem pattern_sound (block : LexicalBlock) (source : AssignmentPattern SourceOperand)
     (profile : PatternInProfile source) (result : AssignmentPattern × List Binding)
-    (ran : resolveAssignmentOperands block.context source = .ok result) :
+    {dialect : Profile} (ran : resolveAssignmentOperands (block.context dialect) source = .ok result) :
     PatternResolves block source result := by
   induction source using (measure (sizeOf : AssignmentPattern SourceOperand → Nat)).wf.induction
       generalizing result with
@@ -251,8 +295,8 @@ theorem pattern_sound (block : LexicalBlock) (source : AssignmentPattern SourceO
         | subscript receiverProfile indexProfile =>
           rw [resolveAssignmentOperands.eq_def] at ran
           change (do
-            let (recv, recvReads) ← (resolveTracked block.context receiver).mapError Error.expression
-            let (sub, indexReads) ← (resolveTracked block.context index).mapError Error.expression
+            let (recv, recvReads) ← (resolveTracked (block.context dialect) receiver).mapError Error.expression
+            let (sub, indexReads) ← (resolveTracked (block.context dialect) index).mapError Error.expression
             pure (AssignmentPattern.subscript recv sub, recvReads ++ indexReads)) = _ at ran
           obtain ⟨⟨recv, recvReads⟩, first, ran⟩ := ok_bind ran
           obtain ⟨⟨sub, indexReads⟩, second, equal⟩ := ok_bind ran
@@ -263,7 +307,7 @@ theorem pattern_sound (block : LexicalBlock) (source : AssignmentPattern SourceO
         cases profile with
         | sequence childrenProfile =>
           rw [resolveAssignmentOperands.eq_def] at ran
-          change ((children.attach.mapM (fun child => resolveAssignmentOperands block.context child.val)) >>=
+          change ((children.attach.mapM (fun child => resolveAssignmentOperands (block.context dialect) child.val)) >>=
             fun resolved => Except.ok (AssignmentPattern.sequence (resolved.map Prod.fst), resolved.flatMap Prod.snd)) = _ at ran
           rw [mapM_attach] at ran
           obtain ⟨resolved, evaluated, equal⟩ := ok_bind ran
@@ -275,7 +319,7 @@ theorem pattern_sound (block : LexicalBlock) (source : AssignmentPattern SourceO
 
 theorem rhs_sound (block : LexicalBlock) {rhs : CompExpr} (profile : RhsInProfile rhs)
     {program next : Program} {value : Expression} {reads : List Binding}
-    (ran : elaborateAssignmentRhs block.context rhs program = .ok ((value, reads), next)) :
+    {dialect : Profile} (ran : elaborateAssignmentRhs (block.context dialect) rhs program = .ok ((value, reads), next)) :
     RhsResolves block rhs value reads ∧ next = program := by
   cases profile with
   | plain profile =>
@@ -293,10 +337,10 @@ theorem rhs_sound (block : LexicalBlock) {rhs : CompExpr} (profile : RhsInProfil
 
 theorem elaboration_phases (block : LexicalBlock) (scope : Scope) (source : SourceOperand) (rhs : CompExpr)
     (program next : Program) (result : ResolvedPatternAssignment)
-    (ran : elaboratePatternAssignment block.context scope source rhs program = .ok (result, next)) :
+    {dialect : Profile} (ran : elaboratePatternAssignment (block.context dialect) scope source rhs program = .ok (result, next)) :
     (∃ shape, parseAssignmentPattern (fun name => ⟨scope, name⟩) source = .ok (shape, result.names) ∧
-      resolveAssignmentOperands block.context shape = .ok (result.pattern, result.targetReads)) ∧
-    elaborateAssignmentRhs block.context rhs program = .ok ((result.rhs, result.rhsReads), next) := by
+      resolveAssignmentOperands (block.context dialect) shape = .ok (result.pattern, result.targetReads)) ∧
+    elaborateAssignmentRhs (block.context dialect) rhs program = .ok ((result.rhs, result.rhsReads), next) := by
   unfold elaboratePatternAssignment at ran
   obtain ⟨⟨shape, names⟩, parsed, ran⟩ := ok_bind ran
   obtain ⟨⟨⟨rhs', rhsReads⟩, next'⟩, rhsRan, ran⟩ := ok_bind ran
@@ -307,7 +351,7 @@ theorem elaboration_phases (block : LexicalBlock) (scope : Scope) (source : Sour
 theorem target_sound (block : LexicalBlock) (scope : Scope) (source : SourceOperand) (rhs : CompExpr)
     (program next : Program) (result : ResolvedPatternAssignment)
     (profile : TargetInProfile scope source)
-    (ran : elaboratePatternAssignment block.context scope source rhs program = .ok (result, next)) :
+    {dialect : Profile} (ran : elaboratePatternAssignment (block.context dialect) scope source rhs program = .ok (result, next)) :
     TargetResolves block scope source result.pattern result.names result.targetReads := by
   obtain ⟨⟨shape, parsed, resolved⟩, _⟩ := elaboration_phases block scope source rhs program next result ran
   have shaped := shape_sound scope source (shape, result.names) parsed
@@ -317,7 +361,7 @@ theorem target_sound (block : LexicalBlock) (scope : Scope) (source : SourceOper
 theorem assignment_sound (block : LexicalBlock) (scope : Scope) (target : SourceOperand) (rhs : CompExpr)
     (program next : Program) (result : ResolvedPatternAssignment)
     (targetProfile : TargetInProfile scope target) (rhsProfile : RhsInProfile rhs)
-    (ran : elaboratePatternAssignment block.context scope target rhs program = .ok (result, next)) :
+    {dialect : Profile} (ran : elaboratePatternAssignment (block.context dialect) scope target rhs program = .ok (result, next)) :
     AssignmentResolves block scope target rhs result ∧ next = program := by
   have ⟨_, rhsRan⟩ := elaboration_phases block scope target rhs program next result ran
   obtain ⟨related, table⟩ := rhs_sound block rhsProfile rhsRan

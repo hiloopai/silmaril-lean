@@ -1,0 +1,5 @@
+tag myexn(i32);
+tag e0();
+fn h_rethrow(k: i32) -> i32 { 't: try i32 { k; } catch { myexn => { _ = _; br 't 0; } _ & => { throw_ref _; } } }
+fn h_br(k: i32) -> i32 { 't: try i32 { k; } catch { myexn => { br 't _; } } }
+fn h_ref(k: i32) -> &exn { 't: try &exn { throw e0(); } catch { myexn & => { let r: &exn = _; _ = _; r; } } }

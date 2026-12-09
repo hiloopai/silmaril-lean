@@ -49,6 +49,7 @@ mutual
     | floatBits (bits : UInt64)
     | floatDecimal (coefficient : Nat) (exponent : Int)
     | text (codepoints : List UInt32)
+    | bytes (octets : List UInt8)
     | boolean (value : Bool)
     | none_
     | ellipsis
@@ -68,6 +69,11 @@ mutual
     | subscript (receiver index : Expr)
     | slice (receiver : Expr) (lower upper stride : Option Expr)
     | yield_ (value : Option Expr)
+    /-- A single synchronous clause `target for target in outer`.
+    The only occurrence of the implicit local is the yielded read. -/
+    | identityGenerator (target : Name) (outer : Expr)
+    /-- One synchronous, unfiltered clause whose element is its local target. -/
+    | identityList (target : Name) (outer : Expr)
     | lambda (parameters : List Parameter) (body : Expr)
     | unsupported (form : UnsupportedExpr)
     deriving Repr
@@ -82,6 +88,7 @@ end
 
 inductive Target where
   | name (identifier : Name)
+  | starredName (identifier : Name)
   | attribute (receiver : Expr) (field : Name)
   | subscript (receiver index : Expr)
   | tuple (elements : List Target)
@@ -103,6 +110,7 @@ mutual
     | assign (target : Name) (value : Expr)
     | assignTargets (targets : List Target) (value : Expr)
     | augAssign (target : Name) (operator : BinaryOperator) (value : Expr)
+    | augAssignItem (receiver : Name) (index : Expr) (operator : BinaryOperator) (value : Expr)
     | delete (target : Name)
     | deleteTargets (targets : List Target)
     | expression (value : Expr)
@@ -125,6 +133,7 @@ mutual
         (decorators : List Expr := []) (returnAnnotation : Option Expr := none)
     | classDef (name : Name) (bases : List Expr) (body : List Stmt)
         (decorators : List Expr := []) (keywords : List (Option Name × Expr) := [])
+        (firstLine : Nat := 0)
     deriving Repr
 
   structure ExceptHandler where

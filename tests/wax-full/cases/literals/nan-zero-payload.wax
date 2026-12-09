@@ -1,0 +1,2 @@
+// nan:0x0 is accepted although a NaN payload must be non-zero; it encodes as infinity.
+#[export = "f"] fn f() -> f64 { nan:0x0; }

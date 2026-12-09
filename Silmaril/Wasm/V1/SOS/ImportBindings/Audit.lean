@@ -1,0 +1,41 @@
+module
+public import Silmaril.Wasm.V1.SOS.ImportBindings.Thms
+namespace Silmaril.Wasm.V1.SOS.ImportBindings
+#print axioms fourBound
+#print axioms token_injective
+#print axioms filler_distinct
+#print axioms input_lookup
+#print axioms prepared_lookup
+#print axioms start_lookup
+#print axioms valid
+#print axioms imports
+#print axioms allocate_exact
+#print axioms prepare_exact
+#print axioms lookup_of_after
+#print axioms module_lookup
+#print axioms call_step
+#print axioms pending_return
+#print axioms initial_body
+#print axioms history_reached
+#print axioms pending_reached
+#print axioms history_frame
+#print axioms instantiate_values
+#print axioms runtime_funcs
+#print axioms runtime_lookup
+#print axioms empty_prefix_history
+#print axioms empty_prefix_reached
+#print axioms empty_instantiation
+#print axioms first_word_history
+#print axioms middle_pending
+#print axioms middle_lookup
+#print axioms middle_return
+#print axioms word_history
+#print axioms word_frame
+#print axioms success
+#print axioms identity_prepared
+#print axioms same_physical_module
+#print axioms exact_stores
+#print axioms exact_raw
+#print axioms input_not_identity
+#print axioms fillers
+end Silmaril.Wasm.V1.SOS.ImportBindings

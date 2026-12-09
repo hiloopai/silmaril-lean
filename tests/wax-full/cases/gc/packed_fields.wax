@@ -1,0 +1,9 @@
+// Packed i8/i16 struct fields: truncating stores and signed/unsigned reads.
+type packed = { b: mut i8, h: mut i16 };
+
+#[export = "roundtrip"]
+fn roundtrip(v: i32) -> i32 {
+    let p = {packed| b: v, h: v};
+    p.b = v + 1;
+    (p.b as i32_s) + (p.b as i32_u) + (p.h as i32_s) + (p.h as i32_u);
+}

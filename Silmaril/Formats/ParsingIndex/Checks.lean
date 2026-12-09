@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Grammar.Alphabet.Prefix.Thms
 public import Silmaril.Formats.Grammar.C.Word.Thms
 public import Silmaril.Formats.Grammar.Prefix.Thms
+public import Silmaril.Formats.JsonNumbers.Binary64.Thms
 public import Silmaril.Formats.JsonNumbers.Token.Thms
 public import Silmaril.Formats.Tokenization.Literal.Thms
 public import Silmaril.Formats.Tokenization.Vocabulary.Densify.Thms
@@ -118,15 +119,19 @@ end CWord
 
 section JsonNumber
 open JsonNumbers
+open Silmaril.Numeric.Ieee754.RationalRounding (roundSigned)
 
--- A successful RFC decimal lexer check on characters yields a CST whose
--- rendering and exact denotation agree with the UTF-8 bytes.
+-- Lexer acceptance gives a source-preserving CST and a binary64 result
+-- determined by the exact byte denotation and lexical sign.
 example (chars : List Char) (accepted : (JsonWire.Internal.decimal? .rfc8259 chars).isSome) :
     ∃ token : Token, Token.parse? (Utf8.encode chars) = some token ∧
-      token.render = Utf8.encode chars ∧ token.denote = value (Utf8.encode chars) := by
+      token.render = Utf8.encode chars ∧ token.denote = value (Utf8.encode chars) ∧
+      parseBinary64? (Utf8.encode chars) =
+        some (roundSigned ((Utf8.encode chars).head? == some 0x2D) |value (Utf8.encode chars)|) := by
   have parsed := Token.parse_isSome_iff_decimal.mpr accepted
   obtain ⟨token, hit⟩ := Option.isSome_iff_exists.mp parsed
-  exact ⟨token, hit, Token.render_parse hit, Token.denote_parse hit⟩
+  exact ⟨token, hit, Token.render_parse hit, Token.denote_parse hit,
+    parseBinary64?_of_mem_rfc (Token.parse_isSome_iff.mp parsed)⟩
 
 end JsonNumber
 

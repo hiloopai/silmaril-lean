@@ -1,0 +1,2 @@
+#[if(p)] { fn h() -> &?any { null; } }
+#[else] { import "env" fn h() -> &?eq; #[export = "f"] fn f() { let y = h(); } }

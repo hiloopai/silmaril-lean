@@ -1,0 +1,66 @@
+{
+  "producer": "PyArrow 26.0.1",
+  "numpy": "2.5.5",
+  "writer": "pyarrow.feather.write_feather",
+  "version": 2,
+  "compression": "uncompressed",
+  "file": "flat-uncompressed.feather",
+  "bytes": 682,
+  "sha256": "904a832e8e788fd121907e4be83ab94d25f2eadb073581bff0b29ace7e581fd0",
+  "lz4": {
+    "compression": "lz4",
+    "file": "flat-lz4.feather",
+    "bytes": 794,
+    "sha256": "6bdb350108d5f98129a0711a218bc90ed6fac3cf63322a786f8377757d9da8ed",
+    "codec": "BUFFER/LZ4_FRAME",
+    "note": "Same table as flat-uncompressed.feather. scripts/feather-v2-oracle/check.py expands every body buffer with pyarrow.Codec and compares it with the in-memory column buffers.",
+    "frames": 5,
+    "compressedBlocks": 2
+  },
+  "zstd": {
+    "compression": "zstd",
+    "file": "flat-zstd.feather",
+    "bytes": 786,
+    "sha256": "1bd49c9571c72ba6c147ed770c8df6feeb4c12ac22490eaa1ab8c553b7cb6fa7",
+    "codec": "BUFFER/ZSTD",
+    "frames": 5,
+    "compressedBlocks": 1,
+    "note": "Same table. Descriptor 3 (text offsets) is a frame with one compressed (type 2) block; the other four frames hold one raw block each."
+  },
+  "mixed": {
+    "file": "mixed-lz4-uncompressed.feather",
+    "bytes": 1042,
+    "sha256": "bbe9cad2190befc889ec595d38cf85767ffb91ac60bbae30b63f944699d6c93b",
+    "producer": "scripts/feather-v2-oracle/mixed.py: whole PyArrow 26.0.1 write_feather(chunksize=2) messages spliced; only the two footer Block structs rewritten; PyArrow reopens it as the original table.",
+    "codecs": [
+      "BUFFER/LZ4_FRAME",
+      "uncompressed"
+    ],
+    "blocks": [
+      [
+        184,
+        224,
+        136
+      ],
+      [
+        544,
+        208,
+        40
+      ]
+    ]
+  },
+  "lz4Passthrough": {
+    "file": "flat-lz4-passthrough.feather",
+    "bytes": 762,
+    "sha256": "4411755e82485983027c60a3e7a96e05bdeaee148073658720d943cf2dd1b8e8",
+    "producer": "arrow-rs 60.2.0 IPC FileWriter (scripts/feather-v2-oracle/arrow-rs-writer, alignment 8, LZ4_FRAME)",
+    "lengthWords": [
+      -1,
+      -1,
+      -1,
+      -1,
+      122
+    ],
+    "check": "scripts/feather-v2-oracle/passthrough.py (PyArrow 26.0.1 reopens the table; each buffer is compared with the in-memory column buffer)"
+  }
+}

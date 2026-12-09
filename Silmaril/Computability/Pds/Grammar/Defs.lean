@@ -695,10 +695,31 @@ inductive Sweep where
   | s7
   /-- Its **compare** traversal — a second site copy the same pass uses. -/
   | s8
+  /-- Deduplication: the declared state a pair's obligation test is at. -/
+  | s9
+  /-- Deduplication: the first edge's obligations. -/
+  | s10
+  /-- Deduplication: the second edge's obligations, when the first has that state. -/
+  | s11
+  /-- Deduplication: the second edge's obligations, when the first does not. -/
+  | s12
+  /-- Deduplication: the first edge's source. -/
+  | s13
+  /-- Deduplication: the second edge's source. -/
+  | s14
+  /-- Deduplication: the first edge's letter. -/
+  | s15
+  /-- Deduplication: the second edge's letter. -/
+  | s16
+  /-- The final states' scope. -/
+  | s17
+  /-- The queried state's tag and scope. -/
+  | s18
   deriving DecidableEq, Repr
 
 instance : Fintype Sweep where
-  elems := {.s1, .s2, .s3, .s4, .s5, .s6, .s7, .s8}
+  elems := {.s1, .s2, .s3, .s4, .s5, .s6, .s7, .s8, .s9, .s10, .s11, .s12, .s13, .s14,
+    .s15, .s16, .s17, .s18}
   complete := by intro x; cases x <;> simp
 
 /-- The lists a sweep's traversal re-reads. -/
@@ -723,11 +744,13 @@ inductive RLst where
   | dstates
   /-- The obligation list of the **one** edge a round is checking. -/
   | qetargets
+  /-- The automaton's final states. -/
+  | final
   deriving DecidableEq, Repr
 
 instance : Fintype RLst where
   elems := {.states, .letters, .rules, .targets, .push, .pstates, .edges, .etargets, .dstates,
-    .qetargets}
+    .qetargets, .final}
   complete := by intro x; cases x <;> simp
 
 /-- The number fields a sweep's traversal reads. -/
@@ -760,10 +783,15 @@ inductive RNum where
   | qew
   /-- The number inside an obligation of the checked edge. -/
   | qetn
+  /-- The number inside a final state. -/
+  | fn'
+  /-- The number inside the queried state. -/
+  | qn'
   deriving DecidableEq, Repr
 
 instance : Fintype RNum where
-  elems := {.sn, .le, .rs, .rp, .lc, .pu, .psn, .en, .ew, .etn, .dsn, .qen, .qew, .qetn}
+  elems := {.sn, .le, .rs, .rp, .lc, .pu, .psn, .en, .ew, .etn, .dsn, .qen, .qew, .qetn,
+    .fn', .qn'}
   complete := by intro x; cases x <;> simp
 
 /-- The tagged branches a sweep's traversal reads. -/
@@ -782,10 +810,14 @@ inductive RTag where
   | qes
   /-- An obligation of the checked edge. -/
   | qets
+  /-- A final state. -/
+  | fs'
+  /-- The queried state. -/
+  | qs'
   deriving DecidableEq, Repr
 
 instance : Fintype RTag where
-  elems := {.st, .pst, .es, .ets, .dst, .qes, .qets}
+  elems := {.st, .pst, .es, .ets, .dst, .qes, .qets, .fs', .qs'}
   complete := by intro x; cases x <;> simp
 
 /-- The sites of the grammar's number fields. -/
@@ -1225,6 +1257,60 @@ inductive SPos where
   | xclr2
   /-- Clear the cursor at the handover. -/
   | xclr3
+  /-- Deduplication: the second edge index starts one past the first. -/
+  | kini
+  /-- Deduplication: this test found the two edges **alike**, so the next test runs. -/
+  | agr
+  /-- Deduplication: this test told them **apart**, so the pair is done. -/
+  | dif
+  /-- The pair is done: clear the flag. -/
+  | padv
+  /-- The pair is done: clear the key. -/
+  | pclrK
+  /-- The pair is done: clear the key's tag. -/
+  | pclrT
+  /-- The pair is done: clear the state index. -/
+  | pclrJ
+  /-- The pair is done: advance the second edge index. -/
+  | pup
+  /-- The pair is done: restore the encoding. -/
+  | prst
+  /-- The second edge index ran past the edges: park what is left. -/
+  | nxi
+  /-- Clear the key, between first edges. -/
+  | nclrK
+  /-- Clear the key's tag, between first edges. -/
+  | nclrT
+  /-- Clear the state index, between first edges. -/
+  | nclrJ
+  /-- Clear the flag, between first edges. -/
+  | nclrF
+  /-- Clear the skip countdown, between first edges. -/
+  | nclrS
+  /-- Clear the second edge index, between first edges. -/
+  | nclrX
+  /-- Advance the first edge index. -/
+  | niup
+  /-- Copy the first edge index onto the second. -/
+  | ndup
+  /-- Put the first edge index back. -/
+  | ncp
+  /-- The second edge index starts one past it. -/
+  | nkup
+  /-- Restore the encoding for the next pair. -/
+  | nrst
+  /-- Every pair has been checked: park what is left. -/
+  | hpark
+  /-- Clear the skip countdown at the handover. -/
+  | hclrS
+  /-- Clear the state index at the handover. -/
+  | hclrJ
+  /-- Clear the second edge index at the handover. -/
+  | hclrX
+  /-- Clear the first edge index at the handover. -/
+  | hclrI
+  /-- Restore the encoding at the handover. -/
+  | hrst
   /-- Accept. -/
   | acc
   deriving DecidableEq, Repr
@@ -1237,7 +1323,9 @@ instance : Fintype SPos where
     .tfin, .rvd, .clrF, .clrK, .inc, .rstA, .dupI, .cpI, .exh, .xclr, .xrst, .erst, .sdsp,
     .efin, .edsp, .qc0, .cpM, .hit, .hit2, .miss, .crst, .cdup, .ccp, .qtee, .qrej, .qcz, .qex,
     .qend, .eok, .more, .mclr, .jclr, .iup, .jup, .mup, .apark, .qdone, .xclrK, .xclrT, .xclr2,
-    .xclr3, .acc}
+    .xclr3, .kini, .agr, .dif, .padv, .pclrK, .pclrT, .pclrJ, .pup, .prst, .nxi, .nclrK,
+    .nclrT, .nclrJ, .nclrF, .nclrS, .nclrX, .niup, .ndup, .ncp, .nkup, .nrst, .hpark, .hclrS,
+    .hclrJ, .hclrX, .hclrI, .hrst, .acc}
   complete := by intro x; cases x <;> decide
 
 /-- The query machine's labels, indexed by site. -/
@@ -1319,9 +1407,13 @@ def numCont : NumSite → QLbl
   | .sn' s .ew => .lst (.ls' s .etargets) .l1
   | .sn' s .etn => .lst (.ls' s .etargets) .loop
   | .sn' s .dsn => .lst (.ls' s .dstates) .loop
+  | .sn' .s15 .qen => .sw .s15 .pn1
+  | .sn' .s16 .qen => .sw .s16 .qc0
   | .sn' s .qen => .num (.sn' s .qew) .p1
   | .sn' s .qew => .sw s .qc0
   | .sn' s .qetn => .lst (.ls' s .qetargets) .loop
+  | .sn' s .fn' => .lst (.ls' s .final) .loop
+  | .sn' s .qn' => .sw s .exh
 
 /-- The number field a tagged branch enters — the same for both tags, since both branches of
 `Encode.encState` are a unary number. -/
@@ -1339,6 +1431,8 @@ def tagBranch : TagSite → QLbl
   | .st' s .dst => .num (.sn' s .dsn) .p1
   | .st' s .qes => .num (.sn' s .qen) .p1
   | .st' s .qets => .num (.sn' s .qetn) .p1
+  | .st' s .fs' => .num (.sn' s .fn') .p1
+  | .st' s .qs' => .num (.sn' s .qn') .p1
 
 /-- Each list's counter: the query's own lists at depth zero, a rule's targets and an edge's
 obligations at depth one, a target's push word at depth two. -/
@@ -1363,6 +1457,7 @@ def lstCtr : ListSite → Ctr
   | .ls' _ .pstates => .c0
   | .ls' _ .edges => .c0
   | .ls' _ .dstates => .c0
+  | .ls' _ .final => .c0
   | .ls' _ .targets => .c1
   | .ls' _ .qetargets => .c1
   | .ls' _ .etargets => .c1
@@ -1397,11 +1492,20 @@ def lstElem : ListSite → QLbl
   | .ls' .s5 .edges => .sw .s5 .dsp
   | .ls' .s7 .edges => .sw .s7 .edsp
   | .ls' .s8 .edges => .sw .s8 .edsp
+  | .ls' .s10 .edges => .sw .s10 .edsp
+  | .ls' .s11 .edges => .sw .s11 .edsp
+  | .ls' .s12 .edges => .sw .s12 .edsp
+  | .ls' .s13 .edges => .sw .s13 .edsp
+  | .ls' .s14 .edges => .sw .s14 .edsp
+  | .ls' .s15 .edges => .sw .s15 .edsp
+  | .ls' .s16 .edges => .sw .s16 .edsp
   | .ls' s .edges => .tag (.st' s .es) .p1
   | .ls' .s6 .etargets => .sw .s6 .tdsp
   | .ls' s .etargets => .tag (.st' s .ets) .p1
   | .ls' s .dstates => .sw s .sdsp
   | .ls' s .qetargets => .sw s .tdsp
+  | .ls' .s17 .final => .sw .s17 .dsp
+  | .ls' s .final => .tag (.st' s .fs') .p1
 
 /-- Each list's continuation: the next field of the query, or the enclosing loop. -/
 def lstCont : ListSite → QLbl
@@ -1425,6 +1529,8 @@ def lstCont : ListSite → QLbl
   | .ls' .s2 .rules => .sw .s2 .exh
   | .ls' .s3 .rules => .sw .s3 .exh
   | .ls' s .rules => .lst (.ls' s .edges) .l1
+  | .ls' .s17 .edges => .lst (.ls' .s17 .final) .l1
+  | .ls' .s18 .edges => .lst (.ls' .s18 .final) .l1
   | .ls' s .edges => .sw s .exh
   | .ls' s .targets => .lst (.ls' s .rules) .loop
   | .ls' s .etargets => .lst (.ls' s .edges) .loop
@@ -1432,6 +1538,8 @@ def lstCont : ListSite → QLbl
   | .ls' s .pstates => .sw s .tl1
   | .ls' s .dstates => .sw s .efin
   | .ls' s .qetargets => .sw s .qex
+  | .ls' .s17 .final => .sw .s17 .exh
+  | .ls' s .final => .sw s .dsp
 
 /-- **The query machine's program**: seven clauses, because the wiring is data. -/
 def queryProgram : QLbl → TM2.Stmt alph QLbl St

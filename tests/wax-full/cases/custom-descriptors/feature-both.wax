@@ -1,0 +1,7 @@
+// Declaring the feature in the source and passing -X for it are unioned without conflict.
+#![feature = "custom-descriptors"]
+
+type p = { x: i32 };
+
+#[export = "x"]
+fn x(q: &!p) -> i32 { q.x; }

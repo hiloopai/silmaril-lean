@@ -87,7 +87,7 @@ private def success : Bool := Id.run do
     state.heap[second]? == some ⟨.list [.scalar (.int 22)], true⟩ : Bool)
 
 private def failure : Bool := Id.run do
-  let .ok (.error (.initialization 1 (.runtime (.missingArguments ["required"]))) session) :=
+  let .ok (.error (.initialization 1 (.runtime (.namedMissingArguments _ ["required"]))) session) :=
     loadUtf8 (graph failingDefaultWrapper failingDefaultConsumer) 2 | return false
   let state := session.runtime
   return session.cache.map Prod.fst == [0] && listTags state == [11, 22] &&

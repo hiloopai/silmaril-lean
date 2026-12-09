@@ -1,0 +1,15 @@
+// Structured try with a payload arm, a catch_ref arm and a catch-all arm.
+tag overflow(i32);
+tag stop();
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    't: try i32 {
+        if k >s 10 { throw overflow(k); }
+        if k <s 0 { throw stop(); }
+        k;
+    } catch {
+        overflow => { br 't _; }
+        stop & => { _ = _; br 't 0 - 1; }
+        _ => { 0; }
+    }
+}

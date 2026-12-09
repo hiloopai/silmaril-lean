@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Starlark.Frontend.Module.Checks
 import all Silmaril.Languages.Starlark.Frontend.Module.Checks
+meta import Silmaril.Languages.Starlark.Frontend.InlineSuite.Defs
 
 namespace Silmaril.Languages.Starlark.Frontend.Module
 
@@ -56,7 +57,7 @@ private def successfulTrace (source : String) : Option (List Int) :=
 
 private def failedTrace (source : String) : Option (List Int) :=
   match runUtf8 source.toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["required"])) state) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["required"])) state) =>
     if state.heap.any (fun cell =>
       match cell.contents with
       | .binding (some (.scalar (.int value))) => value == 99 || value == 101
@@ -111,16 +112,16 @@ example : branchSpans = some (branchTestSpans, [
   by decide +kernel
 
 /-- Module heading diagnostics paired with the pinned parser's syntax decision. -/
-public def branchSyntaxControls : List (String × String × DiagnosticKind × Bool) := [
-  ("top-level-call-test", "# 雪\nif f():\n  pass", .topLevelIf, true),
-  ("inline-call-test-suite", "def f():\n  if g(): pass", .unsupported .inlineSuite, true),
-  ("call-test-after-semicolon", "def f():\n  pass; if g():\n    pass", .expected "a simple statement", false),
-  ("call-test-missing-colon", "def f():\n  if g()\n    pass", .expected "':'", false),
+public def branchSyntaxControls : List (String × String × Option DiagnosticKind × Bool) := [
+  ("top-level-call-test", "# 雪\nif f():\n  pass", some .topLevelIf, true),
+  ("inline-call-test-suite", "def f():\n  if g(): pass", none, true),
+  ("call-test-after-semicolon", "def f():\n  pass; if g():\n    pass", some (.expected "a simple statement"), false),
+  ("call-test-missing-colon", "def f():\n  if g()\n    pass", some (.expected "':'"), false),
   ("elif-conditional-missing-else", "def f():\n  if p():\n    pass\n  elif g() if p():\n    pass",
-    .expected "'else'", false)]
+    some (.expected "'else'"), false)]
 
 #guard branchSyntaxControls.all fun (_, source, expected, _) =>
-  (frontendDiagnostic source).map Diagnostic.kind == some expected
+  (frontendDiagnostic source).map Diagnostic.kind == expected
 
 private def standaloneDiagnostic : Option Diagnostic :=
   match parseFunctionUtf8 branchSpanSource.toUTF8 with

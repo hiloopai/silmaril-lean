@@ -1,0 +1,17 @@
+(module
+  (type $step (func (param i64 i64) (result i64)))
+  (table 1 funcref)
+  (elem (i32.const 0) funcref (ref.func $fact_acc))
+  (elem declare func $fib_acc)
+  (func $fact_acc (type $step) (param $n i64) (param $acc i64) (result i64)
+    (if (result i64) (i64.eqz (local.get $n))
+      (then (local.get $acc))
+      (else (return_call $fact_acc
+        (i64.sub (local.get $n) (i64.const 1))
+        (i64.mul (local.get $acc) (local.get $n))))))
+  (func $via_table (export "fact") (param $n i64) (result i64)
+    (return_call_indirect (type $step) (local.get $n) (i64.const 1) (i32.const 0)))
+  (func $fib_acc (type $step) (param $n i64) (param $a i64) (result i64)
+    (if (i64.le_u (local.get $n) (i64.const 1)) (then (return (local.get $a))))
+    (return_call_ref $step (i64.sub (local.get $n) (i64.const 1)) (i64.add (local.get $a) (local.get $n))
+      (ref.func $fib_acc))))

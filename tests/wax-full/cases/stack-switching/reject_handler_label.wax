@@ -1,0 +1,10 @@
+// A resume handler label must take the tag payload followed by the continuation.
+type ft = fn(i32) -> i32;
+type ct = cont ft;
+tag yield(i32) -> i32;
+#[export = "f"]
+fn f(c: &ct) -> i32 {
+    'h: do i32 {
+        return c.resume(1) on [yield -> 'h];
+    }
+}

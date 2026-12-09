@@ -1,0 +1,9 @@
+// A non-null reference local is usable once it has been given an initializer.
+type s = { x: i32 };
+#[export = "f"]
+fn f(a: i32) -> i32 {
+    let p: &s = {s| x: a};
+    let q: &s;
+    q = {s| x: 2};
+    p.x + q.x;
+}

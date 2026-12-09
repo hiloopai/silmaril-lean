@@ -40,8 +40,8 @@ private def result (items : List (TupleItem calleeLayout)) : List Closure.Execut
   | _ => false
 
 #guard
-  let captured : Function := ⟨⟨4, calleeLayout⟩, #v[⟨0⟩]⟩
-  let other : Function := ⟨⟨9, callerLayout⟩, #v[]⟩
+  let captured : Function := { code := ⟨4, calleeLayout⟩, captures := #v[⟨0⟩] }
+  let other : Function := { code := ⟨9, callerLayout⟩, captures := #v[] }
   let frame := { callee with locals := fun _ => some (.function captured) }
   let items := [TupleItem.read (.local 0), .global "peer", .read (.local 0)]
   let globals : Closure.Executor.GlobalLookup := fun name =>

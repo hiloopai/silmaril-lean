@@ -28,7 +28,7 @@ private def lengthRun (space : Namespace) (right : Source.Expr)
   match Run.compile (lengthSource right) with
   | .error _ => false
   | .ok compiled =>
-    let heap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, []⟩
+    let heap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
     let result := run space compiled heap
     let before := space.bindGlobal "before" (.int 7)
     let expected := if completion.isOk then before.bindGlobal "after" (.int 9) else before
@@ -166,8 +166,10 @@ private def closureTupleEvidence (placement : SeedPlacement) : Bool := Id.run do
   let reached := run (legacySeed placement) compiled
   let some (.function g) := reached.residual.lookupGlobal "g" | return false
   let some (.function saved) := reached.residual.lookupGlobal "alias" | return false
-  return reached.completion == .ok () && reached.heap.next == 1 &&
-    g.captures.toList.isEmpty && saved.captures.toList.map (·.address) == [0] &&
+  return reached.completion == .ok () && reached.heap.next == 2 &&
+    g.captures.toList.isEmpty && g.closureTuple.isNone &&
+    saved.captures.toList.map (·.address) == [0] && saved.closureTuple == some ⟨1⟩ &&
+    reached.heap.closureCells? ⟨1⟩ == some [⟨0⟩] &&
     reached.calls.map (·.observation.result) ==
       [.ok (.functionTuple g [saved]), .ok (.int 9), .ok .none, .ok (.int 1), .ok .none]
 
@@ -308,7 +310,7 @@ private def normalTryEvidence : Bool := Id.run do
       [.assign "copied" (.name "phase"), .assign "stopped" (.name "missing")],
     .assign "unreachedTail" (.integer 11)]⟩
   let .ok compiled := Run.compile source | return false
-  let heap : Core.Closure.Heap := ⟨1, fun x => if x = 0 then some (.int 23) else none, []⟩
+  let heap : Core.Closure.Heap := ⟨1, fun x => if x = 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
   let result := run .empty compiled heap (lists := lists)
   let start := { Run.seed .empty heap with lists }
@@ -331,7 +333,7 @@ private def exceptionalCleanupEvidence : Bool := Id.run do
     [.assign "body" (.integer 7), .assign "afterFailure" (.name "bodyMissing")]
     [] [] [.assign "copied" (.name "body")]
   let .ok compiled := Run.compile ⟨[statement, .assign "tail" (.integer 9)]⟩ | return false
-  let heap : Core.Closure.Heap := ⟨1, fun slot => if slot = 0 then some (.int 23) else none, []⟩
+  let heap : Core.Closure.Heap := ⟨1, fun slot => if slot = 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
   let (events, state) := Run.runPrefix compiled.table 10
     (.ready { Run.seed .empty heap with lists } compiled.instructions)
@@ -638,7 +640,7 @@ private def execGlobalsEvidence (placement : SeedPlacement) : Bool := Id.run do
 
 open Core.Closure in
 #guard match Executor.invokeStockExec .ordinary
-    ⟨1, fun _ => some (.dictionaryData [(.text (Core.Text.ofString "__builtins__"), .none)]), []⟩
+    ⟨1, fun _ => some (.dictionaryData [(.text (Core.Text.ofString "__builtins__"), .none)]), [], []⟩
     some [.text (Core.Text.ofString "x = 1\n  pass"), .dictionary ⟨0⟩] with
   | .error .unsupportedPreparedCall reached =>
     reached.dictionaryEntries? ⟨0⟩ == some [(.text (Core.Text.ofString "__builtins__"), .none)]
@@ -753,9 +755,29 @@ open Core.Closure in
   .ok ⟨1, -5, -2⟩
 
 open Core.Closure in
-#guard match Executor.invokeStockRange .empty some [.int (2 ^ 120)] with
-  | .error .unsupportedPreparedCall => true
+#guard match Executor.invokeStockRangeWith .ordinary Heap.empty some [.int (2 ^ 120)] with
+  | .ok (.rangeRef .value identity) heap =>
+    heap.next == 1 && Iterator.rangeCursor? heap .value identity == some ⟨0, 2 ^ 120, 1⟩
   | _ => false
+
+open Core.Closure in
+private def rangeBoundNextEvidence : Bool := Id.run do
+  let .ok value constructed := Executor.invokeStockRangeWith .ordinary Heap.empty some
+      [.int 5, .int (-1), .int (-2)] | return false
+  let step := Executor.applyIteratorAction Executor.Preparation.ordinary
+  let .ok iter acquired := step constructed (Iterator.acquire constructed value) | return false
+  let .ok (.boundIteratorNext handle) := Iterator.bindNext acquired iter | return false
+  let .ok (.int 5) first := step acquired (Iterator.advance acquired iter) | return false
+  let .ok (.int 3) second := step first (Iterator.prepareBoundNext first handle []) | return false
+  let .ok (.int 1) last := step second (Iterator.advance second iter) | return false
+  let .error (.defined (.raisedInstance (.empty .stopIteration))) exhausted :=
+    step last (Iterator.prepareBoundNext last handle []) | return false
+  let .error (.defined (.raisedInstance (.empty .stopIteration))) repeated :=
+    step exhausted (Iterator.advance exhausted iter) | return false
+  repeated.next == 2 && Iterator.rangeCursor? repeated .iterator handle ==
+    Iterator.rangeCursor? last .iterator handle
+
+#guard rangeBoundNextEvidence
 
 private def unboundPrintEvidence (placement : SeedPlacement) : Bool := Id.run do
   let source : Source.Module := ⟨[

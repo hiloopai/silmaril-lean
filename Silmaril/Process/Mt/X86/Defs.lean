@@ -28,7 +28,8 @@ registers) on the shared memory. What a thread does next, in this order:
    kept (`sysK`). A `clone` child starts in the same state with `rax = 0`, `rsp` the new stack
    (unless `0`) and `fsBase` the `tls` argument (`cloneChild`);
 4. otherwise one **`Str9FsXN` instruction** (`UOut.step`), on the thread's memory view, with
-   the access list `X.acc` (default: unknown, so a non-SC memory system runs it as a barrier);
+   the access list `X.acc` (default: unknown, so a non-SC memory system runs it as a barrier;
+   `Mt/X86/Acc` gives the extracted lists `accOf`, used by `X.withAcc`);
    an undecoded instruction or a fault is `stop`.
 
 `Thms` gives an executable scheduler for SC runs (`run`) and proves it sound
@@ -38,8 +39,8 @@ registers) on the shared memory. What a thread does next, in this order:
 primitives at `X.prims` implement their specifications as single atomic steps; the library
 contracts `X.libs`. **Not modelled**: signals, `CLONE_CHILD_SETTID`, `clone` flag words other
 than `pthread_create`'s, the red zone below `rsp` across a primitive call (a primitive may
-not write it; nothing here says so), and access lists of `Str9FsXN` (open Task: a `Local`
-access list per instruction, as `MemEvent` has for `Open9`/`Atomic9`/`Sse9`).
+not write it; nothing here says so). `Mt/X86/Acc` gives the access lists: `accOf` (exact write
+sets) and the fetch-aware `accOfF` (exact access lists, `EvLocal`: `Task.x86Acc`).
 -/
 
 @[expose] public section

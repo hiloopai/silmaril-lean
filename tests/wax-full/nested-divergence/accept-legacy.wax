@@ -1,0 +1,4 @@
+tag c();
+fn n23() -> f32 { try_legacy { do { unreachable; }; 1.5; } catch { _ => { 2.5; } } }
+fn l1() -> f32 { 5; try_legacy { throw c(); } catch { _ => { return 1.0 as f32; } } }
+fn l2() -> i32 { try_legacy { throw c(); } catch { _ => { return 2; } } 1; }

@@ -28,7 +28,7 @@ private def listCallState (source : Source.Module) (space : Namespace) (status :
     (bindings : Bindings) (calls : List (String × Result)) (allocated : Array (List Core.Module.Value))
     (cells : List Value := []) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
-  let cellHeap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, []⟩
+  let cellHeap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let listHeap : Core.Module.ListHeap := ⟨#[[], [.bool true]]⟩
   let result := Compile.ModuleEntry.Functions.Run.Seeded.run space compiled cellHeap (lists := listHeap)
   let completion := match result.completion with
@@ -54,7 +54,7 @@ private def ordinaryListState (source : Source.Module)
     (completion : Compile.ModuleEntry.Functions.Run.Completion)
     (bindings : List (String × Option Value)) (allocated : Array (List Core.Module.Value)) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
-  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, []⟩
+  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[], [.bool true]]⟩
   let start := { Compile.ModuleEntry.Functions.Run.seed .empty heap with lists }
   let .finished residual actual := (Compile.ModuleEntry.Functions.Run.runPrefix compiled.table 1000

@@ -1,0 +1,13 @@
+// Struct definition with mut fields, named creation, punning, field get and set.
+type point = { x: mut i32, y: mut i32 };
+
+#[export = "make"]
+fn make(x: i32, y: i32) -> &point { {point| x, y: y + 1}; }
+
+#[export = "swap"]
+fn swap(p: &point) -> i32 {
+    let t = p.x;
+    p.x = p.y;
+    p.y = t;
+    p.x - p.y;
+}

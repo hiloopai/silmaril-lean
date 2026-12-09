@@ -1,4 +1,5 @@
 import importlib.util
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -40,6 +41,15 @@ class ChunkTests(unittest.TestCase):
         self.assertEqual(reconstructed, source)
 
 
+def recipe_lines(plan):
+    """The plan's lines without make's "Nothing to be done" notes, which a parallel `make -n`
+    prints for a goal or not depending on whether another goal's line started meanwhile."""
+    return [line for line in plan.splitlines() if not NOTHING_TO_DO.match(line)]
+
+
+NOTHING_TO_DO = re.compile(r"^g?make(\[\d+\])?: Nothing to be done for '[^']*'\.$")
+
+
 class MakeScopeTests(unittest.TestCase):
     ROOT = "+Silmaril.Logic.ATP.LRAT.Examples"
 
@@ -62,7 +72,7 @@ class MakeScopeTests(unittest.TestCase):
         hosted = self.check_plan(self.ROOT, fragment=ci.PROVE_CHECK_MAKEFILE)
         expected = ordinary.replace(f'elif [ -n "{self.ROOT}" ]; then', 'elif [ -n "" ]; then')
         expected = expected.replace(f": build --wfail {self.ROOT};", ": build --wfail ;")
-        self.assertCountEqual(hosted.splitlines(), expected.splitlines())
+        self.assertCountEqual(recipe_lines(hosted), recipe_lines(expected))
 
     def test_empty_scope_runs_source_checks_without_building(self):
         plan = self.check_plan("")
@@ -70,6 +80,23 @@ class MakeScopeTests(unittest.TestCase):
         self.assertIn('elif [ -n "" ]; then', plan)
         with self.assertRaisesRegex(ValueError, "source-only make check"):
             ci.run_prove_checks([], 2)
+
+    def test_group_build_is_in_prebuild_and_direct_invocation(self):
+        scope = "+Silmaril.SSA.RVSDG.Theta.Thms"
+        additional_root = "+Silmaril.SSA.RVSDG.Theta.Petri.Thms"
+        group = "check-runtime-rvsdg"
+        plan = self.check_plan(scope)
+        self.assertIn(f": {scope} {additional_root} && : env lean ", plan)
+        self.assertIn("tests/ssa/RVSDGTheta.lean", plan)
+        prebuild = subprocess.check_output(
+            ["make", "--no-print-directory", "check-prebuild", "LAKE=echo", f"CHECK_TARGETS={scope}"],
+            cwd=HERE.parent, text=True,
+        )
+        standalone = subprocess.check_output(
+            ["make", "-n", group, f"CHECK_TARGETS={scope}"], cwd=HERE.parent, text=True,
+        )
+        self.assertIn(f"build --wfail {additional_root}", prebuild)
+        self.assertIn(f"build --wfail {scope} {additional_root} &&", standalone)
 
     def test_prebuilt_is_not_a_make_goal(self):
         result = subprocess.run(["make", "-n", "check-prebuilt"], cwd=HERE.parent,

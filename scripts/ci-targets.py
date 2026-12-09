@@ -81,7 +81,7 @@ def run_prove_checks(targets, jobs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", help="space-separated targets from make scope")
-    parser.add_argument("--prove-check-jobs", type=int, choices=(2, 3),
+    parser.add_argument("--prove-check-jobs", type=int, choices=(2, 3, 4),
                         help="build and check these targets on prove with this many check slots")
     args = parser.parse_args()
     targets = args.targets.split()

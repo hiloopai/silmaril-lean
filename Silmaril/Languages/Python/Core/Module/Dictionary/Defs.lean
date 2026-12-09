@@ -60,6 +60,8 @@ inductive NamespaceValue where
   | atom (value : Atom)
   | dictionary (object : Object)
   | linkedClass (address : Nat)
+  /-- The stock empty tuple, used by the bounded class-body epilogue. -/
+  | emptyTuple
   | buildClass
   deriving DecidableEq, Repr
 
@@ -70,7 +72,7 @@ def namespaceLookup (entries : List NamespaceEntry) (key : Atom) : Option Namesp
 
 def NamespaceValue.atom? : NamespaceValue → Option Atom
   | .atom value => some value
-  | .dictionary _ | .linkedClass _ | .buildClass => none
+  | .dictionary _ | .linkedClass _ | .emptyTuple | .buildClass => none
 
 inductive Argument where
   | literal (value : Atom)

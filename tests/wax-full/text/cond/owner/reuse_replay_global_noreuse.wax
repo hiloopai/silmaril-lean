@@ -1,0 +1,4 @@
+type ti = fn() -> i32;
+#[if(p)] { fn get: ti { 1; } const g = get; }
+#[else] { fn get() -> i64 { 2; } const g = get; }
+fn h() { #[if(p)] { _ = g() + 1; } #[else] { _ = g() + 2; } }

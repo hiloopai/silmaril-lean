@@ -1,0 +1,7 @@
+// A function defined only under debug is unbound when -D debug=false removes it.
+#[if(debug)]
+{
+    fn g() -> i32 { 1; }
+}
+#[export = "h"]
+fn h() -> i32 { g(); }

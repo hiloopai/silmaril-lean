@@ -24,7 +24,7 @@ compare with the same bytes run natively (`tools/litmus-hw/mtproc_hw.c`;
 
 SB is racy: its weak outcome is outside every SC run, and the model's `tso` memory system
 reaches it only through buffered plain steps, which need the instructions' access lists
-(`Task.x86Acc`); `mtX` emits none today.
+(`Mt/X86/Acc`: `accOf`, `accOfF`); these runs use `mtX`'s default, none.
 
 Thread `t` runs at `0x1000 + 0x100 t` with `rdi`, `rsi`, `rdx` set as below; data at `0x3000`.
 -/

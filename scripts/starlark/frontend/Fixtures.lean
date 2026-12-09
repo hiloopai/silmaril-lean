@@ -557,9 +557,9 @@ public def main (args : List String) : IO Unit := do
     (loadedModuleIndexedControls ++ loadedNumericAugmentControls ++ loadedSequenceArithmeticControls ++
       loadedDictionaryUnionControls).toArray.flatMap
       (fun control => #[frozenStoreFixture control, frozenStoreFixture control true])
-  let moduleSyntax := (branchSyntaxControls ++ listSyntaxControls ++ tupleSyntaxControls ++
-      dictionaryDisplaySyntax)
-    |>.map fun (name, source, _, accepts) => (name, source, accepts)
+  let moduleSyntax := (branchSyntaxControls.map fun (name, source, _, accepts) => (name, source, accepts)) ++
+    ((listSyntaxControls ++ tupleSyntaxControls ++ dictionaryDisplaySyntax).map fun (name, source, _, accepts) =>
+      (name, source, accepts))
   let moduleSyntax := moduleSyntax ++ comprehensionSyntax.map fun (name, source, _, accepts) => (name, source, accepts)
   let moduleSyntax := moduleSyntax ++ forSyntaxControls.map fun (name, source, _, accepts) => (name, source, accepts)
   let patternSyntax := (patternAssignmentSyntax ++ globalPatternSyntax ++ subscriptAssignmentSyntax).map fun (name, source, accepts, _) =>

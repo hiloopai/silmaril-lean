@@ -239,6 +239,21 @@ theorem verdict_tagged {Λ : Type} {M : Λ → TM2.Stmt alph Λ St} (site : SwSi
       accepts c = false) :=
   Proofs.Computability.Pds.Table.verdict_tagged site bs rvdT hrvd hrvdT hclrF i m key tag
 
+/-- **The membership-and-root verdict**: the key must be in the table **and** carry **no**
+tag — which is `Sum.isLeft` for a serialized state, decided from the tag the key was read with,
+with no second scan. `verdict_tagged`'s mirror, for the queried root. -/
+theorem verdict_left {Λ : Type} {M : Λ → TM2.Stmt alph Λ St} (site : SwSite Λ)
+    (bs : List Bool) (rvdT : Λ) (hrvd : M site.rvd = flagContStmt rvdT)
+    (hrvdT : M rvdT = emptyContOn .keyTag site.clrF)
+    (hclrF : M site.clrF = clearStmt .flag site.clrF site.clrK) (i m key tag : Nat) :
+    ((0 < m ∧ tag = 0) → ∃ (j : Nat), j ≤ m + 2 ∧
+      RunsTo M j (cfg .start site.rvd [] bs.reverse (vflT i m key tag))
+        (cfg .start site.clrK [] bs.reverse (vflT i 0 key 0))) ∧
+    (¬ (0 < m ∧ tag = 0) → ∃ (j : Nat) (c : TM2.Cfg alph Λ St), j ≤ 2 ∧
+      RunsTo M j (cfg .start site.rvd [] bs.reverse (vflT i m key tag)) c ∧ Halted M c ∧
+      accepts c = false) :=
+  Proofs.Computability.Pds.Table.verdict_left site bs rvdT hrvd hrvdT hclrF i m key tag
+
 /-- **Locating a key** in a subject list whose items may carry several of them — a rule's
 targets, an edge's obligations — by the walk proved once here. -/
 theorem locate_gen {Λ : Type} {M : Λ → TM2.Stmt alph Λ St} {α : Type} (loop dsp park cont : Λ)

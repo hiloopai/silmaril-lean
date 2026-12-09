@@ -1,0 +1,16 @@
+(module
+  (type (func (param i32 i32) (result i32)))
+  (import "env" "log" (func (param i32)))
+  (memory 1)
+  (global (mut i32) (i32.const 1024))
+  (func (type 0)
+    (local i32)
+    (local.set 2 (i32.mul (local.get 0) (local.get 1)))
+    (call 0 (local.get 2))
+    (block (loop
+      (br_if 1 (i32.ge_u (global.get 0) (local.get 2)))
+      (global.set 0 (i32.add (global.get 0) (i32.const 8)))
+      (br 0)))
+    (local.get 2))
+  (export "mul" (func 1))
+  (data (i32.const 16) "abc"))

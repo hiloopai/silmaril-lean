@@ -1,0 +1,10 @@
+// Memory declarations: i32/i64 address types, min-only and min/max limits, and limits derived from data.
+memory mem0: i32 [1, 1000];
+memory mem1: i64 [2];
+memory mem2: i32 {
+    data _ @ [0x20000] = "end";
+}
+#[export = "sizes"]
+fn sizes() -> i32 {
+    mem0.size() + mem2.size() + mem1.size() as i32;
+}

@@ -21,7 +21,7 @@ SHA = "d88a04924709025fda35c0ffd23e0d1b4aba55ac1795e53b8938f1f4ac422092"
 LEAN = SUITE["LEAN"] + """
 open Compile.ModuleEntry.Functions.Run.Seeded (legacyListSeed legacyTupleSeed)
 
-private def initialHeap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, []⟩
+private def initialHeap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 
 private def boolOutcome (source : Source.Module) (space : Namespace) (status : String)
     (bindings : Bindings) (receipts : List Result) : Bool := Id.run do

@@ -29,6 +29,24 @@ theorem stringElemsCursor_iff (bytes : Array UInt8) (values : List Lists.Value) 
     StringElements bytes.toList values ↔ stringElemsValues bytes = values :=
   stringElemsSuffix_iff bytes 0 values
 
+/-- A cursor projects unsigned ordinals of exactly the unconsumed bytes, without decoding UTF-8. -/
+theorem byteOrdinalsSuffix_exact (bytes : Array UInt8) (offset : Nat) :
+    (Iteration.Cursor.stringElemOrds bytes offset).collect =
+      (bytes.toList.drop offset).map (fun byte => .scalar (.int byte.toNat)) :=
+  Proofs.Languages.Starlark.Functions.Builtins.byteOrdinalsSuffix_exact bytes offset
+
+theorem acquireByteOrdinals_exact (bytes : Array UInt8) (state : State) :
+    Iteration.acquireIterator (.stringElemOrds bytes) state =
+      .ok (none, .stringElemOrds bytes 0) state := rfl
+
+/-- Indexing and either outcome of validation preserve the entire state. -/
+theorem readStringElemOrds_exact (state : State) (bytes : Array UInt8) (index : Lists.Value) :
+    readIndex (.stringElemOrds bytes) index state =
+      match normalizeIndex bytes.size index with
+      | .error error => .error error state
+      | .ok offset => .ok (.scalar (.int (bytes[offset.val]'(offset.isLt)).toNat)) state :=
+  Proofs.Languages.Starlark.Functions.Builtins.readStringElemOrds_exact state bytes index
+
 theorem stringElements_observe {bytes : List UInt8} {values : List Lists.Value}
     (elements : StringElements bytes values) :
     values.map Lists.Value.stringBytes? = bytes.map (fun byte => some (#[byte] : Array UInt8)) :=
@@ -52,10 +70,16 @@ theorem readStringElems_iff (state : State) (bytes : Array UInt8) (index : Lists
           out = .ok value state) ↔ readIndex (.stringElems bytes) index state = out :=
   Proofs.Languages.Starlark.Functions.Builtins.readStringElems_iff state bytes index out
 
-/-- Direct indexing of a raw string uses the same byte rule as its view. -/
-theorem readRawString_eq_readStringElems (raw : RawString) (index : Lists.Value) :
+/-- After ordinary string index conversion, raw strings and their byte
+views select and preserve the same byte. The view's wider index profile is unchanged. -/
+theorem readRawString_eq_readStringElems (raw : RawString) (index : Lists.Value)
+    (signed : ∀ i, index = .scalar (.int i) → -2147483648 ≤ i ∧ i ≤ 2147483647) :
     readIndex (.rawString raw) index = readIndex (.stringElems raw.bytes) index := by
-  cases raw
-  rfl
+  cases index with
+  | scalar value =>
+    cases value with
+    | int i => simp only [readIndex, readStringIndex, normalizeStringIndex, ite_eq_left (signed i rfl)]
+    | _ => rfl
+  | _ => rfl
 
 end Silmaril.Languages.Starlark.Functions.Builtins

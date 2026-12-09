@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Starlark.Functions.Expressions.Denotation.Defs
 public import Silmaril.Languages.Starlark.Functions.Expressions.Operational.Defs
 import Silmaril.Proofs.Languages.Starlark.Functions.Expressions.Agreement
+import Silmaril.Proofs.Languages.Starlark.Functions.Expressions.Application
 
 public section
 
@@ -25,7 +26,41 @@ theorem expandsStar_iff_expandStar (state : State) (star : Option Lists.Value)
     (out : Outcome (List Lists.Value)) : ExpandsStar state star out ↔ expandStar star state = out :=
   Proofs.Languages.Starlark.Functions.Expressions.expandsStar_iff_expandStar state star out
 
-/-- Operational expansion and executable expansion give the same outcome. -/
+/-- A zero-argument call enters only a checked closure. Both outcomes retain
+reached effects and restore precisely the caller's slots and bindings. -/
+theorem denoteNullary_closure (program : Program) (available : List DeclarationId)
+    (body : ClosureMeaning available) (fn : Lists.Value) (caller entered : State)
+    (plan : Prepared available)
+    (ready : prepareExpanded program available ⟨[], []⟩ fn caller = .ok (.closure plan) entered) :
+    denoteNullary program available body fn caller =
+      match body plan entered with
+      | .ok flow next => .ok (callValue flow) (restoreCaller caller next)
+      | .error err next => .error err (restoreCaller caller next) := by
+  simp only [denoteNullary, denoteDispatchUsing, ready]
+  cases body plan entered <;> rfl
+
+theorem invokesPrimitive_iff (program : Program) (s : State) (id : Lists.Builtin) (args : Actual)
+    (out : Outcome Lists.Value) : InvokesPrimitive program s id args out ↔
+      Builtins.CallableRender.invoke program id args s = out :=
+  ⟨Proofs.Languages.Starlark.Functions.Expressions.primitive_eq,
+    fun eq => eq ▸ Proofs.Languages.Starlark.Functions.Expressions.primitive_denote program s id args⟩
+
+/-- Operational dispatch and executable dispatch give the same outcome. -/
+theorem builtin_eq {program : Program} {available : List DeclarationId}
+    {calls : ClosureRuns available} {bodyMeaning : ClosureMeaning available}
+    (closureEq : ∀ plan state out, calls plan state out → bodyMeaning plan state = out)
+    {s : State} {id : Lists.Builtin} {args : Actual} {out : Outcome Lists.Value}
+    (ran : InvokesWith program available calls s id args out) :
+    denoteBuiltinWith program available bodyMeaning id args s = out :=
+  Proofs.Languages.Starlark.Functions.Expressions.builtin_eq closureEq ran
+
+theorem builtin_denote {program : Program} {available : List DeclarationId}
+    {calls : ClosureRuns available} {bodyMeaning : ClosureMeaning available}
+    (closureComplete : ∀ plan state, calls plan state (bodyMeaning plan state))
+    (s : State) (id : Lists.Builtin) (args : Actual) :
+    InvokesWith program available calls s id args (denoteBuiltinWith program available bodyMeaning id args s) :=
+  Proofs.Languages.Starlark.Functions.Expressions.builtin_denote closureComplete s id args
+
 theorem expands_eq {state : State} {args : EvaluatedArguments} {out : Outcome Actual}
     (ran : Expands args state out) : args.expand state = out :=
   Proofs.Languages.Starlark.Functions.Expressions.expands_eq ran

@@ -1,0 +1,5 @@
+// Rejects a call through an externref table slot: it cannot be cast to a function type.
+type thunk = fn() -> i32;
+table hosts: &?extern [1];
+#[export = "f"]
+fn f() -> i32 { (hosts[0] as &?thunk)() }

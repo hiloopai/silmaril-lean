@@ -48,7 +48,7 @@ private def guardValues (source : Source.Module) : List (Option (Bool × String)
       (omitted? statement).map fun checked => (checked.val.truth, tag checked.val)
 
 private def guardHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address = 0 then some (.int 23) else none, []⟩
+  ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 
 private def retained (heap : Core.Closure.Heap) : Bool :=
   heap.next == 1 &&

@@ -1,0 +1,6 @@
+// The legacy rethrow instruction has no Wax spelling and is rejected.
+tag overflow(i32);
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    try_legacy i32 { k; } catch { overflow => { rethrow 0; } }
+}

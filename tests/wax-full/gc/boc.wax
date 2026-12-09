@@ -1,0 +1,9 @@
+type point = open {x: i32, y: mut i32};
+type point3: point = {x: i32, y: mut i32, z: i64};
+type other = open {q: i32};
+fn a(p: &?point) -> &point3 { 'l: do &point3 { _ = br_on_cast 'l &point3 p; unreachable; } }
+fn b(p: &point3) -> &point3 { 'l: do &point3 { _ = br_on_cast 'l &point3 p; unreachable; } }
+fn c(p: &?other) -> &point3 { 'l: do &point3 { _ = br_on_cast 'l &point3 p; unreachable; } }
+fn d(p: &any) -> &any { 'l: do &any { _ = br_on_cast_fail 'l &point p; unreachable; } }
+fn e() -> &?point3 { 'l: do &?point3 { _ = br_on_cast 'l &?point3 null; unreachable; } }
+fn g(p: &?point3) -> &?struct { 'l: do &?struct { _ = br_on_cast 'l &?other p; unreachable; } }

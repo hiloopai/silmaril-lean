@@ -1,0 +1,6 @@
+// Two different functions exported under the same name are rejected.
+#[export = "f"]
+fn a() -> i32 { 1; }
+
+#[export = "f"]
+fn b() -> i32 { 2; }

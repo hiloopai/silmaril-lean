@@ -38,8 +38,7 @@ theorem tuple_functions {values : List Value} {first : Function} {rest : List Fu
 theorem unpack_functionTuple (heap : Heap) (first : Function) (rest : List Function) :
     prepareSequenceUnpack heap (rest.length + 1) (.functionTuple first rest) =
       .ok ((first :: rest).map Value.function) := by
-  simp [prepareSequenceUnpack, sequenceValues?]
-  rfl
+  simp [prepareSequenceUnpack, sequenceValues?, checkUnpackArity, pure, Except.pure, bind, Except.bind]
 
 theorem tuple_return {value : Value} (table : CodeTable) (stack : Stack)
     (evaluated : evalTupleIn globals heap frame items = .ok value) :

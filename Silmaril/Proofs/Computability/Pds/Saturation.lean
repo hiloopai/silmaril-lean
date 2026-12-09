@@ -251,7 +251,36 @@ theorem length_edges_le {A : Automaton S Γ} {states : List S} {letters : List �
   rw [← length_candidateEdges states letters]
   exact hnodup.length_le_of_subset hsub
 
+
+/-! ## Edge membership is all a round reads
+
+`Automaton.Leads` mentions the automaton only through `e ∈ A.edges`, so two tables with the same
+edge **members** lead to the same obligation sets and propose the same candidates. That is what
+makes one round's output usable as the next round's input: a machine that inserts the candidates
+one record at a time leaves a table that is member-equal to `satStep`'s, not equal to it. -/
+
+omit [DecidableEq S] [DecidableEq Γ] in
+theorem leads_edges_congr {B C : Automaton S Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges) :
+    ∀ (w : List Γ) (q : S) (T : List S), B.Leads q w T → C.Leads q w T := by
+  intro w
+  induction w with
+  | nil =>
+    intro q T hL
+    rw [leads_nil_iff] at hL
+    subst hL
+    exact .nil
+  | cons γ w ih =>
+    intro q T hL
+    cases hL with
+    | cons e he hsrc hlet hparts =>
+      refine Automaton.Leads.cons e ((h e).1 he) hsrc hlet ?_
+      rw [leadsEach_iff_forall₂] at hparts ⊢
+      exact hparts.imp (fun a b hab => ih a b hab)
+
+
 end Executable
+
+
 
 /-! ## The saturation round -/
 
@@ -522,6 +551,80 @@ theorem satClosed_saturate_of_le {states : List (P ⊕ X)} {letters : List Γ}
 
 end Saturation
 
+section Congr
+
+variable {P : Type u} {X : Type u}
+variable [DecidableEq P] [DecidableEq X] [DecidableEq Γ]
+
+/-- **The candidates a round proposes depend only on the table's members.** -/
+theorem satCandidates_mem_congr {states : List (P ⊕ X)} {s : System P Γ}
+    {B C : Automaton (P ⊕ X) Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (e : Edge (P ⊕ X) Γ) :
+    e ∈ satCandidates states s B ↔ e ∈ satCandidates states s C := by
+  rw [mem_satCandidates_iff, mem_satCandidates_iff]
+  constructor
+  · rintro ⟨r, hr, parts, hp, he⟩
+    exact ⟨r, hr, parts, hp.imp (fun a b hab => leads_edges_congr h _ _ _ hab), he⟩
+  · rintro ⟨r, hr, parts, hp, he⟩
+    exact ⟨r, hr, parts, hp.imp
+      (fun a b hab => leads_edges_congr (fun x => (h x).symm) _ _ _ hab), he⟩
+
+/-- **And so does one round's table.** -/
+theorem satStep_mem_congr {states : List (P ⊕ X)} {s : System P Γ}
+    {B C : Automaton (P ⊕ X) Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (x : Edge (P ⊕ X) Γ) :
+    x ∈ (satStep states s B).edges ↔ x ∈ (satStep states s C).edges := by
+  show x ∈ satCandidates states s B ∪ B.edges ↔ x ∈ satCandidates states s C ∪ C.edges
+  rw [List.mem_union_iff, List.mem_union_iff, satCandidates_mem_congr h x, h x]
+
+/-- **And so do any number of rounds.** -/
+theorem saturate_mem_congr {states : List (P ⊕ X)} {s : System P Γ} :
+    ∀ (n : Nat) {B C : Automaton (P ⊕ X) Γ}, (∀ x, x ∈ B.edges ↔ x ∈ C.edges) →
+      ∀ x, x ∈ (saturate states s B n).edges ↔ x ∈ (saturate states s C n).edges := by
+  intro n
+  induction n with
+  | zero => intro B C h x; exact h x
+  | succ n ih =>
+    intro B C h x
+    exact satStep_mem_congr (fun y => ih h y) x
+
+/-- **One round, then the rest**: the machine runs a round and iterates on what it leaves, which
+is the same automaton as iterating and then rounding. -/
+theorem saturate_succ_shift {states : List (P ⊕ X)} {s : System P Γ} :
+    ∀ (n : Nat) (A : Automaton (P ⊕ X) Γ),
+      saturate states s A (n + 1) = saturate states s (satStep states s A) n := by
+  intro n
+  induction n with
+  | zero => intro A; rfl
+  | succ n ih =>
+    intro A
+    show satStep states s (saturate states s A (n + 1)) = _
+    rw [ih A]
+    rfl
+
+/-- **Saturation only adds edges**: the final states are the input's, at every round. -/
+theorem saturate_final {states : List (P ⊕ X)} {s : System P Γ} :
+    ∀ (n : Nat) (A : Automaton (P ⊕ X) Γ), (saturate states s A n).final = A.final := by
+  intro n
+  induction n with
+  | zero => intro A; rfl
+  | succ n ih => intro A; exact ih A
+
+/-- **Rounds compose**: `k + n` rounds are `n` rounds on what `k` rounds leave. -/
+theorem saturate_add {states : List (P ⊕ X)} {s : System P Γ} :
+    ∀ (n k : Nat) (A : Automaton (P ⊕ X) Γ),
+      saturate states s A (k + n) = saturate states s (saturate states s A k) n := by
+  intro n
+  induction n with
+  | zero => intro k A; rfl
+  | succ n ih =>
+    intro k A
+    show satStep states s (saturate states s A (k + n)) = _
+    rw [ih k A]
+    rfl
+
+end Congr
+
 /-! ## The correctness direction: reachability implies acceptance -/
 
 /-- **Completeness of saturation.** If `A` is saturated for the system and contains an
@@ -615,6 +718,85 @@ theorem acceptsCheck_eq_true_iff {A : Automaton S Γ} :
       exact ⟨e, he, hsource, hletter, fun t ht => (ih t).1 (hall t ht)⟩
     · rintro ⟨e, he, hsource, hletter, hall⟩
       exact ⟨e, ⟨he, hsource, hletter⟩, fun t ht => (ih t).2 (hall t ht)⟩
+
+/-! ## Acceptance, through the obligation sets
+
+Reading a word from a state and then accepting the empty word is exactly: some obligation set the
+word leads to is **entirely final**. That is the shape a machine can decide from a suffix table —
+one set at a time, one declaration at a time — and it is what the acceptance pass computes. -/
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **Acceptance is a final obligation set.** -/
+theorem accepts_iff_exists_leads_final {A : Automaton S Γ} (q : S) (w : List Γ) :
+    A.Accepts q w ↔ ∃ T, A.Leads q w T ∧ ∀ p ∈ T, p ∈ A.final := by
+  constructor
+  · intro h
+    have h' : A.Accepts q (w ++ []) := by rw [List.append_nil]; exact h
+    obtain ⟨T, hT, hall⟩ := exists_leads_of_accepts_append w q h'
+    exact ⟨T, hT, fun p hp => (accepts_nil_iff).1 (hall p hp)⟩
+  · intro ⟨T, hT, hfin⟩
+    have h := accepts_append_of_leads w q T hT (fun p hp => (accepts_nil_iff).2 (hfin p hp))
+    rw [List.append_nil] at h
+    exact h
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **Acceptance reads the edges only through membership.** Two automata with the same final
+states whose edge lists have the same members accept the same words — which is what lets a machine
+whose table is only *member-equal* to the saturation's decide the saturation's own question. -/
+theorem accepts_edges_congr {B C : Automaton S Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (hf : B.final = C.final) (q : S) (w : List Γ) : B.Accepts q w ↔ C.Accepts q w := by
+  rw [accepts_iff_exists_leads_final, accepts_iff_exists_leads_final]
+  constructor
+  · intro ⟨T, hT, hall⟩
+    exact ⟨T, leads_edges_congr h w q T hT, fun p hp => hf ▸ hall p hp⟩
+  · intro ⟨T, hT, hall⟩
+    exact ⟨T, leads_edges_congr (fun x => (h x).symm) w q T hT, fun p hp => hf ▸ hall p hp⟩
+
+/-- **And so does the executable check.** -/
+theorem acceptsCheck_edges_congr {B C : Automaton S Γ} (h : ∀ x, x ∈ B.edges ↔ x ∈ C.edges)
+    (hf : B.final = C.final) (q : S) (w : List Γ) : acceptsCheck B q w = acceptsCheck C q w := by
+  rw [Bool.eq_iff_iff, acceptsCheck_eq_true_iff, acceptsCheck_eq_true_iff]
+  exact accepts_edges_congr h hf q w
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- Each part of a `LeadsEach` is some state's. -/
+theorem forall₂_leads_mem {A : Automaton S Γ} {w : List Γ} :
+    ∀ {ts : List S} {parts : List (List S)},
+      List.Forall₂ (fun q T => A.Leads q w T) ts parts →
+      ∀ part ∈ parts, ∃ t ∈ ts, A.Leads t w part := by
+  intro ts parts h
+  induction h with
+  | nil => intro part hp; simp at hp
+  | @cons t pt ts' pts' hlead _ ih =>
+    intro part hp
+    rcases List.mem_cons.1 hp with rfl | hrest
+    · exact ⟨t, List.mem_cons_self .., hlead⟩
+    · obtain ⟨t', ht', hl'⟩ := ih part hrest
+      exact ⟨t', List.mem_cons_of_mem _ ht', hl'⟩
+
+omit [DecidableEq S] [DecidableEq Γ] in
+/-- **The obligation sets stay inside the declarations.** Every state a word leads to is a target
+of some edge, or the state the reading started from. -/
+theorem leads_mem_states {A : Automaton S Γ} {states : List S}
+    (hstates : ∀ e ∈ A.edges, ∀ q ∈ e.targets, q ∈ states) :
+    ∀ (w : List Γ) (q : S), q ∈ states → ∀ (T : List S), A.Leads q w T → ∀ p ∈ T, p ∈ states := by
+  intro w
+  induction w with
+  | nil =>
+    intro q hq T hL p hp
+    rw [leads_nil_iff] at hL
+    subst hL
+    rw [List.mem_singleton] at hp
+    exact hp ▸ hq
+  | cons γ w ih =>
+    intro q _ T hL p hp
+    cases hL with
+    | cons e he _ _ hparts =>
+      rw [leadsEach_iff_forall₂] at hparts
+      rw [List.mem_flatten] at hp
+      obtain ⟨part, hpart, hmem⟩ := hp
+      obtain ⟨t, ht, hlt⟩ := forall₂_leads_mem hparts part hpart
+      exact ih t (hstates e he t ht) part hlt p hmem
 
 end Check
 

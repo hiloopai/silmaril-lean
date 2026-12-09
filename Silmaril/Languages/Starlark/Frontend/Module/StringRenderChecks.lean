@@ -130,15 +130,21 @@ private def checkFailure (source : String) (trace : List Int) (check : Error →
 
 #guard checkFailure cyclic [1] fun error frame =>
   match error with
-  | .builtinType (.stringRender .repr) (.list address) =>
+  | .renderListCycle address =>
     match frame.heap[address]? with
     | some ⟨.list [.list member], false⟩ => member == address
     | _ => false
   | _ => false
 
-#guard checkFailure floatCase [1] fun error _ =>
-  match error with
-  | .builtinType (.stringRender .str) (.scalar (.float _)) => true
+#guard match runUtf8 floatCase.toUTF8 with
+  | .ok (.ok published reached) =>
+    published.exports.lookup "out" == some (.string "1.25") &&
+      match published.exports.lookup "events" with
+      | some (.list address) =>
+        match reached.heap[address]? with
+        | some ⟨.list effects, true⟩ => effects == [.scalar (.int 1)]
+        | _ => false
+      | _ => false
   | _ => false
 
 -- Host-provided string larger than normal checked construction allows.

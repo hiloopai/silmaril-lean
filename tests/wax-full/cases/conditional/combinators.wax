@@ -1,0 +1,15 @@
+// Statement-level conditionals with nested all/any/not, resolved to the then-branch.
+#[export = "f"]
+fn f() -> i32 {
+    let r: i32 = 0;
+    #[if(all(debug, not(target = "wasm32")))]
+    {
+        r = 1;
+    }
+    #[else]
+    {
+        #[if(any(target = "wasi", fast))]
+        { r = 2; }
+    }
+    return r;
+}

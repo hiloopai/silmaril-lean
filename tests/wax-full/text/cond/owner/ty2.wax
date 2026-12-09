@@ -1,0 +1,2 @@
+#[if(p)]
+{ type pt = { x: i32 }; fn mk() -> &pt { {pt| x: 1}; } }

@@ -1,0 +1,14 @@
+[package]
+name = "feather-v2-arrow-rs-writer"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Writes tests/formats/feather-v2/flat-lz4-passthrough.feather with the
+# upstream arrow-rs IPC FileWriter. arrow-rs stores a buffer uncompressed,
+# behind the signed length word -1, when its LZ4 frame would be larger than the
+# buffer itself.
+[dependencies]
+arrow-array = "=60.2.0"
+arrow-ipc = { version = "=60.2.0", default-features = false, features = ["lz4"] }
+arrow-schema = "=60.2.0"

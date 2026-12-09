@@ -1,0 +1,6 @@
+// exnref values: a nullable &?exn parameter, ref.is_null, ref.as_non_null and throw_ref.
+#[export = "rethrow"]
+fn rethrow(e: &?exn) {
+    if !e { return; }
+    throw_ref e!;
+}

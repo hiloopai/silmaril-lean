@@ -69,6 +69,9 @@ inductive Expression.Admitted : Expression → Prop where
   | compare {op : Lists.ComparisonOp} {left right : Expression} :
       left.Admitted → right.Admitted → Expression.Admitted (.compare op left right)
   | negate {operand : Expression} : operand.Admitted → Expression.Admitted (.negate operand)
+  | closure (id : DeclarationId) : Expression.Admitted (.closure id)
+  | closureWithDefaults (id : DeclarationId) (defaults : List (Binding × Expression))
+      (admitted : ∀ item ∈ defaults, item.2.Admitted) : Expression.Admitted (.closureWithDefaults id defaults)
 
 /-- The checked lowering assumptions for store operands apply at every leaf. -/
 inductive AssignmentPattern.Admitted : AssignmentPattern → Prop where

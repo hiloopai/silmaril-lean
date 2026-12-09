@@ -1,0 +1,112 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -318,6 +318,100 @@
+     ) vcs
+ end
+
++(* Run only with both existing lifetime observations enabled. The list read
++   here is the very list already passed to Solver.add, not a rebuilt binding
++   table. The synthetic control equality is never added to the solver. *)
++let check_lifetime_producers (st : BmcM.state_ty) model =
++  let open Lifetime_join in
++  let fail what = failwith ("lifetime producers: " ^ what) in
++  let get what = function Some v -> v | None -> fail what in
++  let f = st.file in
++  let reader = match Pmap.lookup st.fn_to_check f.funs with
++    | Some (Proc (_, _, _, [], e)) -> e | _ -> fail "reader root" in
++  let gs, global = match f.globs with
++    | [s, GlobalDef (_, e)] -> s, e | _ -> fail "global root" in
++  let bind = function
++    | Pattern (_, CaseBase (Some s, BTy_object OTy_pointer)) -> s
++    | _ -> fail "pointer binder" in
++  let strong = function Expr (_, Esseq (p, e, _)) -> bind p, e
++    | _ -> fail "Create bind" in
++  let gc_s, gc = strong global in
++  let lc_s, lc = strong (at [0;0] reader) in
++  let wb_s, rhs, alias = match at [0;1;0;0;0] reader with
++    | Expr (_, Ewseq (p, (Expr (_, Epure (Pexpr (_, BTy_object OTy_pointer, PEsym s) as pe)) as rhs), _)) ->
++        need (Sym.symbol_compare s gs = 0) "wrong weak global alias";
++        bind p, rhs, pe
++    | _ -> fail "weak alias bind" in
++  let expr uid = get "translation expression" (Pmap.lookup uid (get "expr_map" st.expr_map)) in
++  let sym s = get "translation symbol" (Pmap.lookup s (get "sym_expr_table" st.sym_expr_table)) in
++  let create node expected =
++    let Expr (_, form) = node in
++    let uid = get_id_expr node in
++    begin match form, Pmap.lookup uid (get "action_map" st.action_map) with
++    | Eaction (Paction (Pos, Action (_, (), Create _))), Some (BmcZ3.ICreate ([_], _, _, _, alloc)) ->
++        need (alloc = expected) "wrong translated Create allocation"
++    | _ -> fail "Create action"
++    end;
++    expr uid in
++  let local, local_rhs = sym lc_s, create lc 2 in
++  let global_create, global_rhs = sym gc_s, create gc 1 in
++  let global_alias, installed_rhs = sym gs, expr (get_id_expr global) in
++  let weak, weak_rhs = sym wb_s, expr (get_id_expr rhs) in
++  need (Expr.equal installed_rhs global_create && Expr.equal weak_rhs global_alias &&
++    Expr.equal (expr (get_id_pexpr alias)) global_alias) "intermediate translation identity";
++  let actual_bindings = get "asserted bindings" st.bindings in
++  let equality root = if Boolean.is_eq root then Some (args2 root) else None in
++  let matches lhs rhs root = match equality root with
++    | Some (l,r) -> Expr.equal l lhs && Expr.equal r rhs
++    | None -> false in
++  let find_binding bindings lhs rhs =
++    let rows = List.filter_map (fun (i,root) -> match equality root with
++      | Some (l,_) when Expr.equal l lhs -> Some (i,root)
++      | _ -> None) (List.mapi (fun i root -> i,root) bindings) in
++    match rows with
++    | [i,root] when matches lhs rhs root -> Some i
++    | _ -> None in
++  let check role lhs rhs = get role (find_binding actual_bindings lhs rhs) in
++  let local_slot = check "local Create binding" local local_rhs in
++  let create_slot = check "global Create binding" global_create global_rhs in
++  let install_slot = check "global install binding" global_alias installed_rhs in
++  let weak_slot = check "weak alias binding" weak weak_rhs in
++  begin match !endpoints with
++  | [l;k] when !joined ->
++      need (row_equal (5,weak) (get "Load translation" l.translated) &&
++        row_equal (4,local) (get "Kill translation" k.translated)) "operand/leaf identity"
++  | _ -> fail "existing lifetime join missing"
++  end;
++  let read_ptr e =
++    let v = get "unavailable checkpoint pointer" (Model.eval model e false) in
++    let ptr = PointerSort.mk_sort and addr = AddressSortPNVI.mk_sort in
++    let ctor sort = List.hd (Datatype.get_constructors sort) in
++    need (Sort.equal (Expr.get_sort v) ptr && FuncDecl.equal (Expr.get_func_decl v) (ctor ptr))
++      "non-ground PNVI pointer";
++    let prov, address = args2 v in
++    need (Arithmetic.is_int_numeral prov && Sort.equal (Expr.get_sort address) addr &&
++      FuncDecl.equal (Expr.get_func_decl address) (ctor addr) && Arithmetic.is_int_numeral (args1 address))
++      "non-ground PNVI fields";
++    v, Z.to_int (Arithmetic.Integer.get_big_int prov) in
++  let check_value lhs rhs alloc =
++    let l, p = read_ptr lhs and r, q = read_ptr rhs in
++    need (p = alloc && q = alloc && Expr.equal l r) "checkpoint producer equality";
++    r in
++  ignore (check_value local local_rhs 2);
++  ignore (check_value global_create global_rhs 1);
++  ignore (check_value global_alias installed_rhs 1);
++  let expected_weak = check_value weak weak_rhs 1 in
++  (* Redirect the weak RHS to the other actual alias. Both evaluate to the
++     identical whole pointer; keeping the actual LHS and leaves is not enough. *)
++  let wrong = mk_eq weak global_create in
++  let same_value = Expr.equal expected_weak (fst (read_ptr global_create)) in
++  let mutated = List.mapi (fun i root -> if i = weak_slot then wrong else root) actual_bindings in
++  let wrong_true = Boolean.is_true (get "unavailable control value" (Model.eval model wrong false)) in
++  need (same_value && wrong_true && not (Expr.equal global_create global_alias) &&
++    find_binding mutated weak weak_rhs = None) "same-value wrong alias control did not discriminate";
++  Printf.eprintf "LIFETIME_PRODUCERS slots local=%d global-create=%d install=%d weak=%d; load=5/1 kill=4/2; wrong-alias=same-value-rejected\n%!"
++    local_slot create_slot install_slot weak_slot
++
+ let initialise_solver (solver: Solver.solver) =
+   bmc_debug_print 1 "Initialising solver.";
+   Solver.add solver ImplFunctions.all_asserts;
+@@ -453,6 +547,8 @@
+     Option.get error_opt (* Exit cleanly *)
+   else begin
+     let model = Option.get (Solver.get_model g_solver) in
++    if Lifetime_join.enabled () && Sys.getenv_opt "SILMARIL_BMC_LIFETIME_ORIGIN_TYPED" <> None then
++      check_lifetime_producers final_state model;
+     (if (!!bmc_conf.debug_lvl >= 7) then
+       begin
+         print_endline "BINDING MODEL:";

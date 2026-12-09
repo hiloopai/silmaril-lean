@@ -1,13 +1,16 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    io::{self, Write},
     sync::Arc,
 };
 
 use covalence_cas_prolly::Map;
-use covalence_cas_trait::Cas;
-use covalence_lib_cid::Format;
+use covalence_cas_trait::{Cas, Put};
+use covalence_lib_cid::{Blake3, Format};
 use covalence_lib_dasl::Value;
+use covalence_lib_data::Bytes;
 use miette::{IntoDiagnostic, Result, bail, miette};
+use sha2::{Digest, Sha256};
 
 use super::{
     schema::{self, INDEXES, Link, SNAPSHOT},
@@ -76,6 +79,46 @@ fn xorb_refs(value: &Value, found: &mut BTreeSet<Link>) -> Result<()> {
 
 pub fn closure(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> Result<Closure> {
     snapshot(cas.as_ref(), root)?;
+    walk(cas, root, |_, block| {
+        if let Some(destination) = destination {
+            Put::put(destination, block).into_diagnostic()?;
+        }
+        Ok(())
+    })
+}
+
+/// The `vc.hiloop.site.v1` record a snapshot's projection links, if any.
+pub fn site(cas: &dyn Cas, snapshot: Link) -> Result<Option<Link>> {
+    let root = self::snapshot(cas, snapshot)?;
+    let Some(projection) = fields(&root)?.get("projection") else {
+        return Ok(None);
+    };
+    let projection = store::record(cas, schema::link(projection)?)?;
+    fields(&projection)?
+        .get("site")
+        .map(schema::link)
+        .transpose()
+}
+
+/// Check a site record as a root. Its closure is exactly the bytes it serves.
+pub fn site_closure(cas: Arc<dyn Cas>, root: Link) -> Result<BTreeSet<Blake3>> {
+    super::site::verify(cas.clone(), &store::record(cas.as_ref(), root)?, None)?;
+    let mut blocks = BTreeSet::new();
+    walk(cas, root, |cid, _| {
+        blocks.insert(
+            cid.raw_blake3()
+                .ok_or_else(|| miette!("expected BLAKE3 CID"))?,
+        );
+        Ok(())
+    })?;
+    Ok(blocks)
+}
+
+fn walk(
+    cas: Arc<dyn Cas>,
+    root: Link,
+    mut visit: impl FnMut(Link, Bytes) -> Result<()>,
+) -> Result<Closure> {
     let mut pending = vec![root];
     let mut seen = BTreeSet::new();
     let mut report = Closure::default();
@@ -97,6 +140,8 @@ pub fn closure(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> 
                 {
                     validate_snapshot(&cas, &value)?;
                 }
+                // Native links in directory tuples travel through the same closure
+                // as record links, including raw Explorer leaves.
                 pending.extend(value.events().filter_map(|event| match event {
                     covalence_lib_dasl::Event::Link(cid) => Some(cid),
                     _ => None,
@@ -105,9 +150,7 @@ pub fn closure(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> 
             Format::BLAKE3 => {}
             _ => bail!("unsupported block format {cid}"),
         }
-        if let Some(destination) = destination {
-            covalence_cas_trait::Put::put(destination, block).into_diagnostic()?;
-        }
+        visit(cid, block)?;
     }
     report.blocks = seen.len();
     Ok(report)
@@ -142,10 +185,25 @@ fn validate_snapshot(cas: &Arc<dyn Cas>, snapshot: &Value) -> Result<()> {
         storage_bytes(cas.as_ref(), field(dump, "storage")?)?;
     }
     if let Some(projection) = fields(snapshot)?.get("projection") {
-        super::sqlite::verify(
-            cas.as_ref(),
-            &store::record(cas.as_ref(), schema::link(projection)?)?,
-        )?;
+        let projection = store::record(cas.as_ref(), schema::link(projection)?)?;
+        super::sqlite::verify(cas.as_ref(), &projection)?;
+        let record = fields(&projection)?;
+        match (record.get("explorer_tree"), record.get("site")) {
+            (None, None) => {}
+            (Some(tree), Some(site)) => {
+                // The site record restates the projection for a gateway. Bind
+                // it to the tree and to the database checked above.
+                let sqlite = field(&projection, "sqlite")?;
+                let site = store::record(cas.as_ref(), schema::link(site)?)?;
+                if field(&site, "tree")? != tree
+                    || field(field(&site, "blobs")?, super::site::SQLITE_PATH)? != sqlite
+                {
+                    bail!("site record does not match the projection");
+                }
+                super::site::verify(cas.clone(), &site, Some(sqlite))?;
+            }
+            _ => bail!("projection explorer_tree and site must appear together"),
+        }
     }
 
     if let Some(trust) = fields(snapshot)?.get("trust") {
@@ -247,4 +305,83 @@ pub fn storage_bytes(cas: &dyn Cas, storage: &Value) -> Result<covalence_lib_dat
         bail!("Xorb storage raw CID mismatch for {}", d.cid);
     }
     Ok(bytes)
+}
+
+/// Check that a `StorageRef` has exactly the fields of its kind, with the
+/// types a reader relies on. Returns whether it is Xorb storage.
+pub fn storage_shape(storage: &Value) -> Result<bool> {
+    let keys: Vec<_> = fields(storage)?.keys().map(String::as_str).collect();
+    let xorb = match field(storage, "kind")? {
+        Value::String(kind) if kind == "raw" => false,
+        Value::String(kind) if kind == "xorb" => true,
+        _ => bail!("invalid storage kind"),
+    };
+    if xorb && keys != ["kind", "manifest", "raw_cid", "sha256", "size"] {
+        bail!("invalid Xorb storage reference");
+    }
+    if !xorb && keys != ["blob", "kind", "sha256", "size"] {
+        bail!("invalid raw storage reference");
+    }
+    let (name, format) = if xorb {
+        ("manifest", Format::DRISL_BLAKE3)
+    } else {
+        ("blob", Format::BLAKE3)
+    };
+    if schema::link(field(storage, name)?)?.format() != format {
+        bail!(
+            "expected a {} CID",
+            if xorb { "Xorb manifest" } else { "raw blob" }
+        );
+    }
+    if !matches!(field(storage, "size")?, Value::Integer(size) if *size >= 0)
+        || !matches!(field(storage, "sha256")?, Value::String(sha) if sha.len() == 64
+            && sha.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+    {
+        bail!("invalid storage size or SHA-256");
+    }
+    Ok(xorb)
+}
+
+/// Stream a `StorageRef`'s logical bytes to `out` without holding a large
+/// blob in memory. The reference must pass [`storage_shape`], and its size,
+/// SHA-256 and raw CID must describe the bytes. `out` may receive bytes
+/// before an error is returned.
+pub fn storage_copy(cas: &dyn Cas, storage: &Value, out: &mut dyn Write) -> Result<()> {
+    struct Tee<'a>(&'a mut Sha256, &'a mut dyn Write);
+    impl Write for Tee<'_> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let n = self.1.write(bytes)?;
+            self.0.update(&bytes[..n]);
+            Ok(n)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            self.1.flush()
+        }
+    }
+    let xorb = storage_shape(storage)?;
+    let size = field(storage, "size")?;
+    let length = |bytes: u64| i64::try_from(bytes).map(Value::Integer).into_diagnostic();
+    let mut sha = Sha256::new();
+    if xorb {
+        let cid = schema::link(field(storage, "manifest")?)?;
+        let blob = covalence_cas_xorb::XorbStore::open(cas, &cid.into()).into_diagnostic()?;
+        if size != &length(blob.manifest().total_bytes())?
+            || field(storage, "raw_cid")? != &schema::string(blob.manifest().blob_cid().to_string())
+        {
+            bail!("Xorb storage size or raw CID mismatch for {cid}");
+        }
+        // Reconstruction checks every pack and the whole-file BLAKE3 CID.
+        blob.write_to(&mut Tee(&mut sha, out)).into_diagnostic()?;
+    } else {
+        let cid = schema::link(field(storage, "blob")?)?;
+        let bytes = store::get(cas, cid)?;
+        if size != &length(bytes.len() as u64)? {
+            bail!("storage size mismatch for {cid}");
+        }
+        Tee(&mut sha, out).write_all(&bytes).into_diagnostic()?;
+    }
+    if field(storage, "sha256")? != &schema::string(super::super::hash::hex(&sha.finalize())) {
+        bail!("storage digest mismatch");
+    }
+    Ok(())
 }

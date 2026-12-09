@@ -139,8 +139,8 @@ An operand failure propagates its effects with
 no loop target write or new guard.
 
 `Body.forInExpr`, the call-free `Body.forIn`, and collection suites share
-the same cursor and cleanup semantics for list, tuple, dictionary and
-range operands. Each iteration assigns its target before running
+the same cursor and cleanup semantics for list, tuple, dictionary, range,
+and string view operands. Each iteration assigns its target before running
 the body. A callee shares heap identities and active
 iterators with its caller, so the guard covers mutations through aliases.
 The loop restores the guard stack left by operand evaluation on every
@@ -155,6 +155,24 @@ offset and uses host `int` arithmetic. The common-profile fixtures exit
 early from a billion-element range and check empty and sliced ranges,
 operand effects, and cleanup after a nested failure.
 [Pinned for statements][for-stmts] · [Pinned range spec][range] · [Go range iterator][go-range-iterator] · [Pinned Go fixtures](../../examples/starlark/call-loops/check.go)
+
+### Codepoint-view traversal
+
+`for` and the existing lowered generator clauses share `SequentialCursor`.
+A `codepoints()` or `codepoint_ords()` acquisition starts at byte offset zero,
+leaves state unchanged, and installs no guard. Each iteration decodes just
+one scalar or one malformed byte, binds the item, then runs the body in the
+reached state. Fall-through and `continue` resume the tail; `break`, return,
+and binding or body faults do not. The loop restores the iterator stack
+left by the operand, including when an enclosing counted loop owns the cell
+a callback tries to mutate. Re-entering a view starts an independent cursor.
+The well-founded measure is bytes left for a rune cursor and remaining items
+for a counted cursor. It is not a visit count exposed to consumers, and
+this adds no loop cutoff. Existing comprehension temporary binding and
+result allocation rules are unchanged, including on an interrupted generator.
+Neither `enumerate` nor `zip` uses this loop runner; their unknown-length
+materialization and partial-row schedules remain out of scope.
+[Cursor/loop agreement](../../Silmaril/Languages/Starlark/Lists/Iteration/Thms.lean) · [Comprehension scope proofs](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/CodepointLoopChecks.lean)
 
 `runChecked` validates calls in the operand and checks break and continue
 in each declaration's own lexical loop context, including unreachable
@@ -601,23 +619,55 @@ The receiver and index evaluate once in that order. A receiver evaluation
 error skips the index, and an index evaluation error takes precedence over
 receiver and index validation. Both operand effects survive a validation
 error. The receiver kind determines whether to apply integer indexing.
-For strings, the evaluator checks the index type and bounds against the UTF-8
-byte length before selecting the byte. Negative indices offset from that
-byte length. A successful read returns a one-byte string, with no heap
-allocation.
-
-The pinned spec allows an implementation to disallow operations that
-produce invalid Unicode. In this valid UTF-8 profile, selecting an isolated
-lead or continuation byte raises `invalidIndexUTF8`. Pinned Go preserves
-that byte in a string. For example, `"éz"[0]` produces raw byte `c3` in Go
-and errors in Lean, while `"éz"[-1]` yields `"z"` in both.
+For ordinary strings (including raw fragments), the index must be an integer
+in the signed 32-bit range, as in pinned Go. The evaluator checks this before
+byte bounds. Negative indices offset from byte length. A read returns exactly
+one byte as a string, with no heap allocation or guard change: `"éz"[0]` is
+the raw byte `c3`, and `"éz"[-1]` is the text `"z"`. The existing canonical
+representation preserves invalid isolated bytes without replacing them.
+Reindexing raw fragments obeys the same rule. Other receivers, including
+byte views and lazy ranges, retain their own index profile; codepoint views
+are not indexable.
 
 The existing subscript rule and direct denotation share this primitive.
 `evaluates_iff_denoteExpr` covers exact outcomes and residual state.
 `lower_preserves` covers the emitted index expression after scratch
 projection, including keeping the destination binding on failure. The
 normalized source and Lean quotation use the existing `receiver[index]` form.
-[Pinned strings][strings] · [Pinned subscripts][subscript] · [Go operand compilation][go-index-compile] · [Go validation][go-index] · [Go byte indexing][go-string-slice] · [Lean fixtures](../../Silmaril/Languages/Starlark/Functions/Expressions/CollectionChecks.lean) · [Pinned Go fixtures](../../examples/starlark/nested-expressions/check.go)
+`StringIndex.Bounds` and `Reads` give independent validation and selection
+rules, exact selected bytes and the full unchanged state for the primitive.
+The `StringByteIndexFixtures.lean` replay uses the unchanged pinned expression
+`repr("Hello, 世界!"[7])` (`string.star:93`) inside an `out` assignment.
+[String-index theorems](../../Silmaril/Languages/Starlark/Lists/StringIndex/Thms.lean) · [Pinned strings][strings] · [Pinned subscripts][subscript] · [Go operand compilation][go-index-compile] · [Go validation][go-index] · [Go byte indexing][go-string-slice] · [Lean fixtures](../../Silmaril/Languages/Starlark/Functions/Expressions/CollectionChecks.lean) · [Pinned Go fixtures](../../examples/starlark/nested-expressions/check.go)
+
+### Binary subscript reads
+
+A distinct `bytes` value supports read-only indexing and slicing. In the
+[pinned Go implementation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1771-L1788),
+`b"é"[1]` is a one-byte **bytes** value with payload `a9`, not an integer
+or an ordinary string. Slices keep that carrier even at lengths zero and one.
+Neither operation decodes UTF-8, substitutes malformed bytes, or treats NUL
+as a terminator.
+
+Index validation requires an actual signed-32-bit integer before testing
+bounds; a negative index counts from the end. Slice operands evaluate once
+in receiver, start, stop, stride order. Once they succeed, validation checks
+stride type and width, zero stride, start, then stop. Omitted or `None`
+bounds default by direction, explicit negatives offset from the byte length,
+and bounds clip for the stride. In particular `b"abc"[::-1]` gives `b"cba"`,
+but `b"abc"[:-1:-1]` is empty. The scan uses the ordinary byte-backed slice
+selection: it introduces no new limit or iteration protocol, and its output
+length is at most the original byte length.
+
+[`BinarySubscript.Indexes` and `Slices`](../../Silmaril/Languages/Starlark/Lists/BinarySubscript/Thms.lean)
+characterize the exact payload or reached fault, with the entire reached
+state unchanged. The existing expression and lowering theorems account for
+operand effects before that boundary. `BinarySubscriptFixtures.lean` reuses
+the original `goodbye` assignment and the operands of `bytes.star:87–89,92–96`
+without running their `assert` calls. Index writes, binary iteration,
+rendering, hashing, ordering, and byte concatenation are not admitted by
+these read rules. [Binary membership](starlark-lists.md#binary-bytes-membership)
+and [`ord`](starlark-builtins.md#ordinal-conversion) are separate operations.
 
 ### Lazy range subscript reads
 
@@ -648,8 +698,9 @@ state after scratch projection. Normalized source and Lean quotation use
 ordinary calls and subscripts. Range truth, length and type are available.
 The `list` and `tuple` built-ins materialize ranges through the same cursor
 as loops, and `*` materializes their elements as positional arguments.
-Range membership tests exact stride offsets. Range equality, ordering and
-formatting remain outside the checked expression profile.
+Range membership tests exact stride offsets. Direct [range equality](starlark-lists.md#lazy-range-equality)
+compares the sequence without traversing it. Range ordering and formatting
+remain outside the checked expression profile.
 [Range membership](starlark-lists.md#string-and-range-membership) · [Range materialization](starlark-builtins.md#materializing-ranges) · [Argument binding](#argument-binding)
 [Pinned range spec][range] · [Pinned subscripts][subscript] · [Go range construction and indexing][go-range] · [Go index validation][go-index] · [Lean fixtures](../../Silmaril/Languages/Starlark/Functions/Expressions/CollectionChecks.lean) · [Pinned Go fixtures](../../examples/starlark/nested-expressions/check.go)
 
@@ -687,27 +738,31 @@ bounds. Slice reads on bytes remain open.
 
 ### String slice reads
 
-String slices use the same operand and validation order, exact integer
-normalization, and slice selection as lists and tuples. The input elements
-are UTF-8 bytes, consistent with the existing `len`. The evaluator decodes
-the selected bytes only after slicing, including when the stride is
-negative. A valid result is an immutable string value and allocates no
-heap cell. An invalid result raises `invalidSliceUTF8` and retains all
-operand effects. Both outcomes are covered by `evaluates_iff_denoteExpr`
-and `lower_preserves`. The existing resolver and quotation accept string
-receivers through the same expression form.
+String slices read bytes from both text and existing raw string fragments.
+After operand evaluation, Go's signed 32-bit conversion checks the stride
+first, rejects zero, then checks start and stop in order. Missing negative
+bounds retain the reverse-slice defaults; an explicit `-1` is translated.
+Selection uses the exclusive stop in stride order. The same existing string
+representation as `.elems()` retains each selected byte, with no replacement
+or heap allocation. `"é"[:1]` therefore yields raw byte `c3` and
+`"aé🙂z"[1:-1]` still yields `"é🙂"`. Raw results can be resliced.
 
-This is the pinned spec's 8-bit profile that disallows invalid Unicode
-encodings. Pinned Go accepts the malformed bytes from a split sequence or
-byte reversal as a string. For example, `"é"[:1]` yields the byte `c3` in
-Go and raises `invalidSliceUTF8` in Lean. `"aé🙂z"[1:-1]` yields
-`"é🙂"` in both. The distinct `bytes` value type remains open.
+The independent byte selection and validation judgments specify the exact
+result or reached error and state. Ordinary `+` on raw and mixed strings
+checks the existing byte-size limit before joining; a repaired UTF-8 sequence
+becomes ordinary text. Raw membership uses byte subsequences, while key
+lookup and rendering reuse their existing raw-string rules. `lower_preserves`
+continues to cover ordered effects and destination writes. Ordinary string
+indexing also preserves the selected byte.
+Raw repetition/augmentation, broader raw method dispatch, and the distinct
+`bytes` value type remain open.
+[Byte-slice theorems](../../Silmaril/Languages/Starlark/Lists/StringSlice/Thms.lean)
 [Pinned strings][strings] · [Pinned slice spec][slice-expr] · [Go string indexing and slicing][go-string-slice] · [Lean fixtures](../../Silmaril/Languages/Starlark/Functions/Expressions/CollectionChecks.lean) · [Pinned Go fixtures](../../examples/starlark/nested-expressions/check.go)
 
 ### Lazy range slice reads
 
 Range slices use the same operand order and checked offset normalization
-as list, tuple and string slices. The normalized offsets form a range in
+as list and tuple slices. The normalized offsets form a range in
 index space. The result maps the normalized start and exclusive stop
 through the receiver's affine map and multiplies the two strides. Its
 stride stays nonzero. `RangeValue.slice_atOffset` proves that the resulting
@@ -1015,17 +1070,20 @@ that same reference, including when the RHS aliases it.
 
 `augmentIndexCompExpr op receiver subscript rhs` compiles the three
 operands into the existing scoped body in target-first order. It reads the
-old indexed value before the RHS. The ordinary checked augmentation rule
-operates on the saved old value and RHS in private bindings, then the
-ordinary indexed store writes through the saved receiver and raw subscript.
+old indexed value before the RHS. `augmentSavedIndex` reads the four
+private bindings and uses the ordinary indexed continuation without
+rereading the slot. For exact sets, `|=`, `-=`, `&=`, and `^=` on list or
+dictionary slots share the direct set rules and store. The other operand
+pairs still use the existing non-set dispatch.
 `augmentNameCompExpr op name rhs` uses the same operation on a saved local
 value, committing the result to the local binding on success.
 
 `exec_augmentIndex_iff_denoteOrder` and `exec_augmentName_iff_denoteOrder`
 characterize the independent body rules with the exact denotation,
 including the reached allocations, edits, errors and restored caller
-bindings. They apply to ordinary numeric and immutable sequence
-operations and the supported in-place list and dictionary operations.
+bindings. `augmentIndex_rhs_refuses` gives the exact early exit, and
+`finishSavedIndex_agrees` relates the completed handoff to the independent
+indexed operation and store.
 The existing checked size, count, target and comprehension-local policies
 apply unchanged.
 [Elaboration](../../Silmaril/Languages/Starlark/Modules/Resolve/Thms.lean) · [Runtime theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [UTF-8 scope and oracle controls](starlark-frontend.md#augmented-stores-containing-comprehensions)
@@ -1067,6 +1125,46 @@ error for admitted operands from scratch-free states. The source
 correspondence shares normalized elaboration and inherits finite
 declaration descent. Quotation and field leaves remain separate.
 [Theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean)
+
+### Duplicate arguments of named functions
+
+A linked named `def` retains its defining name in the declaration. Aliasing
+or importing the function does not change that name. After the callee,
+operands and expansions succeed, the existing binder rejects excess
+positional arguments first, then processes keywords in order (explicit
+keywords before `**` entries), then fills defaults and checks for missing
+parameters. A duplicate can hit either an already-bound formal or a repeated
+surplus `**kwargs` key. Its key is matched exactly, not by spelling similarity.
+
+Only a duplicate at this named declaration boundary receives
+`.namedDuplicateArgument`. The call still fails before packing or entering
+its body and retains every reached effect. Explicit `catch` can observe
+`function NAME got multiple values for parameter "KEY"`, with ordinary Go
+string quoting for the key. Anonymous/synthetic declarations without a source
+name, builtins, and expansion failures keep their existing errors. See
+[direct and staged agreement](../../Silmaril/Languages/Starlark/Functions/NamedDuplicateArgument/Thms.lean).
+
+A reached `.missingArguments` from that same binder becomes
+`.namedMissingArguments` for a named declaration. The list contains the
+unfilled required positional and keyword-only names in declaration order,
+after checking surplus positional arguments, binding the expanded keywords
+in order, and consulting the stored defaults. Duplicate and unexpected
+keywords can therefore win even if a required parameter is absent. Neither
+`*args` nor `**kwargs` is a required parameter. The display uses the original
+`def` name even through an alias: `function NAME missing 1 argument (x)` or
+`function NAME missing N arguments (x, y, ...)`. Names are not quoted, and
+explicit `catch` returns the bytes only within its existing size bound.
+
+The checked call fails without packing either collector or activating a
+frame or executing its body. Its direct execution returns the reached
+operand/expansion state; lowering preserves it up to scratch and leaves an
+assignment destination untouched. See the
+[binder and call contracts](../../Silmaril/Languages/Starlark/Functions/NamedMissingArguments/Thms.lean).
+Pinned Go `starlark/eval.go:setArgs` uses the same name order and grammar
+but may allocate internal frame storage before rejecting and also formats
+anonymous-function failures. This slice does not project anonymous or
+builtin missing-argument errors, invalid expansion, arity, or unexpected
+keywords, and does not widen the source identifier profile.
 
 ## Nested expression lowering
 

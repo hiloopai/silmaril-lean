@@ -1,0 +1,3 @@
+// A ref.test (is) against a continuation type is rejected.
+#[export = "f"]
+fn f(x: &?any) -> i32 { x is &?cont; }

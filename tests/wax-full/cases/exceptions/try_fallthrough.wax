@@ -1,0 +1,16 @@
+// An arm's completion falls into the next arm as its payload (normalize-then-handle).
+tag jsexc(&eq);
+tag ocamlexc(&eq);
+
+fn wrap(e: &eq) -> &eq { e; }
+
+#[export = "norm"]
+fn norm(p: i32) -> i32 {
+    let res: &eq = try &eq {
+        throw jsexc(p as &i31);
+    } catch {
+        jsexc => { wrap(_); }
+        ocamlexc => { _; }
+    };
+    (res as &i31) as i32_s;
+}

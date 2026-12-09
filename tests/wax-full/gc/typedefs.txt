@@ -1,0 +1,22 @@
+type a = open {x: i32};\ntype b: a = {x: i32, y: i64};
+type a = open {x: i32};\ntype b: a = {x: i64};
+type a = open {x: mut i32};\ntype b: a = {x: i32};
+type a = open {x: &?any};\ntype b: a = {x: &?eq};
+type a = open {x: mut &?any};\ntype b: a = {x: mut &?eq};
+type a = {x: i32};\ntype b: a = {x: i32};
+type a = open {x: i32, y: i32};\ntype b: a = {x: i32};
+type a = open fn(&eq) -> &?any;\ntype b: a = fn(&?any) -> &eq;
+type a = open fn(&?any) -> &eq;\ntype b: a = fn(&eq) -> &?any;
+type a = open [i32];\ntype b: a = [i64];
+type a = open {};\ntype b: a = [i32];
+rec { type b: a = {}; type a = open {}; }
+type ft = fn();\ntype k = cont ft;
+type s = {};\ntype k = cont s;
+rec { type a = descriptor b { }; type b = { }; }
+rec { type a = descriptor b fn(); type b = describes a { }; }
+rec { type a = open descriptor b { }; type b = describes a { }; }
+rec { type a = open { }; type b: a = open descriptor b_desc { }; type b_desc = open describes b { }; }
+rec { type a = open descriptor a_desc { }; type a_desc = open describes a { }; type b: a = open { }; }
+rec { type a = open descriptor ad { }; type ad = open describes a { }; type b: a = open descriptor bd { }; type bd: ad = open describes b { }; }
+type d = { };\nrec { type a = descriptor d { }; }
+rec { type b = describes a { }; type a = descriptor b { }; }

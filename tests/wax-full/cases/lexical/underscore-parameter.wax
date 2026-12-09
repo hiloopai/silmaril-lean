@@ -1,0 +1,3 @@
+// A lone underscore is the hole token, not an identifier, so it cannot name a parameter.
+#[export = "f"]
+fn f(_: i32) -> i32 { 1; }

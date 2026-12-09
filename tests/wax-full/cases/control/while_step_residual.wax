@@ -1,0 +1,11 @@
+// Wax lowers the synthetic back branch after the body and step, so reachable
+// values produced before that branch are discarded by the zero-arity branch.
+fn body_value(n: i32) -> i32 {
+    while n : (1) { 7; }
+    n;
+}
+
+fn step_value(n: i32) -> i32 {
+    while n : (1) { }
+    n;
+}

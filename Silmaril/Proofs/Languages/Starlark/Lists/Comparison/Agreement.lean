@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Languages.Starlark.Lists.Comparison.Operational.Defs
+import Silmaril.Languages.Starlark.Lists.GoSet.Snapshot.Thms
+import Silmaril.Languages.Starlark.Lists.BinaryMembership.Thms
 import Silmaril.Languages.Starlark.Thms
 
 public section
@@ -196,7 +198,7 @@ theorem equalAt_iff (heap : Heap) (depth : Nat) (left right : Value)
         have computed := ((Starlark.compares_iff_applyBinary ..).mp compares).2
         rw [scalar_result] at computed
         simpa [route] using computed
-      | string route | byteString route => simp [route]
+      | string route | byteString route | moduleIdentity route => simp [route]
       | different route | unsupported route => simp [route]
       | leftError route read => simp [route, read, Except.bind, bind]
       | rightError route first second => simp [route, first, second, Except.bind, bind]
@@ -219,6 +221,7 @@ theorem equalAt_iff (heap : Heap) (depth : Nat) (left right : Value)
         exact .scalar route ((Starlark.compares_iff_applyBinary ..).mpr ⟨rfl, scalar_result a b⟩)
       | strings a b => exact .string route
       | byteStrings a b => exact .byteString route
+      | moduleIdentities a b => exact .moduleIdentity route
       | different => exact .different route
       | unsupported => exact .unsupported route
       | sequences kind a b =>
@@ -268,7 +271,9 @@ theorem containsAt_iff (heap : Heap) (depth : Nat) (needle target : Value)
       simpa [containsAt, route, read, Except.bind, bind] using
         (scans_iff_scan (fun field => equalAt_iff heap depth field needle) ..).mp runs
     | dictionary route ran => simp only [containsAt, route, (dictionaryLookup_iff ..).mp ran]
-    | string route => simp only [containsAt, route]
+    | set route ran => simp only [containsAt, route, (GoSet.Snapshot.contains_iff ..).mp ran]
+    | string route | rawString route => simp only [containsAt, route]
+    | bytes route ran => simp only [containsAt, route, (BinaryMembership.contains_iff ..).mp ran]
     | range route => simp only [containsAt, route]
   · intro runs
     subst out
@@ -279,8 +284,17 @@ theorem containsAt_iff (heap : Heap) (depth : Nat) (needle target : Value)
     | dictionary address =>
       simpa [containsAt, route] using
         ContainsAt.dictionary (depth := depth) route ((dictionaryLookup_iff heap address needle _).mpr rfl)
+    | set address =>
+      simpa only [containsAt, route] using
+        ContainsAt.set (depth := depth) route ((GoSet.Snapshot.contains_iff heap address needle _).mpr rfl)
     | string _ =>
       simpa only [containsAt, route] using ContainsAt.string (heap := heap) (depth := depth) (needle := needle) route
+    | rawString _ =>
+      simpa only [containsAt, route] using
+        ContainsAt.rawString (heap := heap) (depth := depth) (needle := needle) route
+    | bytes payload =>
+      simpa only [containsAt, route] using
+        ContainsAt.bytes (depth := depth) route ((BinaryMembership.contains_iff payload needle _).mpr rfl)
     | range _ =>
       simpa only [containsAt, route] using ContainsAt.range (heap := heap) (depth := depth) (needle := needle) route
     | sequence kind address =>

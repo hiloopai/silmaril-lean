@@ -1,0 +1,6 @@
+// try_legacy arms have no exnref (&) form.
+tag overflow(i32);
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    try_legacy i32 { k; } catch { overflow & => { _ = _; _; } _ => { 0; } }
+}

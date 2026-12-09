@@ -1,0 +1,6 @@
+// ASCII identifiers: underscores, digits, a trailing prime, mixed case and contextual words.
+#[export = "f"]
+fn f(x': i32, _y: i32, A_b9: i32, switch: i32, x'': i32) -> i32 {
+    let __z = x' + _y;
+    __z + A_b9 + switch + x'';
+}

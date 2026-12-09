@@ -1,0 +1,161 @@
+title = "String and character literals"
+scope = "String literals lowered to array.new_fixed over i8 (UTF-8 bytes) and i16 (UTF-16 units) arrays, type selection by default, `T #` prefix and expected type, escapes, non-ASCII text, character literals, and rejections of bad escapes, malformed literals and non-string array targets."
+
+[[case]]
+file = "default_type.wax"
+expect = "accept"
+covers = ["string", "string-default-type", "char"]
+note = "A bare string is a [mut i8] array (an implicit `$<string>` type) and can be written to."
+wat_self = "limit: --desugar expands a (@char ...) operand to a bare `i32.const N` inside a folded instruction; the reference WAT parser rejects its own output (wasm-tools 1.262 tolerates it, so wat passes)"
+
+[[case]]
+file = "prefixed.wax"
+expect = "accept"
+covers = ["string", "string-prefix", "utf8", "utf16", "non-ascii"]
+note = "`chars #` gives UTF-8 bytes (é is 2 bytes) and `wide #` gives UTF-16 units (é is 1 unit)."
+
+[[case]]
+file = "expected_type.wax"
+expect = "accept"
+covers = ["string", "string-expected-type"]
+note = "The array type comes from a let annotation and from a call's parameter type."
+
+[[case]]
+file = "escapes.wax"
+expect = "accept"
+covers = ["string", "escapes", "unicode-escape"]
+note = "Every documented escape, with \\u{263A} encoded as three UTF-8 bytes."
+
+[[case]]
+file = "non_ascii_utf8.wax"
+expect = "accept"
+covers = ["string", "utf8", "non-ascii"]
+note = "Raw 2-, 3- and 4-byte UTF-8 source characters become 9 i8 elements."
+
+[[case]]
+file = "astral_utf16.wax"
+expect = "accept"
+covers = ["string", "utf16", "surrogate-pair", "unicode-escape"]
+note = "U+1F600 in an i16 string becomes the surrogate pair 0xD83D 0xDE00."
+
+[[case]]
+file = "wide_from_bytes.wax"
+expect = "accept"
+covers = ["string", "utf16", "escapes"]
+note = "\\xNN bytes forming valid UTF-8 in an i16 string decode to one UTF-16 unit per code point."
+
+[[case]]
+file = "binary_bytes.wax"
+expect = "accept"
+covers = ["string", "escapes", "binary-data"]
+note = "Control and non-UTF-8 bytes via \\x escapes are allowed in an i8 string."
+
+[[case]]
+file = "empty.wax"
+expect = "accept"
+covers = ["string", "empty-string"]
+note = "The empty string is array.new_fixed with zero elements."
+
+[[case]]
+file = "global_string.wax"
+expect = "accept"
+covers = ["string", "global", "const-expr"]
+note = "A string literal initialises an immutable global as a constant expression."
+
+[[case]]
+file = "chars.wax"
+expect = "accept"
+covers = ["char", "escapes", "unicode-escape", "non-ascii"]
+note = "Character literals, including escapes, are i32.const code points."
+wat_self = "limit: --desugar expands a (@char ...) operand to a bare `i32.const N` inside a folded instruction; the reference WAT parser rejects its own output (wasm-tools 1.262 tolerates it, so wat passes)"
+
+[[case]]
+file = "char_into_i8.wax"
+expect = "accept"
+covers = ["char", "packed", "non-ascii"]
+note = "Storing the non-ASCII char 'é' (233) into an i8 element is accepted; the store truncates."
+wat_self = "limit: --desugar expands a (@char ...) operand to a bare `i32.const N` inside a folded instruction; the reference WAT parser rejects its own output (wasm-tools 1.262 tolerates it, so wat passes)"
+
+[[case]]
+file = "reject_i32_array.wax"
+expect = "reject"
+covers = ["string", "string-prefix"]
+error = "A string literal can only build an [i8] or [i16] array"
+note = "A string cannot build an [i32] array."
+
+[[case]]
+file = "reject_ref_array.wax"
+expect = "reject"
+covers = ["string", "string-prefix"]
+error = "A string literal can only build an [i8] or [i16] array"
+note = "A string cannot build an array of references."
+
+[[case]]
+file = "reject_struct_prefix.wax"
+expect = "reject"
+covers = ["string", "string-prefix"]
+error = "Expected array type"
+note = "The `T #` prefix naming a struct type is rejected."
+
+[[case]]
+file = "reject_into_i32.wax"
+expect = "reject"
+covers = ["string", "string-expected-type"]
+error = "has type '[mut i8]' but is expected to have type 'i32'"
+note = "A string where an i32 is expected is rejected."
+
+[[case]]
+file = "reject_wide_invalid_unicode.wax"
+expect = "reject"
+covers = ["string", "utf16", "escapes"]
+error = "A string building an [i16] array must be a valid Unicode string"
+note = "An i16 string whose bytes are not valid UTF-8 is rejected."
+
+[[case]]
+file = "reject_bad_escape.wax"
+expect = "reject"
+covers = ["string", "escapes"]
+error = "Malformed string"
+note = "An unknown escape is rejected."
+
+[[case]]
+file = "reject_short_hex_escape.wax"
+expect = "reject"
+covers = ["string", "escapes"]
+error = "Malformed string"
+note = "\\x with one hex digit is rejected."
+
+[[case]]
+file = "reject_unterminated.wax"
+expect = "reject"
+covers = ["string", "lexical"]
+error = "Malformed string"
+note = "An unterminated string literal is rejected."
+
+[[case]]
+file = "reject_raw_newline.wax"
+expect = "reject"
+covers = ["string", "lexical"]
+error = "Malformed string"
+note = "A raw newline inside a string literal is rejected."
+
+[[case]]
+file = "reject_surrogate_escape.wax"
+expect = "reject"
+covers = ["string", "unicode-escape"]
+error = "Malformed Unicode escape"
+note = "\\u{D800} (a surrogate) is rejected, even in an i8 string."
+
+[[case]]
+file = "reject_codepoint_range.wax"
+expect = "reject"
+covers = ["string", "unicode-escape"]
+error = "Malformed Unicode escape"
+note = "\\u{110000} is beyond the Unicode range and is rejected."
+
+[[case]]
+file = "reject_multichar_char.wax"
+expect = "reject"
+covers = ["char"]
+error = "Expecting ':'"
+note = "'ab' is not a character literal; the parser reads 'ab as a label and expects ':'."

@@ -23,7 +23,7 @@ private def program : Program :=
     (.call (some result) (.builtin .len) { positional := [read (localName "d")] })
     (.total (.ret (read result)))
   #[⟨{ positional := ["a", "b", "c", "d"].map fun name => ⟨localName name, none⟩ },
-    [result], [⟨events, events⟩], effects.foldr Body.seq finish⟩]
+    [result], [⟨events, events⟩], effects.foldr Body.seq finish, none, false⟩]
 
 private def setup : Body :=
   .seq (.total (.atomic (.assign events (.list .empty)))) (.define functionName 0)

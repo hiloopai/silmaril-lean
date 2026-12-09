@@ -50,7 +50,8 @@ structure Admitted (globals : List String) (definition : Definition) : Prop wher
   { signature := definition.parameters.signature codes
     locals := []
     free := []
-    body := .returnExpr (Leaf.readOperand (fileSlot definition.returned)) }
+    body := .returnExpr (Leaf.readOperand (fileSlot definition.returned))
+    sourceName := some definition.name }
 
 /-- The source rules evaluate the admitted expressions in the defining
 state before the new function is put in its destination. A reached error

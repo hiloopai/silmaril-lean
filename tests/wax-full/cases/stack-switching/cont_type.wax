@@ -1,0 +1,8 @@
+// A continuation type over a function type, created with k::new from a function.
+type task = fn(i32) -> i32;
+type k = cont task;
+
+fn worker(x: i32) -> i32 { x + 1; }
+
+#[export = "spawn"]
+fn spawn() -> &k { k::new(worker); }

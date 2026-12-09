@@ -8,7 +8,7 @@ open Silmaril.Languages.Python.Core.Closure.Executor
 private abbrev callerLayout : Layout := ⟨1, 1, 0⟩
 private abbrev receiverLayout : Layout := ⟨0, 0, 1⟩
 private def captured : CellId := ⟨0⟩
-private def originalHeap : Heap := ⟨1, fun _ => some (.int 3), []⟩
+private def originalHeap : Heap := ⟨1, fun _ => some (.int 3), [], []⟩
 private def heap : Heap := (originalHeap.write captured (.int 7)).getD originalHeap
 private def receiver (key : Nat) : Value := .function ⟨⟨key, receiverLayout⟩, #v[captured]⟩
 private def aliasSlot : Slot callerLayout := .local 0

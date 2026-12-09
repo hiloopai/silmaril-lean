@@ -99,7 +99,7 @@ private theorem spread_total (program : Program) (available : List DeclarationId
       cases out with
       | error error final => exact ⟨_, .tuple source, .headError (.tuple native), retained, fun _ _ h => nomatch h⟩
       | ok values reached =>
-        let key := (values.mapM fun value => (reached.keyOf value).toOption).map
+        let key := (values.mapM reached.tupleFieldKey).map
           (fun parts => .openTuple :: parts.flatten ++ [.closeTuple])
         exact ⟨_, .tuple source, .cons (.tuple native) .empty,
           keeps_after retained (keeps_push reached ⟨.tuple values key, false⟩),
@@ -135,7 +135,10 @@ private theorem expand_positional_total (value : Option Value) (state : State) :
     | stringElems bytes =>
       have ran := (cursorCollects_iff_collect (.stringElems bytes 0) _).mpr rfl
       exact ⟨_, .stringElems ran, .stringElems ran, rfl⟩
-    | scalar _ | function _ | builtin _ | string _ | rawString _ =>
+    | stringElemOrds bytes =>
+      have ran := (cursorCollects_iff_collect (.stringElemOrds bytes 0) _).mpr rfl
+      exact ⟨_, .stringElemOrds ran, .stringElemOrds ran, rfl⟩
+    | scalar _ | function _ | moduleObj _ | builtin _ | string _ | rawString _ | bytes _ | set _ | stringCodepoints _ _ | bytesElems _ =>
       obtain ⟨source, native⟩ := invalid (by simp [Builtins.IsCollection])
       exact ⟨_, source, native, rfl⟩
 

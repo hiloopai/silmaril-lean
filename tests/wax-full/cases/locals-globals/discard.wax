@@ -1,0 +1,8 @@
+// `_ = e` drops a value; `_: t = e` pins the type of the dropped value.
+fn g() -> i64 { 3; }
+#[export = "f"]
+fn f() {
+    _ = g();
+    _: i64 = 1 << 40;
+    _ = 1.5;
+}

@@ -1,0 +1,13 @@
+(module
+  (type $t (func (param i32 i32) (result i32)))
+  (memory $m 1)
+  (global $x (mut i32) (i32.const 0))
+  (func $x_2 (type $t) (param $x i32) (param $t i32) (result i32)
+    (local i32)
+    (local.set 2 (i32.add (local.get $x) (local.get $t)))
+    (global.set $x (local.get 2))
+    (local.get 2))
+  (func $d (param i32) (param $m i32) (result i32)
+    (i32.store (local.get $m) (local.get 0))
+    (call $x_2 (local.get 0) (local.get $m)))
+  (data $d (i32.const 0) "x"))

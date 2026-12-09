@@ -1,0 +1,13 @@
+// Read-modify-write operations (add, sub, and, or, xor, xchg) at i32 and i64 widths.
+memory mem: i32 [1, 1] shared;
+#[export = "rmw"]
+fn rmw(p: i32, v: i32, w: i64) -> i64 {
+    let a = mem.atomic_rmw_add32(p, v);
+    let b = mem.atomic_rmw_sub8(p, v);
+    let c = mem.atomic_rmw_and16(p, v);
+    let d = mem.atomic_rmw_or64(p, w);
+    let e = mem.atomic_rmw_xor32(p, w);
+    let f = mem.atomic_rmw_xchg8(p, w);
+    let g = mem.atomic_rmw_xchg16(p, w, offset: 2);
+    (a + b + c) as i64_s + d + e + f + g;
+}

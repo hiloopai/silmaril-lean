@@ -1,0 +1,205 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -105,6 +105,7 @@
+
+     Stdlib.Option.iter (fun path -> Typed_profile_export.Lifetime.export_lifetime path file st.fn_to_check)
+       (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_TYPED");
++    if Lifetime_join.enabled () then Lifetime_join.prepare file st.fn_to_check;
+     bmc_debug_print 7 "Done BmcSSA phase";
+     put {st with file = file;
+                  inline_pexpr_map = Some final_state.inline_pexpr_map;
+@@ -253,6 +254,7 @@
+       BmcConcActions.run initial_state
+                          (BmcConcActions.do_file st.file st.fn_to_check) in
+
++    if Lifetime_join.enabled () then Lifetime_join.finish ();
+     bmc_debug_print 7 "Done BmcConcActions phase";
+     put { st with mem_bindings  = Some assertions;
+                   preexec       = Some preexec;
+@@ -288,6 +290,7 @@
+              (fn_to_check       : sym_ty)
+              (ail_opt: GenTypes.genTypeCategory AilSyntax.ail_program option) =
+   lifetime_observations := [];
++  Lifetime_join.reset ();
+   let initial_state : BmcM.state =
+     BmcM.mk_initial_state file fn_to_check ail_opt in
+   initialise_solver g_solver;
+--- a/backend/bmc/bmc_conc.ml
++++ b/backend/bmc/bmc_conc.ml
+@@ -1063,7 +1063,7 @@
+       if lifetime_trace_enabled () then
+         List.iteri (fun slot ((a1,a2),(vc,_)) ->
+           match get_action a1, get_action a2 with
+-          | Load (5, _, C_mem_order NA, ptr1, _, _), Kill (4, _, ptr2) ->
++          | Load (5, tid1, C_mem_order NA, ptr1, _, _), Kill (4, tid2, ptr2) ->
+               let only e = match Expr.get_args e with
+                 | [x] -> x | _ -> failwith "lifetime observer: expected one argument" in
+               (match Expr.get_args (only vc) with
+@@ -1073,6 +1073,14 @@
+                                 "guard.load",g1; "guard.kill",g2;
+                                 "pointer.load",ptr1; "pointer.kill",ptr2;
+                                 "hb.forward",only neg_hb; "provenance.intersection",shared; "vc",vc] in
++                   if Lifetime_join.enabled () then begin
++                     let unique aid = List.length (List.filter (fun a -> aid_of_bmcaction a = aid) all_actions) = 1 in
++                     Lifetime_join.need (unique aid1 && unique aid2) "candidate action IDs not unique";
++                     Lifetime_join.need (match a1,a2 with
++                       | BmcAction (Pos,_,_), BmcAction (Pos,_,_) -> true | _ -> false) "wrong candidate polarity";
++                     Lifetime_join.observe slot (aid1,tid1,ptr1) (aid2,tid2,ptr2)
++                       (z3action a1) (z3action a2) g1 g2 (only neg_hb) shared
++                   end;
+                    lifetime_observations := (aid1, aid2, vc, terms) :: !lifetime_observations;
+                    Printf.eprintf "LIFETIME initialise slot=%d load=%d kill=%d\n%!" slot aid1 aid2;
+                    List.iter (fun (name,e) -> Printf.eprintf "LIFETIME term %d %d %s %S\n%!"
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -1202,6 +1202,13 @@
+
+   let add_action (uid: int) (action: intermediate_action) : unit eff =
+     get >>= fun st ->
++    Stdlib.Option.iter (fun x -> match action with
++      | ILoad (aid, _, _, ptr, _, NA) ->
++          Lifetime_join.put_translated x Load_role (aid, ptr)
++      | IKill (aid, ptr, false) ->
++          Lifetime_join.put_translated x Kill_role (aid, ptr)
++      | _ -> failwith "lifetime join: wrong intermediate action"
++    ) (Lifetime_join.find uid);
+     put {st with action_map = Pmap.add uid action st.action_map}
+
+   let get_file : (unit typed_file) eff =
+@@ -1816,6 +1823,7 @@
+         failwith (sprintf "TODO: support %s"
+                           (pp_to_string (Pp_mem.pp_memop memop)))
+     | Eaction action ->
++        Lifetime_join.check_source uid expr;
+         z3_action action uid
+     | Ecase (pe, cases) ->
+         z3_pe pe                       >>= fun z3d_pe ->
+@@ -4881,7 +4889,18 @@
+                           (pp_to_string (Pp_mem.pp_memop memop)))
+     | Eaction (Paction(pol, action)) ->
+         get_action uid >>= fun interm_action ->
+-        intermediate_to_bmc_actions interm_action pol uid
++        (match Lifetime_join.find uid with
++         | None -> intermediate_to_bmc_actions interm_action pol uid
++         | Some x ->
++           Lifetime_join.check_source uid expr;
++           intermediate_to_bmc_actions interm_action pol uid >>= fun emitted ->
++           (match interm_action, emitted with
++            | ILoad (aid, _, _, ptr, _, NA), [BmcAction (Pos, _, Load (id, tid, C_mem_order NA, p, _, _))] ->
++                Lifetime_join.put_emitted x Load_role (aid, ptr) (id, p) tid
++            | IKill (aid, ptr, false), [BmcAction (Pos, _, Kill (id, tid, p))] ->
++                Lifetime_join.put_emitted x Kill_role (aid, ptr) (id, p) tid
++            | _ -> failwith "lifetime join: wrong emitted action");
++           return emitted)
+     | Ecase (pe, cases) ->
+         mapM do_actions_e (List.map snd cases) >>= fun case_actions ->
+         get_case_guards uid            >>= fun case_guards ->
+--- a/backend/bmc/bmc_utils.ml
++++ b/backend/bmc/bmc_utils.ml
+@@ -454,3 +454,106 @@
+   get_id_or_fail annots
+
+
++
++
++(* Disposable, two-occurrence observer; not a translation interface. *)
++module Lifetime_join = struct
++  type role = Load_role | Kill_role
++  type row = int * Expr.expr
++  type endpoint = {
++    role : role;
++    node : unit typed_expr;
++    uid : int;
++    key : int;
++    mutable translated : row option;
++    mutable emitted : (row * int) option;
++  }
++
++  let enabled () = Sys.getenv_opt "CERBERUS_LIFETIME_JOIN_V1" = Some "1"
++  let endpoints : endpoint list ref = ref []
++  let joined = ref false
++  let reset () = endpoints := []; joined := false
++  let need test reason = if not test then failwith ("lifetime join: " ^ reason)
++
++  let rec at path (Expr (_, e) as node) = match path, e with
++    | [], _ -> node
++    | 0 :: rest, (Esseq (_, l, _) | Ewseq (_, l, _)) -> at rest l
++    | 1 :: rest, (Esseq (_, _, r) | Ewseq (_, _, r)) -> at rest r
++    | 0 :: rest, Ebound body -> at rest body
++    | _ -> failwith "lifetime join: wrong typed path"
++
++  let prepare file fn =
++    need (lifetime_trace_enabled () && Sys.getenv_opt "SILMARIL_BMC_LIFETIME_TYPED" <> None)
++      "enable both parent captures";
++    let body = match Pmap.lookup fn file.funs with
++      | Some (Proc (_, _, BTy_loaded OTy_integer, [], body)) -> body
++      | _ -> failwith "lifetime join: wrong procedure" in
++    let anchor role path uid key =
++      let (Expr (_, form) as node) = at path body in
++      let ptr = match role, form with
++        | Load_role, Eaction (Paction (Pos, Action (_, (), Load0 (_, p, Cmm_csem.NA)))) -> p
++        | Kill_role, Eaction (Paction (Pos, Action (_, (), Kill (Static0 _, p)))) -> p
++        | _ -> failwith "lifetime join: wrong source role" in
++      let Pexpr (_, ty, operand) = ptr in
++      let operand_key = match ty, operand with
++        | BTy_object OTy_pointer, PEsym (Sym.Symbol (_, n, _)) -> n
++        | _ -> failwith "lifetime join: wrong source operand" in
++      need (get_id_expr node = uid && operand_key = key) "wrong source UID or key";
++      { role; node; uid; key; translated = None; emitted = None } in
++    endpoints := [anchor Load_role [0;1;0;0;0;1] 219 509; anchor Kill_role [0;0;1;1;0] 209 502]
++
++  let find uid = List.find_opt (fun x -> x.uid = uid) !endpoints
++  let source x node = x.node == node
++  let check_source uid node =
++    Option.iter (fun x -> need (source x node) "wrong source occurrence") (find uid)
++
++  let row_equal (aid1, p1) (aid2, p2) = aid1 = aid2 && Expr.equal p1 p2
++  let put_translated x role row =
++    need (x.role = role && x.translated = None) "unexpected or repeated translation";
++    x.translated <- Some row
++
++  let put_emitted x role intermediate emitted tid =
++    need (x.role = role && x.emitted = None) "unexpected or repeated emission";
++    need (row_equal (Option.get x.translated) intermediate && row_equal intermediate emitted)
++      "translation/emission pointer or ID mismatch";
++    x.emitted <- Some (emitted, tid)
++
++  let ast_id e = AST.get_id (Expr.ast_of_expr e)
++  let args1 e = match Expr.get_args e with
++    | [arg] -> arg | _ -> failwith "lifetime join: expected unary term"
++  let args2 e = match Expr.get_args e with
++    | [a;b] -> a,b | _ -> failwith "lifetime join: expected binary term"
++  let event_equal e guard hb = Expr.equal e guard && Expr.equal e hb
++
++  let observe slot load kill e_load e_kill g_load g_kill forward shared =
++    match !endpoints with
++    | [l;k] ->
++      need (not !joined) "repeated lifetime candidate";
++      let g1 = args1 g_load and g2 = args1 g_kill in
++      let h1,h2 = args2 forward in
++      let prov1,prov2 = args2 (args1 shared) in
++      let payload1 = args1 prov1 and payload2 = args1 prov2 in
++      let check x (aid,tid,ptr) e g h payload =
++        let (tr_aid,tr_ptr) = Option.get x.translated in
++        let ((em_aid,em_ptr),em_tid) = Option.get x.emitted in
++        need (row_equal (em_aid,em_ptr) (aid,ptr) && em_tid = tid && Expr.equal ptr payload)
++          "candidate pointer or ID mismatch";
++        need (event_equal e g h) "candidate Event mismatch";
++        (let role = if x.role = Load_role then "load" else "kill" in
++         Printf.sprintf "LIFETIME_JOIN %s %d %d %d %d %d %d %d %d %d %d %d %d"
++           role x.uid x.key tr_aid em_aid aid tid (ast_id tr_ptr) (ast_id em_ptr) (ast_id payload)
++           (ast_id e) (ast_id g) (ast_id h)) in
++      let load_row = check l load e_load g1 h1 payload1 in
++      let kill_row = check k kill e_kill g2 h2 payload2 in
++      let (lid,_,lp) = load and (_,_,kp) = kill in
++      let source_rejected = not (source l k.node) && not (source k l.node) in
++      let event_rejected = not (event_equal e_kill g1 h1) && not (event_equal e_load g2 h2) in
++      let pointer_rejected = not (row_equal (lid,lp) (lid,kp)) in
++      need (source_rejected && event_rejected && pointer_rejected) "negative control accepted";
++      joined := true;
++      Printf.eprintf "%s\n%s\nLIFETIME_JOIN slot %d swapped-source=true swapped-event=true wrong-pointer=true\n%!"
++        load_row kill_row slot
++    | _ -> failwith "lifetime join: no selected endpoints"
++
++  let finish () = need !joined "no joined lifetime candidate"
++end

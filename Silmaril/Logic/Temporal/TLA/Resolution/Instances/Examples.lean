@@ -208,8 +208,8 @@ private def bindingError (root lib : String) (path : Path) (cause : Resolution.D
   [.unit 1, .body] (.unknownName (.qualified ["I"] (.ident "Hidden")))
 #guard bindingError "I == INSTANCE Lib\nP == I!Claim" "Out == TRUE\nTHEOREM FALSE"
   [.unit 1, .body] (.unknownName (.qualified ["I"] (.ident "Claim")))
-#guard bindingError "P == LET I == INSTANCE Lib IN I!Out" "Out == TRUE" [.unit 0, .body, .letDecl 0]
-  (.unsupported .letInstance)
+#guard bindingError "P == LET I(t) == INSTANCE Lib IN I(TRUE)!Out" "Out == TRUE"
+  [.unit 0, .body, .letDecl 0] (.unsupported .letInstance)
 
 #guard match run "I == INSTANCE Lib\nP == I!Claim" "THEOREM Claim == TRUE" with
   | some (.error (.resolution e)) => e = ⟨site "library" [.unit 0], .unsupported .theoremDecl⟩
@@ -275,6 +275,18 @@ private def levelError (root lib : String) (position : Site) (cause : Levels.Dia
 
 #guard levelError "VARIABLE v\nINSTANCE Lib WITH x <- v"
   "VARIABLE x\nCan == ENABLED (x' = x)"
+  (site "root" [.unit 1])
+  (.instanceReplay (site "library" [.unit 1, .body]) (.unsupported .instanceImplicitBinding))
+
+-- Substitution does not distribute over the bound intermediate state of `\cdot`.
+#guard levelError "VARIABLE v\nINSTANCE Lib WITH x <- v"
+  "VARIABLE x\nStep == (x' = TRUE) \\cdot (x' = x)"
+  (site "root" [.unit 1])
+  (.instanceReplay (site "library" [.unit 1, .body]) (.unsupported .instanceImplicitBinding))
+
+-- `-+->` binds the behaviors that extend each prefix, so replay rejects it too.
+#guard levelError "VARIABLE v\nINSTANCE Lib WITH x <- v"
+  "VARIABLE x\nContract == [](x = TRUE) -+-> [](x = FALSE)"
   (site "root" [.unit 1])
   (.instanceReplay (site "library" [.unit 1, .body]) (.unsupported .instanceImplicitBinding))
 
@@ -355,6 +367,101 @@ private def localNamed : String := "LOCAL J(q) == INSTANCE Leaf WITH C <- q, x <
   | some (.error (.levels error)) => error =
       ⟨site "root" [.unit 2, .body], .failedRequirement
         ⟨site "middle" [.unit 1, .substitution 1], .atMost (.fixed .action) .state⟩⟩
+  | _ => false
+
+/-! ### Nullary LET INSTANCE
+
+The namespace and members are local to the LET body. WITH replacements
+resolve in the scope at the LET declaration, and instancee binders stay at
+their home sites. -/
+
+private def letLib : String := "CONSTANT c\nLOCAL Hidden == c\nRead == \\A x : c = x\nVal == c"
+private def letSite (unit : Nat) : Path := [.unit unit, .body, .letDecl 0]
+
+#guard match run "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- x IN I!Read" letLib with
+  | some (.ok answer) =>
+    let member := declared "root" (letSite 1 ++ [.instanceMember 0])
+    match answer.instanceAt (site "root" (letSite 1)), answer.registry.moduleAt "root",
+        answer.registry.moduleAt "library", answer.registry.findBinding member with
+    | some plan, some root, some lib, some binding =>
+      (match plan.substitutions with
+        | [(target, .expression rhs _)] =>
+          target = declared "library" [.unit 0, .member 0] &&
+          rhs = site "root" (letSite 1 ++ [.substitution 0])
+        | _ => false) &&
+      decide (plan.members.map (·.home) = [declared "library" [.unit 2], declared "library" [.unit 3]]) &&
+      -- The replacement reads the host constant, and the home binder keeps its own identity.
+      decide (root.referenceAt (letSite 1 ++ [.substitution 0]) =
+        some ⟨declared "root" [.unit 0, .member 0], .application⟩) &&
+      decide (root.referenceAt [.unit 1, .body, .body] = some ⟨member, .application⟩) &&
+      decide (lib.referenceAt [.unit 2, .body, .body, .operand 1] =
+        some ⟨declared "library" [.unit 2, .body, .binder 0], .application⟩) &&
+      binding.isLocal && !(root.exports.any (·.id = member)) &&
+      (root.bindingAt (.qualified ["I"] (.ident "Read"))).isNone &&
+      bodyLevel answer "root" 1 .constant
+    | _, _, _, _ => false
+  | _ => false
+
+-- A rigid binder at the declaration is the replacement, explicitly or implicitly.
+#guard match run "P == \\E x : LET I == INSTANCE Lib WITH c <- x IN I!Read\n\
+    Q == \\E c : LET J == INSTANCE Lib IN J!Read" letLib with
+  | some (.ok answer) =>
+    match answer.registry.moduleAt "root", answer.instanceAt (site "root" [.unit 1, .body, .body, .letDecl 0]) with
+    | some root, some plan =>
+      decide (root.referenceAt [.unit 0, .body, .body, .letDecl 0, .substitution 0] =
+        some ⟨declared "root" [.unit 0, .body, .binder 0], .application⟩) &&
+      (match plan.substitutions with
+        | [(_, .binding host)] => host = declared "root" [.unit 1, .body, .binder 0]
+        | _ => false) &&
+      bodyLevel answer "root" 0 .constant && bodyLevel answer "root" 1 .constant
+    | _, _ => false
+  | _ => false
+
+-- An earlier LET instance is visible to a later one, including in its replacements.
+#guard match run "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- x\n\
+    J == INSTANCE Lib WITH c <- I!Val IN LET K == INSTANCE Lib WITH c <- J!Val IN K!Read" letLib with
+  | some (.ok answer) => bodyLevel answer "root" 1 .constant &&
+    (answer.registry.moduleAt "root").any fun root =>
+      decide (root.referenceAt ((letSite 1).dropLast ++ [.letDecl 1, .substitution 0]) =
+        some ⟨declared "root" (letSite 1 ++ [.instanceMember 1]), .application⟩)
+  | _ => false
+
+#guard bindingError "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- x IN I!Hidden" letLib
+  [.unit 1, .body, .body] (.unknownName (.qualified ["I"] (.ident "Hidden")))
+#guard bindingError "CONSTANT x\nP == LET I == INSTANCE Lib WITH Hidden <- x IN I!Read" letLib
+  (letSite 1 ++ [.substitution 0]) (.illegalSubstitutionTarget (.ident "Hidden"))
+#guard bindingError "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- x, Read <- x IN I!Read" letLib
+  (letSite 1 ++ [.substitution 1]) (.illegalSubstitutionTarget (.ident "Read"))
+#guard bindingError "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- x IN I!Read\nQ == I!Read" letLib
+  [.unit 2, .body] (.unknownName (.qualified ["I"] (.ident "Read")))
+#guard bindingError "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- x IN I\n" letLib
+  [.unit 1, .body, .body] (.incompleteInstanceName (.ident "I"))
+#guard bindingError "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- I!Val IN I!Read" letLib
+  (letSite 1 ++ [.substitution 0]) (.unknownName (.qualified ["I"] (.ident "Val")))
+#guard bindingError "CONSTANT x\nP == LET I == INSTANCE Lib WITH c <- x IN \
+    LET I == INSTANCE Lib WITH c <- TRUE IN I!Read" letLib
+  [.unit 1, .body, .body, .letDecl 0] (.conflictingName (.ident "I") (declared "root" (letSite 1)))
+#guard bindingError "CONSTANT x, I\nP == LET I == INSTANCE Lib WITH c <- x IN I!Read" letLib
+  (letSite 1) (.conflictingName (.ident "I") (declared "root" [.unit 0, .member 1]))
+
+#guard levelError "VARIABLE v\nP == LET I == INSTANCE Lib WITH c <- v, y <- v IN I!Read"
+  "CONSTANT c\nVARIABLE y\nRead == c = y"
+  (site "root" (letSite 1 ++ [.substitution 0]))
+  (.substitutionLevel (declared "library" [.unit 0, .member 0]) .constant .state)
+
+-- A LET instance in an instancee's body is replayed under the enclosing replacement.
+#guard match (do
+    let lib ← parsed "library" "Lib" "CONSTANT c\nRead == c"
+    let mid ← parsed "middle" "Mid" "CONSTANT d\nOut == LET K == INSTANCE Lib WITH c <- d IN K!Read"
+      [("Lib", "library")]
+    let root ← parsed "root" "Root" "VARIABLE v\nH == INSTANCE Mid WITH d <- v'\nVia == H!Out\n\
+      Direct == LET K == INSTANCE Lib WITH c <- v' IN K!Read" [("Mid", "middle"), ("Lib", "library")]
+    return check [root, mid, lib] "root") with
+  | some (.ok answer) =>
+    bodyLevel answer "middle" 1 .constant && bodyLevel answer "root" 2 .action &&
+      bodyLevel answer "root" 3 .action &&
+    decide (answer.levels.expressionInReplay [site "middle" [.unit 1, .body, .letDecl 0], site "root" [.unit 1]]
+      (site "library" [.unit 1, .body]) = some (.fixed .action))
   | _ => false
 
 end Silmaril.Logic.Temporal.TLA.Resolution.Instances.Examples

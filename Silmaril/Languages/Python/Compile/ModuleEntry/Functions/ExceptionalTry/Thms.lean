@@ -5,6 +5,31 @@ public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Exceptiona
 public section
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ExceptionalTry
 
+theorem ExceptionClassTest.evaluate_left_fault {scope : Source.Scope} {value failure : Type}
+    (test : ExceptionClassTest scope) (read : String → Except failure value)
+    (instanceClass stockClass : value → Option Core.Closure.ExceptionClass) (outside error : failure)
+    (left : read test.receiver = .error error) :
+    test.evaluate read instanceClass stockClass outside = .error error := by
+  simp [ExceptionClassTest.evaluate, left, Bind.bind, Except.bind]
+
+theorem ExceptionClassTest.evaluate_unclassified_receiver {scope : Source.Scope} {value failure : Type}
+    (test : ExceptionClassTest scope) (read : String → Except failure value)
+    (instanceClass stockClass : value → Option Core.Closure.ExceptionClass) (outside : failure) (reached : value)
+    (left : read test.receiver = .ok reached) (unclassified : instanceClass reached = none) :
+    test.evaluate read instanceClass stockClass outside = .error outside := by
+  simp [ExceptionClassTest.evaluate, left, unclassified, Bind.bind, Except.bind]
+  rfl
+
+theorem ExceptionClassTest.evaluate_stock {scope : Source.Scope} {value failure : Type}
+    (test : ExceptionClassTest scope) (read : String → Except failure value)
+    (instanceClass stockClass : value → Option Core.Closure.ExceptionClass) (outside : failure)
+    (lhs rhs : value) (actual expected : Core.Closure.ExceptionClass)
+    (left : read test.receiver = .ok lhs) (right : read test.expected = .ok rhs)
+    (found : instanceClass lhs = some actual) (wanted : stockClass rhs = some expected) :
+    test.evaluate read instanceClass stockClass outside = .ok (actual == expected) := by
+  simp [ExceptionClassTest.evaluate, left, right, found, wanted, Bind.bind, Except.bind, Pure.pure]
+  rfl
+
 variable {state failure action : Type}
 
 theorem afterCleanup_resume (pending : Outcome state failure) (reached : state) :

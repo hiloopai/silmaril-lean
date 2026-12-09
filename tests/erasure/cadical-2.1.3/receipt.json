@@ -1,0 +1,19 @@
+{
+  "producer": "CaDiCaL 2.1.3, built from the tagged source release with ./configure && make",
+  "source": {
+    "url": "https://github.com/arminbiere/cadical/archive/refs/tags/rel-2.1.3.tar.gz",
+    "sha256": "abfe890aa4ccda7b8449c7ad41acb113cfb8e7e8fbf5e49369075f9b00d70465"
+  },
+  "version": "2.1.3",
+  "runs": [
+    {
+      "problem": "tla-disjunction.cnf",
+      "output": "tla-disjunction.lrat",
+      "args": ["-q", "--lrat=true", "--binary=false", "tla-disjunction.cnf"]
+    }
+  ],
+  "files": {
+    "tla-disjunction.cnf": "c920526f26cfada7635b78aa4f877e85d74cef3232db94de8dcad6532ae6b925",
+    "tla-disjunction.lrat": "6cac2dbc2da7c517b362949ff54e0590aabe756147de4f3ae8cf02ee63656d0a"
+  }
+}

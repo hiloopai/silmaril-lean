@@ -3,6 +3,8 @@ module
 public import Silmaril.Languages.Starlark.Lists.Iteration.Operational.Defs
 public import Silmaril.Languages.Starlark.Lists.Thms
 import Silmaril.Proofs.Languages.Starlark.Lists.Iteration.Truth
+import Silmaril.Languages.Starlark.Lists.GoSet.Snapshot.Thms
+import Silmaril.Languages.Starlark.Lists.Iteration.Sequential.Steps.Thms
 
 public section
 
@@ -11,6 +13,11 @@ namespace Silmaril.Proofs.Languages.Starlark.Lists.Iteration
 open Silmaril.Languages.Starlark (Binding)
 open Silmaril.Languages.Starlark.Lists
 open Silmaril.Languages.Starlark.Lists.Iteration
+
+theorem acquireIterator_finishState (source : Value) (state : State) :
+    finishState (acquireIterator source state) = state := by
+  cases source <;> simp [acquireIterator, iterationSource, map_finishState, listElements,
+    tupleElements, dictEntries, projectCell_finishState] <;> rfl
 
 private theorem collect_go_eq {cursor : Cursor} {values : List Value}
     (yields : CursorCollects cursor values) (reversed : List Value) :
@@ -39,14 +46,25 @@ theorem cursorCollects_iff_collect (cursor : Cursor) (values : List Value) :
   obtain ⟨items, yields⟩ := collects cursor
   exact ((eq yields).symm.trans equal) ▸ yields
 
+theorem cursor_exhausted_iff (cursor : Cursor) : cursor.exhausted = true ↔ cursor.advance = none := by
+  cases cursor with
+  | items values => cases values <;> simp [Cursor.exhausted, Cursor.advance]
+  | dictKeys rows => cases rows <;> simp [Cursor.exhausted, Cursor.advance]
+  | range current stride count => cases count <;> simp [Cursor.exhausted, Cursor.advance]
+  | stringElems bytes offset | stringElemOrds bytes offset =>
+    by_cases h : offset < bytes.size
+    · simp [Cursor.exhausted, Cursor.advance, h, Nat.not_le_of_lt h]
+    · simp [Cursor.exhausted, Cursor.advance, h, Nat.le_of_not_lt h]
+
 theorem cursorCollects_length {cursor : Cursor} {values : List Value}
     (ran : CursorCollects cursor values) : values.length = cursor.remaining := by
   induction ran with
   | @done finished empty =>
     cases finished with
     | items values => cases values <;> simp [Cursor.advance, Cursor.remaining] at empty ⊢
+    | dictKeys rows => cases rows <;> simp [Cursor.advance, Cursor.remaining] at empty ⊢
     | range current stride count => cases count <;> simp [Cursor.advance, Cursor.remaining] at empty ⊢
-    | stringElems bytes offset =>
+    | stringElems bytes offset | stringElemOrds bytes offset =>
       have exhausted : ¬ offset < bytes.size := by
         intro inBounds
         simp [Cursor.advance, inBounds] at empty
@@ -196,59 +214,60 @@ theorem bindsTarget_failure_state {s final : State} {value : Value} {bindings : 
   | unpackError failed => exact unpackValue_failure_state failed
 
 theorem cursor_eq_of_runs {body : State → Outcome Flow → Prop} {meaning : Meaning Flow}
-    {target : LoopTarget} {cursor : Cursor} {state : State} {out : Outcome Flow}
+    {target : LoopTarget} {cursor : SequentialCursor} {state : State} {out : Outcome Flow}
     (bodyEq : ∀ s result, body s result → meaning s = result)
     (ran : CursorRuns body target cursor state out) :
     denoteCursor target meaning cursor state = out := by
   induction ran with
-  | done exhausted => rw [denoteCursor, exhausted]
+  | done exhausted => rw [denoteCursor, (sequentialSteps_iff ..).mp exhausted]
   | advance step bound ran next _ ih =>
-    rw [denoteCursor, step]
+    rw [denoteCursor, (sequentialSteps_iff ..).mp step]
     dsimp only
     rw [bindTarget_eq_of_binds bound]
     simp only [Outcome.resume]
     rcases next with rfl | rfl <;> rw [bodyEq _ _ ran] <;> exact ih
   | breakLoop step bound ran | returned step bound ran | failed step bound ran =>
-    rw [denoteCursor, step]
+    rw [denoteCursor, (sequentialSteps_iff ..).mp step]
     dsimp only
     simp only [bindTarget_eq_of_binds bound, Outcome.resume, bodyEq _ _ ran]
   | bindingError step bound =>
-    rw [denoteCursor, step]
+    rw [denoteCursor, (sequentialSteps_iff ..).mp step]
     dsimp only
     rw [bindTarget_eq_of_binds bound]
     rfl
 
 theorem cursor_runs_denote (body : State → Outcome Flow → Prop) (meaning : Meaning Flow)
-    (bodyRuns : ∀ s, body s (meaning s)) (target : LoopTarget) (cursor : Cursor) (state : State) :
+    (bodyRuns : ∀ s, body s (meaning s)) (target : LoopTarget) (cursor : SequentialCursor) (state : State) :
     CursorRuns body target cursor state (denoteCursor target meaning cursor state) := by
   rw [denoteCursor]
   cases step : cursor.advance with
-  | none => exact .done step
+  | none => exact .done ((sequentialSteps_iff ..).mpr step)
   | some item =>
     obtain ⟨value, rest⟩ := item
+    have advanced := (sequentialSteps_iff ..).mpr step
     dsimp only
     have bound := bindsTarget_bindTarget state value target
     cases binding : bindTarget target value state with
-    | error error next => exact .bindingError step (binding ▸ bound)
+    | error error next => exact .bindingError advanced (binding ▸ bound)
     | ok boundValue next =>
       cases boundValue
       simp only [Outcome.resume]
       have ran := bodyRuns next
       have assigned := binding ▸ bound
       cases invoked : meaning next with
-      | error error final => exact .failed step assigned (invoked ▸ ran)
+      | error error final => exact .failed advanced assigned (invoked ▸ ran)
       | ok flow final =>
         cases flow with
-        | breakLoop => exact .breakLoop step assigned (invoked ▸ ran)
-        | returned result => exact .returned step assigned (invoked ▸ ran)
+        | breakLoop => exact .breakLoop advanced assigned (invoked ▸ ran)
+        | returned result => exact .returned advanced assigned (invoked ▸ ran)
         | next =>
-          exact .advance step assigned (invoked ▸ ran) (Or.inl rfl)
+          exact .advance advanced assigned (invoked ▸ ran) (Or.inl rfl)
             (cursor_runs_denote body meaning bodyRuns target rest final)
         | continueLoop =>
-          exact .advance step assigned (invoked ▸ ran) (Or.inr rfl)
+          exact .advance advanced assigned (invoked ▸ ran) (Or.inr rfl)
             (cursor_runs_denote body meaning bodyRuns target rest final)
-termination_by cursor.remaining
-decreasing_by all_goals exact Cursor.advance_decreases step
+termination_by cursor.measure
+decreasing_by all_goals exact SequentialCursor.advance_decreases step
 
 private def meaning : Work → Meaning Flow
   | .suite code => denoteSuite code
@@ -300,7 +319,7 @@ theorem runs_denoteSuite {depth : Nat} (code : Suite depth) (state : State) :
   | forIn target iterable body ihBody =>
     rw [denoteSuite, denoteForIn]
     have evaluated : Eval state iterable (denote iterable state) := (eval_iff_denote _ _ _).mpr rfl
-    cases h : Outcome.resume (denote iterable state) acquireIterator with
+    cases h : Outcome.resume (denote iterable state) acquireForIn with
     | error error next => exact .forError evaluated h
     | ok source next =>
       obtain ⟨guard, cursor⟩ := source
@@ -314,14 +333,89 @@ theorem runs_denoteSuite {depth : Nat} (code : Suite depth) (state : State) :
 theorem stringElemsForIn_iff (target : LoopTarget) (bytes : Array UInt8) (state : State)
     (body : Meaning Flow) (runs : State → Outcome Flow → Prop)
     (agrees : ∀ s result, runs s result ↔ body s = result) (out : Outcome Flow) :
-    (∃ result, CursorRuns runs target (.stringElems bytes 0) state result ∧
+    (∃ result, CursorRuns runs target (.counted (.stringElems bytes 0)) state result ∧
       restoreIterators state.iterators result = out) ↔
       denoteForIn target body (.ok (.stringElems bytes) state) = out := by
-  change _ ↔ restoreIterators state.iterators (denoteCursor target body (.stringElems bytes 0) state) = out
+  change _ ↔ restoreIterators state.iterators (denoteCursor target body (.counted (.stringElems bytes 0)) state) = out
   constructor
   · rintro ⟨result, loop, restored⟩
     rwa [cursor_eq_of_runs (fun s out => (agrees s out).mp) loop]
   · intro observed
     exact ⟨_, cursor_runs_denote runs body (fun s => (agrees s _).mpr rfl) _ _ _, observed⟩
+
+theorem codepointForIn_iff (target : LoopTarget) (ordinal : Bool) (bytes : Array UInt8) (state : State)
+    (body : Meaning Flow) (runs : State → Outcome Flow → Prop)
+    (agrees : ∀ s result, runs s result ↔ body s = result) (out : Outcome Flow) :
+    (∃ result, CursorRuns runs target (.runes ordinal ⟨⟨bytes⟩, 0⟩) state result ∧
+      restoreIterators state.iterators result = out) ↔
+      denoteForIn target body (.ok (.stringCodepoints ordinal bytes) state) = out := by
+  change _ ↔ restoreIterators state.iterators (denoteCursor target body (.runes ordinal ⟨⟨bytes⟩, 0⟩) state) = out
+  constructor
+  · rintro ⟨result, loop, restored⟩
+    rwa [cursor_eq_of_runs (fun s out => (agrees s out).mp) loop]
+  · intro observed
+    exact ⟨_, cursor_runs_denote runs body (fun s => (agrees s _).mpr rfl) _ _ _, observed⟩
+
+private theorem set_acquire_error (state : State) (error : Error) :
+    fromExcept (.error error : Except Error (Option Address × Cursor)) state = .error error state := rfl
+
+private theorem set_acquire_ok (state : State) (result : Option Address × Cursor) :
+    fromExcept (.ok result) state = .ok result state := rfl
+
+theorem acquiresSet_iff (state : State) (address : Address) (out : Outcome (Option Address × Cursor)) :
+    AcquiresSet state address out ↔ acquireCountedForIn (.set address) state = out := by
+  constructor
+  · intro ready
+    cases ready with
+    | readFault observed =>
+      simp only [acquireCountedForIn.eq_def, setCursor, (GoSet.Runtime.snapshot_observes_iff ..).mp observed,
+        bind, Except.bind, set_acquire_error]
+    | invalid observed checked | ready observed checked =>
+      simp only [acquireCountedForIn.eq_def, setCursor, (GoSet.Runtime.snapshot_observes_iff ..).mp observed,
+        (GoSet.Snapshot.codesMembers_iff ..).mp checked, bind, Except.bind, set_acquire_error, set_acquire_ok]
+  · intro eq
+    subst out
+    cases read : GoSet.Runtime.readCell state.heap address with
+    | error => simpa only [acquireCountedForIn.eq_def, setCursor, read, bind, Except.bind, set_acquire_error] using
+        AcquiresSet.readFault ((GoSet.Runtime.snapshot_observes_iff ..).mpr read)
+    | ok pair =>
+      obtain ⟨members, frozen⟩ := pair
+      have observed := (GoSet.Runtime.snapshot_observes_iff ..).mpr read
+      cases checked : GoSet.Snapshot.memberCodes GoSet.Runtime.inputLimit members with
+      | error => simpa only [acquireCountedForIn.eq_def, setCursor, read, checked, bind, Except.bind, set_acquire_error] using
+          AcquiresSet.invalid observed ((GoSet.Snapshot.codesMembers_iff ..).mpr checked)
+      | ok => simpa only [acquireCountedForIn.eq_def, setCursor, read, checked, bind, Except.bind, set_acquire_ok] using
+          AcquiresSet.ready observed ((GoSet.Snapshot.codesMembers_iff ..).mpr checked)
+
+theorem setForRuns_iff (target : LoopTarget) (address : Address) (state : State)
+    (body : Meaning Flow) (runs : State → Outcome Flow → Prop)
+    (agrees : ∀ s result, runs s result ↔ body s = result) (out : Outcome Flow) :
+    SetForRuns runs target state address out ↔ denoteForIn target body (.ok (.set address) state) = out := by
+  constructor
+  · intro ran
+    cases ran with
+    | setupFault setup =>
+      simp [denoteForIn, Outcome.resume, acquireForIn, Functor.map, EStateM.map, (acquiresSet_iff ..).mp setup]
+    | iterate setup loop =>
+      simp [denoteForIn, Outcome.resume, acquireForIn, Functor.map, EStateM.map, liftCounted, (acquiresSet_iff ..).mp setup,
+        cursor_eq_of_runs (fun s result => (agrees s result).mp) loop]
+  · intro eq
+    subst out
+    simp only [denoteForIn, Outcome.resume, acquireForIn, Functor.map, EStateM.map, liftCounted]
+    cases read : setCursor state.heap address with
+    | error error =>
+      have eq : acquireCountedForIn (.set address) state = .error error state := by
+        change fromExcept (setCursor state.heap address) state = _
+        rw [read, set_acquire_error]
+      rw [eq]
+      exact .setupFault ((acquiresSet_iff ..).mpr eq)
+    | ok pair =>
+      obtain ⟨guard, cursor⟩ := pair
+      have eq : acquireCountedForIn (.set address) state = .ok (guard, cursor) state := by
+        change fromExcept (setCursor state.heap address) state = _
+        rw [read, set_acquire_ok]
+      rw [eq]
+      exact .iterate ((acquiresSet_iff ..).mpr eq)
+        (cursor_runs_denote runs body (fun s => (agrees s _).mpr rfl) target _ _)
 
 end Silmaril.Proofs.Languages.Starlark.Lists.Iteration

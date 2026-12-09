@@ -1,0 +1,4 @@
+// A rec group member named like an earlier type.
+type node = fn();
+rec { type leaf = fn(); type node = fn() -> i32; }
+#[export = "f"] fn f() {}

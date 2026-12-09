@@ -56,6 +56,17 @@ theorem Expression.exec_return_iff_lowered (program : Program) (available : List
   rw [Proofs.Languages.Starlark.Functions.Comprehensions.return_exact program available expr admitted state free start]
   exact exec_iff_denoteBody _ _ _ _ _
 
+/-- A staged return evaluates its expression once. Only normal completion
+enters the final return; failure retains the exact expression outcome. -/
+theorem Expression.exec_return_iff_denoteOrder (program : Program) (available : List DeclarationId)
+    (expr : Expression) (state : State) (out : Outcome Flow) :
+    Exec program available state (expr.returnCode directStages) out ↔
+      Outcome.resume (denoteBody program available (expr.body expressionSlot) state)
+        (fun flow => match flow with
+          | .next => denoteBody program available (returnSaved expressionSlot)
+          | signal => pure signal) = out := by
+  rw [exec_iff_denoteBody, Expression.returnCode, denoteBody.eq_def] <;> rfl
+
 /-- The binder receives the single RHS result after discarding private
 bindings. An RHS error skips binding and retains the residual heap. -/
 theorem Expression.denote_assignTarget (program : Program) (available : List DeclarationId)
@@ -239,11 +250,61 @@ theorem exec_augmentIndex_iff_denoteOrder (program : Program) (available : List 
         (next (receiver.compile stages (argumentSlot 0))
           (next (subscript.compile stages (argumentSlot 1))
             (next readIndexForAugment
-              (next (rhs.compile stages (argumentSlot 3))
-                (next (augmentSaved op (argumentSlot 2) (argumentSlot 3)) (eval writeSavedIndex))))) state) = out := by
+              (next (rhs.compile stages (argumentSlot 3)) (eval (finishStagedIndex op))))) state) = out := by
   dsimp only
   rw [exec_iff_denoteBody,
     Proofs.Languages.Starlark.Functions.Comprehensions.augment_index_order] <;> rfl
+
+/-- A completed staged RHS call (such as `set([...])`) restores the caller's
+slot map and does not overwrite a distinct saved direct binding. -/
+theorem compileCall_keeps_saved (program : Program) (available : List DeclarationId)
+    (dest saved : Binding) (callee : Body) (shape : ArgumentShape) (operands : List (Binding → Body))
+    (state reached : State) (signal : Flow) (other : saved ≠ dest) (unowned : state.slots dest = none)
+    (done : denoteBody program available (compileCall dest callee shape operands) state = .ok signal reached) :
+    reached.slots = state.slots ∧ reached.bindings saved = state.bindings saved :=
+  Proofs.Languages.Starlark.Functions.Comprehensions.compileCall_keeps_saved
+    program available dest saved callee shape operands state reached signal other unowned done
+
+/-- After the once-only target stages and old-value read, an unfinished RHS
+short-circuits the whole continuation. Completion always restores the caller
+bindings and slots, retaining the reached heap and iterator stack. -/
+theorem augmentIndex_rhs_handoff (program : Program) (available : List DeclarationId)
+    (op : AugmentedOp) (receiver subscript rhs : Expression) (stages : ExpressionStages)
+    (state selected indexed loaded : State)
+    (recv : denoteBody program available (receiver.compile stages (argumentSlot 0)) state = .ok .next selected)
+    (key : denoteBody program available (subscript.compile stages (argumentSlot 1)) selected = .ok .next indexed)
+    (old : denoteBody program available readIndexForAugment indexed = .ok .next loaded) :
+    denoteBody program available (augmentIndexCode op receiver subscript rhs stages) state =
+      completeCall state none (Outcome.resume (denoteBody program available (rhs.compile stages (argumentSlot 3)) loaded) fun
+        | .next => finishSavedIndexAugment op (argumentSlot 0) (argumentSlot 1) (argumentSlot 2) (argumentSlot 3)
+        | signal => pure signal) :=
+  Proofs.Languages.Starlark.Functions.Comprehensions.augment_index_rhs_handoff
+    program available op receiver subscript rhs stages state selected indexed loaded recv key old
+
+/-- RHS refusal, including a work limit, restores the caller frame and
+returns the exact RHS heap without attempting the operation or store. -/
+theorem augmentIndex_rhs_refuses (program : Program) (available : List DeclarationId)
+    (op : AugmentedOp) (receiver subscript rhs : Expression) (stages : ExpressionStages)
+    (state selected indexed loaded failed : State) (error : Lists.Error)
+    (recv : denoteBody program available (receiver.compile stages (argumentSlot 0)) state = .ok .next selected)
+    (key : denoteBody program available (subscript.compile stages (argumentSlot 1)) selected = .ok .next indexed)
+    (old : denoteBody program available readIndexForAugment indexed = .ok .next loaded)
+    (ran : denoteBody program available (rhs.compile stages (argumentSlot 3)) loaded = .error error failed) :
+    denoteBody program available (augmentIndexCode op receiver subscript rhs stages) state =
+      .error error (restoreCaller state failed) := by
+  rw [augmentIndex_rhs_handoff program available op receiver subscript rhs stages state selected indexed loaded recv key old, ran]
+  rfl
+
+/-- Changing the existing operand stages to scratch-lowered code preserves
+both exits, including the exact heap and restored frame. -/
+theorem augmentIndex_preserves (program : Program) (available : List DeclarationId) (op : AugmentedOp)
+    (receiver subscript rhs : Expression) (receiverAdmitted : receiver.Admitted)
+    (subscriptAdmitted : subscript.Admitted) (rhsAdmitted : rhs.Admitted)
+    (state : State) (free : Lowering.ScratchFree state) (start : Nat := 0) :
+    denoteBody program available (augmentIndexCode op receiver subscript rhs (loweredStages start)) state =
+      denoteBody program available (augmentIndexCode op receiver subscript rhs directStages) state :=
+  Proofs.Languages.Starlark.Functions.Comprehensions.stage_index_augment_exact
+    program available receiver subscript rhs receiverAdmitted subscriptAdmitted rhsAdmitted state free start _
 
 /-- The independent rules capture the local value before the RHS. The ordinary
 operator runs on the saved pair and only a successful result is committed
@@ -262,6 +323,23 @@ theorem exec_augmentName_iff_denoteOrder (program : Program) (available : List D
   dsimp only
   rw [exec_iff_denoteBody,
     Proofs.Languages.Starlark.Functions.Comprehensions.augment_name_order] <;> rfl
+
+/-- Lowering the RHS of lexical augmentation preserves the entire outcome,
+including the reached heap and restored frame on a join or RHS fault. -/
+theorem augmentName_preserves (program : Program) (available : List DeclarationId) (op : AugmentedOp)
+    (target : Binding) (rhs : Expression) (admitted : rhs.Admitted)
+    (state : State) (free : Lowering.ScratchFree state) (start : Nat := 0) :
+    denoteBody program available (augmentNameCode op target rhs (loweredStages start)) state =
+      denoteBody program available (augmentNameCode op target rhs directStages) state :=
+  Proofs.Languages.Starlark.Functions.Comprehensions.stage_name_augment_exact
+    program available target rhs admitted state free start _
+
+theorem exec_augmentName_iff_lowered (program : Program) (available : List DeclarationId) (op : AugmentedOp)
+    (target : Binding) (rhs : Expression) (admitted : rhs.Admitted)
+    (state : State) (out : Outcome Flow) (free : Lowering.ScratchFree state) (start : Nat := 0) :
+    Exec program available state (augmentNameCode op target rhs directStages) out ↔
+      denoteBody program available (augmentNameCode op target rhs (loweredStages start)) state = out :=
+  (exec_iff_denoteBody _ _ _ _ _).trans (by rw [augmentName_preserves _ _ _ _ _ admitted _ free start])
 
 /-- Once the target operands succeed, read the old value before the RHS.
 The remaining code uses the saved target values. A read error skips the RHS. -/
@@ -332,6 +410,47 @@ theorem definition_exec_iff_denoteOrder (program : Program) (available : List De
       completeCall state (some target) ((defaults.foldr step install) state) = out := by
   dsimp only
   rw [exec_iff_denoteBody, Proofs.Languages.Starlark.Functions.Comprehensions.definition_defaults_order] <;> rfl
+
+/-- A reached staged lambda uses exactly the named-definition default code,
+including the same slot reads at closure installation. -/
+theorem closureWithDefaults_compile (stages : ExpressionStages) (target : Binding)
+    (id : DeclarationId) (defaults : List (Binding × Expression)) :
+    (Expression.closureWithDefaults id defaults).compile stages target =
+      definitionWithDefaults stages target id defaults :=
+  Proofs.Languages.Starlark.Functions.Comprehensions.closureWithDefaults_compile stages target id defaults
+
+/-- The independent execution judgment follows the exact staged-default
+order in the enclosing frame, then installs the closure with the saved values. -/
+theorem stagedLambda_exec_iff_denoteOrder (program : Program) (available : List DeclarationId)
+    (target : Binding) (id : DeclarationId) (defaults : List (Binding × Expression))
+    (state : State) (out : Outcome Flow) :
+    let eval := denoteBody program available
+    let install := eval (.seq (.define expressionSlot id) (returnSaved expressionSlot))
+    let step := fun (item : Binding × Expression) (rest : Lists.Meaning Flow) input =>
+      Outcome.resume (eval (item.2.body (defaultSlot item.1)) input) fun
+      | .next => rest
+      | signal => pure signal
+    Exec program available state ((Expression.closureWithDefaults id defaults).body target) out ↔
+      completeCall state (some target) ((defaults.foldr step install) state) = out := by
+  rw [Expression.body, closureWithDefaults_compile]
+  exact definition_exec_iff_denoteOrder program available target id defaults directStages state out
+
+/-- After any successful prefix of defaults, a reached fault or call cutoff
+skips the later defaults and installation. Only the caller frame is restored;
+the failing stage decides the exact retained heap and iterator context. -/
+theorem stagedLambda_default_failure_after (program : Program) (available : List DeclarationId)
+    (target parameter : Binding) (id : DeclarationId) (expr : Expression)
+    (earlier remaining : List (Binding × Expression)) (state ready failed : State) (error : Lists.Error)
+    (reached : Exec program available state (earlier.foldr
+      (fun (param, value) rest => .seq (value.body (defaultSlot param)) rest)
+      (.total (.atomic .pass))) (.ok .next ready))
+    (fault : Exec program available ready (expr.body (defaultSlot parameter)) (.error error failed)) :
+    Exec program available state ((Expression.closureWithDefaults id (earlier ++ (parameter, expr) :: remaining)).body target)
+      (.error error (restoreCaller state failed)) := by
+  rw [Expression.body, closureWithDefaults_compile, exec_iff_denoteBody]
+  exact Proofs.Languages.Starlark.Functions.Comprehensions.definition_default_failure_after
+    program available directStages target parameter id expr earlier remaining state ready failed error
+    ((exec_iff_denoteBody _ _ _ _ _).mp reached) ((exec_iff_denoteBody _ _ _ _ _).mp fault)
 
 /-- A failed staged definition leaves the prior binding layout and direct
 values intact, even after successful earlier defaults changed the heap. -/
@@ -568,9 +687,9 @@ Only the iterator stack is restored at this boundary. -/
 theorem generatorBind_failure (program : Program) (available : List DeclarationId)
     (pattern : AssignmentPattern) (iterable : Lists.Expr) (rest : Body)
     (state ready entered stopped : State) (value item : Lists.Value) (guard : Option Lists.Address)
-    (cursor tail : Lists.Iteration.Cursor) (error : Lists.Error)
+    (cursor tail : Lists.Iteration.SequentialCursor) (error : Lists.Error)
     (evaluated : denote iterable state = .ok value ready)
-    (acquired : Lists.Iteration.acquireIterator value ready = .ok (guard, cursor) entered)
+    (acquired : Lists.Iteration.acquireForIn value ready = .ok (guard, cursor) entered)
     (advanced : cursor.advance = some (item, tail))
     (failed : denoteBody program available (pattern.code Body.assignExpr generatorItem 1)
       ((Lists.Iteration.enterIterator entered guard).write generatorItem item) = .error error stopped) :
@@ -623,7 +742,7 @@ theorem forInPattern_iterators (program : Program) (available : List Declaration
 /-- A continuing body advances the cursor. Break ends the loop, and return
 and error propagate with the reached state. -/
 theorem forInPattern_cursor_step (program : Program) (available : List DeclarationId)
-    (pattern : AssignmentPattern) (body : Body) (cursor tail : Lists.Iteration.Cursor) (state : State) (item : Lists.Value)
+    (pattern : AssignmentPattern) (body : Body) (cursor tail : Lists.Iteration.SequentialCursor) (state : State) (item : Lists.Value)
     (advanced : cursor.advance = some (item, tail)) :
     let step := denoteBody program available (bindGeneratorItem pattern body)
     Lists.Iteration.denoteCursor (.name generatorItem) step cursor state =

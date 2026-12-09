@@ -137,6 +137,31 @@ private theorem entries_agree {program : Program} {available : List DeclarationI
         (fun item member => keys item (List.mem_cons_of_mem _ member))
         (fun item member => values item (List.mem_cons_of_mem _ member)))))
 
+theorem closureWithDefaults_compile (stages : ExpressionStages) (target : Binding)
+    (id : DeclarationId) (defaults : List (Binding × Expression)) :
+    (Expression.closureWithDefaults id defaults).compile stages target =
+      definitionWithDefaults stages target id defaults := by
+  rw [Expression.compile.eq_def, definitionWithDefaults]
+  change closureWithStages target id defaults.attach (fun item => item.val.2.compile stages (defaultSlot item.val.1)) = _
+  unfold closureWithStages
+  apply congrArg (Body.assignScoped target [])
+  rw [List.foldr_attach (l := defaults)
+    (f := fun (item : Binding × Expression) rest => Body.seq (item.2.compile stages (defaultSlot item.1)) rest)] <;> rfl
+
+private theorem definition_stage_agreement (program : Program) (available : List DeclarationId)
+    (target : Binding) (id : DeclarationId) (defaults : List (Binding × Expression)) (start : Nat)
+    (stages : ∀ item ∈ defaults, Exact program available
+      (item.2.compile directStages (defaultSlot item.1))
+      (item.2.compile (loweredStages start) (defaultSlot item.1))) :
+    Exact program available (definitionWithDefaults directStages target id defaults)
+      (definitionWithDefaults (loweredStages start) target id defaults) := by
+  unfold definitionWithDefaults
+  apply scope_exact target
+  induction defaults with
+  | nil => exact fun _ _ => rfl
+  | cons item rest ih =>
+    exact seq_agrees (stages item (by simp)) (ih (fun default member => stages default (List.mem_cons_of_mem _ member)))
+
 theorem expression_exact (program : Program) (available : List DeclarationId)
     (expr : Expression) (admitted : expr.Admitted) (target : Binding) (start : Nat) :
     Exact program available (expr.body target) (expr.lower target start) := by
@@ -251,6 +276,16 @@ theorem expression_exact (program : Program) (available : List DeclarationId)
     unfold compileNegate
     apply scope_exact target
     exact seq_agrees (expression_exact program available _ operand expressionSlot start) (fun _ _ => rfl)
+  | closure _ => exact scope_exact target (fun _ _ => rfl)
+  | closureWithDefaults id defaults admitted =>
+    rw [← Expression.compile.eq_def directStages (.closureWithDefaults id defaults),
+      ← Expression.compile.eq_def (loweredStages start) (.closureWithDefaults id defaults),
+      closureWithDefaults_compile, closureWithDefaults_compile]
+    apply definition_stage_agreement
+    intro item member
+    have := List.sizeOf_lt_of_mem member
+    have : sizeOf item.2 < sizeOf item := by cases item; simp; omega
+    exact expression_exact program available item.2 (admitted item member) (defaultSlot item.1) start
 termination_by sizeOf expr
 decreasing_by all_goals first | assumption | (simp_wf <;> omega)
 
@@ -445,14 +480,9 @@ theorem definition_defaults_exact (program : Program) (available : List Declarat
     (admitted : ∀ item ∈ defaults, item.2.Admitted) (start : Nat) :
     Exact program available (definitionWithDefaults directStages target id defaults)
       (definitionWithDefaults (loweredStages start) target id defaults) := by
-  unfold definitionWithDefaults
-  apply scope_exact target
-  induction defaults with
-  | nil => exact fun _ _ => rfl
-  | cons item rest ih =>
-    exact seq_agrees
-      (expression_exact program available item.2 (admitted item (by simp)) (defaultSlot item.1) start)
-      (ih (fun default member => admitted default (List.mem_cons_of_mem _ member)))
+  apply definition_stage_agreement
+  intro item member
+  exact expression_exact program available item.2 (admitted item member) (defaultSlot item.1) start
 
 theorem definition_default_failure (program : Program) (available : List DeclarationId)
     (stages : ExpressionStages) (target parameter : Binding) (id : DeclarationId) (expr : Expression)
@@ -461,7 +491,7 @@ theorem definition_default_failure (program : Program) (available : List Declara
       .error error failed) :
     denoteBody program available (definitionWithDefaults stages target id ((parameter, expr) :: rest)) state =
       .error error (restoreCaller state failed) := by
-  rw [definitionWithDefaults, denoteBody]
+  rw [definitionWithDefaults, closureWithStages, denoteBody]
   change completeCall state (some target)
     (denoteBody program available (.seq _ _) state) = _
   rw [sequenceDenotation, ran]
@@ -595,9 +625,44 @@ theorem definition_defaults_order (program : Program) (available : List Declarat
     eval (definitionWithDefaults stages target id defaults) state =
       completeCall state (some target) ((defaults.foldr step install) state) := by
   dsimp only
-  rw [definitionWithDefaults, denoteBody.eq_def program available (.assignScoped target [] _)]
+  rw [definitionWithDefaults, closureWithStages, denoteBody.eq_def program available (.assignScoped target [] _)]
   change completeCall state (some target) (denoteBody program available _ state) = _
   rw [definition_stages_order] <;> rfl
+
+private theorem definition_prefix_then (program : Program) (available : List DeclarationId)
+    (stages : ExpressionStages) (earlier : List (Binding × Expression)) (tail : Body) (state : State) :
+    let eval := denoteBody program available
+    let code := earlier.foldr (fun (parameter, expr) rest => .seq (expr.compile stages (defaultSlot parameter)) rest)
+    eval (code tail) state = Outcome.resume (eval (code (.total (.atomic .pass))) state) fun
+      | .next => eval tail
+      | signal => pure signal := by
+  induction earlier generalizing state with
+  | nil =>
+    change denoteBody program available tail state =
+      Outcome.resume (denoteBody program available (.total (.atomic .pass)) state) _
+    rw [denoteBody.eq_def program available (.total (.atomic .pass))] <;> rfl
+  | cons item rest ih =>
+    obtain ⟨parameter, expr⟩ := item
+    simp only [List.foldr_cons, sequenceDenotation]
+    cases fell : denoteBody program available (expr.compile stages (defaultSlot parameter)) state with
+    | error => rfl
+    | ok flow ready => cases flow <;> simp [Outcome.resume, ih, pure, EStateM.pure]
+
+theorem definition_default_failure_after (program : Program) (available : List DeclarationId)
+    (stages : ExpressionStages) (target parameter : Binding) (id : DeclarationId) (expr : Expression)
+    (earlier remaining : List (Binding × Expression)) (state ready failed : State) (error : Error)
+    (reached : denoteBody program available (earlier.foldr
+      (fun (param, value) rest => .seq (value.compile stages (defaultSlot param)) rest)
+      (.total (.atomic .pass))) state = .ok .next ready)
+    (fault : denoteBody program available (expr.compile stages (defaultSlot parameter)) ready = .error error failed) :
+    denoteBody program available (definitionWithDefaults stages target id (earlier ++ (parameter, expr) :: remaining)) state =
+      .error error (restoreCaller state failed) := by
+  rw [definitionWithDefaults, closureWithStages, denoteBody.eq_def program available (.assignScoped target [] _)]
+  change completeCall state (some target) (denoteBody program available _ state) = _
+  rw [List.foldr_append, definition_prefix_then, reached]
+  change completeCall state (some target) (denoteBody program available (.seq _ _) ready) = _
+  rw [sequenceDenotation, fault]
+  rfl
 
 private theorem failed_completion_keeps_bindings (caller : State) (target : Binding) (inner : Outcome Flow)
     (error : Error) (reached : State)
@@ -630,12 +695,44 @@ theorem augment_index_order (program : Program) (available : List DeclarationId)
         (next (receiver.compile stages (argumentSlot 0))
           (next (subscript.compile stages (argumentSlot 1))
             (next readIndexForAugment
-              (next (rhs.compile stages (argumentSlot 3))
-                (next (augmentSaved op (argumentSlot 2) (argumentSlot 3)) (eval writeSavedIndex))))) state) := by
+              (next (rhs.compile stages (argumentSlot 3)) (eval (finishStagedIndex op))))) state) := by
   dsimp only
   rw [augmentIndexCode, stageIndexAugment, denoteBody]
   change completeCall state none (denoteBody program available (.seq _ _) state) = _
   simp only [sequenceMeaning] <;> rfl
+
+theorem compileCall_keeps_saved (program : Program) (available : List DeclarationId)
+    (dest saved : Binding) (callee : Body) (shape : ArgumentShape) (operands : List (Binding → Body))
+    (state reached : State) (signal : Flow) (other : saved ≠ dest) (unowned : state.slots dest = none)
+    (done : denoteBody program available (compileCall dest callee shape operands) state = .ok signal reached) :
+    reached.slots = state.slots ∧ reached.bindings saved = state.bindings saved := by
+  have frame (out : Outcome Flow) (completed : completeCall state (some dest) out = .ok signal reached) :
+      reached.slots = state.slots ∧ reached.bindings saved = state.bindings saved := by
+    cases out with
+    | error => cases completed
+    | ok flow next =>
+      simp only [completeCall, writeCallResult, Option.elim, restoreCaller, State.write, unowned] at completed
+      cases completed
+      exact ⟨rfl, by simp [other]⟩
+  apply frame
+  simpa only [compileCall, denoteBody, List.foldl_nil] using done
+
+theorem augment_index_rhs_handoff (program : Program) (available : List DeclarationId)
+    (op : AugmentedOp) (receiver subscript rhs : Expression) (stages : ExpressionStages)
+    (state selected indexed loaded : State)
+    (recv : denoteBody program available (receiver.compile stages (argumentSlot 0)) state = .ok .next selected)
+    (key : denoteBody program available (subscript.compile stages (argumentSlot 1)) selected = .ok .next indexed)
+    (old : denoteBody program available readIndexForAugment indexed = .ok .next loaded) :
+    denoteBody program available (augmentIndexCode op receiver subscript rhs stages) state =
+      completeCall state none (Outcome.resume (denoteBody program available (rhs.compile stages (argumentSlot 3)) loaded) fun
+        | .next => finishSavedIndexAugment op (argumentSlot 0) (argumentSlot 1) (argumentSlot 2) (argumentSlot 3)
+        | signal => pure signal) := by
+  rw [augment_index_order]
+  simp only [recv, key, old, Outcome.resume, finishStagedIndex]
+  cases denoteBody program available (rhs.compile stages (argumentSlot 3)) loaded with
+  | error => rfl
+  | ok flow reached =>
+    cases flow <;> first | rfl | simp only [denoteBody]
 
 theorem augment_name_order (program : Program) (available : List DeclarationId)
     (op : AugmentedOp) (target : Binding) (rhs : Expression) (stages : ExpressionStages) (state : State) :
@@ -763,9 +860,9 @@ theorem generator_order (program : Program) (available : List DeclarationId)
 theorem generator_bind_failure (program : Program) (available : List DeclarationId)
     (pattern : AssignmentPattern) (iterable : Silmaril.Languages.Starlark.Lists.Expr) (rest : Body)
     (state ready entered stopped : State) (value item : Value) (guard : Option Address)
-    (cursor tail : Cursor) (error : Error)
+    (cursor tail : SequentialCursor) (error : Error)
     (evaluated : denote iterable state = .ok value ready)
-    (acquired : acquireIterator value ready = .ok (guard, cursor) entered)
+    (acquired : acquireForIn value ready = .ok (guard, cursor) entered)
     (advanced : cursor.advance = some (item, tail))
     (failed : denoteBody program available (pattern.code Body.assignExpr generatorItem 1)
       ((enterIterator entered guard).write generatorItem item) = .error error stopped) :
@@ -833,7 +930,7 @@ theorem mixed_for_iterators (program : Program) (available : List DeclarationId)
     | breakLoop | continueLoop | returned => rfl
 
 theorem mixed_for_cursor_step (program : Program) (available : List DeclarationId)
-    (pattern : AssignmentPattern) (body : Body) (cursor tail : Cursor) (state : State) (item : Value)
+    (pattern : AssignmentPattern) (body : Body) (cursor tail : SequentialCursor) (state : State) (item : Value)
     (advanced : cursor.advance = some (item, tail)) :
     let step := denoteBody program available (bindGeneratorItem pattern body)
     denoteCursor (.name generatorItem) step cursor state =

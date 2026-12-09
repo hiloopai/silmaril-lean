@@ -1,0 +1,21 @@
+# Cerberus BMC: one pure Boolean let
+
+[`CoreLet.produce`](../../Silmaril/Cerberus/Bmc/CoreLet/Defs.lean) accepts one outer `Core.PexprNode.let_` with a named Boolean base pattern and a Boolean result annotation. Its RHS and body must each pass the [let-free Boolean guard checker](cerberus-bmc-core-guard.md). The producer checks the RHS in the incoming binding environment, turns that result into a valuation-indexed binding, and checks the body in the extended environment. The extension is local: the incoming environment is unchanged. The producer can be used as a Core adapter condition callback with the outer bindings for that conditional occurrence.
+
+All other root forms are rejected by this standalone entry point; use `CoreGuard.produce` for let-free predicates. Nested lets, wildcard or constructor patterns, non-Boolean annotations, unsupported RHS/body syntax, and missing external values are rejected. This is a **pure predicate** operation: it does not evaluate the effectful adapter's erased `ExprNode.let_`, or the bindings of `wseq` or `sseq`.
+
+## Lexical semantics and the SSA premise
+
+Core `Dynamics.matchPattern` returns a single binding for a named base pattern. [`Dynamics.extendEnv`](../../Silmaril/Raw/Cerberus/Core/Dynamics.lean) inserts that binding into a map using [`Sym.key`](../../Silmaril/Raw/Cerberus/Symbol/Root.lean) (digest and number), not full symbol equality. `CoreLet.extend` uses that same comparison. Thus for Core lexical evaluation it supports shadowing a key, even through a different printable description; the old value, if any, is visible in the RHS, not the body. Other keys are preserved. The binder is not visible in its own RHS unless an outer binding of that key already exists.
+
+In the pinned backend ([Cerberus `b3e11ea3`](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a)), [`ssa_pattern`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L760-L780) allocates a fresh symbol for a named base pattern. [`PElet` in SSA](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L865-L869) transforms the RHS before renaming the binder and then transforms the body. [`z3_pe`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L1428-L1430) returns the translated body after visiting the RHS. [`bind_pe`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L2329-L2334) separately adds the named base-pattern [equation](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L2169-L2190) equating the SSA name and the RHS. For that reading, the caller must supply well-scoped post-SSA syntax: the binder key is fresh, does not occur in the RHS, and is not another definition's key. At a fixed valuation of the outer symbols the derived body binding then gives the RHS's Boolean value to that fresh key. Shadowing an existing *key* is a Lean lexical semantics case, not a claim about a valid pinned SSA output. This pass neither checks whole-program freshness nor proves anything about the SMT binding assertions.
+
+[`produce_sound`](../../Silmaril/Cerberus/Bmc/CoreLet/Thms.lean) proves agreement with `Dynamics.evalUpdate` on the corresponding expression with base-type annotations erased to `Unit` (the pattern itself is unchanged), at a uniform sufficient depth. The environment agreement premise is only for the supplied **outer** Boolean bindings. The proof derives the body agreement by evaluating the RHS and inserting its value, rather than assuming agreement there. No SMT or lifetime checks are used.
+
+The [regression](../../tests/cerberus/BmcCoreLet.lean) covers a fresh binding through the Core adapter under both valuations, old-vs-new scope, distinct digests, different descriptions for a single key, and rejection paths.
+
+```sh
+lake build --no-cache --wfail +Silmaril.Cerberus.Bmc.CoreLet.Thms \
+  +tests.cerberus.BmcCoreLet +tests.cerberus.BmcCoreGuard +tests.cerberus.BmcCoreAdapter
+bash scripts/check-layout.sh
+```

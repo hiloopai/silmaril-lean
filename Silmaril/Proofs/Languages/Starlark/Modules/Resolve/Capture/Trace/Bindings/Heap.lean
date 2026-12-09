@@ -95,34 +95,40 @@ private theorem edit_keeps {before after : State} {address : Nat} {edit : Conten
     simp [outside, stored]
 
 private theorem checked_write_keeps {before after : State} {receiver index value : Value}
-    (ran : writeIndex receiver index value before = .ok () after) :
+    (ran : writePlainIndex receiver index value before = .ok () after) :
     ∀ (address : Nat) (cell : Cell), before.heap[address]? = some cell → Protected cell.contents → after.heap[address]? = some cell := by
   cases receiver with
   | list address =>
-    unfold writeIndex updateCell at ran
-    simp only [bind, EStateM.bind] at ran
+    have written : writeListIndex address index value before = .ok () after := by
+      cases result : writeListIndex address index value before with
+      | error => simp [writePlainIndex, writeIndex, indexedListWriteResult, result] at ran
+      | ok => simpa [writePlainIndex, writeIndex, indexedListWriteResult, result] using ran
+    clear ran
+    unfold writeListIndex updateCell at written
+    simp only [bind, EStateM.bind] at written
     have fixed : finishState (listElements address before) = before :=
       projectCell_finishState _ _ _
     cases elements : listElements address before with
-    | error error final => simp [elements] at ran
+    | error error final => simp [elements] at written
     | ok items final =>
       rw [elements] at fixed
       change final = before at fixed
       subst final
-      simp only [elements] at ran
+      simp only [elements] at written
       cases normalized : normalizeIndex items.length index with
       | error error =>
-        simp only [normalized, fromExcept, Except.bind] at ran
-        change EStateM.Result.error error before = _ at ran
-        cases ran
+        simp only [normalized, fromExcept, Except.bind] at written
+        change EStateM.Result.error error before = _ at written
+        cases written
       | ok offset =>
-        simp only [normalized, Except.bind] at ran
-        change editCell address (fun _ => .ok (.list (items.set offset.val value))) before = _ at ran
-        exact edit_keeps ran
+        simp only [normalized, Except.bind] at written
+        change editCell address (fun _ => .ok (.list (items.set offset.val value))) before = _ at written
+        exact edit_keeps written
   | dict address =>
-    rw [writeIndex, writeDict] at ran
+    change writeDict address index value before = _ at ran
+    rw [writeDict] at ran
     exact edit_keeps ran
-  | scalar | tuple | function | builtin | string | rawString | stringElems | range => cases ran
+  | scalar | tuple | function | moduleObj | builtin | string | rawString | bytes | stringElems | stringElemOrds | stringCodepoints | bytesElems | range | set => cases ran
 
 theorem leaf_preserves (caller : State) (frame : Forwarding.Frame) (captures : List Capture)
     (assigned : List (Binding × Value)) (plan : Leaf.Plan) {out : Outcome Flow}
@@ -145,7 +151,7 @@ theorem leaf_preserves (caller : State) (frame : Forwarding.Frame) (captures : L
       cases sub : named.bindingValue plan.index with
       | error error => simp [State.read, recv, sub, Outcome.resume, Leaf.returnTo] at returned
       | ok index =>
-        cases written : writeIndex receiver index second named with
+        cases written : writePlainIndex receiver index second named with
         | error error final => simp [State.read, recv, sub, written, Outcome.resume, Leaf.returnTo] at returned
         | ok result final =>
           cases result

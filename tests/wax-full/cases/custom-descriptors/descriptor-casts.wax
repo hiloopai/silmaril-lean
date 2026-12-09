@@ -1,0 +1,36 @@
+// Descriptor instructions: ref.cast_desc_eq (non-null and nullable), struct.new_default_desc, br_on_cast(_fail) with a descriptor.
+rec {
+    type obj = descriptor obj_desc { x: i32 };
+    type obj_desc = describes obj { };
+}
+
+#[export = "check"]
+fn check(o: &any, d: &!obj_desc) -> &obj { o as descriptor(d); }
+
+#[export = "check_null"]
+fn check_null(o: &?any, d: &!obj_desc) -> &?obj { o as ?descriptor(d); }
+
+#[export = "dflt"]
+fn dflt(d: &!obj_desc) -> &!obj { {descriptor(d)| ..}; }
+
+#[export = "hit"]
+fn hit(o: &any, d: &!obj_desc) -> i32 {
+    'hit: do &obj {
+        br_on_cast 'hit descriptor(d) o;
+        return 0;
+    }
+    return _.x;
+}
+
+#[export = "miss"]
+fn miss(o: &any, d: &!obj_desc) -> i32 {
+    'miss: do &any {
+        let r = br_on_cast_fail 'miss descriptor(d) o;
+        return r.x;
+    }
+    _ = _;
+    return -1;
+}
+
+#[export = "exact_desc"]
+fn exact_desc(o: &!obj) -> &!obj_desc { o.descriptor; }

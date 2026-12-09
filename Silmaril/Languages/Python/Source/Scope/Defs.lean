@@ -250,6 +250,8 @@ mutual
     | .assignTargets targets value => do collectTargets .assign (← collectExpr block value) targets
     | .augAssign target _ value => do
       return (← collectExpr (block.readName target) value).bindName target .assign
+    | .augAssignItem receiver key _ value => do
+      collectExpr (← collectExpr (block.readName receiver) key) value
     | .delete target => .ok (block.bindName target .delete)
     | .deleteTargets targets => collectTargets .delete block targets
     | .expression value | .return_ (some value) => collectExpr block value
@@ -286,7 +288,7 @@ mutual
       let context ← functionContext outer.childPath parameters
       let nested ← collect (outer.startChild context) body
       return (outer.bindName name .definition).addChild nested
-    | .classDef name bases body decorators keywords => do
+    | .classDef name bases body decorators keywords _ => do
       let outer ← collectExprs (← collectExprs block decorators) bases
       let outer ← collectClassKeywords outer keywords
       let nested ← collect (outer.startChild { path := outer.childPath, kind := .class_ }) body
@@ -309,6 +311,7 @@ mutual
     | .slice receiver lower upper stride => do
       let block ← collectExpr block receiver
       collectOptional (← collectOptional (← collectOptional block lower) upper) stride
+    | .identityGenerator _ outer | .identityList _ outer => collectExpr block outer
     | .yield_ value =>
       collectOptional { block with context := { block.context with containsYield := true } } value
     | .lambda parameters body => do
@@ -318,7 +321,7 @@ mutual
         throw ⟨context.path, .lambdaParameterAnnotation annotated.name⟩
       let nested ← collectExpr (outer.startChild context) body
       return outer.addChild nested
-    | .integer _ | .floatBits _ | .floatDecimal .. | .text _ | .boolean _ | .none_ | .ellipsis => .ok block
+    | .integer _ | .floatBits _ | .floatDecimal .. | .text _ | .bytes _ | .boolean _ | .none_ | .ellipsis => .ok block
     | .unsupported form => .error ⟨block.context.path, .unsupportedExpression form⟩
 
   private def collectExprs (block : Collecting) : List Expr → Except Diagnostic Collecting
@@ -365,7 +368,7 @@ mutual
     | some expr => collectExpr block expr
 
   private def collectTarget (use : NameUse) (block : Collecting) : Target → Except Diagnostic Collecting
-    | .name name => .ok (block.bindName name use)
+    | .name name | .starredName name => .ok (block.bindName name use)
     | .attribute receiver _ => collectExpr block receiver
     | .subscript receiver index => do collectExpr (← collectExpr block receiver) index
     | .tuple targets | .list_ targets => collectTargets use block targets
@@ -468,5 +471,26 @@ public def inferLexical (input : LexicalTree) (nonlocalPolicy : NonlocalPolicy :
     Except Diagnostic ScopeTree :=
   (collectLexical source annotationMode).bind fun lexical =>
     (inferLexical lexical nonlocalPolicy).map Subtype.val
+
+/-- Exact scope tree for the uncaptured range-yield source family. Kept at the
+analyzer definition site so clients need not expose private collection/resolution
+implementations merely to certify this checked source boundary. -/
+@[expose] public def rangeYieldScope : ScopeTree :=
+  .block
+    { context := { path := [], kind := .module_, assigned := ["gen"] }
+      accesses := [("gen", .moduleName)], cells := [], captures := []
+      occurrences := [⟨⟨"gen", .definition⟩, .moduleName, rfl⟩] }
+    [.block
+      { context := { path := [0], kind := .function, assigned := ["i"], read := ["i", "range"], containsYield := true }
+        accesses := [("i", .local), ("range", .implicitGlobal)], cells := [], captures := []
+        occurrences := [⟨⟨"range", .read⟩, .implicitGlobal, rfl⟩,
+          ⟨⟨"i", .assign⟩, .local, rfl⟩, ⟨⟨"i", .read⟩, .local, rfl⟩] } []]
+
+/-- A genuine analyzer result, with no assumed scope/reachability hypothesis. -/
+public theorem analyze_rangeYield (stop : Int) :
+    analyze { body := [.functionDef "gen" []
+      [.for_ (.name "i") (.callWith (.name "range") [(.positional, .integer stop)])
+        [.expression (.yield_ (some (.name "i")))] []] [] none] } = .ok rangeYieldScope := by
+  rfl
 
 end Silmaril.Languages.Python.Source

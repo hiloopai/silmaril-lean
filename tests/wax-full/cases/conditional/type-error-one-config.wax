@@ -1,0 +1,8 @@
+// Every configuration is type checked: an error reachable only when not(debug) is reported.
+#[export = "f"]
+fn f() -> i32 {
+    #[if(debug)]
+    { return 1; }
+    #[else]
+    { return 1.5; }
+}

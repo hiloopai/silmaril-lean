@@ -128,7 +128,7 @@ theorem atAddress_refines (seed : TextHash.Seed) (state : State) (address : Addr
 
 theorem apply_refines (seed : TextHash.Seed) (state : State) (receiver key value : Value)
     (out : Outcome Unit) (observed : (apply seed receiver key value state).toCanonical = some out) :
-    writeIndex receiver key value state = out := by
+    writePlainIndex receiver key value state = out := by
   cases receiver <;>
     first
     | exact atAddress_refines seed state _ key value out observed
@@ -141,7 +141,7 @@ theorem eval_refines (program : Program) (seed : TextHash.Seed)
     let run := denoteExpr program (List.range program.size)
     Outcome.resume (run rhs state) (fun value afterRhs =>
       Outcome.resume (run receiver afterRhs) (fun target afterReceiver =>
-        Outcome.resume (run subscript afterReceiver) (fun key => writeIndex target key value))) = out := by
+        Outcome.resume (run subscript afterReceiver) (fun key => writePlainIndex target key value))) = out := by
   dsimp only
   unfold eval at observed
   cases right : denoteExpr program (List.range program.size) rhs state with

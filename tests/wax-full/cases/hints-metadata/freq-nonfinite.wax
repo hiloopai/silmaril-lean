@@ -1,0 +1,6 @@
+// An instruction frequency must be a finite number.
+fn a() {}
+#[export = "f"]
+fn f() {
+    #[freq = inf] a();
+}

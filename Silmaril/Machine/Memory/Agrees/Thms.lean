@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Machine.Memory.Agrees.Defs
-public import Silmaril.Prelude.PossibleString.PackedSlice.Thms
+public import Silmaril.Prelude.Cellwise.PackedSlice.Thms
 import Silmaril.Proofs.Machine.Memory.Agrees
 
 /-! # Laws of packed memory reads
@@ -19,10 +19,10 @@ import Silmaril.Proofs.Machine.Memory.Agrees
 
 namespace Silmaril.Machine.Memory
 
-open Silmaril.PossibleString
+open Silmaril.Cellwise
 
 theorem agrees_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
-    m.Agrees s v ↔ ∀ i < s.length, m.readByte? (s.start + i) = some (v.getByte i) :=
+    m.toExtension.Agrees s v ↔ ∀ i < s.length, m.readByte? (s.start + i) = some (v.getByte i) :=
   Proofs.Machine.Memory.Agrees.agrees_iff m s v
 
 theorem readBytes?_eq_some_iff (m : Memory) (a n : Nat) (bs : List UInt8) :
@@ -30,7 +30,7 @@ theorem readBytes?_eq_some_iff (m : Memory) (a n : Nat) (bs : List UInt8) :
   Proofs.Machine.Memory.Agrees.readBytes?_eq_some_iff m a n bs
 
 theorem readPacked?_eq_some_iff (m : Memory) (s : Span.Absolute) (v : PackedNat (8 * s.length)) :
-    m.readPacked? s = some v ↔ m.Agrees s v :=
+    m.readPacked? s = some v ↔ m.toExtension.Agrees s v :=
   Proofs.Machine.Memory.Agrees.readPacked?_eq_some_iff m s v
 
 theorem readPacked?_eq_none_iff (m : Memory) (s : Span.Absolute) :

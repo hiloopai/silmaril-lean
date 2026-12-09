@@ -132,7 +132,9 @@ body or nested definitions need. A definition passes those slots through any
 intervening function. The evaluator runs defaults when it executes the
 definition command and installs the closure only after they succeed.
 `SourceParameter.defaultExpr` accepts the normalized `CompExpr` grammar.
-An ordinary quoted `SourceExpr` coerces to a plain expression.
+An ordinary quoted `SourceExpr` coerces to a plain expression. The
+[UTF-8 module frontend](starlark-frontend.md#indented-nested-function-definitions)
+now emits the same lexical definition for indented nested `def` suites.
 [Name binding in the pinned spec][names] · [Resolver](../../Silmaril/Languages/Starlark/Modules/Resolve/Defs.lean) · [Comprehension defaults](starlark-functions.md#comprehensions-in-parameter-defaults)
 
 ```lean

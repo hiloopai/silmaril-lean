@@ -1,0 +1,14 @@
+// Tag declarations with no, one and several payload values, exported and thrown.
+#[export = "stop"]
+tag stop();
+#[export = "overflow"]
+tag overflow(i32);
+#[export]
+tag pair(i32, f64);
+
+#[export = "raise"]
+fn raise(k: i32) {
+    if k == 0 { throw stop(); }
+    if k == 1 { throw overflow(k); }
+    throw pair(k, 2.5);
+}

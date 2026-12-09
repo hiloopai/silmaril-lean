@@ -1,0 +1,20 @@
+// Atomic loads (with zero-extending casts) and stores of every width, on a shared memory.
+memory mem: i32 [1, 4] shared;
+#[export = "roundtrip"]
+fn roundtrip(p: i32, v: i32, w: i64) -> i64 {
+    let a: i32 = mem.atomic_load32(p);
+    let b: i64 = mem.atomic_load64(p, offset: 8);
+    let c = mem.atomic_load8(p) as i32_u;
+    let d = mem.atomic_load16(p) as i32_u;
+    let e = mem.atomic_load8(p) as i64_u;
+    let f = mem.atomic_load16(p) as i64_u;
+    let g = mem.atomic_load32(p) as i64_u;
+    mem.atomic_store8(p, v);
+    mem.atomic_store16(p, v);
+    mem.atomic_store32(p, a);
+    mem.atomic_store8(p, w);
+    mem.atomic_store16(p, w);
+    mem.atomic_store32(p, w);
+    mem.atomic_store64(p, b, offset: 16);
+    (c + d) as i64_u + e + f + g;
+}

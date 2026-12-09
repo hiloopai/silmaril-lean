@@ -1,0 +1,169 @@
+{
+ "atomic_loads_stores.wax": {
+  "core_bytes": 186,
+  "core_sha256": "05aca6f5ce56acf6f281d870f8bf60ec29a1f79d4bceaff42678580f3dadd75f",
+  "custom": [
+   [
+    "name",
+    "56604b230926d3177b435eabd09517b7f8d1b9f2a26672027733940e98137cfc"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "atomic_rmw.wax": {
+  "core_bytes": 138,
+  "core_sha256": "9b816d0e131c8ec3bc1703d63b4a02268ca2b97c4791afe4723eb377e252f2eb",
+  "custom": [
+   [
+    "name",
+    "cad0ae212068b4004e1b445bb06d086a041c23248613580388e2da7a8ba9fc26"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "atomic_unshared.wax": {
+  "core_bytes": 70,
+  "core_sha256": "cf8ed89ce7c19966755590fe5712638ac08118cb3226fae15d8af76a3e11042a",
+  "custom": [
+   [
+    "name",
+    "87b7209188280147fb50d39bde2751b3ff04d04afbcda1c878eabadeec99ab2f"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "cmpxchg_wait_notify.wax": {
+  "core_bytes": 117,
+  "core_sha256": "04d00ab4f83d5ff9029bc01f6c7d34b11078d00b27b33ed80d7c779380f20510",
+  "custom": [
+   [
+    "name",
+    "fc4fce067680e2522798a84b372c22618da51350dee969e6ede866048e7d62a2"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_add128_arity.wax": {
+  "diagnostic": "This instruction expects 4 operand(s) but 3 was/were provided.",
+  "exit": 128
+ },
+ "reject_atomic_align.wax": {
+  "diagnostic": "The alignment of an atomic access must be its natural alignment 4.",
+  "exit": 128
+ },
+ "reject_atomic_signed_load.wax": {
+  "diagnostic": "An atomic load zero-extends; use 'as i32_u', then '.extend8_s()' if you need the sign.",
+  "exit": 128
+ },
+ "reject_atomic_store64_i32.wax": {
+  "diagnostic": "This expression has type 'i32' but is expected to have type 'i64'.",
+  "exit": 128
+ },
+ "reject_cmpxchg_mixed.wax": {
+  "diagnostic": "This operator cannot be applied to operands of types 'i32' and 'i64'.",
+  "exit": 128
+ },
+ "reject_fence_operand.wax": {
+  "diagnostic": "This instruction expects 0 operand(s) but 1 was/were provided.",
+  "exit": 128
+ },
+ "reject_hint_on_fence.wax": {
+  "diagnostic": "An instruction-frequency hint may only prefix a call or a control instruction.",
+  "exit": 128
+ },
+ "reject_shared_no_max.wax": {
+  "diagnostic": "A shared memory must have a maximum size.",
+  "exit": 128
+ },
+ "reject_unknown_wide.wax": {
+  "diagnostic": "There is no 'i64::mul128' intrinsic.",
+  "exit": 128
+ },
+ "reject_wait32_i64_expected.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_wide_operand_type.wax": {
+  "diagnostic": "This expression has type 'i32' but is expected to have type 'i64'.",
+  "exit": 128
+ },
+ "reject_wide_single_result.wax": {
+  "diagnostic": "Some values remain on the stack: i64.",
+  "exit": 128
+ },
+ "shared_import.wax": {
+  "core_bytes": 88,
+  "core_sha256": "4ece43291272046303bec6ffa8b5b3903a8b7ef732fe09eb1d0716c5a223d3d6",
+  "custom": [
+   [
+    "name",
+    "20dadc0ca3dad63365329dea5882d08c35f7fba876b82ca99b7ba5bc31d52817"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "shared_memory64.wax": {
+  "core_bytes": 70,
+  "core_sha256": "04e8812aede5e3e3146adab77ec1f7fa958eac9a0a390054702128b85ff25e9f",
+  "custom": [
+   [
+    "name",
+    "429d411c4ac622673d95ab211fb4859a9b6aeb4e0d42239c958f557d6eb95ed2"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "wide_arith.wax": {
+  "core_bytes": 127,
+  "core_sha256": "23d3b4d3864ee9d64239a352925e2b79ec702195d3d76ebae4e27c0bf9416ac4",
+  "custom": [
+   [
+    "name",
+    "8cce2e47a63deb44f855dc9132a582751a61723d8532c67c12c6c8a9a779b03d"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

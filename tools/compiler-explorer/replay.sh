@@ -51,15 +51,49 @@ if [ -z "$selection" ]; then
   exit 1
 fi
 mapfile -t selected <<< "$selection"
+# Launch the selected modules of each entry of `modules` in turn (the target itself, then its
+# descendants), so the slowest replay, listed first, starts first; any other selected module
+# follows in selection order. Each selection entry is launched exactly once.
+order=()
+taken=()
+for target in "${modules[@]}"; do
+  for pass in self descendants; do
+    for i in "${!selected[@]}"; do
+      m=${selected[i]}
+      if [ -n "${taken[i]:-}" ]; then continue; fi
+      if [ "$pass" = self ] && [ "$m" != "$target" ]; then continue; fi
+      if [ "$pass" = descendants ] && [[ $m != "$target".* ]]; then continue; fi
+      order+=("$i")
+      taken[i]=1
+    done
+  done
+done
+for i in "${!selected[@]}"; do
+  if [ -z "${taken[i]:-}" ]; then order+=("$i"); fi
+done
+# Keep at most `jobs` workers running, starting the next as soon as any has finished. Each
+# worker's status is collected exactly once with `wait PID`, as before; `wait -n` is not used.
+# `kill -0` only decides when to wait: bash keeps a finished worker's status until `wait PID`.
 pids=()
 failed=0
-wait_batch() {
+reap_finished() {
+  local pid
+  local running=()
   for pid in "${pids[@]}"; do
-    if ! wait "$pid"; then failed=1; fi
+    if kill -0 "$pid" 2>/dev/null; then
+      running+=("$pid")
+    elif ! wait "$pid"; then
+      failed=1
+    fi
   done
-  pids=()
+  pids=("${running[@]}")
 }
-for m in "${selected[@]}"; do
+for i in "${order[@]}"; do
+  m=${selected[i]}
+  while (( ${#pids[@]} >= jobs )); do
+    reap_finished
+    if (( ${#pids[@]} >= jobs )); then sleep 0.1; fi
+  done
   (
     start=$(date +%s)
     timeout 1200 env -u SILMARIL_REPLAY_TARGETS SILMARIL_REPLAY_MODULE="$m" \
@@ -67,7 +101,8 @@ for m in "${selected[@]}"; do
     echo "kernel replay $m: $(( $(date +%s) - start )) s"
   ) &
   pids+=("$!")
-  if (( ${#pids[@]} >= jobs )); then wait_batch; fi
 done
-wait_batch
+for pid in "${pids[@]}"; do
+  if ! wait "$pid"; then failed=1; fi
+done
 exit "$failed"

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.DictionaryUpdate.Operational.Defs
+import Silmaril.Languages.Starlark.Lists.Iteration.Thms
 
 public section
 
@@ -215,5 +216,101 @@ theorem dictUpdates_iff_updateCall (address : Address) (state : State) (actual :
     · exact .none (sources_run ..)
     · exact .one (sources_run ..)
     · exact .extra
+
+open Iteration (finishState projectCell_finishState acquireIterator_finishState)
+
+private def mutableReceiver (address : Address) (state : State) : Prop :=
+  ∃ entries, state.heap[address]? = some ⟨.dict entries, false⟩
+
+private theorem writes_receiver {state : State} {address : Address} {key value : Value} {out : Outcome Unit}
+    (run : UpdateWrites state address key value out) (receiver : mutableReceiver address state) :
+    mutableReceiver address (finishState out) := by
+  cases run with
+  | @stored rows code read _ _ =>
+    obtain ⟨within, _⟩ := Array.getElem?_eq_some_iff.mp read
+    refine ⟨putEntry ⟨key, code, value⟩ rows, ?_⟩
+    change (state.heap.setIfInBounds address _)[address]? = _
+    simp only [Array.getElem?_setIfInBounds_self, ite_eq_left within]
+  | _ => exact receiver
+
+private theorem rows_receiver {address : Address} {state : State} {rows : List (Value × Value)} {out : Outcome Unit}
+    (run : UpdateRows address state rows out) (receiver : mutableReceiver address state) :
+    mutableReceiver address (finishState out) := by
+  induction run with
+  | done => exact receiver
+  | failed stopped => exact writes_receiver stopped receiver
+  | next wrote _ ih => exact ih (writes_receiver wrote receiver)
+
+private theorem keywords_receiver {address : Address} {state : State} {keywords : List (String × Value)}
+    {out : Outcome Value} (run : UpdateKeywords address state keywords out) (receiver : mutableReceiver address state) :
+    mutableReceiver address (finishState out) := by
+  cases run with
+  | writeError wrote | duplicate wrote _ | done wrote _ => exact rows_receiver wrote receiver
+
+private theorem pair_read_state {state : State} {index : Nat} {pair : Value}
+    {out : Outcome (Option Address × (Value × Value))} (ran : UpdatePairReads state index pair out) :
+    finishState out = state := by
+  have same := acquireIterator_finishState pair state
+  cases ran with
+  | invalid read | readError _ read | length read _ | fields read _ => simpa only [read, finishState] using same
+
+private theorem enter_receiver {address : Address} {state : State} {guard : Option Address}
+    (receiver : mutableReceiver address state) : mutableReceiver address (enterIterator state guard) := by
+  cases guard <;> exact receiver
+
+private theorem receiver_after_read {α : Type} {address : Address} {state : State} {out : Outcome α}
+    (same : finishState out = state) (receiver : mutableReceiver address state) : mutableReceiver address (finishState out) :=
+  (congrArg (mutableReceiver address) same).mpr receiver
+
+private theorem pairs_receiver {address : Address} {keywords : List (String × Value)} {cursor : Cursor} {index : Nat}
+    {state : State} {out : Outcome Value} (run : UpdatePairs address keywords cursor index state out)
+    (receiver : mutableReceiver address state) : mutableReceiver address (finishState out) := by
+  induction run with
+  | done _ ran => exact keywords_receiver ran receiver
+  | pairError _ read => exact pair_read_state read ▸ receiver
+  | writeError _ read wrote =>
+    have same := pair_read_state read
+    exact writes_receiver wrote (enter_receiver (receiver_after_read same receiver))
+  | next _ read wrote _ ih =>
+    have same := pair_read_state read
+    exact ih (writes_receiver wrote (enter_receiver (receiver_after_read same receiver)))
+
+private theorem dictEntries_state (mapping : Address) (state : State) : finishState (dictEntries mapping state) = state :=
+  projectCell_finishState mapping (fun | .dict rows => some rows | _ => none) state
+
+private theorem sources_receiver {address : Address} {state : State} {keywords : List (String × Value)}
+    {source : Option Value} {out : Outcome Value} (run : UpdateSources address state keywords source out)
+    (receiver : mutableReceiver address state) : mutableReceiver address (finishState out) := by
+  cases run with
+  | keywords ran => exact keywords_receiver ran receiver
+  | @mappingReadError mapping _ _ read =>
+    have same := dictEntries_state mapping state
+    rw [read] at same
+    exact receiver_after_read same receiver
+  | @mappingWriteError mapping _ _ _ _ read wrote =>
+    have same := dictEntries_state mapping state
+    rw [read] at same
+    exact rows_receiver wrote (receiver_after_read same receiver)
+  | @mapping mapping _ _ _ _ read wrote words =>
+    have same := dictEntries_state mapping state
+    rw [read] at same
+    exact keywords_receiver words (rows_receiver wrote (receiver_after_read same receiver))
+  | @invalid source _ _ read | @iteratorError source _ _ _ _ read =>
+    have same := acquireIterator_finishState source state
+    rw [read] at same
+    exact receiver_after_read same receiver
+  | @pairs source guard _ start out _ read ran =>
+    have same := acquireIterator_finishState source state
+    rw [read] at same
+    have input : mutableReceiver address start := receiver_after_read same receiver
+    have kept := pairs_receiver ran (enter_receiver (guard := guard) input)
+    cases out <;> exact kept
+
+theorem dictUpdates_keeps_receiver {address : Address} {state : State} {actual : Actual} {out : Outcome Value}
+    (run : DictUpdates address state actual out) (receiver : ∃ rows, state.heap[address]? = some ⟨.dict rows, false⟩) :
+    ∃ rows, (finishState out).heap[address]? = some ⟨.dict rows, false⟩ := by
+  cases run with
+  | none ran | one ran => exact sources_receiver ran receiver
+  | extra => exact receiver
 
 end Silmaril.Proofs.Languages.Starlark.Functions.Builtins

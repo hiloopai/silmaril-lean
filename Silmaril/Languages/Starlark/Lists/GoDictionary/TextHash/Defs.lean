@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.Languages.Starlark.Lists.Fnv32.Defs
+
 @[expose] public section
 
 namespace Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash
@@ -10,7 +12,7 @@ structure Seed where
   maphash : ByteArray → UInt64
 
 def fnv1a (bytes : ByteArray) : UInt32 :=
-  bytes.foldl (fun word byte => (word ^^^ byte.toUInt32) * 16777619) 2166136261
+  Fnv32.word bytes
 
 def foldWord (word : UInt64) : UInt32 :=
   (word >>> 32).toUInt32 ^^^ word.toUInt32

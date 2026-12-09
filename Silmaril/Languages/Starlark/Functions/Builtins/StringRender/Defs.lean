@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Builtins.StringQuote.Defs
+public import Silmaril.Languages.Starlark.Binary64.GeneralFormat.Defs
 
 @[expose] public section
 
@@ -13,6 +14,7 @@ def scalarRenderText : Lists.Value → Option String
   | .scalar .none => some "None"
   | .scalar (.bool flag) => some (if flag then "True" else "False")
   | .scalar (.int number) => some (toString number)
+  | .scalar (.float bits) => some (Binary64.generalFloatText false bits)
   | _ => none
 
 /-- A fragment of the checked rendering plan. A quoted piece retains

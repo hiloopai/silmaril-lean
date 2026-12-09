@@ -1,0 +1,12 @@
+// table.get/set/size/grow/fill/copy on a funcref table with min/max limits.
+table funcs: &?func [4, 16];
+fn f() {}
+#[export = "ops"]
+fn ops(i: i32) -> i32 {
+    let g: &?func = funcs[i];
+    funcs[i + 1] = g;
+    funcs.fill(0, f, 2);
+    funcs.copy(2, 0, 2);
+    _ = funcs.grow(null, 4);
+    funcs.size()
+}

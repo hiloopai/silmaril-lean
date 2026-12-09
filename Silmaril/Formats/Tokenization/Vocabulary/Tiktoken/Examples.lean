@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Tokenization.Vocabulary.Tiktoken.Thms
+import Silmaril.Formats.Tokenization.Vocabulary.Thms
 import Silmaril.Formats.Tokenization.Vocabulary.Parse.Thms
 
 /-! # Lookup and relational segmentation on the tiktoken fixtures -/
@@ -11,11 +12,15 @@ open Literal (utf8)
 
 -- Exact trie queries distinguish keys sharing a prefix and qualify special markers separately.
 example : cl100kParent.lookupNat? .ordinary (utf8 "h") = some 71 := by decide
-example : cl100kParent.lookupNat? .ordinary (utf8 "he") = some 383 := by decide
+example : cl100kParent.lookupNat? .ordinary (utf8 "he") = some 383 :=
+  Compiled.lookupNat?_eq_some_iff.mpr
+    (cl100kOrdinary_included (Compiled.lookupNat?_eq_some_iff.mp Cl100k.Ordinary.lookup_he))
 example : o200kParent.lookupNat? .ordinary (utf8 "h") = some 71 := by decide
 example : o200kParent.lookupNat? .ordinary (utf8 "he") = some 273 := by decide
 
-example : cl100kParent.lookupNat? .special (utf8 "<|endoftext|>") = some 100257 := by decide
+example : cl100kParent.lookupNat? .special (utf8 "<|endoftext|>") = some 100257 :=
+  Compiled.lookupNat?_eq_some_iff.mpr
+    (cl100kSpecial_included (Compiled.lookupNat?_eq_some_iff.mp Cl100k.Special.lookup_endoftext))
 example : cl100kParent.lookupNat? .special (utf8 "<|endofprompt|>") = some 100276 := by decide
 example : o200kParent.lookupNat? .special (utf8 "<|endoftext|>") = some 199999 := by decide
 example : o200kParent.lookupNat? .special (utf8 "<|endofprompt|>") = some 200018 := by decide

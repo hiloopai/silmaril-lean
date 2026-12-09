@@ -1,0 +1,4 @@
+// An `if` guard on a single #[export]: the extra export survives when not(bootstrap).
+#[export]
+#[export = "add_alias", if(not(bootstrap))]
+fn add(x: i32, y: i32) -> i32 { x + y; }

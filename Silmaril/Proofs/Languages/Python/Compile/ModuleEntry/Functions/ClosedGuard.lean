@@ -110,7 +110,8 @@ theorem lowerPlan_omitted {tree : Source.ScopeTree} {index : Nat}
     (lowerPlan tree index (.if_ condition yes no :: rest)).toOption.map Subtype.val =
       (lowerPlan tree index rest).toOption.map Subtype.val := by
   rw [lowerPlan]
-  · simp only [LocalModules.check, checked]
+  · simp only [FixedKeywordCollector.call?, FixedKeywordCollector.indexed?, Compile.Closure.Body.assignment?,
+      LocalModules.check, checked]
     cases lowerPlan tree index rest <;> rfl
   all_goals simp
 

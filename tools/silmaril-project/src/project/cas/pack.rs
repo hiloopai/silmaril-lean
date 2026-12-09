@@ -41,7 +41,7 @@ fn local_path(root: &Path, name: &str) -> Result<std::path::PathBuf> {
     Ok(canonical)
 }
 
-fn leaf(name: &str, cid: Link) -> Entry {
+pub(super) fn leaf(name: &str, cid: Link) -> Entry {
     Entry {
         name: name.as_bytes().to_vec().into(),
         kind: EntryKind::Leaf,
@@ -49,7 +49,7 @@ fn leaf(name: &str, cid: Link) -> Entry {
     }
 }
 
-fn directory(cas: Arc<dyn Cas>, children: Vec<Entry>) -> Result<Link> {
+pub(super) fn directory(cas: Arc<dyn Cas>, children: Vec<Entry>) -> Result<Link> {
     Trees::new(cas)
         .store(&Directory::new(LeafMode::Bytes, children).into_diagnostic()?)
         .into_diagnostic()
@@ -99,11 +99,19 @@ fn record_tree(cas: Arc<dyn Cas>, path: &Path) -> Result<Link> {
     directory(cas, entries)
 }
 
+#[derive(Default)]
+pub struct ProjectionInputs<'a> {
+    pub dump: Option<&'a Path>,
+    pub sqlite: Option<&'a Path>,
+    pub explorer_dir: Option<&'a Path>,
+    pub site_csp: Option<&'a str>,
+}
+
 pub fn run(
     cas: Arc<dyn Cas>,
     root: &Path,
     threshold: usize,
-    dump: Option<&Path>,
+    projection: ProjectionInputs<'_>,
     parent: Option<Link>,
     trust: Option<Link>,
     judgments: Vec<Value>,
@@ -322,7 +330,15 @@ pub fn run(
                 if path == root {
                     bail!("local project import points to itself");
                 }
-                let import = run(cas.clone(), &path, threshold, None, None, None, Vec::new())?;
+                let import = run(
+                    cas.clone(),
+                    &path,
+                    threshold,
+                    ProjectionInputs::default(),
+                    None,
+                    None,
+                    Vec::new(),
+                )?;
                 let root = super::verify::snapshot(cas.as_ref(), import)?;
                 fields.insert(
                     "project_sid".into(),
@@ -369,8 +385,8 @@ pub fn run(
     if let Some(trust) = trust {
         snapshot.insert("trust".into(), Value::Link(trust));
     }
-    if let Some(dump) = dump {
-        super::sqlite::project(cas.clone(), &root, dump, threshold, &mut snapshot)?;
+    if projection.dump.is_some() {
+        super::sqlite::project(cas.clone(), &root, projection, threshold, &mut snapshot)?;
     }
     store::put_record(cas.as_ref(), &Value::Map(snapshot))
 }

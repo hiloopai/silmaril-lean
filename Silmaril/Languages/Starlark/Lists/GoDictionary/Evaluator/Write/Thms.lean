@@ -26,7 +26,7 @@ theorem atAddress_admitted (seed : TextHash.Seed) (state : State) (address : Lis
 the reached store, guard rejection and key validation errors. -/
 theorem apply_refines (seed : TextHash.Seed) (state : State) (receiver key value : Value)
     (out : Outcome Unit) (observed : (apply seed receiver key value state).toCanonical = some out) :
-    writeIndex receiver key value state = out :=
+    writePlainIndex receiver key value state = out :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Evaluator.Write.apply_refines seed state receiver key value out observed
 
 /-- Operand effects and failures follow the ordinary RHS, receiver, key order. -/
@@ -36,7 +36,7 @@ theorem eval_refines (program : Functions.Program) (seed : TextHash.Seed)
     let run := Functions.Lowering.denoteExpr program (List.range program.size)
     Outcome.resume (run rhs state) (fun value afterRhs =>
       Outcome.resume (run receiver afterRhs) (fun target afterReceiver =>
-        Outcome.resume (run subscript afterReceiver) (fun key => writeIndex target key value))) = out :=
+        Outcome.resume (run subscript afterReceiver) (fun key => writePlainIndex target key value))) = out :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Evaluator.Write.eval_refines program seed
     receiver subscript rhs state out observed
 

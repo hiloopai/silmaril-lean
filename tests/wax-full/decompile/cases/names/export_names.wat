@@ -1,0 +1,12 @@
+(module
+  (import "env-v2" "get value" (func $get (result i32)))
+  (import "" "" (global $g i32))
+  (func $f (result i32) (i32.add (call $get) (global.get $g)))
+  (export "quote\"d" (func $get))
+  (export "émoji 😀" (global $g))
+  (export "" (func $f))
+  (export "kebab-case" (func $f))
+  (export "with space" (func $f))
+  (export "f" (func $f))
+  (export "1st" (func $f))
+  (export "if" (func $f)))

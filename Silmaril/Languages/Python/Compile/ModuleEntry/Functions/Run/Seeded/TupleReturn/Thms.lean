@@ -16,7 +16,8 @@ theorem run_tuple_result {scope : Source.Scope} {space : Core.Module.SeededCall.
       (arguments.map lowerCallOperand) = .ok (.function closure, values))
     (profile : factoryOperands values = some operands)
     (notFactory : context.acceptsFactory closure operands.length = false)
-    (admitted : context.acceptsTupleResult closure operands.length = true) :
+    (admitted : context.acceptsTupleResult closure operands.length = true)
+    (nonTuple : capturedTupleFlat context name = false) :
     runInstructionsIn space context (.call (.bindGlobal target) name arguments :: rest) lists =
       match ordinaryCall space context closure operands with
       | .finished heap (.ok (.tuple items)) =>
@@ -37,6 +38,6 @@ theorem run_tuple_result {scope : Source.Scope} {space : Core.Module.SeededCall.
       | .running heap .. | .delivering heap .. | .receiving heap .. =>
         ⟨applyGlobalWrites space heap, .error .directCallFuelExhausted, [], heap.clearGlobalWrites, lists⟩ :=
   Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.TupleReturn.run_result
-    resolved profile notFactory admitted
+    resolved profile notFactory admitted nonTuple
 
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

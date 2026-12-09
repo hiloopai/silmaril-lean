@@ -1,0 +1,10 @@
+// A block with two results; the values are bound with a multi-value let.
+#[export = "f"]
+fn f(a: i32) -> i64 {
+    let (x, y) = 'b: do () -> (i32, i64) {
+        if a { br 'b (1, 2); }
+        3;
+        4;
+    };
+    (x as i64_s) + y;
+}

@@ -1,0 +1,2 @@
+type a = { x: i32 };
+type b : a = { x: i32 };

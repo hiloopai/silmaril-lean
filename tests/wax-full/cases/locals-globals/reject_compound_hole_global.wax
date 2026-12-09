@@ -1,0 +1,8 @@
+// The same for a mutable global: `g -= _` reads `g` before the hole.
+let g: i32 = 0;
+#[export = "f"]
+fn f() -> i32 {
+    7;
+    g -= _;
+    g
+}

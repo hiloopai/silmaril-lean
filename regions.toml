@@ -151,7 +151,7 @@ deps = ["Wasm"]
 [[region]]
 name = "Cerberus"
 scope = "The Lean port of the Cerberus C semantics: Cabs, Ail and typed Ail with the C frontend, Core syntax and dynamics, the memory models, the Ail-to-Core elaboration, target types, codecs and the institution over Core executions. Its Raw modules also import the older `Silmaril.{Compile,Foundations}` trees, which are not regions."
-deps = ["Prelude", "Semantics", "Logic", "Numeric", "Formats"]
+deps = ["Prelude", "Semantics", "Logic", "Numeric", "Formats", "Machine"]
 
 [[region]]
 name = "Compiler"
@@ -177,3 +177,8 @@ deps = ["Prelude", "Semantics", "Logic", "Crypto", "Formats", "Machine", "Proces
 name = "Jitawa"
 scope = "Clean-room models of a Jitawa-style checker runtime heap: dense `u32` syntax arenas with hash-consing and well-founded decoding, copying-collector compaction, ordered-map (Prolly leaf) diffs, foreign imports resolved over content-addressed stores (`Containers.Cas`), and certified epoch promotion over eleven cumulative levels. No Milawa or ACL2 sources are copied."
 deps = ["Containers"]
+
+[[region]]
+name = "Markup"
+scope = "A leaf integration region for markup parsers that live in different regions: the bounded HTML parser of `Parse` (`Silmaril.Parse.Html`) as a `ParserObj` of the relational parser interface of `Formats` (`Markup.Html`), its HTML-specific Web Tiles glue (`Markup.WebTiles`), and relations between it and the XML/SVG parser objects of `Formats` (`Markup.Compare`). Neither `Formats` nor `Parse` imports the other; cross-region comparisons go here. No region imports `Markup`."
+deps = ["Formats", "Parse"]

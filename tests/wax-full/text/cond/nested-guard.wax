@@ -1,0 +1,12 @@
+// Nested statement-level guards; with -D a=true only the inner variable stays unresolved.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+  let y = x;
+  #[if(a)] {
+    y = y + 1;
+    #[if(b)] { y = y * 2; } #[else] { y = y - 2; }
+  } #[else] {
+    y = 0;
+  }
+  y;
+}

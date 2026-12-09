@@ -1,0 +1,3 @@
+// A keyword cannot name a function.
+#[export = "f"]
+fn loop() -> i32 { 1; }

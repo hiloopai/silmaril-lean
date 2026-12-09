@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Languages.Starlark.Functions.Lowering.Denotation.Thms
+import Silmaril.Languages.Starlark.Functions.Comprehensions.Expression.Defs
 import Silmaril.Languages.Starlark.Functions.Lowering.Quote.Defs
 import Silmaril.Languages.Starlark.Modules.Resolve.Defs
 meta import Silmaril.Languages.Starlark.Functions.Lowering.Denotation.Defs
@@ -22,7 +23,7 @@ private def string (value : String) : Expr := .atom (.string value)
 private def program : Program := #[
   ⟨{ positional := [⟨marker, none⟩, ⟨argument, none⟩] }, [], [⟨events, events⟩],
     .seq (.total (.atomic (.eval (.append (read events) (read marker)))))
-      (.returnExpr (.atom (read argument)))⟩]
+      (.returnExpr (.atom (read argument))), none, false⟩]
 
 private def note (n : Int) (value : Expr) : Expr :=
   .callPos (.atom (read noteName)) [integer n, value]
@@ -277,7 +278,7 @@ private def onlyEventsList (state : Lists.State) : Bool :=
     | _, _, _ => false
   | _ => false
 
--- Slicing selects UTF-8 bytes, then checks that the selected byte sequence is valid.
+-- Slicing selects bytes and chooses the corresponding string representation.
 #guard
   let check := fun expression expected => match execute expression with
     | .ok (.string text) _ => text == expected
@@ -289,27 +290,24 @@ private def onlyEventsList (state : Lists.State) : Bool :=
 
 #guard
   let slice := Expr.slice (string "é")
-  let invalid := fun expression => match execute expression with
-    | .error .invalidSliceUTF8 _ => true
+  let raw := fun expression expected => match execute expression with
+    | .ok (.rawString bytes) _ => bytes.bytes == expected
     | _ => false
-  invalid (slice (integer 0) (integer 1) omitted) &&
-    invalid (slice omitted omitted (integer (-1)))
+  raw (slice (integer 0) (integer 1) omitted) #[195] &&
+    raw (slice omitted omitted (integer (-1))) #[169, 195]
 
--- All operand effects survive UTF-8 validation failure. Lowering skips the destination write.
+-- Raw publication retains all operand effects and lowering writes the actual value.
 #guard
   let expression := Expr.slice (note 1 (string "aé🙂z")) (note 2 (integer 1))
     (note 3 (integer 2)) (note 4 omitted)
   let target : Binding := ⟨.global, "out"⟩
   match execute expression, run program (.seq setup (lower expression target 5).code) root with
-  | .error .invalidSliceUTF8 direct, .error .invalidSliceUTF8 lowered =>
-    observed direct [1, 2, 3, 4] && observed lowered [1, 2, 3, 4] &&
-      decide (lowered.heap = direct.heap) &&
-      match lowered.bindingValue target with
-      | .error (.uninitialized binding) => binding == target
-      | _ => false
+  | .ok value@(.rawString bytes) direct, .ok _ lowered =>
+    bytes.bytes == #[195] && observed direct [1, 2, 3, 4] && observed lowered [1, 2, 3, 4] &&
+      decide (lowered.heap = direct.heap) && (lowered.bindingValue target).toOption == some value
   | _, _ => false
 
--- A later evaluation or bound validation error takes precedence over decoding.
+-- A later evaluation or bound validation error takes precedence over selection.
 #guard
   let receiver := note 1 (string "é")
   let start := note 2 (integer 0)
@@ -351,28 +349,40 @@ private def onlyEventsList (state : Lists.State) : Bool :=
     match execute (.index (string text) index) with
     | .error error _ => error == expected
     | _ => false
-  check "aé🙂z" (integer 1) .invalidIndexUTF8 &&
-    check "aé🙂z" (integer (-6)) .invalidIndexUTF8 &&
-    check "aé🙂z" (integer 8) (.indexRange 8 8) &&
+  check "aé🙂z" (integer 8) (.indexRange 8 8) &&
     check "aé🙂z" (integer (-9)) (.indexRange (-9) 8) &&
-    check "aé🙂z" (integer 2147483648) (.indexRange 2147483648 8) &&
+    check "aé🙂z" (integer 2147483648) (.stringIndexOverflow 2147483648) &&
     check "" (integer 0) (.indexRange 0 0)
 
--- Successful and malformed one-byte reads both preserve preceding call effects.
+-- Successful text and raw reads, and bounds errors, preserve call effects.
 #guard
   let target : Binding := ⟨.global, "out"⟩
   let check := fun subscript =>
     let expression := Expr.index (note 1 (string "éz")) (note 2 (integer subscript))
     let initial := root.write target (.string "old")
     (execute expression, run program (.seq setup (lower expression target 5).code) initial)
-  match check (-1), check 0 with
+  match check (-1), check 0, check 3 with
   | (.ok (.string "z") success, .ok .next loweredSuccess),
-    (.error .invalidIndexUTF8 failure, .error .invalidIndexUTF8 loweredFailure) =>
-    observed success [1, 2] && observed failure [1, 2] &&
-      observed loweredSuccess [1, 2] && observed loweredFailure [1, 2] &&
-      decide (success.heap = loweredSuccess.heap ∧ failure.heap = loweredFailure.heap ∧
-        (loweredSuccess.bindingValue target).toOption = some (.string "z") ∧
+    (.ok raw rawSuccess, .ok .next loweredRaw),
+    (.error (.indexRange 3 3) failure, .error (.indexRange 3 3) loweredFailure) =>
+    raw.stringBytes? == some #[195] &&
+      [success, loweredSuccess, rawSuccess, loweredRaw, failure, loweredFailure].all (observed · [1, 2]) &&
+      decide (success.heap = loweredSuccess.heap ∧ rawSuccess.heap = loweredRaw.heap ∧
+        failure.heap = loweredFailure.heap ∧ (loweredSuccess.bindingValue target).toOption = some (.string "z") ∧
+        (loweredRaw.bindingValue target).toOption = some raw ∧
         (loweredFailure.bindingValue target).toOption = some (.string "old"))
+  | _, _, _ => false
+
+-- Both paths keep the bytes tag, original (not adjusted) negative operand,
+-- reached length, and effects. A failed read leaves the target untouched.
+#guard
+  let target : Binding := ⟨.global, "out"⟩
+  let subscript := Expr.index (note 1 (.atom (.bytes #[255, 0]))) (note 2 (integer (-3)))
+  let initial := root.write target (.string "old")
+  match execute subscript, run program (.seq setup (lower subscript target 5).code) initial with
+  | .error (.bytesIndexRange (-3) 2) direct, .error (.bytesIndexRange (-3) 2) lowered =>
+    observed direct [1, 2] && observed lowered [1, 2] && direct.heap == lowered.heap &&
+      (lowered.bindingValue target).toOption == some (.string "old")
   | _, _ => false
 
 -- Receiver and index evaluation precede dispatch. Dispatch precedes index type checking.
@@ -657,5 +667,183 @@ private def rangeExpr (args : List Expr) : Expr := .callPos (.atom (.builtin .ra
     ["empty", "descending", "mixed"].all fun name =>
       decide (published.exports.lookup name = some (.scalar (.bool true)))
   | _ => false
+
+-- Direct and staged joins see the same operands once, with no result cell.
+#guard
+  let target : Binding := ⟨.global, "out"⟩
+  let bytes := fun payload => Expr.atom (.bytes payload)
+  let expression := Expr.scalarOp (.binary .add) [note 1 (bytes #[0, 237, 176]), note 2 (bytes #[128, 255])]
+  let value := Lists.Value.bytes #[0, 237, 176, 128, 255]
+  match execute expression, run program (.seq setup (lower expression target 5).code) root with
+  | .ok result direct, .ok .next lowered =>
+    decide (result = value ∧ (lowered.bindingValue target).toOption = some value ∧
+      direct.heap = lowered.heap ∧ direct.iterators = lowered.iterators) &&
+      observed direct [1, 2] && observed lowered [1, 2]
+  | _, _ => false
+
+-- Operand faults precede the size check and never replace the old destination.
+#guard
+  let target : Binding := ⟨.global, "out"⟩
+  let old := Lists.Value.bytes #[42]
+  let bound := Lists.sequenceSizeLimit
+  let left := Expr.atom (.bytes (Array.replicate bound 255))
+  let one := Expr.atom (.bytes #[0])
+  let check := fun lhs rhs fault trace =>
+    let expression := Expr.scalarOp (.binary .add) [lhs, rhs]
+    match execute expression, run program (.seq setup (lower expression target 5).code) (root.write target old) with
+    | .error error direct, .error loweredError lowered =>
+      error == fault && loweredError == fault && observed direct trace && observed lowered trace &&
+        decide (direct.heap = lowered.heap ∧ direct.iterators = lowered.iterators ∧
+          (lowered.bindingValue target).toOption = some old)
+    | _, _ => false
+  let bad := Lists.Error.builtinType .len (.scalar (.int 3))
+  check (note 1 left) (note 2 one) (.sequenceSizeLimit (bound + 1)) [1, 2] &&
+    check (length (note 1 (integer 3))) (note 2 one) bad [1] &&
+    check (note 1 left) (length (note 2 (integer 3))) bad [1, 2]
+
+-- Lexical bytes augmentation changes just the target, not another binding
+-- that held the same bytes. Staged RHS code restores its caller scratch.
+#guard
+  let x : Binding := ⟨.local, "x"⟩
+  let alias : Binding := ⟨.local, "alias"⟩
+  let old := Lists.Value.bytes #[0, 237, 176]
+  let scratch := Comprehensions.argumentSlot 0
+  let sentinel := Lists.Value.scalar (.int 41)
+  let initial : Lists.State := {root with iterators := [91, 91], reports := some #[#[0, 255]]}
+  let start := ((initial.allocateSlot x).allocateSlot alias).write x old
+  let start := (start.write alias old).write scratch sentinel
+  let rhs := note 2 (.atom (.bytes #[128, 255]))
+  let runOne := fun body => run program (.seq setup body) start
+  let actual := Lists.Value.bytes #[0, 237, 176, 128, 255]
+  let same := fun (a b : Lists.State) => decide (a.heap = b.heap ∧ a.iterators = b.iterators ∧ a.reports = b.reports)
+  match runOne (.augmentNameExpr .add x rhs),
+      runOne (Comprehensions.augmentNameCode .add x (.plain rhs) Comprehensions.directStages),
+      runOne (Comprehensions.augmentNameCode .add x (.plain rhs) (Comprehensions.loweredStages 5)) with
+  | .ok .next direct, .ok .next staged, .ok .next lowered =>
+    same direct staged && same direct lowered && observed lowered [2] &&
+      [direct, staged, lowered].all fun next => decide (
+        (next.bindingValue x).toOption = some actual ∧ (next.bindingValue alias).toOption = some old ∧
+        (next.bindingValue scratch).toOption = some sentinel ∧ next.slots x = start.slots x ∧
+        next.iterators = start.iterators ∧ next.reports = start.reports)
+  | _, _, _ => false
+
+-- A bad binding skips RHS; a bad RHS or join keeps effects but never stores.
+#guard
+  let x : Binding := ⟨.local, "x"⟩
+  let old := Lists.Value.bytes (Array.replicate Lists.sequenceSizeLimit 255)
+  let initial := root.allocateSlot x
+  let check := fun (start : Lists.State) rhs expected trace =>
+    let runOne := fun body => run program (.seq setup body) start
+    match runOne (.augmentNameExpr .add x rhs),
+        runOne (Comprehensions.augmentNameCode .add x (.plain rhs) (Comprehensions.loweredStages 5)) with
+    | .error e direct, .error f lowered =>
+      e == expected && f == expected && observed direct trace && observed lowered trace &&
+        decide (direct.heap = lowered.heap ∧ direct.iterators = lowered.iterators ∧
+          (lowered.bindingValue x).toOption = (start.bindingValue x).toOption)
+    | _, _ => false
+  check initial (note 2 (.atom (.bytes #[0]))) (.uninitialized x) [] &&
+    check (initial.write x old) (length (note 2 (integer 9))) (.builtinType .len (.scalar (.int 9))) [2] &&
+    check (initial.write x old) (note 2 (.atom (.bytes #[0]))) (.sequenceSizeLimit (Lists.sequenceSizeLimit + 1)) [2]
+
+-- Mixed addition refuses only after the ordered reads. Both assignments
+-- preserve the old destination and prior effects, including caller guards.
+#guard
+  let target : Binding := ⟨.global, "out"⟩
+  let raw : Binding := ⟨.global, "raw"⟩
+  let held := Lists.Value.bytes #[0, 255]
+  let initial : Lists.State := {root with iterators := [91, 91], reports := some #[#[0, 255]]}
+  let start := (initial.write target held).write raw (Lists.Value.ofStringBytes #[195])
+  let binary := Expr.atom (.bytes #[0, 255])
+  let check := fun (op : BinaryOp) lhs rhs expected trace =>
+    let expression := Expr.scalarOp (.binary op) [lhs, rhs]
+    let runOne := fun code => run program (.seq setup code) start
+    match runOne (.assignExpr target expression), runOne (lower expression target 5).code with
+    | .error e direct, .error f staged =>
+      e == expected && f == expected && observed direct trace && observed staged trace &&
+        decide (direct.heap = staged.heap ∧ direct.iterators = start.iterators ∧ staged.iterators = start.iterators ∧
+          direct.reports = start.reports ∧ staged.reports = start.reports ∧
+          (direct.bindingValue target).toOption = some held ∧ (staged.bindingValue target).toOption = some held)
+    | _, _ => false
+  let bad := Lists.Error.builtinType .len (.scalar (.int 9))
+  check .add (note 1 binary) (note 2 (string "!")) (.bytesTextAdd .bytesLeft) [1, 2] &&
+    check .add (note 1 (.atom (read raw))) (note 2 binary) (.bytesTextAdd .bytesRight) [1, 2] &&
+    check .add (length (note 1 (integer 9))) (note 2 binary) bad [1] &&
+    check .add (note 1 binary) (length (note 2 (integer 9))) bad [1, 2] &&
+    check .add (note 1 binary) (note 2 (integer 9)) (.scalarOperation (.binaryType .add)) [1, 2] &&
+    check .sub (note 1 binary) (note 2 (string "!")) (.scalarOperation (.binaryType .sub)) [1, 2]
+
+-- Repetition uses one strict operand schedule in each orientation. The
+-- staged path commits only on success and restores the caller frame.
+#guard
+  let target : Binding := ⟨.global, "out"⟩
+  let alias : Binding := ⟨.global, "alias"⟩
+  let scratch := Comprehensions.expressionSlot
+  let octets := #[0, 237, 176, 128, 255]
+  let held := Lists.Value.bytes octets
+  let initial : Lists.State := {root with iterators := [91, 91], reports := some #[#[0, 255]]}
+  let start := (((initial.allocateSlot target).allocateSlot alias).write target held).write alias held
+  let start := start.write scratch held
+  let bytes := Expr.atom (.bytes octets)
+  let empty := Expr.atom (.bytes #[])
+  let huge := integer 2147483648
+  let bad := Lists.Error.builtinType .len (.scalar (.int 9))
+  let check := fun lhs rhs (want : Except Lists.Error Lists.Value) trace =>
+    let expression := Expr.scalarOp (.binary .mul) [lhs, rhs]
+    let runOne := fun code => run program (.seq setup code) start
+    let finish := fun (s : Lists.State) observedValue => observed s trace && decide (
+      s.iterators = start.iterators ∧ s.reports = start.reports ∧ s.slots target = start.slots target ∧ s.slots alias = start.slots alias ∧
+        (s.bindingValue target).toOption = some observedValue ∧ (s.bindingValue alias).toOption = some held ∧
+        (s.bindingValue scratch).toOption = some held)
+    match runOne (.assignExpr target expression), runOne (lower expression target 5).code, want with
+    | .ok .next direct, .ok .next staged, .ok value =>
+      direct.heap == staged.heap && finish direct value && finish staged value
+    | .error e direct, .error f staged, .error expected =>
+      e == expected && f == expected && direct.heap == staged.heap && finish direct held && finish staged held
+    | _, _, _ => false
+  let repeated := Lists.Value.bytes (octets ++ octets)
+  check (note 1 bytes) (note 2 (integer 2)) (.ok repeated) [1, 2] &&
+    check (note 1 (integer 2)) (note 2 bytes) (.ok repeated) [1, 2] &&
+    check (note 1 huge) (note 2 empty) (.ok (.bytes #[])) [1, 2] &&
+    check (note 1 bytes) (note 2 huge) (.error (.repeatCountOutOfRange 2147483648)) [1, 2] &&
+    check (note 1 (integer 13108)) (note 2 bytes) (.error (.sequenceSizeLimit 65540)) [1, 2] &&
+    check (length (note 1 (integer 9))) (note 2 empty) (.error bad) [1] &&
+    check (note 1 huge) (length (note 2 (integer 9))) (.error bad) [1, 2]
+
+-- View creation and bytes rebuilding allocate no collection. Positional and
+-- keyword effects precede arity checks, but a failed lookup skips operands.
+#guard
+  let dest : Binding := ⟨.global, "out"⟩
+  let scratch := Comprehensions.expressionSlot
+  let octets := #[0, 255, 237, 176, 128]
+  let held := Lists.Value.bytes #[99]
+  let seed : Lists.State := {root with iterators := [91, 91], reports := some #[#[0, 255]]}
+  let start := ((seed.allocateSlot dest).write dest held).write scratch held
+  let receiver := note 1 (.atom (.bytes octets))
+  let member := fun operand => Expr.scalarOp (.select .elems) [operand]
+  let view := Expr.callPos (member receiver) []
+  let use := fun id => Expr.callPos (.atom (.builtin id)) [view]
+  let check := fun expression (want : Except Lists.Error Lists.Value) trace extraCells =>
+    let runOne := fun code => run program (.seq setup code) start
+    let finish := fun (s : Lists.State) => observed s trace && decide (
+      s.iterators = start.iterators ∧ s.reports = start.reports ∧ s.slots dest = start.slots dest ∧
+      (s.bindingValue scratch).toOption = some held)
+    let matchValue := fun (s : Lists.State) (v : Lists.Value) => (s.bindingValue dest).toOption == some v
+    match runOne (.assignExpr dest expression), runOne (lower expression dest 5).code, want with
+    | .ok .next direct, .ok .next staged, .ok v =>
+      direct.heap == staged.heap && finish direct && finish staged &&
+        direct.heap.size == start.heap.size + 4 + extraCells && matchValue direct v && matchValue staged v
+    | .error e direct, .error f staged, .error expected =>
+      e == expected && f == expected && direct.heap == staged.heap && finish direct && finish staged &&
+        matchValue direct held && matchValue staged held
+    | _, _, _ => false
+  let bad := Lists.Error.builtinType .len (.scalar (.int 9))
+  check view (.ok (.bytesElems octets)) [1] 0 &&
+    check (use .bytesConvert) (.ok (.bytes octets)) [1] 0 &&
+    check (use .list) (.ok (.list (start.heap.size + 4))) [1] 1 &&
+    check (.call (member receiver) [note 2 (integer 0)] [("tag", note 3 (integer 1))] none none)
+      (.error (.builtinKeyword (.bytesElems octets) "tag")) [1,2,3] 0 &&
+    check (.callPos (member (note 1 (integer 7))) [note 2 (integer 0)])
+      (.error (.missingAttribute (.scalar (.int 7)) "elems")) [1] 0 &&
+    check (.callPos (member receiver) [length (note 2 (integer 9)), note 3 (integer 0)]) (.error bad) [1,2] 0
 
 end Silmaril.Languages.Starlark.Functions.Lowering

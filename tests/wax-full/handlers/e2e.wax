@@ -1,0 +1,16 @@
+type ft0 = fn() -> i32;
+type k0 = cont ft0;
+type ft1 = fn(i32) -> i32;
+type k1 = cont ft1;
+rec {
+  type fsw = fn(&k2) -> i32;
+  type k2 = cont fsw;
+}
+tag yield(i32) -> i32;
+tag myexn(i32);
+tag e0();
+tag sw() -> i32;
+fn nested_div(e: &?exn) -> i32 { 1 + 'h: do i32 { throw_ref e; } }
+fn let_try(k: i32) -> i32 'f: { let y = try { k; } catch [myexn -> 'f]; y; }
+fn resume_plus(c: &k0) -> i32 { c.resume() + 1; }
+fn let_legacy(k: i32) -> i32 { let y = try_legacy { k; } catch { _ => { 0; } }; y + 1; }

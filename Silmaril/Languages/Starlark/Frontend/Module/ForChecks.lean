@@ -11,6 +11,7 @@ import all Silmaril.Languages.Starlark.Functions.Lowering.Resolve.Defs
 import all Silmaril.Languages.Starlark.Functions.Denotation.Defs
 meta import Lean.Elab.Tactic.Cbv
 meta import Silmaril.Languages.Starlark.Frontend.Defs
+meta import Silmaril.Languages.Starlark.Frontend.InlineSuite.Defs
 meta import Silmaril.Languages.Starlark.Modules.Resolve.Defs
 meta import Silmaril.Languages.Starlark.Modules.Defs
 meta import Silmaril.Languages.Starlark.Functions.Denotation.Defs
@@ -206,7 +207,7 @@ public def forSyntaxControls : List (String × String × Option DiagnosticKind �
   ("for-literal-leaf", "def f():\n  for [a,1] in []:\n    pass", some (.expected "a loop target pattern"), true),
   ("for-index-store", "def f(xs):\n  for [a,xs[0]] in []:\n    pass", none, true),
   ("for-field-store-outside-profile", "def f(xs):\n  for xs.field in []:\n    pass", some (.unsupported .attribute), true),
-  ("for-inline-outside-profile", "def f():\n  for x in [1]: pass", some (.unsupported .inlineSuite), true),
+  ("for-inline-outside-profile", "def f():\n  for x in [1]: pass", none, true), -- Keep the oracle case ID.
   ("for-top-level-index-store-outside-profile", topLevelMixedFor,
     some (.unsupported .compoundStatement), true),
   ("for-top-level-outside-profile", "for x in [1]:\n  pass", some (.unsupported .compoundStatement), true)]

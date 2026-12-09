@@ -1,0 +1,23 @@
+(module $calc
+  (type $binop (func (param i32 i32) (result i32)))
+  (import "env" "log" (func $log (param i32)))
+  (table $funcs 2 funcref)
+  (memory $heap 1)
+  (global $counter (mut i32) (i32.const 0))
+  (elem $ops (i32.const 0) funcref (ref.func $add) (ref.func $sub))
+  (data $greeting (memory $heap) (i32.const 0) "hello")
+  (func $add (type $binop) (param $lhs i32) (param $rhs i32) (result i32)
+    (i32.add (local.get $lhs) (local.get $rhs)))
+  (func $sub (type $binop) (param $lhs i32) (param $rhs i32) (result i32)
+    (i32.sub (local.get $lhs) (local.get $rhs)))
+  (func $apply (export "apply") (param $op i32) (param $a i32) (param $b i32) (result i32)
+    (local $result i32)
+    (block $done
+      (loop $retry
+        (local.set $result (call_indirect $funcs (type $binop) (local.get $a) (local.get $b) (local.get $op)))
+        (br_if $done (i32.ge_s (local.get $result) (i32.const 0)))
+        (local.set $a (i32.add (local.get $a) (i32.const 1)))
+        (br $retry)))
+    (global.set $counter (i32.add (global.get $counter) (i32.const 1)))
+    (call $log (local.get $result))
+    (local.get $result)))

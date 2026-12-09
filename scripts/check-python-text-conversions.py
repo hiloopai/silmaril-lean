@@ -31,7 +31,7 @@ LEAN = SUITE["LEAN"] + """
 open Compile.ModuleEntry.Functions.Run.Seeded (legacyTextSeed)
 
 private def textHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address = 0 then some (.int 23) else none, []⟩
+  ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 
 private def retainedTextHeap (heap : Core.Closure.Heap) : Bool :=
   heap.next == 1 &&

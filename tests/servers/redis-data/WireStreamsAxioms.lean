@@ -20,6 +20,7 @@ open Silmaril.Servers.Redis
 #print axioms StreamArgv.decode_xaddNoMkstream_orders
 #print axioms StreamArgv.decode_plainXadd
 #print axioms StreamArgv.decode_iff
+#print axioms StreamArgv.Generated.decode_iff
 
 #print axioms WireHistory.Streams.decode_inherited
 #print axioms WireHistory.Streams.decode_selected
@@ -28,6 +29,9 @@ open Silmaril.Servers.Redis
 #print axioms WireHistory.Streams.decode_plainXadd
 #print axioms WireHistory.Streams.inherited_unselected
 #print axioms WireHistory.Streams.decode_iff
+#print axioms WireHistory.Streams.decodeGenerated_inherited
+#print axioms WireHistory.Streams.decodeGenerated_xadd_iff
+#print axioms WireHistory.Streams.decodeFrameGenerated_iff
 #print axioms WireHistory.Streams.decodeFrame_iff
 #print axioms WireHistory.Streams.decodeFrame_xaddNoMkstream_error
 #print axioms WireHistory.Streams.decodeLog_iff
@@ -64,6 +68,11 @@ open Silmaril.Servers.Redis
 #print axioms WireExec.Streams.noMkstreamOccurrences
 #print axioms WireExec.Streams.noMkstreamPostAndBareOccurrences
 #print axioms WireExec.Streams.fifoOccurrences
+#print axioms WireExec.Streams.generatedUnbatchedReplay
+#print axioms WireExec.Streams.generatedExecReplay
+#print axioms WireExec.Streams.generatedFifoOrigins
+#print axioms WireExec.Streams.generatedOccurrences
+#print axioms WireExec.Streams.generatedFrameRejection
 #print axioms WireExec.Streams.rejectionBoundaries
 #print axioms WireExec.Streams.framingAndExecRejection
 #print axioms WireExec.Streams.excludedRoutes

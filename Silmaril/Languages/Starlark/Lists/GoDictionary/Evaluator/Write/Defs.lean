@@ -55,6 +55,7 @@ def apply (seed : TextHash.Seed) (receiver key value : Value) (state : State) : 
   match receiver with
   | .dict address => atAddress seed address key value state
   | .list _ => .error (.outside (.receiver receiver)) state
+  | .bytes _ => .error (.runtime .bytesAssignmentTarget) state
   | _ => .error (.runtime .assignmentTarget) state
 
 /-- The RHS, receiver and key use the canonical expression evaluator. Select

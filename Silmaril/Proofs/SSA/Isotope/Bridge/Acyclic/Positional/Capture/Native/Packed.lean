@@ -124,6 +124,10 @@ private theorem finite_pack (c : FiniteExit Φ L β) :
     simp only [FiniteExit.toSSA, Region.bindBranchArguments, Region.packExits, Region.lsubst, packing_lift,
       FiniteExit.encode, Code.guardedSSA, Code.toSSA] at ihl ihr ⊢
     exact .case (erase_hasType a.2.toHasType) ihl ihr
+  | let₂ a _ ih =>
+    simp only [FiniteExit.toSSA, Region.bindBranchArguments, Region.packExits, Region.lsubst, packing_lift,
+      FiniteExit.encode, Code.guardedSSA, Code.toSSA] at ih ⊢
+    exact .let₂ (erase_hasType a.2.toHasType) ih
   | @join _ γ A entry body ih =>
     let R : Fin 1 → Ty α := fun _ => A
     have rows : List.ofFn R ++ [packedExitType L] = A :: [packedExitType L] := by

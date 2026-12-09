@@ -46,8 +46,25 @@ theorem acquireAction (value : Value) : FrameAction (Iteration.acquireIterator v
   | list => exact actionMap _ (actionMap _ (actionList _))
   | tuple => exact actionMap _ (actionMap _ (actionTuple _))
   | dict => exact actionMap _ (actionMap _ (actionDict _))
-  | range | stringElems => exact actionPure _
+  | range | stringElems | stringElemOrds => exact actionPure _
   | _ => exact actionMap _ (actionThrow _)
+
+private theorem acquireCountedForAction (value : Value) : FrameAction (Iteration.acquireCountedForIn value) := by
+  cases value with
+  | set address =>
+    unfold Iteration.acquireCountedForIn
+    constructor
+    · intro state bindings
+      exact (actionExcept (Iteration.setCursor state.heap address)).1 state bindings
+    · intro state
+      exact (actionExcept (Iteration.setCursor state.heap address)).2 state
+  | _ => unfold Iteration.acquireCountedForIn; exact acquireAction _
+
+theorem acquireForAction (value : Value) : FrameAction (Iteration.acquireForIn value) := by
+  cases value with
+  | stringCodepoints => exact actionPure _
+  | _ => rw [Iteration.acquireForIn] <;>
+      first | exact actionMap _ (acquireCountedForAction _) | intro _ _ eq; cases eq
 
 theorem actionAllocate (xs : List Value) : FrameAction (allocate xs) :=
   ⟨fun _ _ => rfl, fun _ => ⟨rfl, rfl⟩⟩
@@ -82,8 +99,8 @@ private theorem readSequenceAction (values : List Value) (index : Value) :
 
 theorem indexAction (receiver index : Value) : FrameAction (readIndex receiver index) := by
   cases receiver with
-  | scalar | builtin | function => exact actionThrow _
-  | string | rawString | stringElems | range => exact actionExcept _
+  | scalar | builtin | function | moduleObj | set | stringCodepoints | bytesElems => exact actionThrow _
+  | string | rawString | bytes | stringElems | stringElemOrds | range => exact actionExcept _
   | list => exact actionBind (actionList _) (readSequenceAction · index)
   | tuple => exact actionBind (actionTuple _) (readSequenceAction · index)
   | dict address =>
@@ -112,7 +129,7 @@ theorem sliceAction (operands : List Value) : FrameAction (readSliceOperands ope
       exact actionBind (actionList address) fun _ => actionBind (actionExcept _) actionAllocate
     | tuple address =>
       exact actionBind (actionTuple address) fun _ => actionBind (actionExcept _) actionAllocateTuple
-    | string | range => exact actionExcept _
+    | string | rawString | bytes | range => exact actionExcept _
     | _ => exact actionThrow _
   next => exact actionThrow _
 
@@ -147,10 +164,29 @@ private theorem selectAction (selector : Attribute) (values : List Value) :
     FrameAction (selector.select values) := by
   rcases values with _ | ⟨value, _ | ⟨_, _⟩⟩
   · exact actionThrow _
-  · rw [Attribute.select]
-    cases selector.bind value
-    · exact actionThrow _
-    · exact actionPure _
+  · constructor
+    · intro state bindings
+      change Attribute.finishSelection value (rebind state bindings) (selector.selectOne state.heap value) =
+        mapFrame (rebind · bindings) (Attribute.finishSelection value state (selector.selectOne state.heap value))
+      cases selector.selectOne state.heap value with
+      | error => rfl
+      | ok item =>
+        cases item with
+        | builtin method =>
+          have flag : (rebind state bindings).boundSearchIdentity = state.boundSearchIdentity := rfl
+          simp only [Attribute.finishSelection, flag]
+          rcases Attribute.searchSelection state.boundSearchIdentity value method with _ | ⟨kind, text⟩ <;> rfl
+        | _ => rfl
+    · intro state
+      change SameScope (Iteration.finishState (Attribute.finishSelection value state (selector.selectOne state.heap value))) state
+      cases selector.selectOne state.heap value with
+      | error => exact ⟨rfl, rfl⟩
+      | ok item =>
+        cases item with
+        | builtin method =>
+          simp only [Attribute.finishSelection]
+          rcases Attribute.searchSelection state.boundSearchIdentity value method with _ | ⟨kind, text⟩ <;> exact ⟨rfl, rfl⟩
+        | _ => exact ⟨rfl, rfl⟩
   · exact actionThrow _
 
 private theorem percentAction (template : Array UInt8) (rhs : Value) :
@@ -161,11 +197,52 @@ private theorem percentAction (template : Array UInt8) (rhs : Value) :
   · intro state
     exact (actionExcept (percentQuery state.heap template rhs)).2 state
 
+private theorem setMinusAction (left right : Address) : FrameAction (GoSet.differenceAt left (.set right)) := by
+  constructor
+  · intro state bindings
+    simp only [GoSet.differenceAt, rebind]
+    split <;> rfl
+  · intro state
+    unfold GoSet.differenceAt
+    split <;> exact ⟨rfl, rfl⟩
+
+private theorem setPipeAction (left right : Address) : FrameAction (GoSet.unionAt left (some (.set right))) := by
+  constructor
+  · intro state bindings
+    simp only [GoSet.unionAt, rebind]
+    split <;> rfl
+  · intro state
+    unfold GoSet.unionAt
+    split <;> exact ⟨rfl, rfl⟩
+
+private theorem setAmpAction (left right : Address) : FrameAction (GoSet.intersectionAt left (.set right)) := by
+  constructor
+  · intro state bindings
+    simp only [GoSet.intersectionAt, rebind]
+    split <;> rfl
+  · intro state
+    unfold GoSet.intersectionAt
+    split <;> exact ⟨rfl, rfl⟩
+
+private theorem setXorAction (left right : Address) : FrameAction (GoSet.symmetricDifferenceAt left (.set right)) := by
+  constructor
+  · intro state bindings
+    simp only [GoSet.symmetricDifferenceAt, rebind]
+    split <;> rfl
+  · intro state
+    unfold GoSet.symmetricDifferenceAt
+    split <;> exact ⟨rfl, rfl⟩
+
 theorem scalarOpAction (op : ScalarOp) (operands : List Value) : FrameAction (op.apply operands) := by
   unfold ScalarOp.apply
   split <;> first
   | exact selectAction _ _
   | exact percentAction _ _
+  | exact setMinusAction _ _
+  | exact setPipeAction _ _
+  | exact setAmpAction _ _
+  | exact setXorAction _ _
+  | exact actionThrow _
   | exact actionExcept _
   | exact actionBind (actionExcept _) fun _ => actionPure _
   | exact actionBind (actionDict _) fun _ => actionBind (actionDict _) fun _ => actionAllocateDict _
@@ -257,10 +334,15 @@ theorem extendListAction (address : Address) (source : Value) :
 theorem writeIndexScope (receiver index value : Value) : KeepsScope (writeIndex receiver index value) := by
   cases receiver with
   | list address =>
-    unfold writeIndex updateCell
-    apply scopeBind (actionList address).2
-    intro elements
-    exact scopeBind (actionExcept _).2 fun _ => (editAction _ _).2
+    have keep : KeepsScope (writeListIndex address index value) := by
+      unfold writeListIndex updateCell
+      apply scopeBind (actionList address).2
+      intro elements
+      exact scopeBind (actionExcept _).2 fun _ => (editAction _ _).2
+    intro state
+    have same := keep state
+    cases result : writeListIndex address index value state <;>
+      simpa [writeIndex, indexedListWriteResult, result, Iteration.finishState] using same
   | dict address =>
     unfold writeIndex writeDict
     intro state
@@ -286,6 +368,19 @@ theorem appendAction (address : Address) (value : Value) :
   · intro _
     exact actionPure _
 
+theorem appendMethodAction (address : Address) (value : Value) :
+    FrameAction (appendMethodAt address value) := by
+  obtain ⟨frame, scope⟩ := appendAction address value
+  constructor
+  · intro s bindings
+    unfold appendMethodAt
+    rw [frame s bindings]
+    cases appendAt address value s <;> rfl
+  · intro s
+    unfold appendMethodAt
+    have kept := scope s
+    cases h : appendAt address value s <;> simpa [h, appendMethodResult, Iteration.finishState] using kept
+
 theorem atomScope {α : Type} {code : Code α} (safe : AtomSafe code) :
     KeepsScope (denote code) := by
   induction safe with
@@ -293,7 +388,7 @@ theorem atomScope {α : Type} {code : Code α} (safe : AtomSafe code) :
     intro s
     simp only [denote, State.read]
     split <;> exact ⟨rfl, rfl⟩
-  | scalar | builtin | string | noEntries | empty | predeclared => exact scopePure _
+  | scalar | builtin | string | bytes | noEntries | empty | predeclared => exact scopePure _
   | list h ih => exact scopeBind ih fun _ => (actionAllocate _).2
   | tuple h ih => exact scopeBind ih fun _ => (actionAllocateTuple _).2
   | dict h ih => exact scopeBind ih fun _ => (actionAllocateDict _).2
@@ -322,7 +417,7 @@ theorem atomTransport {α : Type} {code : Code α} (safe : AtomSafe code)
   | bound safe =>
     simp only [denote, State.read, read_match same safe]
     split <;> simp [mapFrame, same_rebound same]
-  | scalar | builtin | string | noEntries | empty | predeclared =>
+  | scalar | builtin | string | bytes | noEntries | empty | predeclared =>
     exact frameRun (framePure _) same
   | list h ih =>
     apply transportBind (ih same)

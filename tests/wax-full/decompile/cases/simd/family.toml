@@ -1,0 +1,94 @@
+title = "SIMD and relaxed SIMD"
+scope = "v128 constants, splats and lanes, shuffles, lane-wise arithmetic, comparisons and reductions, conversions, every v128 memory access form, relaxed SIMD, and vectorized kernels."
+
+[[case]]
+file = "const_shapes.wat"
+input = "valid"
+expect = "accept"
+covers = ["v128.const", "i8x16", "i16x8", "i32x4", "i64x2", "f32x4", "f64x2", "nan-payload"]
+note = "v128 constants in all six lane shapes, including extreme integers, a subnormal, infinity and a NaN with a payload."
+
+[[case]]
+file = "splat_lanes.wat"
+input = "valid"
+expect = "accept"
+covers = ["splat", "extract_lane", "extract_lane_s", "extract_lane_u", "replace_lane"]
+note = "Splat, signed and unsigned extract_lane and replace_lane in every lane shape."
+
+[[case]]
+file = "shuffle_swizzle.wat"
+input = "valid"
+expect = "accept"
+covers = ["i8x16.shuffle", "i8x16.swizzle", "keyword-name"]
+names = "limit: the parameter name `table` is a Wax keyword, so the decompiler renames it `table_2` and the recompiled name section carries the new name"
+note = "A byte-reversing shuffle, a two-vector interleave and a dynamic swizzle; the instructions round-trip byte for byte."
+
+[[case]]
+file = "lane_arith.wat"
+input = "valid"
+expect = "accept"
+covers = ["iNxM.add", "iNxM.sub", "iNxM.mul", "min-max", "avgr_u", "abs-neg", "popcnt", "shifts", "q15mulr_sat_s", "dot_i16x8_s", "extmul", "extadd_pairwise", "v128-bitwise", "fNxM-arith", "fNxM-rounding"]
+note = "Lane-wise integer, bitwise and float arithmetic, shifts, extended multiplies and pairwise adds."
+
+[[case]]
+file = "saturating.wat"
+input = "valid"
+expect = "accept"
+covers = ["add_sat_s", "add_sat_u", "sub_sat_s", "sub_sat_u"]
+note = "Saturating byte and halfword add and subtract chained as in a pixel blend."
+
+[[case]]
+file = "compare_select.wat"
+input = "valid"
+expect = "accept"
+covers = ["iNxM-compare", "fNxM-compare", "v128.bitselect", "v128.any_true", "all_true", "bitmask"]
+note = "Integer and float lane comparisons feeding bitselect and the any_true, all_true and bitmask reductions."
+
+[[case]]
+file = "convert.wat"
+input = "valid"
+expect = "accept"
+covers = ["narrow", "extend_low", "extend_high", "convert", "convert_low", "trunc_sat", "demote_zero", "promote_low"]
+note = "Narrowing, widening, integer-to-float conversion, saturating truncation, demote and promote."
+
+[[case]]
+file = "load_store.wat"
+input = "valid"
+expect = "accept"
+covers = ["v128.load", "v128.store", "load_splat", "load_extend", "load_zero", "load_lane", "store_lane", "memarg-offset", "memarg-align"]
+note = "Every v128 load and store form, with non-default offsets and both under- and natural alignments."
+
+[[case]]
+file = "relaxed.wat"
+input = "valid"
+expect = "accept"
+covers = ["relaxed_madd", "relaxed_nmadd", "relaxed_min", "relaxed_max", "relaxed_laneselect", "relaxed_swizzle", "relaxed_trunc", "relaxed_dot", "relaxed_q15mulr_s"]
+note = "Relaxed SIMD fused multiply-add, min/max, lane select, swizzle, truncation, dot products and q15 multiply."
+
+[[case]]
+file = "dot_kernel.wat"
+input = "valid"
+expect = "accept"
+covers = ["kernel", "loop", "v128-local", "i32x4.mul", "exported-memory"]
+roundtrip = "limit: the memory export is moved after the function export because the reference emits exports in its Wax item order (functions before memories), and the locals are renumbered by first assignment (end before acc)"
+faithful = "limit: --faithful also moves the memory export after the function export and renumbers the locals (end before acc)"
+names = "limit: the local renumbering swaps indices 3 and 4, so `acc` and `end` are named at each other's index"
+note = "A four-lane i32 dot product with a scalar tail loop, the shape a vectorizing compiler emits."
+
+[[case]]
+file = "memcpy_kernel.wat"
+input = "valid"
+expect = "accept"
+covers = ["kernel", "loop", "v128.load", "v128.store", "unaligned", "exported-memory"]
+roundtrip = "limit: the memory export, first in the input's export section, is emitted after the function export (the reference orders exports by its Wax item order, memories after functions)"
+faithful = "limit: --faithful keeps the same export reordering (memory export after the function export)"
+note = "A memcpy moving unaligned 16-byte blocks with v128.load/v128.store and finishing byte by byte."
+
+[[case]]
+file = "simd_globals_data.wat"
+input = "valid"
+expect = "accept"
+covers = ["v128-global", "v128-data", "typed-select"]
+roundtrip = "limit: the typed `select (result v128)` recompiles as an untyped `select` (round_trip.md divergence 5)"
+faithful = "limit: --faithful also drops the typed select's immediate (round_trip.md divergence 5)"
+note = "Immutable and mutable v128 globals, a 16-byte data segment loaded as a vector, and a typed v128 select."

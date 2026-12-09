@@ -84,7 +84,9 @@ private def failsWith (code : String) (rejects : Error → Bool) : Bool := Id.ru
   | .unhashableKey (.stringElems _) => true
   | _ => false
 
-#guard failsWith "out=note('é')[0]" (· == .invalidIndexUTF8)
+#guard failsWith "out=note('é')[0].upper()" fun
+  | .missingAttribute (.rawString raw) "upper" => raw.bytes == #[195]
+  | _ => false
 
 #guard failsWith "out=list(*note('é'.elems()))" fun
   | .builtinArity .list 0 1 2 => true

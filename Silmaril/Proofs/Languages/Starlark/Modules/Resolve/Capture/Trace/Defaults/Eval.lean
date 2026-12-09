@@ -65,7 +65,7 @@ theorem evaluated_length {globals : List String} {state final : State}
 
 private theorem defaults_step {globals : List String} {defined : List PlainPositionalDefault}
     (accepted : ∀ item ∈ defined, Initializer globals item.source)
-    (translated : ∀ item ∈ defined, resolveTracked ⟨[], globals⟩ item.source = .ok (item.value, item.reads))
+    (translated : ∀ item ∈ defined, resolveTracked ⟨[], globals, {}⟩ item.source = .ok (item.value, item.reads))
     (state : State) :
     ∃ out, Evaluates globals state (defined.map PlainPositionalDefault.source)
       (defined.map PlainPositionalDefault.value) out ∧
@@ -100,13 +100,13 @@ theorem evaluates_from_source {globals : List String} {source : List (String × 
     (admitted : ∀ item ∈ source, Initializer globals item.2) :
     ∃ defined : List PlainPositionalDefault,
       defined.map (fun item => (item.name, item.source)) = source ∧
-      (∀ item ∈ defined, resolveTracked ⟨[], globals⟩ item.source = .ok (item.value, item.reads)) ∧
+      (∀ item ∈ defined, resolveTracked ⟨[], globals, {}⟩ item.source = .ok (item.value, item.reads)) ∧
       ∀ state, ∃ out, Evaluates globals state (source.map Prod.snd)
         (defined.map PlainPositionalDefault.value) out ∧
         (∀ value next, out = .ok value next → Preserves state next) := by
   have static : ∃ defined : List PlainPositionalDefault,
       defined.map (fun item => (item.name, item.source)) = source ∧
-      (∀ item ∈ defined, resolveTracked ⟨[], globals⟩ item.source = .ok (item.value, item.reads)) := by
+      (∀ item ∈ defined, resolveTracked ⟨[], globals, {}⟩ item.source = .ok (item.value, item.reads)) := by
     induction source with
     | nil => exact ⟨[], rfl, by simp⟩
     | cons head rest ih =>
@@ -155,7 +155,7 @@ theorem definition_sound (program : Program) (available : List DeclarationId) (t
         rw [defaults]
         simp [List.map_fst_zip, length]
       have actual := Exec.define (target := target) (operands evaluated)
-      simpa [Outcome.resume, define, found, installs_lookup _ capturesInstalled, keys, install] using actual
+      simpa [Outcome.resume, define, createClosure, found, installs_lookup _ capturesInstalled, keys, install] using actual
   exact ⟨ran, (exec_iff_denoteBody _ _ _ _ _).mp ran⟩
 
 theorem prepare_saved (program : Program) (available : List DeclarationId) (declaration : Declaration)
@@ -171,7 +171,7 @@ theorem prepare_saved (program : Program) (available : List DeclarationId) (decl
     (binding : Binds slots values result) :
     prepareExpanded program available ⟨values, []⟩ (.function address) state =
       match result with
-      | .error error => .error error state
+      | .error error => .error (declaration.bindingError error) state
       | .ok assigned =>
         .ok (.closure ⟨id, permitted, declaration.body⟩) (activate state declaration captures assigned) := by
   have bound := binding_exact declaration.signature slots positional unique keywords varargs values binding
@@ -179,9 +179,9 @@ theorem prepare_saved (program : Program) (available : List DeclarationId) (decl
     simp [getClosure, Silmaril.Languages.Starlark.Lists.projectCell, Silmaril.Languages.Starlark.Lists.getCell,
       bind, EStateM.bind, cell]
     rfl
-  cases result <;>
-    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, permitted, dite_true, bound,
-      Except.map, Silmaril.Languages.Starlark.Lists.fromExcept] <;>
-    simp [packArgs, varargs, kwargs, pure, EStateM.pure] <;> rfl
+  cases binding <;>
+    simp only [prepareExpanded, bind, EStateM.bind, loaded, found, activationPermit_of_mem _ permitted, Declaration.bind,
+      Except.mapError, bound, Except.map, Silmaril.Languages.Starlark.Lists.fromExcept, pure, EStateM.pure] <;>
+    simp [packArgs, varargs, kwargs] <;> rfl
 
 end Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults

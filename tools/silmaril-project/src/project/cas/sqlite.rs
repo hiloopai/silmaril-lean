@@ -1,29 +1,44 @@
-use std::{collections::BTreeMap, fs, path::Path, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File},
+    io::{self, Read, Write},
+    path::Path,
+    sync::Arc,
+};
 
 use covalence_cas_trait::Cas;
-use covalence_lib_cid::Format;
+use covalence_cas_xorb::XorbStore;
+use covalence_lib_cid::{Format, Multicodec};
 use covalence_lib_dasl::Value;
 use covalence_sqlite_cas::{
     Database, Options,
     verify::{Manifest, Verification},
 };
-use miette::{IntoDiagnostic, Result, bail};
+use miette::{IntoDiagnostic, Result, bail, miette};
+use sha2::{Digest, Sha256};
 
 use super::{
-    pack::storage,
+    pack::{ProjectionInputs, storage},
     schema::{self, Link, map, string},
     store,
-    verify::field,
+    verify::{field, fields, storage_bytes},
 };
-use crate::project::{checked, hash::Digests, read_dump, sql};
+use crate::project::{
+    checked,
+    hash::{Digests, hex},
+    read_dump, sql,
+};
 
 pub fn project(
     cas: Arc<dyn Cas>,
     root: &Path,
-    dump_path: &Path,
+    inputs: ProjectionInputs<'_>,
     threshold: usize,
     snapshot: &mut BTreeMap<String, Value>,
 ) -> Result<()> {
+    let dump_path = inputs
+        .dump
+        .ok_or_else(|| miette!("projection requires --dump"))?;
     let outcome = checked(root, dump_path)?;
     if !outcome.errors.is_empty() {
         bail!(
@@ -46,32 +61,115 @@ pub fn project(
     );
     let sql = sql::text(&outcome.db)?;
     let temp = tempfile::tempdir().into_diagnostic()?;
-    let path = temp.path().join("project.sqlite");
-    const PAGE: u32 = 4096;
-    sql::write_db(&sql, &path, Some(PAGE))?;
-    let bytes = fs::read(path).into_diagnostic()?;
-    let manifest = Manifest::blake3(PAGE.into(), &bytes).into_diagnostic()?;
+    let database = temp.path().join("project.sqlite");
+    let page_size = if let Some(input) = inputs.sqlite {
+        // Check the exact captured bytes in isolation from any source journals.
+        fs::copy(root.join(input), &database).into_diagnostic()?;
+        let mut header = [0; 20];
+        File::open(&database)
+            .into_diagnostic()?
+            .read_exact(&mut header)
+            .into_diagnostic()?;
+        if &header[..16] != b"SQLite format 3\0" || header[18..20] != [1, 1] {
+            bail!("--sqlite requires a standalone SQLite database in rollback journal mode");
+        }
+        let conn = rusqlite::Connection::open_with_flags(
+            &database,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .into_diagnostic()?;
+        conn.execute_batch("PRAGMA trusted_schema = OFF")
+            .into_diagnostic()?;
+        let page_size: u32 = conn
+            .query_row("PRAGMA page_size", [], |row| row.get(0))
+            .into_diagnostic()?;
+        if sql::logical_dump(&conn)? != sql {
+            bail!("--sqlite canonical project rows differ from the checked dump");
+        }
+        page_size
+    } else {
+        let page_size = 4096;
+        sql::write_db(&sql, &database, Some(page_size))?;
+        page_size
+    };
+    // The site applies one large-file rule to every asset and to the database.
+    let bounded = inputs.explorer_dir.is_some() || inputs.sqlite.is_some();
+    let explorer = inputs
+        .explorer_dir
+        .map(|path| {
+            super::explorer::pack(cas.clone(), &root.join(path), Some(&database), threshold)
+        })
+        .transpose()?;
+    let manifest = Manifest::read(
+        Multicodec::BLAKE3,
+        page_size.into(),
+        File::open(&database).into_diagnostic()?,
+    )
+    .into_diagnostic()?;
+    let sqlite = pack_database(cas.as_ref(), &database, manifest.size(), threshold, bounded)?;
     let manifest = store::put_record(cas.as_ref(), &manifest.to_value())?;
-    let d = Digests::of(&bytes);
-    let sqlite = storage(cas.as_ref(), bytes, &d, threshold)?;
     let d = Digests::of(sql.as_bytes());
     let canonical = storage(cas.as_ref(), sql.into_bytes(), &d, threshold)?;
-    let projection = map([
+    let Value::Map(mut projection) = map([
         ("$type", string("vc.cov.silmaril.project.projection.v1")),
         ("db_schema", string("silmaril.project-db.v0.1")),
         ("projector_version", string(env!("CARGO_PKG_VERSION"))),
         ("canonical_sql_sha256", string(d.sha256)),
         ("canonical_sql", canonical),
-        ("sqlite", sqlite),
+        ("sqlite", sqlite.clone()),
         ("sqlite_manifest", Value::Link(manifest)),
-        ("sqlite_page_size", Value::Integer(PAGE.into())),
+        ("sqlite_page_size", Value::Integer(page_size.into())),
         ("httpvfs", Value::Bool(true)),
-    ]);
+    ]) else {
+        unreachable!()
+    };
+    if let Some((tree, mut blobs)) = explorer {
+        // The gateway contract: small files in the tree, large files and the
+        // database as typed blob references at exact absolute paths.
+        blobs.insert(super::site::SQLITE_PATH.into(), sqlite);
+        let site = super::site::record(
+            tree,
+            blobs,
+            super::site::Options {
+                csp: inputs.site_csp.map(str::to_owned),
+                ..Default::default()
+            },
+        )?;
+        projection.insert("explorer_tree".into(), Value::Link(tree));
+        projection.insert(
+            "site".into(),
+            Value::Link(store::put_record(cas.as_ref(), &site)?),
+        );
+    }
     snapshot.insert(
         "projection".into(),
-        Value::Link(store::put_record(cas.as_ref(), &projection)?),
+        Value::Link(store::put_record(cas.as_ref(), &Value::Map(projection))?),
     );
     Ok(())
+}
+
+fn pack_database(
+    cas: &dyn Cas,
+    path: &Path,
+    size: u64,
+    threshold: usize,
+    bounded: bool,
+) -> Result<Value> {
+    let threshold = if bounded {
+        threshold.min(super::xorb::MAX_BLOCK_BYTES)
+    } else {
+        threshold
+    };
+    if size <= threshold as u64 {
+        let bytes = fs::read(path).into_diagnostic()?;
+        let digests = Digests::of(&bytes);
+        return storage(cas, bytes, &digests, threshold);
+    }
+    let storage = super::xorb::storage(cas, File::open(path).into_diagnostic()?, bounded)?;
+    if field(&storage, "size")? != &Value::Integer(i64::try_from(size).into_diagnostic()?) {
+        bail!("SQLite database changed while packing");
+    }
+    Ok(storage)
 }
 
 pub fn query(
@@ -159,7 +257,6 @@ fn execute(db: Database, sql: &str) -> Result<()> {
 }
 
 pub fn verify(cas: &dyn Cas, projection: &Value) -> Result<()> {
-    use super::verify::{fields, storage_bytes};
     if field(projection, "$type")? != &string("vc.cov.silmaril.project.projection.v1")
         || field(projection, "db_schema")? != &string("silmaril.project-db.v0.1")
     {
@@ -172,16 +269,93 @@ pub fn verify(cas: &dyn Cas, projection: &Value) -> Result<()> {
         }
     }
     if let Some(sqlite) = fields(projection)?.get("sqlite") {
-        let bytes = storage_bytes(cas, sqlite)?;
-        if let Some(manifest) = fields(projection)?.get("sqlite_manifest") {
-            let cid = schema::link(manifest)?;
-            let actual = store::record(cas, cid)?;
-            let manifest = Manifest::from_value(&actual).into_diagnostic()?;
-            let expected = Manifest::blake3(manifest.chunk_size(), &bytes).into_diagnostic()?;
-            if actual != expected.to_value() {
-                bail!("SQLite verification manifest mismatch");
+        let manifest = fields(projection)?
+            .get("sqlite_manifest")
+            .map(|value| {
+                let value = store::record(cas, schema::link(value)?)?;
+                Manifest::from_value(&value).into_diagnostic()
+            })
+            .transpose()?;
+        if field(sqlite, "kind")? == &string("xorb") {
+            let cid = schema::link(field(sqlite, "manifest")?)?;
+            let blob = XorbStore::open(cas, &cid.into()).into_diagnostic()?;
+            let size = blob.manifest().total_bytes();
+            if field(sqlite, "size")? != &Value::Integer(i64::try_from(size).into_diagnostic()?)
+                || field(sqlite, "raw_cid")? != &string(blob.manifest().blob_cid().to_string())
+            {
+                bail!("SQLite Xorb size or raw CID mismatch");
+            }
+            let mut check = SqliteVerifier::new(manifest.as_ref(), size)?;
+            blob.write_to(&mut check).into_diagnostic()?;
+            if field(sqlite, "sha256")? != &string(hex(&check.sha.finalize())) {
+                bail!("SQLite Xorb SHA-256 mismatch");
+            }
+        } else {
+            let bytes = storage_bytes(cas, sqlite)?;
+            if let Some(manifest) = manifest {
+                let expected = Manifest::blake3(manifest.chunk_size(), &bytes).into_diagnostic()?;
+                if manifest != expected {
+                    bail!("SQLite verification manifest mismatch");
+                }
             }
         }
     }
     Ok(())
+}
+
+/// Xorb writes arbitrary chunk boundaries. Check SQLite pages incrementally
+/// and let XorbStore validate the whole BLAKE3 CID during reconstruction.
+struct SqliteVerifier<'a> {
+    sha: Sha256,
+    manifest: Option<&'a Manifest>,
+    size: u64,
+    offset: u64,
+    page: blake3::Hasher,
+}
+
+impl<'a> SqliteVerifier<'a> {
+    fn new(manifest: Option<&'a Manifest>, size: u64) -> Result<Self> {
+        if manifest.is_some_and(|m| m.size() != size || m.hash() != Multicodec::BLAKE3) {
+            bail!("SQLite verification manifest mismatch");
+        }
+        Ok(Self {
+            sha: Sha256::new(),
+            manifest,
+            size,
+            offset: 0,
+            page: blake3::Hasher::new(),
+        })
+    }
+}
+
+impl Write for SqliteVerifier<'_> {
+    fn write(&mut self, mut bytes: &[u8]) -> io::Result<usize> {
+        let len = bytes.len();
+        self.sha.update(bytes);
+        if let Some(manifest) = self.manifest {
+            let page_size = manifest.chunk_size();
+            while !bytes.is_empty() {
+                let page_index = self.offset / page_size;
+                let end = ((page_index + 1) * page_size).min(self.size);
+                let n = (end - self.offset).min(bytes.len() as u64) as usize;
+                let (head, rest) = bytes.split_at(n);
+                self.page.update(head);
+                self.offset += n as u64;
+                if self.offset == end {
+                    if manifest.digest(page_index) != Some(self.page.finalize().as_bytes())
+                        || n == 0
+                    {
+                        return Err(io::Error::other("SQLite verification manifest mismatch"));
+                    }
+                    self.page.reset();
+                }
+                bytes = rest;
+            }
+        }
+        Ok(len)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }

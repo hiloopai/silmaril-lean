@@ -1,9 +1,9 @@
 module
 
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Defs
-public import Silmaril.Languages.Python.Core.Closure.Defs
+public import Silmaril.Languages.Python.Core.Closure.Iterator.Defs
 
-/-! # A checked identity operand for exact module tuples -/
+/-! # Checked module identity for exact tuples and stock iterator handles -/
 
 @[expose] public section
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.TupleIdentity
@@ -50,6 +50,7 @@ inductive Identity where
   | empty
   | allocated (address : Nat)
   | origin (address : Nat)
+  | iterator (address : Nat)
   deriving DecidableEq
 
 /-- The live heap certifies which kind of witness was retained. A
@@ -60,11 +61,19 @@ def identify (heap : Heap) : Value → Option Identity
     (heap.tupleWitness? descriptor).map fun
       | .allocated => .allocated address
       | .origin => .origin address
+  | .collectedTuple object =>
+    if heap.hasCollectedTuple object then some (.allocated object.identity.address) else none
+  | .tupleIterator id => (Core.Closure.Iterator.remaining? heap id).map fun _ => .iterator id.address
+  | .listIterator id => (Core.Closure.Iterator.listCursor? heap id).map fun _ => .iterator id.address
+  | .rangeRef .iterator id => (Core.Closure.Iterator.rangeCursor? heap .iterator id).map fun _ => .iterator id.address
+  | .liveIterator id => (Core.Closure.Iterator.liveCursor? heap id).map fun _ => .iterator id.address
   | _ => none
 
 /-- A saved origin proves only positive identity. Separate origin
 allocations may describe one CPython object. -/
 def Identity.sameObject : Identity → Identity → Option Bool
+  | .iterator first, .iterator second => some (first == second)
+  | .iterator _, _ | _, .iterator _ => none
   | .origin first, .origin second => if first = second then some true else none
   | .origin first, .allocated second | .allocated second, .origin first =>
     if first = second then none else some false

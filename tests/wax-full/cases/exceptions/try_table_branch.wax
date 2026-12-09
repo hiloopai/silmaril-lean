@@ -1,0 +1,22 @@
+// The bracket try_table form branches to labelled blocks with the payload and the exnref.
+tag overflow(i32);
+tag timeout();
+
+fn work(k: i32) {
+    if k >s 10 { throw overflow(k); }
+    if k <s 0 { throw timeout(); }
+}
+
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    'h: do i32 {
+        't: do &exn {
+            'a: do {
+                try { work(k); } catch [overflow -> 'h, timeout & -> 't, _ -> 'a]
+                return 0;
+            }
+            return 2;
+        }
+        throw_ref _;
+    }
+}

@@ -28,7 +28,7 @@ open Core.Module.SeededCall
 open Compile.ModuleEntry.Functions.Run (Completion compile runPrefix seed)
 
 private def initialHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address = 0 then some (.int 23) else none, []⟩
+  ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 private def initialLists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
 
 private def heapMatches (heap : Core.Closure.Heap) (objects : List (Core.Module.Dictionary.Object × List Core.Module.Dictionary.Entry)) : Bool :=

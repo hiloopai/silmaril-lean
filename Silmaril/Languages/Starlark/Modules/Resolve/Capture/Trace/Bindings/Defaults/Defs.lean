@@ -170,7 +170,7 @@ inductive Calls (state : State) (definition : Definition) (codes : List Lowering
   | rejected {actuals : List Value} {error : Lists.Error} :
       RootCall.EvaluatesOperands state arguments (.ok actuals state) →
       Trace.Defaults.Binds (definition.parameters.slots saved) actuals (.error error) →
-      Calls state definition codes saved arguments (.error error state)
+      Calls state definition codes saved arguments (.error ((definition.emitted codes).bindingError error) state)
   | returned {actuals : List Value} {assigned : List (Binding × Value)} {out : Outcome Value} :
       RootCall.EvaluatesOperands state arguments (.ok actuals state) →
       Trace.Defaults.Binds (definition.parameters.slots saved) actuals (.ok assigned) →
@@ -183,7 +183,7 @@ inductive CallsWrapper (state : State) (wrapper : Defaults.Escape.Spec) (childId
     List Value → Outcome Value → Prop where
   | rejected {values : List Value} {error : Lists.Error} :
       Entry.Binds [wrapper.parameter] values (.error error) →
-      CallsWrapper state wrapper childId values (.error error state)
+      CallsWrapper state wrapper childId values (.error ((wrapper.frame childId).declaration.bindingError error) state)
   | entered {argument : Value} {out : Outcome Value} :
       Defaults.Escape.Returns wrapper childId state argument out →
       CallsWrapper state wrapper childId [argument] out
@@ -193,7 +193,7 @@ inductive CallsBody {globals : List String} {program : Program} {state : State} 
     (values : List Value) : Outcome Value → Prop where
   | rejected {error : Lists.Error} :
       Defaults.Binds (definition.parameters.slots saved.values) values (.error error) →
-      CallsBody saved values (.error error state)
+      CallsBody saved values (.error ((saved.plan.declaration saved.codes).bindingError error) state)
   | entered {assigned : List (Binding × Value)} {out : Outcome Lists.Iteration.Flow} :
       Defaults.Binds (definition.parameters.slots saved.values) values (.ok assigned) →
       Defaults.Body.Runs saved.plan.block (activate state (saved.plan.declaration saved.codes) saved.captures assigned)
@@ -205,7 +205,7 @@ inductive CallsScoped {globals : List String} {spec : Defaults.Escape.Scoped.Spe
     (values : List Value) : Outcome Value → Prop where
   | rejected {error : Lists.Error} :
       Entry.Binds spec.parameters values (.error error) →
-      CallsScoped state plan childId captures values (.error error state)
+      CallsScoped state plan childId captures values (.error ((plan.frame childId).declaration.bindingError error) state)
   | entered {assigned : List (Binding × Value)} {out : Outcome Value} :
       Entry.Binds spec.parameters values (.ok assigned) →
       Defaults.Escape.Scoped.Returns plan childId state captures assigned out →

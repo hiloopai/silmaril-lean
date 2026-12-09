@@ -1,0 +1,8 @@
+// Unary operators: `-` on integers and floats, `+` as a no-op, `!` as eqz on i32/i64.
+#[export = "f"]
+fn f(a: i32, b: i64, c: f64) -> i32 {
+    let x = -a + +a;
+    let y = !b;
+    let z = -c;
+    x + y + !a + (z as i32_s);
+}

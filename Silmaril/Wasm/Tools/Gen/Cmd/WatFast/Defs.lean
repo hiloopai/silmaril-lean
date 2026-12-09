@@ -142,7 +142,7 @@ def moduleF? (x : SExp) : Option {m : Wasm.Module // ModuleT x m} := do
 /-- silmaril's `parseSupported?` (canonical fast path, then source elaboration) with
 `moduleF?`. -/
 def parseF? (x : Text.SExp) : Option Wasm.Module :=
-  match parseCanonical? x with
+  match parseCanonicalWith? .extended x with
   | some m => some m
   | none => (moduleF? x).map Subtype.val
 

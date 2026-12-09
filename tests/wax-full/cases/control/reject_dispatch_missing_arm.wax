@@ -1,0 +1,8 @@
+// Every label listed in a dispatch bracket must name an arm.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    dispatch x ['zero, else 'other] {
+        'zero: { return 1; }
+    }
+    0;
+}
