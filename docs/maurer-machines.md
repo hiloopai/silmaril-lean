@@ -126,6 +126,10 @@ semantic category. The memory has changed. Forgetting a general machine
 loses the information about which names select each operation and what
 they reply.
 
+## Related interfaces
+
+- [Strict WP and least sufficient submodels](projects/maurer-wp.md)
+
 ## Verification
 
 From the repository root with the pinned toolchain and dependencies, run
