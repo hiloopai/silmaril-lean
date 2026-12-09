@@ -62,6 +62,18 @@ statement, and any successfully parsed token stream has such a round-trip. This
 reuses the semantic AST without broadening SQL syntax or changing catalog
 classification (`invoke` vs `unsupported`).
 
+## Keyword recognizer migration candidate
+
+Draft PR #10255 adds the reusable keyword API. The first practical SQL-parser
+consumer should be `tools/sqlite-lean/SqliteCreate/Session/Input.lean`: its
+private `keywords : List String` duplicates the new
+`Silmaril.Formats.Sqlite.Sql.Keywords.sqlite` support exactly. Replacing the
+local list with `Silmaril.Formats.Sqlite.Sql.Keywords.recognizesString` keeps
+the parser-local `word` scanner responsible for token boundaries, remains
+exact-token only (`selectx` is not a keyword; `is` is still accepted as an exact
+keyword even though it prefixes `isnull`), and keeps ASCII case-insensitive
+matching without adopting any broader parser behavior.
+
 ## Migration gates
 
 - Keep the session parser and runtime queue stable until PR #10246 lands; that
