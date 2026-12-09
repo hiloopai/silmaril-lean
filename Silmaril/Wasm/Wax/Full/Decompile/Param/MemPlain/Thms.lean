@@ -94,4 +94,21 @@ theorem parseString_render_memPlain (mt : Silmaril.Wasm.MemoryType) :
       relocModule Loc.dummy p = [memPlainTarget mt] :=
   Proofs.Wasm.Wax.Full.Decompile.Param.MemPlain.parseString_render_memPlain mt
 
+/-- The generated identifier used by both kinds of singleton memory field. -/
+theorem memName_zero : Convert.memName 0 = "m_0" :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemPlain.memName_zero
+
+open Silmaril.Wasm.Wax.Full.Fragment.ParseGrammar.Proofs.GL
+
+/-- The limit reader shared by defined and imported memories. -/
+theorem frun_memLimits {ts : Array LToken} {i : Nat} {lo : UInt64} {hi : Option UInt64}
+    {r : List Token} (h : (KL ts).drop i = limToks lo hi ++ r) :
+    frun (Parse.memLimits ts) i = .ok ((lo, hi), i + (limToks lo hi).length) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemPlain.frun_memLimits h
+
+theorem frun_addressType {ts : Array LToken} {i : Nat} {a : AddrType} {r : List Token}
+    (h : (KL ts).drop i = .ident (atName a) :: r) :
+    frun (Parse.addressType ts) i = .ok (a, i + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.MemPlain.frun_addressType h
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlain

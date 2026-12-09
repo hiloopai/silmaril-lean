@@ -135,7 +135,7 @@
        (match Sys.getenv_opt "SILMARIL_BMC_MEMORY_V1" with
         | None -> () | Some path -> emit_one path fn prefix queue rows groups None generic common_count);
        (match Sys.getenv_opt "SILMARIL_BMC_SAME_LOC_V1" with
-@@ -749,6 +768,292 @@
+@@ -749,6 +768,312 @@
      end
  end
 
@@ -162,6 +162,13 @@
 +                 mutable sample : sample option; mutable models : observation list;
 +                 mutable checkpoint : Model.model option }
 +  let state : state option ref = ref None
++  let pnvi_enabled () = enabled () && Sys.getenv_opt "SILMARIL_BMC_ENUMERATOR_PNVI" = Some "1"
++  let pnvi_metadata = ref []
++  let observe_pnvi stage id size align base limit =
++    if pnvi_enabled () then begin
++      require (not (List.exists (fun (s,_,_,_,_,_) -> s = stage) !pnvi_metadata)) "duplicate PNVI producer stage";
++      pnvi_metadata := (stage,id,size,align,base,limit) :: !pnvi_metadata
++    end
 +  let original s = List.concat_map (fun r -> r.observed) s.batches
 +  let blocks s = List.rev_map (fun r -> r.block) s.models
 +  let check_snapshot solver expected =
@@ -174,6 +181,7 @@
 +    | _ -> fail "solver provenance"
 +  let begin_original solver fn =
 +    if enabled () then begin
++      pnvi_metadata := [];
 +      require (!state = None) "multiple runs";
 +      let initial = Solver.get_assertions solver in
 +      state := Some {solver; function_key = symbol_to_int fn;
@@ -407,11 +415,23 @@
 +            require (List.length roots = 26) "unexpected BindLet tail inventory";
 +            [tack "bind-tail-typed" [packed typed roots]]
 +        | _ -> [] in
++      let pnvi = if not (pnvi_enabled ()) then [] else begin
++        let metadata = List.sort (fun (a,_,_,_,_,_) (b,_,_,_,_,_) -> String.compare a b) !pnvi_metadata in
++        let id,size,align,base,limit = match metadata with
++          | [("bind",bid,bs,ba,bb,bl);("setup",sid,ss,sa,sb,sl);("trailer",id,sz,al,b,lim)]
++            when id = sid && id = bid && sz = ss && sz = bs && al = sa && al = ba &&
++                 lim = sl && lim = bl && Expr.equal b sb && Expr.equal b bb -> id,sz,al,b,lim
++          | _ -> fail "PNVI stage metadata agreement" in
++        let roots = List.filter_map (fun (i,(_,_,e)) -> if List.mem i [170;171;176;177;1312;1313;1314]
++          then Some e else None) (List.mapi (fun i e -> i,e) original_entries) in
++        require (List.length roots = 7) "PNVI root inventory";
++        [tack "pnvi-typed" ([num id; num size; num align; num limit; typed base; packed typed roots])]
++      end in
 +      let wire = String.concat "\n" (["(enumerator-v1";
 +        "(stage original-installation-and-enumerator-before-block)";
 +        "(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)";
 +        tack "function-key" [num s.function_key]; slots;batches;track;mem;ret;receipt;tack "terminal" [status]] @
-+        tables () @ binary @ dependencies @ implementation @ common_rest @ bind_tail @ [")\n"]) in
++        tables () @ binary @ dependencies @ implementation @ common_rest @ bind_tail @ pnvi @ [")\n"]) in
 +      require (String.length wire <= 128 * 1024) "receipt size";
 +      let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
 +      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire);
@@ -428,7 +448,7 @@
  module MemoryModelCommon = struct
    let mk_event_sort (actions: bmc_action list) =
      Enumeration.mk_sort g_ctx
-@@ -1500,13 +1805,18 @@
+@@ -1500,13 +1825,18 @@
        : string * string list * bool =
      Solver.push solver;
      let rec aux ret =
@@ -451,7 +471,7 @@
          ret
      in
      let executions = aux [] in
-@@ -2864,7 +3174,8 @@
+@@ -2864,7 +3194,8 @@
                          (mem: z3_memory_model)
                          (ret_value: Expr.expr)
                          (metadata_opt: (alloc, allocation_metadata) Pmap.map option)=
@@ -461,7 +481,7 @@
      let fns = mem.builtin_fns in
      let proj_fst = (fun (p1,p2) -> (fst p1, fst p2))  in
      let get_bool (b: Expr.expr) = match Boolean.get_bool_value b with
-@@ -2877,7 +3188,7 @@
+@@ -2877,7 +3208,7 @@
        if is_some metadata_opt then
          MemoryModelCommon.get_address_ranges
              (Pmap.bindings_list (Option.get metadata_opt))
@@ -470,7 +490,7 @@
        else
          []
      in
-@@ -3025,6 +3336,7 @@
+@@ -3025,6 +3356,7 @@
        ) co in
 
      let ret = interp ret_value in

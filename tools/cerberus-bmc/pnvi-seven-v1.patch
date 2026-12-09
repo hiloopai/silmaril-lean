@@ -1,0 +1,38 @@
+diff --git a/backend/bmc/bmc_incremental.ml b/backend/bmc/bmc_incremental.ml
+--- a/backend/bmc/bmc_incremental.ml
++++ b/backend/bmc/bmc_incremental.ml
+@@ -2375,6 +2375,9 @@
+         ) in
+       get_meta alloc_id >>= fun metadata ->
+       let base_addr = get_metadata_base metadata in
++      EnumeratorCapture.observe_pnvi "bind" alloc_id (get_metadata_size metadata)
++        (get_metadata_align metadata) base_addr g_max_addr;
++
+       let max_addr =
+         binop_to_z3 OpAdd (PointerSort.get_index_from_addr base_addr)
+                           (int_to_z3 (get_metadata_size metadata)) in
+@@ -4654,6 +4657,13 @@
+                        | _ -> mk_false) in
+     get_meta alloc_id >>= fun metadata ->
+     let base_addr = get_metadata_base metadata in
++    if EnumeratorCapture.pnvi_enabled () then begin
++      (match sortlist with
++       | [(Ctype.Ctype (_, Basic (Integer (Signed Int_))), _)] -> ()
++       | _ -> failwith "PNVI capture expects one non-atomic signed-int create");
++      EnumeratorCapture.observe_pnvi "setup" alloc_id (get_metadata_size metadata)
++        (get_metadata_align metadata) base_addr g_max_addr
++    end;
+
+     let is_dynamic_assert =
+       mk_eq (Expr.mk_app g_ctx PointerSort.is_dynamic_alloc_decl
+@@ -5548,6 +5558,10 @@
+       if (g_pnvi) then begin
+         let metadata_list = Pmap.bindings_list metadata in
+         let meta_asserts = BmcMemCommon.metadata_assertions metadata_list in
++        if EnumeratorCapture.pnvi_enabled () then List.iter (fun (id,m) ->
++          EnumeratorCapture.observe_pnvi "trailer" id (get_metadata_size m)
++            (get_metadata_align m) (get_metadata_base m) g_max_addr) metadata_list;
++
+         let provenance_asserts =
+           List.concat (List.map (fun x ->
+                 BmcMemCommon.provenance_assertions x metadata file) prov_syms) in

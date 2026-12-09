@@ -589,6 +589,14 @@ These are the known real gaps, not expected failures counted as passes:
    type-use lemmas, and the decoder and validator theorems of T5.
 
 Earlier runs exposed disagreements that are now fixed:
+- Packed numeric data runs use [WAX's signed Int32 range check](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wasm/misc.ml#L25-L38).
+  For `data a = [i8: 0xffffffff];`, `0352f5e879` printed the reference WAT but
+  rejected the binary. `Resolve.packedDataBits` now reads the sign-extended hex
+  spelling as `-1` and emits `ff`. `Pipeline.Tests.packedHex` checks both text
+  modes and the entire binary for i8/i16 scalars and vector data lanes. Instruction
+  lanes keep their own width check. `Resolve.packedDataBits_signExtended` proves
+  the lane value given the 32-bit read and range, not end-to-end compilation or
+  WAT reassembly. The `numeric_run_leading` WAT limit above is independent.
 - WAX [checks a `match` as a branch ladder and recovers the typed scrutinee](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L10797-L10840).
   Its [second lowering](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-conversion/to_wasm.ml#L1969-L2004)
   uses that scrutinee as the source of each generated cast. In the

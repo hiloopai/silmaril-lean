@@ -231,17 +231,21 @@ def const : TConst → Except String BConst
 /-- `n` little-endian bytes of `v`. -/
 def le (n v : Nat) : List UInt8 := (List.range n).map fun i => (v / 256 ^ i % 256).toUInt8
 
-/-- `V128.to_string`: the sixteen little-endian bytes of a `v128.const`. -/
-def v128 (v : TV128) : Except String ByteArray := do
+/-- Data runs and instructions share the layout but read packed lanes differently. -/
+def v128WithPacked (packed : Nat → String → Except String Nat) (v : TV128) :
+    Except String ByteArray := do
   let (lanes, width, read) : Nat × Nat × (String → Except String Nat) :=
     match v.shape with
-    | .i8x16 => (16, 1, intBits 8) | .i16x8 => (8, 2, intBits 16)
+    | .i8x16 => (16, 1, packed 8) | .i16x8 => (8, 2, packed 16)
     | .i32x4 => (4, 4, intBits 32) | .i64x2 => (2, 8, intBits 64)
     | .f32x4 => (4, 4, floatBits .f32) | .f64x2 => (2, 8, floatBits .f64)
   unless v.lanes.length = lanes do
     throw s!"v128 literal needs {lanes} components, has {v.lanes.length}"
   let bytes ← v.lanes.mapM fun c => do pure (le width (← read c))
   pure ⟨bytes.flatten.toArray⟩
+
+/-- `V128.to_string`: the sixteen little-endian bytes of a `v128.const`. -/
+def v128 (v : TV128) : Except String ByteArray := v128WithPacked intBits v
 
 /-- The sixteen lane indices of `i8x16.shuffle`. -/
 def shuffleLanes (v : TV128) : Except String ByteArray := do

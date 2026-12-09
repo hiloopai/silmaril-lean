@@ -18,6 +18,15 @@ namespace Silmaril.Wasm.Wax.Full.Resolve
 
 open Target
 
+/-- For a sign-extended packed data literal, resolution returns the unsigned lane
+representative of the signed Int32 value: `(n - 2^32) + 2^w` in integer arithmetic. -/
+theorem packedDataBits_signExtended {lit : String} {w n : Nat} (hw : w = 8 ∨ w = 16)
+    (hx : lit.startsWith "0x" = true) (hr : intBits 32 lit = .ok n)
+    (lo : 2 ^ 32 - 2 ^ (w - 1) ≤ n) (hi : n < 2 ^ 32) :
+    packedDataBits w lit = .ok (n - (2 ^ 32 - 2 ^ w)) := by
+  simp only [packedDataBits, hx, hr, lo, ↓reduceIte, Except.ok.injEq]
+  rcases hw with rfl | rfl <;> omega
+
 /-- An explicit type use resolves to its index and adds no implicit type. -/
 theorem typeUse_explicit {env : Env} {i : TIdx} {s : Option TFuncType} {st st' : TypeUses}
     {n : Nat} (h : (typeUse env (some i, s)).run st = .ok (n, st')) :

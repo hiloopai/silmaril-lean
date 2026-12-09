@@ -643,21 +643,33 @@ The prior certificate is reused without changing any interpretation entry
 or the original `specified_Int 23` return. Within 0–1314 the checker
 verifies the exact complement, not just its length.
 
-### Remaining queue coverage
+### Seven installed PNVI roots
 
-The original 1,315-row queue leaves seven positions outside the joint cut.
-The split below distinguishes known older, separately checked slices from
-positions for which no exact-root truth certificate was identified in
-this inventory. A shape or operand check alone does not count.
+`SharedAlgebra.PnviSeven.joint` adds the remaining seven original
+assertions. `--enumerator-pnvi` records the actual named metadata at the
+three producer phases and requires allocation ID, size, alignment, limit,
+and base AST identity to agree across them. It records typed pre-block
+referents from the ordered installed queue, not model values.
 
-| Outside the joint cut | Positions | Separate exact-root checks identified |
-| --- | ---: | --- |
-| 170–171 | 2 | Allocator bounds; named allocation metadata still needs a separate join |
-| 176–177 | 2 | Create-time atomic/dynamic setup; no typed exact-root certificate |
-| 1312–1314 | 3 | PNVI alignment/positivity/address-limit trailer; no typed exact-root certificate |
+| Ordinals | Original producer and phase | Enumerator root identity / term |
+| --- | --- | --- |
+| 170–171 | `bind_create_helper`, original BindLet max/min equations | `159/800`, `160/805` |
+| 176–177 | `do_create`, memory prefix atomic/dynamic equations | `164/807`, `165/811` |
+| 1312–1314 | `metadata_assertions`, PNVI trailer alignment, positivity, address limit | `1300/813`, `1301/816`, `1302/817` |
 
-No further separately checked exact-root truth slices were identified in
-this inventory. Structure or operand checks are not root truth. This
-coverage is not a total SMT
-interpretation or a proof of full-query SAT, capture authenticity, UB
-extraction, or ordinary admission.
+The metadata base (`1309/804`, receipt-local) must be the same named base
+as the checked initializer alias at 172. The algebra derives bounds and
+create flags from the joined signed-int allocation, not from a multiplier
+or model projection. Separately, the arithmetic witness for the fresh
+multiplier is `82160 / 4 = 20540`. The old scalar default at that single
+coordinate is masked; the allocation metadata and base do not change.
+Each of the seven exact typed roots must match its role, local slot and
+pre-block occurrence and evaluate to true. All 1,308 earlier attached
+root references and the very same return term are re-evaluated under the
+resulting interpretation.
+
+The inventory checks each ordinal 0–1314 exactly once. This is a single
+**partial typed interpretation of all 1,315 original pre-block roots**
+with `specified_Int 23`. It is not total SMT adequacy, capture
+authenticity, UB extraction, ordinary admission, blocker correctness, or
+post-pop VC replay.

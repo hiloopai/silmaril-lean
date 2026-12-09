@@ -28,6 +28,36 @@ def run (src : String) : String :=
 #guard run "#[export = \"add\"]\nfn add(x: i32, y: i32) -> i32 { x + y; }\n" ==
   "0061736d0100000001070160027f7f017f030201000707010361646400000a09010700200020016a0b0018046e616d6501060100036164640209010002000178010179"
 
+/-! ### Signed Int32 hex spellings in packed data
+
+WAX v0.3.0 keeps the spelling in both text modes. In the binary, the passive
+segments start with `80`, `00 80`, `00 80` and `ff`, respectively. -/
+
+def packedHex : String :=
+  "data a = [i8: 0xffff_ff80, 0xffffffff, 255];\n" ++
+  "data b = [i16: 0xffff8000, 0xffffff01, 65535];\n" ++
+  "data c = [v128: i16x8(0xffff8000, 1, 2, 3, 4, 5, 6, 7)];\n" ++
+  "data d = [v128: i8x16(0xffffffff, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)];\n"
+
+def packedHexWat : String :=
+  "(data $a (i8 0xffff_ff80 0xffffffff 255))\n" ++
+  "(data $b (i16 0xffff8000 0xffffff01 65535))\n" ++
+  "(data $c (v128 i16x8 0xffff8000 1 2 3 4 5 6 7))\n" ++
+  "(data $d (v128 i8x16 0xffffffff 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15))\n"
+
+#guard (parseString packedHex).toOption.isSome
+#guard (compileWat {} .wax packedHex.toUTF8).toOption == some packedHexWat
+#guard (compileWat {} .plain packedHex.toUTF8).toOption == some packedHexWat
+#guard run packedHex ==
+  "0061736d010000000c01040b3204010380ffff0106008001ffffff0110008001000200030004000500060007000110ff0102030405060708090a0b0c0d0e0f0014046e616d65090d04000161010162020163030164"
+
+-- Instruction lanes do not have the Int32 spelling rule of data lanes.
+#guard (compile {} "fn f() -> v128 { v128::i16x8(0xffff8000, 1, 2, 3, 4, 5, 6, 7); }".toUTF8).toOption.isNone
+
+-- Not arbitrary truncation, nor unsigned decimal reinterpretation.
+#guard ["i8: 0xffffff7f", "i16: 0xffff7fff", "i8: 0x100", "i8: 4294967295"].all fun item =>
+  (compile {} ("data a = [" ++ item ++ "];\n").toUTF8).toOption.isNone
+
 /-! ### Unresolved conditionals
 
 Each case was compared with `wax` v0.3.0: `-f wasm`, `-f wat --unfold` (the layout
