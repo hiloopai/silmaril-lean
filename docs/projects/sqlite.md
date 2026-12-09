@@ -31,6 +31,7 @@ component skeleton.
 | Ordered result interchange with Arrow IPC, Parquet, CSV/TSV | `Silmaril.Formats.Sqlite.ResultInterop.Thms` | [Ordered results](sqlite-ordered-result-interop.md) |
 | Extensions: date/time, Geopoly, R-Tree, Z-order | `Silmaril.Formats.Sqlite.{DateTime,Geopoly,Zorder}.Thms`, `Silmaril.Machine.SQLite.Spatial.RTree.Thms` | [DateTime](sqlite-datetime.md) · [Geopoly](../formats/sqlite-geopoly.md) · [Spatial](sqlite-spatial.md) · [R-Tree](sqlite-rtree.md) · [Z-order](sqlite-zorder.md) |
 | Fixed-table Lean shell CLI (`create`, `schema`, `query`) | `Silmaril.Formats.Sqlite.Shell.Defs`, `Silmaril.Cli.Spec.LeanSqliteShell.Thms` | [SQLite shell](sqlite-shell.md) |
+| Native Lean `VACUUM INTO` file rebuild slice | `Silmaril.Formats.Sqlite.Vacuum.Thms` | [SQLite VACUUM INTO slice](sqlite-vacuum.md) |
 
 ## Checked examples
 

@@ -33,7 +33,7 @@ CERBERUS_TARGETS := CerberusTests cerb-lean ail-lean core-lean core-elab cfront 
 	ci_cerberus_parameter_call ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine
 # The C compiler's executables (docs/projects/ccomp.md).
 CCOMP_TARGETS := ccomp ccomp-legacy ccomp-verified csem decompile
-CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean Silmaril SilmarilSpecTec SilmarilSpecTecMeta SilmarilWasiWit SilmarilWasmProject SilmarilLogicGraphData ProjectSelfTest wasm-pages elf-pages sqlelf-pages wasm-region-map $(WASM_TOOLS) wasm-shell-lean $(CERBERUS_TARGETS) SysVTvExample CompilesToExamples cexplorer-export $(CCOMP_TARGETS)
+CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean sqlite_vacuum_lean Silmaril SilmarilSpecTec SilmarilSpecTecMeta SilmarilWasiWit SilmarilWasmProject SilmarilLogicGraphData ProjectSelfTest wasm-pages elf-pages sqlelf-pages wasm-region-map $(WASM_TOOLS) wasm-shell-lean $(CERBERUS_TARGETS) SysVTvExample CompilesToExamples cexplorer-export $(CCOMP_TARGETS)
 MULTIPART_JSONL_TARGETS := MultipartJsonlPages MultipartJsonlConcordance \
 	+Silmaril.Formats.Multipart.Jsonl.Concordance.Thms \
 	+Silmaril.Formats.Multipart.Jsonl.Concordance.Capture
@@ -504,6 +504,7 @@ check-runtime-core:
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Petri.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Petri.Isomorphism.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.NestedTheta.Petri.Isomorphism.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGNestedPetriIsomorphism.lean)
 	$(if $(filter sqlite_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Cli.Spec.LeanSqliteShell.Thms && $(PYTHON) -I tests/formats/sqlite-shell/check.py)
 	$(if $(filter sqlite_image_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_lean sqlite_write_profile_tests && $(PYTHON) -I tests/formats/sqlite-shell/check.py --writer)
+	$(if $(filter sqlite_vacuum_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms && tests/formats/sqlite-vacuum/run.sh)
 	$(if $(filter Silmaril +Silmaril.Formats.Sqlite.VirtualTable.% +Silmaril.Proofs.Formats.Sqlite.VirtualTable.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-virtual-table/run.sh)
 	$(if $(filter Silmaril +Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.% +Silmaril.Proofs.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-split-leaf/run.sh)
 	$(if $(filter Silmaril +Silmaril.Crypto.Blake3.Range.Check.Defs +Silmaril.Containers.Cas.Blake3.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Crypto.Blake3.Range.Check.Defs +Silmaril.Containers.Cas.Blake3.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/crypto/Blake3Range.lean)

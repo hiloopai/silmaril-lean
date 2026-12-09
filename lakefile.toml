@@ -966,6 +966,11 @@ srcDir = "tools/sqlite-lean"
 root = "SqliteLean"
 
 [[lean_exe]]
+name = "sqlite_vacuum_lean"
+srcDir = "tools/sqlite-vacuum-lean"
+root = "SqliteVacuumLean"
+
+[[lean_exe]]
 name = "sqlite_image_lean"
 srcDir = "tools/sqlite-image-lean"
 root = "SqliteImageLean"

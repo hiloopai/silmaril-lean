@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+cd "$ROOT"
+
+scratch=${TMPDIR:-/tmp}/silmaril-sqlite-vacuum-$$
+trap 'rm -rf "$scratch"' EXIT
+mkdir -p "$scratch"
+
+amalg="$ROOT/corpus/sqlite/upstream/sqlite-amalgamation-3540100"
+shell="$scratch/sqlite3"
+gcc -O2 -DSQLITE_THREADSAFE=1 -I "$amalg" \
+  "$amalg/shell.c" "$amalg/sqlite3.c" -ldl -lm -lpthread -o "$shell"
+
+lean_exe="$ROOT/.lake/build/bin/sqlite_vacuum_lean"
+if [[ ! -x "$lean_exe" ]]; then
+  echo "missing $lean_exe; run: lake build sqlite_vacuum_lean" >&2
+  exit 2
+fi
+
+src="$scratch/source.db"
+lean_out="$scratch/lean.db"
+native_out="$scratch/native.db"
+
+"$shell" "$src" >/dev/null <<'SQL'
+PRAGMA page_size=512;
+PRAGMA journal_mode=DELETE;
+CREATE TABLE t(id INTEGER PRIMARY KEY, n INTEGER, txt TEXT, blob BLOB, r REAL, z);
+INSERT INTO t VALUES (1, 7, 'alpha', X'00017F', 1.5, NULL);
+INSERT INTO t VALUES (2, -8, 'delete-me', X'FF', -2.25, NULL);
+INSERT INTO t VALUES (3, 9223372036854775807, 'nul'||char(0)||'text', X'', 0.0, 'tail');
+DELETE FROM t WHERE id = 2;
+SQL
+
+before_hash=$(sha256sum "$src" | awk '{print $1}')
+"$lean_exe" check "$src" >/dev/null
+"$lean_exe" into "$src" "$lean_out" >/dev/null
+after_hash=$(sha256sum "$src" | awk '{print $1}')
+[[ "$before_hash" == "$after_hash" ]] || { echo "source mutated" >&2; exit 1; }
+
+"$shell" "$src" "VACUUM INTO '$native_out';"
+
+observe() {
+  local db=$1
+  "$shell" -batch -readonly "$db" <<'SQL'
+.mode quote
+PRAGMA integrity_check;
+PRAGMA page_size;
+PRAGMA auto_vacuum;
+PRAGMA freelist_count;
+SELECT type,name,tbl_name,rootpage,sql FROM sqlite_schema ORDER BY rowid;
+SELECT id, typeof(n), quote(n), typeof(txt), quote(txt), typeof(blob), quote(blob), typeof(r), quote(r), typeof(z), quote(z) FROM t ORDER BY id;
+SQL
+}
+
+observe "$native_out" > "$scratch/native.obs"
+observe "$lean_out" > "$scratch/lean.obs"
+diff -u "$scratch/native.obs" "$scratch/lean.obs"
+
+if "$lean_exe" into "$src" "$lean_out" >"$scratch/overwrite.out" 2>"$scratch/overwrite.err"; then
+  echo "non-empty destination overwrite unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "non-empty" "$scratch/overwrite.err"
+
+empty="$scratch/empty.db"
+: > "$empty"
+if "$lean_exe" into "$src" "$empty" >"$scratch/empty-no-flag.out" 2>"$scratch/empty-no-flag.err"; then
+  echo "empty existing destination without flag unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "allow-empty-existing" "$scratch/empty-no-flag.err"
+"$lean_exe" into --allow-empty-existing "$src" "$empty" >/dev/null
+observe "$empty" > "$scratch/empty.obs"
+diff -u "$scratch/native.obs" "$scratch/empty.obs"
+
+if "$lean_exe" into "$src" "$src" >"$scratch/alias.out" 2>"$scratch/alias.err"; then
+  echo "source/destination alias unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "aliases source" "$scratch/alias.err"
+
+if "$lean_exe" in-place "$src" >"$scratch/inplace.out" 2>"$scratch/inplace.err"; then
+  echo "in-place mode unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "in-place VACUUM is not implemented" "$scratch/inplace.err"
+
+unsupported="$scratch/indexed.db"
+"$shell" "$unsupported" >/dev/null <<'SQL'
+PRAGMA page_size=512;
+CREATE TABLE t(id INTEGER PRIMARY KEY, x INTEGER);
+CREATE INDEX tx ON t(x);
+INSERT INTO t VALUES (1, 1);
+SQL
+if "$lean_exe" into "$unsupported" "$scratch/indexed-out.db" >"$scratch/indexed.out" 2>"$scratch/indexed.err"; then
+  echo "indexed unsupported fixture unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "only ordinary tables" "$scratch/indexed.err"
+
+echo "sqlite-vacuum regression ok"
