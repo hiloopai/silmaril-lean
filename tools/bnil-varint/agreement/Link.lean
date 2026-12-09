@@ -72,7 +72,7 @@ def reject (root : Json) (ps : Lifts) (tier : Tier) (name : String) (call : Invo
   IO.println s!"{tier.name} rejected {name} mutation on {call.args}: {repr before} vs {repr after}"
 
 -- At 128 the very first loop iteration must select the initialized count.
--- Swapping incoming edges still validates but selects an undefined SSA slot.
+-- The checked frontend rejects the undefined SSA slot before execution.
 def rejectSwappedPhi (root : Json) (ps : Lifts) : IO Unit := do
   let path := ["functions", "sqlite3VarintLen", "mlil_ssa", "blocks", "6", "phis",
     "1729382257013030916#2"]
@@ -80,13 +80,11 @@ def rejectSwappedPhi (root : Json) (ps : Lifts) : IO Unit := do
   let swapped := (phi.setObjVal! "5" (← IO.ofExcept (field phi "11"))).setObjVal! "11"
     (← IO.ofExcept (field phi "5"))
   let mutant ← IO.ofExcept (replaceAt swapped path root)
-  let changed ← IO.ofExcept (readLifts mutant)
-  if changed.linked then throw (IO.userError "accepted swapped MLIL count phi")
-  let invoke := fun p => run p fixtureLayout.toMemoryLayout 2 3 [128, fixtureABI.frame] {} 50
-  let (2, _) ← IO.ofExcept (invoke ps.ml) | throw (IO.userError "expected length 2")
-  let .error msg := invoke changed.ml | throw (IO.userError "swapped phi unexpectedly returned")
-  unless msg == "read of undefined local 5" do throw (IO.userError msg)
-  IO.println s!"mlil_ssa rejected swapped count phi on 128: 2 vs {msg}"
+  let (2, _) ← IO.ofExcept (run ps.ml fixtureLayout.toMemoryLayout 2 3 [128, fixtureABI.frame] {} 50)
+    | throw (IO.userError "expected length 2")
+  let .error msg := importTier .mlilSSA mutant | throw (IO.userError "accepted swapped MLIL count phi")
+  unless msg.contains "unavailable on edge 5 -> 6" do throw (IO.userError msg)
+  IO.println s!"mlil_ssa length(128) = 2, swapped count phi rejected at import: {msg}"
 
 -- Also exercise the unproved helper and longer decoder paths.
 def replay (ps : Lifts) : IO Unit := do

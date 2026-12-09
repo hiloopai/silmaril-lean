@@ -138,14 +138,14 @@ contents there, since no short path executes them.
    This is an executable check of the syntax premises. The Lean proofs begin
    at `Program`. They make no claim about the JSON parser, preservation by
    import, Binary Ninja's proprietary lifting, or the ELF's machine semantics.
-3. Eight edits are made in memory. Each must reimport, validate, fail the syntax check
-   and change the result or trace at a concrete witness.
+3. Eight edits are made in memory. The frontend rejects the swapped phi at import.
+   The other seven must validate, fail the syntax check and change an observation.
 
 | Edit | Input | Witness |
 | --- | ---: | --- |
 | LLIL initial shift by 6 | 64 | Length changes from 1 to 2 |
 | MLIL SSA count phi selects the initial count again | 16384 | Length changes from 3 to 2 |
-| MLIL SSA count phi swaps both incoming edges | 128 | Length 2 becomes a trap on undefined local 5 |
+| MLIL SSA count phi swaps both incoming edges | 128 | Length 2 on original, mutant rejected on edge 5 → 6 |
 | HLIL SSA first upper bound lowered to 126 | 127 | Return changes from 1 to 2 |
 | HLIL SSA store offset changed to zero | 128 | Same return of 2, first store moves from 4097 to 4096 |
 | HLIL SSA stores reversed | 128 | Same return and final bytes, opposite event order |
