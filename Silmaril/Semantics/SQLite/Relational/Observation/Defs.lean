@@ -7,7 +7,18 @@ public import Mathlib.Order.CompleteLattice.Basic
 # Read-only SQLite observations
 
 Fix the environment and the observable result type before comparing files.
-For example, the point-read executor uses a connection as input and keeps
+Use `F` for the file snapshot and `Q := AST × Inputs` for a statement and
+its bindings or other per-call inputs. For `parse : String → Option AST`,
+the query map `Prod.map (Ext.parsed parse) id` sends
+`Ext.Admitted parse × Inputs` to `Q`. Keep the snapshot in `F`. If a request
+must identify a snapshot, include only its identity token in the inputs.
+
+A profile can guard just the completed successes in `Ext F Q Success`.
+Admission and execution failures stay in the surrounding policy. To change
+environments, prove that agreement on the meanings of the query's resolved
+function (name, arity) pairs preserves its observations.
+
+The point-read executor uses a connection as input and keeps
 defined errors and the poststate in `Outcome`. Its checked interface also
 records scope rejection in `CheckedOutcome`. Host UB reasons remain separate
 in `HostRequest.explicit`. An empty result predicate alone makes no UB claim.
@@ -25,7 +36,7 @@ open Silmaril.Relational (QueryRel)
 
 universe u v w
 
-/-- Use existing query denotations and runners directly as file extensions. -/
+/-- The read-only query relation, with the file as its first index. -/
 abbrev Ext (F : Type u) (Q : Type v) (R : Type w) := QueryRel F Q R
 
 namespace Ext
