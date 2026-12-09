@@ -18,8 +18,9 @@ namespace Computer
 prescribe a particular coding. -/
 noncomputable def defaultEncoding (C : Computer.{u}) : Bool ↪ C.B :=
   let h := C.base_nontrivial.exists_pair_ne
-  ⟨fun b => cond b h.choose h.choose_spec.choose,
-    by intro a b e; cases a <;> cases b <;> simp_all [h.choose_spec.choose_spec, Ne.symm h.choose_spec.choose_spec]⟩
+  ⟨fun b => cond b h.choose h.choose_spec.choose, by
+    intro a b e
+    cases a <;> cases b <;> simp_all [h.choose_spec.choose_spec, Ne.symm h.choose_spec.choose_spec]⟩
 
 /-- A reply location whose possible values all lie in the chosen Boolean image. -/
 structure BooleanCell (C : Computer.{u}) where
