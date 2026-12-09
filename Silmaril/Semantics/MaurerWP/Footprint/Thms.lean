@@ -94,6 +94,14 @@ theorem least_sufficient (sat : Satisfies m d) :
       ∀ n, Submodel n m → Satisfies n d → Submodel (least m d) n :=
   ⟨least_submodel m d, least_satisfies sat, fun _ => least_below⟩
 
+/-- Once all requests succeed, extending the reference leaves the least
+model unchanged. Determinism fixes the paths already taken. -/
+theorem least_eq_of_submodel (h : Submodel m n) (sat : Satisfies m d) :
+    least m d = least n d := by
+  have lower := least_below ((least_submodel m d).trans h) (least_satisfies sat)
+  have upper := least_below (lower.trans (least_submodel m d)) (least_satisfies (h.satisfies sat))
+  exact upper.antisymm lower
+
 /-- No extra pairs are defined and no visited pair is missing. -/
 theorem least_defined (sat : Satisfies m d) (a : α) (x : σ) :
     (∃ y, least m d a x = some y) ↔ footprint m d a x :=
