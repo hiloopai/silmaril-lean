@@ -39,18 +39,18 @@ construction.
 
 ## Packed NBytes
 
-`NBytes` leaves store `(len, val : Nat)` where `val` encodes `len` bytes in
+`NBytes` leaves store `NBytes.Payload` where its `bytes` field encodes `length` bytes in
 little-endian order.  The packing laws (proved in `Thms`) state:
-* `NBytes.leafBytes_length` — `(leafBytes (len, val)).length = len`  (already in core)
+* `NBytes.leafBytes_length` — `(leafBytes (NBytes.rawPayload len val)).length = len`  (already in core)
 * `NBytes.get?_eq_leafGet` — single-leaf byte lookup matches `val / 256^b % 256`  (already in core)
 
 This module exposes a compatibility constructor `NBytesOf.packed` that builds an `NBytesOf n`
-from a packed `(n, val)` leaf, with the index immediately visible.  Once session `2b05af7c`
-lands a named packed-leaf type, `NBytesOf.packed` will wrap that exact constructor.
+from `NBytes.rawPayload n val`, with the index immediately visible.
 -/
 
 @[expose] public section
 namespace Silmaril
+
 
 universe u
 variable {τ : Type u} {n : Nat}
@@ -164,7 +164,7 @@ def empty : NBytesOf 0 := ⟨NBytes.empty, rfl, rfl⟩
 /-- A packed leaf: `(n, val)` stores `n` bytes in little-endian order.
     Compatibility constructor; will wrap the named packed-leaf type once it lands. -/
 def packed (n : Nat) (val : Nat) : NBytesOf n :=
-  ⟨NTree.leaf (n, val), rfl, rfl⟩
+  ⟨NTree.leaf (NBytes.rawPayload n val), rfl, rfl⟩
 
 /-! ## Forget/construction laws -/
 
@@ -202,8 +202,26 @@ theorem get?_none_of_ge (x : NBytesOf n) {b : Nat} (hb : n ≤ b) :
 /-- Packed NBytes: the byte at position `b < n` in a packed leaf is `val / 256^b % 256`. -/
 theorem packed_get? (n val b : Nat) (hb : b < n) :
     (packed n val).get? b = some (val / 256 ^ b % 256) := by
-  show NBytes.leafGet b (n, val) = some (val / 256 ^ b % 256)
-  simp [NBytes.leafGet, hb]
+  show NBytes.leafGet b (NBytes.rawPayload n val) = some (val / 256 ^ b % 256)
+  change (if b < n then
+    some ((PackedNat.ofNatWrap val : PackedNat (8 * n)).getByte b).toNat else none) = _
+  simp only [hb, ↓reduceIte]
+  congr 1
+  have hlist : (PackedNat.ofNatWrap val : PackedNat (8 * n)).toListLE = KBytes.unpack n val := by
+    unfold PackedNat.toListLE
+    rw [show (8 * n) / 8 = n by omega, PackedNat.val_ofNatWrap]
+    have hpow : (2 : Nat) ^ (8 * n) = 256 ^ n := by
+      rw [show (256 : Nat) = 2 ^ 8 by decide, ← Nat.pow_mul]
+    rw [hpow, Base256.unpack_mod_pow]
+  have hi8 : b < (8 * n) / 8 := by omega
+  have hleft := PackedNat.getElem?_toListLE
+    (PackedNat.ofNatWrap val : PackedNat (8 * n)) hi8
+  have hlistopt := congrArg (fun xs : List UInt8 => xs[b]?) hlist
+  rw [hleft, Base256.getElem?_unpack n val b hb] at hlistopt
+  have hu : (PackedNat.ofNatWrap val : PackedNat (8 * n)).getByte b = Base256.digit val b :=
+    Option.some.inj hlistopt
+  have hnat := congrArg UInt8.toNat hu
+  simpa [Base256.digit] using hnat
 
 end NBytesOf
 

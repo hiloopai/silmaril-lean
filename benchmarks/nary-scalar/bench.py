@@ -67,9 +67,7 @@ kbytes_bin and ktok_bin rows appended to the same CSV; measured at the same comm
   KBytes: Silmaril.Prelude.Bytes.Thms  (Silmaril.KBytes)
   KTokens: Silmaril.Prelude.Tokens.Thms  (Silmaril.KTokens)
 
-Migration note (session 2b05af7c owns NBytes leaf-struct migration):
-  kbytes_bin uses KBytes.leaf / KBytes.node — a SEPARATE type from NBytes.  The KBytes
-  `leaf(len, val)` syntax is UNAFFECTED by the NBytes Nat×Nat → named-struct migration.
+NBytes single-byte leaves use `NBytes.rawPayload 1 b`. KBytes remains a separate type.
 
 If the decoder changes, re-run with the new toolchain and add a new dated CSV.
 CI does not automatically run this benchmark; the CSV is committed as a manual artifact.
@@ -242,16 +240,12 @@ def kbytes_bin_lit(bs: bytes) -> str:
 def nbytes1b_nary_lit(bs: bytes, arity: int) -> str:
     """Balanced arity-ary NBytes literal with single-byte leaves (1, b).
 
-    Migration note (session 2b05af7c): when NBytes migrates from NTree (Nat × Nat) to
-    NTree PackedByte (or equivalent named struct), update the leaf constructor below from
-    `(NTree.leaf (1, {b}) : NBytes)` to the new struct syntax (e.g. `NTree.leaf ⟨1, {b}⟩`).
-    The routing query claims in query_claim() use NBytes.get? : NBytes → Nat → Option Nat
-    and are robust to the internal representation change.
+    Each leaf uses `NBytes.rawPayload 1 b`; routing claims remain representation-independent.
     """
     if len(bs) == 0:
         return "(NTree.empty : NBytes)"
     if len(bs) == 1:
-        return f"(NTree.leaf (1, {bs[0]}) : NBytes)"  # raw (Nat × Nat) leaf; update when struct lands
+        return f"(NTree.leaf (NBytes.rawPayload 1 {bs[0]}) : NBytes)"
     k = min(len(bs), arity)
     chunk_size = max(1, (len(bs) + k - 1) // k)
     parts = [bs[i:i+chunk_size] for i in range(0, len(bs), chunk_size)]

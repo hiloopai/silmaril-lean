@@ -5,27 +5,20 @@ import Silmaril.Prelude.NTokens.Equiv.Thms
 
 /-! # Combined examples: byte denotation vs. token denotation for packed payloads
 
-`NBytes = NTree (Nat × Nat)` and `NTokens (Nat × Nat) = NTree (Nat × Nat)` are
-**the same underlying type** (both are abbreviations of `NTree (Nat × Nat)`).  Yet
-`NBytes.Equiv` and `NTokens.Equiv` on this shared type are **different relations**:
+`NBytes` stores named `NBytes.Payload` leaves and `NTokens τ` stores `τ` leaves.
+Their relations are distinct and their payload types are independent:
 
 | Relation | `a ≡ b` iff |
 |----------|-------------|
-| `NBytes.Equiv a b` | `a.toList = b.toList` where `toList` runs `leafBytes`, unpacking each `(len, val)` pair into `len` little-endian bytes |
-| `NTokens.Equiv a b` | `a.toList = b.toList` where `toList` returns each `(len, val)` pair as a **single token** (no byte-level unpacking) |
+| `NBytes.Equiv a b` | `a.toList = b.toList` where `toList` expands each `NBytes.Payload` into its little-endian bytes |
+| `NTokens.Equiv a b` | `a.toList = b.toList` where `toList` returns each token unchanged |
 
-The two setoids and quotients are exposed only as named definitions; no global
-instance is registered for `NTree (Nat × Nat)`.
+The two setoids and quotients are exposed only as named definitions.
 
-## Payload: packed byte segment `(len, val)`
+## Payloads
 
-A **packed byte segment** `(len, val) : Nat × Nat` stores `len` little-endian bytes.
-When used as an `NBytes` leaf it *denotes* the byte sequence
-`[val % 256, (val/256) % 256, …]` (length `len`).
-When used as an `NTokens (Nat × Nat)` leaf it denotes the *single token* `(len, val)`.
-
-This is the core distinction: same in-memory tree, different denotation, different
-equivalence, different quotient.
+`NBytes.rawPayload len val` stores `len` little-endian bytes with the explicit legacy low-width wrap.
+An `NTokens (Nat × Nat)` leaf stores the pair `(len, val)` as one token. These examples keep the two payload APIs separate.
 -/
 
 open Silmaril Silmaril.NBytes Silmaril.NTokens Silmaril.NTree
@@ -36,7 +29,7 @@ open Silmaril Silmaril.NBytes Silmaril.NTokens Silmaril.NTree
 -- ---------------------------------------------------------------------------
 
 /-- Two `(2, v)` leaves with different values are NOT byte-equivalent: different bytes. -/
-example : ¬ NBytes.Equiv (NTree.leaf (2, 0xBEEF)) (NTree.leaf (2, 0x1234)) := by
+example : ¬ NBytes.Equiv (NTree.leaf (NBytes.rawPayload 2 0xBEEF)) (NTree.leaf (NBytes.rawPayload 2 0x1234)) := by
   decide +kernel
 
 /-- But as token trees, different packed values are NOT token-equivalent either
@@ -51,8 +44,8 @@ example : ¬ NTokens.Equiv (NTree.leaf (2, 0xBEEF)) (NTree.leaf (2, 0x1234)) := 
 /-- `(2, 0xBEEF)` and `(1, 0xEF) :: (1, 0xBE)` yield the same bytes → byte-equivalent. -/
 example :
     NBytes.Equiv
-      (NTree.leaf (2, 0xBEEF))
-      (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) := by
+      (NTree.leaf (NBytes.rawPayload 2 0xBEEF))
+      (NTree.branch [NTree.leaf (NBytes.rawPayload 1 0xEF), NTree.leaf (NBytes.rawPayload 1 0xBE)] [1, 1] 2) := by
   decide +kernel
 
 /-- But as token trees, the TOKENS differ: one token `(2, 0xBEEF)` vs.
@@ -69,8 +62,8 @@ example :
 
 /-- The two trees are in the same `NBytes.Q` equivalence class. -/
 example :
-    NBytes.Q.mk (NTree.leaf (2, 0xBEEF)) =
-    NBytes.Q.mk (NTree.branch [NTree.leaf (1, 0xEF), NTree.leaf (1, 0xBE)] [1, 1] 2) :=
+    NBytes.Q.mk (NTree.leaf (NBytes.rawPayload 2 0xBEEF)) =
+    NBytes.Q.mk (NTree.branch [NTree.leaf (NBytes.rawPayload 1 0xEF), NTree.leaf (NBytes.rawPayload 1 0xBE)] [1, 1] 2) :=
   NBytes.Q.sound (by decide +kernel)
 
 /-- But they are in DIFFERENT `NTokens.Q (Nat × Nat)` equivalence classes. -/
@@ -92,7 +85,7 @@ example :
 def byteListQ : NBytes.Q → List Nat :=
   NBytes.Q.lift NBytes.toList (fun _ _ h => h)
 
-example : byteListQ (NBytes.Q.mk (NTree.leaf (2, 0xBEEF))) = [0xEF, 0xBE] := by
+example : byteListQ (NBytes.Q.mk (NTree.leaf (NBytes.rawPayload 2 0xBEEF))) = [0xEF, 0xBE] := by
   decide +kernel
 
 /-- For token trees, the token-list function respects `NTokens.Equiv`. -/
