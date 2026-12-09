@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pin the complete PML4 parent and generate its first five lambda frames."""
+"""Pin the complete PML4 parent and generate its source lambda frames."""
 
 import argparse
 from pathlib import Path
@@ -14,7 +14,10 @@ from check_x86_run import formals
 
 ROOT = walk.ROOT
 DIRECTORY = ROOT / "Silmaril/Logic/ACL2/X86Run/WithStep/Pml4Parent"
-FRAME_NAMES = ["outer", "linear", "base", "address", "entry"]
+FRAME_NAMES = [
+    "outer", "linear", "base", "address", "entry",
+    "permissionUser", "permissionWrite", "permissionExecute", "marking", "mv", "fault",
+]
 
 
 def collect(sig, body):

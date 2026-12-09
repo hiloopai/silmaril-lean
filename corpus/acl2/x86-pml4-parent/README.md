@@ -8,19 +8,20 @@ The reusable Term and Frame structures retain a Raw term, its typed
 lower result and the exact ordered lambda actuals. Frame.close
 constructs the original lambda and proves its evaluator equation by
 the kernel definition. Term.branch does the same for IF branches.
-The generated source records the first five source lambda frames,
-from the outer call through normalized linear and base addresses,
-entry-address call and RM-LOW-64 entry read. Each frame's actual
-list and formals come from the pinned parent. The remaining permission,
-marking, fault, PDPT and return frames stay as the exact pinned Raw
-remainder.
+The generated source records eleven source lambda frames, from the outer
+call through normalized linear and base addresses, entry-address call,
+RM-LOW-64 entry read, the three permission arguments, the marking-view
+split, the MV handoff and the fault continuation. Each frame's actual list
+and formals come from the pinned parent. The remaining PDPT and return
+branches stay as the exact pinned Raw remainder.
 
 This is the largest source-connected slice completed independently
 without specializing the address operation. The first missing bridge
-is a theorem instantiating the fifth frame's remainder with the
+is a theorem instantiating the fault frame's remainder with the
 already checked field and permission projections. It requires
-carrying the dependent Fin environments across the entry frame.
-The entry-address result, permission and PDPT remain explicit.
+carrying the dependent Fin environments across the permission and
+fault frames. The entry-address result, permission and PDPT remain
+explicit.
 The separate #7379 address branch is not modified or duplicated.
 
 Run the warning-strict checks.
