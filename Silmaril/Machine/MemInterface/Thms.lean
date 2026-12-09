@@ -16,7 +16,12 @@ namespace Silmaril.Machine.MemInterface.Interface
 
 open CategoryTheory
 
-variable {A B C : Interface}
+universe uCmd uReply
+
+variable {A B C : Interface.{uCmd, uReply}}
+
+/-- On a single pair of universes, raw composition is category composition. -/
+theorem comp_eq (f : A ⟶ B) (g : B ⟶ C) : f ≫ g = Hom.comp f g := rfl
 
 @[simp]
 theorem id_cmdMap (a : A.Cmd) : (𝟙 A : A ⟶ A).cmdMap a = a := rfl

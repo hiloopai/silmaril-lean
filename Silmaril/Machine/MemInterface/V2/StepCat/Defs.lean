@@ -41,7 +41,7 @@ open CategoryTheory MemInterface
 /-- A deterministic concrete step model for interface `I`.
 
 An object of `StepCat I` is a type of states and a pure total step function. -/
-structure StepModel (I : Interface) : Type 1 where
+structure StepModel (I : Interface.{0, 0}) : Type 1 where
   /-- The state type. -/
   State : Type
   /-- The step function: given a state and a command, returns the reply and

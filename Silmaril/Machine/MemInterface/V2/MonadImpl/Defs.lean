@@ -42,7 +42,7 @@ open CategoryTheory MemInterface
 /-- A monadic implementation of interface `I` over monad `M`.
 
 `perform c` is the monadic action that issues command `c` and returns the reply. -/
-class MonadInterface (I : Interface) (M : Type → Type) [Monad M] : Type where
+class MonadInterface (I : Interface.{0, 0}) (M : Type → Type) [Monad M] : Type where
   /-- Issue a command and receive the reply inside the monad. -/
   perform : (c : I.Cmd) → M (I.Reply c)
 
@@ -56,7 +56,7 @@ set_option linter.dupNamespace false
 /-- A bundled monadic implementation of interface `I`.
 
 This is the object type of `MonadImplCat I`. -/
-structure MonadImpl (I : Interface) : Type 2 where
+structure MonadImpl (I : Interface.{0, 0}) : Type 2 where
   /-- The underlying monad functor. -/
   Monad : Type → Type
   /-- The `Monad` instance. -/
