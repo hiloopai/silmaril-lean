@@ -190,7 +190,8 @@ private def insertRow (t : Table) (id : TableId) (indices : List Nat)
   let row ← fields.mapM fun (c, v) => admitType t c v
   applyWrite store (storeInsert id key row)
 
-private def selectRows (t : Table) (rows : Rows) (columns : Option (List String))
+/-- Project a decoded table in ascending rowid order, using the session SELECT profile. -/
+def selectRows (t : Table) (rows : Rows) (columns : Option (List String))
     (test : Option KeyTest) (order : Option (String × Bool)) : Except String Result := do
   let names := columns.getD (t.columns.map (·.name))
   let projection ← names.mapM fun name => do
