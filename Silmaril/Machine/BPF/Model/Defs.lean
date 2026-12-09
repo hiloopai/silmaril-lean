@@ -61,6 +61,10 @@ def System.Runs (m : System S E R F) (s : S) : Run E R F → Prop
   | .finite es r => ∃ t, Path m s es t ∧ m.final t r
   | .diverges es => ∃ path : Nat → S, path 0 = s ∧ ∀ n, m.step (path n) (es n) (path (n + 1))
 
+/-- Every state can stop or take an actual transition. -/
+def System.Progress (m : System S E R F) : Prop :=
+  ∀ s, (∃ r, m.final s r) ∨ ∃ e t, m.step s e t
+
 /-- A step-for-step simulation with explicit state and observation maps. -/
 structure Simulation (src : System S E R F) (dst : System S' E' R' F')
     (state : S → S') (label : E → E') (ret : R → R') (fault : F → F') : Prop where
@@ -81,6 +85,12 @@ def denote (supported : P → Prop) (init : P → I → S → Prop)
   within := And.left
 
 namespace Profile
+
+/-- Direct image into a common observation type, e.g. hiding VM-specific state. -/
+def observe {O : Type} (m : Profile P I B) (obs : B → O) : Profile P I O where
+  supported := m.supported
+  allows p i o := ∃ b, m.allows p i b ∧ obs b = o
+  within h := let ⟨_, hb, _⟩ := h; m.within hb
 
 /-- Implementation covers the specification's domain and adds no behavior there. -/
 def Refines (impl spec : Profile P I B) : Prop :=
@@ -124,6 +134,8 @@ structure VM (P S Q A R F : Type) where
 
 /-- An atomic interaction can admit zero, one or several (answer, world) pairs. -/
 abbrev Env (W Q A : Type) := W → Q → A → W → Prop
+
+def Env.Total (env : Env W Q A) : Prop := ∀ w q, ∃ a w', env w q a w'
 
 /-- Internal steps use `none`. Exchange labels retain both request and answer. -/
 abbrev Event (Q A : Type) := Option (Q × A)
