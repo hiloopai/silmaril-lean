@@ -15,7 +15,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
-| SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, nightly on main or by hand; not on pull requests | 75 minutes |
+| SQLite strict replay | `checks`: Python and Git checks of the frozen ledger inputs on pull requests that touch them; `strict`: cold rebuild and kernel replay, nightly on main or by hand | 5 minutes; 75 minutes |
 | Life universality cold build | [Cache-free Life proof build and audit](projects/life-universality.md#checking), nightly or by hand; on manifest changes, only the retained-pin check | 150 minutes; 5 for the pin check |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
@@ -38,24 +38,41 @@ With no Lake target, the job restores nothing and runs only the source checks.
 
 ## SQLite strict replay
 
-[`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) rebuilds the pinned
-SQLite artifacts in its Debian compiler image and replays the frozen ledger from a cold Lean
-build, about 40–65 minutes. It checks that the pinned milestone ledgers still reproduce byte for
-byte. It runs nightly on main at 06:43 UTC (`43 6 * * *`) and by hand on any branch:
+[`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) guards the frozen
+SQLite ledger, whose pinned milestone ledgers must reproduce byte for byte. Three layers check it:
+
+1. Pull request CI (`Lean and native`) builds every Lake module the diff can change with
+   `--wfail` on a warm cache, including the replay's Lean roots when the diff reaches them.
+   `make check` then runs the reduced host-side SQLite checks:
+   `examples/sqlite-source-spec/check.sh --lean` and `check-timeout.sh --lean`,
+   `tools/sqlite-diagnostic-predicates/replay.py --lean-only`,
+   `tools/sqlite-pure-leaf/check.py` on its vendored fixtures,
+   `tools/sqlite-leaf-bundle/check.py` with `dasl.py --linked-only`, and
+   `tools/sqlite-canonical-pure/replay.py`. None of them rebuilds SQLite.
+2. The `checks` job of this workflow (under a minute of Python and Git) runs on a pull request
+   that touches the ledger tool, the diagnostic receipts or the frozen baseline inputs (its
+   `paths` filter). It checks that the diagnostic receipts stay compatible with the #6505
+   milestone (`test_diagnostic_history.py`) and that every input in `baseline.json` is
+   byte-identical to the audit revision (`test_baseline.py`). It builds neither Docker nor Lean.
+3. The `strict` job runs the full cold multi-compiler audit nightly on main at 06:43 UTC
+   (`43 6 * * *`) and by hand on any branch, never on pull requests. In the pinned Debian image
+   it rebuilds the SQLite ELF matrix and the ET_REL `sqlite3.o` objects with GCC and Clang and
+   regenerates the Lean source specifications from Clang's AST. It runs what `make check` does
+   not: the full `sqlite-pure-leaf/check.py` (`--clang`, `--matrix`, `--census`), the
+   standalone drivers (`sqlite-leaf-check`, `sqlite-matrix-varint`,
+   `native-compilers/verify.py`, `julian-day.py`, Batches A–E, `tests/cfront/word-diamond`),
+   the standalone Lean replay scripts outside the Lake targets and the `RelatedProofs` axiom
+   audit. It rejects changed inputs, bytes and compiler profiles, and matches the SHA-256 of
+   both milestone ledgers byte for byte.
 
 ```sh
 gh workflow run sqlite-replay-ledger.yml --ref <branch>
 ```
 
-Pull requests do not run it. Their `Lean and native` check builds every module the diff can
-change with `--wfail` on a warm cache, the replay's Lean modules among them when the diff
-reaches them, and `make check` runs the matching host-side SQLite checks: the source
-specifications, diagnostic predicates, pure leaf, leaf bundle, DASL and canonical timeout
-replays. This workflow keeps only the cold audit: compiling SQLite with the pinned GCC and
-Clang, rejecting changed bytes and compiler profiles, and matching the milestone hashes. Replay
-a pull request that changes the replay's drivers, fixtures or pins by hand before it merges;
-otherwise the next nightly run reports a regression within a day. A running nightly replay is
-never cancelled, and manual runs do not cancel each other.
+Replay a pull request that changes the replay's drivers, fixtures or pins by hand before it
+merges; otherwise the next nightly run reports a regression within a day. A pull request's new
+push cancels its running `checks`. A running nightly replay is never cancelled, and manual runs
+do not cancel each other.
 
 ## CI time budget
 

@@ -189,7 +189,7 @@ git fetch origin 44cd86269f54efd2f34fc014b0ca02d03bee5c31 \
   a29561a4a16ee37a98e569412a4b8ede52e47793 \
   eb2bdd32721c2aa9e96e0245ab3a934c438da2ed \
   3917ee665dbfa70d65cfc199dca9b23354f1b16e
-python3 -B tools/sqlite-replay-ledger/test_diagnostic_history.py
+python3 -B -m unittest discover -s tools/sqlite-replay-ledger -p 'test_*.py'
 scratch=$(mktemp -d)
 bash tools/sqlite-replay-ledger/legacy-clang.sh "$scratch/legacy"
 python3 -B tools/sqlite-replay-ledger/replay.py \
@@ -247,10 +247,22 @@ its re-extracted `batches/batch-c/checked-records.json` and normalized
 `batches/batch-c/streams.json`.
 The new adapters retain independently checked records under
 `batches/sqlite-*/checked-records.json`. The
-[hosted replay workflow][ci] runs the full replay against one pinned
-matrix build and publishes both ledgers, checksums, logs and selected
-adapter artifacts. It runs nightly on main and by hand on any branch;
-pull requests do not run it ([CI](../../docs/ci.md#sqlite-strict-replay)).
+[hosted replay workflow][ci] has two jobs ([CI](../../docs/ci.md#sqlite-strict-replay)).
+
+- `strict` runs the full replay against one pinned matrix build and
+  publishes both ledgers, checksums, logs and selected adapter artifacts.
+  It runs nightly on main and by hand on any branch, never on pull
+  requests.
+- `checks` runs on a pull request that touches this directory, the
+  diagnostic receipts or the frozen baseline inputs. It runs this
+  directory's tests: [test_diagnostic_history.py](test_diagnostic_history.py)
+  and [test_baseline.py](test_baseline.py), which applies the replay's
+  byte-identity check of every input in [baseline.json](baseline.json)
+  against the audit revision. It builds neither Docker nor Lean.
+
+Pull request CI builds the Lake modules a change can reach, the replay's
+roots among them, and runs reduced host-side SQLite checks, but it never
+rebuilds SQLite or runs the standalone drivers and Lean replay scripts.
 Before merging a change to the replay's drivers, fixtures or pins, replay
 its branch:
 

@@ -1,9 +1,32 @@
 name: SQLite strict replay
 
-# A cold audit of the frozen SQLite ledger: nightly on main and by hand on any branch
-# (`gh workflow run sqlite-replay-ledger.yml --ref <branch>`). Pull requests do not run it.
-# Their CI builds the replay's Lean modules and runs the host-side SQLite checks on a warm cache.
+# Two jobs guard the frozen SQLite ledger.
+# - `checks` runs on pull requests that touch the ledger, the #6505 diagnostic receipts or the
+#   frozen baseline inputs. In seconds of Python and Git, it checks diagnostic receipt
+#   compatibility and that every input in baseline.json is byte-identical to the audit revision.
+#   It builds neither Docker nor Lean.
+# - `strict`, the cold multi-compiler audit, runs nightly on main and by hand on any branch
+#   (`gh workflow run sqlite-replay-ledger.yml --ref <branch>`), never on pull requests. It
+#   rebuilds the SQLite ELF and ET_REL artifacts with the pinned Debian GCC and Clang, runs the
+#   standalone drivers and Lean replay scripts that `make check` does not run, probes changed
+#   inputs and profiles, and matches the milestone ledgers' SHA-256 byte for byte.
+# Pull request CI (`Lean and native`) builds the Lake modules a diff can change, the replay's
+# roots among them, and runs the reduced host-side SQLite checks of `make check`.
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/sqlite-replay-ledger.yml'
+      - 'tools/sqlite-replay-ledger/**'
+      - 'tools/sqlite-diagnostic-predicates/records.json'
+      - 'tools/sqlite-diagnostic-predicates/source.json'
+      - 'tools/sqlite-pure-fixture/**'
+      - 'tools/sqlite-pure-leaf/**'
+      - 'tools/sqlite-leaf-bundle/**'
+      - 'tools/sqlite-leaf-check/**'
+      - 'tools/sqlite-matrix-varint/**'
+      - 'corpus/sqlite/equivalence/native-compilers/**'
+      - 'corpus/sqlite/releases.toml'
+      - 'corpus/sqlite/upstream.sha256'
   schedule:
     - cron: '43 6 * * *'
   workflow_dispatch:
@@ -11,14 +34,33 @@ on:
 permissions:
   contents: read
 
-# A running nightly replay is never cancelled (a later nightly waits for it), and each manual run
-# has a group of its own.
+# A pull request's new push cancels its running checks. A running nightly replay is never
+# cancelled (a later nightly waits for it), and each manual run has a group of its own.
 concurrency:
-  group: sqlite-replay-${{ github.event_name == 'schedule' && 'nightly' || github.run_id }}
-  cancel-in-progress: false
+  group: sqlite-replay-${{ (github.event_name == 'schedule' && 'nightly') || (github.event_name == 'pull_request' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The audit revision for the baseline inputs and the #6505 head for the diagnostic receipts.
+      - name: Fetch pinned revisions
+        run: |
+          git fetch --no-tags --depth=1 origin \
+            44cd86269f54efd2f34fc014b0ca02d03bee5c31 \
+            3917ee665dbfa70d65cfc199dca9b23354f1b16e
+      - name: Check diagnostic receipts and frozen baseline inputs
+        run: python3 -B -m unittest discover -s tools/sqlite-replay-ledger -p 'test_*.py' -v
+
   strict:
+    # The cold Docker audit never runs on pull requests.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     # A cold runner also builds the Mathlib closure for the source and IR checks.
     timeout-minutes: 75

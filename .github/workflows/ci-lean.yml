@@ -22,7 +22,9 @@ permissions:
 env:
   # These paths use source gates, the dedicated SQLite replay, the named
   # bag's standalone check, or explicit per-benchmark target injection below.
-  # Lake does not consume them as module inputs.
+  # Lake does not consume them as module inputs. The SQLite replay's workflow and
+  # tool are checked by its pull request `checks` job (Python and Git) and its
+  # nightly or manual `strict` replay, not by a pull request Lean build.
   # Only benchmark directories with an explicit target injection below are
   # excluded (json-kernel-bench, blake3-chunk-perf, blake3-paged-packed); all
   # other benchmark directories retain the original full-scope fallback on change.
