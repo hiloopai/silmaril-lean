@@ -240,6 +240,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.Pure.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.BitSelection.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedWidth.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.PhysicalByteRead.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Schema.Tests
 PROOF_SOLVER_TARGETS := +Silmaril.Logic.Institution.Specification.Examples \
 	+Silmaril.Logic.Institution.Solving.Examples +Silmaril.Logic.Institution.Solving.Nonhalting.Examples \
@@ -379,6 +380,9 @@ check-source:
 		$(PYTHON) -I tests/acl2/check_long_mode_candidate.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_pure_helpers.py --compare
 	$(PYTHON) -B tests/acl2/check_pure_helpers.py
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.PhysicalByteRead.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_physical_singleton.py && \
+		$(PYTHON) -I tests/acl2/check_physical_singleton.py)
 	$(PYTHON) -I tests/logic/acl2/check_bit_selection.py
 	$(PYTHON) -I tests/logic/acl2/test_bit_selection.py
 	$(PYTHON) -I tests/logic/acl2/check_prefixes.py
