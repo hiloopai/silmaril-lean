@@ -11,6 +11,19 @@ open Model Semantics
 variable {H K σ T : Type} {cfg : Extended.Config} {env env' : Extended.Environment H K σ}
 variable {support : Verifier.Pred (Extended.Program H K)}
 
+theorem env_total (h : ∀ q, ∃ a, env q a) : (extendedEnv cfg env).Total := by
+  intro w q
+  let s := refresh q.2 w
+  have adm : ∃ d, Extended.Admits cfg q.1 env d s := by
+    unfold Extended.Admits
+    cases Extended.dispatch cfg q.1 s with
+    | pure => exact ⟨Extended.noCalls 0, trivial⟩
+    | call req =>
+      obtain ⟨a, ha⟩ := h req
+      exact ⟨fun _ => a, ha⟩
+  obtain ⟨d, hd⟩ := adm
+  exact ⟨issue cfg q.1 d s, _, d, hd, rfl, rfl⟩
+
 theorem env_mono (h : ∀ q a, env q a → env' q a) :
     ∀ w q a w', extendedEnv cfg env w q a w' → extendedEnv cfg env' w q a w' := by
   rintro w q a w' ⟨d, hadm, ha, hw⟩

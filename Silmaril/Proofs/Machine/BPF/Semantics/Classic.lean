@@ -70,6 +70,17 @@ theorem classic_eval {I : Type} {support : Verifier.Pred Classic.Program}
     exact ⟨hs, (congrArg classicResult (unique_result hn (Classic.eval_ne_exhausted p (input i)))).symm.trans h⟩
   · exact fun h => ⟨h.1, p.size + 1, h.2⟩
 
+theorem classic_nonempty {I : Type} {support : Verifier.Pred Classic.Program}
+    {input : I → Classic.Env} (hs : support p) : (classicProfile support input).NonemptyOn p := by
+  intro i
+  have h : ∃ r, classicResult (Classic.eval p (input i)) = some r := by
+    cases he : Classic.eval p (input i) with
+    | exhausted => exact (Classic.eval_ne_exhausted p _ he).elim
+    | halt _ | ub _ => exact ⟨_, rfl⟩
+  obtain ⟨r, hr⟩ := h
+  obtain ⟨es, he⟩ := classic_eval.mpr ⟨hs, hr⟩
+  exact ⟨.finite es r, he⟩
+
 theorem classic_no_divergence {I : Type} {support : Verifier.Pred Classic.Program}
     {input : I → Classic.Env} {i es} : ¬ (classicProfile support input).allows p i (.diverges es) := by
   rintro ⟨_, path, hx, he⟩

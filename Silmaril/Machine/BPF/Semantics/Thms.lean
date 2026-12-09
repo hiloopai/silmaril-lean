@@ -64,6 +64,9 @@ theorem classic_eval :
       support p ∧ classicResult (Classic.eval p (input i)) = some r :=
   Proofs.Machine.BPF.Semantics.classic_eval
 
+theorem classic_nonempty (hs : support p) : (classicProfile support input).NonemptyOn p :=
+  Proofs.Machine.BPF.Semantics.classic_nonempty hs
+
 theorem classic_no_divergence {es} : ¬ (classicProfile support input).allows p i (.diverges es) :=
   Proofs.Machine.BPF.Semantics.classic_no_divergence
 
@@ -105,6 +108,13 @@ theorem extended_diverges {i} :
         ∀ n, Extended.Step cfg p env (path n) (.next (path (n + 1))) :=
   Proofs.Machine.BPF.Semantics.extended_diverges
 
+theorem env_total (h : ∀ q, ∃ a, env q a) : (extendedEnv cfg env).Total :=
+  Proofs.Machine.BPF.Semantics.env_total h
+
+theorem extended_nonempty (hs : support p) (h : ∀ q, ∃ a, env q a) :
+    (extendedProfile support cfg env input).NonemptyOn p :=
+  denote_nonempty hs (fun _ => ⟨_, rfl⟩) ((extendedVM support).single_progress (env_total h) p)
+
 theorem extended_safe_iff (support : Verifier.Pred (Extended.Program H K)) (cfg : Extended.Config)
     (env : Extended.Environment H K σ) (input : I → Extended.State σ) (p : Extended.Program H K) :
     safePrograms (extendedProfile support cfg env input) p ↔
@@ -123,6 +133,11 @@ theorem extended_refines (h : ∀ q a, env q a → env' q a) :
   (extendedVM support).happy_refines (Proofs.Machine.BPF.Semantics.env_mono h) _
 
 /-! ## Shared executions -/
+
+theorem shared_nonempty {ps : T → Extended.Program H K} (hs : ∀ j, support (ps j))
+    (h : ∀ q, ∃ a, env q a) (start : I → Threads T σ) :
+    (sharedProfile support cfg env start).NonemptyOn ps :=
+  denote_nonempty hs (fun _ => ⟨_, rfl⟩) ((extendedVM support).concurrent_progress (env_total h) ps)
 
 theorem shared_refines (h : ∀ q a, env q a → env' q a) (start : I → Threads T σ) :
     (sharedProfile support cfg env start).Refines (sharedProfile support cfg env' start) :=
