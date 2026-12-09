@@ -48,4 +48,27 @@ def DivergenceAdequate {k : Nat} (host : NativeHost k) (R : ImportFamilyNativeFi
     (D : Fin k → NativeStore k → Prop) (hk : Bound k) (schedule : List (Fin k)) : Prop :=
   ∀ i remaining p s, ImportFamilyNativeFinite.History R hk schedule (i :: remaining) p s →
     (host i s [] .diverged ↔ D i s)
+
+/-- Native updating replies and INDEPENDENT native D eligibility. -/
+def nativeDHost {k : Nat} (reply : Fin k → Nat → NativeResult) (D : Fin k → Nat → Prop) : NativeHost k :=
+  fun i s args out => runtimeHost reply i s args out ∨ (args = [] ∧ out = .diverged ∧ D i s.globals.length)
+def atTwoOne {k : Nat} (i : Fin k) (n : Nat) : Prop := i.val = 2 ∧ n = 1
+def atOneOne {k : Nat} (i : Fin k) (n : Nat) : Prop := i.val = 1 ∧ n = 1
+def atOneTwo {k : Nat} (i : Fin k) (n : Nat) : Prop := i.val = 1 ∧ n = 2
+def twoSites {k : Nat} (i : Fin k) (n : Nat) : Prop := atTwoOne i n ∨ atOneTwo i n
+def finalOnly {k : Nat} (schedule : List (Fin k)) (_ : Fin k) (n : Nat) : Prop := n = schedule.length
+def postTrapOnly (_ : Fin 3) (n : Nat) : Prop := n = 3
+
+/-- Explicit original native trace candidate. Its ACTUAL Step edges are proved separately;
+first selected D self-step at4, a later returned reply at5, and constant suffix at7. -/
+def sampleTrace : Nat → V1.Execution.Config (Fin 3)
+  | 0 => NoStart.initial (prepared threeBound mixed)
+  | 1 => nativeBody threeBound mixed [] (prepared threeBound mixed).store
+  | 2 => ImportFamilyNativeFinite.parked threeBound ⟨0, by decide⟩
+      [⟨2, by decide⟩, ⟨1, by decide⟩, ⟨0, by decide⟩] [] (prepared threeBound mixed).store
+  | 3 => nativeBody threeBound [⟨2, by decide⟩, ⟨1, by decide⟩, ⟨0, by decide⟩] [.int .i32 0] ImportFamilyNativeFinite.first
+  | 4 => ImportFamilyNativeFinite.parked threeBound ⟨2, by decide⟩ [⟨1, by decide⟩, ⟨0, by decide⟩] [.int .i32 0] ImportFamilyNativeFinite.first
+  | 5 => ImportFamilyNativeFinite.parked threeBound ⟨2, by decide⟩ [⟨1, by decide⟩, ⟨0, by decide⟩] [.int .i32 0] ImportFamilyNativeFinite.first
+  | 6 => nativeBody threeBound [⟨1, by decide⟩, ⟨0, by decide⟩] ImportFamilyNativeFinite.rawPrefix ImportFamilyNativeFinite.second
+  | _ => ImportFamilyNativeFinite.parked threeBound ⟨1, by decide⟩ [⟨0, by decide⟩] ImportFamilyNativeFinite.rawPrefix ImportFamilyNativeFinite.second
 end Silmaril.Wasm.V1.SOS.ImportFamilyNativeTraces
