@@ -33,14 +33,6 @@ INSERT INTO t VALUES (3, 9223372036854775807, 'nul'||char(0)||'text', X'', 0.0, 
 DELETE FROM t WHERE id = 2;
 SQL
 
-before_hash=$(sha256sum "$src" | awk '{print $1}')
-"$lean_exe" check "$src" >/dev/null
-"$lean_exe" into "$src" "$lean_out" >/dev/null
-after_hash=$(sha256sum "$src" | awk '{print $1}')
-[[ "$before_hash" == "$after_hash" ]] || { echo "source mutated" >&2; exit 1; }
-
-"$shell" "$src" "VACUUM INTO '$native_out';"
-
 observe() {
   local db=$1
   "$shell" -batch -readonly "$db" <<'SQL'
@@ -54,8 +46,22 @@ SELECT id, typeof(n), quote(n), typeof(txt), quote(txt), typeof(blob), quote(blo
 SQL
 }
 
+before_hash=$(sha256sum "$src" | awk '{print $1}')
+observe "$src" > "$scratch/source-before.obs"
+printf 'source_sha256_before=%s\n' "$before_hash" > "$scratch/source-hashes.txt"
+"$lean_exe" check "$src" >/dev/null
+"$lean_exe" into "$src" "$lean_out" >/dev/null
+after_hash=$(sha256sum "$src" | awk '{print $1}')
+printf 'source_sha256_after=%s\n' "$after_hash" >> "$scratch/source-hashes.txt"
+[[ "$before_hash" == "$after_hash" ]] || { echo "source mutated" >&2; cat "$scratch/source-hashes.txt" >&2; exit 1; }
+observe "$src" > "$scratch/source-after.obs"
+diff -u "$scratch/source-before.obs" "$scratch/source-after.obs"
+
+"$shell" "$src" "VACUUM INTO '$native_out';"
+
 observe "$native_out" > "$scratch/native.obs"
 observe "$lean_out" > "$scratch/lean.obs"
+diff -u "$scratch/source-before.obs" "$scratch/native.obs"
 diff -u "$scratch/native.obs" "$scratch/lean.obs"
 
 if "$lean_exe" into "$src" "$lean_out" >"$scratch/overwrite.out" 2>"$scratch/overwrite.err"; then
@@ -81,6 +87,13 @@ if "$lean_exe" into "$src" "$src" >"$scratch/alias.out" 2>"$scratch/alias.err"; 
 fi
 grep -q "aliases source" "$scratch/alias.err"
 
+ln -s "$src" "$scratch/source-link.db"
+if "$lean_exe" into "$src" "$scratch/source-link.db" >"$scratch/symlink-alias.out" 2>"$scratch/symlink-alias.err"; then
+  echo "symlink source/destination alias unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "aliases source" "$scratch/symlink-alias.err"
+
 if "$lean_exe" in-place "$src" >"$scratch/inplace.out" 2>"$scratch/inplace.err"; then
   echo "in-place mode unexpectedly succeeded" >&2
   exit 1
@@ -99,5 +112,27 @@ if "$lean_exe" into "$unsupported" "$scratch/indexed-out.db" >"$scratch/indexed.
   exit 1
 fi
 grep -q "only ordinary tables" "$scratch/indexed.err"
+
+autovac="$scratch/autovacuum.db"
+"$shell" "$autovac" >/dev/null <<'SQL'
+PRAGMA page_size=512;
+PRAGMA auto_vacuum=FULL;
+CREATE TABLE t(id INTEGER PRIMARY KEY, x INTEGER);
+INSERT INTO t VALUES (1, 1);
+SQL
+if "$lean_exe" into "$autovac" "$scratch/autovacuum-out.db" >"$scratch/autovacuum.out" 2>"$scratch/autovacuum.err"; then
+  echo "auto_vacuum unsupported fixture unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "auto_vacuum" "$scratch/autovacuum.err"
+
+sidecar="$scratch/sidecar.db"
+cp "$src" "$sidecar"
+: > "$sidecar-wal"
+if "$lean_exe" into "$sidecar" "$scratch/sidecar-out.db" >"$scratch/sidecar.out" 2>"$scratch/sidecar.err"; then
+  echo "sidecar unsupported fixture unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q "sidecar" "$scratch/sidecar.err"
 
 echo "sqlite-vacuum regression ok"

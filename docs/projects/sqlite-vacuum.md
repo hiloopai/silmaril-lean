@@ -114,13 +114,21 @@ The implementation refuses rather than silently falling back for:
 ## Regression
 
 `tests/formats/sqlite-vacuum/run.sh` creates only temporary synthetic fixtures.
-It checks:
+It incorporates the companion SQLite 3.54.1 audit at `b8e2e01a`: in-place
+upstream `VACUUM` was observed to compact while preserving rows, upstream
+`VACUUM INTO` left source bytes unchanged, produced a clean target, and refused
+an existing non-empty target. The Lean regression keeps those observations at a
+logical boundary and checks:
 
 - `check` and `into` on an admitted rollback-mode fixture;
-- source preservation by hash before/after `into`;
+- source preservation by SHA-256 before/after `into`, with both hashes recorded
+  in the regression scratch report;
+- source logical observation preservation before/after `into`;
 - logical differential observations against pinned SQLite 3.54.1 `VACUUM INTO`
   (`integrity_check`, `page_size`, `auto_vacuum`, `freelist_count`, schema rows,
-  and typed/quoted table rows);
+  and typed/quoted table rows), compared to both the original source observation
+  and the Lean target;
 - refusal of non-empty overwrite, empty-existing without the explicit flag,
-  source/destination aliasing, in-place mode, and an indexed unsupported source;
+  direct and symlink source/destination aliases, in-place mode, indexed sources,
+  auto-vacuum databases, and source sidecars;
 - the explicit empty-existing destination path with `--allow-empty-existing`.
