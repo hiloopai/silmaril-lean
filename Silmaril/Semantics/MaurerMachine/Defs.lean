@@ -18,7 +18,6 @@ structure Computer where
   B : Type u
   S : Set (M → B)
   O : Set (↥S → ↥S)
-  memory_nonempty : Nonempty M
   base_nontrivial : Nontrivial B
   splice : ∀ s t : ↥S, ∀ v : M → B, (∀ m, v m = s.val m ∨ v m = t.val m) → v ∈ S
   finiteDiff : ∀ s t : ↥S, {m | s.val m ≠ t.val m}.Finite
@@ -59,6 +58,7 @@ end Computer
 base set. Several actions can name the same operation, or even the same pair. -/
 structure Machine where
   computer : Computer.{u}
+  memory_nonempty : Nonempty computer.M
   A : Type u
   interp : A → computer.Op × computer.M
   encode : Bool → computer.B

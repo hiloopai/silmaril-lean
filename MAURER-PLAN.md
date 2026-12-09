@@ -6,13 +6,13 @@ MaurerExamples, MaurerUB, MaurerWP, MaurerISA, MaurerInstitution.
 Core uses Mathlib, Type u throughout (Type for most examples).
 
 * Computer fields M B : Type u, S : Set (M → B), O : Set (↥S → ↥S),
-  memory_nonempty : Nonempty M, base_nontrivial : Nontrivial B,
+  base_nontrivial : Nontrivial B,
   splice : ∀ s t : ↥S, ∀ v : M → B, (∀ m, v m = s.val m ∨ v m = t.val m) → v ∈ S,
   finiteDiff : ∀ s t : ↥S, {m | s.val m ≠ t.val m}.Finite
 * C.State := ↥C.S, C.Op := ↥C.O, C.step (o : C.Op) (s : C.State) := o.val s,
   C.run (w : List C.Op) (s : C.State) (left to right).
   C.inputRegion, C.outputRegion take arbitrary C.State → C.State.
-* Machine fields computer : Computer, A : Type u,
+* Machine fields computer : Computer, memory_nonempty : Nonempty computer.M, A : Type u,
   interp : A → computer.Op × computer.M,
   encode : Bool → computer.B, encode_injective : Function.Injective encode,
   reply_valid : ∀ a (s : computer.State), ∃ b, s.val (interp a).2 = encode b.
