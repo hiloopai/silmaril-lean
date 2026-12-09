@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Semantics.SQLite.Relational.Observation.Defs
-public import Silmaril.Semantics.Relational.Query.Thms
 public import Mathlib.CategoryTheory.Category.Preorder
 
 @[expose] public section

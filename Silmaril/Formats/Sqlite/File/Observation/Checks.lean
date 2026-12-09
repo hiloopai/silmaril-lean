@@ -67,4 +67,17 @@ example : physical.FileEquiv sizeOnly exactSize extraPage := by
 example : physical.Distinguishable (fun _ => True) exactSize extraPage :=
   ⟨.pageCount, trivial, 2, fun h => extraPage_ne_two (h.mp physicalTwo)⟩
 
+-- Parsing only the header loses the trailing page. The full Image retains
+-- its source, so this counterexample is specific to the header representation.
+private def shortInput : Ext.Admitted parseHeader? := ⟨fixture 2, by decide +kernel⟩
+private def longInput : Ext.Admitted parseHeader? := ⟨fixture 3, by decide +kernel⟩
+
+private theorem sameHeader :
+    Ext.parsed parseHeader? shortInput = Ext.parsed parseHeader? longInput := by decide +kernel
+
+example : ¬ Function.Injective (Ext.parsed parseHeader?) := by
+  intro inj
+  have diff : shortInput.val.length ≠ longInput.val.length := by decide +kernel
+  exact diff (congrArg (fun x => x.val.length) (inj sameHeader))
+
 end Silmaril.Formats.Sqlite.File.Observation
