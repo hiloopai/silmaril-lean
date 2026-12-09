@@ -131,6 +131,7 @@ they reply.
 
 ## Related interfaces
 
+- [Partial operations, UB and refinement](projects/maurer-ub.md)
 - [Strict WP and least sufficient submodels](projects/maurer-wp.md)
 
 ## Verification
