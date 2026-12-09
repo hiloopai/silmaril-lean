@@ -130,31 +130,32 @@ theorem compileWat_mode_of_parse_lower (mode : Wat.Mode) {s : String} {p : Modul
   rw [hopts, hl]
   rfl
 
-private theorem depth_le_elabDepth {t : Silmaril.Wasm.IntType} (c : KTree t) :
-    c.depth ≤ c.elabDepth := by
-  induction c with
-  | param _ => simp [KTree.depth, KTree.elabDepth]
-  | lit _ => simp [KTree.depth, KTree.elabDepth]
-  | bin _ a b iha ihb => simp only [KTree.depth, KTree.elabDepth]; omega
-  | call _ a b iha ihb => simp only [KTree.depth, KTree.elabDepth]; omega
+theorem compileWat_ktreesText_total (mode : Wat.Mode) (fs : List (String × KFn))
+    (hlen : fs.length < 2 ^ 32) (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true) :
+    Pipeline.compileWat {} mode (ktreesText fs).toUTF8 = .ok (ktreesWatText fs) := by
+  obtain ⟨p, hp, hsame⟩ := parseString_ktreesText fs
+  have hL := lowerKTrees_of_ktreesElabsTo_total fs hnd (ktreesElabsTo_of_callsOk fs hcalls)
+  rw [compileWat_mode_of_parse_lower mode hp
+    (openConds_of_sameUpToLoc hsame (occModule_ktreesAst fs)) (hL p hsame)]
+  cases mode with
+  | wax => rw [renderModule_wax_ktrees fs hlen hcalls]; rfl
+  | plain => rw [renderModule_ktreesLowered fs hlen hcalls]; rfl
+
+theorem bridgeProjection_ktreesText_total (fs : List (String × KFn))
+    (hlen : fs.length ≤ 2 ^ 32) (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true) :
+    CoreWat.bridgeProjection (ktreesText fs) = .ok (ktreesMod fs) := by
+  obtain ⟨p, hp, hsame⟩ := parseBytes_ktreesText fs
+  simp only [CoreWat.bridgeProjection, frontEnd, hp, specialize, Except.mapError, bind, Except.bind]
+  exact compileCore_ktreesAst_of_total fs hlen hnd hcalls (ktreesElabsTo_of_callsOk fs hcalls)
+    p hsame
 
 /-- **Production `compileWat {} .wax`** on the rendered profile returns `ktreesWatText fs`. -/
 theorem compileWat_wax_ktreesAst (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
     (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
-    (hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99998) :
+    (_hd : ∀ p ∈ fs, p.2.2.elabDepth ≤ 99998) :
     ∃ s, Render.render (ktreesAst fs) = .ok s ∧
-      Pipeline.compileWat {} .wax s.toUTF8 = .ok (ktreesWatText fs) := by
-  obtain ⟨s, p, hr, hp, hsame⟩ := parseString_render_ktreesAst fs
-  have hL := lowerKTrees_of_ktreesElabsTo fs hnd
-    (fun q hq => by
-      have := depth_le_elabDepth q.2.2; have := hd q hq
-      simp only [Lower.dispatchFuel]; omega)
-    (ktreesElabsTo_of_depth fs hcalls fun q hq => Nat.le_succ_of_le (hd q hq))
-  refine ⟨s, hr, ?_⟩
-  rw [compileWat_mode_of_parse_lower .wax hp
-    (openConds_of_sameUpToLoc hsame (occModule_ktreesAst fs)) (hL p hsame),
-    renderModule_wax_ktrees fs hlen hcalls]
-  rfl
+      Pipeline.compileWat {} .wax s.toUTF8 = .ok (ktreesWatText fs) :=
+  ⟨_, render_ktreesAst fs, compileWat_ktreesText_total .wax fs hlen hnd hcalls⟩
 
 /-- Both modes of production `compileWat` agree on the rendered profile. -/
 theorem compileWat_wax_eq_plain (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)

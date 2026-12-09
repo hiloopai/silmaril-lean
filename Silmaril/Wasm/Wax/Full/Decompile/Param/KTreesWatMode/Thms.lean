@@ -34,11 +34,17 @@ Every `.plain` result therefore carries over:
 The byte re-encoding statements of `KTreesBytesWat` are about the same text, so they apply
 unchanged.
 
-**Premises**, all explicit, the same as for `.plain`:
+**Forward agreement at arbitrary depth.** `compileWat_ktreesText_total` pins the exact
+string for either mode on `ktreesText fs` (the source printed by `render_ktreesAst`).
+`compileWat_core_ktreesText_total` also identifies the result of the Core3 lexer followed
+by `Wat.parseSupported?` with the successful Bridge projection of that same source.
+This is structural Core equality, not an external assembler or binary identity claim.
+
+**Premises** for the various results:
 * `fs.length < 2 ^ 32`;
 * distinct export names;
 * `callsOk fs`;
-* every tree's elaboration depth at most `99998`;
+* the older bounded signatures retain `elabDepth ≤ 99998` for compatibility;
 * every export name under `2 ^ 32` UTF-8 bytes;
 * the decoder premise, where bytes are the input.
 
@@ -57,6 +63,30 @@ theorem renderModule_wax_ktreesLowered (fs : List (String × KFn)) (hlen : fs.le
     (hcalls : callsOk fs = true) :
     Wat.renderModule .wax (ktreesLowered fs) = .ok (ktreesWatText fs) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.KTreesWatMode.renderModule_wax_ktrees fs hlen hcalls
+
+/-- Both production modes emit the same exact WAT, without a depth or export byte-size bound. -/
+theorem compileWat_ktreesText_total (mode : Wat.Mode) (fs : List (String × KFn))
+    (hlen : fs.length < 2 ^ 32) (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true) :
+    Pipeline.compileWat {} mode (ktreesText fs).toUTF8 = .ok (ktreesWatText fs) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesWatMode.compileWat_ktreesText_total mode fs hlen hnd
+    hcalls
+
+/-- The default front end and Bridge projection recover the profile module. -/
+theorem bridgeProjection_ktreesText_total (fs : List (String × KFn))
+    (hlen : fs.length ≤ 2 ^ 32) (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true) :
+    CoreWat.bridgeProjection (ktreesText fs) = .ok (ktreesMod fs) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.KTreesWatMode.bridgeProjection_ktreesText_total fs hlen hnd
+    hcalls
+
+/-- WAT read-back and the Bridge projection both succeed with the very same Core module. -/
+theorem compileWat_core_ktreesText_total (mode : Wat.Mode) (fs : List (String × KFn))
+    (hlen : fs.length < 2 ^ 32) (hnd : (fs.map Prod.fst).Nodup) (hcalls : callsOk fs = true)
+    (hn : ∀ p ∈ fs, p.1.toUTF8.size < 2 ^ 32) :
+    (Pipeline.compileWat {} mode (ktreesText fs).toUTF8).toOption.bind CoreWat.textCore =
+      some (ktreesMod fs) ∧ CoreWat.bridgeProjection (ktreesText fs) = .ok (ktreesMod fs) := by
+  rw [compileWat_ktreesText_total mode fs hlen hnd hcalls]
+  exact ⟨textCore_ktreesWatText fs hlen hcalls hn,
+    bridgeProjection_ktreesText_total fs (Nat.le_of_lt hlen) hnd hcalls⟩
 
 /-- **Production `compileWat {} .wax`** on the rendered profile returns `ktreesWatText fs`. -/
 theorem compileWat_wax_ktreesAst (fs : List (String × KFn)) (hlen : fs.length < 2 ^ 32)
