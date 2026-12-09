@@ -7,6 +7,44 @@ The translation instance is the [Ghidra snapshot][ghidra] of the same
 The SQLite source and its specification play no part in the Sail extraction.
 The [upstream model licence](LICENSE-model) gives the authors and terms.
 
+## Untrusted proposals and the kernel checks
+
+[Binding.lean][binding] pins all 33 bytes independently of both generators.
+`invoke` compares the supplied image to this literal and to the proposal.
+`Certificate` requires equality to the literal and checks every consecutive
+fetch slice at its incoming PC against explicit bytes. These slices include
+the entire decoded instructions, both short-branch footprints, NOP
+displacements and unreachable padding. There is no unaccounted lookahead
+in these rows. The untaken branches omit their displacement from the
+accessed slice. Their other variant and the full image still bind that byte.
+
+The remaining obligations compare the **entire** projected row on all
+specialized inputs. This includes fetch count, undefined-choice count,
+continuation versus return, the ordered stack addresses, and all five
+outgoing fields, even for arbitrary return-continuation arguments.
+Outside the listed domains the table must return `none`.
+`certified` proves the obligations about the generated table.
+`certificate_unique` proves that any certified proposal has exactly the
+same bytes and row function. The execution proof uses the certificate's
+field equalities at each step. A proposer can supply a proof, which the
+kernel checks. No equality oracle for functions is used.
+
+[Packets.lean][packets] separately freezes the complete p-code expressions,
+PCs and lengths of the reviewed candidate. `Accepts` is decidable.
+The kernel checks equality of the image and packet list and that the
+concatenated marker slices cover the image exactly. `candidate_sound`
+uses the checked packet equality and the interpreter theorem.
+`sound` instantiates it with the positive proof `accepted`.
+Neither generator writes the independent pins. Editing a candidate and
+updating its file hashes cannot discharge these proof obligations.
+Changing a pin changes the reviewed proposition.
+
+The validator checks artifact consistency and the complete projected
+contract. It does not certify the Sail-to-table translation. The link
+between the literal and the bytes in the external file is checked by
+regeneration and hashes. Lean does not read the file or verify either
+generator's reported provenance.
+
 ## External obligation
 
 The trusted boundary is **one projected Sail step** on the specialization
@@ -26,7 +64,8 @@ This obligation relies on the following components.
    ACL2 translation decisions and any errors in this snapshot are accepted
    as part of that reference. There is no claim of equivalence to ACL2, a
    vendor manual or hardware.
-2. [build.sh](build.sh) adapts only the final byte read in [rb][rb]. The
+2. [build.sh](build.sh) adapts the final byte read in [rb][rb]. It retains
+   the upstream read log at that byte boundary. The
    Sail frontend, standard library, bundled Z3 type checks and unoptimized C
    backend must preserve the reached Sail semantics, including exceptional
    control flow. [Hashes](generated.sha256) identify the complete generated
@@ -53,8 +92,10 @@ This obligation relies on the following components.
    two. The only residual comparison is a zero test with verified literal
    branch assignments. All other exported words must be constants or exact
    input suffixes. The wiring, case combination and Lean printer are trusted.
-5. The parent [regenerator](../regenerate.py), pypcode and SLEIGH files bind
-   the concrete p-code to the same bytes. The [p-code interpreter][pcode]
+5. The parent [regenerator](../regenerate.py), pypcode and SLEIGH files
+   supply a candidate and its external provenance. Functional agreement
+   is kernel checked for the candidate and requires no assumption of
+   SLEIGH accuracy. The [p-code interpreter][pcode]
    defines the target. The proof compares these two specific artifacts.
    GCC and objcopy can reproduce the fixture separately. No compiler
    correctness theorem or general Ghidra correctness theorem is assumed.
@@ -101,6 +142,24 @@ share the generated C and could share a compiler error.
   profile failure, with no promise to reproduce Sail exception text or
   intermediate fault state.
 
+## Read logging
+
+Adapter revision 2 keeps the unconditional [memory-read log][log] normally
+emitted by `memi`. It passes the returned byte and the original 52-bit
+address. The model labels both kinds of access “R” in the printed log.
+Map selection uses the original tag before that information is lost.
+Native replay checks each line's RIP, address, size and byte against
+the fetch or data map. Symbolic replay executes the same logging body,
+retaining symbolic bitvectors as formatting tokens. It checks one record
+per read in order and checks that the call changes no register or choice
+count and performs no further reads. The output sink returns unit.
+
+Erasing this log assumes total formatting and output without exceptions,
+blocking, resource failure, changes to machine state or feedback from
+the environment. The comparison excludes the extra events and their
+formatted representation. No confidentiality or equivalence of I/O
+traces follows from the function theorem.
+
 ## Coverage and choices
 
 The extractor is given candidate starting offsets, never successor offsets.
@@ -129,7 +188,11 @@ every result of the finite enumeration and requires identical projected
 rows. This may forget a correlation in PF. The projection is independent
 of that correlation. Unknown bits are never silently set to zero. Coverage
 of all choices is an **external specialization check**. Lean consumes the
-deterministic projection. It does not equate the full flag states.
+deterministic projection. Full flag equality fails on a concrete example.
+Start with RDI and RAX zero and OF set (RFLAGS 0x802). Both return 1.
+The p-code preserves OF at 1 and the native Sail C run ends with OF 0.
+[Checks.lean][checks] and [test_run.py](test_run.py) exercise both sides.
+This is one permitted choice of the undefined flag.
 
 ## Kernel and observation
 
@@ -169,3 +232,6 @@ cannot validate the two external artifact generators.
 [nop]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/exchange.sail#L88
 [shr]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/shifts_spec.sail#L329
 [flags]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/register_readers_and_writers.sail#L550
+[binding]: ../../../Silmaril/Machine/Ghidra/Oracle/Binding.lean
+[packets]: ../../../Silmaril/Machine/Ghidra/Oracle/Packets.lean
+[log]: https://github.com/rems-project/sail-x86-from-acl2/blob/0c6c023dccc7c20d8d9dbfc481f01d9bb49d62bf/model/logging.sail#L57

@@ -20,7 +20,8 @@ The [Sail 0.20.3 binary](https://github.com/rems-project/sail/releases/tag/0.20.
 identifies compiler revision `60695b1ea377048f0adc39c62671cd099b2ed9f6` and
 includes Z3 4.13.0 for Sail type checking. The compiler emits upstream
 warnings, saved in `sail.log`. [generated.sha256](generated.sha256) pins the
-adapted prelude and the entire generated C and header. An absolute
+adapted prelude and the entire generated C and header for adapter revision 2
+(with upstream memory-read logging). An absolute
 `ORACLE_ARCHIVES` path can supply the same two archives offline. The
 reference host uses Debian GCC 14.2.0-19, GMP 6.3.0 and Python 3.13.5.
 Upstream sources and generated C stay in the build directory.
@@ -28,7 +29,9 @@ Upstream sources and generated C stay in the build directory.
 ## Memory and retirement
 
 At the final byte lookup in `prelude.sail`'s `rb`, pass the original access
-tag to the memory adapter before `memi` erases it. All address checks, byte
+tag to the memory adapter before `memi` erases it. Call the upstream
+`log_memory_read` with each returned byte. Both replays check the ordered
+log and then exclude it from the function observation. All address checks, byte
 assembly, decoding and instruction functions remain upstream. The model uses
 64-bit mode and application view. Fetch (`:X`) reads immutable code and data
 (`:R`) reads a separate byte map. The eight stack bytes at RSP 8 deliberately
@@ -70,8 +73,17 @@ compares ten native traces with the symbolic results, and requires a one-byte
 shift edit to change the derived expression. Both modes verify the fixture
 and snapshot hashes, build the two check modules with warnings fatal, audit
 transitive theorem axioms and run `leanchecker --fresh` on the oracle checks.
-The offline check trusts the committed snapshots. The root Lake target is
+The offline check verifies the independent literal and row certificates.
+It relies on the external provenance and specialization of the oracle. The root Lake target is
 `+Silmaril.Machine.Ghidra.Oracle.Checks`.
+
+[reject.sh](reject.sh) tests the theorem build itself in a disposable
+copy. It bypasses file hashes, changes each of six candidate artifacts
+separately and requires a Lean error in the oracle modules.
+
+```sh
+tools/ghidra-varint/oracle/reject.sh
+```
 
 ## What the theorem says
 
@@ -83,6 +95,8 @@ the compiler or the extractor.
 
 | Theorem | Guarantee |
 | --- | --- |
+| `certified`, `certificate_unique` | The source image equals the independent 33-byte literal. All fetch slices and projected step fields match, including unreachable padding, and no other rows are admitted. |
+| `accepted`, `candidate_sound` | The proposed Ghidra packets equal the independent complete packet pin and cover the bytes. An accepted proposal executes successfully and agrees with the source observation. |
 | `linked_exists`, `linked_byte` | A readable return slot exists. Linkage fixes all eight little-endian data bytes. |
 | `retired` | For every unsigned 64-bit input and incoming RAX, either ZF, valid linkage and at least 32 steps, RET succeeds with RIP equal to the popped address, RSP 16, RDI zero, ZF set and full RAX equal to the group count. |
 | `sound`, `registers_agree` | Both executions succeed. The function observations agree on EAX and data. The raw executions also agree on final RDI and RAX for any sufficient budgets. |

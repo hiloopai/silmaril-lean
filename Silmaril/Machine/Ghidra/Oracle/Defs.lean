@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.Ghidra.Oracle.Snapshot
+public import Silmaril.Machine.Ghidra.Oracle.Binding
 
 @[expose] public section
 
@@ -58,10 +59,12 @@ def execute (mem : Memory) : Nat → Registers → Except Failure Registers
 def entry (x ax : UInt64) (zf : Bool) : Registers :=
   ⟨0, 8, x.toNat, ax.toNat, zf⟩
 
+@[simp] theorem image_matches : (image != lengthBytes) = false := rfl
+
 /-- The table specializes exactly one immutable image and a healthy machine. -/
 def invoke (bytes : List UInt8) (mem : Memory) (fuel : Nat) (x ax : UInt64)
     (zf : Bool) (ms fault := false) : Except Failure Registers :=
-  if bytes != image then .error .wrongImage else
+  if bytes != lengthBytes || bytes != image then .error .wrongImage else
   if ms || fault then .error .stopped else
   execute mem fuel (entry x ax zf)
 

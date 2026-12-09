@@ -12,24 +12,81 @@ private theorem next (m : Memory) (n : Nat) (r t : Registers) (f c : Nat)
     execute m (n + 1) r = execute m n t := by
   rw [execute, step, ite_eq_right (by omega), row]
 
-private theorem pop (m : Memory) (n target pc ax : Nat) (hp : pc = 25 ∨ pc = 32)
-    (h : Linked m target) (ha : ax < 2^64) :
-    execute m (n + 1) ⟨pc, 8, 0, ax, true⟩ = .ok ⟨target, 16, 0, ax, true⟩ := by
-  have row : summary ⟨pc, 8, 0, ax, true⟩ =
-      some ⟨1, 0, .ret stack (fun t => ⟨t, 16, 0, ax, true⟩)⟩ := by rcases hp with rfl | rfl <;> rfl
-  simp [execute, step, row, h.1, h.2, Nat.not_le.mpr ha]
-
 private theorem increment (d a : Nat) (z : Bool) (lo : 1 ≤ a) (hi : a ≤ 9) :
     summary ⟨16, 8, d, a, z⟩ = some ⟨3, 0, .next ⟨19, 8, d, a + 1, false⟩⟩ := by
   have cases : a = 1 ∨ a = 2 ∨ a = 3 ∨ a = 4 ∨ a = 5 ∨ a = 6 ∨ a = 7 ∨ a = 8 ∨ a = 9 := by omega
   rcases cases with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
 
+private theorem outside (s : Registers) (h : ¬ Supported s) : summary s = none := by
+  unfold summary
+  split
+  · rfl
+  · rename_i sp
+    simp [Supported] at h
+    specialize h (by simpa using sp)
+    split <;> first | rfl | omega | (split <;> first | rfl | omega)
+
+public theorem checked : Certificate image summary where
+  imageEq := rfl
+  outside := outside
+  shift0 _ _ _ := ⟨rfl, rfl⟩
+  move4 _ _ _ := ⟨rfl, rfl⟩
+  taken9 _ _ := ⟨rfl, rfl⟩
+  fall9 _ _ := ⟨rfl, rfl⟩
+  nop11 _ _ := ⟨rfl, rfl⟩
+  add16 d a z lo hi := ⟨rfl, increment d a z lo hi⟩
+  shift19 _ _ _ := ⟨rfl, rfl⟩
+  taken23 _ _ := ⟨rfl, rfl⟩
+  fall23 _ _ := ⟨rfl, rfl⟩
+  ret25 _ _ _ := ⟨rfl, rfl⟩
+  nop26 _ _ := ⟨rfl, rfl⟩
+  ret32 _ _ _ := ⟨rfl, rfl⟩
+
+/-- A successful certificate determines the entire projected function. -/
+public theorem unique {b : List UInt8} {f : Registers → Option Row} (c : Certificate b f) :
+    f = summary := by
+  funext s
+  by_cases inside : Supported s
+  · obtain ⟨pc, sp, d, a, z⟩ := s
+    simp only [Supported, List.mem_cons, List.not_mem_nil, or_false] at inside
+    rcases inside with ⟨rfl, pcs | ⟨nops, rfl⟩ | ⟨rfl, lo, hi⟩⟩
+    · rcases pcs with rfl|rfl|rfl|rfl|rfl|rfl|rfl
+      · exact (c.shift0 d a z).2
+      · exact (c.move4 d a z).2
+      · cases z with
+        | false => exact (c.fall9 d a).2
+        | true => exact (c.taken9 d a).2
+      · exact (c.shift19 d a z).2
+      · cases z with
+        | false => exact (c.taken23 d a).2
+        | true => exact (c.fall23 d a).2
+      · exact (c.ret25 d a z).2
+      · exact (c.ret32 d a z).2
+    · rcases nops with rfl | rfl
+      · exact (c.nop11 d z).2
+      · exact (c.nop26 d z).2
+    · exact (c.add16 d a z lo hi).2.trans (increment d a z lo hi).symm
+  · exact (c.outside s inside).trans (checked.outside s inside).symm
+
+private theorem pop (m : Memory) (n target pc ax : Nat) (hp : pc = 25 ∨ pc = 32)
+    (h : Linked m target) (ha : ax < 2^64) :
+    execute m (n + 1) ⟨pc, 8, 0, ax, true⟩ = .ok ⟨target, 16, 0, ax, true⟩ := by
+  have row : summary ⟨pc, 8, 0, ax, true⟩ =
+      some ⟨1, 0, .ret stack (fun t => ⟨t, 16, 0, ax, true⟩)⟩ := by
+    rcases hp with rfl | rfl
+    · exact (checked.ret25 _ _ _).2
+    · exact (checked.ret32 _ _ _).2
+  simp [execute, step, row, h.1, h.2, Nat.not_le.mpr ha]
+
 private theorem branch (m : Memory) (n d a : Nat) (hd : d < 2^64) (ha : a < 2^64)
     (z : Bool) (loop : Bool) :
     execute m (n + 1) ⟨if loop then 23 else 9, 8, d, a, z⟩ =
     execute m n ⟨if loop then (if z then 25 else 16) else (if z then 32 else 11), 8, d, a, z⟩ := by
-  cases loop <;> cases z <;>
-    first | exact next m n _ _ 1 0 hd ha rfl | exact next m n _ _ 2 0 hd ha rfl
+  cases loop <;> cases z
+  · exact next m n _ _ 1 0 hd ha (checked.fall9 ..).2
+  · exact next m n _ _ 2 0 hd ha (checked.taken9 ..).2
+  · exact next m n _ _ 2 0 hd ha (checked.taken23 ..).2
+  · exact next m n _ _ 1 0 hd ha (checked.fall23 ..).2
 
 private theorem start (m : Memory) (n : Nat) (x ax : UInt64) (z : Bool) :
     let d := x.toNat / 128
@@ -39,8 +96,8 @@ private theorem start (m : Memory) (n : Nat) (x ax : UInt64) (z : Bool) :
   have hd : d < 2^64 := Nat.lt_of_le_of_lt (Nat.div_le_self ..) x.toNat_lt
   calc
     _ = execute m (n + 2) ⟨4, 8, d, ax.toNat, d == 0⟩ :=
-      next m _ _ _ 4 2 x.toNat_lt ax.toNat_lt rfl
-    _ = execute m (n + 1) ⟨9, 8, d, 1, d == 0⟩ := next m _ _ _ 5 0 hd ax.toNat_lt rfl
+      next m _ _ _ 4 2 x.toNat_lt ax.toNat_lt (checked.shift0 ..).2
+    _ = execute m (n + 1) ⟨9, 8, d, 1, d == 0⟩ := next m _ _ _ 5 0 hd ax.toNat_lt (checked.move4 ..).2
     _ = _ := branch m n d 1 hd (by decide) _ false
 
 private theorem body (m : Memory) (n d a : Nat) (hd : d < 2^64) (lo : 1 ≤ a) (hi : a ≤ 9) :
@@ -50,9 +107,9 @@ private theorem body (m : Memory) (n d a : Nat) (hd : d < 2^64) (lo : 1 ≤ a) (
   have ha : a + 1 < 2^64 := by omega
   calc
     _ = execute m (n + 2) ⟨19, 8, d, a + 1, false⟩ :=
-      next m _ _ _ 3 0 hd (by change a < _; omega) (increment d a false lo hi)
+      next m _ _ _ 3 0 hd (by change a < _; omega) (checked.add16 d a false lo hi).2
     _ = execute m (n + 1) ⟨23, 8, d / 128, a + 1, d / 128 == 0⟩ :=
-      next m _ _ _ 4 2 hd ha rfl
+      next m _ _ _ 4 2 hd ha (checked.shift19 ..).2
     _ = _ := branch m n _ _ (Nat.lt_of_le_of_lt (Nat.div_le_self ..) hd) ha _ true
 
 /-- The invariant bounds both the remaining digits and all table lookups. -/
@@ -92,7 +149,7 @@ public theorem retired (m : Memory) (target n : Nat) (link : Linked m target)
     have hd : x.toNat / 128 < 2^64 := by omega
     have nop : execute m (n + 29) ⟨11, 8, x.toNat / 128, 1, false⟩ =
         execute m (n + 28) ⟨16, 8, x.toNat / 128, 1, false⟩ :=
-      next m _ _ _ 5 0 hd (by change 1 < 2^64; decide) rfl
+      next m _ _ _ 5 0 hd (by change 1 < 2^64; decide) (checked.nop11 ..).2
     rw [nop]
     exact loop m target n 9 _ 1 link hd (by omega) (by omega) (by decide) (by decide)
 
