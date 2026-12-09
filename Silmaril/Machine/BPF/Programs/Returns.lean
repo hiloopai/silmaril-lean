@@ -41,8 +41,8 @@ def ReturnRule.eval (rule : ReturnRule) (word : UInt64) : Option Verdict :=
   | .eventArray => some (.record (n % 2 == 1))
   | .perfSample => some (.record (n != 0))
   | .ignored => some .ignored
-  | .zero => if n = 0 then some .ignored else none
-  | .sessionEntry => if n ≤ 1 then some (.session (n == 0)) else none
+  | .zero => if word.toNat = 0 then some .ignored else none
+  | .sessionEntry => if word.toNat ≤ 1 then some (.session (n == 0)) else none
   | .classifier =>
       some (if n = 0 then .next else if signed = -1 then .useDefault else .classId u)
   | .directAction | .schedAction | .tcx | .netkit =>
@@ -76,16 +76,16 @@ def ReturnRule.eval (rule : ReturnRule) (word : UInt64) : Option Verdict :=
           if rule = .lwtOut then .pass else .reroute
       | _ => .invalidDrop
   | .flow => some (if n = 129 then .fallback else if n = 0 then .dissected else .failed)
-  | .vote => if n ≤ 1 then some (.vote (n == 1)) else none
-  | .mustPass => if n = 1 then some (.vote true) else none
-  | .egress => if n ≤ 3 then some (.egress (n % 2 == 1) (n ≥ 2)) else none
-  | .bind => if n ≤ 3 then some (.bind (n % 2 == 1) (n ≥ 2)) else none
+  | .vote => if word.toNat ≤ 1 then some (.vote (n == 1)) else none
+  | .mustPass => if word.toNat = 1 then some (.vote true) else none
+  | .egress => if word.toNat ≤ 3 then some (.egress (n % 2 == 1) (n ≥ 2)) else none
+  | .bind => if word.toNat ≤ 3 then some (.bind (n % 2 == 1) (n ≥ 2)) else none
   | .streamLength =>
       some (if signed < 0 then .errorCode signed else
         if n = 0 then .needMore else .frameLength n)
-  | .skVerdict | .nfVerdict => if n ≤ 1 then some (if n = 0 then .drop else .pass) else none
+  | .skVerdict | .nfVerdict => if word.toNat ≤ 1 then some (if n = 0 then .drop else .pass) else none
   | .modifyReturn => some (if word = 0 then .proceed else .overrideValue word)
-  | .iterator => if n ≤ 1 then some (if n = 0 then .proceed else .retry) else none
+  | .iterator => if word.toNat ≤ 1 then some (if n = 0 then .proceed else .retry) else none
   | .errno =>
       if signed = 0 then some .proceed else
       if -4095 ≤ signed ∧ signed < 0 then some (.errorCode signed) else none
