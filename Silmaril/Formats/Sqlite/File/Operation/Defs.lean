@@ -109,24 +109,52 @@ structure RebuildCertificate (observation : Type) where
   outputObservation : observation
   verified : outputObservation = sourceObservation
 
+/-- A checked rebuild/publication result for a caller-supplied observation
+relation. This supports tools such as VACUUM whose output may deliberately
+renumber physical roots while preserving a normalized logical observation. -/
+structure RebuildRelationCertificate (observation : Type) (related : observation → observation → Prop) where
+  bytes : Bytes
+  sourceObservation : observation
+  outputObservation : observation
+  verified : related outputObservation sourceObservation
+
 /-- Verify a rebuild by comparing caller-supplied observations of the source
-and output snapshots. Unsupported, invalid and I/O outcomes from either
-observation are preserved in their own channels. A mismatch is a diagnosed
-invalid rebuild, supplied by the caller. -/
-def verifyObservation {observation unsupported invalid : Type} [DecidableEq observation]
+and output snapshots with a decidable relation. Unsupported, invalid and I/O
+outcomes from either observation are preserved in their own channels. A
+mismatch is a diagnosed invalid rebuild, supplied by the caller.
+
+Use equality as the relation for ordinary immutable-observation checks. A
+VACUUM tool that plans a root-page remap should instead observe a normalized
+shape or supply a relation that treats that remap as expected. -/
+def verifyObservationBy {observation unsupported invalid : Type}
+    (related : observation → observation → Prop) [DecidableRel related]
     (observe : ByteSnapshot → Outcome observation unsupported invalid) (mismatch : invalid)
-    (source output : ByteSnapshot) : Outcome (RebuildCertificate observation) unsupported invalid :=
+    (source output : ByteSnapshot) :
+    Outcome (RebuildRelationCertificate observation related) unsupported invalid :=
   match observe source with
   | .ok sourceObservation =>
     match observe output with
     | .ok outputObservation =>
-      if h : outputObservation = sourceObservation then
+      if h : related outputObservation sourceObservation then
         .ok ⟨output.bytes, sourceObservation, outputObservation, h⟩
       else
         .invalid mismatch
     | .unsupported reason => .unsupported reason
     | .invalid diagnostic => .invalid diagnostic
     | .io failure => .io failure
+  | .unsupported reason => .unsupported reason
+  | .invalid diagnostic => .invalid diagnostic
+  | .io failure => .io failure
+
+/-- Verify a rebuild by equality of caller-supplied observations. -/
+def verifyObservation {observation unsupported invalid : Type} [DecidableEq observation]
+    (observe : ByteSnapshot → Outcome observation unsupported invalid) (mismatch : invalid)
+    (source output : ByteSnapshot) : Outcome (RebuildCertificate observation) unsupported invalid :=
+  match verifyObservationBy (fun outputObservation sourceObservation =>
+      outputObservation = sourceObservation) observe mismatch source output with
+  | .ok certificate =>
+    .ok ⟨certificate.bytes, certificate.sourceObservation, certificate.outputObservation,
+      certificate.verified⟩
   | .unsupported reason => .unsupported reason
   | .invalid diagnostic => .invalid diagnostic
   | .io failure => .io failure

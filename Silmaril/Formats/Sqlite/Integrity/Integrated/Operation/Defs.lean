@@ -25,7 +25,13 @@ as an unsupported tree gap. A checker built directly on `Integrity.check` over
 a decoded `Database` can preserve finer stage tags and can diagnose some such
 inputs as invalid after physical decoding. Tool-specific staged checkers should
 consume `File.Operation.Outcome` directly rather than routing through this
-integrated extraction bridge. -/
+integrated extraction bridge.
+
+`Observation` below includes physical `rootPage`s. Equality-based
+`verifyRebuild` is therefore intentionally root-sensitive: it is appropriate
+for tools that preserve roots, but it will reject a valid VACUUM that compacts
+or remaps roots. Such tools should either compare a normalized observation or
+use `File.Operation.verifyObservationBy` with an explicit remap-aware relation. -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Integrity.Integrated.Operation
 
