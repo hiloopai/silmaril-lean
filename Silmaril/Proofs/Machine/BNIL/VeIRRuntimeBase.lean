@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.Proofs.Machine.BNIL.VeIRSound
+public import Silmaril.Proofs.Machine.BNIL.VeIRSimulation
 public import Silmaril.Proofs.Machine.BNIL.VeIRMemory
-import all Silmaril.Proofs.Machine.BNIL.VeIRSound
+import all Silmaril.Proofs.Machine.BNIL.VeIRSimulation
 import all Silmaril.Proofs.Machine.BNIL.VeIRBuilder
 import all Silmaril.Proofs.Machine.BNIL.VeIRCFG
 import all Silmaril.Proofs.Machine.BNIL.VeIRMemory

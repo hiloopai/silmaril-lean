@@ -6,7 +6,7 @@ import all Silmaril.Proofs.Machine.BNIL.VeIRRuntimeEntry
 import all Silmaril.Proofs.Machine.BNIL.VeIRRuntimeBase
 import all Silmaril.Proofs.Machine.BNIL.VeIRRuntimeHeader
 import all Silmaril.Proofs.Machine.BNIL.VeIRMemory
-import all Silmaril.Proofs.Machine.BNIL.VeIRSound
+import all Silmaril.Proofs.Machine.BNIL.VeIRSimulation
 
 @[expose] public section
 

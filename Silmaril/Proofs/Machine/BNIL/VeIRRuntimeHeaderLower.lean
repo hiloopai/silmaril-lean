@@ -828,6 +828,7 @@ private theorem headerCode_of_parts (p : Program) (layout : MemoryLayout) (calls
     (finish : VeIR.finishModule setup body refs.length = .ok m) (map : buildBlockMap m.blocks = .ok blocks)
     (lowered : VeIR.lower p layout calls cap = .ok m) :
     ∃ entry clear, m.blocks[0]? = some entry ∧ blocks["entry"]? = some entry ∧
+      entry.label = "entry" ∧ entry.args = [] ∧
       blocks["clear"]? = some clear.guard ∧ blocks["clearStep"]? = some clear.body ∧
       clear.start = (if calls.isEmpty then "finish" else "invoke0") ∧
       RuntimeHeaderCode setup layout body.nextSlot (VeIR.firstReturnSlot + calls.length) cap entry clear := by
@@ -914,7 +915,7 @@ private theorem headerCode_of_parts (p : Program) (layout : MemoryLayout) (calls
       · exact constApart _ _ _ zeroRead
       · exact constApart _ _ _ oneRead
       · exact traceApart
-  refine ⟨entry, clear, inModule, headerMapBlock map inModule, guardAt, bodyAt, target, ?_⟩
+  refine ⟨entry, clear, inModule, headerMapBlock map inModule, rfl, rfl, guardAt, bodyAt, target, ?_⟩
   change RuntimeHeaderCode setup layout body.nextSlot first cap entry clear
   rw [← firstSlot]
   exact static
@@ -1309,7 +1310,7 @@ theorem veir_header_steps_of_lower (p : Program) (layout : MemoryLayout) (calls 
       backingCell next .arena VeIR.trapSlot = some 0 ∧ ∀ i < body.nextSlot, backingCell next .arena i = some 0 := by
   obtain ⟨refs, body, setup, _, total, capLimit, _, _, slotsLimit, _, runtime, header, finish, arity⟩ :=
     veir_lower_parts p layout calls cap m lowered
-  obtain ⟨entry, clear, atZero, atEntry, atGuard, atBody, label, code⟩ :=
+  obtain ⟨entry, clear, atZero, atEntry, _, _, atGuard, atBody, label, code⟩ :=
     headerCode_of_parts p layout calls cap m blocks refs body setup slotsLimit total capLimit runtime header finish mapped lowered
   obtain ⟨start, destination, noArgs⟩ := headerStart_of_parts p layout calls cap m blocks refs body setup runtime header finish mapped
   have first : VeIR.firstReturnSlot + calls.length ≤ body.nextSlot :=

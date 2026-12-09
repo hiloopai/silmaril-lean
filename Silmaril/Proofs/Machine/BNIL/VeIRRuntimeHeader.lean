@@ -4,7 +4,7 @@ public import Silmaril.Proofs.Machine.BNIL.VeIRRuntimeBase
 public import Std.Data.String.ToNat
 import all Silmaril.Proofs.Machine.BNIL.VeIRRuntimeBase
 import all Silmaril.Proofs.Machine.BNIL.VeIRBuilder
-import all Silmaril.Proofs.Machine.BNIL.VeIRSound
+import all Silmaril.Proofs.Machine.BNIL.VeIRSimulation
 import all Silmaril.Proofs.Machine.BNIL.VeIRMemory
 import all Silmaril.Proofs.Machine.BNIL.VeIRWire
 

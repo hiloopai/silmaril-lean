@@ -64,6 +64,7 @@ public import Silmaril.Languages.Starlark.Modules.Loader.Thms
 
 -- SSA calculi, λRTL and the SSA-form machine RTL (docs/projects/ssa.md).
 public import Silmaril.Calculi.Dataflow.Thms
+public import Silmaril.Machine.BNIL.Thms
 public import Silmaril.Machine.LambdaRTLLir.Thms
 public import Silmaril.Machine.OfLambdaSSA.Thms
 public import Silmaril.Machine.RTL.Thms

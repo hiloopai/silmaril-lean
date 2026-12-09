@@ -1,7 +1,6 @@
 module
 
-import Silmaril.Proofs.Machine.BNIL.SailSound
-import Silmaril.Proofs.Machine.BNIL.VeIRSound
+import Silmaril.Machine.BNIL.Thms
 public meta import Lean
 
 open Lean Elab Command in
@@ -71,4 +70,24 @@ open Silmaril.Proofs.Machine.BNIL.VeIRSound
 #audit veir_shift_guarded_sound
 #audit veir_regionDispatch_iff_contains
 
--- Add the two `#audit` commands here when Track B's end-to-end theorems land.
+/-! ### VeIR end-to-end simulation -/
+
+#eval IO.println "   VeIR end-to-end simulation"
+
+#audit_as veir_lower_sound_ok :
+    ∀ {p : Program} {layout : MemoryLayout} {calls : List Invocation} {capacity : Nat}
+      {m : VeIRCore.VeIRModule} {sourceFuel : Nat} {result : RunResult},
+      VeIR.lower p layout calls capacity = .ok m →
+      runInvocations p layout calls {} sourceFuel = .ok result → result.state.trace.size ≤ capacity →
+      ∃ fuel wire, VeIRCore.exec m fuel = .ok wire ∧
+        VeIRCore.decodeWire layout calls capacity wire = .ok (false, result.returns,
+          VeIRCore.expectedSnapshot layout result.state.memory, result.state.trace)
+
+#audit_as veir_lower_sound_trap :
+    ∀ {p : Program} {layout : MemoryLayout} {calls : List Invocation} {capacity : Nat}
+      {m : VeIRCore.VeIRModule} {sourceFuel : Nat},
+      VeIR.lower p layout calls capacity = .ok m →
+      (match runInvocations p layout calls {} sourceFuel with
+       | .error message => message ≠ "instruction budget exhausted"
+       | .ok result => capacity < result.state.trace.size) →
+      ∃ fuel wire, VeIRCore.exec m fuel = .ok wire ∧ wire[0]? = some 1

@@ -10,6 +10,12 @@ srcDir = "../.."
 roots = ["Silmaril.Machine.BNIL"]
 globs = ["Silmaril.Machine.BNIL.+"]
 
+[[lean_lib]]
+name = "BNILProofs"
+srcDir = "../.."
+roots = ["Silmaril.Proofs.Machine.BNIL"]
+globs = ["Silmaril.Proofs.Machine.BNIL.+"]
+
 [[lean_exe]]
 name = "bnil-varint"
 root = "Main"

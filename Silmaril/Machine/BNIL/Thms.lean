@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.Machine.BNIL.Defs
+public import Silmaril.Proofs.Machine.BNIL.Core
+public import Silmaril.Proofs.Machine.BNIL.SailSound
+public import Silmaril.Proofs.Machine.BNIL.VeIRSound
 
 public section
 
