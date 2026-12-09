@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Rust.Grammar.Items
 public import Silmaril.Languages.Rust.Grammar.ModuleBody.Defs
+public import Silmaril.Languages.Rust.Grammar.FreeTypeAlias.Defs
 public import Silmaril.Languages.Rust.Grammar.Attribute
 public import Silmaril.Languages.Rust.Grammar.Defs
 
@@ -39,7 +40,7 @@ public abbrev ItemContents {α : Type}
   ItemEntries (fun ts result => parseAttributePrefix eof ts = .ok result)
     (entry eof) (trees.length + 1) true [] trees attrs items
 
-/-- The four disjoint production choices after outer attrs and visibility.
+/-- The disjoint production choices after outer attrs and visibility.
 The module rule obtains its children from the smaller-budget relation. -/
 public inductive GeneralizedBodyPrefix
     (contents : Nat → List TokenTree → List Attribute → List (Decorated GeneralizedItem) → Prop)
@@ -53,6 +54,9 @@ public inductive GeneralizedBodyPrefix
   | implItem {input tail rest : List TokenTree} {keyword : Span} {item : OrderedAssociatedItem}
       (head : splitItemHead input = .implItem keyword tail) (read : OrderedImplTail eof keyword tail item rest) :
       GeneralizedBodyPrefix contents eof vis input (.associated item) rest
+  | freeTypeAlias {input tail rest : List TokenTree} {keyword : Span} {item : FreeTypeAlias}
+      (head : splitItemHead input = .freeTypeAlias keyword tail) (read : FreeTypeAliasTail eof keyword tail item rest) :
+      GeneralizedBodyPrefix contents eof vis input (.freeTypeAlias item) rest
   | moduleItem {input tail afterName rest : List TokenTree} {keyword : Span} {name : Ident} {body : ModuleBody GeneralizedItem}
       (head : splitItemHead input = .moduleItem keyword tail)
       (ident : parseIdentPrefix eof tail = .ok (name, afterName))

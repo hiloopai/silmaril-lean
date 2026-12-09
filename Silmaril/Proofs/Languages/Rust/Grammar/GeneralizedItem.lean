@@ -5,6 +5,9 @@ public import Silmaril.Languages.Rust.Grammar.ItemSequence
 import all Silmaril.Languages.Rust.Grammar.ItemSequence
 public import Silmaril.Languages.Rust.Grammar.GeneralizedItem.Defs
 import Silmaril.Languages.Rust.Grammar.ModuleBody.Thms
+import Silmaril.Languages.Rust.Grammar.FreeTypeAlias.Thms
+import all Silmaril.Languages.Rust.Grammar.SimplePath
+import all Silmaril.Languages.Rust.Grammar.MacroInvocation
 import Silmaril.Languages.Rust.Grammar.AssociatedHead.Thms
 import all Silmaril.Languages.Rust.Grammar.Parser
 import all Silmaril.Languages.Rust.Grammar.Defs
@@ -156,6 +159,14 @@ private theorem body_iff {eof : Nat} {vis : Option Visibility} {input suffix : L
         simp [parseGeneralizedItemBody, hh, hp, Except.map] at h
         rcases h with ⟨rfl, rfl⟩
         exact .implItem hh (show OrderedImplTail _ _ _ ⟨i, m⟩ _ from hp)
+    | freeTypeAlias keyword tail =>
+      cases hp : parseFreeTypeAliasTail eof keyword tail with
+      | error => simp [parseGeneralizedItemBody, hh, hp, Except.map] at h
+      | ok v =>
+        rcases v with ⟨i, r⟩
+        simp [parseGeneralizedItemBody, hh, hp, Except.map] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact .freeTypeAlias hh (parseFreeTypeAliasTail_iff.mp hp)
     | moduleItem keyword tail =>
       simp only [parseGeneralizedItemBody, hh, parseModule, Except.map, bind, Except.bind, pure, Except.pure] at h
       cases hi : parseIdentPrefix eof tail with
@@ -178,6 +189,8 @@ private theorem body_iff {eof : Nat} {vis : Option Visibility} {input suffix : L
     | implItem hh hp =>
       simp only [OrderedImplTail] at hp
       simp [parseGeneralizedItemBody, hh, hp, Except.map]
+    | freeTypeAlias hh hp =>
+      simp [parseGeneralizedItemBody, hh, parseFreeTypeAliasTail_iff.mpr hp, Except.map]
     | moduleItem hh hi hb =>
       simp [parseGeneralizedItemBody, hh, parseModule, hi, (parseModuleBodyPrefix_iff spec).mpr hb,
         bind, Except.bind, pure, Except.pure, Except.map]
@@ -513,6 +526,7 @@ private theorem splitItemHead_shape (trees : List TokenTree) :
     | .moduleItem s tail => trees = .leaf s (.word "mod") :: tail
     | .traitItem s tail => trees = .leaf s (.word "trait") :: tail
     | .implItem s tail => trees = .leaf s (.word "impl") :: tail
+    | .freeTypeAlias s tail => trees = .leaf s (.word "type") :: tail
     | .ordinary => True := by
   unfold splitItemHead
   split <;> try trivial
@@ -531,6 +545,14 @@ private theorem itemBody_lift {eof : Nat} {vis : Option Visibility} {trees rest 
   | ordinary =>
     rw [ordinaryBody_eq hh] at h
     exact ⟨.ordinary i, by simp [parseGeneralizedItemBody, hh, h, Except.map], rfl⟩
+  | freeTypeAlias keyword tail =>
+    have ht := splitItemHead_shape trees
+    rw [hh] at ht
+    subst trees
+    have noPath : ∃ d, parseSimplePathPrefix eof (.leaf keyword (.word "type") :: tail) = .error d := by
+      cases tail <;> exact ⟨_, rfl⟩
+    obtain ⟨d, hd⟩ := noPath
+    simp [parseItemBody, parseMacroItem, parseBareMacroInvocationPrefix, hd, bind, Except.bind, Except.map] at h
   | moduleItem keyword tail =>
     have ht := splitItemHead_shape trees
     rw [hh] at ht

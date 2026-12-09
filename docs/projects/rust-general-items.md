@@ -44,7 +44,9 @@ member's decoration and punctuation. Only the established ordered-body and
 #6953 selected impl profiles are used; they are not widened here. An inline
 module owns a recursively generalized item list, with its own attrs and brace
 spans. An out-of-line declaration records its semicolon, not an imported file.
-There is no retry as an ordinary item after unraw `mod`, `trait`, or `impl`.
+There is no retry as an ordinary item after unraw `mod`, `trait`, `impl`, or
+`type`. The last introduces a [selected free type alias](rust-free-type-aliases.md),
+not an associated member.
 
 Each enclosing physical inline module spends one unit of nesting fuel;
 siblings share the same budget. A file uses `eofByte + 1`, and each sequence
@@ -58,9 +60,9 @@ dispatch and recursive module correspondence, composing the checked ordinary,
 ordered trait/impl, and module delegates. `generalizedItem_of_legacy` preserves
 exact decoration, AST and suffix; `generalizedFile_of_legacy` proves that every
 default file lifts and projects to the identical `ItemFile`, recursively.
-`projectLegacyItemFile` is partial: a non-function ordered member or a plain
-impl head outside the legacy path fragment makes it return `none`, at any
-nesting depth. On parser-produced trees it never silently filters out a member,
+`projectLegacyItemFile` is partial: a free type alias, non-function ordered
+member, or plain impl head outside the legacy path fragment makes it return
+`none`, at any nesting depth. On parser-produced trees it never silently filters out a member,
 flattens a module, or skips a child. Use the generalized tree itself to handle
 nodes outside the projection domain without loss.
 
