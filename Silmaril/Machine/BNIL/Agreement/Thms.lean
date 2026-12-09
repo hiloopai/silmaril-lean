@@ -2,12 +2,53 @@ module
 
 public import Silmaril.Machine.BNIL.Agreement.Defs
 import Silmaril.Proofs.Machine.BNIL.Agreement.Calls
+import Silmaril.Proofs.Machine.BNIL.Agreement.Finite
 import Silmaril.Proofs.Machine.BNIL.Agreement.Length
 import Silmaril.Proofs.Machine.BNIL.Agreement.Put
 
 public section
 
 namespace Silmaril.Machine.BNIL.Agreement
+
+/-- Finite outcomes are deterministic even for different witness budgets. -/
+theorem exec_unique {p : Program} {l : MemoryLayout} {c : Invocation} {s : State}
+    {a b : Except String (UInt64 × State)} (ha : Exec p l c s a) (hb : Exec p l c s b) :
+    a = b :=
+  Proofs.exec_unique ha hb
+
+/-- Determinism extends to any invocation list. -/
+theorem execs_unique {p : Program} {l : MemoryLayout} {cs : List Invocation} {s : State}
+    {a b : Except String RunResult} (ha : Execs p l cs s a) (hb : Execs p l cs s b) :
+    a = b :=
+  Proofs.execs_unique ha hb
+
+/-- The complete finite outcome relation for the length ABI, with no budget premise. -/
+theorem length_exec_iff (p : Program) (l : MemoryLayout) (tag x sp : UInt64) (s : State)
+    (valid : l.valid = true)
+    (hp : p.functions[3]? = some lengthLL ∨ p.functions[3]? = some lengthML ∨
+      p.functions[3]? = some lengthHL) (out : Except String (UInt64 × State)) :
+    Exec p l ⟨tag, 3, [x, sp]⟩ s out ↔ out = .ok (measured x, s) :=
+  Proofs.length_exec_iff p l tag x sp s valid hp out
+
+/-- The singleton trial returns the length and preserves the initial state. -/
+theorem length_execs_iff (p : Program) (l : MemoryLayout) (tag x sp : UInt64) (s : State)
+    (valid : l.valid = true)
+    (hp : p.functions[3]? = some lengthLL ∨ p.functions[3]? = some lengthML ∨
+      p.functions[3]? = some lengthHL) (out : Except String RunResult) :
+    Execs p l [⟨tag, 3, [x, sp]⟩] s out ↔ out = .ok ⟨#[measured x], s⟩ :=
+  Proofs.length_execs_iff p l tag x sp s valid hp out
+
+/-- Each tier has exactly the same unique finite outcome for this call. -/
+theorem fixture_exec {ll ml hl : Program} (link : Linked ll ml hl) (l : MemoryLayout)
+    (c : Invocation) (hc : Covered c) (s : State) :
+    SameOutcome (Exec ll l c s) (Exec ml l c s) (Exec hl l c s) :=
+  Proofs.fixture_exec link l c hc s
+
+/-- Each tier has exactly the same unique finite outcome for this trial. -/
+theorem fixture_execs {ll ml hl : Program} (link : Linked ll ml hl) (l : MemoryLayout)
+    (cs : List Invocation) (hc : ∀ c ∈ cs, Covered c) (s : State) :
+    SameOutcome (Execs ll l cs s) (Execs ml l cs s) (Execs hl l cs s) :=
+  Proofs.fixture_execs link l cs hc s
 
 /-- Each lift terminates on every word without touching memory or the trace. -/
 theorem length_eq (p : Program) (l : MemoryLayout) (tag x sp : UInt64) (s : State)

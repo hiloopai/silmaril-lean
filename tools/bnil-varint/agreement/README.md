@@ -14,6 +14,9 @@ arguments, layout, tag, initial memory and event history.
 
 | Checked result | Domain and guarantee |
 | --- | --- |
+| `length_exec_iff`, `length_execs_iff` | A length call or singleton trial on a valid layout has exactly the specified successful outcome, with no budget premise. Only slot 3 is inspected. |
+| `fixture_exec`, `fixture_execs` | Each tier has exactly one finite outcome, identical across all three, on every covered call or sequence. |
+| `exec_unique`, `execs_unique` | Finite outcomes are deterministic for arbitrary programs, even with different witness budgets. |
 | `length_eq` | For every 64-bit word and frame argument, every valid layout and at least 50 ticks, slot 3 returns `measured x` with the entire state unchanged. |
 | `put_eq` | For every word from 0 through 16383, arbitrary buffer address and frame, and at least 10 ticks, slot 0 has the exact [short encoder behavior](../../../Silmaril/Machine/BNIL/Agreement/PutDefs.lean), including access errors. |
 | `put_tail` | Above 16383, slot 0 with budget `k + 3` has the outcome of slot 1 with budget `k` in that same program. A valid layout reaches the helper with unchanged arguments, state and tag. An invalid layout fails before either invocation starts. |
@@ -28,6 +31,30 @@ order, including their tags, addresses, widths and values. No memory region
 is hidden. On error the interpreter exposes only a diagnostic. The theorem
 compares that diagnostic, with no claim about an externally streamed event
 prefix on a failed run. These proofs cover no decoder reads or scratch loop.
+
+## Finite execution interface
+
+Use `Agreement.Exec p layout call initial outcome` and
+`Agreement.Execs p layout calls initial outcome` at the program boundary.
+Their outcomes are respectively `Except String (UInt64 × State)` and
+`Except String RunResult`. Each relation existentially quantifies its own
+fuel and excludes exactly `.error "instruction budget exhausted"`. The
+[finite execution proof](../../../Silmaril/Proofs/Machine/BNIL/Agreement/Finite.lean)
+shows that more fuel preserves any completed result, including semantic
+errors. For a list the witness is a per-invocation budget, reset at each call.
+
+The first frontend integration point is slot 3 with
+`call = ⟨tag, 3, [word, frame]⟩`. On a valid layout, `length_exec_iff`
+characterizes the result as `.ok (measured word, initial)`. For `[call]`,
+`length_execs_iff` gives `.ok ⟨#[measured word], initial⟩`. The frame and
+tag are arbitrary, including the fixture's `0x4000` and `2`. These theorems
+can be composed with a separate correspondence between decoded lift and
+program executions. Neither theorem depends on a decoded lift type.
+
+For mixed calls, `SameOutcome` requires an actual shared result and an
+equivalence to that singleton for **each** execution relation. The proof
+constructs witnesses from the bounds above and rules out all competing
+finite outcomes. Three empty relations would fail this condition.
 
 ## Why the lifts agree
 

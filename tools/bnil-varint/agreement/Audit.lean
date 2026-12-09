@@ -7,7 +7,8 @@ open Lean Silmaril.Machine.BNIL.Agreement
 
 run_cmd do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for decl in [``length_eq, ``put_eq, ``put_tail, ``calls, ``covered, ``fixture_calls, ``linked_slots] do
+  for decl in [``exec_unique, ``execs_unique, ``length_exec_iff, ``length_execs_iff,
+      ``fixture_exec, ``fixture_execs, ``length_eq, ``put_eq, ``put_tail, ``calls, ``covered, ``fixture_calls, ``linked_slots] do
     let used ← collectAxioms decl
     logInfo m!"{decl} depends on {used}"
     for name in used do
@@ -34,3 +35,12 @@ example (a b : Silmaril.Machine.BNIL.Function) (s : State) :
 -- At address 0, only the first store (to 1) fits. The second check traps.
 example (s : State) :
     putShort ⟨[⟨1, 1⟩]⟩ 0 0 128 s = .error s!"out-of-bounds access at {(0 : UInt64)} width {(1 : Nat)}" := rfl
+
+-- An access failure is a semantic outcome even though exhaustion is excluded.
+example (a b : Silmaril.Machine.BNIL.Function) (s : State) :
+    Exec ⟨#[putHL, a, b, lengthHL]⟩ ⟨[⟨1, 1⟩]⟩ ⟨0, 0, [0, 128, 0]⟩ s
+      (.error s!"out-of-bounds access at {(0 : UInt64)} width {(1 : Nat)}") := by
+  refine ⟨10, ?_, ?_⟩
+  · exact put_eq _ _ _ _ _ _ _ _ (by decide) (by decide) (.inr (.inr rfl))
+  · intro h
+    exact (by decide : some 'o' ≠ some 'i') (congrArg (List.head? ∘ String.toList) (Except.error.inj h))

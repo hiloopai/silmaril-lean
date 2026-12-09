@@ -45,4 +45,22 @@ def AgreeCalls (ll ml hl : Program) (layout : MemoryLayout) (calls : List Invoca
   let observe := fun p => runInvocations p layout calls s fuel
   observe ll = observe ml ∧ observe ml = observe hl
 
+/-- A finite semantic outcome has its own witness budget. The interpreter's
+resource diagnostic does not count as a trap. -/
+def Exec (p : Program) (l : MemoryLayout) (call : Invocation) (initial : State)
+    (out : Except String (UInt64 × State)) : Prop :=
+  ∃ fuel, run p l call.tag call.target call.args initial fuel = out ∧
+    out ≠ .error "instruction budget exhausted"
+
+/-- A single witness supplies a fresh budget to each top-level call in the list. -/
+def Execs (p : Program) (l : MemoryLayout) (cs : List Invocation) (initial : State)
+    (out : Except String RunResult) : Prop :=
+  ∃ fuel, runInvocations p l cs initial fuel = out ∧
+    out ≠ .error "instruction budget exhausted"
+
+/-- All three relations are inhabited and have exactly one common outcome.
+The witnesses of the relations need not use the same instruction budget. -/
+def SameOutcome {α : Type} (a b c : α → Prop) : Prop :=
+  ∃ out, ∀ r, (a r ↔ r = out) ∧ (b r ↔ r = out) ∧ (c r ↔ r = out)
+
 end Silmaril.Machine.BNIL.Agreement
