@@ -98,10 +98,15 @@ theorem project_recomposeBacking (projection : Projection) (bytes : ByteMemory)
   congrArg (Projection.mk projection.regions)
     (Silmaril.Machine.Memory.ext_readByte? (recomposeBacking_agrees projection bytes h))
 
+/-- Holes in the canonical reader are exactly the missing keys in the finite map. -/
+theorem backing_eq_none_iff (memory : Silmaril.Process.Memory) (address : Nat) :
+    memory.backing.readByte? address = none ↔ memory.bytes.get? address = none :=
+  Option.map_eq_none_iff
+
 /-- An absent byte stays absent even at a mapped address. -/
 theorem backing_none_or_zero (memory : Silmaril.Process.Memory) (address : Nat)
     (h : memory.bytes.get? address = none) : memory.backing.readByte? address = none :=
-  congrArg (Option.map UInt8.ofBitVec) h
+  (backing_eq_none_iff memory address).mpr h
 
 theorem backing_zero (memory : Silmaril.Process.Memory) (address : Nat)
     (h : memory.bytes.get? address = some (0 : BitVec 8)) :

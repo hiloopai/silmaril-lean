@@ -15,7 +15,8 @@ private theorem storedZero : sample.backing.readByte? 0 = some 0 := by
   simp [backing_apply, sample, install, Std.ExtHashMap.get?_eq_getElem?]
 
 private theorem hole : sample.backing.readByte? 2 = none := by
-  simp [backing_apply, sample, install, Std.ExtHashMap.get?_eq_getElem?]
+  rw [backing_eq_none_iff]
+  simp [sample, install, Std.ExtHashMap.get?_eq_getElem?]
 
 example : sample.backing.point 0 = {0} ∧ sample.backing.point 2 = ∅ :=
   ⟨sample.backing.point_some 0 0 storedZero, sample.backing.point_none 2 hole⟩
