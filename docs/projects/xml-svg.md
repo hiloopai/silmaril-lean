@@ -67,6 +67,30 @@ events, with no claim about preserving source bytes or retrieving a DTD.
 Check the proofs and [examples](../../Silmaril/Formats/Xml/Sax/Examples.lean)
 with `lake build --wfail +Silmaril.Formats.Xml.Sax.Examples`.
 
+### Incremental namespace resolution
+
+[Xml.Sax.consume](../../Silmaril/Formats/Xml/Sax/Token/Defs.lean) takes one
+normalized token and emits one event. Starts use the existing resolver on the
+tag with no children. Each frame retains the name as written, the resolved
+key and the scope for descendants. A stop must match the original spelling
+even when two prefixes name the same URI. Popping restores the outer scope.
+This layer expects lexical checks, including duplicate attribute spelling, to
+have run already. It delegates depth, document placement and EOF to its caller.
+
+The [token laws](../../Silmaril/Formats/Xml/Sax/Token/Thms.lean) prove that
+splitting a token list preserves the batch result, including errors. They also
+prove that resolving just the tag and then its children agrees with
+`resolveElement`, including errors. On **every** successful `resolveChildren`,
+consuming the raw forest's reference tokens restores the original stack and
+emits the entire resolved forest in order. `text_tokens` and `bytes_tokens`
+specialize this comparison to the root of every successful `Codec` document
+and identify the declaration, doctype, prolog and epilog. These laws begin
+at the raw token boundary. `rawTokens` specifies the comparison trace from a
+raw tree and is never needed to consume tokens incrementally.
+
+Check scope shadowing, prefix aliases and unprefixed attributes with
+`lake build --wfail +Silmaril.Formats.Xml.Sax.Token.Examples`.
+
 ## XML carriers, codecs and PERs
 
 `Silmaril.Formats.Xml.Codec` reads `Xml.Document` from two carriers, both
