@@ -68,24 +68,24 @@ private inductive Cut (x : UInt64) : UInt64 → Frame → Prop where
 at the next cut. No transition changes the stack, memory or event prefix. -/
 private theorem transfer (p : Program) (l : MemoryLayout) (tag : UInt64) (s : State)
     (n : Nat) {x c : UInt64} {f : Frame} (h : Cut x c f) :
-    let out := sourceRun p l tag (n+5) f [] s
+    let out := sourceRun p l tag (n + 5) f [] s
     if x >>> 7 == 0 then out = .ok (bump c, s)
     else ∃ f' k, Cut (x >>> 7) (bump c) f' ∧ n ≤ k ∧ out = sourceRun p l tag k f' [] s := by
   dsimp only
   cases h with
   | startLL sp =>
-    have step : sourceRun p l tag (n+5)
+    have step : sourceRun p l tag (n + 5)
           ⟨lengthLL, 0, none, 0, #[some x, some sp, none, none]⟩ [] s =
-        sourceRun p l tag (n+1) ⟨lengthLL, firstPC (llShift x), some 0, 0,
+        sourceRun p l tag (n + 1) ⟨lengthLL, firstPC (llShift x), some 0, 0,
           #[some (llShift x), some sp, some (flag (llShift x)), some 1]⟩ [] s := by rfl
     simp only [step, firstPC_eq, llShift, shr, full]
     split
     · rfl
     · exact ⟨_, n, .ll _ (some sp) (some (flag (x >>> 7))) 5, Nat.le_refl _, rfl⟩
   | startML sp =>
-    have step : sourceRun p l tag (n+5) ⟨lengthML, 0, none, 0,
+    have step : sourceRun p l tag (n + 5) ⟨lengthML, 0, none, 0,
           #[some x, some sp, none, none, none, none, none, none, none]⟩ [] s =
-        sourceRun p l tag (n+1) ⟨lengthML, firstPC (shr x), some 0, 0,
+        sourceRun p l tag (n + 1) ⟨lengthML, firstPC (shr x), some 0, 0,
           #[some x, some sp, some (shr x), some (flag (shr x)), some 1, none, none, none, none]⟩ [] s := by rfl
     simp only [step, firstPC_eq, shr, full]
     split
@@ -93,58 +93,58 @@ private theorem transfer (p : Program) (l : MemoryLayout) (tag : UInt64) (s : St
     · exact ⟨_, n, .firstML _ (some x) (some sp) (some (flag (x >>> 7))) none none none none,
         Nat.le_refl _, rfl⟩
   | startHL sp =>
-    have step : sourceRun p l tag (n+5) ⟨lengthHL, 0, none, 0,
+    have step : sourceRun p l tag (n + 5) ⟨lengthHL, 0, none, 0,
           #[some x, some sp, none, none, none, none, none, none]⟩ [] s =
-        sourceRun p l tag (n+2) ⟨lengthHL, directPC (shr x), some 0, 0,
+        sourceRun p l tag (n + 2) ⟨lengthHL, directPC (shr x), some 0, 0,
           #[some x, some sp, some (shr x), some 1, none, none, none, none]⟩ [] s := by rfl
     simp only [step, directPC_eq, shr, full]
     split
     · rfl
-    · exact ⟨_, n+2, .firstHL _ (some x) (some sp) none none none none, by omega, rfl⟩
+    · exact ⟨_, n + 2, .firstHL _ (some x) (some sp) none none none none, by omega, rfl⟩
   | ll c sp b pred =>
-    have step : sourceRun p l tag (n+5) ⟨lengthLL, 6, some pred, 0, #[some x, sp, b, some c]⟩ [] s =
-        sourceRun p l tag (n+2) ⟨lengthLL, loopPC (llShift x) 6 9, some 6, 0,
+    have step : sourceRun p l tag (n + 5) ⟨lengthLL, 6, some pred, 0, #[some x, sp, b, some c]⟩ [] s =
+        sourceRun p l tag (n + 2) ⟨lengthLL, loopPC (llShift x) 6 9, some 6, 0,
           #[some (llShift x), sp, b, some (mask 64 (mask 32 (bump c)))]⟩ [] s := by rfl
     simp only [step, loopPC_eq, llShift, shr, full, low]
     split
     · exact congrArg (fun y => Except.ok (y, s)) (low c)
-    · exact ⟨_, n+2, .ll _ sp b 6, by omega, rfl⟩
+    · exact ⟨_, n + 2, .ll _ sp b 6, by omega, rfl⟩
   | firstML c a b d e g h i =>
-    have step : sourceRun p l tag (n+5) ⟨lengthML, 6, some 5, 0,
+    have step : sourceRun p l tag (n + 5) ⟨lengthML, 6, some 5, 0,
           #[a, b, some x, d, some c, e, g, h, i]⟩ [] s =
-        sourceRun p l tag (n+2) ⟨lengthML, loopPC (shr x) 11 12, some 6, 0,
+        sourceRun p l tag (n + 2) ⟨lengthML, loopPC (shr x) 11 12, some 6, 0,
           #[a, b, some x, d, some c, some c, some (bump c), some x, some (shr x)]⟩ [] s := by rfl
     simp only [step, loopPC_eq, shr, full]
     split
     · exact congrArg (fun y => Except.ok (y, s)) (low c)
-    · exact ⟨_, n+1, .backML _ a b (some x) d (some c) (some c) (some x), by omega, rfl⟩
+    · exact ⟨_, n + 1, .backML _ a b (some x) d (some c) (some c) (some x), by omega, rfl⟩
   | backML c a b d e g h i =>
-    have step : sourceRun p l tag (n+5) ⟨lengthML, 6, some 11, 0,
+    have step : sourceRun p l tag (n + 5) ⟨lengthML, 6, some 11, 0,
           #[a, b, d, e, g, h, some c, i, some x]⟩ [] s =
-        sourceRun p l tag (n+2) ⟨lengthML, loopPC (shr x) 11 12, some 6, 0,
+        sourceRun p l tag (n + 2) ⟨lengthML, loopPC (shr x) 11 12, some 6, 0,
           #[a, b, d, e, g, some c, some (bump c), some x, some (shr x)]⟩ [] s := by rfl
     simp only [step, loopPC_eq, shr, full]
     split
     · exact congrArg (fun y => Except.ok (y, s)) (low c)
-    · exact ⟨_, n+1, .backML _ a b d e g (some c) (some x), by omega, rfl⟩
+    · exact ⟨_, n + 1, .backML _ a b d e g (some c) (some x), by omega, rfl⟩
   | firstHL c a b d e g h =>
-    have step : sourceRun p l tag (n+5) ⟨lengthHL, 4, some 0, 0,
+    have step : sourceRun p l tag (n + 5) ⟨lengthHL, 4, some 0, 0,
           #[a, b, some x, some c, d, e, g, h]⟩ [] s =
-        sourceRun p l tag (n+1) ⟨lengthHL, loopPC (shr x) 4 9, some 8, 0,
+        sourceRun p l tag (n + 1) ⟨lengthHL, loopPC (shr x) 4 9, some 8, 0,
           #[a, b, some x, some c, some c, some (bump c), some x, some (shr x)]⟩ [] s := by rfl
     simp only [step, loopPC_eq, shr, full]
     split
     · exact congrArg (fun y => Except.ok (y, s)) (low c)
-    · exact ⟨_, n+1, .backHL _ a b (some x) (some c) (some c) (some x), by omega, rfl⟩
+    · exact ⟨_, n + 1, .backHL _ a b (some x) (some c) (some c) (some x), by omega, rfl⟩
   | backHL c a b d e g h =>
-    have step : sourceRun p l tag (n+5) ⟨lengthHL, 4, some 8, 0,
+    have step : sourceRun p l tag (n + 5) ⟨lengthHL, 4, some 8, 0,
           #[a, b, d, e, g, some c, h, some x]⟩ [] s =
-        sourceRun p l tag (n+1) ⟨lengthHL, loopPC (shr x) 4 9, some 8, 0,
+        sourceRun p l tag (n + 1) ⟨lengthHL, loopPC (shr x) 4 9, some 8, 0,
           #[a, b, d, e, some c, some (bump c), some x, some (shr x)]⟩ [] s := by rfl
     simp only [step, loopPC_eq, shr, full]
     split
     · exact congrArg (fun y => Except.ok (y, s)) (low c)
-    · exact ⟨_, n+1, .backHL _ a b d e (some c) (some x), by omega, rfl⟩
+    · exact ⟨_, n + 1, .backHL _ a b d e (some c) (some x), by omega, rfl⟩
 
 private theorem finish (p : Program) (l : MemoryLayout) (tag : UInt64) (s : State)
     (k fuel : Nat) {x c : UInt64} {f : Frame} (h : Cut x c f)

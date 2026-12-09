@@ -128,8 +128,10 @@ def putHL : Function :=
     { label := 4, body := [], term := .tailCall 1 [.var 64 0, .var 64 1, .var 64 2] },
     { label := 5,
       body := [
-        .store 1 .little (.binary .add (.var 64 0) (.literal 64 1)) (.binary .and (.var 8 1) (.literal 8 127)),
-        .store 1 .little (.var 64 0) (.binary .or (.cast .trunc 8 (.binary .lshr (.var 64 1) (.literal 8 7))) (.literal 8 128))],
+        .store 1 .little (.binary .add (.var 64 0) (.literal 64 1))
+          (.binary .and (.var 8 1) (.literal 8 127)),
+        .store 1 .little (.var 64 0)
+          (.binary .or (.cast .trunc 8 (.binary .lshr (.var 64 1) (.literal 8 7))) (.literal 8 128))],
       term := .ret (.literal 64 2) }] }
 
 end Silmaril.Machine.BNIL.Agreement

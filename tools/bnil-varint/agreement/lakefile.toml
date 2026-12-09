@@ -8,7 +8,10 @@ autoImplicit = false
 name = "Agreement"
 srcDir = "../../.."
 roots = ["Silmaril.Machine.BNIL", "Silmaril.Proofs.Machine.BNIL"]
-globs = ["Silmaril.Machine.BNIL.Defs", "Silmaril.Proofs.Machine.BNIL.Source", "Silmaril.Machine.BNIL.Agreement.+", "Silmaril.Proofs.Machine.BNIL.Agreement.+"]
+globs = [
+  "Silmaril.Machine.BNIL.Defs", "Silmaril.Proofs.Machine.BNIL.Source",
+  "Silmaril.Machine.BNIL.Agreement.+", "Silmaril.Proofs.Machine.BNIL.Agreement.+"
+]
 
 [[lean_lib]]
 name = "FixtureImport"

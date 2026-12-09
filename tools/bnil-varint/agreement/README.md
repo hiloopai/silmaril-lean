@@ -1,0 +1,94 @@
+# Agreement across the three varint lifts
+
+Run the isolated check from the repository root with the [pinned Lean toolchain](../../../lean-toolchain)
+and GNU coreutils.
+
+```sh
+./tools/bnil-varint/agreement/check.sh
+```
+
+The [public theorems](../../../Silmaril/Machine/BNIL/Agreement/Thms.lean)
+are in `Silmaril.Machine.BNIL.Agreement`. They compare executions of the
+[BNIL interpreter](../../../Silmaril/Machine/BNIL/Defs.lean) on the **same**
+arguments, layout, tag, initial memory and event history.
+
+| Checked result | Domain and guarantee |
+| --- | --- |
+| `length_eq` | For every 64-bit word and frame argument, every valid layout and at least 50 ticks, slot 3 returns `measured x` with the entire state unchanged. |
+| `put_eq` | For every word from 0 through 16383, arbitrary buffer address and frame, and at least 10 ticks, slot 0 has the exact [short encoder behavior](../../../Silmaril/Machine/BNIL/Agreement/PutDefs.lean), including access errors. |
+| `put_tail` | Above 16383, slot 0 with budget `k + 3` has the outcome of slot 1 with budget `k` in that same program. A valid layout reaches the helper with unchanged arguments, state and tag. An invalid layout fails before either invocation starts. |
+| `covered`, `fixture_calls` | For any linked triple and at least 50 ticks per call, all three interpreters agree on each covered invocation and any finite sequence of them. Invalid layouts are included. |
+| `calls` | For any programs and domain, exact single-call agreement for all initial states composes through `runInvocations`. |
+| `linked_slots` | The fixture's four-slot program shape satisfies the syntax certificate for arbitrary, independently chosen helper and decoder functions. |
+
+The [domain and equality definitions](../../../Silmaril/Machine/BNIL/Agreement/Defs.lean)
+retain the entire successful result. This includes ordered returns, the full
+byte map (so unwritten and written-zero bytes differ), and all events in
+order, including their tags, addresses, widths and values. No memory region
+is hidden. On error the interpreter exposes only a diagnostic. The theorem
+compares that diagnostic, with no claim about an externally streamed event
+prefix on a failed run. These proofs cover no decoder reads or scratch loop.
+
+## Why the lifts agree
+
+The [length proof](../../../Silmaril/Proofs/Machine/BNIL/Agreement/Length.lean)
+uses a shared pair of live values, the remaining word and the 32-bit count.
+Two concrete frames are related when both satisfy `Cut` at the same pair.
+The initial pair is `(x, 0)`. Loop entries use the following slots **before**
+the interpreter applies the simultaneous phis.
+
+| Tier | Header | Predecessor | Remaining word | Count |
+| --- | ---: | ---: | ---: | ---: |
+| LLIL | 6 | 5 or 6 | 0 | 3 |
+| MLIL SSA | 6 | 5 | 2 | 4 |
+| MLIL SSA | 6 | 11 | 8 | 6 |
+| HLIL SSA | 4 | 0 | 2 | 3 |
+| HLIL SSA | 4 | 8 | 7 | 5 |
+
+`transfer` checks the concrete paths by reduction of the existing
+[source steps](../../../Silmaril/Proofs/Machine/BNIL/Source.lean). The join
+keeps both live values exact while allowing stale slots to vary. Each lift
+increments the count, shifts right seven bits, and either returns or
+reestablishes the relation on the next pair. At most five ticks suffice per
+group, including the exit. The bound `x.toNat < 128 ^ k` decreases to the
+corresponding bound at `k - 1` on continuation. Ten groups cover all 64 bits.
+This proves termination without assuming a successful run. Ticks count
+statements and terminators. Phis are free. Equal smaller budgets can disagree.
+At four ticks on zero, HLIL returns 1 and LLIL exhausts fuel.
+
+The [put proof](../../../Silmaril/Proofs/Machine/BNIL/Agreement/Put.lean)
+normalizes the reversed HLIL guard and the different register widths. For
+two bytes, the first store writes the low seven bits to `addr + 1`. The second
+writes the shifted payload with its continuation bit to `addr`. Each address
+is checked in order. [Composition](../../../Silmaril/Proofs/Machine/BNIL/Agreement/Calls.lean)
+threads the actual state of each successful call through the remaining calls.
+
+## Evidence boundary
+
+1. The harness checks both [pinned SHA-256 digests](../fixtures/PROVENANCE.md),
+   builds with warnings fatal, and [audits the transitive axioms](Audit.lean)
+   of every public theorem. Only `propext`, `Classical.choice` and `Quot.sound`
+   are allowed.
+2. [Link.lean](Link.lean) parses the pinned JSON and runs all three existing
+   [importers](../Import.lean), including validation. It decides the theorem's
+   exact `Linked` predicate by structural equality of all six
+   [function trees](../../../Silmaril/Machine/BNIL/Agreement/Fixtures.lean).
+   This is an executable check of the syntax premise. The Lean proofs begin
+   at `Program`. They make no claim about the JSON parser, preservation by
+   import, Binary Ninja's proprietary lifting, or the ELF's machine semantics.
+3. Four edits are made in memory. Each must reimport, validate, fail `Linked`
+   and change the result or trace at a concrete witness.
+
+| Edit | Word | Witness |
+| --- | ---: | --- |
+| LLIL initial shift by 6 | 64 | Length changes from 1 to 2 |
+| MLIL SSA count phi selects the initial count again | 16384 | Length changes from 3 to 2 |
+| HLIL SSA first upper bound lowered to 126 | 127 | Return changes from 1 to 2 |
+| HLIL SSA store offset changed to zero | 128 | Same return of 2, first store moves from 4097 to 4096 |
+
+The harness also compares the [37 existing full-codec cases](../Varint.lean)
+on the three imported programs and checks the decoded word. Only this finite
+test covers `putVarint64` and `sqlite3GetVarint` here. The length return is
+a separate observation from encoded size. At 2^63 the fixture returns length
+10 even though the encoding takes nine bytes. No backend tools or new lift
+are required for this check.

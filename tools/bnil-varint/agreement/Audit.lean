@@ -13,3 +13,24 @@ run_cmd do
     for name in used do
       unless allowed.contains name do
         throwError "{decl} depends on disallowed axiom {name}"
+
+open Silmaril.Machine.BNIL
+
+-- The length routine counts seven-bit groups even when the encoding uses a
+-- full eighth payload bit in its last byte.
+example : measured 0x7fffffffffffffff = 9 ∧ measured 0x8000000000000000 = 10 :=
+  ⟨rfl, rfl⟩
+
+-- Equal small budgets need not give equal outcomes. These examples hold for
+-- arbitrary contents of the two uninspected slots.
+example (a b : Silmaril.Machine.BNIL.Function) (s : State) :
+    run ⟨#[putLL, a, b, lengthLL]⟩ ⟨[]⟩ 2 3 [0, 0] s 4 =
+      .error "instruction budget exhausted" ∧
+    run ⟨#[putHL, a, b, lengthHL]⟩ ⟨[]⟩ 2 3 [0, 0] s 4 = .ok (1, s) :=
+  by
+    simp only [run, Std.Legacy.Range.forIn_eq_forIn_range']
+    exact ⟨rfl, rfl⟩
+
+-- At address 0, only the first store (to 1) fits. The second check traps.
+example (s : State) :
+    putShort ⟨[⟨1, 1⟩]⟩ 0 0 128 s = .error s!"out-of-bounds access at {(0 : UInt64)} width {(1 : Nat)}" := rfl

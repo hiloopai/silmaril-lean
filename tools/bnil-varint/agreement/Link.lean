@@ -2,9 +2,9 @@ module
 
 public import Silmaril.Machine.BNIL.Defs
 import Import
-import Silmaril.Machine.BNIL.Agreement.Fixtures
+import Silmaril.Machine.BNIL.Agreement.Defs
 meta import Import
-meta import Silmaril.Machine.BNIL.Agreement.Fixtures
+meta import Silmaril.Machine.BNIL.Agreement.Defs
 
 open Lean (Json toJson)
 open BnilVarint Silmaril.Machine.BNIL Silmaril.Machine.BNIL.Agreement
@@ -13,15 +13,21 @@ open BnilVarint Silmaril.Machine.BNIL Silmaril.Machine.BNIL.Agreement
 -- printer, hash or normalization step. These instances are local to the tool.
 deriving instance DecidableEq for Endian, Unary, Binary, Cast, Expr, Stmt, Phi, Term, Block, Function
 
-def expected (tier : Tier) : Function × Function :=
-  match tier with
-  | .llil => (lengthLL, putLL)
-  | .mlilSSA => (lengthML, putML)
-  | .hlilSSA => (lengthHL, putHL)
+structure Lifts where
+  ll : Program
+  ml : Program
+  hl : Program
 
-def linked (tier : Tier) (p : Program) : Bool :=
-  let (len, put) := expected tier
-  decide (p.functions[3]? = some len ∧ p.functions[0]? = some put)
+def readLifts (root : Json) : Except String Lifts := do
+  return ⟨← importLLIL root, ← importMLILSSA root, ← importHLILSSA root⟩
+
+def Lifts.linked (ps : Lifts) : Bool :=
+  decide (Linked ps.ll ps.ml ps.hl)
+
+def Lifts.get (ps : Lifts) : Tier → Program
+  | .llil => ps.ll
+  | .mlilSSA => ps.ml
+  | .hlilSSA => ps.hl
 
 /-- Each path descends through existing JSON object keys or array indices. -/
 def replaceAt (replacement : Json) : List String → Json → Except String Json
@@ -35,29 +41,48 @@ def replaceAt (replacement : Json) : List String → Json → Except String Json
     let child ← j.getObjVal? key
     return j.setObjVal! key (← replaceAt replacement rest child)
 
--- An import error is a test failure. Each edit must still lower and validate,
--- and the same structural check used for the original must reject the result.
-def reject (root : Json) (tier : Tier) (name : String) (path : List String)
-    (replacement : Json) : IO Unit := do
+-- Both original and mutant must import, validate and return. Require an
+-- observable difference as well as rejection by the theorem's syntax check.
+def reject (root : Json) (ps : Lifts) (tier : Tier) (name : String) (call : Invocation)
+    (path : List String) (replacement : Json) : IO Unit := do
   let mutant ← IO.ofExcept (replaceAt replacement ("functions" :: path) root)
-  let program ← IO.ofExcept (importTier tier mutant)
-  if linked tier program then
-    throw (IO.userError s!"{tier.name} accepted mutation to {name}")
-  IO.println s!"{tier.name} rejected mutation to {name}"
+  let changed ← IO.ofExcept (readLifts mutant)
+  if changed.linked then throw (IO.userError s!"{tier.name} accepted mutation to {name}")
+  let observe (lifts : Lifts) := do
+    let (ret, state) ← run (lifts.get tier) fixtureLayout.toMemoryLayout call.tag
+      call.target call.args {} 50
+    pure (ret, state.trace)
+  let before ← IO.ofExcept (observe ps)
+  let after ← IO.ofExcept (observe changed)
+  if before == after then throw (IO.userError s!"no witness for mutation to {name}")
+  IO.println s!"{tier.name} rejected {name} mutation on {call.args}: {repr before} vs {repr after}"
+
+-- Additional finite regression coverage of the helper and decoder, outside
+-- the scope of the agreement theorem.
+def replay (ps : Lifts) : IO Unit := do
+  for (word, direct) in cases do
+    let one := fun p => runVarint p fixtureLayout fixtureABI word direct
+    let ll ← IO.ofExcept (one ps.ll)
+    let ml ← IO.ofExcept (one ps.ml)
+    let hl ← IO.ofExcept (one ps.hl)
+    unless ll == ml && ml == hl && ll.decoded == word do
+      throw (IO.userError s!"codec replay mismatch for {word}, direct={direct}")
+  IO.println s!"{cases.length} full-codec cases matched across the three imports"
 
 public def main : IO Unit := do
   let root ← IO.ofExcept (Json.parse (← IO.FS.readFile "../fixtures/varint.json"))
-  for tier in tiers do
-    let program ← IO.ofExcept (importTier tier root)
-    unless linked tier program do
-      throw (IO.userError s!"{tier.name} differs from the certified functions")
-    IO.println s!"{tier.name} matched sqlite3VarintLen and sqlite3PutVarint"
-  reject root .llil "length shift"
+  let ps ← IO.ofExcept (readLifts root)
+  unless ps.linked do throw (IO.userError "imports do not satisfy Agreement.Linked")
+  IO.println "Linked holds for LLIL, MLIL SSA and HLIL SSA at slots 3 and 0"
+  let len := fun x => Invocation.mk 2 3 [x, fixtureABI.frame]
+  let put := fun x => Invocation.mk 0 0 [fixtureLayout.buffer.base, x, fixtureABI.frame]
+  reject root ps .llil "length shift" (len 64)
     ["sqlite3VarintLen", "instructions", "0", "3", "3", "2"] (toJson 6)
-  reject root .mlilSSA "loop phi back edge"
+  reject root ps .mlilSSA "loop phi back edge" (len 16384)
     ["sqlite3VarintLen", "mlil_ssa", "blocks", "6", "phis", "1729382257013030916#2", "11"]
     (.str "1729382257013030916#1")
-  reject root .hlilSSA "put guard"
+  reject root ps .hlilSSA "put guard" (put 127)
     ["sqlite3PutVarint", "hlil_ssa", "blocks", "0", "body", "0", "2", "3", "2"] (toJson 126)
-  reject root .hlilSSA "put store offset"
+  reject root ps .hlilSSA "put store offset" (put 128)
     ["sqlite3PutVarint", "hlil_ssa", "blocks", "5", "body", "0", "2", "3", "2"] (toJson 0)
+  replay ps
