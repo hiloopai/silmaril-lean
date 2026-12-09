@@ -35,7 +35,7 @@ open MemInterface MonadImpl
 /-! ## The free request tree -/
 
 /-- The free request tree over interface `I` with return type `A`. -/
-inductive FreeI (I : Interface) (A : Type) : Type where
+inductive FreeI (I : Interface.{0, 0}) (A : Type) : Type where
   /-- Return a value. -/
   | ret     : A → FreeI I A
   /-- Issue command `c` and continue. -/

@@ -34,6 +34,7 @@ enum_dependencies=false
 enum_impl=false
 enum_common_rest=false
 enum_bind_tail=false
+enum_pnvi=false
 projected=false
 projection_probes=false
 ordered=false
@@ -49,7 +50,7 @@ case ${1:-} in
   --bounds) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; shift ;;
   --same-loc) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; shift ;;
   --pointer-support) branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; shift ;;
-  --enumerator-bind-tail|--enumerator-common-rest|--enumerator-impl|--enumerator-dependencies|--enumerator-binary|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission)
+  --enumerator-pnvi|--enumerator-bind-tail|--enumerator-common-rest|--enumerator-impl|--enumerator-dependencies|--enumerator-binary|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission)
     [[ $1 == --write-payload ]] || exact_rf=true
     [[ $1 == --write-payload || $1 == --exact-rf ]] || cat_source=true
     [[ $1 != --cat-source-probes ]] || cat_probes=true
@@ -58,11 +59,12 @@ case ${1:-} in
     [[ $1 != --hb-projection ]] || hb_projection=true
     case $1 in --enumerator*|--projected*|--return|--admission|--hb-projection) enumerator=true ;; esac
     [[ $1 != --enumerator-probes ]] || enum_probes=true
-    case $1 in --enumerator-binary|--enumerator-dependencies|--enumerator-impl|--enumerator-common-rest|--enumerator-bind-tail) enum_binary=true ;; esac
-    case $1 in --enumerator-dependencies|--enumerator-impl|--enumerator-common-rest|--enumerator-bind-tail) enum_dependencies=true ;; esac
-    case $1 in --enumerator-impl|--enumerator-common-rest|--enumerator-bind-tail) enum_impl=true ;; esac
-    case $1 in --enumerator-common-rest|--enumerator-bind-tail) enum_common_rest=true ;; esac
-    [[ $1 != --enumerator-bind-tail ]] || enum_bind_tail=true
+    case $1 in --enumerator-binary|--enumerator-dependencies|--enumerator-impl|--enumerator-common-rest|--enumerator-bind-tail|--enumerator-pnvi) enum_binary=true ;; esac
+    case $1 in --enumerator-dependencies|--enumerator-impl|--enumerator-common-rest|--enumerator-bind-tail|--enumerator-pnvi) enum_dependencies=true ;; esac
+    case $1 in --enumerator-impl|--enumerator-common-rest|--enumerator-bind-tail|--enumerator-pnvi) enum_impl=true ;; esac
+    case $1 in --enumerator-common-rest|--enumerator-bind-tail|--enumerator-pnvi) enum_common_rest=true ;; esac
+    case $1 in --enumerator-bind-tail|--enumerator-pnvi) enum_bind_tail=true ;; esac
+    [[ $1 != --enumerator-pnvi ]] || enum_pnvi=true
     case $1 in --projected*|--return|--admission|--hb-projection) projected=true ;; esac
     if [[ $1 == --ordered ]]; then
       ordered=true
@@ -90,7 +92,7 @@ case ${1:-} in
     branch=true; skeleton=true; provenance=true; guard=true; dependencies=true; memory=true; bounds=true; same_loc=true; pointer_support=true; write_payload=true; shift ;;
 esac
 if [[ $# != 2 ]]; then
-  echo "usage: $0 [--enumerator-bind-tail|--enumerator-common-rest|--enumerator-impl|--enumerator-dependencies|--enumerator-binary|--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  echo "usage: $0 [--enumerator-pnvi|--enumerator-bind-tail|--enumerator-common-rest|--enumerator-impl|--enumerator-dependencies|--enumerator-binary|--branch|--skeleton|--provenance|--guard|--dependencies|--memory|--bounds|--same-loc|--pointer-support|--write-payload|--exact-rf|--cat-source|--coh-coverage|--hb-rows|--hb-projection|--eco-rows|--eco-coherence|--ordinary-verdicts|--psc-dependencies|--psc-fence-dependencies|--common-co|--primitive-order|--hb-export|--release-sequence|--race-rows|--common-tid|--cat-source-probes|--enumerator|--enumerator-probes|--projected|--projected-probes|--ordered|--return|--admission] PATCHED_CERBERUS_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 checkout=$(realpath "$1")
@@ -174,6 +176,10 @@ if $branch; then
         (cd "$scratch"; git apply --no-index --reverse "$ordered_patch")
       fi
       (cd "$scratch"; git apply --no-index --reverse "$projected_patch")
+    fi
+    if $enum_pnvi; then
+      pnvi_patch="$root/tools/cerberus-bmc/pnvi-seven-v1.patch"
+      (cd "$scratch"; git apply --no-index --reverse "$pnvi_patch")
     fi
     if $enumerator; then
       enum_patch="$root/tools/cerberus-bmc/enumerator-v1.patch"
@@ -271,6 +277,7 @@ if $cat_source; then patches+=("$cat_patch"); fi
 if $coh_coverage; then patches+=("$coh_patch"); fi
 if $hb_rows; then patches+=("$hb_patch"); fi
 if $enumerator; then patches+=("$enum_patch"); fi
+if $enum_pnvi; then patches+=("$pnvi_patch"); fi
 if $projected; then patches+=("$projected_patch"); fi
 if $ordered; then patches+=("$ordered_patch"); fi
 if $return_join; then patches+=("$return_patch"); fi
@@ -314,7 +321,10 @@ fi
 if $ordered; then
   export SILMARIL_BMC_ORDERED_V1=ordered.sexp
 fi
-unset SILMARIL_BMC_ENUMERATOR_BINARY SILMARIL_BMC_ENUMERATOR_DEPENDENCIES SILMARIL_BMC_ENUMERATOR_IMPL SILMARIL_BMC_ENUMERATOR_COMMON_REST SILMARIL_BMC_ENUMERATOR_BIND_TAIL
+unset SILMARIL_BMC_ENUMERATOR_BINARY SILMARIL_BMC_ENUMERATOR_DEPENDENCIES SILMARIL_BMC_ENUMERATOR_IMPL SILMARIL_BMC_ENUMERATOR_COMMON_REST SILMARIL_BMC_ENUMERATOR_BIND_TAIL SILMARIL_BMC_ENUMERATOR_PNVI
+if $enum_pnvi; then
+  export SILMARIL_BMC_ENUMERATOR_PNVI=1
+fi
 if $enum_bind_tail; then
   export SILMARIL_BMC_ENUMERATOR_BIND_TAIL=1
 fi
@@ -515,7 +525,8 @@ fi
 if $enumerator; then
   sha256sum enumerator.sexp >> outputs.sha256
   enum_fixture_prefix=$model_fixture_prefix
-  if $enum_bind_tail; then enum_fixture_prefix=global-reader-branch-bind-tail-
+  if $enum_pnvi; then enum_fixture_prefix=global-reader-branch-pnvi-seven-
+  elif $enum_bind_tail; then enum_fixture_prefix=global-reader-branch-bind-tail-
   elif $enum_common_rest; then enum_fixture_prefix=global-reader-branch-common-rest-
   elif $enum_impl; then enum_fixture_prefix=global-reader-branch-target-impl-
   elif $enum_dependencies; then enum_fixture_prefix=global-reader-branch-dependency-grid-

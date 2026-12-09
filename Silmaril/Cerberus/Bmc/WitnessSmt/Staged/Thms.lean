@@ -20,4 +20,11 @@ theorem extend {n : Nat} {x : Fixed n} (c : Compiled x) (w : Choices n) (h : Pas
     ∃ τ, (script x c).Holds τ ∧ FiniteGuarded.Staged.Agrees (declarations n) (encode w) τ :=
   Proof.extend c w h
 
+/-- The staged script is satisfiable exactly when some finite choices pass the
+original witness and ordinary CAT checks, as for the expanded `WitnessSmt.script`. -/
+theorem script_sat_iff {n : Nat} {x : Fixed n} (c : Compiled x) :
+    (script x c).Sat ↔ ∃ w : Choices n, Passes x w :=
+  ⟨fun ⟨_, h⟩ => (decode c h).elim fun _ h => ⟨_, h.2⟩,
+    fun ⟨w, h⟩ => (extend c w h).elim fun τ h => ⟨τ, h.1⟩⟩
+
 end Silmaril.Cerberus.Bmc.WitnessSmt.Staged

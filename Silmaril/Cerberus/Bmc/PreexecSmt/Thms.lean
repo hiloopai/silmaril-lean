@@ -34,6 +34,13 @@ finite environment. A report may still contain failed checks or UB. -/
 theorem pinned_run_total {n : Nat} (η : Env n) : ∃ r, RC11.program.run η = .ok r :=
   Proofs.pinned_run_total η
 
+/-- Under the metadata partition check, fixed choices pass the witness and
+ordinary CAT clauses iff the bounded checker gives a consistent checked report. -/
+theorem passes_iff (m : Metadata p) (v : σ) (hp : m.checkPartition = true)
+    (w : Choices (ids p).length) (display : Bool) :
+    Passes (m.fixed v) w ↔ ∃ r, ConcreteRC11.run p v (m.candidate w) display = .ok (.checked r) ∧
+      r.consistent = true := Proofs.passes_iff m v hp w display
+
 /-- Under the metadata partition check, a satisfying model exists iff some
 choices give a consistent concrete pinned RC11 report. UB is not a rejection. -/
 theorem script_sat_iff (m : Metadata p) (v : σ) (hp : m.checkPartition = true) (display : Bool) :

@@ -65,4 +65,14 @@ theorem parseTokens_mixed {ts : Array LToken} {segs : List FieldSeg}
     ∃ p, parseTokens ts = .ok p ∧ relocModule Loc.dummy p = segs.map FieldSeg.target :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ImportFieldParse.parseTokens_mixed hs h
 
+/-- Lift any single (non-braced) import item through its module-name prefix. -/
+theorem moduleField_import {ts : Array LToken} {i k : Nat} {m : List UInt8} {u v : Token}
+    {r : List Token} {d : ImportDecl} {w : Nat}
+    (h : (KL ts).drop i = .import_ :: .string m :: u :: v :: r) (hu : u ≠ .lbrace)
+    {sp : Loc}
+    (hd : frun (Parse.importItem ts (k + 1 + 1)) (i + 1 + 1) = .ok (⟨d, sp⟩, i + 1 + 1 + w)) :
+    ∃ lm sp', frun (Parse.moduleField ts (k + 3)) i =
+      .ok (.plain ⟨.import_ ⟨m, lm⟩ ⟨d, sp⟩, sp'⟩, i + 1 + 1 + w) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ImportFieldParse.moduleField_import h hu hd
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ImportFieldParse

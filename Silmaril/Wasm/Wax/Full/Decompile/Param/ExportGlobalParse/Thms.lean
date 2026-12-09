@@ -56,4 +56,11 @@ theorem exportF64GlobalSeg_ok (name : String) (isMut : Bool) (x : String) (neg :
     (exportGlobalSeg name isMut x .f64 (floatSignedKinds neg mag) 4 (signedFloat neg mag)).Ok :=
   Proofs.Wasm.Wax.Full.Decompile.Param.ExportGlobalParse.exportF64GlobalSeg_ok name isMut x neg mag
 
+/-- A string-valued attribute expression stops before the closing bracket. -/
+theorem frun_expr_string {ts : Array LToken} {i n : Nat} {bs : List UInt8} {r : List Token}
+    (h : (KL ts).drop i = .string bs :: .rbracket :: r) :
+    ∃ l, frun (Parse.expr ts (n + 1 + 1) 0 false) i =
+      .ok ((Parse.mkI (.string none bs) l, .plain), i + 1) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.ExportGlobalParse.frun_expr_string h
+
 end Silmaril.Wasm.Wax.Full.Decompile.Param.ExportGlobalParse
