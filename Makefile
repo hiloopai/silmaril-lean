@@ -106,6 +106,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralClock.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.SegmentInterval.Tests
 CHECK_TARGETS += +Silmaril.Languages.DateTime.Tests
 CHECK_TARGETS += +Silmaril.Semantics.MaurerMachine.Audits
+CHECK_TARGETS += +Silmaril.Semantics.MaurerSemantics.Audits
 CHECK_TARGETS += +Silmaril.Semantics.MaurerUB.Audits
 CHECK_TARGETS += +Silmaril.Semantics.MaurerWP.Audits
 
