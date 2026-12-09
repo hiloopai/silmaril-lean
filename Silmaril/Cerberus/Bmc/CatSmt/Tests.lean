@@ -7,6 +7,19 @@ namespace Silmaril.Cerberus.Bmc.CatSmt.Tests
 
 open Cat Silmaril.Logic.Smt
 
+-- An empty domain is false, but a listed empty conjunction is true.
+example (ρ : Model) : (anyTerms []).eval [] ρ = some (.bool false) := rfl
+example (ρ : Model) : (anyTerms [allTerms []]).eval [] ρ = some (.bool true) := rfl
+
+-- Evaluation is strict even when an earlier branch is true. An integer
+-- in a later conjunction prevents the entire term from evaluating.
+example (ρ : Model) : (anyTerms [allTerms [], allTerms [.int 0]]).eval [] ρ = none := rfl
+
+-- An empty assertion list still checks the declaration sorts.
+example : ¬ (script [("x", .bool)] []).Holds (fun _ => .int 0) := by
+  rw [script_holds_terms]
+  simp [Val.hasSort]
+
 private def decls : List (String × Ty) := [("back.rf", .bool)]
 private def backRf : Term := .var "back.rf"
 

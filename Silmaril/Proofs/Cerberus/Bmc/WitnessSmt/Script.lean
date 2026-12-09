@@ -17,10 +17,8 @@ private theorem all_append {n : Nat} {ρ : Model} {ts us : List Term} :
 
 theorem holds_terms {n : Nat} {ρ : Model} {ts : List Term} :
     (CatSmt.script (declarations n) ts).Holds ρ ↔ WellTyped n ρ ∧ AllTrue n ρ ts := by
-  have hf : ts.filterMap (fun _ => (none : Option (String × Ty))) = [] := by
-    simp [List.filterMap_eq_nil_iff]
-  simp [CatSmt.script, Script.Holds, Script.decls, Script.asserts, List.filterMap_map,
-    Function.comp_def, hf, WellTyped, List.all_eq_true, beq_iff_eq]
+  simpa only [WellTyped, List.all_eq_true, AllTrue] using
+    CatSmt.script_holds_terms (declarations n) ts ρ
 
 private theorem all_map_eval {n : Nat} {ρ : Model} {α : Type} (xs : List α) {f : α → Term}
     {b : α → Bool} (h : ∀ i, At (n := n) ρ (f i) (.bool (b i))) :

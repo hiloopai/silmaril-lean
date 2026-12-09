@@ -1,5 +1,6 @@
 module
 
+import Silmaril.Cerberus.Bmc.CatSmt.Thms
 public import Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Selected.Defs
 public import Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Thms
 public import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
@@ -13,9 +14,6 @@ namespace Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Selected.Proofs
 
 open Preexec Silmaril.Logic.Smt
 open FiniteGuarded.Staged (Agrees Sorted eval_append)
-
-private abbrev Eval (Γ : List (String × Ty)) (ρ : Model) (t : Term) (b : Bool) : Prop :=
-  t.eval Γ ρ = some (.bool b)
 
 /-! ### Names -/
 
@@ -54,59 +52,6 @@ theorem declarations_nodup (n k : Nat) : ((declarations n k).map Prod.fst).Nodup
     obtain ⟨j, rfl⟩ := mem_tagDecls.mp he
     exact tagName_ne_name j.val i hab.symm
 
-/-! ### Script packaging -/
-
-private theorem holds_cat (Γ : List (String × Ty)) (ts : List Term) (ρ : Model) :
-    (CatSmt.script Γ ts).Holds ρ ↔ Sorted Γ ρ ∧ ∀ t ∈ ts, t.eval Γ ρ = some (.bool true) := by
-  have hn : ts.filterMap (fun _ => (none : Option (String × Ty))) = [] := by
-    simp [List.filterMap_eq_nil_iff]
-  simp [CatSmt.script, Script.Holds, Script.decls, Script.asserts, Sorted,
-    List.filterMap_map, List.filterMap_append, List.all_eq_true, beq_iff_eq, Function.comp_def, hn]
-
-private theorem eval_and {Γ : List (String × Ty)} {ρ : Model} {t u : Term} {a b : Bool}
-    (ht : Eval Γ ρ t a) (hu : Eval Γ ρ u b) : Eval Γ ρ (FiniteGuarded.and t u) (a && b) := by
-  simp [Eval, FiniteGuarded.and, Term.eval, Args.eval, Op.apply, bools, ht, hu]
-
-private theorem eval_or {Γ : List (String × Ty)} {ρ : Model} {t u : Term} {a b : Bool}
-    (ht : Eval Γ ρ t a) (hu : Eval Γ ρ u b) : Eval Γ ρ (FiniteGuarded.or t u) (a || b) := by
-  simp [Eval, FiniteGuarded.or, Term.eval, Args.eval, Op.apply, bools, ht, hu]
-
-private theorem eval_all {Γ : List (String × Ty)} {ρ : Model} (ts : List Term)
-    (h : ∀ t ∈ ts, ∃ b, Eval Γ ρ t b) :
-    ∃ b, Eval Γ ρ (CatSmt.allTerms ts) b ∧ (b = true ↔ ∀ t ∈ ts, Eval Γ ρ t true) := by
-  induction ts with
-  | nil => exact ⟨true, rfl, by simp⟩
-  | cons t ts ih =>
-    rw [List.forall_mem_cons] at h
-    obtain ⟨a, ha⟩ := h.1
-    obtain ⟨b, hb, hiff⟩ := ih h.2
-    refine ⟨a && b, eval_and ha hb, ?_⟩
-    simp only [List.forall_mem_cons, Bool.and_eq_true, Eval, ha, Option.some.injEq, Val.bool.injEq, hiff]
-
-private theorem eval_any {Γ : List (String × Ty)} {ρ : Model} {α : Type} (vs : List α)
-    (f : α → Term) (h : ∀ v ∈ vs, ∃ b, Eval Γ ρ (f v) b) :
-    ∃ b, Eval Γ ρ (CatSmt.anyTerms (vs.map f)) b ∧ (b = true ↔ ∃ v ∈ vs, Eval Γ ρ (f v) true) := by
-  induction vs with
-  | nil => exact ⟨false, rfl, by simp⟩
-  | cons v vs ih =>
-    rw [List.forall_mem_cons] at h
-    obtain ⟨a, ha⟩ := h.1
-    obtain ⟨b, hb, hiff⟩ := ih h.2
-    refine ⟨a || b, eval_or ha hb, ?_⟩
-    rw [Bool.or_eq_true, hiff]
-    have head : Eval Γ ρ (f v) true ↔ a = true := by
-      unfold Eval at ha ⊢
-      rw [ha, Option.some.injEq, Val.bool.injEq]
-    rw [← head]
-    constructor
-    · rintro (hv | ⟨u, hu, htrue⟩)
-      · exact ⟨v, List.mem_cons_self, hv⟩
-      · exact ⟨u, List.mem_cons_of_mem _ hu, htrue⟩
-    · rintro ⟨u, hu, htrue⟩
-      rcases List.mem_cons.mp hu with rfl | hu
-      · exact .inl htrue
-      · exact .inr ⟨u, hu, htrue⟩
-
 /-! ### Tags -/
 
 theorem tag_cell {k : Nat} {ρ : Model} (hs : Sorted (tagDecls k) ρ) (j : Fin k) :
@@ -134,13 +79,14 @@ private theorem eval_witness {n k : Nat} (x : WitnessSmt.Fixed n) {t : Term}
   WitnessSmt.eval_assertion_append x (split x ▸ h) _ ρ
 
 private theorem sorted_split {n k : Nat} {ρ : Model} :
-    Sorted (declarations n k) ρ ↔ WitnessSmt.WellTyped n ρ ∧ Sorted (tagDecls k) ρ := by
+    (∀ d ∈ declarations n k, (ρ d.1).hasSort d.2 = true) ↔
+      WitnessSmt.WellTyped n ρ ∧ Sorted (tagDecls k) ρ := by
   simp only [Sorted, declarations, List.forall_mem_append, WitnessSmt.WellTyped, List.all_eq_true]
 
 theorem holds_iff {k : Nat} {p : Preexecution (Fin k → Bool)} (m : Metadata p) (ρ : Model) :
     (script m).Holds ρ ↔ Sorted (tagDecls k) ρ ∧ (m.script (decodeTags k ρ)).Holds ρ := by
   let n := (ids p).length
-  rw [script, holds_cat, sorted_split, Metadata.script, WitnessSmt.script, split,
+  rw [script, CatSmt.script_holds_terms, sorted_split, Metadata.script, WitnessSmt.script, split,
     WitnessSmt.script_holds_terms]
   simp only [List.forall_mem_append, List.forall_mem_singleton]
   have hr_eq : (∀ t ∈ WitnessSmt.ranges n, t.eval (declarations n k) ρ = some (.bool true)) ↔
@@ -148,22 +94,19 @@ theorem holds_iff {k : Nat} {p : Preexecution (Fin k → Bool)} (m : Metadata p)
     forall₂_congr fun t ht => by
       rw [eval_witness (m.fixed fun _ => false) (List.mem_append_left _ ht)]
   rw [hr_eq]
-  constructor
-  · rintro ⟨⟨hw, hs⟩, hr, hd⟩
-    have hrep := WitnessSmt.decode_represents hw ((WitnessSmt.eval_ranges_iff hw).mp hr)
-    refine ⟨hs, hw, hr, ?_⟩
-    have branch (v : Fin k → Bool) := eval_all (Γ := declarations n k) (ρ := ρ)
-      (tagTerms v ++ WitnessSmt.bodyTerms (m.fixed v)) (fun t ht => by
+  have branches (hs : Sorted (tagDecls k) ρ) {w : WitnessSmt.Choices n} (hrep : WitnessSmt.Represents ρ w) :=
+    CatSmt.eval_any_all_iff (Γ := declarations n k) (ρ := ρ) (Logic.boolDomain k)
+      (fun v => tagTerms v ++ WitnessSmt.bodyTerms (m.fixed v)) (fun v _ t ht => by
         rcases List.mem_append.mp ht with ht | ht
         · obtain ⟨j, rfl⟩ := List.mem_ofFn.mp ht
           exact ⟨_, eval_tagTerm hs j (v j)⟩
         · obtain ⟨b, hb⟩ := WitnessSmt.body_eval_bool hrep (m.fixed v) t ht
           exact ⟨b, (eval_witness (m.fixed v) (List.mem_append_right _ ht) ρ).trans hb⟩)
-    obtain ⟨b, hb, hiff⟩ := eval_any (Logic.boolDomain k) _ (fun v _ => (branch v).elim fun c hc => ⟨c, hc.1⟩)
-    have := (hiff.mp (by unfold Eval at hb; rw [hd] at hb; cases hb; rfl))
-    obtain ⟨v, -, hv⟩ := this
-    obtain ⟨c, hc, hciff⟩ := branch v
-    have hall := hciff.mp (by unfold Eval at hc hv; rw [hv] at hc; cases hc; rfl)
+  constructor
+  · rintro ⟨⟨hw, hs⟩, hr, hd⟩
+    have hrep := WitnessSmt.decode_represents hw ((WitnessSmt.eval_ranges_iff hw).mp hr)
+    refine ⟨hs, hw, hr, ?_⟩
+    obtain ⟨v, -, hall⟩ := (branches hs hrep).mp hd
     have hvdec : v = decodeTags k ρ := funext fun j => by
       have h1 := hall _ (List.mem_append_left _ (List.mem_ofFn.mpr ⟨j, rfl⟩))
       have h2 := eval_tagTerm (n := n) hs j (v j)
@@ -179,28 +122,14 @@ theorem holds_iff {k : Nat} {p : Preexecution (Fin k → Bool)} (m : Metadata p)
     have hrep := WitnessSmt.decode_represents hw ((WitnessSmt.eval_ranges_iff hw).mp hr)
     refine ⟨⟨hw, hs⟩, hr, ?_⟩
     let v := decodeTags k ρ
-    have branch (u : Fin k → Bool) := eval_all (Γ := declarations n k) (ρ := ρ)
-      (tagTerms u ++ WitnessSmt.bodyTerms (m.fixed u)) (fun t ht => by
-        rcases List.mem_append.mp ht with ht | ht
-        · obtain ⟨j, rfl⟩ := List.mem_ofFn.mp ht
-          exact ⟨_, eval_tagTerm hs j (u j)⟩
-        · obtain ⟨b, hb⟩ := WitnessSmt.body_eval_bool hrep (m.fixed u) t ht
-          exact ⟨b, (eval_witness (m.fixed u) (List.mem_append_right _ ht) ρ).trans hb⟩)
-    obtain ⟨b, hbe, hiff⟩ := eval_any (Logic.boolDomain k) _ (fun u _ => (branch u).elim fun c hc => ⟨c, hc.1⟩)
-    obtain ⟨c, hc, hciff⟩ := branch v
-    have hct : c = true := hciff.mpr fun t ht => by
-      rcases List.mem_append.mp ht with ht | ht
-      · obtain ⟨j, rfl⟩ := List.mem_ofFn.mp ht
-        show Term.eval (declarations n k) ρ _ = some (.bool true)
-        rw [eval_tagTerm hs j (v j)]
-        simp [v]
-      · show Term.eval (declarations n k) ρ t = some (.bool true)
-        rw [eval_witness (m.fixed v) (List.mem_append_right _ ht)]
-        exact hb t ht
-    subst hct
-    have hbt := hiff.mpr ⟨v, Logic.mem_boolDomain _, hc⟩
-    subst hbt
-    exact hbe
+    refine (branches hs hrep).mpr ⟨v, Logic.mem_boolDomain _, ?_⟩
+    intro t ht
+    rcases List.mem_append.mp ht with ht | ht
+    · obtain ⟨j, rfl⟩ := List.mem_ofFn.mp ht
+      rw [eval_tagTerm hs j (v j)]
+      simp [v]
+    · rw [eval_witness (m.fixed v) (List.mem_append_right _ ht)]
+      exact hb t ht
 
 /-! ### Extension and restriction -/
 

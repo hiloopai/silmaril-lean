@@ -9,6 +9,21 @@ namespace Silmaril.Cerberus.Bmc.CatSmt
 open Cat Silmaril.Logic.Smt
 open FiniteGuarded (TermMatrix)
 
+/-- A finite disjunction of conjunctions holds exactly when one listed branch
+holds. Every listed term must evaluate to a Boolean, including in losing branches. -/
+theorem eval_any_all_iff {Γ : List (String × Ty)} {ρ : Model} {α : Type}
+    (xs : List α) (terms : α → List Term)
+    (h : ∀ x ∈ xs, ∀ t ∈ terms x, ∃ b, t.eval Γ ρ = some (.bool b)) :
+    (anyTerms (xs.map fun x => allTerms (terms x))).eval Γ ρ = some (.bool true) ↔
+      ∃ x ∈ xs, ∀ t ∈ terms x, t.eval Γ ρ = some (.bool true) :=
+  Proofs.eval_any_all_iff xs terms h
+
+/-- Packaging declarations and assertions preserves their evaluation context. -/
+theorem script_holds_terms (Γ : List (String × Ty)) (ts : List Term) (ρ : Model) :
+    (script Γ ts).Holds ρ ↔ (∀ d ∈ Γ, (ρ d.1).hasSort d.2 = true) ∧
+      ∀ t ∈ ts, t.eval Γ ρ = some (.bool true) :=
+  Proofs.script_holds_terms Γ ts ρ
+
 /-- Evaluate a compiled set membership against the raw CAT universe. -/
 theorem eval_setTerm {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {ι : Inputs n} {η : Env n}
     (h : Interprets Γ ρ ι η) (s : SetExpr) (a : Fin n) :

@@ -28,19 +28,39 @@ private theorem evNeg {Γ : List (String × Ty)} {ρ : Model} {s : Term} {a : Bo
 
 private theorem evAny {Γ : List (String × Ty)} {ρ : Model} {α : Type}
     (xs : List α) {f : α → Term} {g : α → Bool}
-    (h : ∀ x, Eval (Γ := Γ) (ρ := ρ) (f x) (g x)) :
+    (h : ∀ x ∈ xs, Eval (Γ := Γ) (ρ := ρ) (f x) (g x)) :
     Eval (Γ := Γ) (ρ := ρ) (anyTerms (xs.map f)) (xs.any g) := by
   induction xs with
   | nil => rfl
-  | cons x xs ih => exact evOr (h x) ih
+  | cons x xs ih =>
+    rw [List.forall_mem_cons] at h
+    exact evOr h.1 (ih h.2)
 
 private theorem evAll {Γ : List (String × Ty)} {ρ : Model} {α : Type}
     (xs : List α) {f : α → Term} {g : α → Bool}
-    (h : ∀ x, Eval (Γ := Γ) (ρ := ρ) (f x) (g x)) :
+    (h : ∀ x ∈ xs, Eval (Γ := Γ) (ρ := ρ) (f x) (g x)) :
     Eval (Γ := Γ) (ρ := ρ) (allTerms (xs.map f)) (xs.all g) := by
   induction xs with
   | nil => rfl
-  | cons x xs ih => exact evAnd (h x) ih
+  | cons x xs ih =>
+    rw [List.forall_mem_cons] at h
+    exact evAnd h.1 (ih h.2)
+
+theorem eval_any_all_iff {Γ : List (String × Ty)} {ρ : Model} {α : Type}
+    (xs : List α) (terms : α → List Term)
+    (h : ∀ x ∈ xs, ∀ t ∈ terms x, ∃ b, t.eval Γ ρ = some (.bool b)) :
+    (anyTerms (xs.map fun x => allTerms (terms x))).eval Γ ρ = some (.bool true) ↔
+      ∃ x ∈ xs, ∀ t ∈ terms x, t.eval Γ ρ = some (.bool true) := by
+  let test := fun t : Term => t.eval Γ ρ == some (.bool true)
+  have branch (x : α) (hx : x ∈ xs) :
+      (allTerms (terms x)).eval Γ ρ = some (.bool ((terms x).all test)) := by
+    have hall := evAll (Γ := Γ) (ρ := ρ) (terms x) (f := id) (g := test) (fun t ht => by
+      obtain ⟨v, hv⟩ := h x hx t ht
+      cases v <;> simp [Eval, test, hv])
+    simpa only [List.map_id] using hall
+  rw [evAny (Γ := Γ) (ρ := ρ) xs (f := fun x => allTerms (terms x))
+    (g := fun x => (terms x).all test) branch]
+  simp only [Option.some.injEq, Val.bool.injEq, List.any_eq_true, List.all_eq_true, test, beq_iff_eq]
 
 private theorem evalBaseSet {n : Nat} {Γ : List (String × Ty)} {ρ : Model}
     {ι : Inputs n} {η : Env n} (h : Interprets Γ ρ ι η) (s : BaseSet) (a : Fin n) :
@@ -75,7 +95,7 @@ theorem evalSimple {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {α : Type}
   | inv _ ih => exact fun a b => ih b a
   | union _ _ hl hr => exact fun a b => evOr (hl a b) (hr a b)
   | inter _ _ hl hr => exact fun a b => evAnd (hl a b) (hr a b)
-  | seq _ _ hl hr => exact fun a b => evAny (vertices n) fun k => evAnd (evAnd (h.active k) (hl a k)) (hr k b)
+  | seq _ _ hl hr => exact fun a b => evAny (vertices n) fun k _ => evAnd (evAnd (h.active k) (hl a k)) (hr k b)
   | diff _ _ hl hr => exact fun a b => evAnd (hl a b) (evNeg (hr a b))
   | identity s => exact fun a _ => evAnd rfl (evalSet h s a)
   | prod l r => exact fun a b => evAnd (evalSet h l a) (evalSet h r b)
@@ -111,8 +131,8 @@ theorem evalBinding {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {α : Type
 theorem evalCheck {n : Nat} {Γ : List (String × Ty)} {ρ : Model} {ts : TermMatrix n} {rs : Matrix n}
     (hr : CellEval Γ ρ ts rs) (k : CheckKind) : Eval (Γ := Γ) (ρ := ρ) (checkTerm k ts) (k.test rs) := by
   cases k with
-  | empty => exact evAll (vertices n) fun a => evAll (vertices n) fun b => evNeg (hr a b)
-  | irreflexive => exact evAll (vertices n) fun a => evNeg (hr a a)
-  | acyclic => exact evAll (vertices n) fun a => evNeg (evalPlus hr a a)
+  | empty => exact evAll (vertices n) fun a _ => evAll (vertices n) fun b _ => evNeg (hr a b)
+  | irreflexive => exact evAll (vertices n) fun a _ => evNeg (hr a a)
+  | acyclic => exact evAll (vertices n) fun a _ => evNeg (evalPlus hr a a)
 
 end Silmaril.Cerberus.Bmc.CatSmt.Proofs

@@ -13,6 +13,12 @@ private theorem script_decls (Γ : List (String × Ty)) (ts : List Term) : (scri
 private theorem script_asserts (Γ : List (String × Ty)) (ts : List Term) : (script Γ ts).asserts = ts := by
   simp [script, Script.asserts, List.filterMap_map, Function.comp_def]
 
+theorem script_holds_terms (Γ : List (String × Ty)) (ts : List Term) (ρ : Model) :
+    (script Γ ts).Holds ρ ↔ (∀ d ∈ Γ, (ρ d.1).hasSort d.2 = true) ∧
+      ∀ t ∈ ts, t.eval Γ ρ = some (.bool true) := by
+  rw [Script.Holds, script_decls, script_asserts]
+  simp only [List.all_eq_true, beq_iff_eq]
+
 theorem holds_iff {n : Nat} {p : Program} {Γ ρ ι η} (h : @Interprets n Γ ρ ι η)
     {ts : List Term} (hc : compileChecks p ι = .ok ts) :
     (script Γ ts).Holds ρ ↔
