@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Semantics.MaurerUB.Refinement.Defs
 public import Silmaril.Semantics.MaurerUB.Category.Thms
-public import Silmaril.Semantics.MaurerWP.Footprint.Thms
+public import Silmaril.Semantics.MaurerWP.Bridge.Thms
 import Silmaril.Proofs.Semantics.MaurerUB.Refinement
 
 /-! The order is inclusion of defined transitions. Refinement can resolve UB.
@@ -115,6 +115,14 @@ theorem mask_satisfies (enabled : H.computer.Op → Prop) :
       MaurerWP.Satisfies H.step d ∧ ∀ o, MaurerWP.used (H.requests d) o → enabled o :=
   ((H.mask enabled).satisfies_iff_ops d).trans
     ((MaurerWP.mask_satisfies _ enabled (H.requests d)).trans (and_congr_left' (H.satisfies_iff_ops d).symm))
+
+/-- On embedded machines these constructions specialize to the WP bridge. -/
+theorem total_withStep (T : MaurerMachine.Machine.{u})
+    (k : MaurerWP.Model T.computer.Op T.State) :
+    ((total T).withStep k).step = MaurerWP.liftOps T k := rfl
+
+theorem total_requests (T : MaurerMachine.Machine.{u}) (r : ι → MaurerWP.Request T.A T.State) :
+    (total T).requests r = MaurerWP.opRequests T r := rfl
 
 end Machine
 end Silmaril.Semantics.MaurerUB
