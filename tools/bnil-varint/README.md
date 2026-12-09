@@ -40,6 +40,13 @@ inputs, and observation rules. The replay comparator reconstructs the codec
 observations from the generic backend output, checks that the encoded bytes
 and decoded word are initialized, and derives write footprints from the trace.
 
+## Checked Binary Ninja frontend
+
+Run `./tools/bnil-varint/ninja/check.sh` to check the three exported tiers
+against the actual importer and build the proof from finite source executions
+through both targets. The [frontend contract](ninja/README.md) lists the
+supported operands, ABI and exporter assumptions, and mutation tests.
+
 ## Joint translation soundness
 
 [TranslationSound.lean](../../Silmaril/Proofs/Machine/BNIL/TranslationSound.lean)
