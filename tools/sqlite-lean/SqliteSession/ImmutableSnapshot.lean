@@ -51,7 +51,6 @@ private def Scan.rows (scan : Scan) (root : Nat) : Except String Rows := do
 private structure Entry where
   kind : String
   name : String
-  owner : String
   root : Nat
   sql : Option String
 
@@ -77,7 +76,7 @@ private def entry (image : File.Image) (row : Row) : Except String Entry := do
     throw s!"invalid schema root: {name}"
   if (kind == "table" || kind == "view") && owner != name then
     throw s!"invalid schema owner: {name}"
-  return ⟨kind, name, owner, root, sql⟩
+  return ⟨kind, name, root, sql⟩
 
 end ImmutableSnapshot
 
@@ -103,10 +102,18 @@ private def catalog : Table :=
   ⟨"sqlite_schema", 1, ["type", "name", "tbl_name", "rootpage", "sql"].map
     (fun name => ⟨name, .any, false, false⟩), false⟩
 
+-- Layout admission excludes shadowing, so all three hidden names refer to
+-- the same key. selectRows supplies the declared alias as the result label.
+private def normalizeKey (name : String) : String :=
+  if ["oid", "_rowid_"].contains name.toLower then "rowid" else name
+
 /-- SELECT only. Index, trigger and view definitions are metadata. Table SQL
 must be admitted in full before a user root can be opened. -/
 public def query (snapshot : ImmutableSnapshot) (stmt : Statement) : Except String Result := do
   let .select name columns test order := stmt | throw "immutable snapshot requires SELECT"
+  let columns := columns.map (·.map normalizeKey)
+  let test := test.map fun p => { p with column := normalizeKey p.column }
+  let order := order.map fun (key, desc) => (normalizeKey key, desc)
   if ["sqlite_schema", "sqlite_master"].contains name.toLower then
     return ← selectRows catalog snapshot.schema columns test order
   let some e := snapshot.objects.find? (fun e => e.kind != "trigger" && e.name.toLower == name.toLower)

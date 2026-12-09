@@ -34,6 +34,8 @@ SELECT * FROM sqlite_master ORDER BY rowid DESC;
 SELECT rowid,id,n,score,b FROM items ORDER BY id DESC;
 SELECT * FROM items WHERE ID=-9223372036854775808;
 SELECT * FROM items WHERE rowid=14;
+SELECT _rowid_, oid, id FROM items WHERE oid=0 ORDER BY _rowid_;
+SELECT oid, _rowid_, k FROM plain ORDER BY oid DESC;
 SELECT rowid,k,mixed,num FROM plain ORDER BY rowid;
 SELECT rowid,k FROM backwards ORDER BY rowid;
 SELECT * FROM added ORDER BY rowid;

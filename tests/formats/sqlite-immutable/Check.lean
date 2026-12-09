@@ -42,11 +42,25 @@ private def invalidSlots : Except String Unit := do
     if (layout.decode 7 bad).isOk then throw "accepted invalid alias or row width"
   unless (← layout.decode 7 [.null, .null]) == [.null, .integer 7] do throw "alias mismatch"
 
+-- No user root may be touched while opening or reading the catalog.
+private def checkCatalog (source : ImmutableSnapshot.Scan) : Except String Unit := do
+  let schema ← source.read source.image 1
+  let fromRows := fun rows => ImmutableSnapshot.open { source with
+    read := fun _ root => if root == 1 then .ok rows else .error "unexpected user root" }
+  let catalog ← fromRows schema
+  let .rows _ result ← catalog.query (.select "sqlite_schema" none none none)
+    | throw "expected catalog rows"
+  unless result.length == schema.length do throw "lost catalog rows"
+  let (key, record) :: _ := schema | throw "expected nonempty catalog"
+  for bad in [[(key, record), (key, record)], [(0, record), (1, record)], schema.reverse] do
+    if (fromRows bad).isOk then throw "accepted duplicate or unordered catalog"
+
 public def main (args : List String) : IO Unit := do
   let [db, script] := args | throw (IO.userError "expected database and SELECT script")
   let some image := File.parse? ⟨← IO.FS.readBinFile db⟩ | throw (IO.userError "invalid image")
   let s ← IO.ofExcept (ImmutableSnapshot.open (scan image))
   IO.ofExcept invalidSlots
+  IO.ofExcept (checkCatalog (scan image))
   for sql in ["CREATE TABLE t(x TEXT)", "DROP TABLE Items", "INSERT INTO Items VALUES(1)",
       "UPDATE Items SET n='oops' WHERE rowid=1", "DELETE FROM Items WHERE rowid=1"] do
     checkRejected s sql "requires SELECT"
