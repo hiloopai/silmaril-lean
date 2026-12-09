@@ -51,4 +51,56 @@ example : Deterministic (Memory.overwriteScope scope source target).point :=
 example : (1 : Nat) ∉ ofSupport source.point := by simp [source, Memory.point_ofReader]
 example : (0 : Nat) ∈ ofSupport source.point := by simp [source, Memory.point_ofReader]
 
+example : ExactSupport (ofInterval ⟨0, 3⟩) target.point := by
+  apply Silmaril.Footprint.ext
+  intro i
+  rw [Memory.mem_ofSupport_point]
+  simp [target, Silmaril.Interval.mem_iff]
+
+-- A stored zero is present. The interior hole at 1 is not.
+def sparse : Memory := Memory.ofReader (fun i => if i = 0 ∨ i = 2 then some 0 else none)
+
+theorem sparse_support : ofSupport sparse.point = single 0 ⊔ single 2 := by
+  apply Silmaril.Footprint.ext
+  intro i
+  rw [Memory.mem_ofSupport_point]
+  simp [sparse]
+
+example : ExactSupport (single 0 ⊔ single 2) sparse.point := sparse_support
+
+-- An upper bound allows the interior hole, but coverage fails there.
+theorem sparse_bound : MaxSupport (ofInterval ⟨0, 3⟩) sparse.point := by
+  rw [MaxSupport, sparse_support, sup_le_iff, single_le_iff, single_le_iff]
+  decide
+
+example : sparse.footprint.Finite := sparse_bound.finiteSupport (finite_ofInterval _)
+
+example : ¬ MinSupport (ofInterval ⟨0, 3⟩) sparse.point := by
+  intro h
+  have h1 : 1 ∈ ofSupport sparse.point := h (by decide : 1 ∈ ofInterval ⟨0, 3⟩)
+  rw [sparse_support] at h1
+  simp at h1
+
+-- Coverage alone misses the extra byte at 2.
+example : ExactSupportOn (single 0).cells sparse.point := by
+  apply (minSupport_iff_exactSupportOn _ _).mp
+  rw [MinSupport, sparse_support]
+  exact le_sup_left
+
+example : ¬ ExactSupport (single 0) sparse.point := by
+  intro h
+  have h2 : 2 ∈ ofSupport sparse.point := by rw [sparse_support]; simp
+  rw [show ofSupport sparse.point = single 0 from h] at h2
+  simp at h2
+
+example (u : Uninit) : u.freeze.toUninit = u := u.toUninit_freeze
+
+-- Unlike the Uninit round trip, this one can strictly widen byte choices
+-- (see strictOverapprox_not_reverse in Uninit.Thms), but not support.
+example (n : Nondet) : n.toUninit.freeze.footprint = n.footprint := by simp
+
+example (n : Nondet) (F : Footprint) :
+    ExactSupport F n.toUninit.freeze.point ↔ ExactSupport F n.point := by
+  simp only [ExactSupport, Uninit.freeze_point, Nondet.ofSupport_toUninit]
+
 end Silmaril.Machine.Memory.Footprint.Tests

@@ -122,7 +122,7 @@ theorem Nondet.ext {a b : Nondet} (h : a.point = b.point) : a = b := by
       cases he
       rfl
 
-theorem Uninit.toUninit_freeze (u : Uninit) :
+public theorem Uninit.toUninit_freeze (u : Uninit) :
     u.freeze.toUninit = u := by
   apply Uninit.ext
   apply Nondet.ext
@@ -136,8 +136,7 @@ theorem Uninit.toUninit_freeze (u : Uninit) :
   funext a
   exact normalizeCell_eq_of_cellOK (n.toUninit.fiber_kind a)
 
-
-theorem Nondet.toUninit_support (n : Nondet) :
+public theorem Nondet.toUninit_support (n : Nondet) :
     support n.toUninit.point = support n.point := by
   ext a
   exact normalizeCell_nonempty_iff (n.point a)
