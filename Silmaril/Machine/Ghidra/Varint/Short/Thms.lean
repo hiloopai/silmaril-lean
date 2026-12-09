@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.Ghidra.Varint.Short.Defs
+public import Silmaril.Machine.Ghidra.Varint.Short.Calls
 public import Silmaril.Machine.Ghidra.Varint.Codec.Thms
 public import Silmaril.Machine.Ghidra.Varint.Codec.Expected
 public import Silmaril.Machine.Ghidra.Varint.Thms
@@ -8,6 +8,7 @@ import Silmaril.Proofs.Machine.Ghidra.Varint.Short.Put
 import Silmaril.Proofs.Machine.Ghidra.Varint.Short.Get
 import Silmaril.Proofs.Machine.Ghidra.Varint.Short.Expected
 import Silmaril.Proofs.Machine.Ghidra.Varint.Short.Roundtrip
+import Silmaril.Proofs.Machine.Ghidra.Varint.Short.Calls
 
 /-! Raw p-code execution on the pinned SQLite snapshot. Success observes the
 entire caller state, including the event prefix. Failure observes the first
@@ -101,5 +102,24 @@ theorem roundtrip (x : UInt64) (s : State) (l : Layout)
   obtain ⟨t, u, hp, hs, hg, bytes⟩ := Proofs.roundtrip x s l hx hl hb hr
   rw [← width_eq_measured x hx]
   exact ⟨t, u, (put_eq x s l hx).trans hp, hs, (get_eq t l hs).trans hg, bytes⟩
+
+/-- A finite outcome exists and is unique, even when it is a memory fault. -/
+theorem exec_iff (c : Call) (s : State) (l : Layout)
+    (domain : c.allowed s l) (y : Except Codec.Fault (UInt64 × State)) :
+    Exec c s l y ↔ y = callSpec c s l :=
+  Proofs.exec_iff c s l domain y
+
+/-- Arbitrary finite mixes of lengths and short puts need no state premise. -/
+theorem inDomain_of_no_get (cs : List Call) (s : State) (l : Layout)
+    (noGet : Call.get ∉ cs) (short : ∀ x, Call.put x ∈ cs → x.toNat < 16384) :
+    InDomain cs s l :=
+  Proofs.inDomain_of_no_get cs s l noGet short
+
+/-- Independent finite executions agree on the ordered returns and complete
+final state, or the first fault. Each reached get must have short input. -/
+theorem execs_iff (cs : List Call) (s : State) (l : Layout)
+    (domain : InDomain cs s l) (y : Except Codec.Fault (List UInt64 × State)) :
+    Execs cs s l y ↔ y = callsSpec cs s l :=
+  Proofs.execs_iff cs s l domain y
 
 end Silmaril.Machine.Ghidra.Varint.Short
