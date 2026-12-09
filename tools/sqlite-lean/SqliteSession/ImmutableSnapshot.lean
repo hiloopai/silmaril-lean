@@ -104,34 +104,72 @@ public def ofImage {C E : Type} [Repr E] (image : File.Image)
     Except String (ImmutableSnapshot C) :=
   «open» (.ofCursor image (fun _ => start) next)
 
-private def catalog : Table :=
-  ⟨"sqlite_schema", 1, ["type", "name", "tbl_name", "rootpage", "sql"].map
-    (fun name => ⟨name, .any, false, false⟩), false⟩
+/-- Parse the bytes once and supply that very image to each root opener. -/
+public def ofBytes {C E : Type} [Repr E] (bytes : Silmaril.Formats.Bytes)
+    (start : File.Image → Nat → Except E C)
+    (next : C → Except E (Option (Int64 × Record.Parsed × C))) :
+    Except String (ImmutableSnapshot C) :=
+  match File.parse? bytes with
+  | none => .error "invalid SQLite image"
+  | some image => ofImage image (start image) next
 
--- Layout admission excludes shadowing, so all three hidden names refer to
--- the same key. selectRows supplies the declared alias as the result label.
-private def normalizeKey (name : String) : String :=
-  if ["oid", "_rowid_"].contains name.toLower then "rowid" else name
+public theorem ofBytes_eq_ofImage {C E : Type} [Repr E] {bytes : Silmaril.Formats.Bytes}
+    {image : File.Image} (h : File.parse? bytes = some image)
+    (start : File.Image → Nat → Except E C)
+    (next : C → Except E (Option (Int64 × Record.Parsed × C))) :
+    ofBytes bytes start next = ofImage image (start image) next := by
+  rw [ofBytes, h]
 
-/-- SELECT only. Index, trigger and view definitions are metadata. Table SQL
-must be admitted in full before a user root can be opened. -/
-public def query {C : Type} (snapshot : ImmutableSnapshot C) (stmt : Statement) :
-    Except String Result := do
-  let .select name columns test order := stmt | throw "immutable snapshot requires SELECT"
-  let columns := columns.map (·.map normalizeKey)
-  let test := test.map fun p => { p with column := normalizeKey p.column }
-  let order := order.map fun (key, desc) => (normalizeKey key, desc)
-  if ["sqlite_schema", "sqlite_master"].contains name.toLower then
-    return ← selectRows catalog snapshot.schema columns test order
-  let some e := snapshot.objects.find? (fun e => e.kind != "trigger" && e.name.toLower == name.toLower)
-    | throw s!"no such table: {name}"
+private def schemaTable (rows : Rows) : LogicalTable :=
+  let names := ["type", "name", "tbl_name", "rootpage", "sql"]
+  let cols := names.map fun name =>
+    (⟨name, if name == "rootpage" then .integer else .text, false, false⟩ : Column)
+  let info := names.map fun name =>
+    ({ affinity := if name == "rootpage" then .integer else .text } : LogicalColumn)
+  ⟨⟨"sqlite_schema", 1, cols, false⟩, info, rows⟩
+
+private def decodeTable {C : Type} (snapshot : ImmutableSnapshot C) (e : Entry) :
+    Except String LogicalTable := do
+  let name := e.name
   unless e.kind == "table" && e.root != 0 do throw s!"unsupported {e.kind}: {name}"
   let some sql := e.sql | throw s!"missing CREATE TABLE: {name}"
   let layout ← (ImmutableSchema.parse e.name e.root sql).mapError fun reason =>
     s!"unsupported table {name}: {reason}"
   let rows ← (← snapshot.scan.rows e.root).mapM fun (key, fields) => do
     return (key, ← layout.decode key fields)
-  selectRows layout.table rows columns test order
+  return ⟨layout.table, layout.info, rows⟩
+
+/-- Success covers just this name, including the entire corresponding scan.
+Other tables may still have unsupported declarations or damaged records. -/
+public def readTable {C : Type} (snapshot : ImmutableSnapshot C) (name : String) :
+    Except String LogicalTable := do
+  if ["sqlite_schema", "sqlite_master"].contains name.toLower then
+    return schemaTable snapshot.schema
+  let some e := snapshot.objects.find? (fun e => e.kind != "trigger" && e.name.toLower == name.toLower)
+    | throw s!"no such table: {name}"
+  snapshot.decodeTable e
+
+/-- All table roots must decode. Preserve indexes, views and triggers in
+the schema rows. No partially populated catalog escapes a failed check. -/
+public def materialize {C : Type} (snapshot : ImmutableSnapshot C) :
+    Except String LogicalCatalog := do
+  let tables ← (snapshot.objects.filter (·.kind == "table")).mapM snapshot.decodeTable
+  return ⟨snapshot.schema, tables⟩
+
+/-- SELECT only. The physical dependency ends at readTable. -/
+public def query {C : Type} (snapshot : ImmutableSnapshot C) : Statement → Except String Result
+  | .select name columns test order =>
+    (snapshot.readTable name).bind fun t => t.select columns test order
+  | _ => .error "immutable snapshot requires SELECT"
+
+/-- Transfer the adapter's SELECT to a particular successful logical read.
+This does not assume or prove agreement with a separate SQL evaluator. -/
+public theorem query_of_readTable {C : Type} {snapshot : ImmutableSnapshot C}
+    {name : String} {t : LogicalTable} (h : snapshot.readTable name = .ok t)
+    (columns : Option (List String)) (test : Option KeyTest) (order : Option (String × Bool)) :
+    snapshot.query (.select name columns test order) = t.select columns test order := by
+  rw [query, h]
+  rfl
 
 end ImmutableSnapshot
 end SqliteSession

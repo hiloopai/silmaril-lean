@@ -1,7 +1,7 @@
 module
 
 public import SqliteSession.Input
-import Silmaril.Semantics.SQLite.Relational.Affinity.Defs
+public import SqliteSession.LogicalCatalog
 import Silmaril.Formats.Sqlite.Integrity.Model.Defs
 
 /-! Stored CREATE TABLE is parsed independently of session write admission.
@@ -49,6 +49,7 @@ private def declaredType : Parser (Option String) := do
 private inductive Constraint where
   | primary (desc : Bool)
   | notNull
+  | collate (name : String)
   | defaultValue (v : Value)
   | other
 
@@ -63,7 +64,7 @@ private def constraint : Parser Constraint := do
   if ← accept "default" then
     let v ← if (← peek?) == some '(' then symbol '(' *> literal <* symbol ')' else literal
     return .defaultValue v
-  if ← accept "collate" then discard ident; return .other
+  if ← accept "collate" then return .collate (← ident)
   if (← accept "unique") || (← accept "null") then return .other
   fail "expected column constraint"
 
@@ -72,6 +73,7 @@ private structure Field where
   type : Option String
   primary : Option Bool := none
   notNull : Bool := false
+  collation : String := "BINARY"
   fallback : Value := .null
 
 private def field : Parser Field := do
@@ -79,6 +81,7 @@ private def field : Parser Field := do
   for c in ← many constraint do
     match c with
     | .primary desc => f := { f with primary := some desc }
+    | .collate name => f := { f with collation := name }
     | .notNull => f := { f with notNull := true }
     | .defaultValue v => f := { f with fallback := v }
     | .other => pure ()
@@ -98,7 +101,7 @@ private def ddl : Parser (String × List Field × Bool) := do
 not an arbitrary primary key backed by an index. -/
 public structure Layout where
   table : Table
-  private defaults : List Value
+  info : List LogicalColumn
 
 private def kind : Affinity → Kind
   | .real => .real | .text => .text | .blob => .blob
@@ -128,7 +131,8 @@ public def parse (name : String) (root : Nat) (sql : String) : Except String Lay
       else pure (Affinity.ofDeclaredType f.type)
     let rowidAlias := f.primary == some false && f.type.map String.toLower == some "integer"
     let column : Column := ⟨f.name, kind a, rowidAlias, f.notNull⟩
-    return (column, ← fallback f a)
+    let info : LogicalColumn := ⟨a, f.collation, ← fallback f a⟩
+    return (column, info)
   return ⟨⟨name, root, pairs.map Prod.fst, strict⟩, pairs.map Prod.snd⟩
 
 public def Layout.decode (layout : Layout) (key : Int) (fields : Row) : Except String Row := do
@@ -136,11 +140,11 @@ public def Layout.decode (layout : Layout) (key : Int) (fields : Row) : Except S
   if fields.isEmpty || fields.length > table.columns.length then
     throw s!"invalid record width in {table.name} at rowid {key}"
   let values := fields.toArray
-  (table.columns.zip layout.defaults).zipIdx.mapM fun ((col, dflt), i) => do
+  (table.columns.zip layout.info).zipIdx.mapM fun ((col, info), i) => do
     if col.primary then
       unless values[i]? == some .null do throw s!"expected NULL alias slot: {table.name}.{col.name}"
       return .integer (Int64.ofInt key)
-    let v := values[i]?.getD dflt
+    let v := values[i]?.getD info.defaultValue
     if isNaN v then return .null
     if let (.real, .integer n) := (col.kind, v) then
       return .real (Float.Model.ofInt64 n).toBits
