@@ -15,7 +15,7 @@ development-environment checks, but defer the full Lean build until ready.
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
-| SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, on the paths in its workflow or by hand | 75 minutes |
+| SQLite strict replay | Cold rebuild and kernel replay of the pinned SQLite ledger, nightly on main or by hand; not on pull requests | 75 minutes |
 | Life universality cold build | [Cache-free Life proof build and audit](projects/life-universality.md#checking), nightly or by hand; on manifest changes, only the retained-pin check | 150 minutes; 5 for the pin check |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
@@ -39,29 +39,23 @@ With no Lake target, the job restores nothing and runs only the source checks.
 ## SQLite strict replay
 
 [`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) rebuilds the pinned
-SQLite artifacts and replays the ledger from a cold Lean build, about 40–65 minutes. It runs
-by hand, or on a ready pull request that changes a path in its `paths` filter. On a pull
-request, the `route` job (about a minute) can skip the replay. The skip needs all of:
+SQLite artifacts in its Debian compiler image and replays the frozen ledger from a cold Lean
+build, about 40–65 minutes. It checks that the pinned milestone ledgers still reproduce byte for
+byte. It runs nightly on main at 06:43 UTC (`43 6 * * *`) and by hand on any branch:
 
-- the filtered changes consist entirely of added Lean modules or `README.md` files
-  (mode `100644`, valid module paths) under `*Sqlite*`, `LeafBundle`, `PureLeaf`
-  or `TranslationRecord` in `Silmaril/`
-- neither the import closure of [`roots.txt`](../tools/sqlite-replay-ledger/roots.txt)
-  nor the drivers use these files
-- no other changed path anywhere in the diff is a replay input. That rules out drivers,
-  pins, Lake configuration, the toolchain, closure modules, the files they read, and the
-  paths the drivers name.
+```sh
+gh workflow run sqlite-replay-ledger.yml --ref <branch>
+```
 
-[`route.py`](../tools/sqlite-replay-ledger/route.py) reads both trees through Git, so no limit
-applies to the number of changed files. A rename counts as both of its names. The base's copy of
-the router decides, in a clean environment, before the pull request's code runs. Any error, or
-any diff entry it cannot parse, runs the replay. After each replay, `route.py --check-built`
-fails if Lake built a workspace module outside the closure of `roots.txt`.
-
-The `paths` filter has known gaps; the skip rule does not change them. The replay does not run
-for edits that are only to `lakefile.*`, to closure modules outside its globs, or to paths the
-drivers name outside them, such as `tests/cfront/word-diamond`. GitHub also applies `paths` to
-at most 300 changed files.
+Pull requests do not run it. Their `Lean and native` check builds every module the diff can
+change with `--wfail` on a warm cache, the replay's Lean modules among them when the diff
+reaches them, and `make check` runs the matching host-side SQLite checks: the source
+specifications, diagnostic predicates, pure leaf, leaf bundle, DASL and canonical timeout
+replays. This workflow keeps only the cold audit: compiling SQLite with the pinned GCC and
+Clang, rejecting changed bytes and compiler profiles, and matching the milestone hashes. Replay
+a pull request that changes the replay's drivers, fixtures or pins by hand before it merges;
+otherwise the next nightly run reports a regression within a day. A running nightly replay is
+never cancelled, and manual runs do not cancel each other.
 
 ## CI time budget
 

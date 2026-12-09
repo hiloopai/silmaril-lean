@@ -215,7 +215,7 @@ are available in that report.
 `ledger.json` schema 2 reproduces the [#6505 hosted ledger][second-hosted]
 byte for byte under the [second checkpoint lock](second-milestone.json).
 Its `revision` identifies the original #6505 head. The hosted workflow
-checks out the exact PR head to run the replay.
+replays the exact commit it checks out.
 
 The diagnostic adapter reads `records.json` and `source.json` from the
 locked #6505 head. It accepts two layouts of diagnostic receipt schema 1.
@@ -247,14 +247,16 @@ its re-extracted `batches/batch-c/checked-records.json` and normalized
 `batches/batch-c/streams.json`.
 The new adapters retain independently checked records under
 `batches/sqlite-*/checked-records.json`. The
-[hosted replay workflow][ci] runs the full replay on the exact PR head
-against one pinned matrix build and publishes both ledgers, checksums,
-logs and selected adapter artifacts. A pull request can skip replay when
-the only filtered changes add unread Lean modules or `README.md` files
-in module directories and no replay input changes ([CI](../../docs/ci.md#sqlite-strict-replay)).
-When a driver starts building or replaying another Lean module, add the
-module to [`roots.txt`](roots.txt): the replay fails while a module it
-built lies outside that list's import closure.
+[hosted replay workflow][ci] runs the full replay against one pinned
+matrix build and publishes both ledgers, checksums, logs and selected
+adapter artifacts. It runs nightly on main and by hand on any branch;
+pull requests do not run it ([CI](../../docs/ci.md#sqlite-strict-replay)).
+Before merging a change to the replay's drivers, fixtures or pins, replay
+its branch:
+
+```sh
+gh workflow run sqlite-replay-ledger.yml --ref <branch>
+```
 
 ## Batch handoff
 
