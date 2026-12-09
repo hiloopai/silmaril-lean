@@ -11,16 +11,24 @@ in scope, the complete binding is
 ```lean
 open SqliteSession
 open Silmaril.Formats.Sqlite
-open Silmaril.Formats.Sqlite.BTree.Rowid
+open Silmaril.Formats.Sqlite.BTree
 
-def readSnapshot (bytes : Silmaril.Formats.Bytes) (limits : Limits) :
-    Except String ImmutableSnapshot := do
+def readSnapshot (bytes : Silmaril.Formats.Bytes) :
+    Except String (ImmutableSnapshot Rowid.Cursor) := do
   let some image := File.parse? bytes | throw "invalid SQLite image"
-  ImmutableSnapshot.open (.ofCursor image (fun img root => openCursor img root limits) Cursor.next)
+  ImmutableSnapshot.ofImage image (fun root => Rowid.openCursor image root) Rowid.Cursor.next
 
-def runSelect (snapshot : ImmutableSnapshot) (stmt : Statement) : Except String Result :=
+def runSelect (snapshot : ImmutableSnapshot Rowid.Cursor) (frame : Frame) :
+    Except String SqliteSession.Result := do
+  let stmt ← frame.parse
   snapshot.query stmt
 ```
+
+Bind the opener to the same image passed to `ofImage`. For custom limits,
+supply `fun root => Rowid.openCursor image root limits`. Physical errors are
+converted with `Repr`. The alternative `ImmutableSnapshot.open` accepts a
+pure `Scan C` with string errors. Both paths check ordering and decode each
+record as the cursor advances. Only SELECT statements are accepted.
 
 Opening consumes root 1. Query `sqlite_schema` or `sqlite_master` for the five
 original fields, including NULL SQL for automatic indexes. Explicitly project

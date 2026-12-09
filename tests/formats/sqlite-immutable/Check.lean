@@ -15,7 +15,7 @@ fixtures. No SQL is evaluated by the oracle inside the Lean reader. -/
 
 open SqliteSession
 open Silmaril.Formats.Sqlite
-open Silmaril.Formats.Sqlite.BTree.Rowid
+open Silmaril.Formats.Sqlite.BTree
 
 private def quote (s : String) : String := "'" ++ s.replace "'" "''" ++ "'"
 
@@ -28,10 +28,10 @@ private def cell : Value → String
     let hex := Silmaril.Formats.Csv.Typed.Codecs.Hex.encode bytes.toList
     "x" ++ quote (String.ofList (hex.map fun x => Char.ofNat x.toNat)).toLower
 
-private def scan (image : File.Image) (limits : Limits := {}) : ImmutableSnapshot.Scan :=
-  .ofCursor image (fun img root => openCursor img root limits) Cursor.next
+private def readSnapshot (image : File.Image) : Except String (ImmutableSnapshot Rowid.Cursor) :=
+  ImmutableSnapshot.ofImage image (fun root => Rowid.openCursor image root) Rowid.Cursor.next
 
-private def checkRejected (s : ImmutableSnapshot) (sql reason : String) : IO Unit := do
+private def checkRejected (s : ImmutableSnapshot Rowid.Cursor) (sql reason : String) : IO Unit := do
   let [f] := (← IO.ofExcept (frames sql)).toList | throw (IO.userError "expected one frame")
   let .error msg := s.query (← IO.ofExcept f.parse) | throw (IO.userError s!"accepted {sql}")
   unless msg.contains reason do throw (IO.userError s!"{sql}: unexpected refusal {msg}")
@@ -43,24 +43,27 @@ private def invalidSlots : Except String Unit := do
   unless (← layout.decode 7 [.null, .null]) == [.null, .integer 7] do throw "alias mismatch"
 
 -- No user root may be touched while opening or reading the catalog.
-private def checkCatalog (source : ImmutableSnapshot.Scan) : Except String Unit := do
-  let schema ← source.read source.image 1
-  let fromRows := fun rows => ImmutableSnapshot.open { source with
-    read := fun _ root => if root == 1 then .ok rows else .error "unexpected user root" }
-  let catalog ← fromRows schema
-  let .rows _ result ← catalog.query (.select "sqlite_schema" none none none)
-    | throw "expected catalog rows"
-  unless result.length == schema.length do throw "lost catalog rows"
-  let (key, record) :: _ := schema | throw "expected nonempty catalog"
-  for bad in [[(key, record), (key, record)], [(0, record), (1, record)], schema.reverse] do
+private def checkCatalog (image : File.Image) : Except String Unit := do
+  let cursor ← (Rowid.openCursor image 1).mapError reprStr
+  let some (key, record, _) ← cursor.next.mapError reprStr | throw "expected nonempty catalog"
+  let fromRows := fun (rows : List (Int64 × Record.Parsed)) => ImmutableSnapshot.open {
+    image
+    start := fun root => if root == 1 then .ok rows else .error "unexpected user root"
+    next := fun
+      | [] => .ok none
+      | (k, r) :: rest => .ok (some (k, r, rest)) }
+  let catalog ← fromRows [(key, record)]
+  let .rows _ [_] ← catalog.query (.select "sqlite_schema" none none none)
+    | throw "expected a single catalog row"
+  for bad in [[(key, record), (key, record)], [(0, record), (1, record)], [(1, record), (0, record)]] do
     if (fromRows bad).isOk then throw "accepted duplicate or unordered catalog"
 
 public def main (args : List String) : IO Unit := do
   let [db, script] := args | throw (IO.userError "expected database and SELECT script")
   let some image := File.parse? ⟨← IO.FS.readBinFile db⟩ | throw (IO.userError "invalid image")
-  let s ← IO.ofExcept (ImmutableSnapshot.open (scan image))
+  let s ← IO.ofExcept (readSnapshot image)
   IO.ofExcept invalidSlots
-  IO.ofExcept (checkCatalog (scan image))
+  IO.ofExcept (checkCatalog image)
   for sql in ["CREATE TABLE t(x TEXT)", "DROP TABLE Items", "INSERT INTO Items VALUES(1)",
       "UPDATE Items SET n='oops' WHERE rowid=1", "DELETE FROM Items WHERE rowid=1"] do
     checkRejected s sql "requires SELECT"
@@ -73,7 +76,8 @@ public def main (args : List String) : IO Unit := do
   checkRejected s "SELECT * FROM backwards ORDER BY k" "expected rowid"
   -- The schema fits this limit. A later overflowing user record must
   -- propagate the cursor error, even after a matching first row.
-  let small ← IO.ofExcept (ImmutableSnapshot.open (scan image { maxPayloadBytes := 1024 }))
+  let small ← IO.ofExcept (ImmutableSnapshot.open (.ofCursor image
+    (fun img root => Rowid.openCursor img root { maxPayloadBytes := 1024 }) Rowid.Cursor.next))
   checkRejected small "SELECT * FROM big WHERE rowid=1" "payloadLimit"
   for frame in ← IO.ofExcept (frames (← IO.FS.readFile script)) do
     let .rows names rows ← IO.ofExcept (s.query (← IO.ofExcept frame.parse))

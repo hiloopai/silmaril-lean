@@ -14,39 +14,37 @@ open Silmaril.Machine.SQLite.VirtualMachine.Writable (Row Rows)
 
 namespace ImmutableSnapshot
 
-/-- Supply a complete, ascending rowid scan for each requested table root.
-The image also determines the record encoding and logical page bounds. -/
-public structure Scan where
+/-- A pure cursor bound to one image. Each start must enumerate the requested
+root completely in ascending rowid order, or report an error. -/
+public structure Scan (C : Type) where
   image : File.Image
-  read : File.Image → Nat → Except String (List (Int64 × Record.Parsed))
+  start : Nat → Except String C
+  next : C → Except String (Option (Int64 × Record.Parsed × C))
 
-private def drain {C E : Type} [Repr E]
-    (next : C → Except E (Option (Int64 × Record.Parsed × C))) :
-    Nat → C → List (Int64 × Record.Parsed) → Except String (List (Int64 × Record.Parsed))
-  | 0, _, _ => .error "rowid scan exceeded image size"
-  | n+1, cursor, acc => do
-    let some (key, record, cursor') ← (next cursor).mapError reprStr | return acc.reverse
-    drain next n cursor' ((key, record) :: acc)
-
-/-- Bind an opener (with limits supplied by the caller) and its pure next
-operation. Every cell occupies at least one byte. Allow one extra EOF step. -/
+/-- Bind an opener which takes an explicit image, with limits supplied
+by the caller. Only the physical error type is erased. -/
 public def Scan.ofCursor {C E : Type} [Repr E] (image : File.Image)
     (start : File.Image → Nat → Except E C)
-    (next : C → Except E (Option (Int64 × Record.Parsed × C))) : Scan where
+    (next : C → Except E (Option (Int64 × Record.Parsed × C))) : Scan C where
   image := image
-  read img root := do
-    drain next (img.source.length + 1) (← (start img root).mapError reprStr) []
+  start root := (start image root).mapError reprStr
+  next cursor := (next cursor).mapError reprStr
 
-private def Scan.rows (scan : Scan) (root : Nat) : Except String Rows := do
-  let mut previous := none
-  let mut rows := []
-  for (key, record) in ← scan.read scan.image root do
-    if previous.any (· >= key) then throw s!"out-of-order rowid in root {root}"
-    previous := some key
+-- Decode each record before advancing. The reversed accumulator also
+-- supplies the preceding key for the independent order check.
+private def Scan.drain {C : Type} (scan : Scan C) (root : Nat) :
+    Nat → C → Rows → Except String Rows
+  | 0, _, _ => .error "rowid scan exceeded image size"
+  | n+1, cursor, acc => do
+    let some (key, record, cursor') ← scan.next cursor | return acc.reverse
+    if acc.head?.any (·.1 >= key.toInt) then throw s!"out-of-order rowid in root {root}"
     let some fields := record.values? scan.image.header.encoding
       | throw s!"invalid record in root {root} at rowid {key}"
-    rows := (key.toInt, fields.toList) :: rows
-  return rows.reverse
+    scan.drain root n cursor' ((key.toInt, fields.toList) :: acc)
+
+private def Scan.rows {C : Type} (scan : Scan C) (root : Nat) : Except String Rows := do
+  -- Every cell takes at least one byte. Allow one extra step for EOF.
+  scan.drain root (scan.image.source.length + 1) (← scan.start root) []
 
 private structure Entry where
   kind : String
@@ -80,16 +78,16 @@ private def entry (image : File.Image) (row : Row) : Except String Entry := do
 
 end ImmutableSnapshot
 
-public structure ImmutableSnapshot where
+public structure ImmutableSnapshot (C : Type) where
   private mk ::
-  private scan : ImmutableSnapshot.Scan
+  private scan : ImmutableSnapshot.Scan C
   private schema : Rows
   private objects : List ImmutableSnapshot.Entry
 
 namespace ImmutableSnapshot
 
 /-- Keep the exact schema rowids, SQL (including NULL) and physical roots. -/
-public def «open» (scan : Scan) : Except String ImmutableSnapshot := do
+public def «open» {C : Type} (scan : Scan C) : Except String (ImmutableSnapshot C) := do
   let schema ← scan.rows 1
   let objects ← schema.mapM fun (_, row) => entry scan.image row
   let names := objects.map fun e => (e.kind == "trigger", e.name.toLower)
@@ -97,6 +95,14 @@ public def «open» (scan : Scan) : Except String ImmutableSnapshot := do
   let roots : List Nat := objects.filterMap fun e => if e.root == 0 then none else some e.root
   unless roots.Nodup do throw "duplicate sqlite_schema root"
   return ⟨scan, schema, objects⟩
+
+/-- Open the catalog with an image-bound opener and its matching cursor step.
+The caller must bind start to this same clean image, including any limits. -/
+public def ofImage {C E : Type} [Repr E] (image : File.Image)
+    (start : Nat → Except E C)
+    (next : C → Except E (Option (Int64 × Record.Parsed × C))) :
+    Except String (ImmutableSnapshot C) :=
+  «open» (.ofCursor image (fun _ => start) next)
 
 private def catalog : Table :=
   ⟨"sqlite_schema", 1, ["type", "name", "tbl_name", "rootpage", "sql"].map
@@ -109,7 +115,8 @@ private def normalizeKey (name : String) : String :=
 
 /-- SELECT only. Index, trigger and view definitions are metadata. Table SQL
 must be admitted in full before a user root can be opened. -/
-public def query (snapshot : ImmutableSnapshot) (stmt : Statement) : Except String Result := do
+public def query {C : Type} (snapshot : ImmutableSnapshot C) (stmt : Statement) :
+    Except String Result := do
   let .select name columns test order := stmt | throw "immutable snapshot requires SELECT"
   let columns := columns.map (·.map normalizeKey)
   let test := test.map fun p => { p with column := normalizeKey p.column }
