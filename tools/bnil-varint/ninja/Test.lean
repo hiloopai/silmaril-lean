@@ -103,6 +103,39 @@ private def reject (tier : Tier) (root : Lean.Json) (before after reason : Strin
   let .error msg := checkedImport tier edited | throw s!"accepted mutation: {after}"
   unless msg.contains reason do throw s!"expected {reason}, got {msg}"
 
+/-- Exercise the ordinary importer directly. The certificate decoder separately
+    restricts names to the numeric identifier#version grammar. -/
+private def nameProbe (root : Lean.Json) (tier : Tier) (code : String) (expected : UInt64) :
+    Except String Unit := do
+  let entries ← field root "functions"
+  let len ← field entries "sqlite3VarintLen"
+  let edited := entries.setObjVal! "sqlite3VarintLen" (len.setObjVal! tier.name (← Lean.Json.parse code))
+  let input := root.setObjVal! "functions" edited
+  let p ← importTier tier input
+  let initial : State := {memory := ({} : Memory).insert 4096 7}
+  let (x, _) ← run p layout 0 fixtureABI.length [5, fixtureABI.frame] initial
+  unless x == expected do throw s!"{tier.name} slot collision: expected {expected}, got {x}"
+  if (checkedImport tier input).isOk then throw "certified noncanonical SSA names"
+
+private def nameCollisions (root : Lean.Json) : Except String Unit := do
+  for tier in [Tier.mlilSSA, .hlilSSA] do
+    -- Slot 2 used to be interned as "$load2", replacing the argument 5
+    -- with byte 7 before the addition. This returned 14 instead of 12.
+    nameProbe root tier r#"{"params":["$load2"],"blocks":{
+      "0":{"phis":{},"memory_phi":null,"body":[
+        ["RET",0,[["ADD",8,["VAR_SSA",8,"$load2"],
+          ["ZX",8,["LOAD_SSA",1,["CONST",8,4096],0]]]]]]}}}"# 12
+    -- An SSA assignment named rsp must not redirect frame-relative addressing.
+    nameProbe root tier r#"{"params":["x"],"blocks":{
+      "0":{"phis":{},"memory_phi":null,"body":[
+        ["SET_VAR_SSA",8,"rsp",["VAR_SSA",8,"x"]],
+        ["RET",0,[["ADDRESS_OF",8,-1]]]]}}}"# (fixtureABI.frame - 1)
+    -- A parameter named rsp must remain distinct even through phi selection.
+    nameProbe root tier r#"{"params":["rsp"],"blocks":{
+      "0":{"phis":{},"memory_phi":null,"body":[["GOTO",0,1]]},
+      "1":{"phis":{"$load2":{"0":"rsp"}},"memory_phi":null,"body":[
+        ["RET",0,[["VAR_SSA",8,"$load2"]]]]}}}"# 5
+
 private def mutations (root : Lean.Json) : Except String Unit := do
   reject .llil root r#""eax":["rax",0,4]"# r#""eax":["rax",1,4]"# "invalid x86-64 slice"
   reject .llil root r#"["POP",8]"# r#"["POP",8,0]"# "POP"
@@ -129,5 +162,7 @@ public def main : IO Unit := do
       "alias, faults and certificate mutations")
   IO.ofExcept (registerWrite root)
   IO.ofExcept (unbound root)
+  IO.ofExcept (nameCollisions root)
+  IO.println "Ordinary SSA imports passed the $load2 and rsp collision regressions."
   IO.ofExcept (mutations root)
   IO.println "Register probe passed. Undefined input excluded. Malformed exports rejected."

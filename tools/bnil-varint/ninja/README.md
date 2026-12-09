@@ -16,6 +16,11 @@ The separate safety check includes the disjointness of load temporaries from
 source slots, a fact absent from the output tree. The ordinary importer remains
 available to replay. Its success alone does not establish this certificate.
 
+The ordinary importer gives registers, flags and SSA variables distinct
+kinds of keys. The implicit frame uses the register key for RSP. Loads append
+anonymous slots that no named lookup can select. The source decoder maintains
+its own string table and checks canonical SSA identifiers independently.
+
 The [source language](../../../Silmaril/Machine/BNIL/Ninja/Defs.lean) starts at
 decoded operands and CFGs. The [decoder](../NinjaDecode.lean) shares JSON
 primitives, tier filtering, slot interning, ABI and target lookup, and SSA
@@ -27,6 +32,7 @@ access checks and event representation.
 
 | Result | What Lean establishes |
 | --- | --- |
+| [`slot_spec`, `freshLoad_spec`](../NinjaSound.lean) | A named lookup selects the requested key. Each load allocates a new anonymous slot. Both preserve all earlier entries. |
 | [`exec_iff`, `outcomes_sound`](../../../Silmaril/Machine/BNIL/Ninja/Thms.lean) | A finite source invocation is equivalent to finding its outcome with some block bound. A completed search for a list gives an `Execs` derivation. |
 | [`checkedImport_spec`](../NinjaSound.lean) | A returned pair is exactly the separate decoder result and the real `importTier` result, with safety and tree equality. |
 | [`checkedImport_run`, `checkedImport_sound`](../NinjaSound.lean) | For any valid layout, initial state, ABI arguments and finite source derivation, every sufficiently large core budget produces the same outcome. A single bound suffices for the whole invocation list. |
@@ -108,6 +114,12 @@ an aliasing case with distinct tags, uninitialized reads and out-of-bounds
 loads and stores. A synthetic LLIL case makes EAX zero extension and AL slicing
 observable. Mutations exercise deleted loads, scratch collisions, bad register
 metadata, malformed linkage, oversized shifts, SSA widths and names, stale
-reads and swapped memory-phi inputs. Fixture acceptance and these concrete runs
+reads and swapped memory-phi inputs.
+
+The tests also exercise `importTier` directly on both SSA tiers. A parameter
+named `$load2` with value 5 plus a loaded byte 7 must return 12. Assigning an
+SSA name `rsp` must leave frame-relative addresses unchanged, and an `rsp`
+parameter must survive a phi. The stricter decoder rejects these noncanonical
+names. Fixture acceptance and these concrete runs
 are executable tests. The preservation proofs quantify over arbitrary checked
 trees and finite executions.

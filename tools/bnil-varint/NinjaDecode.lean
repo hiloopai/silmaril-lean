@@ -10,6 +10,9 @@ open Lean Silmaril.Machine.BNIL Silmaril.Machine.BNIL.Ninja
 namespace BnilVarint
 namespace Decode
 
+-- Keep the source name table independent of the importer's typed bindings.
+private abbrev DecodeM := Interner String
+
 /-- The export does not include implicit extension metadata. Accept only known
     x86-64 low slices. In particular an arbitrary four-byte slice cannot confer
     zero-extension semantics on an unknown backing register. -/
@@ -45,17 +48,17 @@ private def ssaName (name : String) : Except String String := do
     throw "noncanonical SSA name"
   return name
 
-private def ssaSlot (name : String) : ImportM Nat := do slot (← liftM (ssaName name))
+private def ssaSlot (name : String) : DecodeM Nat := do intern (← liftM (ssaName name))
 
-private def unpack (env : ImportEnv) (j : Json) : ImportM (String × Nat × List Json) := do
+private def unpack (env : ImportEnv) (j : Json) : DecodeM (String × Nat × List Json) := do
   let (op, size) ← liftM (tierOpcode env.tier j)
   unless [0, 1, 4, 8].contains size do throw s!"unsupported size {size} for {op}"
   return (op, size, (← liftM (arr j)).toList.drop 2)
 
-private def stack (j : Json) : ImportM Scalar := do
+private def stack (j : Json) : DecodeM Scalar := do
   let offset ← liftM j.getInt?
   unless -(2^63 : Int) ≤ offset && offset < 2^63 do throw "invalid stack offset"
-  return .binary .add (.read 64 (← slot "rsp")) (.literal 64 (← liftM (number j)))
+  return .binary .add (.read 64 (← intern "rsp")) (.literal 64 (← liftM (number j)))
 
 /-- Keep the opcode interpretation independent of the importer's table so
     that a changed lowering must still pass the structural certificate. -/
@@ -68,7 +71,7 @@ private def binary : String → Option Binary
 
 /-- The recursion bound rejects deeper syntax, independently of execution
     budgets. Loads stay embedded, with a fresh name reserved for each one. -/
-private def operand (env : ImportEnv) : Nat → Json → ImportM Scalar
+private def operand (env : ImportEnv) : Nat → Json → DecodeM Scalar
   | 0, _ => throw "operand nesting limit exceeded"
   | depth + 1, j => do
     let (op, size, args) ← unpack env j
@@ -82,10 +85,10 @@ private def operand (env : ImportEnv) : Nat → Json → ImportM Scalar
     | "REG", [name] =>
       let reg ← liftM (parseReg env name)
       unless reg.bytes == size do throw "register read size mismatch"
-      return .read bits (← slot reg.backing)
+      return .read bits (← intern reg.backing)
     | "FLAG", [.str "cond:0"] =>
       unless size == 0 do throw "invalid flag read size"
-      return .read 1 (← slot "cond:0")
+      return .read 1 (← intern "cond:0")
     | "VAR_SSA", [.str name] => return .read bits (← ssaSlot name)
     | "VAR_SSA_FIELD", [.str name, offset] =>
       unless size == 1 && (← liftM (nat offset)) == 0 do throw "unsupported SSA field slice"
@@ -96,7 +99,7 @@ private def operand (env : ImportEnv) : Nat → Json → ImportM Scalar
     | "LOAD", [a] | "LOAD_SSA", [a, _] | "VAR_ALIASED", [a, _] =>
       let address ← if op == "VAR_ALIASED" then stack a else sub a
       unless size != 0 && address.width == 64 do throw "invalid load width"
-      let dst ← slot s!"$load{(← get).size}"
+      let dst ← intern s!"$load{(← get).size}"
       return .fetch dst size address
     | "ZX", [a] | "SX", [a] | "LOW_PART", [a] =>
       let value ← sub a
@@ -122,7 +125,7 @@ private def operand (env : ImportEnv) : Nat → Json → ImportM Scalar
 
 private def scalar (env : ImportEnv) := operand env 64
 
-private def instruction (env : ImportEnv) (j : Json) : ImportM Instruction := do
+private def instruction (env : ImportEnv) (j : Json) : DecodeM Instruction := do
   let (op, size, args) ← unpack env j
   match op, args with
   | "SET_REG", [name, rhs] =>
@@ -131,11 +134,11 @@ private def instruction (env : ImportEnv) (j : Json) : ImportM Instruction := do
     unless reg.backing != "rsp" && (size == 4 || size == 8) &&
         reg.bytes == size && value.width == 8 * size do
       throw "unsupported register write"
-    return .setReg (← slot reg.backing) size value
+    return .setReg (← intern reg.backing) size value
   | "SET_FLAG", [.str name, rhs] | "SET_VAR_SSA", [.str name, rhs] =>
     let dst ← if op == "SET_FLAG" then do
         unless name == "cond:0" && size == 0 do throw "invalid flag write"
-        slot name
+        intern name
       else ssaSlot name
     let value ← scalar env rhs
     unless value.width == scalarWidth size do throw "assignment width mismatch"
@@ -147,7 +150,7 @@ private def instruction (env : ImportEnv) (j : Json) : ImportM Instruction := do
     return .store size address value
   | _, _ => throw s!"unsupported instruction or wrong operand count for {op}"
 
-private def terminator (env : ImportEnv) (j : Json) : ImportM Exit := do
+private def terminator (env : ImportEnv) (j : Json) : DecodeM Exit := do
   let (op, size, args) ← unpack env j
   unless size == 0 do throw "invalid terminator size"
   match op, args with
@@ -159,7 +162,7 @@ private def terminator (env : ImportEnv) (j : Json) : ImportM Exit := do
   | "RET", [arg] =>
     if env.tier == .llil then
       let ("POP", 8, []) ← unpack env arg | throw "expected POP.q return linkage"
-      return .retPop (← slot "rax")
+      return .retPop (← intern "rax")
     let #[value] ← liftM (arr arg) | throw "expected a single return value"
     let result ← scalar env value
     unless result.width == 32 || result.width == 64 do throw "unsupported return width"
@@ -169,19 +172,19 @@ private def terminator (env : ImportEnv) (j : Json) : ImportM Exit := do
     unless (← liftM (nat addr)) < 2^64 do throw "invalid tail target"
     let id ← liftM (target env ptr)
     let argv ← if env.tier == .llil then
-        (["rdi", "rsi"].take (arity id)).mapM fun r => do return Scalar.read 64 (← slot r)
+        (["rdi", "rsi"].take (arity id)).mapM fun r => do return Scalar.read 64 (← intern r)
       else do
         let values ← liftM (arr (← liftM (atJ j 3)))
         values.toList.mapM (scalar env)
     unless argv.length == arity id && argv.all (·.width == 64) do throw "wrong tail signature"
-    return .tail id (argv ++ [.read 64 (← slot "rsp")])
+    return .tail id (argv ++ [.read 64 (← intern "rsp")])
   | _, _ => throw s!"unsupported terminator or wrong operand count for {op}"
 
 /-- Split the instruction tape in one forward pass. Jump targets and the
     instruction immediately following a terminator both start a new block. -/
 private def tape (env : ImportEnv) (id : Nat) (code : Array Json) :
-    ImportM (List Nat × Array Basic) := do
-  let params ← ((["rdi", "rsi"].take (arity id)) ++ ["rsp"]).mapM slot
+    DecodeM (List Nat × Array Basic) := do
+  let params ← ((["rdi", "rsi"].take (arity id)) ++ ["rsp"]).mapM intern
   let mut targets := []
   for j in code do
     let (op, _) ← liftM (opSize j)
@@ -256,7 +259,7 @@ private def checkWidths (blocks : Array SsaBlock) (params : Array Json) : Except
 /-- Memory versions are single-image annotations in this profile. Require
     exact phi shape, then check the current version at all reads, writes,
     joins and tail transfers before forgetting the annotations. -/
-private def cfg (env : ImportEnv) (il : Json) : ImportM (List Nat × Array Basic) := do
+private def cfg (env : ImportEnv) (il : Json) : DecodeM (List Nat × Array Basic) := do
   let raw ← liftM (field il "blocks")
   liftM (checkLabels raw)
   let blocks ← liftM (readBlocks raw)
@@ -274,7 +277,7 @@ private def cfg (env : ImportEnv) (il : Json) : ImportM (List Nat × Array Basic
     unless name.endsWith "#0" do throw "expected incoming SSA parameter"
     ssaSlot name
   liftM (checkWidths blocks params)
-  let frame ← slot "rsp"
+  let frame ← intern "rsp"
   let decoded ← blocks.mapM fun b => do
     let phis ← (← liftM (items b.phis)).mapM fun (name, incoming) => do
       let dst ← ssaSlot name

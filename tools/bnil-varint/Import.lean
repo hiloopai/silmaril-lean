@@ -35,13 +35,28 @@ structure ImportEnv where
   registers : Std.HashMap String RegisterSlice
   targets : Std.HashMap UInt64 Nat
 
-abbrev ImportM := StateT (Array String) (Except String)
+abbrev Interner (α : Type) := StateT (Array α) (Except String)
 
-def slot (name : String) : ImportM Nat := do
-  let slots ← get
-  if let some i := slots.findIdx? (· == name) then return i
-  set (slots.push name)
-  return slots.size
+def intern {α : Type} [BEq α] (name : α) : Interner α Nat := fun slots =>
+  match slots.findIdx? (· == name) with
+  | some i => .ok (i, slots)
+  | none => .ok (slots.size, slots.push name)
+
+/-- The frame is the RSP register, including in SSA functions. An exported
+    variable called "rsp" has a separate identity. -/
+inductive Binding where
+  | reg (name : String)
+  | flag (name : String)
+  | ssa (name : String)
+  deriving BEq, ReflBEq, LawfulBEq
+
+/-- A load reserves an anonymous slot. No name from the export can look it
+    up, even if the name is first encountered after the load. -/
+abbrev ImportM := Interner (Option Binding)
+
+def slot (name : Binding) : ImportM Nat := intern (some name)
+
+def freshLoad : ImportM Nat := fun slots => .ok (slots.size, slots.push none)
 
 def field (j : Json) (name : String) : Except String Json := j.getObjVal? name
 
@@ -92,7 +107,7 @@ def decodeBinary : String → Option Binary
   | _ => none
 
 def stackAddr (offset : UInt64) : ImportM Expr :=
-  return .binary .add (.var 64 (← slot "rsp")) (.literal 64 offset)
+  return .binary .add (.var 64 (← slot (.reg "rsp"))) (.literal 64 offset)
 
 def slice (id offset width : Nat) : Expr :=
   if offset == 0 then .var width id
@@ -125,22 +140,21 @@ def expression (env : ImportEnv) (j : Json) : ExprM Expr := do
   | "REG" =>
     let reg ← liftM (parseReg env (← arg 2))
     unless reg.bytes == size do throw "register width mismatch"
-    return slice (← liftM (slot reg.backing)) (reg.offset * 8) bits
+    return slice (← liftM (slot (.reg reg.backing))) (reg.offset * 8) bits
   | "FLAG" =>
     let flag ← liftM (str (← arg 2))
     unless flag == "cond:0" do throw s!"unknown flag {flag}"
-    return .var 1 (← liftM (slot flag))
+    return .var 1 (← liftM (slot (.flag flag)))
   | "VAR_SSA" | "VAR_SSA_FIELD" =>
     let name ← liftM (str (← arg 2))
     let offset ← if op == "VAR_SSA_FIELD" then liftM (nat (← arg 3)) else pure 0
-    return slice (← liftM (slot name)) (offset * 8) bits
+    return slice (← liftM (slot (.ssa name))) (offset * 8) bits
   | "ADDRESS_OF" => liftM (stackAddr (← liftM (number (← arg 2))))
   | "LOAD" | "LOAD_SSA" | "VAR_ALIASED" =>
     let addr ← if op == "VAR_ALIASED" then liftM (stackAddr (← liftM (number (← arg 2))))
       else operand 2
     let statements ← get
-    let ids : Array String ← liftM (get : ImportM (Array String))
-    let dst ← liftM (slot s!"$load{ids.size}")
+    let dst ← liftM freshLoad
     set (statements.push (.load dst size .little addr))
     return .var bits dst
   | "ZX" | "SX" | "LOW_PART" =>
@@ -179,11 +193,12 @@ def lowerStmt (env : ImportEnv) (j : Json) : ExprM Stmt := do
     unless reg.offset == 0 && (reg.bytes == 4 || reg.bytes == 8) && reg.bytes == size do
       throw "unsupported x86 register write"
     let rhs ← expression env (← arg 3)
-    return .assign (← liftM (slot reg.backing)) (.cast .zext 64 (.cast .trunc (8 * size) rhs))
+    return .assign (← liftM (slot (.reg reg.backing))) (.cast .zext 64 (.cast .trunc (8 * size) rhs))
   | "SET_FLAG" | "SET_VAR_SSA" =>
     let dst ← liftM (str (← arg 2))
     unless op != "SET_FLAG" || dst == "cond:0" do throw "unsupported flag write"
-    return .assign (← liftM (slot dst)) (← expression env (← arg 3))
+    let binding := if op == "SET_FLAG" then Binding.flag dst else .ssa dst
+    return .assign (← liftM (slot binding)) (← expression env (← arg 3))
   | "STORE" | "STORE_SSA" | "SET_VAR_ALIASED" =>
     let addr ← if op == "SET_VAR_ALIASED" then liftM (stackAddr (← liftM (number (← arg 2))))
       else expression env (← arg 2)
@@ -202,16 +217,16 @@ def lowerTerm (env : ImportEnv) (j : Json) : ExprM Silmaril.Machine.BNIL.Term :=
     if env.tier == .llil then
       let pop ← arg 2
       unless (← liftM (opSize pop)) == ("POP", 8) do throw "unsupported return linkage"
-      return .ret (.var 32 (← liftM (slot "rax")))
+      return .ret (.var 32 (← liftM (slot (.reg "rax"))))
     let values ← getArgs env (← arg 2)
     let [value] := values | throw "expected single return value"
     return .ret value
   | "TAILCALL" | "TAILCALL_SSA" =>
     let id ← liftM (target env (← arg 2))
     let args ← if op == "TAILCALL_SSA" then getArgs env (← arg 3)
-      else (["rdi", "rsi"].take (arity id)).mapM fun name => return .var 64 (← liftM (slot name))
+      else (["rdi", "rsi"].take (arity id)).mapM fun name => return .var 64 (← liftM (slot (.reg name)))
     unless args.length == arity id do throw "tail argument count mismatch"
-    return .tailCall id (args ++ [.var 64 (← liftM (slot "rsp"))])
+    return .tailCall id (args ++ [.var 64 (← liftM (slot (.reg "rsp")))])
   | _ => throw s!"unsupported {env.tier.name} terminator {op}"
 
 def isTerminator (op : String) : Bool := ["RET", "TAILCALL", "TAILCALL_SSA", "IF", "GOTO"].contains op
@@ -343,21 +358,21 @@ def lowerSSA (env : ImportEnv) (il : Json) : ImportM (List Nat × Array Block) :
   let blocks ← liftM (readBlocks (← liftM (field il "blocks")))
   liftM (validateSSA blocks)
   let params ← liftM (arr (← liftM (field il "params")))
-  let params ← params.toList.mapM fun name => do slot (← liftM (str name))
-  let frame ← slot "rsp"
+  let params ← params.toList.mapM fun name => do slot (.ssa (← liftM (str name)))
+  let frame ← slot (.reg "rsp")
   let blocks ← blocks.mapM fun b => do
     let phis ← (← liftM (items b.phis)).mapM fun (name, input) => do
-      let dst ← slot name
+      let dst ← slot (.ssa name)
       let sources ← (← liftM (edges input)).mapM fun (pred, json) => do
         let name ← liftM (str json)
-        return (pred, ← slot name)
+        return (pred, ← slot (.ssa name))
       return ⟨dst, sources⟩
     lowerBlock env b.label phis b.body
   return (params ++ [frame], blocks)
 
 def lowerLLIL (env : ImportEnv) (id : Nat) (instructions : Array Json) :
     ImportM (List Nat × Array Block) := do
-  let params ← ((["rdi", "rsi"].take (arity id)) ++ ["rsp"]).mapM slot
+  let params ← ((["rdi", "rsi"].take (arity id)) ++ ["rsp"]).mapM (slot ∘ Binding.reg)
   let mut starts := [0]
   for i in [:instructions.size] do
     let (op, _) ← liftM (opSize instructions[i]!)

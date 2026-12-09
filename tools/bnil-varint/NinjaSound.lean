@@ -13,6 +13,36 @@ variable {tier : Tier} {root : Lean.Json} {src : Lift} {p : Program}
   {l : MemoryLayout} {call : Invocation} {calls : List Invocation} {s : State}
   {result : Except String RunResult}
 
+/-- A named allocation preserves every existing entry and selects exactly
+    the requested key. In particular, no SSA string can name an anonymous
+    temporary or the frame register, even when found in an earlier slot. -/
+theorem slot_spec {before after : Array (Option Binding)} {key : Binding} {i : Nat}
+    (ok : (slot key).run before = .ok (i, after)) :
+    after[i]? = some (some key) ∧ ∀ j, j < before.size → after[j]? = before[j]? := by
+  unfold slot intern StateT.run at ok
+  cases found : before.findIdx? (· == some key) with
+  | some j =>
+    rw [found] at ok
+    cases ok
+    obtain ⟨lt, eq, _⟩ := Array.findIdx?_eq_some_iff_getElem.mp found
+    exact ⟨by rw [Array.getElem?_eq_getElem lt, eq_of_beq eq], fun _ _ => rfl⟩
+  | none =>
+    rw [found] at ok
+    cases ok
+    refine ⟨by simp, ?_⟩
+    intro j lt
+    rw [Array.getElem?_push, ite_eq_right (Nat.ne_of_lt lt)]
+
+/-- Loads always allocate beyond all prior keys, including other loads. -/
+theorem freshLoad_spec {before after : Array (Option Binding)} {i : Nat}
+    (ok : freshLoad.run before = .ok (i, after)) :
+    i = before.size ∧ after[i]? = some none ∧
+    ∀ j, j < before.size → after[j]? = before[j]? := by
+  cases ok
+  refine ⟨rfl, by simp, ?_⟩
+  intro j lt
+  rw [Array.getElem?_push, ite_eq_right (Nat.ne_of_lt lt)]
+
 /-- The certificate concerns the two trees actually returned for the same
     JSON value and tier. No execution or input vector is consulted. -/
 theorem checkedImport_spec (checked : checkedImport tier root = .ok (src, p)) :
