@@ -5,6 +5,7 @@ import Silmaril.Cli.Spec.LeanSqliteShell.Defs
 import Silmaril.Formats.Sqlite.Shell.Defs
 import SqliteCreate
 import SqliteCreate.Session
+import SqliteCreate.Integrity
 
 open Silmaril.Formats.Sqlite
 open Silmaril.Cli.Spec.LeanSqliteShell
@@ -39,24 +40,31 @@ private def select (path : System.FilePath) (sql : String) : IO Unit := do
   IO.println (Lean.Json.mkObj [
     ("columns", Lean.toJson result.columns), ("rows", Lean.toJson result.rows)]).compress
 
-private def runRequest : Request → IO Unit
+private def runRequest : Request → IO UInt32
   | .query database sql => do
     let sql ← match sql with
       | some text => pure text
       | none => (← IO.getStdin).readToEnd
     select (System.FilePath.mk database) sql
+    pure 0
   | .schema database => do
     let _ ← openTable (System.FilePath.mk database)
     IO.println (IntTable.schemaSql ++ ";")
-  | .create path values => SqliteCli.create (System.FilePath.mk path) values
-  | .session database => SqliteSession.run database
+    pure 0
+  | .create path values => do
+    SqliteCli.create (System.FilePath.mk path) values
+    pure 0
+  | .session database => do
+    SqliteSession.run database
+    pure 0
+  | .integrityCheck database quick =>
+    SqliteIntegrity.run ⟨quick, database⟩
 
 private def run (matched : Silmaril.Cli.Matches) : IO UInt32 := do
   let some request := Request.ofMatches matched | do
     IO.eprintln "sqlite_lean: invalid command arguments"
     return 2
   runRequest request
-  return 0
 
 private def runReported (matched : Silmaril.Cli.Matches) : IO UInt32 := do
   try run matched
