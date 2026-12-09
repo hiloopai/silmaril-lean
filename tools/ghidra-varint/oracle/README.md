@@ -45,3 +45,64 @@ five code bytes and reads no data. [Tests](test_run.py) check both returns,
 all digit boundaries, stopped states, incomplete stacks, noncanonical
 targets and fuel exhaustion. Concrete executions cover only the C runtime's
 choice of undefined values and the sampled inputs.
+
+## Replay the all-input result
+
+With the repository's [Lean toolchain](../../../lean-toolchain), run the
+offline checks in the local core-only Lake project.
+
+```sh
+tools/ghidra-varint/oracle/check.sh
+```
+
+To also replay the independent specialization and the Ghidra lift, first
+run the build above, then use CPython 3.13 on x86-64 Linux.
+
+```sh
+python3.13 -m venv /tmp/length-check
+. /tmp/length-check/bin/activate
+pip install --only-binary=:all: --require-hashes -r tools/ghidra-varint/oracle/requirements.txt
+tools/ghidra-varint/oracle/check.sh /tmp/sail-length
+```
+
+The full check compares both generated Lean snapshots byte for byte,
+compares ten native traces with the symbolic results, and requires a one-byte
+shift edit to change the derived expression. Both modes verify the fixture
+and snapshot hashes, build the two check modules with warnings fatal, audit
+transitive theorem axioms and run `leanchecker --fresh` on the oracle checks.
+The offline check trusts the committed snapshots. The root Lake target is
+`+Silmaril.Machine.Ghidra.Oracle.Checks`.
+
+## What the theorem says
+
+[Thms.lean](../../../Silmaril/Machine/Ghidra/Oracle/Thms.lean) exposes the
+following results for the [extracted machine](../../../Silmaril/Machine/Ghidra/Oracle/Defs.lean).
+The connection to independent Sail execution depends on the
+[trusted specialization and profile](TRUST.md). The kernel does not verify
+the compiler or the extractor.
+
+| Theorem | Guarantee |
+| --- | --- |
+| `linked_exists`, `linked_byte` | A readable return slot exists. Linkage fixes all eight little-endian data bytes. |
+| `retired` | For every unsigned 64-bit input and incoming RAX, either ZF, valid linkage and at least 32 steps, RET succeeds with RIP equal to the popped address, RSP 16, RDI zero, ZF set and full RAX equal to the group count. |
+| `sound`, `registers_agree` | Both executions succeed. The function observations agree on EAX and data. The raw executions also agree on final RDI and RAX for any sufficient budgets. |
+| `same_behaviors` | On any common input domain, every source pair is covered by the target and every target pair is permitted by the source. |
+| `domain_mono`, `translation_mono` | Enlarging the translated input domain preserves previously admitted pairs and source coverage. |
+| `fuel_stable`, `length_mono` | Extra fuel preserves an already successful projected execution. Separately, the count is nondecreasing in the unsigned input. |
+
+Zero yields one group. Words with bit 63 set yield ten. This is the
+[seven-bit group count](../README.md), distinct from SQLite's serialized
+length capped at nine. The result applies to this translation instance only.
+
+An application can import the public header directly.
+
+```lean
+module
+import Silmaril.Machine.Ghidra.Oracle.Thms
+open Silmaril.Machine.Ghidra
+open Oracle
+
+example (m : Memory) (addr : Nat) (h : Linked m addr) (x ax : UInt64) (zf : Bool) :
+    ∃ t, invoke image m 32 x ax zf = .ok t ∧ Varint.runLength x m = .ok (observe m t) :=
+  sound m addr 32 h (by decide) x ax zf
+```
