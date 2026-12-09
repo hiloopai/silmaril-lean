@@ -49,6 +49,18 @@ theorem readColumnKinds_congr (first : Nat) :
 
 end
 
+/-- Metadata reading is invariant under content-equivalent metadata bytes,
+even when the full-file KBytes trees differ. -/
+theorem readMetadata_content {input input' : KBytes}
+    (framing : LegacyFraming input) (framing' : LegacyFraming input')
+    (same : framing.metadataBytes ≈ framing'.metadataBytes) :
+    readMetadata framing = readMetadata framing' := by
+  have ha := framing.metadataWf
+  have hb := framing'.metadataWf
+  simp only [readMetadata, target_congr ha hb same, readFBTable_congr ha hb same,
+    signedScalar_congr ha hb same, vector_congr ha hb same, optionalString_congr ha hb same,
+    readColumnKinds_congr ha hb same]
+
 /-- Two framings of the same input give the same metadata reading. -/
 theorem readMetadata_framing {input : KBytes} (framing framing' : LegacyFraming input) :
     readMetadata framing = readMetadata framing' := by

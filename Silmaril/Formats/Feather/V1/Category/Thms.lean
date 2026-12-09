@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Feather.V1.Category.Defs
+public import Silmaril.Prelude.Bytes.Equiv.Thms
 import Silmaril.Proofs.Formats.Feather.V1.Category
 import Silmaril.Proofs.Formats.Feather.V1.CategoryOfPlain
 import Silmaril.Proofs.Formats.Feather.V1.CategoryComplete
@@ -71,6 +72,27 @@ theorem readMetadata_ok_iff {input : KBytes} (framing : LegacyFraming input) (ta
     (kinds : List Kind) :
     readMetadata framing = .ok (table, kinds) ↔ MetadataAt framing table kinds :=
   ⟨readMetadata_sound, readMetadata_complete⟩
+
+/-- The category metadata reader is invariant under content-equivalent
+metadata bytes, even when the full-file KBytes trees differ. -/
+theorem readMetadata_content {input input' : KBytes}
+    (framing : LegacyFraming input) (framing' : LegacyFraming input')
+    (same : framing.metadataBytes ≈ framing'.metadataBytes) :
+    readMetadata framing = readMetadata framing' :=
+  Proofs.Formats.Feather.V1.CategoryCongr.readMetadata_content framing framing' same
+
+/-- Metadata witnesses determine the same table and category kinds across
+well-formed KBytes trees with content-equivalent metadata bytes. -/
+theorem MetadataAt.unique_content {input input' : KBytes}
+    {framing : LegacyFraming input} {framing' : LegacyFraming input'}
+    {table table' : Table} {kinds kinds' : List Kind}
+    (rel : MetadataAt framing table kinds) (rel' : MetadataAt framing' table' kinds')
+    (same : framing.metadataBytes ≈ framing'.metadataBytes) :
+    table = table' ∧ kinds = kinds' := by
+  have h := (readMetadata_complete rel).symm.trans
+    ((readMetadata_content framing framing' same).trans (readMetadata_complete rel'))
+  simp only [Except.ok.injEq, Prod.mk.injEq] at h
+  exact h
 
 /-- For a fixed framing, the metadata bytes determine the table and the
 per-column kinds. -/

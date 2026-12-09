@@ -94,9 +94,10 @@ theorem readColumns_congr (first : Nat) :
       readColumns_congr first (index + 1) count]
 
 omit ha hb h in
-/-- Two framings of the same input give the same (elided-tag) metadata
-reading. -/
-theorem readTableMetadata_framing {input : KBytes} (framing framing' : LegacyFraming input)
+/-- Metadata reading is invariant under content-equivalent metadata bytes, even
+when the surrounding full-file KBytes trees differ. -/
+theorem readTableMetadata_content {input input' : KBytes} (framing : LegacyFraming input)
+    (framing' : LegacyFraming input')
     (same : framing.metadataBytes ≈ framing'.metadataBytes) :
     readTableMetadata framing = readTableMetadata framing' := by
   have ha := framing.metadataWf
@@ -104,5 +105,13 @@ theorem readTableMetadata_framing {input : KBytes} (framing framing' : LegacyFra
   simp only [readTableMetadata, target_congr ha hb same, readFBTable_congr ha hb same,
     signedScalar_congr ha hb same, vector_congr ha hb same, optionalString_congr ha hb same,
     readColumns_congr ha hb same]
+
+
+omit ha hb h in
+/-- Same-input compatibility name for the content-congruence theorem. -/
+theorem readTableMetadata_framing {input : KBytes} (framing framing' : LegacyFraming input)
+    (same : framing.metadataBytes ≈ framing'.metadataBytes) :
+    readTableMetadata framing = readTableMetadata framing' :=
+  readTableMetadata_content framing framing' same
 
 end Silmaril.Proofs.Formats.Feather.V1.FlatBuffersCongr

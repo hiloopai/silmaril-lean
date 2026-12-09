@@ -34,6 +34,14 @@ adapter. `toLosslessPoint` packages an existing `KBytes → table → Prop` poin
 only after a whole-byte lawfulness proof is supplied. `v1Point_witness` keeps
 the framing, metadata, CATEGORY kinds, physical cells and logical table in the
 underlying `V1.Category.Wire` witness. The adapter does not infer structural
-KBytes equality from equal octets. The current V1 bare-input uniqueness result
-is therefore a prerequisite for a future unconditional `v1Lossless`; this
-slice leaves that proof obligation explicit.
+KBytes equality from equal octets.
+
+The Feather V1 congruence slice now exports `LegacyFraming.congr_of_equiv`,
+`Metadata.readTableMetadata_content`, `Metadata.MetadataAt.unique_content`,
+and the matching CATEGORY metadata theorems. They transport framing and
+metadata/table witnesses across well-formed KBytes trees with equal content.
+The remaining independent-wire lemma is `Physical.Wire.congr_of_equiv`, which
+must transport the header-padding check, every `ColumnsWire` cell/layout
+judgment, and the `physical` observation across those trees. `Physical.Wire.unique_input`
+only handles two framings of the same KBytes term, so no unconditional
+cross-KBytes lawfulness claim is made for the full physical bundle here.
