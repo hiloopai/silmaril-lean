@@ -86,6 +86,7 @@ longer proofs under `Silmaril/Proofs/`.
 - [Wasm catalogue](docs/projects/wasm-catalog.md): semantic models, verified checkers and binaries, emulators, tools and bridges
 - [Wasm tools and demo walkthrough](docs/projects/wasm.md)
 - [WAT quotations in Lean](docs/projects/wasm-wat.md): `wat1!`, `watLime!`, `wat3!` and expression forms
+- [Maurer computers and machines](docs/maurer-machines.md): memory regions, named actions, replies and execution categories.
 - [Versioned Wasm execution models](docs/projects/wasm-semantics.md)
 - [Compiler and pass APIs](docs/projects/compilers.md)
 - [Open the compiler explorer locally](docs/projects/compiler-explorer.md#open-the-explorer): browse the checked fixtures, source fragments and target bytes
