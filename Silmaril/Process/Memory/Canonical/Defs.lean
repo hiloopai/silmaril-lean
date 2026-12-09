@@ -16,7 +16,8 @@ separately from the bytes.
 
 namespace Silmaril.Process.Memory
 
-/-- Lossless byte conversion from the process backing to canonical values. -/
+/-- Read the finite byte map independently of mappings and permissions.
+Stored zero yields `some 0`. A hole yields `none` even in a readable region. -/
 def backing (memory : Silmaril.Process.Memory) : Silmaril.Machine.Memory :=
   Silmaril.Machine.Memory.ofReader (fun address =>
     (memory.bytes.get? address).map UInt8.ofBitVec)
