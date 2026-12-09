@@ -9,6 +9,19 @@ open Silmaril.Wasm.Execution Silmaril.Wasm.Execution.Runtime
 open Silmaril.Wasm.V1.Execution
 open NopFamily (StepsN)
 
+/-- Native administrative inversion: an outer frame cannot exit through a label. -/
+theorem pure_frame_label {n l : Nat} {f : Frame} {cont : Expr} {body after : List Admin}
+    (h : PureStep [.frame n f [.label l cont body]] after) : False := Proofs.pure_frame_label h
+
+/-- Native label exit preserves the exact result. -/
+theorem pure_label_result {n : Nat} {cont : Expr} {after : List Admin} {r : Result}
+    (h : PureStep [.label n cont (result r)] after) : after = result r := Proofs.pure_label_result h
+
+/-- Native frame exit preserves the exact result and checks the result arity. -/
+theorem pure_frame_result {n : Nat} {f : Frame} {after : List Admin} {r : Result}
+    (h : PureStep [.frame n f (result r)] after) :
+    (r = .trap ∨ ∃ vs, r = .values vs ∧ vs.length = n) ∧ after = result r := Proofs.pure_frame_result h
+
 theorem valid : Validation.ModuleValid sourceModule := Proofs.valid
 
 theorem imports_iff {H : Type} (s : Store H) (a : FuncAddr) :

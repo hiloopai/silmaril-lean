@@ -7,6 +7,10 @@ namespace Silmaril.Wasm.V1.SOS.CallerStart
 open Silmaril.Wasm.Execution Silmaril.Wasm.Execution.Runtime
 open Silmaril.Wasm.V1.Execution
 
+#print axioms pure_frame_label
+#print axioms pure_label_result
+#print axioms pure_frame_result
+
 def before : Store Unit := { funcs := [.host ⟨[], []⟩ ()] }
 def allocated : Store Unit := (prepared before ⟨0⟩).store
 def after : Store Unit := { allocated with globals := [⟨.int .i32 9, .var⟩] }
