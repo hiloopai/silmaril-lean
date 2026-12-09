@@ -1,0 +1,37 @@
+name: ELF region partition
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/elf-region-partition.yml'
+      - 'tools/elf-region-partition/**'
+      - 'tests/tools/elf-region-partition/**'
+      - 'Silmaril/Elf/RegionPartition/**'
+      - 'docs/projects/elf-region-partition.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/elf-region-partition.yml'
+      - 'tools/elf-region-partition/**'
+      - 'tests/tools/elf-region-partition/**'
+      - 'Silmaril/Elf/RegionPartition/**'
+      - 'docs/projects/elf-region-partition.md'
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/elf-region-partition/
+            /tests/tools/elf-region-partition/
+            /Silmaril/Elf/RegionPartition/
+      - name: Fixture, validator, SQLite transport and generated Lean modules
+        run: python3 -I -W error tests/tools/elf-region-partition/test_partition.py -v
