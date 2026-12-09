@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Rust.Grammar.AssociatedItem.Defs
 public import Silmaril.Languages.Rust.Grammar.Items
 import all Silmaril.Languages.Rust.Grammar.Items
+public import Silmaril.Languages.Rust.Grammar.ItemSequence
 import all Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.MacroInvocation.Thms
 import Silmaril.Languages.Rust.Grammar.ExprPrecedence.Thms
@@ -256,14 +257,16 @@ public theorem Proofs.parseAssociatedMemberPrefix_iff {mode : AssociatedItemMode
         ⟨rfl, _, invocation, ending⟩
       simp only [parseAssociatedMemberPrefix, decorate, hv, bind, Except.bind, pure, Except.pure, hm]
 
-private theorem entries_iff {mode : AssociatedItemMode} {eofByte fuel : Nat}
-    {trees : List TokenTree} {innerRev outerRev : List Attribute}
-    {itemsRev : List (Decorated AssociatedItem)}
-    {outAttrs : List Attribute} {outItems : List (Decorated AssociatedItem)} :
-    ItemSequence.contents "trait or impl body" eofByte (parseAssociatedMemberPrefix mode eofByte)
+private theorem entries_iff {α : Type} {eofByte fuel : Nat}
+    {parse : List Attribute → List TokenTree → Except Diagnostic (α × List TokenTree)}
+    {entry : List Attribute → List TokenTree → α → List TokenTree → Prop}
+    (entry_iff : ∀ {as ts a rest}, parse as ts = .ok (a, rest) ↔ entry as ts a rest)
+    {trees : List TokenTree} {innerRev outerRev : List Attribute} {itemsRev : List α}
+    {outAttrs : List Attribute} {outItems : List α} :
+    ItemSequence.contents "trait or impl body" eofByte parse
       fuel trees innerRev outerRev itemsRev = .ok (outAttrs, outItems) ↔
-      ∃ attrs items, AssociatedEntries (fun ts result => parseAttributePrefix eofByte ts = .ok result)
-        (CheckedAssociatedMember mode eofByte) fuel itemsRev.isEmpty outerRev.reverse trees attrs items ∧
+      ∃ attrs items, AssociatedEntriesOf (fun ts result => parseAttributePrefix eofByte ts = .ok result)
+        entry fuel itemsRev.isEmpty outerRev.reverse trees attrs items ∧
         outAttrs = innerRev.reverse ++ attrs ∧ outItems = itemsRev.reverse ++ items := by
   induction fuel generalizing trees innerRev outerRev itemsRev outAttrs outItems with
   | zero =>
@@ -299,7 +302,7 @@ private theorem entries_iff {mode : AssociatedItemMode} {eofByte fuel : Nat}
             cases h
             exact ⟨[], [], .done ha, by simp, by simp⟩
           · simp only [hd] at h
-            cases hm : parseAssociatedMemberPrefix mode eofByte outerRev.reverse trees with
+            cases hm : parse outerRev.reverse trees with
             | error => simp [hm] at h
             | ok r =>
               obtain ⟨value, next⟩ := r
@@ -310,7 +313,7 @@ private theorem entries_iff {mode : AssociatedItemMode} {eofByte fuel : Nat}
                 · exact .inr (fun ho => hd (by simpa [ht] using ho))
                 · exact .inl ht
               exact ⟨attrs, value :: items, .member notDone ha
-                (Proofs.parseAssociatedMemberPrefix_iff.mp hm) tail, rfl, by simp [List.append_assoc]⟩
+                (entry_iff.mp hm) tail, rfl, by simp [List.append_assoc]⟩
     · rintro ⟨attrs, items, h, rfl, rfl⟩
       generalize ho : outerRev.reverse = pending at h
       generalize hl : itemsRev.isEmpty = leading at h
@@ -340,17 +343,44 @@ private theorem entries_iff {mode : AssociatedItemMode} {eofByte fuel : Nat}
         have h := (ih (trees := next) (innerRev := innerRev) (outerRev := []) (itemsRev := value :: itemsRev)
           (outAttrs := innerRev.reverse ++ attrs) (outItems := itemsRev.reverse ++ value :: items)).mpr
           ⟨attrs, items, tail, rfl, by simp [List.append_assoc]⟩
-        have hparse := Proofs.parseAssociatedMemberPrefix_iff.mpr hm
+        have hparse := entry_iff.mpr hm
         simpa [ItemSequence.contents, ha, hd, ho, hparse, bind, Except.bind] using h
+
+public theorem Proofs.parseAssociated_entries_iff {α : Type} {eofByte : Nat} {trees : List TokenTree}
+    {parse : List Attribute → List TokenTree → Except Diagnostic (α × List TokenTree)}
+    {entry : List Attribute → List TokenTree → α → List TokenTree → Prop}
+    (entry_iff : ∀ {as ts a rest}, parse as ts = .ok (a, rest) ↔ entry as ts a rest)
+    {attrs : List Attribute} {members : List α} :
+    ItemSequence.parseAssociated eofByte trees parse = .ok (attrs, members) ↔
+      AssociatedEntriesOf (fun ts result => parseAttributePrefix eofByte ts = .ok result)
+        entry (trees.length + 1) true [] trees attrs members := by
+  unfold ItemSequence.parseAssociated
+  rw [entries_iff entry_iff]
+  simp
+
+private theorem entriesOf_legacy {attr entry fuel leading pending trees attrs members} :
+    AssociatedEntriesOf attr entry fuel leading pending trees attrs members ↔
+      AssociatedEntries attr entry fuel leading pending trees attrs members := by
+  constructor
+  · intro h
+    induction h with
+    | done h => exact .done h
+    | inner ha hs _ ih => exact .inner ha hs ih
+    | outer ha hs _ ih => exact .outer ha hs ih
+    | member hn ha hm _ ih => exact .member hn ha hm ih
+  · intro h
+    induction h with
+    | done h => exact .done h
+    | inner ha hs _ ih => exact .inner ha hs ih
+    | outer ha hs _ ih => exact .outer ha hs ih
+    | member hn ha hm _ ih => exact .member hn ha hm ih
 
 private theorem contents_iff {mode : AssociatedItemMode} {eofByte : Nat} {trees : List TokenTree}
     {attrs : List Attribute} {members : List (Decorated AssociatedItem)} :
     ItemSequence.parseAssociated eofByte trees (parseAssociatedMemberPrefix mode eofByte) = .ok (attrs, members) ↔
       AssociatedEntries (fun ts result => parseAttributePrefix eofByte ts = .ok result)
         (CheckedAssociatedMember mode eofByte) (trees.length + 1) true [] trees attrs members := by
-  unfold ItemSequence.parseAssociated
-  rw [entries_iff]
-  simp
+  exact (Proofs.parseAssociated_entries_iff Proofs.parseAssociatedMemberPrefix_iff).trans entriesOf_legacy
 
 public theorem Proofs.parseOrderedAssociatedBodyPrefix_iff {mode : AssociatedItemMode} {eofByte : Nat}
     {trees rest : List TokenTree} {body : OrderedAssociatedBody} :

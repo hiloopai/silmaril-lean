@@ -116,6 +116,30 @@ public inductive AssociatedEntries
       (tail : AssociatedEntries attr entry fuel false [] next attrs items) :
       AssociatedEntries attr entry (fuel + 1) leading pending trees attrs (value :: items)
 
+/-- Attribute sequencing independently of the member's result carrier. -/
+public inductive AssociatedEntriesOf {α : Type}
+    (attr : List TokenTree → Option (Attribute × List TokenTree) → Prop)
+    (entry : List Attribute → List TokenTree → α → List TokenTree → Prop) :
+    Nat → Bool → List Attribute → List TokenTree → List Attribute → List α → Prop where
+  | done {fuel : Nat} {leading : Bool} (stop : attr [] none) :
+      AssociatedEntriesOf attr entry (fuel + 1) leading [] [] [] []
+  | inner {fuel : Nat} {trees next : List TokenTree} {a : Attribute} {bang : Span}
+      {attrs : List Attribute} {items : List α}
+      (read : attr trees (some (a, next))) (style : a.style = .inner bang)
+      (tail : AssociatedEntriesOf attr entry fuel true [] next attrs items) :
+      AssociatedEntriesOf attr entry (fuel + 1) true [] trees (a :: attrs) items
+  | outer {fuel : Nat} {leading : Bool} {pending attrs : List Attribute}
+      {trees next : List TokenTree} {a : Attribute} {items : List α}
+      (read : attr trees (some (a, next))) (style : a.style = .outer)
+      (tail : AssociatedEntriesOf attr entry fuel leading (pending ++ [a]) next attrs items) :
+      AssociatedEntriesOf attr entry (fuel + 1) leading pending trees attrs items
+  | member {fuel : Nat} {leading : Bool} {pending attrs : List Attribute} {trees next : List TokenTree}
+      {value : α} {items : List α}
+      (notDone : trees ≠ [] ∨ pending ≠ []) (noAttr : attr trees none)
+      (read : entry pending trees value next)
+      (tail : AssociatedEntriesOf attr entry fuel false [] next attrs items) :
+      AssociatedEntriesOf attr entry (fuel + 1) leading pending trees attrs (value :: items)
+
 /-- The complete brace group and untouched enclosing siblings. -/
 public inductive OrderedAssociatedBodyPrefix
     (attr : Nat → List TokenTree → Option (Attribute × List TokenTree) → Prop)
