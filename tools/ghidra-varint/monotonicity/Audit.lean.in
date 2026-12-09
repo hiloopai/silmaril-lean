@@ -1,0 +1,14 @@
+
+-- Appended to each standalone proof in the temporary project.
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let mut count : Nat := 0
+  for (name, _) in env.constants do
+    if (env.getModuleIdxFor? name).isSome then continue
+    for ax in (← collectAxioms name) do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on {ax}"
+    count := count + 1
+  if count == 0 then throwError "No local declarations audited"
+  logInfo m!"Audited {count} local declarations"
