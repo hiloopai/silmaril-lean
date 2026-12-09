@@ -94,4 +94,65 @@ example : literalProjections "(42 /**d*/ [0xff &'a \"d\" /*!e*/] r#\"é\"#)" = .
 
 end LiteralLeaves
 
+section Correspondence
+
+private def fixture := "\uFEFF#!/bin/sh\n// skip\n(/*x*/&&'r#lt [r#name,42,0xffu8] {+ +})"
+
+private def fixtureTrees : List TokenTree :=
+  [.group .paren ⟨21, 22⟩ ⟨59, 60⟩
+    [.leaf ⟨27, 28⟩ (.punct '&' .joint), .leaf ⟨28, 29⟩ (.punct '&' .alone),
+      .leaf ⟨29, 30⟩ (.punct '\'' .joint), .leaf ⟨30, 34⟩ (.word "r#lt"),
+      .group .bracket ⟨35, 36⟩ ⟨52, 53⟩
+        [.leaf ⟨36, 42⟩ (.word "r#name"), .leaf ⟨42, 43⟩ (.punct ',' .alone),
+          .leaf ⟨43, 45⟩ (.decimal "42"), .leaf ⟨45, 46⟩ (.punct ',' .alone),
+          .leaf ⟨46, 52⟩ (.literal (.suffixedInteger .hexadecimal "u8") "0xffu8")],
+      .group .brace ⟨54, 55⟩ ⟨58, 59⟩
+        [.leaf ⟨55, 56⟩ (.punct '+' .alone), .leaf ⟨57, 58⟩ (.punct '+' .alone)]]]
+
+private theorem fixtureGroups : (grouped fixture).map TokenStream.trees = .ok fixtureTrees := by
+  have name : ("'r#lt".drop 1).toString = "r#lt" := by
+    apply String.toList_inj.mp
+    rw [String.Slice.toString_eq, String.toList_copy_drop]
+    decide
+  cbv
+  rw [name]
+
+example {raw : RawStream} (scanned : lex fixture = .ok raw) :
+    Grouping.Run raw.eofByte raw.lexemes [] [] (.ok fixtureTrees) := by
+  apply (group_result_iff raw _).mp
+  simpa [grouped, scanned, Except.bind] using fixtureGroups
+
+private def docTrees (span : Span) (inner : Bool) (quoted : String) : List TokenTree :=
+  [.leaf span (.punct '#' .alone)] ++ (if inner then [.leaf span (.punct '!' .alone)] else []) ++
+    [.group .bracket span span [.leaf span (.word "doc"), .leaf span (.punct '=' .alone),
+      .leaf span (.literal .string quoted)]]
+
+example : (grouped "(//! α\r\n/// β\n/*!a\r\nb*/ /**z\t\"\\*/)").map TokenStream.trees =
+    .ok [.group .paren ⟨0, 1⟩ ⟨35, 36⟩
+      (docTrees ⟨1, 7⟩ true "\" α\"" ++ docTrees ⟨9, 15⟩ false "\" β\"" ++
+       docTrees ⟨16, 25⟩ true "\"a\\nb\"" ++ docTrees ⟨26, 35⟩ false "\"z\\t\\\"\\\\\"")] := by cbv
+
+example : issue "/** ) */ ){" = some (.group, .unexpectedClose, ⟨9, 10⟩, none) := by cbv
+
+-- The adjacent ampersand and lifetime do not satisfy raw punctuation adjacency.
+example : Grouping.Run 5 [⟨⟨0, 1⟩, .openDelim .paren, "("⟩,
+    ⟨⟨1, 2⟩, .punct '&', "&"⟩, ⟨⟨2, 4⟩, .lifetime, "'a"⟩,
+    ⟨⟨4, 5⟩, .closeDelim .paren, ")"⟩] [] []
+    (.ok [.group .paren ⟨0, 1⟩ ⟨4, 5⟩ [.leaf ⟨1, 2⟩ (.punct '&' .alone),
+      .leaf ⟨2, 3⟩ (.punct '\'' .joint), .leaf ⟨3, 4⟩ (.word ("'a".drop 1).toString)]]) :=
+  .opening (.project (.alone (by intro h; cases h)) (.project .lifetime (.closing .done)))
+
+example : Grouping.Run 4 [⟨⟨0, 1⟩, .openDelim .paren, "("⟩,
+    ⟨⟨1, 2⟩, .word false, "a"⟩, ⟨⟨2, 3⟩, .closeDelim .bracket, "]"⟩,
+    ⟨⟨3, 4⟩, .closeDelim .paren, ")"⟩] [] []
+    (.error ⟨.group, .mismatchedClose, ⟨2, 3⟩, some ⟨0, 1⟩, "mismatched closing delimiter"⟩) :=
+  .opening (.project .word (.mismatch (by decide)))
+
+/-- info: 'Silmaril.Languages.Rust.group_result_iff' depends on axioms:
+    [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms group_result_iff
+
+end Correspondence
+
 end Silmaril.Languages.Rust

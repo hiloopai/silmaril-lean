@@ -1,0 +1,9 @@
+// Bit reinterpretation with to_bits() and from_bits() for both widths.
+#[export = "f"]
+fn f(a: f32, b: f64) -> f64 {
+    let i: i32 = a.to_bits();
+    let j: i64 = b.to_bits();
+    let a2: f32 = (i ^ 1).from_bits();
+    let b2: f64 = (j ^ 1).from_bits();
+    (a2 as f64) + b2;
+}

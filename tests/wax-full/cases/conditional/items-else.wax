@@ -1,0 +1,15 @@
+// Module-level #[if]/#[else] with several items per branch; -D debug=false keeps the else-branch.
+#[if(debug)]
+{
+    const level: i32 = 3;
+    #[export = "trace"]
+    fn trace(x: i32) -> i32 { x * level; }
+}
+#[else]
+{
+    const level: i32 = 0;
+    #[export = "trace"]
+    fn trace(x: i32) -> i32 { x; }
+    #[export = "quiet"]
+    fn quiet() -> i32 { level; }
+}

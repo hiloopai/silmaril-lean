@@ -15,8 +15,8 @@ theorem intHash_toNat (value : Int) :
         then (value % 2 ^ 32).toNat else value.natAbs) + 3)) % 2 ^ 32 :=
   Proofs.Languages.Starlark.Lists.GoDictionary.intHash_toNat value
 
-theorem hashesAt_iff (heap : Heap) (depth : Nat) (key : Value) (out : UInt32) :
-    HashesAt heap depth key out ↔ hashAt heap depth key = .ok out :=
+theorem hashesAt_iff {seed : Option TextHash.Seed} (heap : Heap) (depth : Nat) (key : Value) (out : UInt32) :
+    HashesAt heap depth key out seed ↔ hashAt heap depth key seed = .ok out :=
   Proofs.Languages.Starlark.Lists.GoDictionary.hashesAt_iff heap depth key out
 
 theorem looksUp_iff (heap : Heap) (bucket : Bucket) (key : Value)

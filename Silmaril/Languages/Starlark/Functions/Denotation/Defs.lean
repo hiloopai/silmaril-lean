@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Functions.Expressions.Denotation.Defs
+public import Silmaril.Languages.Starlark.Functions.Builtins.HostObject.Store.Defs
 
 @[expose] public section
 
@@ -41,18 +42,20 @@ def denoteBody (program : Program) (available : List DeclarationId) (body : Body
     Outcome.resume (evalExpr rhs state) fun value next =>
       Outcome.resume (evalExpr receiver next) fun target next =>
         Outcome.resume (evalExpr subscript next) fun index next =>
-          Outcome.resume (writeIndex target index value next) fun _ => pure .next
+          Outcome.resume (writePlainIndex target index value next) fun _ => pure .next
+  | .setFieldExpr site receiver rhs =>
+    Outcome.resume (evalExpr rhs state) fun value next =>
+      Outcome.resume (evalExpr receiver next) fun target next =>
+        Outcome.resume (Builtins.HostObject.Store.write target site.name value next) fun () => pure .next
   | .augmentIndexExpr op receiver subscript rhs =>
     Outcome.resume (evalExpr receiver state) fun target next =>
       Outcome.resume (evalExpr subscript next) fun index next =>
         Outcome.resume (readIndex target index next) fun previous next =>
-          Outcome.resume (evalExpr rhs next) fun value next =>
-            Outcome.resume (applyIndexedAugment op previous value next) fun result next =>
-              Outcome.resume (writeIndex target index result next) fun _ => pure .next
-  | .augmentNameExpr op target rhs =>
+          finishIndexAugment target index op previous (evalExpr rhs next)
+  | .augmentSavedIndex op receiver subscript previous rhs => finishSavedIndexAugment op receiver subscript previous rhs state
+  | .augmentNameExpr op target rhs named =>
     Outcome.resume (state.read (.bound target)) fun previous next =>
-      Outcome.resume (evalExpr rhs next) fun value next =>
-        Outcome.resume (applyAugmented op previous value next) fun result next => .ok .next (next.write target result)
+      finishNameAugment named op target previous (evalExpr rhs next)
   | .assignIntegerAdd target left right => assignIntegerAdd target left right state
   | .evalExpr value => Outcome.resume (evalExpr value state) (fun _ => pure .next)
   | .evalScoped code => completeCall state none (denoteBody program available code state)
@@ -83,7 +86,7 @@ def denoteBody (program : Program) (available : List DeclarationId) (body : Body
     | .ok (.closure plan) next =>
       completeCall state target (execute plan next)
     | .ok (.builtin id actual) next =>
-      Outcome.resume (Builtins.invoke id actual next) (writeCallResult target)
+      Outcome.resume (Lowering.denoteBuiltinWith program available execute id actual next) (writeCallResult target)
 termination_by (available.length, sizeOf body)
 decreasing_by
   all_goals first

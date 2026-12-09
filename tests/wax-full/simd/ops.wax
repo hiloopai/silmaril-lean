@@ -1,0 +1,234 @@
+// SIMD value lane: one function per vector-op method of Elab.Simd.Kind.all (generated
+// from the Lean table, without the two that do not exist; see docs/projects/wasm-wax-full-simd-lane.md).
+fn f_neg_i8x16(p0: v128) -> v128 { p0.neg_i8x16(); }
+fn f_neg_i16x8(p0: v128) -> v128 { p0.neg_i16x8(); }
+fn f_neg_i32x4(p0: v128) -> v128 { p0.neg_i32x4(); }
+fn f_neg_i64x2(p0: v128) -> v128 { p0.neg_i64x2(); }
+fn f_neg_f32x4(p0: v128) -> v128 { p0.neg_f32x4(); }
+fn f_neg_f64x2(p0: v128) -> v128 { p0.neg_f64x2(); }
+fn f_abs_i8x16(p0: v128) -> v128 { p0.abs_i8x16(); }
+fn f_abs_i16x8(p0: v128) -> v128 { p0.abs_i16x8(); }
+fn f_abs_i32x4(p0: v128) -> v128 { p0.abs_i32x4(); }
+fn f_abs_i64x2(p0: v128) -> v128 { p0.abs_i64x2(); }
+fn f_abs_f32x4(p0: v128) -> v128 { p0.abs_f32x4(); }
+fn f_abs_f64x2(p0: v128) -> v128 { p0.abs_f64x2(); }
+fn f_sqrt_f32x4(p0: v128) -> v128 { p0.sqrt_f32x4(); }
+fn f_sqrt_f64x2(p0: v128) -> v128 { p0.sqrt_f64x2(); }
+fn f_not_v128(p0: v128) -> v128 { p0.not_v128(); }
+fn f_popcnt_i8x16(p0: v128) -> v128 { p0.popcnt_i8x16(); }
+fn f_promote_low_f32x4_f64x2(p0: v128) -> v128 { p0.promote_low_f32x4_f64x2(); }
+fn f_demote_f64x2_zero_f32x4(p0: v128) -> v128 { p0.demote_f64x2_zero_f32x4(); }
+fn f_trunc_sat_f32x4_s_i32x4(p0: v128) -> v128 { p0.trunc_sat_f32x4_s_i32x4(); }
+fn f_trunc_sat_f32x4_u_i32x4(p0: v128) -> v128 { p0.trunc_sat_f32x4_u_i32x4(); }
+fn f_trunc_sat_f64x2_s_i32x4(p0: v128) -> v128 { p0.trunc_sat_f64x2_s_i32x4(); }
+fn f_trunc_sat_f64x2_u_i32x4(p0: v128) -> v128 { p0.trunc_sat_f64x2_u_i32x4(); }
+fn f_convert_i32x4_s_f32x4(p0: v128) -> v128 { p0.convert_i32x4_s_f32x4(); }
+fn f_convert_i32x4_u_f32x4(p0: v128) -> v128 { p0.convert_i32x4_u_f32x4(); }
+fn f_convert_low_i32x4_s_f64x2(p0: v128) -> v128 { p0.convert_low_i32x4_s_f64x2(); }
+fn f_convert_low_i32x4_u_f64x2(p0: v128) -> v128 { p0.convert_low_i32x4_u_f64x2(); }
+fn f_extend_low_i8x16_s_i16x8(p0: v128) -> v128 { p0.extend_low_i8x16_s_i16x8(); }
+fn f_extend_low_i8x16_u_i16x8(p0: v128) -> v128 { p0.extend_low_i8x16_u_i16x8(); }
+fn f_extend_low_i16x8_s_i32x4(p0: v128) -> v128 { p0.extend_low_i16x8_s_i32x4(); }
+fn f_extend_low_i16x8_u_i32x4(p0: v128) -> v128 { p0.extend_low_i16x8_u_i32x4(); }
+fn f_extend_low_i32x4_s_i64x2(p0: v128) -> v128 { p0.extend_low_i32x4_s_i64x2(); }
+fn f_extend_low_i32x4_u_i64x2(p0: v128) -> v128 { p0.extend_low_i32x4_u_i64x2(); }
+fn f_extend_high_i8x16_s_i16x8(p0: v128) -> v128 { p0.extend_high_i8x16_s_i16x8(); }
+fn f_extend_high_i8x16_u_i16x8(p0: v128) -> v128 { p0.extend_high_i8x16_u_i16x8(); }
+fn f_extend_high_i16x8_s_i32x4(p0: v128) -> v128 { p0.extend_high_i16x8_s_i32x4(); }
+fn f_extend_high_i16x8_u_i32x4(p0: v128) -> v128 { p0.extend_high_i16x8_u_i32x4(); }
+fn f_extend_high_i32x4_s_i64x2(p0: v128) -> v128 { p0.extend_high_i32x4_s_i64x2(); }
+fn f_extend_high_i32x4_u_i64x2(p0: v128) -> v128 { p0.extend_high_i32x4_u_i64x2(); }
+fn f_ceil_f32x4(p0: v128) -> v128 { p0.ceil_f32x4(); }
+fn f_ceil_f64x2(p0: v128) -> v128 { p0.ceil_f64x2(); }
+fn f_floor_f32x4(p0: v128) -> v128 { p0.floor_f32x4(); }
+fn f_floor_f64x2(p0: v128) -> v128 { p0.floor_f64x2(); }
+fn f_trunc_f32x4(p0: v128) -> v128 { p0.trunc_f32x4(); }
+fn f_trunc_f64x2(p0: v128) -> v128 { p0.trunc_f64x2(); }
+fn f_nearest_f32x4(p0: v128) -> v128 { p0.nearest_f32x4(); }
+fn f_nearest_f64x2(p0: v128) -> v128 { p0.nearest_f64x2(); }
+fn f_extadd_pairwise_i8x16_s_i16x8(p0: v128) -> v128 { p0.extadd_pairwise_i8x16_s_i16x8(); }
+fn f_extadd_pairwise_i8x16_u_i16x8(p0: v128) -> v128 { p0.extadd_pairwise_i8x16_u_i16x8(); }
+fn f_extadd_pairwise_i16x8_s_i32x4(p0: v128) -> v128 { p0.extadd_pairwise_i16x8_s_i32x4(); }
+fn f_extadd_pairwise_i16x8_u_i32x4(p0: v128) -> v128 { p0.extadd_pairwise_i16x8_u_i32x4(); }
+fn f_relaxed_trunc_f32x4_s_i32x4(p0: v128) -> v128 { p0.relaxed_trunc_f32x4_s_i32x4(); }
+fn f_relaxed_trunc_f32x4_u_i32x4(p0: v128) -> v128 { p0.relaxed_trunc_f32x4_u_i32x4(); }
+fn f_relaxed_trunc_f64x2_s_zero_i32x4(p0: v128) -> v128 { p0.relaxed_trunc_f64x2_s_zero_i32x4(); }
+fn f_relaxed_trunc_f64x2_u_zero_i32x4(p0: v128) -> v128 { p0.relaxed_trunc_f64x2_u_zero_i32x4(); }
+fn f_add_i8x16(p0: v128, p1: v128) -> v128 { p0.add_i8x16(p1); }
+fn f_add_i16x8(p0: v128, p1: v128) -> v128 { p0.add_i16x8(p1); }
+fn f_add_i32x4(p0: v128, p1: v128) -> v128 { p0.add_i32x4(p1); }
+fn f_add_i64x2(p0: v128, p1: v128) -> v128 { p0.add_i64x2(p1); }
+fn f_add_f32x4(p0: v128, p1: v128) -> v128 { p0.add_f32x4(p1); }
+fn f_add_f64x2(p0: v128, p1: v128) -> v128 { p0.add_f64x2(p1); }
+fn f_sub_i8x16(p0: v128, p1: v128) -> v128 { p0.sub_i8x16(p1); }
+fn f_sub_i16x8(p0: v128, p1: v128) -> v128 { p0.sub_i16x8(p1); }
+fn f_sub_i32x4(p0: v128, p1: v128) -> v128 { p0.sub_i32x4(p1); }
+fn f_sub_i64x2(p0: v128, p1: v128) -> v128 { p0.sub_i64x2(p1); }
+fn f_sub_f32x4(p0: v128, p1: v128) -> v128 { p0.sub_f32x4(p1); }
+fn f_sub_f64x2(p0: v128, p1: v128) -> v128 { p0.sub_f64x2(p1); }
+fn f_mul_i16x8(p0: v128, p1: v128) -> v128 { p0.mul_i16x8(p1); }
+fn f_mul_i32x4(p0: v128, p1: v128) -> v128 { p0.mul_i32x4(p1); }
+fn f_mul_i64x2(p0: v128, p1: v128) -> v128 { p0.mul_i64x2(p1); }
+fn f_mul_f32x4(p0: v128, p1: v128) -> v128 { p0.mul_f32x4(p1); }
+fn f_mul_f64x2(p0: v128, p1: v128) -> v128 { p0.mul_f64x2(p1); }
+fn f_div_f32x4(p0: v128, p1: v128) -> v128 { p0.div_f32x4(p1); }
+fn f_div_f64x2(p0: v128, p1: v128) -> v128 { p0.div_f64x2(p1); }
+fn f_min_s_i8x16(p0: v128, p1: v128) -> v128 { p0.min_s_i8x16(p1); }
+fn f_min_s_i16x8(p0: v128, p1: v128) -> v128 { p0.min_s_i16x8(p1); }
+fn f_min_s_i32x4(p0: v128, p1: v128) -> v128 { p0.min_s_i32x4(p1); }
+fn f_min_u_i8x16(p0: v128, p1: v128) -> v128 { p0.min_u_i8x16(p1); }
+fn f_min_u_i16x8(p0: v128, p1: v128) -> v128 { p0.min_u_i16x8(p1); }
+fn f_min_u_i32x4(p0: v128, p1: v128) -> v128 { p0.min_u_i32x4(p1); }
+fn f_min_f32x4(p0: v128, p1: v128) -> v128 { p0.min_f32x4(p1); }
+fn f_min_f64x2(p0: v128, p1: v128) -> v128 { p0.min_f64x2(p1); }
+fn f_max_s_i8x16(p0: v128, p1: v128) -> v128 { p0.max_s_i8x16(p1); }
+fn f_max_s_i16x8(p0: v128, p1: v128) -> v128 { p0.max_s_i16x8(p1); }
+fn f_max_s_i32x4(p0: v128, p1: v128) -> v128 { p0.max_s_i32x4(p1); }
+fn f_max_u_i8x16(p0: v128, p1: v128) -> v128 { p0.max_u_i8x16(p1); }
+fn f_max_u_i16x8(p0: v128, p1: v128) -> v128 { p0.max_u_i16x8(p1); }
+fn f_max_u_i32x4(p0: v128, p1: v128) -> v128 { p0.max_u_i32x4(p1); }
+fn f_max_f32x4(p0: v128, p1: v128) -> v128 { p0.max_f32x4(p1); }
+fn f_max_f64x2(p0: v128, p1: v128) -> v128 { p0.max_f64x2(p1); }
+fn f_pmin_f32x4(p0: v128, p1: v128) -> v128 { p0.pmin_f32x4(p1); }
+fn f_pmin_f64x2(p0: v128, p1: v128) -> v128 { p0.pmin_f64x2(p1); }
+fn f_pmax_f32x4(p0: v128, p1: v128) -> v128 { p0.pmax_f32x4(p1); }
+fn f_pmax_f64x2(p0: v128, p1: v128) -> v128 { p0.pmax_f64x2(p1); }
+fn f_avgr_u_i8x16(p0: v128, p1: v128) -> v128 { p0.avgr_u_i8x16(p1); }
+fn f_avgr_u_i16x8(p0: v128, p1: v128) -> v128 { p0.avgr_u_i16x8(p1); }
+fn f_q15mulr_sat_s_i16x8(p0: v128, p1: v128) -> v128 { p0.q15mulr_sat_s_i16x8(p1); }
+fn f_dot_i16x8_s_i32x4(p0: v128, p1: v128) -> v128 { p0.dot_i16x8_s_i32x4(p1); }
+fn f_add_sat_s_i8x16(p0: v128, p1: v128) -> v128 { p0.add_sat_s_i8x16(p1); }
+fn f_add_sat_s_i16x8(p0: v128, p1: v128) -> v128 { p0.add_sat_s_i16x8(p1); }
+fn f_add_sat_u_i8x16(p0: v128, p1: v128) -> v128 { p0.add_sat_u_i8x16(p1); }
+fn f_add_sat_u_i16x8(p0: v128, p1: v128) -> v128 { p0.add_sat_u_i16x8(p1); }
+fn f_sub_sat_s_i8x16(p0: v128, p1: v128) -> v128 { p0.sub_sat_s_i8x16(p1); }
+fn f_sub_sat_s_i16x8(p0: v128, p1: v128) -> v128 { p0.sub_sat_s_i16x8(p1); }
+fn f_sub_sat_u_i8x16(p0: v128, p1: v128) -> v128 { p0.sub_sat_u_i8x16(p1); }
+fn f_sub_sat_u_i16x8(p0: v128, p1: v128) -> v128 { p0.sub_sat_u_i16x8(p1); }
+fn f_eq_i8x16(p0: v128, p1: v128) -> v128 { p0.eq_i8x16(p1); }
+fn f_eq_i16x8(p0: v128, p1: v128) -> v128 { p0.eq_i16x8(p1); }
+fn f_eq_i32x4(p0: v128, p1: v128) -> v128 { p0.eq_i32x4(p1); }
+fn f_eq_i64x2(p0: v128, p1: v128) -> v128 { p0.eq_i64x2(p1); }
+fn f_eq_f32x4(p0: v128, p1: v128) -> v128 { p0.eq_f32x4(p1); }
+fn f_eq_f64x2(p0: v128, p1: v128) -> v128 { p0.eq_f64x2(p1); }
+fn f_ne_i8x16(p0: v128, p1: v128) -> v128 { p0.ne_i8x16(p1); }
+fn f_ne_i16x8(p0: v128, p1: v128) -> v128 { p0.ne_i16x8(p1); }
+fn f_ne_i32x4(p0: v128, p1: v128) -> v128 { p0.ne_i32x4(p1); }
+fn f_ne_i64x2(p0: v128, p1: v128) -> v128 { p0.ne_i64x2(p1); }
+fn f_ne_f32x4(p0: v128, p1: v128) -> v128 { p0.ne_f32x4(p1); }
+fn f_ne_f64x2(p0: v128, p1: v128) -> v128 { p0.ne_f64x2(p1); }
+fn f_lt_s_i8x16(p0: v128, p1: v128) -> v128 { p0.lt_s_i8x16(p1); }
+fn f_lt_s_i16x8(p0: v128, p1: v128) -> v128 { p0.lt_s_i16x8(p1); }
+fn f_lt_s_i32x4(p0: v128, p1: v128) -> v128 { p0.lt_s_i32x4(p1); }
+fn f_lt_s_i64x2(p0: v128, p1: v128) -> v128 { p0.lt_s_i64x2(p1); }
+fn f_lt_u_i8x16(p0: v128, p1: v128) -> v128 { p0.lt_u_i8x16(p1); }
+fn f_lt_u_i16x8(p0: v128, p1: v128) -> v128 { p0.lt_u_i16x8(p1); }
+fn f_lt_u_i32x4(p0: v128, p1: v128) -> v128 { p0.lt_u_i32x4(p1); }
+fn f_lt_f32x4(p0: v128, p1: v128) -> v128 { p0.lt_f32x4(p1); }
+fn f_lt_f64x2(p0: v128, p1: v128) -> v128 { p0.lt_f64x2(p1); }
+fn f_gt_s_i8x16(p0: v128, p1: v128) -> v128 { p0.gt_s_i8x16(p1); }
+fn f_gt_s_i16x8(p0: v128, p1: v128) -> v128 { p0.gt_s_i16x8(p1); }
+fn f_gt_s_i32x4(p0: v128, p1: v128) -> v128 { p0.gt_s_i32x4(p1); }
+fn f_gt_s_i64x2(p0: v128, p1: v128) -> v128 { p0.gt_s_i64x2(p1); }
+fn f_gt_u_i8x16(p0: v128, p1: v128) -> v128 { p0.gt_u_i8x16(p1); }
+fn f_gt_u_i16x8(p0: v128, p1: v128) -> v128 { p0.gt_u_i16x8(p1); }
+fn f_gt_u_i32x4(p0: v128, p1: v128) -> v128 { p0.gt_u_i32x4(p1); }
+fn f_gt_f32x4(p0: v128, p1: v128) -> v128 { p0.gt_f32x4(p1); }
+fn f_gt_f64x2(p0: v128, p1: v128) -> v128 { p0.gt_f64x2(p1); }
+fn f_le_s_i8x16(p0: v128, p1: v128) -> v128 { p0.le_s_i8x16(p1); }
+fn f_le_s_i16x8(p0: v128, p1: v128) -> v128 { p0.le_s_i16x8(p1); }
+fn f_le_s_i32x4(p0: v128, p1: v128) -> v128 { p0.le_s_i32x4(p1); }
+fn f_le_s_i64x2(p0: v128, p1: v128) -> v128 { p0.le_s_i64x2(p1); }
+fn f_le_u_i8x16(p0: v128, p1: v128) -> v128 { p0.le_u_i8x16(p1); }
+fn f_le_u_i16x8(p0: v128, p1: v128) -> v128 { p0.le_u_i16x8(p1); }
+fn f_le_u_i32x4(p0: v128, p1: v128) -> v128 { p0.le_u_i32x4(p1); }
+fn f_le_f32x4(p0: v128, p1: v128) -> v128 { p0.le_f32x4(p1); }
+fn f_le_f64x2(p0: v128, p1: v128) -> v128 { p0.le_f64x2(p1); }
+fn f_ge_s_i8x16(p0: v128, p1: v128) -> v128 { p0.ge_s_i8x16(p1); }
+fn f_ge_s_i16x8(p0: v128, p1: v128) -> v128 { p0.ge_s_i16x8(p1); }
+fn f_ge_s_i32x4(p0: v128, p1: v128) -> v128 { p0.ge_s_i32x4(p1); }
+fn f_ge_s_i64x2(p0: v128, p1: v128) -> v128 { p0.ge_s_i64x2(p1); }
+fn f_ge_u_i8x16(p0: v128, p1: v128) -> v128 { p0.ge_u_i8x16(p1); }
+fn f_ge_u_i16x8(p0: v128, p1: v128) -> v128 { p0.ge_u_i16x8(p1); }
+fn f_ge_u_i32x4(p0: v128, p1: v128) -> v128 { p0.ge_u_i32x4(p1); }
+fn f_ge_f32x4(p0: v128, p1: v128) -> v128 { p0.ge_f32x4(p1); }
+fn f_ge_f64x2(p0: v128, p1: v128) -> v128 { p0.ge_f64x2(p1); }
+fn f_and_v128(p0: v128, p1: v128) -> v128 { p0.and_v128(p1); }
+fn f_or_v128(p0: v128, p1: v128) -> v128 { p0.or_v128(p1); }
+fn f_xor_v128(p0: v128, p1: v128) -> v128 { p0.xor_v128(p1); }
+fn f_andnot_v128(p0: v128, p1: v128) -> v128 { p0.andnot_v128(p1); }
+fn f_swizzle_i8x16(p0: v128, p1: v128) -> v128 { p0.swizzle_i8x16(p1); }
+fn f_relaxed_swizzle_i8x16(p0: v128, p1: v128) -> v128 { p0.relaxed_swizzle_i8x16(p1); }
+fn f_narrow_i16x8_s_i8x16(p0: v128, p1: v128) -> v128 { p0.narrow_i16x8_s_i8x16(p1); }
+fn f_narrow_i32x4_s_i16x8(p0: v128, p1: v128) -> v128 { p0.narrow_i32x4_s_i16x8(p1); }
+fn f_narrow_i16x8_u_i8x16(p0: v128, p1: v128) -> v128 { p0.narrow_i16x8_u_i8x16(p1); }
+fn f_narrow_i32x4_u_i16x8(p0: v128, p1: v128) -> v128 { p0.narrow_i32x4_u_i16x8(p1); }
+fn f_extmul_low_i8x16_s_i16x8(p0: v128, p1: v128) -> v128 { p0.extmul_low_i8x16_s_i16x8(p1); }
+fn f_extmul_low_i16x8_s_i32x4(p0: v128, p1: v128) -> v128 { p0.extmul_low_i16x8_s_i32x4(p1); }
+fn f_extmul_low_i32x4_s_i64x2(p0: v128, p1: v128) -> v128 { p0.extmul_low_i32x4_s_i64x2(p1); }
+fn f_extmul_low_i8x16_u_i16x8(p0: v128, p1: v128) -> v128 { p0.extmul_low_i8x16_u_i16x8(p1); }
+fn f_extmul_low_i16x8_u_i32x4(p0: v128, p1: v128) -> v128 { p0.extmul_low_i16x8_u_i32x4(p1); }
+fn f_extmul_low_i32x4_u_i64x2(p0: v128, p1: v128) -> v128 { p0.extmul_low_i32x4_u_i64x2(p1); }
+fn f_extmul_high_i8x16_s_i16x8(p0: v128, p1: v128) -> v128 { p0.extmul_high_i8x16_s_i16x8(p1); }
+fn f_extmul_high_i16x8_s_i32x4(p0: v128, p1: v128) -> v128 { p0.extmul_high_i16x8_s_i32x4(p1); }
+fn f_extmul_high_i32x4_s_i64x2(p0: v128, p1: v128) -> v128 { p0.extmul_high_i32x4_s_i64x2(p1); }
+fn f_extmul_high_i8x16_u_i16x8(p0: v128, p1: v128) -> v128 { p0.extmul_high_i8x16_u_i16x8(p1); }
+fn f_extmul_high_i16x8_u_i32x4(p0: v128, p1: v128) -> v128 { p0.extmul_high_i16x8_u_i32x4(p1); }
+fn f_extmul_high_i32x4_u_i64x2(p0: v128, p1: v128) -> v128 { p0.extmul_high_i32x4_u_i64x2(p1); }
+fn f_relaxed_min_f32x4(p0: v128, p1: v128) -> v128 { p0.relaxed_min_f32x4(p1); }
+fn f_relaxed_min_f64x2(p0: v128, p1: v128) -> v128 { p0.relaxed_min_f64x2(p1); }
+fn f_relaxed_max_f32x4(p0: v128, p1: v128) -> v128 { p0.relaxed_max_f32x4(p1); }
+fn f_relaxed_max_f64x2(p0: v128, p1: v128) -> v128 { p0.relaxed_max_f64x2(p1); }
+fn f_relaxed_q15mulr_s_i16x8(p0: v128, p1: v128) -> v128 { p0.relaxed_q15mulr_s_i16x8(p1); }
+fn f_relaxed_dot_i8x16_i7x16_s_i16x8(p0: v128, p1: v128) -> v128 { p0.relaxed_dot_i8x16_i7x16_s_i16x8(p1); }
+fn f_relaxed_madd_f32x4(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_madd_f32x4(p1, p2); }
+fn f_relaxed_madd_f64x2(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_madd_f64x2(p1, p2); }
+fn f_relaxed_nmadd_f32x4(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_nmadd_f32x4(p1, p2); }
+fn f_relaxed_nmadd_f64x2(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_nmadd_f64x2(p1, p2); }
+fn f_relaxed_laneselect_i8x16(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_laneselect_i8x16(p1, p2); }
+fn f_relaxed_laneselect_i16x8(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_laneselect_i16x8(p1, p2); }
+fn f_relaxed_laneselect_i32x4(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_laneselect_i32x4(p1, p2); }
+fn f_relaxed_laneselect_i64x2(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_laneselect_i64x2(p1, p2); }
+fn f_relaxed_dot_i8x16_i7x16_add_s_i32x4(p0: v128, p1: v128, p2: v128) -> v128 { p0.relaxed_dot_i8x16_i7x16_add_s_i32x4(p1, p2); }
+fn f_shl_i8x16(p0: v128, p1: i32) -> v128 { p0.shl_i8x16(p1); }
+fn f_shl_i16x8(p0: v128, p1: i32) -> v128 { p0.shl_i16x8(p1); }
+fn f_shl_i32x4(p0: v128, p1: i32) -> v128 { p0.shl_i32x4(p1); }
+fn f_shl_i64x2(p0: v128, p1: i32) -> v128 { p0.shl_i64x2(p1); }
+fn f_shr_s_i8x16(p0: v128, p1: i32) -> v128 { p0.shr_s_i8x16(p1); }
+fn f_shr_s_i16x8(p0: v128, p1: i32) -> v128 { p0.shr_s_i16x8(p1); }
+fn f_shr_s_i32x4(p0: v128, p1: i32) -> v128 { p0.shr_s_i32x4(p1); }
+fn f_shr_s_i64x2(p0: v128, p1: i32) -> v128 { p0.shr_s_i64x2(p1); }
+fn f_shr_u_i8x16(p0: v128, p1: i32) -> v128 { p0.shr_u_i8x16(p1); }
+fn f_shr_u_i16x8(p0: v128, p1: i32) -> v128 { p0.shr_u_i16x8(p1); }
+fn f_shr_u_i32x4(p0: v128, p1: i32) -> v128 { p0.shr_u_i32x4(p1); }
+fn f_shr_u_i64x2(p0: v128, p1: i32) -> v128 { p0.shr_u_i64x2(p1); }
+fn f_any_true_v128(p0: v128) -> i32 { p0.any_true_v128(); }
+fn f_all_true_i8x16(p0: v128) -> i32 { p0.all_true_i8x16(); }
+fn f_all_true_i16x8(p0: v128) -> i32 { p0.all_true_i16x8(); }
+fn f_all_true_i32x4(p0: v128) -> i32 { p0.all_true_i32x4(); }
+fn f_all_true_i64x2(p0: v128) -> i32 { p0.all_true_i64x2(); }
+fn f_bitmask_i8x16(p0: v128) -> i32 { p0.bitmask_i8x16(); }
+fn f_bitmask_i16x8(p0: v128) -> i32 { p0.bitmask_i16x8(); }
+fn f_bitmask_i32x4(p0: v128) -> i32 { p0.bitmask_i32x4(); }
+fn f_bitmask_i64x2(p0: v128) -> i32 { p0.bitmask_i64x2(); }
+fn f_splat_i8x16(p0: i32) -> v128 { p0.splat_i8x16(); }
+fn f_splat_i16x8(p0: i32) -> v128 { p0.splat_i16x8(); }
+fn f_splat_i32x4(p0: i32) -> v128 { p0.splat_i32x4(); }
+fn f_splat_i64x2(p0: i64) -> v128 { p0.splat_i64x2(); }
+fn f_splat_f32x4(p0: f32) -> v128 { p0.splat_f32x4(); }
+fn f_splat_f64x2(p0: f64) -> v128 { p0.splat_f64x2(); }
+fn f_extract_lane_s_i8x16(p0: v128) -> i32 { p0.extract_lane_s_i8x16(15); }
+fn f_extract_lane_u_i8x16(p0: v128) -> i32 { p0.extract_lane_u_i8x16(15); }
+fn f_extract_lane_s_i16x8(p0: v128) -> i32 { p0.extract_lane_s_i16x8(7); }
+fn f_extract_lane_u_i16x8(p0: v128) -> i32 { p0.extract_lane_u_i16x8(7); }
+fn f_extract_lane_i32x4(p0: v128) -> i32 { p0.extract_lane_i32x4(3); }
+fn f_extract_lane_i64x2(p0: v128) -> i64 { p0.extract_lane_i64x2(1); }
+fn f_extract_lane_f32x4(p0: v128) -> f32 { p0.extract_lane_f32x4(3); }
+fn f_extract_lane_f64x2(p0: v128) -> f64 { p0.extract_lane_f64x2(1); }
+fn f_replace_lane_i8x16(p0: v128, p1: i32) -> v128 { p0.replace_lane_i8x16(15, p1); }
+fn f_replace_lane_i16x8(p0: v128, p1: i32) -> v128 { p0.replace_lane_i16x8(7, p1); }
+fn f_replace_lane_i32x4(p0: v128, p1: i32) -> v128 { p0.replace_lane_i32x4(3, p1); }
+fn f_replace_lane_i64x2(p0: v128, p1: i64) -> v128 { p0.replace_lane_i64x2(1, p1); }
+fn f_replace_lane_f32x4(p0: v128, p1: f32) -> v128 { p0.replace_lane_f32x4(3, p1); }
+fn f_replace_lane_f64x2(p0: v128, p1: f64) -> v128 { p0.replace_lane_f64x2(1, p1); }
+fn f_shuffle_i8x16(p0: v128, p1: v128) -> v128 { p0.shuffle_i8x16(0, 17, 2, 19, 4, 21, 6, 23, 8, 25, 10, 27, 12, 29, 14, 31, p1); }

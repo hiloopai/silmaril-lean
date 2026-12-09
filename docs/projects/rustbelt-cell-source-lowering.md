@@ -302,12 +302,59 @@ explicit assumption), Rust method/trait/dynamic dispatch, general Rust typing
 or lifetimes (`&mut`, `'a`, generics, borrow checking), MIR or Miri
 equivalence, or full RustBelt / Iris / `λRust` adequacy and concurrency.
 
+## Opt-in expression handoff
+
+[`SelectedCallChecks.lean`][selected-call-checks] proves `selectedBareCall_handoff`:
+for grouped tokens from `put(c, n,);`, the `.ranges` prefix parser returns the
+ordinary `.operand (.call …)` with byte span `[0, 10)` and leaves the semicolon
+at `[10, 11)` untouched. With a parsed `put` declaration, explicit `.set`
+linkage, and locals `c = cellRef 2` and `n = word 20`, the **same** expression
+satisfies `CellLowering.Call` for the ordered arguments and action `⟨2, .set 20⟩`.
+The fixture also checks the executable `lowerCall` result and legacy AST parity.
+
+This is an overlap witness, not a new parser or an adapter for every selected
+expression. The unmarked call takes the ordinary tight-operand route inside
+`.ranges`. The marked `put(c, 1..2,)` instead produces `.group (.call …)`, not
+an `Expr` admitted by Cell lowering; the Rust probe also rejects the range as
+an `i32` at metadata. Rust-valid method and qualified forms still fail Cell
+admission. The wrapper body is not verified, the handle is supplied by the
+caller, and the range-for allowlist and all parser and lowering APIs are unchanged.
+
+[`SelectedCall/Thms.lean`][selected-call-thms] generalizes the overlap in
+`selectedBareCall_lower`. Its premises are: the source groups to the given
+stream; an independent `SelectedExprPrefix` at the given fuel and stream EOF
+produces an ordinary call to a single identifier (no type arguments) with the
+given operands and suffix; and the supplied linkage and locals satisfy the existing
+resolution, ordered operand-evaluation, and typed-action equations. It proves
+exact `.ranges` and `.legacy` prefix results at the same fuel and exact
+`lowerCall` success with the supplied span, binding, argument values, and
+primitive action. The result does not assume executable parser or lowerer
+success. The separate `lowerCall_eq_ok_iff` proves the inverse for all `Call`
+shapes: success carries the existing relation, and the relation implies even
+the executable arity test by preservation of operand count and
+`action_has_signature`.
+
+`selectedRawPeek_handoff` exercises the theorem with `r#peek(c);` and a
+one-argument `.get` on handle 3. With the same AST and a shared-word local
+instead of a Cell reference, resolution and operand evaluation still succeed,
+but `lowerCall` reports `.wrongArgumentType` at the whole call span. This is
+not a Rust type checker, a wrapper-body proof, a runtime success theorem, or
+an adapter for selected groups or richer callees.
+
+Run `bash docs/projects/rustbelt-cell-direct-call-probe.sh` for the raw get
+and wrong-sort controls, and `bash docs/projects/rust-range-precedence-probe.sh`
+for the original fixtures. The pinned Rust 1.85.0 Edition 2024 probes distinguish
+parse-only, early (`-Z no-analysis`), and metadata outcomes; they are empirical
+checks, not equivalence proofs. The [#6113 coverage rubric and pins][rust-pins]
+(Reference, `proc_macro`, `syn`, and `proc-macro2`) remain unchanged.
+
 ## Checks
 
 ```sh
 targets=(
   +Silmaril.Languages.Rust.CellLowering.RVSDG.Checks
   +Silmaril.Languages.Rust.CellLowering.Checks
+  +Silmaril.Languages.Rust.CellLowering.SelectedCallChecks
   +Silmaril.Languages.Rust.Frontend.Checks
   +Silmaril.Languages.Rust.Syntax.Checks
   +Silmaril.Languages.Rust.Grammar.Checks
@@ -316,8 +363,9 @@ targets=(
 lake build --wfail "${targets[@]}"
 make check CHECK_TARGETS="${targets[*]}"
 for module in \
-  Silmaril.Languages.Rust.CellLowering.{Defs,Lower,Thms,Checks} \
-  Silmaril.Proofs.Languages.Rust.CellLowering.Replay \
+  Silmaril.Languages.Rust.CellLowering.{Defs,Lower,Thms,Checks,SelectedCallChecks} \
+  Silmaril.Languages.Rust.CellLowering.SelectedCall.Thms \
+  Silmaril.Proofs.Languages.Rust.CellLowering.{Replay,SelectedCall} \
   Silmaril.Languages.Rust.CellLowering.RVSDG.{Defs,Thms,Checks} \
   Silmaril.Proofs.Languages.Rust.CellLowering.RVSDG.Agreement
 do
@@ -342,6 +390,9 @@ its call byte span. The kernel replay checks the declarations of each module.
 [defs]: ../../Silmaril/Languages/Rust/CellLowering/Defs.lean
 [lower]: ../../Silmaril/Languages/Rust/CellLowering/Lower.lean
 [thms]: ../../Silmaril/Languages/Rust/CellLowering/Thms.lean
+[selected-call-checks]: ../../Silmaril/Languages/Rust/CellLowering/SelectedCallChecks.lean
+[selected-call-thms]: ../../Silmaril/Languages/Rust/CellLowering/SelectedCall/Thms.lean
+[rust-pins]: rust-syntax-coverage.md#pinned-upstream-references
 [graph-defs]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Defs.lean
 [graph-thms]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Thms.lean
 [graph-checks]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Checks.lean

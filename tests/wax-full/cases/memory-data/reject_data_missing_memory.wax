@@ -1,0 +1,3 @@
+// Rejects an active data segment placed in a memory that is not declared.
+memory m: i32 [1];
+data d @ nomem [0] = "x";

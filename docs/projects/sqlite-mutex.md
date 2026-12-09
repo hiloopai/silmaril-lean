@@ -139,6 +139,12 @@ failure). The unowned case proves UB closure in the kernel. No new axiom or
 compiler-evaluated proof is used. Native comparison/rebuild is separate
 evidence, not formal C→x86, System V ABI, or hardware validation.
 
+```sh
+lake build --wfail +Silmaril.Elf.Corpus.SqliteMutex.Checks
+make check CHECK_TARGETS=+Silmaril.Elf.Corpus.SqliteMutex.Checks
+make check-sqlite-seams
+```
+
 ## Repeat for the next slice
 
 1. Record archive hash, upstream version/config, source span, prototypes and

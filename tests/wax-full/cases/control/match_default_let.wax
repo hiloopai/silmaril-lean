@@ -1,0 +1,10 @@
+fn f(r: &?any, x: i32) -> i32 {
+    do {
+        match r {
+            null => { return x; }
+            _ => { let x: i64 = 7; }
+        }
+        let _ = x + 1;
+    }
+    x
+}

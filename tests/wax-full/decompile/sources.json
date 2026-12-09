@@ -1,0 +1,1612 @@
+{
+ "conditional/alias-narrow.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/alias-wide.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/combinators-else.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/combinators.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/dup_type_branch_off.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/dup_type_disjoint.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/export-guard.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/items-else.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/items-then.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/keyword-var.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/let-resolved.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/priority-guard-resolved.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/pruned-type-error.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/start-guard.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/string-eq.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/version-ge.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "conditional/version-lt.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/block_params.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/blocks.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/br_on_null.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/br_table.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dead_code.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_stack_entry.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_trailing_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_trailing_let.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/dispatch_trailing_value.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/if_forms.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/loops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/match_default_let.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/match_trailing_value.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/multi_value_block.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/nested_trailing_let.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/return_become.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/unreachable_nop.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/while_loops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/while_step_residual.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "control/while_step_scope.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "custom-descriptors/descriptor-casts.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 10"
+ },
+ "custom-descriptors/descriptor-init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "custom-descriptors/descriptor-pair.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "custom-descriptors/descriptor-subtypes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "custom-descriptors/exact-imports.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "custom-descriptors/exact-refs.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "custom-descriptors/feature-attribute.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "custom-descriptors/feature-both.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/exnref_values.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/structured_try.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/tag_decls.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7"
+ },
+ "exceptions/tag_forward_ref.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/tag_import.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/tag_result.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7"
+ },
+ "exceptions/throw_ref.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/try_fallthrough.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/try_legacy.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/try_table_branch.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "exceptions/try_void_propagate.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/become_ref.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/compact_imports.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/compact_imports_declared.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/compact_imports_off.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/compact_imports_shared.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/direct_calls.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/exports_multi.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/func_type_call_ref.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 1,10",
+  "fixpoint": "differs",
+  "names": "lost 1 of 13: type/1='<func:add>'->'t'",
+  "roundtrip": "differs: section ids 1,10"
+ },
+ "functions/imports_block.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/multi_value.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/start_fn.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/start_import.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/start_typeref.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/synth_extra_global.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "lost 1 of 3: type/0='<func:get>'->'t'",
+  "roundtrip": "bytes"
+ },
+ "functions/synth_extra_order.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "differs",
+  "names": "lost 6 of 29: type/0='<func:d>'->'t', type/1='<func:g6>'->'t_2', type/2='<func:c>'->'t_3', type/3='<func:b>'->'t_4'",
+  "roundtrip": "differs: section ids 1,6,10"
+ },
+ "functions/synth_extra_param.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "differs",
+  "names": "lost 1 of 5: type/1='<func:id>'->'t'",
+  "roundtrip": "differs: section ids 1,6"
+ },
+ "functions/synth_reuse_alias.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/synth_reuse_plain.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "functions/typed_ref_param.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "differs",
+  "names": "ok",
+  "roundtrip": "differs: section ids 1,6"
+ },
+ "gc/abstract_heap.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 10"
+ },
+ "gc/arrays.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/br_on_cast.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/extern_any.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/i31.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/match_null_first.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/match_types.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/null_ref.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/packed_fields.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/rec_group.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/struct_basic.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/struct_default_infer.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/subtyping.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "gc/test_cast.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/branch-br-on.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/branch-if.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/call-targets.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/freq-loop.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/freq-placement.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/hints-mixed.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/module-name.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/priority-max.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/priority.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "hints-metadata/value-alias.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/comment-only.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/comments-line-and-block.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/comments-nested.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/identifiers-ascii.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/labels-keyword-names.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/module-name-after-field.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/module-name-empty.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "lost 1 of 2: module=''->None",
+  "roundtrip": "bytes"
+ },
+ "lexical/module-name.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/trailing-commas.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "lexical/whitespace-crlf-tabs.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/char-escapes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/char-operand-desugar.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/float-decimal.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/float-f64-overflow.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/float-hex.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/float-inf-nan.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/int-decimal-hex-underscore.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/int-flexible-typing.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/int-huge-to-f64-overflow.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/int-i32-boundaries.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/int-i64-boundaries.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/int-negation-wraps.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/nan-payload-overflow.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/nan-zero-payload.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "literals/string-escapes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/assign_holes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/assign_tee.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/call_callee_after_args.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/call_indirect_index_after_args.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/compound_assign.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/compound_hole_block.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/default_init.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 10",
+  "fixpoint": "ok",
+  "names": "lost 5 of 12: local/0/0='a'->'v', local/0/1='b'->'a', local/0/2='c'->'b', local/0/3='d'->'c'",
+  "roundtrip": "differs: section ids 10"
+ },
+ "locals-globals/destructure.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/discard.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/globals.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7"
+ },
+ "locals-globals/holes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/let_forms.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 10",
+  "fixpoint": "ok",
+  "names": "lost 5 of 7: local/0/1='x'->'y', local/0/2='y'->'z', local/0/3='z'->'w', local/0/4='w'->'n'",
+  "roundtrip": "differs: section ids 10"
+ },
+ "locals-globals/nonnull_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "locals-globals/shadowing.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/bulk_ops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/data_active_nondefault_mem64.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/data_active_passive.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/data_offset_const_exprs.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/declarations.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/gc_array_data.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/import_export.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7"
+ },
+ "memory-data/lane_fixture.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/load_store_widths.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/memory64.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/mixed_copy.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/multi_memory.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/numeric_run_leading.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/numeric_runs.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "memory-data/pagesize.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/compare_float.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/compare_int.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/conversions.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/float_arith.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/int_arith_i32.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/int_arith_i64.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/methods_float.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/methods_int.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/precedence.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/reinterpret.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/select_ascription.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/truncations.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "operators/unary.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/all_ops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/compare_select.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/const_edges.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/const_global.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7"
+ },
+ "simd/conversions.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/data_v128.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/lanes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/lanewise_arith.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/memory_ops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/relaxed.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/shuffle_swizzle.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/tests_bitmask.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "simd/v128_locals.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "lost 1 of 6: label/0/0='l'->'loop'",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/abstract_heap.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/bind.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/bind_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/cont_type.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/multi_result.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/receiver_init.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/resume_handler.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/resume_throw.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/suspend_resume.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/switch.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "stack-switching/upcast_resume.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/astral_utf16.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/binary_bytes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/char_into_i8.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/chars.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/default_type.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "lost 1 of 3: type/0='<string>'->'t'",
+  "roundtrip": "bytes"
+ },
+ "strings/empty.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/escapes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/expected_type.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/global_string.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/non_ascii_utf8.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/prefixed.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "strings/wide_from_bytes.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/array_new_elem.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/call_indirect.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/call_indirect_other_signature.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/declarative_ref.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 10"
+ },
+ "tables-elem/elem_active_nondefault_table64.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/elem_items_const.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/elem_segments.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/externref_table.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/import_export.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7"
+ },
+ "tables-elem/nullable_typed_table.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/table64.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/table_copy_between.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/table_ops.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "tables-elem/typed_table.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "threads-wide/atomic_loads_stores.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "threads-wide/atomic_rmw.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "threads-wide/atomic_unshared.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "threads-wide/cmpxchg_wait_notify.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "threads-wide/shared_import.wax": {
+  "custom": "ok",
+  "faithful": "differs: section ids 7",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 7"
+ },
+ "threads-wide/shared_memory64.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "threads-wide/wide_arith.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "utf8/char-literals-non-ascii.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "utf8/comments-multibyte.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "utf8/export-names-multibyte.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "utf8/identifiers-unicode.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "utf8/module-name-non-ascii.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ },
+ "utf8/string-non-ascii.wax": {
+  "custom": "ok",
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "names": "ok",
+  "roundtrip": "bytes"
+ }
+}

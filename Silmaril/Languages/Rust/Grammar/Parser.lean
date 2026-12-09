@@ -689,6 +689,26 @@ public def blockPrefixWithFuel (fuel eofByte : Nat) (trees : List TokenTree) :
   let (block, rest) ← parseBlock fuel ⟨trees, eofByte⟩
   return (block, rest.trees)
 
+/-- One step of the ordinary block grammar for additive block entries. The
+argument is the budget *after* spending the current contents step. `inl`
+terminates at EOF with the optional expression tail; `inr` owns one statement
+and returns its original remaining siblings. No selected syntax is used here. -/
+public def legacyBlockEntryPrefix (fuel eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Sum (Option Expr) (Stmt × List TokenTree)) := do
+  let c : Cursor := ⟨trees, eofByte⟩
+  if c.trees.isEmpty then return .inl none
+  if let some (semi, rest) := punct ';' c then
+    return .inr (.empty semi, rest.trees)
+  if let some (start, rest) := word "let" c then
+    let (stmt, rest) ← initializedLet (parseExpr fuel .expr) fuel start rest
+    return .inr (stmt, rest.trees)
+  if let some entry ← localExternStmtPrefix (fuel + 1) eofByte trees then
+    return .inr entry
+  let (expr, rest) ← parseExpr fuel .statement c
+  if rest.trees.isEmpty then return .inl (some expr.val)
+  let (semi, rest) ← require (punct ';' rest) rest "; or end of block"
+  return .inr (.exprSemi ⟨expr.val.span.startByte, semi.endByte⟩ expr.val, rest.trees)
+
 private def parseParam (fuel : Nat) (c : Cursor) : Except Diagnostic (Parsed Param) := do
   let (binder, rest) ← binder c
   let (_, rest) ← require (colon rest) rest ":"

@@ -6,6 +6,8 @@ import Silmaril.Languages.Starlark.Lists.Comparison.Thms
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Abstraction
 
 open Silmaril.Languages.Starlark
@@ -48,13 +50,13 @@ theorem ordered_rows (profile : KeyProfile) (table : Table) (wf : WellFormed tab
     table.order.map (observeCell profile table) = table.entries.map (observeRow profile) :=
   map_observations profile table.cells table.order (fun address mem => (wf.linked address).mp mem)
 
-theorem related_rows (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
-    (related : Related heap profile table entries) :
+theorem related_rows {seed : Option Seed} (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
+    (related : Related heap profile table entries seed) :
     table.entries.map (observeRow profile) = entries.map some :=
   (ordered_rows profile table related.layout).symm.trans related.ordered
 
-theorem ordered_key_values (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
-    (related : Related heap profile table entries) :
+theorem ordered_key_values {seed : Option Seed} (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
+    (related : Related heap profile table entries seed) :
     table.entries.map (fun row => (row.key, row.value)) =
       entries.map (fun entry => (entry.key, entry.value)) := by
   have exactRows := related_rows heap profile table entries related
@@ -81,10 +83,10 @@ private theorem probe_total {α : Type} (items : List α) (test : α → Except 
         decided] using ih (fun item mem => total item (List.mem_cons_of_mem _ mem))
     · simp only [Lists.Comparison.probe, List.find?_cons, total first (List.mem_cons_self ..), decided]
 
-theorem select_entry (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
-    (key : Lists.Value) (query : KeyObservation) (laws : Coherent heap profile)
-    (related : Related heap profile table entries) (admitted : profile key = some query) :
-    ∃ picked, Lists.GoDictionary.Deletion.lookupWithHash heap table key = .ok (query.hash, picked) ∧
+theorem select_entry {seed : Option Seed} (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
+    (key : Lists.Value) (query : KeyObservation) (laws : Coherent heap profile seed)
+    (related : Related heap profile table entries seed) (admitted : profile key = some query) :
+    ∃ picked, Lists.GoDictionary.Deletion.lookupWithHash heap table key seed = .ok (query.hash, picked) ∧
       match picked with
       | none => findEntry query.code entries = none
       | some (address, row) => ∃ entry,
@@ -111,7 +113,7 @@ theorem select_entry (heap : Heap) (profile : KeyProfile) (table : Table) (entri
     simpa [matching, encoded] using laws.compares key row.key query obs admitted obsOf
       (fullHash.symm.trans rowHash)
   obtain ⟨word, hashed, stored⟩ := laws.hashes key query admitted
-  have queried : Lists.GoDictionary.Deletion.lookupWithHash heap table key =
+  have queried : Lists.GoDictionary.Deletion.lookupWithHash heap table key seed =
       .ok (query.hash, candidates.find? matching) := by
     simp [Lists.GoDictionary.Deletion.lookupWithHash, hashed, stored,
       Lists.GoDictionary.Deletion.probeTable, ← show candidates = table.candidates query.hash from rfl,
@@ -145,10 +147,10 @@ theorem select_entry (heap : Heap) (profile : KeyProfile) (table : Table) (entri
       have noMatch := List.find?_eq_none.mp found (address, row) member
       exact (noMatch (by simpa [matching, projected] using sameCode.symm)).elim
 
-theorem lookup_agrees (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
-    (key : Lists.Value) (query : KeyObservation) (laws : Coherent heap profile)
-    (related : Related heap profile table entries) (admitted : profile key = some query) :
-    lookupEntry heap profile table key = .ok (findEntry query.code entries) := by
+theorem lookup_agrees {seed : Option Seed} (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
+    (key : Lists.Value) (query : KeyObservation) (laws : Coherent heap profile seed)
+    (related : Related heap profile table entries seed) (admitted : profile key = some query) :
+    lookupEntry heap profile table key seed = .ok (findEntry query.code entries) := by
   obtain ⟨picked, looked, observation⟩ := select_entry heap profile table entries key query laws related admitted
   cases picked with
   | none => simp [lookupEntry, looked, observation, Except.map]

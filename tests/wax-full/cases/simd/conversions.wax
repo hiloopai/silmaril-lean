@@ -1,0 +1,12 @@
+// Narrowing, extension, conversion and truncation between lane shapes.
+#[export = "narrow"]
+fn narrow(a: v128, b: v128) -> v128 { a.narrow_i16x8_s_i8x16(b); }
+
+#[export = "widen"]
+fn widen(a: v128) -> v128 { a.extend_low_i8x16_s_i16x8().extend_high_i16x8_u_i32x4(); }
+
+#[export = "conv"]
+fn conv(a: v128) -> v128 { a.convert_i32x4_s_f32x4().trunc_sat_f32x4_u_i32x4(); }
+
+#[export = "promote"]
+fn promote(a: v128) -> v128 { a.promote_low_f32x4_f64x2().demote_f64x2_zero_f32x4(); }

@@ -1,0 +1,16 @@
+// Nested statement-level conditionals: not(...) fails, the inner any(...) holds through its second operand.
+#[export = "g"]
+fn g(x: i32) -> i32 {
+    #[if(all(debug, not(target = "wasm32")))]
+    {
+        x = x + 1;
+    }
+    #[else]
+    {
+        #[if(any(target = "wasi", fast))]
+        { x = x * 2; }
+        #[else]
+        { x = 0; }
+    }
+    return x;
+}

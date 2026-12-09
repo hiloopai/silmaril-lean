@@ -1,0 +1,26 @@
+# Lean modules the strict replay builds or replays directly (replay.py and its drivers).
+# route.py routes a pull request to the replay when it changes their import closure; the
+# replay job fails if it builds a workspace module outside that closure. One module per line.
+Silmaril.Compiler.C.PureSpec.Sqlite.DiagnosticPredicates.Thms
+Silmaril.Compiler.C.PureSpec.Sqlite.Thms
+Silmaril.Compiler.C.PureSpec.Sqlite.Timeout.Thms
+Silmaril.Compiler.C.WordDiamond.Example
+Silmaril.Compiler.Clang.Json.Defs
+Silmaril.Elf.Corpus.SqliteDiagnosticB.Thms
+Silmaril.Elf.Corpus.SqliteDiagnosticPredicates.Thms
+Silmaril.Elf.Corpus.SqliteJulianDay.Thms
+Silmaril.Elf.Corpus.SqliteLeaves.Corpus.Thms
+Silmaril.Elf.Corpus.SqliteNativeCompilers.GccStrLengthFile.CFG.Thms
+Silmaril.Elf.Corpus.SqliteNativeCompilers.StrLength.Thms
+Silmaril.Elf.Corpus.SqliteNativeCompilers.Thms
+Silmaril.Elf.Corpus.SqliteOneByteVarint.Checks
+Silmaril.Elf.LeafBundle.Canonical.Checks
+Silmaril.Elf.LeafBundle.Dasl.Thms
+Silmaril.Formats.Dasl.TranslationRecord.Tactic
+Silmaril.Formats.Sqlite.Wal.Thms
+Silmaril.SSA.SeaOfNodes.Diamond.Symbolic.Thms
+Silmaril.Semantics.PureCallEvidence.Thms
+Silmaril.X86.PureLeaf.SqliteBatchA.Receipts
+Silmaril.X86.SqliteGetters.Guarded.Stock35401.Thms
+Silmaril.X86.SqliteGetters.Stock35401.Thms
+SqlitePurePropose

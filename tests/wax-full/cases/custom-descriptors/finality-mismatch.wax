@@ -1,0 +1,5 @@
+// A type and its descriptor must agree on finality (both open or neither).
+rec {
+    type obj = open descriptor obj_desc { x: i32 };
+    type obj_desc = describes obj { };
+}

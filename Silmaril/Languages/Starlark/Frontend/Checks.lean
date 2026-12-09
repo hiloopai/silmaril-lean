@@ -6,6 +6,7 @@ import all Silmaril.Languages.Starlark.Frontend.Lexer.Defs
 import all Silmaril.Languages.Starlark.Denotation.Defs
 import all Silmaril.Languages.Starlark.Resolve.Defs
 meta import Silmaril.Languages.Starlark.Defs
+meta import Silmaril.Languages.Starlark.IntegerText.Defs
 
 namespace Silmaril.Languages.Starlark.Frontend
 

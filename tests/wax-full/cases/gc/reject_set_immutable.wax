@@ -1,0 +1,5 @@
+// Assigning to a field not declared `mut` is rejected.
+type point = { x: i32, y: i32 };
+
+#[export = "set"]
+fn set(p: &point) { p.x = 1; }

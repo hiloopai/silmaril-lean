@@ -1,0 +1,5 @@
+type ti = fn() -> i32;
+type tl = fn() -> i64;
+#[if(p)] { fn get: ti { 1; } }
+#[else] { fn get() -> i64 { 2; } }
+fn h() { #[if(p)] { _ = get() + 1; } #[else] { _ = get() + 2; } }

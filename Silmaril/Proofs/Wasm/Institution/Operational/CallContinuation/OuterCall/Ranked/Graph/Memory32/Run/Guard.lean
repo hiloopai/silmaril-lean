@@ -77,6 +77,7 @@ private theorem op_source {mode : MemoryMode} {calls : CallMode} {p : Program} {
     exact .block (code_sources links slot body (result.toList :: labels) supported targets)
   | loop result body =>
     exact .loop (code_sources links slot body ([] :: labels) supported targets)
+  | indexedLoop | indexedBlock | indexedIf => contradiction
   | size | grow =>
     cases mode with
     | fixed => contradiction

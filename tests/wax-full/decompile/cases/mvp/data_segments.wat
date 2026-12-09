@@ -1,0 +1,11 @@
+(module
+  (global $base (import "env" "base") i32)
+  (memory $mem 1)
+  (data (i32.const 0) "\00\01\02\03header")
+  (data (global.get $base) "relocated")
+  (data $tbl "\de\ad\be\ef")
+  (data $empty "")
+  (func (export "init") (param $at i32)
+    (memory.init $tbl (local.get $at) (i32.const 0) (i32.const 4))
+    (data.drop $tbl)
+    (data.drop $empty)))

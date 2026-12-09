@@ -52,7 +52,7 @@ private def successTrace : Option (List Allocation) :=
 
 private def failureTrace : Option (List Allocation) :=
   match runUtf8 failure.toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["required"])) state) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["required"])) state) =>
     if state.heap.any (fun cell =>
       match cell.contents with | .binding (some (.scalar (.int 99))) => true | _ => false)
     then none

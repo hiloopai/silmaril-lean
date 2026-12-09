@@ -64,11 +64,27 @@ inductive Predicate (signature : ExternalSignature) (fragment : Fragment := .cor
   | unchanged (obs : Observation signature fragment)
   | bracket (kind : Surface.ActionBracket) (p : Predicate signature fragment) (obs : Observation signature fragment)
   | enabled (p : Predicate signature fragment)
+  /-- `I!(ENABLED A)` under INSTANCE replay (book §17.8, p. 337). `p` reads each
+  home variable of `binds` at its own coordinate. The source overrides those
+  coordinates with their state-level host replacements, and the successor ranges
+  over every valuation, so primed home variables are bound rather than substituted. -/
+  | enabledFrom (binds : List (BindingId × ScopedExpr signature fragment)) (p : Predicate signature fragment)
+  /-- `p \cdot q`: one intermediate state of the selected space joins the steps. -/
+  | compose (p q : Predicate signature fragment)
+
+/-- The home source of a replayed ENABLED: each bound home coordinate takes its
+host replacement at `σ`; every other coordinate keeps its value in `σ`. -/
+noncomputable def substituteState (binds : List (BindingId × ScopedExpr signature fragment))
+    (I : Interpretation V signature fragment) (ρ : RigidEnv V) (witnesses : Witnesses V)
+    (σ : State V) : State V :=
+  fun id => match binds.lookup id with
+    | some e => e.eval I ρ witnesses σ σ
+    | none => σ id
 
 open Classical in
 mutual
 
-noncomputable def Predicate.evalIn (I : Interpretation V signature fragment) (ρ : RigidEnv V)
+noncomputable def Predicate.evalIn {S : Type u} (I : Interpretation V signature fragment) (ρ : RigidEnv V)
     (witnesses : Witnesses V) (read : S → State V)
     (p : Predicate signature fragment) (s t : S) : V :=
   let B := I.booleans
@@ -94,9 +110,16 @@ noncomputable def Predicate.evalIn (I : Interpretation V signature fragment) (ρ
       | .square => A.bracket f s t
       | .angle => A.angle f s t)
   | .enabled p => B.ofProp (Action.enabled (fun source target => B.holds (p.evalIn I ρ witnesses read source target)) s)
+  | .enabledFrom binds p =>
+    let source := substituteState binds I ρ witnesses (read s)
+    B.ofProp (Action.enabled (fun a b => B.holds (p.evalIn (S := State V) I ρ witnesses id a b)) source)
+  | .compose p q =>
+    let A : Action S := fun source target => B.holds (p.evalIn I ρ witnesses read source target)
+    let C : Action S := fun source target => B.holds (q.evalIn I ρ witnesses read source target)
+    B.ofProp (A.compose C s t)
 termination_by structural p
 
-noncomputable def Predicate.evalListIn (I : Interpretation V signature fragment) (ρ : RigidEnv V)
+noncomputable def Predicate.evalListIn {S : Type u} (I : Interpretation V signature fragment) (ρ : RigidEnv V)
     (witnesses : Witnesses V) (read : S → State V)
     (items : List (Predicate signature fragment)) (s t : S) : List V :=
   match items with
@@ -150,6 +173,23 @@ inductive Form (signature : ExternalSignature) (fragment : Fragment := .core) wh
   | alwaysBracket (p : Predicate signature fragment) (obs : Observation signature fragment)
   | eventuallyAngle (p : Predicate signature fragment) (obs : Observation signature fragment)
   | fairness (kind : Surface.Fairness) (p : Predicate signature fragment) (obs : Observation signature fragment)
+  /-- `I!WF_e(A)` or `I!SF_e(A)` under INSTANCE replay (book §§16.2.4, 17.8), as `kind`
+  says. Instantiation distributes over neither, as it does not over ENABLED. `p` and
+  `obs` are `A` and `e` with every home variable substituted; they read the actual
+  host steps of `□◇⟨A⟩_e`. `q` and `homeObs` are `A` and `e` over home coordinates.
+  Their `⟨q⟩_homeObs` is the operand of the replayed `ENABLED`, tested from
+  `substituteState binds` as `Predicate.enabledFrom` does. Only the cadence of the
+  failed test depends on `kind` (`Form.fairWhen`). -/
+  | fairnessFrom (kind : Surface.Fairness) (p : Predicate signature fragment)
+      (obs : Observation signature fragment) (binds : List (BindingId × ScopedExpr signature fragment))
+      (q : Predicate signature fragment) (homeObs : Observation signature fragment)
+
+/-- `WF_f(A)` or `SF_f(A)` with its enabledness test supplied. -/
+def Form.fairWhen {S W : Type u} (kind : Surface.Fairness) (A : Action S) (f : StateExpr S W)
+    (enabled : StatePred S) : Formula S :=
+  match kind with
+  | .weak => .weakFairWhen A f enabled
+  | .strong => .strongFairWhen A f enabled
 
 def Form.binaryFormula {S : Type u} (op : Logic) (p q : Formula S) : Formula S :=
   match op with
@@ -193,6 +233,10 @@ noncomputable def Form.toFormulaIn {S : Type u} (form : Form signature fragment)
   | .eventuallyAngle p obs => .eventuallyAngle (p.actionIn I ρ witnesses read) (obs.evalIn I ρ witnesses read)
   | .fairness .weak p obs => .weakFair (p.actionIn I ρ witnesses read) (obs.evalIn I ρ witnesses read)
   | .fairness .strong p obs => .strongFair (p.actionIn I ρ witnesses read) (obs.evalIn I ρ witnesses read)
+  | .fairnessFrom kind p obs binds q homeObs =>
+    Form.fairWhen kind (p.actionIn I ρ witnesses read) (obs.evalIn I ρ witnesses read) fun s =>
+      ((q.actionWith I ρ witnesses).angle (homeObs.evalWith I ρ witnesses)).enabled
+        (substituteState binds I ρ witnesses (read s))
 termination_by structural form
 
 noncomputable def Form.junctionFormulaIn {S : Type u} (kind : Surface.Junction) (items : List (Form signature fragment))

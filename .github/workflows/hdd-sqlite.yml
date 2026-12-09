@@ -1,0 +1,34 @@
+name: SQLite HDD producer
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hdd-sqlite.yml'
+      - 'tools/hdd-sqlite/**'
+      - 'docs/projects/hdd-sqlite.md'
+      - 'corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hdd-sqlite.yml'
+      - 'tools/hdd-sqlite/**'
+      - 'docs/projects/hdd-sqlite.md'
+      - 'corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c'
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/hdd-sqlite/
+            /corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c
+      - name: Compare clean builds and ELF candidate metadata
+        run: bash tools/hdd-sqlite/check.sh

@@ -21,7 +21,7 @@ SHA = "e56c02a483c63ad5cde3f2d07ff689add9a336c0f092add1c951ce8b1e3a1df6"
 LEAN = SUITE["LEAN"] + """
 open Compile.ModuleEntry.Functions.Run.Seeded (legacyListSeed legacyTupleSeed legacyOrdSeed)
 
-private def ordinalHeap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none⟩
+private def ordinalHeap : Core.Closure.Heap := ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 
 private def ordinalOutcome (source : Source.Module) (space : Namespace) (status : String)
     (bindings : Bindings) (receipts : List Result) : Bool := Id.run do

@@ -4,6 +4,8 @@ public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Function.Borrowed.Life
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.EndLifetime.Thms
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Thms
 
+import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Continuation.Consequence.Thms
+
 public section
 
 namespace Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing
@@ -295,69 +297,36 @@ theorem type_call'_paths {A : Type} (E : ExternalCtx) (L : LocalCtx)
   icases Hr with ⟨Hr, _⟩
   iexact Hr
 
-theorem type_call {A : Type} (x : A) (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF)
-    (T rest : TypeCtx GF) (p : Expr) (ps : List Expr) (fp : A → FunctionParams GF ps.length)
+theorem type_call_with_lifetimes {A : Type} {n : Nat} (x : A) (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF)
+    (T rest : TypeCtx GF) (p : Expr) (ps : List Expr) (fp : A → FunctionParams GF n)
+    (arity : ps.length = n) (lent : List Lft)
     (k : Value) (out : Vector Value 1 → TypeCtx GF)
     (memFn : .hasty p (functionOwnership fp) ∈ T)
-    (alive : ∀ κ ∈ L.map Prod.fst, LocalLifetimeAlive (GF := GF) E L κ)
-    (env : ∀ κ, ExternalCtxSat (GF := GF) (callExternal E (L.map Prod.fst) κ) L ((fp x).external κ))
+    (alive : ∀ κ ∈ lent, LocalLifetimeAlive (GF := GF) E L κ)
+    (env : ∀ κ, ExternalCtxSat (GF := GF) (callExternal E lent κ) L ((fp x).external κ))
     (extract : TypeCtxExtractCtx E L (callPathInputs (fp x) ps) T rest)
     (memK : (⟨k, L, 1, out⟩ : ContCtxEntry GF) ∈ C)
     (result : ∀ r : Value, TypeCtxIncl E L (.hasty r.toExpr (packedBox (fp x).result) :: rest)
       (out (Vector.singleton r))) :
     ⊢ typedBody E L C T (callPaths p ps k) := by
-  let ret : ContCtxEntry GF := ⟨k, L, 1, out⟩
-  let inner : ContCtxEntry GF :=
-    ⟨k, L, 1, fun vs => .hasty vs[0].toExpr (packedBox (fp x).result) :: rest⟩
+  subst n
+  let received := fun (vs : Vector Value 1) => .hasty vs[0].toExpr (packedBox (fp x).result) :: rest
+  have convert (args : Vector Value 1) : TypeCtxIncl E L (received args) (out args) := by
+    have single : Vector.singleton args[0] = args := by
+      apply Vector.ext
+      intro i hi
+      obtain rfl : i = 0 := by omega
+      exact Vector.getElem_singleton _
+    simpa only [single, received] using result args[0]
+  have continuation := cctx_incl_cons E k L out received memK convert (cctx_incl_nil E C)
   have copy : OwnershipCopy (functionOwnership fp) := by
     intro tid vs
     unfold functionOwnership
     infer_instance
   have dup := copy_elem_of_tctx_incl E L T p (functionOwnership fp) copy memFn
-  iunfold typedBody
-  iintro %tid #HLft #HE Hpool HL HC HT
-  iapply fupd_wp
-  isimp only [← local_ctx_at_one L] at HL
-  imod dup tid 1 $$ HLft HE HL HT with ⟨HL, HT⟩
-  have split : typeCtx tid (.hasty p (functionOwnership fp) :: T) =
-      iprop(typeCtxEntry tid (.hasty p (functionOwnership fp)) ∗ typeCtx tid T) := rfl
-  isimp only [split] at HT
-  icases HT with ⟨Hf, HT⟩
-  imod extract tid 1 $$ HLft HE HL HT with ⟨HL, HT⟩
-  isimp only [local_ctx_at_one L] at HL
-  imodintro
-  ihave Hcall := type_call'_paths E L (L.map Prod.fst) rest p ps fp k x alive env
-  iunfold typedBody at Hcall
-  iapply Hcall $$ %tid HLft HE Hpool HL [HC] [Hf HT]
-  · iunfold contCtx
-    iintro %entry %entryMem
-    have eq : entry = inner := List.mem_singleton.mp entryMem
-    subst entry
-    iunfold contCtx at HC
-    ihave Hk := HC $$ %ret %memK
-    iunfold contCtxEntry at Hk
-    iunfold contCtxEntry
-    isimp only [ret] at Hk
-    isimp only [inner]
-    iintro %args Hpool HL HT
-    let r := args[0]
-    have eq : Vector.singleton r = args := by
-      apply Vector.ext
-      intro i hi
-      obtain rfl : i = 0 := by omega
-      exact Vector.getElem_singleton _
-    have incl : TypeCtxIncl E L (.hasty args[0].toExpr (packedBox (fp x).result) :: rest) (out args) := by
-      simpa only [eq] using result r
-    iapply fupd_wp
-    isimp only [← local_ctx_at_one L] at HL
-    imod incl tid 1 $$ HLft HE HL HT with ⟨HL, HT⟩
-    isimp only [local_ctx_at_one L] at HL
-    imodintro
-    iapply Hk $$ %args Hpool HL HT
-  · have shape : typeCtx tid (.hasty p (functionOwnership fp) :: (callPathInputs (fp x) ps ++ rest)) =
-        iprop(typeCtxEntry tid (.hasty p (functionOwnership fp)) ∗
-          typeCtx tid (callPathInputs (fp x) ps ++ rest)) := rfl
-    isimp only [shape]
-    iframe Hf HT
+  have arguments : TypeCtxIncl E L T (.hasty p (functionOwnership fp) :: (callPathInputs (fp x) ps ++ rest)) :=
+    tctx_extract_ctx_hasty E L p (functionOwnership fp) dup extract
+  exact .trans (type_call'_paths E L lent rest p ps fp k x alive env)
+    (typed_body_mono E L continuation arguments _)
 
 end Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing

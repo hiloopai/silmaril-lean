@@ -1,0 +1,14 @@
+// An imported tag is re-exported, thrown and caught like a local one.
+import "env" {
+    #[export = "js_error"]
+    tag js_error(&?extern);
+}
+
+#[export = "guard"]
+fn guard(x: &?extern) -> &?extern {
+    't: try &?extern {
+        throw js_error(x);
+    } catch {
+        js_error => { br 't _; }
+    }
+}

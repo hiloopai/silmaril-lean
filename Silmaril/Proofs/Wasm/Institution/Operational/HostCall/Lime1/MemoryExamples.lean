@@ -644,7 +644,7 @@ example : Steps checkedHost checkedLaunch ⟨mem.store hostTrapped, entryCaller,
     atNestedHost.childStep (.hostTrapped (written := hostTrapped) rfl (.inl ⟨rfl, rfl, .inr (.inl rfl)⟩))
   have discarded : ParentPath hostTrapped (inNestedChild (.trapped [i32 0] [] [])) :=
     trapped.childStep (.erase (removed := []) (cut := MemoryCallee.code hostTail)
-      rfl rfl (.inr (by simp [hostTail, MemoryCallee.code, expression])))
+      rfl rfl (.inr (by simp [hostTail, MemoryCallee.code, expression, Graph.Memory32.limeCode])))
   exact finishNestedTrap rfl discarded
 
 -- A trap from the direct host preserves both earlier writes and its returned

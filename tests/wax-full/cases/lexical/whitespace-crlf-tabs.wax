@@ -1,0 +1,4 @@
+// Tabs, CR, LF and CRLF line endings are all whitespace.
+#[export = "f"]
+fn f(a: i32,	b: i32) -> i32 {		a	+	b;
+}

@@ -1,0 +1,1033 @@
+module
+
+public import Mathlib.Order.Lattice
+public import Mathlib.Order.BoundedOrder.Basic
+public import Mathlib.Order.WithBot
+public import Silmaril.Semantics.SQLite.Limits.Metrics.Defs
+
+/-!
+# SQLite Limit Configuration: Semantic Lattice, Compile-Time Encoding and Security
+
+## Two representations
+
+* **`LimitProfile`** holds raw numbers. Its order compares them
+  numerically. Zero can denote an unlimited expression-depth or
+  compound SELECT bound, depending on where the number came from.
+
+* **`SemanticProfile`** — the **main Mathlib lattice**. Zero-disabled
+  fields use `WithTop ℕ` where `⊤` = no limit (most permissive). The
+  lattice order on `SemanticProfile` correctly reflects restrictiveness:
+  - `PartialOrder` — componentwise `≤`
+  - `Lattice` — `⊓` = componentwise min, `⊔` = componentwise max
+  - `DistribLattice` — each coordinate is linear
+  - `OrderBot` — `⊥` = all-zeros / `some 0` (most restrictive)
+  - No `OrderTop` / `CompleteLattice` — `Nat` fields have no top
+
+## Compile-time encoding
+
+`compileEncode : Nat → WithTop ℕ` maps `0 ↦ ⊤`, `n+1 ↦ ↑(n+1)`.
+`compileDecode : WithTop ℕ → Nat` maps `⊤ ↦ 0`, `↑n ↦ n`.
+
+Roundtrip: `decode ∘ encode = id` on all of `ℕ`.
+`encode ∘ decode = id` on `{⊤} ∪ {↑n | 0 < n}` — the image of `encode`.
+`encode ∘ decode (↑0) = ⊤ ≠ ↑0`: finite 0 is a valid **runtime** limit
+in a build with checking enabled, but cannot be produced by compile-time
+encoding (compile 0 means disabled). Encode is NOT monotone:
+`0 ≤ 1` but `encode(0) = ⊤ > ↑1 = encode(1)`.
+
+## Expr depth: compile-time vs runtime
+
+SQLite 3.51.0 `src/expr.c` `sqlite3ExprCheckHeight` is compiled only
+when `SQLITE_MAX_EXPR_DEPTH > 0` (`#if SQLITE_MAX_EXPR_DEPTH>0`). Inside
+the function, the check is `if(nHeight > mxHeight)` with **no** zero guard.
+Consequences:
+- Compile-time 0 → function not compiled → no enforcement → `⊤`
+- Compile-time n > 0 → function exists → runtime limit is `sqlite3_limit()`
+  value, where runtime 0 = finite 0 = most restrictive (not disabled)
+- Cannot enable checking at runtime in a compile-time-disabled build
+
+The compound SELECT parser checks its **runtime** limit only when
+positive. Both versions require a compile-time compound limit of at
+least two. Trigger depth and VDBE opcode allocation use literal bounds.
+
+## Other modules
+
+* **Source-admissibility** — documented `#if` compile-time bounds
+* **Zero-disabled semantics** — `effectiveBound`/`checkEffective`
+* **Security hardening** — partial `RuntimeOverride` from
+  <https://www.sqlite.org/security.html>
+* **`BoundedConfig`** — raw subtype closed under meet/join
+
+## Reference
+
+* SQLite 3.46.1 / 3.51.0 limits: <https://www.sqlite.org/limits.html>
+* SQLite security: <https://www.sqlite.org/security.html>
+* `src/sqliteLimit.h` supplies defaults. `src/main.c` checks build bounds.
+* `src/main.c`: `aHardLimit[]`, `sqlite3_limit()` clipping behavior
+* `src/expr.c` `sqlite3ExprCheckHeight`: `#if SQLITE_MAX_EXPR_DEPTH>0`,
+  then `if(nHeight>mxHeight)` — no runtime zero guard
+* [Compound SELECT parser](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/parse.y#L561)
+* [Opcode allocation](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/vdbeaux.c#L185)
+* [Trigger depth](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/vdbe.c#L7445)
+-/
+
+@[expose] public section
+
+namespace Silmaril.SQLite.Limits
+
+/-! ## Componentwise Order (via Relaxes) -/
+
+/-- Componentwise `≤` on `LimitProfile`: `a ≤ b` iff `b.Relaxes a`,
+    i.e. every field of `a` is at most the corresponding field of `b`.
+
+    This is the **raw** structural order. It does NOT capture effective
+    permissiveness for 0-disabled fields. -/
+instance : LE LimitProfile where
+  le a b := b.Relaxes a
+
+instance (a b : LimitProfile) : Decidable (b.Relaxes a) :=
+  if h1 : a.length ≤ b.length then
+  if h2 : a.sqlLength ≤ b.sqlLength then
+  if h3 : a.column ≤ b.column then
+  if h4 : a.exprDepth ≤ b.exprDepth then
+  if h5 : a.compoundSelect ≤ b.compoundSelect then
+  if h6 : a.vdbeOp ≤ b.vdbeOp then
+  if h7 : a.functionArg ≤ b.functionArg then
+  if h8 : a.attached ≤ b.attached then
+  if h9 : a.likePatternLength ≤ b.likePatternLength then
+  if h10 : a.variableNumber ≤ b.variableNumber then
+  if h11 : a.triggerDepth ≤ b.triggerDepth then
+  if h12 : a.workerThreads ≤ b.workerThreads then
+  if h13 : a.hard.joinTableCap ≤ b.hard.joinTableCap then
+    .isTrue ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+  else .isFalse (fun r => h13 r.joinTableCap)
+  else .isFalse (fun r => h12 r.workerThreads)
+  else .isFalse (fun r => h11 r.triggerDepth)
+  else .isFalse (fun r => h10 r.variableNumber)
+  else .isFalse (fun r => h9 r.likePatternLength)
+  else .isFalse (fun r => h8 r.attached)
+  else .isFalse (fun r => h7 r.functionArg)
+  else .isFalse (fun r => h6 r.vdbeOp)
+  else .isFalse (fun r => h5 r.compoundSelect)
+  else .isFalse (fun r => h4 r.exprDepth)
+  else .isFalse (fun r => h3 r.column)
+  else .isFalse (fun r => h2 r.sqlLength)
+  else .isFalse (fun r => h1 r.length)
+
+instance (a b : LimitProfile) : Decidable (a ≤ b) :=
+  inferInstanceAs (Decidable (b.Relaxes a))
+
+theorem LimitProfile.le_refl (p : LimitProfile) : p ≤ p :=
+  LimitProfile.Relaxes.refl p
+
+theorem LimitProfile.le_trans {a b c : LimitProfile}
+    (hab : a ≤ b) (hbc : b ≤ c) : a ≤ c :=
+  LimitProfile.Relaxes.trans hbc hab
+
+theorem LimitProfile.le_antisymm {a b : LimitProfile}
+    (hab : a ≤ b) (hba : b ≤ a) : a = b := by
+  rcases a with ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_⟩⟩
+  rcases b with ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_⟩⟩
+  cases hab; cases hba; congr 2 <;> apply Nat.le_antisymm <;> assumption
+
+/-! ## Meet (Min) and Join (Max) -/
+
+/-- Componentwise min (meet) of two limit profiles. -/
+def LimitProfile.meet (a b : LimitProfile) : LimitProfile where
+  length := min a.length b.length
+  sqlLength := min a.sqlLength b.sqlLength
+  column := min a.column b.column
+  exprDepth := min a.exprDepth b.exprDepth
+  compoundSelect := min a.compoundSelect b.compoundSelect
+  vdbeOp := min a.vdbeOp b.vdbeOp
+  functionArg := min a.functionArg b.functionArg
+  attached := min a.attached b.attached
+  likePatternLength := min a.likePatternLength b.likePatternLength
+  variableNumber := min a.variableNumber b.variableNumber
+  triggerDepth := min a.triggerDepth b.triggerDepth
+  workerThreads := min a.workerThreads b.workerThreads
+  hard := { joinTableCap := min a.hard.joinTableCap b.hard.joinTableCap }
+
+/-- Componentwise max (join) of two limit profiles. -/
+def LimitProfile.join (a b : LimitProfile) : LimitProfile where
+  length := max a.length b.length
+  sqlLength := max a.sqlLength b.sqlLength
+  column := max a.column b.column
+  exprDepth := max a.exprDepth b.exprDepth
+  compoundSelect := max a.compoundSelect b.compoundSelect
+  vdbeOp := max a.vdbeOp b.vdbeOp
+  functionArg := max a.functionArg b.functionArg
+  attached := max a.attached b.attached
+  likePatternLength := max a.likePatternLength b.likePatternLength
+  variableNumber := max a.variableNumber b.variableNumber
+  triggerDepth := max a.triggerDepth b.triggerDepth
+  workerThreads := max a.workerThreads b.workerThreads
+  hard := { joinTableCap := max a.hard.joinTableCap b.hard.joinTableCap }
+
+/-! ## Mathlib Order Hierarchy -/
+
+instance : PartialOrder LimitProfile where
+  le_refl := LimitProfile.le_refl
+  le_trans _ _ _ := LimitProfile.le_trans
+  le_antisymm _ _ := LimitProfile.le_antisymm
+
+instance : Min LimitProfile where min := LimitProfile.meet
+instance : Max LimitProfile where max := LimitProfile.join
+
+/-- The all-zeros profile: every field is 0, `hard.joinTableCap = 0`.
+    This numeric minimum differs from `SemanticProfile.bottom`. -/
+def LimitProfile.zero : LimitProfile where
+  length := 0; sqlLength := 0; column := 0; exprDepth := 0
+  compoundSelect := 0; vdbeOp := 0; functionArg := 0; attached := 0
+  likePatternLength := 0; variableNumber := 0; triggerDepth := 0
+  workerThreads := 0; hard := { joinTableCap := 0 }
+
+/-! ## Raw Meet/Join Properties -/
+
+/-- Componentwise min is a lower bound on the left. -/
+theorem LimitProfile.meet_le_left (a b : LimitProfile) : a.meet b ≤ a := by
+  constructor <;> exact Nat.min_le_left ..
+
+/-- Componentwise min is a lower bound on the right. -/
+theorem LimitProfile.meet_le_right (a b : LimitProfile) : a.meet b ≤ b := by
+  constructor <;> exact Nat.min_le_right ..
+
+/-- Componentwise min is the greatest lower bound. -/
+theorem LimitProfile.le_meet {c a b : LimitProfile}
+    (hca : c ≤ a) (hcb : c ≤ b) : c ≤ a.meet b := by
+  cases hca; cases hcb
+  constructor <;> exact Nat.le_min_of_le_of_le (by assumption) (by assumption)
+
+/-- Componentwise max is an upper bound on the left. -/
+theorem LimitProfile.le_max_left (a b : LimitProfile) : a ≤ a.join b := by
+  constructor <;> exact Nat.le_max_left ..
+
+/-- Componentwise max is an upper bound on the right. -/
+theorem LimitProfile.le_max_right (a b : LimitProfile) : b ≤ a.join b := by
+  constructor <;> exact Nat.le_max_right ..
+
+/-- Componentwise max is the least upper bound. -/
+theorem LimitProfile.max_le {a b c : LimitProfile}
+    (hac : a ≤ c) (hbc : b ≤ c) : a.join b ≤ c := by
+  cases hac; cases hbc
+  constructor <;> exact Nat.max_le_of_le_of_le (by assumption) (by assumption)
+
+/-! ## Fieldwise Simp Lemmas (raw meet/join/zero) -/
+
+@[simp] theorem LimitProfile.meet_length (a b : LimitProfile) : (a.meet b).length = min a.length b.length := rfl
+@[simp] theorem LimitProfile.meet_sqlLength (a b : LimitProfile) : (a.meet b).sqlLength = min a.sqlLength b.sqlLength := rfl
+@[simp] theorem LimitProfile.meet_column (a b : LimitProfile) : (a.meet b).column = min a.column b.column := rfl
+@[simp] theorem LimitProfile.meet_exprDepth (a b : LimitProfile) : (a.meet b).exprDepth = min a.exprDepth b.exprDepth := rfl
+@[simp] theorem LimitProfile.meet_compoundSelect (a b : LimitProfile) : (a.meet b).compoundSelect = min a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem LimitProfile.meet_vdbeOp (a b : LimitProfile) : (a.meet b).vdbeOp = min a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem LimitProfile.meet_functionArg (a b : LimitProfile) : (a.meet b).functionArg = min a.functionArg b.functionArg := rfl
+@[simp] theorem LimitProfile.meet_attached (a b : LimitProfile) : (a.meet b).attached = min a.attached b.attached := rfl
+@[simp] theorem LimitProfile.meet_likePatternLength (a b : LimitProfile) : (a.meet b).likePatternLength = min a.likePatternLength b.likePatternLength := rfl
+@[simp] theorem LimitProfile.meet_variableNumber (a b : LimitProfile) : (a.meet b).variableNumber = min a.variableNumber b.variableNumber := rfl
+@[simp] theorem LimitProfile.meet_triggerDepth (a b : LimitProfile) : (a.meet b).triggerDepth = min a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem LimitProfile.meet_workerThreads (a b : LimitProfile) : (a.meet b).workerThreads = min a.workerThreads b.workerThreads := rfl
+@[simp] theorem LimitProfile.meet_joinTableCap (a b : LimitProfile) : (a.meet b).hard.joinTableCap = min a.hard.joinTableCap b.hard.joinTableCap := rfl
+
+@[simp] theorem LimitProfile.join_length (a b : LimitProfile) : (a.join b).length = max a.length b.length := rfl
+@[simp] theorem LimitProfile.join_sqlLength (a b : LimitProfile) : (a.join b).sqlLength = max a.sqlLength b.sqlLength := rfl
+@[simp] theorem LimitProfile.join_column (a b : LimitProfile) : (a.join b).column = max a.column b.column := rfl
+@[simp] theorem LimitProfile.join_exprDepth (a b : LimitProfile) : (a.join b).exprDepth = max a.exprDepth b.exprDepth := rfl
+@[simp] theorem LimitProfile.join_compoundSelect (a b : LimitProfile) : (a.join b).compoundSelect = max a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem LimitProfile.join_vdbeOp (a b : LimitProfile) : (a.join b).vdbeOp = max a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem LimitProfile.join_functionArg (a b : LimitProfile) : (a.join b).functionArg = max a.functionArg b.functionArg := rfl
+@[simp] theorem LimitProfile.join_attached (a b : LimitProfile) : (a.join b).attached = max a.attached b.attached := rfl
+@[simp] theorem LimitProfile.join_likePatternLength (a b : LimitProfile) : (a.join b).likePatternLength = max a.likePatternLength b.likePatternLength := rfl
+@[simp] theorem LimitProfile.join_variableNumber (a b : LimitProfile) : (a.join b).variableNumber = max a.variableNumber b.variableNumber := rfl
+@[simp] theorem LimitProfile.join_triggerDepth (a b : LimitProfile) : (a.join b).triggerDepth = max a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem LimitProfile.join_workerThreads (a b : LimitProfile) : (a.join b).workerThreads = max a.workerThreads b.workerThreads := rfl
+@[simp] theorem LimitProfile.join_joinTableCap (a b : LimitProfile) : (a.join b).hard.joinTableCap = max a.hard.joinTableCap b.hard.joinTableCap := rfl
+
+@[simp] theorem LimitProfile.zero_length : LimitProfile.zero.length = 0 := rfl
+@[simp] theorem LimitProfile.zero_sqlLength : LimitProfile.zero.sqlLength = 0 := rfl
+@[simp] theorem LimitProfile.zero_column : LimitProfile.zero.column = 0 := rfl
+@[simp] theorem LimitProfile.zero_exprDepth : LimitProfile.zero.exprDepth = 0 := rfl
+@[simp] theorem LimitProfile.zero_compoundSelect : LimitProfile.zero.compoundSelect = 0 := rfl
+@[simp] theorem LimitProfile.zero_functionArg : LimitProfile.zero.functionArg = 0 := rfl
+@[simp] theorem LimitProfile.zero_variableNumber : LimitProfile.zero.variableNumber = 0 := rfl
+
+/-! ## Zero-Disabled Semantics -/
+
+/-- Interpretation of zero for `LimitProfile.toSemantic`. Expression
+    depth uses the compile-time maximum. For an enabled build, a
+    runtime change of depth must go through `exprDepthLimitRequest`. -/
+inductive ZeroPolicy where
+  /-- No bound for compiled expression depth or runtime compound terms. -/
+  | zeroDisables
+  /-- 0 means the literal bound is 0 (highly restrictive or the natural
+      default, as with `workerThreads = 0` = no worker threads). -/
+  | zeroIsLiteral
+  deriving DecidableEq, Repr
+
+/-- The zero-policy for each `sqlite3_limit()` category. -/
+def LimitId.zeroPolicy : LimitId → ZeroPolicy
+  | .exprDepth      => .zeroDisables
+  | .compoundSelect => .zeroDisables
+  | _               => .zeroIsLiteral
+
+/-- Compute the effective bound from a raw limit value.
+    * `zeroDisables` with 0 → `none` (no limit enforced)
+    * otherwise → `some raw` -/
+def effectiveBound : ZeroPolicy → Nat → Option Nat
+  | .zeroDisables, 0 => none
+  | _, n => some n
+
+/-- Check a metric value against an effective bound.
+    * `none` bound → always passes (no limit enforced)
+    * `none` metric → always passes (metric not applicable)
+    * `some n, some b` → `n ≤ b` -/
+def checkEffective : Option Nat → Option Nat → Bool
+  | _, none => true
+  | none, _ => true
+  | some n, some b => n ≤ b
+
+/-! ## Compile-Time Encoding: Nat ↔ WithTop ℕ -/
+
+/-- Compile-time encoding for zero-disabled limit fields.
+    `0 ↦ ⊤` (checking code not compiled, no enforcement),
+    `n+1 ↦ ↑(n+1)` (finite limit).
+
+    This is NOT monotone: `0 ≤ 1` in `ℕ` but `⊤ > ↑1` in `WithTop ℕ`.
+    That non-monotonicity is exactly why the raw `ℕ` order on these fields
+    does not reflect restrictiveness. -/
+def compileEncode (n : ℕ) : WithTop ℕ := if n = 0 then ⊤ else ↑n
+
+/-- Decode from semantic to raw compile-time representation.
+    `⊤ ↦ 0` (disabled), `↑n ↦ n`. -/
+def compileDecode : WithTop ℕ → ℕ
+  | none => 0        -- ⊤ → 0
+  | some n => n      -- ↑n → n
+
+/-- `decode ∘ encode = id` on all of `ℕ`: every raw value roundtrips. -/
+theorem compileDecode_encode (n : ℕ) : compileDecode (compileEncode n) = n := by
+  cases n <;> simp [compileEncode, compileDecode]
+
+/-- `encode ∘ decode = id` for `⊤`. -/
+theorem compileEncode_decode_top : compileEncode (compileDecode ⊤) = ⊤ := by
+  simp [compileEncode, compileDecode]
+
+/-- `encode ∘ decode = id` for positive finite values (the image of `encode`). -/
+theorem compileEncode_decode_pos {n : ℕ} (hn : 0 < n) :
+    compileEncode (compileDecode (↑n : WithTop ℕ)) = ↑n := by
+  unfold compileDecode compileEncode
+  simp only [ite_eq_right_iff]
+  omega
+
+/-- `encode(decode(↑0)) = ⊤ ≠ ↑0`: finite 0 is a valid runtime limit
+    in a build with checking enabled, but `compile 0` means disabled.
+    This is the excluded case in the roundtrip. -/
+theorem compileEncode_decode_zero :
+    compileEncode (compileDecode (↑(0 : ℕ) : WithTop ℕ)) = ⊤ := by
+  simp [compileEncode, compileDecode]
+
+/-- `compileEncode` is NOT monotone: `0 ≤ 1` but `encode(0) = ⊤ > ↑1`. -/
+theorem compileEncode_not_monotone :
+    ¬ ∀ a b : ℕ, a ≤ b → compileEncode a ≤ compileEncode b := by
+  intro h
+  have := h 0 1 (Nat.zero_le 1)
+  simp [compileEncode] at this
+
+/-! ## Semantic Limit Profile -/
+
+/-- Semantic limit profile where the lattice order reflects restrictiveness.
+
+    The fields `exprDepth` and `compoundSelect` use `WithTop ℕ`.
+    * `⊤` = unlimited
+    * `↑n` = finite limit `n` (smaller = more restrictive)
+
+    All other fields use plain `ℕ` with the natural order.
+
+    This is the **main Mathlib lattice**: its `⊓`/`⊔`/`≤` correctly model
+    restrictiveness. `LimitProfile` is the raw encoding; convert with
+    `LimitProfile.toSemantic` / `SemanticProfile.toRaw`. -/
+structure SemanticProfile where
+  length : ℕ
+  sqlLength : ℕ
+  column : ℕ
+  exprDepth : WithTop ℕ
+  compoundSelect : WithTop ℕ
+  vdbeOp : ℕ
+  functionArg : ℕ
+  attached : ℕ
+  likePatternLength : ℕ
+  variableNumber : ℕ
+  triggerDepth : ℕ
+  workerThreads : ℕ
+  hard : HardLimits
+  deriving DecidableEq, Repr
+
+/-- Componentwise `≤` reflecting restrictiveness: `a ≤ b` means `b` is
+    at least as permissive as `a` for every field. -/
+structure SemanticProfile.Relaxes (wider stricter : SemanticProfile) : Prop where
+  length : stricter.length ≤ wider.length
+  sqlLength : stricter.sqlLength ≤ wider.sqlLength
+  column : stricter.column ≤ wider.column
+  exprDepth : stricter.exprDepth ≤ wider.exprDepth
+  compoundSelect : stricter.compoundSelect ≤ wider.compoundSelect
+  vdbeOp : stricter.vdbeOp ≤ wider.vdbeOp
+  functionArg : stricter.functionArg ≤ wider.functionArg
+  attached : stricter.attached ≤ wider.attached
+  likePatternLength : stricter.likePatternLength ≤ wider.likePatternLength
+  variableNumber : stricter.variableNumber ≤ wider.variableNumber
+  triggerDepth : stricter.triggerDepth ≤ wider.triggerDepth
+  workerThreads : stricter.workerThreads ≤ wider.workerThreads
+  joinTableCap : stricter.hard.joinTableCap ≤ wider.hard.joinTableCap
+
+instance : LE SemanticProfile where le a b := b.Relaxes a
+
+instance (a b : SemanticProfile) : Decidable (b.Relaxes a) :=
+  if h1 : a.length ≤ b.length then
+  if h2 : a.sqlLength ≤ b.sqlLength then
+  if h3 : a.column ≤ b.column then
+  if h4 : a.exprDepth ≤ b.exprDepth then
+  if h5 : a.compoundSelect ≤ b.compoundSelect then
+  if h6 : a.vdbeOp ≤ b.vdbeOp then
+  if h7 : a.functionArg ≤ b.functionArg then
+  if h8 : a.attached ≤ b.attached then
+  if h9 : a.likePatternLength ≤ b.likePatternLength then
+  if h10 : a.variableNumber ≤ b.variableNumber then
+  if h11 : a.triggerDepth ≤ b.triggerDepth then
+  if h12 : a.workerThreads ≤ b.workerThreads then
+  if h13 : a.hard.joinTableCap ≤ b.hard.joinTableCap then
+    .isTrue ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+  else .isFalse (fun r => h13 r.joinTableCap)
+  else .isFalse (fun r => h12 r.workerThreads)
+  else .isFalse (fun r => h11 r.triggerDepth)
+  else .isFalse (fun r => h10 r.variableNumber)
+  else .isFalse (fun r => h9 r.likePatternLength)
+  else .isFalse (fun r => h8 r.attached)
+  else .isFalse (fun r => h7 r.functionArg)
+  else .isFalse (fun r => h6 r.vdbeOp)
+  else .isFalse (fun r => h5 r.compoundSelect)
+  else .isFalse (fun r => h4 r.exprDepth)
+  else .isFalse (fun r => h3 r.column)
+  else .isFalse (fun r => h2 r.sqlLength)
+  else .isFalse (fun r => h1 r.length)
+
+instance (a b : SemanticProfile) : Decidable (a ≤ b) :=
+  inferInstanceAs (Decidable (b.Relaxes a))
+
+instance : PartialOrder SemanticProfile where
+  le_refl a := ⟨le_refl _, le_refl _, le_refl _, le_refl _, le_refl _,
+    le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _,
+    le_refl _, le_refl _⟩
+  le_trans _ _ _ hab hbc := by
+    cases hab; cases hbc
+    constructor <;> apply le_trans <;> assumption
+  le_antisymm a b hab hba := by
+    rcases a with ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_⟩⟩
+    rcases b with ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_⟩⟩
+    cases hab; cases hba; congr 2 <;> apply le_antisymm <;> assumption
+
+/-- Componentwise min. For `WithTop ℕ` fields, `min ⊤ x = x`. -/
+def SemanticProfile.meet (a b : SemanticProfile) : SemanticProfile where
+  length := min a.length b.length
+  sqlLength := min a.sqlLength b.sqlLength
+  column := min a.column b.column
+  exprDepth := min a.exprDepth b.exprDepth
+  compoundSelect := min a.compoundSelect b.compoundSelect
+  vdbeOp := min a.vdbeOp b.vdbeOp
+  functionArg := min a.functionArg b.functionArg
+  attached := min a.attached b.attached
+  likePatternLength := min a.likePatternLength b.likePatternLength
+  variableNumber := min a.variableNumber b.variableNumber
+  triggerDepth := min a.triggerDepth b.triggerDepth
+  workerThreads := min a.workerThreads b.workerThreads
+  hard := ⟨min a.hard.joinTableCap b.hard.joinTableCap⟩
+
+/-- Componentwise max. For `WithTop ℕ` fields, `max ⊤ x = ⊤`. -/
+def SemanticProfile.join (a b : SemanticProfile) : SemanticProfile where
+  length := max a.length b.length
+  sqlLength := max a.sqlLength b.sqlLength
+  column := max a.column b.column
+  exprDepth := max a.exprDepth b.exprDepth
+  compoundSelect := max a.compoundSelect b.compoundSelect
+  vdbeOp := max a.vdbeOp b.vdbeOp
+  functionArg := max a.functionArg b.functionArg
+  attached := max a.attached b.attached
+  likePatternLength := max a.likePatternLength b.likePatternLength
+  variableNumber := max a.variableNumber b.variableNumber
+  triggerDepth := max a.triggerDepth b.triggerDepth
+  workerThreads := max a.workerThreads b.workerThreads
+  hard := ⟨max a.hard.joinTableCap b.hard.joinTableCap⟩
+
+instance : Lattice SemanticProfile where
+  sup := SemanticProfile.join
+  inf := SemanticProfile.meet
+  le_sup_left _ _ := by constructor <;> exact le_max_left ..
+  le_sup_right _ _ := by constructor <;> exact le_max_right ..
+  sup_le _ _ _ hac hbc := by
+    cases hac; cases hbc
+    constructor <;> exact max_le (by assumption) (by assumption)
+  inf_le_left _ _ := by constructor <;> exact min_le_left ..
+  inf_le_right _ _ := by constructor <;> exact min_le_right ..
+  le_inf _ _ _ hca hcb := by
+    cases hca; cases hcb
+    constructor <;> exact le_min (by assumption) (by assumption)
+
+instance : DistribLattice SemanticProfile where
+  le_sup_inf _ _ _ := by
+    show (SemanticProfile.join _ (SemanticProfile.meet _ _)).Relaxes
+         (SemanticProfile.meet (SemanticProfile.join _ _) (SemanticProfile.join _ _))
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [SemanticProfile.meet, SemanticProfile.join] <;>
+    first | omega | exact le_sup_inf
+
+/-- Most restrictive semantic profile. `Nat` fields are 0;
+    `WithTop ℕ` fields are `↑0 = some 0` (finite zero, most restrictive). -/
+def SemanticProfile.bottom : SemanticProfile where
+  length := 0; sqlLength := 0; column := 0
+  exprDepth := (0 : ℕ); compoundSelect := (0 : ℕ); vdbeOp := (0 : ℕ)
+  functionArg := 0; attached := 0; likePatternLength := 0
+  variableNumber := 0; triggerDepth := (0 : ℕ); workerThreads := 0
+  hard := ⟨0⟩
+
+instance : Bot SemanticProfile where bot := SemanticProfile.bottom
+
+theorem SemanticProfile.coe_zero_le (x : WithTop ℕ) : (0 : ℕ) ≤ x :=
+  WithTop.coe_le_iff.mpr (fun _ h => by subst h; exact Nat.zero_le _)
+
+instance : OrderBot SemanticProfile where
+  bot_le a := show a.Relaxes SemanticProfile.bottom from
+    ⟨Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+     SemanticProfile.coe_zero_le _, SemanticProfile.coe_zero_le _,
+     Nat.zero_le _,
+     Nat.zero_le _, Nat.zero_le _, Nat.zero_le _,
+     Nat.zero_le _, Nat.zero_le _,
+     Nat.zero_le _, Nat.zero_le _⟩
+
+/-! ## Fieldwise Simp Lemmas (SemanticProfile) -/
+
+@[simp] theorem SemanticProfile.inf_exprDepth (a b : SemanticProfile) : (a ⊓ b).exprDepth = min a.exprDepth b.exprDepth := rfl
+@[simp] theorem SemanticProfile.sup_exprDepth (a b : SemanticProfile) : (a ⊔ b).exprDepth = max a.exprDepth b.exprDepth := rfl
+@[simp] theorem SemanticProfile.inf_compoundSelect (a b : SemanticProfile) : (a ⊓ b).compoundSelect = min a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem SemanticProfile.sup_compoundSelect (a b : SemanticProfile) : (a ⊔ b).compoundSelect = max a.compoundSelect b.compoundSelect := rfl
+@[simp] theorem SemanticProfile.inf_vdbeOp (a b : SemanticProfile) : (a ⊓ b).vdbeOp = min a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem SemanticProfile.sup_vdbeOp (a b : SemanticProfile) : (a ⊔ b).vdbeOp = max a.vdbeOp b.vdbeOp := rfl
+@[simp] theorem SemanticProfile.inf_triggerDepth (a b : SemanticProfile) : (a ⊓ b).triggerDepth = min a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem SemanticProfile.sup_triggerDepth (a b : SemanticProfile) : (a ⊔ b).triggerDepth = max a.triggerDepth b.triggerDepth := rfl
+@[simp] theorem SemanticProfile.inf_column (a b : SemanticProfile) : (a ⊓ b).column = min a.column b.column := rfl
+@[simp] theorem SemanticProfile.sup_column (a b : SemanticProfile) : (a ⊔ b).column = max a.column b.column := rfl
+@[simp] theorem SemanticProfile.bottom_exprDepth : SemanticProfile.bottom.exprDepth = ↑(0 : ℕ) := rfl
+@[simp] theorem SemanticProfile.bottom_column : SemanticProfile.bottom.column = 0 := rfl
+
+/-! ## Conversion: Raw ↔ Semantic -/
+
+/-- Lift raw `LimitProfile` to semantic. Zero-disabled fields are
+    compile-time-encoded: `0 ↦ ⊤`, `n+1 ↦ ↑(n+1)`. -/
+def LimitProfile.toSemantic (p : LimitProfile) : SemanticProfile where
+  length := p.length
+  sqlLength := p.sqlLength
+  column := p.column
+  exprDepth := compileEncode p.exprDepth
+  compoundSelect := compileEncode p.compoundSelect
+  vdbeOp := p.vdbeOp
+  functionArg := p.functionArg
+  attached := p.attached
+  likePatternLength := p.likePatternLength
+  variableNumber := p.variableNumber
+  triggerDepth := p.triggerDepth
+  workerThreads := p.workerThreads
+  hard := p.hard
+
+/-- Project semantic profile back to raw. `⊤ ↦ 0`, `↑n ↦ n`. -/
+def SemanticProfile.toRaw (s : SemanticProfile) : LimitProfile where
+  length := s.length
+  sqlLength := s.sqlLength
+  column := s.column
+  exprDepth := compileDecode s.exprDepth
+  compoundSelect := compileDecode s.compoundSelect
+  vdbeOp := s.vdbeOp
+  functionArg := s.functionArg
+  attached := s.attached
+  likePatternLength := s.likePatternLength
+  variableNumber := s.variableNumber
+  triggerDepth := s.triggerDepth
+  workerThreads := s.workerThreads
+  hard := s.hard
+
+/-- Raw → semantic → raw is the identity. -/
+theorem SemanticProfile.toRaw_toSemantic (p : LimitProfile) :
+    p.toSemantic.toRaw = p := by
+  simp [LimitProfile.toSemantic, SemanticProfile.toRaw,
+        compileDecode_encode]
+
+/-! ## Compile-Time Image Characterization -/
+
+/-- A `WithTop ℕ` value is in the image of `compileEncode` iff it is
+    `⊤` (disabled) or `↑n` with `n > 0` (positive finite limit).
+
+    `↑0` (finite zero) is a valid **runtime** limit — it means "most
+    restrictive" in a build where checking is compiled — but it is NOT
+    producible by compile-time encoding, since `compileEncode 0 = ⊤`.
+
+    This characterizes the representable effective values for compile-time
+    profiles. After a runtime override via `sqlite3_limit()`, the value
+    can be any `↑n` including `↑0`. -/
+def IsCompileImage (v : WithTop ℕ) : Prop :=
+  v = ⊤ ∨ ∃ n : ℕ, 0 < n ∧ v = ↑n
+
+instance (v : WithTop ℕ) : Decidable (IsCompileImage v) := by
+  unfold IsCompileImage
+  cases v with
+  | top => exact .isTrue (Or.inl rfl)
+  | coe n =>
+    cases n with
+    | zero =>
+      apply Decidable.isFalse
+      rintro (h | ⟨m, hm, h⟩)
+      · exact WithTop.coe_ne_top h
+      · exact absurd (WithTop.coe_injective h) (by omega)
+    | succ k =>
+      exact .isTrue (Or.inr ⟨k+1, Nat.succ_pos k, rfl⟩)
+
+/-- Every compile-time value encodes to a representable effective value. -/
+theorem isCompileImage_encode (n : ℕ) : IsCompileImage (compileEncode n) := by
+  cases n with
+  | zero => exact Or.inl (by simp [compileEncode])
+  | succ k => exact Or.inr ⟨k+1, Nat.succ_pos k, by simp [compileEncode]⟩
+
+/-- Finite zero is NOT in the compile-time image. -/
+theorem not_isCompileImage_coe_zero :
+    ¬ IsCompileImage (↑(0 : ℕ) : WithTop ℕ) := by
+  rintro (h | ⟨n, hn, h⟩)
+  · exact WithTop.coe_ne_top h
+  · exact absurd (WithTop.coe_injective h) (by omega)
+
+/-- `toSemantic` produces compile-image values for all zero-disabled fields. -/
+theorem LimitProfile.toSemantic_exprDepth_compileImage (p : LimitProfile) :
+    IsCompileImage p.toSemantic.exprDepth :=
+  isCompileImage_encode p.exprDepth
+
+/-! ## Semantic Bound Checking -/
+
+/-- Check one `Option Nat` metric against a `WithTop ℕ` semantic bound.
+    * `⊤` bound (no limit) → always passes
+    * `none` metric (not applicable) → always passes
+    * `some n` vs `↑b` → `n ≤ b`
+
+    This is the semantic counterpart of `checkEffective`; both functions
+    agree on values in the compile-time image (`compileEncode` output).
+    For `↑0` (runtime-only), `checkSemanticBound (some 1) (↑0) = false`:
+    a runtime limit of 0 rejects expressions of depth > 0. This differs
+    from `checkEffective`'s treatment of compile-time 0 (via
+    `effectiveBound .zeroDisables 0 = none` → passes everything).
+
+    **Do not equate these two checks.** `checkSemanticBound` works on
+    any `WithTop ℕ` value (compile-time or runtime). `checkEffective`
+    with `effectiveBound` is only correct for compile-time sentinel
+    values where 0 means "disabled". -/
+def checkSemanticBound (metric : Option Nat) (bound : WithTop ℕ) : Bool :=
+  match metric, bound with
+  | _, none => true       -- ⊤ = no limit
+  | none, _ => true       -- metric not applicable
+  | some n, some b => n ≤ b
+
+/-! ## Expression-Depth Effective Assignment and sqlite3_limit Seam -/
+
+/-- Assign an already-clamped effective expression depth to a semantic
+    profile. The caller asserts that `val` is the post-capping value
+    **and** that checking is compiled in (`SQLITE_MAX_EXPR_DEPTH > 0`).
+
+    `val = 0` produces `↑0` (most restrictive), NOT `⊤` (disabled).
+    This is the semantic meaning in a build where `sqlite3ExprCheckHeight`
+    exists: `if(nHeight > mxHeight)` with no runtime zero guard.
+
+    This function does NOT model the `sqlite3_limit()` API call itself —
+    it does not cap at the hard limit or handle query mode. Use
+    `exprDepthLimitRequest` for the state update.
+
+    Specific to `exprDepth`; other zero-disabled fields are not
+    generalized without per-field source verification.
+
+    Ref: SQLite 3.51.0 `src/expr.c` `sqlite3ExprCheckHeight`:
+         `#if SQLITE_MAX_EXPR_DEPTH>0` → `if(nHeight>mxHeight)` -/
+def SemanticProfile.applyClampedExprDepth (s : SemanticProfile) (val : ℕ) :
+    SemanticProfile :=
+  { s with exprDepth := ↑val }
+
+/-- Applying clamped depth 0 produces `↑0` (NOT in compile image). -/
+theorem SemanticProfile.applyClampedExprDepth_zero_not_compileImage
+    (s : SemanticProfile) :
+    ¬ IsCompileImage (s.applyClampedExprDepth 0).exprDepth :=
+  not_isCompileImage_coe_zero
+
+/-- Applying clamped depth `n+1` IS in the compile-time image. -/
+theorem SemanticProfile.applyClampedExprDepth_pos_compileImage
+    (s : SemanticProfile) (n : ℕ) :
+    IsCompileImage (s.applyClampedExprDepth (n+1)).exprDepth :=
+  Or.inr ⟨n+1, Nat.succ_pos n, rfl⟩
+
+/-- Clamped depth assignment is monotone: larger → more permissive. -/
+theorem SemanticProfile.applyClampedExprDepth_mono {s : SemanticProfile}
+    {a b : ℕ} (h : a ≤ b) :
+    (s.applyClampedExprDepth b).Relaxes (s.applyClampedExprDepth a) := by
+  refine ⟨le_refl _, le_refl _, le_refl _, ?_, le_refl _, le_refl _,
+    le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _, le_refl _⟩
+  show (↑a : WithTop ℕ) ≤ ↑b
+  exact WithTop.coe_le_iff.mpr (fun c hc => by norm_cast at hc; omega)
+
+/-- Valid semantic expression-depth bounds for a fixed build. Disabled
+    builds have unlimited depth. Enabled builds permit any finite bound
+    from zero through the compile-time maximum. -/
+def ExprDepthValid (compileMax : ℕ) (s : SemanticProfile) : Prop :=
+  if compileMax = 0 then s.exprDepth = ⊤ else s.exprDepth ≤ ↑compileMax
+
+theorem exprDepthValid_initial (p : LimitProfile) :
+    ExprDepthValid p.exprDepth p.toSemantic := by
+  by_cases h : p.exprDepth = 0 <;> simp [ExprDepthValid, LimitProfile.toSemantic, compileEncode, h]
+
+/-- State update for `sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, newLimit)`
+    on profiles satisfying `ExprDepthValid compileMax s`. A negative
+    argument is a query (`none`). A nonnegative request is capped at
+    the build maximum. In a disabled build the slot stays zero and
+    the semantic bound stays unlimited. Queries and disabled builds
+    preserve the input profile, so they cannot repair an invalid input.
+
+    SQLite also returns the prior raw slot. On valid states this is
+    `compileDecode s.exprDepth`, which loses the distinction between
+    finite zero and unlimited depth. This function models the update only.
+
+    See [sqlite3_limit](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/main.c#L2978)
+    and [sqlite3ExprCheckHeight](https://github.com/sqlite/sqlite/blob/version-3.51.0/src/expr.c#L786). -/
+def exprDepthLimitRequest (compileMax : ℕ) (s : SemanticProfile)
+    (request : Option ℕ) : SemanticProfile :=
+  if compileMax = 0 then s
+  else match request with
+    | none => s
+    | some v => s.applyClampedExprDepth (min v compileMax)
+
+/-- Disabled build: `sqlite3_limit` has no effect on effective depth. -/
+theorem exprDepthLimitRequest_disabled (s : SemanticProfile) (req : Option ℕ) :
+    exprDepthLimitRequest 0 s req = s := by
+  simp [exprDepthLimitRequest]
+
+/-- Query mode: no state change regardless of compile-time max. -/
+theorem exprDepthLimitRequest_query (compileMax : ℕ) (s : SemanticProfile) :
+    exprDepthLimitRequest compileMax s none = s := by
+  unfold exprDepthLimitRequest
+  split <;> rfl
+
+/-- Set mode in enabled build: effective depth = ↑(min v compileMax). -/
+theorem exprDepthLimitRequest_set {compileMax v : ℕ} (hc : 0 < compileMax)
+    (s : SemanticProfile) :
+    (exprDepthLimitRequest compileMax s (some v)).exprDepth
+    = ↑(min v compileMax) := by
+  simp only [exprDepthLimitRequest, show compileMax ≠ 0 from by omega, ite_false,
+    SemanticProfile.applyClampedExprDepth]
+
+/-- Set mode caps at compile-time max: cannot exceed `compileMax`. -/
+theorem exprDepthLimitRequest_le_compileMax {compileMax v : ℕ}
+    (hc : 0 < compileMax) (s : SemanticProfile) :
+    (exprDepthLimitRequest compileMax s (some v)).exprDepth
+    ≤ ↑compileMax := by
+  rw [exprDepthLimitRequest_set hc]
+  exact WithTop.coe_le_iff.mpr (fun c hc' => by norm_cast at hc'; omega)
+
+/-! ## Source-Documented Compile-Time Bounds -/
+
+/-- Build constraints from `src/main.c` in SQLite 3.46.1 and 3.51.0.
+    The parameter-slot minimum is configurable. C integer representation
+    limits are outside this model. -/
+structure SourceBounds where
+  /-- `#if SQLITE_MAX_LENGTH<100`. -/
+  lengthMin : Nat := 100
+  /-- `#if SQLITE_MAX_SQL_LENGTH<100`. -/
+  sqlLengthMin : Nat := 100
+  /-- `#if SQLITE_MAX_COLUMN>32767`. Column index stored as `i16`,
+      hard upper bound `SHRT_MAX`. -/
+  columnMax : Nat := 32767
+  /-- `#if SQLITE_MAX_COMPOUND_SELECT<2`. -/
+  compoundSelectMin : Nat := 2
+  /-- `#if SQLITE_MAX_VDBE_OP<40`. -/
+  vdbeOpMin : Nat := 40
+  /-- `#if SQLITE_MAX_FUNCTION_ARG>N` where N = 127 (3.46.1, stored as
+      `u8`) or 32767 (3.51.0, storage widened). -/
+  functionArgMax : Nat := 127
+  /-- `#if SQLITE_MAX_ATTACHED<0 || SQLITE_MAX_ATTACHED>125`. Bits
+      reserved in `dbOptFlags`, hard upper bound 125. -/
+  attachedMax : Nat := 125
+  /-- `#if SQLITE_MAX_LIKE_PATTERN_LENGTH<1`. -/
+  likePatternLengthMin : Nat := 1
+  /-- Optional lower bound. Neither version checks a minimum in `src/main.c`. -/
+  variableNumberMin : Nat := 0
+  /-- `#if SQLITE_MAX_TRIGGER_DEPTH<1`. -/
+  triggerDepthMin : Nat := 1
+  /-- The worker thread cap checked in `src/main.c`. -/
+  workerThreadsMax : Nat := 50
+  deriving DecidableEq, Repr
+
+/-- Standard bounds for SQLite 3.46.1. `functionArgMax = 127`. -/
+def SourceBounds.sqlite3461 : SourceBounds := {}
+
+/-- Bounds for SQLite 3.51.0. `functionArgMax` widened to 32767. -/
+def SourceBounds.sqlite3510 : SourceBounds where
+  functionArgMax := 32767
+
+/-- A limit profile satisfies source-documented constraints.
+
+    Checks all documented `#if` bounds plus the cross-field constraint
+    `sqlLength ≤ length` (from `#if SQLITE_MAX_SQL_LENGTH >
+    SQLITE_MAX_LENGTH` in `src/main.c`).
+
+    Every conjunct is either a pointwise upper/lower bound or the
+    cross-field inequality `x ≤ y` between two profile fields. Both
+    forms are preserved by componentwise min/max (see `SourceAdmissible_meet`,
+    `SourceAdmissible_join`). -/
+def LimitProfile.SourceAdmissible (p : LimitProfile) (sb : SourceBounds) : Prop :=
+  sb.lengthMin ≤ p.length ∧
+  sb.sqlLengthMin ≤ p.sqlLength ∧
+  p.column ≤ sb.columnMax ∧
+  sb.compoundSelectMin ≤ p.compoundSelect ∧
+  sb.vdbeOpMin ≤ p.vdbeOp ∧
+  p.functionArg ≤ sb.functionArgMax ∧
+  p.attached ≤ sb.attachedMax ∧
+  sb.likePatternLengthMin ≤ p.likePatternLength ∧
+  sb.variableNumberMin ≤ p.variableNumber ∧
+  sb.triggerDepthMin ≤ p.triggerDepth ∧
+  p.workerThreads ≤ sb.workerThreadsMax ∧
+  p.sqlLength ≤ p.length    -- cross-field: SQL_LENGTH ≤ LENGTH
+
+instance (p : LimitProfile) (sb : SourceBounds) :
+    Decidable (p.SourceAdmissible sb) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+
+/-- The default profile is source-admissible for SQLite 3.46.1. -/
+theorem LimitProfile.default_sourceAdmissible :
+    LimitProfile.default.SourceAdmissible .sqlite3461 := by decide
+
+/-- The default profile is also source-admissible for SQLite 3.51.0
+    (the wider `functionArgMax = 32767` still admits `functionArg = 127`). -/
+theorem LimitProfile.default_sourceAdmissible_3510 :
+    LimitProfile.default.SourceAdmissible .sqlite3510 := by decide
+
+/-! ## Bounded Configuration Subtype -/
+
+/-- A limit profile that satisfies source-documented constraints.
+    Parameterized by `SourceBounds` for version specificity. -/
+structure BoundedConfig (sb : SourceBounds) where
+  /-- The underlying limit profile. -/
+  config : LimitProfile
+  /-- Proof that the profile satisfies source constraints. -/
+  admissible : config.SourceAdmissible sb
+
+/-- The default profile as a bounded config. -/
+def BoundedConfig.default : BoundedConfig .sqlite3461 :=
+  ⟨.default, LimitProfile.default_sourceAdmissible⟩
+
+/-! ## BoundedConfig Order (raw, no Lattice registration) -/
+
+instance (sb : SourceBounds) : LE (BoundedConfig sb) where
+  le a b := a.config ≤ b.config
+
+instance (sb : SourceBounds) : PartialOrder (BoundedConfig sb) where
+  le_refl a :=
+    show LimitProfile.Relaxes _ _ from LimitProfile.Relaxes.refl _
+  le_trans _ _ _ hab hbc :=
+    show LimitProfile.Relaxes _ _ from LimitProfile.Relaxes.trans hbc hab
+  le_antisymm _ _ hab hba := by
+    have := LimitProfile.le_antisymm hab hba
+    cases ‹BoundedConfig sb›; cases ‹BoundedConfig sb›
+    simp_all
+
+/-! ## Security Hardening Profile -/
+
+/-- A partial per-field runtime override for `LimitProfile` values.
+    Each `none` field means "not specified; use the base profile's value."
+    Fields that ARE specified replace the base value.
+
+    This records raw values only. It neither caps requests nor retains
+    the compile-time maximum. For expression-depth requests, use
+    `exprDepthLimitRequest` on the semantic profile.
+
+    Note: `hard` limits (joinTableCap/BMS) are not adjustable at runtime
+    and are not part of this structure. -/
+structure RuntimeOverride where
+  length : Option Nat := none
+  sqlLength : Option Nat := none
+  column : Option Nat := none
+  exprDepth : Option Nat := none
+  compoundSelect : Option Nat := none
+  vdbeOp : Option Nat := none
+  functionArg : Option Nat := none
+  attached : Option Nat := none
+  likePatternLength : Option Nat := none
+  variableNumber : Option Nat := none
+  triggerDepth : Option Nat := none
+  workerThreads : Option Nat := none
+  deriving DecidableEq, Repr
+
+/-- Apply a runtime override to a base profile. Each `some v` field
+    replaces the base value; `none` fields are inherited. Hard limits
+    are always inherited from the base. -/
+def RuntimeOverride.apply (ov : RuntimeOverride) (base : LimitProfile) : LimitProfile where
+  length := ov.length.getD base.length
+  sqlLength := ov.sqlLength.getD base.sqlLength
+  column := ov.column.getD base.column
+  exprDepth := ov.exprDepth.getD base.exprDepth
+  compoundSelect := ov.compoundSelect.getD base.compoundSelect
+  vdbeOp := ov.vdbeOp.getD base.vdbeOp
+  functionArg := ov.functionArg.getD base.functionArg
+  attached := ov.attached.getD base.attached
+  likePatternLength := ov.likePatternLength.getD base.likePatternLength
+  variableNumber := ov.variableNumber.getD base.variableNumber
+  triggerDepth := ov.triggerDepth.getD base.triggerDepth
+  workerThreads := ov.workerThreads.getD base.workerThreads
+  hard := base.hard
+
+/-- Suggested runtime limits from <https://www.sqlite.org/security.html>
+    for applications that process untrusted SQL or database files.
+
+    Each `some v` field is a value recommended by the security page.
+    Fields not addressed by the security page are `none` and are NOT
+    attributed to the security guidance.
+
+    **`workerThreads`** is not mentioned on the security page.
+
+    **`attached := some 0`** means "disallow ATTACH entirely." This is
+    `zeroIsLiteral` — a real restrictive value, not disabled.
+
+    **`exprDepth := some 10`** and **`compoundSelect := some 3`** are
+    positive, so both raw and effective semantics agree (no 0-disabled
+    ambiguity).
+
+    The security page also recommends build-time options and non-numeric
+    runtime defenses (see documentation below); those are not representable
+    as `sqlite3_limit()` values and are not included here.
+
+    Note: the security page shows `VARIABLE_NUMBER` default as 999,
+    reflecting the historical pre-3.9.0 default; `src/sqliteLimit.h`
+    sets `SQLITE_MAX_VARIABLE_NUMBER = 32766` since at least 3.46.1.
+    The recommended security value of 10 applies regardless.
+
+    Ref: <https://www.sqlite.org/security.html> -/
+def securityRuntimeLimits : RuntimeOverride where
+  length := some 1000000
+  sqlLength := some 100000
+  column := some 100
+  exprDepth := some 10
+  compoundSelect := some 3
+  vdbeOp := some 25000
+  functionArg := some 8
+  attached := some 0
+  likePatternLength := some 50
+  variableNumber := some 10
+  triggerDepth := some 10
+
+/-- The security-hardened profile: suggested `sqlite3_limit()` values
+    from <https://www.sqlite.org/security.html> applied to the
+    standard SQLite 3.46.1 defaults.
+
+    **This profile alone does not provide security.** The security page
+    also recommends:
+
+    * **Build-time options:** `-DSQLITE_PRINTF_PRECISION_LIMIT=100000`,
+      `-DSQLITE_TRUSTED_SCHEMA=0`, `-DSQLITE_ENABLE_MEMSYS5` with
+      `sqlite3_config(SQLITE_CONFIG_HEAP, ...)`.
+    * **Runtime DBCONFIG flags:** `SQLITE_DBCONFIG_DEFENSIVE`,
+      `SQLITE_DBCONFIG_TRUSTED_SCHEMA` off, `SQLITE_DBCONFIG_ENABLE_TRIGGER`
+      off if unused, `SQLITE_DBCONFIG_ENABLE_VIEW` off if unused.
+    * **Non-numeric defenses:** `sqlite3_set_authorizer()`,
+      `sqlite3_progress_handler()` / `sqlite3_interrupt()`,
+      `sqlite3_hard_heap_limit64()`, `PRAGMA integrity_check`,
+      `PRAGMA cell_size_check=ON`, `PRAGMA mmap_size=0`.
+
+    The security page may also reference limit categories
+    (`SQLITE_LIMIT_PARSER_DEPTH`, `SQLITE_LIMIT_SCHEMA`) not present
+    in older SQLite versions; those are not modeled in `LimitId`.
+
+    Ref: <https://www.sqlite.org/security.html> -/
+def LimitProfile.security3461 : LimitProfile :=
+  securityRuntimeLimits.apply .default
+
+/-- The security profile tightens every limit relative to the defaults:
+    `security3461 ≤ default`. -/
+theorem LimitProfile.security_le_default :
+    LimitProfile.security3461 ≤ LimitProfile.default := by decide
+
+/-- The security profile is source-admissible for SQLite 3.46.1. -/
+theorem LimitProfile.security_sourceAdmissible :
+    LimitProfile.security3461.SourceAdmissible .sqlite3461 := by decide
+
+/-- The security profile is also source-admissible for SQLite 3.51.0. -/
+theorem LimitProfile.security_sourceAdmissible_3510 :
+    LimitProfile.security3461.SourceAdmissible .sqlite3510 := by decide
+
+/-- The security profile as a `BoundedConfig`. -/
+def BoundedConfig.security3461 : BoundedConfig .sqlite3461 :=
+  ⟨.security3461, LimitProfile.security_sourceAdmissible⟩
+
+/-- `EffectiveWithinLimits m p` holds when every applicable metric in `m`
+    is within the **effective** limit of profile `p`, accounting for
+    0-disabled fields.
+
+    For `exprDepth` and `compoundSelect` (the two AST-checked fields with
+    `zeroPolicy = .zeroDisables`), a raw value of 0 means "no limit"
+    (the check is skipped). For all other AST-checked fields, the
+    effective and raw bounds are identical. -/
+def EffectiveWithinLimits (m : FragmentMetrics) (p : LimitProfile) : Prop :=
+  checkEffective m.exprHeight (effectiveBound .zeroDisables p.exprDepth) = true ∧
+  checkEffective m.compoundSelectTerms (effectiveBound .zeroDisables p.compoundSelect) = true ∧
+  checkMetric m.maxFunctionArity p.functionArg = true ∧
+  checkMetric m.joinSources p.hard.joinTableCap = true ∧
+  checkMetric m.maxHostParamIndex p.variableNumber = true ∧
+  checkMetric m.projectionWidth p.column = true ∧
+  checkMetric m.groupByCount p.column = true ∧
+  checkMetric m.orderByCount p.column = true ∧
+  checkMetric m.insertValueCount p.column = true ∧
+  checkMetric m.updateSetCount p.column = true
+
+instance (m : FragmentMetrics) (p : LimitProfile) : Decidable (EffectiveWithinLimits m p) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+
+/-- Per-field effective relaxation for a 0-disabled bound.
+    `0` is top (most permissive), so "wider relaxes stricter" means:
+    * if stricter is unlimited (0), wider must also be unlimited (0)
+    * if stricter has a bound (> 0), wider is either unlimited (0) or ≥ -/
+def effectiveFieldRelaxes (wider_val stricter_val : Nat) : Prop :=
+  (stricter_val = 0 → wider_val = 0) ∧
+  (0 < stricter_val → stricter_val ≤ wider_val ∨ wider_val = 0)
+
+instance (w s : Nat) : Decidable (effectiveFieldRelaxes w s) :=
+  inferInstanceAs (Decidable (_ ∧ _))
+
+/-- `SemanticWithinLimits m s` holds when every applicable metric in `m`
+    is within the semantic limit of profile `s`.
+
+    For the two AST-checked zero-disabled fields (`exprDepth`,
+    `compoundSelect`), the bound is `WithTop ℕ`:
+    * `⊤` → passes everything (unlimited)
+    * `↑b` → metric must be `≤ b` (including `↑0` = rejects positive measurements)
+
+    For all other AST-checked fields, the bound is plain `ℕ`, checked
+    with `checkMetric` as in `WithinLimits`.
+
+    **This is the primary acceptance predicate** for semantic profiles.
+    It is monotone in the semantic order (`SemanticProfile.Relaxes`)
+    without qualifications — unlike `EffectiveWithinLimits`, which
+    requires `effectiveFieldRelaxes` for the zero-disabled fields.
+
+    For compile-time profiles, use `LimitProfile.toSemantic` to convert
+    and then apply this predicate. For runtime-modified profiles (after
+    `sqlite3_limit()`), work directly in `SemanticProfile`. -/
+def SemanticWithinLimits (m : FragmentMetrics) (s : SemanticProfile) : Prop :=
+  checkSemanticBound m.exprHeight s.exprDepth = true ∧
+  checkSemanticBound m.compoundSelectTerms s.compoundSelect = true ∧
+  checkMetric m.maxFunctionArity s.functionArg = true ∧
+  checkMetric m.joinSources s.hard.joinTableCap = true ∧
+  checkMetric m.maxHostParamIndex s.variableNumber = true ∧
+  checkMetric m.projectionWidth s.column = true ∧
+  checkMetric m.groupByCount s.column = true ∧
+  checkMetric m.orderByCount s.column = true ∧
+  checkMetric m.insertValueCount s.column = true ∧
+  checkMetric m.updateSetCount s.column = true
+
+instance (m : FragmentMetrics) (s : SemanticProfile) :
+    Decidable (SemanticWithinLimits m s) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _))
+
+end Silmaril.SQLite.Limits

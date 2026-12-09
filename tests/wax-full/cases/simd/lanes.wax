@@ -1,0 +1,12 @@
+// extract_lane (signed/unsigned) and replace_lane with constant lane immediates first.
+#[export = "lane0"]
+fn lane0(v: v128) -> i32 { v.extract_lane_i32x4(0); }
+
+#[export = "byte15"]
+fn byte15(v: v128) -> i32 { v.extract_lane_u_i8x16(15) + v.extract_lane_s_i8x16(0); }
+
+#[export = "setf"]
+fn setf(v: v128, x: f64) -> v128 { v.replace_lane_f64x2(1, x); }
+
+#[export = "setl"]
+fn setl(v: v128, x: i64) -> i64 { v.replace_lane_i64x2(0, x).extract_lane_i64x2(1); }

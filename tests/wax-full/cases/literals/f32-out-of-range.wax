@@ -1,0 +1,2 @@
+// 3.5e38 overflows f32, so the literal is f64 and cannot be an f32.
+#[export = "f"] fn f() -> f32 { 3.5e38; }

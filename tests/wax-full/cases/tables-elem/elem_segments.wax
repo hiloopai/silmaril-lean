@@ -1,0 +1,17 @@
+// Active (on a second table), passive and declarative-by-use segments with table.init and elem.drop.
+type thunk = fn() -> i32;
+table first: &?func [1];
+table second: &?func [4, 4];
+elem boot: &?func @ second[1] = [one, two];
+elem pool: &?func = [one, two, three];
+fn one() -> i32 { 1 }
+fn two() -> i32 { 2 }
+fn three() -> i32 { 3 }
+#[export = "load"]
+fn load(dst: i32) -> i32 {
+    second.init(pool, dst, 0, 3);
+    pool.drop();
+    boot.drop();
+    first[0] = three;
+    (second[dst] as &?thunk)() + (first[0] as &?thunk)()
+}

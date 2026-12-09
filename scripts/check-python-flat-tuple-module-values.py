@@ -72,7 +72,7 @@ open Compile.ModuleEntry.Functions.Run
 open Core.Module.SeededCall (Namespace Value Result)
 
 private def initialHeap : Core.Closure.Heap :=
-  ⟨1, fun i => if i = 0 then some (.int 37) else none⟩
+  ⟨1, fun i => if i = 0 then some (.int 37) else none, [], []⟩
 
 private def cells (heap : Core.Closure.Heap) : List (Option Value) :=
   (List.range heap.next).map fun index => (heap.contents index).map Seeded.seededValue

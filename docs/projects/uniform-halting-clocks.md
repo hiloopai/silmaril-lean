@@ -94,13 +94,14 @@ transitions, including the two boundary transitions on empty input.
 [Initializer](../../Silmaril/Computability/UniformHaltingClock/Initialization/Defs.lean) ·
 [Handoff and composition](../../Silmaril/Computability/UniformHaltingClock/Initialization/Thms.lean)
 
-`Setup.clockedSimulation` composes any initializer satisfying `Setup.Prepares`
-with the fuel-fed simulator. Its transition bound adds the preparation cost
-and `fuel + 1`; lifting the simulator into the combined program adds no
-transitions. `compileLinear` supplies a `ClockedSimulation` for the fixed
-deadline `size + 1`, for arbitrary fixed source code and either input encoding.
-The `ClockCompiler` interface requires a certificate for every clock of a
-given kind.
+`Setup.clockedSimulation` composes an initializer satisfying `Setup.Prepares`
+with the fuel-fed simulator. Lifting preserves the simulator's step count, so
+the phases together take at most `time size + (fuel + 1)` transitions. The
+caller supplies `overhead : PolynomialClock` and proves that this sum is at
+most `overhead.budget (size + fuel)` for every size, with `fuel` given by the
+chosen clock. `compileLinear` uses the overhead `2 * (size + fuel + 1)` to
+certify the fixed `size + 1` deadline for arbitrary fixed source code and
+either input encoding.
 [Checked examples](../../Silmaril/Computability/UniformHaltingClock/Initialization/Examples.lean)
 
 ```sh

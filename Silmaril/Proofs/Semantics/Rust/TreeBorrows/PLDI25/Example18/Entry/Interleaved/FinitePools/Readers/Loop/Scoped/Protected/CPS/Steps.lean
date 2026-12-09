@@ -39,13 +39,13 @@ theorem running_cons (frame : Source.Frame) (scopes : List Scope) (rest expr : S
 private theorem unchanged {t s : Sparse.State} (p : Sparse.Place) : Keeps p t t ∧ Keeps p s s :=
   ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩
 
-private theorem pure {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool} {scopes : List Scope}
+private theorem pure {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {pending : Source.Expr → Source.Expr → Prop} {scopes : List Scope}
     {t s : Sparse.State} {eT eS a b : Source.Expr}
     (target : Source.PrimStep (Allocation.Head m.targetProgram) eT t a t [])
     (source : Source.PrimStep (Allocation.Head m.sourceProgram) eS s b s [])
     (after : Local m plan reads
       (.inl (Source.fill (frames scopes m.restFT) a), t) (.inl (Source.fill (frames scopes m.restFS) b), s)) :
-    AdvanceAt m plan reads depth t s (Source.fill (frames scopes m.restFT) eT) (Source.fill (frames scopes m.restFS) eS) := by
+    AdvanceUsing m plan reads pending t s (Source.fill (frames scopes m.restFT) eT) (Source.fill (frames scopes m.restFS) eS) := by
   obtain ⟨stepT, unique⟩ := checked (frames scopes m.restFT) target
   have stepS := (checked (frames scopes m.restFS) source).1
   have shapeT := running [] scopes m.restFT a
@@ -75,16 +75,16 @@ theorem bind_id {program : Program} (s : Sparse.State) (node : ScopeSite) (todo 
   rw [← applied]
   exact bind_head
 
-private theorem waiting_advance {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
+private theorem waiting_advance {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {pending : Source.Expr → Source.Expr → Prop}
     {scopes : List Scope} {node : ScopeSite} {todo : List ScopeSite} {call : CallId} {e : Source.Expr}
-    {t s : Sparse.State} (programs : ProgramsAt m plan reads depth) (stage : Waiting node todo call e)
-    (pending : Pending m plan reads scopes node todo call t s) :
-    AdvanceAt m plan reads depth t s (Source.fill (frames scopes m.restFT) e) (Source.fill (frames scopes m.restFS) e) := by
+    {t s : Sparse.State} (programs : ScopePrograms m plan reads) (stage : Waiting node todo call e)
+    (waiting : Pending m plan reads scopes node todo call t s) :
+    AdvanceUsing m plan reads pending t s (Source.fill (frames scopes m.restFT) e) (Source.fill (frames scopes m.restFS) e) := by
   cases stage with
   | bind =>
-    exact pure (bind_id t node todo call) (bind_id s node todo call) (.pending .dispatch pending)
+    exact pure (bind_id t node todo call) (bind_id s node todo call) (.pending .dispatch waiting)
   | dispatch =>
-    cases pending with
+    cases waiting with
     | @opened priorT priorS before =>
       obtain ⟨_, _, atT, atS, bodies⟩ := programs.helpers node (before.upcoming node (by simp))
       obtain ⟨bodyT, bodyS⟩ := bodies priorS.nextCall
@@ -95,7 +95,7 @@ private theorem waiting_advance {m : Model} {plan : List ScopeSite} {reads : Spa
       rw [bodyS] at source
       exact pure target source (.pending .retag (.opened before))
   | retag =>
-    cases pending with
+    cases waiting with
     | @opened priorT priorS before =>
       let frame := Source.Frame.letRhs none (continuation (.val [.callId priorS.nextCall]) (body todo))
       have now := Callee.Read.Scoped.Protected.Stack.Pending.opened (site := node.site) before.held
@@ -112,9 +112,9 @@ private theorem waiting_advance {m : Model} {plan : List ScopeSite} {reads : Spa
         have away := apart node (before.upcoming node (by simp))
         exact ⟨⟨rfl, by simp [retagRoot, replaceBlock, away]⟩, ⟨rfl, by simp [retagRoot, replaceBlock, away]⟩⟩
 
-private theorem body_advance {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
+private theorem body_advance {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {pending : Source.Expr → Source.Expr → Prop}
     {scopes : List Scope} {todo : List ScopeSite} {t s : Sparse.State} (before : Frame m plan reads scopes todo t s) :
-    AdvanceAt m plan reads depth t s (Source.fill (frames scopes m.restFT) (body todo))
+    AdvanceUsing m plan reads pending t s (Source.fill (frames scopes m.restFT) (body todo))
       (Source.fill (frames scopes m.restFS) (body todo)) := by
   cases todo with
   | nil =>
@@ -135,10 +135,10 @@ private theorem body_advance {m : Model} {plan : List ScopeSite} {reads : Sparse
     refine ⟨_, _, _, _, target, unique, source, ?_, fun _ _ => ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩⟩
     exact .inl (by rw [running_cons frame, running_cons frame]; exact .pending .bind (.opened before))
 
-theorem advance {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
-    {t s : Slot} {eT eS : Source.Expr} (programs : ProgramsAt m plan reads depth)
+theorem advance_using {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {pending : Source.Expr → Source.Expr → Prop}
+    {t s : Slot} {eT eS : Source.Expr} (programs : ScopePrograms m plan reads)
     (phase : Local m plan reads t s) (runT : t.1 = .inl eT) (runS : s.1 = .inl eS) :
-    AdvanceAt m plan reads depth t.2 s.2 eT eS := by
+    AdvanceUsing m plan reads pending t.2 s.2 eT eS := by
   cases phase <;> cases runT <;> cases runS
   case dispatch t s before =>
     obtain ⟨_, _, lookupT, lookupS, appT, appS⟩ := programs.f
@@ -157,6 +157,12 @@ theorem advance {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Pr
     refine ⟨_, _, _, _, target, unique, source, ?_, fun _ _ => ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩⟩
     exact .inl (by rw [running_cons frame, running_cons frame]; exact .closed (after_close before rest))
   case closed before => exact pure bind_head bind_head (.body before)
+
+theorem advance {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
+    {t s : Slot} {eT eS : Source.Expr} (programs : ProgramsAt m plan reads depth)
+    (phase : Local m plan reads t s) (runT : t.1 = .inl eT) (runS : s.1 = .inl eS) :
+    AdvanceAt m plan reads depth t.2 s.2 eT eS :=
+  advance_using programs.scopes phase runT runS
 
 theorem source_running {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {t s : Slot}
     (phase : Local m plan reads t s) : ∃ eS, s.1 = .inl eS := by

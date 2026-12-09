@@ -67,10 +67,12 @@ def Header.bytes (header : Header) : List UInt8 :=
 
 def Header.maximum (header : Header) : Nat := blockMaximum header.blockDescriptor
 
-def Header.Valid (header : Header) : Prop :=
-  flagsValid header.flags = true ∧ 0 < header.maximum ∧
+def Header.ValidWith (valid : UInt8 → Bool) (header : Header) : Prop :=
+  valid header.flags = true ∧ 0 < header.maximum ∧
     header.sizeBytes.length = (if bit header.flags 3 then 8 else 0) ∧
     header.check = headerChecksum header.descriptor
+
+def Header.Valid (header : Header) : Prop := Header.ValidWith flagsValid header
 
 def Header.SizeAgrees (header : Header) (expected : Nat) : Prop :=
   bit header.flags 3 = true → KBytes.leVal header.sizeBytes = expected
@@ -109,14 +111,15 @@ def Frame.Encoded (input : List UInt8) (frame : Frame) : Prop :=
     (∀ block, frame.block = some block → block.Valid frame.header) ∧
     frame.trailer.length = (if bit frame.header.flags 2 then 4 else 0)
 
-/-- The stored-byte route and the independent raw-block semantics share
-one exact framed payload. The initial LZ4 match history is empty. -/
+/-- Stored bytes pass through, while a compressed block starts with empty history. -/
+def Block.Output (block : Block) (out : List UInt8) : Prop :=
+  if block.stored then out = block.payload
+  else ∃ raw, Lz4Raw.Wire block.payload raw ∧ Lz4Raw.Denotes none [] raw out
+
 def Frame.Output (frame : Frame) (out : List UInt8) : Prop :=
   match frame.block with
   | none => out = []
-  | some block =>
-    if block.stored then out = block.payload
-    else ∃ raw, Lz4Raw.Wire block.payload raw ∧ Lz4Raw.Denotes none [] raw out
+  | some block => block.Output out
 
 structure Wire (bounds : Bounds) (input out : List UInt8) : Prop where
   frameLength : input.length = bounds.compressedSize
@@ -136,11 +139,12 @@ def cut (count : Nat) (input : List UInt8) :
     .ok ⟨(front, input.drop count), exact, (List.take_append_drop count input).symm⟩
   else .error .truncated
 
-def readHeader : (input : List UInt8) →
-    Except Error {parsed : Header × List UInt8 // input = parsed.1.bytes ++ parsed.2 ∧ parsed.1.Valid}
+def readHeaderWith (valid : UInt8 → Bool) : (input : List UInt8) →
+    Except Error {parsed : Header × List UInt8 //
+      input = parsed.1.bytes ++ parsed.2 ∧ Header.ValidWith valid parsed.1}
   | a :: b :: c :: d :: flags :: bd :: rest => do
     if magicOk : [a, b, c, d] = magic then
-      if flagsOk : flagsValid flags = true then
+      if flagsOk : valid flags = true then
         if bdOk : 0 < blockMaximum bd then
           let size ← cut (if bit flags 3 then 8 else 0) rest
           match suffix : size.val.2 with
@@ -160,6 +164,29 @@ def readHeader : (input : List UInt8) →
     else throw .magic
   | _ => .error .truncated
 
+def readHeader : (input : List UInt8) →
+    Except Error {parsed : Header × List UInt8 // input = parsed.1.bytes ++ parsed.2 ∧ parsed.1.Valid} :=
+  readHeaderWith flagsValid
+
+/-- Read one nonterminal size word's payload and its optional checksum. -/
+def readBlock (header : Header) (word tail : List UInt8) (width : word.length = 4)
+    (nonterminal : word ≠ endMark) :
+    Except Error {parsed : Block × List UInt8 //
+      word ++ tail = parsed.1.bytes ++ parsed.2 ∧ parsed.1.Valid header} := do
+  let size := KBytes.leVal word % 2^31
+  if bound : size ≤ header.maximum then
+    let payload ← cut size tail
+    let checked := if bit header.flags 4 then checksum payload.val.1 else []
+    let check ← cut checked.length payload.val.2
+    if exact : check.val.1 = checked then
+      let block : Block := ⟨word, payload.val.1, check.val.1⟩
+      return ⟨(block, check.val.2), by
+        have parts := payload.property.2.trans (congrArg (payload.val.1 ++ ·) check.property.2)
+        simpa [block, Block.bytes, List.append_assoc] using congrArg (word ++ ·) parts,
+        ⟨width, nonterminal, payload.property.1, by simpa [block, payload.property.1] using bound, exact⟩⟩
+    else throw .blockChecksum
+  else throw .blockSize
+
 def readBody (header : Header) (input : List UInt8) :
     Except Error {parsed : Option Block × List UInt8 //
       input = (parsed.1.map Block.bytes).getD [] ++ endMark ++ parsed.2 ∧
@@ -169,32 +196,15 @@ def readBody (header : Header) (input : List UInt8) :
   if terminal : word = endMark then
     return ⟨(none, tag.val.2), by simpa [← terminal, word] using tag.property.2, fun _ h => nomatch h⟩
   else
-    let size := KBytes.leVal word % 2^31
-    if bound : size ≤ header.maximum then
-      let payload ← cut size tag.val.2
-      let checked := if bit header.flags 4 then checksum payload.val.1 else []
-      let check ← cut checked.length payload.val.2
-      if exact : check.val.1 = checked then
-        let marker ← cut 4 check.val.2
-        if markerOk : marker.val.1 = endMark then
-          let block : Block := ⟨word, payload.val.1, check.val.1⟩
-          return ⟨(some block, marker.val.2), by
-            change input = (word ++ payload.val.1 ++ check.val.1) ++ endMark ++ marker.val.2
-            calc
-              input = word ++ tag.val.2 := tag.property.2
-              _ = word ++ (payload.val.1 ++ payload.val.2) := congrArg (word ++ ·) payload.property.2
-              _ = word ++ (payload.val.1 ++ (check.val.1 ++ check.val.2)) :=
-                congrArg (fun tail => word ++ (payload.val.1 ++ tail)) check.property.2
-              _ = _ := by
-                have tail := marker.property.2.trans (congrArg (· ++ marker.val.2) markerOk)
-                simpa [List.append_assoc] using
-                  congrArg (fun rest => word ++ (payload.val.1 ++ (check.val.1 ++ rest))) tail,
-            fun selected same => by
-              cases Option.some.inj same
-              exact ⟨tag.property.1, terminal, payload.property.1, payload.property.1 ▸ bound, exact⟩⟩
-        else throw .additionalBlock
-      else throw .blockChecksum
-    else throw .blockSize
+    let block ← readBlock header word tag.val.2 tag.property.1 terminal
+    let marker ← cut 4 block.val.2
+    if markerOk : marker.val.1 = endMark then
+      return ⟨(some block.val.1, marker.val.2), by
+        have parts := tag.property.2.trans block.property.1
+        rw [marker.property.2, markerOk] at parts
+        simpa [List.append_assoc] using parts,
+        fun selected same => by cases Option.some.inj same; exact block.property.2⟩
+    else throw .additionalBlock
 
 def parse (input : List UInt8) : Except Error {frame : Frame // frame.Encoded input} := do
   let header ← readHeader input

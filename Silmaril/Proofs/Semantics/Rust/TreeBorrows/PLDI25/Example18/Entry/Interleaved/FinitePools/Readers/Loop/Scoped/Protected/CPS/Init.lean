@@ -28,6 +28,85 @@ open PhaseScheduler (Model Slot runtimePool)
 open PhaseScheduler.Peer.Adapter (PoolSimulation Observes MatchesSchedule)
 open Concurrent (PoolSafe PoolSteps)
 
+theorem literal_ready_using_fresh {programT programS : OpenCall.Program}
+    {rel : OpenCall.ScalarRel} {view : HeapletView} {owners : CallMap} {t s : Sparse.State}
+    {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {plan : List ScopeSite}
+    {spin : Sparse.Place} {v w : Sparse.Scalar} {argFT argFS argGT argGS : Source.Result}
+    {footprints : List Footprint} {peersT peersS : List Thread}
+    (related : StateRel rel view owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
+    (rootT : RootWithAliases t loc old) (rootS : RootWithAliases s loc old)
+    (publicByte : PublicAt rel t.heap s.heap loc) (bounds : OwnersBelow owners s.nextTag)
+    (incoming : ∀ node ∈ plan, IncomingSite node.borrow view owners loc allowed t s)
+    (distinct : plan.Pairwise (fun a b => b.block ≠ a.block))
+    (bodyF : EntryBodies programT programS argFT argFS plan)
+    (helpers : ∀ node ∈ plan, Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.Nested.HelperBodies programT programS node.helper node.borrow)
+    (sites : ReadSites reads view owners loc t s)
+    (readApart : ∀ p, reads p → Away plan p)
+    (stores : ∀ p, allowed p → Callee.PublicStore view owners loc t s p)
+    (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
+    (frames : FramesFor (Peers rel spin v w) footprints (pool (initial t loc old argFT argGT true) peersT)
+      (pool (initial s loc old argFS argGS false) peersS))
+    (publicPeers : ∀ {j : Nat} {footprint : Footprint}, footprints[j]? = some footprint →
+      ∀ {q : Sparse.Place}, q ∈ footprint → q.location.1 ≠ loc.1 ∧ ¬ view.privateAt owners q.location)
+    (storesApart : ∀ {j : Nat} {footprint : Footprint}, footprints[j]? = some footprint →
+      ∀ {p : Sparse.Place}, p ∈ footprint → ∀ q, allowed q → p.location.1 ≠ q.location.1)
+    (pairwise : ∀ {i j : Nat} {left right : Footprint}, footprints[i]? = some left →
+      footprints[j]? = some right → i ≠ j →
+      ∀ {q r : Sparse.Place}, q ∈ left → r ∈ right → q.location.1 ≠ r.location.1) :
+    ∃ block,
+      let m := model programT programS allowed rel Eq view owners s loc old block argFT argFS argGT argGS
+      Allocation.FreshBlock s.heap block ∧ Policy m footprints ∧ ScopePrograms m plan reads ∧ (∀ p, m.allowed p → PhaseScheduler.Peer.Separate m p) ∧
+      ∃ atFT atFS,
+        Interleaved.Prefix m.targetProgram m.loc.1 m.cell.location.1 12 (initial t loc old argFT argGT true)
+          (PhaseScheduler.entryT m atFT) ∧
+        Interleaved.Prefix m.sourceProgram m.loc.1 m.cell.location.1 12 (initial s loc old argFS argGS false)
+          (PhaseScheduler.entryS m atFS) ∧ Frame m plan reads [] plan atFT atFS := by
+  obtain ⟨block, fresh, policy, separate, atFT, atFS, preT, preS, held, bounded⟩ :=
+    Bodies.literal_frames (programT := programT) (programS := programS)
+      related wfT wfS rootT rootS publicByte bounds sites sites stores otherBlocks
+      frames publicPeers storesApart pairwise
+  have admitted node hn := Nested.entry_site related fresh (incoming node hn) preT preS
+  exact ⟨block, fresh, policy, ⟨bodyF, helpers, readApart⟩, separate, atFT, atFS, preT, preS,
+    initial_frame held bounded admitted distinct⟩
+
+theorem literal_ready_using {programT programS : OpenCall.Program}
+    {rel : OpenCall.ScalarRel} {view : HeapletView} {owners : CallMap} {t s : Sparse.State}
+    {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {plan : List ScopeSite}
+    {spin : Sparse.Place} {v w : Sparse.Scalar} {argFT argFS argGT argGS : Source.Result}
+    {footprints : List Footprint} {peersT peersS : List Thread}
+    (related : StateRel rel view owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
+    (rootT : RootWithAliases t loc old) (rootS : RootWithAliases s loc old)
+    (publicByte : PublicAt rel t.heap s.heap loc) (bounds : OwnersBelow owners s.nextTag)
+    (incoming : ∀ node ∈ plan, IncomingSite node.borrow view owners loc allowed t s)
+    (distinct : plan.Pairwise (fun a b => b.block ≠ a.block))
+    (bodyF : EntryBodies programT programS argFT argFS plan)
+    (helpers : ∀ node ∈ plan, Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped.Protected.Nested.HelperBodies programT programS node.helper node.borrow)
+    (sites : ReadSites reads view owners loc t s)
+    (readApart : ∀ p, reads p → Away plan p)
+    (stores : ∀ p, allowed p → Callee.PublicStore view owners loc t s p)
+    (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
+    (frames : FramesFor (Peers rel spin v w) footprints (pool (initial t loc old argFT argGT true) peersT)
+      (pool (initial s loc old argFS argGS false) peersS))
+    (publicPeers : ∀ {j : Nat} {footprint : Footprint}, footprints[j]? = some footprint →
+      ∀ {q : Sparse.Place}, q ∈ footprint → q.location.1 ≠ loc.1 ∧ ¬ view.privateAt owners q.location)
+    (storesApart : ∀ {j : Nat} {footprint : Footprint}, footprints[j]? = some footprint →
+      ∀ {p : Sparse.Place}, p ∈ footprint → ∀ q, allowed q → p.location.1 ≠ q.location.1)
+    (pairwise : ∀ {i j : Nat} {left right : Footprint}, footprints[i]? = some left →
+      footprints[j]? = some right → i ≠ j →
+      ∀ {q r : Sparse.Place}, q ∈ left → r ∈ right → q.location.1 ≠ r.location.1) :
+    ∃ block,
+      let m := model programT programS allowed rel Eq view owners s loc old block argFT argFS argGT argGS
+      Policy m footprints ∧ ScopePrograms m plan reads ∧ (∀ p, m.allowed p → PhaseScheduler.Peer.Separate m p) ∧
+      ∃ atFT atFS,
+        Interleaved.Prefix m.targetProgram m.loc.1 m.cell.location.1 12 (initial t loc old argFT argGT true)
+          (PhaseScheduler.entryT m atFT) ∧
+        Interleaved.Prefix m.sourceProgram m.loc.1 m.cell.location.1 12 (initial s loc old argFS argGS false)
+          (PhaseScheduler.entryS m atFS) ∧ Frame m plan reads [] plan atFT atFS := by
+  obtain ⟨block, _, policy, scopes, separate, atFT, atFS, preT, preS, frame⟩ :=
+    literal_ready_using_fresh related wfT wfS rootT rootS publicByte bounds incoming distinct bodyF helpers
+      sites readApart stores otherBlocks frames publicPeers storesApart pairwise
+  exact ⟨block, policy, scopes, separate, atFT, atFS, preT, preS, frame⟩
+
 theorem literal_readyAt {programT programS : OpenCall.Program}
     {rel : OpenCall.ScalarRel} {view : HeapletView} {owners : CallMap} {t s : Sparse.State}
     {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {plan : List ScopeSite} {depth : Bool}
@@ -64,13 +143,11 @@ theorem literal_readyAt {programT programS : OpenCall.Program}
           (PhaseScheduler.entryT m atFT) ∧
         Interleaved.Prefix m.sourceProgram m.loc.1 m.cell.location.1 12 (initial s loc old argFS argGS false)
           (PhaseScheduler.entryS m atFS) ∧ Frame m plan reads [] plan atFT atFS := by
-  obtain ⟨block, fresh, policy, separate, atFT, atFS, preT, preS, held, bounded⟩ :=
-    Bodies.literal_frames (programT := programT) (programS := programS)
-      related wfT wfS rootT rootS publicByte bounds sites sites stores otherBlocks
-      frames publicPeers storesApart pairwise
-  have admitted node hn := Nested.entry_site related fresh (incoming node hn) preT preS
-  exact ⟨block, policy, ⟨bodyF, helpers, bodyG, childG, readApart, separate, zero⟩, atFT, atFS, preT, preS,
-    initial_frame held bounded admitted distinct⟩
+  obtain ⟨block, policy, scopes, separate, atFT, atFS, preT, preS, frame⟩ :=
+    literal_ready_using related wfT wfS rootT rootS publicByte bounds incoming distinct bodyF helpers
+      sites readApart stores otherBlocks frames publicPeers storesApart pairwise
+  exact ⟨block, policy, ⟨scopes.f, scopes.helpers, bodyG, childG, scopes.readSite, separate, zero⟩,
+    atFT, atFS, preT, preS, frame⟩
 
 theorem literal_ready {programT programS : OpenCall.Program}
     {rel : OpenCall.ScalarRel} {view : HeapletView} {owners : CallMap} {t s : Sparse.State}

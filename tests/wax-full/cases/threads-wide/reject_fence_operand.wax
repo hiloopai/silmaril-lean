@@ -1,0 +1,3 @@
+// Rejects atomic::fence with an operand.
+#[export = "f"]
+fn f() { atomic::fence(0); }

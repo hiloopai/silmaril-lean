@@ -1,0 +1,9 @@
+// any_true, all_true, bitmask and shifts.
+#[export = "any"]
+fn any(v: v128) -> i32 { v.any_true_v128(); }
+
+#[export = "all"]
+fn all(v: v128) -> i32 { v.all_true_i16x8() + v.all_true_i64x2(); }
+
+#[export = "mask"]
+fn mask(v: v128, n: i32) -> i32 { v.shl_i16x8(n).shr_s_i32x4(n).shr_u_i64x2(1).bitmask_i8x16(); }

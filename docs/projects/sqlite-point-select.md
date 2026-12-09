@@ -117,4 +117,6 @@ From the root with the repository's pinned toolchain:
 ```bash
 lake build --wfail +Silmaril.Machine.SQLite.CommandProcessor.Checks \
   +Silmaril.Machine.SQLite.CommandProcessor.Execute.Checks
+make check CHECK_TARGETS='+Silmaril.Machine.SQLite.CommandProcessor.Checks +Silmaril.Machine.SQLite.CommandProcessor.Execute.Checks'
+make check-sqlite-seams
 ```

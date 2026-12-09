@@ -25,7 +25,7 @@ private def checkRun (space : Namespace) (test : Source.Stmt)
     (allocated : Array (List Core.Module.Value)) : Bool := Id.run do
   let source : Source.Module := ⟨[.assign "before" (.integer 7), test, .assign "after" (.integer 9)]⟩
   let .ok compiled := Run.compile source | return false
-  let heap : Core.Closure.Heap := ⟨1, fun x => if x = 0 then some (.int 23) else none⟩
+  let heap : Core.Closure.Heap := ⟨1, fun x => if x = 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[.bool true]]⟩
   let result := run space compiled heap (lists := lists)
   let before := space.bindGlobal "before" (.int 7)

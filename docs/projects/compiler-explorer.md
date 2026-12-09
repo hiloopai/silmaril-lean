@@ -18,9 +18,9 @@ command: the viewer shows **not loaded** where no exact evidence is available an
 matching evidence. C, typed Ail and Core are separate selections; the Ail pane shows the evaluated
 frontend result, while Core has its own checked elaboration equality. Stop the server with Ctrl-C.
 
-On a generated Pages site, click **Compiler → Open the source ↔ target viewer**; on a clean
+On a generated explorer site (`make pages`), click **Compiler → Open the source ↔ target viewer**; on a clean
 checkout with the project libraries built, `make pages` writes `_site/`. Serve it locally with
-the same Range-aware server as the Pages browser tests:
+the same Range-aware server as the explorer's browser tests:
 
 ```sh
 python3 -I tools/silmaril-project/tests/explore/pages_server.py --root _site --port 8000 \
@@ -308,7 +308,7 @@ The server opens the database read-only and answers GET only. It has no endpoint
 or runs anything, and it sets a restrictive Content-Security-Policy. The page inserts every text
 with `textContent`.
 
-## `sil project` and the Pages explorer
+## `sil project` and the published explorer
 
 The explorer's obligations of the compiles-to builds are rows of the project
 (`silmaril/compiler-explorer.toml`, group `silmaril.compiler_explorer.all`, a child of
@@ -573,8 +573,8 @@ artifact and supplies no proof.
     unverified; this route neither needs nor extends the pinned-file ELF theorems.
 
   The server checks the deployed catalog at startup and only emits C/ELF links for a matching
-  SHA-256, size, media kind and path. `--viewer URL` can point it at a locally served Pages build.
-  Before the updated site is deployed the public Pages site will not advertise these routes.
+  SHA-256, size, media kind and path. `--viewer URL` can point it at a locally served `make pages` build.
+  Until the updated site is published, https://silmaril.autoresearch.inc/ does not advertise these routes.
   The C-program (#900) and Assembly (#890/#851) features remain separate.
 
 ## Blocks on one side, fragments on the other
@@ -649,11 +649,11 @@ canonical-entry row. Safety from every Core entry is open everywhere.
 | per-edge vs whole mapping, coverage, counterexample | done (`Det.Counterexample.edges_not_enough`) |
 | non-vacuity | done for the C instance (`compilation_inhabited`) |
 | CI | done: `make check` runs the database and view tests, and `compiler-explorer-check` when `cexplorer-export` or `CompilesToExamples` is in scope; a broken proof fails it |
-| `sil project` | shapes, rows and database adapter; static fixture viewer and integration route are published on Pages; whole-corpus manifests/segment mappings remain incomplete |
+| `sil project` | shapes, rows and database adapter; static fixture viewer and integration route are published to Hosted CAS; whole-corpus manifests/segment mappings remain incomplete |
 | decompiled and imported directions | done, with fixtures; the decompiled block's machine → C0 obligation is proved (bound to the object's bytes by a tool check, to the C text by printing); no whole-function decompilation theorem |
 | kernel replay | `leanchecker` on the evidence modules in `make compiler-explorer-check` (imports from `.olean`, same kernel) |
 | syntax highlighting (C, assembly, Core) | done, as text tokens (tested for escaping) |
-| jump to Lean source, explorer routes, artifact files | Lean definitions and evidence; exact C and ELF routes tested on generated site, public links after Pages deployment |
+| jump to Lean source, explorer routes, artifact files | Lean definitions and evidence; exact C and ELF routes tested on generated site, public links once published to Hosted CAS |
 | toggle source / trusted stage output | checked artifact renderings; raw ELF, objdump and Lean decoder are distinct |
 | short questions, hover and keyboard info | done |
 | text-file and segment problems, stages, morphisms, optional semantics | relation and refinement API; receipt-only examples; observed include bytes materializable, no verified C preprocessor |
@@ -675,10 +675,16 @@ python3 -I tools/compiler-explorer/fixtures.py manifests|rows             # dete
 
 ## Kernel replay driver
 
-`replay.sh` keeps the nine evidence targets and their descendants, discovers that
-set once, then runs each selected module in an isolated process with at most four
-workers (`LEAN_REPLAY_JOBS=1` selects serial execution). A discovery failure, empty
-selection, missing module, kernel error, timeout or signalled worker fails the check.
+`replay.sh` discovers the registered evidence targets and their descendants once.
+The targets include the Compact C projection and activation proof modules, their
+public theorem header, and the checked extraction and Core agreement examples.
+The script runs each selected module in an isolated process with at most four
+workers by default (`LEAN_REPLAY_JOBS=1` selects serial execution). It launches the
+selected modules in the order of its target list, each target before its descendants,
+so the slowest replay, listed first, starts first. It starts the next module as soon
+as any worker has finished, not after a whole batch. A discovery
+failure, empty selection, missing module, kernel error, timeout or signalled worker
+fails the check.
 
 The executable-only `tools/compiler-explorer/Replay.lean` calls the pinned
 [LeanChecker.replayFromImports](https://github.com/leanprover/lean4/blob/67dafde474fbaf278d6d7f822068549bf6e532fa/src/LeanChecker.lean#L17)
@@ -695,8 +701,11 @@ paths once; workers call the same kernel operation without repeating discovery.
 Separate processes also avoid the pinned multi-target CLI crash observed in CI.
 `tests/test_replay.py` compares stock and driver selection and outcomes on positive,
 unknown, corrupt and malformed-proof fixtures, including the normal-mode import
-boundary. Scheduler tests cover bounded concurrency, discovery failure and worker
-failure/signals. Run the equivalence checks with the pinned toolchain:
+boundary. The scheduler tests in `tests/test_cexplorer.py` check that every
+registered target starts and finishes exactly once in the mock, including when
+one worker fails. They also cover bounded concurrency, discovery failure,
+worker signals, the launch order in either discovery order, dispatch without a batch
+barrier, and failures of the first and last launched modules. Run the equivalence checks with the pinned toolchain:
 
 ```sh
 lake env python3 -I tools/compiler-explorer/tests/test_replay.py

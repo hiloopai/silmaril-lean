@@ -1,0 +1,9 @@
+// suspend through a tag with a result type, and resume a continuation with an argument.
+type task = fn(i32) -> i32;
+type k = cont task;
+tag yield(i32) -> i32;
+
+fn worker(x: i32) -> i32 { suspend yield(x) + 1; }
+
+#[export = "run"]
+fn run(x: i32) -> i32 { k::new(worker).resume(x); }

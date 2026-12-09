@@ -9,6 +9,10 @@ descriptors admit empty buffers, the `-1` literal sentinel and an exact
 LZ4 frame with zero or one independent block. The file profile covers
 full bases only. [Definitions][defs] · [Checked frame profile](arrow-ipc-lz4-frame.md)
 
+The matching writer assembles canonical files with full bases followed by
+caller-ordered records and matching Schema features.
+[Indexed writer](arrow-ipc-typed-lz4-file-writer.md)
+
 The file specification requires its footer Schema to match the embedded
 opening Schema. It recommends putting footer descriptors in physical
 order and explicitly allows initial dictionary blocks to occur after

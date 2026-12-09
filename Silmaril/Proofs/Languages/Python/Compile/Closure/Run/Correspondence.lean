@@ -25,8 +25,14 @@ private theorem operand_complete {layout : Layout} {source : Body.Expr layout} {
   induction translated with
   | addInt _ _ first second => simp [operand?, first, second]
   | mulInt _ _ first second => simp [operand?, first, second]
-  | readStockClass read | instanceDictionary read | readAttribute read => simp [operand?, name_read_complete read]
-  | stockObjectNe first second => simp [operand?, name_read_complete first, name_read_complete second]
+  | readStockClass read | isNone read | instanceDictionary read | readAttribute read
+  | eqTuple read | eqDictionary read | eqItemInt read | dictLacks read => simp [operand?, name_read_complete read]
+  | stockObjectNe first second | eqNames first second | classIs first second | classValueIs first second
+  | eqTupleLen first second =>
+    simp [operand?, name_read_complete first, name_read_complete second]
+  | explicitTypeNew r m n b s =>
+    simp [operand?, name_read_complete r, name_read_complete m, name_read_complete n,
+      name_read_complete b, name_read_complete s]
   | _ => rfl
 
 private theorem prepared_argument_complete {layout : Layout} {source : Body.Expr layout}
@@ -73,11 +79,40 @@ private theorem try_action_complete {layout : Layout} {source : Body.TryAction l
     {target : Core.Closure.Try.Action layout (Operand layout)} (checked : TryActionTranslation source target) :
     tryAction? source = some ⟨target, checked⟩ := by
   cases checked with
-  | store value => simp [tryAction?, operand_complete value]
+  | store value | discard value => simp [tryAction?, operand_complete value]
   | storeAttribute value receiver => simp [tryAction?, argument_complete value, operand_complete receiver]
   | assert test => simp [tryAction?, operand_complete test]
   | assertMessage test payload => simp [tryAction?, operand_complete test, argument_complete payload]
+  | assertIntegerMessage tests payload | assertConjunction tests payload =>
+    simp [tryAction?, translate_list_complete (translate := operand?) (fun h => operand_complete h) tests,
+      operand_complete payload]
   | reraise => rfl
+
+mutual
+  private theorem finally_step_complete {layout : Layout} {source : Body.FinallyStep layout}
+      {target : Core.Closure.Try.Finally.Step layout (Operand layout)} (checked : FinallyStepTranslation source target) :
+      finallyStep? source = some ⟨target, checked⟩ := by
+    cases checked with
+    | action action => simp [finallyStep?, try_action_complete action]
+    | storeGlobal read | ret read => simp [finallyStep?, operand_complete read]
+    | parallel inputs =>
+      simp [finallyStep?, translate_list_complete (translate := operand?) (fun h => operand_complete h) inputs]
+    | branch read first second | each read first second | while_ read first second =>
+      simp [finallyStep?, operand_complete read, finally_steps_complete first, finally_steps_complete second]
+    | breakOn input filter => simp [finallyStep?, operand_complete input, operand_complete filter]
+    | protect first second => simp [finallyStep?, finally_steps_complete first, finally_steps_complete second]
+    | break_ | continue_ => simp [finallyStep?]
+  termination_by sizeOf source
+
+  private theorem finally_steps_complete {layout : Layout} {source : List (Body.FinallyStep layout)}
+      {target : List (Core.Closure.Try.Finally.Step layout (Operand layout))}
+      (checked : ListTranslation FinallyStepTranslation source target) :
+      finallySteps? source = some ⟨target, checked⟩ := by
+    cases checked with
+    | nil => simp [finallySteps?]
+    | cons first tail => simp [finallySteps?, finally_step_complete first, finally_steps_complete tail]
+  termination_by sizeOf source
+end
 
 private theorem try_filter_complete {layout : Layout} {source : Core.Closure.Try.Filter (Body.Expr layout)}
     {target : Core.Closure.Try.Filter (NameRead layout)} (checked : TryFilterTranslation source target) :
@@ -108,13 +143,13 @@ theorem lower_complete {layout : Layout} {source : Link.Code layout}
   | ret value =>
     have complete := operand_complete value
     cases value <;> simp [lowerCode, complete]
-  | returnClosure => rfl
+  | retCapturedInt | returnClosure => rfl
   | returnClosureCall arguments => simp [lowerCode, arguments_complete arguments]
   | retLocalCall arguments => simp [lowerCode, arguments_complete arguments]
   | retGlobalCall arguments => simp [lowerCode, arguments_complete arguments]
 
 
-  | assert test _ remaining => simp [lowerCode, operand_complete test, remaining]
+  | assert test _ remaining | assertCallEqual test _ remaining => simp [lowerCode, operand_complete test, remaining]
   | assertFreeVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCellVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCodeNames read _ remaining => simp [lowerCode, name_read_complete read, remaining]
@@ -126,6 +161,21 @@ theorem lower_complete {layout : Layout} {source : Link.Code layout}
     rename_i plan selected
     exact Option.some.inj (selected.symm.trans checked)
   | tryExcept plan _ remaining => simp [lowerCode, try_plan_complete plan, remaining]
+  | tryFinally first final _ remaining =>
+    simp [lowerCode, translate_list_complete (translate := finallyStep?) (fun h => finally_step_complete h) first,
+      translate_list_complete (translate := finallyStep?) (fun h => finally_step_complete h) final, remaining]
+  | tryBareElse first arm normal _ remaining =>
+    simp [lowerCode, translate_list_complete (translate := finallyStep?) (fun h => finally_step_complete h) first,
+      translate_list_complete (translate := finallyStep?) (fun h => finally_step_complete h) arm,
+      translate_list_complete (translate := finallyStep?) (fun h => finally_step_complete h) normal, remaining]
+  | tryClass checked plan _ remaining =>
+    simp only [lowerCode, try_plan_complete plan, remaining]
+    split <;> simp_all
+    rename_i classPlan selected
+    exact Option.some.inj (selected.symm.trans checked)
+  | tryCall operand plan _ remaining =>
+    simp [lowerCode, operand_complete operand, try_plan_complete plan, remaining]
+  | assignGlobal value _ remaining => simp [lowerCode, operand_complete value, remaining]
   | assign value _ remaining =>
     have complete := operand_complete value
     cases value <;> simp [lowerCode, complete, remaining]
@@ -183,7 +233,12 @@ theorem resolve_reference {source : Source.Module} (compiled : Compiled source)
           freevars := definition.freevars
           cellvars := definition.cellvars
           codeNames := definition.codeNames
-          varnames := definition.varnames } := by
+          varnames := definition.varnames
+          fixedNames := definition.fixedNames
+          collectPositionals := definition.collectPositionals
+          savedPositionals := definition.savedPositionals,
+          exactNullary := definition.exactNullary
+          keywordCollector := definition.keywordCollector } := by
   obtain ⟨definition, original, resolved⟩ := Link.resolve_reference compiled.sourceBody emitted
   obtain ⟨target, translated, lookup⟩ := table_entry compiled.lowered original
   exact ⟨definition, target, resolved, translated, resolve_iff.mpr lookup⟩

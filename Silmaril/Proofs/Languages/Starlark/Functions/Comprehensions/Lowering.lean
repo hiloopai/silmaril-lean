@@ -203,6 +203,137 @@ private theorem scopeBody {program : Program} {available : List DeclarationId}
     change ((restoreCaller state next).write target (callValue flow)).slots = _
     exact write_slots _ _ _
 
+theorem savedReadScope (slot : Binding) :
+    KeepsScope (fun state : State => state.read (.bound slot)) := by
+  intro state
+  simp only [State.read]
+  cases state.bindingValue slot <;> exact ⟨rfl, rfl⟩
+
+theorem assign_atom_exact {program : Program} {available : List DeclarationId}
+    (target : Binding) {code : Silmaril.Languages.Starlark.Lists.Expr}
+    (keep : KeepsScope (denote code)) :
+    Exact program available (.assignExpr target (.atom code)) (.assignExpr target (.atom code)) := by
+  intro state _
+  refine ⟨rfl, ?_⟩
+  rw [denoteBody]
+  change (finishState (Outcome.resume (denoteExpr program available (.atom code) state)
+    (fun value next => .ok Flow.next (next.write target value)))).slots = state.slots
+  unfold denoteExpr
+  rw [denoteExprWith.eq_def]
+  change (finishState (Outcome.resume (denote code state)
+    (fun value next => .ok Flow.next (next.write target value)))).slots = state.slots
+  have slots := (keep state).2
+  cases ran : denote code state with
+  | error =>
+    rw [ran] at slots
+    exact slots
+  | ok value next =>
+    rw [ran] at slots
+    exact (write_slots next target value).trans slots
+
+theorem temporary_scope_exact {program : Program} {available : List DeclarationId}
+    {first second : Body} (names : List Binding) (inside : Exact program available first second) :
+    Exact program available (.withTemporaryBindings names first) (.withTemporaryBindings names second) := by
+  intro state free
+  let input := enterTemporaryBindings names state
+  have inputFree : ScratchFree input := by
+    intro index
+    change (if names.contains (temporary index) then none else state.slots (temporary index)) = none
+    simp [free index]
+  obtain ⟨equal, kept⟩ := inside input inputFree
+  rw [denoteBody.eq_def program available (.withTemporaryBindings names first),
+    denoteBody.eq_def program available (.withTemporaryBindings names second)]
+  let out := denoteBody program available first input
+  change restoreTemporaryBindings names state out =
+    restoreTemporaryBindings names state (denoteBody program available second input) ∧ _
+  refine ⟨congrArg (restoreTemporaryBindings names state) equal, ?_⟩
+  change (finishState (restoreTemporaryBindings names state out)).slots = state.slots
+  change (finishState out).slots = input.slots at kept
+  have restoreSlots (next : State) (same : next.slots = input.slots) :
+      (fun name => if names.contains name then state.slots name else next.slots name) = state.slots := by
+    rw [same]
+    funext name
+    change (if names.contains name then state.slots name
+      else (if names.contains name then none else state.slots name)) = _
+    split <;> rfl
+  cases ran : out <;> rw [ran] at kept <;> exact restoreSlots _ kept
+
+theorem bind_saved_exact {program : Program} {available : List DeclarationId}
+    (target : LoopTarget) (saved : Binding) :
+    Exact program available (.assignTargetExpr target (.atom (readSaved saved)))
+      (.assignTargetExpr target (.atom (readSaved saved))) := by
+  intro state _
+  refine ⟨rfl, ?_⟩
+  rw [denoteBody]
+  change (finishState (Outcome.resume (denoteExpr program available (.atom (readSaved saved)) state)
+    (fun value next => Outcome.resume (bindTarget target value next) (fun () => pure Flow.next)))).slots = _
+  unfold denoteExpr
+  rw [denoteExprWith.eq_def]
+  let operand := denote (readSaved saved) state
+  change (finishState (Outcome.resume operand
+    (fun value next => Outcome.resume (bindTarget target value next) (fun () => pure Flow.next)))).slots = _
+  have kept : (finishState operand).slots = state.slots := (savedReadScope saved state).2
+  cases ran : operand with
+  | error =>
+    rw [ran] at kept
+    exact kept
+  | ok value next =>
+    rw [ran] at kept
+    have bound := (Lowering.bindTarget_slots target value next).trans kept
+    change (finishState (Outcome.resume (bindTarget target value next) (fun () => pure Flow.next))).slots = _
+    cases checked : bindTarget target value next with
+    | error => rw [checked] at bound; exact bound
+    | ok done result => cases done; rw [checked] at bound; exact bound
+
+private theorem scopedStore_exact {program : Program} {available : List DeclarationId}
+    (receiver subscript rhs : Binding → Body) :
+    Exact program available (stageIndexedWrite receiver subscript rhs) (stageIndexedWrite receiver subscript rhs) := by
+  intro state _
+  refine ⟨rfl, ?_⟩
+  rw [stageIndexedWrite, denoteBody]
+  change (finishState (completeCall state none (denoteBody program available _ state))).slots = state.slots
+  generalize denoteBody program available _ state = out
+  cases out <;> rfl
+
+mutual
+private theorem directPattern_exact (program : Program) (available : List DeclarationId)
+    (pattern : AssignmentPattern) (saved : Binding) (depth : Nat) :
+    Exact program available (pattern.code Body.assignExpr saved depth) (pattern.code Body.assignExpr saved depth) := by
+  cases pattern with
+  | name binding =>
+    simpa only [AssignmentPattern.code] using
+      (assign_atom_exact (program := program) (available := available) binding (code := readSaved saved) (savedReadScope saved))
+  | subscript receiver index =>
+    simpa only [AssignmentPattern.code] using
+      (scopedStore_exact (program := program) (available := available)
+        (fun slot => .assignExpr slot receiver) (fun slot => .assignExpr slot index)
+        (fun slot => .assignExpr slot (.atom (readSaved saved))))
+  | sequence children =>
+    simp only [AssignmentPattern.code]
+    exact temporary_scope_exact _ (seq (bind_saved_exact _ saved)
+      (directChildren_exact program available children depth 0))
+termination_by sizeOf pattern
+decreasing_by simp_wf <;> omega
+
+private theorem directChildren_exact (program : Program) (available : List DeclarationId)
+    (children : List AssignmentPattern) (depth index : Nat) :
+    Exact program available (AssignmentPattern.childCode Body.assignExpr depth index children)
+      (AssignmentPattern.childCode Body.assignExpr depth index children) := by
+  cases children with
+  | nil =>
+    simp only [AssignmentPattern.childCode]
+    intro state _
+    refine ⟨rfl, ?_⟩
+    rw [denoteBody]
+    rfl
+  | cons first rest =>
+    simp only [AssignmentPattern.childCode]
+    exact seq (directPattern_exact program available first (patternSlot depth index) (depth + 1))
+      (directChildren_exact program available rest depth (index + 1))
+termination_by sizeOf children
+decreasing_by all_goals (simp_wf; omega)
+end
+
 private theorem tail {program : Program} {available : List DeclarationId} {Yield : Type}
     (start : Nat) (clauses : Tail Yield) (operands : Yield → List Languages.Starlark.Functions.Lowering.Expr)
     (source lowered : Yield → Body)
@@ -212,6 +343,7 @@ private theorem tail {program : Program} {available : List DeclarationId} {Yield
       (clauses.compileWith (stageLowered start) lowered) := by
   induction clauses with
   | yield value => exact emit value admitted
+  | bindPattern target _ ih => exact seq (directPattern_exact _ _ target generatorItem 1) (ih admitted)
   | filter test rest ih =>
     exact seq (stage (admitted test (by simp [Tail.operandsWith])) operandSlot start)
       (filter (ih fun expr member => admitted expr (List.mem_cons_of_mem _ member)))
@@ -227,6 +359,7 @@ theorem clauses_exact {program : Program} {available : List DeclarationId} {Yiel
     Exact program available (clauses.compileClauses sourceHead source) (clauses.compileClauses loweredHead lowered) := by
   induction clauses with
   | yield value => exact head
+  | bindPattern target _ ih => exact seq (directPattern_exact _ _ target generatorItem 1) (ih _ _ related)
   | filter test rest ih =>
     exact seq (related test (by simp [Tail.clauseOperands]))
       (filter (ih _ _ (fun operand member => related operand (List.mem_cons_of_mem _ member))))

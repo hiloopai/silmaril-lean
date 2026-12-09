@@ -59,42 +59,24 @@ private theorem update_step_wire {limits : Stream.Limits} {input : KBytes} {fiel
   unfold updateStep
   split
   · trivial
-  rename_i slot found
+  rename_i plan _
   dsimp only
-  split
-  · trivial
-  rename_i feature
-  split
-  · trivial
-  rename_i generation
-  split
-  · trivial
-  rename_i frameWork
-  split
-  · trivial
-  rename_i more count
-  split
-  · trivial
-  rename_i reserve
-  split
-  · trivial
-  rename_i checked
   split
   · trivial
   rename_i values decoded
   split
   · trivial
-  rename_i next rebound
+  rename_i next _
   obtain ⟨same, original⟩ := Mixed.Values.Internal.read_base_wire wf decoded
-  obtain ⟨entries, decodeBudget, valueWork⟩ := value_budget checked
-  have work : updateWork limits.ipc.fields slot.val.cells.size message.metadata.rowCount +
-      rebindWork limits before (Stream.Replacement.Update.ofDelta delta) slot.val.cells.size
-        message.metadata.rowCount ≤ before.wire.work := by
-    unfold updateWork
+  obtain ⟨entries, decodeBudget, valueWork⟩ := value_budget plan.valuesFit
+  have work : plan.work ≤ before.wire.work := by
+    have frameFits := plan.frameFits
+    have reserve := plan.rebindFits
+    simp only [UpdatePlan.work, updateWork]
     omega
-  exact .dictionary frame kind slot.property (Bool.eq_false_iff.mpr feature)
-    (Bool.eq_false_iff.mpr generation) same original count (by simpa [valueLimitsFor] using entries)
-    decodeBudget (by simpa using work) next.property.2 next.property.1
+  exact .dictionary frame kind plan.slot.property plan.feature plan.generation same original plan.count
+    (by simpa [valueLimitsFor] using entries) decodeBudget
+    (by simpa [UpdatePlan.work, rebindWork] using work) next.property.2 next.property.1
 
 private theorem record_step_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
     {before : Cursor (Active fields)} {advertised : Bool} {highest size : Nat} {message : BatchMessage}
@@ -124,7 +106,7 @@ private theorem record_step_wire {limits : Stream.Limits} {input : KBytes} {fiel
 private theorem step_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
     {before : Cursor (Active fields)} {advertised : Bool} {highest : Nat} (wf : input.wf = true) :
     StepWire limits input advertised highest before (step limits input advertised highest before) := by
-  unfold step stepWith
+  unfold step stepWith Stream.Many.Delta.Internal.stepUsing
   split
   · trivial
   split

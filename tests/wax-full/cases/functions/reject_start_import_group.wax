@@ -1,0 +1,3 @@
+// A start function with a parameter inside an import block, spelled with a value-type alias.
+type word = i64;
+import "env" { fn log(); #[start] fn init(word); }

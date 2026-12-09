@@ -1,0 +1,12 @@
+// Lanewise integer and float arithmetic, splat and unary operations.
+#[export = "scale"]
+fn scale(v: v128, k: i32) -> v128 { v.add_i32x4(k.splat_i32x4()).mul_i32x4(v); }
+
+#[export = "fops"]
+fn fops(a: v128, b: v128) -> v128 { a.mul_f32x4(b).sub_f32x4(a).sqrt_f32x4().neg_f32x4(); }
+
+#[export = "sat"]
+fn sat(a: v128, b: v128) -> v128 { a.add_sat_s_i8x16(b).min_u_i8x16(b).avgr_u_i8x16(a); }
+
+#[export = "dmax"]
+fn dmax(a: v128, x: f64) -> v128 { a.max_f64x2(x.splat_f64x2()).abs_f64x2(); }

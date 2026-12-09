@@ -1,0 +1,18 @@
+// Exact function imports, by named type (`fn g: !ft`) and inline signature (`fn h!(...)`), give exact ref.func results.
+type ft = fn(i32) -> i32;
+type gt = fn(i32) -> i64;
+
+import "env" {
+    fn g: !ft;
+    fn h!(x: i32) -> i64;
+    fn k(x: i32) -> i32;
+}
+
+#[export = "rg"]
+fn rg() -> &!ft { g; }
+
+#[export = "rh"]
+fn rh() -> &!gt { h; }
+
+#[export = "rk"]
+fn rk() -> &ft { k; }

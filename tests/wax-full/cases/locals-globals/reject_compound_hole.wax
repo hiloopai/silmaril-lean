@@ -1,0 +1,7 @@
+// A compound assignment reads its target before its right-hand side, so a hole there would take the value below that read (`x -= _` computing `_ - x`).
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    7;
+    x -= _;
+    x
+}

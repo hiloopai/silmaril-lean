@@ -7,6 +7,7 @@ import all Silmaril.Languages.Rust.Frontend.Items
 import all Silmaril.Languages.Rust.Grammar.Attribute
 import all Silmaril.Languages.Rust.Grammar.Defs
 import all Silmaril.Languages.Rust.Grammar.Generics
+import Silmaril.Languages.Rust.Grammar.GenericUnion.Thms
 import all Silmaril.Languages.Rust.Grammar.Items
 import all Silmaril.Languages.Rust.Grammar.ItemSequence
 import all Silmaril.Languages.Rust.Grammar.MacroInvocation
@@ -113,11 +114,21 @@ example : issue "union U;" = some (.parse, .expected, ⟨7, 8⟩, "expected unio
 example : issue "union U(u8);" = some (.parse, .expected, ⟨7, 11⟩, "expected union field braces") := by cbv
 #guard !(parseItemFile "union U {};").isOk
 
-private def unsupportedHeader := "union generics and where clauses are outside this fragment"
+example : issue "union U<T,,> { f: T }" = some (.parse, .expected, ⟨10, 11⟩, "expected identifier") := by cbv
+example : issue "union U<T> where T: Copy;" = some (.parse, .expected, ⟨24, 25⟩, "expected union field braces") := by cbv
+example : issue "mod m { union U<> }" = some (.parse, .expected, ⟨18, 18⟩, "expected union field braces") := by cbv
+example : issue "union U<> { a: u8 b: u8 }" =
+    some (.parse, .expected, ⟨18, 19⟩, "expected , or end of union fields") := by cbv
+example : issue "union U<> { #![a] f: u8 }" =
+    some (.parse, .unsupported, ⟨12, 17⟩, "expected an outer attribute") := by cbv
 
-example : issue "union U<T> { x: T }" = some (.parse, .unsupported, ⟨7, 8⟩, unsupportedHeader) := by cbv
-example : issue "mod m { union U where u8: Copy {} }" =
-    some (.parse, .unsupported, ⟨16, 21⟩, unsupportedHeader) := by cbv
+example : ["union U where T: Copy<T: Copy> { f: T }", "union U<T = u8> { f: T }",
+    "union U<T: Copy>(T);", "union<T> { f: T }", "r#union U<T: Copy> { f: T }",
+    "fn f() { union U<T: Copy> { f: T } }"].all
+    (fun source => !(parseItemFile source).isOk) = true := by cbv
+example : (parseFile "union U<T: Copy> { f: T }").isOk = false := by cbv
+-- Parse-only: the field may still fail Rust validation (E0740).
+example : (parseItemFile "union U<T> { f: T }").isOk = true := by cbv
 example : issue "union U { , }" = some (.parse, .expected, ⟨10, 11⟩, "expected identifier") := by cbv
 example : issue "union U { a: u8,, }" = some (.parse, .expected, ⟨16, 17⟩, "expected identifier") := by cbv
 example : issue "union U { a: u8 b: u8 }" =
@@ -125,5 +136,81 @@ example : issue "union U { a: u8 b: u8 }" =
 example : issue "union U { #![a] x: u8 }" =
     some (.parse, .unsupported, ⟨10, 15⟩, "expected an outer attribute") := by cbv
 #guard !(parseItemFile "union U { pub(in) x: u8 }").isOk
+
+private def identAt (a b : Nat) (text : String) : Ident := ⟨⟨a, b⟩, text, false⟩
+
+private def typeAt (a b : Nat) (text : String) : Ty := .path ⟨a, b⟩ (identAt a b text) []
+
+private def copyBounds (colon : Nat) : BoundsClause GenericBound :=
+  let a := colon + 2
+  let b := colon + 6
+  ⟨⟨colon, b⟩, ⟨colon, colon + 1⟩,
+    [⟨.trait ⟨⟨a, b⟩, none, none,
+        ⟨⟨⟨a, b⟩, none, ⟨.ident (identAt a b "Copy"), none⟩, []⟩,
+          [.leaf ⟨a, b⟩ (.word "Copy")]⟩⟩, none⟩]⟩
+
+private def copyPredicate (a colon : Nat) (text : String) (comma : Option Span) :
+    GenericListEntry WherePredicate :=
+  ⟨.type ⟨a, colon + 6⟩ ⟨typeAt a colon text, [.leaf ⟨a, colon⟩ (.word text)]⟩ (copyBounds colon), comma⟩
+
+private def bothUnion : Decorated Item :=
+  ⟨⟨[bareAttr 0 "u"], some (.pub ⟨5, 8⟩)⟩, .genericUnionItem
+    ⟨⟨9, 90⟩, ⟨9, 14⟩, identAt 15 16 "U",
+      some ⟨⟨16, 41⟩, ⟨16, 17⟩,
+        [⟨.type ⟨17, 24⟩ (identAt 17 18 "T") (some (copyBounds 18)), some ⟨24, 25⟩⟩,
+         ⟨.const ⟨25, 39⟩ ⟨25, 30⟩ (identAt 31 32 "N") ⟨32, 33⟩
+            ⟨typeAt 34 39 "usize", [.leaf ⟨34, 39⟩ (.word "usize")]⟩, some ⟨39, 40⟩⟩], ⟨40, 41⟩⟩,
+      some ⟨⟨42, 65⟩, ⟨42, 47⟩, [copyPredicate 48 49 "T" (some ⟨55, 56⟩),
+        copyPredicate 56 58 "u8" (some ⟨64, 65⟩)]⟩,
+      ⟨66, 67⟩, ⟨89, 90⟩,
+      [⟨⟨[bareAttr 68 "f"], some (.pub ⟨73, 76⟩)⟩,
+          ⟨⟨77, 81⟩, identAt 77 78 "a", ⟨78, 79⟩, typeAt 80 81 "T", some ⟨81, 82⟩⟩⟩,
+        ⟨⟨[], none⟩, ⟨⟨83, 88⟩, identAt 83 84 "b", ⟨84, 85⟩, typeAt 86 88 "u8", none⟩⟩]⟩⟩
+
+private def unionPrefix (source : String) : Except Diagnostic (Decorated Item × List TokenTree) := do
+  let stream ← tokenize source
+  Grammar.parseItemPrefix stream.eofByte stream.trees
+
+example : unionPrefix "#[u] pub union U<T: Copy,const N: usize,> where T: Copy,u8: Copy, { #[f] pub a: T, b: u8 } tail!{}" =
+    .ok (bothUnion, [.leaf ⟨91, 95⟩ (.word "tail"), .leaf ⟨95, 96⟩ (.punct '!' .alone),
+      .group .brace ⟨96, 97⟩ ⟨97, 98⟩ []]) := by cbv
+example : bothUnion.value.span = ⟨9, 90⟩ := rfl
+
+example : parseItemFile "union A<T: Copy> { a: T } mod m { union B where u8: Copy { b: u8 } }" =
+    .ok ⟨⟨0, 68⟩, [],
+      [⟨⟨[], none⟩, .genericUnionItem ⟨⟨0, 25⟩, ⟨0, 5⟩, identAt 6 7 "A",
+        some ⟨⟨7, 16⟩, ⟨7, 8⟩,
+          [⟨.type ⟨8, 15⟩ (identAt 8 9 "T") (some (copyBounds 9)), none⟩], ⟨15, 16⟩⟩,
+        none, ⟨17, 18⟩, ⟨24, 25⟩,
+        [⟨⟨[], none⟩, ⟨⟨19, 23⟩, identAt 19 20 "a", ⟨20, 21⟩, typeAt 22 23 "T", none⟩⟩]⟩⟩,
+       ⟨⟨[], none⟩, .modItem ⟨⟨26, 68⟩, ⟨26, 29⟩, identAt 30 31 "m",
+         .inline ⟨32, 33⟩ ⟨67, 68⟩ [] [⟨⟨[], none⟩, .genericUnionItem ⟨⟨34, 66⟩, ⟨34, 39⟩,
+            identAt 40 41 "B", none, some ⟨⟨42, 56⟩, ⟨42, 47⟩, [copyPredicate 48 50 "u8" none]⟩,
+            ⟨57, 58⟩, ⟨65, 66⟩, [⟨⟨[], none⟩,
+              ⟨⟨59, 64⟩, identAt 59 60 "b", ⟨60, 61⟩, typeAt 62 64 "u8", none⟩⟩]⟩⟩]⟩⟩]⟩ := by cbv
+
+private def emptyUnionInput (suffix : List TokenTree) : List TokenTree :=
+  .leaf ⟨6, 7⟩ (.word "U") :: .leaf ⟨7, 8⟩ (.punct '<' .joint) ::
+    .leaf ⟨8, 9⟩ (.punct '>' .alone) :: .group .brace ⟨10, 11⟩ ⟨11, 12⟩ [] :: suffix
+
+private def emptyUnion : Decorated Item := ⟨⟨[], none⟩, .genericUnionItem
+  ⟨⟨0, 12⟩, ⟨0, 5⟩, identAt 6 7 "U", some ⟨⟨7, 9⟩, ⟨7, 8⟩, [], ⟨8, 9⟩⟩, none,
+    ⟨10, 11⟩, ⟨11, 12⟩, []⟩⟩
+
+example (suffix : List TokenTree) : Grammar.parseItemPrefix 20
+    (.leaf ⟨0, 5⟩ (.word "union") :: emptyUnionInput suffix) = .ok (emptyUnion, suffix) := by
+  unfold emptyUnion
+  apply (Grammar.parseItemPrefix_genericUnion_iff (by rfl)).mpr
+  apply Grammar.GenericUnionPrefix.brace (afterName := (emptyUnionInput suffix).drop 1)
+    (afterParams := (emptyUnionInput suffix).drop 3) (closing := ⟨11, 12⟩) (children := []) (body := .empty)
+  all_goals cbv
+
+example (suffix : List TokenTree) : Grammar.parseDecoratedItem 20 1 []
+    (.leaf ⟨0, 5⟩ (.word "union") :: emptyUnionInput suffix) = .ok (emptyUnion, suffix) := by cbv
+example : (Grammar.parseDecoratedItem 20 0 []
+    (.leaf ⟨0, 5⟩ (.word "union") :: emptyUnionInput [])).mapError (fun d => (d.phase, d.code, d.span)) =
+    .error (.parse, .unsupported, ⟨0, 5⟩) := by cbv
+
+#print axioms Grammar.parseItemPrefix_genericUnion_iff
 
 end Silmaril.Languages.Rust.Frontend

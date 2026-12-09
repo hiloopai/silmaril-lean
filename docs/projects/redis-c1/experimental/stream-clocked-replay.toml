@@ -1,0 +1,119 @@
+release = "8.12.0"
+commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+reference = "docs/projects/redis-c1/reference.json"
+scope = "semantic-only"
+extends = "docs/projects/redis-c1/experimental/stream-generated-ids.toml"
+observation = [
+  "autoID derivation",
+  "clockContributes decidability",
+  "autoStep projection",
+  "time insensitivity behind last.ms",
+  "milliseconds time projection",
+  "trace replay (runSchedule/timedStep with structural occurrence IDs)",
+  "replayTrace ↔ Legal (Atomic.ofFun timedStep) under fixed snapshot trace",
+  "per-step time erasure for clock-insensitive commands (ms-* and explicit)",
+]
+
+[sources."src/server.c"]
+sha256 = "7f30ba83792e79bbb7d76a493cb33e8b4fcaa60b20add9ae5b23d7cb074fdd9e"
+lines = ["263-277", "1450-1462", "4222-4290"]
+notes = [
+  "commandTimeSnapshot() (line 263): returns server.cmd_time_snapshot, the per-command-execution cached millisecond time",
+  "enterExecutionUnit (line 1450): guards the snapshot with server.execution_nesting; only nesting 0→1 takes a new snapshot",
+  "call() (lines 4222–4290): calls enterExecutionUnit(1, call_timer) at ~line 4285 before executing the handler",
+]
+
+[sources."src/multi.c"]
+sha256 = "a7c912855c0956e7b530862d353d21188b3d889b4d775aea17d050ec4bda7fff"
+lines = ["127-257"]
+notes = [
+  "execCommand (line 127): iterates c->mstate.commands[j] and calls call(c, CMD_CALL_FULL) for each",
+  "Inside EXEC, the outer call() transitions nesting 0→1 (taking a snapshot); inner call()s transition 1→2 (skipping the snapshot)",
+  "All queued commands therefore share the same commandTimeSnapshot()",
+]
+
+[sources."src/t_stream.c"]
+sha256 = "d3d669c39a13a8914ab97ad60e850fb4f279314e4acb09573f13712ce2d3f453"
+lines = ["349-358"]
+notes = [
+  "streamNextID (lines 349–358): implements bare-* ID derivation using commandTimeSnapshot()",
+]
+
+[sources."src/server.h"]
+lines = ["47"]
+notes = [
+  "mstime_t (line 47): typedef long long mstime_t — signed 64-bit integer",
+]
+
+[exec_time_sharing]
+mechanism = "enterExecutionUnit nesting guard"
+effect = "All EXEC slots share one commandTimeSnapshot()"
+standalone = "Each standalone command gets its own snapshot via call() → enterExecutionUnit at nesting 0"
+implemented = false
+reason = "This tranche covers standalone clocked replay only; EXEC batching is a future extension"
+
+[monotonicity]
+input_clock = "unconstrained"
+output_ids = "monotonically increasing (consequence of candidate derivation and compare check)"
+distinction = "The model's existing ClockedSession/ClockedStore uses Lifetime.Millis with a nondecreasing advance model for key expiry. The XADD command-time snapshot is a separate clock with no monotonicity requirement."
+
+[time_range]
+redis_type = "mstime_t = typedef long long (signed 64-bit)"
+model_type = "UInt64 (unsigned 64-bit)"
+relationship = "abstract overapproximation"
+notes = "Redis uses -1 as a no-expiry sentinel. The stream path casts commandTimeSnapshot() (mstime_t) to uint64_t for the ms component of a stream ID. The model's UInt64 covers every non-negative value Redis actually produces, plus values a signed mstime_t cannot hold. The overapproximation is documented rather than refined because signed sentinel values never reach the stream ID path."
+
+[clock_distinction]
+description = "model-level separation, not distinct hardware"
+notes = "In Redis 8.12.0, both stream ID derivation and lazy key expiry read server.cmd_time_snapshot via commandTimeSnapshot() — the same cached value set once per command by enterExecutionUnit. The model separates them because the expiry path imposes a nondecreasing advance constraint (ClockedSession) that the stream ID path does not, and their downstream effects are independent (key visibility vs ID derivation)."
+
+[runtime_probes]
+reference = "tests/servers/redis-data/probe_stream_generated_ids.py"
+docker_image = "docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5"
+run = "cd tests/servers/redis-data && python3 -B probe_stream_generated_ids.py"
+scenarios = ["missing", "wrong_type", "clock", "milliseconds", "exhausted"]
+compensation = "clock scenario: seeds far-future explicit IDs, then bare-* derives via successor; no wall-clock manipulation"
+exhaustion = "exhausted scenario: fills to ID.max, then bare-* and ms-* both yield streamIDExhausted"
+wall_clock_observation = "missing/mauto: brackets bare-* with TIME, asserts lo ≤ ms ≤ hi and seq = 0 — bounded observation, no hard-coded timing"
+notes = "Existing probes from stream-generated-ids tranche (PR #6791). The probe has no wall-clock control: compensation and exhaustion are exercised deterministically via far-future explicit IDs. The only real-clock observation is the mauto bracket test in missing. Source-audit claims (commandTimeSnapshot lines, EXEC nesting guard) are not runtime-measured."
+
+[lean]
+definitions = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Stream/Generated/ClockedReplay/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/Data/Stream/Generated/ClockedReplay/Basic.lean"
+checks = "lake build --wfail +Silmaril.Servers.Redis.Data.Stream.Generated.ClockedReplay.Checks"
+checked = [
+  "autoID_eq_candidate",
+  "autoID_advance",
+  "autoID_nonzero",
+  "autoID_clock",
+  "autoID_succ",
+  "autoStep_eq",
+  "auto_time_insensitive_behind",
+  "milliseconds_time_projection",
+  "schedule_snd",
+  "replayTrace_sound",
+  "replayTrace_iff",
+  "clockInsensitive_step",
+  "clockInsensitive_trace",
+]
+witnesses = [
+  "clock sensitivity (different now → different autoID)",
+  "compensation (now ≤ last.ms → successor rule)",
+  "carry (maxed sequence increments millisecond)",
+  "clockContributes decidability",
+  "autoStep matches Generated.step at concrete stores",
+  "time insensitivity (two behind-clocks produce same result)",
+  "milliseconds projection (ms-* fully time-independent)",
+  "trace replay (multi-step with clock regression)",
+  "replay responses projection",
+  "empty trace identity",
+  "replayTrace_sound at concrete trace",
+  "isClockInsensitive witnesses (ms-*, auto, explicit)",
+  "per-step time erasure (ms-* and explicit)",
+  "trace-level time erasure (fully insensitive trace)",
+]
+
+[excluded]
+forms = ["EXEC batched replay", "command parser/wire admission for bare-*", "WATCH", "expiry integration", "generated trim"]
+integration = ["ClockedSession.Millis unification", "Data.Sequential routing of bare-*"]

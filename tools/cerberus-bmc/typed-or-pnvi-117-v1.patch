@@ -1,0 +1,96 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -575,6 +575,7 @@
+         | _ -> None in
+       let pnvi_index = ref false in
+       let pnvi_94 = ref false in
++      let pnvi_upper = ref false in
+       let pnvi_access_anchors = lazy (match List.nth_opt p.queue 173, List.nth_opt p.queue 407, List.nth_opt p.queue 413 with
+         | Some a, Some b, Some c -> (match eq a, eq b, eq c with
+           | Some (alias,ptr), Some (_,addr), Some (_,ctor) when base_has alias && base_has addr ->
+@@ -629,6 +630,23 @@
+         | _,_,[d;z] when numeral_is 0 z && Stdlib.Option.is_some (add d) ->
+             if op e Z3enums.OP_LE then Some ("pnvi-index-le",d,z)
+             else if op e Z3enums.OP_GE then Some ("pnvi-index-ge",d,z) else None
++        | _ when !pnvi_upper ->
++            let offset t = match Expr.get_args t with
++              | [z;x] when op t Z3enums.OP_ADD && numeral_is 3 z && index x -> Some (z,x)
++              | _ -> None in
++            let neg t = match Expr.get_args t with
++              | [z;x] when op t Z3enums.OP_MUL && numeral_is (-1) z && Stdlib.Option.is_some (offset x) -> Some (z,x)
++              | _ -> None in
++            let diff t = match Expr.get_args t with
++              | [x;y] when op t Z3enums.OP_ADD && index x && Stdlib.Option.is_some (neg y) -> Some (x,y)
++              | _ -> None in
++            (match offset e, neg e, diff e, Expr.get_args e with
++             | Some (a,b),_,_,_ -> Some ("pnvi-index-offset",a,b)
++             | _,Some (a,b),_,_ -> Some ("pnvi-index-offset-neg",a,b)
++             | _,_,Some (a,b),_ -> Some ("pnvi-index-offset-diff",a,b)
++             | _,_,_,[d;z] when numeral_is 0 z && op e Z3enums.OP_GE && Stdlib.Option.is_some (diff d) ->
++                 Some ("pnvi-index-offset-ge",d,z)
++             | _ -> None)
+         | _ -> None in
+       let linear_args e = match co_args e with None -> pnvi_index_args e | r -> r in
+       let bool_congr = ref (Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_BOOL_CONGR" = Some "1") in
+@@ -812,22 +830,45 @@
+                                  | _ -> None)
+                             | _ -> None)
+                        | _ -> None)
+-                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && ord = 96 && op c Z3enums.OP_OR ->
++                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && (ord = 96 || (!pnvi_upper && ord = 109)) && op c Z3enums.OP_OR ->
++                      let mode = if ord = 96 then "le" else "ge" in
+                       (match FuncDecl.get_parameters (Expr.get_func_decl e), Expr.get_args c with
+                        | [FuncDecl.Parameter.P_Sym s; FuncDecl.Parameter.P_Sym t], [neg;le]
+                          when Z3.Symbol.to_string s = "arith" && Z3.Symbol.to_string t = "triangle-eq" ->
+                            (match unary_not neg, pnvi_index_args le with
+-                            | Some equality, Some ("pnvi-index-le",d,_) ->
++                            | Some equality, Some (tag,d,_) when tag = "pnvi-index-" ^ mode ->
+                                 (match eq equality, pnvi_index_args d with
+                                  | Some (a,b), Some ("pnvi-index-add",a',prod) when same a a' ->
+                                      (match pnvi_index_args prod with
+                                       | Some ("pnvi-index-mul",_,b') when same b b' ->
+                                           let x = term a in let y = term b in
+-                                          Some (sprintf "(pnvi-index-triangle-le %d %d)" x y)
++                                          Some (sprintf "(pnvi-index-triangle-%s %d %d)" mode x y)
+                                       | _ -> None)
+                                  | _ -> None)
+                             | _ -> None)
+                        | _ -> None)
++                  | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_upper && ord = 117 && op c Z3enums.OP_OR ->
++                      let pair out sub neg tag e = match pnvi_index_args e with
++                        | Some (k,d,_) when k = out -> (match pnvi_index_args d with
++                            | Some (k,x,p) when k = sub -> (match pnvi_index_args p with
++                                | Some (k,_,y) when k = neg ->
++                                    if tag = "" then Some (x,y) else
++                                      (match pnvi_index_args y with Some (k,_,z) when k = tag -> Some (x,z) | _ -> None)
++                                | _ -> None)
++                            | _ -> None)
++                        | _ -> None in
++                      let le = pair "pnvi-index-le" "pnvi-index-add" "pnvi-index-mul" "" in
++                      let off = pair "pnvi-index-offset-ge" "pnvi-index-offset-diff" "pnvi-index-offset-neg" "pnvi-index-offset" in
++                      (match FuncDecl.get_parameters (Expr.get_func_decl e), Expr.get_args c with
++                       | [FuncDecl.Parameter.P_Sym s], [first;second;last] when Z3.Symbol.to_string s = "arith" ->
++                           (match unary_not first, unary_not second, le last with
++                            | Some first, Some second, Some (x,u) -> (match le first, off second with
++                                | Some (x',p), Some (u',p') when same x x' && same u u' && same p p' ->
++                                    let x = term x in let p = term p in let u = term u in
++                                    Some (sprintf "(pnvi-offset-order %d %d %d)" x p u)
++                                | _ -> None)
++                            | _ -> None)
++                       | _ -> None)
+                   | Z3enums.OP_PR_TH_LEMMA, [] when !pnvi_94 && (ord = 105 || ord = 107) ->
+                       (match FuncDecl.get_parameters (Expr.get_func_decl e), eq c with
+                        | [FuncDecl.Parameter.P_Sym s], Some (l,r) when Z3.Symbol.to_string s = "datatype" ->
+@@ -1122,7 +1163,11 @@
+                          List.iter select [83;88;90;92;82];
+                          if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_94" = Some "1" then begin
+                            pnvi_94 := true;
+-                           List.iter select [94;96;105;106]
++                           List.iter select [94;96;105;106];
++                           if Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_PNVI_117" = Some "1" then begin
++                             pnvi_upper := true;
++                             List.iter select [109;117]
++                           end
+                          end
+                        end
+                      end

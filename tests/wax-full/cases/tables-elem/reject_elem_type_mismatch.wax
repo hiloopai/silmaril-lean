@@ -1,0 +1,3 @@
+// Rejects an active externref segment initializing a funcref table.
+table t: &?func [1];
+elem e: &?extern @ t[0] = [null];

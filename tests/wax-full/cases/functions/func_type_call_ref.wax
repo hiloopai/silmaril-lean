@@ -1,0 +1,11 @@
+// A named function type, a function reference value and a call_ref through a cast.
+type binop = fn(i32, i32) -> i32;
+
+fn add(x: i32, y: i32) -> i32 { x + y; }
+fn mul(x: i32, y: i32) -> i32 { x * y; }
+
+#[export = "apply"]
+fn apply(which: i32, a: i32, b: i32) -> i32 {
+    let f: &func = which ? add : mul;
+    (f as &?binop)(a, b);
+}

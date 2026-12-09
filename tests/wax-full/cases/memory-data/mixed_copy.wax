@@ -1,0 +1,11 @@
+// memory.copy between an i64 memory and an i32 memory takes addresses of each memory's type.
+memory lo: i32 [1];
+memory hi: i64 [1];
+#[export = "up"]
+fn up(dst: i64, src: i32, n: i32) {
+    hi.copy(lo, dst, src, n);
+}
+#[export = "down"]
+fn down(dst: i32, src: i64, n: i32) {
+    lo.copy(hi, dst, src, n);
+}

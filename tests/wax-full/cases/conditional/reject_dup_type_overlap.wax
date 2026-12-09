@@ -1,0 +1,4 @@
+// Two independent conditionals defining the same name clash where both are selected.
+#[if(p)] { type t = fn() -> i32; }
+#[if(q)] { type t = fn() -> i64; }
+#[export = "f"] fn f() {}

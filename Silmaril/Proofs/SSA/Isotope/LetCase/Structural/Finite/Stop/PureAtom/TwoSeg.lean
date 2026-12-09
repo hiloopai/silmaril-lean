@@ -183,6 +183,8 @@ open TestBasisProofs (toCtl toCtlF expand expandF)
   | _, Γ, .leaf, C, F => ∃ L : ReqLeaf Φ Γ C, L.OK pe ∧ bindQueries F.q F.body = L.term
   | _, _, .node _ _ _ l r, _, F => ReqLike pe l F.1 ∧ ReqLike pe r F.2
   | _, _, .req _ _ t, _, F => ReqLike pe t F
+  | _, _, .pair _ _ _ t, _, F => ReqLike pe t F
+  | _, _, .sum _ _ _ l r, _, F => ReqLike pe l F.1 ∧ ReqLike pe r F.2
 
 theorem reqLike_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : ControlTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → {C : Ty α} → (F : T.Fill C) →
@@ -196,6 +198,9 @@ theorem reqLike_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bo
   | _, _, _, _, .node _ _ _ l r, _, _, F, h =>
     ⟨reqLike_rename l _ F.1 h.1, reqLike_rename r _ F.2 h.2⟩
   | _, _, _, _, .req _ _ t, _, _, F, h => reqLike_rename t _ F h
+  | _, _, _, _, .pair _ _ _ t, _, _, F, h => reqLike_rename t _ F h
+  | _, _, _, _, .sum _ _ _ l r, _, _, F, h =>
+    ⟨reqLike_rename l _ F.1 h.1, reqLike_rename r _ F.2 h.2⟩
 
 theorem reqLike_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (Kn : List (Query Φ Γ × Tm Empty Φ n)) → {C : Ty α} → (F : T.Fill C) →
@@ -214,6 +219,9 @@ theorem reqLike_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTr
     · exact reqLike_rename _ _ _ ir
     · exact reqLike_rename _ _ _ il
   | _, _, .req g _ t, Kn, _, F, h => reqLike_rnd t (liftK (instrTrg (τ := Ty α) g) Kn) F h
+  | _, _, .pair _ _ (A := A) (B := B) _ t, Kn, _, F, h => reqLike_rnd t (liftK B (liftK A Kn)) F h
+  | _, _, .sum _ _ (A := A) (B := B) _ l r, Kn, _, F, h =>
+    ⟨reqLike_rnd l (liftK A Kn) F.1 h.1, reqLike_rnd r (liftK B Kn) F.2 h.2⟩
 
 variable {d : Nat} {Δ : BoundCtx (Ty α) d}
 
@@ -245,12 +253,16 @@ section Fill
   | _, Γ, .leaf, C => ReqLeaf Φ Γ C
   | _, _, .node _ _ _ l r, C => ReqFill l C × ReqFill r C
   | _, _, .req _ _ t, C => ReqFill t C
+  | _, _, .pair _ _ _ t, C => ReqFill t C
+  | _, _, .sum _ _ _ l r, C => ReqFill l C × ReqFill r C
 
 @[expose] def reqTerm : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) → {C : Ty α} →
     ReqFill T C → Tm Empty Φ n
   | _, _, .leaf, _, L => L.term
   | _, _, .node f arg _ l r, _, F => .case (.op f arg.term) (reqTerm l F.1) (reqTerm r F.2)
   | _, _, .req g a t, _, F => .let₁ (.op g a.term) (reqTerm t F)
+  | _, _, .pair g a _ t, _, F => .let₂ (.op g a.term) (reqTerm t F)
+  | _, _, .sum g a _ l r, _, F => .case (.op g a.term) (reqTerm l F.1) (reqTerm r F.2)
 
 @[expose] def reqDerivation : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     {C : Ty α} → (F : ReqFill T C) → Derivation Φ Γ₀ Γ (reqTerm T F) C
@@ -258,18 +270,25 @@ section Fill
   | _, _, .node _ arg htrg l r, _, F =>
       .case (opDerivation htrg arg.derivation) (reqDerivation l F.1) (reqDerivation r F.2)
   | _, _, .req g a t, _, F => .let₁ (.op (f := g) a.derivation) (reqDerivation t F)
+  | _, _, .pair _ a htrg t, _, F => .let₂ (opDerivation htrg a.derivation) (reqDerivation t F)
+  | _, _, .sum _ a htrg l r, _, F =>
+      .case (opDerivation htrg a.derivation) (reqDerivation l F.1) (reqDerivation r F.2)
 
 @[expose] def ReqFillOK (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     {C : Ty α} → ReqFill T C → Prop
   | _, _, .leaf, _, L => L.OK pe
   | _, _, .node _ _ _ l r, _, F => ReqFillOK pe l F.1 ∧ ReqFillOK pe r F.2
   | _, _, .req _ _ t, _, F => ReqFillOK pe t F
+  | _, _, .pair _ _ _ t, _, F => ReqFillOK pe t F
+  | _, _, .sum _ _ _ l r, _, F => ReqFillOK pe l F.1 ∧ ReqFillOK pe r F.2
 
 @[expose] noncomputable def ofReqLike : {n : Nat} → {Γ : BoundCtx (Ty α) n} →
     (T : ControlTree Φ Γ) → {C : Ty α} → (F : T.Fill C) → ReqLike pe T F → ReqFill T C
   | _, _, .leaf, _, _, h => h.choose
   | _, _, .node _ _ _ l r, _, F, h => (ofReqLike l F.1 h.1, ofReqLike r F.2 h.2)
   | _, _, .req _ _ t, _, F, h => ofReqLike t F h
+  | _, _, .pair _ _ _ t, _, F, h => ofReqLike t F h
+  | _, _, .sum _ _ _ l r, _, F, h => (ofReqLike l F.1 h.1, ofReqLike r F.2 h.2)
 
 theorem ofReqLike_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     {C : Ty α} → (F : T.Fill C) → (h : ReqLike pe T F) → reqTerm T (ofReqLike T F h) = T.term F
@@ -282,12 +301,22 @@ theorem ofReqLike_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : Contro
     change Tm.let₁ _ (reqTerm t (ofReqLike t F h)) = _
     rw [ofReqLike_term t F h]
     rfl
+  | _, _, .pair g a _ t, _, F, h => by
+    change Tm.let₂ _ (reqTerm t (ofReqLike t F h)) = _
+    rw [ofReqLike_term t F h]
+    rfl
+  | _, _, .sum g a _ l r, _, F, h => by
+    change Tm.case _ (reqTerm l (ofReqLike l F.1 h.1)) (reqTerm r (ofReqLike r F.2 h.2)) = _
+    rw [ofReqLike_term l F.1 h.1, ofReqLike_term r F.2 h.2]
+    rfl
 
 theorem ofReqLike_ok : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     {C : Ty α} → (F : T.Fill C) → (h : ReqLike pe T F) → ReqFillOK pe T (ofReqLike T F h)
   | _, _, .leaf, _, _, h => h.choose_spec.1
   | _, _, .node _ _ _ l r, _, F, h => ⟨ofReqLike_ok l F.1 h.1, ofReqLike_ok r F.2 h.2⟩
   | _, _, .req _ _ t, _, F, h => ofReqLike_ok t F h
+  | _, _, .pair _ _ _ t, _, F, h => ofReqLike_ok t F h
+  | _, _, .sum _ _ _ l r, _, F, h => ⟨ofReqLike_ok l F.1 h.1, ofReqLike_ok r F.2 h.2⟩
 
 end Fill
 
@@ -442,6 +471,21 @@ theorem req_reflect (hps : PureSum (α := α) (Φ := Φ) pe) : {n : Nat} →
       rw [env_snoc_eta ρ]
       exact ReplyQueryProofs.pending_cancel run (ρ 0))
     exact ReplyQueryProofs.request_congr a child
+  | _, _, P, .pair g a htrg t, _, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkt⟩ := hk
+    have child := req_reflect hps ((P.req _).req _) t F F' hd hkt hF hF' (fun ch htot ρ sep hc =>
+      ControlTreeProofs.pair_child hg a htrg _ _ ρ
+        (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
+    exact ControlTreeProofs.pair_congr a htrg child
+  | _, _, P, .sum g a htrg l r, _, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkl, hkr⟩ := hk
+    have left := req_reflect hps (P.req _) l F.1 F'.1 hd hkl hF.1 hF'.1
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_left hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    have right := req_reflect hps (P.req _) r F.2 F'.2 hd hkr hF.2 hF'.2
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_right hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    exact ControlTreeProofs.sum_congr a htrg left right
 
 end Reflect
 

@@ -1,0 +1,4 @@
+cerberus-pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a
+LIFETIME_JOIN load 219 509 5 5 5 0 189 189 189 531 531 531
+LIFETIME_JOIN kill 209 502 4 4 4 0 199 199 199 534 534 534
+LIFETIME_JOIN slot 0 swapped-source=true swapped-event=true wrong-pointer=true

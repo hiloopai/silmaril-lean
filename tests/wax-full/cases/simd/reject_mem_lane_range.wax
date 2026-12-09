@@ -1,0 +1,4 @@
+// A memory lane access with a lane index beyond the shape is rejected.
+memory buf: i32 [1];
+#[export = "f"]
+fn f(p: i32, v: v128) -> v128 { buf.load32_lane(p, v, lane: 4); }

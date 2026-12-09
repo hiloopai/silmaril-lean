@@ -49,15 +49,15 @@ private theorem elaborates {globals : List String} {definition : Definition}
     (admitted : Admitted globals definition)
     (defaults : List PlainPositionalDefault)
     (identified : defaults.map (fun item => (item.name, item.source)) = definition.parameters.optional)
-    (translated : ∀ item ∈ defaults, resolveTracked ⟨[], globals⟩ item.source = .ok (item.value, item.reads))
+    (translated : ∀ item ∈ defaults, resolveTracked ⟨[], globals, {}⟩ item.source = .ok (item.value, item.reads))
     (program : Program) :
-    elaborateCommand ⟨⟨[], globals⟩, .global⟩ definition.command program =
+    elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ definition.command program =
       .ok (.exec (.define definition.name program.size),
         program.push (definition.emitted (defaults.map PlainPositionalDefault.value))) := by
   let source : SourceExpr := .scalar (.read definition.returned)
   let body : Statement := .ret (some source)
-  let parent : BlockContext := ⟨⟨[], globals⟩, .global⟩
-  let layout : FunctionLayout := ⟨[], ⟨⟨definition.parameters.names, globals⟩, .local⟩⟩
+  let parent : BlockContext := ⟨⟨[], globals, {}⟩, .global⟩
+  let layout : FunctionLayout := ⟨[], ⟨⟨definition.parameters.names, globals, {}⟩, .local⟩⟩
   have collected : collectFunctionLayout parent.reads definition.parameters.source body = .ok layout := by
     simp [collectFunctionLayout, Statement.localNames, functionLayout, parameter_names, parent, body, layout,
       Except.map, pure, Except.pure]
@@ -86,7 +86,7 @@ private theorem elaborates {globals : List String} {definition : Definition}
 theorem definition_emission {globals : List String} {definition : Definition}
     (admitted : Admitted globals definition) :
     ∃ codes, (∀ program,
-      elaborateCommand ⟨⟨[], globals⟩, .global⟩ definition.command program =
+      elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ definition.command program =
         .ok (.exec (.define definition.name program.size), program.push (definition.emitted codes))) ∧
       codes.length = definition.parameters.optional.length ∧
       ∀ state, ∃ out, Evaluates globals state (definition.parameters.optional.map Prod.snd) codes out ∧
@@ -172,7 +172,7 @@ theorem checked_prepare_positional {commands : List Command} {linked : Program} 
     (binding : Binds (parameters.slots defaults) actuals result) :
     prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) state =
       match result with
-      | .error error => .error error state
+      | .error error => .error (declaration.bindingError error) state
       | .ok assigned => .ok (.closure ⟨id, permitted, declaration.body⟩)
         (activate state declaration captures assigned) := by
   have slots := same_slots parameters codes defaults codeLength valueLength
@@ -204,7 +204,7 @@ theorem checked_prepare_signature {commands : List Command} {linked : Program} {
     ∃ permitted : id ∈ available,
       prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) state =
         match result with
-        | .error error => .error error state
+        | .error error => .error (declaration.bindingError error) state
         | .ok assigned => .ok (.closure ⟨id, permitted, declaration.body⟩)
           (activate state declaration captures assigned) := by
   have permitted : id ∈ List.range resolved.program.size :=
@@ -230,7 +230,7 @@ theorem checked_prepare_saved {commands : List Command} {linked : Program} {reso
     ∃ permitted : id ∈ available,
       prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) state =
         match result with
-        | .error error => .error error state
+        | .error error => .error ((definition.emitted codes).bindingError error) state
         | .ok assigned => .ok (.closure ⟨id, permitted, (definition.emitted codes).body⟩)
           (activate state (definition.emitted codes) [] assigned) := by
   have prepared := checked_prepare_signature checked id definition.parameters (definition.emitted codes)
@@ -259,7 +259,7 @@ theorem checked_installed_defaults {commands : List Command} {linked : Program} 
           ∃ permitted : id ∈ available,
             prepareExpanded resolved.program available ⟨actuals, []⟩ (.function address) later =
               match result with
-              | .error error => .error error later
+              | .error error => .error ((definition.emitted codes).bindingError error) later
               | .ok assigned => .ok (.closure ⟨id, permitted, (definition.emitted codes).body⟩)
                 (activate later (definition.emitted codes) [] assigned) := by
   dsimp only

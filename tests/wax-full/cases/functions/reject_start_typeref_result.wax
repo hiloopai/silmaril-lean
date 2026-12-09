@@ -1,0 +1,3 @@
+// A defined start function whose referenced function type has a result.
+type answer = fn() -> i32;
+#[start] fn init: answer { 42; }

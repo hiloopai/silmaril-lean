@@ -1,0 +1,3 @@
+// `unreachable` is a statement, not an expression, so it cannot be an operand.
+#[export = "f"]
+fn f(x: i32) -> i32 { x + unreachable; }

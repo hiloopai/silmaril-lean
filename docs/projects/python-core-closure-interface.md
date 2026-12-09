@@ -166,7 +166,7 @@ instruction sequence per body and guarantees termination of each selector
 invocation and bounded prefix. It makes no global termination claim.
 
 This syntax covers explicit returns and uncaught errors. Branches, loops,
-arithmetic operands, global writes, keyword and variadic arguments, defaults,
+arithmetic operands, keyword and variadic arguments, defaults,
 exception handlers, cleanup, generators and host operations require
 additional runtime profiles.
 [Executor definitions](../../Silmaril/Languages/Python/Core/Closure/Executor/Defs.lean)

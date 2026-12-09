@@ -1,0 +1,10 @@
+// `if` as a statement (with and without else) and as a value, with explicit `=> t` and inferred types.
+#[export = "f"]
+fn f(c: i32) -> i32 {
+    let r: i32;
+    if c { r = 1; }
+    if c { r = r + 1; } else { r = r - 1; }
+    let x = if c => i64 { 10; } else { 20; };
+    let y = if c { 1.5; } else { 2.5; };
+    r + (x as i32) + (y as i32_s);
+}

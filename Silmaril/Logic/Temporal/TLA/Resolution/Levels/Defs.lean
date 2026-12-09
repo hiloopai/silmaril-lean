@@ -89,13 +89,28 @@ public def builtinSignature (name : Name) : Option ExternalSignature :=
   | .symbol .prefix "ENABLED" => some (weighted .state [⟨.action, false⟩])
   | .symbol .prefix "UNCHANGED" => some (weighted .action [⟨.state, false⟩])
   | .symbol .prefix "[]" | .symbol .prefix "<>" => some (weighted .temporal [⟨.temporal, false⟩])
-  | .symbol .infix "~>" => some (weighted .temporal [⟨.temporal, false⟩, ⟨.temporal, false⟩])
+  -- Pinned SANY: level 3, operand ceilings 3 and weights 0 for both `~>` and `-+->`.
+  | .symbol .infix "~>" | .symbol .infix "-+->" =>
+    some (weighted .temporal [⟨.temporal, false⟩, ⟨.temporal, false⟩])
+  -- Pinned SANY: level 2, operand ceilings 2 and weights 0.
+  | .symbol .infix "\\cdot" => some (weighted .action [⟨.action, false⟩, ⟨.action, false⟩])
   | .symbol .infix spelling =>
     if spelling ∈ logicalNames then some (propagating 2 .temporal)
     else if spelling ∈ ["=", "/=", "\\subseteq", "\\in", "\\notin", "\\",
         "\\intersect", "\\union", "\\times"] then some (propagating 2 .action)
     else none
   | _ => none
+
+/-- These operators bind state implicitly, so substitution does not distribute
+over them: `ENABLED` binds the successor, `\cdot` the intermediate state and
+`-+->` the extending behaviors of its prefixes. INSTANCE replay rejects them
+instead of substituting. -/
+private def replayBoundOperators : List Name :=
+  [.symbol .prefix "ENABLED", .symbol .infix "\\cdot", .symbol .infix "-+->"]
+
+/-- The one replay-bound operator a caller can opt in to: a direct `ENABLED`
+application, which the temporal lowering replays with its own bound successor. -/
+private def replayEnabledOperator : Name := .symbol .prefix "ENABLED"
 
 private structure Analysis where
   term : LevelTerm := {}
@@ -152,7 +167,9 @@ private def isMatchingBracket (name : Name) : Expr → Bool
 private def builtinCallRequirements (site : Site) (name : Name) (operands : List (Site × LevelTerm)) :
     List Requirement :=
   match name with
-  | .symbol .infix "~>" => operands.map fun (argSite, term) => ⟨argSite, .nonAction term⟩
+  -- Pinned SANY rejects an action-level operand of either binary temporal operator.
+  | .symbol .infix "~>" | .symbol .infix "-+->" =>
+    operands.map fun (argSite, term) => ⟨argSite, .nonAction term⟩
   | .symbol .infix spelling =>
     if spelling ∈ logicalNames then [⟨site, .noMixedActionTemporal (operands.map Prod.snd)⟩] else []
   | _ => []
@@ -172,11 +189,29 @@ private def applyBuiltin (site : Site) (name : Name) (sourceArgs : List Expr)
     requirements.foldlM (fun current requirement =>
       addCondition current requirement.origin requirement.condition) result
 
+private abbrev OperatorTable := List (BindingId × OperatorSummary)
+
 private structure Context where
   registry : CheckedRegistry
   sourceModule : CheckedModule
   replaying : Bool
+  /-- Admit a direct `ENABLED` application while replaying. Its consumer must
+  bind the primed home variables (book §17.8) instead of substituting them. -/
+  replayEnabled : Bool := false
+  /-- Admit `WF_e(A)` while replaying. Its consumer must read the actual steps
+  through the substitution and test ENABLED with the bound home successor. -/
+  replayWeakFair : Bool := false
+  /-- Admit `SF_e(A)` while replaying, under the same consumer obligation as WF. -/
+  replayStrongFair : Bool := false
+  /-- Admit `\AA` while replaying. Instantiation distributes over it as over `\EE`
+  (book §17.8): its consumer must give each replayed binder its own coordinate,
+  apart from every substituted host read. -/
+  replayUniversal : Bool := false
   oldValues : List (BindingId × LevelTerm) := []
+  /-- The original summaries of the checked registry, used to classify an instancee. -/
+  base : OperatorTable
+  /-- Replay an instancee's EXTENDS closure under replacement summaries. -/
+  replay : ModuleId → OperatorTable → CheckM (List Requirement)
 
 private def formalId (site : Site) (index : Nat) : BindingId :=
   .declared (site.child (.parameter index))
@@ -242,7 +277,7 @@ private def checkOperatorActual (visit : Site → Expr → CheckM Analysis) (con
     | .builtin name => do
       -- The modality guard needs the source syntax of the operand at the inner call.
       if name == .symbol .prefix "[]" || name == .symbol .prefix "<>" ||
-          (context.replaying && name == .symbol .prefix "ENABLED") then
+          (context.replaying && name ∈ replayBoundOperators) then
         failAt site (.unsupported .operatorArgument)
       let some signature := builtinSignature name | failAt site (.unsupported .operatorArgument)
       let summary := summaryFromSignature site signature false
@@ -287,7 +322,8 @@ private def applyBinding (context : Context) (site : Site) (binding : Binding)
     (operands : List CallArgument) : CheckM Analysis := do
   match binding.id, binding.kind with
   | .builtin name, _ =>
-    if context.replaying && name = .symbol .prefix "ENABLED" then
+    if context.replaying && name ∈ replayBoundOperators &&
+        !(context.replayEnabled && name == replayEnabledOperator) then
       failAt site (.unsupported .instanceImplicitBinding)
     let expressions ← operands.mapM fun
       | .expression source position operand => pure (source, position, operand)
@@ -375,6 +411,90 @@ private def checkDefinition (visit : Site → Expr → CheckM Analysis) (context
     { state with operators := (.declared site, summary) :: state.operators.filter (·.1 ≠ .declared site) }
   return summary
 
+private def checkReplacement (check : Context → Site → Expr → CheckM Analysis)
+    (context : Context) (instanceSite : Site)
+    (target : BindingId) (ceiling : Level) (replacement : Replacement) :
+    CheckM (OperatorSummary × List Requirement) := do
+  let checkCeiling (site : Site) (floor : Level) : CheckM Unit :=
+    unless floor.atMost ceiling do failAt site (.substitutionLevel target ceiling floor)
+  let checkValue (site : Site) (actual : Analysis) : CheckM (OperatorSummary × List Requirement) := do
+    checkCeiling site actual.term.floor
+    let checked ← addCondition actual site (.atMost actual.term ceiling)
+    return (⟨[], checked.term, [], checked.pointwise, []⟩, checked.requirements)
+  match replacement with
+  | .expression site body => checkValue site (← check context site body)
+  | .binding id => do
+    let some binding := context.registry.findBinding id | failAt instanceSite (.missingBinding id)
+    checkValue instanceSite (← applyBinding context instanceSite binding [])
+  | .operatorBinding site id => do
+    if let .builtin _ := id then failAt site (.operatorSubstitutionProfile id)
+    let some summary := (← get).operators.lookup id | failAt site (.missingSummary id)
+    checkCeiling site summary.result.floor
+    -- Preserve the abstract operator's argument levels and weights for every
+    -- original use, including uses in statements outside definition replay.
+    unless summary.pointwise && summary.result.floor == .constant &&
+        summary.requirements.isEmpty &&
+        summary.parameters.all (· ∈ summary.result.dependencies) &&
+        summary.result.dependencies.all (· ∈ summary.parameters) do
+      failAt site (.operatorSubstitutionProfile id)
+    return (summary, [])
+
+-- SANY classifies the instancee using the original theorem levels, including
+-- those inherited by EXTENDS. Theorem bodies are absent from definition replay.
+private def hasNonconstantTheorem (expressions : List (Site × LevelTerm))
+    (id : ModuleId) (mod : CheckedModule) : Bool :=
+  mod.source.any fun source => source.units.zipIdx.any fun (unit, index) =>
+    match unit with
+    | .theoremDecl _ =>
+      (expressions.lookup ⟨id, [.unit index, .body]⟩).any (·.floor ≠ .constant)
+    | _ => false
+
+private def checkInstance (check : Context → Site → Expr → CheckM Analysis)
+    (context : Context) (plan : InstancePlan) : CheckM (List Requirement) := do
+  let base := context.base
+  let some target := context.registry.moduleAt plan.target | failAt plan.site .missingInstancePlan
+  let expressions := (← get).expressions
+  let nonconstant := (target.scope.any fun binding =>
+    binding.kind = .variable ||
+      (base.lookup binding.id).any fun summary => summary.result.floor ≠ .constant) ||
+    (context.registry.extendedModules plan.target).any fun (id, mod) =>
+      hasNonconstantTheorem expressions id mod
+  let mut replacements : OperatorTable := []
+  let mut replacementRequirements := []
+  for (id, replacement) in plan.substitutions do
+    let some targetBinding := context.registry.findBinding id | failAt plan.site (.missingBinding id)
+    let ceiling := if !nonconstant then Level.temporal
+      else if targetBinding.kind = .variable then .state else .constant
+    let (summary, required) ← checkReplacement check context plan.site id ceiling replacement
+    replacementRequirements := replacementRequirements ++ required
+    replacements := (id, summary) :: replacements
+  -- The replay returns declarations' requirements independently of its summaries.
+  -- Keep replay annotations with the instance path and restore the host table.
+  let host ← get
+  set { host with replays := [] }
+  let nested ←
+    try context.replay plan.target replacements
+    catch error => failAt plan.site (.instanceReplay error.site error.kind)
+  let declarationRequirements := (replacementRequirements ++ nested).eraseDups
+  let replayed ← get
+  let members ← plan.members.mapM fun member => do
+    let some home := replayed.operators.lookup member.home | failAt plan.site (.missingSummary member.home)
+    let summary : OperatorSummary := {
+      home with
+      parameters := plan.parameters ++ home.parameters
+      requirements := (declarationRequirements ++ home.requirements).eraseDups
+    }
+    return (member.id, summary)
+  let here := replayed.expressions.take (replayed.expressions.length - host.expressions.length)
+  let nested := replayed.replays.map fun (path, annotations) => (path ++ [plan.site], annotations)
+  set { host with
+    operators := members ++ host.operators
+    replays := ([plan.site], here) :: nested ++ host.replays }
+  -- The declaration itself uses its own formals at their constant baseline.
+  -- Carry requirements on enclosing formals back even if no member is used.
+  let defaults := plan.parameters.map fun id => (id, LevelTerm.fixed .constant)
+  retain plan.site (declarationRequirements.map (·.substitute defaults))
+
 private instance : Inhabited (CheckM Analysis) :=
   ⟨failAt ⟨"", []⟩ (.unsupported .expression)⟩
 
@@ -422,6 +542,13 @@ private partial def checkExpr (context : Context) (site : Site) (expression : Ex
       for (decl, index) in declarations.zipIdx do
         let declSite := site.child (.letDecl index)
         let .definition definition := decl | failAt declSite (.unsupported .declaration)
+        if let .namedInstance .. := definition then
+          -- Replay the LET instance like a module-level one. Its replacements are
+          -- checked in the declaration's lexical context.
+          let some plan := context.sourceModule.instanceAt declSite.path
+            | failAt declSite .missingInstancePlan
+          requirements := requirements ++ (← checkInstance checkExpr context plan)
+          continue
         let summary ← checkDefinition visit context declSite definition
         pointwise := pointwise && summary.pointwise
         let defaults := constantDefaults summary.parameters
@@ -439,7 +566,8 @@ private partial def checkExpr (context : Context) (site : Site) (expression : Ex
         pointwise := pointwise && result.pointwise }
     | .temporalQuant kind _ body => do
       if let .forall := kind then
-        if context.replaying then failAt site (.unsupported .instanceImplicitBinding)
+        if context.replaying && !context.replayUniversal then
+          failAt site (.unsupported .instanceImplicitBinding)
       let bodySite := site.child .body
       let checkedBody ← visit bodySite body
       let result ← addCondition checkedBody bodySite (.nonAction checkedBody.term)
@@ -492,8 +620,11 @@ private partial def checkExpr (context : Context) (site : Site) (expression : Ex
     | .action _ body subscript => do
       let args ← operands [body, subscript]
       applySignature site (weighted .action [⟨.action, false⟩, ⟨.state, false⟩]) args
-    | .fairness _ subscript action => do
-      if context.replaying then failAt site (.unsupported .instanceImplicitBinding)
+    | .fairness kind subscript action => do
+      let admitted := match kind with
+        | .weak => context.replayWeakFair
+        | .strong => context.replayStrongFair
+      if context.replaying && !admitted then failAt site (.unsupported .instanceImplicitBinding)
       let args ← operands [subscript, action]
       applySignature site (weighted .temporal [⟨.state, false⟩, ⟨.action, false⟩]) args
     | _ => failAt site (.unsupported .expression)
@@ -520,96 +651,13 @@ private def registerDeclaration (external : ExternalLevels) (hasSource : Bool) (
   let summary := summaryFromSignature site signature (binding.kind != .operator)
   modify fun state => { state with operators := (binding.id, summary) :: state.operators }
 
-private abbrev OperatorTable := List (BindingId × OperatorSummary)
-
-private def checkReplacement (context : Context) (instanceSite : Site)
-    (target : BindingId) (ceiling : Level) (replacement : Replacement) :
-    CheckM (OperatorSummary × List Requirement) := do
-  let checkCeiling (site : Site) (floor : Level) : CheckM Unit :=
-    unless floor.atMost ceiling do failAt site (.substitutionLevel target ceiling floor)
-  let checkValue (site : Site) (actual : Analysis) : CheckM (OperatorSummary × List Requirement) := do
-    checkCeiling site actual.term.floor
-    let checked ← addCondition actual site (.atMost actual.term ceiling)
-    return (⟨[], checked.term, [], checked.pointwise, []⟩, checked.requirements)
-  match replacement with
-  | .expression site body => checkValue site (← checkExpr context site body)
-  | .binding id => do
-    let some binding := context.registry.findBinding id | failAt instanceSite (.missingBinding id)
-    checkValue instanceSite (← applyBinding context instanceSite binding [])
-  | .operatorBinding site id => do
-    if let .builtin _ := id then failAt site (.operatorSubstitutionProfile id)
-    let some summary := (← get).operators.lookup id | failAt site (.missingSummary id)
-    checkCeiling site summary.result.floor
-    -- Preserve the abstract operator's argument levels and weights for every
-    -- original use, including uses in statements outside definition replay.
-    unless summary.pointwise && summary.result.floor == .constant &&
-        summary.requirements.isEmpty &&
-        summary.parameters.all (· ∈ summary.result.dependencies) &&
-        summary.result.dependencies.all (· ∈ summary.parameters) do
-      failAt site (.operatorSubstitutionProfile id)
-    return (summary, [])
-
--- SANY classifies the instancee using the original theorem levels, including
--- those inherited by EXTENDS. Theorem bodies are absent from definition replay.
-private def hasNonconstantTheorem (expressions : List (Site × LevelTerm))
-    (id : ModuleId) (mod : CheckedModule) : Bool :=
-  mod.source.any fun source => source.units.zipIdx.any fun (unit, index) =>
-    match unit with
-    | .theoremDecl _ =>
-      (expressions.lookup ⟨id, [.unit index, .body]⟩).any (·.floor ≠ .constant)
-    | _ => false
-
-private def checkInstance (context : Context) (base : OperatorTable) (plan : InstancePlan)
-    (replay : ModuleId → OperatorTable → CheckM (List Requirement)) :
-    CheckM (List Requirement) := do
-  let some target := context.registry.moduleAt plan.target | failAt plan.site .missingInstancePlan
-  let expressions := (← get).expressions
-  let nonconstant := (target.scope.any fun binding =>
-    binding.kind = .variable ||
-      (base.lookup binding.id).any fun summary => summary.result.floor ≠ .constant) ||
-    (context.registry.extendedModules plan.target).any fun (id, mod) =>
-      hasNonconstantTheorem expressions id mod
-  let mut replacements : OperatorTable := []
-  let mut replacementRequirements := []
-  for (id, replacement) in plan.substitutions do
-    let some targetBinding := context.registry.findBinding id | failAt plan.site (.missingBinding id)
-    let ceiling := if !nonconstant then Level.temporal
-      else if targetBinding.kind = .variable then .state else .constant
-    let (summary, required) ← checkReplacement context plan.site id ceiling replacement
-    replacementRequirements := replacementRequirements ++ required
-    replacements := (id, summary) :: replacements
-  -- The replay returns declarations' requirements independently of its summaries.
-  -- Keep replay annotations with the instance path and restore the host table.
-  let host ← get
-  set { host with replays := [] }
-  let nested ←
-    try replay plan.target replacements
-    catch error => failAt plan.site (.instanceReplay error.site error.kind)
-  let declarationRequirements := (replacementRequirements ++ nested).eraseDups
-  let replayed ← get
-  let members ← plan.members.mapM fun member => do
-    let some home := replayed.operators.lookup member.home | failAt plan.site (.missingSummary member.home)
-    let summary : OperatorSummary := {
-      home with
-      parameters := plan.parameters ++ home.parameters
-      requirements := (declarationRequirements ++ home.requirements).eraseDups
-    }
-    return (member.id, summary)
-  let here := replayed.expressions.take (replayed.expressions.length - host.expressions.length)
-  let nested := replayed.replays.map fun (path, annotations) => (path ++ [plan.site], annotations)
-  set { host with
-    operators := members ++ host.operators
-    replays := ([plan.site], here) :: nested ++ host.replays }
-  -- The declaration itself uses its own formals at their constant baseline.
-  -- Carry requirements on enclosing formals back even if no member is used.
-  let defaults := plan.parameters.map fun id => (id, LevelTerm.fixed .constant)
-  retain plan.site (declarationRequirements.map (·.substitute defaults))
-
 private instance : Inhabited (CheckM (List Requirement)) := ⟨pure []⟩
 
 -- Replay follows dependency edges of the already cycle-checked registry.
 private partial def checkModule (registry : CheckedRegistry) (external : ExternalLevels)
-    (base replacements : OperatorTable) (replaying : Bool) (id : ModuleId)
+    (replayEnabled replayWeakFair replayStrongFair replayUniversal : Bool)
+    (base replacements : OperatorTable) (replaying : Bool)
+    (id : ModuleId)
     (resolved : CheckedModule) (selectedUnit : Option Nat) : CheckM (List Requirement) := do
   for binding in resolved.bindings do
     if let some summary := replacements.lookup binding.id then
@@ -617,12 +665,16 @@ private partial def checkModule (registry : CheckedRegistry) (external : Externa
     else
       registerDeclaration external resolved.source.isSome binding
   let some source := resolved.source | return []
-  let context : Context := { registry, sourceModule := resolved, replaying }
   let moduleSite : Site := ⟨id, []⟩
   let replay (target : ModuleId) (actual : OperatorTable) : CheckM (List Requirement) := do
     let requirements ← (registry.extendedModules target).mapM fun (dep, mod) =>
-      checkModule registry external base actual true dep mod none
+      checkModule registry external replayEnabled replayWeakFair replayStrongFair replayUniversal base
+        actual true dep
+        mod none
     return requirements.flatten
+  let context : Context :=
+    { registry, sourceModule := resolved, replaying, replayEnabled, replayWeakFair, replayStrongFair,
+      replayUniversal, base, replay }
   let mut requirements := []
   for (unit, index) in source.units.zipIdx do
     unless selectedUnit.all (· == index) do continue
@@ -630,7 +682,7 @@ private partial def checkModule (registry : CheckedRegistry) (external : Externa
     match unit with
     | .definition (.namedInstance ..) | .instantiation .. =>
       let some plan := resolved.instanceAt site.path | failAt site .missingInstancePlan
-      requirements := requirements ++ (← checkInstance context base plan replay)
+      requirements := requirements ++ (← checkInstance checkExpr context plan)
     | .definition definition => discard <| checkDefinition (checkExpr context) context site definition
     | .variables _ | .constants _ => pure ()
     | .assumption none body =>
@@ -656,7 +708,8 @@ private def validateExternal (registry : CheckedRegistry) (external : ExternalLe
     seen := id :: seen
 
 private def checkRegistry (registry : CheckedRegistry) (external : ExternalLevels)
-    (selection : Option UnitKind) :
+    (selection : Option UnitKind)
+    (replayEnabled replayWeakFair replayStrongFair replayUniversal : Bool := false) :
     Except Diagnostic CheckedLevels := do
   let verify : CheckM Unit := do
     validateExternal registry external
@@ -664,15 +717,25 @@ private def checkRegistry (registry : CheckedRegistry) (external : ExternalLevel
       let expected := if id == registry.root then selection else none
       unless mod.selection.map (·.kind) == expected do
         failAt ⟨id, []⟩ (.unsupported .declaration)
-      discard <| checkModule registry external (← get).operators [] false id mod mod.selectedUnit
+      discard <| checkModule registry external replayEnabled replayWeakFair replayStrongFair
+        replayUniversal (← get).operators [] false id mod mod.selectedUnit
   let (_, state) ← verify.run {}
   return ⟨state.expressions.reverse, state.operators.reverse, state.replays⟩
 
 /-- Check every reachable module and every body in its resolved syntax profile.
-Signature-only operator declarations must have a supplied level signature. -/
-public def check (registry : CheckedRegistry) (external : ExternalLevels := []) :
+Signature-only operator declarations must have a supplied level signature.
+`replayEnabled` admits a direct `ENABLED` in a replayed body; its consumer must
+bind the primed home variables. `replayWeakFair` admits `WF_e(A)` in a replayed
+body; its consumer must test enabledness with the bound home successor.
+`replayStrongFair` admits `SF_e(A)` under the same obligation. `replayUniversal`
+admits `\AA`, over which instantiation distributes as over `\EE`; its consumer must
+rename each replayed binder apart from the substituted host reads. `\cdot` and
+`-+->` stay rejected. -/
+public def check (registry : CheckedRegistry) (external : ExternalLevels := [])
+    (replayEnabled : Bool := false) (replayWeakFair : Bool := false)
+    (replayStrongFair : Bool := false) (replayUniversal : Bool := false) :
     Except Diagnostic CheckedLevels :=
-  checkRegistry registry external none
+  checkRegistry registry external none replayEnabled replayWeakFair replayStrongFair replayUniversal
 
 /-- Check the selected root operator and its import closure. Skipped operator
 bodies supply no level summaries. A call to one requires a summary and fails. -/

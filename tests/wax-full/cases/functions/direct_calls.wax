@@ -1,0 +1,14 @@
+// Direct calls between defined functions, a void function and a recursive call.
+let counter: i32 = 0;
+
+fn bump(n: i32) { counter = counter + n; }
+
+fn fact(n: i32) -> i32 {
+    if n <=s 1 => i32 { 1; } else { n * fact(n - 1); }
+}
+
+#[export = "run"]
+fn run(n: i32) -> i32 {
+    bump(n);
+    fact(counter);
+}

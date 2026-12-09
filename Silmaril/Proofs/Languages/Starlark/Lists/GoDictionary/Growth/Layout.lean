@@ -5,6 +5,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Slots
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Growth
 
 open Silmaril.Languages.Starlark.Lists.GoDictionary (Error Row hashKey storedHash)
@@ -154,13 +156,13 @@ theorem append_overflow {α : Type} (entries : List α) (row : α) (full : 8 ≤
     congr 2
     omega
 
-theorem lookup_hit_row (heap : Heap) (table : Table) (key : Value) (hash : UInt32)
-    (hit : Row × Nat) (found : lookupWithHash heap table key = .ok (hash, some hit)) :
+theorem lookup_hit_row {seed : Option Seed} (heap : Heap) (table : Table) (key : Value) (hash : UInt32)
+    (hit : Row × Nat) (found : lookupWithHash heap table key seed = .ok (hash, some hit)) :
     table.entries[hit.2]? = some hit.1 := by
   let test := fun (candidate : Row × Nat) =>
     Languages.Starlark.Lists.Comparison.equalAt heap
       Languages.Starlark.Lists.Comparison.defaultDepth key candidate.1.key
-  cases digest : hashKey heap key with
+  cases digest : hashKey heap key seed with
   | error error => simp [lookupWithHash, digest, bind, Except.bind] at found
   | ok word =>
     let candidates := table.candidates (storedHash word)

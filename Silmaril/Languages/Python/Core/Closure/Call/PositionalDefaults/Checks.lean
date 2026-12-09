@@ -14,8 +14,8 @@ private def defaults : PositionalDefaults parameters := ⟨[.int 2, .int 3], by 
 private def allOptional : PositionalDefaults parameters := ⟨[.int 1, .int 2, .int 3], by decide⟩
 
 private def before : Environment layout :=
-  let parent : Heap := ⟨1, fun _ => some (.int 37)⟩
-  let fn : Function := ⟨⟨0, layout⟩, #v[]⟩
+  let parent : Heap := ⟨1, fun _ => some (.int 37), [], []⟩
+  let fn : Function := { code := ⟨0, layout⟩, captures := #v[] }
   fn.freshFrame parent
 
 example : allOptional.complete [] = .ok [.int 1, .int 2, .int 3] := rfl

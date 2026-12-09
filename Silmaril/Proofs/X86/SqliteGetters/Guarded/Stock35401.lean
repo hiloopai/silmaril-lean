@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.X86.SqliteGetters.Guarded.Stock35401.Recipes
+public import Silmaril.X86.SqliteGetters.Guarded.Stock35401.Field.Defs
 import Silmaril.X86.SqliteGetters.Guarded.Thms
 
 public section
@@ -17,19 +18,6 @@ open Silmaril.X86.SqliteGetters.Guarded.Stock35401
 open Silmaril.X86.Ext (HoldsLE Sz Narrow)
 open Silmaril.X86.MemEvent (ext9Accesses ext9NewAccesses ext8Accesses ext8NewAccesses
   extAccesses rmEv rm8Ev memEv popEv)
-
-private theorem readPrefix {m : MState} {off wide narrow : Nat} {value : Word}
-    (span : ReadSpan m.memory (m.core.read .rdi) off wide value)
-    (pos : 0 < wide) (fits : narrow ≤ wide) :
-    ReadSpan m.memory (m.core.read .rdi) off narrow value := by
-  refine ⟨span.1, by have := span.2.1; omega, ?_⟩
-  have held := Silmaril.Process.Memory.readBytes_sub_range span.2.2 (offset := 0) (len := narrow) pos (by omega)
-  simp only [Nat.add_zero, List.drop_zero] at held
-  rw [HoldsLE, held]
-  congr 1
-  refine List.ext_getElem (by simp [Nat.min_eq_left fits]) ?_
-  intro i h₁ h₂
-  simp [Ext.leBytes, List.getElem_take, List.getElem_ofFn]
 
 private theorem spanFits {m : MState} {off width : Nat} {value : Word}
     (span : ReadSpan m.memory (m.core.read .rdi) off width value) :
@@ -61,6 +49,19 @@ private theorem checkedPath {body : Body} {query : Query} {cc : Compiler}
   · exact (Bool.and_eq_true_iff.mp both).2
   · exact right
 
+private theorem finishValue {body : Body} {query : Query} {cc : Compiler} {bias exit : Word}
+    {m : MState} {snapshot : BitVec 32} {taken : Bool} {value : Word}
+    (mapped : Mapped body bias m) (check : query.check cc query.maxReads body = true)
+    (stepBound : (query.path cc taken).length ≤ query.maxSteps)
+    (readBound : (query.trace cc m snapshot).length ≤ query.maxReads + 1)
+    (effect : ∃ flags rcx, (query.path cc taken).eval (atBias bias body.address) m =
+      some (Final (if query.clobbersRCX cc then { m with core := m.core.write .rcx rcx } else m)
+        exit value flags, query.trace cc m snapshot)) :
+    Observes body bias m exit value
+      (query.trace cc m snapshot) query.maxReads query.maxSteps (query.clobbersRCX cc) := by
+  obtain ⟨flags, rcx, effect⟩ := effect
+  exact ⟨_, flags, rcx, stepBound, readBound, eval_sound mapped.loaded (checkedPath check taken) effect⟩
+
 private theorem finish {body : Body} {query : Query} {cc : Compiler} {bias exit : Word}
     {m : MState} {snapshot : BitVec 32} {taken : Bool}
     (mapped : Mapped body bias m) (check : query.check cc query.maxReads body = true)
@@ -70,9 +71,8 @@ private theorem finish {body : Body} {query : Query} {cc : Compiler} {bias exit 
       some (Final (if query.clobbersRCX cc then { m with core := m.core.write .rcx rcx } else m)
         exit (query.spec (m.core.read .rdi) snapshot) flags, query.trace cc m snapshot)) :
     Observes body bias m exit (query.spec (m.core.read .rdi) snapshot)
-      (query.trace cc m snapshot) query.maxReads query.maxSteps (query.clobbersRCX cc) := by
-  obtain ⟨flags, rcx, effect⟩ := effect
-  exact ⟨_, flags, rcx, stepBound, readBound, eval_sound mapped.loaded (checkedPath check taken) effect⟩
+      (query.trace cc m snapshot) query.maxReads query.maxSteps (query.clobbersRCX cc) :=
+  finishValue mapped check stepBound readBound effect
 
 private theorem ripNext (anchor : Word) (p n : Nat) :
     atBias anchor p + BitVec.ofNat 64 n = atBias anchor (p + n) :=
@@ -142,36 +142,32 @@ local macro "shift_bits" : tactic =>
       simp only [BitVec.getLsbD_and, BitVec.getLsbD_setWidth, BitVec.getLsbD_zero,
         one32, one64, three32, three64, Bool.and_false]))
 
-private theorem complementMask {w : Nat} (x mask : BitVec w) :
-    ~~~x &&& mask = 0#w ↔ x &&& mask = mask := by
-  simp only [BitVec.eq_of_getLsbD_eq_iff, BitVec.getLsbD_and, BitVec.getLsbD_not,
-    BitVec.getLsbD_zero]
-  constructor <;> intro h i hi <;> specialize h i hi <;>
-    cases hx : x.getLsbD i <;> cases hm : mask.getLsbD i <;> simp_all
-
-private theorem mask16Bits (i : Nat) (hi : i < 16) :
-    (0x0401#16).getLsbD i = (0x0401#32).getLsbD i := by
-  have wide : i < 32 := by omega
-  simp only [BitVec.getLsbD_ofNat, hi, wide, decide_true, Bool.true_and]
-
-private theorem noChangeMask16 (x : BitVec 32) :
-    x.setWidth 16 &&& 0x0401#16 = 0x0401#16 ↔ x &&& 0x0401#32 = 0x0401#32 := by
-  simp only [BitVec.eq_of_getLsbD_eq_iff, BitVec.getLsbD_and, BitVec.getLsbD_setWidth]
-  constructor
-  · intro h i hi
-    by_cases short : i < 16
-    · simpa only [mask16Bits i short, short, decide_true, Bool.true_and] using h i short
+private theorem testNoChange16 (x : BitVec 32) :
+    ~~~(x.setWidth 16) &&& 0x0401#16 = 0#16 ↔ ~~~x &&& 0x0401#32 = 0#32 := by
+  have widen : (~~~(x.setWidth 16) &&& 0x0401#16).setWidth 32 = ~~~x &&& 0x0401#32 := by
+    apply BitVec.eq_of_getLsbD_eq_iff.mpr
+    intro i hi
+    by_cases lo : i < 16
+    · simp [lo, hi, -BitVec.getLsbD_eq_getElem]
     · have pow : 2 ^ 16 ≤ 2 ^ i := Nat.pow_le_pow_right (by decide) (by omega)
       have bound : 0x0401 < 2 ^ i := lt_of_lt_of_le (by decide) pow
-      simp only [BitVec.getLsbD_ofNat, Nat.testBit_lt_two_pow bound, Bool.and_false]
-  · intro h i hi
-    have wide : i < 32 := by omega
-    simpa only [mask16Bits i hi, hi, decide_true, Bool.true_and] using h i wide
+      simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_and, BitVec.getLsbD_ofNat,
+        Nat.testBit_lt_two_pow bound, Bool.and_false]
+  rw [← widen]
+  constructor
+  · intro h
+    simp only [h, BitVec.setWidth_zero]
+  · intro h
+    simpa only [BitVec.setWidth_setWidth_of_le _ (by decide : 16 ≤ 32), BitVec.setWidth_eq,
+      BitVec.setWidth_zero] using congrArg (BitVec.setWidth 16) h
+
+private def stmtField (explain : Bool) : FieldQuery :=
+  if explain then .stmtIsExplain else .stmtReadonly
 
 local macro "unfold_path" : tactic =>
   `(tactic| simp only [Query.path, Query.listing, Listing.path, bitfield, zero, one, testPtr, je,
     nearRet, movx, mov32, shr8, shr32, mask, cmpState, sete, signCount, List.take, List.drop,
-    List.nil_append, List.cons_append, Nat.reduceAdd])
+    List.nil_append, List.cons_append, Nat.reduceAdd, stmtField, FieldQuery.query, Bool.false_eq_true, ite_true, ite_false])
 
 local macro "evaluate_path" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| simp [$hs,*, Path.eval, ret, base, Ext9.exec, Ext9.execNew, Ext8.exec, Ext8.execNew,
@@ -188,29 +184,6 @@ local macro "evaluate_path" "[" hs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =
 
 local macro "finish_state" : tactic =>
   `(tactic| first | rfl | (dsimp only [State.write]; simp only [Machine.RegisterFile.write_shadow]; try rfl))
-
-theorem valueFromBindClang {body : Body}
-    (check : Query.valueFromBind.check .clang 1 body = true) :
-    Query.valueFromBind.Correct .clang body := by
-  intro bias m exit snapshot mapped abi span
-  have load := fieldLoad span
-  have fits := spanFits span
-  simp [atBias, Layout.flagsOffset] at load
-  simp [Layout.flagsOffset] at fits
-  have initial := mapped.rip
-  refine finish (taken := false) mapped check (by decide) (by rfl) ?_
-  refine ⟨Ext.logicFlagsN (snapshot >>> 6 &&& 1#32), 0, ?_⟩
-  unfold_path
-  evaluate_path [initial, load, fits, Nat.mod_eq_of_lt fits, abi.returnSlot,
-    Final, BufferLeaf.returnCore, fieldRead, returnRead, Query.trace, Query.spec, Query.clobbersRCX]
-  finish_state
-  constructor
-  · congr 2
-    have flag := onlyBit (bit := 6) snapshot (by decide)
-    change (snapshot &&& 64#32 = 0#32 ↔ snapshot.getLsbD 6 = false) at flag
-    simp only [flag]
-    split <;> shift_bits
-  · congr 1; shift_bits
 
 theorem bindParameterCountSound (cc : Compiler) {body : Body}
     (check : Query.bindParameterCount.check cc 1 body = true) :
@@ -316,137 +289,112 @@ theorem valueSubtypeSound (cc : Compiler) {body : Body}
     all_goals finish_state
     all_goals rw [value]
 
-theorem stmtReadonlySound (cc : Compiler) {body : Body}
+private theorem stmtFieldExecutes (explain : Bool) (cc : Compiler) {body : Body}
+    (check : (stmtField explain).query.check cc 1 body = true) :
+    (stmtField explain).Executes cc body := by
+  intro bias m exit raw mapped abi readable
+  have initial := mapped.rip
+  by_cases h : m.core.read .rdi = 0#64
+  · let flags := match explain, cc with
+      | true, .clang => Ext.logicFlagsN (0#32)
+      | _, _ => Ext.logicFlagsN (0#64)
+    cases explain <;> cases cc <;>
+      refine finishValue (snapshot := raw) (taken := true) mapped check (by decide)
+        (by simp [stmtField, FieldQuery.query, Query.trace, Query.maxReads, h]) ⟨flags, 0, ?_⟩ <;>
+      unfold_path <;>
+      evaluate_path [initial, h, flags, abi.returnSlot, Final, BufferLeaf.returnCore, returnRead,
+        stmtField, FieldQuery.query, FieldQuery.observe, FieldQuery.nullable, FieldQuery.result,
+        Query.trace, Query.clobbersRCX] <;>
+      finish_state
+  · have span : ReadSpan m.memory (m.core.read .rdi) Layout.stmtBitsOffset
+        ((stmtField explain).readBytes cc) (raw.setWidth 64) := by
+      cases explain <;> exact readable h
+    have fits := spanFits span
+    simp [Layout.stmtBitsOffset] at fits
+    have load := fieldLoad span
+    let shift : Nat := if explain then 2 else 6
+    let imm : BitVec 32 := if explain then 3 else 1
+    let shifted := match cc with
+      | .gcc => ((raw.setWidth 8) >>> shift).setWidth 32
+      | .clang => raw >>> shift
+    let flags := Ext.logicFlagsN (shifted &&& imm)
+    cases explain <;> cases cc <;>
+      simp [stmtField, FieldQuery.readBytes, FieldQuery.prefixBytes, atBias, Layout.stmtBitsOffset] at load <;>
+      refine finishValue (snapshot := raw) (taken := false) mapped check (by decide)
+        (by simp [stmtField, FieldQuery.query, Query.trace, Query.maxReads, h]) ⟨flags, 0, ?_⟩ <;>
+      unfold_path <;>
+      evaluate_path [initial, h, load, Nat.mod_eq_of_lt fits, abi.returnSlot, fieldRead, returnRead,
+        Final, BufferLeaf.returnCore, stmtField, FieldQuery.query, FieldQuery.observe, FieldQuery.nullable,
+        FieldQuery.prefixBytes, FieldQuery.result, Query.trace, Query.clobbersRCX, flags, shifted, shift, imm]
+    all_goals
+      finish_state
+      constructor
+      · congr 2; shift_bits
+      · congr 1; shift_bits
+
+theorem stmtReadonlyExecutes (cc : Compiler) {body : Body}
     (check : Query.stmtReadonly.check cc 1 body = true) :
-    Query.stmtReadonly.Correct cc body := by
-  intro bias m exit snapshot mapped abi ready
-  have initial := mapped.rip
-  by_cases h : m.core.read .rdi = 0#64
-  · cases cc
-    · refine finish (taken := true) mapped check (by decide)
-        (by simp [Query.trace, h, Query.maxReads, Layout.subtypeMask]) ⟨Ext.logicFlagsN (0#64), 0, ?_⟩
-      unfold_path
-      evaluate_path [initial, h, abi.returnSlot, Final, BufferLeaf.returnCore,
-        returnRead, Query.trace, Query.spec, Query.clobbersRCX]
-      finish_state
-    · refine finish (taken := true) mapped check (by decide)
-        (by simp [Query.trace, h, Query.maxReads, Layout.subtypeMask]) ⟨Ext.logicFlagsN (0#64), 0, ?_⟩
-      unfold_path
-      evaluate_path [initial, h, abi.returnSlot, Final, BufferLeaf.returnCore,
-        returnRead, Query.trace, Query.spec, Query.clobbersRCX]
-      finish_state
-  · have span := ready h
-    have fits := spanFits span
-    simp [Layout.stmtBitsOffset] at fits
-    have wide := fieldLoad span
-    have narrow := fieldLoad (readPrefix (narrow := 1) span (by decide) (by decide))
-    simp [atBias, Layout.stmtBitsOffset] at wide narrow
-    cases cc <;>
-      refine finish (taken := false) mapped check (by decide)
-        (by simp [Query.trace, h, Query.maxReads, Layout.subtypeMask])
-        ⟨Ext.logicFlagsN (snapshot >>> 6 &&& 1#32), 0, ?_⟩ <;>
-      unfold_path <;>
-      evaluate_path [initial, h, wide, narrow, Nat.mod_eq_of_lt fits, abi.returnSlot,
-        fieldRead, returnRead, Final, BufferLeaf.returnCore, Query.trace, Query.spec,
-        Query.clobbersRCX]
-    all_goals finish_state
-    all_goals
-      constructor
-      · congr 2; shift_bits
-      · congr 1; shift_bits
+    FieldQuery.stmtReadonly.Executes cc body :=
+  stmtFieldExecutes false cc check
 
-theorem stmtIsExplainSound (cc : Compiler) {body : Body}
+theorem stmtIsExplainExecutes (cc : Compiler) {body : Body}
     (check : Query.stmtIsExplain.check cc 1 body = true) :
-    Query.stmtIsExplain.Correct cc body := by
-  intro bias m exit snapshot mapped abi ready
-  have initial := mapped.rip
-  by_cases h : m.core.read .rdi = 0#64
-  · cases cc
-    · refine finish (taken := true) mapped check (by decide)
-        (by simp [Query.trace, h, Query.maxReads, Layout.subtypeMask]) ⟨Ext.logicFlagsN (0#64), 0, ?_⟩
-      unfold_path
-      evaluate_path [initial, h, abi.returnSlot, Final, BufferLeaf.returnCore,
-        returnRead, Query.trace, Query.spec, Query.clobbersRCX]
-      finish_state
-    · refine finish (taken := true) mapped check (by decide)
-        (by simp [Query.trace, h, Query.maxReads, Layout.subtypeMask]) ⟨Ext.logicFlagsN (0#32), 0, ?_⟩
-      unfold_path
-      evaluate_path [initial, h, abi.returnSlot, Final, BufferLeaf.returnCore,
-        returnRead, Query.trace, Query.spec, Query.clobbersRCX]
-      finish_state
-  · have span := ready h
-    have fits := spanFits span
-    simp [Layout.stmtBitsOffset] at fits
-    have wide := fieldLoad span
-    have narrow := fieldLoad (readPrefix (narrow := 1) span (by decide) (by decide))
-    simp [atBias, Layout.stmtBitsOffset] at wide narrow
-    cases cc <;>
-      refine finish (taken := false) mapped check (by decide)
-        (by simp [Query.trace, h, Query.maxReads, Layout.subtypeMask])
-        ⟨Ext.logicFlagsN (snapshot >>> 2 &&& 3#32), 0, ?_⟩ <;>
-      unfold_path <;>
-      evaluate_path [initial, h, wide, narrow, Nat.mod_eq_of_lt fits, abi.returnSlot,
-        fieldRead, returnRead, Final, BufferLeaf.returnCore, Query.trace, Query.spec,
-        Query.clobbersRCX]
-    all_goals finish_state
-    all_goals
-      constructor
-      · congr 2; shift_bits
-      · congr 1; shift_bits
+    FieldQuery.stmtIsExplain.Executes cc body :=
+  stmtFieldExecutes true cc check
 
-theorem valueFromBindSound (cc : Compiler) {body : Body}
+theorem valueFromBindExecutes (cc : Compiler) {body : Body}
     (check : Query.valueFromBind.check cc 1 body = true) :
-    Query.valueFromBind.Correct cc body := by
-  cases cc
-  · intro bias m exit snapshot mapped abi span
-    have load := fieldLoad (readPrefix (narrow := 1) span (by decide) (by decide))
-    have fits := spanFits span
-    simp [Layout.flagsOffset] at fits
-    have initial := mapped.rip
-    simp [atBias, Layout.flagsOffset] at load
-    refine finish (taken := false) mapped check (by decide) (by rfl)
-      ⟨Ext.logicFlagsN (snapshot >>> 6 &&& 1#32), 0, ?_⟩
-    unfold_path
+    FieldQuery.valueFromBind.Executes cc body := by
+  intro bias m exit raw mapped abi readable
+  have fits : (m.core.read .rdi).toNat + 20 < 0x10000000000000000 := spanFits readable
+  have initial := mapped.rip
+  have load := fieldLoad (off := Layout.flagsOffset) readable
+  let shifted := match cc with
+    | .gcc => ((raw.setWidth 8) >>> 6).setWidth 32
+    | .clang => raw >>> 6
+  let flags := Ext.logicFlagsN (shifted &&& 1#32)
+  cases cc <;>
+    simp [FieldQuery.readBytes, FieldQuery.prefixBytes, atBias, Layout.flagsOffset] at load <;>
+    refine finishValue (snapshot := raw) (taken := false) mapped check (by decide) (by rfl) ⟨flags, 0, ?_⟩ <;>
+    unfold_path <;>
     evaluate_path [initial, load, Nat.mod_eq_of_lt fits, abi.returnSlot, Final, BufferLeaf.returnCore,
-      fieldRead, returnRead, Query.trace, Query.spec, Query.clobbersRCX]
+      fieldRead, returnRead, FieldQuery.query, FieldQuery.observe, FieldQuery.nullable,
+      FieldQuery.prefixBytes, FieldQuery.result, Query.trace, Query.clobbersRCX, flags, shifted]
+  all_goals
     finish_state
     constructor
-    · congr 2
-      have flag := onlyBit (bit := 6) snapshot (by decide)
-      change (snapshot &&& 64#32 = 0#32 ↔ snapshot.getLsbD 6 = false) at flag
-      simp only [flag]
-      split <;> shift_bits
+    · congr 2; shift_bits
     · congr 1; shift_bits
-  · exact valueFromBindClang check
 
-theorem valueNoChangeSound (cc : Compiler) {body : Body}
+theorem valueNoChangeExecutes (cc : Compiler) {body : Body}
     (check : Query.valueNoChange.check cc 1 body = true) :
-    Query.valueNoChange.Correct cc body := by
-  intro bias m exit snapshot mapped abi span
-  have fits := spanFits span
-  simp [Layout.flagsOffset] at fits
+    FieldQuery.valueNoChange.Executes cc body := by
+  intro bias m exit raw mapped abi readable
+  have fits : (m.core.read .rdi).toNat + 20 < 0x10000000000000000 := spanFits readable
   have initial := mapped.rip
-  have wide := fieldLoad span
-  have narrow := fieldLoad (readPrefix (narrow := 2) span (by decide) (by decide))
-  simp [atBias, Layout.flagsOffset] at wide narrow
-  cases cc
-  · refine finish (taken := false) mapped check (by decide) (by rfl)
-      ⟨Ext.logicFlagsN (~~~(snapshot.setWidth 16) &&& 0x0401#16), 0, ?_⟩
+  have load := fieldLoad (off := Layout.flagsOffset) readable
+  cases cc <;>
+    simp [FieldQuery.readBytes, FieldQuery.prefixBytes, atBias, Layout.flagsOffset] at load <;>
+    refine finishValue (snapshot := raw) (taken := false) mapped check (by decide) (by rfl) ?_
+  · refine ⟨Ext.logicFlagsN (~~~(raw.setWidth 16) &&& 0x0401#16), 0, ?_⟩
     unfold_path
-    evaluate_path [initial, narrow, Nat.mod_eq_of_lt fits, abi.returnSlot, Final,
-      BufferLeaf.returnCore, fieldRead, returnRead, Query.trace, Query.spec, Query.clobbersRCX]
+    evaluate_path [initial, load, Nat.mod_eq_of_lt fits, abi.returnSlot, Final, BufferLeaf.returnCore,
+      fieldRead, returnRead, FieldQuery.query, FieldQuery.observe, FieldQuery.nullable,
+      FieldQuery.prefixBytes, FieldQuery.result, Query.trace, Query.clobbersRCX]
     finish_state
     congr 2
-    simp [complementMask, noChangeMask16]
+    simp only [← testNoChange16 ((raw.setWidth 16).setWidth 32),
+      BitVec.setWidth_setWidth_of_le _ (by decide : 16 ≤ 32), BitVec.setWidth_eq]
     split <;> rfl
-  · refine finish (taken := false) mapped check (by decide) (by rfl)
-      ⟨Ext.logicFlagsN (~~~snapshot &&& 0x0401#32), (~~~snapshot).setWidth 64, ?_⟩
+  · refine ⟨Ext.logicFlagsN (~~~raw &&& 0x0401#32), (~~~raw).setWidth 64, ?_⟩
     unfold_path
-    evaluate_path [initial, wide, Nat.mod_eq_of_lt fits, abi.returnSlot, Final,
-      BufferLeaf.returnCore, fieldRead, returnRead, Query.trace, Query.spec, Query.clobbersRCX]
+    evaluate_path [initial, load, Nat.mod_eq_of_lt fits, abi.returnSlot, Final, BufferLeaf.returnCore,
+      fieldRead, returnRead, FieldQuery.query, FieldQuery.observe, FieldQuery.nullable,
+      FieldQuery.prefixBytes, FieldQuery.result, Query.trace, Query.clobbersRCX]
     finish_state
     congr 2
-    simp [complementMask]
+    simp only [← testNoChange16 raw, ← testNoChange16 ((raw.setWidth 16).setWidth 32),
+      BitVec.setWidth_setWidth_of_le _ (by decide : 16 ≤ 32), BitVec.setWidth_eq]
     split <;> rfl
 
 private theorem sameResult (query : Query) (snapshot : BitVec 32) {left right : Word}

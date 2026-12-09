@@ -26,10 +26,10 @@ private def program : Program :=
   #[
     ⟨{ positional := [⟨marker, none⟩, ⟨value, none⟩] }, [], [⟨events, events⟩],
       .seq (.total (.atomic (.eval (.append (read events) (read marker)))))
-        (.returnExpr (.atom (read value)))⟩,
+        (.returnExpr (.atom (read value))), none, false⟩,
     ⟨{ positional := [⟨xs, some (note 1 (.atom (.list .empty)))⟩] }, [], [],
       .seq (.total (.atomic (.eval (.append (read xs) (.scalar (.int 9))))))
-        (.returnExpr (.atom (read xs)))⟩]
+        (.returnExpr (.atom (read xs))), none, false⟩]
 
 private def setup : List Command :=
   [.exec (.assignExpr "events" (.atom (.list .empty))), .exec (.define "note" 0)]

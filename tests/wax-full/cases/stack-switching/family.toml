@@ -1,0 +1,172 @@
+title = "Stack switching"
+scope = "Continuation types, cont.new, cont.bind, suspend, resume with on-label and on-switch handlers, resume_throw(_ref), switch and the abstract cont/nocont heap types; continuation-typed binaries validate only with wasm-tools' stack-switching feature."
+
+[[case]]
+file = "cont_type.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-type", "cont-new"]
+note = "A continuation type over a function type is constructed with k::new."
+
+[[case]]
+file = "suspend_resume.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["suspend", "resume", "tag-result", "cont-new"]
+note = "A suspend through a tag with a result type, driven by resuming a fresh continuation with an argument."
+
+[[case]]
+file = "bind.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-bind", "resume"]
+note = "k0::bind binds the leading argument of a continuation and the result is resumed with no argument."
+
+[[case]]
+file = "resume_handler.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["resume", "resume-on-label", "suspend"]
+note = "A resume with an on-label handler whose block receives the payload and the continuation."
+
+[[case]]
+file = "resume_throw.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares a tag before the functions, so the parsed type section is permuted"
+features = "stack-switching"
+covers = ["resume-throw", "resume-throw-ref", "exnref"]
+note = "resume_throw raises a tag with payload and resume_throw_ref an exnref in a continuation."
+
+[[case]]
+file = "abstract_heap.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-heap-types", "nocont"]
+note = "The abstract &?cont and &?nocont heap types and a null declared continuation."
+
+[[case]]
+file = "switch.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares a tag before the functions, so the parsed type section is permuted"
+features = "stack-switching"
+covers = ["switch", "resume-on-switch", "rec-group"]
+note = "switch with its labelled tag immediate, and a resume enabling a tag with an on-switch handler."
+
+[[case]]
+file = "upcast_resume.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-subtyping", "ascription", "resume"]
+note = "An upcast ascription to a supertype continuation selects resume $k0 and emits no cast."
+
+[[case]]
+file = "multi_result.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["resume", "multi-value"]
+note = "Resuming a continuation with two results delivers both values."
+
+[[case]]
+file = "reject_resume_arg_type.wax"
+expect = "reject"
+error = "This expression has type 'float' but is expected to have type 'i32'."
+covers = ["resume"]
+note = "A resume argument of the wrong type is rejected."
+
+[[case]]
+file = "reject_resume_arity.wax"
+expect = "reject"
+error = "expects 2 operand(s) but 1 was/were provided"
+covers = ["resume"]
+note = "Resuming a unary continuation without its argument is rejected (the count includes the receiver)."
+
+[[case]]
+file = "reject_cont_non_func.wax"
+expect = "reject"
+error = "Expected function type."
+covers = ["cont-type"]
+note = "A continuation over a struct type is rejected."
+
+[[case]]
+file = "reject_suspend_unknown_tag.wax"
+expect = "reject"
+error = "The tag 'nowhere' is not bound."
+covers = ["suspend"]
+note = "Suspending through an undeclared tag is rejected."
+
+[[case]]
+file = "reject_suspend_payload.wax"
+expect = "reject"
+error = "This expression has type 'f32' but is expected to have type 'i32'."
+covers = ["suspend"]
+note = "A suspend payload of the wrong type is rejected."
+
+[[case]]
+file = "reject_abstract_receiver.wax"
+expect = "reject"
+error = "The continuation type cannot be resolved from this expression."
+covers = ["resume", "cont-heap-types"]
+note = "An abstract &?cont receiver cannot supply the resume type immediate."
+
+[[case]]
+file = "reject_cont_downcast.wax"
+expect = "reject"
+error = "A cast to a continuation type is a compile-time ascription"
+covers = ["ascription", "cont-heap-types"]
+note = "A downcast from &?cont to a declared continuation type is rejected."
+
+[[case]]
+file = "reject_cont_test.wax"
+expect = "reject"
+error = "Continuation types cannot be used in a cast instruction."
+covers = ["cont-heap-types"]
+note = "A ref.test against a continuation type is rejected."
+
+[[case]]
+file = "reject_handler_label.wax"
+expect = "reject"
+error = "this handler must take the tag's parameters followed by a continuation"
+covers = ["resume-on-label"]
+note = "A handler label that does not receive the continuation is rejected."
+
+[[case]]
+file = "reject_bind_mismatch.wax"
+expect = "reject"
+error = "the bound parameters and results do not match between the two continuation types"
+covers = ["cont-bind"]
+note = "cont.bind to a destination type that is not the source minus its bound parameters is rejected."
+
+[[case]]
+file = "reject_switch_no_tag.wax"
+expect = "reject"
+error = "A 'switch' names its enabling tag as a labelled immediate"
+covers = ["switch"]
+note = "A switch without its tag: immediate is rejected."
+
+[[case]]
+file = "receiver_init.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["resume", "resume-throw", "resume-throw-ref", "resume-on-switch", "switch", "definite-init"]
+note = "A value argument initializes the continuation receiver. A write by the receiver also initializes the local for the next statement."
+
+[[case]]
+file = "reject_receiver_init.wax"
+expect = "reject"
+error = "The local variable 'k' has not been initialized."
+covers = ["resume", "definite-init"]
+note = "A write in the receiver is too late to initialize a local read by a resume argument."
+
+[[case]]
+file = "bind_init.wax"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-bind", "definite-init", "block-result-inference"]
+note = "An earlier value initializes the local read by a nested source continuation. Its signature gives the bound block an i64 result. A source write survives the bind."
+
+[[case]]
+file = "reject_bind_init.wax"
+expect = "reject"
+error = "The local variable 'k' has not been initialized."
+covers = ["cont-bind", "definite-init"]
+note = "A write by the source continuation cannot initialize a local read by an earlier bound operand."

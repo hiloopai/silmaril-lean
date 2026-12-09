@@ -1,0 +1,16 @@
+// Mutually recursive struct and array types declared in a rec group.
+rec {
+    type expr = { op: i32, args: &?args };
+    type args = [mut &?expr];
+}
+
+#[export = "leaf"]
+fn leaf(op: i32) -> &expr { {expr| op, args: null}; }
+
+#[export = "node"]
+fn node(a: &expr, b: &expr) -> &expr {
+    {expr| op: 0, args: [args| a, b]};
+}
+
+#[export = "first_op"]
+fn first_op(e: &expr) -> i32 { e.args![0]!.op; }

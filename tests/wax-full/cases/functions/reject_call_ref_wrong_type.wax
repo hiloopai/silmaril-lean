@@ -1,0 +1,5 @@
+// Calling through a reference typed with a unary function type with two arguments is rejected.
+type unop = fn(i32) -> i32;
+
+#[export = "run"]
+fn run(f: &func) -> i32 { (f as &?unop)(1, 2); }

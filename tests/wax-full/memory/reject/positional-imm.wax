@@ -1,0 +1,9 @@
+memory m0: i32 [1];
+memory m1: i32 [1];
+memory m64: i64 [1];
+memory sm: i32 [1, 1] shared;
+table t0: &?func [4];
+table t1: &?func [4];
+data d1 = "cd";
+elem e1: &?func = [];
+fn f(p: i32) -> i32 { m1.load32(p, 4); }

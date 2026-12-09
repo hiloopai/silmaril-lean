@@ -1,0 +1,16 @@
+// Wide arithmetic: i64::add128, sub128, mul_wide_s and mul_wide_u bound with multi-value lets.
+#[export = "add"]
+fn add(a_lo: i64, a_hi: i64, b_lo: i64, b_hi: i64) -> (i64, i64) {
+    let (lo, hi) = i64::add128(a_lo, a_hi, b_lo, b_hi);
+    (lo, hi)
+}
+#[export = "sub"]
+fn sub(a_lo: i64, a_hi: i64, b_lo: i64, b_hi: i64) -> (i64, i64) {
+    i64::sub128(a_lo, a_hi, b_lo, b_hi)
+}
+#[export = "mul_hi"]
+fn mul_hi(a: i64, b: i64) -> i64 {
+    let (_, hs) = i64::mul_wide_s(a, b);
+    let (lu, hu) = i64::mul_wide_u(a, b);
+    hs ^ hu ^ lu
+}

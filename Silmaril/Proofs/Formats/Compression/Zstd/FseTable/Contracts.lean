@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.FseTable.Defs
+import Silmaril.Formats.Compression.Zstd.FseTable.Sort.Thms
 
 public section
 
@@ -38,7 +39,7 @@ private theorem validate_sound {limits : Limits} {dist : Distribution}
 private theorem assemble_sound {dist : Distribution} {table : Table}
     (success : assemble dist = .ok table) :
     TableWire dist table ∧ table.WellFormed dist := by
-  let ordered := (placements dist).mergeSort fun left right => left.1 ≤ right.1
+  let ordered := sortByState (placements dist)
   let symbols := ordered.map Prod.snd
   let rows := symbols.mapIdx (rowFor dist symbols)
   simp only [assemble] at success
@@ -64,7 +65,10 @@ private theorem assemble_sound {dist : Distribution} {table : Table}
             (fun (weight, symbol) => (rows.map Row.symbol).count symbol == slots weight) =
             true := by
           simpa using checkedCounts
-        refine ⟨⟨symbols, ⟨ordered, List.mergeSort_perm _ _, order, rfl⟩, rfl, rfl⟩,
+        have perm : ordered.Perm (placements dist) := by
+          simp only [ordered, sortByState_eq_mergeSortByState, mergeSortByState]
+          exact List.mergeSort_perm _ _
+        refine ⟨⟨symbols, ⟨ordered, perm, order, rfl⟩, rfl, rfl⟩,
           rfl, rowCount, rowsValid, ?_⟩
         intro symbol weight lookup
         have present : (weight, symbol) ∈ dist.weights.zipIdx := List.mem_zipIdx_iff_getElem?.mpr lookup

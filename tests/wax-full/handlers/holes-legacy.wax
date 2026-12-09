@@ -1,0 +1,3 @@
+tag myexn(i32);
+tag e0();
+fn h_legacy(k: i32) -> i32 { try_legacy i32 { k; } catch { myexn => { _; } _ => { 0; } } }

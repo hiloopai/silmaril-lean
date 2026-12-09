@@ -184,6 +184,8 @@ private theorem scheduled_head_info {m : Model} {borrow : Reborrow} {reads : Spa
           cases step with
           | callPS found => exact ⟨rfl, rfl, dispatch_code programs found⟩
           | letPS => exact ⟨rfl, rfl, fun code => code_bind code.2 _⟩
+          | refPS => exact ⟨rfl, rfl, False.elim⟩
+          | casePS => exact ⟨rfl, rfl, False.elim⟩
         | write => exact ⟨rfl, rfl, fun _ => trivial⟩
   · cases rule with
     | letPS => exact ⟨rfl, rfl, fun code => code_bind code.2 _⟩

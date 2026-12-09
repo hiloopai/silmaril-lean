@@ -25,9 +25,10 @@ TRUTH_SHA = "ca8ec615b689ebbbac110c6ef35b6a79520f28a1a1a05d43cb25a4fde922bff4"
 LEAN = SUITE["LEAN"] + """
 open Compile.ModuleEntry.Functions.Run.Seeded (legacyListSeed legacyTupleIdentitySeed)
 private def listCallState (source : Source.Module) (space : Namespace) (status : String)
-    (bindings : Bindings) (calls : List (String × Result)) (allocated : Array (List Core.Module.Value)) : Bool := Id.run do
+    (bindings : Bindings) (calls : List (String × Result)) (allocated : Array (List Core.Module.Value))
+    (cells : List Value := []) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
-  let cellHeap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none⟩
+  let cellHeap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let listHeap : Core.Module.ListHeap := ⟨#[[], [.bool true]]⟩
   let result := Compile.ModuleEntry.Functions.Run.Seeded.run space compiled cellHeap (lists := listHeap)
   let completion := match result.completion with
@@ -37,20 +38,23 @@ private def listCallState (source : Source.Module) (space : Namespace) (status :
     | .error _ => "unexpected completion"
   return completion == status && result.residual.moduleGlobals == bindings &&
     result.residual.builtins == space.builtins && result.lists.objects == listHeap.objects ++ allocated &&
-    result.heap.next == 1 &&
+    result.heap.next == 1 + cells.length &&
     (result.heap.contents 0).map Compile.ModuleEntry.Functions.Run.Seeded.seededValue == some (.int 23) &&
+    cells.zipIdx.all (fun (value, index) =>
+      (result.heap.contents (index + 1)).map Compile.ModuleEntry.Functions.Run.Seeded.seededValue == some value) &&
     result.calls.map (fun item => (item.callee, item.observation.result)) == calls &&
     result.calls.all (·.observation.caught.isNone)
 
 private def listState (source : Source.Module) (space : Namespace) (status : String)
-    (bindings : Bindings) (results : List Result) (allocated : Array (List Core.Module.Value)) : Bool :=
-  listCallState source space status bindings (results.map ("list", ·)) allocated
+    (bindings : Bindings) (results : List Result) (allocated : Array (List Core.Module.Value))
+    (cells : List Value := []) : Bool :=
+  listCallState source space status bindings (results.map ("list", ·)) allocated cells
 
 private def ordinaryListState (source : Source.Module)
     (completion : Compile.ModuleEntry.Functions.Run.Completion)
     (bindings : List (String × Option Value)) (allocated : Array (List Core.Module.Value)) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
-  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none⟩
+  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let lists : Core.Module.ListHeap := ⟨#[[], [.bool true]]⟩
   let start := { Compile.ModuleEntry.Functions.Run.seed .empty heap with lists }
   let .finished residual actual := (Compile.ModuleEntry.Functions.Run.runPrefix compiled.table 1000
@@ -91,9 +95,9 @@ def cpython(source, builtins, initial=None, delta=None, *, failures=None):
     return status
 
 
-def fixture_guard(space, status, bindings, receipts, allocations):
+def fixture_guard(space, status, bindings, receipts, allocations, cells="[]"):
     return (f"#guard listState pythonSource {space} {json.dumps(status)} {bindings} "
-            f"{receipts} {allocations}")
+            f"{receipts} {allocations} {cells}")
 
 
 def check(source, source_path, lean_path, *guards):
@@ -201,7 +205,8 @@ def profile_controls(source_path, lean_path):
     source = "result = list()\n"
     assert cpython(source, {"list": list}, delta={"result": []}) == "normal"
     check(source, source_path, lean_path, fixture_guard(
-        STOCK, "unsupported", "[]", "[.error .unsupported]", "#[]"))
+        STOCK, "normal", '[("result", .flatList ⟨1, []⟩)]',
+        "[.ok (.flatList ⟨1, []⟩)]", "#[]", "[.flatList ⟨1, []⟩]"))
     existing = [True, -2]
     copies = [list(existing), list((True, -2)), list(), list(())]
     assert all(type(value) is list for value in copies)
@@ -344,8 +349,12 @@ after = 9
     fixtures.append((source, '''#guard ordinaryListState pythonSource .normal [("result", some (.bool false))]
   #[[.int 0]]'''))
 
-    for source in ("probe([[42]])", "probe([42], [])", "probe([item()])"):
-        fixtures.append((source, "#guard (Compile.ModuleEntry.Functions.Run.compile pythonSource).isOk == false"))
+    for source in ("probe([[42]])", "probe([42], [])"):
+        assert cpython(source, {}) == "NameError:probe"
+        fixtures.append((source, '''#guard ordinaryListState pythonSource (.raised (.nameError "probe")) [] #[]
+#guard listCallState pythonSource .empty "NameError:probe" [] [] #[]'''))
+    fixtures.append(("probe([item()])",
+                     "#guard (Compile.ModuleEntry.Functions.Run.compile pythonSource).isOk == false"))
     INTAKE["check_lean_batch"](source_path, lean_path, fixtures, LEAN, extra_imports=SUITE["IMPORTS"])
     return {"fixtures": len(fixtures), "ordered_allocation": True, "list_alias_payload": True,
             "live_helper_alias": True, "ordinary_negated_result": False}

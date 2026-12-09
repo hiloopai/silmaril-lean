@@ -1,0 +1,5 @@
+// Holes `_` pick up values left on the stack by earlier statements, left to right.
+#[export = "f"]
+fn f(a: i32, b: i32) -> i32 {
+    a; b; _ - _;
+}

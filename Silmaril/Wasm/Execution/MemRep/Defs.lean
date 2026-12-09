@@ -3,13 +3,14 @@ module
 public import Silmaril.Wasm.Execution.Memory
 public import Silmaril.Prelude.Bytes.Write.Thms
 public import Silmaril.Prelude.Bytes.Thms
+public import Silmaril.Prelude.Span.KBytes.Defs
 
 /-! # Memory representations behind laws
 
 Core's linear memory is specified as a `ByteArray` (`Silmaril.Wasm.Execution.Memory`). To run
 Core on another representation without restating Core, a representation `R` provides the
 memory operations Core uses, and `LawfulMemRep R` relates each one to the `ByteArray`
-specification through `toBytes : R → ByteArray`:
+specification through `toBytes : R → ByteArray`.
 
 | operation | law (`LawfulMemRep`) |
 |---|---|
@@ -22,22 +23,18 @@ specification through `toBytes : R → ByteArray`:
 | `extend m n` | `toBytes (extend m n) = toBytes m ++` `n` zero bytes |
 | `zeros n` | `toBytes (zeros n)` is `n` zero bytes |
 
-Instances:
+* `ByteArray` uses the specification directly (`toBytes = id`). The store, write and growth
+  laws use `Option.map_id'`. The zeros law uses the list of a replicated array.
+* `KMem` holds a well-formed `Silmaril.KBytes` tree. Loads use `readSpanLE?`. Bulk reads
+  use `sliceSpan?` and convert only the selected slice to a `ByteArray`. Stores and bulk
+  writes use the path-copying `KBytes.write`. Growth appends a canonical tree of zero
+  leaves. The KernelEval memory benchmarks (#133, `KPath`) measured this tree and its
+  writes in the kernel against packed, page-tree and `ByteArray` memories.
 
-* `ByteArray`: the specification itself (`toBytes = id`; every law is `rfl`).
-* `KMem`: a well-formed `Silmaril.KBytes` tree (`Prelude.Bytes`). Loads are `readLE`; stores
-  and bulk writes are the path-copying `KBytes.write`, which rewrites only the leaves it
-  touches; growth appends a canonical tree of zero leaves. These are the `KBytes`
-  representation and writes of `Prelude.Bytes` and `Prelude.Bytes.Write`. The KernelEval
-  memory benchmarks (#133, `KPath`) measured them in the kernel against packed, page-tree and
-  `ByteArray` memories. The laws are proved from `KBytes.readLE_eq`, `KBytes.toList_write`,
-  `KBytes.unpack_leVal` and two digit lemmas relating `Memory.decodeLE`/`Memory.encodeLE` to
-  `KBytes.leVal`/`KBytes.unpack` (`Thms`).
-
-This module defines the interface and its instances. Core's memory instances are generic in
-the representation (`Core.MemInst R`); the interpreter's memory family runs over any
-`[MemRep R]` (`SingleThreaded.Exec.Mem`) and commutes with `toBytes` at a lawful `R`
-(`Execution.MemRep.Sim.Thms`).
+The lawful instances and little-endian digit lemmas are in `MemRep.Thms`. Core's memory
+instances are generic in the representation (`Core.MemInst R`). The interpreter's memory
+operations (`SingleThreaded.Exec.Mem`) run over any `[MemRep R]` and commute with `toBytes`
+at a lawful `R` (`Execution.MemRep.Sim.Thms`).
 -/
 
 @[expose] public section
@@ -124,7 +121,7 @@ def leafBytes : Nat := 4096
 def toBytes (m : KMem) : ByteArray := m.t.toByteArray
 
 def load (m : KMem) (a count : Nat) : Option (BitVec (8 * count)) :=
-  (m.t.readLE a count).map (BitVec.ofNat (8 * count))
+  (m.t.readSpanLE? ⟨a, count⟩).map (BitVec.ofNat (8 * count))
 
 def writeBytes (m : KMem) (a : Nat) (bs : ByteArray) : Option KMem :=
   if h : a + bs.size ≤ m.t.len then
@@ -135,7 +132,7 @@ def store (m : KMem) (a : Nat) {count : Nat} (w : BitVec (8 * count)) : Option K
   writeBytes m a (Memory.encodeLE count w.toNat)
 
 def readBytes (m : KMem) (a count : Nat) : Option ByteArray :=
-  if a + count ≤ m.t.len then some ⟨⟨(m.t.toList.drop a).take count⟩⟩ else none
+  (m.t.sliceSpan? ⟨a, count⟩).map KBytes.toByteArray
 
 /-- `n` zero bytes in `leafBytes` leaves. -/
 def zeros (n : Nat) : KMem := ⟨zerosCanon leafBytes n, Silmaril.KBytes.wf_zerosCanon _ _⟩

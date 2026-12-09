@@ -1,0 +1,6 @@
+// Disjoint arms and complementary guards may reuse a type or alias name.
+#[if(p)] { type t = fn() -> i32; }
+#[else] { type t = i64; }
+#[if(q)] { type w = i32; }
+#[if(not(q))] { type w = f32; }
+#[export = "f"] fn f() {}

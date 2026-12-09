@@ -21,6 +21,8 @@ open Silmaril.Formats.Email
 #check Eml.hook_sound
 ```
 
+For checked byte windows, zero-based field occurrences and the component ownership map, see the [IMF source interface](IMF/Wire/Source/README.md).
+
 ## Choose a profile
 
 `{}` selects ASCII headers, modern field productions, RFC 5322 originators
@@ -132,6 +134,12 @@ source form. [Encoded-word charset and display rules](Mime/EncodedWord/README.md
 Global Message-ID uniqueness, historical leap seconds,
 transport authorization, authentication, SMTP/IMAP/POP protocols and mailbox
 access control are outside the byte interpretation. [Display](Eml/Display.lean) · [Transfer](Mime/Transfer/Defs.lean) · [CAS roles](CAS/README.md)
+
+## Parser profiles and projections
+
+The public email import includes a retention lattice, a separate syntax
+acceptance order, and a typed parser category with DASL wire decoders and an EML
+adapter. See the [API and usage guide](Category/README.md).
 
 ## Reproduce from a clean checkout
 

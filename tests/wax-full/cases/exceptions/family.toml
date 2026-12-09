@@ -1,0 +1,155 @@
+title = "Exception handling"
+scope = "Tags (local, imported, exported, with a result type), throw and throw_ref, exnref values, the structured try with catch arms, the branching try_table form and the legacy try_legacy form, plus rejections of ill-typed throws and handlers."
+
+[[case]]
+file = "tag_decls.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted"
+covers = ["tag", "tag-export", "throw"]
+note = "Tags with zero, one and two payload values are exported and thrown."
+
+[[case]]
+file = "tag_import.wax"
+expect = "accept"
+covers = ["tag-import", "tag-export", "throw", "try-catch"]
+note = "An imported tag is re-exported, thrown and caught by a structured try."
+
+[[case]]
+file = "tag_result.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted"
+features = "stack-switching"
+covers = ["tag", "tag-result"]
+note = "A tag with a result type is accepted by Wax; wasm-tools validates it only with the stack-switching feature (default validation rejects a non-empty tag result)."
+
+[[case]]
+file = "tag_forward_ref.wax"
+expect = "accept"
+covers = ["tag", "tag-export", "try-catch", "catch-all"]
+note = "A tag declared after the function that throws and catches it; its WAT round trip matches."
+
+[[case]]
+file = "structured_try.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted"
+covers = ["try-catch", "catch-ref", "catch-all", "throw"]
+note = "A structured try with payload, catch_ref and catch-all arms lowers to try_table plus a block ladder."
+
+[[case]]
+file = "try_fallthrough.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted"
+covers = ["try-catch", "arm-fallthrough"]
+note = "The first arm's completion becomes the second arm's payload."
+
+[[case]]
+file = "try_void_propagate.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted"
+covers = ["try-catch", "void-try"]
+note = "A void try without catch-all lets unmatched exceptions propagate."
+
+[[case]]
+file = "throw_ref.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted"
+covers = ["throw-ref", "catch-all-ref", "try-catch"]
+note = "A catch-all-ref arm rethrows the caught exception with throw_ref."
+
+[[case]]
+file = "exnref_values.wax"
+expect = "accept"
+covers = ["exnref", "throw-ref"]
+note = "A nullable exnref parameter is null-tested, made non-null and rethrown."
+
+[[case]]
+file = "try_table_branch.wax"
+expect = "accept"
+wat = "limit: the reference numbers the implicit function types of functions before those of tags, while wasm-tools numbers inline type uses in text order; the printed WAT declares the tags first, so the parsed type section is permuted"
+covers = ["try-table", "catch-ref", "catch-all"]
+note = "The bracket form branches to labels receiving the payload, the exnref, or nothing."
+
+[[case]]
+file = "try_legacy.wax"
+expect = "accept"
+features = "legacy-exceptions"
+wat = "limit: wasm-tools 1.262 cannot parse the folded legacy form (try (result i32) (do ...) (catch $t) ...) that the reference prints (unknown operator at `do`); the flat try/catch/end form does parse"
+covers = ["try-legacy", "catch-all"]
+note = "try_legacy emits the legacy try/catch/catch_all opcodes, validated with wasm-tools' legacy-exceptions feature."
+
+[[case]]
+file = "reject_unknown_tag.wax"
+expect = "reject"
+error = "The tag 'missing' is not bound."
+covers = ["throw", "unknown-tag"]
+note = "Throwing an undeclared tag is rejected."
+
+[[case]]
+file = "reject_payload_type.wax"
+expect = "reject"
+error = "This expression has type 'f64' but is expected to have type 'i32'."
+covers = ["throw", "payload-type"]
+note = "A throw payload of the wrong type is rejected."
+
+[[case]]
+file = "reject_payload_arity.wax"
+expect = "reject"
+error = "expects 2 operand(s) but 1 was/were provided"
+covers = ["throw", "payload-arity"]
+note = "A throw with too few payload values is rejected."
+
+[[case]]
+file = "reject_catch_label_arity.wax"
+expect = "reject"
+error = "provides 1 value(s) but 0 was/were expected"
+covers = ["try-table", "catch-label-arity"]
+note = "A catch clause targeting a label that takes no value, while the tag carries an i32, is rejected."
+
+[[case]]
+file = "reject_catch_ref_label.wax"
+expect = "reject"
+error = "provides 2 value(s) but 1 was/were expected"
+covers = ["try-table", "catch-ref", "catch-label-arity"]
+note = "A catch_ref clause whose label lacks the exnref slot is rejected."
+
+[[case]]
+file = "reject_arm_fallthrough.wax"
+expect = "reject"
+error = "This value remains on the stack."
+covers = ["try-catch", "arm-fallthrough"]
+note = "An arm completing with a value cannot fall into a catch-all arm that takes none."
+
+[[case]]
+file = "reject_catch_all_not_last.wax"
+expect = "reject"
+error = "Expecting '}'."
+covers = ["try-catch", "catch-all"]
+note = "The catch-all arm is grammar-enforced last."
+
+[[case]]
+file = "reject_legacy_ref_arm.wax"
+expect = "reject"
+error = "Expecting '=>'."
+covers = ["try-legacy", "catch-ref"]
+note = "try_legacy arms have no exnref (&) form."
+
+[[case]]
+file = "reject_rethrow.wax"
+expect = "reject"
+error = "expecting ';' or '}'"
+covers = ["try-legacy", "rethrow"]
+note = "The legacy rethrow instruction has no Wax spelling (the docs say delegate/rethrow are rejected), so it is a parse error."
+
+[[case]]
+file = "reject_throw_ref_type.wax"
+expect = "reject"
+error = "This expression has type '&?extern' but is expected to have type '&?exn'."
+covers = ["throw-ref", "exnref"]
+note = "throw_ref of a non-exception reference is rejected."
+
+[[case]]
+file = "reject_tag_result_throw.wax"
+expect = "reject"
+error = "An exception tag cannot have result values."
+covers = ["throw", "tag-result"]
+note = "A tag with a result type may be suspended but not thrown."

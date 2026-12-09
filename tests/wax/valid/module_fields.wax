@@ -1,0 +1,12 @@
+type bin = fn(i32, i32) -> i32;
+type pt = { x: i32 };
+#[export = "G"]
+const G: i32 = 1;
+#[export]
+fn a(x: i32, y: i32) -> i32 { x; }
+fn b() {}
+#[export = "bb"]
+fn c(x: i32, y: i32) -> i32 { let x = 3; let x: i64 = 4; do { let z = 1; } do { let z = 2.0; } y; }
+import "env" fn log(x: i32);
+#[start]
+fn s() { log(1); }

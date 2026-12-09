@@ -31,7 +31,18 @@ def check_pins(reference, release_archive, source_archive):
     registry = {row["name"]: row for row in inventory["commands"] if row["family"] == "stream"}
     typed = {row["inventory_entry"]: row for row in bindings["forms"]}
     forms, counts = shard["forms"], shard["counts"]
-    assert forms.keys() == typed.keys() == {"xadd", "xlen", "xdel", "xrange", "xrevrange"}
+    assert typed.keys() == {"xadd", "xlen", "xdel", "xrange", "xrevrange"}
+    assert forms.keys() == typed.keys() | {"xtrim"}
+    paths = bindings["source_sha256"] | shard["source_sha256"]
+    add = forms["xadd"]
+    landed_add = check_trim_bindings(shard, add, paths)
+    assert add["shapes"] == [
+        "XADD key ms-seq field value [field value ...]",
+        *landed_add,
+        "XADD key NOMKSTREAM <ms>-<seq> field value [field value ...]",
+        *(post_trim_no_mkstream(shape) for shape in landed_add if " NOMKSTREAM " in shape),
+    ]
+    assert forms["xtrim"]["shapes"] == check_trim_bindings(shard, forms["xtrim"], paths)
     assert counts["added_typed_commands"] == counts["added_frame_encodings"] == 0
     assert counts["first_byte_routes"] == counts["added_mixed_names"] == len(forms)
     assert counts["added_argv_shapes"] == sum(len(form["shapes"]) for form in forms.values())
@@ -39,14 +50,14 @@ def check_pins(reference, release_archive, source_archive):
         assert counts[count] == previous["counts"][count] + len(forms)
     for name, form in forms.items():
         row = registry[name]
-        assert row["source"] in typed[name]["redis_source"]
+        if name in typed:
+            assert row["source"] in typed[name]["redis_source"]
         assert bindings["profile"]["inventory_profile"] in row["profiles"]
         assert (form["handler"], form["registry_arity"]) == (row["handler"], row["arity"])
 
     if release_archive is not None:
         with release_archive.open("rb") as archive:
             assert hashlib.file_digest(archive, "sha256").hexdigest() == reference["server"]["full_source_sha256"]
-        paths = bindings["source_sha256"] | shard["source_sha256"]
         with tarfile.open(release_archive) as release, tarfile.open(source_archive) as source:
             prefix = f"redis-{shard['server_commit']}/"
             for path, digest in paths.items():
@@ -57,8 +68,28 @@ def check_pins(reference, release_archive, source_archive):
                 command = json.load(source.extractfile(prefix + registry[name]["source"]))[name.upper()]
                 assert (command["function"], command["arity"]) == (form["handler"], form["registry_arity"])
         print(f"Full release SHA-256 and {len(paths)} cited files match the pinned source")
-    print("Release, commit, runtime and five stream registry bindings agree")
+    print(f"Release, commit, runtime and {len(forms)} stream registry bindings agree")
     return shard["empirical"]
+
+
+def check_trim_bindings(shard, form, paths):
+    shapes = []
+    for path in form["typed"]:
+        trim = tomllib.loads((C1 / "experimental" / path).read_text())
+        assert (trim["release"], trim["commit"]) == (shard["release"], shard["server_commit"])
+        for source, pin in trim["sources"].items():
+            assert pin["sha256"] == paths[source]
+        for shape in trim["semantics"]["forms"]:
+            if " [=]" in shape:
+                shapes.extend(shape.replace(" [=]", marker) for marker in ("", " ="))
+            else:
+                shapes.append(shape)
+    return shapes
+
+
+def post_trim_no_mkstream(shape):
+    options, entry = shape.split(" <ms>-<seq>", 1)
+    return options.replace(" NOMKSTREAM", "", 1) + " NOMKSTREAM <ms>-<seq>" + entry
 
 
 def bulk(octets):
@@ -70,8 +101,12 @@ def check_snapshot(client, rows, final=False):
     # Project the typed stream state and independently check fixture metadata retained by Redis.
     counters = {b"stable": (1, b"0-0")}
     if final:
-        counters.update({b"\x00\xff": (4, b"18446744073709551615-18446744073709551615"),
-                         b"": (4, b"1-0")})
+        counters.update({
+            b"\x00\xff": (4, b"18446744073709551615-18446744073709551615"),
+            b"": (11, b"1-0"),
+            b"max-trim": (6, b"0-0"),
+            b"min-trim": (4, b"0-0"),
+        })
     streams = {bytes(key): value for key, value in rows if value is not None and "stream" in value}
     assert streams.keys() == counters.keys()
     for key, value in streams.items():
@@ -132,7 +167,23 @@ def probe(path, reference, checked, node_limit, bulk_limit):
             seed(client, checked["initial"])
             client.connection.sendall(bytes(checked["plain"]))
             actual = [client.read_reply() for _ in checked["outcomes"][0]["replies"]]
-            check_snapshot(client, match_outcome(actual, checked["outcomes"]), final=True)
+            outcome_idx = next(i for i, row in enumerate(checked["outcomes"]) if row["replies"] == actual)
+            check_snapshot(client, checked["outcomes"][outcome_idx]["store"], final=True)
+
+            # Generated-aware <ms>-* replay continues from postMinEnding.
+            if "generated" in checked:
+                generated = checked["generated"]
+                client.connection.sendall(bytes(generated["plain"]))
+                gen_actual = [client.read_reply() for _ in generated["replies"]]
+                for actual_reply, expected in zip(gen_actual, generated["replies"], strict=True):
+                    if isinstance(expected, dict) and "error" in expected:
+                        assert isinstance(actual_reply, dict) and "error" in actual_reply, (actual_reply, expected)
+                        assert actual_reply["error"].startswith(expected["error"].split(" ")[0]), (actual_reply, expected)
+                    elif expected is None:
+                        assert actual_reply is None, (actual_reply, expected)
+                    else:
+                        assert actual_reply == expected, (actual_reply, expected)
+                check_store(client, generated["stores"][outcome_idx])
 
             seed(client, checked["initial"])
             compare(client, checked["queue"])
@@ -144,7 +195,7 @@ def probe(path, reference, checked, node_limit, bulk_limit):
             check_snapshot(observer, final, final=True)
 
             seed(client, checked["initial"])
-            for case in checked["boundary"] + [checked["rejected_exec"]]:
+            for case in checked["boundary"] + checked["rejected_exec"]:
                 compare(client, case)
                 check_snapshot(client, checked["initial"])
 
@@ -161,7 +212,10 @@ def check_counts(checked, evidence):
     assert len(checked["queue"]["replies"]) + 1 == evidence["exec_frame_replies"]
     assert len(checked["before"]["replies"]) + len(checked["after"]["replies"]) == evidence["observer_reads"]
     assert len(checked["boundary"]) == evidence["boundary_pipelines"]
-    assert len(checked["rejected_exec"]["replies"]) == 4 and evidence["excluded_transactions"] == 1
+    assert len(checked["rejected_exec"]) == evidence["excluded_transactions"]
+    assert all(len(case["replies"]) == 4 for case in checked["rejected_exec"])
+    if "generated" in checked:
+        assert len(checked["generated"]["replies"]) == evidence["generated_operations"]
 
 
 def main():
@@ -195,11 +249,11 @@ def main():
             try:
                 for checked in fixtures:
                     probe(Path(directory) / "redis.sock", reference, checked, node_limit, bulk_limit)
-                    print(f"Redis {reference['release']} {checked['encoding']}, node limit {node_limit}: "
+                    print(f"Redis {reference['release']} {checked['encoding']}-first, node limit {node_limit}: "
                           f"{evidence['unbatched_frame_replies']} unbatched, {evidence['exec_frame_replies']} transaction "
                           f"frame replies ({evidence['exec_fifo_replies']} EXEC slots), two complete final stores, "
                           f"two observer reads, {evidence['boundary_pipelines']} two-frame boundary pipelines "
-                          "and one excluded clean-EXEC form matched")
+                          f"and {evidence['excluded_transactions']} excluded clean-EXEC forms matched")
             finally:
                 subprocess.run(["docker", "rm", "-f", container], check=True, stdout=subprocess.DEVNULL)
 

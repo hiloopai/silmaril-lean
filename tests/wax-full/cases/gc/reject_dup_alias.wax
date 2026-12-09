@@ -1,0 +1,4 @@
+// Two value-type aliases with the same name.
+type word = i32;
+type word = i64;
+#[export = "f"] fn f() {}

@@ -43,7 +43,8 @@ theorem applyAugmented_scalar (op : AugmentedOp) (left right : Starlark.Value) (
         .error (if op = .add then .integerAddType (.scalar left) (.scalar right)
           else .augmentedType op (.scalar left) (.scalar right)) state
       | .error error => .error (.augmentedArithmetic error) state := by
-  cases op <;> rfl
+  cases op <;> try rfl
+  cases left <;> cases right <;> rfl
 
 /-- Exact adequacy for the strict core, including native expression positions,
 iterator cleanup, errors and the post-call store. -/

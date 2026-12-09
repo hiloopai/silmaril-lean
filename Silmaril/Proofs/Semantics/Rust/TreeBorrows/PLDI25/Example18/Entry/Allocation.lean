@@ -61,7 +61,7 @@ theorem fresh_block_unique {heap : Sparse.Heap} {a b : Block}
     · exact next ▸ hy.above l present
   exact Nat.le_antisymm (le ha hb) (le hb ha)
 
-private theorem fresh_absent {h : Sparse.Heap} {b : Block} (fresh : FreshBlock h b) (off : Int) :
+theorem fresh_absent {h : Sparse.Heap} {b : Block} (fresh : FreshBlock h b) (off : Int) :
     h (b, off) = none := by
   apply Option.not_isSome_iff_eq_none.mp
   intro present
@@ -76,7 +76,7 @@ private theorem fresh_no_block {s : Sparse.State} {b : Block} (wf : Source.State
     obtain ⟨off, occupied⟩ := (wf.metadata.sameBlocks b).mp present
     exact (occupied (fresh_absent fresh off)).elim
 
-private theorem fresh_transfer {t s : Sparse.Heap} {b : Block}
+theorem fresh_transfer {t s : Sparse.Heap} {b : Block}
     (domain : ∀ l, (s l).isSome = (t l).isSome) (fresh : FreshBlock s b) : FreshBlock t b := by
   refine ⟨fun l live => fresh.above l ((domain l).trans live), ?_⟩
   rcases fresh.attained with one | ⟨loc, present, last⟩
@@ -86,11 +86,11 @@ private theorem fresh_transfer {t s : Sparse.Heap} {b : Block}
 private theorem cell_at (s : Sparse.State) (b : Block) (v : Sparse.Scalar) :
     (withCell s b v).blocks b = some [root s.nextTag] := by simp [withCell, replaceBlock]
 
-private theorem cell_lookup_other {s : Sparse.State} {b k : Block} {v : Sparse.Scalar}
+theorem cell_lookup_other {s : Sparse.State} {b k : Block} {v : Sparse.Scalar}
     (ne : k ≠ b) : (withCell s b v).blocks k = s.blocks k := by
   simp [withCell, replaceBlock, ne]
 
-private theorem cell_heap_other {s : Sparse.State} {b : Block} {l : Location} {v : Sparse.Scalar}
+theorem cell_heap_other {s : Sparse.State} {b : Block} {l : Location} {v : Sparse.Scalar}
     (ne : l.1 ≠ b) : (withCell s b v).heap l = s.heap l := by
   have different : l ≠ (b, 0) := fun h => ne (congrArg Prod.fst h)
   simp [withCell, different]
@@ -298,9 +298,9 @@ private theorem preserve_fresh_call {s : Sparse.State} {owners : CallMap} {call 
     simp [root]
   · exact fresh.fresh k tree (((cell_lookup_other atNew).symm).trans lookup) item mem
 
-private theorem initialized_write {program : OpenCall.Program} {s : Sparse.State} {b : Block}
-    (value : Sparse.Scalar) :
-    Head program (.write (.place (cell s b)) (.val [value])) (withCell s b .poison)
+theorem write_cell {program : OpenCall.Program} {s : Sparse.State} {b : Block}
+    (old value : Sparse.Scalar) :
+    Head program (.write (.place (cell s b)) (.val [value])) (withCell s b old)
       (.val [.poison]) (withCell s b value) [] := by
   let item := root s.nextTag
   have access : ProtectedWrite.writeAt s.calls item.info.path item 0 = some ⟨.initialized, .active⟩ := by
@@ -318,21 +318,21 @@ private theorem initialized_write {program : OpenCall.Program} {s : Sparse.State
   have run : ProtectedWrite.write [item] s.calls (cell s b) = some [item] := by
     have tag : item.info.tag = s.nextTag := rfl
     simp [ProtectedWrite.write, cell, tag, Sparse.Place.offsets, List.range_succ, List.mapM_cons, writeItem]
-  have hs : (withCell s b .poison).heap (cell s b).location = some .poison := by
+  have hs : (withCell s b old).heap (cell s b).location = some old := by
     simp [withCell, cell]
   have writeHead := OpenCall.Head.write (program := program) (value := value)
-    rfl hs (cell_at s b .poison) run
-  have heapEq : (OpenCall.overwrite (withCell s b .poison) (cell s b).location value).heap =
+    rfl hs (cell_at s b old) run
+  have heapEq : (OpenCall.overwrite (withCell s b old) (cell s b).location value).heap =
       (withCell s b value).heap := by
     funext l
     by_cases h : l = (b, 0) <;> simp [OpenCall.overwrite, withCell, cell, h]
-  have blocksEq : replaceBlock (withCell s b .poison).blocks b [item] = (withCell s b value).blocks := by
+  have blocksEq : replaceBlock (withCell s b old).blocks b [item] = (withCell s b value).blocks := by
     funext k
     by_cases h : k = b <;> simp [withCell, replaceBlock, h, item]
-  change OpenCall.Head program (.write (.place (cell s b)) (.val [value])) (withCell s b .poison)
+  change OpenCall.Head program (.write (.place (cell s b)) (.val [value])) (withCell s b old)
     (.val [.poison])
-    ⟨(OpenCall.overwrite (withCell s b .poison) (cell s b).location value).heap,
-      replaceBlock (withCell s b .poison).blocks b [item], s.calls, s.nextTag + 1, s.nextCall⟩ [] at writeHead
+    ⟨(OpenCall.overwrite (withCell s b old) (cell s b).location value).heap,
+      replaceBlock (withCell s b old).blocks b [item], s.calls, s.nextTag + 1, s.nextCall⟩ [] at writeHead
   rw [heapEq, blocksEq] at writeHead
   exact .entry (.openCall writeHead)
 
@@ -344,7 +344,7 @@ private theorem substitute_place (p : Sparse.Place) (value : Sparse.Scalar) :
       (some "x") (.place p) = initializedBody p value := by
   simp [OpenCall.seq, Expr.bindResult, Expr.subst, Result.toExpr, initializedBody]
 
-private theorem steps_new_place {program : OpenCall.Program} {s : Sparse.State} {b : Block}
+theorem steps_new_place {program : OpenCall.Program} {s : Sparse.State} {b : Block}
     (fresh : FreshBlock s.heap b) (wf : Source.StateWF s) (value : Sparse.Scalar) :
     Source.Steps (Head program) 4 (newPlace value) s (.place (cell s b)) (withCell s b value) := by
   let body := OpenCall.seq (.write (.var "x") (.val [value])) (.var "x")
@@ -354,7 +354,7 @@ private theorem steps_new_place {program : OpenCall.Program} {s : Sparse.State} 
     OpenCall.seq (.val [.poison]) last, withCell s b value, ?_, last, withCell s b value, ?_, rfl, rfl⟩
   · exact ⟨[.letRhs (some "x") body], _, _, rfl, rfl, .alloc fresh (fresh_no_block wf fresh)⟩
   · exact ⟨[], _, _, rfl, (substitute_place _ _).symm, .entry (.copyBind (.bind rfl))⟩
-  · exact ⟨[.letRhs none last], _, _, rfl, rfl, initialized_write value⟩
+  · exact ⟨[.letRhs none last], _, _, rfl, rfl, write_cell .poison value⟩
   · exact ⟨[], _, _, rfl, rfl, .entry (.copyBind (.bind rfl))⟩
 
 theorem allocate_local_pointer_core {programT programS : OpenCall.Program}

@@ -1,0 +1,15 @@
+// Abstract heap types: any/eq/i31/struct/array/func/extern and their bottom types.
+type s = { f: i32 };
+
+#[export = "up"]
+fn up(x: &s) -> &any {
+    let e: &eq = x;
+    let st: &struct = x;
+    let n: &?none = null;
+    let nf: &?nofunc = null;
+    let ne: &?noextern = null;
+    let a: &?array = n;
+    let f: &?func = nf;
+    let x2: &?extern = ne;
+    e;
+}

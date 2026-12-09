@@ -11,6 +11,21 @@ namespace Silmaril.Servers.Redis.Data.Stream.Generated
 theorem step_explicit (now : UInt64) (store : Store) (command : Stream.Command) :
     step now store (.explicit command) = Stream.step store command := rfl
 
+/-- The typed milliseconds form gives the same response and store at every logical time. -/
+theorem step_milliseconds_time_independent (now₁ now₂ : UInt64) (store : Store) (key : Key)
+    (ms : UInt64) (fieldValue : Bytes × Bytes) (more : List (Bytes × Bytes))
+    (noMkstream : Bool) :
+    step now₁ store (.xadd key (.milliseconds ms) fieldValue more noMkstream) =
+      step now₂ store (.xadd key (.milliseconds ms) fieldValue more noMkstream) := by
+  rfl
+
+/-- `millisecondsStep` is the generated handler at any logical time. -/
+theorem millisecondsStep_eq (now : UInt64) (store : Store) (key : Key) (ms : UInt64)
+    (fieldValue : Bytes × Bytes) (more : List (Bytes × Bytes)) (noMkstream : Bool) :
+    millisecondsStep store key ms fieldValue more noMkstream =
+      step now store (.xadd key (.milliseconds ms) fieldValue more noMkstream) := by
+  rfl
+
 /-- Stream IDs are ordered lexicographically by milliseconds, then sequence. -/
 theorem compare_lt_iff (a b : ID) :
     compare a b = .lt ↔ a.ms < b.ms ∨ a.ms = b.ms ∧ a.seq < b.seq :=

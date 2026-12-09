@@ -136,20 +136,36 @@ def BufferWire (limits : Limits) (body : KBytes) (buffer : ExpandedBuffer) : Pro
       Huffman.FrameWire (zstdLimits limits (wire.length - 8) declared) input
         buffer.bytes.toList header ∧ header.windowSize ≤ limits.zstdWindow
 
+/-- The logical buffers retain the physical descriptor order and exact
+payload interpretation independently of the typed column layout. -/
+structure BuffersWire (limits : Limits) (body : KBytes) (wires : List Buffer)
+    (buffers : List ExpandedBuffer) : Prop where
+  source : body.wf = true
+  layout : BuffersFit body.len 0 wires
+  descriptors : buffers.map (·.plan.wire) = wires
+  exact : ∀ buffer ∈ buffers, BufferWire limits body buffer
+  expandedBound : (buffers.map (·.bytes.len)).sum ≤ limits.expandedBytes
+
 /-- Consume exactly the buffers required by each primitive field. -/
-def nextColumn : FieldType → List ExpandedBuffer → Option (Body.ColumnBuffers × List ExpandedBuffer)
-  | .int32, validity :: data :: rest => some (.int32 validity.bytes data.bytes, rest)
+def nextColumnUsing {Buffer : Type} (bytes : Buffer → KBytes) :
+    FieldType → List Buffer → Option (Body.ColumnBuffers × List Buffer)
+  | .int32, validity :: data :: rest => some (.int32 (bytes validity) (bytes data), rest)
   | .utf8, validity :: offsets :: data :: rest =>
-    some (.utf8 validity.bytes offsets.bytes data.bytes, rest)
+    some (.utf8 (bytes validity) (bytes offsets) (bytes data), rest)
   | _, _ => none
 
+abbrev nextColumn := nextColumnUsing ExpandedBuffer.bytes
+
 /-- The reused typed column relation over the expanded descriptor view. -/
-def ColumnsWire : List Field → List FieldNode → List ExpandedBuffer → List Column → Prop
+def ColumnsWireUsing {Buffer : Type} (bytes : Buffer → KBytes) :
+    List Field → List FieldNode → List Buffer → List Column → Prop
   | [], [], [], [] => True
   | field :: fields, node :: nodes, buffers, column :: columns =>
-    ∃ physical rest, nextColumn field.type buffers = some (physical, rest) ∧
-      Body.ColumnWire node physical column ∧ ColumnsWire fields nodes rest columns
+    ∃ physical rest, nextColumnUsing bytes field.type buffers = some (physical, rest) ∧
+      Body.ColumnWire node physical column ∧ ColumnsWireUsing bytes fields nodes rest columns
   | _, _, _, _ => False
+
+abbrev ColumnsWire := ColumnsWireUsing ExpandedBuffer.bytes
 
 structure BatchWire (limits : Limits) (schema record body : KBytes) (observed : Observed) : Prop where
   schemaExact : readSchema limits.observation.ipc schema = .ok observed.fields
@@ -242,14 +258,17 @@ def expandBuffers (limits : Limits) (body : KBytes) :
     let buffers ← expandBuffers limits body (index + 1) rest
     return buffer :: buffers
 
-def readColumns : Nat → List Field → List FieldNode → List ExpandedBuffer → Except Error (List Column)
+def readColumnsUsing {Buffer : Type} (bytes : Buffer → KBytes) :
+    Nat → List Field → List FieldNode → List Buffer → Except Error (List Column)
   | _, [], [], [] => .ok []
   | index, field :: fields, node :: nodes, buffers => do
-    let some (physical, rest) := nextColumn field.type buffers | throw (.column index (.malformed .batchLayout))
+    let some (physical, rest) := nextColumnUsing bytes field.type buffers | throw (.column index (.malformed .batchLayout))
     let column ← (Body.readColumn node physical).mapError (.column index)
-    let columns ← readColumns (index + 1) fields nodes rest
+    let columns ← readColumnsUsing bytes (index + 1) fields nodes rest
     return column :: columns
   | index, _, _, _ => .error (.column index (.malformed .batchLayout))
+
+abbrev readColumns := readColumnsUsing ExpandedBuffer.bytes
 
 def checkBodyExtent (declared actual : Nat) : Except Arrow.Error Unit :=
   if declared > actual then .error (.malformed .truncated)
@@ -370,6 +389,15 @@ def openRecord (ipc : Arrow.Limits) (fields : List Field) (record : KBytes) : Ex
   checkSource .record record
   (readMetadata ipc fields record).mapError .metadata
 
+/-- Check the aggregate codec charges of already validated descriptors
+before materializing any payload. -/
+def prepareBuffers (limits : Limits) (body : KBytes) (wires : List Buffer) : Except Error Prepared := do
+  let plans ← planBuffers body 0 wires
+  checkExpansion limits.expandedBytes plans
+  let work ← measureFrameWork limits body plans
+  let compressed ← measureBufferBytes limits plans
+  return ⟨plans, work, compressed⟩
+
 /-- No expanded payload or typed column is materialized during preflight. -/
 def prepare (limits : Limits) (fields : List Field) (metadata : Metadata) (body : KBytes) :
     Except Error Prepared := do
@@ -378,11 +406,7 @@ def prepare (limits : Limits) (fields : List Field) (metadata : Metadata) (body 
   (checkBodySource body).mapError .body
   let _ ← (validateBatch fields metadata.batch body).mapError .body
   (Body.checkBudget limits.observation fields.length metadata.batch.rowCount).mapError .body
-  let plans ← planBuffers body 0 metadata.batch.buffers
-  checkExpansion limits.expandedBytes plans
-  let work ← measureFrameWork limits body plans
-  let compressed ← measureBufferBytes limits plans
-  return ⟨plans, work, compressed⟩
+  prepareBuffers limits body metadata.batch.buffers
 
 def decodePrepared (limits : Limits) (fields : List Field) (metadata : Metadata)
     (body : KBytes) (prepared : Prepared) : Except Error Observed := do
@@ -391,6 +415,25 @@ def decodePrepared (limits : Limits) (fields : List Field) (metadata : Metadata)
   return ⟨fields, metadata, buffers, columns⟩
 
 end Internal
+
+/-- The flat Arrow profile has at most three buffers per schema field. -/
+def descriptorCap (limits : Limits) : Nat := 3 * limits.observation.ipc.fields
+
+/-- Expand one exact padded BUFFER/ZSTD body using its physical descriptors.
+The typed batch and stream readers use the same preflight and expander. -/
+def readBuffers (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Buffer) :
+    Except Error (List ExpandedBuffer) :=
+  let cap := descriptorCap limits
+  if body.len > limits.observation.ipc.bodyBytes then .error (.body (.limit .bodyBytes))
+  else if (wires.take (cap + 1)).length > cap then .error (.body (.limit .fields))
+  else do
+    (Internal.checkBodyExtent declared body.len).mapError .body
+    Internal.checkSource .body body
+    (Internal.checkBodySource body).mapError .body
+    if BuffersFit body.len 0 wires then
+      let prepared ← Internal.prepareBuffers limits body wires
+      Internal.expandBuffers limits body 0 prepared.plans
+    else .error (.body (.malformed .batchLayout))
 
 /-- Check cached input sizes before walking the input trees. Check the original
 layout, cell budget, aggregate expansion, frame work and byte budgets before

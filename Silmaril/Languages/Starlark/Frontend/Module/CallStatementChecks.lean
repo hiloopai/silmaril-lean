@@ -46,7 +46,7 @@ private def values (elements : List Int) : List (List Lists.Value) :=
 
 private def effectsBeforeFailure (source : String) : Bool :=
   match runUtf8 source.toUTF8 with
-  | .ok (.error (.runtime (.missingArguments ["required"])) state) =>
+  | .ok (.error (.runtime (.namedMissingArguments _ ["required"])) state) =>
     decide (listValues state = values [1, 2, 1]) &&
       !state.heap.any (fun cell =>
         match cell.contents with

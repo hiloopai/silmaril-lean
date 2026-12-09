@@ -26,8 +26,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # route.py may skip the cold replay for unread new Lean modules or README.md files
+  # in module directories. Any replay input change or routing failure selects strict.
+  route:
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.route.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its base, HEAD^1.
+          fetch-depth: 2
+      # The base's router decides when the base has one, before any of the pull request's code
+      # runs. It reads both trees through Git and prints paths as inert JSON strings; workflow
+      # commands are off while it prints.
+      - name: Choose whether the pull request may skip the replay
+        id: route
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          router=tools/sqlite-replay-ledger/route.py
+          if git -C "$GITHUB_WORKSPACE" cat-file -e "HEAD^1:$router" 2>/dev/null; then
+            git -C "$GITHUB_WORKSPACE" show "HEAD^1:$router" > route.py
+          else
+            cp "$GITHUB_WORKSPACE/$router" route.py
+          fi
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP" GIT_CONFIG_NOSYSTEM=1 GITHUB_OUTPUT="$GITHUB_OUTPUT" \
+            /usr/bin/python3 -I -B route.py --root "$GITHUB_WORKSPACE" --base HEAD^1 --head HEAD | tee route.txt
+          echo "::$token::"
+          { echo '```text'; cat route.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # The pull request's own router tests run after the decision. Their failure fails this job,
+      # and a failed route job runs the replay.
+      - name: Test the router
+        run: python3 -B tools/sqlite-replay-ledger/test_route.py
+
   strict:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: route
+    # Manual runs replay. A pull request replays unless the router succeeded and allowed a skip.
+    if: >-
+      !cancelled() && !github.event.pull_request.draft &&
+      (github.event_name != 'pull_request' || needs.route.result != 'success' ||
+       needs.route.outputs.full != 'false')
     runs-on: ubuntu-24.04
     # A cold runner also builds the Mathlib closure for the source and IR checks.
     timeout-minutes: 75
@@ -65,6 +109,13 @@ jobs:
               sha256sum ledger.json first-milestone.json > SHA256SUMS
             ' 2>&1 | tee "$RUNNER_TEMP/sqlite-ledger/replay.log"
           test -s "$RUNNER_TEMP/sqlite-ledger/replay/ledger.json"
+      - name: Check that roots.txt covers every module the replay built
+        shell: bash
+        run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          python3 -I -B tools/sqlite-replay-ledger/route.py --check-built "$RUNNER_TEMP/sqlite-ledger/replay.log"
+          echo "::$token::"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

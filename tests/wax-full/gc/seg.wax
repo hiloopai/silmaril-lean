@@ -1,0 +1,16 @@
+type bytes = [mut i8];
+type ints = [mut i32];
+type ro = [i32];
+type funcs = [mut &?func];
+type eqs = [mut &?eq];
+data d = "abcd";
+elem e: &?func = [g];
+fn g() {}
+fn new_data(o: i32, n: i32) -> &bytes { [bytes| d @ o; n]; }
+fn new_elem(n: i32) -> &funcs { [funcs| e @ 0; n]; }
+fn len(a: &ints) -> i32 { a.length(); }
+fn len_abs(a: &?array) -> i32 { a.length(); }
+fn fill(a: &ints, v: i32) { a.fill(0, v, 4); }
+fn copy(a: &ints, b: &ro) { a.copy(1, b, 0, 2); }
+fn init_data(a: &bytes) { a.init(d, 0, 1, 2); }
+fn init_elem(a: &funcs) { a.init(e, 0, 0, 1); }

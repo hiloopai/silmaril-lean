@@ -106,10 +106,10 @@ if (typeof registerView === "function") {
       kids.get(e.parent).push(e.child);
     }
     const tier = new Map(has("summary") ? (await ctx.q("SELECT problem, tier FROM summary")).map((r) => [r.problem, r.tier]) : []);
-    const axiomatic = new Set();
-    if (has("answer_axioms") && has("answers"))
-      for (const r of await ctx.q("SELECT DISTINCT a.problem, x.axiom FROM answers a JOIN answer_axioms x ON x.decl = a.decl"))
-        if (!AxiomProfiles.isStandard(r.axiom)) axiomatic.add(r.problem);
+    const axioms = has("answer_axioms") && has("answers") ? await ctx.q(
+      `SELECT DISTINCT a.problem FROM answer_axioms x JOIN answers a ON a.decl = x.decl
+       WHERE x.axiom NOT IN (${LEAN_STANDARD_AXIOMS.map(() => "?").join(", ")})`, LEAN_STANDARD_AXIOMS) : [];
+    const axiomatic = new Set(axioms.map((row) => row.problem));
     const info = (n) => {
       const e = idx.byName && idx.byName.get(n);
       const r = e ? e.row : {};

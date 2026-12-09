@@ -1,0 +1,3 @@
+// A subtype field must refine the supertype field's type; i64 for i32 is a depth error.
+type base = open { a: i32 };
+type derived : base = { a: i64 };

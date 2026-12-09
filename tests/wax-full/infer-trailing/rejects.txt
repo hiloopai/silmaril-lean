@@ -1,0 +1,17 @@
+fn r01(k: i32) -> f32 { let y = if k { 2.5 as f32; } else { do { 1; } }; y; }
+fn r02(k: i32) -> f32 { let y = 'l: do { if k { br 'l 2.5 as f32; } do { 1; } }; y; }
+fn r03() -> f32 { let y = try { do { 1; } } catch { _ => { 2.5 as f32; } }; y; }
+fn r04() -> f32 { let y = try_legacy { do { 1; } } catch { _ => { 2.5 as f32; } }; y; }
+fn r05(k: i32) -> f32 { let y = if k { do { 2.5 as f32; } } else { do { 1; } }; y; }
+fn r06(k: i32) -> f64 { let y = if k { 2.5; } else { do { 1; } }; y; }
+fn r07(k: i32) -> i64 { let y = if k { 5000000000; } else { do { 1; } }; y; }
+fn r08(k: i32) -> f32 { let y = if k { 2.5 as f32; } else { do { do { 1; } } }; y; }
+fn r09(k: i32) -> f32 { let y = if k { 2.5 as f32; } else { if k { 1; } else { 2; } }; y; }
+fn r10(k: i32) -> f32 { let y = if k { 2.5 as f32; } else { 'j: do { br 'j 1; } }; y; }
+fn r11() -> f32 { let y = try { throw c(); } catch { c => { 2.5 as f32; } _ => { do { 1; } } }; y; }
+fn r12() -> f32 { let y = do { do { 1; } }; y; }
+fn r13() -> f32 { let y = loop { do { 1; } }; y; }
+fn r14() -> f32 { let y = try { throw c(); } catch { _ => { do { 1; } } }; y; }
+fn r15(k: i32) -> f32 { let y = if k { 2.5 as f32; } else { do { unreachable; } }; y; }
+fn r16() -> f32 { let y = try { throw c(); } catch { c => { 2.5 as f32; } p => { do { 1; } } }; y; }
+fn r17() -> f32 { 1.5 as f32; do (f32) { do { 1; } } }

@@ -1,0 +1,8 @@
+// A type error only in the #[else] branch is discarded once -D debug selects the then-branch.
+#[export = "f"]
+fn f() -> i32 {
+    #[if(debug)]
+    { return 1; }
+    #[else]
+    { return 1.5; }
+}

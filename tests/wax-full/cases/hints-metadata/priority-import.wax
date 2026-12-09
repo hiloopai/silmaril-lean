@@ -1,0 +1,7 @@
+// A compilation priority needs a function body, so it is not allowed on an import.
+import "env" {
+    #[priority = 1]
+    fn ext();
+}
+#[export = "f"]
+fn f() { ext(); }

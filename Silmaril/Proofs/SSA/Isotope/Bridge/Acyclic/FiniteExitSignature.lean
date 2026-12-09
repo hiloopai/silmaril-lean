@@ -103,6 +103,10 @@ theorem encode_mapSignature_heq_proof (c : FiniteExit P.Instr L β) :
     simp only [encode, mapSignature, Code.mapSignature]
     congr! (config := .unfoldSameFun) 1
     exact packedExitType_map_proof g L
+  | let₂ a b hb =>
+    simp only [encode, mapSignature, Code.mapSignature]
+    congr! (config := .unfoldSameFun) 1
+    exact packedExitType_map_proof g L
 
 end Packing
 
@@ -122,6 +126,8 @@ theorem toSSA_mapSignature_proof (c : FiniteExit P.Instr L β) :
   | join a b hb =>
     simp [mapSignature, toSSA, Region.linkExits, Region.mapInstr, Region.mapInstr_renameLabels,
       Code.toSSA_mapSignature, hb]
+  | let₂ a b hb =>
+    simp [mapSignature, toSSA, Operand.mapSignature, Operand.castResult, Region.mapInstr, erase_mapInstr, hb]
 
 theorem mapSignature_id_heq_proof (c : FiniteExit P.Instr L β) :
     HEq (c.mapSignature (SignatureMap.id (Φ := P.Instr) (τ := τ) (ε := ε))) c := by
@@ -136,6 +142,10 @@ theorem mapSignature_id_heq_proof (c : FiniteExit P.Instr L β) :
     congr! (config := .unfoldSameFun) 1 <;> simp [SignatureMap.id]
   | join a _ ih =>
     have ea := singleCodeSignature_id_heq a
+    simp only [mapSignature]
+    congr! (config := .unfoldSameFun) 1 <;> simp [SignatureMap.id]
+  | let₂ a _ ih =>
+    have ea := operandSignature_id_heq a
     simp only [mapSignature]
     congr! (config := .unfoldSameFun) 1 <;> simp [SignatureMap.id]
 
@@ -158,6 +168,13 @@ theorem mapSignature_comp_heq_proof (c : FiniteExit P.Instr L β) :
     congr! (config := .unfoldSameFun) 1 <;> simp [SignatureMap.comp]
   | join a _ ih =>
     have ea := singleCodeSignature_comp_heq g h a
+    simp only [mapSignature]
+    congr! (config := .unfoldSameFun) 1 <;> simp [SignatureMap.comp]
+  | @let₂ n β A B a _ ih =>
+    have ea := operandSignature_comp_cast_heq g h a
+      (SignatureMap.PreservesProducts.product (g := g) A B)
+      (SignatureMap.PreservesProducts.product (g := h) (g.ty A) (g.ty B))
+      (SignatureMap.PreservesProducts.product (g := h.comp g) A B)
     simp only [mapSignature]
     congr! (config := .unfoldSameFun) 1 <;> simp [SignatureMap.comp]
 

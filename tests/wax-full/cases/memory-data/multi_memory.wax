@@ -1,0 +1,9 @@
+// Multiple memories: accesses name their memory, and copy between two memories.
+memory a: i32 [1];
+memory b: i32 [1];
+#[export = "move"]
+fn move(dst: i32, src: i32, n: i32) -> i32 {
+    b.copy(a, dst, src, n);
+    a.store32(src, b.load32(dst));
+    b.load16(dst, offset: 2) as i32_s;
+}

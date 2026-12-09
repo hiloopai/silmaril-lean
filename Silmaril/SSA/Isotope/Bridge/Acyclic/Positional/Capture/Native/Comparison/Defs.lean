@@ -30,16 +30,33 @@ local notation "Term" => LetCase.LocallyNameless.Tm Empty
 open Region.Paper.RetainedLet (returnOnce)
 open Morphism.CaseSSA (erase)
 
-/-- The root obligation for general signatures is substitution of a pure LetCase expression
-whose erasure is not an SSA branch value. The endpoint types and the literal
-substitution are those of native LetCase let β. -/
-def PureLetBetaReplay {α : Type u} {Ψ : Type v} [HasTy Ψ (Ty α)] {ε : Type w} [HasEff Ψ ε]
-    (pe : ε) : Prop :=
+/-- A native seed containing the replay seed: the comparison of LetCase
+equations with native replay runs in any such contextual extension. -/
+class ContainsReplay {α : Type u} {Ψ : Type v} [HasTy Ψ (Ty α)]
+    (S : VCtx (Ty α) → Region Ψ → Region Ψ → LCtx (Ty α) → Prop)
+    {ε : outParam (Type w)} [HasEff Ψ ε] (pe : outParam ε) : Prop where
+  incl : ∀ {Γ : VCtx (Ty α)} {r s : Region Ψ} {L : LCtx (Ty α)}, ReplaySeed pe Γ r s L → S Γ r s L
+
+instance {α : Type u} {Ψ : Type v} [HasTy Ψ (Ty α)] {ε : Type w} [HasEff Ψ ε] (pe : ε) :
+    ContainsReplay (ReplaySeed (α := α) (Φ := Ψ) pe) pe :=
+  ⟨id⟩
+
+/-- The root obligation in a contextual extension `S`: substitution of a pure
+LetCase expression whose erasure is not an SSA branch value. The endpoint
+types and the literal substitution are those of native LetCase let β. -/
+def PureLetBetaReplayIn {α : Type u} {Ψ : Type v} [HasTy Ψ (Ty α)] {ε : Type w} [HasEff Ψ ε]
+    (pe : ε) (S : VCtx (Ty α) → Region Ψ → Region Ψ → LCtx (Ty α) → Prop) : Prop :=
   ∀ {n : Nat} {β : BoundCtx (Ty α) n} {a : Term Ψ n} {b : Term Ψ (n + 1)} {A B : Ty α},
     Pure pe a →
     HasType Ψ (.nil : Ctx Empty (Ty α)) β a A →
     HasType Ψ (.nil : Ctx Empty (Ty α)) (β.snoc A) b B →
     ¬ Tm.BranchValue β.toList (erase a) A →
-    ReplayEqv pe β.toList (returnOnce (erase (.let₁ a b))) (returnOnce (erase (b.instantiate a))) [B]
+    Region.Paper.Extension.Eqv S β.toList (returnOnce (erase (.let₁ a b)))
+      (returnOnce (erase (b.instantiate a))) [B]
+
+/-- The root obligation for general signatures, in the replay closure itself. -/
+abbrev PureLetBetaReplay {α : Type u} {Ψ : Type v} [HasTy Ψ (Ty α)] {ε : Type w} [HasEff Ψ ε]
+    (pe : ε) : Prop :=
+  PureLetBetaReplayIn pe (ReplaySeed (α := α) (Φ := Ψ) pe)
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture

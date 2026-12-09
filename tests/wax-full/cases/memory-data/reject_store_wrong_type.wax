@@ -1,0 +1,4 @@
+// Rejects store32 of an f32 value: integer stores need an integer operand.
+memory m: i32 [1];
+#[export = "f"]
+fn f(p: i32, x: f32) { m.store32(p, x); }

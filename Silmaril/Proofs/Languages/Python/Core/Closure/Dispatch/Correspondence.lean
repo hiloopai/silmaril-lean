@@ -43,42 +43,37 @@ theorem dispatch_sound (launched : dispatch table callee arguments heap caller s
   | int value => simp [dispatch] at launched
   | bool value => simp [dispatch] at launched
   | float64 value => simp [dispatch] at launched
-  | text value => simp [dispatch] at launched
-  | tuple items | tupleObject items | dictionary items | dictionaryData items => simp [dispatch] at launched
-  | linkedInstanceData _ _ | tupleIterator _ | tupleIteratorData _ => simp [dispatch] at launched
-  | exceptionClass kind => simp [dispatch] at launched
+  | text value | bytes value | localModule value => simp [dispatch] at launched
+  | flatList items | dictionaryView items | dictionaryViewData _ _ | stockSet items | stockSetData items | updateSequence items | exceptionTypeTuple items | tuple items | functionTuple _ _ | tupleObject items | collectedTuple items | dictionary items | dictionaryData items | namespaceDictionaryData items => simp [dispatch] at launched
+  | closureTuple _ | closureCell _ | closureTupleData _ | listPairTuple _ | assertionTuple _ | classMethod _ => simp [dispatch] at launched
+  | linkedInstanceData _ _ | tupleIterator _ | listIterator _ | tupleIteratorData _ | listIteratorData _
+  | rangeRef _ _ | rangeState _ _ | liveIterator _ | liveIteratorData _ => simp [dispatch] at launched
+  | flatListData _ _ | nestedListData _ _ => simp [dispatch] at launched
+  | exceptionClass _ | generatorFunction _ | classMethodAccess _ => simp [dispatch] at launched
   | exceptionInstance value | stockObject value | linkedInstance value | linkedClass value | boundMethod value => simp [dispatch] at launched
-  | stockObjectClass | stockTypeClass | assertEqualHelper | assertTrueHelper | assertFalseHelper | assertFailHelper | stockHasattr | stockIsinstance | stockStrClass | assertInHelper | stockIterator _ | boundIteratorNext _ => simp [dispatch] at launched
+  | stockObjectClass | stockTypeClass | assertEqualHelper | assertIsHelper | assertIsNotHelper | assertTrueHelper | assertFalseHelper | assertFailHelper | stockHasattr | stockIsinstance | stockBuiltin _ | stockStrClass | stockBoolClass | stockListClass | stockDictClass | stockSetClass | assertInHelper | assertNotInHelper | stockIterator _ | boundIteratorNext _ | boundDictionary _ _ | assertRaisesHelper _ => simp [dispatch] at launched
   | function fn =>
     cases resolved : resolve table fn.code with
     | error error => simp [dispatch, resolved] at launched
     | ok definition =>
-      cases entered : Call.enter fn definition.parameters arguments heap caller stack with
-      | error error => simp [dispatch, resolved, entered] at launched
-      | ok entry =>
-        simp [dispatch, resolved, entered] at launched
-        subst active
-        obtain ⟨binding, saved⟩ := Call.enter_spec entered
-        obtain ⟨arity, writes⟩ := Call.bind_iff.mp binding
-        have exactEntry : entry = ⟨entry.environment, caller :: stack⟩ := by
-          cases entry
-          simp_all
-        rw [exactEntry]
-        exact .function (resolve_iff.mp resolved) arity
-          (fun _ captured => Call.enter_captures_live entered captured) writes
+      cases prepared : prepareInputs id packPositionals fn definition arguments heap with
+      | error error => simp [dispatch, resolved, bindDefinition, prepared] at launched
+      | ok inputs =>
+        obtain ⟨supplied, reached⟩ := inputs
+        cases bound : Call.bindPositional definition.parameters supplied (fn.freshFrame reached) with
+        | error error => simp [dispatch, resolved, bindDefinition, prepared, bound] at launched
+        | ok environment =>
+          simp [dispatch, resolved, bindDefinition, prepared, bound] at launched
+          subst active
+          obtain ⟨arity, writes⟩ := Call.bind_iff.mp bound
+          exact .function (resolve_iff.mp resolved) prepared arity writes
 
 theorem dispatch_complete (launched : Dispatches table arguments heap caller stack callee active) :
     dispatch table callee arguments heap caller stack = .ok active := by
   cases launched with
-  | @function fn definition environment code arity captures writes =>
-    obtain ⟨entered, success⟩ := Call.enter_complete (caller := caller) (stack := stack) arity captures
-    obtain ⟨binding, saved⟩ := Call.enter_spec success
-    have expected : Call.bindPositional definition.parameters arguments (fn.freshFrame heap) =
+  | @function fn definition environment supplied reached code prepared arity writes =>
+    have expected : Call.bindPositional definition.parameters supplied (fn.freshFrame reached) =
         .ok environment := Call.bind_iff.mpr ⟨arity, writes⟩
-    have same : entered.environment = environment := Except.ok.inj (binding.symm.trans expected)
-    have exactEntry : entered = ⟨environment, caller :: stack⟩ := by
-      cases entered
-      simp_all
-    simp [dispatch, resolve_iff.mpr code, success, exactEntry]
+    simp [dispatch, resolve_iff.mpr code, bindDefinition, prepared, expected]
 
 end Silmaril.Proofs.Languages.Python.Core.Closure.Dispatch

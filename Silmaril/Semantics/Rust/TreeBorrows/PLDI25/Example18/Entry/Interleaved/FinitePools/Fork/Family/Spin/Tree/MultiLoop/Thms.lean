@@ -41,6 +41,26 @@ theorem bind {program : Program} (loop : Site) (target : Bool) (rest : List Stor
     Scheduled.Step program s (loop.discard target rest) (.inl (loop.code target rest)) s :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.bind loop target rest s
 
+theorem cycle_at {loop : Site} {t s : Option Thread} (cycle : Cycling loop t s) :
+    ∃ e f, t = some (.inl e) ∧ s = some (.inl f) ∧ Cycling loop (some (.inl e)) (some (.inl f)) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.cycle_at cycle
+
+theorem cycle_progress {m : Model} {loops : Layout} {j : Nat} {loop : Site}
+    {t : Sparse.State} {e : Source.Expr} {source : Thread}
+    (tables : Tables m loops) (found : loops.at j = some loop)
+    (permit : Permits loop.footprint t) (cycle : Cycling loop (some (.inl e)) (some source)) :
+    Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Concurrent.Reducible (Scheduled.Step m.targetProgram) t e :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.cycle_progress tables found permit cycle
+
+theorem cycle_step {m : Model} {loops : Layout} {j : Nat} {loop : Site} {t s t' : Sparse.State}
+    {e : Source.Expr} {source next : Thread} (tables : Tables m loops) (found : loops.at j = some loop)
+    (pt : Permits loop.footprint t) (ps : Permits loop.footprint s)
+    (cycle : Cycling loop (some (.inl e)) (some source))
+    (actual : Scheduled.Step m.targetProgram t e next t') :
+    ∃ eS nextS s', source = .inl eS ∧ Scheduled.Step m.sourceProgram s eS nextS s' ∧
+      Cycling loop (some next) (some nextS) ∧ PeerEffect m.scalarRel loop.footprint t s t' s' :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.cycle_step tables found pt ps cycle actual
+
 /-- Every certified loop slot is live on both physical pools. -/
 theorem active {loops : Layout} {fs : List Footprint} {plans : Plans} {t s : Pool}
     {j : Nat} {loop : Site} (cycles : Loops loops fs plans t s) (found : loops.at j = some loop) :

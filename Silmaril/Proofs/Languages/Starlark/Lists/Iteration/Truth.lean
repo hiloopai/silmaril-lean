@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Languages.Starlark.Lists.Iteration.Defs
+public import Silmaril.Languages.Starlark.Lists.Iteration.Operational.Defs
 
 public section
 
@@ -28,5 +28,26 @@ theorem truth_finishState (value : Value) (s : State) :
     rw [truth, map_finishState]
     exact projectCell_finishState _ _ s
   | _ => rfl
+
+theorem bytesTruth_iff (state : State) (payload : Array UInt8) (out : Outcome Bool) :
+    BytesTruth state payload out ↔ truth (.bytes payload) state = out := by
+  obtain ⟨data⟩ := payload
+  cases data with
+  | nil =>
+    constructor
+    · intro ran
+      cases ran with
+      | empty => rfl
+      | nonempty impossible => cases impossible
+    · rintro rfl
+      exact .empty rfl
+  | cons first tail =>
+    constructor
+    · intro ran
+      cases ran with
+      | empty impossible => cases impossible
+      | nonempty => rfl
+    · rintro rfl
+      exact .nonempty rfl
 
 end Silmaril.Proofs.Languages.Starlark.Lists.Iteration

@@ -1,0 +1,105 @@
+title = "Garbage collection"
+scope = "Recursion groups, struct and array types with mutable and packed fields, subtyping chains, the struct, array, i31, cast and conversion instructions, cast-dispatch ladders and the value representations GC-targeting compilers emit."
+
+[[case]]
+file = "ocaml_blocks.wat"
+input = "valid"
+expect = "accept"
+covers = ["i31", "array-new-fixed", "array-get-u", "ref-test", "ref-cast", "struct-new", "ocaml-values"]
+note = "A wasm_of_ocaml-style value representation: i31 immediates, (ref eq) arrays as tagged blocks, boxed floats and byte strings."
+
+[[case]]
+file = "closures.wat"
+input = "valid"
+expect = "accept"
+covers = ["rec-group", "sub-final", "typed-funcref-field", "call-ref", "elem-declare"]
+note = "Closures as a non-final struct holding a typed funcref, with a final environment-carrying subtype applied through struct.get and call_ref."
+
+[[case]]
+file = "struct_fields.wat"
+input = "valid"
+expect = "accept"
+covers = ["struct-packed-fields", "struct-mut-fields", "struct-new-default", "struct-get-s", "struct-get-u", "struct-set", "field-names"]
+note = "An object layout with named packed, mutable and nullable self-referencing fields read signed and unsigned and written back."
+
+[[case]]
+file = "array_ops.wat"
+input = "valid"
+expect = "accept"
+covers = ["array-new", "array-new-default", "array-len", "array-get-s", "array-set", "array-fill", "array-copy", "packed-arrays"]
+note = "Buffer-runtime array operations over packed and reference element types."
+roundtrip = "limit: local order is not preserved (documented divergence 1): sum_s declares $i before $s, the decompiler scopes $i inside the loop block and recompiles $s first, swapping local indices 1 and 2"
+faithful = "limit: local order is not preserved (documented divergence 1), as for roundtrip"
+names = "limit: the local names follow their locals to the swapped indices (sum_s locals 1 and 2)"
+
+[[case]]
+file = "array_segments.wat"
+input = "valid"
+expect = "accept"
+covers = ["array-new-data", "array-new-elem", "array-init-data", "array-init-elem", "passive-segments", "typed-elem-segment"]
+note = "String and method-table literals materialised from passive data and typed element segments."
+
+[[case]]
+file = "cast_ladder.wat"
+input = "valid"
+expect = "accept"
+covers = ["br-on-cast", "br-on-null", "match-recovery", "cast-ladder"]
+note = "A nested br_on_cast ladder with a null arm and arm-binding locals, recovered as a match; its locals are declared in the order the match lowering allocates them."
+names = "limit: match recovery replaces the ladder's label names with the lowering's own (escape->default, on_null->arm_3, on_pair->arm_2, on_box->arm_1, on_i31->arm)"
+
+[[case]]
+file = "cast_fail_chain.wat"
+input = "valid"
+expect = "accept"
+covers = ["br-on-cast-fail", "match-recovery", "faithful-flat-chain"]
+note = "A flat run of br_on_cast_fail blocks reloading the scrutinee; --faithful keeps the flat chain."
+roundtrip = "limit: documented divergence 3, only partly: the last br_on_cast_fail block (whose arm drops the cast value) is recovered as a one-arm match and re-lowers to a br_on_cast ladder with an escape block; the two earlier blocks, whose arms consume the cast value inline, stay flat"
+names = "limit: the recovered match renames the last block's label (not_node->default)"
+
+[[case]]
+file = "ref_test_cast.wat"
+input = "valid"
+expect = "accept"
+covers = ["ref-test", "ref-test-nullable", "ref-cast", "ref-cast-nullable", "abstract-heap-types"]
+note = "Type guards with ref.test and ref.cast to concrete and abstract heap types, nullable and not."
+
+[[case]]
+file = "subtype_chain.wat"
+input = "valid"
+expect = "accept"
+covers = ["sub", "sub-final", "subtype-chain", "width-subtyping", "implicit-upcast", "ref-cast"]
+note = "A three-level non-final/final class hierarchy with methods on the base type."
+roundtrip = "limit: documented divergence 7: struct.set $Any on a (ref $Rect) operand recompiles with the more precise immediate struct.set $Rect"
+faithful = "limit: documented divergence 7 is not gated by --faithful: struct.set $Any becomes struct.set $Rect"
+
+[[case]]
+file = "extern_any.wat"
+input = "valid"
+expect = "accept"
+covers = ["any-convert-extern", "extern-convert-any", "ref-eq", "nullref", "nullexternref", "nullfuncref", "ref-null-bottom"]
+note = "Host-boundary conversions between extern and any, ref.eq on internalized values, and bottom-typed null references in locals, globals and results."
+
+[[case]]
+file = "rec_groups.wat"
+input = "valid"
+expect = "accept"
+covers = ["rec-group", "mutual-recursion", "distinct-identical-types", "array-new-fixed", "call-ref"]
+note = "Mutually recursive struct/array types, two structurally identical singleton types that stay distinct, and a group mixing function and struct types."
+
+[[case]]
+file = "vtables.wat"
+input = "valid"
+expect = "accept"
+covers = ["vtable", "global-struct-new", "global-array-new-fixed", "call-ref", "sub-final", "elem-declare"]
+note = "Virtual dispatch through a vtable of typed funcrefs held in a constant global, in the dart2wasm/Kotlin class layout."
+roundtrip = "limit: the elem declare segment is dropped because the only ref.func uses are in global initializers, which do not need a declaration; undocumented in round_trip.md, recompiled module still validates"
+faithful = "limit: the elem declare segment is dropped, as for roundtrip"
+
+[[case]]
+file = "redundant_casts.wat"
+input = "valid"
+expect = "accept"
+covers = ["ref-cast-upcast", "ref-cast-identity", "ref-cast-nullable", "ref-cast-downcast", "faithful-casts"]
+note = "Non-null upcast, identity and nullable upcast casts left by inlining, next to a genuine downcast."
+roundtrip = "limit: documented divergence 4: the non-null upcast, identity and nullable upcast ref.casts are erased, and struct.get $base 0 on the uncast (ref $derived) operand tightens to struct.get $derived 0 (divergence 7)"
+faithful = "limit: --faithful keeps the two non-null redundant casts but, as documented, still erases the nullable upcast ref.cast (ref null $base)"

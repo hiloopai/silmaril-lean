@@ -17,7 +17,7 @@ variable (step : ∀ i input before output after,
 
 include step
 
-private theorem term_reflect {env : Env α} {target : LambdaSSA.Tm Ψ}
+theorem term_reflect {env : Env α} {target : LambdaSSA.Tm Ψ}
     {start finish : σ} {value : Value α} (ran : Tm.Eval instr' env target start value finish) :
     ∀ source : LambdaSSA.Tm Φ, target = source.mapInstr f →
       Tm.Eval instr env source start value finish := by

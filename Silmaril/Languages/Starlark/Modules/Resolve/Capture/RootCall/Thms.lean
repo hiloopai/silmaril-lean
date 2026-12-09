@@ -74,7 +74,7 @@ theorem checked_single_emission (before after : List Command) (command : Command
     (binders : ModuleBinders (before ++ command :: after) globals)
     (checked : resolve (before ++ command :: after) linked = .ok resolved)
     (suffix : Segment globals after)
-    (emits : ∀ program, elaborateCommand ⟨⟨[], globals⟩, .global⟩ command program =
+    (emits : ∀ program, elaborateCommand ⟨⟨[], globals, {}⟩, .global⟩ command program =
       .ok (.exec (.define name program.size), program.push declaration)) :
     ∃ id, resolved.source.commands[before.length]? = some (.exec (.define name id)) ∧
       resolved.program[id]? = some declaration :=
@@ -87,7 +87,7 @@ theorem checked_assign_site (before after : List Command) (destination : String)
     (globals : List String) (linked : Program) (resolved : ResolvedModule)
     (binders : ModuleBinders (before ++ .assign destination source :: after) globals)
     (checked : resolve (before ++ .assign destination source :: after) linked = .ok resolved)
-    (operand : Lowering.Resolve.resolveTracked ⟨[], globals⟩ source = .ok (code, reads)) :
+    (operand : Lowering.Resolve.resolveTracked ⟨[], globals, {}⟩ source = .ok (code, reads)) :
     resolved.source.commands[before.length]? = some (.exec (.assignExpr destination code)) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.RootCall.checked_assign_site
     before after destination source code reads globals linked resolved binders checked operand
@@ -240,7 +240,7 @@ theorem checked_invocation {commands : List Command} {linked : Program} {resolve
         Exec resolved.program (List.range resolved.program.size) state
           (.evalExpr (.call (.atom (.read (.bound (globalSlot name)))) actuals [] none none))
           (match result with
-          | .error error => .error error state
+          | .error error => .error (frame.declaration.bindingError error) state
           | .ok _ => completeCall state none out) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.RootCall.checked_invocation
     checked callee arguments live found evaluated
@@ -276,7 +276,7 @@ theorem checked_invocation_expr {commands : List Command} {linked : Program} {re
     ExecExpr resolved.program (List.range resolved.program.size) state
       (.call (.atom (.read (.bound (globalSlot name)))) actuals [] none none)
       (match result with
-      | .error error => .error error state
+      | .error error => .error (frame.declaration.bindingError error) state
       | .ok _ => match out with
         | .ok flow final => .ok (Lowering.callValue flow) (restoreCaller state final)
         | .error error final => .error error (restoreCaller state final)) :=
@@ -285,13 +285,13 @@ theorem checked_invocation_expr {commands : List Command} {linked : Program} {re
 
 theorem resolves_operand {globals : List String} {source : NormalizedExpr} {code : ResolvedExpr}
     (related : Operand globals source code) :
-    ∃ reads, Lowering.Resolve.resolveTracked ⟨[], globals⟩ source = .ok (code, reads) :=
+    ∃ reads, Lowering.Resolve.resolveTracked ⟨[], globals, {}⟩ source = .ok (code, reads) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.RootCall.resolves_operand related
 
 theorem resolves_display {globals : List String} {items : List NormalizedExpr} {codes : List ResolvedExpr}
     (related : InOrder (Operand globals) items codes) :
-    ∃ reads, Lowering.Resolve.resolveTracked ⟨[], globals⟩ (.list items) = .ok (.list codes, reads) ∧
-      Lowering.Resolve.resolveTracked ⟨[], globals⟩ (.tuple items) = .ok (.tuple codes, reads) :=
+    ∃ reads, Lowering.Resolve.resolveTracked ⟨[], globals, {}⟩ (.list items) = .ok (.list codes, reads) ∧
+      Lowering.Resolve.resolveTracked ⟨[], globals, {}⟩ (.tuple items) = .ok (.tuple codes, reads) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.RootCall.resolves_display related
 
 theorem evaluates_operand (program : Program) (available : List DeclarationId) (calls : Lowering.ClosureRuns available)

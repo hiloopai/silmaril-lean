@@ -1,0 +1,321 @@
+{
+ "char-bare-double-quote.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ },
+ "char-escapes.wax": {
+  "core_bytes": 122,
+  "core_sha256": "2fb61420031cf600065aa4d9e2ee567a282217bb7039bbba75a38004060c743e",
+  "custom": [
+   [
+    "name",
+    "ffe47ad7ae17ba1172e6a1f06738ee189754045d6abc9820919799b325649096"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "char-in-i64-context.wax": {
+  "diagnostic": "This expression has type 'i32' but is expected to have type 'i64'.",
+  "exit": 128
+ },
+ "char-operand-desugar.wax": {
+  "core_bytes": 43,
+  "core_sha256": "0b1253b0dd9ea09c5810c1d6631e9e3abc3b411390ac51886fb29ed57f81e37f",
+  "custom": [
+   [
+    "name",
+    "e41f8cae345154851a5fb74bbe15b6ab4bac2fbf7fb338bc21972f9923c88f0b"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "compile-error: Error: Expecting ')' or a folded instruction.",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "char-two-characters.wax": {
+  "diagnostic": "Expecting ':'.",
+  "exit": 128
+ },
+ "double-underscore.wax": {
+  "diagnostic": "Assuming that the statement is complete, expecting ';' or '}'.",
+  "exit": 128
+ },
+ "f32-nan-payload-too-wide.wax": {
+  "diagnostic": "This expression has type 'f64' but is expected to have type 'f32'.",
+  "exit": 128
+ },
+ "f32-out-of-range.wax": {
+  "diagnostic": "This expression has type 'f64' but is expected to have type 'f32'.",
+  "exit": 128
+ },
+ "float-decimal.wax": {
+  "core_bytes": 173,
+  "core_sha256": "a669dde37d8d29ab05c75f53d6c8355d0ec1bc563ceedd0e2d4ad4690139ad65",
+  "custom": [
+   [
+    "name",
+    "cc3d71545fdee3c0274217e4b8ed3ae73979e7c66528908f520010ac07174c45"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "float-f64-overflow.wax": {
+  "core_bytes": 41,
+  "core_sha256": "8d3409b4dde4a5520076975388ddb98e5fadfd0a860d0410028139c16d0840c7",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: invalid float value: constant out of range",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "compile-error: Error: Constant 1.8e308 is out of range.",
+  "wat_sugar": "compile-error: Error: Constant 1.8e308 is out of range.",
+  "wax_fmt": "ok"
+ },
+ "float-hex.wax": {
+  "core_bytes": 139,
+  "core_sha256": "e0c9391e5b331b39e9a46a36a81a6f2ac8646f518588af2b32ca964a08010c8a",
+  "custom": [
+   [
+    "name",
+    "7cca323c714242e51c736fcf9b1b521640deb82d456c0228e62a017542fc88ee"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "float-in-int-context.wax": {
+  "diagnostic": "This expression has type 'float' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "float-inf-nan.wax": {
+  "core_bytes": 169,
+  "core_sha256": "976a3e154dbd74f97f7da0b852eb74298663814c93e87039cdf2f1f411651c0b",
+  "custom": [
+   [
+    "name",
+    "cc3d71545fdee3c0274217e4b8ed3ae73979e7c66528908f520010ac07174c45"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "hex-float-empty-exponent.wax": {
+  "diagnostic": "Assuming that the statement is complete, expecting ';' or '}'.",
+  "exit": 128
+ },
+ "hex-uppercase-prefix.wax": {
+  "diagnostic": "Assuming that the statement is complete, expecting ';' or '}'.",
+  "exit": 128
+ },
+ "i32-hex-out-of-range.wax": {
+  "diagnostic": "This expression has type 'large number' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "i32-out-of-range.wax": {
+  "diagnostic": "This expression has type 'large number' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "i64-out-of-range.wax": {
+  "diagnostic": "This expression has type 'float' but is expected to have type 'i64'.",
+  "exit": 128
+ },
+ "int-decimal-hex-underscore.wax": {
+  "core_bytes": 98,
+  "core_sha256": "5201069f944cc7da4f01f7a5164bf1cbd2bc6fa897f0b1b1211cd0058759e2a2",
+  "custom": [
+   [
+    "name",
+    "de1d558789690aca20c9ef5f412c3721f7d2c59fe2e019f65d8dac2fdb871825"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "int-flexible-typing.wax": {
+  "core_bytes": 109,
+  "core_sha256": "538f024ecc710c49fd6957248fca6dd1e6fb3e0e0ef9a155bc76838b42333a87",
+  "custom": [
+   [
+    "name",
+    "27fcf07f95527647539b8af02b57ed471b85e0064df4488aa944afac73b935bc"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "int-huge-to-f64-overflow.wax": {
+  "core_bytes": 41,
+  "core_sha256": "8d3409b4dde4a5520076975388ddb98e5fadfd0a860d0410028139c16d0840c7",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: invalid float value: constant out of range",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "compile-error: Error:",
+  "wat_sugar": "compile-error: Error:",
+  "wax_fmt": "ok"
+ },
+ "int-i32-boundaries.wax": {
+  "core_bytes": 106,
+  "core_sha256": "2843cceb75cf43229cfa95d7f3fe3e4718177e588a98f5c8ce14c79f85059b3d",
+  "custom": [
+   [
+    "name",
+    "a00ed7c963fc8b5729fe90de81880f9be0b3bd35c5fac3759be8bbbdae0043ab"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "int-i64-boundaries.wax": {
+  "core_bytes": 116,
+  "core_sha256": "7b10e8ddf6e7da51bb25eaa0d2a0b6692efe2f13978bb12ad66d79ab8123f796",
+  "custom": [
+   [
+    "name",
+    "732659159f3ec9e446586038bd488f4ef811af875ec4aa90c5eaca157bcac7a9"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "int-negation-wraps.wax": {
+  "core_bytes": 86,
+  "core_sha256": "e1bc6c6b4e5abf369550479e7ce9827c6f62e539ae9702efd01a5731fee2cd84",
+  "custom": [
+   [
+    "name",
+    "28a26ea4306b2c51ee74570d807a02a65a9842ca2a13c810cf11b3ead0e410de"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "leading-dot-float.wax": {
+  "diagnostic": "Assuming that the statement list is complete, expecting '}'.",
+  "exit": 128
+ },
+ "nan-payload-overflow.wax": {
+  "core_bytes": 41,
+  "core_sha256": "8d3409b4dde4a5520076975388ddb98e5fadfd0a860d0410028139c16d0840c7",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: invalid float value: constant out of range",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "compile-error: Error: Constant nan:0x10_0000_0000_0000 is out of range.",
+  "wat_sugar": "compile-error: Error: Constant nan:0x10_0000_0000_0000 is out of range.",
+  "wax_fmt": "ok"
+ },
+ "nan-zero-payload.wax": {
+  "core_bytes": 41,
+  "core_sha256": "8d3409b4dde4a5520076975388ddb98e5fadfd0a860d0410028139c16d0840c7",
+  "custom": [
+   [
+    "name",
+    "53f7edd3d4f327e345250ea6847195be04fcbbec46b5641411c74ed9fc6ecfc5"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "parse-error: error: invalid float value: constant out of range",
+  "wat_metadata": "blocked by wat",
+  "wat_self": "compile-error: Error: Constant nan:0x0 is out of range.",
+  "wat_sugar": "compile-error: Error: Constant nan:0x0 is out of range.",
+  "wax_fmt": "ok"
+ },
+ "string-bad-escape.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ },
+ "string-bad-hex-escape.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ },
+ "string-escapes.wax": {
+  "core_bytes": 139,
+  "core_sha256": "0b3d139cf974ee7e67e8ff4568eb5c88550af223b5ed0b04d548701a51e25af5",
+  "custom": [
+   [
+    "name",
+    "bb0f4ca3a5fbcfdfba935271dcee318657c3c4fab3389c8e5e91d48685801d8e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "string-raw-newline.wax": {
+  "diagnostic": "Malformed string.",
+  "exit": 128
+ }
+}

@@ -1,0 +1,8 @@
+// Hexadecimal float literals: binary exponents, a trailing dot, separators and the smallest subnormals.
+#[export = "a"] fn a() -> f64 { 0x1.5p10; }
+#[export = "b"] fn b() -> f64 { 0x1p-1074; }
+#[export = "c"] fn c() -> f64 { 0x1.; }
+#[export = "d"] fn d() -> f64 { 0xA_B.C_Dp+1_0; }
+#[export = "e"] fn e() -> f32 { 0x1p-149; }
+#[export = "f"] fn f() -> f32 { 0x1.fffffep127; }
+#[export = "g"] fn g() -> f64 { 0x1.5e3; }

@@ -4,6 +4,7 @@ public import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAd
 import Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithAdministrativeReturns.BitFragment.Recursive.Normalization
 import Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithAdministrativeReturns.BitFragment.Recursive.Tree
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithCaseBind.BitQuery.RequestTree.Readback.Thms
+import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.StructuralFragment.Thms
 
 /-! # Reflection and checked histories at the original recursive sources -/
 
@@ -48,15 +49,12 @@ theorem observations_eq (p : Program) (g : Bool) : p.observations g = p.tree.out
   rw [eq]
   exact other
 
-set_option backward.isDefEq.respectTransparency false in
+private def original (p : Program) : StructuralFragment.Packed signature.Instr Bit (packedExitType Exits) :=
+  ⟨p.written.packExits, p.typed.packExits, p.outward⟩
+
 private theorem valid_of_packed {p q : Program} (h : p.packed = q.packed) :
-    p.endpoint.Valid q.endpoint := by
-  have e := (Paper.Extension.Singleton.ofRegion_eq_iff (Step false) p.typed.packExits q.typed.packExits).1 h
-  intro V C vcat ccat cart sym prem symPrem sumV sumC distV distC iter elgot K freyd central
-    N instr regionCoherent _ shared
-  let : InstructionModel K N signature.Instr := instr
-  let : RegionTypingCoherent (Φ := signature.Instr) K N := regionCoherent
-  exact Eqv.sound false K N shared e p.typed.packExits.hasType q.typed.packExits.hasType
+    p.endpoint.Valid q.endpoint :=
+  StructuralFragment.Packed.valid_of_arrow (p := original p) (q := original q) h
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem key_of_valid {p q : Program} (h : p.endpoint.Valid q.endpoint) :
@@ -81,9 +79,9 @@ private theorem packed_of_key {p q : Program} (h : p.tree.key = q.tree.key) : p.
 theorem packed_eq_iff_key (p q : Program) : p.packed = q.packed ↔ p.tree.key = q.tree.key :=
   ⟨fun h => key_of_valid (valid_of_packed h), packed_of_key⟩
 
-theorem packed_eq_iff_compiled (p q : Program) : p.packed = q.packed ↔ p.CompiledEq q := by
-  have law := p.endpoint.valid_iff_compiled inputStructural q.endpoint
-  exact ⟨fun h => law.mp (valid_of_packed h), fun h => packed_of_key (key_of_valid (law.mpr h))⟩
+theorem packed_eq_iff_compiled (p q : Program) : p.packed = q.packed ↔ p.CompiledEq q :=
+  (original p).arrow_eq_iff_compiled inputStructural (original q)
+    (fun h => packed_of_key (key_of_valid h))
 
 set_option backward.isDefEq.respectTransparency false in
 theorem separate_some (p q : Program) {w : Difference} (h : p.tree.separate? q.tree = some w) :

@@ -42,6 +42,7 @@ def primitives : Primitives where
   Value := Encoding
   nil := .otherAtom
   truth := .natural 0
+  integer _ := .otherAtom
   cons := .cons
   car := fun | .cons x _ => x | _ => .otherAtom
   cdr := fun | .cons _ y => y | _ => .otherAtom

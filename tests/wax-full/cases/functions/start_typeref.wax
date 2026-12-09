@@ -1,0 +1,4 @@
+// A start function typed by a reference to a nullary void function type, defined and imported in a rec group.
+rec { type unary = fn(i32); type void = fn(); }
+#[export = "g"] fn g: void {}
+import "env" #[start] fn init: void;

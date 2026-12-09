@@ -22,6 +22,8 @@ private theorem bounds (program : Program) : Source.HeadBounds (Head program) :=
     | pure pureRule =>
       cases pureRule with
       | callPS => exact Or.inr (.call _ _)
+      | refPS => exact Or.inr (.ref _)
+      | casePS => exact Or.inr (.caseE ..)
       | letPS result => exact Or.inl (.bind result)
     | write => exact Or.inr (.write _ _)
   · cases step with

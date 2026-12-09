@@ -1,0 +1,8 @@
+#[if(all(p, not(p)))] {
+  #[if(q)] { fn a() -> i64 { 1; } }
+  #[else] { fn a() -> i32 { 1; } }
+  fn b() -> i32 { 2; }
+}
+#[else] { fn a() -> i32 { 3; } }
+#[export = "f"]
+fn f() -> i32 { a() + 1; }

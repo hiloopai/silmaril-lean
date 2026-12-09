@@ -89,7 +89,7 @@ theorem tail_callerAt {m : Model} {depth : Bool} {placesF placesG : Sparse.Place
     (zero : m.scalarRel (.integer 0) (.integer 0)) :
     PhysicalCaller m (TailAt m placesF placesG depth) (fun s => PoolSafe (Scheduled.Step m.sourceProgram) (runtimePool s)) := by
   apply Readers.physical_caller
-  refine ⟨fun q h => (storeSite q h).protectedBlock, zero, g_dispatch g, ?_, g_next storeSite (child := child)⟩
+  refine ⟨fun q h => (storeSite q h).protectedBlock, zero, g_dispatch g, ?_, fun held pending _ => g_next storeSite (child := child) held pending⟩
   intro _ _ _ _ _ impossible
   exact impossible.elim
 

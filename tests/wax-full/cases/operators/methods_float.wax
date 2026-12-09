@@ -1,0 +1,11 @@
+// Float method-style operations: abs, sqrt, floor, ceil, trunc, nearest, min, max, copysign.
+#[export = "f32"]
+fn f(a: f32, b: f32) -> f32 {
+    a.abs() + a.sqrt() + a.floor() + a.ceil() + a.trunc() + a.nearest()
+        + a.min(b) + a.max(b) + a.copysign(b);
+}
+#[export = "f64"]
+fn g(a: f64, b: f64) -> f64 {
+    a.abs() + a.sqrt() + a.floor() + a.ceil() + a.trunc() + a.nearest()
+        + a.min(b) + a.max(b) + a.copysign(b);
+}

@@ -44,4 +44,35 @@ theorem LocalSimulation.schedulerAdequacy (sim : LocalSimulation targetStep sour
   ⟨sim.matchFairDivergence finish related safe, sim.matchReturn related safe,
     sim.targetSafe related safe⟩
 
+/-- Match a finite target schedule and retain rank bounds on every omitted source slot. -/
+theorem RankedPoolSimulation.matchPoolSteps (sim : RankedPoolSimulation targetStep sourceStep)
+    {r : Nat → Nat} {target source last : Pool Expr Value State} {is : List Nat}
+    (related : sim.related r target source)
+    (run : PoolSteps targetStep target is last) :
+    ∃ js r' last', PoolSteps sourceStep source js last' ∧ sim.related r' last last' ∧
+      ∀ j, j ∉ js → r' j ≤ r j ∧ (j ∈ is → r' j < r j) :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Scheduler.ranked_steps sim related run
+
+/-- The fixed-pool fair scheduler with state-dependent rank witnesses. -/
+theorem RankedPoolSimulation.matchFairDivergence (sim : RankedPoolSimulation targetStep sourceStep)
+    (finish : sim.Finish observe) {r : Nat → Nat} {target source : Pool Expr Value State}
+    (related : sim.related r target source)
+    (diverges : FairDiverges targetStep target) : FairDiverges sourceStep source :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Scheduler.ranked_fair_divergence sim finish related diverges
+
+/-- Every running slot in a reachable target pool can step. -/
+theorem RankedPoolSimulation.targetSafe (sim : RankedPoolSimulation targetStep sourceStep)
+    {r : Nat → Nat} {target source : Pool Expr Value State} (related : sim.related r target source)
+    : PoolSafe targetStep target :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Scheduler.ranked_safe sim related
+
+/-- Observe a target return by completing the actual selected source slot. -/
+theorem RankedPoolSimulation.matchReturn (sim : RankedPoolSimulation targetStep sourceStep) (finish : sim.Finish observe)
+    {r : Nat → Nat} {target source last : Pool Expr Value State} {is : List Nat} {i : Nat} {v : Value}
+    (related : sim.related r target source)
+    (trace : PoolSteps targetStep target is last) (result : last.threads[i]? = some (.inr v)) :
+    ∃ js last' w, PoolSteps sourceStep source js last' ∧
+      last'.threads[i]? = some (.inr w) ∧ observe v w :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Scheduler.ranked_return sim finish related trace result
+
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Concurrent

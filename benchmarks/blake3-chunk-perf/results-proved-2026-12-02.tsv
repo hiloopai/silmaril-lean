@@ -1,0 +1,45 @@
+# commit dc8c978dc5; Lean (version 4.37.0-nightly-2026-11-05, x86_64-unknown-linux-gnu, commit 67dafde474fbaf278d6d7f822068549bf6e532fa, Release); Linux x86_64; 18 cpus; AuthenticAMD family 25 model 17 (unknown)
+chunk	lib chunkOutputNat [pattern]	decide	21.316637	20.821047	208	[26.331396,
+chunk	cand V2.chunk1 inlined G [pattern]	decide	17.797698	17.634707	188	[17.761027,
+chunk	cand V2.treeZ k=1 [pattern]	decide	17.887757	17.755218	200	[18.569227,
+chunk	Wide.tree k=1 (proved) [pattern]	decide	17.722337	17.559508	189	[17.912858,
+chunk	lib chunkOutputNat [random]	decide	21.005337	20.806317	208	[21.638398,
+chunk	cand V2.chunk1 inlined G [random]	decide	17.773958	17.501707	188	[17.864128,
+chunk	cand V2.treeZ k=1 [random]	decide	18.530628	17.769728	200	[18.530628,
+chunk	Wide.tree k=1 (proved) [random]	decide	17.691358	17.594607	189	[17.895628,
+tree	lib 4 chunks -> subtree CV [pattern]	decide	97.610606	96.790397	866	[113.019834,
+tree	cand V2.treeZ 4 chunks -> subtree CV [pattern]	decide	26.771526	24.525906	233	[31.924245,
+tree	Wide.tree 4 chunks -> subtree CV [pattern]	decide	23.374507	22.522937	219	[23.374507,
+tree	lib 4 chunks -> ROOT [pattern]	decide	101.066166	96.455037	866	[106.426565,
+tree	cand V2.treeZ 4 chunks -> ROOT [pattern]	decide	23.368257	22.858836	233	[23.980606,
+tree	Wide.tree 4 chunks -> ROOT [pattern]	decide	22.664816	22.351377	219	[22.869127,
+tree	lib 4 chunks -> subtree CV [random]	decide	97.267045	96.996036	866	[110.735324,
+tree	cand V2.treeZ 4 chunks -> subtree CV [random]	decide	23.375977	22.744497	233	[23.839847,
+tree	Wide.tree 4 chunks -> subtree CV [random]	decide	22.449227	22.098367	219	[24.913657,
+tree	lib 4 chunks -> ROOT [random]	decide	96.969937	96.340717	866	[103.517627,
+tree	cand V2.treeZ 4 chunks -> ROOT [random]	decide	23.640087	23.377846	233	[26.001396,
+tree	Wide.tree 4 chunks -> ROOT [random]	decide	23.213197	22.867847	219	[24.401756,
+tree	lib 16 chunks -> subtree CV [pattern]	decide	506.514819	505.500480	3490	[594.312038,
+tree	cand V2.treeZ 16 chunks -> subtree CV [pattern]	decide	38.506815	37.873294	285	[47.734114,
+tree	Wide.tree 16 chunks -> subtree CV [pattern]	decide	35.173855	34.885276	261	[40.878934,
+tree	lib 16 chunks -> ROOT [pattern]	decide	587.975488	552.800034	3491	[587.975488,
+tree	cand V2.treeZ 16 chunks -> ROOT [pattern]	decide	41.182424	40.065335	285	[44.400733,
+tree	Wide.tree 16 chunks -> ROOT [pattern]	decide	38.165395	37.961254	261	[39.127354,
+tree	lib 16 chunks -> subtree CV [random]	decide	629.338584	547.670665	3490	[637.567731,
+tree	cand V2.treeZ 16 chunks -> subtree CV [random]	decide	38.138924	36.863814	285	[46.520853,
+tree	Wide.tree 16 chunks -> subtree CV [random]	decide	37.199355	35.985234	261	[37.402685,
+tree	lib 16 chunks -> ROOT [random]	decide	505.640835	497.444572	3490	[557.908544,
+tree	cand V2.treeZ 16 chunks -> ROOT [random]	decide	39.697434	38.446845	285	[39.278275,
+tree	Wide.tree 16 chunks -> ROOT [random]	decide	36.576594	35.840955	261	[37.230215,
+tree	lib 64 chunks -> subtree CV [pattern]	decide	3090.586727	3090.586727	14010	[3090.586727]
+tree	cand V2.treeZ 64 chunks -> subtree CV [pattern]	decide	148.966820	148.966820	428	[148.966820]
+tree	Wide.tree 64 chunks -> subtree CV [pattern]	decide	122.942033	122.942033	368	[122.942033]
+tree	lib 64 chunks -> ROOT [pattern]	decide	3029.090971	3029.090971	14010	[3029.090971]
+tree	cand V2.treeZ 64 chunks -> ROOT [pattern]	decide	122.344213	122.344213	428	[122.344213]
+tree	Wide.tree 64 chunks -> ROOT [pattern]	decide	122.774013	122.774013	369	[122.774013]
+tree	lib 64 chunks -> subtree CV [random]	decide	3105.803180	3105.803180	14010	[3105.803180]
+tree	cand V2.treeZ 64 chunks -> subtree CV [random]	decide	122.203793	122.203793	428	[122.203793]
+tree	Wide.tree 64 chunks -> subtree CV [random]	decide	123.585042	123.585042	368	[123.585042]
+tree	lib 64 chunks -> ROOT [random]	decide	3059.183304	3059.183304	14010	[3059.183304]
+tree	cand V2.treeZ 64 chunks -> ROOT [random]	decide	122.302293	122.302293	428	[122.302293]
+tree	Wide.tree 64 chunks -> ROOT [random]	decide	124.507113	124.507113	369	[124.507113]

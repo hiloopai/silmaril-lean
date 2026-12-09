@@ -8,6 +8,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Abstraction.Lookup
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Abstraction
 
 open Silmaril.Languages.Starlark
@@ -16,8 +18,8 @@ open Silmaril.Languages.Starlark.Lists.GoDictionary (Row)
 open Silmaril.Languages.Starlark.Lists.GoDictionary.Abstraction
 open Silmaril.Languages.Starlark.Lists.GoDictionary.Deletion (Table Address)
 
-theorem empty_related (heap : Heap) (profile : KeyProfile) :
-    Related heap profile Table.empty [] := by
+theorem empty_related {seed : Option Seed} (heap : Heap) (profile : KeyProfile) :
+    Related heap profile Table.empty [] seed := by
   exact ⟨Lists.GoDictionary.Deletion.empty_wellFormed _, Lists.GoDictionary.Growth.empty_replayable heap,
     rfl, List.Pairwise.nil⟩
 
@@ -64,21 +66,21 @@ private theorem put_selected (before after : Address → Option Entry) (target :
         simp [write head, same, atHead, putEntry, differentCode,
           ih rest later tailDistinct tailUnique atTail]
 
-theorem set_agrees (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
-    (key value : Lists.Value) (query : KeyObservation) (laws : Coherent heap profile)
-    (related : Related heap profile table entries) (admitted : profile key = some query) :
-    ∃ next, Lists.GoDictionary.Deletion.set heap table key value = .ok next ∧
-      Related heap profile next (putEntry ⟨key, query.code, value⟩ entries) := by
+theorem set_agrees {seed : Option Seed} (heap : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
+    (key value : Lists.Value) (query : KeyObservation) (laws : Coherent heap profile seed)
+    (related : Related heap profile table entries seed) (admitted : profile key = some query) :
+    ∃ next, Lists.GoDictionary.Deletion.set heap table key value seed = .ok next ∧
+      Related heap profile next (putEntry ⟨key, query.code, value⟩ entries) seed := by
   obtain ⟨picked, looked, observation⟩ := select_entry heap profile table entries key query laws related admitted
   let row : Row := ⟨query.hash, key, value⟩
   let new : Entry := ⟨key, query.code, value⟩
-  have valid (next : Table) (ran : Lists.GoDictionary.Deletion.set heap table key value = .ok next) :=
+  have valid (next : Table) (ran : Lists.GoDictionary.Deletion.set heap table key value seed = .ok next) :=
     Lists.GoDictionary.Deletion.set_valid heap table next key value related.layout related.replay ran
   have unique : Lists.Comparison.UniqueKeyCodes (putEntry new entries) :=
     Lists.Comparison.uniqueKeyCodes_putEntry new entries related.unique
   cases picked with
   | none =>
-    have result : ∃ next, Lists.GoDictionary.Deletion.set heap table key value = .ok next ∧
+    have result : ∃ next, Lists.GoDictionary.Deletion.set heap table key value seed = .ok next ∧
         next.entries = table.entries ++ [row] := by
       by_cases room : table.order.length < table.width.limit
       · refine ⟨table.append row, ?_, Lists.GoDictionary.Deletion.append_entries table row related.layout⟩
@@ -98,7 +100,7 @@ theorem set_agrees (heap : Heap) (profile : KeyProfile) (table : Table) (entries
     rcases hit with ⟨address, oldRow⟩
     obtain ⟨old, found, read, encoded⟩ := observation
     let next := table.replace (address, oldRow) value
-    have ran : Lists.GoDictionary.Deletion.set heap table key value = .ok next := by
+    have ran : Lists.GoDictionary.Deletion.set heap table key value seed = .ok next := by
       simp [Lists.GoDictionary.Deletion.set, looked, bind, Except.bind, pure, Except.pure, next]
     have ⟨layout, replay⟩ := valid next ran
     refine ⟨next, ran, ⟨layout, replay, ?_, unique⟩⟩
@@ -118,9 +120,9 @@ theorem set_agrees (heap : Heap) (profile : KeyProfile) (table : Table) (entries
         Lists.GoDictionary.Deletion.Table.write, next, same]
 
 /-- A new heap with the same admitted observations preserves the table relation. -/
-theorem related_heap (heap after : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
-    (beforeLaws : Coherent heap profile) (afterLaws : Coherent after profile)
-    (related : Related heap profile table entries) : Related after profile table entries := by
+theorem related_heap {seed : Option Seed} (heap after : Heap) (profile : KeyProfile) (table : Table) (entries : List Entry)
+    (beforeLaws : Coherent heap profile seed) (afterLaws : Coherent after profile seed)
+    (related : Related heap profile table entries seed) : Related after profile table entries seed := by
   refine ⟨related.layout, ?_, related.ordered, related.unique⟩
   let keys := table.entries.map fun row => (row.hash, row.key)
   have admitted (item : UInt32 × Lists.Value) (mem : item ∈ keys) :

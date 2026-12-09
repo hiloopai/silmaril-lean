@@ -1,0 +1,4 @@
+// Non-ASCII in comments: 2-byte é, 3-byte € and 名, 4-byte 😀 and 𝄞.
+/* Block comment: Grüße, Ελληνικά, 日本語, 🎉🎉 */
+#[export = "f"]
+fn f() -> i32 { /* ✓ */ 1; } // ¡fin!

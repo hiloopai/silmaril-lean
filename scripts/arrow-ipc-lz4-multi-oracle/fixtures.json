@@ -1,0 +1,24 @@
+{
+  "sha256": {
+    "pyarrow-linked": "790df2c3c41d4e81af0de0f2b425cf769246c8ac24a4d0c789437190a68162fc",
+    "pyarrow-plain": "03e0748c3ebd5b41baf227ec37acd1d1ffc587b0f9705664084a977647060323",
+    "substituted-independent": "c282d47283d840bcc07761a265b71608dead193e04917d42d5582909a87357e4",
+    "mutated-content-checksum": "cb98e61c485319e236569abcdf076c71caffb9e43dd05aa541032c74a6b9fe5b"
+  },
+  "charges": [
+    {
+      "physical": 120,
+      "encoded": 63,
+      "decoded": 36,
+      "blocks": 3,
+      "work": 102
+    },
+    {
+      "physical": 1464,
+      "encoded": 1412,
+      "decoded": 66582,
+      "blocks": 6,
+      "work": 68000
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+// An emoji is not an XID character, so it cannot appear in an identifier.
+#[export = "f"]
+fn a😀b() -> i32 { 1; }

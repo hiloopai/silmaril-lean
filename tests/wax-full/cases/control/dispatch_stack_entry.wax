@@ -1,0 +1,11 @@
+// A statement-level dispatch runs on the enclosing stack: its trailing arm's hole takes a value from before it, and later holes take what it leaves.
+#[export = "f"]
+fn f(x: i32) -> i32 {
+    5;
+    dispatch x [ 'a, else 'b ] {
+        'b: { }
+        'a: { _ + 1; }
+    }
+    3;
+    _ * _;
+}

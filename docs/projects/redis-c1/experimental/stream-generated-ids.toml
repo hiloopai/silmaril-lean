@@ -52,6 +52,15 @@ checks = "python3 -B tests/servers/redis-data/probe_stream_generated_ids.py"
 groups = ["missing", "wrong_type", "clock", "milliseconds", "exhausted"]
 clock = "The server clock cannot be set. Regression uses last IDs whose milliseconds are ahead of the real clock. `*` on a fresh key is bracketed by TIME readings."
 
+[wire_exercise]
+checks = "Silmaril/Servers/Redis/WireExec/Streams/Checks.lean"
+theorems = ["generatedUnbatchedReplay", "generatedExecReplay", "generatedFifoOrigins", "generatedOccurrences", "generatedFrameRejection"]
+decode_iff = "StreamArgv.Generated.decode_iff"
+composition_boundary = ["WireHistory.Streams.decodeGenerated_inherited", "WireHistory.Streams.decodeGenerated_xadd_iff"]
+frame_iff = "WireHistory.Streams.decodeFrameGenerated_iff"
+operations = 13
+coverage = ["advancing ms", "same-ms seq increment", "non-increasing ms rejection", "wrong type", "NOMKSTREAM null on missing key", "0-* derived 0-1", "sequence exhaustion", "retained last ID after draining", "mixed explicit-ID commands"]
+
 [excluded]
 forms = ["IDMP and IDMPAUTO", "MAXLEN and MINID trimming and LIMIT", "KEEPREF, DELREF and ACKED reference policies", "byte-level ID token decoding"]
-integration = ["StreamArgv grammar", "WireExec and WireHistory replay", "Data.Sequential routing", "MULTI and script time snapshots", "replicated XADD, which is rewritten to an explicit ID"]
+integration = ["Data.Sequential routing", "MULTI and script time snapshots", "replicated XADD, which is rewritten to an explicit ID"]

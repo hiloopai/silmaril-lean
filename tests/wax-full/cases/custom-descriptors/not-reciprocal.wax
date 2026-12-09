@@ -1,0 +1,6 @@
+// The descriptor must describe the type back.
+rec {
+    type a = descriptor a_desc { x: i32 };
+    type a_desc = describes b { };
+    type b = { };
+}

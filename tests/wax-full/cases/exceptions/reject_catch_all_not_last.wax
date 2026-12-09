@@ -1,0 +1,11 @@
+// The catch-all arm must come last.
+tag overflow(i32);
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    't: try i32 {
+        k;
+    } catch {
+        _ => { br 't 0; }
+        overflow => { _; }
+    }
+}

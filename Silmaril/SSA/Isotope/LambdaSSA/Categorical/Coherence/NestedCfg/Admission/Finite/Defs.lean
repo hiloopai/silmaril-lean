@@ -27,10 +27,14 @@ def layout {m : Nat} (types : Fin m → Ty Empty) (exitTypes : LCtx (Ty Empty) :
     (payload : Ty Empty := unitTy) : RouteLayout Empty :=
   List.ofFn (fun i => (types i, none)) ++ (payload, some .inl) :: exitTypes.map (fun A => (A, none))
 
-/-- Branch targets in the transfer and case fragment checked by `checkRoutes?`. -/
+/-- Written branch targets. Inside a nested CFG, outward targets sit
+after that CFG's local prefix. -/
 def branchesTo (target : Nat) : Region Φ → Bool
   | .br i _ => i == target
   | .case _ l r => branchesTo target l || branchesTo target r
+  | .cfg entry size rows =>
+      branchesTo (size + target) entry ||
+        (List.finRange size).any (fun i => branchesTo (size + target) (rows i))
   | _ => false
 
 /-- Saturate written type anchors for a bounded number of transfer steps. -/

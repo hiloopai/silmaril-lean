@@ -27,7 +27,7 @@ open Compile.ModuleEntry.Functions.Run (Completion compile runPrefix seed)
 open Core.Module.SeededCall (Namespace Result Value lookupBinding)
 
 private def initialHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address = 0 then some (.int 23) else none⟩
+  ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 
 private def retained (heap : Core.Closure.Heap) : Bool :=
   heap.next == 1 &&

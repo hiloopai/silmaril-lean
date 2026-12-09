@@ -6,6 +6,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Growth.Rehash
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Growth
 
 open Silmaril.Languages.Starlark
@@ -13,19 +15,19 @@ open Silmaril.Languages.Starlark.Lists (Heap)
 open Silmaril.Languages.Starlark.Lists.GoDictionary (Row hashKey storedHash)
 open Silmaril.Languages.Starlark.Lists.GoDictionary.Growth
 
-private theorem replayable_iff (heap : Heap) (rows : List Row) :
-    Replayable heap rows ↔
-      (∀ row ∈ rows, ∃ word, hashKey heap row.key = .ok word ∧ storedHash word = row.hash) ∧
+private theorem replayable_iff {seed : Option Seed} (heap : Heap) (rows : List Row) :
+    Replayable heap rows seed ↔
+      (∀ row ∈ rows, ∃ word, hashKey heap row.key seed = .ok word ∧ storedHash word = row.hash) ∧
       rows.Pairwise (fun earlier later => earlier.hash = later.hash →
         Lists.Comparison.equalAt heap Lists.Comparison.defaultDepth later.key earlier.key = .ok false) := by
   simp only [Replayable, List.forall_mem_map, List.pairwise_map]
 
-theorem empty_replayable (heap : Heap) : Replayable heap Table.empty.entries := by
+theorem empty_replayable {seed : Option Seed} (heap : Heap) : Replayable heap Table.empty.entries seed := by
   simp [Replayable, Table.empty]
 
-theorem reinserts_of_replayable (heap : Heap) (width : Width) (prefixRows remaining : List Row)
-    (valid : Replayable heap (prefixRows ++ remaining)) (bound : (prefixRows ++ remaining).length ≤ width.limit) :
-    Reinserts heap width prefixRows remaining := by
+theorem reinserts_of_replayable {seed : Option Seed} (heap : Heap) (width : Width) (prefixRows remaining : List Row)
+    (valid : Replayable heap (prefixRows ++ remaining) seed) (bound : (prefixRows ++ remaining).length ≤ width.limit) :
+    Reinserts heap width seed prefixRows remaining := by
   induction remaining generalizing prefixRows with
   | nil => exact .done prefixRows
   | cons row later ih =>
@@ -41,26 +43,26 @@ theorem reinserts_of_replayable (heap : Heap) (width : Width) (prefixRows remain
     · simpa only [List.append_assoc, List.singleton_append] using valid
     · simpa only [List.append_assoc, List.singleton_append] using bound
 
-theorem rehash_run (heap : Heap) (table : Table) (valid : Replayable heap table.entries) :
+theorem rehash_run {seed : Option Seed} (heap : Heap) (table : Table) (valid : Replayable heap table.entries seed) :
     table.entries.foldlM (fun current row =>
-      Languages.Starlark.Lists.GoDictionary.Growth.set heap current row.key row.value)
+      Languages.Starlark.Lists.GoDictionary.Growth.set heap current row.key row.value seed)
       (⟨table.width.double, [], by simp⟩ : Table) = .ok table.grow := by
   have original := reinserts_of_replayable heap table.width [] table.entries valid table.bounded
   simpa only [Table.grow, List.nil_append] using reinsert_run heap table.width.double [] table.entries
     (reinserts_double heap table.width [] table.entries original) table.grow.bounded
 
-theorem replayable_sublist (heap : Heap) {rows survivors : List Row}
-    (valid : Replayable heap rows) (kept : List.Sublist survivors rows) :
-    Replayable heap survivors := by
+theorem replayable_sublist {seed : Option Seed} (heap : Heap) {rows survivors : List Row}
+    (valid : Replayable heap rows seed) (kept : List.Sublist survivors rows) :
+    Replayable heap survivors seed := by
   obtain ⟨hashed, pairwise⟩ := (replayable_iff ..).mp valid
   exact (replayable_iff ..).mpr ⟨fun row mem => hashed row (kept.mem mem), pairwise.sublist kept⟩
 
-theorem replayable_append (heap : Heap) (rows : List Row) (row : Row) (word : UInt32)
-    (valid : Replayable heap rows) (hashed : hashKey heap row.key = .ok word)
+theorem replayable_append {seed : Option Seed} (heap : Heap) (rows : List Row) (row : Row) (word : UInt32)
+    (valid : Replayable heap rows seed) (hashed : hashKey heap row.key seed = .ok word)
     (stored : storedHash word = row.hash)
     (miss : ∀ earlier ∈ rows, earlier.hash = row.hash →
       Lists.Comparison.equalAt heap Lists.Comparison.defaultDepth row.key earlier.key = .ok false) :
-    Replayable heap (rows ++ [row]) := by
+    Replayable heap (rows ++ [row]) seed := by
   have facts := (replayable_iff ..).mp valid
   apply (replayable_iff ..).mpr
   constructor
@@ -73,19 +75,19 @@ theorem replayable_append (heap : Heap) (rows : List Row) (row : Row) (word : UI
       obtain rfl := List.mem_singleton.mp new
       exact miss earlier mem⟩
 
-private theorem append_replayable (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32)
-    (valid : Replayable heap table.entries)
-    (missing : lookupWithHash heap table key = .ok (hash, none)) :
-    Replayable heap (table.entries ++ [⟨hash, key, value⟩]) := by
+private theorem append_replayable {seed : Option Seed} (heap : Heap) (table : Table) (key value : Lists.Value) (hash : UInt32)
+    (valid : Replayable heap table.entries seed)
+    (missing : lookupWithHash heap table key seed = .ok (hash, none)) :
+    Replayable heap (table.entries ++ [⟨hash, key, value⟩]) seed := by
   obtain ⟨word, hashed, stored, probed⟩ := lookup_miss_parts heap table key hash missing
   exact replayable_append heap table.entries ⟨hash, key, value⟩ word valid hashed stored
     ((probe_miss ..).mp probed)
 
-theorem set_replayable (heap : Heap) (table next : Table) (key value : Lists.Value)
-    (valid : Replayable heap table.entries)
-    (ran : Languages.Starlark.Lists.GoDictionary.Growth.set heap table key value = .ok next) :
-    Replayable heap next.entries := by
-  cases found : lookupWithHash heap table key with
+theorem set_replayable {seed : Option Seed} (heap : Heap) (table next : Table) (key value : Lists.Value)
+    (valid : Replayable heap table.entries seed)
+    (ran : Languages.Starlark.Lists.GoDictionary.Growth.set heap table key value seed = .ok next) :
+    Replayable heap next.entries seed := by
+  cases found : lookupWithHash heap table key seed with
   | error error => simp [set_error heap table key value error found] at ran
   | ok data =>
     obtain ⟨hash, hit⟩ := data

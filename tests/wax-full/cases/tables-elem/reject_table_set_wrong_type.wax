@@ -1,0 +1,4 @@
+// Rejects storing an externref into a funcref table.
+table t: &?func [1];
+#[export = "f"]
+fn f(x: &?extern) { t[0] = x; }

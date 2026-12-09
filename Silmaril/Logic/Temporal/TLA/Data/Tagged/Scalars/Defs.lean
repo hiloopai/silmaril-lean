@@ -47,6 +47,30 @@ noncomputable def sub (policy : Unspecified.{u}) (x y : Value.{u}) : Value.{u} :
   | some a, some b => integer (a - b)
   | _, _ => policy .sub [x, y]
 
+noncomputable def intNeg (policy : Unspecified.{u}) (x : Value.{u}) : Value.{u} :=
+  match x.asInt with
+  | some a => integer (-a)
+  | none => policy .intNeg [x]
+
+noncomputable def mul (policy : Unspecified.{u}) (x y : Value.{u}) : Value.{u} :=
+  match x.asInt, y.asInt with
+  | some a, some b => integer (a * b)
+  | _, _ => policy .mul [x, y]
+
+/-- Integer powers at natural exponents. The reference leaves zero to the
+zero power unspecified. -/
+noncomputable def pow (policy : Unspecified.{u}) (x y : Value.{u}) : Value.{u} :=
+  match x.asInt, y.asInt with
+  | some a, some b =>
+    if 0 ≤ b ∧ (a ≠ 0 ∨ b ≠ 0) then integer (a ^ b.toNat) else policy .pow [x, y]
+  | _, _ => policy .pow [x, y]
+
+/-- Euclidean quotient on integers with a positive divisor. -/
+noncomputable def quotient (policy : Unspecified.{u}) (x y : Value.{u}) : Value.{u} :=
+  match x.asInt, y.asInt with
+  | some a, some b => if 0 < b then integer (a / b) else policy .quotient [x, y]
+  | _, _ => policy .quotient [x, y]
+
 /-- The reference integer remainder equation applies to positive divisors. -/
 noncomputable def modulo (policy : Unspecified.{u}) (x y : Value.{u}) : Value.{u} :=
   open Classical in

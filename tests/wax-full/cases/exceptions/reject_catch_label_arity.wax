@@ -1,0 +1,8 @@
+// A try_table clause whose label does not take the tag payload is rejected.
+tag overflow(i32);
+#[export = "f"]
+fn f() {
+    'h: do {
+        try { throw overflow(1); } catch [overflow -> 'h]
+    }
+}

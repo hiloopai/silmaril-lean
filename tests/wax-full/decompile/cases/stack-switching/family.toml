@@ -1,0 +1,68 @@
+title = "Stack switching"
+scope = "Continuation types, cont.new, cont.bind, suspend, resume with handler clauses, resume_throw and resume_throw_ref, switch, continuation references as values, and the generator, async, effect-handler and scheduler patterns built from them."
+
+[[case]]
+file = "generator.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-type", "cont-new", "cont-bind", "suspend", "resume", "resume-handler", "generator"]
+note = "A generator suspending each value on a yield tag, bound to its argument and driven by a resume loop that handles the yield clause."
+
+[[case]]
+file = "async_await.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["tag-result", "suspend", "resume", "resume-args", "loop-result"]
+note = "An async/await lowering: a tag with a result type suspends with a request and is resumed with the answer."
+
+[[case]]
+file = "resume_throw.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["resume-throw", "resume-throw-ref", "suspend", "try-table", "cancellation"]
+note = "Cancelling a suspended coroutine with resume_throw, re-raising a captured exnref with resume_throw_ref, and the coroutine catching the cancellation around its suspend."
+
+[[case]]
+file = "symmetric_switch.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["switch", "resume-on-switch", "rec-cont-type", "cont-new", "elem-declare"]
+note = "Symmetric coroutines handing control to each other with switch under a resume that installs an (on $swap switch) handler."
+roundtrip = "limit: the elem declare segment is not preserved but regenerated from ref.func uses in code order (undocumented): the input's declare func $ping $pong recompiles as declare func $pong $ping"
+faithful = "limit: the elem declare segment is regenerated in ref.func use order, as for roundtrip"
+
+[[case]]
+file = "scheduler.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["resume-multiple-handlers", "cont-in-array", "ref-null-nocont", "ref-is-null", "scheduler"]
+note = "A round-robin scheduler with a GC-array run queue of continuations and one resume handling a yield and a spawn tag."
+
+[[case]]
+file = "cont_refs.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["contref", "nullcontref", "cont-struct-field", "br-on-null", "cont-subtype", "resume-supertype"]
+note = "Continuation references as values: abstract and bottom nullable globals, a struct field, null branches, and a resume through a supertype's continuation type."
+
+[[case]]
+file = "state_effect.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["effect-handler", "tag-result", "resume-multiple-handlers", "cont-bind", "deep-handler"]
+note = "A deep state-effect handler as an OCaml 5 effects lowering emits, resuming get and put suspensions in a loop."
+
+[[case]]
+file = "partial_apply.wat"
+input = "valid"
+expect = "accept"
+features = "stack-switching"
+covers = ["cont-bind", "cont-bind-chain", "resume-no-handlers", "multi-param-cont"]
+note = "Staged cont.bind from a three-argument continuation to a one-argument and then a nullary one, resumed without handlers."

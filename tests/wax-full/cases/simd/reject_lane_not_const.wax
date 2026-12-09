@@ -1,0 +1,3 @@
+// A lane index must be a constant immediate.
+#[export = "f"]
+fn f(v: v128, i: i32) -> i32 { v.extract_lane_i32x4(i); }

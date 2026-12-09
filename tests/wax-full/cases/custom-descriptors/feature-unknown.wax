@@ -1,0 +1,5 @@
+// An unknown feature name in #![feature] is rejected with the list of known features.
+#![feature = "custom-descriptor"]
+
+#[export = "f"]
+fn f() {}

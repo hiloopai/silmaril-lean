@@ -1,0 +1,175 @@
+# commit c349e9709c; Lean (version 4.37.0-nightly-2026-11-05, x86_64-unknown-linux-gnu, commit 67dafde474fbaf278d6d7f822068549bf6e532fa, Release); Linux x86_64; 18 cpus; AuthenticAMD family 25 model 17 (unknown)
+group	case	mode	median_ms	min_ms	heartbeats_k	runs_ms
+compress	lib compressNat	decide	1.375481	1.354370	14	[1.869090, 1.380111, 1.354370, 1.375481, 1.364380]
+compress	cand compress1 (mul-rotr, rows)	decide	1.470150	1.438081	16	[1.913590,
+parent	lib parentNat root=false	decide	1.363010	1.344550	14	[1.511330, 1.400991, 1.363010, 1.347411, 1.344550]
+parent	cand parent1 root=false	decide	1.465210	1.444930	16	[1.654351, 1.499850, 1.465210, 1.464091, 1.444930]
+parent	cand V2.parent1 root=false	decide	1.407031	1.389750	15	[1.554211, 1.433340, 1.407031, 1.389750, 1.392240]
+parent	lib parentNat root=true	decide	1.384971	1.344070	14	[1.466900, 1.417820, 1.384971, 1.374490, 1.344070]
+parent	cand parent1 root=true	decide	1.504891	1.449221	16	[1.600880, 1.511790, 1.504891, 1.471070, 1.449221]
+parent	cand V2.parent1 root=true	decide	1.396660	1.384330	15	[1.539460, 1.422461, 1.384330, 1.396660, 1.396521]
+chunk	lib chunkOutputNat [pattern]	decide	20.787885	20.325376	208	[24.353066,
+chunk	cand chunk1 8192-bit LE [pattern]	decide	19.058815	18.933895	211	[18.933895,
+chunk	cand chunk1 2x4096 sectors [pattern]	decide	18.904864	18.745995	211	[19.389985,
+chunk	cand chunk1 16x512 blocks [pattern]	decide	19.672415	19.505275	224	[20.978405,
+chunk	cand treeW k=1 (generic wide) [pattern]	decide	30.336548	29.268948	395	[31.939588,
+chunk	cand V2.chunk1 inlined G [pattern]	decide	17.995155	17.466795	188	[18.331005,
+chunk	cand V2.treeZ k=1 [pattern]	decide	17.884556	17.797585	200	[18.412255,
+prep	join 2 sectors -> 8192-bit [pattern]	decide	0.045970	0.042520	0	[0.097890,
+prep	split 8192-bit -> 16 blocks [pattern]	decide	1.451691	1.449550	19	[1.726670,
+chunk	lib chunkOutputNat [random]	decide	21.369536	20.890786	208	[21.481096,
+chunk	cand chunk1 8192-bit LE [random]	decide	19.930926	19.287995	211	[19.930926,
+chunk	cand chunk1 2x4096 sectors [random]	decide	20.009646	19.830005	211	[22.229416,
+chunk	cand chunk1 16x512 blocks [random]	decide	20.106756	19.535346	224	[21.941607,
+chunk	cand treeW k=1 (generic wide) [random]	decide	29.230929	28.566128	395	[32.936359,
+chunk	cand V2.chunk1 inlined G [random]	decide	17.905765	17.758335	188	[18.613995,
+chunk	cand V2.treeZ k=1 [random]	decide	18.054565	17.843955	200	[18.953525,
+prep	join 2 sectors -> 8192-bit [random]	decide	0.050920	0.040490	0	[0.111880,
+prep	split 8192-bit -> 16 blocks [random]	decide	1.445990	1.413080	19	[1.608081,
+tree	lib 4 chunks -> subtree CV [pattern]	decide	99.572047	98.676636	866	[116.572181,
+tree	cand treeW 4 chunks -> subtree CV [pattern]	decide	52.133124	51.512854	656	[60.806286,
+tree	cand treeZ 4 chunks -> subtree CV [pattern]	decide	25.355837	25.200047	268	[35.961070,
+tree	cand V2.treeZ 4 chunks -> subtree CV [pattern]	decide	23.076496	22.755476	233	[29.139988,
+tree	lib 4 chunks -> ROOT [pattern]	decide	99.323317	97.950726	866	[112.369960,
+tree	cand treeW 4 chunks -> ROOT [pattern]	decide	57.945306	53.506855	656	[65.627017,
+tree	cand treeZ 4 chunks -> ROOT [pattern]	decide	25.537167	25.402827	269	[32.413168,
+tree	cand V2.treeZ 4 chunks -> ROOT [pattern]	decide	23.888157	23.456656	233	[23.973427,
+leaves	lib 4 chunk CVs [pattern]	decide	94.421196	92.896665	825	[106.078098,
+leaves	cand leavesZ 4 chunk CVs [pattern]	decide	23.751356	22.662666	245	[26.602178,
+leaves	cand V2.leavesZ 4 chunk CVs [pattern]	decide	21.168956	20.937846	209	[21.739396,
+tree	lib 4 chunks -> subtree CV [random]	decide	99.976047	98.460287	866	[114.151761,
+tree	cand treeW 4 chunks -> subtree CV [random]	decide	53.856145	53.572644	656	[62.030547,
+tree	cand treeZ 4 chunks -> subtree CV [random]	decide	25.349527	25.209657	268	[27.133937,
+tree	cand V2.treeZ 4 chunks -> subtree CV [random]	decide	23.361446	22.820837	233	[23.791976,
+tree	lib 4 chunks -> ROOT [random]	decide	103.097777	98.965427	866	[103.097777,
+tree	cand treeW 4 chunks -> ROOT [random]	decide	55.824974	53.755194	656	[55.890595,
+tree	cand treeZ 4 chunks -> ROOT [random]	decide	27.134577	26.801507	269	[26.801507,
+tree	cand V2.treeZ 4 chunks -> ROOT [random]	decide	24.045406	23.238016	233	[24.045406,
+leaves	lib 4 chunk CVs [random]	decide	97.803575	93.478785	825	[98.500246,
+leaves	cand leavesZ 4 chunk CVs [random]	decide	22.930466	22.606176	245	[23.706696,
+leaves	cand V2.leavesZ 4 chunk CVs [random]	decide	21.374515	20.791405	209	[25.164757,
+tree	lib 16 chunks -> subtree CV [pattern]	decide	550.914689	511.004196	3490	[608.263199,
+tree	cand treeW 16 chunks -> subtree CV [pattern]	decide	145.519363	144.264634	1626	[178.047027,
+tree	cand treeZ 16 chunks -> subtree CV [pattern]	decide	43.738342	42.528652	382	[63.524089,
+tree	cand V2.treeZ 16 chunks -> subtree CV [pattern]	decide	36.872754	36.291863	285	[48.209522,
+tree	lib 16 chunks -> ROOT [pattern]	decide	556.511273	521.694579	3491	[551.961639,
+tree	cand treeW 16 chunks -> ROOT [pattern]	decide	142.592692	142.504053	1626	[142.576012,
+tree	cand treeZ 16 chunks -> ROOT [pattern]	decide	43.831612	42.834972	382	[44.253141,
+tree	cand V2.treeZ 16 chunks -> ROOT [pattern]	decide	38.522343	37.069264	285	[38.180633,
+leaves	lib 16 chunk CVs [pattern]	decide	543.437106	485.263041	3282	[543.437106,
+leaves	cand leavesZ 16 chunk CVs [pattern]	decide	38.493534	38.376715	343	[42.008535,
+leaves	cand V2.leavesZ 16 chunk CVs [pattern]	decide	32.755866	31.700785	238	[35.854045,
+tree	lib 16 chunks -> subtree CV [random]	decide	522.141606	508.935124	3490	[535.147455,
+tree	cand treeW 16 chunks -> subtree CV [random]	decide	145.360798	144.161598	1626	[149.251308,
+tree	cand treeZ 16 chunks -> subtree CV [random]	decide	43.477025	42.457384	382	[43.819854,
+tree	cand V2.treeZ 16 chunks -> subtree CV [random]	decide	36.890745	36.636616	285	[39.464395,
+tree	lib 16 chunks -> ROOT [random]	decide	553.982164	517.266495	3490	[569.835947,
+tree	cand treeW 16 chunks -> ROOT [random]	decide	145.076978	143.617678	1626	[145.076978,
+tree	cand treeZ 16 chunks -> ROOT [random]	decide	43.540245	43.262015	382	[44.583014,
+tree	cand V2.treeZ 16 chunks -> ROOT [random]	decide	38.096385	36.771785	285	[43.563145,
+leaves	lib 16 chunk CVs [random]	decide	537.300797	480.221664	3282	[553.261237,
+leaves	cand leavesZ 16 chunk CVs [random]	decide	40.081574	39.593895	343	[47.190213,
+leaves	cand V2.leavesZ 16 chunk CVs [random]	decide	33.146555	33.033866	238	[34.272215,
+tree	lib 64 chunks -> subtree CV [pattern]	decide	3009.548262	3009.548262	14010	[3009.548262]
+tree	cand treeW 64 chunks -> subtree CV [pattern]	decide	709.185111	709.185111	5841	[709.185111]
+tree	cand treeZ 64 chunks -> subtree CV [pattern]	decide	421.695812	421.695812	1172	[421.695812]
+tree	cand V2.treeZ 64 chunks -> subtree CV [pattern]	decide	147.076869	147.076869	428	[147.076869]
+tree	lib 64 chunks -> ROOT [pattern]	decide	2864.833682	2864.833682	14010	[2864.833682]
+tree	cand treeW 64 chunks -> ROOT [pattern]	decide	641.170923	641.170923	5842	[641.170923]
+tree	cand treeZ 64 chunks -> ROOT [pattern]	decide	173.453906	173.453906	1172	[173.453906]
+tree	cand V2.treeZ 64 chunks -> ROOT [pattern]	decide	119.725954	119.725954	428	[119.725954]
+leaves	lib 64 chunk CVs [pattern]	decide	2675.107562	2675.107562	13110	[2675.107562]
+leaves	cand leavesZ 64 chunk CVs [pattern]	decide	170.430245	170.430245	1158	[170.430245]
+leaves	cand V2.leavesZ 64 chunk CVs [pattern]	decide	112.939943	112.939943	368	[112.939943]
+tree	lib 64 chunks -> subtree CV [random]	decide	3090.783329	3090.783329	14010	[3090.783329]
+tree	cand treeW 64 chunks -> subtree CV [random]	decide	684.204644	684.204644	5841	[684.204644]
+tree	cand treeZ 64 chunks -> subtree CV [random]	decide	174.597146	174.597146	1172	[174.597146]
+tree	cand V2.treeZ 64 chunks -> subtree CV [random]	decide	119.373804	119.373804	428	[119.373804]
+tree	lib 64 chunks -> ROOT [random]	decide	3024.550896	3024.550896	14010	[3024.550896]
+tree	cand treeW 64 chunks -> ROOT [random]	decide	747.281671	747.281671	5842	[747.281671]
+tree	cand treeZ 64 chunks -> ROOT [random]	decide	200.501845	200.501845	1172	[200.501845]
+tree	cand V2.treeZ 64 chunks -> ROOT [random]	decide	121.950541	121.950541	428	[121.950541]
+leaves	lib 64 chunk CVs [random]	decide	2738.450288	2738.450288	13110	[2738.450288]
+leaves	cand leavesZ 64 chunk CVs [random]	decide	172.911156	172.911156	1158	[172.911156]
+leaves	cand V2.leavesZ 64 chunk CVs [random]	decide	118.325534	118.325534	368	[118.325534]
+cvtree	lib parentNat tree 2 CVs root=false	decide	1.698790	1.653740	16	[2.394250,
+cvtree	cand cvTreeW 2 CVs root=false	decide	2.535199	2.483370	29	[3.302039,
+cvtree	cand cvTreeZ 2 CVs root=false	decide	2.417919	2.403160	27	[2.658329,
+cvtree	cand V2.cvTreeZ 2 CVs root=false	decide	1.767839	1.739030	19	[2.191459,
+cvtree	Wide.cvTree 2 CVs root=false	decide	1.579870	1.541360	17	[1.868860,
+cvtree	lib parentNat tree 2 CVs root=true	decide	1.630150	1.602049	16	[1.818639,
+cvtree	cand cvTreeW 2 CVs root=true	decide	2.560600	2.513579	29	[2.908240,
+cvtree	cand cvTreeZ 2 CVs root=true	decide	2.452240	2.424669	27	[2.648550,
+cvtree	cand V2.cvTreeZ 2 CVs root=true	decide	1.758419	1.744680	19	[1.973910,
+cvtree	Wide.cvTree 2 CVs root=true	decide	1.617900	1.571119	17	[1.957779, 1.625070, 1.617900, 1.573550, 1.571119]
+cvtree	lib parentNat tree 4 CVs root=false	decide	4.251760	4.211719	43	[5.188189,
+cvtree	cand cvTreeW 4 CVs root=false	decide	4.462589	4.438360	53	[5.484599,
+cvtree	cand cvTreeZ 4 CVs root=false	decide	4.202209	4.151139	48	[4.974670,
+cvtree	cand V2.cvTreeZ 4 CVs root=false	decide	3.057569	3.051330	34	[3.258599,
+cvtree	Wide.cvTree 4 CVs root=false	decide	2.852400	2.849959	30	[2.984200,
+cvtree	cand fuse4 root=false	decide	4.454389	4.445149	53	[4.979830, 4.454389, 4.450939, 4.493660, 4.445149]
+cvtree	lib parentNat tree 4 CVs root=true	decide	4.272110	4.241900	44	[4.409339,
+cvtree	cand cvTreeW 4 CVs root=true	decide	4.481199	4.445960	53	[5.519919,
+cvtree	cand cvTreeZ 4 CVs root=true	decide	4.267710	4.198069	48	[4.498339,
+cvtree	cand V2.cvTreeZ 4 CVs root=true	decide	3.064760	3.052949	34	[3.861299,
+cvtree	Wide.cvTree 4 CVs root=true	decide	2.862070	2.824440	30	[3.226430, 2.910549, 2.862070, 2.838139, 2.824440]
+cvtree	cand fuse4 root=true	decide	4.475419	4.441219	53	[4.891419, 4.483820, 4.441219, 4.475419, 4.457140]
+cvtree	lib parentNat tree 16 CVs root=false	decide	20.568137	20.419087	211	[25.172337,
+cvtree	cand cvTreeW 16 CVs root=false	decide	12.301058	12.244668	164	[13.826719,
+cvtree	cand cvTreeZ 16 CVs root=false	decide	11.097908	10.961608	143	[11.246379,
+cvtree	cand V2.cvTreeZ 16 CVs root=false	decide	6.398659	6.344009	71	[7.443909,
+cvtree	Wide.cvTree 16 CVs root=false	decide	5.895039	5.862749	63	[6.625910,
+cvtree	lib parentNat tree 16 CVs root=true	decide	20.681267	20.444547	211	[21.856797,
+cvtree	cand cvTreeW 16 CVs root=true	decide	12.246268	12.236798	165	[12.787059,
+cvtree	cand cvTreeZ 16 CVs root=true	decide	10.954488	10.878919	143	[12.696038,
+cvtree	cand V2.cvTreeZ 16 CVs root=true	decide	6.392019	6.374509	72	[7.466749,
+cvtree	Wide.cvTree 16 CVs root=true	decide	5.995399	5.912049	63	[6.687129,
+cvtree	lib parentNat tree 64 CVs root=false	decide	103.209655	98.036106	903	[109.989075,
+cvtree	cand cvTreeW 64 CVs root=false	decide	70.899420	69.789541	946	[75.479730,
+cvtree	cand cvTreeZ 64 CVs root=false	decide	63.613332	61.933601	858	[65.514760,
+cvtree	cand V2.cvTreeZ 64 CVs root=false	decide	13.795528	13.556658	152	[15.481587,
+cvtree	Wide.cvTree 64 CVs root=false	decide	12.074638	12.044189	127	[12.235698,
+cvtree	lib parentNat tree 64 CVs root=true	decide	97.443956	96.198157	904	[97.443956,
+cvtree	cand cvTreeW 64 CVs root=true	decide	69.146600	67.114881	946	[70.281270,
+cvtree	cand cvTreeZ 64 CVs root=true	decide	61.383311	59.476752	859	[61.383311,
+cvtree	cand V2.cvTreeZ 64 CVs root=true	decide	13.654868	13.479868	152	[16.010777,
+cvtree	Wide.cvTree 64 CVs root=true	decide	12.160728	12.034478	127	[14.021818,
+cvtree	lib parentNat tree 256 CVs root=false	decide	547.188126	516.681488	3783	[557.300813,
+cvtree	cand cvTreeW 256 CVs root=false	decide	1079.263922	1058.570337	10827	[1190.933058,
+cvtree	cand cvTreeZ 256 CVs root=false	decide	1069.598001	1045.625445	10475	[1047.236856,
+cvtree	cand V2.cvTreeZ 256 CVs root=false	decide	46.317604	44.329295	424	[47.082944,
+cvtree	Wide.cvTree 256 CVs root=false	decide	39.964785	39.427325	331	[42.219445,
+cvtree	lib parentNat tree 256 CVs root=true	decide	556.431861	512.085274	3783	[603.748828,
+cvtree	cand cvTreeW 256 CVs root=true	decide	1031.836950	998.869880	10827	[1214.535747,
+cvtree	cand cvTreeZ 256 CVs root=true	decide	1005.839540	990.530242	10476	[1073.679201,
+cvtree	cand V2.cvTreeZ 256 CVs root=true	decide	46.919013	46.352344	425	[53.489123,
+cvtree	Wide.cvTree 256 CVs root=true	decide	40.450045	39.730665	331	[40.915424,
+treeN	lib 3 chunks -> subtree CV	decide	76.588519	76.588519	653	[76.588519]
+treeN	cand V2.treeN 3 chunks -> subtree CV	decide	23.271857	22.997527	236	[26.026266,
+treeN	cand V2.treeN 3 chunks -> ROOT	decide	23.283167	22.971847	236	[23.283167,
+treeN	lib 5 chunks -> subtree CV	decide	148.521159	148.521159	1094	[148.521159]
+treeN	cand V2.treeN 5 chunks -> subtree CV	decide	27.719286	27.232356	256	[28.423806,
+treeN	cand V2.treeN 5 chunks -> ROOT	decide	27.304806	26.957607	256	[30.427966,
+treeN	lib 12 chunks -> subtree CV	decide	396.231366	396.231366	2639	[396.231366]
+treeN	cand V2.treeN 12 chunks -> subtree CV	decide	49.523323	39.439645	286	[39.793554,
+treeN	cand V2.treeN 12 chunks -> ROOT	decide	37.660394	37.119415	286	[39.951004,
+cvtreeN	lib parentNat tree 3 CVs root=false	decide	3.359350	3.310499	34	[3.684209,
+cvtreeN	cand V2.cvTreeN 3 CVs root=false	decide	3.386489	3.372130	37	[3.818969,
+cvtreeN	lib parentNat tree 3 CVs root=true	decide	3.406999	3.340950	35	[3.863510,
+cvtreeN	cand V2.cvTreeN 3 CVs root=true	decide	3.432829	3.378809	37	[3.710840,
+cvtreeN	lib parentNat tree 5 CVs root=false	decide	6.315989	6.239919	67	[7.136359,
+cvtreeN	cand V2.cvTreeN 5 CVs root=false	decide	4.872319	4.870339	54	[5.809259,
+cvtreeN	lib parentNat tree 5 CVs root=true	decide	6.367709	6.309169	67	[7.244299,
+cvtreeN	cand V2.cvTreeN 5 CVs root=true	decide	4.899840	4.884829	54	[5.220859,
+cvtreeN	lib parentNat tree 7 CVs root=false	decide	9.211099	9.097179	97	[9.226978,
+cvtreeN	cand V2.cvTreeN 7 CVs root=false	decide	4.955789	4.923799	55	[5.176190,
+cvtreeN	lib parentNat tree 7 CVs root=true	decide	9.279118	9.099279	98	[10.013379,
+cvtreeN	cand V2.cvTreeN 7 CVs root=true	decide	4.965350	4.930349	55	[5.395259,
+cvtreeN	lib parentNat tree 12 CVs root=false	decide	16.926097	16.465968	178	[17.945478,
+cvtreeN	cand V2.cvTreeN 12 CVs root=false	decide	6.685229	6.663339	75	[6.966119,
+cvtreeN	lib parentNat tree 12 CVs root=true	decide	16.846028	16.655247	178	[17.965987,
+cvtreeN	cand V2.cvTreeN 12 CVs root=true	decide	6.653329	6.630970	75	[7.221569,
+cvtreeN	lib parentNat tree 100 CVs root=false	decide	197.692943	195.307553	1691	[224.031339,
+cvtreeN	cand V2.cvTreeN 100 CVs root=false	decide	29.868057	26.993687	245	[29.868057,
+cvtreeN	lib parentNat tree 100 CVs root=true	decide	198.106165	192.001786	1691	[215.474143,
+cvtreeN	cand V2.cvTreeN 100 CVs root=true	decide	22.777606	22.469377	246	[23.440287,

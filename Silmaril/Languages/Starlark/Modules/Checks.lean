@@ -15,9 +15,9 @@ private def integer (n : Int) : Lists.Expr := .scalar (.int n)
 private def read (binding : Binding) : Lists.Expr := .read (.bound binding)
 
 private def program : Program := #[
-  ⟨{}, [], [⟨globalSlot "x", globalSlot "x"⟩], .total (.ret (read (globalSlot "x")))⟩,
+  ⟨{}, [], [⟨globalSlot "x", globalSlot "x"⟩], .total (.ret (read (globalSlot "x"))), none, false⟩,
   ⟨{}, [], [⟨globalSlot "_secret", globalSlot "_secret"⟩],
-    .total (.atomic (.eval (.append (read (globalSlot "_secret")) (integer 1))))⟩]
+    .total (.atomic (.eval (.append (read (globalSlot "_secret")) (integer 1)))), none, false⟩]
 
 private def provider : Source := ⟨["read", "x", "_secret", "bump"], [],
   [.exec (.define "read" 0), .exec (.atomic (.assign (globalSlot "x") (integer 7))),

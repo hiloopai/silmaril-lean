@@ -1,0 +1,43 @@
+# Structural PML4 parent lowering
+
+This checked helper pins the complete certified ACL2 8.7
+IA32E-LA-TO-PA-PML4-TABLE/11 body through the existing PML4 fixture.
+It introduces no operation binding and no frontier root.
+
+The reusable Term and Frame structures retain a Raw term, its typed
+lower result and the exact ordered lambda actuals. Frame.close
+constructs the original lambda and proves its evaluator equation by
+the kernel definition. Term.branch does the same for IF branches.
+The generated source records the first five source lambda frames,
+from the outer call through normalized linear and base addresses,
+entry-address call and RM-LOW-64 entry read. Each frame's actual
+list and formals come from the pinned parent. The remaining permission,
+marking, fault, PDPT and return frames stay as the exact pinned Raw
+remainder.
+
+This is the largest source-connected slice completed independently
+without specializing the address operation. The first missing bridge
+is a theorem instantiating the fifth frame's remainder with the
+already checked field and permission projections. It requires
+carrying the dependent Fin environments across the entry frame.
+The entry-address result, permission and PDPT remain explicit.
+The separate #7379 address branch is not modified or duplicated.
+
+Run the warning-strict checks.
+
+    lake build --wfail +Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Tests
+    python3 -I tools/acl2-x86isa/check_pml4_parent.py
+
+Pdpt.lean continues after the fault binder. It locates that binder's
+scope and IF by descending the lambda bodies of the generated
+remainder, so it restates none of the preceding frames. Term.branch
+splits on FAULT-FLG and keeps the fault arm as the exact pinned Raw
+subterm. The nil-fault arm closes two frames, the shifted PDPT base
+and the MV binding of the explicit PDPT call, around the post-PDPT
+MV binder and return. That body is the body of the #7398
+Pml4Returns.Source.finish source, checked by rfl, and its evaluation
+is the #7398 finish projection of the PDPT call. The permission, PDPT
+and address calls stay explicit Pml4Walk.Calls parameters.
+
+The only axioms in the structural tests are propext, Classical.choice
+and Quot.sound. Six external step bindings remain open.

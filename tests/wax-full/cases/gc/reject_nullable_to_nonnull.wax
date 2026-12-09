@@ -1,0 +1,7 @@
+// A nullable reference cannot be passed where a non-null reference is required.
+type box = { v: i32 };
+
+fn get(b: &box) -> i32 { b.v; }
+
+#[export = "f"]
+fn f(b: &?box) -> i32 { get(b); }

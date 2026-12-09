@@ -49,7 +49,7 @@ namespace Internal
 
 open File.Writer.Internal (assembleStream checkBody checkId checkMetadataSize dictionaryFrame
   dictionarySize dictionarySizeFor fieldFragment fieldSize frame typedDictionaryInput)
-open MetadataWriter.Wire (batchSize halfwords messagePrefix words)
+open MetadataWriter.Wire (batchSize halfwords longs messagePrefix words)
 open Many.Internal (baseFrameWork bindingWork forWidth recordFrameWork schemaWork)
 
 def takeBase {α : Type} (id : Int) : List (Int × α) → Option (α × List (Int × α))
@@ -82,6 +82,29 @@ def schemaPayloadWith (fragments : List (Nat × KBytes)) : KBytes :=
   let offsets := fieldOffsetsWith 20 (vectorEnd + gap) fragments
   words (halfwords 8 8 :: halfwords 0 4 :: 8 :: 4 :: fragments.length :: offsets) ++
     (KBytes.zeros gap ++ fragments.foldr (fun (_, bytes) tail => bytes ++ tail) KBytes.empty)
+
+/-- A singleton V5 Schema feature, with the field vector beginning at byte
+40 of the payload. -/
+def schemaFeatureExtra : Nat := 24
+
+/-- Serialize the supplied feature vector before the field vector. -/
+def schemaPayloadWithFeatures (features : List Nat) (fragments : List (Nat × KBytes)) : KBytes :=
+  let fieldsStart := 36 + 8 * features.length
+  let vectorEnd := fieldsStart + 4 * fragments.length
+  let gap := Arrow.Writer.padding vectorEnd
+  let offsets := fieldOffsetsWith fieldsStart (vectorEnd + gap) fragments
+  words [halfwords 12 12, halfwords 0 4, halfwords 0 8, 12, 16 + 8 * features.length, 8, 0, features.length] ++
+    (longs features ++ (words (fragments.length :: offsets) ++
+      (KBytes.zeros gap ++ fragments.foldr (fun (_, bytes) tail => bytes ++ tail) KBytes.empty)))
+
+def schemaPayloadWithFeature (feature : Nat) (fragments : List (Nat × KBytes)) : KBytes :=
+  schemaPayloadWithFeatures [feature] fragments
+
+def schemaFrameWithFeatures (features : List Nat) (fragments : List (Nat × KBytes)) : KBytes :=
+  frame (messagePrefix 1 60 0 ++ schemaPayloadWithFeatures features fragments) KBytes.empty
+
+def schemaFrameWithFeature (feature : Nat) (fragments : List (Nat × KBytes)) : KBytes :=
+  schemaFrameWithFeatures [feature] fragments
 
 /-- Use the existing dictionary field fragments, with the table 16 bytes
 into each fragment. The vector and fragments follow the Schema table. -/

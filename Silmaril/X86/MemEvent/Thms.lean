@@ -1,18 +1,20 @@
 module
 
 public import Silmaril.X86.MemEvent.Defs
+public import Silmaril.X86.Str9FsX.Defs
 import Silmaril.Proofs.X86.MemEvent.Ext
 import Silmaril.Proofs.X86.MemEvent.Ext8
 import Silmaril.Proofs.X86.MemEvent.Ext9
 import Silmaril.Proofs.X86.MemEvent.Sse9
 import Silmaril.Proofs.X86.MemEvent.Atomic9
 import Silmaril.Proofs.X86.MemEvent.Frame
+import Silmaril.Proofs.X86.MemEvent.Str
 
 /-!
 # Memory events and locality: what is proved
 
 All statements are PROVED with the standard axioms (proofs in
-`Silmaril/Proofs/X86/MemEvent/{Ext,Ext8,Ext9,Sse9,Atomic9,Frame}.lean`). No family is
+`Silmaril/Proofs/X86/MemEvent/{Ext,Ext8,Ext9,Sse9,Atomic9,Str,Frame}.lean`). No family is
 left as a `Task`.
 
 **Locality, per family** (every constructor of every family; `Local` is congruence on the read
@@ -22,7 +24,17 @@ set plus an exact, really-written write set):
 * `ext9_execNew_local`, `ext9_local`: the 20 forms of `Ext9.New`, and `Ext9.exec`;
 * `atomic9_execNew_local`, `atomic9_local`: the 12 atomic forms (with the `locked` tags of
   `Atomic9.tag`), and `Atomic9.exec`;
-* `sse9_local`: the 10 SSE forms of `Sse9.Instr`, for every XMM file.
+* `sse9_local`: the 10 SSE forms of `Sse9.Instr`, for every XMM file;
+* `str_local`: `Str9`'s string forms (`movsb`, one element of `rep movsq` and `rep stosq`);
+  `stosd_local`: one element of `rep stosd`; `str9FsNew_local`: `Str9Fs`'s atomic and FS
+  forms; `narrow_local`: the 10 forms of `Narrow9.New`. With these, every branch of
+  `Str9FsXN.step`'s fetch chain has a local executor.
+
+**The fetch.** `fetchWindow_agree`: two memories with the same mapping list and the same bytes
+on the read set of `fetchEv a` have the same 15-byte fetch window at `a`; every decoder of the
+fetch chains reads memory only through that window and permission checks, which depend on the
+mapping list alone (`permitted_congr`). `readWith_agree`: any checked access depends only on
+the mapping list and the bytes of its span.
 
 **Frame and the SC reading.**
 * `Local.frame`: a local executor changes only its write set, keeps the mapping list, and
@@ -53,7 +65,7 @@ missing a load is not local (read sets are needed).
 
 namespace Silmaril.X86.MemEvent
 
-open Silmaril.X86 (State MState Word)
+open Silmaril.X86 (State MState Word fetchWindow maxInstrLength)
 open Silmaril.Process (Memory)
 open Silmaril.X86.Sep (Frag SProp toFrag Triple)
 
@@ -114,6 +126,49 @@ theorem atomic9_local (i : Atomic9.Instr) (s : State) (len : Nat) :
 theorem sse9_local (i : Sse9.Instr) (s : State) (x : Sse9.XFile) (next : Word) :
     Local sse9View (fun m => Sse9.exec i s x m next) (sse9Accesses i s next) :=
   Silmaril.Proofs.X86.MemEvent.sse9_local i s x next
+
+theorem Patched.congrW {W W' : Nat → Prop} {m m₁ m' m₁' : Memory} (h : Patched W m m₁ m' m₁')
+    (e : ∀ a, W' a ↔ W a) : Patched W' m m₁ m' m₁' :=
+  Silmaril.Proofs.X86.MemEvent.Patched.congrW h e
+
+/-- **`Str9.execStr` is local** for `strAccesses` (one element of a `rep` form per step). -/
+theorem str_local (i : Str9.Str) (s : State) (next : Word) :
+    Local extView (fun m => Str9.execStr i s m next) (strAccesses i s) :=
+  Silmaril.Proofs.X86.MemEvent.str_local i s next
+
+/-- **One element of `rep stosd` is local** for `stosdAccesses`. -/
+theorem stosd_local (s : State) (next : Word) :
+    Local extView (fun m => Str9FsX.execStosd s m next) (stosdAccesses s) :=
+  Silmaril.Proofs.X86.MemEvent.stosd_local s next
+
+/-- **`Str9Fs.execNew` is local** for `str9FsNewAccesses`. -/
+theorem str9FsNew_local (i : Str9Fs.New) (s : State) (len : Nat) :
+    Local extView (fun m => Str9Fs.execNew i s m len) (str9FsNewAccesses i s len) :=
+  Silmaril.Proofs.X86.MemEvent.str9FsNew_local i s len
+
+/-- **`Narrow9.execNew` is local** for `narrowAccesses`. -/
+theorem narrow_local (i : Narrow9.New) (s : State) (next : Word) :
+    Local extView (fun m => Narrow9.execNew i s m next) (narrowAccesses i s next) :=
+  Silmaril.Proofs.X86.MemEvent.narrow_local i s next
+
+/-! ## The fetch -/
+
+/-- A permission check depends only on the mapping list. -/
+theorem permitted_congr {m m' : Memory} (h : m.regions = m'.regions) (acc : Process.Access)
+    (a k : Nat) : m.Permitted acc a k = m'.Permitted acc a k :=
+  Silmaril.Proofs.X86.MemEvent.permitted_congr h acc a k
+
+/-- A checked access depends only on the mapping list and the bytes of its span. -/
+theorem readWith_agree {R : Nat → Prop} {m m' : Memory} (h : Agree R m m') (acc : Process.Access)
+    {a k : Nat} (hs : ∀ o < k, R (a + o)) : m'.readWith acc a k = m.readWith acc a k :=
+  Silmaril.Proofs.X86.MemEvent.readWith_agree h acc hs
+
+/-- **The fetch window is the read set of `fetchEv`**: memories that agree on it (and on the
+mapping list) have the same fetch window. -/
+theorem fetchWindow_agree {R : Nat → Prop} {m m' : Memory} {a : Nat} (h : Agree R m m')
+    (hs : ∀ x, readSet [fetchEv a] x → R x) :
+    fetchWindow m' maxInstrLength a = fetchWindow m maxInstrLength a :=
+  Silmaril.Proofs.X86.MemEvent.fetchWindow_agree h hs
 
 /-! ## A step is a fetch followed by an execution -/
 

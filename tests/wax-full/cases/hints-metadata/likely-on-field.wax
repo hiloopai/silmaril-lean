@@ -1,0 +1,4 @@
+// #[likely] is an instruction prefix, not a field attribute.
+#[likely]
+#[export = "f"]
+fn f() {}

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Defs
 public import Silmaril.Formats.Arrow.Writer.Defs
+public import Silmaril.Formats.Compression.Lz4Raw.Run.Defs
 
 /-! Emit bounded Arrow BUFFER/LZ4_FRAME bodies. Each compressed frame uses
 the independent 64 KiB profile with either one stored block or one
@@ -72,13 +73,10 @@ def header : Header := ⟨0x60, blockDescriptor, [], headerChecksum [0x60, block
 /-- Begin with one literal, extend it with a distance-one match, and leave
 five final literals. A run of at least 13 bytes satisfies both tail rules. -/
 def runBlock (byte : UInt8) (count : Nat) : List UInt8 :=
-  let code := count - 10
-  let extension := if code < 15 then [] else Compression.Lz4Raw.encodeExtension (code - 15)
-  [UInt8.ofNat (0x10 + min 15 code), byte, 1, 0] ++ extension ++
-    Compression.Lz4Raw.encodeLiteral (List.replicate 5 byte)
+  Compression.Lz4Raw.Run.encode byte count
 
 def runBlockSize (count : Nat) : Nat :=
-  10 + if count < 25 then 0 else 1 + (count - 25) / 255
+  Compression.Lz4Raw.Run.encodedSize count
 
 def frameBytes (payload : List UInt8) (stored : Bool) : List UInt8 :=
   let block : Block := ⟨KBytes.unpack 4 (payload.length + if stored then 2^31 else 0), payload, []⟩
@@ -132,8 +130,8 @@ def checkSource (index : Nat) (input : Input) : Except Error Unit := do
 
 /-- Charge cached lengths before validating source trees or building any
 piece, including the frame and prefix in the physical charge. -/
-def preflight (limits : Limits) (index : Nat) (used : Charge) : List Input → Except Error Unit
-  | [] => .ok ()
+def measure (limits : Limits) (index : Nat) (used : Charge) : List Input → Except Error Charge
+  | [] => .ok used
   | input :: rest => do
     checkLimit index .descriptors (index + 1) limits.body.buffers
     checkShape index input
@@ -150,7 +148,10 @@ def preflight (limits : Limits) (index : Nat) (used : Charge) : List Input → E
     checkLimit index .compressedBytes next.compressed limits.body.compressedBytes
     checkLimit index .work next.work limits.work
     checkSource index input
-    preflight limits (index + 1) next rest
+    measure limits (index + 1) next rest
+
+def preflight (limits : Limits) (index : Nat) (used : Charge) (inputs : List Input) : Except Error Unit :=
+  (measure limits index used inputs).map fun _ => ()
 
 def assemble (inputs : List Input) : Body :=
   let (descriptors, bytes) := Arrow.Writer.packBuffers 0 (inputs.map piece)

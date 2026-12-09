@@ -176,3 +176,37 @@ main definitions and theorems, and accurately reported checks. Publish draft PRs
 early; make them ready for CI once their scope is reviewable. Release only after
 the required checks pass. Code and documentation must be understandable and
 verifiable using this repository and its public dependencies.
+
+## Process memory adapter
+
+[`Process.Memory.Canonical`](../Silmaril/Process/Memory/Canonical.lean) exposes
+the finite process byte map as a deterministic `Machine.Memory`. Its `backing`
+uses `Memory.ofReader` to convert each stored `BitVec 8` to a `UInt8`.
+Both byte conversions round-trip. A stored zero gives `some 0` and a singleton
+point. A missing byte gives `none` and an empty point, even in a readable region.
+
+`project` pairs this backing with the original ordered list of regions.
+`recomposeBacking` keeps that list and uses the caller's finite `ByteMemory`.
+Supplying the original map recovers the process memory. To recover a given
+projection, `project_recomposeBacking` requires the supplied map's converted
+lookup to equal the projection's reader at **every** address, including holes.
+An arbitrary canonical reader need not have a finite map.
+
+Backing lookup does no permission or routing checks. A stored byte can be
+executable and unreadable as data. The [process API](../Silmaril/Process/Memory.lean)
+still checks permissions across the whole span, including the address bound
+for an empty access. `readWith_backing_get` projects a successful read.
+`readWith_eq` gives the converse when the span is permitted and all requested
+bytes are present. A successful `writeBytes` preserves the full region list,
+projects the bytes written and leaves every other lookup unchanged. Region
+overlap, loading and image access routes retain their existing behavior.
+
+Run the adapter examples and the existing image access checks with the pinned
+toolchain.
+
+```sh
+lake build --wfail Silmaril.Process.Memory.Canonical \
+  Silmaril.Process.Memory.Canonical.Checks \
+  Silmaril.Process.ImageAccess.X86.Checks \
+  Silmaril.Process.ImageAccess.X86.FragmentChecks
+```

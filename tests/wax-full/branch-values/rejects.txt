@@ -1,0 +1,17 @@
+fn r01() -> f32 { 'l: do f32 { br 'l do { 1; }; } }
+fn r02() -> i64 { 'l: do i64 { br 'l do { 1; }; } }
+fn r03(k: i32) -> f32 { 'l: do f32 { br 'l if k { 1; } else { 2; }; } }
+fn r04() -> f32 { 'l: do f32 { br 'l (do { 1; }); } }
+fn r05(k: i32) -> f32 { 'l: do f32 { br_if 'l (do { 1; }, k); } }
+fn r06(k: i32) -> (i32, f32) { 'l: do () -> (i32, f32) { br_if 'l (1, do { 2; }, k); } }
+fn r07(k: i32) -> f32 { 'l: do f32 { br_table ['l, else 'l] (do { 1; }, k); } }
+fn r08(k: i32) -> (i32, f32) { 'l: do () -> (i32, f32) { br_table ['l, else 'l] (1, do { 2; }, k); } }
+fn r09() -> (i32, f32) { 'l: do () -> (i32, f32) { br 'l (1, do { 2; }); } }
+fn r10() -> f32 { let y: f32 = 'l: do { br 'l do { 1; }; }; y; }
+fn r11() -> f32 { let y = 'l: do { br 'l do { 1; }; }; y; }
+fn r12() -> f32 { 'l: do f32 { br 'l do { do { 1; } }; } }
+fn r13(k: i32) -> f32 { let y: f32 = k ? do { do { 1; } } : 2.5 as f32; y; }
+fn r14(k: i32) { 'l: do { br_if 'l do { 1.5; }; } }
+fn r15(k: i32) -> f32 { 'l: do f32 { br_if 'l (2.5 as f32, do { 1.5; }); } }
+fn r16(k: i32) -> f32 { 'l: do f32 { br_table ['l, else 'l] (2.5 as f32, do { 1.5; }); } }
+fn r17(k: i32) { 'l: do { br_if 'l do { 5000000000; }; } }

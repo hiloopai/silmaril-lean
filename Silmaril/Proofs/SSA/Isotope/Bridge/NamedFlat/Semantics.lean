@@ -67,7 +67,29 @@ private theorem evalOperand (src : Op V F) {names : Names V n} {target : Tm Empt
       | op harg action =>
         cases (evalValue prim arg ha agrees _).mp harg
         exact action
-  | inl | inr | abort => cases compiled
+  | inl v =>
+    obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp compiled
+    constructor
+    · intro member
+      cases Part.mem_some_iff.mp member
+      exact .inl ((evalValue prim v ha agrees _).mpr rfl)
+    · intro h
+      cases h with
+      | inl harg =>
+        cases (evalValue prim v ha agrees _).mp harg
+        exact Part.mem_some _
+  | inr v =>
+    obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp compiled
+    constructor
+    · intro member
+      cases Part.mem_some_iff.mp member
+      exact .inr ((evalValue prim v ha agrees _).mpr rfl)
+    · intro h
+      cases h with
+      | inr harg =>
+        cases (evalValue prim v ha agrees _).mp harg
+        exact Part.mem_some _
+  | abort => cases compiled
 
 variable [DecidableEq V]
 

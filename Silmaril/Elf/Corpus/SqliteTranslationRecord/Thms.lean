@@ -21,6 +21,13 @@ theorem export_decodes : wireDecode? exportWire = some record :=
 theorem checked : checkWire checker manifest exportWire = some record :=
   Silmaril.Proofs.Elf.Corpus.SqliteTranslationRecord.checked
 
+/-- The pinned GCC `-Og` ELF binds `sqlite3_threadsafe`'s exact bytes in a
+read-only executable `PT_LOAD` segment. -/
+theorem threadsafe_codeAt :
+    Silmaril.Elf.Link.ElfBind.CodeAt Corpus.SqliteBufferLeaves.Og.file threadsafeDecl.extent.va.toNat
+      (Elf.TranslationRecord.code threadsafeDecl) :=
+  Silmaril.Proofs.Elf.Corpus.SqliteTranslationRecord.threadsafe_codeAt
+
 /-- Both rows replay in the sequential model with the specified ELF identity
 and an admitted runtime invocation for each row. -/
 theorem replay (invoke : Decl → Invocation) (digest : DigestMatches) (memory : (machine invoke).MemoryReady) :

@@ -1,0 +1,18 @@
+// A type alias defined per branch; -D portable_int makes `word` an i64 throughout.
+#[if(portable_int)]
+{ type word = i64; }
+#[else]
+{ type word = i32; }
+
+#[export = "id"]
+fn id(n: word) -> word { n; }
+
+#[export = "succ"]
+fn succ(n: word) -> word {
+    let r: word;
+    #[if(portable_int)]
+    { r = n + 1; }
+    #[else]
+    { r = n + 1; }
+    return r;
+}

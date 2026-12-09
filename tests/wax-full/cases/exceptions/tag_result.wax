@@ -1,0 +1,6 @@
+// A tag with a result type (the documented relaxation) declared and exported.
+#[export = "yield"]
+tag yield(i32) -> i32;
+
+#[export = "f"]
+fn f() -> i32 { 1; }

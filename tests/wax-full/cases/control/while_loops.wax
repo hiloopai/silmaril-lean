@@ -1,0 +1,16 @@
+// `while` loops, a labelled one used with continue, and the continue-expression `: (step)`.
+#[export = "f"]
+fn f(n: i32) -> i32 {
+    let total = 0;
+    let i = 0;
+    while i <s n {
+        total += i;
+        i += 1;
+    }
+    let j = 0;
+    'l: while j <s n : (j += 1) {
+        if j & 1 { br 'l; }
+        total += j;
+    }
+    total;
+}

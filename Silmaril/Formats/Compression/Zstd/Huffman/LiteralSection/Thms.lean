@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zstd.Huffman.LiteralSection.Defs
+import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.LiteralSection.Complete
 import Silmaril.Proofs.Formats.Compression.Zstd.Huffman.LiteralSection.Contracts
 
 public section
@@ -47,5 +48,16 @@ theorem read_sound {limits : Limits} {input : List UInt8} {result : Prefix}
 theorem suffix_exact {limits : Limits} {input : List UInt8} {result : Prefix}
     (wire : Wire limits input result) : input.drop result.consumed = result.rest :=
   Proofs.Formats.Compression.Zstd.Huffman.LiteralSection.suffix_exact wire
+
+/-- The one- or four-stream reader decodes a payload of the relation over a
+table laid out by `TableWire`, under the caller's caps. -/
+theorem readStreams_complete {limits : Limits} {header : Header} {declared : Nat}
+    {input out : List UInt8} {tree : Weights.Tree} {table : SingleStream.Table}
+    (layout : SingleStream.TableWire tree table)
+    (wire : StreamsWire header table declared input out)
+    (inputCap : declared ≤ limits.inputCap) (outputCap : header.regenerated ≤ limits.outputCap) :
+    Internal.readStreams limits header declared input table = .ok out :=
+  Proofs.Formats.Compression.Zstd.Huffman.LiteralSection.Complete.readStreams_complete layout wire
+    inputCap outputCap
 
 end Silmaril.Formats.Compression.Zstd.Huffman.LiteralSection

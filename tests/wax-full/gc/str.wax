@@ -1,0 +1,10 @@
+type bytes = [mut i8];
+type b2 = [mut i8];
+type ws = [mut i16];
+type chars = [i8];
+fn a() -> &bytes { "ab"; }
+fn b() -> &ws { ws#"hé😀"; }
+fn c() -> &chars { chars#"x"; }
+fn d() -> &bytes { bytes#"x"; }
+fn e() -> &ws { "z"; }
+fn f() -> &chars { "q"; }

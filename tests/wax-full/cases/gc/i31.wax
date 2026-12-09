@@ -1,0 +1,6 @@
+// i31 boxing with `as &i31` and signed/unsigned unboxing, used as &eq.
+#[export = "box"]
+fn box(x: i32) -> &eq { x as &i31; }
+
+#[export = "unbox"]
+fn unbox(r: &i31) -> i32 { (r as i32_s) + (r as i32_u); }

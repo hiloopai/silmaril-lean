@@ -1,0 +1,5 @@
+// A global initializer must be a constant expression; a call is not one.
+fn g() -> i32 { 1; }
+const k: i32 = g();
+#[export = "f"]
+fn f() -> i32 { k; }

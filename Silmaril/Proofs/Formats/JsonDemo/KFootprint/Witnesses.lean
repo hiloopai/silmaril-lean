@@ -185,19 +185,19 @@ open Silmaril.Proofs.Formats.JsonDemo.KFootprint.Witnesses
 -- gaps are the known uncovered regions at positions 1, 3, 5, 7.
 #guard (klex spacedBytes).toOption.map (fun kl => kLexedFootprint () kl |>.coverage) == some Coverage.complete
 #guard (klex spacedBytes).toOption.map (fun kl => kLexedFootprint () kl |>.safeHull) == some (some (⟨(), ⟨0, 9⟩⟩ : FileSpan Unit))
-#guard (klex spacedBytes).toOption.map (fun kl => triviaGaps kl.toList) == some [(⟨1, 1⟩ : Span.Absolute), ⟨3, 1⟩, ⟨5, 1⟩, ⟨7, 1⟩]
+#guard (klex spacedBytes).toOption.map (fun kl => triviaGaps kl.toList) == some [(⟨1, 1⟩ : Span), ⟨3, 1⟩, ⟨5, 1⟩, ⟨7, 1⟩]
 
 -- End-to-end §C: RCST erase from actual klex output.
 -- The first token of `[]` (arrayOpen at [0,1)) erases to ref ⟨0,1⟩ relative
 -- to root [0,2).
--- Use a helper to extract the Span.Relative from an erased RCST leaf without
+-- Use a helper to extract the Span from an erased RCST leaf without
 -- needing BEq on RCST.
 open Silmaril.Formats.RelativeCST (RCST CSLeaf) in
-private def rcstRefSpan? : Option (RCST Unit Unit) → Option Span.Relative
+private def rcstRefSpan? : Option (RCST Unit Unit) → Option Span
   | some (.leaf (.ref rel)) => some rel
   | _ => none
 
-#guard rcstRefSpan? ((klex emptyArrayBytes).toOption.bind (·.toList.head?) |>.bind (tokenErasedRCST ⟨0, 2⟩)) == some (⟨0, 1⟩ : Span.Relative)
+#guard rcstRefSpan? ((klex emptyArrayBytes).toOption.bind (·.toList.head?) |>.bind (tokenErasedRCST ⟨0, 2⟩)) == some (⟨0, 1⟩ : Span)
 
 -- ===========================================================================
 -- §5  Pipeline guards: parseWithObs running klex → kParseTokens → ASTObs
@@ -208,7 +208,7 @@ private def rcstRefSpan? : Option (RCST Unit Unit) → Option Span.Relative
 
 -- Full pipeline: ASTObs nodeSpan returns the 11-byte root hull.
 #guard (parseWithObs nestedBytes).map (fun obs => parsedASTObs.nodeSpan obs) ==
-    some (some (⟨0, 11⟩ : Span.Absolute))
+    some (some (⟨0, 11⟩ : Span))
 
 -- Full pipeline: ASTObs footprint is Complete.
 #guard (parseWithObs nestedBytes).map (fun obs => (parsedASTObs.footprint obs).coverage) ==
@@ -227,7 +227,7 @@ private def innerArrObs : ParsedObservation :=
         [spacedNumber1Token, spacedCommaToken, spacedNumber2Token] }
 
 -- nodeSpan is none: outer span not tracked at this level.
-#guard parsedASTObs.nodeSpan innerArrObs == (none : Option Span.Absolute)
+#guard parsedASTObs.nodeSpan innerArrObs == (none : Option Span)
 
 -- safeHull is none: Incomplete footprint blocks hull computation.
 #guard (parsedASTObs.footprint innerArrObs).safeHull == (none : Option (FileSpan Unit))
@@ -237,7 +237,7 @@ private def innerArrObs : ParsedObservation :=
 -- ===========================================================================
 
 -- Extract the absolute spans of supplied leaves from a reconstructed RCST tree.
-private def rcstReconSpans : RCST Unit KBytes → List Span.Absolute
+private def rcstReconSpans : RCST Unit KBytes → List Span
   | .node _ _ cs => cs.filterMap fun c => match c with
       | .leaf (.supplied abs _) => some abs
       | _ => none
@@ -248,7 +248,7 @@ private def rcstReconSpans : RCST Unit KBytes → List Span.Absolute
 -- positions), then reconstruct and verify the leaf spans.
 -- For `[]`: two leaf spans [0,1) and [1,2) are recovered from the source.
 #guard (klex emptyArrayBytes).toOption.bind (fun kl =>
-    let root : Span.Absolute := ⟨0, kl.endOffset⟩
+    let root : Span := ⟨0, kl.endOffset⟩
     let erased : RCST Unit Unit :=
       .node () root (kl.toList.filterMap (tokenErasedRCST root))
     (RCST.reconstruct emptyArrayBytes root erased).map rcstReconSpans) ==

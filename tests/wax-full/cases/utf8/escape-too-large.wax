@@ -1,0 +1,2 @@
+// A \u{...} escape above U+10FFFF is rejected.
+#[export = "f"] fn f() -> i32 { '\u{110000}'; }

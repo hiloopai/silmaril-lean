@@ -1,0 +1,6 @@
+// Rejects i64::add128 with three operands instead of four.
+#[export = "f"]
+fn f(a: i64) -> i64 {
+    let (lo, _) = i64::add128(a, a, a);
+    lo
+}

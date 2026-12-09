@@ -1,0 +1,6 @@
+// A keyword cannot name a local variable.
+#[export = "f"]
+fn f() -> i32 {
+    let data = 1;
+    data;
+}

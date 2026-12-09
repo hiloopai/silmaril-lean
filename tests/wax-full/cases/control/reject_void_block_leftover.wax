@@ -1,0 +1,3 @@
+// A void block whose body leaves a value on the stack is rejected.
+#[export = "f"]
+fn f(a: i32) { do { a + 1; } }

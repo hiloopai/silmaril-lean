@@ -1,0 +1,4 @@
+#[export = "f"]
+fn f() -> i32 { g + 1; }
+#[if(p)] { const g: i32 = 1; }
+#[else] { const g: i32 = 2; }

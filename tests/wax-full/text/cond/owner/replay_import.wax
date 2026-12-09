@@ -1,0 +1,5 @@
+#[if(p)] { const g: i64 = 1; }
+#[else] { import "env" const g: i32; }
+#[export = "f"]
+fn f() -> i32 { #[if(p)] { 0; } #[else] { g + 1; } }
+#[if(not(p))] { const k: i64 = 5; }

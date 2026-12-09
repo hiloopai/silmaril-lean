@@ -1,0 +1,53 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -106,3 +106,5 @@
++    Stdlib.Option.iter (fun path -> Typed_profile_export.Lifetime.export_lifetime path file st.fn_to_check)
++      (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_TYPED");
+     bmc_debug_print 7 "Done BmcSSA phase";
+     put {st with file = file;
+                  inline_pexpr_map = Some final_state.inline_pexpr_map;
+--- a/backend/bmc/typed_profile_export.ml
++++ b/backend/bmc/typed_profile_export.ml
+@@ -5,3 +5,4 @@
++module Make (Mode : sig val lifetime : bool end) = struct
+ let reject what = failwith ("typed profile v1: unsupported " ^ what)
+ let node t xs = "(" ^ String.concat " " (t :: xs) ^ ")"
+ let leaf t = node t []
+@@ -65,7 +66,8 @@
+   | Avalue (Ainteger i) -> node "Avalue" [node "Ainteger" [int_type i]]
+   | Alabel LAreturn -> node "Alabel" [leaf "LAreturn"]
+   | Aexpr -> leaf "Aexpr" | Astmt -> leaf "Astmt"
++  | Abmc (Abmc_id n) when Mode.lifetime -> node "Abmc" [node "Abmc_id" [nat n]]
+   | _ -> reject "annotation"
+ let anns = list annot
+ let ctype = function
+   | Ctype.Ctype (ann, Basic (Integer i)) -> node "Ctype" [anns ann; node "Basic" [node "Integer" [int_type i]]]
+@@ -116,6 +118,7 @@
+       | Create (a,t,p) -> node "Create" [pe a; pe t; prefix p]
+       | Store0 (false,t,p,v,Cmm_csem.NA) -> node "Store" [bool false; pe t; pe p; pe v; leaf "NA"]
+       | Load0 (t,p,Cmm_csem.NA) -> node "Load" [pe t; pe p; leaf "NA"]
++      | Kill (Static0 t, p) when Mode.lifetime -> node "Kill" [ctype t; pe p]
+       | _ -> reject "action")]]
+   | _ -> reject "action polarity"
+ let pass = function By_value -> leaf "By_value" | _ -> reject "pass mode"
+@@ -166,3 +169,20 @@
+     leaf "Normal_callconv"; pair sym global g; pair sym decl (r,fd); pair sym info (rinfo,fi); pair sym decl conv; extern links] in
+   let out = open_out_bin path in
+   Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out (payload ^ "\n"))
++
++(* Observe the selected procedure in BmcSSA's typed output, not its printer. *)
++let export_lifetime path (f : unit typed_file) fn =
++  let globals = list (fun (g, _) -> sym g) f.globs in
++  let (l, m, t, body) = match Pmap.lookup fn f.funs with
++    | Some (Proc (l, m, (BTy_loaded OTy_integer as t), [], body)) when is_named "read_g" fn ->
++        (l, m, t, body)
++    | _ -> reject "lifetime reader" in
++  let payload = node "$bmc_lifetime_typed" ["1";
++    str "b3e11ea334e95359907d4abf9194f0e7fedc6c6a"; globals; sym fn;
++    node "Proc" [loc l; opt nat m; bt t; list sym []; expr body]] in
++  let out = open_out_bin path in
++  Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out (payload ^ "\n"))
++
++end
++include Make (struct let lifetime = false end)
++module Lifetime = Make (struct let lifetime = true end)

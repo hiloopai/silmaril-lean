@@ -1,0 +1,5 @@
+// The module name attribute takes a string, not a number.
+#![module = 42]
+
+#[export = "f"]
+fn f() -> i32 { 1; }

@@ -1,0 +1,8 @@
+// Custom page sizes: byte pages (limits beyond 65536 pages) and an explicit default pagesize 65536.
+memory small: i32 [65537, 0xffffffff] pagesize 1;
+memory normal: i32 [1, 2] pagesize 65536;
+#[export = "grow"]
+fn grow(n: i32) -> i32 {
+    small.store8(4095, n);
+    small.grow(n) + normal.size();
+}

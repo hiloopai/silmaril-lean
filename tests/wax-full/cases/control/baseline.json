@@ -1,0 +1,435 @@
+{
+ "block_params.wax": {
+  "core_bytes": 45,
+  "core_sha256": "447a3c146784dabd8bc9fc5e7cbe6be8ed0021ffa4b7813e429c2c064f3719a3",
+  "custom": [
+   [
+    "name",
+    "4070d77120d52758d94283ddb2d0e585fad1cb8bc8d0ccb3f87b8ed17b9eadcd"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "blocks.wax": {
+  "core_bytes": 88,
+  "core_sha256": "080904fde7b4a8b3c2aa3aaeee2019786455968495fcda25919ecee05efd8d54",
+  "custom": [
+   [
+    "name",
+    "e2e97ec7c5a124aabe54c5a027dcdee25a2fa6404acbb52ed7f5055acc283b7a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "br_on_null.wax": {
+  "core_bytes": 76,
+  "core_sha256": "e1dae4d4ec7b449b27527bb89b147d8d159903a13e64fe3364c7fa3c3d4a0e71",
+  "custom": [
+   [
+    "name",
+    "5542cb0d930077a5f9443d032696115c5cc93f87647587677bc7c4773fe63f18"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "br_table.wax": {
+  "core_bytes": 73,
+  "core_sha256": "c603c61f89ef833f860250723e1a28df0eaa1d3bc7898f88eb4e8cb1cd0dffca",
+  "custom": [
+   [
+    "name",
+    "215006fed6d9f7b4457887b679c4ef6bd102bbe9f4734c2299ea3fc0063a4d68"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dead_code.wax": {
+  "core_bytes": 66,
+  "core_sha256": "0a1f2bfd69c706dbd452996dc455c66395463b57a7279a7a3fd1f5077746769d",
+  "custom": [
+   [
+    "name",
+    "4d31ada264e74c707512828ba3ecec7d3cbbbd5c921c9db38088aff24ea15b77"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dispatch.wax": {
+  "core_bytes": 82,
+  "core_sha256": "57510e891253c96ee6632d94d0784b80efc67d1e7d6dfb1725011b699b36bb81",
+  "custom": [
+   [
+    "name",
+    "19067ce9a139f33fb666888d0b820192c058bbf3190f292c53cd8eab0fd6d9a4"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dispatch_stack_entry.wax": {
+  "core_bytes": 53,
+  "core_sha256": "b827c587274b0cffb07059afcd10e28f8e19d21ecf0df7ce58cc9690319740de",
+  "custom": [
+   [
+    "name",
+    "85dc70333758a0735f3332d4f379b4cd03fd3c2389ebc3479efdcaef02fcf245"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dispatch_trailing_init.wax": {
+  "core_bytes": 72,
+  "core_sha256": "e1726f21de3801f86d78f43cede05d2e526d9a278a64a21c634cab73b98cd7ab",
+  "custom": [
+   [
+    "name",
+    "0c269e828becdfad926dcf3b23ed640edd398caa2ee1ce4e5eeaaa8e5386a8df"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dispatch_trailing_let.wax": {
+  "core_bytes": 55,
+  "core_sha256": "8b9d92feed71acfa9a3be655dd349dd3630995d97299495f9a77f51774c4d3eb",
+  "custom": [
+   [
+    "name",
+    "10eddf3f4c76c07b7b1182dcc588fa743a22ad17dab002a8edea58d28c5c6c4a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "dispatch_trailing_value.wax": {
+  "core_bytes": 74,
+  "core_sha256": "0adea94fd4128e8839ef9cf792ee369b8a5a4443e2dfdcc1df1368fba46b6253",
+  "custom": [
+   [
+    "name",
+    "00be4aaabbc23ef1b8fe0b519d4dc95f649bb16d264b8f8ed214397b99fc36b8"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "if_forms.wax": {
+  "core_bytes": 117,
+  "core_sha256": "b2419b8e5d938099a78a13a38b9f815bbcb1e454c7db904575ef856ae2dd7040",
+  "custom": [
+   [
+    "name",
+    "6f45e6227d934c36aa2d7ce2ab7c6be2a591e0ee1a6d0a3380f1f3f806687e72"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "loops.wax": {
+  "core_bytes": 92,
+  "core_sha256": "c8cd4ba9a335bfd4a93c25cdab2ae1a27f49ea9fd5bf53b9cb5637e7654fad05",
+  "custom": [
+   [
+    "name",
+    "d1c465ed350f84014f835d423cb4ede8c022e71597e5e5aa25ff107b9dd2eb60"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "match_default_let.wax": {
+  "core_bytes": 60,
+  "core_sha256": "0f609a3161e3dc02da439bb6d0db40929a44ced94950db94db6831a98c08da8d",
+  "custom": [
+   [
+    "name",
+    "d4e9c4054f21c3349d9c3724e7bd192dcb44cc33b9ede72f119d90282c305ae9"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "match_trailing_value.wax": {
+  "core_bytes": 71,
+  "core_sha256": "d675ba826131373703ccf90991442a5410817eb714d2a61d418ccf732e7e9104",
+  "custom": [
+   [
+    "name",
+    "fed7ab0e759c8e085e92902ba09cded239cbfb7df38908858531c7efb7970a5a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "multi_value_block.wax": {
+  "core_bytes": 70,
+  "core_sha256": "a8be2190b9c288d9172df3517f48d7fab56228862b83b1491955f3e570f6f055",
+  "custom": [
+   [
+    "name",
+    "ad3fc1914d2efbe83603ebec41b6bca0d4891d5a2ca3c55e34e79fd2a4a84529"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "nested_trailing_let.wax": {
+  "core_bytes": 45,
+  "core_sha256": "1b34dec5c1d263f73e1635d4d76c474fd63be93504661b5b7f6b702093104f0f",
+  "custom": [
+   [
+    "name",
+    "216e5268a15e233636f79b9294d1583dc9b4cfd47498471fbddd49210e4d738e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_become_mismatch.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_block_result_mismatch.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_br_on_null_numeric.wax": {
+  "diagnostic": "Expected reference.",
+  "exit": 128
+ },
+ "reject_br_table_arity.wax": {
+  "diagnostic": "This branch target expects 0 value(s), while branch target 'v' expects 1 value(s).",
+  "exit": 128
+ },
+ "reject_br_value_mismatch.wax": {
+  "diagnostic": "This expression has type 'float' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_dispatch_earlier_let.wax": {
+  "diagnostic": "The variable 'y' is not bound.",
+  "exit": 128
+ },
+ "reject_dispatch_missing_arm.wax": {
+  "diagnostic": "The label 'other' is not bound.",
+  "exit": 128
+ },
+ "reject_dispatch_operand_value.wax": {
+  "diagnostic": "This value remains on the stack.",
+  "exit": 128
+ },
+ "reject_if_branch_mismatch.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_if_value_no_else.wax": {
+  "diagnostic": "This 'if' must produce a value and so requires an 'else' branch.",
+  "exit": 128
+ },
+ "reject_label_not_enclosing.wax": {
+  "diagnostic": "The label 'first' is not bound.",
+  "exit": 128
+ },
+ "reject_match_uninitialized_let.wax": {
+  "diagnostic": "The local variable 'y' has not been initialized.",
+  "exit": 128
+ },
+ "reject_return_type.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_unknown_label.wax": {
+  "diagnostic": "The label 'nowhere' is not bound.",
+  "exit": 128
+ },
+ "reject_unreachable_operand.wax": {
+  "diagnostic": "Expecting an expression.",
+  "exit": 128
+ },
+ "reject_void_block_leftover.wax": {
+  "diagnostic": "This value remains on the stack.",
+  "exit": 128
+ },
+ "reject_while_cond_type.wax": {
+  "diagnostic": "This expression has type 'i64' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_while_label_step_label.wax": {
+  "diagnostic": "The label 'l' is not bound.",
+  "exit": 128
+ },
+ "reject_while_label_step_scope.wax": {
+  "diagnostic": "The variable 'inner' is not bound.",
+  "exit": 128
+ },
+ "return_become.wax": {
+  "core_bytes": 95,
+  "core_sha256": "846865e596b26821f068e7aca24b1879ced74a6e9472b66a2eb996e153f0337f",
+  "custom": [
+   [
+    "name",
+    "3ffe7a41883b875498d478dbff925748e72885e485f106e343328892838e8bac"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "unreachable_nop.wax": {
+  "core_bytes": 62,
+  "core_sha256": "9b6eaf3bc6faacab2e359c63066b4fd715c43f1ccf8ee3c15148e4dbdde578c7",
+  "custom": [
+   [
+    "name",
+    "10bba17c1b4fbd1eaa917e9918d9afc1e5e64cafc1cfa06ee0b5b64d5589694a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "while_loops.wax": {
+  "core_bytes": 116,
+  "core_sha256": "65ec93c68bc3f3da2440b3e30337441274d12a7b96d727274f458ee9182c73ec",
+  "custom": [
+   [
+    "name",
+    "3737711397add7898540f16a206388c43a6818d1faa41bd318725d9c3677a14e"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "while_step_residual.wax": {
+  "core_bytes": 60,
+  "core_sha256": "54b6f2cafb0339670115b36238dde9c4f8bba00b02c52d0b442c983044abfae6",
+  "custom": [
+   [
+    "name",
+    "e0c204382a74697c3e7100a4cbe9abe540d0d761409c0b9dbe3491906360990a"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "while_step_scope.wax": {
+  "core_bytes": 103,
+  "core_sha256": "36612719fb4bcc667ed2df5fcaa5b66bbeb43286244c061e90006acfbdb64a2a",
+  "custom": [
+   [
+    "name",
+    "c64909b6f3352ad869798c4afd68d90bbd5ac209672f210c3ed3a04ab9339f81"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

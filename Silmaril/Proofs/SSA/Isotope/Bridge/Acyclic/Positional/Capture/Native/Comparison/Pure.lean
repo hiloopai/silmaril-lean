@@ -25,8 +25,8 @@ theorem unit_case_beta_proof (h : Typed Γ (.var 0 : Tm Φ) (Ty.coprod Ty.unit T
     ReturnEq Γ (.let₁ (.case (.var 0) (.inl .unit) (.inr .unit)) b)
       (b.subst (Tm.singleSubst (.case (.var 0) (.inl .unit) (.inr .unit)))) B := by
   have slot : Tm.BranchValue (Ty.unit :: Γ) (.var 0 : Tm Φ) Ty.unit := .var rfl
-  have unit := (unit_eta (pe := pe) slot.hasType).symm.trans (let_beta_branch slot .unit)
-  have changeArms := case_congr (pe := pe) h h (.inl .unit) (.inl slot.hasType)
+  have unit := (unit_eta (RS := ReplaySeed pe) slot.hasType).symm.trans (let_beta_branch slot .unit)
+  have changeArms := case_congr (RS := ReplaySeed pe) h h (.inl .unit) (.inl slot.hasType)
     (.inr .unit) (.inr slot.hasType) (return_refl h)
     (inl_congr .unit slot.hasType unit.symm) (inr_congr .unit slot.hasType unit.symm)
   exact let_beta_of_value (.case h (.inl .unit) (.inr .unit)) k (.var (by cases h; assumption))
@@ -119,7 +119,7 @@ theorem normalize_pure (noPure : ∀ f : Φ, ¬ IsPure pe f)
       obtain ⟨x, hx, ex⟩ := ia pa values
       obtain ⟨y, hy, ey⟩ := ib pb (values.cons hx)
       let body := hb.subst (values.typed.lift _)
-      have beta := let_beta_branch (pe := pe) hx body
+      have beta := let_beta_branch (RS := ReplaySeed pe) hx body
       rw [subst_lift_single] at beta
       exact ⟨y, hy, (let_congr (ha.subst values.typed) hx.hasType body body ex (return_refl body)).trans
         (beta.trans ey)⟩
@@ -132,7 +132,7 @@ theorem normalize_pure (noPure : ∀ f : Φ, ¬ IsPure pe f)
       | pair hv hw =>
         obtain ⟨y, hy, ey⟩ := ib pb ((values.cons hv).cons hw)
         let body := hb.subst ((values.typed.lift _).lift _)
-        have beta := let₂_beta_branch (pe := pe) hv hw body
+        have beta := let₂_beta_branch (RS := ReplaySeed pe) hv hw body
         rw [subst_lift_pair] at beta
         exact ⟨y, hy, (let₂_congr (ha.subst values.typed) (.pair hv.hasType hw.hasType)
           body body ex (return_refl body)).trans (beta.trans ey)⟩
@@ -142,18 +142,18 @@ theorem normalize_pure (noPure : ∀ f : Φ, ¬ IsPure pe f)
       obtain ⟨x, hx, ex⟩ := ie pe' values
       let left := hl.subst (values.typed.lift _)
       let right := hr.subst (values.typed.lift _)
-      have scr := case_congr (pe := pe) (he.subst values.typed)
+      have scr := case_congr (RS := ReplaySeed pe) (he.subst values.typed)
         hx.hasType left left right right ex (return_refl left) (return_refl right)
       cases hx with
       | var bad => cases bad
       | inl hv =>
         obtain ⟨y, hy, ey⟩ := il pl (values.cons hv)
-        have beta := (case_beta_left (pe := pe) hv.hasType left right).trans (let_beta_branch hv left)
+        have beta := (case_beta_left (RS := ReplaySeed pe) hv.hasType left right).trans (let_beta_branch hv left)
         rw [subst_lift_single] at beta
         exact ⟨y, hy, scr.trans (beta.trans ey)⟩
       | inr hv =>
         obtain ⟨y, hy, ey⟩ := ir pr (values.cons hv)
-        have beta := (case_beta_right (pe := pe) hv.hasType left right).trans (let_beta_branch hv right)
+        have beta := (case_beta_right (RS := ReplaySeed pe) hv.hasType left right).trans (let_beta_branch hv right)
         rw [subst_lift_single] at beta
         exact ⟨y, hy, scr.trans (beta.trans ey)⟩
   | abort _ ih =>

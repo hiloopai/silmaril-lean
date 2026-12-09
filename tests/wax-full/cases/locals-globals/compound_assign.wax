@@ -1,0 +1,13 @@
+// Every compound assignment operator, on locals of each numeric type and on a global.
+let gi: i32 = 0;
+#[export = "f"]
+fn f(a: i32, b: i64, c: f32, d: f64) -> i32 {
+    a += 1; a -= 2; a *= 3; a /s= 4; a /u= 5; a %s= 6; a %u= 7;
+    a &= 0xff; a |= 0x100; a ^= 3; a <<= 2; a >>s= 1; a >>u= 1;
+    b += 1; b *= 3; b <<= 3; b >>u= 2; b >>s= 1; b %u= 9; b ^= 5;
+    c += 1.0; c -= 2.0; c *= 3.0; c /= 4.0;
+    d += 1.0; d /= 2.0;
+    gi += a;
+    gi <<= 1;
+    gi + (b as i32) + (c as i32_s) + (d as i32_s);
+}

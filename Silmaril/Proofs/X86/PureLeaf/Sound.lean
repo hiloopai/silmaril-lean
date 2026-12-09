@@ -331,6 +331,11 @@ private theorem toRuns {exit : Word} {slot n : Nat} {m final : MState}
     obtain ⟨mid, run, returned⟩ := ih
     exact ⟨mid, Runs.cons (by simp [stepOpt, retired]) run, returned⟩
 
+theorem firstReturn_returns {exit : Word} {slot n : Nat} {m final : MState}
+    (trace : FirstReturn exit slot n m final) : Returns exit m final := by
+  obtain ⟨_, run, done⟩ := toRuns trace
+  exact Returns.intro run done
+
 private theorem evalOps_rax (ops : List Op) (arg : BitVec 32) {v w : Accumulator}
     (h : v.rax = w.rax) : (evalOps ops arg v).rax = (evalOps ops arg w).rax := by
   induction ops generalizing v w with

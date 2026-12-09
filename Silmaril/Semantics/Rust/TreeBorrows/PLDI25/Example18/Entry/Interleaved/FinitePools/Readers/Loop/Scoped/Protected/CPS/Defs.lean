@@ -48,6 +48,12 @@ abbrev EntryBodies (target source : Program) (argT argS : Source.Result) (plan :
   ∃ fT fS, target "f" = some fT ∧ source "f" = some fS ∧
     fT.apply argT = body plan ∧ fS.apply argS = body plan
 
+/-- The finite protected scopes in `f` are independent of the active callee grammar. -/
+structure ScopePrograms (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop) : Prop where
+  f : EntryBodies m.targetProgram m.sourceProgram m.argFT m.argFS plan
+  helpers : ∀ node ∈ plan, Nested.HelperBodies m.targetProgram m.sourceProgram node.helper node.borrow
+  readSite : ∀ p, reads p → Away plan p
+
 structure ProgramsAt (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop) (depth : Bool) : Prop where
   f : EntryBodies m.targetProgram m.sourceProgram m.argFT m.argFS plan
   helpers : ∀ node ∈ plan, Nested.HelperBodies m.targetProgram m.sourceProgram node.helper node.borrow
@@ -56,6 +62,10 @@ structure ProgramsAt (m : Model) (plan : List ScopeSite) (reads : Sparse.Place �
   readSite : ∀ p, reads p → Away plan p
   storeSite : ∀ p, m.allowed p → Separate m p
   zero : m.scalarRel (.integer 0) (.integer 0)
+
+abbrev ProgramsAt.scopes {m : Model} {plan : List ScopeSite} {reads : Sparse.Place → Prop} {depth : Bool}
+    (p : ProgramsAt m plan reads depth) : ScopePrograms m plan reads :=
+  ⟨p.f, p.helpers, p.readSite⟩
 
 abbrev Programs (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop) :=
   ProgramsAt m plan reads false
@@ -112,6 +122,13 @@ inductive Local (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Pr
         (.inl (Source.fill (frames scopes m.restFT) (seq (.val [.poison]) (.val [.poison]))), t)
         (.inl (Source.fill (frames scopes m.restFS) (seq (.val [.poison]) (.val [.poison]))), s)
 
+abbrev TailUsing (m : Model) (reads : Sparse.Place → Prop) (pending : Source.Expr → Source.Expr → Prop) :=
+  Readers.PhaseUsing m (fun _ _ => False) pending reads reads
+
+abbrev PhaseUsing (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop)
+    (pending : Source.Expr → Source.Expr → Prop) (t s : Slot) :=
+  Local m plan reads t s ∨ TailUsing m reads pending t s
+
 abbrev PhaseAt (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop) (depth : Bool) (t s : Slot) :=
   Local m plan reads t s ∨ TailAt m reads reads depth t s
 
@@ -121,14 +138,18 @@ abbrev Related (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Pro
     (v w : Sparse.Scalar) :=
   RelatedUsing m (Peers m.scalarRel spin v w) (Phase m plan reads) (fun _ => True)
 
-abbrev AdvanceAt (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop) (depth : Bool)
+abbrev AdvanceUsing (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop)
+    (pending : Source.Expr → Source.Expr → Prop)
     (t s : Sparse.State) (eT eS : Source.Expr) :=
   ∃ nextT nextS t' s',
     Scheduled.Step m.targetProgram t eT nextT t' ∧
     (∀ {next after}, Scheduled.Step m.targetProgram t eT next after → next = nextT ∧ after = t') ∧
     Scheduled.Step m.sourceProgram s eS nextS s' ∧
-    PhaseAt m plan reads depth (nextT, t') (nextS, s') ∧
+    PhaseUsing m plan reads pending (nextT, t') (nextS, s') ∧
     ∀ p, Away plan p → Keeps p t t' ∧ Keeps p s s'
+
+abbrev AdvanceAt (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop) (depth : Bool) :=
+  AdvanceUsing m plan reads (Scoped.AtGAt m reads depth)
 
 abbrev Advance (m : Model) (plan : List ScopeSite) (reads : Sparse.Place → Prop) := AdvanceAt m plan reads false
 

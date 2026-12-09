@@ -273,6 +273,67 @@ theorem atproto_bdasl_language : atprotoCborLanguage .bdasl =
     language { Profile.atprotoCoreExactCid with links := .bdasl } :=
   language_eq _ _ _ fun value bounded leaf => (fixed_leaf .bdasl .bdasl (fun _ => rfl) value bounded leaf).2
 
+private theorem i64Floats_leaf (rule : LinkRule) (profile : CidProfile)
+    (links : ∀ bytes, profile.accepts bytes = cidOk .exact rule (0 :: bytes))
+    (value : Value) (encodable : value.Encodable) (leaf : isLeaf value) :
+    ok ⟨true, true, .exact, rule⟩ value = true ↔
+      (readCborLeaf? drislI64FloatsCbor (Cid.codec profile) value).isSome := by
+  cases value with
+  | array | map => exact leaf.elim
+  | uint amount | nint amount =>
+    simp [ok, okInt, readCborLeaf?, drislI64FloatsCbor, int64?]
+    split <;> simp <;> omega
+  | bytes bytes => simp [Value.Encodable] at encodable; simp [ok, encodable, readCborLeaf?]
+  | text bytes =>
+    simp [Value.Encodable] at encodable
+    simp [ok, encodable, readCborLeaf?, utf8_check]
+  | simple number =>
+    by_cases falseValue : number = 20
+    · subst number; simp [ok, readCborLeaf?]
+    by_cases trueValue : number = 21
+    · subst number; simp [ok, readCborLeaf?]
+    by_cases nullValue : number = 22
+    · subst number; simp [ok, readCborLeaf?]
+    simp [ok, falseValue, trueValue, nullValue, readCborLeaf?, drislI64FloatsCbor]
+  | float width bits =>
+    by_cases eight : width = 8
+    · subst width; simp [ok, readCborLeaf?, drislI64FloatsCbor]
+    · simp [ok, eight, readCborLeaf?, drislI64FloatsCbor]
+  | tag tag content =>
+    by_cases isLink : tag = 42
+    · subst tag
+      cases content <;> simp [ok, readCborLeaf?, drislI64FloatsCbor]
+      rename_i bytes
+      have bounded := encodable.2
+      change bytes.length < 2 ^ 64 at bounded
+      cases bytes with
+      | nil => simp [cidOk]
+      | cons first tail =>
+        by_cases zero : first = 0
+        · subst first
+          change tail.length + 1 < 18446744073709551616 at bounded
+          simp [bounded, Cid.codec, links]
+        · simp [cidOk, zero]
+    · cases content <;> simp [ok, readCborLeaf?, drislI64FloatsCbor, isLink]
+
+theorem drislI64Floats_dasl_language :
+    drislI64FloatsCborLanguage .dasl = language .drislI64FloatsExactCid :=
+  language_eq _ _ _ fun value bounded leaf => i64Floats_leaf .dasl .dasl (fun _ => rfl) value bounded leaf
+
+theorem drislI64Floats_render_check (profile : CidProfile)
+    (links : ∀ bytes, profile.accepts bytes = cidOk .exact .dasl (0 :: bytes))
+    {tree : RawJson (Scalar Number (Cid profile))} {bytes : List UInt8}
+    (rendered : renderCbor? drislI64FloatsCbor (Cid.codec profile) tree = some bytes) :
+    check .drislI64FloatsExactCid bytes = true := by
+  have parsed : bytes ∈ canonicalCbor drislI64FloatsCbor (Cid.codec profile) := by
+    simp only [renderCbor?] at rendered
+    split at rendered
+    · rename_i parsed; cases rendered; exact parsed
+    · cases rendered
+  rw [language_eq _ _ _ (fun value bounded leaf => i64Floats_leaf .dasl profile links value bounded leaf)]
+    at parsed
+  exact check_iff.mpr parsed
+
 private theorem sort_eq_of_sorted (entries : List (Value × Value))
     (sorted : strictlySorted (entries.map fun entry => entry.1.encode) = true) :
     entries.mergeSort (fun left right => !lexLt right.1.encode left.1.encode) = entries := by
@@ -597,5 +658,65 @@ example : (renderCbor? drislCbor (Cid.codec .dasl) unsortedTree).bind
       renderCbor? drislCbor (Cid.codec .dasl) sortedTree := by simp [renderCbor?, same]
   rw [renderedSame, rendered]
   exact read
+
+section RawReencode
+
+variable {Numeric Link : Type} (numeric : CborCodec Numeric) (cid : CidCodec Link)
+
+mutual
+
+private theorem emit_readModel_raw (leafLaw : LeafReencode numeric cid) (value : Value)
+    (tree : RawJson (Scalar Numeric Link)) (read : readModel? numeric cid value = some tree) :
+    emitModel numeric cid false tree = value := by
+  cases value <;> simp [readModel?, Option.map_eq_some_iff] at read
+  all_goals obtain ⟨child, readChild, rfl⟩ := read
+  all_goals try exact leafLaw _ _ readChild
+  · simp [emitModel, emit_readItems_raw leafLaw _ _ readChild]
+  · simp [emitModel, emit_readEntries_raw leafLaw _ _ readChild]
+
+private theorem emit_readItems_raw (leafLaw : LeafReencode numeric cid) (items : List Value)
+    (tree : RawSyn String (Scalar Numeric Link) .arr) (read : readItems? numeric cid items = some tree) :
+    emitModel numeric cid false tree = items := by
+  cases items with
+  | nil => cases Option.some.inj read; rfl
+  | cons value rest =>
+    obtain ⟨head, readHead, tail, readTail, rfl⟩ := by simpa [readItems?, Option.bind_eq_some_iff] using read
+    simp [emitModel, emit_readModel_raw leafLaw _ _ readHead, emit_readItems_raw leafLaw _ _ readTail]
+
+private theorem emit_readEntries_raw (leafLaw : LeafReencode numeric cid) (entries : List (Value × Value))
+    (tree : RawSyn String (Scalar Numeric Link) .obj)
+    (read : readEntries? numeric cid entries = some tree) :
+    emitModel numeric cid false tree = entries := by
+  cases entries with
+  | nil => cases Option.some.inj read; rfl
+  | cons entry rest =>
+    obtain ⟨key, value⟩ := entry
+    cases key <;> simp [readEntries?, Option.bind_eq_some_iff] at read
+    obtain ⟨name, text, head, readHead, tail, readTail, rfl⟩ := read
+    simp [emitModel, utf8Value, utf8_eq_of_read text, emit_readModel_raw leafLaw _ _ readHead,
+      emit_readEntries_raw leafLaw _ _ readTail]
+
+end
+
+end RawReencode
+
+/-- The order-preserving writer is a left inverse of the DRISL reader at the item
+level: an accepted item is written back unchanged (no normalization). -/
+theorem drisl_emit_read_raw {Link : Type} (cid : CidCodec Link)
+    (reencodes : ∀ bytes link, cid.parse? bytes = some link → cid.bytes link = bytes)
+    (value : Value) (tree : Ordered Link) (read : readModel? drislCbor cid value = some tree) :
+    emitModel drislCbor cid false tree = value :=
+  emit_readModel_raw drislCbor cid (leaf_reencode _ _ drisl_number_reencode reencodes) value tree read
+
+/-- The order-preserving writer is a right inverse of the DRISL reader on trees
+whose links reparse. Duplicate keys are not checked by `readModel?`. -/
+theorem drisl_read_emit_raw {Link : Type} (cid : CidCodec Link) (tree : Ordered Link)
+    (readCid : ∀ link ∈ links tree, cid.parse? (cid.bytes link) = some link) :
+    readModel? drislCbor cid (emitModel drislCbor cid false tree) = some tree :=
+  read_emit_ordered drislCbor cid (drisl_number_left cid) tree readCid
+
+theorem cid_codec_reencodes (profile : CidProfile) (bytes : List UInt8) (link : Cid profile)
+    (read : (Cid.codec profile).parse? bytes = some link) : (Cid.codec profile).bytes link = bytes :=
+  cid_reencode profile bytes link read
 
 end Silmaril.Proofs.Formats.Cbor.Drisl.Model

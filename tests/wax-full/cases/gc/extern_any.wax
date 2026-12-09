@@ -1,0 +1,6 @@
+// Conversions between extern and any references (any.convert_extern / extern.convert_any).
+#[export = "to_extern"]
+fn to_extern(a: &?any) -> &?extern { a as &?extern; }
+
+#[export = "to_any"]
+fn to_any(e: &extern) -> &any { e as &any; }

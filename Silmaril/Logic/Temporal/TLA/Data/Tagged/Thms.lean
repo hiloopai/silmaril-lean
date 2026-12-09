@@ -76,6 +76,14 @@ theorem Value.set_eq_iff {s t : SetData.{u}} : set s = set t ↔ ∀ x : Value.{
   cases x
   exact ZFSet.mem_sep (p := fun c => p ⟨c⟩)
 
+@[simp] theorem SetData.mem_inter {s t : SetData.{u}} {x : Value.{u}} :
+    (s.inter t).mem x ↔ s.mem x ∧ t.mem x :=
+  SetData.mem_sep
+
+@[simp] theorem SetData.mem_diff {s t : SetData.{u}} {x : Value.{u}} :
+    (s.diff t).mem x ↔ s.mem x ∧ ¬ t.mem x :=
+  SetData.mem_sep
+
 theorem SetData.mem_image {s : SetData.{u}} {f : Value.{u} → Value.{u}} {x : Value.{u}} :
     (s.image f).mem x ↔ ∃ y, s.mem y ∧ f y = x := by
   exact ZFSet.mem_range.trans ⟨fun ⟨⟨y, hy⟩, h⟩ => ⟨⟨y⟩, hy, Value.code_injective h⟩,
@@ -86,5 +94,10 @@ theorem SetData.mem_powerset {s : SetData.{u}} {x : Value.{u}} :
   refine ZFSet.mem_range.trans ⟨fun ⟨⟨t, ht⟩, h⟩ => ?_, fun ⟨t, h, ht⟩ => ?_⟩
   · exact ⟨⟨t⟩, Value.code_injective h, fun _ hx => ZFSet.mem_powerset.mp ht hx⟩
   · exact ⟨⟨t.codes, ZFSet.mem_powerset.mpr (fun {y} => ht ⟨y⟩)⟩, congrArg Value.code h⟩
+
+@[simp] theorem SetData.mem_powerset_set {s t : SetData.{u}} :
+    s.powerset.mem (.set t) ↔ t.subset s := by
+  rw [SetData.mem_powerset]
+  exact ⟨fun ⟨_, h, sub⟩ => Value.set_injective h ▸ sub, fun sub => ⟨t, rfl, sub⟩⟩
 
 end Silmaril.Logic.Temporal.TLA.Data.Tagged

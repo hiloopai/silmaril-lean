@@ -1,0 +1,13 @@
+(module
+  (func (export "sum") (param i32 f32) (result f64)
+    (local i32 i32 i64 f32 f64 f64 i32 i64 i64 f32)
+    (local.set 2 (i32.const 3))
+    (local.set 6 (f64.convert_i32_u (local.get 2)))
+    (local.set 7 (f64.promote_f32 (local.get 1)))
+    (local.set 10 (i64.const 7))
+    (local.set 8 (i32.add (local.get 0) (local.tee 3 (i32.const 1))))
+    (f64.add (local.get 6)
+      (f64.add (local.get 7)
+        (f64.convert_i64_s (i64.add (local.get 10) (i64.extend_i32_u (local.get 8)))))))
+  (func (export "unused") (param i64) (local f64 i32 i32 externref funcref))
+)

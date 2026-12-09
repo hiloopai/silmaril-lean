@@ -1,0 +1,267 @@
+{
+ "all_ops.wax": {
+  "core_bytes": 2445,
+  "core_sha256": "0a5dd61acaff5674ca648fef09e78e25b1f5f3a6b1755fe393da7cf7189321ce",
+  "custom": [
+   [
+    "name",
+    "8a4782691e0c43516a04665bec0f473942e1dfab8b25a9b8c21b54f1da56941c"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "compare_select.wax": {
+  "core_bytes": 107,
+  "core_sha256": "fe4683e32ab4af75e290422c35fe24ee1a22dab083552d73e05650ca4efa17be",
+  "custom": [
+   [
+    "name",
+    "9137bebbdb3da69c418bafccde89a8c99f23f4eece54f21e67b89003805a3c83"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "const_edges.wax": {
+  "core_bytes": 350,
+  "core_sha256": "a689bfe8a37bc448ccd798f0fca1cdf898924a13e4146e38060e4783374c0b9a",
+  "custom": [
+   [
+    "name",
+    "65def2f8e45e7e1a9d030844e5e6c7385db265e0076adf50b4360030c994b7dc"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "const_global.wax": {
+  "core_bytes": 207,
+  "core_sha256": "aaac3d8131d440aae0cb0eb6979bf5de571f9445dff1575788cffbb6ea0e629a",
+  "custom": [
+   [
+    "name",
+    "d458c7390f015ab6994978c974e851547293d9ff12a42bceae5ce0d6ad215bcf"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "conversions.wax": {
+  "core_bytes": 109,
+  "core_sha256": "fae9ef5bc1b3089c536fe6d6824705fd0e11d7d3eb96b1491b67e8f6da8fff0f",
+  "custom": [
+   [
+    "name",
+    "566c6448c5f72c7321e6c286cbe4a4c54e122d866b66d91466e00e334a633bfc"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "crash_laneselect_float.wax": {
+  "diagnostic": "internal error: File \"src/lib-wasm/wasm_output.ml\", line 1206, characters 52-58: Assertion failed",
+  "exit": 125
+ },
+ "data_v128.wax": {
+  "core_bytes": 90,
+  "core_sha256": "f9b01fca2fea8fbab62d01010615d044c6b4810eeab67232e84cc2fd8f3cfad4",
+  "custom": [
+   [
+    "name",
+    "5e2ca5ada7712eb14813e05ecbf3cd9eab763ccb4b0438f544ddedc90b746809"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "differs: section ids 12",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "lanes.wax": {
+  "core_bytes": 117,
+  "core_sha256": "6c636189e0226196f104bcf54c46af3c4744dd764a3b56b84d3cf309161bfa04",
+  "custom": [
+   [
+    "name",
+    "b6e09c60b591b69e6760bf7afca4f42fca5b5f7615c4d4f746aafc334941f377"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "lanewise_arith.wax": {
+  "core_bytes": 140,
+  "core_sha256": "dd2ae013f1ebc83e009043a261a3f184806e4fde1350b3c9b76c8d51e5526936",
+  "custom": [
+   [
+    "name",
+    "168f611c34512bd1888873203fe91db2515fba10b30f562376e0be677a1ebb27"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "memory_ops.wax": {
+  "core_bytes": 129,
+  "core_sha256": "2ac266f58c472581898c2ed97ea93a1d42e19ce8952fdcbbc12de1c44fa5f255",
+  "custom": [
+   [
+    "name",
+    "6c53a5c421bfa97a0d31541409e6b6fdd4a5c020f80b6224fe845473d861b0cc"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "reject_const_lane_count.wax": {
+  "diagnostic": "This instruction expects 4 operand(s) but 3 was/were provided.",
+  "exit": 128
+ },
+ "reject_const_lane_overflow.wax": {
+  "diagnostic": "The lane value does not fit in 8 bits.",
+  "exit": 128
+ },
+ "reject_if_v128.wax": {
+  "diagnostic": "This expression has type 'v128' but is expected to have type 'i32'.",
+  "exit": 128
+ },
+ "reject_lane_not_const.wax": {
+  "diagnostic": "Only integer literals are allowed here.",
+  "exit": 128
+ },
+ "reject_lane_range.wax": {
+  "diagnostic": "The lane index should be less than 4.",
+  "exit": 128
+ },
+ "reject_mem_lane_range.wax": {
+  "diagnostic": "The lane index should be less than 4.",
+  "exit": 128
+ },
+ "reject_shuffle_range.wax": {
+  "diagnostic": "The lane index should be less than 32.",
+  "exit": 128
+ },
+ "reject_unknown_intrinsic.wax": {
+  "diagnostic": "Expected struct.",
+  "exit": 128
+ },
+ "reject_v128_as_i32.wax": {
+  "diagnostic": "This operator cannot be applied to operands of types 'v128' and 'number'.",
+  "exit": 128
+ },
+ "reject_wrong_shape.wax": {
+  "diagnostic": "This expression has type 'i32' but is expected to have type 'f32'.",
+  "exit": 128
+ },
+ "relaxed.wax": {
+  "core_bytes": 112,
+  "core_sha256": "85c3a590b6339b612c3a5a6b87925788d41fc1e36e818a97751a6a8c91068005",
+  "custom": [
+   [
+    "name",
+    "47ebb3a500c10682bc5477927bf73634798c52f6978d41aaa24ad8b26f090647"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "shuffle_swizzle.wax": {
+  "core_bytes": 74,
+  "core_sha256": "a935f83a15daffcf6075494cc294dabd2ff65d885b3c9fd6ba36d968ddd4e756",
+  "custom": [
+   [
+    "name",
+    "5a5735285e6209d3fbfa4c4afdd55e40fdd948e9402e0c589c7e27c02f302620"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "tests_bitmask.wax": {
+  "core_bytes": 96,
+  "core_sha256": "8837d173a29c7d9a0e0005c8b9d4a6534c520a95bebef4115ab9a33dfb51bcc2",
+  "custom": [
+   [
+    "name",
+    "7d880f3f2520e12b55256344e5b716365d49d6ad088bbccf3e66d3c4eaba4bcf"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ },
+ "v128_locals.wax": {
+  "core_bytes": 95,
+  "core_sha256": "60d1f76ba293a2fbade13fc8164495bb470f5afa81248355ebe6e18c45a69f5a",
+  "custom": [
+   [
+    "name",
+    "5511f384b46ebce8b2bae8902d0be0ef9a2692ec7632fd7d81c5f9e1f48d1aaf"
+   ]
+  ],
+  "exit": 0,
+  "validate": "ok",
+  "wat": "ok",
+  "wat_metadata": "ok",
+  "wat_self": "ok",
+  "wat_sugar": "ok",
+  "wax_fmt": "ok"
+ }
+}

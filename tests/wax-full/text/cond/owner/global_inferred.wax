@@ -1,0 +1,4 @@
+#[if(p)] { const g = 1; }
+#[else] { const g = 2.5; }
+#[if(not(p))] { #[export = "f"] fn f() -> f64 { g; } }
+#[if(p)] { #[export = "k"] fn k() -> i32 { g; } }

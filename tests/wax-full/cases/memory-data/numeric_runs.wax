@@ -1,0 +1,11 @@
+// Typed numeric runs after a string: every scalar type, nan/inf, and v128 lane groups.
+memory mem: i32 [1];
+data hdr = "hdr" ++ [f32: 0.5, nan, -inf] ++ [i16: -1, 2] ++ [i8: 1, -128, 255];
+data wide = "w" ++ [i32: -1, 0x7fffffff] ++ [i64: -2, 0x0102030405060708] ++ [f64: 1.5, inf];
+data vecs = "v" ++ [v128: i32x4(1, 2, 3, 4), f64x2(1.0, 2.0), i16x8(0, 1, 2, 3, 4, 5, 6, -1)];
+#[export = "copy"]
+fn copy(dst: i32) {
+    mem.init(hdr, dst, 0, 22);
+    mem.init(wide, dst, 0, 33);
+    mem.init(vecs, dst, 0, 49);
+}

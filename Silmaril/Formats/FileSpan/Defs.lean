@@ -4,7 +4,7 @@ public import Silmaril.Prelude.Span.Defs
 
 /-! # File-tagged half-open spans
 
-A `FileSpan FileId` pairs a `Span.Absolute` with a file identifier,
+A `FileSpan FileId` pairs a `Span` with a file identifier,
 enabling operations over multi-file source ranges. The identifier type is
 abstract; callers may use paths, content hashes, integers or any other key. -/
 
@@ -17,7 +17,7 @@ universe u
 /-- A half-open byte range together with its source-file identifier. -/
 structure FileSpan (FileId : Type u) where
   file : FileId
-  span : Span.Absolute
+  span : Span
   deriving DecidableEq, Repr
 
 variable {FileId : Type u}
@@ -57,7 +57,7 @@ def Adjacent (a b : FileSpan FileId) : Prop :=
 
 /-- Build from explicit coordinates; returns `none` when `start > stop`. -/
 def ofBounds (file : FileId) (start stop : Nat) : Option (FileSpan FileId) :=
-  (Span.Absolute.ofBounds start stop).map (⟨file, ·⟩)
+  (Span.ofBounds start stop).map (⟨file, ·⟩)
 
 /-- An empty span (length zero) at position `pos`. -/
 def empty (file : FileId) (pos : Nat) : FileSpan FileId :=

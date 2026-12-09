@@ -7,6 +7,7 @@ import all Silmaril.Languages.Rust.Frontend.Items
 import all Silmaril.Languages.Rust.Grammar.Attribute
 import all Silmaril.Languages.Rust.Grammar.Defs
 import all Silmaril.Languages.Rust.Grammar.Generics
+import Silmaril.Languages.Rust.Grammar.GenericUnitStruct.Thms
 import all Silmaril.Languages.Rust.Grammar.Items
 import all Silmaril.Languages.Rust.Grammar.ItemSequence
 import all Silmaril.Languages.Rust.Grammar.MacroInvocation
@@ -18,7 +19,7 @@ import all Silmaril.Languages.Rust.Token.Group
 import all Silmaril.Languages.Rust.Token.Lex
 import all Silmaril.Languages.Rust.Token.UnicodeXid
 
-/-! # Rust 2024 named-field struct generics through the shared item frontend -/
+/-! # Rust 2024 named and unit struct headers through the shared item frontend -/
 
 namespace Silmaril.Languages.Rust.Frontend
 
@@ -118,6 +119,73 @@ example : (parseItemFile "struct Q<T> where Box<<T as Tr>::Assoc>: Tr { f: Box<<
 example : (parseItemFile "mod m { #[a] pub struct S<'a, T, const N: usize> where T: 'a { f: &'a T } }").isOk =
     true := by cbv
 
+private def constParams (start : Nat) (trailing : Bool) : GenericParams :=
+  let close := start + if trailing then 16 else 15
+  ⟨⟨start, close + 1⟩, ⟨start, start + 1⟩,
+    [⟨.const ⟨start + 1, start + 15⟩ ⟨start + 1, start + 6⟩ (identAt (start + 7) (start + 8) "N")
+        ⟨start + 8, start + 9⟩
+        ⟨typeAt (start + 10) (start + 15) "usize", [.leaf ⟨start + 10, start + 15⟩ (.word "usize")]⟩,
+      if trailing then some ⟨start + 15, close⟩ else none⟩], ⟨close, close + 1⟩⟩
+
+private def copyWhere (start : Nat) (trailing : Bool) : WhereClause :=
+  let stop := start + 14
+  ⟨⟨start, stop + if trailing then 1 else 0⟩, ⟨start, start + 5⟩,
+    [⟨.type ⟨start + 6, stop⟩
+        ⟨typeAt (start + 6) (start + 8) "u8", [.leaf ⟨start + 6, start + 8⟩ (.word "u8")]⟩
+        ⟨⟨start + 8, stop⟩, ⟨start + 8, start + 9⟩,
+          [⟨.trait ⟨⟨start + 10, stop⟩, none, none, traitAt (start + 10) stop "Copy"⟩, none⟩]⟩,
+      if trailing then some ⟨stop, stop + 1⟩ else none⟩]⟩
+
+private def bothUnit : Item := .genericUnitStructItem
+  ⟨⟨9, 51⟩, ⟨9, 15⟩, identAt 16 17 "U", some (constParams 17 true), some (copyWhere 35 true), ⟨50, 51⟩⟩
+
+example : itemPrefix "#[a] pub struct U<const N: usize,> where u8: Copy,; struct Tail;" =
+    .ok (⟨⟨[bareAttr 0 "a"], some (.pub ⟨5, 8⟩)⟩, bothUnit⟩,
+      [.leaf ⟨52, 58⟩ (.word "struct"), .leaf ⟨59, 63⟩ (.word "Tail"), .leaf ⟨63, 64⟩ (.punct ';' .alone)]) := by cbv
+
+example : bothUnit.span = ⟨9, 51⟩ := rfl
+
+example : parseItemFile "struct U<const N: usize>;" = .ok ⟨⟨0, 25⟩, [],
+    [⟨⟨[], none⟩, .genericUnitStructItem ⟨⟨0, 25⟩, ⟨0, 6⟩, identAt 7 8 "U",
+      some (constParams 8 false), none, ⟨24, 25⟩⟩⟩]⟩ := by cbv
+
+example : parseItemFile "mod m { mod n { struct W where u8: Copy; struct T(); } }" =
+    .ok ⟨⟨0, 56⟩, [], [⟨⟨[], none⟩, .modItem ⟨⟨0, 56⟩, ⟨0, 3⟩, identAt 4 5 "m",
+      .inline ⟨6, 7⟩ ⟨55, 56⟩ [] [⟨⟨[], none⟩, .modItem ⟨⟨8, 54⟩, ⟨8, 11⟩, identAt 12 13 "n",
+        .inline ⟨14, 15⟩ ⟨53, 54⟩ []
+          [⟨⟨[], none⟩, .genericUnitStructItem ⟨⟨16, 40⟩, ⟨16, 22⟩, identAt 23 24 "W",
+            none, some (copyWhere 25 false), ⟨39, 40⟩⟩⟩,
+           ⟨⟨[], none⟩, .structItem ⟨⟨41, 52⟩, ⟨41, 47⟩, identAt 48 49 "T",
+            .tuple ⟨49, 50⟩ ⟨50, 51⟩ [] ⟨51, 52⟩⟩⟩]⟩⟩]⟩⟩]⟩ := by cbv
+
+private def emptyUnitInput : List TokenTree :=
+  [.leaf ⟨7, 8⟩ (.word "E"), .leaf ⟨8, 9⟩ (.punct '<' .joint),
+    .leaf ⟨9, 10⟩ (.punct '>' .alone), .leaf ⟨11, 16⟩ (.word "where"),
+    .leaf ⟨16, 17⟩ (.punct ';' .alone), .leaf ⟨18, 20⟩ (.word "fn")]
+
+private def emptyUnitTrees : List TokenTree := .leaf ⟨0, 6⟩ (.word "struct") :: emptyUnitInput
+
+private def emptyUnitResult : Decorated Item × List TokenTree :=
+  (⟨⟨[], none⟩, .genericUnitStructItem ⟨⟨0, 17⟩, ⟨0, 6⟩, identAt 7 8 "E",
+      some ⟨⟨8, 10⟩, ⟨8, 9⟩, [], ⟨9, 10⟩⟩, some ⟨⟨11, 16⟩, ⟨11, 16⟩, []⟩, ⟨16, 17⟩⟩⟩,
+    [.leaf ⟨18, 20⟩ (.word "fn")])
+
+-- Written empty clauses are not omissions. This witness uses explicit trees.
+example : Grammar.parseItemPrefix 20 emptyUnitTrees = .ok emptyUnitResult := by
+  unfold emptyUnitTrees emptyUnitResult
+  apply (Grammar.parseItemPrefix_genericUnitStruct_iff (by rfl)).mpr
+  apply Grammar.GenericUnitStructPrefix.unit (afterName := emptyUnitInput.drop 1)
+    (afterParams := emptyUnitInput.drop 3) (spacing := .alone) (semi := ⟨16, 17⟩)
+  all_goals cbv
+
+-- An item needs the enclosing item budget, but unit fields spend no module
+-- descent fuel; the two header delegates still use the source EOF byte.
+example : Grammar.parseDecoratedItem 20 1 [] emptyUnitTrees = .ok emptyUnitResult := by cbv
+example : (Grammar.parseDecoratedItem 20 0 [] emptyUnitTrees).mapError
+    (fun d => (d.phase, d.code, d.span)) = .error (.parse, .unsupported, ⟨0, 6⟩) := by cbv
+
+#print axioms Grammar.parseItemPrefix_genericUnitStruct_iff
+
 private def issue (source : String) : Option (Phase × ErrorCode × Span × String) :=
   match parseItemFile source with
   | .error d => some (d.phase, d.code, d.span, d.message)
@@ -130,19 +198,21 @@ example : issue "struct S<T> where T: Tr U: Tr {}" =
 example : issue "struct S<T> where , {}" =
     some (.parse, .expected, ⟨18, 19⟩, "expected identifier") := by cbv
 example : issue "struct S<T> where T: Tr" =
-    some (.parse, .expected, ⟨23, 23⟩, "expected struct field braces") := by cbv
+    some (.parse, .expected, ⟨23, 23⟩, "expected struct field braces or ;") := by cbv
 example : issue "mod m { struct S<T> where T: Tr }" =
-    some (.parse, .expected, ⟨32, 32⟩, "expected struct field braces") := by cbv
+    some (.parse, .expected, ⟨32, 32⟩, "expected struct field braces or ;") := by cbv
 example : ((parseItemFile "struct S<T> {").mapError fun d => (d.phase, d.code, d.span, d.relatedSpan)) =
     .error (.group, .unclosedGroup, ⟨13, 13⟩, some ⟨12, 13⟩) := by cbv
 example : issue "struct S<T> { f: T g: T }" =
     some (.parse, .expected, ⟨19, 20⟩, "expected , or end of struct fields") := by cbv
 example : issue "struct S<T>> {}" =
-    some (.parse, .expected, ⟨11, 12⟩, "expected struct field braces") := by cbv
+    some (.parse, .expected, ⟨11, 12⟩, "expected struct field braces or ;") := by cbv
 example : (parseItemFile "struct S<T> {};").isOk = false := by cbv
 
--- Rustc parses each of these forms. They are outside the item fragment.
-example : ["struct S<T>(T);", "struct S<T>;", "struct S where u8: Copy;", "union U<T> { f: T }",
+-- Unsupported or malformed forms must not enter the generic unit branch.
+example : ["struct S<T>(T);", "struct U<const N: usize>(u8) where u8: Copy;",
+    "fn f() { struct U<const N: usize>; }", "struct W where u8: Copy <const N: usize>;",
+    "struct U<const N: usize> where u8: Copy", "mod m { struct U<const N: usize> }", "r#struct U<>;",
     "fn f<T: Tr>() {}", "fn f<T>() where T: Tr {}",
     "fn f() { struct S<T> { f: T } }", "struct S<T = u8> {}",
     "struct S<T> where for<'a> T: Tr {}"].all (fun source => !(parseItemFile source).isOk) = true := by cbv
@@ -150,5 +220,10 @@ example : ["struct S<T>(T);", "struct S<T>;", "struct S where u8: Copy;", "union
 example : (parseFile "fn f<T>() {}").isOk = true := by cbv
 example : (parseItemFile "struct S<T> {} fn f<T>() {}").isOk = true := by cbv
 example : (parseFile "struct S<T> {} fn f<T>() {}").isOk = false := by cbv
+example : (parseFile "struct U<const N: usize>; fn f() {}").isOk = false := by cbv
+
+-- Header syntax does not check whether the parameters are used or bounds hold.
+example : ["struct S<T>;", "struct L<'a>;", "struct F where String: Copy;"].all
+    (fun source => (parseItemFile source).isOk) = true := by cbv
 
 end Silmaril.Languages.Rust.Frontend

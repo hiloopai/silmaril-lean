@@ -1,0 +1,8 @@
+// Line comments, block comments between tokens, and a final comment without a newline.
+/* A block comment
+   spanning several lines. */
+#[export = "f"] // trailing line comment
+fn f(/* before */ a: i32 /* after */) -> i32 {
+    a /**/ + /* inline */ 1; // end of statement
+}
+/* final comment, no newline at end of file */

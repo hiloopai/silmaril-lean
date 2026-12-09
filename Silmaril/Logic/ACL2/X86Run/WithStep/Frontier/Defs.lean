@@ -1,7 +1,16 @@
 module
 
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Defs
-public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.MsWriter.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.Rip.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.Peripherals.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.Sib.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.PackedSetters.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.AddressSize.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.OperationMode.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.ReadIp.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.AddIp.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.OpcodeModrm.Defs
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Defs
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Defs
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
@@ -35,10 +44,28 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
     else if name = prefixesAdrName then some (fun args => (args 0).prefixesAdr)
     else if name = prefixesNumName then some (fun args => (args 0).prefixesNum)
     else if name = prefixesNxtName then some (fun args => (args 0).prefixesNxt)
+    else if name = Status.Rip.readName then some (fun args => Status.Rip.read (args 0))
+    else if name = OperationMode.modeName then some (fun args => OperationMode.mode (args 0))
+    else if name = Status.Peripherals.name then some (fun args => Status.Peripherals.execute (args 0))
     else Pure.binding name 1
+  | 2 =>
+    if name = Status.InhibitWriter.writeName then some (fun args => Status.InhibitWriter.write (args 0) (args 1))
+    else if name = Status.MsWriter.writeName then some (fun args => Status.MsWriter.write (args 0) (args 1))
+    else if name = Sib.predicateName then some (fun args => Sib.predicate (args 0) (args 1))
+    else if name = PackedSetters.evexByte0Name then some (fun args => PackedSetters.evexByte0 (args 0) (args 1))
+    else if name = PackedSetters.evexByte1Name then some (fun args => PackedSetters.evexByte1 (args 0) (args 1))
+    else if name = PackedSetters.vexByte0Name then some (fun args => PackedSetters.vexByte0 (args 0) (args 1))
+    else if name = PackedSetters.vexByte1Name then some (fun args => PackedSetters.vexByte1 (args 0) (args 1))
+    else if name = ReadIp.readName then some (fun args => ReadIp.read (args 0) (args 1))
+    else if name = OpcodeModrm.queryName then some (fun args => OpcodeModrm.query (args 0) (args 1))
+    else Pure.binding name 2
   | 3 =>
     if name = partSelectLowHighName then some (fun args => (args 0).partSelectLowHigh (args 1) (args 2))
+    else if name = AddressSize.selectName then some (fun args => AddressSize.select (args 0) (args 1) (args 2))
     else Pure.binding name 3
+  | 4 =>
+    if name = AddIp.addName then some (fun args => AddIp.add (args 0) (args 1) (args 2) (args 3))
+    else Pure.binding name 4
   | k => Pure.binding name k
 
 /-- Entries supplied by the checked record readers and pure object helpers. -/

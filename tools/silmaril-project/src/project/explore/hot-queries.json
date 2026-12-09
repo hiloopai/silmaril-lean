@@ -1,0 +1,692 @@
+{
+ "format": "silmaril.explore-hot-queries.v1",
+ "views": {
+  "about": [],
+  "artifacts": [
+   {
+    "kind": "query",
+    "sql": "SELECT count(*) AS n FROM artifacts",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT a.cid, a.name, a.type, a.size, a.registry, (SELECT group_concat(package || ':' || path, ' ') FROM artifact_paths ap WHERE ap.artifact = a.sid) AS paths, (SELECT count(*) FROM value_sources v WHERE v.cid = a.cid) AS uses FROM artifacts a  ORDER BY a.name, a.cid LIMIT 101 OFFSET 0",
+    "params": []
+   }
+  ],
+  "browse": [],
+  "c-artifacts": [],
+  "compiler": [],
+  "component-tests": [],
+  "containers": [
+   {
+    "kind": "query",
+    "sql": "SELECT e.child AS name, e.pos, p.title, p.expect, p.arity, s.summary, s.verdict, (SELECT group_concat(st.status, ',') FROM statuses st WHERE st.problem = p.name) AS established, (SELECT i.parent FROM edges i WHERE i.child = e.child AND i.kind = 'instance' LIMIT 1) AS shape FROM edges e JOIN problems p ON p.name = e.child LEFT JOIN summary s ON s.problem = e.child WHERE e.parent = ? AND e.record_kind = 'children' ORDER BY e.pos LIMIT 200",
+    "params": [
+     "containers.examples"
+    ]
+   }
+  ],
+  "corpus": [
+   {
+    "kind": "query",
+    "sql": "SELECT (SELECT count(*) FROM corpus_artifacts) artifacts,(SELECT count(DISTINCT project) FROM corpus_artifacts) projects,(SELECT count(DISTINCT sha256) FROM corpus_artifacts) hashes",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT key,value FROM corpus_meta WHERE key LIKE '%_statements'",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT project value FROM corpus_artifacts ORDER BY value",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT version value FROM corpus_artifacts ORDER BY value",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT json_extract(metadata,'$.build.configuration') value FROM corpus_artifacts ORDER BY value",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT target value FROM corpus_artifacts ORDER BY value",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT optimization value FROM corpus_artifacts ORDER BY value",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT stripping value FROM corpus_artifacts ORDER BY value",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT id,project,version,target,optimization,stripping,name,sha256,json_extract(metadata,'$.build.configuration') configuration,json_extract(metadata,'$.lean_status') lean_status,json_extract(metadata,'$.functional_equivalence_statements') equivalence_statements,json_extract(metadata,'$.contextual_c_to_elf_statements') tv_statements FROM corpus_artifacts ORDER BY project,version,target,optimization,stripping,name LIMIT 1000",
+    "params": []
+   }
+  ],
+  "elf": [],
+  "formal": [
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM logic_rows ORDER BY coalesce(row_order, 999), name LIMIT 500",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM logic_properties ORDER BY name LIMIT 2000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM logic_problems ORDER BY name LIMIT 2000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM presentations ORDER BY name LIMIT 2000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM derivation_systems ORDER BY name LIMIT 2000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM derivations ORDER BY name LIMIT 2000",
+    "params": []
+   }
+  ],
+  "formats": [
+   {
+    "kind": "query",
+    "sql": "SELECT count(*) AS n FROM formats",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT f.name, f.input, f.value_type, f.base, f.printer, (SELECT group_concat(law, ',') FROM format_laws l WHERE l.format = f.name) AS laws, (SELECT count(*) FROM value_sources s WHERE s.format = f.name) AS sources, f.module FROM formats f  ORDER BY f.name LIMIT 101 OFFSET 0",
+    "params": []
+   }
+  ],
+  "interpretations": [
+   {
+    "kind": "query",
+    "sql": "SELECT i.name, i.decl, i.input, i.carrier AS output, i.abi, i.environment, i.doc, i.domain, (SELECT group_concat(l.name, ' ') FROM languages l WHERE l.interpretation = i.name) AS users FROM language_interpretations i ORDER BY i.name LIMIT 500",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT count(*) AS n FROM pragma_table_info(?) WHERE name = ?",
+    "params": [
+     "consequence_interpretations",
+     "definedness"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "WITH counts AS (SELECT c.interpretation, count(DISTINCT CASE WHEN cp.summary = 'THM' THEN cp.problem END) AS n_est, count(DISTINCT CASE WHEN cp.summary IN ('CSA','UNS','contingent') THEN cp.problem END) AS n_counter, count(DISTINCT CASE WHEN coalesce(cp.summary,'OPN') IN ('OPN','UNK') THEN cp.problem END) AS n_unknown FROM consequence_problems cp JOIN consequence_systems c ON c.name = cp.system WHERE c.interpretation IS NOT NULL GROUP BY c.interpretation) SELECT i.name, i.decl, i.input, i.contexts, i.conclusions, i.abi, i.environment, i.doc, i.definedness, i.env, (SELECT group_concat(c.name, ' ') FROM consequence_systems c WHERE c.interpretation = i.name) AS users, coalesce(counts.n_est, 0) AS n_est, coalesce(counts.n_counter, 0) AS n_counter, coalesce(counts.n_unknown, 0) AS n_unknown FROM consequence_interpretations i LEFT JOIN counts ON counts.interpretation = i.name ORDER BY i.name LIMIT 500",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM consequence_matrix_cells WHERE matrix NOT LIKE 'logic.%' ORDER BY matrix, pos LIMIT 500",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT count(*) AS n FROM consequence_matrix_cells WHERE matrix LIKE 'logic.%'",
+    "params": []
+   }
+  ],
+  "ir": [
+   {
+    "kind": "query",
+    "sql": "\n      SELECT f.name AS family, f.title AS family_title, f.doc AS family_doc,\n             s.name AS subset, s.title AS subset_title, s.decl AS syntax_decl, s.doc AS subset_doc,\n             k.title AS syntax_kind,\n             m.name AS model, m.title AS model_title, m.decl AS model_decl, m.doc AS model_doc,\n             m.semantics, m.institution, i.title AS institution_title\n      FROM ir_families f\n      LEFT JOIN ir_subsets s ON s.family = f.name\n      LEFT JOIN ir_syntax_kinds k ON k.name = s.syntax_kind\n      LEFT JOIN ir_models m ON m.subset = s.name\n      LEFT JOIN institutions i ON i.name = m.institution\n      ORDER BY f.name, s.name, m.name",
+    "params": []
+   }
+  ],
+  "languages": [
+   {
+    "kind": "query",
+    "sql": "WITH counts AS (SELECT m.identity_hash, count(*) AS problems, count(*) FILTER (WHERE member AND summary = 'THM') AS accepted, count(*) FILTER (WHERE member AND summary IN ('CSA','UNS')) AS rejected, count(*) FILTER (WHERE member AND coalesce(summary, 'OPN') NOT IN ('THM','CSA','UNS')) AS unknown FROM (SELECT m.identity_hash, lp.summary, (p.arity = 0 AND lp.role = 'L' AND lp.shape IN ('silmaril.shapes.language.member','silmaril.shapes.language.bytes_member')) AS member FROM language_problems lp JOIN problems p ON p.name = lp.problem JOIN languages m ON m.name = lp.language) m GROUP BY m.identity_hash) SELECT l.name, l.title, l.domain, l.op, l.semantics, l.measure, l.bound, l.carrier, l.identity_hash, l.source, d.name AS deprecated, coalesce(c.problems, 0) AS problems, coalesce(c.accepted, 0) AS accepted, coalesce(c.rejected, 0) AS rejected, coalesce(c.unknown, 0) AS unknown, l.decl FROM languages l LEFT JOIN deprecations d ON d.name = l.name AND d.kind = 'language' LEFT JOIN counts c ON c.identity_hash = l.identity_hash ORDER BY l.name LIMIT 301",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT l.identity_hash, lp.problem, lp.expect, lp.summary, lp.verdict, p.arity, (SELECT group_concat(st.status) FROM statuses st WHERE st.problem = lp.problem) AS established, 1 AS _ FROM language_problems lp JOIN languages l ON l.name = lp.language JOIN problems p ON p.name = lp.problem WHERE l.identity_hash IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) LIMIT 5000",
+    "params": [
+     "5fe17144ea1900e953b9d49a0c69e3c1a823a9e046d71e74066afa3493d51bca",
+     "41df6fc71b42ab356731b9636ddb0a40d93f48a0174ea61dc2350141aebd6dcc",
+     "0e0b8a209b9027159a2122ed0a54492e2750a97edd5850ab741dfcab9c04acca",
+     "3a2fc637ab80e56ad5609e22121ed8a21236fcf845b41b435ee8d4230f5a3def",
+     "d964440603556e47b13a78ae2b2eaa92ef5aebb172d26a2166fe05a37c291075",
+     "c69c4ddd1956300f32cb029adefd60b3e7afd3e1c1e94720447b4596d5bfcb9b",
+     "8a41627f7c41d52df346ef7bf6e9d3516b950fb498602c2a029e6f8e9d311475",
+     "7091193019d1a5dee7563eb85f82dfafdea1d326e23d220ff49a8f56f2f6d932",
+     "c0464233807f18131b4b499a16832f98040731e94666218c3513f5b109345db7",
+     "18615c93ec4d7711b917e505225c057af93e05d76d60a65b702ca7f14145c6a3",
+     "9ac5b9bed22f7d3513389574e59676587c4d3433ee68e4ce1716f40f7efb7ee1",
+     "a29cb74534a4f2bdf471f79f9cf22bfa27b2b82c7e60785c4392c04424173737",
+     "edde33fe0a8047cca3f2e554de1b1130a8578f9c40fdb9d354067b59e31e60b1",
+     "713dfc647d73679a8a51944c96a8f54811102ddb8349118b40abb1bec9cfc17a",
+     "f3a57b03c470883349a77aa3a17f7fadebac3f6ae07a4ce592994d475bb41dbb",
+     "de0687b7403522a1fefb7908f1e10662e650e441973bc3ad67a6c7533386bc47",
+     "de8a35795383a0d34b4aaec56b869189e0f6c78fd27e3af5634bb7ca30337a7e",
+     "4fb9d07c83395b79036ab9d843c539b4e06b7596000fc28b00713a6f1ad982ab",
+     "52d1b311696af3376460da4090bf09663aba062d3a2023595f1bb1ac2d46f368",
+     "381481e5742dbb3f7d4feed2fd555bb74723abd3b58a11152885b2e09f747734",
+     "2ec27bab49ab6230efd6d065aa23869b36f3c6302031bbdeda6bf8769d3a41c2",
+     "3caf4368627bc446180c267a2b60f740934881b63cf79fbab129600436f30d1c",
+     "514e0ecf56d5a7187e83eb341a7388b8d4852e6094fc62c29f9d3829aeea4c86",
+     "0cf006b2b0c2338b362ebb9a9fcd6fa5590ea782d49c8ccc53e2c056d6bccdfc",
+     "56cedacfe2fb7fcad13b2051309a24075a96d3dd7e51e84266b6253573292a47",
+     "de72c7c7a637822b63598162743255a2ff4296cbfefa93c1e4725a9444854481",
+     "6853cb4574316963f9e416fb6c64ef1950aab28acd2b469b8277f40432f790ac",
+     "c6f9b0d754408adaf6eaea92b4ebda9b458e86c5129811d4bda101b2ae426357",
+     "851f3f3a21d9a80f5a81e3d39203f75c65550664caffafa2331d1dc27ec97d4f",
+     "fe46bb1e0b7c95c4675f36df092859bf2fa25ef61fbbad161c313bca16999842",
+     "7c3cd54847a6da7a2246165e2688bc19f79c47064d806a9f14df6d15726c4bf2",
+     "e877cd87f2269245b6330e08120b22ce7320977e8e9ea3e74a9d53c8917ccdbc",
+     "84f210e8ff96e2aa12c8317e6d3c78202c360b81faaada038780e3250e080f30",
+     "1ec298cc07112b21804fa3cc839aa05722e53b07cc5245ac1adb2098ab4ec2d3",
+     "672ecbf9106b37ef814e0a1d165947954e05e670aaf24d0680db651032ce6736",
+     "4504ef9dcd1dd12e96307534b5c193cd665cbabe13ff3d57b4f2f70c10602288",
+     "8765f4ece727f12551e11650e55fa75cb254141f00d5160c690d5b9e27aca76e",
+     "6c2f8aed53f2741e24af04658647e95e5ca55988066a68d3e07c9aa0976c3e08",
+     "484f9baf3344a7f494cd1feabda2ae9806a903dde0ef8d2f30daa2ae8572d720",
+     "1b8303a7a32df57c41c558fadf36a484c17ce786aa7c2082e5d7197ae1d0ba35",
+     "a807f5d16b8c450b8a8b9f5d33b512d9ee2a8e5caeffe9069dd006e616dec5a6",
+     "7e0930bcf26aa5edfd62f0f360a84c539b2219f4d1e0153cd3b215835745f3c6",
+     "4ea1c6fa35711f6484a5129841926b7b21536bfca92a935338f4c6f6c11252f8",
+     "d74a459a4bdec57147a079bebd8ad3f4313f9091499d066d62fbd6785e8d26e0",
+     "f24810e36236645ed5bc62d67502095f3ba17bc97277636e8ee44be5db57c200",
+     "d9e6dee1d2e743827c7d7f0cfed12486b0efed12487e9abc16cd96e07b643c2b",
+     "43857afb0b47d291bc4759dbce6340ca3440af54c1705630934cbdd62a2dead8",
+     "09cb7c552cb3b8cffbad873911437ae64249b26c774b803d38793121b7f7716a",
+     "2b1cbde6bc36110805930fad197403f1eb67a4c2784b3c5964cbd2a5b6480262",
+     "d0f9426be310af2ba66714bcbf4d412ce64644f74e58ad42f02094b8502bc6d3",
+     "a8c97ad73e0e0b209cb6ed7b09ee463dc888937efb02f61cc3af629011b159c5",
+     "4bcf4a6956fc1f617038effbc38754cc6ad6e739ba2e3df11eac9e55e6414e9f",
+     "32aa8a52c8b7c387bc170e6045d92443acc2681f3b7629130848de8f72465fc9",
+     "933591539ff62c47f04fda422ea1ee6c673dbf68195dc4bdbc6e5561cf75a531",
+     "4d65332953d645858da2f78b521dd08aac51b23c574eb3814225313a65c7a881",
+     "19f8adcf2330978ee22fdbc9cbea4c57b47baf6f9d409f276ab7f965031c6881",
+     "0023c4c8da005401614469590a440c08e715c2862db44d4f9be170f0dae7c479",
+     "b4c02e662f5a5a09ac8f230e2008c33c93fef931808e32b2cbec9dcf9e9276e7",
+     "374926b215b888e31c2e167e7c868ac09f2c3106d74338c2203bfe3ebae37496",
+     "ea6716ed6829ec6b5f1c2185cec8b72863b1115ec96ba395d1c868e30d3fe05e",
+     "3d0705f1a77e0f9943b608393a96143823cd71510ac08afcb7560e61a50d26d3",
+     "8b3338a2585632f91393908cdf866570d4bfe97c4abbaedef23e6461668822fb",
+     "fea9e5ffc49091d3f423d7943f997b39434d216b1f78d70d03594bd51e989849",
+     "3e0c5f6a69e69ac25c241d88a776d8843a019441214f637634138b056626724d",
+     "1116fbf316a54454ce6a9b745b60fc240949c43621a083423aadc6f51ab61b5e",
+     "35d0a38ead311c307302c1da17d834780d25c16331213525fa48d77c84774d28",
+     "f591a76658ba0e0dc780b440f28c3c498949fec0858be5220a7225b2d2dc3465",
+     "a5a2ed1d70ff24bd2f66e14891b1100ff8462d7adf69d1961c2fbab882d78660",
+     "1906af553c9d13b7c21023c84977f5b63b4acc17844b7f6d5adf0eb8ff0973d0"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT name, carrier, monoid, letters, doc FROM language_domains ORDER BY name LIMIT 200",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT op FROM languages ORDER BY op LIMIT 20",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT name, domain, decl, codomain, doc FROM measures ORDER BY name LIMIT 200",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT name, domain, decl, input, abi, environment, doc FROM language_interpretations ORDER BY name LIMIT 200",
+    "params": []
+   }
+  ],
+  "logics": [
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM institutions ORDER BY name LIMIT 5000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM rooms ORDER BY name LIMIT 5000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM comorphisms ORDER BY name LIMIT 5000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM morphisms ORDER BY name LIMIT 5000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM corridors ORDER BY name LIMIT 5000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM logic_facts ORDER BY kind, edge, pos LIMIT 5000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM logic_edge_kinds LIMIT 5000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT name, title, doc, reading, room, room_at, room_term, room_lift, decl, module, contexts, conclusions FROM consequence_systems WHERE room IS NOT NULL OR name LIKE 'logic.consequence.%' ORDER BY name LIMIT 2000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT problem, shape, role, system, summary, title FROM consequence_problems WHERE problem IN (SELECT problem FROM consequence_problems WHERE system IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)) ORDER BY problem, pos LIMIT 5000",
+    "params": [
+     "logic.consequence.acl2.derives",
+     "logic.consequence.acl2.entails",
+     "logic.consequence.acl2.presented.derives",
+     "logic.consequence.acl2.presented.entails",
+     "logic.consequence.concrete.hol.kernel",
+     "logic.consequence.concrete.hol.seq",
+     "logic.consequence.concrete.hol.sequent.entails",
+     "logic.consequence.concrete.mltt.derives",
+     "logic.consequence.concrete.mltt.entails",
+     "logic.consequence.hol.kernel",
+     "logic.consequence.hol.seq",
+     "logic.consequence.hol.sequent.derives",
+     "logic.consequence.hol.sequent.entails",
+     "logic.consequence.metamath.pa.derives",
+     "logic.consequence.metamath.pa.entails",
+     "logic.consequence.metamath.set_mm.derives",
+     "logic.consequence.metamath.set_mm.entails",
+     "logic.consequence.metamath.set_mm.zfc.derives",
+     "logic.consequence.metamath.set_mm.zfc.entails",
+     "logic.consequence.metamath.zf.derives",
+     "logic.consequence.metamath.zf.entails",
+     "logic.consequence.metamath.zfc.derives",
+     "logic.consequence.metamath.zfc.entails",
+     "logic.consequence.mltt.extensional.derives",
+     "logic.consequence.mltt.extensional.entails",
+     "logic.consequence.mltt.intensional.derives",
+     "logic.consequence.mltt.intensional.entails"
+    ]
+   }
+  ],
+  "machines": [
+   {
+    "kind": "query",
+    "sql": "SELECT count(*) AS n FROM machines",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT m.name, m.n_states AS states, m.n_labels AS labels, m.n_edges AS edges, m.deterministic, (SELECT count(*) FROM machine_bindings b WHERE b.machine = m.name) AS bindings, m.doc, m.module FROM machines m  ORDER BY m.name LIMIT 101 OFFSET 0",
+    "params": []
+   }
+  ],
+  "problem/silmaril.all": [
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM problems WHERE name = ?",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT * FROM summary WHERE problem = ?",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT via_kind, via FROM deprecated_problems WHERE problem = ?",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT name FROM deprecation_replacements WHERE replacement = ? ORDER BY name LIMIT 50",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT classification, note, pointer, fixed_in FROM findings WHERE problem = ?",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT pos, name, type FROM problem_args WHERE problem = ? ORDER BY pos LIMIT 100",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT pos, value, cid FROM problem_inputs WHERE problem = ? ORDER BY pos LIMIT 100",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT pos, term, value, cid FROM instance_args WHERE problem = ? ORDER BY pos LIMIT 100",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT decl, status, source, tier, witness, module FROM answers WHERE problem = ? ORDER BY decl LIMIT 301",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT st.status, CASE WHEN st.status = 'UNS' AND p.arity = 0 THEN 'fails' WHEN st.status = 'contingent' THEN 'fails' ELSE coalesce(z.verdict, 'unknown') END AS verdict, st.via_kind, st.via, st.tier FROM statuses st LEFT JOIN szs z ON z.code = st.status LEFT JOIN problems p ON p.name = st.problem WHERE st.problem = ? ORDER BY st.status LIMIT 301",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT e.child, e.kind, e.via, e.record_kind, e.record_name, s.summary, s.verdict FROM edges e LEFT JOIN summary s ON s.problem = e.child WHERE e.parent = ? ORDER BY e.record_kind, e.record_name, e.pos LIMIT 301",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT parent, kind, via, record_kind, record_name FROM edges WHERE child = ? ORDER BY parent LIMIT 301",
+    "params": [
+     "silmaril.all"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT value, pos, cid, format FROM value_sources WHERE obligation = ? LIMIT 100",
+    "params": [
+     "silmaril.all"
+    ]
+   }
+  ],
+  "problems": [],
+  "progress": [
+   {
+    "kind": "query",
+    "sql": "SELECT name, root FROM projects WHERE origin = 'local' LIMIT 1",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT name, kind, detached FROM problems",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT parent, child FROM edges WHERE kind = 'sub' AND record_kind = 'children'",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT problem, tier FROM summary",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT a.problem FROM answer_axioms x JOIN answers a ON a.decl = x.decl\n       WHERE x.axiom NOT IN (?, ?, ?)",
+    "params": [
+     "Classical.choice",
+     "Quot.sound",
+     "propext"
+    ]
+   }
+  ],
+  "schema": [
+   {
+    "kind": "query",
+    "sql": "SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name",
+    "params": []
+   }
+  ],
+  "sql": [
+   {
+    "kind": "exec",
+    "sql": "SELECT name, type FROM sqlite_master WHERE type IN ('table','view') ORDER BY name;",
+    "params": []
+   },
+   {
+    "kind": "exec",
+    "sql": "SELECT p.name, p.kind, s.summary, s.verdict FROM problems p LEFT JOIN summary s ON s.problem = p.name ORDER BY s.verdict, p.name LIMIT 200;",
+    "params": []
+   },
+   {
+    "kind": "exec",
+    "sql": "SELECT st.status, z.verdict AS szs_verdict, count(*) AS n FROM statuses st LEFT JOIN szs z ON z.code = st.status GROUP BY 1, 2;",
+    "params": []
+   },
+   {
+    "kind": "exec",
+    "sql": "SELECT parent, child, kind, via FROM edges WHERE via IS NOT NULL LIMIT 200;",
+    "params": []
+   },
+   {
+    "kind": "exec",
+    "sql": "SELECT axiom, count(*) AS answers FROM answer_axioms GROUP BY axiom ORDER BY 2 DESC;",
+    "params": []
+   },
+   {
+    "kind": "exec",
+    "sql": "SELECT v.name, s.format, s.cid, ap.path FROM value_defs v JOIN value_sources s ON s.value = v.name JOIN artifacts a ON a.cid = s.cid LEFT JOIN artifact_paths ap ON ap.artifact = a.sid LIMIT 200;",
+    "params": []
+   }
+  ],
+  "statuses": [],
+  "summary": [],
+  "systems": [
+   {
+    "kind": "query",
+    "sql": "SELECT count(*) AS n FROM pragma_table_info(?) WHERE name = ?",
+    "params": [
+     "consequence_interpretations",
+     "definedness"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT c.*, (SELECT ci.definedness FROM consequence_interpretations ci WHERE ci.name = c.interpretation) AS definedness, (SELECT count(*) FROM consequence_operands o WHERE o.system = c.name) AS n_operands FROM consequence_systems c ORDER BY c.name LIMIT 301",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT cp.system, cp.problem, cp.summary, (SELECT i.term FROM instance_args i JOIN consequence_shape_roles r ON r.shape = cp.shape AND r.pos = i.pos WHERE i.problem = cp.problem AND r.role = 'rules') AS rules FROM consequence_problems cp WHERE cp.shape = ? AND cp.role = 'S' LIMIT 5000",
+    "params": [
+     "silmaril.shapes.consequence.gentzen_closed"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT cp.system, cp.shape, cp.problem FROM consequence_problems cp WHERE cp.role = 'S' AND cp.summary = 'THM' AND cp.shape IN (?,?,?,?,?,?,?,?) LIMIT 5000",
+    "params": [
+     "silmaril.shapes.consequence.context_free",
+     "silmaril.shapes.consequence.conclusion_free",
+     "silmaril.shapes.consequence.supported_ax",
+     "silmaril.shapes.consequence.supported_c",
+     "silmaril.shapes.consequence.ctx_perm_inv",
+     "silmaril.shapes.consequence.ctx_set_inv",
+     "silmaril.shapes.consequence.ctx_up_closed",
+     "silmaril.shapes.consequence.ctx_append_extensive"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT cp.system, cp.problem, cp.expect, cp.summary, cp.verdict, p.arity, (SELECT group_concat(st.status, ',') FROM statuses st WHERE st.problem = p.name) AS established FROM consequence_problems cp JOIN problems p ON p.name = cp.problem LIMIT 20000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT DISTINCT cp.problem, cp.shape, cp.expect, cp.summary, cp.verdict, cp.title, p.arity, (SELECT group_concat(st.status, ',') FROM statuses st WHERE st.problem = p.name) AS established, (SELECT group_concat(a.status || coalesce(': ' || a.witness, ''), '; ') FROM answers a WHERE a.problem = cp.problem) AS answers, (SELECT a.decl FROM answers a WHERE a.problem = cp.problem LIMIT 1) AS proof, (SELECT a.module FROM answers a WHERE a.problem = cp.problem LIMIT 1) AS module FROM consequence_problems cp JOIN problems p ON p.name = cp.problem WHERE cp.shape IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ORDER BY cp.shape, cp.problem LIMIT 2000",
+    "params": [
+     "silmaril.shapes.consequence.sound_at",
+     "silmaril.shapes.consequence.complete_at",
+     "silmaril.shapes.consequence.complete_within_at",
+     "silmaril.shapes.consequence.translates_at",
+     "silmaril.shapes.consequence.reflects_at",
+     "silmaril.shapes.consequence.gentzen_closed",
+     "silmaril.shapes.consequence.context_free",
+     "silmaril.shapes.consequence.conclusion_free",
+     "silmaril.shapes.consequence.supported_ax",
+     "silmaril.shapes.consequence.supported_c",
+     "silmaril.shapes.consequence.ctx_perm_inv",
+     "silmaril.shapes.consequence.ctx_set_inv",
+     "silmaril.shapes.consequence.ctx_up_closed",
+     "silmaril.shapes.consequence.ctx_append_extensive"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT i.problem, r.role, i.term, c.name AS system FROM instance_args i JOIN edges e ON e.child = i.problem AND e.kind = 'instance' JOIN consequence_shape_roles r ON r.shape = e.parent AND r.pos = i.pos LEFT JOIN consequence_systems c ON c.term = i.term WHERE i.problem IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) AND r.role <> 'type' LIMIT 5000",
+    "params": [
+     "silmaril.selftest.consequence.checked_complete",
+     "silmaril.selftest.consequence.derivable_complete",
+     "silmaril.selftest.consequence.gentzen.bounded3_complete_closure",
+     "silmaril.selftest.consequence.gentzen.pairs_complete",
+     "silmaril.selftest.consequence.gentzen.restriction_complete",
+     "silmaril.selftest.consequence.gentzen.taut_restriction_complete",
+     "silmaril.selftest.consequence.multi.right_ext_complete",
+     "silmaril.selftest.consequence.raw_or_hyp_complete",
+     "silmaril.selftest.consequence.structural.neq_complete",
+     "silmaril.selftest.consequence.wasm.language_is_acceptor",
+     "silmaril.selftest.consequence.wasm.member_check_complete_lean",
+     "silmaril.selftest.consequence.wasm.member_check_complete_mem",
+     "silmaril.selftest.consequence.wasm.member_check_complete_within",
+     "silmaril.selftest.consequence.wasm_seq.member_complete_within",
+     "silmaril.selftest.consequence.wasm.rejector_conclusion_free",
+     "silmaril.selftest.consequence.wasm.acceptor_context_free",
+     "silmaril.selftest.consequence.wasm.member_check_context_free",
+     "silmaril.selftest.consequence.raw_perm_inv",
+     "silmaril.selftest.consequence.derivable_set_inv",
+     "silmaril.selftest.consequence.gentzen.pairs_set_inv",
+     "silmaril.selftest.consequence.derivable_up_closed",
+     "silmaril.selftest.consequence.gentzen.bounded3_up_closed",
+     "silmaril.selftest.consequence.gentzen.pairs_up_closed",
+     "silmaril.selftest.consequence.raw_up_closed",
+     "silmaril.selftest.consequence.gentzen.bounded3_closed",
+     "silmaril.selftest.consequence.gentzen.identity_closed",
+     "silmaril.selftest.consequence.gentzen.pairs_closed",
+     "silmaril.selftest.consequence.structural.lift_closed",
+     "silmaril.selftest.consequence.structural.renamed_closed",
+     "logic.consequence.concrete.hol.kernel.reflects",
+     "logic.consequence.concrete.hol.sequent.reflects",
+     "logic.consequence.concrete.mltt.derives.reflects",
+     "logic.consequence.concrete.mltt.entails.reflects",
+     "silmaril.selftest.consequence.shift_reflects",
+     "silmaril.selftest.consequence.structural.finset_from_set",
+     "silmaril.selftest.consequence.structural.lift_reflects",
+     "silmaril.selftest.consequence.structural.renamed_reflects",
+     "silmaril.selftest.consequence.wasm_seq.to_check_rel",
+     "containers.mini.check_sound_vsys",
+     "containers.mini.raw_sound_vsys",
+     "containers.mini.vsys_sound_raw",
+     "logic.consequence.acl2.presented.sound",
+     "logic.consequence.acl2.sound",
+     "logic.consequence.concrete.hol.kernel.sound",
+     "logic.consequence.concrete.mltt.sound",
+     "logic.consequence.hol.kernel.sound",
+     "logic.consequence.hol.sequent.sound",
+     "logic.consequence.metamath.pa.sound",
+     "logic.consequence.metamath.set_mm.sound",
+     "logic.consequence.metamath.set_mm.zfc.sound",
+     "logic.consequence.metamath.zf.sound",
+     "logic.consequence.metamath.zf_zfc",
+     "logic.consequence.metamath.zfc.sound",
+     "logic.consequence.mltt.extensional.sound",
+     "logic.consequence.mltt.intensional.sound",
+     "silmaril.selftest.consequence.derivable_sound",
+     "silmaril.selftest.consequence.gentzen.bounded3_closure_sound",
+     "silmaril.selftest.consequence.gentzen.bounded3_sound",
+     "silmaril.selftest.consequence.gentzen.identity_restriction_sound",
+     "silmaril.selftest.consequence.gentzen.pairs_sound",
+     "silmaril.selftest.consequence.gentzen.restriction_sound",
+     "silmaril.selftest.consequence.gentzen.taut_restriction_sound",
+     "silmaril.selftest.consequence.multi.right_ext_sound",
+     "silmaril.selftest.consequence.raw_sound",
+     "silmaril.selftest.consequence.structural.neq_sound",
+     "silmaril.selftest.consequence.wasm.acceptor_is_language",
+     "silmaril.selftest.consequence.wasm.member_check_sound_lean",
+     "silmaril.selftest.consequence.wasm.member_check_sound_mem",
+     "silmaril.selftest.consequence.wasm_seq.member_sound",
+     "logic.consequence.concrete.hol.kernel.of_abstract",
+     "logic.consequence.concrete.hol.kernel.to_abstract",
+     "logic.consequence.concrete.hol.sequent.to_abstract",
+     "logic.consequence.concrete.mltt.derives.of_abstract",
+     "logic.consequence.concrete.mltt.derives.to_abstract",
+     "logic.consequence.concrete.mltt.entails.to_abstract",
+     "silmaril.selftest.consequence.shift_preserves",
+     "silmaril.selftest.consequence.structural.finset_to_set",
+     "silmaril.selftest.consequence.structural.lift_translates",
+     "silmaril.selftest.consequence.structural.renamed_translates",
+     "silmaril.selftest.consequence.wasm_seq.from_check_rel"
+    ]
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT o.system, o.operand, c.op FROM consequence_operands o JOIN consequence_systems c ON c.name = o.system ORDER BY o.system, o.pos LIMIT 2000",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT name, value, interpretation FROM consequence_systems WHERE op = 'artifact' ORDER BY name LIMIT 2000",
+    "params": []
+   }
+  ],
+  "values": [
+   {
+    "kind": "query",
+    "sql": "SELECT count(*) AS n FROM value_defs",
+    "params": []
+   },
+   {
+    "kind": "query",
+    "sql": "SELECT v.name, v.format, (SELECT group_concat(cid, ' ') FROM value_sources s WHERE s.value = v.name) AS cids, v.parses, v.module FROM value_defs v  ORDER BY v.name LIMIT 101 OFFSET 0",
+    "params": []
+   }
+  ],
+  "wasm": [],
+  "wast": [
+   {
+    "kind": "query",
+    "sql": "SELECT p.name AS name, a.status AS status, a.decl AS decl, a.tier AS tier FROM problems p LEFT JOIN answers a ON a.problem = p.name WHERE p.name LIKE 'silmaril.wasm_wast.%'",
+    "params": []
+   }
+  ]
+ }
+}

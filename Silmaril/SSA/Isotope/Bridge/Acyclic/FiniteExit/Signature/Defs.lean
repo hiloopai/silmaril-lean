@@ -29,5 +29,8 @@ def mapSignature : {n : Nat} → {β : BoundCtx τ n} → FiniteExit P.Instr L �
     .case ((e.mapSignature g).castResult (SignatureMap.PreservesSums.coprod (g := g) A B))
       (mapSignature l) (mapSignature r)
   | _, _, .join a b => .join (a.mapSignature g) (mapSignature b)
+  | _, _, .let₂ (A := A) (B := B) a b =>
+    .let₂ ((a.mapSignature g).castResult (SignatureMap.PreservesProducts.product (g := g) A B))
+      (mapSignature b)
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.FiniteExit

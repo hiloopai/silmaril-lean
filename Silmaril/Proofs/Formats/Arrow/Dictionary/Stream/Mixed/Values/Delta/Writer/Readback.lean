@@ -29,7 +29,7 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
-private theorem prepare_order {limits : Values.Delta.Limits} {input : Input}
+theorem prepare_order {limits : Values.Delta.Limits} {input : Input}
     {ordered : List (Int × Silmaril.Formats.Arrow.Writer.ColumnValues)} {cursor : Cursor input.fields}
     (prepared : prepare limits input = .ok (ordered, cursor)) :
     orderBases input.baseOrder input.bases = some ordered := by
@@ -108,12 +108,18 @@ private theorem check_steps_cons {limits : Many.Limits} {fields : List MixedValu
     ∃ prepared next rest, checkStep limits cursor step = .ok (prepared, next) ∧
       checkSteps limits next steps = .ok rest ∧ checked = prepared :: rest := by
   unfold checkSteps at success
-  obtain ⟨⟨prepared, next⟩, advanced, continued⟩ := bind_ok success
-  obtain ⟨rest, checked, exactEvents⟩ := bind_ok continued
-  cases exactEvents
-  exact ⟨prepared, next, rest, advanced, checked, rfl⟩
+  cases planned : checkStepsWithBudget limits cursor (step :: steps) with
+  | error cause => simp [planned, Except.map] at success
+  | ok result =>
+    have exactPlans := Except.ok.inj (by simpa only [planned, Except.map] using success)
+    subst checked
+    unfold checkStepsWithBudget at planned
+    obtain ⟨⟨prepared, next⟩, advanced, continued⟩ := bind_ok planned
+    obtain ⟨⟨rest, budget⟩, tail, exactResult⟩ := bind_ok continued
+    cases exactResult
+    exact ⟨prepared, next, rest, advanced, by simp [checkSteps, tail, Except.map], rfl⟩
 
-private theorem follows {limits : Many.Limits} {fields : List MixedValueField}
+theorem follows {limits : Many.Limits} {fields : List MixedValueField}
     {cursor : Cursor fields} {steps : List Step} {checked : List (Event × FramePlan)}
     (success : checkSteps limits cursor steps = .ok checked) : Follows steps (checked.map Prod.fst) := by
   induction steps generalizing cursor checked with
@@ -144,7 +150,7 @@ theorem emit_roundtrip {limits : Values.Delta.Limits} {input : Input} {wire : KB
     exact ids
   exact ⟨_, _, permutation.map observeBase, observedIds, follows valid, parsed, Values.Delta.read_wire parsed⟩
 
-private theorem steps_prefix {limits : Many.Limits} {fields : List MixedValueField}
+theorem steps_prefix {limits : Many.Limits} {fields : List MixedValueField}
     {cursor : Cursor fields} {steps suffix : List Step} {earlier later : List (Event × FramePlan)}
     (short : checkSteps limits cursor steps = .ok earlier)
     (long : checkSteps limits cursor (steps ++ suffix) = .ok later) :

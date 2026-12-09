@@ -1,0 +1,8 @@
+// Initialisation inside both if branches does not count after the if (Wasm local-init rule).
+type s = { x: i32 };
+#[export = "f"]
+fn f(c: i32) -> i32 {
+    let p: &s;
+    if c { p = {s| x: 1}; } else { p = {s| x: 2}; }
+    p.x;
+}

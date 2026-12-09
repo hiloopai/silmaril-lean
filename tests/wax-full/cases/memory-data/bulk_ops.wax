@@ -1,0 +1,10 @@
+// memory.size, memory.grow, memory.fill and memory.copy within one memory.
+memory m: i32 [1, 8];
+#[export = "grow_and_clear"]
+fn grow_and_clear(pages: i32) -> i32 {
+    let old = m.grow(pages);
+    if old == -1 { return -1; }
+    m.fill(old * 65536, 0xAA, pages * 65536);
+    m.copy(0, old * 65536, 16);
+    m.size();
+}

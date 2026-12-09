@@ -29,6 +29,11 @@ let pindex = { db: null, promise: null };
 function problemIndex() {
   if (pindex.db === be && pindex.promise) return guarded(routeTok, be, pindex.promise);
   const db = be;
+  const shard = window.ExploreApp.problemIndex();
+  if (shard) {
+    pindex = { db, promise: Promise.resolve(shard) };
+    return guarded(routeTok, be, pindex.promise);
+  }
   const query = (sql) => db.query(sql, []);
   const promise = (async () => {
     const n = (await query("SELECT count(*) AS n FROM problems"))[0].n;
@@ -60,14 +65,10 @@ function problemIndex() {
 }
 // The titles of some problems (primary-key lookups; the index leaves titles out): name -> title.
 async function problemTitles(names) {
+  const shard = window.ExploreApp.problemTitles(names);
+  if (shard) return shard;
   const rows = names.length ? await inChunks("SELECT name, title FROM problems WHERE name IN ($)", names) : [];
   return new Map(rows.map((r) => [r.name, r.title]));
-}
-// The names of the problems whose name, title or module contains `text` (case-insensitive): a
-// scan of `problems`, run only for an explicit search.
-async function problemsMatching(text) {
-  const t = String(text).toLowerCase();
-  return new Set((await q("SELECT name FROM problems WHERE instr(lower(name), ?) > 0 OR instr(lower(coalesce(title, '')), ?) > 0 OR instr(lower(coalesce(module, '')), ?) > 0", [t, t, t])).map((r) => r.name));
 }
 const LOOKUP = {
   problem: ["problems", () => "SELECT p.name AS n" + STATUS_COLS() + " FROM problems p" + STATUS_JOINS() + " WHERE p.name IN ($)"],
@@ -76,12 +77,21 @@ const LOOKUP = {
   artifact: ["artifacts", () => "SELECT cid AS n FROM artifacts WHERE cid IN ($) UNION SELECT sid FROM artifacts WHERE sid IN ($)"],
   machine: ["machines", () => "SELECT name AS n FROM machines WHERE name IN ($)"],
 };
+// Kinds whose every name is already in `known` (the shell prefilled them from explore-data/ for
+// this snapshot): a name missing there is not of that kind, so no lookup is needed.
+let knownComplete = new Set();
+function prefill(kind, names, statuses) {
+  if (!known[kind]) return;
+  for (const n of names) known[kind].set(n, true);
+  if (statuses) for (const [n, row] of statuses) { statusOf.set(n, row); verdictOf.set(n, row.verdict); summaryOf.set(n, row.summary); }
+  knownComplete.add(kind);
+}
 async function resolve(rows, cols, hints, all) {
   const want = Object.fromEntries(KINDS.map((k) => [k, new Set()]));
   for (const r of rows) for (const c of cols) {
     const v = r[c];
     if (typeof v !== "string" || !v || v.length > 300) continue;
-    for (const k of hints[c] ? [hints[c]] : all ? KINDS : []) if (!known[k].has(v)) want[k].add(v);
+    for (const k of hints[c] ? [hints[c]] : all ? KINDS : []) if (!known[k].has(v) && !knownComplete.has(k)) want[k].add(v);
   }
   for (const k of KINDS) {
     const names = [...want[k]];

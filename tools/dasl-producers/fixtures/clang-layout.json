@@ -1,0 +1,160 @@
+{
+  "schema": "silmaril.dasl-producers.clang-layout/1",
+  "provenance": {
+    "tool": "Debian clang version 19.1.7 (3+b1)",
+    "target": "x86_64-unknown-linux-gnu",
+    "argv": [
+      "clang-19",
+      "--no-default-config",
+      "--target=x86_64-unknown-linux-gnu",
+      "-x",
+      "c",
+      "-std=c17",
+      "-ffreestanding",
+      "-nostdinc",
+      "-Werror",
+      "-fsyntax-only",
+      "-Xclang",
+      "-fdump-record-layouts-complete",
+      "packet.c"
+    ],
+    "source": {
+      "path": "packet.c",
+      "sha256": "d7896d04889683b1c2c76f24047f6d84d51d6164b9978e11cb2c5596c6c2a6e6"
+    },
+    "dump": {
+      "path": "clang-layout.txt",
+      "sha256": "dfa64878fc18fbfe365cce2458ec1cdb549b8fa48d71ba790c47d48446432df7"
+    }
+  },
+  "records": [
+    {
+      "kind": "struct",
+      "name": "PacketHeader",
+      "sizeBytes": 8,
+      "alignmentBytes": 4,
+      "lineStart": 18,
+      "lineEnd": 22,
+      "fields": [
+        {
+          "name": "tag",
+          "type": "unsigned char",
+          "bitOffset": 0,
+          "bitWidth": null,
+          "line": 20
+        },
+        {
+          "name": "sequence",
+          "type": "unsigned int",
+          "bitOffset": 32,
+          "bitWidth": null,
+          "line": 21
+        }
+      ]
+    },
+    {
+      "kind": "union",
+      "name": "PacketPayload",
+      "sizeBytes": 4,
+      "alignmentBytes": 4,
+      "lineStart": 24,
+      "lineEnd": 28,
+      "fields": [
+        {
+          "name": "word",
+          "type": "unsigned int",
+          "bitOffset": 0,
+          "bitWidth": null,
+          "line": 26
+        },
+        {
+          "name": "samples",
+          "type": "Sample[2]",
+          "bitOffset": 0,
+          "bitWidth": null,
+          "line": 27
+        }
+      ]
+    },
+    {
+      "kind": "struct",
+      "name": "Packet",
+      "sizeBytes": 40,
+      "alignmentBytes": 8,
+      "lineStart": 30,
+      "lineEnd": 46,
+      "fields": [
+        {
+          "name": "header",
+          "type": "struct PacketHeader",
+          "bitOffset": 0,
+          "bitWidth": null,
+          "line": 32
+        },
+        {
+          "name": "mode",
+          "type": "unsigned int",
+          "bitOffset": 64,
+          "bitWidth": 3,
+          "line": 35
+        },
+        {
+          "name": "urgent",
+          "type": "unsigned int",
+          "bitOffset": 67,
+          "bitWidth": 1,
+          "line": 36
+        },
+        {
+          "name": null,
+          "type": "unsigned int",
+          "bitOffset": 68,
+          "bitWidth": 2,
+          "line": 37
+        },
+        {
+          "name": "code",
+          "type": "unsigned int",
+          "bitOffset": 70,
+          "bitWidth": 9,
+          "line": 38
+        },
+        {
+          "name": null,
+          "type": "unsigned int",
+          "bitOffset": 96,
+          "bitWidth": 0,
+          "line": 39
+        },
+        {
+          "name": "payload",
+          "type": "union PacketPayload",
+          "bitOffset": 96,
+          "bitWidth": null,
+          "line": 40
+        },
+        {
+          "name": "data",
+          "type": "const unsigned char *",
+          "bitOffset": 128,
+          "bitWidth": null,
+          "line": 43
+        },
+        {
+          "name": "stamp",
+          "type": "long",
+          "bitOffset": 192,
+          "bitWidth": null,
+          "line": 44
+        },
+        {
+          "name": "samples",
+          "type": "Sample[3]",
+          "bitOffset": 256,
+          "bitWidth": null,
+          "line": 45
+        }
+      ]
+    }
+  ]
+}

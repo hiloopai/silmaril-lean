@@ -1,0 +1,202 @@
+# commit 4d8d1cf036; Lean (version 4.37.0-nightly-2026-11-05, x86_64-unknown-linux-gnu, commit 67dafde474fbaf278d6d7f822068549bf6e532fa, Release); Linux x86_64; 18 cpus; AuthenticAMD family 25 model 17 (unknown)
+rep	message	backend	mode	median_ms	min_ms	heartbeats_k
+0	0 B (0 chunks)	new packed (blake3HashPacked)	decide	4.897301	4.724931	49
+0	0 B (0 chunks)	existing sectors (blake3HashSwar)	decide	27.183508	25.458457	322
+0	0 B (0 chunks)	existing generic on packed (blake3HashSwar)	decide	25.125957	25.023958	322
+0	0 B (0 chunks)	convert sectors->packed + new	decide	4.927121	4.894982	50
+0	0 B (0 chunks)	new packed, root only (pagesRoot)	decide	1.943621	1.918080	16
+0	0 B (0 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	2.386941	1.994060	19
+0	100 B (1 chunks)	new packed (blake3HashPacked)	decide	6.458992	6.414162	64
+0	100 B (1 chunks)	existing sectors (blake3HashSwar)	decide	27.869248	27.810078	341
+0	100 B (1 chunks)	existing generic on packed (blake3HashSwar)	decide	28.003298	27.417798	341
+0	100 B (1 chunks)	convert sectors->packed + new	decide	6.678262	6.594562	66
+0	100 B (1 chunks)	new packed, root only (pagesRoot)	decide	3.381871	3.360951	30
+0	100 B (1 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	4.227011	4.156241	38
+0	1024 B (1 chunks)	new packed (blake3HashPacked)	decide	14.850434	14.830944	148
+0	1024 B (1 chunks)	existing sectors (blake3HashSwar)	decide	53.765686	53.749355	522
+0	1024 B (1 chunks)	existing generic on packed (blake3HashSwar)	decide	50.684775	50.360275	522
+0	1024 B (1 chunks)	convert sectors->packed + new	decide	17.133005	15.110835	151
+0	1024 B (1 chunks)	new packed, root only (pagesRoot)	decide	11.656573	11.564934	114
+0	1024 B (1 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	23.578136	23.340827	219
+0	1500 B (2 chunks)	new packed (blake3HashPacked)	decide	28.472088	27.935628	282
+0	1500 B (2 chunks)	existing sectors (blake3HashSwar)	decide	64.282448	63.866909	648
+0	1500 B (2 chunks)	existing generic on packed (blake3HashSwar)	decide	64.309049	64.074898	648
+0	1500 B (2 chunks)	convert sectors->packed + new	decide	28.000038	27.836428	286
+0	1500 B (2 chunks)	new packed, root only (pagesRoot)	decide	23.955087	23.843137	248
+0	1500 B (2 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	36.661921	36.639571	344
+0	4096 B (4 chunks)	new packed (blake3HashPacked)	decide	59.727237	58.038397	563
+0	4096 B (4 chunks)	existing sectors (blake3HashSwar)	decide	133.092159	132.251508	1201
+0	4096 B (4 chunks)	existing generic on packed (blake3HashSwar)	decide	131.962828	131.849298	1202
+0	4096 B (4 chunks)	convert sectors->packed + new	decide	56.788026	55.333146	574
+0	4096 B (4 chunks)	new packed, root only (pagesRoot)	decide	51.475905	50.280714	529
+0	4096 B (4 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	103.972120	102.883819	897
+0	5000 B (5 chunks)	new packed (blake3HashPacked)	decide	82.002544	80.511203	783
+0	5000 B (5 chunks)	existing sectors (blake3HashSwar)	decide	166.167098	162.516027	1418
+0	5000 B (5 chunks)	existing generic on packed (blake3HashSwar)	decide	164.905838	163.706366	1419
+0	5000 B (5 chunks)	convert sectors->packed + new	decide	89.006725	84.079363	786
+0	5000 B (5 chunks)	new packed, root only (pagesRoot)	decide	80.573603	79.538022	749
+0	5000 B (5 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	132.741837	131.752247	1115
+0	16384 B (16 chunks)	new packed (blake3HashPacked)	decide	260.597488	259.513207	2193
+0	16384 B (16 chunks)	existing sectors (blake3HashSwar)	decide	612.129987	586.834479	3941
+0	16384 B (16 chunks)	existing generic on packed (blake3HashSwar)	decide	594.934982	563.165273	3942
+0	16384 B (16 chunks)	convert sectors->packed + new	decide	266.129677	259.752535	2218
+0	16384 B (16 chunks)	new packed, root only (pagesRoot)	decide	254.467173	246.279421	2159
+0	16384 B (16 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	568.724094	565.732662	3636
+0	13412 B (14 chunks)	new packed (blake3HashPacked)	decide	227.985086	221.038983	1817
+0	13412 B (14 chunks)	existing sectors (blake3HashSwar)	decide	581.621399	533.368534	3302
+0	13412 B (14 chunks)	existing generic on packed (blake3HashSwar)	decide	536.779606	535.980664	3303
+0	13412 B (14 chunks)	convert sectors->packed + new	decide	232.963587	211.842091	1844
+0	13412 B (14 chunks)	new packed, root only (pagesRoot)	decide	206.059170	202.366638	1783
+0	13412 B (14 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	478.262697	441.264395	2998
+0	65536 B (64 chunks)	new packed (blake3HashPacked)	decide	1466.370112	1338.937775	8621
+0	65536 B (64 chunks)	existing sectors (blake3HashSwar)	decide	3138.199262	3045.147347	15332
+0	65536 B (64 chunks)	existing generic on packed (blake3HashSwar)	decide	3130.410460	3108.694135	15338
+0	65536 B (64 chunks)	convert sectors->packed + new	decide	1419.953899	1317.734476	8783
+0	65536 B (64 chunks)	new packed, root only (pagesRoot)	decide	1313.173520	1296.644089	8588
+0	65536 B (64 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	3172.322889	3034.203951	15026
+0	102400 B (100 chunks)	new packed (blake3HashPacked)	decide	2520.584985	2436.386873	13442
+0	102400 B (100 chunks)	existing sectors (blake3HashSwar)	decide	5308.779123	5299.416637	24334
+0	102400 B (100 chunks)	existing generic on packed (blake3HashSwar)	decide	5179.128828	5144.587164	24342
+0	102400 B (100 chunks)	convert sectors->packed + new	decide	2344.318570	2339.173274	13674
+0	102400 B (100 chunks)	new packed, root only (pagesRoot)	decide	2318.995361	2266.110183	13409
+0	102400 B (100 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	5378.257800	5162.454391	24026
+0	262144 B (256 chunks)	new packed (blake3HashPacked)	decide	7031.119620	6915.355773	34371
+0	262144 B (256 chunks)	existing sectors (blake3HashSwar)	decide	16258.452980	15652.098443	67665
+0	262144 B (256 chunks)	existing generic on packed (blake3HashSwar)	decide	16394.999888	15757.434687	67686
+0	262144 B (256 chunks)	convert sectors->packed + new	decide	7015.402133	6766.585086	35089
+0	262144 B (256 chunks)	new packed, root only (pagesRoot)	decide	7082.796279	6680.869907	34341
+0	262144 B (256 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	16716.396521	15979.864547	67351
+1	0 B (0 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	2.186881	2.009720	19
+1	0 B (0 chunks)	new packed, root only (pagesRoot)	decide	1.715391	1.616400	16
+1	0 B (0 chunks)	convert sectors->packed + new	decide	4.790861	4.600752	51
+1	0 B (0 chunks)	existing generic on packed (blake3HashSwar)	decide	24.354737	23.676006	322
+1	0 B (0 chunks)	existing sectors (blake3HashSwar)	decide	23.640587	23.367317	322
+1	0 B (0 chunks)	new packed (blake3HashPacked)	decide	4.470031	4.461941	50
+1	100 B (1 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	3.988831	3.987601	38
+1	100 B (1 chunks)	new packed, root only (pagesRoot)	decide	3.190761	3.148500	30
+1	100 B (1 chunks)	convert sectors->packed + new	decide	6.222612	6.168702	67
+1	100 B (1 chunks)	existing generic on packed (blake3HashSwar)	decide	25.961327	25.536938	342
+1	100 B (1 chunks)	existing sectors (blake3HashSwar)	decide	27.687308	25.565517	342
+1	100 B (1 chunks)	new packed (blake3HashPacked)	decide	5.953081	5.893702	64
+1	1024 B (1 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	22.762876	22.746557	219
+1	1024 B (1 chunks)	new packed, root only (pagesRoot)	decide	11.179033	10.883913	115
+1	1024 B (1 chunks)	convert sectors->packed + new	decide	14.699924	14.161604	152
+1	1024 B (1 chunks)	existing generic on packed (blake3HashSwar)	decide	46.234164	45.312333	523
+1	1024 B (1 chunks)	existing sectors (blake3HashSwar)	decide	45.516883	45.293433	523
+1	1024 B (1 chunks)	new packed (blake3HashPacked)	decide	13.907444	13.889084	149
+1	1500 B (2 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	36.231680	35.891460	344
+1	1500 B (2 chunks)	new packed, root only (pagesRoot)	decide	24.701637	24.160197	249
+1	1500 B (2 chunks)	convert sectors->packed + new	decide	28.141828	27.973678	286
+1	1500 B (2 chunks)	existing generic on packed (blake3HashSwar)	decide	62.085258	58.856657	648
+1	1500 B (2 chunks)	existing sectors (blake3HashSwar)	decide	59.531657	59.303527	648
+1	1500 B (2 chunks)	new packed (blake3HashPacked)	decide	27.078138	26.957628	283
+1	4096 B (4 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	109.317512	104.521241	897
+1	4096 B (4 chunks)	new packed, root only (pagesRoot)	decide	52.010885	51.706755	529
+1	4096 B (4 chunks)	convert sectors->packed + new	decide	60.077967	55.224206	574
+1	4096 B (4 chunks)	existing generic on packed (blake3HashSwar)	decide	132.909639	131.688478	1202
+1	4096 B (4 chunks)	existing sectors (blake3HashSwar)	decide	136.963539	131.753318	1202
+1	4096 B (4 chunks)	new packed (blake3HashPacked)	decide	58.995297	55.410125	564
+1	5000 B (5 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	129.842247	128.949527	1115
+1	5000 B (5 chunks)	new packed, root only (pagesRoot)	decide	76.850992	75.994651	750
+1	5000 B (5 chunks)	convert sectors->packed + new	decide	86.903625	85.675325	787
+1	5000 B (5 chunks)	existing generic on packed (blake3HashSwar)	decide	164.714667	160.505147	1419
+1	5000 B (5 chunks)	existing sectors (blake3HashSwar)	decide	158.034206	156.801214	1419
+1	5000 B (5 chunks)	new packed (blake3HashPacked)	decide	84.422805	83.588834	784
+1	16384 B (16 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	567.900378	523.752223	3637
+1	16384 B (16 chunks)	new packed, root only (pagesRoot)	decide	257.783535	245.895194	2159
+1	16384 B (16 chunks)	convert sectors->packed + new	decide	260.142295	258.567475	2218
+1	16384 B (16 chunks)	existing generic on packed (blake3HashSwar)	decide	573.776068	564.394690	3943
+1	16384 B (16 chunks)	existing sectors (blake3HashSwar)	decide	560.388481	558.493714	3941
+1	16384 B (16 chunks)	new packed (blake3HashPacked)	decide	257.500195	252.645253	2193
+1	13412 B (14 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	415.859541	410.087398	2998
+1	13412 B (14 chunks)	new packed, root only (pagesRoot)	decide	204.399639	202.365329	1784
+1	13412 B (14 chunks)	convert sectors->packed + new	decide	223.962655	209.122571	1845
+1	13412 B (14 chunks)	existing generic on packed (blake3HashSwar)	decide	493.169626	475.123983	3304
+1	13412 B (14 chunks)	existing sectors (blake3HashSwar)	decide	468.545286	463.516339	3303
+1	13412 B (14 chunks)	new packed (blake3HashPacked)	decide	210.314720	207.794609	1818
+1	65536 B (64 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	3051.503715	3043.749132	15026
+1	65536 B (64 chunks)	new packed, root only (pagesRoot)	decide	1375.254868	1287.584061	8588
+1	65536 B (64 chunks)	convert sectors->packed + new	decide	1372.073547	1280.902627	8784
+1	65536 B (64 chunks)	existing generic on packed (blake3HashSwar)	decide	3198.899760	3052.914162	15338
+1	65536 B (64 chunks)	existing sectors (blake3HashSwar)	decide	3207.307616	3147.368697	15333
+1	65536 B (64 chunks)	new packed (blake3HashPacked)	decide	1453.077746	1421.259689	8621
+1	102400 B (100 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	5159.081228	5078.638417	24026
+1	102400 B (100 chunks)	new packed, root only (pagesRoot)	decide	2498.348321	2361.387320	13409
+1	102400 B (100 chunks)	convert sectors->packed + new	decide	2475.699518	2461.045006	13674
+1	102400 B (100 chunks)	existing generic on packed (blake3HashSwar)	decide	5189.768637	5067.453877	24343
+1	102400 B (100 chunks)	existing sectors (blake3HashSwar)	decide	5258.697753	5115.887046	24335
+1	102400 B (100 chunks)	new packed (blake3HashPacked)	decide	2412.123905	2390.747023	13443
+1	262144 B (256 chunks)	existing sectors, root only (pageTreeRootSwar)	decide	16383.410113	16186.316638	67351
+1	262144 B (256 chunks)	new packed, root only (pagesRoot)	decide	7038.039849	6866.946782	34341
+1	262144 B (256 chunks)	convert sectors->packed + new	decide	7202.959387	6825.316300	35090
+1	262144 B (256 chunks)	existing generic on packed (blake3HashSwar)	decide	16302.049576	15985.524043	67687
+1	262144 B (256 chunks)	existing sectors (blake3HashSwar)	decide	16665.033778	16203.763936	67666
+1	262144 B (256 chunks)	new packed (blake3HashPacked)	decide	7200.711238	7094.438147	34372
+
+# medians over repetitions: message	backend	ms	per chunk ms	ratio existing-sectors/backend
+# 0 B (0 chunks)	new packed (blake3HashPacked)	4.68	4.68	5.43x
+# 0 B (0 chunks)	existing sectors (blake3HashSwar)	25.41	25.41	1.00x
+# 0 B (0 chunks)	existing generic on packed (blake3HashSwar)	24.74	24.74	1.03x
+# 0 B (0 chunks)	convert sectors->packed + new	4.86	4.86	5.23x
+# 0 B (0 chunks)	new packed, root only (pagesRoot)	1.83	1.83	13.89x
+# 0 B (0 chunks)	existing sectors, root only (pageTreeRootSwar)	2.29	2.29	11.11x
+# 100 B (1 chunks)	new packed (blake3HashPacked)	6.21	6.21	4.48x
+# 100 B (1 chunks)	existing sectors (blake3HashSwar)	27.78	27.78	1.00x
+# 100 B (1 chunks)	existing generic on packed (blake3HashSwar)	26.98	26.98	1.03x
+# 100 B (1 chunks)	convert sectors->packed + new	6.45	6.45	4.31x
+# 100 B (1 chunks)	new packed, root only (pagesRoot)	3.29	3.29	8.45x
+# 100 B (1 chunks)	existing sectors, root only (pageTreeRootSwar)	4.11	4.11	6.76x
+# 1024 B (1 chunks)	new packed (blake3HashPacked)	14.38	14.38	3.45x
+# 1024 B (1 chunks)	existing sectors (blake3HashSwar)	49.64	49.64	1.00x
+# 1024 B (1 chunks)	existing generic on packed (blake3HashSwar)	48.46	48.46	1.02x
+# 1024 B (1 chunks)	convert sectors->packed + new	15.92	15.92	3.12x
+# 1024 B (1 chunks)	new packed, root only (pagesRoot)	11.42	11.42	4.35x
+# 1024 B (1 chunks)	existing sectors, root only (pageTreeRootSwar)	23.17	23.17	2.14x
+# 1500 B (2 chunks)	new packed (blake3HashPacked)	27.78	13.89	2.23x
+# 1500 B (2 chunks)	existing sectors (blake3HashSwar)	61.91	30.95	1.00x
+# 1500 B (2 chunks)	existing generic on packed (blake3HashSwar)	63.20	31.60	0.98x
+# 1500 B (2 chunks)	convert sectors->packed + new	28.07	14.04	2.21x
+# 1500 B (2 chunks)	new packed, root only (pagesRoot)	24.33	12.16	2.54x
+# 1500 B (2 chunks)	existing sectors, root only (pageTreeRootSwar)	36.45	18.22	1.70x
+# 4096 B (4 chunks)	new packed (blake3HashPacked)	59.36	14.84	2.27x
+# 4096 B (4 chunks)	existing sectors (blake3HashSwar)	135.03	33.76	1.00x
+# 4096 B (4 chunks)	existing generic on packed (blake3HashSwar)	132.44	33.11	1.02x
+# 4096 B (4 chunks)	convert sectors->packed + new	58.43	14.61	2.31x
+# 4096 B (4 chunks)	new packed, root only (pagesRoot)	51.74	12.94	2.61x
+# 4096 B (4 chunks)	existing sectors, root only (pageTreeRootSwar)	106.64	26.66	1.27x
+# 5000 B (5 chunks)	new packed (blake3HashPacked)	83.21	16.64	1.95x
+# 5000 B (5 chunks)	existing sectors (blake3HashSwar)	162.10	32.42	1.00x
+# 5000 B (5 chunks)	existing generic on packed (blake3HashSwar)	164.81	32.96	0.98x
+# 5000 B (5 chunks)	convert sectors->packed + new	87.96	17.59	1.84x
+# 5000 B (5 chunks)	new packed, root only (pagesRoot)	78.71	15.74	2.06x
+# 5000 B (5 chunks)	existing sectors, root only (pageTreeRootSwar)	131.29	26.26	1.23x
+# 16384 B (16 chunks)	new packed (blake3HashPacked)	259.05	16.19	2.26x
+# 16384 B (16 chunks)	existing sectors (blake3HashSwar)	586.26	36.64	1.00x
+# 16384 B (16 chunks)	existing generic on packed (blake3HashSwar)	584.36	36.52	1.00x
+# 16384 B (16 chunks)	convert sectors->packed + new	263.14	16.45	2.23x
+# 16384 B (16 chunks)	new packed, root only (pagesRoot)	256.13	16.01	2.29x
+# 16384 B (16 chunks)	existing sectors, root only (pageTreeRootSwar)	568.31	35.52	1.03x
+# 13412 B (14 chunks)	new packed (blake3HashPacked)	219.15	15.65	2.40x
+# 13412 B (14 chunks)	existing sectors (blake3HashSwar)	525.08	37.51	1.00x
+# 13412 B (14 chunks)	existing generic on packed (blake3HashSwar)	514.97	36.78	1.02x
+# 13412 B (14 chunks)	convert sectors->packed + new	228.46	16.32	2.30x
+# 13412 B (14 chunks)	new packed, root only (pagesRoot)	205.23	14.66	2.56x
+# 13412 B (14 chunks)	existing sectors, root only (pageTreeRootSwar)	447.06	31.93	1.17x
+# 65536 B (64 chunks)	new packed (blake3HashPacked)	1459.72	22.81	2.17x
+# 65536 B (64 chunks)	existing sectors (blake3HashSwar)	3172.75	49.57	1.00x
+# 65536 B (64 chunks)	existing generic on packed (blake3HashSwar)	3164.66	49.45	1.00x
+# 65536 B (64 chunks)	convert sectors->packed + new	1396.01	21.81	2.27x
+# 65536 B (64 chunks)	new packed, root only (pagesRoot)	1344.21	21.00	2.36x
+# 65536 B (64 chunks)	existing sectors, root only (pageTreeRootSwar)	3111.91	48.62	1.02x
+# 102400 B (100 chunks)	new packed (blake3HashPacked)	2466.35	24.66	2.14x
+# 102400 B (100 chunks)	existing sectors (blake3HashSwar)	5283.74	52.84	1.00x
+# 102400 B (100 chunks)	existing generic on packed (blake3HashSwar)	5184.45	51.84	1.02x
+# 102400 B (100 chunks)	convert sectors->packed + new	2410.01	24.10	2.19x
+# 102400 B (100 chunks)	new packed, root only (pagesRoot)	2408.67	24.09	2.19x
+# 102400 B (100 chunks)	existing sectors, root only (pageTreeRootSwar)	5268.67	52.69	1.00x
+# 262144 B (256 chunks)	new packed (blake3HashPacked)	7115.92	27.80	2.31x
+# 262144 B (256 chunks)	existing sectors (blake3HashSwar)	16461.74	64.30	1.00x
+# 262144 B (256 chunks)	existing generic on packed (blake3HashSwar)	16348.52	63.86	1.01x
+# 262144 B (256 chunks)	convert sectors->packed + new	7109.18	27.77	2.32x
+# 262144 B (256 chunks)	new packed, root only (pagesRoot)	7060.42	27.58	2.33x
+# 262144 B (256 chunks)	existing sectors, root only (pageTreeRootSwar)	16549.90	64.65	0.99x

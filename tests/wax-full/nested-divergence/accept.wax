@@ -1,0 +1,44 @@
+tag c();
+type S = { x: i32, y: f64 };
+fn n1() -> f32 { do { unreachable; }; 1.5; }
+fn n2() -> f32 { 1.5; do { unreachable; }; }
+fn n5() -> i32 { 1; do { unreachable; }; _ + 2; }
+fn n6() -> i32 { do { unreachable; }; 5; _ + 1; }
+fn n7(k: i32) -> f32 { if k { return 1.0 as f32; } else { return 2.0 as f32; }; 3.5; }
+fn n9() -> f32 { 'o: do f32 { do { br 'o 1.5; }; 2.5; } }
+fn n10() -> (i32, f32) { do { unreachable; }; (1, 2.5); }
+fn n11() -> (i32, f32) { 1; do { unreachable; }; 2.5; }
+fn n12() -> f32 { do f32 { do { unreachable; }; 1.5; } }
+fn n15() -> i32 { do { unreachable; }; }
+fn n17() -> f32 { do f32 { do { unreachable; }; unreachable; 1.5; } }
+fn n18(k: i32) -> f32 { do f32 { if k { unreachable; } else { unreachable; }; 2.5; } }
+fn n19() -> &S { 1; 2.0; do { unreachable; }; {S| y: _, x: _}; }
+fn n20() -> &S { do { unreachable; }; 1; 2.0; {S| y: _, x: _}; }
+fn n24() -> f32 { try { do { unreachable; }; 1.5; } catch [] }
+fn n25() -> f32 { 5; do { return 1.0 as f32; } }
+fn d1(x: i32) -> i32 { dispatch x [else 'b] { 'b: { return 1; } } }
+fn d2(x: i32) -> i32 { dispatch x ['a, else 'b] { 'b: { return 1; } 'a: { return 2; } } }
+fn d3(x: i32) -> i32 { dispatch x ['a, else 'b] { 'b: { return 1; } 'a: { return 2; } } 5; }
+fn d4(x: i32) -> f32 { 5; dispatch x ['a, else 'b] { 'b: { return 1.0 as f32; } 'a: { return 2.0 as f32; } } }
+fn d5(x: i32) -> f32 { 5; dispatch x ['a, else 'b] { 'b: { return 1.0 as f32; } 'a: { return 2.0 as f32; } } 2.0 as f32; }
+fn m1(v: &?eq) -> i32 { match v { null => { return -1; } _ => { return 0; } } }
+fn m2(v: &?eq) -> i32 { match v { null => { return -1; } _ => { return 0; } } 3; }
+fn m3(v: &?eq) -> f32 { 5; match v { null => { return 1.0 as f32; } _ => { return 0.0 as f32; } } }
+fn c1() -> i32 { try { throw c(); } catch { c => { return 1; } _ => { return 2; } } }
+fn c2() -> i32 { try { throw c(); } catch { c => { return 1; } _ => { return 2; } } 3; }
+fn c3() -> f32 { 5; try { throw c(); } catch { _ => { return 1.0 as f32; } } }
+fn c4() -> f32 { 5; try { throw c(); } catch { c => { return 1.0 as f32; } _ => { do { unreachable; } } } }
+fn c5() -> i32 { 'h: do { try { throw c(); } catch [_ -> 'h]; } 4; }
+fn i1() -> i32 { let x: i32; do { unreachable; } x = 1; x; }
+fn i2() -> i32 { let x: i32 = 0; do { unreachable; } x = 2; x; }
+fn i3() -> i32 { do { unreachable; } let y = 3; y; }
+fn x1() -> i32 { 'l: do i32 { do { unreachable; } br 'l 1; } }
+fn x2() -> i32 { 'l: do { do { unreachable; } br 'l; } 1; }
+fn x3() -> f64 { let a = 'l: do { do { unreachable; } br 'l 2.5; }; a; }
+fn x4(k: i32) -> f64 { let a = 'l: do { if k { br 'l 2.5; } do { unreachable; } 3.5; }; a; }
+fn x5() -> i32 { 'l: do i32 { do { br 'l 1; } 2; } }
+fn p1() -> i32 { unreachable; do { }; _ + 1; }
+fn p2() -> i32 { unreachable; 'l: do { br 'l; }; _ + 1; }
+fn r1(k: i32) -> i32 { if k { do { unreachable; } } else { do { unreachable; } } }
+fn r2() -> i32 { do { unreachable; }; do { unreachable; }; }
+fn d8(x: i32) -> i32 { 4; dispatch x [else 'b] { 'b: { do { return 1; } } } _ + 1; }

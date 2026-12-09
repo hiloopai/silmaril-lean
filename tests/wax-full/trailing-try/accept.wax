@@ -1,0 +1,27 @@
+tag c();
+tag p(f32);
+fn tt1() -> f32 { try { 1; } catch [] }
+fn tt2() -> f32 { try { do { 1.5 as f32; } } catch [] }
+fn tt3() -> f32 { try f32 { 1; } catch [] }
+fn tt4() -> f32 { let y = try f32 { do { 1; } } catch []; y; }
+fn tt5() -> f32 { 'l: try { do { br 'l 1; } 2.5 as f32; } catch [] }
+fn tt6(k: i32) -> f32 { 'l: try { if k { br 'l 1; } do { 2.5 as f32; } } catch [] }
+fn tt7() -> i32 { try () -> () { unreachable; } catch [] }
+fn tt8() -> f32 { 1.5 as f32; try (f32) -> f32 { _; } catch [] }
+fn tc1() -> f32 { try { 1; } catch { _ => { 2.5 as f32; } } }
+fn tc2() -> f32 { try { do { 1.5 as f32; } } catch { _ => { 2.5 as f32; } } }
+fn tc3() -> f32 { try { throw c(); } catch { _ => { 1; } } }
+fn tc4() -> f32 { try { throw c(); } catch { _ => { do { 1.5 as f32; } } } }
+fn tc5() -> f32 { let y = try f32 { do { 1; } } catch { _ => { 2.5 as f32; } }; y; }
+fn tc6() -> f32 { 'l: try { throw c(); } catch { _ => { br 'l 1; } } }
+fn tc7() -> f32 { try { throw p(1.5 as f32); } catch { p => { _; } } }
+fn tn1() -> f32 { do f32 { do { 1.5 as f32; } } }
+fn tn2() -> f32 { let y = do f32 { do { 1; } }; y; }
+fn fr1() -> i32 { do { unreachable; } }
+fn fr2() -> (i32, i32) { do () -> (i32, i32) { unreachable; } }
+fn al1(k: i32) -> f32 { 'l: try { do { br_if 'l (1, k); } } catch [] }
+fn al2(k: i32) -> f32 { 'l: try { 'j: do { br_if 'l (1, k); } } catch [] }
+fn al4(k: i32) -> f32 { 'l: try { throw c(); } catch { _ => { do { br_if 'l (1, k); } } } }
+fn ps1() -> f32 { try { 2.5 as f32; do { unreachable; } } catch [] }
+fn ps2() -> f32 { try { 1; do { unreachable; } } catch [] }
+fn ph3() -> f32 { try { throw p(1.5 as f32); } catch { p => { let y = _; do { 2.5 as f32; } } } }

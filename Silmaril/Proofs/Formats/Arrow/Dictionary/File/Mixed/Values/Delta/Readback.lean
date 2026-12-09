@@ -121,18 +121,28 @@ private theorem fold_typed {kinds : List (Int × FieldType)} {id : Int}
     apply ih (fun update member => eventsTyped update (List.mem_cons_of_mem _ member)) _ folded
     exact fun next applied => apply_typed (eventsTyped event (List.mem_cons_self ..)) activeTyped applied
 
+theorem replay_typed {kinds : List (Int × FieldType)} {events : List Update} {id : Int}
+    {values : TypedColumn} (found : (replay events).lookup id = some values)
+    (typed : ∀ update ∈ events, kinds.lookup update.id = some update.values.kind ∧
+      ∀ cell ∈ update.values.cells, CellHasType update.values.kind cell) :
+    kinds.lookup id = some values.kind ∧ ∀ cell ∈ values.cells, CellHasType values.kind cell := by
+  rw [replay_lookup] at found
+  apply fold_typed _ (by intro _ impossible; contradiction) found
+  intro event member
+  obtain ⟨inEvents, same⟩ := List.mem_filter.mp member
+  have exactId : event.id = id := beq_iff_eq.mp same
+  exact exactId ▸ typed event inEvents
+
 theorem final_typed {limits : File.Mixed.Values.Delta.Limits} {input : KBytes} (index : Index limits input)
     {id : Int} {values : TypedColumn} (found : index.dictionaries.lookup id = some values) :
     (declarations index.footer.fields).lookup id = some values.kind ∧
       ∀ cell ∈ values.cells, CellHasType values.kind cell := by
-  rw [index.final, replay_lookup] at found
-  apply fold_typed _ (by intro _ impossible; contradiction) found
+  rw [index.final] at found
+  apply replay_typed found
   intro event member
-  obtain ⟨inEvents, same⟩ := List.mem_filter.mp member
-  obtain ⟨n, selected⟩ := List.mem_iff_getElem?.mp inEvents
-  obtain ⟨block, _, _, wire⟩ := update_exact index selected
-  have exactId : event.id = id := beq_iff_eq.mp same
-  exact ⟨exactId ▸ wire.1, fun _ => Stream.Mixed.Values.base_column_typed wire.2.2.2.2⟩
+  obtain ⟨n, selected⟩ := List.mem_iff_getElem?.mp member
+  obtain ⟨_, _, _, wire⟩ := update_exact index selected
+  exact ⟨wire.1, fun _ => Stream.Mixed.Values.base_column_typed wire.2.2.2.2⟩
 
 theorem expanded_slot {base : Column} {indices : Stream.Mixed.Signed.Indices} {values : Column}
     (expanded : Stream.Mixed.Signed.referenceExpand base indices = some values)

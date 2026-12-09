@@ -1,0 +1,172 @@
+diff --git a/backend/bmc/bmc.ml b/backend/bmc/bmc.ml
+index 3bde89db..fb9904be 100644
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -414,14 +414,17 @@ module TypedOrCapture = struct
+     let wire = sprintf "(typed-or-dag-v1\n(pin b3e11ea334e95359907d4abf9194f0e7fedc6c6a)\n(proof-mode %s)\n(datatypes\n%s)\n(nodes\n%s)\n(assertions %s)\n(tracker %d))\n"
+       mode (String.concat "\n" (List.sort compare (List.of_seq (Hashtbl.to_seq_values manifests))))
+       (String.concat "\n" (List.rev !rows)) (String.concat " " (List.map numeral assertions)) track in
+-    let resolve e =
++    let lookup e =
+       match Hashtbl.find_opt refs (AST.get_id (Expr.ast_of_expr e)) with
+-      | Some (r,x) when Expr.equal e x && Boolean.is_bool e -> r
+-      | _ -> fail "asserted conclusion has no live Boolean DAG reference" in
+-    wire, resolve
++      | Some (r,x) when Expr.equal e x -> Some r
++      | _ -> None in
++    let resolve e = match lookup e with
++      | Some r when Boolean.is_bool e -> r
++      | _ -> fail "conclusion has no live Boolean DAG reference" in
++    wire, resolve, lookup, !next
+
+   let capture path solver queue tracker =
+-    let dag, _ = render solver queue tracker in
++    let dag, _, _, _ = render solver queue tracker in
+     write path (fun out -> output_string out dag)
+
+   type pending = { path : string; queue : Expr.expr list; tracker : Expr.expr }
+@@ -431,7 +434,7 @@ module TypedOrCapture = struct
+     require (List.length queue = 1316 && same queue live tracker (tracker_operand live)) "pre-check identity";
+     {path; queue; tracker}
+
+-  let complete project_asserted project_and_elim p solver proof =
++  let complete project_asserted project_and_elim project_table p solver proof =
+     let live = Solver.get_assertions solver in
+     require (same p.queue live p.tracker (tracker_operand live)) "post-check identity";
+     (* Internal fault controls. Neither touches the original solver. *)
+@@ -461,7 +464,7 @@ module TypedOrCapture = struct
+             let children = Expr.get_args e in
+             if Sort.equal (Expr.get_sort e) proof_sort then begin
+               let node = !proof_nodes in incr proof_nodes;
+-              if project_and_elim then Hashtbl.add proof_refs id (node,e);
++              if project_and_elim || project_table then Hashtbl.add proof_refs id (node,e);
+               (match FuncDecl.get_decl_kind (Expr.get_func_decl e), children with
+                | Z3enums.OP_PR_AND_ELIM, [parent;conclusion] when project_and_elim &&
+                      Stdlib.Option.is_none !edge &&
+@@ -496,7 +499,7 @@ module TypedOrCapture = struct
+       end in
+     walk proof;
+     require (!tracker_found && !wrapper_found) "proof does not cite both live tracking roots";
+-    let dag, resolve = render solver p.queue p.tracker in
++    let dag, resolve, lookup, base_size = render solver p.queue p.tracker in
+     let proof = Expr.to_string proof ^ "\n" in
+     let projection = if project_asserted then begin
+       let rows = List.rev_map (fun (node,x,source) ->
+@@ -515,17 +518,91 @@ module TypedOrCapture = struct
+       Some (sprintf "(typed-or-and-elim-v1\n(node %d and-elim (premises %d) (parent-conclusion %d) (conclusion %d) (operand %d)))\n"
+         node parent_ref (resolve q) (resolve conclusion) operand)
+     end else None in
++    let table = if project_table then begin
++      let id e = AST.get_id (Expr.ast_of_expr e) in
++      let op e k = AST.get_ast_kind (Expr.ast_of_expr e) = Z3enums.APP_AST &&
++                   FuncDecl.get_decl_kind (Expr.get_func_decl e) = k in
++      let eq e = if op e Z3enums.OP_EQ then match Expr.get_args e with
++        | [l;r] when Sort.equal (Expr.get_sort l) (Expr.get_sort r) -> Some (l,r)
++        | _ -> None else None in
++      let extension = Hashtbl.create 16 and ext_rows = ref [] in
++      let base_has e = Stdlib.Option.is_some (lookup e) in
++      let representable e = Boolean.is_bool e && (base_has e || match eq e with
++        | Some (l,r) -> base_has l && base_has r
++        | None -> false) in
++      let term e = match lookup e with
++        | Some k -> k
++        | None -> match Hashtbl.find_opt extension (id e), eq e with
++          | Some (k,x), _ when Expr.equal x e -> k
++          | None, Some (l,r) ->
++              let get x = match lookup x with Some k -> k | None -> fail "non-base equality operand" in
++              let k = base_size + Hashtbl.length extension in
++              Hashtbl.add extension (id e) (k,e);
++              ext_rows := sprintf "(eq %d %d %d)" k (get l) (get r) :: !ext_rows;
++              k
++          | _ -> fail "unsupported proof term" in
++      let done_proofs = Hashtbl.create 2048 and rows = ref [] in
++      let same = Expr.equal in
++      let rec accept e =
++        let ident = id e in
++        match Hashtbl.find_opt done_proofs ident with
++        | Some result -> result
++        | None ->
++          let answer =
++            match Hashtbl.find_opt proof_refs ident, List.rev (Expr.get_args e) with
++            | Some (ord,x), c::rev_parents when same x e && representable c ->
++                let parents = List.rev rev_parents in
++                let selected = match FuncDecl.get_decl_kind (Expr.get_func_decl e), parents with
++                  | Z3enums.OP_PR_ASSERTED, [] when List.exists (fun (k,t,_) -> k = ord && same t c) !asserted ->
++                      Some "(asserted)"
++                  | Z3enums.OP_PR_AND_ELIM, [p] ->
++                      (match accept p with
++                       | Some (k,t) when op t Z3enums.OP_AND ->
++                           let rec operand i = function
++                             | [] -> None
++                             | x::xs -> if same x c then Some (sprintf "(and-elim %d %d)" k i) else operand (i+1) xs in
++                           operand 0 (Expr.get_args t)
++                       | _ -> None)
++                  | Z3enums.OP_PR_SYMMETRY, [p] ->
++                      (match accept p, eq c with
++                       | Some (k,t), Some (r,l) ->
++                           (match eq t with Some (a,b) when same a l && same b r -> Some (sprintf "(symm %d)" k)
++                            | _ -> None)
++                       | _ -> None)
++                  | Z3enums.OP_PR_TRANSITIVITY_STAR, [p;q] ->
++                      (match accept p, accept q, eq c with
++                       | Some (k,t), Some (j,u), Some (l,r) ->
++                           (match eq t, eq u with
++                            | Some (a,b), Some (b',d) when same a l && same b b' && same d r ->
++                                Some (sprintf "(trans-two %d %d)" k j)
++                            | _ -> None)
++                       | _ -> None)
++                  | _ -> None in
++                (match selected with
++                 | None -> None
++                 | Some rule -> rows := sprintf "(node %d %d %s)" ord (term c) rule :: !rows; Some (ord,c))
++            | _ -> None in
++          Hashtbl.replace done_proofs ident answer;
++          answer in
++      Hashtbl.to_seq_values proof_refs |> List.of_seq |> List.sort (fun (i,_) (j,_) -> compare i j) |>
++        List.iter (fun (_,e) -> ignore (accept e));
++      Some (sprintf "(typed-or-replay-table-v1\n(terms\n%s)\n(nodes\n%s))\n"
++        (String.concat "\n" (List.rev !ext_rows)) (String.concat "\n" (List.rev !rows)))
++    end else None in
+     write (p.path ^ ".bundle") (fun out ->
+-      (match projection, derived with
+-       | None, None -> fprintf out "typed-or-proof-bundle-v1 %d %d\n" (String.length dag) (String.length proof)
+-       | Some text, None -> fprintf out "typed-or-proof-bundle-v2 %d %d %d\n" (String.length dag)
++      (match projection, derived, table with
++       | None, None, None -> fprintf out "typed-or-proof-bundle-v1 %d %d\n" (String.length dag) (String.length proof)
++       | Some text, None, None -> fprintf out "typed-or-proof-bundle-v2 %d %d %d\n" (String.length dag)
+            (String.length proof) (String.length text)
+-       | Some text, Some step -> fprintf out "typed-or-proof-bundle-v3 %d %d %d %d\n" (String.length dag)
++       | Some text, Some step, None -> fprintf out "typed-or-proof-bundle-v3 %d %d %d %d\n" (String.length dag)
+            (String.length proof) (String.length text) (String.length step)
+-       | None, Some _ -> fail "and-elim missing asserted projection");
++       | Some text, None, Some rows -> fprintf out "typed-or-proof-bundle-v4 %d %d %d %d\n" (String.length dag)
++           (String.length proof) (String.length text) (String.length rows)
++       | _ -> fail "unsupported proof bundle configuration");
+       output_string out dag; output_string out proof;
+       Stdlib.Option.iter (output_string out) projection;
+-      Stdlib.Option.iter (output_string out) derived)
++      Stdlib.Option.iter (output_string out) derived;
++      Stdlib.Option.iter (output_string out) table)
+ end
+
+ let bmc_file (file              : unit typed_file)
+@@ -678,6 +755,10 @@ let bmc_file (file              : unit typed_file)
+       | None -> false
+       | Some "1" when project_asserted -> true
+       | Some _ -> failwith "typed and-elim projection requires asserted proof co-capture" in
++    let project_table = match Sys.getenv_opt "SILMARIL_BMC_TYPED_OR_REPLAY_TABLE" with
++      | None -> false
++      | Some "1" when project_asserted && not project_and_elim -> true
++      | Some _ -> failwith "typed replay table requires asserted co-capture without the single-edge projection" in
+     let pending = ref None in
+     let checked_wire = match dag_wire, restored_wire with
+       | Some path, None when Sys.getenv_opt "SILMARIL_BMC_POST_POP_VC_SLICE_V1" = None &&
+@@ -1094,7 +1175,7 @@ let bmc_file (file              : unit typed_file)
+             (* First solver API call after this very check. No retry or solver translation. *)
+             let proof = match Solver.get_proof g_solver with
+               | Some proof -> proof | None -> failwith "no proof from the original later check" in
+-            TypedOrCapture.complete project_asserted project_and_elim p g_solver proof) !pending;
++            TypedOrCapture.complete project_asserted project_and_elim project_table p g_solver proof) !pending;
+           print_endline "No errors found. :)";
+           assert (is_some ret_value);
+           (* TODO: there could be multiple return values ... *)

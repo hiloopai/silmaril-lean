@@ -6,6 +6,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Abstraction.Assignm
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Abstraction
 
 open Silmaril.Languages.Starlark
@@ -17,12 +19,12 @@ private theorem keyOf_heap (state : State) (key : Lists.Value) :
     state.keyOf key = ({ heap := state.heap } : State).keyOf key := by
   cases key <;> rfl
 
-theorem readDict_agrees (state : State) (address : Lists.Address) (profile : KeyProfile)
+theorem readDict_agrees {seed : Option Seed} (state : State) (address : Lists.Address) (profile : KeyProfile)
     (table : Table) (entries : List Entry) (key : Lists.Value) (query : KeyObservation)
-    (laws : Coherent state.heap profile) (related : Related state.heap profile table entries)
+    (laws : Coherent state.heap profile seed) (related : Related state.heap profile table entries seed)
     (admitted : profile key = some query) (frozen : Bool)
     (cell : state.heap[address]? = some ⟨.dict entries, frozen⟩) :
-    ∃ found, lookupEntry state.heap profile table key = .ok found ∧
+    ∃ found, lookupEntry state.heap profile table key seed = .ok found ∧
       Lists.Comparison.lookupDictionary state.heap address key = .ok found ∧
       readDict address key state = (match found with
         | some entry => .ok entry.value state
@@ -35,16 +37,16 @@ theorem readDict_agrees (state : State) (address : Lists.Address) (profile : Key
   · simp [readDict, Lists.dictEntries, Lists.projectCell, Lists.getCell, cell, keyOf_heap state key, code,
       bind, EStateM.bind, pure, EStateM.pure] <;> rfl
 
-theorem writeDict_agrees (state : State) (address : Lists.Address) (profile : KeyProfile)
+theorem writeDict_agrees {seed : Option Seed} (state : State) (address : Lists.Address) (profile : KeyProfile)
     (table : Table) (entries : List Entry) (key value : Lists.Value) (query : KeyObservation)
-    (laws : Coherent state.heap profile) (related : Related state.heap profile table entries)
+    (laws : Coherent state.heap profile seed) (related : Related state.heap profile table entries seed)
     (admitted : profile key = some query) (cell : state.heap[address]? = some ⟨.dict entries, false⟩)
     (inactive : address ∉ state.iterators) :
     let rows := putEntry ⟨key, query.code, value⟩ entries
     let after := { state with heap := state.heap.setIfInBounds address ⟨.dict rows, false⟩ }
-    ∃ next, Lists.GoDictionary.Deletion.set state.heap table key value = .ok next ∧
+    ∃ next, Lists.GoDictionary.Deletion.set state.heap table key value seed = .ok next ∧
       writeDict address key value state = .ok () after ∧
-      (Coherent after.heap profile → Related after.heap profile next rows) := by
+      (Coherent after.heap profile seed → Related after.heap profile next rows seed) := by
   obtain ⟨next, ran, observed⟩ := set_agrees state.heap profile table entries key value query laws related admitted
   have code := laws.canonical key query admitted
   dsimp only

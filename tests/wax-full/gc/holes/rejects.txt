@@ -1,0 +1,17 @@
+# Struct literals with holes that wax v0.3.0 rejects. One case per line:
+# NAME|CATEGORY|FLAGS|SOURCE (\n for a newline). CATEGORY is `before_hole` (an expression
+# emitted before a hole) or `type_mismatch`. `holes.sh` checks that the reference and
+# wax-full-lean both reject each, with a diagnostic of that category, and prints the two
+# first error lines.
+value_before|before_hole|-|type t = {x: i32, y: i32};\nfn i() -> &t { 1; {t| y: _, x: 1}; }
+field_expr_before|before_hole|-|type t = {x: i32, y: i32};\nfn i() -> &t { 1; {t| y: _ + 1, x: 3}; }
+pun_before|before_hole|-|type t = {x: i32, y: i32};\nfn i(x: i32) -> &t { 1; {t| y: _, x}; }
+pun_before_written_first|before_hole|-|type t = {x: i32, y: i32};\nfn i(x: i32) -> &t { 1; {t| x, y: _}; }
+nested_before|before_hole|-|type In = {p: i32};\ntype Out = {i: &In, j: i64};\nfn n() -> &Out { 1; 3 as i64; {Out| j: _, i: {In| p: _}}; }
+mismatch|type_mismatch|-|type S = {x: i32, y: f64};\nfn f() -> &S { 2.0; 1; let s = {S| y: _, x: _}; s; }
+inferred_mismatch|type_mismatch|-|type Q = {c: i32, d: i64};\nfn h() -> &Q { 2 as i64; 1; let q = {d: _, c: _}; q; }
+expected_mismatch|type_mismatch|-|type A = {m: i32, n: i64};\ntype B = {n: i64, m: i32};\nfn k() -> &A { 2 as i64; 1; let s: &A = {n: _, m: _}; s; }
+desc_value_before|before_hole|custom-descriptors|rec { type o = descriptor od {x: i32, y: i32}; type od = describes o {}; }\nfn i(d: &!od) -> &o { 1; {descriptor(d)| y: _, x: 3}; }
+desc_pun_before_hole|before_hole|custom-descriptors|rec { type o = descriptor od {x: i32}; type od = describes o {}; }\nfn i(d: &!od, x: i32) -> &o { d; {descriptor(_)| x}; }
+desc_mismatch|type_mismatch|custom-descriptors|rec { type o = descriptor od {x: i32, y: f64}; type od = describes o {}; }\nfn i(d: &!od) -> &o { 2.5; 1; {descriptor(d)| y: _, x: _}; }
+both_reversed_mismatch|type_mismatch|-|type In = {p: i32, q: f32};\ntype Out3 = {j: i64, k: i32, i: &In};\nfn both() -> i32 { 5; 4; 3 as i64; 1; 2.5 as f32; _ + {Out3| k: _, j: _, i: {In| q: _, p: _}}.k; }

@@ -59,9 +59,9 @@ def replay (updates : List Update) : Bases :=
 def applyToId (values : Option DictionaryValues) (update : Update) : Option DictionaryValues :=
   if update.delta then values.map (· ++ update.values) else some update.values
 
-structure UpdateBlock (limits : File.Limits) (input : KBytes) where
+structure UpdateBlock (limits : File.Limits) (input : KBytes) (parse : BatchParser := readBatchMessage) where
   descriptor : FileBlock
-  block : CheckedBlock limits input descriptor
+  block : CheckedBlock limits input descriptor parse
   id : Int
   delta : Bool
   kind : block.message.kind = .dictionary id delta
@@ -146,15 +146,15 @@ def advanceSizes (sizes : List (Int × Nat)) (id : Int) (delta : Bool) (size : N
   if delta then sizes.map fun (key, n) => (key, if key = id then size else n)
   else (id, size) :: sizes
 
-structure UpdatePass (limits : File.Limits) (input : KBytes) where
-  blocks : List (UpdateBlock limits input)
+structure UpdatePass (limits : File.Limits) (input : KBytes) (parse : BatchParser := readBatchMessage) where
+  blocks : List (UpdateBlock limits input parse)
   budget : Budget
 
 /-- Preflight all dictionary descriptors in footer order using per-ID sizes
 and shared balances. No body is decoded until the records also fit. -/
-def checkUpdates (limits : File.Limits) (input : KBytes) (fields : List Field) :
+def checkUpdatesUsing (parse : BatchParser) (limits : File.Limits) (input : KBytes) (fields : List Field) :
     Nat → List Field → List (Int × Nat) → Budget → (descriptors : List FileBlock) →
-      Except OpenError {pass : UpdatePass limits input // pass.blocks.map (·.descriptor) = descriptors}
+      Except OpenError {pass : UpdatePass limits input parse // pass.blocks.map (·.descriptor) = descriptors}
   | _, pending, _, budget, [] =>
     match pending with
     | field :: _ => .error (.file (.missingBase field.id))
@@ -163,7 +163,7 @@ def checkUpdates (limits : File.Limits) (input : KBytes) (fields : List Field) :
     let refuse := OpenError.dictionary ordinal descriptor.offset
     let frameWork := baseFrameWork limits.ipc.fields
     if frameWork > budget.work then throw (refuse .workLimit)
-    let block ← (Many.Internal.checkBlock limits input (.dictionary ordinal) descriptor).mapError .file
+    let block ← (Many.Internal.checkBlockUsing parse limits input (.dictionary ordinal) descriptor).mapError .file
     match kind : block.message.kind with
     | .record => throw (refuse (.message .missingDictionary))
     | .dictionary id delta =>
@@ -173,32 +173,39 @@ def checkUpdates (limits : File.Limits) (input : KBytes) (fields : List Field) :
       let next ← (budget.debit delta block.message.bodyLength count size frameWork).mapError refuse
       let sizes := advanceSizes sizes id delta size
       let pending := if delta then pending else pending.filter (·.id != id)
-      let suffix ← checkUpdates limits input fields (ordinal + 1) pending sizes next rest
+      let suffix ← checkUpdatesUsing parse limits input fields (ordinal + 1) pending sizes next rest
       return ⟨⟨⟨descriptor, block, id, delta, kind⟩ :: suffix.val.blocks, suffix.val.budget⟩,
         congrArg (descriptor :: ·) suffix.property⟩
 
+def checkUpdates := checkUpdatesUsing readBatchMessage
+
 structure FrameHeaders (limits : Limits) (input : KBytes) (width : Nat)
-    (dictionaries records : List FileBlock) where
-  updateBlocks : List (UpdateBlock (Many.narrow limits.many width) input)
+    (dictionaries records : List FileBlock) (parse : BatchParser := readBatchMessage) where
+  updateBlocks : List (UpdateBlock (Many.narrow limits.many width) input parse)
   updateOrder : updateBlocks.map (·.descriptor) = dictionaries
-  recordBlocks : List (RecordBlock (Many.narrow limits.many width) input)
+  recordBlocks : List (RecordBlock (Many.narrow limits.many width) input parse)
   recordOrder : recordBlocks.map (·.descriptor) = records
   rowBudget : (recordBlocks.map (·.block.message.metadata.rowCount)).sum ≤ limits.many.file.totalRows
 
 /-- Check both footer vectors and reserve final binding and record work
 before either profile decodes any dictionary bodies. -/
-def checkFrameHeaders (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
-    (work : Nat) (dictionaries records : List FileBlock) :
-    Except OpenError (FrameHeaders limits input width dictionaries records) := do
+def checkFrameHeadersUsing (parse : BatchParser) (limits : Limits) (input : KBytes) (width perRow : Nat)
+    (fields : List Field) (work : Nat) (dictionaries records : List FileBlock) :
+    Except OpenError (FrameHeaders limits input width dictionaries records parse × Nat) := do
   let narrowLimits := Many.narrow limits.many width
   let initial := initialBudget limits work
-  let pass ← checkUpdates narrowLimits input fields 0 fields [] initial dictionaries
+  let pass ← checkUpdatesUsing parse narrowLimits input fields 0 fields [] initial dictionaries
   let budget := pass.val.budget
   let bindingsWork := bindingWork width (initial.entries - budget.entries)
   if bindingsWork > budget.work then throw (.file .workLimit)
-  let checked ← (Many.Internal.checkRecordsWith narrowLimits input perRow 0 narrowLimits.totalRows
+  let checked ← (Many.Internal.checkRecordsUsing parse narrowLimits input perRow 0 narrowLimits.totalRows
     (budget.work - bindingsWork) records).mapError .file
-  return ⟨pass.val.blocks, pass.property, checked.val, checked.property.1, checked.property.2⟩
+  return (⟨pass.val.blocks, pass.property, checked.val.1, checked.property.1, checked.property.2⟩, checked.val.2)
+
+def checkFrameHeaders (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
+    (work : Nat) (dictionaries records : List FileBlock) :
+    Except OpenError (FrameHeaders limits input width dictionaries records) :=
+  (checkFrameHeadersUsing readBatchMessage limits input width perRow fields work dictionaries records).map Prod.fst
 
 def loadUpdates {limits : File.Limits} {input : KBytes} (ordinal : Nat) :
     (blocks : List (UpdateBlock limits input)) →

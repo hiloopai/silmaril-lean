@@ -1,0 +1,13 @@
+fn a(x: i32) -> i32 { x; }
+fn b(x: i64) -> i64 { x; }
+fn c(x: f32) -> f32 { x; }
+fn d(x: f64) -> f64 { x; }
+fn e(x: i32, y: i32) -> i32 { x; }
+const gb = b;
+const gd = d;
+#[if(p)] {
+  const ga = a;
+  #[if(q)] { fn u1() -> i64 { return gb(1); } const gc = c; }
+  #[else] { fn u2() -> f64 { return gd(1.0); } }
+}
+#[else] { const ge = e; }

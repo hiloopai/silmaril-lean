@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Source.Defs
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Source
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Source.Read
 
 public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Source
@@ -30,6 +31,17 @@ theorem prim_step_copy_iff {head : HeadRelation} (bounds : HeadBounds head)
     PrimStep head (.copy (.place p)) s e' next spawned ↔
       ∃ v, s.copy p = some (v, next) ∧ e' = .val v ∧ spawned = [] :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Source.prim_step_copy_iff bounds p s next e' spawned
+
+/-- Explicit entries are well formed, and a lazy default cannot be Active. -/
+theorem effective_wf {item : Sparse.Item} (valid : item.Valid) (off : Int) :
+    (item.effective off).WellFormed :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Source.effective_wf valid off
+
+/-- The Sparse copy instance of `steps_wf.v:read_step_wf`, including the zero-size
+case and permission-changing reads. All fields of the physical `StateWF` survive. -/
+theorem copy_preserves_wf {s next : Sparse.State} {p : Sparse.Place} {v : Sparse.Value}
+    (wf : StateWF s) (step : s.copy p = some (v, next)) : StateWF next :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Source.copy_preserves_wf wf step
 
 /-- `read_reorder.v:prim_step_let_inv`, in both directions, for any RHS and spawn list. -/
 theorem prim_step_let_iff {head : HeadRelation} (bounds : HeadBounds head)

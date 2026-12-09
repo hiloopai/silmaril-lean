@@ -54,7 +54,11 @@ private theorem operand_erased (src : Op V F) {names : Names V n} {target : Tm E
     obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp compiled
     simp only [erase, LambdaSSA.Semantics.Erasure.term, value_erased instr bad arg ha agrees, pure_bind]
     rfl
-  | inl | inr | abort => cases compiled
+  | inl v | inr v =>
+    obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp compiled
+    simp only [erase, LambdaSSA.Semantics.Erasure.term, value_erased instr bad v ha agrees, pure_bind]
+    rfl
+  | abort => cases compiled
 
 variable [DecidableEq V] [Iterate m]
 
@@ -88,7 +92,7 @@ private theorem terminal_erased (index : K → Option (Fin labels)) (src : CFG.T
       exact ihRight hr (agrees_bind agrees y b)
     | _ => simp only [erasureModel, bad_bind]
 
-private theorem body_erased (index : K → Option (Fin labels)) (src : CFG.Body V K F)
+theorem body_erased (index : K → Option (Fin labels)) (src : CFG.Body V K F)
     {n : Nat} {names : Names V n} {target : LambdaSSA.Flat F labels n}
     (compiled : body index names src = some target)
     {store : V → Value α} {env : Env α} (agrees : Agrees names store env) :
@@ -170,7 +174,7 @@ variable [LawfulElgotMonad m]
 
 omit bad_bind in
 /-- A loop may route a completed block to one final, pure exit step. -/
-private theorem iterate_delayed {A B : Type u} (f : A → m (B ⊕ A)) :
+theorem iterate_delayed {A B : Type u} (f : A → m (B ⊕ A)) :
     iter (fun p : B ⊕ A => Sum.elim (pure ∘ Sum.inl)
       (fun a => f a >>= fun next => pure (Sum.inr next)) p) =
       Sum.elim pure (iter f) := by
@@ -215,7 +219,7 @@ private theorem iterate_delayed {A B : Type u} (f : A → m (B ⊕ A)) :
     simpa [Bind.kleisliRight, liftPure] using (congrFun inner a).symm
 
 omit bad_bind [DecidableEq V] in
-private theorem split_number {label : K} {payload : Value α}
+theorem split_number {label : K} {payload : Value α}
     (blocks : List (K × CFG.Block V K F)) (exits : List K) :
     splitTransfer blocks.length (treeNumber (labelIndex blocks exits) (label, payload)) =
       match blocks.findFinIdx? (fun item => label == item.1) with

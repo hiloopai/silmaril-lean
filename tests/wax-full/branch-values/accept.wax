@@ -1,0 +1,29 @@
+type S = {x: f32};
+fn g64(v: i64) -> i64 { v; }
+fn v1() -> f32 { 'l: do f32 { br 'l do { 1.5 as f32; }; } }
+fn v2() -> f32 { 'l: do f32 { br 'l 1; } }
+fn v3() -> f32 { 'l: do f32 { br 'l do f32 { 1; }; } }
+fn v4(k: i32) -> f32 { 'l: do f32 { br_if 'l (1, k); } }
+fn v5(k: i32) -> f32 { 'l: do f32 { br_if 'l (do { 1.5 as f32; }, k); } }
+fn v6(k: i32) -> f32 { 'l: do f32 { br_table ['l, else 'l] (1, k); } }
+fn v7(k: i32) -> (i32, f32) { 'l: do () -> (i32, f32) { br_table ['l, else 'l] (1, 2, k); } }
+fn v8() -> (i32, f32) { 'l: do () -> (i32, f32) { br 'l (do { 1; }, 2.5 as f32); } }
+fn v9() -> f32 { 'l: loop f32 { br 'l; } }
+fn ck1() -> i64 { g64(do { 1; }); }
+fn ck2() -> i64 { let x: i64 = do { 1; }; x; }
+fn ck3() -> &S { {S| x: do { 1; }}; }
+fn ck4() -> f32 { do { 1; } }
+fn ck5(k: i32) -> f32 { if k { do { 1; } } else { 2.5 as f32; } }
+fn ck6() -> f32 { 1; _ + 0.5 as f32; }
+fn ck7(x: f32) -> f32 { let y = x; y + 1; }
+fn ck8(k: i32) -> f32 { let y: f32 = k ? do { 1; } : 2.5 as f32; y; }
+fn ck9(k: i32) -> f32 { return k ? do { 1; } : 2.5 as f32; }
+fn cd1(k: i32) { 'l: do { br_if 'l do { k; }; } }
+fn cd2(k: i32) { 'l: do { br_if 'l do { 1; }; } }
+fn cd3(k: i32) -> f32 { 'l: do f32 { br_if 'l (2.5 as f32, do { k; }); } }
+fn cd4(k: i32) -> f32 { 'l: do f32 { br_if 'l (2.5 as f32, do { 1; }); } }
+fn cd5(k: i32) -> f32 { 'l: do f32 { br_table ['l, else 'l] (2.5 as f32, do { k; }); } }
+fn cd6(k: i32) -> f32 { 'l: do f32 { br_table ['l, else 'l] (2.5 as f32, do { 1; }); } }
+fn cd7(k: i32) { 'l: do { br_table ['l, else 'l] do { 1; }; } }
+fn cd8(k: i32) -> f32 { 'l: do f32 { br_if 'l (2.5 as f32, if k { 1; } else { 0; }); } }
+fn cd9(k: i32) -> f32 { 'l: do f32 { br_if 'l (2.5 as f32, k ? 1 : 0); } }

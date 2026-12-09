@@ -1,0 +1,4 @@
+// A tail call's callee results must match the caller's results.
+fn g() -> i64 { 1; }
+#[export = "f"]
+fn f() -> i32 { become g(); }

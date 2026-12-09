@@ -1,0 +1,12 @@
+// A string literal takes its array type from a let annotation, a parameter and a result type.
+type chars = [i8];
+type wide = [mut i16];
+
+fn len(w: &wide) -> i32 { w.length(); }
+
+#[export = "f"]
+fn f() -> &chars {
+    let s: &chars = "yo";
+    _ = len("abc");
+    s;
+}

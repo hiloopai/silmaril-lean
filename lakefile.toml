@@ -1,6 +1,6 @@
 name = "silmaril"
 version = "0.1.0"
-defaultTargets = ["Silmaril", "SilmarilSpecTec", "SilmarilSpecTecMeta", "SilmarilWasiWit", "SilmarilWasmProject", "SilmarilLogicGraphData"]
+defaultTargets = ["Silmaril", "SilmarilSpecTec", "SilmarilSpecTecMeta", "SilmarilWasiWit", "SilmarilWasmProject", "SilmarilLogicGraphData", "MultipartJsonlPages", "MultipartJsonlConcordance"]
 restoreAllArtifacts = true
 [leanOptions]
 autoImplicit = false
@@ -86,9 +86,9 @@ roots = ["Silmaril.Prelude"]
 globs = [
   "Silmaril", "Silmaril.Apps.+", "Silmaril.Automata.+", "Silmaril.Proofs.Automata.+",
   "Silmaril.Calculi.*", "Silmaril.Cli.*", "Silmaril.Compile.+", "Silmaril.Computability.+",
-  "Silmaril.Containers.+", "Silmaril.Courses.+", "Silmaril.Papers.Calco2019.+", "Silmaril.Crypto.+", "Silmaril.Proofs.Crypto.+", "Silmaril.Data.+", "Silmaril.Elf.+", "Silmaril.Encoding.*",
+  "Silmaril.Containers.+", "Silmaril.Jitawa.+", "Silmaril.Courses.+", "Silmaril.Papers.Calco2019.+", "Silmaril.Crypto.+", "Silmaril.Proofs.Crypto.+", "Silmaril.Data.+", "Silmaril.Elf.+", "Silmaril.Encoding.*",
   "Silmaril.Formats.+", "Silmaril.Foundations.+", "Silmaril.Games.+", "Silmaril.Sim.+", "Silmaril.Libc.+", "Silmaril.Logic.*", "Silmaril.LogicGraph.Nodes.+", "Silmaril.LogicGraph.Edges.+", "Silmaril.LogicGraph.Audit.+", "Silmaril.LogicGraph.Consequence.+",
-  "Silmaril.Languages.+", "Silmaril.Machine.+", "Silmaril.Numeric.+", "Silmaril.Parse.+", "Silmaril.Prelude.+", "Silmaril.ProofFormats.*", "Silmaril.Science.+",
+  "Silmaril.Languages.+", "Silmaril.Machine.+", "Silmaril.Numeric.+", "Silmaril.Parse.+", "Silmaril.Markup.+", "Silmaril.Proofs.Markup.+", "Silmaril.Prelude.+", "Silmaril.ProofFormats.*", "Silmaril.Science.+",
   "Silmaril.Raw.Libc.+",
   "Silmaril.Problems.+", "Silmaril.Process.+",
   # Project, except `Project.WasmComponents` and `Project.WasmP3Rust` (`SilmarilWasmProject` below).
@@ -98,7 +98,7 @@ globs = [
   "Silmaril.Project.Registry.+",
   "Silmaril.Project.Room.+", "Silmaril.Project.Shapes.+", "Silmaril.Project.WasmWast.+",
   "Silmaril.Proofs.Calculi.+", "Silmaril.Proofs.Computability.+",
-  "Silmaril.Proofs.Cli.+", "Silmaril.Proofs.Containers.+", "Silmaril.Proofs.Compile.+", "Silmaril.Proofs.Data.+", "Silmaril.Proofs.Prelude.+", "Silmaril.Proofs.Elf.+",
+  "Silmaril.Proofs.Cli.+", "Silmaril.Proofs.Containers.+", "Silmaril.Proofs.Jitawa.+", "Silmaril.Proofs.Compile.+", "Silmaril.Proofs.Data.+", "Silmaril.Proofs.Prelude.+", "Silmaril.Proofs.Elf.+",
   "Silmaril.Proofs.Formats.+", "Silmaril.Proofs.Languages.+", "Silmaril.Proofs.Libc.+", "Silmaril.Proofs.Numeric.+",
   "Silmaril.Proofs.Games.+", "Silmaril.Proofs.Sim.+", "Silmaril.Proofs.Logic.+", "Silmaril.Raw.Logic.+", "Silmaril.Proofs.Problems.+",
   "Silmaril.Proofs.Process.+", "Silmaril.Proofs.Project.+", "Silmaril.Proofs.ProofFormats.+", "Silmaril.Proofs.Science.+", "Silmaril.Proofs.SSA.+",
@@ -107,7 +107,7 @@ globs = [
   "Silmaril.Proofs.Wasm.Examples.+", "Silmaril.Proofs.Wasm.Execution.+",
   "Silmaril.Proofs.Wasm.FX.+", "Silmaril.Proofs.Wasm.FnInst.+",
   "Silmaril.Proofs.Wasm.Game.+", "Silmaril.Proofs.Wasm.Interp.+", "Silmaril.Proofs.Wasm.Logic.+",
-  "Silmaril.Proofs.Wasm.Profiles.+", "Silmaril.Proofs.Wasm.Sublanguages.+", "Silmaril.Proofs.Wasm.SSA.+", "Silmaril.Proofs.Wasm.Spec.+", "Silmaril.Proofs.Wasm.Tools.+",
+  "Silmaril.Proofs.Wasm.Profiles.+", "Silmaril.Proofs.Wasm.Sublanguages.+", "Silmaril.Proofs.Wasm.SSA.+", "Silmaril.Proofs.Wasm.Spec.+", "Silmaril.Proofs.Wasm.Text.+", "Silmaril.Proofs.Wasm.Tools.+",
   "Silmaril.Proofs.Wasm.Verify.+", "Silmaril.Proofs.WasmSpec.+", "Silmaril.Proofs.X86.+",
   "Silmaril.Raw.Elf.+", "Silmaril.Raw.Formats.+", "Silmaril.Raw.Process.+", "Silmaril.Raw.Semantics.+",
   "Silmaril.Raw.Wasm.Auto.+", "Silmaril.Raw.Wasm.Auto2.+", "Silmaril.Raw.X86.+",
@@ -125,18 +125,19 @@ globs = [
   "Silmaril.Wasm.Scalar.+", "Silmaril.Wasm.SingleThreaded.+", "Silmaril.Wasm.Spec.+",
   "Silmaril.Wasm.Text.+", "Silmaril.Wasm.Tools.+", "Silmaril.Wasm.TypeUse", "Silmaril.Wasm.Types",
   "Silmaril.Wasm.V1.+", "Silmaril.Wasm.V2.+", "Silmaril.Wasm.Validation.+",
-  "Silmaril.Wasm.Verify.+", "Silmaril.Wasm.Wac.+", "Silmaril.Wasm.Wat.*", "Silmaril.WasmSpec.+",
+  "Silmaril.Wasm.Verify.+", "Silmaril.Wasm.Wac.+", "Silmaril.Wasm.Wat.*", "Silmaril.Wasm.Wax.+", "Silmaril.WasmSpec.+",
   "Silmaril.X86.+",
   "Silmaril.Proofs.Parse.+", "Silmaril.Proofs.Wasm.Component.+",
   "Silmaril.Proofs.Wasm.Instantiation.+", "Silmaril.Proofs.Wasm.Jco.+",
   "Silmaril.Proofs.Wasm.JcoTool.+", "Silmaril.Proofs.Wasm.LimeCompile.+",
   "Silmaril.Proofs.Wasm.Models.+", "Silmaril.Proofs.Wasm.Perf.+",
-  "Silmaril.Proofs.Wasm.Resource.+", "Silmaril.Proofs.Wasm.V1.+", "Silmaril.Proofs.Wasm.Validation.+", "Silmaril.Proofs.Wasm.Wac.+", "Silmaril.Proofs.Wasm.Wit.+",
+  "Silmaril.Proofs.Wasm.Resource.+", "Silmaril.Proofs.Wasm.V1.+", "Silmaril.Proofs.Wasm.Validation.+", "Silmaril.Proofs.Wasm.Wac.+", "Silmaril.Proofs.Wasm.Wax.+", "Silmaril.Proofs.Wasm.Wit.+",
   "Silmaril.Raw.Wasm.Component.+", "Silmaril.Raw.Wasm.Tools.+", "Silmaril.Raw.Wasm.Versions.+",
   "Silmaril.Raw.Wasm.Wit.+", "Silmaril.Raw.Wasm.Logic.+", "Silmaril.Wasm.Atlas.+", "Silmaril.Wasm.Category.+",
   "Silmaril.Wasm.InstObs.+", "Silmaril.Wasm.Instantiation.+", "Silmaril.Wasm.Jco.+",
   "Silmaril.Wasm.JcoTool.+", "Silmaril.Wasm.LimeCompile.+", "Silmaril.Wasm.Perf.+",
   "Silmaril.Wasm.Resource.+", "Silmaril.Wasm.Versions.+", "Silmaril.Wasm.Wit.+",
+  "Silmaril.Wasm.Wax.Full.+",
   # SSA calculi, λRTL and the machine RTL (docs/projects/ssa.md).
   "Silmaril.Proofs.Machine.+", "Silmaril.Proofs.Semantics.+", "Silmaril.Raw.Calculi.+",
   "Silmaril.Raw.Machine.+", "Silmaril.Raw.SSA.+",
@@ -191,7 +192,9 @@ globs = [
   "Silmaril.Proofs.Compiler.+", "Silmaril.Raw.Cerberus.+", "Silmaril.Raw.Compiler.+",
   # Servers as specifications: traces, the server institution and its instances
   # (docs/projects/http-servers.md).
-  "Silmaril.Servers.+", "Silmaril.Proofs.Servers.+"
+  "Silmaril.Servers.+", "Silmaril.Proofs.Servers.+",
+  # Full Wax lowering and target integration (docs/projects/wasm-wax-full-lowering.md).
+  "Silmaril.Wasm.Wax.Full.Compile.+", "Silmaril.Proofs.Wasm.Wax.Full.Compile.+"
 ]
 
 # The SpecTec trees. Their reading modules (`spectec_import`, `spectec_check_stream`,
@@ -282,6 +285,27 @@ needs = ["spectecMetaTheory"]
 [[input_file]]
 name = "spectecMetaTheory"
 path = "specs/spectec/meta-theory-3a10283c5b/meta-il.ast"
+text = false
+
+[[lean_lib]]
+name = "MultipartJsonlPages"
+srcDir = "examples/multipart-jsonl"
+globs = [
+  "MultipartJsonlExample.Page0", "MultipartJsonlExample.Page1", "MultipartJsonlExample.Index",
+  "MultipartJsonlExample.Consumer", "MultipartJsonlExample.Checks",
+]
+
+# Only the independent witness reads the tracked file. Page and consumer modules have no file
+# elaboration dependency, and the byte trace keeps CR and LF distinct.
+[[lean_lib]]
+name = "MultipartJsonlConcordance"
+srcDir = "examples/multipart-jsonl"
+globs = ["MultipartJsonlExample.Concordance"]
+needs = ["multipartJsonlSource"]
+
+[[input_file]]
+name = "multipartJsonlSource"
+path = "examples/multipart-jsonl/source.jsonl"
 text = false
 
 [[input_file]]
@@ -886,6 +910,12 @@ name = "elf-pages"
 root = "ElfPages"
 srcDir = "tools/elf-pages"
 
+# The explorer's SQLELF elf_sections tables (tools/sqlelf-pages, docs/projects/sqlelf.md).
+[[lean_exe]]
+name = "sqlelf-pages"
+root = "SqlelfPages"
+srcDir = "tools/sqlelf-pages"
+
 [[lean_exe]]
 name = "wasm-region-map"
 root = "Report"
@@ -980,6 +1010,21 @@ root = "MetadataTests"
 name = "arrow_ipc_zstd_resource"
 srcDir = "tools/arrow-ipc-zstd"
 root = "ArrowIpcZstdRead"
+
+[[lean_exe]]
+name = "wax-full-lean"
+srcDir = "tools/wax-full"
+root = "WaxFullLean"
+
+[[lean_exe]]
+name = "wax-lean"
+srcDir = "tools/wax"
+root = "WaxLean"
+
+[[lean_exe]]
+name = "wax-decompile"
+srcDir = "tools/wax-decompile"
+root = "WaxDecompile"
 
 [[lean_exe]]
 name = "messagepack-timestamp-regression"

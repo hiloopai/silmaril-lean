@@ -1,0 +1,2 @@
+memory b: i64 [1];
+data d @ b[8 as i32] = "hi";

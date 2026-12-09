@@ -1,0 +1,31 @@
+module
+
+import Silmaril.Wasm.Wax.Full.CoreWat.Thms
+meta import Silmaril.Wasm.Wax.Full.CoreWat.Defs
+
+/-! # Executable evidence and kernel frontier for the `compileWat` singleton
+
+The `#guard`s run in Lean's interpreter at elaboration time: they are **executable evidence** for
+the staged hypotheses `Task.compileWatSingleton` and `Task.bridgeSingleton`, not kernel proofs.
+Kernel frontier: the front end (`parseBytes`, `specialize`, `openConds`) and production lowering
+walker reduce from a `module` file. The remaining text and binary-side stages are exercised by
+the executable guards below. -/
+
+namespace Silmaril.Wasm.Wax.Full.CoreWat.Tests
+
+open Silmaril Silmaril.Wasm Silmaril.Wasm.Wax.Full Silmaril.Wasm.Wax.Full.CoreWat
+open Silmaril.Wasm.Wax.Full.Decompile.RoundTrip
+
+/- Executable evidence (interpreter, not kernel). -/
+-- The source is the decompiler profile's rendering of `singleI32Const`.
+#guard match Decompile.Convert.decompile singleI32Const with
+  | .ok d => (match Render.render d with | .ok s => s == singletonSrc | .error _ => false)
+  | .error _ => false
+-- `Task.compileWatSingleton`.
+#guard (Pipeline.compileWat {} .plain singletonSrc.toUTF8).toOption == some singletonWat
+-- `Task.bridgeSingleton`, checked with the decompiler profile's exact recognizer.
+#guard ((bridgeProjection singletonSrc).toOption.map isSingleI32Const) == some true
+-- The text-side reading agrees with the recognizer too (also a kernel theorem).
+#guard ((textCore singletonWat).map isSingleI32Const) == some true
+
+end Silmaril.Wasm.Wax.Full.CoreWat.Tests

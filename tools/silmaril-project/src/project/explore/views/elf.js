@@ -58,6 +58,11 @@ table.elf-hex td.a { padding-left:10px; white-space:pre; color:#444; }
 table.elf-dis td { border:0; border-bottom:1px solid #f0f2f4; padding:1px 8px 1px 0; } table.elf-dis tr.lbl td { color:#a3157a; font-weight:600; padding-top:6px; }
 table.elf-dis tr.hit td { background:#fff1b8; }
 .elf-ok { color:#1f7a3a; } .elf-bad { color:var(--fails); font-weight:600; }
+.sq-mark { display:inline-block; min-width:1.4em; text-align:center; font-weight:700; text-decoration:none; border-radius:3px; }
+.sq-proved { color:#1f7a3a; } .sq-refuted { color:var(--fails); } .sq-warning { color:#b7791f; } .sq-none { color:var(--muted); font-weight:400; }
+a.sq-mark:focus, span.sq-mark:focus { outline:2px solid var(--accent); }
+table.sq-table td.sq-markcell { text-align:center; font-size:16px; } table.sq-table details pre { max-width:640px; white-space:pre-wrap; }
+dl.sq-id dt { font-weight:600; } .sq-key { font-size:13px; }
 `;
     document.head.appendChild(st);
   }
@@ -102,7 +107,7 @@ table.elf-dis tr.hit td { background:#fff1b8; }
   // ---------- index ----------
   async function elfIndex() {
     let ix, ds;
-    try { ix = await elfJson("index.json"); ds = await Promise.all(ix.files.map((f) => elfJson(`f/${enc(f.slug)}.json`))); } catch (e) { return elfMissing(e) + await compilerArtifactIndex("elf"); }
+    try { ix = await elfJson("index.json"); ds = await Promise.all(ix.files.map((f) => elfJson(`f/${enc(f.slug)}.json`))); } catch (e) { return elfMissing(e) + await sqlelfIndexSection() + await compilerArtifactIndex("elf"); }
     let h = "<h2>ELF</h2><p>Pinned ELF files, read by the Lean ELF specification (<code>Silmaril.Elf.read</code>) part by part on kernel bytes. " +
       "Each part (header, program and section headers, section names and bodies, the loader's view, zero padding) is a theorem checked by the kernel " +
       "on the exact bytes of the file (<code>include_bytes</code>); the byte coverage of each file is derived from those theorems' statements.</p>";
@@ -112,7 +117,7 @@ table.elf-dis tr.hit td { background:#fff1b8; }
         `<td>${axiomProfileChip(theoremAxioms(ds[i].theorems))}</td>` +
         `<td style="min-width:260px">${covBar(f.slug, f.size, ds[i].coverage)}${covKey(f.coverageSummary)}</td>` +
         `<td><code title="${esc(f.sha256)}">${esc(f.sha256.slice(0, 16))}…</code></td></tr>`).join("") + "</tbody></table></div>";
-    return h + await compilerArtifactIndex("elf");
+    return h + await sqlelfIndexSection() + await compilerArtifactIndex("elf");
   }
 
   // ---------- one file: overview and theorems ----------
@@ -502,6 +507,118 @@ table.elf-dis tr.hit td { background:#fff1b8; }
     }};
   }
 
+  // ---------- SQLELF elf_sections: the table SQLELF builds, rows marked by checked theorems ----------
+  // Static files written by `sqlelf-pages` (tools/sqlelf-pages, `make pages`) next to the page:
+  // elf/sqlelf/index.json, elf/sqlelf/f/<slug>.json (artifact identity, outcome, rows with their
+  // cells, the theorems read from their statements) and elf/sqlelf/blob/<slug>.bin. The cells come
+  // from the Lean projection run by sqlelf-pages; marks come from SqlelfStatus (sqlelf_status.js).
+  const sqlelfJson = (rel) => elfFetch("sqlelf/" + rel, "json");
+  const SQ_STD = (a) => AxiomProfiles.isStandard(a);
+  function sqlelfSrc(t) {
+    const f = typeof repoFile === "function" ? repoFile(t.file) : null;
+    return f ? `${f.blob}${t.line ? "#L" + t.line : ""}` : null;
+  }
+  function sqlelfThm(t) {
+    const url = sqlelfSrc(t);
+    const where = `${t.file}${t.line ? ":" + t.line : ""}`;
+    return `<code title="${esc(t.decl)}">${esc(t.short)}</code> ` +
+      (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="source of ${esc(t.decl)} (${esc(where)})">source</a>`
+        : `<span class="muted" title="${esc(t.file)}">${esc(where)}</span>`) +
+      " " + axiomProfileChip(AxiomProfiles.classify([t.axioms]), t.checked === true);
+  }
+  // The mark of a row or outcome: a link to the deciding theorem's source when there is one.
+  function sqlelfMark(st, what) {
+    const m = SqlelfStatus.MARKS[st.mark];
+    const tip = SqlelfStatus.describe(st, what);
+    if (st.mark === "none")
+      return `<span class="sq-mark sq-none" role="img" aria-label="${esc(m.label)}: no theorem states ${esc(what)}" title="${esc(tip)}">–</span>`;
+    const t = (st.clean[0] || st.theorems[0]);
+    const url = t && sqlelfSrc(t);
+    const label = `${m.label}: ${what}${t ? `, by ${t.decl}` : ""}`;
+    return url ? `<a class="sq-mark sq-${st.mark}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}; opens the theorem's source" title="${esc(tip)}">${m.symbol}</a>`
+      : `<span class="sq-mark sq-${st.mark}" role="img" tabindex="0" aria-label="${esc(label)}" title="${esc(tip)}">${m.symbol}</span>`;
+  }
+  function sqlelfCell(c) {
+    if (!c) return '<span class="muted">?</span>';
+    if (c.class === "null") return '<span class="muted">NULL</span>';
+    if (c.class === "integer") return `<span class="num">${esc(c.value)}</span>`;
+    if (c.class === "text" && c.text != null) return c.text === "" ? `<span class="muted" title="TEXT, empty">''</span>` : `<code>${esc(c.text)}</code>`;
+    if (c.class === "text") return `<code title="TEXT (${esc(c.encoding)}) bytes">x'${esc(c.hex)}'</code>`;
+    if (c.class === "blob") {
+      const short = c.hex.length > 32 ? c.hex.slice(0, 32) + "…" : c.hex;
+      return `<code title="BLOB, ${c.size} B: x'${esc(c.hex)}'">${c.size ? "x'" + esc(short) + "'" : "x''"}</code> <span class="muted">${c.size} B</span>`;
+    }
+    return `<span class="muted">${esc(c.class)}</span>`;
+  }
+  async function sqlelfIndexSection() {
+    let ix;
+    try { ix = await sqlelfJson("index.json"); } catch (e) {
+      return `<h2>SQLELF tables</h2><p class="muted">The SQLELF table data is not available here (${esc(e.message || e)}). It is written by <code>sqlelf-pages</code> (<code>make pages</code>).</p>`;
+    }
+    return "<h2>SQLELF tables</h2><p>SQLELF's <code>elf_sections</code> as the checked SQLite table of <code>Silmaril.Elf.Sqlelf.SectionsSql</code>, " +
+      "computed by the Lean projection; a row is marked only by a theorem stating its rowid and exact cells.</p>" +
+      '<div class="tablebox"><table><thead><tr><th>file</th><th>table</th><th>outcome</th><th>rows</th><th>rows with a theorem</th><th>SHA-256</th></tr></thead><tbody>' +
+      ix.tables.map((t) => `<tr><td><a href="#/elf-sqlelf/${enc(t.slug)}">${esc(t.title)}</a><br><span class="muted">${esc(t.path)}</span></td>` +
+        `<td><code>${esc(t.table)}</code></td><td>${esc(t.outcome)}</td><td class="num">${t.rows}</td><td class="num">${t.rowsWithEvidence}</td>` +
+        `<td><code title="${esc(t.sha256)}">${esc(t.sha256.slice(0, 16))}…</code></td></tr>`).join("") + "</tbody></table></div>";
+  }
+  async function elfSqlelf(arg) {
+    const slug = (arg || "").split("/")[0];
+    if (!slug) return `<h2><a href="#/elf">ELF</a> / SQLELF tables</h2>` + await sqlelfIndexSection();
+    let d;
+    try { d = await sqlelfJson(`f/${enc(slug)}.json`); } catch (e) {
+      return `<p class="err">The SQLELF table data is not available here (${esc(e.message || e)}). It is written by <code>sqlelf-pages</code> (<code>make pages</code>) next to the page.</p>`;
+    }
+    const A = d.artifact;
+    let h = `<h2><a href="#/elf">ELF</a> / <a href="#/elf-sqlelf">SQLELF tables</a> / ${esc(d.title)}</h2>`;
+    h += '<h3>Artifact</h3><dl class="sq-id">' + [
+      ["path", `<code>${esc(A.path)}</code>`], ["size", `${A.size} B`],
+      ["SHA-256", `<code>${esc(A.sha256)}</code> <button type="button" id="sq-sha">recompute in the browser</button> <span id="sq-shaout" class="muted" aria-live="polite"></span>`],
+      ["receipt", `<code>${esc(A.receipt)}</code> lists this digest`],
+      ["Lean constants", `bytes <code>${esc(A.bytesDecl)}</code>; the theorems name <code>${esc(A.fileDecl)}</code> and <code>${esc(A.pathDecl)}</code>`]]
+      .concat(d.provenance.map(([k, v]) => [k, esc(v)])).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("") + "</dl>";
+    const os = SqlelfStatus.outcomeStatus(d, SQ_STD);
+    h += `<h3>Outcome of <code>${esc(d.table)}</code></h3><p id="sq-outcome">${sqlelfMark(os, "this outcome")} ${esc(SqlelfStatus.outcomeText(d.outcome))}` +
+      (os.theorems.length ? `: ${os.theorems.map(sqlelfThm).join(", ")}` : "") + "</p>" +
+      `<p class="muted">Computed by <code>${esc(d.projection)}</code>. Invalid bytes, unsupported files and overflow give no table; a table may have zero rows.</p>` +
+      '<p class="note" id="sq-scope">These rows are what the Lean model evaluates to. A ✓ says a theorem states that the model gives exactly these cells for this rowid. ' +
+      "It does not say that an independently observed SQLELF run gives them. No upstream observation is part of this export, and a row shown here cannot carry ✗: " +
+      "a theorem refuting the model's own cells would contradict the model, and a refutation of different cells is listed as another claim without marking the row.</p>";
+    if (d.outcome.kind === "table") {
+      const cols = d.columns.map((c) => `<th title="declared type: none (affinity ${esc(c.affinity)})">${esc(c.name)}</th>`).join("");
+      h += `<div class="tablebox"><table class="sq-table"><thead><tr><th>checked</th><th>rowid</th>${cols}<th>theorem</th></tr></thead><tbody>` +
+        d.rows.map((r) => {
+          const st = SqlelfStatus.rowStatus(d, r, SQ_STD);
+          const what = `rowid ${r.rowid} with exactly these cells`;
+          const thm = st.theorems.length ? st.theorems.map((t) => sqlelfThm(t) +
+            `<details><summary>statement</summary><pre class="code">${esc(t.source || t.statement)}</pre></details>`).join("") : '<span class="muted">none</span>';
+          const other = st.other.length ? `<div class="muted">other claims about rowid ${esc(r.rowid)}: ` + st.other.map((t) =>
+            `${SqlelfStatus.MARKS[SqlelfStatus.classify([t], SQ_STD).mark].symbol} ${sqlelfThm(t)}`).join(", ") + "</div>" : "";
+          return `<tr id="sq-row-${esc(r.rowid)}" data-mark="${st.mark}"><td class="sq-markcell">${sqlelfMark(st, what)}</td><td class="num">${esc(r.rowid)}</td>` +
+            r.cells.map((c) => `<td>${sqlelfCell(c)}</td>`).join("") + `<td>${thm}${other}</td></tr>`;
+        }).join("") + "</tbody></table></div>";
+      if (!d.rows.length) h += '<p class="note" id="sq-empty">The table is present and has zero rows.</p>';
+    }
+    h += `<p class="sq-key">${["proved", "refuted", "warning", "none"].map((k) => `<span class="sq-mark sq-${k}" aria-hidden="true">${SqlelfStatus.MARKS[k].symbol || "–"}</span> ${esc(SqlelfStatus.MARKS[k].label)}: ${esc(SqlelfStatus.MARKS[k].text)}`).join("<br>")}</p>`;
+    h += `<h3>Other SQLELF tables</h3><p id="sq-others">Not exported: ${d.otherTables.names.map((n) => `<code>${esc(n)}</code>`).join(", ")}. ` +
+      "They are absent from this export, not empty tables.</p>";
+    h += "<h3>What a claim means</h3><p>Conditional theorems that give the claims their meaning. They mark no row.</p><ul>" +
+      d.meaning.map((t) => `<li>${sqlelfThm(t)}<details><summary>statement</summary><pre class="code">${esc(t.source || t.statement)}</pre></details></li>`).join("") + "</ul>";
+    const init = () => {
+      const b = $("#sq-sha");
+      if (!b) return;
+      b.addEventListener("click", async () => {
+        $("#sq-shaout").textContent = "…";
+        try {
+          const bytes = await elfFetch("sqlelf/" + A.blob, "bytes");
+          const x = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((v) => v.toString(16).padStart(2, "0")).join("");
+          $("#sq-shaout").innerHTML = x === A.sha256 && bytes.length === A.size ? `<span class="elf-ok">matches</span> (${bytes.length} B)` : `<span class="elf-bad">differs: ${esc(x)}</span>`;
+        } catch (e) { $("#sq-shaout").textContent = String(e.message || e); }
+      });
+    };
+    return { html: h, init };
+  }
+
   registerView({ id: "elf", title: "ELF", nav: 85, render: elfIndex });
   registerView({ id: "elf-regions", title: "ELF regions", tab: "elf", render: (arg) => elfRegions(arg) });
   registerView({ id: "elf-graph", title: "ELF graph", tab: "elf", render: (arg) => elfRegions(arg, true) });
@@ -509,4 +626,5 @@ table.elf-dis tr.hit td { background:#fff1b8; }
   registerView({ id: "elf-file", title: "ELF file", tab: "elf", render: (arg) => elfFile(arg) });
   registerView({ id: "elf-bytes", title: "ELF bytes", tab: "elf", render: (arg) => elfBytes(arg) });
   registerView({ id: "elf-disasm", title: "ELF disassembly (unverified)", tab: "elf", render: (arg) => elfDisasm(arg) });
+  registerView({ id: "elf-sqlelf", title: "SQLELF tables", tab: "elf", render: (arg) => elfSqlelf(arg) });
 })();

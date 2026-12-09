@@ -1,0 +1,20 @@
+group	case	mode	median_ms	min_ms	heartbeats_k	runs_ms
+chain	xchain 100 steps	decide	0.921230	0.890360	14	[2.098750, 1.023909, 0.921230, 0.899590, 0.890360]
+chain	xrec 100 steps	decide	0.264830	0.254760	4	[0.496500, 0.286179, 0.262140, 0.254760, 0.264830]
+chain	xrep 100 steps	decide	1.054540	1.035649	16	[1.351670, 1.103700, 1.054540, 1.047660, 1.035649]
+chain	xchain 1000 steps	decide	9.169868	8.969979	138	[12.493608, 9.203039, 9.169868, 9.126289, 8.969979]
+chain	xrec 1000 steps	decide	2.335040	2.309289	37	[3.757410, 2.356610, 2.309289, 2.335040, 2.316369]
+chain	xrep 1000 steps	decide	10.334919	10.189958	162	[12.299048, 10.334919, 10.189958, 10.261839, 10.406588]
+chain	lsum 1000-element literal list	decide	18.486667	18.328037	262	[22.850507,
+chain	lrec 1000-element literal list	decide	9.325769	9.184118	121	[11.196329,
+chain	lfold 1000-element literal list	decide	21.494046	20.856647	307	[23.892037,
+chain	lfoldr 1000-element literal list	decide	20.051837	19.914007	291	[23.437307,
+width	G x100, k = 1 (256-bit rows)	decide	3.093780	3.018350	34	[3.535119, 3.150500, 3.093780, 3.092739, 3.018350]
+width	G x100, k = 4 (1024-bit rows)	decide	3.079629	3.040149	34	[3.924769,
+width	G x100, k = 16 (4096-bit rows)	decide	3.278169	3.234350	34	[4.065620,
+width	G x100, k = 64 (16384-bit rows)	decide	8.580759	8.465838	34	[14.914847,
+width	G x100, k = 256 (65536-bit rows)	decide	20.416267	20.117878	34	[42.346024,
+width	G x100, k = 1024 (262144-bit rows)	decide	82.664698	77.370329	34	[125.472603,
+inline	G x100, library Swar.g (helpers)	decide	3.798200	3.717219	40	[4.914009,
+inline	G x100, inlined	decide	3.312920	3.293209	37	[3.415000, 3.293209, 3.312920, 3.305399, 3.333050]
+inline	G x100, inlined, multiply rotation	decide	3.112239	3.057630	34	[3.179080,

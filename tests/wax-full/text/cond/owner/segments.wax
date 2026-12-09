@@ -1,0 +1,11 @@
+import "env" const base: i32;
+memory m: i32 [1];
+const off: i32 = 8;
+data d0 @ m[base] = "xy";
+#[if(p)] { data d1 @ m[off] = "ab"; }
+#[else] { data d1 @ m[base] = "cd"; }
+fn a() {}
+table t: &?func [4];
+#[if(p)] { elem e: &?func @ t[off] = [a]; }
+#[export = "f"]
+fn f() {}

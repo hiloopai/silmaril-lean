@@ -1,0 +1,6 @@
+// call_indirect with a signature other than the typed table element type is valid (it traps at run time).
+type unary = fn(i32) -> i32;
+type thunk = fn() -> i32;
+table slots: &?unary [1];
+#[export = "f"]
+fn f() -> i32 { (slots[0] as &?thunk)() }

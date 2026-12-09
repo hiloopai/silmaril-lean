@@ -1,0 +1,15 @@
+rec { type a1 = {n: &?b1}; type b1 = {n: &?a1}; }
+rec { type a2 = {n: &?b2}; type b2 = {n: &?a2}; }
+rec { type b3 = {n: &?a3}; type a3 = {n: &?b3}; }
+type s = {n: &?s};
+rec { type a4 = {n: &?b4}; type b4 = {n: &?a4, m: i32}; }
+type w1 = {p: &a1};
+type w2 = {p: &a2};
+type p1 = open {x: i32};
+type c1: p1 = {x: i32};
+type p2 = open {x: i32};
+type f1 = {x: i32};
+fn keep_new() -> &a2 { {a1| n: null}; }
+fn keep_cast(v: &any) -> &a1 { v as &a2; }
+fn keep_get(v: &a2) -> &?b2 { v.n; }
+fn keep_infer() -> &w2 { {p: {a1| n: null}}; }

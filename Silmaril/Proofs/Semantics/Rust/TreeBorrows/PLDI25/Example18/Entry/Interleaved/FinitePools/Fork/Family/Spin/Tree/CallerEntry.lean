@@ -78,7 +78,7 @@ theorem finish_entry {m : Model} {phase : Slot → Slot → Prop}
     exact ⟨t', s', runT, runS, ⟨_, _, foundT, foundS, by simpa only [stateT, stateS]⟩,
       fun i apart => ⟨oldT i apart, oldS i apart⟩⟩
 
-private theorem entry_match {m : Model} {phase : Slot → Slot → Prop}
+theorem entry_match_separate {m : Model} {phase : Slot → Slot → Prop}
     {t s t' : Pool} {mt ms : Thread} {n : Nat} {spawned : List Source.Expr}
     (atT : t.threads[0]? = some mt) (atS : s.threads[0]? = some ms)
     (pre : PrefixPairFor m phase (n + 1) (mt, t.state) (ms, s.state))
@@ -86,7 +86,7 @@ private theorem entry_match {m : Model} {phase : Slot → Slot → Prop}
     spawned = [] ∧ ∃ s', Fork.Step m.sourceProgram s 0 [] s' ∧
       Caller.At (EntryPosition m phase) t' s' ∧
       (∀ i, i ≠ 0 → t'.threads[i]? = t.threads[i]? ∧ s'.threads[i]? = s.threads[i]?) ∧
-      ∀ p, PhaseScheduler.Peer.Policy m p → StablePermit p t.state → StablePermit p s.state →
+      ∀ p, PhaseScheduler.Peer.Separate m p → StablePermit p t.state → StablePermit p s.state →
         Keeps p t.state t'.state ∧ Keeps p s.state s'.state := by
   cases pre with
   | pair a b paired =>
@@ -118,6 +118,19 @@ private theorem entry_match {m : Model} {phase : Slot → Slot → Prop}
               (.advance checked restT) rfl scheduledT).2.1,
               (Interleaved.advance policy.protectedBlock policy.pointerBlock permitS
                 (.advance planS restS) rfl scheduledS).2.1⟩
+
+private theorem entry_match {m : Model} {phase : Slot → Slot → Prop}
+    {t s t' : Pool} {mt ms : Thread} {n : Nat} {spawned : List Source.Expr}
+    (atT : t.threads[0]? = some mt) (atS : s.threads[0]? = some ms)
+    (pre : PrefixPairFor m phase (n + 1) (mt, t.state) (ms, s.state))
+    (actual : Fork.Step m.targetProgram t 0 spawned t') :
+    spawned = [] ∧ ∃ s', Fork.Step m.sourceProgram s 0 [] s' ∧
+      Caller.At (EntryPosition m phase) t' s' ∧
+      (∀ i, i ≠ 0 → t'.threads[i]? = t.threads[i]? ∧ s'.threads[i]? = s.threads[i]?) ∧
+      ∀ p, PhaseScheduler.Peer.Policy m p → StablePermit p t.state → StablePermit p s.state →
+        Keeps p t.state t'.state ∧ Keeps p s.state s'.state := by
+  obtain ⟨empty, s', edge, after, others, frame⟩ := entry_match_separate atT atS pre actual
+  exact ⟨empty, s', edge, after, others, fun p policy => frame p policy.toSeparate⟩
 
 theorem caller_with_entry {m : Model} {phase : Slot → Slot → Prop} {admit : Sparse.Place → Prop}
     (caller : Caller m phase admit) : Caller m (EntryPosition m phase) admit where

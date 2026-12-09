@@ -61,6 +61,26 @@ statement is 0, 1 or 2. The nochange interpretation as an unchanged column is
 specific to the documented virtual-table `xUpdate` argument. The proofs
 report the saved bits in the supplied snapshot. [SQLite C API](https://sqlite.org/c3ref/intro.html)
 
+## Shared field proof
+
+The four getters with differing read widths expose per-image
+`*_observation` theorems. Their execution premises require exactly the
+span each body loads. For example, GCC readonly reads one byte at offset
+200, GCC nochange reads two at offset 20, and their Clang counterparts
+each read four. The theorems retain the actual read events and the
+body-specific register frame. Each statement null path uses no object
+span. [Per-body theorems](../../Silmaril/X86/SqliteGetters/Guarded/Stock35401/Thms.lean)
+
+The normalized observation is the low byte for readonly, isexplain and
+frombind, the low two bytes for nochange, or `none` for a null statement.
+`FieldQuery.result_sound` equates this observed prefix with the
+corresponding little-endian prefix of the pinned four-byte snapshot.
+It proves that the instruction shifts and masks, including the
+complemented zero test for the two nochange flags, implement the
+handwritten value queries with the generated layout. The public result
+theorems compose each execution with that proof via `FieldQuery.correct`.
+[Observation contracts](../../Silmaril/X86/SqliteGetters/Guarded/Stock35401/Field/Defs.lean) · [Shared theorems](../../Silmaril/X86/SqliteGetters/Guarded/Stock35401/Field/Thms.lean)
+
 ## Source and replay
 
 The [value queries](../../Silmaril/X86/SqliteGetters/Guarded/Stock35401/Defs.lean)
@@ -88,6 +108,10 @@ the absence of relocation writes across each extent, and agreement between
 GNU and LLVM objdump on every instruction boundary and byte. It compares the
 fresh receipt and generated Lean inputs exactly, builds with warnings as
 errors, checks theorem axioms, and replays the declarations with LeanChecker.
-Negative probes reject modified bytes, a substituted profile, reduced object
-read budgets, a layout with a widened `ynVar`, missing backing for a four-byte
-read, and a flag-selected subtype read extending outside lower-canonical memory.
+Negative probes reject modified bytes, substituted compiler profiles at
+both the ELF and recipe gates, reduced object read budgets, a layout with
+a widened `ynVar`, and a flag-selected subtype read extending outside
+lower-canonical memory. For each normalized getter, Lean also checks that
+a backed GCC span with missing four-byte backing meets the GCC execution
+premise and fails both the Clang execution premise and the original
+paired domain.

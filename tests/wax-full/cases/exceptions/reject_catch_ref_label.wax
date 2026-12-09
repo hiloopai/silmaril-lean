@@ -1,0 +1,9 @@
+// A catch_ref clause whose label lacks the exnref slot is rejected.
+tag overflow(i32);
+#[export = "f"]
+fn f() -> i32 {
+    'h: do i32 {
+        try { throw overflow(1); } catch [overflow & -> 'h]
+        0;
+    }
+}

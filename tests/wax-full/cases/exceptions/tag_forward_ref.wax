@@ -1,0 +1,14 @@
+// A tag used by a function before its declaration (forward reference) in a structured try.
+#[export = "f"]
+fn f(k: i32) -> i32 {
+    't: try i32 {
+        if k >s 10 { throw overflow(k); }
+        k;
+    } catch {
+        overflow => { br 't _; }
+        _ => { 0; }
+    }
+}
+
+#[export = "overflow"]
+tag overflow(i32);

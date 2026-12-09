@@ -1,0 +1,6 @@
+// A local declared inside a block is not visible after the block.
+#[export = "f"]
+fn f() -> i32 {
+    do { let inner: i32 = 1; _ = inner; }
+    inner;
+}

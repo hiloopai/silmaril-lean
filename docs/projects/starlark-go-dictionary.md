@@ -195,18 +195,16 @@ The physical rules still preserve the first reached error. In the
 separating control the canonical cache hits a ten-level tuple alias and
 misses an unequal tuple with the same stored hash. Physical lookup reaches
 a depth error in both cases, and Go membership observes a miss. The
-coherence proof for other tuple families needs stable agreement between
-cached codes and live fields, as well as a bound that makes every reached
-collision comparison total.
+bounded tuple profile below checks cache agreement and the depth
+condition before admitting a key.
 [Paired depth controls](../../scripts/starlark/go-dictionary/check.go) · [Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
 
 The read theorem permits frozen cells. The successful-write theorem
 assumes a live unfrozen dictionary and no active iterator on its address.
-The guard bridge below extends this result to rejected writes. Changing
-key reads across writes requires a stability proof. Strings need the
-pinned short-string hash and a stable seed for longer keys. Functions and
-builtins need identity and hash laws covering their names and bound
-receivers.
+The guard bridge below extends this result to rejected writes. Strings
+use the explicit seeded profile below.
+Functions and builtins need identity and hash laws covering their names
+and bound receivers.
 [Pinned mutability guards][guards] · [Pinned string hashing][string-hash] · [Pinned function hash][function-hash] · [Pinned builtin hash][builtin-hash]
 
 ## Mutation guards and allocation
@@ -256,9 +254,226 @@ reached by the failing operand or guard. Both fixtures exercise keys
 that fail if hashing or encoding is reached. The Go controls record
 operand and hash calls, and the Lean controls observe allocation effects
 retained on rejection. Canonical and standalone backends remain separate.
-Tuple cache stability, strings and callable keys remain outside the
-guard bridge.
+The bounded tuple and seeded text profiles below also use the guard
+bridge. Callable keys remain separate.
 [Pinned RHS compilation][go-assignment] · [Pinned target compilation][go-assignment-target] · [Pinned subscript instruction][go-setindex] · [Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Guards/Checks.lean) · [Go controls](../../scripts/starlark/go-dictionary/check.go)
+
+## Bounded tuple coherence
+
+`GoDictionary.Abstraction.Tuple.Thms` admits scalars and tuples built
+from them. `observeAt` reads each live tuple cell, admits every field,
+and checks the stored code against the bracketed concatenation of the
+field codes. Missing or wrong-kind cells, missing or inconsistent
+caches, unsupported leaves, and exhausted paths yield no admission.
+The budget is `min 10 (heap.size + 1)` and each reached node consumes
+one level. This allows nine tuple levels followed by a scalar when the
+heap supplies the reads. Empty tuples also consume one level. A cycle
+cannot finish the all-fields traversal within this budget.
+[Tuple definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Defs.lean) · [Pinned tuple comparison](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1200-L1211)
+
+The proof recovers field boundaries from well-bracketed codes. It
+shows that Go's bounded comparison returns the code test for every
+admitted pair, including collisions. Equal codes give equal raw hashes.
+The tuple mixer consumes raw child words, including zero, and the table
+reserves zero only on the final word. There is no agreement claim for
+unadmitted comparisons. The ten-level separating control still reaches
+a raw Go depth error even when the canonical cache can decide.
+[Tuple theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean) · [Pinned tuple hash][tuple-hash] · [Separating control](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
+
+`StableReads` requires a nonshrinking heap and preservation of existing
+tuple fields and caches at their original addresses. Freeze flags may
+change. Heap append satisfies the condition and retains every earlier
+observation and related live row, even when the new snapshot admits
+more keys. Editing a dictionary cell preserves the entire profile.
+The profile supports canonical lookup agreement and guarded insertion
+and replacement, including preservation of original key identity and
+iteration order. The guard proof uses the existing post-operand
+mutation rule. The two backends remain separate.
+[Heap and mutation theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean)
+
+Paired fixtures exercise the nine-level boundary, a signed-zero alias,
+an unequal same-hash tuple, Boolean separation, an empty child tuple,
+and guarded updates. Lean also checks rejection of stale caches, cycles,
+and dangling reads.
+[Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Checks.lean) · [Go controls](../../scripts/starlark/go-dictionary/check.go)
+
+## Seeded text coherence
+
+The standalone growing and slot-based tables accept an explicit
+`TextHash.Seed` observation. The observation maps a byte sequence to the
+64-bit result of `maphash` for one Go process and seed. A table and its
+relation use the same observation throughout their lifetime, including
+rehash. Omitting the observation selects the existing scalar and tuple
+profile. Go's private `maphash.Seed` is process-local. The proof is
+parametric in its byte-to-word observation and makes no claim about the
+runtime algorithm or a portable seed representation.
+[Pinned string hashing][string-hash] · [Go maphash seed contract][maphash] · [Hash definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/TextHash/Defs.lean)
+
+The hash uses 32-bit FNV-1a below 12 bytes. At 12 bytes or more it
+XOR-folds the two halves of the observed word. Tuples mix the raw child
+words and zero is reserved on the final key hash. Valid UTF-8 text is
+the shared string carrier. `utf8_eq_iff` identifies equality of its
+bytes with exact Lean string equality, which also decides equality
+of canonical string codes. Unicode normalization does not enter this
+test. The Starlark spec allows UTF-8 or UTF-16 elements and leaves
+invalid sequences to the implementation. Pinned Go admits arbitrary
+string bytes and distinguishes `bytes` keys, even though they share
+the same hash function. This profile admits only valid UTF-8 strings.
+[Starlark string spec][string-spec] · [Pinned Go string comparison][go-string] · [Pinned Go bytes hashing][go-bytes] · [Encoding theorem](../../Silmaril/Languages/Starlark/Lists/GoDictionary/TextHash/Thms.lean)
+
+`profileWith` admits text as a leaf alongside scalars. The tuple budget
+and stable-read condition apply unchanged. The theorems give total
+comparison and equal raw hashes for equal codes, lookup and canonical
+read agreement, and guarded insertion and replacement with original
+stored keys and iteration order. The assignment theorem starts after
+operand evaluation. A ten-level tuple with a text leaf can hash but
+still reach a depth error in physical lookup. Callable keys and
+interpreter backend integration remain separate.
+[Bridge theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean)
+
+The paired controls compare exact short raw hashes, including a real
+FNV-1a collision, multibyte text, and an embedded NUL. Pinned Go
+also checks same-process long hash equality, replacement through a
+mixed tuple alias after growth, key order, guards, and the depth boundary. Its separate
+public `maphash` seed checks byte/string consistency. Lean's long-path
+fold words, forced collision, and zero reservation use synthetic
+observations. The controls do not compare long raw hash words across
+Lean and Go.
+[Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Checks.lean) · [Pinned Go controls](../../scripts/starlark/go-dictionary/check.go)
+
+## Checked evaluator reads
+
+`Evaluator.runChecked` accepts a resolved expression with an outer dictionary
+subscript, `in`, or `not in` and uses the ordinary resolved validator.
+`Evaluator.Source.runUtf8` checks a complete UTF-8 file through the existing
+frontend and module resolver. It opts the right-hand side of the final
+top-level assignment into the same operation and runs earlier commands and
+both operands canonically. The source entry point uses an empty import
+catalog. Ordinary checked execution still selects the canonical evaluator.
+[Resolved entry and proofs](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Thms.lean) ·
+[Source entry and proof](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Thms.lean)
+
+A read checks the receiver cell, then the canonical key error, in that
+order. It admits the reached query against the bounded seeded profile and
+replays the live dictionary rows with the same seed. The replay must
+reproduce the canonical rows exactly, including cached codes, original
+keys, values, and order. A stale cache, duplicate row, unsupported leaf,
+or exhausted tuple path can exclude the query or table. Exclusion has
+its own result. A physical lookup on admitted rows is total and selects
+the identical full entry or records a miss. The read preserves the
+reached state. Operand effects, terminal assignment, and ordinary module
+publication use the existing rules. The refinement theorem compares the
+complete result and store to canonical execution, including reached
+runtime errors.
+[Snapshot and lookup theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Thms.lean)
+
+The seed is a stable byte-to-word observation supplied by the caller.
+No initial physical table or external heap proof is required. The
+snapshot rebuilds at each selected read, after operand effects, and
+uses the existing tuple cache checks and depth budget. Maintaining a
+persistent mirror would require synchronization through every path that
+can modify the canonical dictionary. Nested reads in operands, writes,
+and general expression traversal use the canonical evaluator.
+[Seed assumptions](#seeded-text-coherence)
+
+The shared fixture text runs through both Lean evaluators and pinned
+Starlark-Go. It covers a real short-string collision, mixed numeric
+tuple aliases, misses, and a key call that mutates the dictionary.
+It also observes the state after an operand error. Go membership masks
+a reached hash or depth error as a miss. The opt-in evaluator preserves
+the canonical unhashable-key error and explicitly excludes an
+out-of-budget tuple. Lean uses a synthetic observation for long strings,
+while the Go interpreter uses its private process seed. These controls
+compare the observable Starlark results.
+[Same-source Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Checks.lean) ·
+[Go fixture runner](../../scripts/starlark/go-dictionary/evaluator/check.go) ·
+[Pinned membership][membership]
+
+## Checked evaluator writes
+
+The opt-in source runner also selects a final ordinary subscript assignment.
+It uses canonical operand evaluation in RHS, receiver, key order and
+takes the snapshot from the state these operands reach. On a dictionary
+target it checks the receiver address, freeze and iterator guards, cell
+kind, and canonical key validity in that order. An operand error
+precedes these checks. Freeze wins over iteration. Guards and key
+validation errors retain the post-operand state. Excluded queries and
+rows have distinct profile results. The final augmented assignment
+remains outside this opt-in entry point.
+[Write entry and theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Write/Thms.lean)
+
+After admission the checked physical set returns the successor snapshot.
+The evaluator projects its ordered live rows back into the original
+dictionary address. Refinement identifies that cell update with canonical
+`putEntry`, preserving original stored key bits and position on replacement
+and appending a new key on insertion. It preserves other cells and the
+reached bindings, slots, and iterator stack, so references to the same
+dictionary and values retain their identity. The source theorem also
+covers publication and caller restoration. Its catalog form handles a
+previously frozen dictionary from a loaded module.
+[Source refinement](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Thms.lean)
+
+The same source text exercises operand order and allocation, the first
+growth boundary, a short-hash collision, and typed observation of the
+original signed-zero key in a seeded tuple. Earlier read cases run
+unchanged. Frozen and earlier key-expression failures use an identical
+source fixture with a host-supplied frozen dictionary. A Lean check
+compares the reached heap and iterator stack and inspects retained
+allocations and shared references. The active-iterator path is tested
+with explicit reached state since a terminal source assignment starts
+outside iteration. The pinned Go controls check observable errors and
+ordered entries. Lean supplies a synthetic observation of the long
+hash, and the theorem is parametric in the caller-supplied seed.
+[Same-source write controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/WriteChecks.lean) ·
+[Pinned assignment and mutation][go-setindex]
+
+The scope is one terminal operation. Operand reads and mutations execute
+on the canonical path. The snapshot models logical rows and guards,
+with fresh physical replay on the open path. Its temporary bucket layout,
+Go host allocation, and runtime seed internals are outside the canonical
+store observation.
+
+## Checked top-level sequences
+
+`Evaluator.Source.Sequence.runUtf8` validates a complete UTF-8 module and
+selects commands in source order. A named assignment selects a read
+when its outer expression is a subscript, `in`, or `not in`. An ordinary
+subscript assignment selects the checked write. Read admission still
+requires a dictionary receiver. A list write is excluded and an
+invalid assignment target reaches the usual runtime error. A reached
+profile rejection stops the sequence. Other commands execute
+canonically, including loads, expression statements, function bodies,
+compound commands, and augmented assignments. The selected commands
+evaluate their operands canonically. The terminal-only entry point
+remains available for its narrower selection policy.
+[Dispatch definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Defs.lean)
+
+The entire run uses one explicit stable hash observation. Each selected
+operation rebuilds its snapshot from the live rows reached after its
+operands. There is no persistent physical table carried across commands.
+`runCommand_refines` compares each projected result and full state with
+the canonical command. `runCommands_refines` lifts that agreement to
+the sequence. `first_failure` identifies the successful canonical
+prefix and first failing command at the same store, including when the
+failing command is excluded by this profile. The suffix is unreached
+on either kind of failure. Source refinement includes successful
+publication and runtime errors. Parsing and validation errors agree
+before execution. Profile rejection skips publication and restores the
+caller's frame with the reached heap.
+[Sequence theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Thms.lean)
+
+Four shared source cases exercise writes and reads through dictionary
+aliases, an unequal short-hash collision and replacement, seeded text
+replay, and a later runtime error or profile rejection after observable
+writes. The prior read and write fixture sources also run unchanged.
+Lean compares the projected outcomes and reached heaps, checks shared
+addresses, and checks caller restoration on success and both failures.
+Pinned Go observes the same admitted source results. It continues past
+the callable-key membership that the opt-in profile excludes, so that
+case records the Go result and the exact Lean stopping point separately.
+The long-hash observation in Lean is synthetic.
+[Same-source controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Checks.lean) ·
+[Pinned Go runner](../../scripts/starlark/go-dictionary/evaluator/check.go)
 
 ## Reproduction
 
@@ -267,12 +482,24 @@ lake build --wfail +Silmaril.Languages.Starlark.Lists.GoDictionary.Checks \
   +Silmaril.Languages.Starlark.Lists.GoDictionary.Growth.Checks \
   +Silmaril.Languages.Starlark.Lists.GoDictionary.Deletion.Checks \
   +Silmaril.Languages.Starlark.Lists.GoDictionary.Abstraction.Checks \
-  +Silmaril.Languages.Starlark.Lists.GoDictionary.Guards.Checks
+  +Silmaril.Languages.Starlark.Lists.GoDictionary.Guards.Checks \
+  +Silmaril.Languages.Starlark.Lists.GoDictionary.Abstraction.Tuple.Checks \
+  +Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash.Thms
 fixture="$(pwd)/scripts/starlark/go-dictionary/check.go"
 oracle="$(mktemp -d)"
 git clone https://github.com/google/starlark-go.git "$oracle"
 git -C "$oracle" checkout --detach 4f4267fb140d1e8b91c9bce55cee2f809e8840dd
 (cd "$oracle" && go run "$fixture")
+```
+
+To run the shared source cases using the pinned checkout from above:
+
+```sh
+lake build --wfail +Silmaril.Languages.Starlark.Lists.GoDictionary.Evaluator.Source.Sequence.Checks
+driver="$(pwd)/scripts/starlark/go-dictionary/evaluator"
+fixtures="$(mktemp)"
+lake env lean -DwarningAsError=true --run "$driver/Fixtures.lean" > "$fixtures"
+(cd "$oracle" && go run "$driver/check.go" < "$fixtures")
 ```
 
 [int-hash]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/int.go#L183-L193
@@ -295,3 +522,7 @@ git -C "$oracle" checkout --detach 4f4267fb140d1e8b91c9bce55cee2f809e8840dd
 [go-assignment]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1093-L1098
 [go-assignment-target]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1265-L1273
 [go-setindex]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L427-L436
+[string-spec]: https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#strings
+[maphash]: https://pkg.go.dev/hash/maphash#Seed
+[go-string]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L580-L608
+[go-bytes]: https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1764-L1771

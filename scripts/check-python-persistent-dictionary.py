@@ -28,7 +28,7 @@ open Core.Module.SeededCall
 open Compile.ModuleEntry.Functions.Run (Completion compile runPrefix seed)
 
 private def initialHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address = 0 then some (.int 23) else none⟩
+  ⟨1, fun address => if address = 0 then some (.int 23) else none, [], []⟩
 private def initialLists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
 
 private def heapMatches (heap : Core.Closure.Heap) (objects : List (Core.Module.Dictionary.Object × List Core.Module.Dictionary.Entry)) : Bool :=
@@ -254,8 +254,6 @@ tail = 9
     rejected = "#guard (match compile pythonSource with | .error _ => true | _ => false)"
     fixtures.extend((source, rejected) for source in (
         "d = {1: missing}\n",
-        "d = {}; d[1] = 4\n",
-        "d = {}; callback = d.get\n",
         "d = {}; found = d.get(1, default=9)\n",
     ))
     if upstream is not None:
@@ -265,12 +263,8 @@ tail = 9
         fixture, outcome = case("".join(lines[:8]), None, pin=True)
         assert all(len(outcome[profile]["receipts"]) == 12 for profile in ("builtin", "preamble"))
         fixtures.append(fixture)
-        fixtures.append((full, """#guard (match compile pythonSource with
-  | .error (.source (.scalar .expressionProfile)) => true
-  | _ => false)"""))
         assert cpython(full, "builtin")[0] == "normal"
-        observed["unchanged pin prefix"] = {"sha256": SHA256, "completed_through": 8, "profiles": outcome,
-                                            "next_line": lines[8].rstrip(), "cutoff": "scalar.expressionProfile"}
+        observed["unchanged pin prefix"] = {"sha256": SHA256, "completed_through": 8, "profiles": outcome}
     return fixtures, observed
 
 

@@ -1,0 +1,7 @@
+// cont.bind's destination must be the source with its leading parameters bound away.
+type ft2 = fn(i32, i32) -> i32;
+type k2 = cont ft2;
+type ft1 = fn(i64) -> i32;
+type k1 = cont ft1;
+#[export = "f"]
+fn f(c: &k2) -> &k1 { k1::bind(5, c); }

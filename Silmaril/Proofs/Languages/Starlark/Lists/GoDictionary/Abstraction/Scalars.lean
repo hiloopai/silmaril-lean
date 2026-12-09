@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Starlark.Lists.GoDictionary.Abstraction.Defs
-import Silmaril.Languages.Starlark.Lists.Thms
+import Silmaril.Languages.Starlark.Lists.Core.Thms
 
 public section
 
@@ -12,13 +12,7 @@ open Silmaril.Languages.Starlark.Lists (Heap State ScalarKey)
 open Silmaril.Languages.Starlark.Lists.GoDictionary (scalarHash numberHash finiteInt storedHash hashKey hashAt intHash)
 open Silmaril.Languages.Starlark.Lists.GoDictionary.Abstraction
 
-/-- Every scalar's raw Go hash factors through the exact canonical key. -/
-private def codeHash : ScalarKey → UInt32
-  | .none => 0
-  | .bool flag => if flag then 1 else 0
-  | .number value => numberHash value
-
-private theorem scalarHash_code (value : Value) :
+theorem scalarHash_code (value : Value) :
     scalarHash value = codeHash (ScalarKey.ofValue value) := by
   cases value with
   | int value =>
@@ -29,7 +23,7 @@ private theorem scalarHash_code (value : Value) :
     · rw [Int.mul_ediv_cancel _ nonzero]
   | none | bool | float => rfl
 
-private theorem scalar_compare (left right : Value) :
+theorem scalar_compare (left right : Value) :
     Lists.Comparison.scalarEqual left right =
       (([.scalar (ScalarKey.ofValue left)] : Lists.Key) == [.scalar (ScalarKey.ofValue right)]) := by
   let state : State := {}

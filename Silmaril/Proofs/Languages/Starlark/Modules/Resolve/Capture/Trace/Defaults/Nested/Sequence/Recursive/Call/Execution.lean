@@ -99,7 +99,7 @@ theorem runs_actual_reached {parent block : LexicalBlock} {formals : List PlainK
       actuals state (.ok actual reached) → binds closure.defaults actual result →
       match result with
       | .error error => prepareExpanded program available actual (.function address) reached =
-          .error error reached
+          .error (site.declaration.bindingError error) reached
       | .ok bound => ∃ assigned packed, packs reached bound assigned packed ∧
           Body.Keeps reached.heap.size reached packed ∧ packed.bindings = reached.bindings ∧
           prepareExpanded program available actual (.function address) reached =
@@ -187,7 +187,7 @@ theorem runs_actual {parent block : LexicalBlock} {formals : List PlainKeywordPa
       actuals state (.ok actual reached) → binds closure.defaults actual result →
       match result with
       | .error error => prepareExpanded program available actual (.function address) reached =
-          .error error reached
+          .error (site.declaration.bindingError error) reached
       | .ok bound => ∃ assigned packed, packs reached bound assigned packed ∧
           Body.Keeps reached.heap.size reached packed ∧ packed.bindings = reached.bindings ∧
           prepareExpanded program available actual (.function address) reached =
@@ -226,7 +226,7 @@ theorem runs_packed {parent block : LexicalBlock} {formals : List PlainKeywordPa
       binds closure.defaults (collect values) result →
       match result with
       | .error error => prepareExpanded program available (collect values) (.function address) reached =
-          .error error reached
+          .error (site.declaration.bindingError error) reached
       | .ok bound => ∃ assigned packed, packs reached bound assigned packed ∧
           Body.Keeps reached.heap.size reached packed ∧ packed.bindings = reached.bindings ∧
           prepareExpanded program available (collect values) (.function address) reached =

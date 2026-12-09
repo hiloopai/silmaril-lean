@@ -1,0 +1,5 @@
+// Two guarded start functions that can hold together (debug implies any(debug, fast)) are rejected.
+#[start, if(debug)]
+fn a() {}
+#[start, if(any(debug, fast))]
+fn b() {}

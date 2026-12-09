@@ -1,0 +1,30 @@
+type point = { x: mut i32, y: i64 };
+type bytes = [mut i8];
+const K: i32 = 7;
+let g: i64 = 0;
+fn f(a: i32, b: i32) -> i32 {
+    let c = -a;
+    let d: f64 = -1.5;
+    let e = !a;
+    let h = a <s b;
+    if a == 0 { return 5; }
+    if a != b => i32 { 1; } else { 2; }
+    _ = c;
+    c += 0x10;
+    g = 5_000_000_000;
+    'l: while a <u b : (a += 1) { br_if 'l a >s 3; }
+    'b: do { br 'b; }
+    loop { nop; }
+    let q = do i32 { 3; };
+    f(q, K);
+    drop_me();
+    unreachable;
+}
+fn drop_me() {}
+fn s(p: &point, a: &bytes, i: i32) -> i32 {
+    p.x = p.x + 1;
+    a[i] = 3;
+    p.y as i32 + a[i] as i32_s + a.length() + (i as &i31) as i32_u;
+}
+fn n(r: &?point) -> i32 { !r; }
+fn m() -> &point { {point| x: 1, y: 2}; }

@@ -1,0 +1,5 @@
+// Without -X custom-descriptors, an exact reference type is rejected.
+type p = { x: i32 };
+
+#[export = "x"]
+fn x(q: &!p) -> i32 { q.x; }

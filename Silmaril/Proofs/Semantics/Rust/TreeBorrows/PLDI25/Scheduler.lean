@@ -116,19 +116,18 @@ private theorem matchStep (sim : LocalSimulation targetStep sourceStep observe)
         simp [slotRank, Pool.replace, Ne.symm same]
       exact ⟨Nat.le_of_eq eq, fun h => (same h).elim⟩
 
-private theorem matchSteps (sim : LocalSimulation targetStep sourceStep observe)
-    {target source last : Pool Expr Value State} {is : List Nat}
-    (related : sim.Related target source) (safe : PoolSafe sourceStep source)
+theorem ranked_steps (sim : RankedPoolSimulation targetStep sourceStep)
+    {r : Nat → Nat} {target source last : Pool Expr Value State} {is : List Nat}
+    (related : sim.related r target source)
     (run : PoolSteps targetStep target is last) :
-    ∃ js last', PoolSteps sourceStep source js last' ∧ sim.Related last last' ∧
-      ∀ j, j ∉ js → slotRank sim last last' j ≤ slotRank sim target source j ∧
-        (j ∈ is → slotRank sim last last' j < slotRank sim target source j) := by
-  induction run generalizing source with
-  | refl => exact ⟨[], source, .refl, related, fun _ _ => ⟨Nat.le_refl _, by simp⟩⟩
+    ∃ js r' last', PoolSteps sourceStep source js last' ∧ sim.related r' last last' ∧
+      ∀ j, j ∉ js → r' j ≤ r j ∧ (j ∈ is → r' j < r j) := by
+  induction run generalizing r source with
+  | refl => exact ⟨[], r, source, .refl, related, fun _ _ => ⟨Nat.le_refl _, by simp⟩⟩
   | @cons _ _ _ i is head _ ih =>
-    obtain ⟨n, middle, first, related', rankFirst⟩ := matchStep sim related safe head
-    obtain ⟨js, last', rest, related'', rankRest⟩ := ih related' (safeAfter first safe)
-    refine ⟨_, last', stepsAppend first rest, related'', ?_⟩
+    obtain ⟨n, _, middle, first, related', rankFirst⟩ := sim.advance related head
+    obtain ⟨js, r', last', rest, related'', rankRest⟩ := ih related'
+    refine ⟨_, r', last', stepsAppend first rest, related'', ?_⟩
     intro j absent
     have a := rankFirst j (fun h => absent (List.mem_append_left js h))
     have b := rankRest j (fun h => absent (List.mem_append_right _ h))
@@ -172,100 +171,98 @@ private theorem sumLt {is : List Nat} {a b : Nat → Nat}
       exact Nat.add_lt_add_of_lt_of_le strict (sumLe leTail)
     · exact Nat.add_lt_add_of_le_of_lt leHead (ih leTail ⟨j, later, strict⟩)
 
-private def totalRank (sim : LocalSimulation targetStep sourceStep observe)
-    (target source : Pool Expr Value State) : Nat :=
-  ((List.range target.threads.length).map (slotRank sim target source)).sum
+private def totalRank (r : Nat → Nat) (target : Pool Expr Value State) : Nat :=
+  ((List.range target.threads.length).map r).sum
 
-private theorem forceProgress (sim : LocalSimulation targetStep sourceStep observe)
+private theorem forceProgress (sim : RankedPoolSimulation targetStep sourceStep)
     {initial : Pool Expr Value State} (target : ScheduledRun targetStep initial)
-    {k : Nat} {source : Pool Expr Value State} (related : sim.Related (target.pool k) source)
-    (safe : PoolSafe sourceStep source) :
-    ∃ l js last, PoolSteps sourceStep source js last ∧ js ≠ [] ∧
-      sim.Related (target.pool l) last := by
-  obtain ⟨js, last, run, related', ranks⟩ := matchSteps sim related safe (target.steps k)
+    {r : Nat → Nat} {k : Nat} {source : Pool Expr Value State}
+    (related : sim.related r (target.pool k) source) :
+    ∃ l js r' last, PoolSteps sourceStep source js last ∧ js ≠ [] ∧
+      sim.related r' (target.pool l) last := by
+  obtain ⟨js, r', last, run, related', ranks⟩ := ranked_steps sim related (target.steps k)
   by_cases empty : js = []
   · subst js
-    have decrease : totalRank sim (target.pool (k + 1)) last <
-        totalRank sim (target.pool k) source := by
+    have decrease : totalRank r' (target.pool (k + 1)) < totalRank r (target.pool k) := by
       unfold totalRank
       rw [lengthAfter (target.steps k)]
       apply sumLt (fun i _ => (ranks i (by simp)).1)
       obtain ⟨i, hi⟩ := List.exists_mem_of_ne_nil _ (target.nonempty k)
       exact ⟨i, List.mem_range.mpr (scheduledBound (target.steps k) hi), (ranks i (by simp)).2 hi⟩
-    obtain ⟨l, js, result, later, nonempty, related''⟩ :=
-      forceProgress sim target related' (safeAfter run safe)
-    exact ⟨l, js, result, by simpa using stepsAppend run later, nonempty, related''⟩
-  · exact ⟨k + 1, js, last, run, empty, related'⟩
-termination_by totalRank sim (target.pool k) source
+    obtain ⟨l, js, finalRank, result, later, nonempty, related''⟩ :=
+      forceProgress sim target related'
+    exact ⟨l, js, finalRank, result, by simpa using stepsAppend run later, nonempty, related''⟩
+  · exact ⟨k + 1, js, r', last, run, empty, related'⟩
+termination_by totalRank r (target.pool k)
 
-private theorem forceSlot (sim : LocalSimulation targetStep sourceStep observe)
-    (finish : sim.FramedFinish) {initial : Pool Expr Value State}
+private theorem forceSlot (sim : RankedPoolSimulation targetStep sourceStep)
+    (finish : sim.Finish observe) {initial : Pool Expr Value State}
     (target : ScheduledRun targetStep initial) (fair : target.Fair)
-    {k i : Nat} {source : Pool Expr Value State} (related : sim.Related (target.pool k) source)
-    (safe : PoolSafe sourceStep source) (active : source.Active i) :
-    ∃ l js last, PoolSteps sourceStep source js last ∧ i ∈ js ∧
-      sim.Related (target.pool l) last := by
+    {r : Nat → Nat} {k i : Nat} {source : Pool Expr Value State}
+    (related : sim.related r (target.pool k) source)
+    (active : source.Active i) :
+    ∃ l js r' last, PoolSteps sourceStep source js last ∧ i ∈ js ∧
+      sim.related r' (target.pool l) last := by
   obtain ⟨e, lookupS⟩ := active
-  obtain ⟨peer, lookupT⟩ := peerExists related.2.1.symm lookupS
+  obtain ⟨peer, lookupT⟩ := peerExists (sim.aligned related).symm lookupS
   cases peer with
   | inr value =>
-    obtain ⟨n, value', state', localRun, stateRel, threadRel⟩ :=
-      finish related safe lookupT lookupS
+    obtain ⟨n, r', last, w, trace, related', atResult, _⟩ := finish related lookupT
     have positive : n ≠ 0 := by
       intro zero
       subst n
-      cases localRun
-    refine ⟨k, _, _, localRun.toPool lookupS, by simpa, ?_⟩
-    have preserved := relatedReplace sim related lookupT lookupS stateRel threadRel
-    rwa [replaceSelf lookupT] at preserved
+      cases trace
+      rw [lookupS] at atResult
+      cases atResult
+    exact ⟨k, _, r', last, trace, by simpa, related'⟩
   | inl expr =>
     have selected := fair k i ⟨expr, lookupT⟩
-    obtain ⟨js, last, run, related', ranks⟩ := matchSteps sim related safe (target.steps k)
+    obtain ⟨js, r', last, run, related', ranks⟩ := ranked_steps sim related (target.steps k)
     by_cases mem : i ∈ js
-    · exact ⟨k + 1, js, last, run, mem, related'⟩
+    · exact ⟨k + 1, js, r', last, run, mem, related'⟩
     · have decrease := (ranks i mem).2 selected
       have active' : last.Active i := ⟨e, (lookupAfter run mem).trans lookupS⟩
-      obtain ⟨l, later, result, laterRun, selected', related''⟩ :=
-        forceSlot sim finish target fair related' (safeAfter run safe) active'
-      exact ⟨l, js ++ later, result, stepsAppend run laterRun,
+      obtain ⟨l, later, finalRank, result, laterRun, selected', related''⟩ :=
+        forceSlot sim finish target fair related' active'
+      exact ⟨l, js ++ later, finalRank, result, stepsAppend run laterRun,
         List.mem_append_right _ selected', related''⟩
-termination_by slotRank sim (target.pool k) source i
+termination_by r i
 
-private theorem coverSlots (sim : LocalSimulation targetStep sourceStep observe)
-    (finish : sim.FramedFinish) {initial : Pool Expr Value State}
+private theorem coverSlots (sim : RankedPoolSimulation targetStep sourceStep)
+    (finish : sim.Finish observe) {initial : Pool Expr Value State}
     (target : ScheduledRun targetStep initial) (fair : target.Fair)
-    {k : Nat} {source start : Pool Expr Value State} {done : List Nat}
-    (related : sim.Related (target.pool k) source) (safe : PoolSafe sourceStep start)
+    {r : Nat → Nat} {k : Nat} {source start : Pool Expr Value State} {done : List Nat}
+    (related : sim.related r (target.pool k) source)
     (run : PoolSteps sourceStep start done source) (slots : List Nat) :
-    ∃ l js last, PoolSteps sourceStep start js last ∧ js ≠ [] ∧
-      sim.Related (target.pool l) last ∧
+    ∃ l js r' last, PoolSteps sourceStep start js last ∧ js ≠ [] ∧
+      sim.related r' (target.pool l) last ∧
       (∀ i ∈ done, i ∈ js) ∧ (∀ i ∈ slots, start.Active i → i ∈ js) := by
   classical
-  induction slots generalizing k source done with
+  induction slots generalizing r k source done with
   | nil =>
     by_cases empty : done = []
-    · obtain ⟨l, js, last, later, positive, related'⟩ :=
-        forceProgress sim target related (safeAfter run safe)
-      exact ⟨l, done ++ js, last, stepsAppend run later, by simpa [empty],
+    · obtain ⟨l, js, r', last, later, positive, related'⟩ :=
+        forceProgress sim target related
+      exact ⟨l, done ++ js, r', last, stepsAppend run later, by simpa [empty],
         related', fun _ h => List.mem_append_left _ h, by simp⟩
-    · exact ⟨k, done, source, run, empty, related, fun _ h => h, by simp⟩
+    · exact ⟨k, done, r, source, run, empty, related, fun _ h => h, by simp⟩
   | cons i slots ih =>
     by_cases needed : start.Active i ∧ i ∉ done
     · obtain ⟨e, atStart⟩ := needed.1
       have active : source.Active i := ⟨e, (lookupAfter run needed.2).trans atStart⟩
-      obtain ⟨_, later, middle, steps, selected, related'⟩ :=
-        forceSlot sim finish target fair related (safeAfter run safe) active
-      obtain ⟨l, js, last, allSteps, positive, related'', includes, covered⟩ :=
+      obtain ⟨_, later, _, middle, steps, selected, related'⟩ :=
+        forceSlot sim finish target fair related active
+      obtain ⟨l, js, r', last, allSteps, positive, related'', includes, covered⟩ :=
         ih related' (stepsAppend run steps)
-      refine ⟨l, js, last, allSteps, positive, related'', ?_, ?_⟩
+      refine ⟨l, js, r', last, allSteps, positive, related'', ?_, ?_⟩
       · exact fun j h => includes j (List.mem_append_left later h)
       · intro j mem activeJ
         rcases List.mem_cons.mp mem with same | laterJ
         · subst j
           exact includes i (List.mem_append_right done selected)
         · exact covered j laterJ activeJ
-    · obtain ⟨l, js, last, allSteps, positive, related', includes, covered⟩ := ih related run
-      refine ⟨l, js, last, allSteps, positive, related', includes, ?_⟩
+    · obtain ⟨l, js, r', last, allSteps, positive, related', includes, covered⟩ := ih related run
+      refine ⟨l, js, r', last, allSteps, positive, related', includes, ?_⟩
       intro j mem activeJ
       rcases List.mem_cons.mp mem with same | laterJ
       · subst j
@@ -289,30 +286,92 @@ private theorem buildRun {initial : Pool Expr Value State}
     fun n => (result (pools n)).choose_spec.2.1⟩,
     fun n => (result (pools n)).choose_spec.2.2.2⟩
 
+theorem ranked_divergence (sim : RankedPoolSimulation targetStep sourceStep)
+    {r : Nat → Nat} {target source : Pool Expr Value State} (related : sim.related r target source)
+    (run : ScheduledRun targetStep target) :
+    Nonempty (ScheduledRun sourceStep source) := by
+  let Inv := fun last => ∃ k r, sim.related r (run.pool k) last
+  have seed : Inv source := ⟨0, r, by simpa only [run.start] using related⟩
+  obtain ⟨matched, _⟩ := buildRun (step := sourceStep) (Q := fun _ _ => True) seed (by
+    rintro start ⟨k, _, rel⟩
+    obtain ⟨l, js, r', last, steps, positive, rel'⟩ := forceProgress sim run rel
+    exact ⟨js, last, steps, positive, ⟨l, r', rel'⟩, trivial⟩)
+  exact ⟨matched⟩
+
+theorem ranked_fair_divergence (sim : RankedPoolSimulation targetStep sourceStep)
+    (finish : sim.Finish observe) {r : Nat → Nat} {target source : Pool Expr Value State}
+    (related : sim.related r target source)
+    (diverges : FairDiverges targetStep target) : FairDiverges sourceStep source := by
+  obtain ⟨run, fair⟩ := diverges
+  let Inv := fun last => ∃ k r, sim.related r (run.pool k) last
+  have seed : Inv source := ⟨0, r, by simpa only [run.start] using related⟩
+  apply buildRun (step := sourceStep) (Q := fun pool js => ∀ i, pool.Active i → i ∈ js) seed
+  rintro start ⟨_, _, rel⟩
+  obtain ⟨l, js, r', last, steps, positive, rel', _, covered⟩ :=
+    coverSlots sim finish run fair rel .refl (List.range start.threads.length)
+  exact ⟨js, last, steps, positive, ⟨l, r', rel'⟩,
+    fun i active => covered i (List.mem_range.mpr (lookupBound active.choose_spec)) active⟩
+
+theorem ranked_safe (sim : RankedPoolSimulation targetStep sourceStep)
+    {r : Nat → Nat} {target source : Pool Expr Value State} (related : sim.related r target source)
+    : PoolSafe targetStep target := by
+  intro _ _ trace _ _ atSlot
+  obtain ⟨_, _, _, _, matched, _⟩ := ranked_steps sim related trace
+  exact sim.ready matched atSlot
+
+theorem ranked_return (sim : RankedPoolSimulation targetStep sourceStep) (finish : sim.Finish observe)
+    {r : Nat → Nat} {target source last : Pool Expr Value State} {is : List Nat} {i : Nat} {v : Value}
+    (related : sim.related r target source)
+    (trace : PoolSteps targetStep target is last) (result : last.threads[i]? = some (.inr v)) :
+    ∃ js last' w, PoolSteps sourceStep source js last' ∧
+      last'.threads[i]? = some (.inr w) ∧ observe v w := by
+  obtain ⟨_, _, _, run, matched, _⟩ := ranked_steps sim related trace
+  obtain ⟨_, _, last', w, done, _, found, seen⟩ := finish matched result
+  exact ⟨_, last', w, stepsAppend run done, found, seen⟩
+
+private def ofLocal (sim : LocalSimulation targetStep sourceStep observe) :
+    RankedPoolSimulation targetStep sourceStep where
+  related r t s := sim.Related t s ∧ PoolSafe sourceStep s ∧ r = slotRank sim t s
+  aligned held := held.1.2.1
+  ready := by
+    intro _ _ _ _ _ held lookupT
+    obtain ⟨_, lookupS⟩ := peerExists held.1.2.1 lookupT
+    exact sim.progress held.1.1 lookupS held.2.1 (held.1.2.2 _ _ _ lookupT lookupS)
+  advance := by
+    rintro _ _ _ _ _ ⟨related, safe, rfl⟩ run
+    obtain ⟨n, last, trace, held, ranks⟩ := matchStep sim related safe run
+    exact ⟨n, _, last, trace, ⟨held, safeAfter trace safe, rfl⟩, ranks⟩
+
+private theorem finishLocal (sim : LocalSimulation targetStep sourceStep observe)
+    (finish : sim.FramedFinish) : (ofLocal sim).Finish observe := by
+  rintro _ _ _ _ _ ⟨related, safe, rfl⟩ lookupT
+  obtain ⟨peer, lookupS⟩ := peerExists related.2.1 lookupT
+  cases peer with
+  | inl e =>
+    obtain ⟨n, w, state, run, held, slot⟩ := finish related safe lookupT lookupS
+    have after := relatedReplace sim related lookupT lookupS held slot
+    rw [replaceSelf lookupT] at after
+    have actual := run.toPool lookupS
+    have found := replaceLookup (after := .inr w) (state := state) lookupS
+    obtain ⟨_, w', _, done, seen⟩ := sim.finish after.1 found (safeAfter actual safe) slot
+    cases done
+    exact ⟨n, _, _, w, actual, ⟨after, safeAfter actual safe, rfl⟩, found, seen⟩
+  | inr w =>
+    obtain ⟨_, w', _, done, seen⟩ :=
+      sim.finish related.1 lookupS safe (related.2.2 _ _ _ lookupT lookupS)
+    cases done
+    exact ⟨0, _, _, w, .refl, ⟨related, safe, rfl⟩, lookupS, seen⟩
+
 theorem match_divergence (sim : LocalSimulation targetStep sourceStep observe)
     {target source : Pool Expr Value State} (related : sim.Related target source)
     (safe : PoolSafe sourceStep source) (run : ScheduledRun targetStep target) :
-    Nonempty (ScheduledRun sourceStep source) := by
-  let Inv := fun last => PoolSafe sourceStep last ∧ ∃ k, sim.Related (run.pool k) last
-  have seed : Inv source := ⟨safe, 0, by simpa only [run.start] using related⟩
-  obtain ⟨matched, _⟩ := buildRun (step := sourceStep) (Q := fun _ _ => True) seed (by
-    rintro start ⟨safe', k, rel⟩
-    obtain ⟨l, js, last, steps, positive, rel'⟩ := forceProgress sim run rel safe'
-    exact ⟨js, last, steps, positive, ⟨safeAfter steps safe', l, rel'⟩, trivial⟩)
-  exact ⟨matched⟩
+    Nonempty (ScheduledRun sourceStep source) :=
+  ranked_divergence (ofLocal sim) ⟨related, safe, rfl⟩ run
 
 theorem match_fair_divergence (sim : LocalSimulation targetStep sourceStep observe)
     (finish : sim.FramedFinish) {target source : Pool Expr Value State}
     (related : sim.Related target source) (safe : PoolSafe sourceStep source)
-    (diverges : FairDiverges targetStep target) : FairDiverges sourceStep source := by
-  obtain ⟨run, fair⟩ := diverges
-  let Inv := fun last => PoolSafe sourceStep last ∧ ∃ k, sim.Related (run.pool k) last
-  have seed : Inv source := ⟨safe, 0, by simpa only [run.start] using related⟩
-  apply buildRun (step := sourceStep) (Q := fun pool js => ∀ i, pool.Active i → i ∈ js) seed
-  rintro start ⟨safe', _, rel⟩
-  obtain ⟨l, js, last, steps, positive, rel', _, covered⟩ :=
-    coverSlots sim finish run fair rel safe' .refl (List.range start.threads.length)
-  exact ⟨js, last, steps, positive, ⟨safeAfter steps safe', l, rel'⟩,
-    fun i active => covered i (List.mem_range.mpr (lookupBound active.choose_spec)) active⟩
+    (diverges : FairDiverges targetStep target) : FairDiverges sourceStep source :=
+  ranked_fair_divergence (ofLocal sim) (finishLocal sim finish) ⟨related, safe, rfl⟩ diverges
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Scheduler

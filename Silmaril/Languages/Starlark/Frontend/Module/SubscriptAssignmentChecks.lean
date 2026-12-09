@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Starlark.Frontend.Module.Checks
 import all Silmaril.Languages.Starlark.Frontend.Module.Checks
 import Silmaril.Languages.Starlark.Frontend.Module.Loader.Defs
+import Silmaril.Languages.Starlark.Functions.AugmentedSequence.Thms
 meta import Silmaril.Languages.Starlark.Frontend.Module.Loader.Defs
 
 namespace Silmaril.Languages.Starlark.Frontend.Module
@@ -15,6 +16,7 @@ public inductive StoreResult where
   | publishedFloat (bits : UInt64)
   | operandFailure | invalidReceiver | indexType | unhashableKey
   | bounds (index : Int) (length : Nat)
+  | unpackArity (want got : Nat)
   | sliceTarget | sliceStartType | sliceStopType | sliceStrideType | zeroSliceStride
   | mixedOrder | scalarMembershipTarget
   | listTupleOrder | dictionaryOrder | comparisonDepth
@@ -40,6 +42,7 @@ public inductive StoreTarget where
   | numericDict (entries : List (String × (Int ⊕ UInt64)))
   | listValue (values : List (Int ⊕ String))
   | dictValue (key : String) (values : List (Int ⊕ String))
+  | sequenceContents (rendered : String)
 
 public structure StoreControl where
   name : String
@@ -57,6 +60,43 @@ private def listContents : StoreTarget := .list [7,8]
 private def dictContents : StoreTarget := .dict [("b",7),("a",8)]
 
 private def setup (target : String) : String := note ++ "target=" ++ target ++ "\nalias=target\n"
+
+private def comprehensionOperand (operand : String) : String :=
+  "([" ++ operand ++ " for k in [0]])[0]"
+
+private def comprehensionStore (receiver subscript rhs : String) : String :=
+  comprehensionOperand receiver ++ "[" ++ comprehensionOperand subscript ++ "]=" ++ comprehensionOperand rhs
+
+private def placedListStore :=
+  setup listTarget ++ "def payload():\n  alias[0]=77\n  return note(1,9)\n" ++
+    comprehensionStore "note(2,alias)" "note(3,1)" "payload()" ++ "\nout=alias[1]"
+
+private def placedLocalStore :=
+  setup listTarget ++ "def run():\n  " ++ comprehensionOperand "note(2,alias)" ++
+    "[note(3,1)]=note(1,9)\n  return alias[1]\nout=run()"
+
+private def placedGuardedStore :=
+  setup listTarget ++ "def run():\n  for item in target:\n    " ++
+    comprehensionStore "note(2,alias)" "note(3,0)" "note(1,9)" ++
+    "\n    break\n  return alias[0]\nout=run()"
+
+public def comprehensionStoreControls : List StoreControl := [
+  ⟨"comprehension-indexed-store-order", placedListStore,
+    .published 9, .list [77,9], [1,2,3], false⟩,
+  ⟨"comprehension-indexed-store-placed-receiver", placedLocalStore,
+    .published 9, .list [7,9], [1,2,3], false⟩,
+  ⟨"comprehension-indexed-store-rhs-error", setup listTarget ++
+    comprehensionStore "note(2,alias)" "note(3,1)" "len(note(1,9))" ++ "\nout=note(9,99)",
+    .operandFailure, listContents, [1], false⟩,
+  ⟨"comprehension-indexed-store-write-back-error", setup listTarget ++
+    comprehensionStore "note(2,alias)" "note(3,7)" "note(1,9)" ++ "\nout=note(9,99)",
+    .bounds 7 2, listContents, [1,2,3], false⟩,
+  ⟨"comprehension-indexed-store-unhashable-key", setup dictTarget ++
+    comprehensionStore "note(2,alias)" "note(3,[])" "note(1,9)" ++ "\nout=note(9,99)",
+    .unhashableKey, dictContents, [1,2,3], false⟩,
+  ⟨"comprehension-indexed-store-active-iterator", placedGuardedStore,
+    .guarded false, listContents, [1,2,3], true⟩]
+
 private def runStore (stmt : String) : String :=
   "def store():\n  " ++ stmt ++ "\n  return len(target)\nout=store()"
 private def lastValue := "\n  for item in target:\n    last=item\n  return last\nout=store()"
@@ -958,6 +998,221 @@ public def comparisonProfileControls : List (String × String × String × Strin
   ("membership-go-range-needle-width", wideRangeMembership, "publication", "0"),
   ("membership-go-raw-byte-fragment", byteFragmentMembership, "publication", "7")]
 
+public def immutableAugmentControls : List StoreControl := [
+  ⟨"immutable-augment-local-string", setup listTarget ++
+    "def store():\n  text='é'\n  old=text\n  text+=note(1,'雪')\n  text*=note(2,2)\n" ++
+    "  reverse=2\n  reverse*=note(3,old)\n  return 7 if text=='é雪é雪' and reverse=='éé' and old=='é' else 0\nout=store()",
+    .published 7, listContents, [1,2,3], false⟩,
+  ⟨"immutable-augment-local-tuple-alias", setup listTarget ++
+    "def store():\n  child=[7]\n  item=(child,)\n  old=item\n" ++
+    "  item+=note(1,(child,))\n  item*=note(2,2)\n  item[3][0]=9\n" ++
+    "  return 7 if len(item)==4 and len(old)==1 and old[0][0]==9 and item[0][0]==9 else 0\nout=store()",
+    .published 7, listContents, [1,2], false⟩,
+  ⟨"immutable-augment-indexed-string-saved-value", setup "['é']" ++
+    "def rhs():\n  alias[0]='changed'\n  return note(3,'雪')\n" ++
+    "note(1,alias)[note(2,0)]+=rhs()\nout=7",
+    .published 7, .sequenceContents "[\"é雪\"]", [1,2,3], false⟩,
+  ⟨"immutable-augment-indexed-tuple-saved-value", setup "[([7],)]" ++
+    "def rhs():\n  alias[0]=([99],)\n  return note(3,2)\n" ++
+    "note(1,alias)[note(2,0)]*=rhs()\nalias[0][1][0]=9\nout=7",
+    .published 7, .sequenceContents "[([9], [9])]", [1,2,3], false⟩,
+  ⟨"immutable-augment-active-dict-write-back", setup "{'k':([7],)}" ++
+    runStore "for item in target:\n    note(1,alias)[note(2,'k')]+=note(3,([8],))",
+    .guarded false, .sequenceContents "{\"k\": ([7],)}", [1,2,3], true⟩,
+  ⟨"immutable-augment-count-checks-and-empty-results", setup listTarget ++
+    "def store():\n  text=''\n  text*=2147483648\n  item=()\n  item*=-2147483649\n" ++
+    "  negative=(1,)\n  negative*=-2\n  reverse=2\n  reverse*=(7,)\n" ++
+    "  return 7 if text=='' and item==() and negative==() and reverse==(7,7) else 0\nout=store()",
+    .published 7, listContents, [], false⟩,
+  ⟨"immutable-augment-positive-count-outside-int32", setup "['é']" ++
+    "note(1,alias)[note(2,0)]*=note(3,2147483648)\nout=7",
+    .repeatCountOutOfRange 2147483648, .sequenceContents "[\"é\"]", [1,2,3], false⟩,
+  ⟨"immutable-augment-negative-count-outside-int32", setup "[(7,)]" ++
+    "note(1,alias)[note(2,0)]*=note(3,-2147483649)\nout=7",
+    .repeatCountOutOfRange (-2147483649), .sequenceContents "[(7,)]", [1,2,3], false⟩]
+
+public def frozenImmutableLabel := "pkg:frozen-immutable-augment"
+public def frozenImmutableSource := "payload=[7]\nboxed=[(payload,)]"
+
+public def frozenImmutableAugmentControls : List StoreControl := [
+  ⟨"immutable-augment-frozen-list-write-back",
+    "load('pkg:frozen-immutable-augment', imported='boxed')\n" ++ note ++
+      "target=imported\nalias=target\n" ++
+      "note(1,alias)[note(2,0)]+=note(3,([8],))\nout=7",
+    .guarded true, .sequenceContents "[([7],)]", [1,2,3], false⟩]
+
+private def comprehensionAugment (receiver subscript op rhs : String) : String :=
+  comprehensionOperand receiver ++ "[" ++ comprehensionOperand subscript ++ "]" ++ op ++
+    comprehensionOperand rhs
+
+private def placedTupleWrite :=
+  boxedSetup "[(value,)]" ++
+    "def count():\n  value[0]=9\n  return note(3,2)\n" ++
+    "def store():\n  for item in target:\n    " ++
+    comprehensionAugment "note(1,alias)" "note(2,0)" "*=" "count()" ++
+    "\n    break\n  return len(alias[0])\nout=store()"
+
+public def comprehensionAugmentControls : List StoreControl := [
+  ⟨"comprehension-augment-indexed-string-captures-old-value", setup "['é']" ++
+    "def rhs():\n  alias[0]='changed'\n  return note(3,'雪')\n" ++
+    comprehensionAugment "note(1,alias)" "note(2,0)" "+=" "rhs()" ++ "\nout=7",
+    .published 7, .sequenceContents "[\"é雪\"]", [1,2,3], false⟩,
+  ⟨"comprehension-augment-local-string-repetition", setup listTarget ++
+    "def store(text):\n  text *= " ++ comprehensionOperand "note(1,2)" ++
+    "\n  return 7 if text=='éé' else 0\nout=store('é')",
+    .published 7, listContents, [1], false⟩,
+  ⟨"comprehension-augment-local-tuple-shares-child", boxedSetup "[value]" ++
+    "def store():\n  item=(value,)\n  old=item\n  item += " ++
+    comprehensionOperand "note(1,(value,))" ++ "\n  item *= " ++
+    comprehensionOperand "note(2,2)" ++
+    "\n  item[3][0]=9\n  return len(item) if len(old)==1 and old[0][0]==9 else 0\nout=store()",
+    .published 4, .listValue [.inl 9], [1,2], false⟩,
+  ⟨"comprehension-augment-local-list-in-place", setup listTarget ++
+    "def store(xs):\n  xs += " ++ comprehensionOperand "note(1,(9,))" ++
+    "\n  return len(xs)\nout=store(alias)",
+    .published 3, .list [7,8,9], [1], false⟩,
+  ⟨"comprehension-augment-indexed-dict-keeps-old-reference", setup dictTarget ++
+    "outer={'d':alias}\ndef rhs():\n  outer['d']={}\n  return note(3,{'a':99,'c':10})\n" ++
+    comprehensionAugment "note(1,outer)" "note(2,'d')" "|=" "rhs()" ++
+    "\nalias['b']=70\nout=outer['d']['c'] if outer['d']['b']==70 else 0",
+    .published 10, .dict [("b",70),("a",99),("c",10)], [1,2,3], false⟩,
+  ⟨"comprehension-augment-indexed-raw-negative-index", setup "[7]" ++
+    "holder=[alias]\ndef rhs():\n  alias[0]=100\n  holder[0]+=[77]\n  return note(3,2)\n" ++
+    comprehensionAugment "note(1,alias)" "note(2,-1)" "*=" "rhs()" ++ "\nout=alias[-1]",
+    .published 14, .list [100,14], [1,2,3], false⟩,
+  ⟨"comprehension-augment-old-read-fails-before-rhs", setup listTarget ++
+    comprehensionAugment "note(1,alias)" "note(2,7)" "*=" "note(3,2)" ++ "\nout=note(4,7)",
+    .bounds 7 2, listContents, [1,2], true⟩,
+  ⟨"comprehension-augment-local-uninitialized-before-rhs", setup listTarget ++ "n=27\n" ++
+    runStore ("n += " ++ comprehensionOperand "note(1,9)"),
+    .unboundLocal "n", listContents, [], false⟩,
+  ⟨"comprehension-augment-rhs-failure-retains-mutation", setup listTarget ++
+    "def rhs():\n  alias[0]=100\n  return len(note(3,9))\n" ++
+    comprehensionAugment "note(1,alias)" "note(2,0)" "*=" "rhs()" ++ "\nout=note(4,7)",
+    .operandFailure, .list [100,8], [1,2,3], true⟩,
+  ⟨"comprehension-augment-count-outside-int32", setup "[(7,)]" ++
+    comprehensionAugment "note(1,alias)" "note(2,0)" "*=" "note(3,-2147483649)" ++ "\nout=len(alias[0])",
+    .repeatCountOutOfRange (-2147483649), .sequenceContents "[(7,)]", [1,2,3], false⟩,
+  ⟨"comprehension-augment-tuple-allocation-survives-active-store", placedTupleWrite,
+    .guarded false, .sequenceContents "[([9],)]", [1,2,3], true⟩,
+  ⟨"comprehension-augment-list-extension-survives-active-store", boxedSetup "[value]" ++
+    "def store():\n  for item in target:\n    " ++
+    comprehensionAugment "note(1,alias)" "note(2,0)" "+=" "note(3,[9])" ++
+    "\n    break\n  return len(value)\nout=store()",
+    .guarded false, .listValue [.inl 7,.inl 9], [1,2,3], true⟩]
+
+public def frozenComprehensionAugmentControls : List StoreControl := [
+  ⟨"comprehension-augment-frozen-indexed-write", loadedSetup "items" ++
+    comprehensionAugment "note(1,alias)" "note(2,0)" "*=" "note(3,2)" ++ "\nout=note(4,7)",
+    .guarded true, listContents, [1,2,3], false⟩]
+
+private def mixedUnpackFailure := setup listTarget ++
+  "(a, note(a,alias)[note(3,0)], [b,c]) = note(1,[2,9,[10]])\nout=note(9,0)"
+
+private def mixedStoreFailure := setup listTarget ++
+  "(a, note(a,alias)[note(3,0)], [b, note(b,alias)[note(5,alias[0])]], tail) = " ++
+  "[x for x in note(1,[2,9,[4,11],12])]\nout=note(9,0)"
+
+public def mixedPatternControls : List StoreControl := [
+  ⟨"mixed-pattern-snapshots-immediate-aliased-values", setup "[10,20]" ++
+    "def payload():\n  return note(1,[target,12])\n" ++
+    "[note(2,alias)[note(3,1)], saved], outer = payload()\nout=saved+outer+alias[1]",
+    .published 42, .list [10,10], [1,2,3], false⟩,
+  ⟨"mixed-pattern-comprehension-rhs-and-local-leaves", setup dictTarget ++
+    "def store(xs):\n  i, [selected, note(2,selected)[note(3,i)]] = " ++
+    "[x for x in note(1,['c',[xs,90]])]\n  return xs[i]\nout=store(alias)",
+    .published 90, .dict [("b",7),("a",8),("c",90)], [1,2,3], false⟩,
+  ⟨"mixed-pattern-later-unpack-retains-earlier-writes", mixedUnpackFailure,
+    .unpackArity 2 1, .list [9,8], [1,2,3], true⟩,
+  ⟨"mixed-pattern-later-store-reads-reached-bindings-and-heap", mixedStoreFailure,
+    .bounds 9 2, .list [9,8], [1,2,3,4,5], true⟩,
+  ⟨"mixed-pattern-rhs-failure-skips-all-leaves", setup listTarget ++
+    "a, note(2,alias)[note(3,0)] = [n if n==1 else len(note(1,9)) for n in [1,2]]\nout=note(9,0)",
+    .operandFailure, listContents, [1], true⟩,
+  ⟨"mixed-pattern-receiver-failure-skips-its-index", setup listTarget ++
+    "a, note(2,alias)[note(3,0)], note(4,[])[0][note(5,0)] = note(1,[8,9,10])\nout=note(9,0)",
+    .bounds 0 0, .list [9,8], [1,2,3,4], true⟩,
+  ⟨"mixed-pattern-active-write-retains-earlier-child-update", boxedSetup "[value]" ++
+    "def store():\n  for item in target:\n" ++
+    "    i, [note(2,value)[note(3,i)], note(4,alias)[note(5,i)]] = note(1,(0,[9,value]))\n" ++
+    "    break\n  return value[0]\nout=store()",
+    .guarded false, .listValue [.inl 9], [1,2,3,4,5], true⟩]
+
+public def frozenMixedPatternControls : List StoreControl := [
+  ⟨"mixed-pattern-frozen-write-retains-earlier-store", loadedSetup "items" ++
+    "side=[0]\ni, side[i], note(side[i],alias)[note(3,i)] = note(1,[0,9,100])\nout=note(9,0)",
+    .guarded true, listContents, [1,9,3], false⟩]
+
+public def comprehensionGeneratorStoreControls : List StoreControl := [
+  ⟨"comprehension-generator-first-mixed-enclosing-iterable", setup listTarget ++
+    "def run(rows):\n" ++
+    "  picked=[rows for (rows,[i,note(2,alias)[note(3,i)]]) in note(1,rows) if note(4,True)]\n" ++
+    "  return picked[0]+len(rows)\nout=run([(5,[0,9])])",
+    .published 6, .list [9,8], [1,2,3,4], false⟩,
+  ⟨"comprehension-generator-later-store-before-guard-and-dict-head", setup dictTarget ++
+    "result={note(6,k):note(7,alias[k]) for k in note(1,['b'])\n" ++
+    "        for note(3,alias)[note(4,k)] in note(2,[9]) if note(5,True)}\nout=result['b']",
+    .published 9, .dict [("b",9),("a",8)], [1,2,3,4,5,6,7], false⟩,
+  ⟨"comprehension-generator-nested-unpack-keeps-earlier-store", setup listTarget ++
+    "out=[note(9,b) for (i,note(2,alias)[note(3,i)],[b,c]) in note(1,[(0,9,[4])])]",
+    .unpackArity 2 1, .list [9,8], [1,2,3], true⟩,
+  ⟨"comprehension-generator-reached-store-reads-earlier-writes", setup listTarget ++
+    "out=[note(9,i) for (i,alias[i],note(2,alias)[note(3,alias[i])]) in note(1,[(0,9,4)])]",
+    .bounds 9 2, .list [9,8], [1,2,3], true⟩,
+  ⟨"comprehension-generator-forward-target-read-shadows-global", setup listTarget ++
+    "i=0\nout=[note(9,i) for alias[note(2,i)] in note(1,[9]) for i in [1]]",
+    .unboundLocal "i", listContents, [1], false⟩,
+  ⟨"comprehension-generator-failure-unwinds-both-active-cursors", boxedSetup "[value]" ++
+    "picked=[note(4,7) for row in note(1,target) for alias[note(3,0)] in note(2,row)]\nout=picked[0]",
+    .guarded false, .listValue [.inl 7], [1,2,3], true⟩]
+
+public def frozenComprehensionGeneratorStoreControls : List StoreControl := [
+  ⟨"comprehension-generator-frozen-write-retains-earlier-leaf", loadedSetup "items" ++
+    "side=[0]\nout=[note(9,i) for (i,side[i],note(side[i],alias)[note(3,i)]) in note(1,[(0,9,100)])]",
+    .guarded true, listContents, [1,9,3], false⟩]
+
+public def mixedForControls : List StoreControl := [
+  ⟨"mixed-for-continue-then-break-releases-iterator", setup listTarget ++
+    "def run():\n  rows=[(0,(9,1)),(1,(10,2)),(0,(99,3))]\n" ++
+    "  for i,[note(2,alias)[note(3,i)],tag] in note(1,rows):\n" ++
+    "    note(4,tag)\n    if i==0:\n      continue\n    break\n    note(9,0)\n" ++
+    "  rows[0]=note(5,False)\n  return i+tag\nout=run()",
+    .published 3, .list [9,10], [1,2,3,4,2,3,4,5], false⟩,
+  ⟨"mixed-for-simple-subscript-with-placed-iterable", setup dictTarget ++
+    "def run():\n  for alias[note(2,'b')] in [x for x in note(1,[9,10])]:\n" ++
+    "    note(3,alias['b'])\n  return alias['b']\nout=run()",
+    .published 10, .dict [("b",10),("a",8)], [1,2,3,2,3], false⟩,
+  ⟨"mixed-for-return-propagates-and-releases-iterator", setup listTarget ++
+    "side=[0]\ndef run():\n  for side[note(2,0)] in note(1,alias):\n" ++
+    "    return note(3,side[0])\n  return note(9,0)\nout=run()\nalias[0]=note(4,42)",
+    .published 7, .list [42,8], [1,2,3,4], false⟩,
+  ⟨"mixed-for-name-leaf-shadows-iterable", setup listTarget ++
+    "rows=[(0,9)]\ndef run():\n  for rows,alias[note(2,0)] in note(1,rows):\n" ++
+    "    note(9,0)\n  return 0\nout=run()",
+    .unboundLocal "rows", listContents, [], false⟩,
+  ⟨"mixed-for-bind-error-keeps-earlier-store-and-skips-body", setup listTarget ++
+    "def run():\n  for a,note(a,alias)[note(3,0)],[b,c] in note(1,[(2,9,[10])]):\n" ++
+    "    note(9,0)\n  return 0\nout=run()",
+    .unpackArity 2 1, .list [9,8], [1,2,3], false⟩,
+  ⟨"mixed-for-active-write-retains-earlier-target-effects", setup "[(0,9,100)]" ++
+    "def run():\n  side=[0]\n  for i,side[i],note(side[i],alias)[note(3,i)] in note(1,alias):\n" ++
+    "    note(4,side[0])\n  return side[0]\nout=run()",
+    .guarded false, .sequenceContents "[(0, 9, 100)]", [1,9,3], true⟩]
+
+public def frozenMixedForControls : List StoreControl := [
+  ⟨"mixed-for-frozen-write-retains-earlier-target-effects", loadedSetup "items" ++
+    "def run():\n  side=[0]\n  for i,side[i],note(side[i],alias)[note(3,i)] in note(1,[(0,9,100)]):\n" ++
+    "    note(4,side[0])\n  return side[0]\nout=run()",
+    .guarded true, listContents, [1,9,3], false⟩]
+
+private def immutableAugmentSize : StoreControl :=
+  ⟨"immutable-augment-utf8-byte-limit", setup "['é']" ++
+    "note(1,alias)[note(2,0)]*=note(3,32769)\nout=7 if len(target[0])==65538 else 0",
+    .sequenceSizeLimit 65538, .sequenceContents "[\"é\"]", [1,2,3], false⟩
+
+public def immutableAugmentProfileControls : List (String × String × String × String) :=
+  [(immutableAugmentSize.name, immutableAugmentSize.source, "publication", "7")]
+
 private def int (n : Int) : Lists.Value := .scalar (.int n)
 
 -- Each event stores the previous event chain alongside the new marker.
@@ -982,6 +1237,25 @@ private def dictMatches (state : State) (address : Lists.Address)
 private def number : Int ⊕ UInt64 → Lists.Value :=
   Sum.elim int fun bits => .scalar (.float bits)
 
+-- Render only the carriers observed by the sequence fixtures.
+private def sequenceContents (state : State) : Nat → Lists.Value → Option String
+  | 0, _ => none
+  | _ + 1, .scalar (.int value) => some (toString value)
+  | _ + 1, .string text => some (reprStr text)
+  | fuel + 1, .list address => do
+    let some ⟨.list fields, _⟩ := state.heap[address]? | none
+    return "[" ++ String.intercalate ", " (← fields.mapM (sequenceContents state fuel)) ++ "]"
+  | fuel + 1, .tuple address => do
+    let some ⟨.tuple fields _, _⟩ := state.heap[address]? | none
+    let suffix := if fields.length = 1 then ",)" else ")"
+    return "(" ++ String.intercalate ", " (← fields.mapM (sequenceContents state fuel)) ++ suffix
+  | fuel + 1, .dict address => do
+    let some ⟨.dict entries, _⟩ := state.heap[address]? | none
+    let rendered ← entries.mapM fun entry => do
+      return (← sequenceContents state fuel entry.key) ++ ": " ++ (← sequenceContents state fuel entry.value)
+    return "{" ++ String.intercalate ", " rendered ++ "}"
+  | _, _ => none
+
 private def targetMatches (state : State) (target : Lists.Value) (expected : StoreTarget)
     (frozen : Bool) (value : Option Lists.Value) : Bool :=
   match target, expected with
@@ -1003,6 +1277,9 @@ private def targetMatches (state : State) (target : Lists.Value) (expected : Sto
       dictMatches state address [(.string key, .list payload)] frozen &&
         listMatches state payload (values.map (Sum.elim int Lists.Value.string)) frozen
     | _ => false
+  | target@(.list address), .sequenceContents text | target@(.dict address), .sequenceContents text =>
+    (state.heap[address]?.map Lists.Cell.frozen == some frozen) &&
+      sequenceContents state 8 target == some text
   | _, _ => false
 
 private def errorMatches (target : Lists.Value) (value : Option Lists.Value)
@@ -1011,6 +1288,7 @@ private def errorMatches (target : Lists.Value) (value : Option Lists.Value)
   | .operandFailure, .builtinType .len (.scalar (.int 9)) => true
   | .invalidReceiver, .assignmentTarget | .indexType, .indexType | .unhashableKey, .unhashableKey (.list _) => true
   | .bounds want size, .indexRange actual length => actual == want && length == size
+  | .unpackArity want got, .unpackArity arity actual => arity == want && actual == got
   | .sliceTarget, .sliceTarget | .zeroSliceStride, .zeroSliceStride => true
   | .sliceStartType, .sliceStartType (.scalar (.bool true))
   | .sliceStopType, .sliceStopType (.scalar (.bool true))
@@ -1072,15 +1350,17 @@ private def runPlain (control : StoreControl) : Bool := Id.run do
   return reached control resolved.source
     (Modules.initializeModule resolved.program (fun _ => none) resolved.source caller) false
 
-private def runFrozen (control : StoreControl) : Bool := Id.run do
+private def runFrozenWith (label producer : String) (control : StoreControl) : Bool := Id.run do
   let sources : Array Loader.TextEntry :=
-    #[⟨frozenStoreSource.toUTF8, []⟩, ⟨control.source.toUTF8, [(frozenStoreLabel, 0)]⟩]
+    #[⟨producer.toUTF8, []⟩, ⟨control.source.toUTF8, [(label, 0)]⟩]
   let .ok prepared := Loader.prepare sources | return false
   let some consumer := prepared.manifest[1]? | return false
   match prepared.load 1 ⟨caller, []⟩ with
   | .error (.initialization 1 error) session =>
     return session.cache.map Prod.fst == [0] && reached control consumer.source (.error error session.runtime) true
   | _ => return false
+
+private def runFrozen := runFrozenWith frozenStoreLabel frozenStoreSource
 
 private def runLoadedModuleIndex (control : StoreControl) (preload : Bool) : Bool := Id.run do
   let sources : Array Loader.TextEntry :=
@@ -1118,7 +1398,90 @@ private def runLoadedModuleIndex (control : StoreControl) (preload : Bool) : Boo
         reached control consumer.source (.error error next.runtime) true start.runtime
     | .error .. => false
 
+#guard mixedForControls.all runPlain && frozenMixedForControls.all runFrozen
+
+#guard comprehensionGeneratorStoreControls.all runPlain
+#guard frozenComprehensionGeneratorStoreControls.all runFrozen
+
+#guard mixedPatternControls.all runPlain && frozenMixedPatternControls.all runFrozen
+
+private def reachedMixedNames (source : String) (expected : List (String × Option Int)) : Bool := Id.run do
+  let .ok parsed := parseUtf8 source.toUTF8 | return false
+  let .ok resolved := Modules.Resolve.resolve parsed.toCommands | return false
+  let .error (.runtime _) final :=
+    Modules.initializeModule resolved.program (fun _ => none) resolved.source caller | return false
+  let frame := { final with slots := (Modules.enter resolved.source caller).slots }
+  return expected.all fun (name, value) =>
+    (frame.bindingValue (globalSlot name)).toOption == value.map int
+
+#guard reachedMixedNames mixedUnpackFailure [("a", some 2), ("b", none), ("c", none)]
+#guard reachedMixedNames mixedStoreFailure [("a", some 2), ("b", some 4), ("tail", none)]
+
+private def mixedPatternApplications : Bool := Id.run do
+  let .ok parsed := parseUtf8 "(a, row()[key()]) = payload()".toUTF8 | return false
+  let [command] := parsed.commands | return false
+  let some root := command.application | return false
+  return root.callee.start.byte == 20 && command.nestedCalls.map (·.callee.start.byte) == [4,10]
+
+#guard mixedPatternApplications
+
+#guard immutableAugmentControls.all runPlain && runPlain immutableAugmentSize
+#guard frozenImmutableAugmentControls.all (runFrozenWith frozenImmutableLabel frozenImmutableSource)
+
+#guard comprehensionAugmentControls.all runPlain && frozenComprehensionAugmentControls.all runFrozen
+
+-- The fresh tuple is still allocated after the failing source-level write.
+-- Its two fields share the original child cell, which the RHS has updated.
+#guard (Id.run do
+  let .ok parsed := parseUtf8 placedTupleWrite.toUTF8 | return false
+  let .ok resolved := Modules.Resolve.resolve parsed.toCommands | return false
+  let .error (.runtime (.activeIteration outer)) final :=
+    Modules.initializeModule resolved.program (fun _ => none) resolved.source caller | return false
+  let frame := { final with slots := (Modules.enter resolved.source caller).slots }
+  let .ok (.list child) := frame.bindingValue (globalSlot "value") | return false
+  let some ⟨.list [.tuple old], false⟩ := final.heap[outer]? | return false
+  return old + 1 < final.heap.size &&
+    final.heap[old]? == some ⟨.tuple [.list child] none, false⟩ &&
+    final.heap.back? == some ⟨.tuple [.list child, .list child] none, false⟩ &&
+    listMatches final child [int 9] false && final.iterators == caller.iterators : Bool)
+
+-- The failed commit retains both RHS allocations and the fresh concatenation cell.
+private def retainedTupleWrite (frozen : Bool) : Bool :=
+  let binding := globalSlot "target"
+  let initial : State :=
+    { heap := #[⟨.list [int 7], frozen⟩, ⟨.tuple [.list 0] none, frozen⟩, ⟨.list [.tuple 1], frozen⟩]
+      bindings := fun key => if key = binding then some (.list 2) else none
+      iterators := if frozen then [] else [2] }
+  let receiver : Functions.Lowering.Expr := .atom (.read (.bound binding))
+  let subscript : Functions.Lowering.Expr := .atom (.scalar (.int 0))
+  let rhs : Functions.Lowering.Expr := .tuple [.list [.atom (.scalar (.int 8))]]
+  match Functions.runChecked #[] (.augmentIndexExpr .add receiver subscript rhs) initial with
+  | .ok (.error error reached) =>
+    error == (if frozen then .frozen 2 else .activeIteration 2) &&
+      reached.heap == initial.heap ++ #[
+        ⟨.list [int 8], false⟩, ⟨.tuple [.list 3] none, false⟩,
+        ⟨.tuple [.list 0, .list 3] none, false⟩] &&
+      reached.iterators == initial.iterators
+  | _ => false
+
+#guard retainedTupleWrite true && retainedTupleWrite false
+
+-- Unit repetition is a fresh outer tuple. A rejected bound or count
+-- leaves the reached carrier unchanged, even while its child is iterated.
+#guard
+  let state : State :=
+    { heap := #[⟨.list [int 7], false⟩, ⟨.tuple [.list 0] none, true⟩], iterators := [0] }
+  match Functions.applyAugmented .mul (.tuple 1) (int 1) state,
+      Functions.applyAugmented .mul (int 65537) (.tuple 1) state,
+      Functions.applyAugmented .mul (.tuple 1) (.scalar (.bool true)) state with
+  | .ok (.tuple 2) result, .error (.sequenceSizeLimit 65537) bounded,
+    .error (.augmentedType .mul (.tuple 1) (.scalar (.bool true))) badType =>
+    result.heap == state.heap.push ⟨.tuple [.list 0] none, false⟩ &&
+      result.iterators == [0] && bounded.heap == state.heap && badType.heap == state.heap
+  | _, _, _ => false
+
 #guard subscriptControls.all runPlain && frozenStoreControls.all runFrozen
+#guard comprehensionStoreControls.all runPlain
 #guard addIndexControls.all runPlain && frozenAddIndexControls.all runFrozen
 #guard indexedArithmeticControls.all runPlain && frozenIndexedArithmeticControls.all runFrozen
 #guard nameAugmentControls.all runPlain && frozenNameAugmentControls.all runFrozen
@@ -1166,19 +1529,19 @@ private def runLoadedModuleIndex (control : StoreControl) (preload : Bool) : Boo
     runUtf8 stringAugmentation.toUTF8 with
   | .ok (.error (.runtime (.sequenceSizeLimit 65538)) _),
     .ok (.error (.runtime (.sequenceSizeLimit 65537)) _),
-    .ok (.error (.runtime (.integerAddType (.string "a") (.string "b"))) _) => true
+    .ok (.ok published _) => published.exports.lookup "out" == some (int 4)
   | _, _, _ => false
 #guard match runUtf8 unhashableMembership.toUTF8 with
   | .ok (.error (.runtime (.unhashableKey (.list _))) _) => true
   | _ => false
 #guard match runUtf8 byteFragmentMembership.toUTF8 with
-  | .ok (.error (.runtime .invalidSliceUTF8) _) => true
+  | .ok (.ok published _) => published.exports.lookup "out" == some (int 7)
   | _ => false
 #guard match runUtf8 wideSubscript.toUTF8 with
   | .ok (.ok published _) => published.exports.lookup "out" == some (int 0)
   | _ => false
 #guard match runUtf8 incompleteUTF8Subscript.toUTF8 with
-  | .ok (.error (.runtime .invalidIndexUTF8) _) => true
+  | .ok (.ok published _) => published.exports.lookup "out" == some (int 1)
   | _ => false
 
 private def publishesInt (source : String) (result : Int) : Bool :=
@@ -1188,9 +1551,7 @@ private def publishesInt (source : String) (result : Int) : Bool :=
 
 #guard publishesInt wideSliceStart 0 && publishesInt wideSliceStride 1
 #guard publishesInt wideRangeMembership 7
-#guard match runUtf8 incompleteUTF8Slice.toUTF8 with
-  | .ok (.error (.runtime .invalidSliceUTF8) _) => true
-  | _ => false
+#guard publishesInt incompleteUTF8Slice 1
 
 private def sliceHeapIdentity : Bool := Id.run do
   let .ok (.ok published state) := runUtf8 sliceFreshness.source.toUTF8 | return false
@@ -1260,17 +1621,19 @@ private def normalizedNumericAugmentation : Bool :=
 example : normalizedNumericAugmentation = true := by decide +kernel
 
 /-- Boundary controls paired with pinned Go syntax acceptance. -/
-public def subscriptAssignmentSyntax : List (String × String × Bool) := [
-  ("name-module-augmented-outside-profile", "n=1\nn+=2", true),
-  ("subscript-mixed-pattern-outside-profile", "def f(xs):\n  a,xs[0]=(1,2)", true),
-  ("subscript-field-outside-profile", "def f(xs):\n  xs.field=2", true),
-  ("slice-too-many-colons", "out=xs[:::]", false),
-  ("subscript-missing-key-expression", "def f(xs):\n  xs[]=2", false)]
+public def subscriptAssignmentSyntax : List (String × String × Bool × Bool) := [
+  ("name-module-augmented-outside-profile", "n=1\nn+=2", true, false),
+  ("subscript-mixed-pattern", "def f(xs):\n  a,xs[0]=(1,2)", true, true),
+  ("subscript-field-outside-profile", "def f(xs):\n  xs.field=2", true, false),
+  ("slice-too-many-colons", "out=xs[:::]", false, false),
+  ("subscript-missing-key-expression", "def f(xs):\n  xs[]=2", false, false)]
 
-#guard subscriptAssignmentSyntax.all fun (_, source, _) => (frontendDiagnostic source).isSome
+#guard subscriptAssignmentSyntax.all fun (_, source, _, accepts) => (frontendDiagnostic source).isNone == accepts
 #guard (frontendDiagnostic moduleNameDivision).isSome
 /-- Go parses these targets and rejects them in resolution. Lean rejects them at intake. -/
 public def sliceTargetControls : List (String × String) := [
+  ("comprehension-slice-target-rejected", "xs=[0]\nout=[1 for xs[:1] in [[9]]]"),
+  ("for-slice-target-rejected", "def f(xs):\n  for xs[:1] in [[9]]:\n    pass"),
   ("slice-function-target-rejected", "def f(xs):\n  xs[:1]=2"),
   ("slice-module-target-rejected", "xs=[1]\nxs[:]=[2]"),
   ("slice-augmented-target-rejected", "def f(xs):\n  (xs[:]) += [2]")]

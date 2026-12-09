@@ -1,0 +1,11 @@
+// A condition variable may be a keyword (`loop`), set from the command line.
+#[if(loop)]
+{
+    #[export = "spin"]
+    fn spin() -> i32 { 1; }
+}
+#[else]
+{
+    #[export = "spin"]
+    fn spin() -> i32 { 0; }
+}

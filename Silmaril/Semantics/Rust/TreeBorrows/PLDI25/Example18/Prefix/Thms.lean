@@ -7,6 +7,25 @@ import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Write
 public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18
 
+/-- The singleton deallocation rule preserves physical well-formedness when
+the heap cell is exactly the addressed allocation. -/
+theorem free_preserves_wf {s : Sparse.State} {loc : Location}
+    (wf : Source.StateWF s) (cell : SingletonCell s.heap loc) :
+    Source.StateWF (freeCell s loc) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Prefix.free_preserves_wf wf cell
+
+/-- A path prefix names the same item or a recorded ancestor in a unique-tag tree. -/
+theorem child_or_self_of_prefix {tree : Sparse.Tree} (unique : (tree.map (·.info.tag)).Nodup)
+    {parent child : Sparse.Item} (hp : parent ∈ tree) (hc : child ∈ tree)
+    (ancestry : parent.info.path <+: child.info.path) : Source.childOrSelf parent child :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Write.child_or_self unique hp hc ancestry
+
+/-- Realized ancestry supplies the first child on every strict descendant path. -/
+theorem immediate_children {s : Sparse.State} (wf : Source.StateWF s)
+    {b : Block} {tree : Sparse.Tree} (lookup : s.blocks b = some tree) (via : Tag) :
+    ProtectedWrite.HasImmediateChildren (tree.map (·.info.path)) via :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Write.immediate_children wf lookup via
+
 /-- The source writes zero through the owned protected tag and discards the
 poison result. The actual sparse write exists by well-formedness and the
 per-scalar heaplet facts. Its forward block relation composes with the

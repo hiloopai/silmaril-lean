@@ -48,8 +48,10 @@ private theorem link_targets {layout : Layout} (tree : Source.ScopeTree) (first 
       (∀ ref ∈ blockReferences lowered.children, HasTarget first lowered.children ref) := by
   induction code generalizing first with
   | ret => simp [linkBody, Code.references, blockReferences]
-  | assign _ _ _ tail | assert _ _ tail | assertFreeVars _ _ _ _ tail
-  | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail | tryExcept _ _ tail | defineClass _ _ _ tail | mutate _ _ tail =>
+  | assign _ _ _ tail | assignGlobal _ _ _ tail | assert _ _ tail | assertFreeVars _ _ _ _ tail
+  | assertCallEqual _ _ _ tail
+  | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail | tryExcept _ _ tail | tryCall _ _ _ tail | defineClass _ _ _ tail | mutate _ _ tail
+  | tryClass _ _ _ _ tail | tryFinally _ _ _ tail | tryBareElse _ _ _ _ tail =>
     simpa [linkBody, Code.references] using tail first
   | closure _ path childLayout parameters _ child rest inner tail
   | defineClassMethod _ _ _ _ path childLayout parameters _ child rest inner tail =>
@@ -99,8 +101,10 @@ private theorem link_paths {layout : Layout} (tree : Source.ScopeTree) (first : 
     (linkBody first tree code).children.map Block.path = code.childPaths := by
   induction code generalizing first with
   | ret => rfl
-  | assign _ _ _ tail | assert _ _ tail | assertFreeVars _ _ _ _ tail
-  | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail | tryExcept _ _ tail | defineClass _ _ _ tail | mutate _ _ tail =>
+  | assign _ _ _ tail | assignGlobal _ _ _ tail | assert _ _ tail | assertFreeVars _ _ _ _ tail
+  | assertCallEqual _ _ _ tail
+  | assertCellVars _ _ _ tail | assertCodeNames _ _ _ tail | discardCall _ _ _ tail | tryExcept _ _ tail | tryCall _ _ _ tail | defineClass _ _ _ tail | mutate _ _ tail
+  | tryClass _ _ _ _ tail | tryFinally _ _ _ tail | tryBareElse _ _ _ _ tail =>
     simpa [linkBody, Body.Code.childPaths] using tail first
   | closure _ _ _ _ _ _ _ inner tail | defineClassMethod _ _ _ _ _ _ _ _ _ _ inner tail =>
     simp [linkBody, Block.withFreeVars, Block.withCellVars, Block.withCodeNames, Body.Code.childPaths, inner, tail]

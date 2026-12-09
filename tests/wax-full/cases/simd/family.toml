@@ -1,0 +1,159 @@
+title = "SIMD (v128)"
+scope = "v128 values and constants, lanewise arithmetic, lane access, shuffles, comparisons and bitselect, tests and bitmasks, conversions, v128 memory accesses and data runs, and relaxed SIMD, with rejections of out-of-range lanes, wrong shapes and v128 in scalar contexts."
+
+[[case]]
+file = "const_global.wax"
+expect = "accept"
+covers = ["v128-const", "const-global"]
+note = "v128 constants of every lane shape, as exported globals and as instructions."
+
+[[case]]
+file = "lanewise_arith.wax"
+expect = "accept"
+covers = ["lanewise-arith", "splat", "saturating"]
+note = "Integer and float lanewise arithmetic, saturating ops, splat and unary operations chain as methods."
+
+[[case]]
+file = "lanes.wax"
+expect = "accept"
+covers = ["extract-lane", "replace-lane"]
+note = "extract_lane (plain, _s, _u) and replace_lane take the constant lane index first."
+
+[[case]]
+file = "shuffle_swizzle.wax"
+expect = "accept"
+covers = ["shuffle", "swizzle"]
+note = "A shuffle with sixteen lane immediates before the second operand, and a swizzle."
+
+[[case]]
+file = "compare_select.wax"
+expect = "accept"
+covers = ["compare", "bitselect", "bitwise"]
+note = "Lanewise comparisons produce masks for v128::bitselect; whole-vector and/or/xor/andnot/not."
+
+[[case]]
+file = "tests_bitmask.wax"
+expect = "accept"
+covers = ["any-true", "all-true", "bitmask", "shift"]
+note = "any_true, all_true, bitmask and the three shift kinds return or take scalars."
+
+[[case]]
+file = "conversions.wax"
+expect = "accept"
+covers = ["narrow", "extend", "convert", "trunc-sat", "promote-demote"]
+note = "Shape-changing conversions use the source shape inside the name and the result shape last."
+
+[[case]]
+file = "memory_ops.wax"
+expect = "accept"
+covers = ["v128-load-store", "load-extend", "load-zero", "load-splat", "load-store-lane"]
+note = "v128 memory accesses with offset:, align: and lane: labelled immediates."
+
+[[case]]
+file = "relaxed.wax"
+expect = "accept"
+covers = ["relaxed-simd"]
+note = "Relaxed SIMD operations validate with wasm-tools' default features."
+
+[[case]]
+file = "data_v128.wax"
+expect = "accept"
+wat = "limit: the reference always emits a data count section when the module has data segments, while wasm-tools 1.262 emits it only when memory.init or data.drop needs it, so the module parsed from the printed WAT lacks that section"
+covers = ["data-v128", "v128-load-store"]
+note = "A data segment with v128 lane runs (WAT numeric values) is read back with a v128 load."
+
+[[case]]
+file = "v128_locals.wax"
+expect = "accept"
+covers = ["v128-local", "lanewise-arith"]
+note = "A v128 local accumulates across loop iterations."
+
+[[case]]
+file = "reject_lane_range.wax"
+expect = "reject"
+error = "The lane index should be less than 4."
+covers = ["extract-lane", "lane-range"]
+note = "extract_lane_i32x4 with lane 4 is rejected."
+
+[[case]]
+file = "reject_shuffle_range.wax"
+expect = "reject"
+error = "The lane index should be less than 32."
+covers = ["shuffle", "lane-range"]
+note = "A shuffle lane index of 32 is rejected."
+
+[[case]]
+file = "reject_mem_lane_range.wax"
+expect = "reject"
+error = "The lane index should be less than 4."
+covers = ["load-store-lane", "lane-range"]
+note = "load32_lane with lane 4 is rejected."
+
+[[case]]
+file = "reject_lane_not_const.wax"
+expect = "reject"
+error = "Only integer literals are allowed here."
+covers = ["extract-lane"]
+note = "A lane index given by a variable is rejected."
+
+[[case]]
+file = "reject_const_lane_count.wax"
+expect = "reject"
+error = "expects 4 operand(s) but 3 was/were provided"
+covers = ["v128-const"]
+note = "An i32x4 constant with three lanes is rejected."
+
+[[case]]
+file = "reject_const_lane_overflow.wax"
+expect = "reject"
+error = "The lane value does not fit in 8 bits."
+covers = ["v128-const"]
+note = "An i8x16 lane value of 256 is rejected."
+
+[[case]]
+file = "reject_v128_as_i32.wax"
+expect = "reject"
+error = "cannot be applied to operands of types 'v128'"
+covers = ["v128-type"]
+note = "Scalar + on a v128 operand is rejected."
+
+[[case]]
+file = "reject_if_v128.wax"
+expect = "reject"
+error = "This expression has type 'v128' but is expected to have type 'i32'."
+covers = ["v128-type"]
+note = "A v128 used as an if condition is rejected."
+
+[[case]]
+file = "reject_wrong_shape.wax"
+expect = "reject"
+error = "This expression has type 'i32' but is expected to have type 'f32'."
+covers = ["splat"]
+note = "splat_f32x4 of an i32 is rejected."
+
+[[case]]
+file = "reject_unknown_intrinsic.wax"
+expect = "reject"
+error = "Expected struct."
+covers = ["lanewise-arith"]
+note = "mul_i8x16 does not exist (Wasm has no i8x16.mul); the method falls back to a field access and is rejected."
+
+[[case]]
+file = "all_ops.wax"
+expect = "accept"
+covers = ["all-vector-ops", "lanewise-arith", "relaxed-simd", "extract-lane", "replace-lane", "shuffle"]
+note = "One function per vector-op method that exists (232, generated from Elab.Simd.Kind.all by tests/wax-full/simd/GenOps.lean), each with the largest valid lane index, so every op's name, signature, opcode and immediate is compared."
+
+[[case]]
+file = "const_edges.wax"
+expect = "accept"
+covers = ["v128-const", "lane-literal-spellings", "shuffle"]
+note = "v128 constants at both ends of each integer lane range, hex and `_` lanes, inf/-nan/nan:0x4 float lanes; hex lane indices for extract_lane and shuffle; literal operands settled by the op; chained ops and a constant receiver."
+
+[[case]]
+file = "crash_laneselect_float.wax"
+expect = "crash"
+intended = "reject"
+error = 'wasm_output.ml", line 1206'
+covers = ["relaxed-simd", "reference-crash"]
+note = "relaxed_laneselect has no f32x4/f64x2 instruction: the reference types the call, then fails an encoder assertion (exit 125). A candidate should reject it when typing."

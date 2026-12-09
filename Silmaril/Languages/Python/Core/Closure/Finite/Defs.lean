@@ -21,30 +21,36 @@ structure HeapTable where
   next : Nat
   rows : Rows
   bounded : ∀ address value, view rows address = some value → address < next
+  globalWrites : List (String × Value)
+  keywordOwners : List (CodeRef × Option String) := []
 
 namespace HeapTable
 
 def empty : HeapTable :=
-  ⟨0, ∅, fun _ _ found => by cases found⟩
+  ⟨0, ∅, (fun _ _ found => by cases found), [], []⟩
 
 def project (table : HeapTable) : Heap :=
-  ⟨table.next, view table.rows⟩
+  ⟨table.next, view table.rows, table.globalWrites, table.keywordOwners⟩
 
 def reserve (table : HeapTable) (count : Nat) : HeapTable :=
   ⟨table.next + count, table.rows,
-    fun address value found => Nat.lt_of_lt_of_le (table.bounded address value found) (Nat.le_add_right ..)⟩
+    (fun address value found => Nat.lt_of_lt_of_le (table.bounded address value found) (Nat.le_add_right ..)),
+    table.globalWrites, table.keywordOwners⟩
 
 def bind (table : HeapTable) (identity : CellId) (value : Value)
     (allocated : identity.address < table.next) : HeapTable :=
-  ⟨table.next, table.rows.insert identity.address value, by
+  ⟨table.next, table.rows.insert identity.address value, (by
     intro address stored found
     by_cases same : address = identity.address
     · exact same ▸ allocated
     · apply table.bounded address stored
-      simpa [view, AList.lookup_insert_ne same] using found⟩
+      simpa [view, AList.lookup_insert_ne same] using found), table.globalWrites, table.keywordOwners⟩
 
 def write (table : HeapTable) (identity : CellId) (value : Value) : Option HeapTable :=
   if allocated : identity.address < table.next then some (table.bind identity value allocated) else none
+
+def writeGlobal (table : HeapTable) (name : String) (value : Value) : HeapTable :=
+  { table with globalWrites := (name, value) :: table.globalWrites }
 
 end HeapTable
 

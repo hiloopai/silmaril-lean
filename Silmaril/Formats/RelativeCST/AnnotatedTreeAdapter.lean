@@ -12,7 +12,7 @@ with the `RCST Ann Val` relative-CST type.
 
 An `NaryTree` does not carry source-span information: tokens are abstract
 values, nodes have no attached position, and the same token value can appear
-at multiple distinct positions. A direct map `Tok → Span.Absolute` would give
+at multiple distinct positions. A direct map `Tok → Span` would give
 the same span to all occurrences of an equal token, which is wrong for CSTs
 where identical sub-tokens at different positions have different locations.
 
@@ -21,10 +21,10 @@ where identical sub-tokens at different positions have different locations.
 `SpannedNaryTree` pairs the tree with two functions keyed by **tree paths**
 (lists of child indices from the root), not token values:
 
-- `tokSpanAt  : List Nat → Tok → Span.Absolute` — the absolute span of the
+- `tokSpanAt  : List Nat → Tok → Span` — the absolute span of the
   token at a given path in the tree; called at each leaf position, so equal
   tokens at different paths receive distinct spans.
-- `nodeSpanAt : List Nat → Ann → Span.Absolute` — the span of the annotated
+- `nodeSpanAt : List Nat → Ann → Span` — the span of the annotated
   node at a given path.
 
 Paths grow by appending the child index at each `node` step, so
@@ -61,9 +61,9 @@ that equal tokens at different positions receive distinct spans. -/
 structure SpannedNaryTree (Ann : Type u) (Tok : Type v) where
   tree       : NaryTree Ann Tok
   /-- Span of the token at path `path` from the root. -/
-  tokSpanAt  : List Nat → Tok → Span.Absolute
+  tokSpanAt  : List Nat → Tok → Span
   /-- Span of the annotated node at path `path` from the root. -/
-  nodeSpanAt : List Nat → Ann → Span.Absolute
+  nodeSpanAt : List Nat → Ann → Span
 
 variable {Ann : Type u} {Tok : Type v}
 

@@ -196,9 +196,7 @@ tail = 9
         assert lines[4].rstrip() == "___assertRaises(TypeError, d.clear, None)"
         add("unchanged pin prefix", "".join(lines[:3]), missing_helper, "normal")
         assert DICTIONARY["cpython"](raw, "builtin")[0] == "normal"
-        tests.append((raw, """#guard (match compile pythonSource with
-  | .error (.source (.scalar .expressionProfile)) => true
-  | _ => false)"""))
+        tests.append((raw, "#guard (compile pythonSource).isOk"))
     return tests, observed
 
 

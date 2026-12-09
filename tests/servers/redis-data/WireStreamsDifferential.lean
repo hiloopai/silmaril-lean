@@ -65,7 +65,11 @@ private def fixture (inline : Bool) : Except String Json := do
       | .error message => .ok (errorJson message)
       | .ok reply => replyJson reply
     return frames bytes [observed, ← responseJson before]
-  let (excluded, result) := probeRejectedExec inline
+  let rejected ← (probeRejectedExec inline).mapM fun (bytes, reply) => do
+    return frames bytes [.str "OK", .str "QUEUED", ← replyJson reply, ← responseJson before]
+  let genCalls := probeGeneratedOperations inline
+  let genRequests := genCalls.flatMap Prod.fst
+  let genReplies ← genCalls.mapM (fun (_, reply) => responseJson reply)
   return Json.mkObj [
     ("encoding", .str (if inline then "inline" else "multibulk")),
     ("plain", octets requests),
@@ -76,8 +80,12 @@ private def fixture (inline : Bool) : Except String Json := do
     ("initial", ← storeJson probeInitial),
     ("outcomes", toJson [← outcome inline false, ← outcome inline true]),
     ("boundary", toJson boundary),
-    ("rejected_exec", frames excluded
-      [.str "OK", .str "QUEUED", ← replyJson result, ← responseJson before])]
+    ("rejected_exec", toJson rejected),
+    ("generated", Json.mkObj [
+      ("plain", octets genRequests),
+      ("replies", toJson genReplies),
+      ("stores", toJson [← storeJson (probeGeneratedStore false),
+                         ← storeJson (probeGeneratedStore true)])])]
 
 public def main : IO Unit := do
   for inline in [false, true] do

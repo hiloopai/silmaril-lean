@@ -8,6 +8,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Guards.Denotation
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Languages.Starlark.Lists.GoDictionary.Guards
 
 /-- An open mutation has neither a freeze flag nor an active iterator. -/
@@ -16,17 +18,17 @@ theorem allowed_iff (table : Table) :
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.allowed_iff table
 
 /-- Set and direct delete reject before any key operation and preserve the entire table. -/
-theorem rejects (heap : Heap) (table : Table) (key value : Value) (reason : Rejection)
+theorem rejects {seed : Option Seed} (heap : Heap) (table : Table) (key value : Value) (reason : Rejection)
     (blocked : table.rejection = some reason) :
-    Guards.set heap table key value = .error (.guard reason) table ∧
-    delete heap table key = .error (.guard reason) table :=
+    Guards.set heap table key value seed = .error (.guard reason) table ∧
+    delete heap table key seed = .error (.guard reason) table :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.rejects heap table key value reason blocked
 
 /-- A successful set installs the new initialized contents. -/
-theorem set_ready (heap : Heap) (table : Table) (key value : Value) (next : Deletion.Table)
+theorem set_ready {seed : Option Seed} (heap : Heap) (table : Table) (key value : Value) (next : Deletion.Table)
     (allowed : table.rejection = none)
-    (ran : Lists.GoDictionary.Deletion.set heap table.rows key value = .ok next) :
-    Guards.set heap table key value = .ok () { table with contents := some next } :=
+    (ran : Lists.GoDictionary.Deletion.set heap table.rows key value seed = .ok next) :
+    Guards.set heap table key value seed = .ok () { table with contents := some next } :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.set_ready heap table key value next allowed ran
 
 /-- Initializing already allocated storage preserves the table. -/
@@ -35,30 +37,30 @@ theorem initialize_allocated (table : Table) (rows : Deletion.Table)
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.initialize_allocated table rows allocated
 
 /-- A reached hash error retains the allocated table and every original row. -/
-theorem set_hash_error (heap : Heap) (table : Table) (key value : Value) (error : Error)
-    (allowed : table.rejection = none) (hashed : hashKey heap key = .error error) :
-    Guards.set heap table key value = .error (.table error) table.initialize :=
+theorem set_hash_error {seed : Option Seed} (heap : Heap) (table : Table) (key value : Value) (error : Error)
+    (allowed : table.rejection = none) (hashed : hashKey heap key seed = .error error) :
+    Guards.set heap table key value seed = .error (.table error) table.initialize :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.set_hash_error heap table key value error allowed hashed
 
 /-- Direct delete misses before hashing on a mutable unallocated table. -/
-theorem delete_unallocated (heap : Heap) (table : Table) (key : Value)
+theorem delete_unallocated {seed : Option Seed} (heap : Heap) (table : Table) (key : Value)
     (allowed : table.rejection = none) (empty : table.contents = none) :
-    delete heap table key = .ok none table :=
+    delete heap table key seed = .ok none table :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.delete_unallocated heap table key allowed empty
 
 /-- Direct delete on allocated storage propagates the reached hash error. -/
-theorem delete_hash_error (heap : Heap) (table : Table) (key : Value)
+theorem delete_hash_error {seed : Option Seed} (heap : Heap) (table : Table) (key : Value)
     (rows : Deletion.Table) (error : Error) (allowed : table.rejection = none)
-    (allocated : table.contents = some rows) (hashed : hashKey heap key = .error error) :
-    delete heap table key = .error (.table error) table :=
+    (allocated : table.contents = some rows) (hashed : hashKey heap key seed = .error error) :
+    delete heap table key seed = .error (.table error) table :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.delete_hash_error heap table key rows error allowed allocated hashed
 
 /-- An admitted direct delete retains the underlying removed value and exact state. -/
-theorem delete_ready (heap : Heap) (table : Table) (key : Value)
+theorem delete_ready {seed : Option Seed} (heap : Heap) (table : Table) (key : Value)
     (rows next : Deletion.Table) (removed : Option Value)
     (allowed : table.rejection = none) (allocated : table.contents = some rows)
-    (ran : Lists.GoDictionary.Deletion.delete heap rows key = .ok (removed, next)) :
-    delete heap table key = .ok removed { table with contents := some next } :=
+    (ran : Lists.GoDictionary.Deletion.delete heap rows key seed = .ok (removed, next)) :
+    delete heap table key seed = .ok removed { table with contents := some next } :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.delete_ready heap table key rows next removed allowed allocated ran
 
 /-- The unallocated Go table relates to a live empty canonical dictionary. -/
@@ -75,11 +77,11 @@ theorem enterIterator_related (state : State) (address : Lists.Address) (table :
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.enterIterator_related state address table entries related
 
 /-- All keys observe the same guard priority in the two assignment paths. -/
-theorem guard_agrees (state : State) (address : Lists.Address) (table : Table) (entries : List Entry)
+theorem guard_agrees {seed : Option Seed} {profile : Abstraction.KeyProfile} (state : State) (address : Lists.Address) (table : Table) (entries : List Entry)
     (key value : Value) (reason : Rejection)
-    (related : Related state address table entries) (blocked : table.rejection = some reason) :
-    Guards.set state.heap table key value = .error (.guard reason) table ∧
-      delete state.heap table key = .error (.guard reason) table ∧
+    (related : RelatedWith profile state address table entries seed) (blocked : table.rejection = some reason) :
+    Guards.set state.heap table key value seed = .error (.guard reason) table ∧
+      delete state.heap table key seed = .error (.guard reason) table ∧
       writeDict address key value state = .error (reason.canonicalError address) state :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.guard_agrees state address table entries key value reason related blocked
 
@@ -98,6 +100,18 @@ theorem writeDict_unhashable (state : State) (address : Lists.Address) (table : 
         .error (.table (.unsupportedKey key)) table.initialize ∧
       writeDict address key value state = .error (.unhashableKey key) state :=
   Proofs.Languages.Starlark.Lists.GoDictionary.Guards.writeDict_unhashable state address table entries key value related allowed shape
+
+/-- Assignment uses the admitted profile through a successful edit and retains it on guard rejection. -/
+theorem writeDict_admitted {seed : Option Seed} (state : State) (address : Lists.Address) (table : Table)
+    (entries : List Entry) (key value : Value) (profile : Abstraction.KeyProfile)
+    (query : Abstraction.KeyObservation)
+    (related : RelatedWith profile state address table entries seed)
+    (admitted : profile key = some query) (laws : Abstraction.Coherent state.heap profile seed)
+    (preserved : ∀ rows : List Entry, table.frozen = false →
+      Abstraction.Coherent (state.heap.setIfInBounds address ⟨.dict rows, false⟩) profile seed) :
+    AssignsTogetherWith profile state address table entries seed
+      (Guards.set state.heap table key value seed) (writeDict address key value state) :=
+  Proofs.Languages.Starlark.Lists.GoDictionary.Guards.writeDict_admitted state address table entries key value profile query related admitted laws preserved
 
 /-- Scalar writes, guard rejection and shared unhashable-key rejection preserve the related observations. -/
 theorem writeDict_lockstep (state : State) (address : Lists.Address) (table : Table)

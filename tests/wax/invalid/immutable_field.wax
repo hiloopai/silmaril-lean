@@ -1,0 +1,2 @@
+type t = { x: i32 };
+fn f(p: &t) { p.x = 1; }

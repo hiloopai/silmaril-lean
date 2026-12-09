@@ -1,0 +1,12 @@
+// Precedence and associativity: & over ==, shifts below +/-, left-assoc -, right-assoc ?:, unary below method calls.
+#[export = "f"]
+fn f(a: i32, b: i32, c: i32, n: i32) -> i32 {
+    let p = a & b == c;
+    let q = 1 << n - 1;
+    let r = a - b - c;
+    let s = a ? b : c ? n : a;
+    let t = -a.popcnt();
+    let u = a + b * c;
+    let w = a | b ^ c & n;
+    p + q + r + s + t + u + w;
+}

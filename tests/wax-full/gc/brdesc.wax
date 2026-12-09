@@ -1,0 +1,6 @@
+rec {
+  type obj = descriptor obj_desc { x: i32 };
+  type obj_desc = describes obj { };
+}
+fn b1(a: &any, d: &!obj_desc) -> &!obj { 'l: do &!obj { _ = br_on_cast 'l descriptor(d) a; unreachable; } }
+fn b2(a: &?any, d: &obj_desc) -> &?any { 'l: do &?any { _ = br_on_cast_fail 'l ?descriptor(d) a; unreachable; } }

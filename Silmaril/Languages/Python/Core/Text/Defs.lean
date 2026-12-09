@@ -27,6 +27,13 @@ def Text.ofString (value : String) : Text :=
     simp only [List.all_map, List.all_eq_true, Function.comp_apply, decide_eq_true_eq]
     exact fun char _ => char.valid.elim (fun small => Nat.lt_trans small (by decide)) And.right⟩
 
+/-- Encode Unicode scalar values in order. Python text can also carry
+surrogates, which are outside this strict conversion. -/
+def Text.utf8Bytes? (value : Text) : Option (List UInt8) := do
+  let chars ← value.points.mapM fun point =>
+    if valid : isValidChar point then some (⟨point, valid⟩ : Char) else none
+  return chars.flatMap String.utf8EncodeChar
+
 def Text.truth (value : Text) : Bool := !value.points.isEmpty
 
 /-- One exact text value per Python code point, in source order. -/

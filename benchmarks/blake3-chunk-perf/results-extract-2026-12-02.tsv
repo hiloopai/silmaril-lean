@@ -1,0 +1,42 @@
+rep	variant	mode	median_ms	min_ms	heartbeats_k
+0	none	decide	3.096731	2.973241	29
+0	shift	decide	6.218682	5.911212	53
+0	shift_mask	decide	7.365432	7.168652	75
+0	shift_mod	decide	16.296834	14.619124	158
+0	div_pow	decide	16.754204	16.636864	137
+0	div_pow_mod	decide	25.329906	24.811386	242
+0	div_lit	decide	11.882543	11.786173	223
+0	div_lit_mod	decide	16.778514	16.201764	415
+1	div_lit_mod	decide	16.354165	16.237254	415
+1	div_lit	decide	13.167374	12.691513	223
+1	div_pow_mod	decide	26.629827	26.436047	242
+1	div_pow	decide	18.457225	17.644284	137
+1	shift_mod	decide	15.327584	14.894184	158
+1	shift_mask	decide	8.651132	8.044892	75
+1	shift	decide	5.889151	5.813242	53
+1	none	decide	3.021691	3.003271	29
+2	none	decide	3.057841	3.035381	29
+2	shift	decide	6.241812	6.061601	53
+2	shift_mask	decide	8.052592	7.873042	75
+2	shift_mod	decide	14.564514	14.344353	158
+2	div_pow	decide	17.943225	17.811464	137
+2	div_pow_mod	decide	26.996166	25.818287	242
+2	div_lit	decide	12.245403	12.071873	223
+2	div_lit_mod	decide	16.369854	16.191844	415
+3	div_lit_mod	decide	16.479674	16.374204	415
+3	div_lit	decide	12.439213	12.262653	223
+3	div_pow_mod	decide	26.712087	25.623837	242
+3	div_pow	decide	17.613865	17.218424	137
+3	shift_mod	decide	14.777324	14.189614	158
+3	shift_mask	decide	7.268622	7.171452	75
+3	shift	decide	5.928472	5.780001	53
+3	none	decide	2.907901	2.867391	29
+
+# per extraction (µs), net of `none`, over 3200 extractions; median of the repetition medians
+# shift	1.03
+# shift_mask	1.61
+# shift_mod	3.88
+# div_pow	4.70
+# div_pow_mod	7.44
+# div_lit	2.98
+# div_lit_mod	4.24

@@ -84,14 +84,14 @@ theorem compile_nested_body {globals enclosing : List String} (name : String) (p
     (selected : Selects ⟨parameters.names ++ locals, enclosing, globals⟩ body.reads free)
     (defaults : List PlainPositionalDefault)
     (same : defaults.map (fun item => (item.name, item.source)) = parameters.optional)
-    (tracked : ∀ item ∈ defaults, Lowering.Resolve.resolveTracked ⟨enclosing, globals⟩ item.source = .ok (item.value, item.reads))
+    (tracked : ∀ item ∈ defaults, Lowering.Resolve.resolveTracked ⟨enclosing, globals, {}⟩ item.source = .ok (item.value, item.reads))
     (seed middle : Program)
     (compiled : compileBody ⟨(LexicalBlock.mk (parameters.names ++ locals) enclosing globals).context, .local⟩
       source seed = .ok (body, middle)) :
-    compileBody ⟨⟨enclosing, globals⟩, .local⟩ (.define name parameters.source source) seed =
+    compileBody ⟨⟨enclosing, globals, {}⟩, .local⟩ (.define name parameters.source source) seed =
       .ok (⟨.define (fileSlot name) middle.size,
           defaults.flatMap PlainPositionalDefault.reads ++ free.map FreeName.source⟩,
-        middle.push ⟨parameters.signature (defaults.map PlainPositionalDefault.value), locals.map fileSlot, free, body.code⟩) :=
+        middle.push ⟨parameters.signature (defaults.map PlainPositionalDefault.value), locals.map fileSlot, free, body.code, some name, false⟩) :=
   Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Body.compile_nested_body name parameters
     collected binders body selected defaults same tracked seed middle compiled
 
@@ -99,10 +99,10 @@ theorem compile_nested_body {globals enclosing : List String} (name : String) (p
 theorem compile_nested {globals enclosing : List String} {definition : Definition}
     (plan : Plan globals definition enclosing) (defaults : List PlainPositionalDefault)
     (same : defaults.map (fun item => (item.name, item.source)) = definition.parameters.optional)
-    (tracked : ∀ item ∈ defaults, Lowering.Resolve.resolveTracked ⟨enclosing, globals⟩ item.source =
+    (tracked : ∀ item ∈ defaults, Lowering.Resolve.resolveTracked ⟨enclosing, globals, {}⟩ item.source =
       .ok (item.value, item.reads))
     (program : Program) :
-    compileBody ⟨⟨enclosing, globals⟩, .local⟩
+    compileBody ⟨⟨enclosing, globals, {}⟩, .local⟩
         (.define definition.name definition.parameters.source definition.body.source) program =
       .ok (⟨.define (fileSlot definition.name) program.size,
           defaults.flatMap PlainPositionalDefault.reads ++ plan.free.map FreeName.source⟩,

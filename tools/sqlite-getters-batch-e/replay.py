@@ -2,6 +2,7 @@
 """Bind and replay guarded stock SQLite getters at their exact final ELF extents."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import copy
 from hashlib import sha256
 import json
@@ -43,6 +44,7 @@ GETTERS = {
     "sqlite3_value_frombind": "valueFromBind",
     "sqlite3_value_nochange": "valueNoChange",
 }
+FIELD_QUERIES = {"stmtReadonly", "stmtIsExplain", "valueFromBind", "valueNoChange"}
 NAMESPACE = "Silmaril.X86.SqliteGetters.Guarded.Stock35401"
 MODULE = f"{NAMESPACE}.Thms"
 THMS = ROOT / (MODULE.replace(".", "/") + ".lean")
@@ -125,7 +127,10 @@ def collect(build, llvm):
         require(digest((source / name).read_bytes()) == expected, f"{name}: source digest mismatch")
     returns = source_returns(source)
     profiles, rows, layouts = {}, [], {}
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=2) as pool:
+        # Each compiler reads the same pinned sources and writes its own probe.
+        probes = {cc: pool.submit(probe_layout, driver, source, HERE / "layout.c", Path(tmp) / cc)
+                  for cc, (driver, _) in PROFILES.items()}
         for cc, (driver, macro_pin) in PROFILES.items():
             key = f"matrix-3.54.1-{cc}"
             pin = pins[key]
@@ -141,7 +146,7 @@ def collect(build, llvm):
             require(all(name not in definitions for name in absent) and
                     all(definitions.get(name) == value for name, value in defined.items()),
                     f"{key}: incorrect stock macro profile")
-            layout = probe_layout(driver, source, HERE / "layout.c", Path(tmp) / cc)
+            layout = probes[cc].result()
             layouts[cc] = layout
             profiles[key] = {"path": pin["path"], "elfSha256": pin["sha256"], "macrosSha256": macro_pin,
                              "absentMacros": list(absent), "definedMacros": defined, "layout": layout}
@@ -199,25 +204,35 @@ def render_layout(layout):
 
 
 def render_thms(rows):
+    proof = NAMESPACE.replace("Silmaril.X86", "Silmaril.Proofs.X86")
     lines = [
         "module", "", "public import Silmaril.X86.SqliteGetters.Guarded.Stock35401.Recipes",
-        f"import {NAMESPACE.replace('Silmaril.X86', 'Silmaril.Proofs.X86')}",
+        f"public import {NAMESPACE}.Field.Thms",
+        f"import {proof}",
         "", "/-! Actual final-ELF extents with kernel-checked recipe gates. -/", "",
         "@[expose] public section", "", f"namespace {NAMESPACE}", "",
     ]
     for row in rows:
         name, cc, query = short_name(row), cc_name(row), row["query"]
         body = body_term(row["extent"]["address"], bytes.fromhex(row["bodyHex"]))
-        lines += [
-            f"def {name}_body : Body := {body}", "",
-            f"theorem {name} : Query.{query}.Correct .{cc} {name}_body :=",
-            f"  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.{query}Sound .{cc} (by decide +kernel)", "",
-        ]
+        lines += [f"def {name}_body : Body := {body}", ""]
+        if query in FIELD_QUERIES:
+            lines += [
+                f"theorem {name}_observation : FieldQuery.{query}.Executes .{cc} {name}_body :=",
+                f"  {proof}.{query}Executes .{cc} (by decide +kernel)", "",
+                f"theorem {name} : Query.{query}.Correct .{cc} {name}_body :=",
+                f"  FieldQuery.{query}.correct {name}_observation", "",
+            ]
+        else:
+            lines += [
+                f"theorem {name} : Query.{query}.Correct .{cc} {name}_body :=",
+                f"  {proof}.{query}Sound .{cc} (by decide +kernel)", "",
+            ]
     for symbol, query in GETTERS.items():
         gcc, clang = (f"{cc}_{symbol}" for cc in PROFILES)
         lines += [
             f"theorem {query}_both : Query.{query}.Agree {gcc}_body {clang}_body :=",
-            f"  Silmaril.Proofs.X86.SqliteGetters.Guarded.Stock35401.agree {gcc} {clang}", "",
+            f"  {proof}.agree {gcc} {clang}", "",
         ]
     return "\n".join([*lines, f"end {NAMESPACE}", ""])
 
@@ -268,15 +283,21 @@ def audit_source(rows):
     ]
     names = [row["theorem"] for row in rows]
     names.extend(f"{query}_both" for query in GETTERS.values())
+    names += ["FieldQuery.result_sound", "FieldQuery.correct"]
     for row in rows:
         name, cc, query = short_name(row), cc_name(row), row["query"]
         bound = row["fieldReadBound"]
         body = bytes.fromhex(row["bodyHex"])
         altered = body_term(row["extent"]["address"], bytes([body[0] ^ 1]) + body[1:])
-        for suffix, args in [("byte", f"{bound} {altered}"), ("bound", f"{bound - 1} {name}_body")]:
+        gates = [("byte", cc, f"{bound} {altered}"), ("bound", cc, f"{bound - 1} {name}_body")]
+        if query in FIELD_QUERIES:
+            names.append(f"{name}_observation")
+            other = "clang" if cc == "gcc" else "gcc"
+            gates.append(("profile", other, f"{bound} {name}_body"))
+        for suffix, profile, args in gates:
             test = f"{name}_reject_{suffix}"
             lines += [
-                f"theorem {test} : Query.{query}.check .{cc} {args} = false :=",
+                f"theorem {test} : Query.{query}.check .{profile} {args} = false :=",
                 "  by decide +kernel", "",
             ]
             names.append(test)
@@ -294,9 +315,50 @@ def audit_source(rows):
         "    ¬ Query.valueSubtype.Ready m snapshot :=",
         "  fun held => Nat.not_lt_of_ge (held.2 flag).2.1 h", "",
     ]
+    for query in GETTERS.values():
+        if query not in FIELD_QUERIES:
+            continue
+        test = f"{query}_missing_wide_span"
+        field = f"FieldQuery.{query}"
+        guarded = query in ("stmtReadonly", "stmtIsExplain")
+        lines += [
+            f"theorem {test} {{m : MState}} {{snapshot : BitVec 32}}",
+            f"    (narrow : ReadSpan m.memory (m.core.read .rdi) {field}.offset",
+            f"      ({field}.readBytes .gcc) (snapshot.setWidth 64))",
+            f"    (missing : m.memory.readBytes ((m.core.read .rdi).toNat + {field}.offset) 4 = none) :",
+            f"    {field}.Readable .gcc m snapshot ∧",
+            f"      ¬ {field}.Readable .clang m snapshot ∧ ¬ Query.{query}.Ready m snapshot := by",
+            "  have noWide (wide : ReadSpan m.memory (m.core.read .rdi)",
+            f"      {field}.offset 4 (snapshot.setWidth 64)) : False := by",
+            "    have backed := wide.2.2",
+            "    simp [Ext.HoldsLE, missing] at backed",
+        ]
+        gcc = "(fun _ => narrow)" if guarded else "narrow"
+        wide = "(wide narrow.1)" if guarded else "wide"
+        lines += [f"  exact ⟨{gcc}, (fun wide => noWide {wide}), (fun wide => noWide {wide})⟩", ""]
+        names.append(test)
     names += ["narrow_read_insufficient", "subtype_outside"]
     lines += [*(f"#print axioms {name}" for name in names), ""]
     return "\n".join(lines), len(names)
+
+
+def replay_modules(lean, out, modules):
+    raw = subprocess.check_output([LAKE, "env", "env", "-0"], cwd=ROOT)
+    env = dict(os.fsdecode(entry).split("=", 1) for entry in raw.split(b"\0") if entry)
+    env["LEAN_PATH"] = os.pathsep.join(filter(None, (str(out), env.get("LEAN_PATH"))))
+    env["LEAN_NUM_THREADS"] = "1"
+
+    def replay_one(module):
+        return subprocess.check_output(
+            [*lean, ROOT / "tools/compiler-explorer/Replay.lean"], cwd=ROOT, text=True,
+            stderr=subprocess.STDOUT, env=dict(env, SILMARIL_REPLAY_MODULE=module),
+        )
+
+    # All inputs are built before this point. Keep a separate kernel process
+    # for each module, and emit reports in the original order.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for report in pool.map(replay_one, modules):
+            print(report, end="", flush=True)
 
 
 def kernel_replay(rows, out):
@@ -304,9 +366,9 @@ def kernel_replay(rows, out):
     audit, count = audit_source(rows)
     source.write_text(audit)
     subprocess.run([LAKE, "build", "--wfail", f"+{MODULE}"], cwd=ROOT, check=True)
-    lean = [LAKE, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
+    lean = ["lean", "-DautoImplicit=false", "-DwarningAsError=true"]
     axioms = subprocess.check_output(
-        [*lean, "--root", out, "-o", out / f"{AUDIT}.olean", source], cwd=ROOT, text=True,
+        [LAKE, "env", *lean, "--root", out, "-o", out / f"{AUDIT}.olean", source], cwd=ROOT, text=True,
         stderr=subprocess.STDOUT,
     )
     (out / "axioms.txt").write_text(axioms)
@@ -319,14 +381,13 @@ def kernel_replay(rows, out):
         match = re.fullmatch(r"'[^']+' depends on axioms: \[([^\]]*)\]", report)
         require(match and {name.strip() for name in match[1].split(",")} <= allowed,
                 f"unexpected axioms: {report}")
-    lake_path = subprocess.check_output([LAKE, "env", "printenv", "LEAN_PATH"], cwd=ROOT, text=True).strip()
-    env = dict(os.environ, LEAN_PATH=os.pathsep.join([str(out), lake_path]))
     path = "Silmaril.X86.SqliteGetters.Guarded"
     proof = "Silmaril.Proofs.X86.SqliteGetters.Guarded"
-    for module in (f"{path}.Defs", proof, f"{path}.Thms", f"{NAMESPACE}.Layout", f"{NAMESPACE}.Defs",
-                   f"{NAMESPACE}.Recipes", f"{proof}.Stock35401", MODULE, AUDIT):
-        subprocess.run([*lean, ROOT / "tools/compiler-explorer/Replay.lean"], cwd=ROOT, check=True,
-                       env=dict(env, SILMARIL_REPLAY_MODULE=module))
+    replay_modules(lean, out, (
+        f"{path}.Defs", proof, f"{path}.Thms", f"{NAMESPACE}.Layout", f"{NAMESPACE}.Defs",
+        f"{NAMESPACE}.Field.Defs", f"{proof}.Stock35401.Field", f"{NAMESPACE}.Field.Thms",
+        f"{NAMESPACE}.Recipes", f"{proof}.Stock35401", MODULE, AUDIT,
+    ))
 
 
 def main():

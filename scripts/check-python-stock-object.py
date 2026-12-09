@@ -20,7 +20,7 @@ open Compile.ModuleEntry.Functions.Run
 open Core.Module.SeededCall
 
 private def startingHeap : Core.Closure.Heap :=
-  ⟨1, fun address => if address == 0 then some (.int 37) else none⟩
+  ⟨1, fun address => if address == 0 then some (.int 37) else none, [], []⟩
 
 private def withStock (space : Namespace) (supply : Bool) : Namespace :=
   if supply then Seeded.stockObjectSeed space else space

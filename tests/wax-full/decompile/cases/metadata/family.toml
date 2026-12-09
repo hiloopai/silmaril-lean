@@ -1,0 +1,41 @@
+title = "Custom sections and names"
+scope = "What decompilation keeps of custom sections: unknown sections anywhere in the module, the producers and target_features conventions, a name section (also placed first), sourceMappingURL. Written byte by byte by binaries.py."
+
+[[case]]
+file = "custom_interleaved.wasm"
+input = "valid"
+expect = "accept"
+covers = ["unknown-custom-section", "custom-position"]
+note = "Unknown custom sections before the first section, between sections and at the end."
+custom = "limit: Wax has no syntax for an arbitrary custom section, so the decompiler drops unknown custom sections; they carry no semantics, but the information is lost"
+
+[[case]]
+file = "producers_target_features.wasm"
+input = "valid"
+expect = "accept"
+covers = ["producers", "target-features"]
+note = "The producers and target_features sections of an LLVM build."
+custom = "limit: producers and target_features are dropped on decompilation (a source-level #![feature] regenerates target_features on compilation, but not from a decompiled binary)"
+
+[[case]]
+file = "name_section.wasm"
+input = "valid"
+expect = "accept"
+covers = ["name-section", "module-name", "function-name", "local-name"]
+note = "A module name, a function name and a local name."
+
+[[case]]
+file = "name_section_first.wasm"
+input = "valid"
+expect = "accept"
+covers = ["name-section", "custom-position"]
+note = "A name section placed before the type section."
+
+[[case]]
+file = "source_mapping_url.wasm"
+input = "valid"
+expect = "accept"
+covers = ["source-mapping-url"]
+note = "A sourceMappingURL section."
+custom = "limit: the sourceMappingURL section is dropped; the source map would not describe the Wax text anyway, so dropping it is justified"
+

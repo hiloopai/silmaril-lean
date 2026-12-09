@@ -1,0 +1,10 @@
+tag myexn(i32);
+tag e0();
+fn t1(x: i32) -> i32 { x; try (i32) -> i32 { _ + 1; } catch []; }
+fn t4(x: i32) -> i32 { 'h: do i32 { x; try (i32) -> () { throw myexn(_); } catch [myexn -> 'h]; 0; } }
+fn t5(x: i32, y: i32) -> i32 { x; y; try (i32, i32) -> i32 { _ + _; } catch []; }
+fn t6(x: i32) -> i32 { x; 't: try (i32) -> i32 { br 't _; } catch []; }
+fn t7(x: i32) { x; try (i32) { _ = _; } catch []; }
+fn r6(x: i32) -> i32 'f: { x; try (i32) -> i32 { _ + 1; } catch [myexn -> 'f]; }
+fn r10(x: i32) -> i32 { x; try (i32) -> i32 { } catch []; }
+fn s8(x: i32) -> i32 { x; try (i32) -> i32 { _ + 1; } catch []; _; }

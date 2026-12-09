@@ -33,7 +33,7 @@ PINS = (
 LEAN = SUITE["LEAN"] + """
 open Compile.ModuleEntry.Functions.Run.Seeded (legacyTupleIdentitySeed)
 
-private def tryHeap : Core.Closure.Heap := ⟨1, fun slot => if slot == 0 then some (.int 23) else none⟩
+private def tryHeap : Core.Closure.Heap := ⟨1, fun slot => if slot == 0 then some (.int 23) else none, [], []⟩
 private def tryLists : Core.Module.ListHeap := ⟨#[[.int 31]]⟩
 
 private def trySeeded (source : Source.Module) (space : Namespace) (status : String)

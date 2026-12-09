@@ -1,0 +1,19 @@
+// `loop` iterates only by branching back to its label; a trailing-test loop with br_if.
+#[export = "f"]
+fn f(n: i32) -> i32 {
+    let total = 0;
+    let i = 0;
+    'next: loop {
+        total = total + i;
+        i = i + 1;
+        br_if 'next i <s n;
+    }
+    'out: do {
+        'again: loop {
+            br_if 'out total >s 1000;
+            total = total * 2;
+            br 'again;
+        }
+    }
+    total;
+}

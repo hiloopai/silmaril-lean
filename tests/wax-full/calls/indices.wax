@@ -1,0 +1,9 @@
+type ft = fn(x: i32) -> i32;
+type ft2 = fn(y: i32) -> i32;
+table u: &?func [4];
+table t2: &?ft2 [4];
+fn n1(i: i32) -> i32 { (u[i] as &ft2)(7); }
+fn n2(i: i32) -> i32 { (u[i] as &fn(i32) -> i32)(7); }
+fn n3(i: i32) -> i32 { t2[i](7); }
+fn n4(g: &ft2) -> i32 { g(7); }
+fn n5(i: i32) -> i32 { (u[i] as &fn(i64) -> i32)(7); }

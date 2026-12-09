@@ -1,0 +1,2 @@
+fn f() {}
+#[start] elem e: &?func = [f];

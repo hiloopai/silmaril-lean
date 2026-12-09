@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.Defs
 public import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Defs
 
 /-! Bounded flat V5 streams with typed dictionaries and BUFFER/LZ4_FRAME
@@ -12,9 +12,8 @@ share a physical body, and column decoding consumes their logical bytes. -/
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4
 
 open BodyCompression.Lz4Frame (Expanded)
-open Many.Internal (BasePass BaseStep Cursor baseFrameWork forWidth nextBaseWith nextRecordFrame
-  readBasesWith recordFrameWork schemaWork)
-open Signed.Internal (RecordStep readRecordsUsing)
+open Many.Internal (BasePass BaseStep Cursor)
+open Signed.Internal (RecordStep)
 open Values.Internal (Binding)
 
 structure Limits where
@@ -61,11 +60,9 @@ def finish (input : KBytes) (state : State) : Termination :=
 def openFrame :=
   Stream.Internal.readNextUsing readLz4BatchMessage
 
-def layoutFields (fields : List MixedValueField) : List Arrow.Field :=
-  fields.map (Signed.layoutField ∘ physical)
-
-def workBeforeExpansion (structural size : Nat) (message : BatchMessage) : Nat :=
-  structural + size + message.bodyLength + message.metadata.buffers.length
+abbrev layoutFields := Compressed.Internal.layoutFields
+abbrev bufferWork := Compressed.Internal.bufferWork
+abbrev workBeforeExpansion := Compressed.Internal.workBeforeExpansion
 
 def bodyLimits (limits : Limits) (state : State) (work : Nat) : BodyCompression.Lz4Frame.Limits :=
   { limits.body with expandedBytes := min state.expanded (state.cursor.work - work) }
@@ -78,98 +75,51 @@ def advance (state : State) (size body work expanded : Nat) : State :=
 def bodyError (cause : Arrow.Error) : Error := .typed (.stream (.frame (.body cause)))
 
 def openBody (ipc : Arrow.Limits) (input : KBytes) (fields : List Arrow.Field)
-    (start : Nat) (message : BatchMessage) : Except Error KBytes := do
-  let body ← (readBody ipc input start message.bodyLength).mapError bodyError
-  let _ ← (validateBatch fields message.metadata body).mapError bodyError
-  return body
+    (start : Nat) (message : BatchMessage) : Except Error KBytes :=
+  (Compressed.Internal.openBody ipc input fields start message).mapError bodyError
 
 def expandBody (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields : List Arrow.Field)
     (state : State) (structural size : Nat) (message : BatchMessage) : Except Error (List Expanded) :=
-  let work := workBeforeExpansion structural size message
-  if state.physical < message.bodyLength then .error (.physicalLimit message.bodyLength state.physical)
-  else if state.cursor.work < work then .error (.typed (.stream .workLimit))
-  else do
-    let start := state.cursor.offset + 8 + size
-    let body ← openBody ipc input fields start message
+  Compressed.Internal.expandBodyUsing .typed .physicalLimit (fun work body =>
     (BodyCompression.Lz4Frame.readBody (bodyLimits limits state work) message.bodyLength body
-      message.metadata.buffers).mapError .buffer
+      message.metadata.buffers).mapError .buffer) ipc input fields state.cursor state.physical structural size message
 
-def decodeBase (kind : Arrow.FieldType) (nodes : List FieldNode) (buffers : List Expanded) :
-    Except Error TypedColumn :=
-  ((Stream.Internal.readColumnUsing Expanded.bytes kind nodes buffers).map (TypedColumn.mk kind)).mapError
-    (.typed ∘ .stream ∘ .frame)
+def decodeBase := Compressed.Internal.decodeBase Expanded.bytes Error.typed
 
-def readBase (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes)
-    (state : State) (entries : Nat) (kind : Arrow.FieldType) (size : Nat)
-    (message : BatchMessage) (id : Int) (delta : Bool) : Except Error (BaseStep TypedColumn State) := do
-  let admitted ← (Many.Internal.readBaseBodyWith frameLimits state.cursor entries size message id delta
-    (fun _ => .ok ())).mapError (.typed ∘ .stream)
-  let structural := baseFrameWork frameLimits.ipc.fields + message.metadata.rowCount
-  let logical ← expandBody limits frameLimits.ipc input [baseField kind] state structural size message
-  let values ← decodeBase kind message.metadata.nodes logical
-  return ⟨id, values, admitted.entries, advance state size message.bodyLength
-    (workBeforeExpansion structural size message) (expandedBytes logical)⟩
+def expandStep (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields : List Arrow.Field)
+    (state : State) (structural size : Nat) (message : BatchMessage) : Except Error (List Expanded × State) := do
+  let logical ← expandBody limits ipc input fields state structural size message
+  return (logical, advance state size message.bodyLength (workBeforeExpansion structural size message)
+    (expandedBytes logical))
 
-def selectBase (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes)
-    (fields : List MixedValueField) (seen : Bases) (missing entries : Nat) (state : State) :
-    Except Many.Error (Except Error (BaseStep TypedColumn State)) :=
-  nextBaseWith frameLimits input (baseDeclarations fields) (·.1.id) seen missing state.cursor
-    (fun (_, kind) size message id delta =>
-      .ok (readBase limits frameLimits input state entries kind size message id delta))
-    (openFrame frameLimits input)
+def profile (limits : Limits) : Compressed.Profile State Expanded Error Termination where
+  schema := readMixedValueLz4Fields
+  parse := readLz4BatchMessage
+  cursor := State.cursor
+  withCursor := fun state cursor => { state with cursor }
+  bytes := Expanded.bytes
+  typedError := .typed
+  fail := fail
+  finish := finish
+  expand := expandStep limits
 
-def nextBase (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes) (fields : List MixedValueField)
-    (seen : Bases) (missing entries : Nat) (state : State) : Except Error (BaseStep TypedColumn State) :=
-  match selectBase limits frameLimits input fields seen missing entries state with
-  | .error cause => .error (.typed (.stream cause))
-  | .ok result => result
-
-def readRecord (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes) {bases : Bases}
-    (bindings : List (Binding bases)) (perRow rows : Nat) (state : State) (size : Nat) (message : BatchMessage) :
-    Except Error (RecordStep Batch State) :=
-  let count := message.metadata.rowCount
-  if rows < count then .error (.typed (.stream (.frame .rowLimit)))
-  else do
-    let structural := recordFrameWork frameLimits.ipc.fields + perRow * count
-    let logical ← expandBody limits frameLimits.ipc input (layoutFields (bindings.map Binding.field))
-      state structural size message
-    let batch ← (Values.Internal.readColumnsUsing Expanded.bytes 0 bindings message.metadata.nodes
-      logical).mapError .typed
-    return ⟨batch, rows - count, advance state size message.bodyLength
-      (workBeforeExpansion structural size message) (expandedBytes logical)⟩
-
-def nextRecord (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes) {bases : Bases}
-    (bindings : List (Binding bases)) (perRow fuel rows : Nat) (state : State) :
-    Except Error (Option (RecordStep Batch State)) :=
-  match nextRecordFrame frameLimits input bases fuel state.cursor (openFrame frameLimits input) with
-  | .error cause => .error (.typed (.stream cause))
-  | .ok none => .ok none
-  | .ok (some (size, message)) =>
-    (readRecord limits frameLimits input bindings perRow rows state size message).map some
-
-def afterBases (limits : Limits) (input : KBytes) (fields : List MixedValueField)
-    (pass : BasePass TypedColumn State Error) : List Batch × Termination :=
-  match pass.failure with
-  | some cause => ([], fail pass.cursor cause)
-  | none =>
-    match Values.Internal.prepare fields pass.seen.reverse pass.cursor.cursor
-        (limits.typed.stream.entries - pass.entries) with
-    | .error cause => ([], fail pass.cursor (.typed cause))
-    | .ok (bindings, cursor) =>
-      readRecordsUsing fail (finish input) (.typed (.stream (.frame .batchLimit)))
-        (nextRecord limits (forWidth limits.typed fields.length) input bindings.val (rowWork fields))
-        limits.typed.stream.ipc.batches limits.typed.stream.totalRows { pass.cursor with cursor }
+abbrev readBase (limits : Limits) := Compressed.Internal.readBase (profile limits)
+abbrev selectBase (limits : Limits) := Compressed.Internal.selectBase (profile limits)
+abbrev nextBase (limits : Limits) := Compressed.Internal.nextBase (profile limits)
+abbrev readRecord (limits : Limits) := Compressed.Internal.readRecord (profile limits)
+abbrev nextRecord (limits : Limits) := Compressed.Internal.nextRecord (profile limits)
+abbrev afterBases (limits : Limits) := Compressed.Internal.afterBases (profile limits) limits.typed
 
 end Internal
 
+def Trace.toCompressed (trace : Trace) : Compressed.Trace Termination :=
+  ⟨trace.fields, trace.bases, trace.batches, trace.termination⟩
+
 /-- Open the mixed typed schema once. The reader retains only the complete
 base and record prefix and the original offset and ordinal of any refusal. -/
-def read (limits : Limits) (input : KBytes) : Except Many.OpenError Trace := do
-  let (fields, cursor) ← Mixed.Internal.openSchemaWith readMixedValueLz4Fields dictionaryFields limits.typed input
-  let pass := readBasesWith (Internal.nextBase limits (forWidth limits.typed fields.length) input fields)
-    (dictionaryFields fields).length limits.typed.stream.entries (Internal.initial limits cursor) []
-  let (batches, stop) := Internal.afterBases limits input fields pass
-  return ⟨fields, pass.seen.reverse, batches, stop⟩
+def read (limits : Limits) (input : KBytes) : Except Many.OpenError Trace :=
+  (Compressed.read (Internal.profile limits) limits.typed (Internal.initial limits) input).map
+    fun trace => ⟨trace.fields, trace.bases, trace.batches, trace.termination⟩
 
 abbrev MessageWire := Stream.MessageWireUsing readLz4BatchMessage
 
@@ -189,94 +139,82 @@ structure BodyWire (limits : Limits) (input : KBytes) (fields : List Arrow.Field
   workBound : Internal.workBeforeExpansion structural size message + Internal.expandedBytes logical ≤
     state.cursor.work
 
-def BaseColumnWire (kind : Arrow.FieldType) (nodes : List FieldNode)
-    (logical : List Expanded) (cells : Column) : Prop :=
-  ∃ node buffers, nodes = [node] ∧ Body.nextColumnUsing Expanded.bytes kind logical = some (buffers, []) ∧
-    Body.ColumnWire node buffers cells
+abbrev BaseColumnWire := Compressed.BaseColumnWire Expanded.bytes
 
-structure BaseWire (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes)
-    (fields : List MixedValueField) (seen : Bases) (entries : Nat) (state : Internal.State)
-    (accepted : BaseStep TypedColumn Internal.State) : Prop where
-  declared : ∃ field, (field, accepted.values.kind) ∈ baseDeclarations fields ∧ field.id = accepted.id
-  fresh : seen.lookup accepted.id = none
-  frame : ∃ size message logical,
-    MessageWire frameLimits input state.cursor.offset size message ∧ message.kind = .dictionary accepted.id false ∧
-    BodyWire limits input [baseField accepted.values.kind] state
-      (baseFrameWork frameLimits.ipc.fields + message.metadata.rowCount) size message logical ∧
-    BaseColumnWire accepted.values.kind message.metadata.nodes logical accepted.values.cells ∧
-    message.metadata.rowCount ≤ entries ∧ accepted.entries = entries - message.metadata.rowCount ∧
-    accepted.next = Internal.advance state size message.bodyLength
-      (Internal.workBeforeExpansion (baseFrameWork frameLimits.ipc.fields + message.metadata.rowCount) size message)
-      (Internal.expandedBytes logical)
+def Internal.spec (limits : Limits) : Compressed.WireSpec State Expanded where
+  body := BodyWire limits
+  next := fun _ _ state structural size message logical next =>
+    next = advance state size message.bodyLength (workBeforeExpansion structural size message)
+      (expandedBytes logical)
 
-inductive BasesWire (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes)
-    (fields : List MixedValueField) : Nat → Nat → Internal.State → Bases →
-      BasePass TypedColumn Internal.State Error → Prop where
-  | complete {entries state seen} :
-      BasesWire limits frameLimits input fields 0 entries state seen ⟨seen, state, entries, none⟩
-  | failed {fuel entries state seen cause}
-      (failure : Internal.nextBase limits frameLimits input fields seen (fuel + 1) entries state = .error cause) :
-      BasesWire limits frameLimits input fields (fuel + 1) entries state seen ⟨seen, state, entries, some cause⟩
-  | base {fuel entries state seen accepted pass}
-      (original : BaseWire limits frameLimits input fields seen entries state accepted)
-      (rest : BasesWire limits frameLimits input fields fuel accepted.entries accepted.next
-        ((accepted.id, accepted.values) :: seen) pass) :
-      BasesWire limits frameLimits input fields (fuel + 1) entries state seen pass
+abbrev BaseWire (limits : Limits) := Compressed.BaseWire (Internal.profile limits) (Internal.spec limits)
+abbrev BasesWire (limits : Limits) := Compressed.BasesWire (Internal.profile limits) (Internal.spec limits)
+abbrev RecordWire (limits : Limits) := Compressed.RecordWire (Internal.profile limits) (Internal.spec limits)
+abbrev RecordsWire (limits : Limits) := Compressed.RecordsWire (Internal.profile limits) (Internal.spec limits)
+abbrev AfterBasesWire (limits : Limits) :=
+  Compressed.AfterBasesWire (Internal.profile limits) (Internal.spec limits) limits.typed
 
-def RecordWire (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes) (fields : List MixedValueField)
-    (bases : Bases) (perRow rows : Nat) (state : Internal.State)
-    (accepted : RecordStep Batch Internal.State) : Prop :=
-  ∃ size message logical,
-    MessageWire frameLimits input state.cursor.offset size message ∧ message.kind = .record ∧
-    BodyWire limits input (Internal.layoutFields fields) state
-      (recordFrameWork frameLimits.ipc.fields + perRow * message.metadata.rowCount) size message logical ∧
-    ColumnsWireUsing bases Expanded.bytes fields message.metadata.nodes logical accepted.batch ∧
-    message.metadata.rowCount ≤ rows ∧ accepted.rows = rows - message.metadata.rowCount ∧
-    accepted.next = Internal.advance state size message.bodyLength
-      (Internal.workBeforeExpansion
-        (recordFrameWork frameLimits.ipc.fields + perRow * message.metadata.rowCount) size message)
-      (Internal.expandedBytes logical)
+abbrev TraceWire (limits : Limits) (input : KBytes) (trace : Trace) :=
+  Compressed.TraceWire (Internal.profile limits) (Internal.spec limits) limits.typed
+    (Internal.initial limits) input trace.toCompressed
 
-/-- A successful frame extends the witnessed prefix by exactly one original
-message. A refusal belongs to the next ordinal and physical byte offset. -/
-inductive RecordsWire (limits : Limits) (frameLimits : Stream.Limits) (input : KBytes) {bases : Bases}
-    (bindings : List (Binding bases)) (perRow : Nat) :
-    Nat → Nat → Internal.State → List Batch → Termination → Prop where
-  | failed {fuel rows state cause}
-      (failure : Internal.nextRecord limits frameLimits input bindings perRow fuel rows state = .error cause) :
-      RecordsWire limits frameLimits input bindings perRow fuel rows state [] (Internal.fail state cause)
-  | marker {fuel rows state} (wire : EnvelopeWire frameLimits.ipc input.toList state.cursor.offset .eos) :
-      RecordsWire limits frameLimits input bindings perRow fuel rows state [] (Internal.finish input state)
-  | record {fuel rows state accepted batches stop}
-      (original : RecordWire limits frameLimits input (bindings.map Binding.field) bases perRow rows state accepted)
-      (rest : RecordsWire limits frameLimits input bindings perRow fuel accepted.rows accepted.next batches stop) :
-      RecordsWire limits frameLimits input bindings perRow (fuel + 1) rows state (accepted.batch :: batches) stop
+-- Keep the named constructors and projections of the LZ4 wire witnesses.
+namespace BaseWire
 
-def AfterBasesWire (limits : Limits) (input : KBytes) (fields : List MixedValueField)
-    (pass : BasePass TypedColumn Internal.State Error) (batches : List Batch) (stop : Termination) : Prop :=
-  match pass.failure with
-  | some cause => batches = [] ∧ stop = Internal.fail pass.cursor cause
-  | none =>
-    match Values.Internal.prepare fields pass.seen.reverse pass.cursor.cursor
-        (limits.typed.stream.entries - pass.entries) with
-    | .error cause => batches = [] ∧ stop = Internal.fail pass.cursor (.typed cause)
-    | .ok (bindings, cursor) =>
-      RecordsWire limits (forWidth limits.typed fields.length) input bindings.val (rowWork fields)
-        limits.typed.stream.ipc.batches limits.typed.stream.totalRows { pass.cursor with cursor } batches stop
+variable {limits : Limits}
 
-structure TraceWire (limits : Limits) (input : KBytes) (trace : Trace) : Prop where
-  wireBound : input.len ≤ limits.typed.stream.wireBytes
-  source : input.wf = true
-  distinct : ((dictionaryFields trace.fields).map (·.id)).Nodup
-  schema : ∃ size pass,
-    EnvelopeWire limits.typed.stream.ipc input.toList 0 (.metadata size) ∧
-    (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
-    readMixedValueLz4Fields limits.typed.stream.ipc (input.slice 8 size) = .ok trace.fields ∧
-    schemaWork trace.fields.length ≤ limits.typed.work ∧
-    BasesWire limits (forWidth limits.typed trace.fields.length) input trace.fields
-      (dictionaryFields trace.fields).length limits.typed.stream.entries
-      (Internal.initial limits ⟨0, 8 + size, limits.typed.work - schemaWork trace.fields.length⟩) [] pass ∧
-    trace.bases = pass.seen.reverse ∧
-    AfterBasesWire limits input trace.fields pass trace.batches trace.termination
+@[match_pattern] abbrev mk := @Compressed.BaseWire.mk Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+abbrev declared := @Compressed.BaseWire.declared Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+abbrev fresh := @Compressed.BaseWire.fresh Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+abbrev frame := @Compressed.BaseWire.frame Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+
+end BaseWire
+
+namespace BasesWire
+
+variable {limits : Limits}
+
+@[match_pattern] abbrev complete := @Compressed.BasesWire.complete Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+@[match_pattern] abbrev failed := @Compressed.BasesWire.failed Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+@[match_pattern] abbrev base := @Compressed.BasesWire.base Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+
+end BasesWire
+
+namespace RecordsWire
+
+variable {limits : Limits}
+
+@[match_pattern] abbrev failed := @Compressed.RecordsWire.failed Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+@[match_pattern] abbrev marker := @Compressed.RecordsWire.marker Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+@[match_pattern] abbrev record := @Compressed.RecordsWire.record Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits)
+
+end RecordsWire
+
+namespace TraceWire
+
+variable {limits : Limits} {input : KBytes} {trace : Trace}
+
+@[match_pattern] abbrev mk := @Compressed.TraceWire.mk Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits) limits.typed (Internal.initial limits) input trace.toCompressed
+abbrev wireBound := @Compressed.TraceWire.wireBound Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits) limits.typed (Internal.initial limits) input trace.toCompressed
+abbrev source := @Compressed.TraceWire.source Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits) limits.typed (Internal.initial limits) input trace.toCompressed
+abbrev distinct := @Compressed.TraceWire.distinct Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits) limits.typed (Internal.initial limits) input trace.toCompressed
+abbrev schema := @Compressed.TraceWire.schema Internal.State Expanded Error Termination
+  (Internal.profile limits) (Internal.spec limits) limits.typed (Internal.initial limits) input trace.toCompressed
+
+end TraceWire
 
 end Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4

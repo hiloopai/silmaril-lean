@@ -1,0 +1,66 @@
+title = "Malformed and invalid binaries"
+scope = "Inputs the decompiler must refuse: malformed bytes (over-long LEB128, a section running past the end, a wrong version, mismatched function and code counts, a non-UTF-8 name, an unknown section id) and well-formed but invalid modules. Written byte by byte by binaries.py."
+
+[[case]]
+file = "leb_too_long.wasm"
+input = "malformed"
+expect = "reject"
+error = "integer representation too long"
+covers = ["malformed", "leb128"]
+note = "A local index encoded in 6 bytes, more than a u32 may take."
+
+[[case]]
+file = "section_overrun.wasm"
+input = "malformed"
+expect = "reject"
+error = "unexpected end"
+covers = ["malformed", "section-size"]
+note = "The last section's size runs past the end of the module."
+
+[[case]]
+file = "bad_version.wasm"
+input = "malformed"
+expect = "reject"
+error = "unknown binary version"
+covers = ["malformed", "header"]
+note = "Version field 2."
+
+[[case]]
+file = "count_mismatch.wasm"
+input = "malformed"
+expect = "reject"
+error = "inconsistent lengths"
+covers = ["malformed", "code-section"]
+note = "Two function declarations and one body."
+
+[[case]]
+file = "export_name_not_utf8.wasm"
+input = "malformed"
+expect = "reject"
+error = "malformed UTF-8"
+covers = ["malformed", "utf8", "export-name"]
+note = "An export name with the bytes FF FE."
+
+[[case]]
+file = "unknown_section.wasm"
+input = "malformed"
+expect = "reject"
+error = "malformed section id"
+covers = ["malformed", "section-id"]
+note = "A section with id 0x20."
+
+[[case]]
+file = "type_mismatch.wasm"
+input = "invalid"
+expect = "reject"
+error = "cannot be applied to operands"
+covers = ["invalid", "typing"]
+note = "Well formed, invalid: i32.add of an i32 and an f32."
+
+[[case]]
+file = "local_out_of_range.wasm"
+input = "invalid"
+expect = "reject"
+error = "undeclared"
+covers = ["invalid", "local-index"]
+note = "Well formed, invalid: local.get 7 in a function with one local."

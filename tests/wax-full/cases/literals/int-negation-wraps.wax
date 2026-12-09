@@ -1,0 +1,4 @@
+// A negated literal is negation applied to a flexible literal: past the signed minimum it wraps (0 - x).
+#[export = "i32"] fn wrap32() -> i32 { -2147483649; }
+#[export = "i64"] fn wrap64() -> i64 { -9223372036854775809; }
+#[export = "u64"] fn wrap_u64() -> i64 { -18446744073709551615; }

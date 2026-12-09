@@ -1,0 +1,98 @@
+{
+ "async_await.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "5e4f5e464031bc0136480f074b8d95ac5f758020da7d2e9d9e6097a8cdbf049e",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "3ed7351555df02e1aa9203b50b5134b94b13694f3797d806d49ee1c56a84e490"
+ },
+ "cont_refs.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "14a309fcd2152581f18017dc49175a2dd5a53e66a05361ad25c0e26a33c78d2e",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "4c6b6bbdcee11a33659ca56efadc13545fd65c874fca3bdc876a998479945ac2"
+ },
+ "generator.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "391de60c3d0bb1d50a7d822f525f3bcb44f7a55a62cf3dd6655cdf5ad18f0263",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "6f444d91ad5c1ce55dd1bf94041722710d9b38c476be0bb03d207e74face5e3f"
+ },
+ "partial_apply.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "ec11f2694e3ebe1a261c4420463b463ac47e5a31bfd4de61d0ad930f1d80f190",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "11923eb7a0a07b2685929f5706ecb2c681603d6d96d55ae94616b57e160ae152"
+ },
+ "resume_throw.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "46ba79bab1026116e4ed7e3a27afbaa00dc9e590fc9a5e5594c5fb997fa0f80c",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "86a3408cd279ce43a177709d82e3dcb6013f80cb112a06faae22f49a456bc6c8"
+ },
+ "scheduler.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "8b8e551e8ae56a2eb5378e34690335f59643e1b19a95b3715122902f2ce494d2",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "2cdee8b25ba0351c4c078cafcb542e4b8086961d937a023cce4bcfe13d8a6e45"
+ },
+ "state_effect.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "bytes",
+  "fixpoint": "ok",
+  "input_sha256": "fd1910c917278a64b03724f696bd8264d0f0ee20b450f357912b6d2f48d01a57",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "bytes",
+  "validate": "ok",
+  "wax_sha256": "f56af36f48335aff473b56325490acd5e415f1a84b8174c6e7e77cd137336a31"
+ },
+ "symmetric_switch.wat": {
+  "custom": "ok",
+  "exit": 0,
+  "faithful": "differs: section ids 9",
+  "fixpoint": "ok",
+  "input_sha256": "19ed2c3c8d86dc10e75eb53c21bc2c760de240a3ea1c2e9f7a50b3ee47d60c0b",
+  "input_validate": "ok",
+  "names": "ok",
+  "roundtrip": "differs: section ids 9",
+  "validate": "ok",
+  "wax_sha256": "70d639610ee87e696fbf873f3066c75e76ac50f13c5537a4a59cab543a9b2bf7"
+ }
+}

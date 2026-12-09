@@ -1,0 +1,6 @@
+#[if(p)]
+{ fn h() -> i64 { 1; } }
+#[else]
+{ fn h() -> i32 { 1; } }
+#[export = "f"]
+fn f() -> i32 { let x = h(); 0; }

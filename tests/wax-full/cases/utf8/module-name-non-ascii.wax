@@ -1,0 +1,4 @@
+// The module name may contain non-ASCII characters.
+#![module = "módulo_😀"]
+#[export = "f"]
+fn f() -> i32 { 1; }

@@ -1,0 +1,4 @@
+// A \u{...} escape beyond U+10FFFF is rejected.
+type chars = [i8];
+#[export = "f"]
+fn f() -> &chars { chars # "\u{110000}"; }

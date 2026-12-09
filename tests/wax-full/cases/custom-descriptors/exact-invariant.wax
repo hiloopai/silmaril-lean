@@ -1,0 +1,6 @@
+// Exactness is invariant: &!sub is not a subtype of &!point.
+type point = open { x: i32 };
+type sub: point = { x: i32 };
+
+#[export = "f"]
+fn f(s: &!sub) -> &!point { s; }

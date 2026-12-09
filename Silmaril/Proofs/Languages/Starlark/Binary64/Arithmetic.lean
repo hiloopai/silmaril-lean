@@ -27,18 +27,6 @@ theorem intToFinite?_some_iff (value : Int) (bits : UInt64) :
   rw [← not_le, ← roundPositive_overflow_iff _ nonnegative]
   simp [intToFinite?, roundSigned, eq_comm]
 
-theorem decimalToFinite?_some_iff {coefficient : Nat} (nonzero : coefficient ≠ 0)
-    {exponent : Int} (bounded : exponent.natAbs ≤ 4096) (bits : UInt64) :
-    decimalToFinite? coefficient exponent = some bits ↔
-      decimalMagnitude coefficient exponent < overflowThreshold ∧
-      bits = roundPositive (decimalMagnitude coefficient exponent) := by
-  have nonnegative : 0 ≤ decimalMagnitude coefficient exponent := by
-    unfold decimalMagnitude
-    exact mul_nonneg (Nat.cast_nonneg _) (le_of_lt (zpow_pos (by norm_num) exponent))
-  rw [← not_le, ← roundPositive_overflow_iff _ nonnegative]
-  by_cases infinite : roundPositive (decimalMagnitude coefficient exponent) = 0x7ff0000000000000 <;>
-    simp [decimalToFinite?, nonzero, Nat.not_lt.mpr bounded, infinite, eq_comm]
-
 theorem fmod_of_finite {left right : F64} {sx sy : Float.Model.UnpackedFloat.Sign}
     {mx my : Nat} {ex ey : Int} {px : 0 < mx} {py : 0 < my}
     (lhs : left.model.unpack = .finite sx mx ex px)

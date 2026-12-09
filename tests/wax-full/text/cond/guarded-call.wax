@@ -1,0 +1,8 @@
+// A statement-level #[if] guarding a call.
+fn log(x: i32) -> i32 { x; }
+#[export = "f"]
+fn f(x: i32) -> i32 {
+  let y = x;
+  #[if(trace)] { y = log(y); }
+  y;
+}

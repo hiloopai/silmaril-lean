@@ -1,0 +1,2 @@
+// Rejects a shared memory without a maximum size.
+memory m: i32 [1] shared;

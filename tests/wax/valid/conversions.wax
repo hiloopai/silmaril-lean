@@ -1,0 +1,5 @@
+fn f(a: f32, b: f64, c: i32, d: i64) {
+  _ = a as i32_s; _ = a as i32_s_strict; _ = b as i64_u; _ = c as f32_s; _ = d as f64_u;
+  _ = c as i64_s; _ = d as i32; _ = a as f64; _ = b as f32; _ = a.to_bits(); _ = c.from_bits();
+  _ = -a; _ = -d; _ = a.abs(); _ = c.clz(); _ = c.rotl(3); _ = a.min(a); _ = -5; _ = -(5);
+}

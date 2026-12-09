@@ -1,0 +1,11 @@
+// A tee in a call_indirect table index runs after the arguments, so an argument cannot read it.
+type FT = fn(&FT);
+table other: &?func [1];
+table t: &?func [1];
+elem e: &?func @ t[0] = [h];
+fn h(x: &FT) {}
+#[export = "f"]
+fn f(g: &FT) {
+    let k: &FT;
+    (t[(k := g) is &FT] as &?FT)(k);
+}

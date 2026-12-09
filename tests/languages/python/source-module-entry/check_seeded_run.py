@@ -146,7 +146,7 @@ private def scalarEvidence (source : Source.Module) (profile completion : String
     (bindings : Bindings) : Bool := Id.run do
   let .ok compiled := Compile.ModuleEntry.Functions.Run.compile source | return false
   let input := initial profile
-  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none⟩
+  let heap : Core.Closure.Heap := ⟨1, fun address => if address == 0 then some (.int 23) else none, [], []⟩
   let seeded := Compile.ModuleEntry.Functions.Run.Seeded.run input compiled heap
   let (events, final) := Compile.ModuleEntry.Functions.Run.runPrefix compiled.table 1000
     (.ready (Compile.ModuleEntry.Functions.Run.seed .empty heap) compiled.instructions)

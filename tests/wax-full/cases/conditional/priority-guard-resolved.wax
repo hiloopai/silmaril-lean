@@ -1,0 +1,4 @@
+// Once -D debug resolves it, an `if` guard on #[priority] is accepted and the hint kept (the guard is only rejected unresolved).
+#[export = "f"]
+#[priority = 1, if(debug)]
+fn f() {}

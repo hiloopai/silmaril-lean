@@ -1,0 +1,11 @@
+// `let` with and without annotation, with and without initializer, and both combined.
+#[export = "f"]
+fn f(a: i32) -> i64 {
+    let x: i32;
+    let y = 20;
+    let z: i64 = 5;
+    let w = 2.5;
+    let n = (7 : i64);
+    x = a;
+    z + n + ((x + y) as i64_s) + (w as i64_s);
+}

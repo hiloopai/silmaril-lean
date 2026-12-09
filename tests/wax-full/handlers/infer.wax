@@ -1,0 +1,10 @@
+tag myexn(i32);
+tag e0();
+fn i1(k: i32) -> i32 { let x = try { k; } catch { e0 => { 0; } }; x; }
+fn i2(k: i32) -> i32 { let x = try { k; } catch { _ => { return 0; } }; x; }
+fn i3(k: i32) -> i32 { let x = try { throw e0(); } catch { e0 => { 5; } }; x; }
+fn i4(k: i32) -> i32 { let x = 't: try { k; } catch { myexn => { br 't _; } }; x; }
+fn i5(k: i32) -> i32 { let x = try { k; } catch { myexn => { } }; x; }
+fn i7(k: i32) -> i64 { let x = try { k; } catch { e0 => { 7; } } as i64_s; x; }
+fn i8(k: i32) { try { nop; } catch { e0 => { } }; }
+fn i9(k: i32) -> i32 { (try { 1; } catch { e0 => { 2; } }) + k; }

@@ -7,7 +7,9 @@ messages, and an eight-byte EOS at the end of the carrier. The Schema can
 signal `COMPRESSED_BODY`. The standalone batch decoder supplies the checked
 validity, value and offset interpretation and the same dictionary-free
 single-frame Zstd profile. The ordinary Arrow stream reader still returns its
-compression refusal. [Standalone batch profile](arrow-ipc-zstd.md) ·
+compression refusal. Flat typed dictionary streams have a separate
+entry point. [Typed dictionary streams](arrow-ipc-typed-zstd-stream.md) ·
+[Standalone batch profile](arrow-ipc-zstd.md) ·
 [Arrow IPC at the 26.0.1 source pin][arrow]
 
 A successful schema opening returns a trace of completed records in wire

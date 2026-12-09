@@ -1,0 +1,15 @@
+fn bits(a: i32, b: i32) -> i32 {
+    (a & b) | (a ^ b) << 2 >>u 1 >>s 1;
+}
+fn cmp(x: f64, y: f64) -> i32 {
+    (x < y) + (x <= y) + (x > y) + (x >= y) + (x == y) + (x != y);
+}
+fn ucmp(x: i64, y: i64) -> i32 {
+    (x <u y) + (x <=s y) + (x >u y) + (x >=u y) + !x;
+}
+fn fl(x: f32, y: f32) -> f32 {
+    x / y - x.sqrt() * x.copysign(y) + x.max(y).floor().ceil().nearest().trunc();
+}
+fn ints(x: i64) -> i64 {
+    x.clz() + x.ctz() + x.popcnt() + x.extend8_s() + x.extend16_s() + x.rotr(x) + x /u 3 + x %u 5;
+}

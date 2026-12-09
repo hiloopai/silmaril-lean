@@ -1,0 +1,6 @@
+// (e as i32) as i64_s with e: i64 fuses to i64.extend32_s (upstream to_wasm.ml);
+// the unsigned widening and an i32 source are not fused.
+fn f(x: i64) -> i64 { (x as i32) as i64_s; }
+fn g(x: i64) -> i64 { (x as i32) as i64_u; }
+fn h(x: i32) -> i64 { (x as i32) as i64_s; }
+fn k(x: i64) -> i64 { (x as i32) as i64_s_strict; }

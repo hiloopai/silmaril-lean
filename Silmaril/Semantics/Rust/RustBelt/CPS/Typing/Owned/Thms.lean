@@ -32,6 +32,11 @@ theorem uninit_ownership_has_size (size : Nat) :
     OwnershipHasSize (uninitOwnership (GF := GF) size) size :=
   fun _ _ => .rfl
 
+/-- The ownership instance of frozen zero-width uninitialized-unit equivalence. -/
+theorem uninit_ownership_zero : uninitOwnership (GF := GF) 0 = unitOwnership := by
+  funext tid vs
+  simp only [uninitOwnership, unitOwnership, List.length_eq_zero_iff]
+
 /-- `type_new_instr` with the source's nonnegative signed size, including zero.
 The sole result entry is a hasty path owning a box of uninitialized contents. -/
 theorem type_new_instr [TypeG GF] (E : ExternalCtx) (L : LocalCtx) (n : Int)

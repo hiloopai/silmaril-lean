@@ -8,22 +8,26 @@ namespace Silmaril.Proofs.Languages.Starlark.Lists
 
 open Silmaril.Languages.Starlark.Lists
 
+variable {mode : FreezeMode}
+
 private theorem canMark_iff {heap : Heap} {roots marked : List Address} {a : Address} :
-    heap.canMark roots marked a = true ↔
-      a ∈ roots ∨ ∃ parent ∈ marked, a ∈ heap.children parent := by
+    heap.canMark roots marked a mode = true ↔
+      a ∈ roots ∨ ∃ parent ∈ marked, a ∈ heap.children parent mode := by
   simp [Heap.canMark, List.any_eq_true]
 
 private theorem mark_sound (heap : Heap) (roots remaining marked : List Address)
     (live : ∀ a ∈ remaining, a < heap.size)
-    (seen : ∀ a ∈ marked, Reaches heap roots a) :
-    ∀ a ∈ heap.mark roots remaining marked, Reaches heap roots a := by
+    (seen : ∀ a ∈ marked, ReachesBy heap roots mode a) :
+    ∀ a ∈ heap.mark roots remaining marked mode, ReachesBy heap roots mode a := by
   rw [Heap.mark]
   split
   · exact seen
   next address found =>
     have mem := List.mem_of_find?_eq_some found
-    have eligible := canMark_iff.mp (List.find?_some found)
-    have reached : Reaches heap roots address := by
+    have can : heap.canMark roots marked address mode = true :=
+      List.find?_some (p := fun a => heap.canMark roots marked a mode) found
+    have eligible := canMark_iff.mp can
+    have reached : ReachesBy heap roots mode address := by
       rcases eligible with root | ⟨parent, visited, child⟩
       · exact .root (live address mem) root
       · exact .child (live address mem) (seen parent visited) child
@@ -41,9 +45,9 @@ decreasing_by
 
 private theorem mark_closed (heap : Heap) (roots remaining marked : List Address)
     (cover : ∀ a, a < heap.size → a ∈ remaining ∨ a ∈ marked) :
-    let result := heap.mark roots remaining marked
+    let result := heap.mark roots remaining marked mode
     (∀ a ∈ marked, a ∈ result) ∧
-      (∀ a, a < heap.size → heap.canMark roots result a = true → a ∈ result) := by
+      (∀ a, a < heap.size → heap.canMark roots result a mode = true → a ∈ result) := by
   dsimp
   rw [Heap.mark]
   split
@@ -72,11 +76,11 @@ decreasing_by
   omega
 
 theorem mark_iff (heap : Heap) (roots : List Address) (a : Address) :
-    a ∈ heap.mark roots (List.range heap.size) [] ↔ Reaches heap roots a := by
+    a ∈ heap.mark roots (List.range heap.size) [] mode ↔ ReachesBy heap roots mode a := by
   constructor
   · exact mark_sound heap roots _ _ (fun _ h => List.mem_range.mp h) (by simp)
       a
-  · have closed := (mark_closed heap roots (List.range heap.size) []
+  · have closed := (mark_closed (mode := mode) heap roots (List.range heap.size) []
       (fun _ live => Or.inl (List.mem_range.mpr live))).2
     intro reaches
     induction reaches with
@@ -84,16 +88,16 @@ theorem mark_iff (heap : Heap) (roots : List Address) (a : Address) :
     | child live _ edge ih => exact closed _ live (canMark_iff.mpr (Or.inr ⟨_, ih, edge⟩))
 
 theorem freezes_freeze (heap : Heap) (roots : List Address) :
-    Freezes heap roots (heap.freeze roots) := by
+    Freezes heap roots (heap.freeze roots mode) mode := by
   constructor
   · simp [Heap.freeze]
   · intro a before found
-    refine ⟨before.frozen || (heap.mark roots (List.range heap.size) []).contains a, ?_, ?_⟩
+    refine ⟨before.frozen || (heap.mark roots (List.range heap.size) [] mode).contains a, ?_, ?_⟩
     · simp [Heap.freeze, found]
     · simp [mark_iff]
 
 theorem eq_freeze_of_freezes {heap after : Heap} {roots : List Address}
-    (h : Freezes heap roots after) : heap.freeze roots = after := by
+    (h : Freezes heap roots after mode) : heap.freeze roots mode = after := by
   apply Array.ext_getElem?
   intro a
   cases found : heap[a]? with
@@ -102,34 +106,35 @@ theorem eq_freeze_of_freezes {heap after : Heap} {roots : List Address}
     have absent : after[a]? = none := Array.getElem?_eq_none_iff.mpr (h.size_eq ▸ found)
     simp [Heap.freeze, Array.getElem?_eq_none_iff.mpr found, absent]
   | some before =>
-    obtain ⟨expected, heapHit, expectedIff⟩ := (freezes_freeze heap roots).cell a before found
+    obtain ⟨expected, heapHit, expectedIff⟩ := (freezes_freeze (mode := mode) heap roots).cell a before found
     obtain ⟨actual, afterHit, actualIff⟩ := h.cell a before found
     have eq : expected = actual := Bool.eq_iff_iff.mpr (expectedIff.trans actualIff.symm)
     rw [heapHit, afterHit, eq]
 
 theorem keyOf_freeze (state : State) (roots : List Value) (value : Value) :
-    (state.freeze roots).keyOf value = state.keyOf value := by
+    (state.freeze roots mode).keyOf value = state.keyOf value := by
   cases value with
-  | scalar | list | dict | function | builtin | string | range => rfl
+  | scalar | list | dict | set | function | moduleObj | string | rawString | bytes | stringElems | stringElemOrds | stringCodepoints | bytesElems | range => rfl
+  | builtin id => cases id <;> rfl
   | tuple address =>
     let rootAddresses := roots.filterMap Value.address?
-    have h := freezes_freeze state.heap rootAddresses
+    have h := freezes_freeze (mode := mode) state.heap rootAddresses
     cases found : state.heap[address]? with
     | none =>
-      have stillAbsent : (state.heap.freeze rootAddresses)[address]? = none :=
+      have stillAbsent : (state.heap.freeze rootAddresses mode)[address]? = none :=
         Array.getElem?_eq_none_iff.mpr (h.size_eq ▸ Array.getElem?_eq_none_iff.mp found)
-      change State.keyOf { state with heap := state.heap.freeze rootAddresses } (.tuple address) = _
+      change State.keyOf { state with heap := state.heap.freeze rootAddresses mode } (.tuple address) = _
       simp [State.keyOf, found, stillAbsent]
     | some old =>
       obtain ⟨flag, stillPresent, _⟩ := h.cell address old found
-      change State.keyOf { state with heap := state.heap.freeze rootAddresses } (.tuple address) = _
+      change State.keyOf { state with heap := state.heap.freeze rootAddresses mode } (.tuple address) = _
       cases old with
       | mk contents frozen =>
         cases contents with
         | list elements => simp [State.keyOf, found, stillPresent]
         | tuple elements code => cases code <;> simp [State.keyOf, found, stillPresent]
         | dict entries => simp [State.keyOf, found, stillPresent]
-        | binding | function => simp [State.keyOf, found, stillPresent]
+        | set | binding | function | boundSearch | moduleObj | hostObject => simp [State.keyOf, found, stillPresent]
 
 theorem editCell_frozen (state : State) (address : Address)
     (edit : Contents → Except Error Contents) {cell : Cell}

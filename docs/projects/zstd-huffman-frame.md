@@ -64,3 +64,26 @@ command caps. The runner checks that failures publish no output.
 [fixtures]: ../../scripts/zstd-huffman-frame-oracle/fixtures.json
 [oracle]: ../../scripts/zstd-huffman-frame-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
+
+## Budget-free one-frame relation
+
+[`Zstd.Format`](../../Silmaril/Formats/Compression/Zstd/Format/Defs.lean)
+restates one exact frame without the header parser and with resource budgets
+split out.
+
+- `HeaderWire` is the §3.1.1.1 header as a grammar over its exact bytes:
+  descriptor flags, the optional window byte, and the little-endian dictionary
+  ID and content size fields (+256 for the 2-byte form).
+- `rfcTree` fixes the Huffman profile at the RFC bounds.
+- `Admitted budget stored content header` uses the existing relational
+  `CheckedFrame.Huffman.BlocksWire` under an explicit output and per-block
+  command budget.
+- `Decodes stored content` holds when some finite budget admits the frame.
+
+The profile is exactly one standard frame: no skippable frames, no
+concatenated frames, and no dictionary (`Dictionary_ID` zero, since Parquet
+supplies none). The optional content checksum is verified when present, and the
+content size is checked when present.
+
+`parseHeader_wire`, `frameWire_admitted` and `decode_decodes` show the
+existing reader is sound for it. Completeness is not stated.

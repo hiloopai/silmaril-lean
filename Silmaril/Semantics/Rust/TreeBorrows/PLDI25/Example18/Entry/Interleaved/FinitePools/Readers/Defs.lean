@@ -82,16 +82,25 @@ abbrev ReaderAdvance (programT programS : Program) (pending : Source.Expr → So
       Activation.Step programS s (seq eS restS) nextS s ∧
       ReaderNext pending restT restS nextT nextS
 
-/-- A selected call reduction steps both sides, updates the phase's
-world and keeps the concrete bytes and trees of all policy-approved peers. -/
-abbrev CallAdvance (m : Model) (pending : Source.Expr → Source.Expr → Prop)
+abbrev CallAdvanceUsing (m : Model) (pending : Source.Expr → Source.Expr → Prop)
     (frame : Sparse.State → Sparse.State → Prop)
+    (effect : Sparse.State → Sparse.State → Sparse.State → Sparse.State → Prop)
     (restT restS eT eS : Source.Expr) (t s : Sparse.State) : Prop :=
   ∃ nextT nextS t' s', Activation.Step m.targetProgram t (seq eT restT) nextT t' ∧
       (∀ {peer after}, Activation.Step m.targetProgram t (seq eT restT) peer after → peer = nextT ∧ after = t') ∧
       Activation.Step m.sourceProgram s (seq eS restS) nextS s' ∧
       ReaderNext pending restT restS nextT nextS ∧ frame t' s' ∧
-      ∀ p, PhaseScheduler.Peer.Policy m p → PhaseScheduler.Peer.Keeps p t t' ∧ PhaseScheduler.Peer.Keeps p s s'
+      effect t s t' s'
+
+/-- A selected call reduction steps both sides, updates the phase's
+world and keeps the concrete bytes and trees of all policy-approved peers. -/
+abbrev CallAdvance (m : Model) (pending : Source.Expr → Source.Expr → Prop)
+    (frame : Sparse.State → Sparse.State → Prop)
+    (restT restS eT eS : Source.Expr) (t s : Sparse.State) : Prop :=
+  CallAdvanceUsing m pending frame
+    (fun t s t' s' => ∀ p, PhaseScheduler.Peer.Policy m p →
+      PhaseScheduler.Peer.Keeps p t t' ∧ PhaseScheduler.Peer.Keeps p s s')
+    restT restS eT eS t s
 
 /-- The call-only interface of the shared reader caller proof. The
 implementations provide the exact reductions under the caller's two lets. -/
@@ -105,6 +114,7 @@ structure CallSteps (m : Model) (f g : Source.Expr → Source.Expr → Prop)
     CallAdvance m f (ReservedReadersUsing m sitesF sitesG) m.restFT m.restFS eT eS t s
   nextG : ∀ {eT eS : Source.Expr} {t s : Sparse.State},
     ActiveReaderUsing m sitesG t s → g eT eS →
+    Concurrent.Reducible (Scheduled.Step m.sourceProgram) s (seq eS m.restGS) →
     CallAdvance m g (ActiveReaderUsing m sitesG) m.restGT m.restGS eT eS t s
 
 abbrev Related (m : Model) (pF pG : Sparse.Place) :=

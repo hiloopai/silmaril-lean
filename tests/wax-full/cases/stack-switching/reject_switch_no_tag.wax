@@ -1,0 +1,7 @@
+// switch requires its enabling tag as a labelled immediate.
+rec {
+    type sft = fn(&?sct) -> i32;
+    type sct = cont sft;
+}
+#[export = "f"]
+fn f(k: &?sct) -> &?sct { k.switch(); }

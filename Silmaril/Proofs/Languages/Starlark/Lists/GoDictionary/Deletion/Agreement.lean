@@ -9,6 +9,8 @@ import Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Deletion.Layout
 
 public section
 
+open Silmaril.Languages.Starlark.Lists.GoDictionary.TextHash (Seed)
+
 namespace Silmaril.Proofs.Languages.Starlark.Lists.GoDictionary.Deletion
 
 open Silmaril.Languages.Starlark
@@ -24,9 +26,9 @@ private theorem probes_exec (heap : Heap) (table : Table) (key : Lists.Value) (h
   Lists.Comparison.probes_iff_probe (α := Address × Row) (fun item =>
     Lists.Comparison.equalAt_iff heap Lists.Comparison.defaultDepth key item.2.key) (table.candidates hash) out
 
-theorem deletes_iff (heap : Heap) (table : Table) (key : Lists.Value)
+theorem deletes_iff {seed : Option Seed} (heap : Heap) (table : Table) (key : Lists.Value)
     (out : Except Error (Option Lists.Value × Table)) :
-    Deletes heap table key out ↔ delete heap table key = out := by
+    Deletes heap table key seed out ↔ delete heap table key seed = out := by
   constructor
   · intro rule
     cases rule with
@@ -35,7 +37,7 @@ theorem deletes_iff (heap : Heap) (table : Table) (key : Lists.Value)
       exact (by simp [delete, lookupWithHash, hashKey, (hashesAt_iff ..).mp hashed, probeTable,
         (probes_exec ..).mp tested, bind, Except.bind, Except.mapError, pure, Except.pure])
   · rintro rfl
-    cases hashed : hashKey heap key with
+    cases hashed : hashKey heap key seed with
     | error error =>
       simpa [delete, lookupWithHash, hashed, bind, Except.bind] using
         Deletes.hashError (table := table) hashed
@@ -57,11 +59,11 @@ theorem deletes_iff (heap : Heap) (table : Table) (key : Lists.Value)
           simpa [delete, lookupWithHash, hashed, probeTable, ran, bind, Except.bind, Except.mapError,
             pure, Except.pure] using Deletes.hit stable ((probes_exec ..).mpr ran)
 
-theorem lookup_hit_cell (heap : Heap) (table : Table) (key : Lists.Value) (hash : UInt32)
+theorem lookup_hit_cell {seed : Option Seed} (heap : Heap) (table : Table) (key : Lists.Value) (hash : UInt32)
     (address : Address) (row : Row)
-    (found : lookupWithHash heap table key = .ok (hash, some (address, row))) :
+    (found : lookupWithHash heap table key seed = .ok (hash, some (address, row))) :
     table.cells address = some row := by
-  cases hashed : hashKey heap key with
+  cases hashed : hashKey heap key seed with
   | error error => simp [lookupWithHash, hashed, bind, Except.bind] at found
   | ok word =>
     let test := fun (item : Address × Row) =>
@@ -80,10 +82,10 @@ theorem lookup_hit_cell (heap : Heap) (table : Table) (key : Lists.Value) (hash 
       have mem := GoDictionary.probe_hit_mem test _ (address, row) ran
       exact (candidate_mem table _ address row |>.mp mem).2.2.1
 
-theorem lookup_miss_parts (heap : Heap) (table : Table) (key : Lists.Value) (hash : UInt32)
-    (missing : lookupWithHash heap table key = .ok (hash, none)) :
-    ∃ word, hashKey heap key = .ok word ∧ storedHash word = hash ∧ probeTable heap table key hash = .ok none := by
-  cases hashed : hashKey heap key with
+theorem lookup_miss_parts {seed : Option Seed} (heap : Heap) (table : Table) (key : Lists.Value) (hash : UInt32)
+    (missing : lookupWithHash heap table key seed = .ok (hash, none)) :
+    ∃ word, hashKey heap key seed = .ok word ∧ storedHash word = hash ∧ probeTable heap table key hash = .ok none := by
+  cases hashed : hashKey heap key seed with
   | error error => simp [lookupWithHash, hashed, bind, Except.bind] at missing
   | ok word =>
     cases checked : probeTable heap table key (storedHash word) with
@@ -113,8 +115,8 @@ theorem probe_miss (heap : Heap) (table : Table) (key : Lists.Value) (hash : UIn
     have linked := (wf.linked address).mpr (by simp [read])
     exact miss row (List.mem_filterMap.mpr ⟨address, linked, read⟩) same
 
-theorem delete_survivors (heap : Heap) (table next : Table) (key : Lists.Value) (removed : Option Lists.Value)
-    (wf : WellFormed table) (ran : delete heap table key = .ok (removed, next)) :
+theorem delete_survivors {seed : Option Seed} (heap : Heap) (table next : Table) (key : Lists.Value) (removed : Option Lists.Value)
+    (wf : WellFormed table) (ran : delete heap table key seed = .ok (removed, next)) :
     WellFormed next ∧ List.Sublist next.entries table.entries := by
   have rule := (deletes_iff ..).mpr ran
   cases rule with

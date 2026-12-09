@@ -19,27 +19,36 @@ carried update preserves the emitter's loop boundary even for slots that
 are absent from the result tuple. Layout generation drops other table rows.
 Materialization still sees the original ordered root tuple, including repeats.
 
-For each nullary primitive bound by the update schedule and used by at
-least two of its primitive operand occurrences, inference produces one
-additional layout. It appends one copy of that source representative and
-marks the second update use as variable, in schedule and operand order.
-Uses are discovered by source address. The existing `Multi` checker uses
-the replayed classes and types when binding the chosen port and all default
-ports. Defaults use the first compatible address. The one varied port
-can wire to the copied row or any other compatible row. A copied row can
-therefore remain unused in some admitted candidates.
+For each primitive bound by the update schedule and used by at least two
+of its primitive operand occurrences, inference considers one additional
+layout. It appends one copy of that source representative and varies the
+second update use, in schedule and operand order. The consumer must differ
+from the producer. Every producer operand must be a carried θ or a binding
+earlier in the checked update. The first type- and class-compatible address
+for each operand must represent that exact source dependency. Missing rows
+and class defaults that substitute a different source address exclude the
+copy layout. Both instances of the producer use the same ordered defaults.
+
+The existing `Multi` enumerator uses the replayed classes and types to
+choose every compatible binding for the consuming port, including the
+copied row. A copied row can remain unused in some admitted candidates.
+Candidate admission still checks demand and feedback ranks, row and root
+class provenance, and that the graph can be scheduled and reverted as one
+ordered primitive loop.
 
 This space contains one shared layout and one copied layout per eligible
 primitive, with `m` or `m + 1` rows for `m` retained addresses. It uses no
 enumeration cap. `mem_uses` and `copySite_iff` characterize the discovered
 use. `duplicateAt_spec` checks the representative list and the translated
-typed port. `checkedSlice_has_copy` shows that each eligible primitive
-contributes a layout, and `mem_layouts` and `mem_fromSlice` describe the
-family. `Multi.mem_pool_iff` gives candidate coverage before admission.
+typed port. `copyAt_iff`, `mem_layouts` and `mem_fromSlice` characterize
+which copy layouts appear. `copyOperand_resolves` proves that every chosen
+producer instance resolves every ordered operand to its exact source
+dependency from the earlier scope. `Multi.mem_pool_iff` gives candidate
+coverage before admission.
 `Infer.select_admitted` and `Infer.select_min` give checked selection and
 a score bound over admitted materializations of the inferred family. The
-selector keeps its first-minimum policy. Alternatives that require multiple
-copies, copying a non-nullary computation, a different seed loop, or a
+selector keeps its first-minimum policy. Alternatives that require several
+copies, a different consumer occurrence, a different seed loop, or a
 different choice of retained class representatives are outside this space.
 
 Both checked replay statuses permit selection. For a numeric receipt,
@@ -51,12 +60,20 @@ successful execution of emitted SIMPLE to those observations under the
 shared-pass Boolean negation law. The combined receipt analogues use
 their existing factor and scaling premises.
 
-The regression replays a zero-sample rewrite on the counting loop whose
-live update reads the same constant twice. It infers layouts of 11 and 12
-rows. Admitted materializations have primitive-row scores `4, 5, 5` and
-update binding counts `2, 2, 3`. The third candidate actually executes two
-constant bindings, and all three emit `[2, 17, 2]`. The selector chooses
-cost 4. A seed whose outputs sample distinct pass addresses is rejected.
+The zero-sample regression still selects sharing over a live constant
+copy. A second fixture uses a binary partial primitive whose operands are
+the live counter θ and an earlier constant binding, in that order. The
+three admitted wirings have primitive-row scores `5, 6, 6` and update
+binding counts `3, 3, 4`. The third wiring evaluates two live instances
+of the primitive with the same ordered dependencies. On input `[7, 17]`,
+all three emit `[1, 17, 1]` and the selector chooses cost 5. On `[8, 17]`,
+all three encounter the undefined primitive at counter value 4 and return
+`none` within a budget of three loop steps. The observation proof at that
+input uses the receipt theorem, which compares partial Figure 11 values
+without assuming primitive totality. The SIMPLE execution implication
+still requires successful execution and the negation law. A copy request
+is rejected if the constant row is absent from the retained table or
+unavailable in the earlier update scope.
 
 [Definitions](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Infer/Defs.lean) ·
 [Theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Infer/Thms.lean) ·

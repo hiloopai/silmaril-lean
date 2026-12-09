@@ -1,0 +1,99 @@
+title = "Exception handling"
+scope = "Tags, throw, try_table with every catch clause kind, throw_ref and exnref values, nested handlers, the structured-try handler ladder, and the legacy try/catch/catch_all instructions (rethrow and delegate are rejected)."
+
+[[case]]
+file = "throw_catch.wat"
+input = "valid"
+expect = "accept"
+covers = ["tag", "throw", "try-table", "catch", "tag-payload"]
+note = "The LLVM shape of a C++ throw caught by type: a pointer-carrying tag and a try_table branching the payload to a handler block."
+
+[[case]]
+file = "catch_all_ref.wat"
+input = "valid"
+expect = "accept"
+covers = ["catch-all-ref", "throw-ref", "exnref-local", "landing-pad"]
+note = "A cleanup landing pad capturing any exception as an exnref, running a destructor and resuming unwinding with throw_ref."
+roundtrip = "limit: documented divergence 7: the exnref local and the landing-pad block result, only ever holding catch_all_ref's (ref exn), tighten to (ref exn)"
+
+[[case]]
+file = "catch_ref.wat"
+input = "valid"
+expect = "accept"
+covers = ["catch-ref", "throw-ref", "exnref-local", "multi-value-payload", "block-multi-result"]
+note = "catch_ref delivering a two-value payload plus the exnref to a multi-result block; the handler rethrows conditionally."
+
+[[case]]
+file = "catch_all.wat"
+input = "valid"
+expect = "accept"
+covers = ["catch-all", "try-table-result"]
+note = "A catch-everything boundary around a value-producing try_table returning a status code."
+
+[[case]]
+file = "nested_handlers.wat"
+input = "valid"
+expect = "accept"
+covers = ["nested-try-table", "catch", "catch-all", "multiple-catch-clauses", "unreachable"]
+note = "An inner try_table catching one tag nested inside an outer one with a tag clause and a catch_all clause."
+
+[[case]]
+file = "structured_try.wat"
+input = "valid"
+expect = "accept"
+covers = ["structured-try-recovery", "try-table", "catch", "join-block"]
+note = "The per-arm block ladder around a try_table with a join block for the body's value, recovered as a structured try with arms."
+names = "limit: the recovered structured try renames the per-arm handler labels (on_overflow->catch, on_div_zero->catch_1)"
+
+[[case]]
+file = "tags_multi.wat"
+input = "valid"
+expect = "accept"
+covers = ["tag-import", "tag-export", "externref-payload", "exnref-payload", "catch-all-ref", "call-ref"]
+note = "An imported tag with an externref payload and an exported tag carrying an i32, an f64 and an exnref cause."
+roundtrip = "limit: export order is not preserved (undocumented): the tag export \"chained\", first in the input's export section, is recompiled after the function exports; and (divergence 7) the exnref local and landing-pad block result tighten to (ref exn)"
+faithful = "limit: export order is not preserved (undocumented): the tag export \"chained\" moves after the function exports"
+
+[[case]]
+file = "finally_pending.wat"
+input = "valid"
+expect = "accept"
+covers = ["exnref-global", "ref-null-exn", "br-on-null", "throw-ref", "catch-all-ref", "try-finally"]
+note = "A try/finally lowering parking the in-flight exception in a nullable exnref global and rethrowing it after the finalizer."
+roundtrip = "limit: documented divergence 7: the landing-pad block declared (result exnref) tightens to (result (ref exn)), the type catch_all_ref delivers"
+faithful = "limit: divergence 7 is not gated by --faithful: the landing-pad block result tightens to (ref exn)"
+names = "limit: the block/try_table pair is recovered as a structured try, whose lowering renames the labels (done->join, pad->catch)"
+
+[[case]]
+file = "legacy_try.wat"
+input = "valid"
+expect = "accept"
+features = "legacy-exceptions"
+covers = ["legacy-try", "legacy-catch", "legacy-catch-all", "try-result"]
+note = "A value-producing legacy try with a payload-receiving catch and a catch_all, as older Emscripten builds emit."
+
+[[case]]
+file = "legacy_nested.wat"
+input = "valid"
+expect = "accept"
+features = "legacy-exceptions"
+covers = ["legacy-try", "legacy-nested", "legacy-catch", "legacy-catch-all", "empty-handler"]
+note = "Nested void legacy try blocks, the inner one with two catches (one empty) and the outer catch_all only."
+
+[[case]]
+file = "legacy_rethrow.wat"
+input = "valid"
+expect = "reject"
+features = "legacy-exceptions"
+error = "unknown opcode 0x09"
+covers = ["legacy-rethrow", "reject"]
+note = "Legacy rethrow inside catch_all; documented as rejected, and the reference reports it as an unknown opcode."
+
+[[case]]
+file = "legacy_delegate.wat"
+input = "valid"
+expect = "reject"
+features = "legacy-exceptions"
+error = "delegate is not supported"
+covers = ["legacy-delegate", "reject"]
+note = "A legacy try ending in delegate to an outer handler; documented as rejected."

@@ -1,0 +1,3 @@
+// Only all, any and not combine conditions; xor(...) is rejected.
+#[if(xor(debug, fast))]
+{ const x: i32 = 1; }

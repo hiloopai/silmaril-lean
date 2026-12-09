@@ -20,7 +20,7 @@ private theorem targetNames (scope : Scope) : TargetBinders scope target ["x", "
 
 -- The read in the first command and the store operands declare nothing.
 example : moduleBlock [.eval starlark%[i], .assignTargetCompExpr target rhs] =
-    ⟨⟨[], ["x", "y"]⟩, .global⟩ :=
+    ⟨⟨[], ["x", "y"], {}⟩, .global⟩ :=
   moduleBlock_eq (.cons (.eval _) (.cons (.pattern (targetNames .global)) .nil))
 
 private def body : Statement :=
@@ -37,17 +37,17 @@ private theorem locals : LocalBinders ["i", "x"] ["x", "y", "y"] ["y"] :=
 
 -- Both branches supply binders. Repeated y shares a local slot and
 -- assigning x reuses the parameter. Captured and global names stay visible.
-example : collectFunctionLayout ⟨["buffer", "i"], ["rows", "x", "y"]⟩ signature body =
-    .ok ⟨["y"], ⟨⟨["i", "x", "y", "buffer", "i"], ["rows", "x", "y"]⟩, .local⟩⟩ :=
+example : collectFunctionLayout ⟨["buffer", "i"], ["rows", "x", "y"], {}⟩ signature body =
+    .ok ⟨["y"], ⟨⟨["i", "x", "y", "buffer", "i"], ["rows", "x", "y"], {}⟩, .local⟩⟩ :=
   collectFunctionLayout_eq _ (.signature none none (.cons rfl (.cons rfl .nil)) .nil) bodyNames locals
 
 example : Assignment.ReadResolves ⟨["i", "x", "y"], ["buffer", "x"], ["x", "y"]⟩ "x"
     (.atom (.read (.bound (fileSlot "x")))) [fileSlot "x"] :=
-  owned_read ⟨["buffer", "x"], ["x", "y"]⟩ locals (.inl (by decide))
+  owned_read ⟨["buffer", "x"], ["x", "y"], {}⟩ locals (.inl (by decide))
 
 example : Assignment.ReadResolves ⟨["i", "x", "y"], ["buffer", "x"], ["x", "y"]⟩ "y"
     (.atom (.read (.bound (fileSlot "y")))) [fileSlot "y"] :=
-  owned_read ⟨["buffer", "x"], ["x", "y"]⟩ locals (.inr (by decide))
+  owned_read ⟨["buffer", "x"], ["x", "y"], {}⟩ locals (.inr (by decide))
 
 -- Even a skipped assignment in a later branch establishes a local for
 -- the whole function. The earlier read fails in the local slot.

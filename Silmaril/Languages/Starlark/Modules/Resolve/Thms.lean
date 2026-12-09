@@ -11,8 +11,9 @@ namespace Silmaril.Languages.Starlark.Modules.Resolve
 /-- A successful elaboration has the collected globals in source order,
 direct commands without scratch locals, and passes resolved validation. -/
 theorem checked_of_resolve {commands : List Command} {linked : Functions.Program} {resolved : ResolvedModule}
-    (h : resolve commands linked = .ok resolved) :
-    elaborateCommands commands linked = .ok (resolved.source.commands, resolved.program) ∧
+    {profile : Functions.Lowering.Resolve.Profile}
+    (h : resolve commands linked profile = .ok resolved) :
+    elaborateCommands commands linked profile = .ok (resolved.source.commands, resolved.program) ∧
       resolved.source.globals = globalNames commands ∧ resolved.source.temporaryNames = [] ∧
       validateSource resolved.program resolved.source = .ok () :=
   Proofs.Languages.Starlark.Modules.Resolve.checked_of_resolve h
@@ -20,10 +21,11 @@ theorem checked_of_resolve {commands : List Command} {linked : Functions.Program
 /-- Exact adequacy after checked elaboration, including static rejection,
 runtime errors, the final state and publication. -/
 theorem initializes_iff_runModule (commands : List Command) (host : Catalog)
-    (caller : Lists.State) (linked : Functions.Program) (out : Result) :
-    Initializes commands host caller linked out ↔ runModule commands host caller linked = out :=
+    (caller : Lists.State) (linked : Functions.Program) (out : Result)
+    (profile : Functions.Lowering.Resolve.Profile := {}) :
+    InitializesWith profile commands host caller linked out ↔ runModule commands host caller linked profile = out :=
   ⟨Proofs.Languages.Starlark.Modules.Resolve.eq_runModule_of_initializes,
-    fun h => h ▸ Proofs.Languages.Starlark.Modules.Resolve.initializes_runModule commands host caller linked⟩
+    fun h => h ▸ Proofs.Languages.Starlark.Modules.Resolve.initializes_runModule commands host caller linked profile⟩
 
 open Functions Lowering.Resolve in
 /-- A branch resolves its test in the collected block and compiles both suites
@@ -105,6 +107,72 @@ theorem compileBody_augmentIndex (block : BlockContext) (op : AugmentedOp)
 
 abbrev compileBody_addIndex (block : BlockContext) := compileBody_augmentIndex block .add
 
+open Functions in
+/-- A placed test and both suites resolve in the function's collected block. -/
+theorem compileBody_placedBranch (block : BlockContext) (test : CompExpr) (yes no : Statement)
+    (initial afterTest middle final : Program) (value : Comprehensions.Expression)
+    (reads : List Binding) (consequent alternative : ResolvedBody)
+    (resolved : elaborateAssignmentRhs block.reads test initial = .ok ((value, reads), afterTest))
+    (compiledYes : compileBody block yes afterTest = .ok (consequent, middle))
+    (compiledNo : compileBody block no middle = .ok (alternative, final)) :
+    compileBody block (.branchCompExpr test yes no) initial =
+      .ok (⟨Comprehensions.compileControl value.body (fun saved => .branch saved consequent.code alternative.code),
+        reads ++ consequent.reads ++ alternative.reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, bind, StateT.bind, Except.bind, resolved, compiledYes, compiledNo, pure, StateT.pure, Except.pure]
+
+open Functions Lists.Iteration in
+/-- A placed iterable resolves before compiling the suite and uses the same target layout. -/
+theorem compileBody_placedFor (block : BlockContext) (target : Lowering.Resolve.SourceExpr)
+    (iterable : CompExpr) (body : Statement) (initial afterIterable final : Program)
+    (layout : LoopTarget × List String) (value : Comprehensions.Expression) (reads : List Binding)
+    (suite : ResolvedBody) (checked : resolveTarget fileSlot .unsupportedLoopTarget target = .ok layout)
+    (resolved : elaborateAssignmentRhs block.reads iterable initial = .ok ((value, reads), afterIterable))
+    (compiled : compileBody block body afterIterable = .ok (suite, final)) :
+    compileBody block (.forInTargetCompExpr target iterable body) initial =
+      .ok (⟨Comprehensions.compileControl value.body (fun saved => .forIn layout.1 saved suite.code),
+        reads ++ suite.reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, bind, StateT.bind, Except.bind, checked, resolved, compiled, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- A mixed loop resolves its iterable, store operands and suite against
+the same enclosing function layout. Only lexical leaves declare names. -/
+theorem compileBody_mixedFor (block : BlockContext) (target : Lowering.Resolve.SourceExpr)
+    (iterable : CompExpr) (body : Statement) (initial afterIterable final : Program)
+    (shape : Comprehensions.AssignmentPattern Lowering.Resolve.SourceExpr) (names : List String)
+    (pattern : Comprehensions.AssignmentPattern) (value : Comprehensions.Expression)
+    (reads targetReads : List Binding) (suite : ResolvedBody)
+    (checked : parseLoopPattern target = .ok (shape, names))
+    (resolved : elaborateAssignmentRhs block.reads iterable initial = .ok ((value, reads), afterIterable))
+    (stores : resolveAssignmentOperands block.reads shape = .ok (pattern, targetReads))
+    (compiled : compileBody block body afterIterable = .ok (suite, final)) :
+    compileBody block (.forInMixed target iterable body) initial =
+      .ok (⟨Comprehensions.forInPatternCode pattern value suite.code, reads ++ targetReads ++ suite.reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, checked, resolved, stores, compiled, bind, StateT.bind, Except.bind,
+    lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- A checked comprehension RHS supplies the function assignment body and its free reads. -/
+theorem compileBody_assignCompExpr (block : BlockContext) (name : String) (rhs : CompExpr)
+    (program final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads rhs program = .ok ((value, reads), final)) :
+    compileBody block (.assignCompExpr name rhs) program =
+      .ok (⟨value.body (fileSlot name), reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, bind, StateT.bind, Except.bind, resolved, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- A checked comprehension RHS also supplies the direct return body. -/
+theorem compileBody_retCompExpr (block : BlockContext) (rhs : CompExpr)
+    (program final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads rhs program = .ok ((value, reads), final)) :
+    compileBody block (.retCompExpr rhs) program =
+      .ok (⟨value.returnCode Comprehensions.directStages, reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, bind, StateT.bind, Except.bind, resolved, pure, StateT.pure, Except.pure]
+
 open Functions Lowering.Resolve in
 /-- Name augmentation reads and writes the same local slot, with the RHS
 resolved in the collected lexical block. -/
@@ -128,6 +196,102 @@ theorem elaborateCommand_patternAssignment (block : BlockContext) (target rhs : 
       .ok (.exec (.assignTargetExpr layout.1 value), program) := by
   simp [elaborateCommand, checked, readExpr, operand, Except.mapError,
     bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- Module assignment consumes the same checked comprehension plan in a global destination. -/
+theorem elaborateCommand_assignCompExpr (block : BlockContext) (name : String) (rhs : CompExpr)
+    (program final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads rhs program = .ok ((value, reads), final)) :
+    elaborateCommand block (.assignCompExpr name rhs) program = .ok (.exec (.assignCompExpr name value), final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [elaborateCommand, bind, StateT.bind, Except.bind, resolved, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- Both placements compile an expression statement without assigning a language name. -/
+theorem elaboratesPlacedEval (block : BlockContext) (source : CompExpr)
+    (initial final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads source initial = .ok ((value, reads), final)) :
+    elaborateCommand block (.evalCompExpr source) initial = .ok (.exec (.evalCompExpr value), final) ∧
+      compileBody block (.evalCompExpr source) initial = .ok (⟨value.evalCode Comprehensions.directStages, reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [elaborateCommand, compileBody, bind, StateT.bind, Except.bind, resolved, pure, StateT.pure, Except.pure]
+
+open Functions Lists.Iteration in
+/-- A placed RHS for a name pattern uses the existing ordered binder in either block. -/
+theorem elaboratesPlacedPattern (block : BlockContext) (target : Lowering.Resolve.SourceExpr)
+    (source : CompExpr) (initial final : Program) (layout : LoopTarget × List String)
+    (value : Comprehensions.Expression) (reads : List Binding)
+    (checked : resolveTarget (fun name => ⟨block.writes, name⟩) .unsupportedAssignmentTarget target = .ok layout)
+    (resolved : elaborateAssignmentRhs block.reads source initial = .ok ((value, reads), final)) :
+    elaborateCommand block (.assignTargetCompExpr target source) initial =
+        .ok (.exec (.assignTargetCompExpr layout.1 value), final) ∧
+      compileBody block (.assignTargetCompExpr target source) initial =
+        .ok (⟨value.assignTargetCode layout.1 Comprehensions.directStages, reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [elaborateCommand, compileBody, compileCompAssignment, checked, resolved,
+    bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- A mixed target elaborates through the existing ordered assignment plan
+in both module and function code. Store reads follow the RHS in the plan. -/
+theorem elaboratesMixedPattern (block : BlockContext) (target : Lowering.Resolve.SourceExpr)
+    (rhs : CompExpr) (initial final : Program) (result : ResolvedPatternAssignment)
+    (mixed : resolveTarget (fun name => ⟨block.writes, name⟩) .unsupportedAssignmentTarget target =
+      .error .unsupportedAssignmentTarget)
+    (resolved : elaboratePatternAssignment block.reads block.writes target rhs initial = .ok (result, final)) :
+    elaborateCommand block (.assignTargetCompExpr target rhs) initial =
+        .ok (.exec (.assignPatternCompExpr result.pattern result.rhs), final) ∧
+      compileBody block (.assignTargetCompExpr target rhs) initial =
+        .ok (⟨Comprehensions.assignPatternCode result.pattern result.rhs Comprehensions.directStages,
+          result.rhsReads ++ result.targetReads⟩, final) := by
+  simp [elaborateCommand, compileBody, compileCompAssignment, mixed, resolved,
+    bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- Placed indexed stores elaborate their RHS, receiver and subscript in runtime order. -/
+theorem elaboratesPlacedSetIndex (block : BlockContext) (receiver subscript rhs : CompExpr)
+    (initial afterRhs afterReceiver final : Program) (target key value : Comprehensions.Expression)
+    (rhsReads targetReads keyReads : List Binding)
+    (rhsResolved : elaborateAssignmentRhs block.reads rhs initial = .ok ((value, rhsReads), afterRhs))
+    (targetResolved : elaborateAssignmentRhs block.reads receiver afterRhs = .ok ((target, targetReads), afterReceiver))
+    (keyResolved : elaborateAssignmentRhs block.reads subscript afterReceiver = .ok ((key, keyReads), final)) :
+    elaborateCommand block (.setIndexCompExpr receiver subscript rhs) initial =
+        .ok (.exec (.setIndexCompExpr target key value), final) ∧
+      compileBody block (.setIndexCompExpr receiver subscript rhs) initial =
+        .ok (⟨Comprehensions.setIndexCode target key value Comprehensions.directStages,
+          rhsReads ++ targetReads ++ keyReads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at rhsResolved targetResolved keyResolved
+  simp [elaborateCommand, compileBody, resolveSetIndexCompExpr, rhsResolved, targetResolved, keyResolved,
+    bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- Placed indexed augmentation elaborates the operands in target-first order
+and uses the same checked body for module commands and function statements. -/
+theorem elaboratesPlacedAugmentIndex (block : BlockContext) (op : AugmentedOp)
+    (receiver subscript rhs : CompExpr) (initial afterReceiver afterSubscript final : Program)
+    (target key value : Comprehensions.Expression) (targetReads keyReads rhsReads : List Binding)
+    (targetResolved : elaborateAssignmentRhs block.reads receiver initial = .ok ((target, targetReads), afterReceiver))
+    (keyResolved : elaborateAssignmentRhs block.reads subscript afterReceiver = .ok ((key, keyReads), afterSubscript))
+    (rhsResolved : elaborateAssignmentRhs block.reads rhs afterSubscript = .ok ((value, rhsReads), final)) :
+    elaborateCommand block (.augmentIndexCompExpr op receiver subscript rhs) initial =
+        .ok (.exec (.augmentIndexCompExpr op target key value), final) ∧
+      compileBody block (.augmentIndexCompExpr op receiver subscript rhs) initial =
+        .ok (⟨Comprehensions.augmentIndexCode op target key value Comprehensions.directStages,
+          targetReads ++ keyReads ++ rhsReads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at targetResolved keyResolved rhsResolved
+  simp [elaborateCommand, compileBody, resolveAugmentIndexCompExpr, targetResolved, keyResolved, rhsResolved,
+    bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure]
+
+open Functions in
+/-- Placed local augmentation records the old binding read before the RHS reads. -/
+theorem elaboratesPlacedAugmentName (block : BlockContext) (op : AugmentedOp) (name : String)
+    (rhs : CompExpr) (initial final : Program) (value : Comprehensions.Expression) (reads : List Binding)
+    (resolved : elaborateAssignmentRhs block.reads rhs initial = .ok ((value, reads), final)) :
+    compileBody block (.augmentNameCompExpr op name rhs) initial =
+      .ok (⟨Comprehensions.augmentNameCode op (fileSlot name) value Comprehensions.directStages,
+        fileSlot name :: reads⟩, final) := by
+  simp only [elaborateAssignmentRhs] at resolved
+  simp [compileBody, resolved, bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure]
 
 open Functions Lowering.Resolve in
 /-- Resolve the three operands with the ordinary module read environment. -/

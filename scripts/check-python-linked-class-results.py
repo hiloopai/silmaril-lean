@@ -23,7 +23,7 @@ private def tableOf (heap : Heap) : HeapTable :=
   (List.range heap.next).foldl (fun table address =>
     match heap.contents address with
     | some value => (table.write ⟨address⟩ value).getD table
-    | none => table) (HeapTable.empty.reserve heap.next)
+    | none => table) { (HeapTable.empty.reserve heap.next) with globalWrites := heap.globalWrites }
 
 private def compareInvocation (rows : CodeRows) (table : Core.Closure.Executor.CodeTable)
     (invocation : Core.Module.Functions.Invocation) : Option Core.Module.Functions.Invocation := do

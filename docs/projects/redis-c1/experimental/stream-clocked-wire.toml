@@ -1,0 +1,91 @@
+release = "8.12.0"
+commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+reference = "docs/projects/redis-c1/reference.json"
+scope = "wire-profile"
+extends = "docs/projects/redis-c1/experimental/stream-clocked-replay.toml"
+observation = [
+  "grammar/decoder iff for XADD key [NOMKSTREAM] (* | <ms>-*) field value ...",
+  "both byte encodings (RESP2 multibulk and inline)",
+  "clock-sensitive reply (different timestamps → different IDs for auto)",
+  "behind-retained compensation (successor rule when clock ≤ last.ms)",
+  "NOMKSTREAM missing-key null bulk (auto and ms-*)",
+  "serial order cut with mismatch boundary",
+  "clock erasure for ms-* subset (fully clock-insensitive trace)",
+  "wire/runner iff (wireReplay ↔ decodeLog + replayResponses + store)",
+  "end-to-end wire replay: concrete RESP2/inline bytes → exact responses and store",
+  "exact nonempty suffix on argument rejection (both encodings)",
+  "both-encoding equivalence: RESP2 and inline produce same wireReplay result",
+  "relational serial-log predicate DecodeLogSpec with Wire.Frame + decode",
+  "decodeLog iff induction against DecodeLogSpec (soundness + completeness)",
+  "decoded command count = requested count (zip cannot truncate)",
+  "end-to-end wireReplay_spec: DecodeLogSpec ∧ TraceResult ↔ wireReplay success",
+  "excess snapshot count fails on too-short log",
+  "fewer snapshots return unprocessed bytes (prefix semantics)",
+]
+
+[lean]
+definitions = "Silmaril/Servers/Redis/StreamArgv/ClockedGenerated/Defs.lean"
+theorems = "Silmaril/Servers/Redis/StreamArgv/ClockedGenerated/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/StreamArgv/ClockedGenerated.lean"
+checks = "lake build --wfail +Silmaril.Servers.Redis.StreamArgv.ClockedGenerated.Checks"
+axiom_audit = "lake env lean --run tests/servers/redis-data/ClockedGeneratedWireAxioms.lean"
+checked = [
+  "decode_iff (decodeArgs args = some (.ok cmd) ↔ Spec args cmd)",
+  "decode_full_iff (top-level decode with XADD name check)",
+  "wireReplay_iff (wireReplay ↔ ∃ commands, decodeLog + replayResponses + store)",
+  "decodeLog_iff (decodeLog ↔ DecodeLogSpec, induction on Wire.Frame + decode)",
+  "decodeLog_length (decoded cmds.length = requested n)",
+  "wireReplay_spec (wireReplay ↔ DecodeLogSpec ∧ TraceResult, end-to-end relational)",
+]
+witnesses = [
+  "IDSpec parsing: auto?, idSpec? for *, <ms>-*, and rejected tokens",
+  "decoder agreement: decodeArgs matches concrete argv for all admitted forms",
+  "both byte encodings: RESP2 and inline frames decode to the same argv",
+  "clock-sensitive reply: timedStep with auto at different times → different IDs",
+  "behind-retained compensation: successor rule when behind",
+  "NOMKSTREAM missing-key null bulk: auto and ms-* on missing key → null",
+  "serial order cut: traceA ≠ traceB responses, explicit mismatch boundary",
+  "clock erasure: ms-* trace produces same responses with erased times",
+  "decodeFrame: RESP2 and inline → decoded command with exact suffix (auto and ms-*)",
+  "end-to-end wireReplay: RESP2 and inline bytes → exact responses/store (single auto)",
+  "exact nonempty suffix: malformed XADD (short argv) returns error + nonempty suffix",
+  "both-encoding equivalence: RESP2 and inline wireReplay produce same result",
+  "excess snapshot count: 2 timestamps on 1-frame log → wireReplay/decodeLog = none",
+  "fewer snapshots prefix: 1 timestamp on 2-frame log → suffix contains second frame",
+  "fewer snapshots suffix nonempty: remaining frames preserved in suffix",
+]
+
+[runtime_probes]
+reference = "tests/servers/redis-data/probe_stream_clocked_wire.py"
+docker_image = "docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5"
+run = "cd tests/servers/redis-data && python3 -B probe_stream_clocked_wire.py"
+scenarios = [
+  "bare_auto",
+  "bare_ms",
+  "nomkstream_missing",
+  "nomkstream_existing",
+  "clock_sensitivity",
+  "compensation",
+  "wrong_type",
+  "exhaustion",
+]
+compensation = "seeds far-future explicit IDs, then bare-* derives via successor; no wall-clock manipulation"
+exhaustion = "fills to ID.max, then bare-* and ms-* both yield streamIDExhausted"
+wall_clock_observation = "bare_auto/clock_sensitivity: brackets bare-* with TIME, asserts bounded observation"
+
+[excluded]
+forms = [
+  "MULTI/EXEC",
+  "WATCH",
+  "expiry",
+  "generated trim (MAXLEN/MINID)",
+  "other option order/new command families",
+  "explicit ID forms (outside this narrow profile)",
+  "concurrent client interleaving (serial schedule only)",
+]
+
+[schedule]
+model = "serial (predefined order)"
+cut = "Checks.lean section 7: traceA = [(5, cmd), (10, cmd)] vs traceB = [(10, cmd), (5, cmd)]"
+mismatch = "traceA produces [5-0, 10-0]; traceB produces [10-0, 10-1]"
+boundary = "first IDs differ: 5-0 ≠ 10-0"

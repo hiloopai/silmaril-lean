@@ -1,0 +1,15 @@
+;; Shared memory with atomic loads, stores and read-modify-write in every width.
+(module
+  (memory (export "memory") 1 16 shared)
+  (func $counter (export "counter") (param $p i32) (result i32)
+    (drop (i32.atomic.rmw.add (local.get $p) (i32.const 1)))
+    (drop (i64.atomic.rmw8.sub_u offset=8 (local.get $p) (i64.const 2)))
+    (drop (i32.atomic.rmw16.and_u offset=16 (local.get $p) (i32.const 0xff)))
+    (drop (i64.atomic.rmw32.or_u offset=24 (local.get $p) (i64.const 4)))
+    (drop (i64.atomic.rmw.xor offset=32 (local.get $p) (i64.const -1)))
+    (drop (i32.atomic.rmw8.xchg_u offset=40 (local.get $p) (i32.const 1)))
+    (i64.atomic.store offset=48 (local.get $p) (i64.atomic.load32_u offset=24 (local.get $p)))
+    (i32.atomic.store8 (local.get $p) (i32.atomic.load16_u offset=16 (local.get $p)))
+    (i64.atomic.store16 offset=56 (local.get $p) (i64.atomic.load8_u offset=8 (local.get $p)))
+    (i32.atomic.load (local.get $p)))
+)

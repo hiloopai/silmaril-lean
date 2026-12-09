@@ -101,19 +101,23 @@ def runHandler {state failure action : Type} (suite : state → List action → 
       let handled := suite bound selected.body
       { handled with reached := operations.unbind handled.reached name }
 
-def afterBody {state failure action : Type} (suite : state → List action → Outcome state failure)
+def afterBodyWith {state failure action : Type}
+    (suite : Option failure → state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (operations : HandlerOperations state failure)
     (body : Outcome state failure) (handlers : List (Arm action))
     (otherwise : List action) : Outcome state failure :=
   match body.completion with
-  | .ok () => suite body.reached otherwise
+  | .ok () => suite none body.reached otherwise
   | .error failure =>
     if isPythonError failure then
       match selectHandler operations.testClass body.reached failure handlers with
-      | .ok (some arm) => runHandler suite operations body.reached failure arm
+      | .ok (some arm) => runHandler (suite (some failure)) operations body.reached failure arm
       | .ok none => body
       | .error error => ⟨body.reached, .error error⟩
     else body
+
+abbrev afterBody {state failure action : Type} (suite : state → List action → Outcome state failure) :=
+  afterBodyWith (fun _ => suite)
 
 def runCleanup {state failure action : Type} (suite : state → List action → Outcome state failure)
     (isPythonError : failure → Bool) (pending : Outcome state failure)
@@ -234,6 +238,15 @@ def RaiseName.error {scope : Scope} {Value : Type} (operand : RaiseName scope)
     (lookup : Name → Option Value) (classify : Value → RaiseValue) : RuntimeError :=
   (lookup operand.name).elim (.nameError operand.name) (fun value => (classify value).normalize)
 
+/-- An explicit raise can change an instance's existing context. The checked
+module path does not re-chain a witnessed object. Bare reraise uses the
+pending failure unchanged. -/
+def RaiseName.checkedError {scope : Scope} {Value : Type} (operand : RaiseName scope)
+    (lookup : Name → Option Value) (classify : Value → RaiseValue) : Option RuntimeError :=
+  match operand.error lookup classify with
+  | .raisedInstance (.unchainedStopIteration _) => none
+  | error => some error
+
 inductive RaiseArguments where
   | empty
   | one (text : Option Core.Text)
@@ -267,11 +280,28 @@ def RaiseCall.error {scope : Scope} {Value : Type} (call : RaiseCall scope)
     | .error error => some error
     | .ok arguments => (classify callee).construct arguments
 
+/-- Read the exact stock class of a reached exception instance, then compare
+it with a live stock exception class. No attribute or rich-comparison fallback. -/
+structure ExceptionClassTest (scope : Scope) where
+  receiver : Name
+  expected : Name
+  receiverRef : GlobalReference scope receiver
+  expectedRef : GlobalReference scope expected
+
+def ExceptionClassTest.evaluate {scope : Scope} {value failure : Type}
+    (test : ExceptionClassTest scope) (read : Name → Except failure value)
+    (instanceClass stockClass : value → Option Core.Closure.ExceptionClass) (outside : failure) : Except failure Bool := do
+  let some actual := instanceClass (← read test.receiver) | throw outside
+  let some expected := stockClass (← read test.expected) | throw outside
+  return actual == expected
+
 inductive Step (scope : Scope) where
   | scalar (action : Action scope)
   | raiseName (operand : RaiseName scope)
   | raiseCall (call : RaiseCall scope)
   | raiseInactive
+  | deleteName (name : Name) (reference : GlobalReference scope name)
+  | assertExceptionClass (test : ExceptionClassTest scope)
 
 /-- Only the protected suite of a module-level try starts without an
 active exception in this standalone module profile. -/
@@ -291,10 +321,27 @@ inductive Suite (scope : Scope) (allowInactiveRaise : Bool) : List Stmt → List
   | raiseInactive {source rest tail} (form : source = .raise_ none none)
       (inactive : allowInactiveRaise = true) (remaining : Suite scope allowInactiveRaise rest tail) :
       Suite scope allowInactiveRaise (source :: rest) (.raiseInactive :: tail)
+  | deleteName {name rest tail} (reference : GlobalReference scope name)
+      (remaining : Suite scope allowInactiveRaise rest tail) :
+      Suite scope allowInactiveRaise (.deleteTargets [.name name] :: rest) (.deleteName name reference :: tail)
+  | assertExceptionClass {test rest tail} (remaining : Suite scope allowInactiveRaise rest tail) :
+      Suite scope allowInactiveRaise
+        (.assert_ (.comparison (.attribute (.name test.receiver) "__class__") [(.eq, .name test.expected)]) none :: rest)
+        (.assertExceptionClass test :: tail)
 
 def suite? (scope : Scope) (allowInactiveRaise : Bool) :
     (source : List Stmt) → Option {actions // Suite scope allowInactiveRaise source actions}
   | [] => some ⟨[], .nil⟩
+  | .deleteTargets [.name name] :: rest => do
+    let reference ← globalReference? scope name
+    let tail ← suite? scope allowInactiveRaise rest
+    return ⟨.deleteName name reference :: tail.val, .deleteName reference tail.property⟩
+  | .assert_ (.comparison (.attribute (.name receiver) "__class__") [(.eq, .name expected)]) none :: rest => do
+    let receiverRef ← globalReference? scope receiver
+    let expectedRef ← globalReference? scope expected
+    let tail ← suite? scope allowInactiveRaise rest
+    let test : ExceptionClassTest scope := ⟨receiver, expected, receiverRef, expectedRef⟩
+    return ⟨.assertExceptionClass test :: tail.val, .assertExceptionClass (test := test) tail.property⟩
   | statement :: rest => do
     let tail ← suite? scope allowInactiveRaise rest
     if allowed : scalarStatement statement = true then

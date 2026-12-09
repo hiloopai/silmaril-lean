@@ -30,7 +30,63 @@ remain opaque.
 The legacy `File`, `FnItem`, `AttributedFile` and their parser entry points
 retain their existing contracts.
 
-## Accepted syntax
+## Additive selected File/Item entry
+
+`Silmaril.Languages.Rust.Frontend.GeneralizedItems` exposes
+`Frontend.parseGeneralizedItemFile`. The token-level entries are
+`Grammar.parseGeneralizedItemPrefix`, `parseGeneralizedItemPrefixWithFuel`,
+`parseGeneralizedItemFileTrees`, and the stream wrapper `parseGeneralizedItemFile`.
+None replaces the default item parser or a legacy function-only facade.
+
+An ordinary item keeps its existing `Item`. A trait or impl keeps its existing
+header and function view **and** all ordered associated members, including each
+member's decoration and punctuation. Only the established ordered-body and
+#6953 selected impl profiles are used; they are not widened here. An inline
+module owns a recursively generalized item list, with its own attrs and brace
+spans. An out-of-line declaration records its semicolon, not an imported file.
+There is no retry as an ordinary item after unraw `mod`, `trait`, or `impl`.
+
+Each enclosing physical inline module spends one unit of nesting fuel;
+siblings share the same budget. A file uses `eofByte + 1`, and each sequence
+uses `children.length + 1` steps, including the empty step. Inline-module EOF
+is the closing brace start, not the file EOF or the closing brace end. A
+prefix leaves the exact sibling list; a file consumes the whole slice and
+retains the original EOF after trivia.
+
+`Grammar.GeneralizedItem.Thms` gives independent forward sequence, decoration,
+dispatch and recursive module correspondence, composing the checked ordinary,
+ordered trait/impl, and module delegates. `generalizedItem_of_legacy` preserves
+exact decoration, AST and suffix; `generalizedFile_of_legacy` proves that every
+default file lifts and projects to the identical `ItemFile`, recursively.
+`projectLegacyItemFile` is partial: a non-function ordered member or a plain
+impl head outside the legacy path fragment makes it return `none`, at any
+nesting depth. On parser-produced trees it never silently filters out a member,
+flattens a module, or skips a child. Use the generalized tree itself to handle
+nodes outside the projection domain without loss.
+
+`Frontend.GeneralizedItemChecks` checks complete AST equality on one mixed
+261-byte file, with two levels of inline modules, outer and leading inner
+attributes, and legacy/selected items interleaved at file and module scope.
+It also checks recursive legacy projection, isolated projection failures,
+suffix, child EOF, exhaustion and committed errors. Run
+`python3 docs/projects/rust-associated-items-probe.py` for the #6113 pinned
+Rust 1.85.0 Edition 2024, stable `proc_macro`, `syn` 2.0.98 and `proc-macro2`
+1.0.107 comparison. The exact mixed file passes root parse; it intentionally
+declares an absent out-of-line `q`, causing E0583 in no-analysis/metadata.
+With built-in lint attrs and inline `q`, all three phases pass. These are
+shape and phase checks, not resolution or API parity.
+
+### Open stable-admission boundary
+
+The pinned probes accept the following forms at crate-root parse and
+`-Zno-analysis`, then reject them in stable metadata with E0658: foreign types,
+auto traits, trait aliases, negative impls, trait associated type defaults,
+and inherent associated types. All remain **OPEN** rubric items, not selected
+syntax and not stable syntax failures at root parse. The adjacent let-chain
+expression boundary is also OPEN (same phase result) and is not item admission.
+There is no experimental production or family promotion in this integration.
+
+## Accepted syntax (default entry)
 
 - Free functions use the existing `Grammar.parseFnPrefix` production after
   the decoration. Its `FnItem` preserves the existing function AST contract.
@@ -48,8 +104,11 @@ retain their existing contracts.
   semicolon. A named struct with a written generic parameter list, a `where`
   clause, or both uses `Item.genericStructItem`. It retains both optional
   clauses in their shared ASTs and uses the same field and decoration
-  productions. This applies at file scope and in inline modules. Tuple structs
-  and unit structs with either header clause are outside this fragment.
+  productions. This applies at file scope and in inline modules. Nongeneric
+  [tuple structs](rust-tuple-structs.md) are also admitted there. Unit structs
+  with either header clause use `Item.genericUnitStructItem`; see the
+  [generic unit contract](rust-generic-unit-structs.md). Tuple structs with
+  either header clause remain outside this fragment.
   [Rust generics contract and probes](rust-generics.md#named-field-struct-integration)
   [Rust Reference, structs](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items/structs.md)
 - Enums preserve the name and braces and accept empty variant lists. Each
@@ -74,9 +133,10 @@ retain their existing contracts.
   for types, attributes, visibility, and optional trailing commas. The unraw
   word `union` followed by an identifier selects a declaration. Invocations
   such as `union!{}`, `r#union!{}`, and `union::m!{}` still use the macro grammar.
-  Declarations require braces. Union generics and `where` clauses produce an
-  unsupported diagnostic. Rust 1.85.0 Edition 2024 accepts empty unions in
-  parse-only mode and rejects them later. This syntax fragment preserves empty
+  Declarations require braces. A written generic parameter list, `where`
+  clause, or both selects [`Item.genericUnionItem`](rust-generic-unions.md)
+  without changing the plain carrier or the fields. Rust 1.85.0 Edition 2024
+  accepts empty unions in parse-only mode and rejects them later. This syntax fragment preserves empty
   lists and leaves field validation, layout, and lowering to later stages.
   [Rust Reference, unions](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items/unions.md)
   · [Rust 1.85.0 item parser](https://github.com/rust-lang/rust/blob/4d91de4e48198da2e33413efdcd9cd2cc0c46688/compiler/rustc_parse/src/parser/item.rs#L1719-L1750)
@@ -116,8 +176,11 @@ retain their existing contracts.
   the declaration semicolon. Trait declarations admit both forms. Impl
   functions require blocks in this fragment, although rustc 1.85 parses a
   semicolon there before rejecting the missing body during validation. The
-  fragment excludes receivers, associated constants, associated types,
-  associated macro invocations, qualifiers such as `const fn` and `unsafe fn`,
+  default file and item parsers exclude receivers, associated constants,
+  associated types and macro invocations. A separate
+  [opt-in ordered prefix](rust-associated-items.md) admits bounded
+  associated-type forms and macro invocations without changing the file grammar. Both fragments
+  exclude qualifiers such as `const fn` and `unsafe fn`,
   associated-function generic parameters and `where` clauses, and unsafe and
   negative impls. Supertrait colon bounds, unsafe and auto traits, and trait
   aliases are outside the trait header fragment.
