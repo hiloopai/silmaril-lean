@@ -1,0 +1,31 @@
+name = "bnil-demo"
+defaultTargets = ["bnil-demo", "BNIL", "BNILProofs"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "BNIL"
+srcDir = "../.."
+roots = ["Silmaril.Machine.BNIL"]
+globs = ["Silmaril.Machine.BNIL.+"]
+
+[[lean_lib]]
+name = "BNILProofs"
+srcDir = "../.."
+roots = ["Silmaril.Proofs.Machine.BNIL"]
+globs = ["Silmaril.Proofs.Machine.BNIL.+"]
+
+[[lean_lib]]
+name = "BNILVarint"
+srcDir = "../bnil-varint"
+roots = ["Import", "Varint"]
+
+[[lean_lib]]
+name = "BNILDemoFixture"
+roots = ["Fixture"]
+
+[[lean_exe]]
+name = "bnil-demo"
+root = "Main"
