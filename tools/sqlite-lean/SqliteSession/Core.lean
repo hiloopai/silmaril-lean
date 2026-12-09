@@ -88,6 +88,17 @@ def prepare (profile : Profile σ) (state : State σ) (parsed : Savepoint.Contro
       let candidate ← profile.stage s next result
       return (Savepoint.resume s.committed (some candidate) s.stack, some result)
 
+/-- A SELECT returning rows bypasses staging and preserves even a dirty stack. -/
+theorem prepare_select (profile : Profile σ) (s : State σ) (name : String)
+    (columns : Option (List String)) (test : Option KeyTest) (order : Option (String × Bool))
+    (next : Database) (labels : List String) (rows : List (List Silmaril.Formats.Sqlite.Value))
+    (read : execute (profile.view s.session.visible) (.select name columns test order) =
+      .ok (next, .rows labels rows)) :
+    prepare profile s (.inr (.select name columns test order)) =
+      .ok (.local s.session, some (.rows labels rows)) := by
+  simp only [prepare, read]
+  rfl
+
 /-- Parse once. A valid nested BEGIN is an execution error and remains recoverable. -/
 def step (profile : Profile σ) (s : State σ) (frame : Frame) : Step σ :=
   let parsed := frame.parseSession
@@ -115,6 +126,37 @@ def interpret [Monad m] (profile : Profile σ) (s : State σ)
   | .reject message stop => pure ⟨s, .error message, stop⟩
   | .ready plan result => do
     return acknowledge profile s result diagnose (← plan.publish persist)
+
+/-- Even a rollback to an older snapshot cannot recycle an allocated root. -/
+theorem rootFloor_mono (profile : Profile σ) (s : State σ) (result : Option Result)
+    (diagnose : ε → String) (answer : Except ε (Savepoint.State σ)) :
+    s.rootFloor ≤ (acknowledge profile s result diagnose answer).state.rootFloor := by
+  cases answer with
+  | error => exact Nat.le_refl _
+  | ok => exact Nat.le_max_left _ _
+
+/-- Local plans never call the publisher, even with pending writes. -/
+theorem interpret_local [Monad m] [LawfulMonad m] (profile : Profile σ) (s : State σ)
+    (persist : σ → m (Except ε Unit)) (diagnose : ε → String)
+    (next : Savepoint.State σ) (result : Option Result) :
+    interpret profile s persist diagnose (.ready (.local next) result) =
+      pure (acknowledge profile s result diagnose (.ok next)) := by
+  simp [interpret, Savepoint.Plan.publish]
+
+/-- One publication, then either install exactly the candidate and report
+success, or preserve the entire connection and report the publication error. -/
+theorem interpret_persist [Monad m] [LawfulMonad m] (profile : Profile σ) (s : State σ)
+    (persist : σ → m (Except ε Unit)) (diagnose : ε → String)
+    (candidate : σ) (result : Option Result) :
+    interpret profile s persist diagnose (.ready (.persist candidate) result) = (do
+      match ← persist candidate with
+      | .error e => pure ⟨s, .error (diagnose e), false⟩
+      | .ok () => pure ⟨⟨⟨candidate, .idle⟩, max s.rootFloor (profile.view candidate).nextRoot⟩,
+          .ok result, false⟩) := by
+  rw [interpret, Savepoint.Plan.publish, bind_assoc]
+  congr 1
+  funext answer
+  cases answer <;> rw [pure_bind] <;> rfl
 
 /-- Return whether any frame failed, even if a later retry succeeded.
 Render once per dispatched frame. EOF discards pending work silently. -/
