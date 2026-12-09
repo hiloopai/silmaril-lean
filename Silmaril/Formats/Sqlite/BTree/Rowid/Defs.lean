@@ -12,9 +12,14 @@ Pass a clean main image from `File.parse?`. The caller excludes concurrent
 changes and hot rollback journals. Both file format versions must be 1.
 Page 1 holds sqlite_schema. Other roots come from the catalog.
 
-Checks cover the scanned tree and its overflow chains as they are reached.
-A prefix is no guarantee about later rows, other roots or freelist ownership.
-See [SQLite file format §§1.6–1.7, 2.1](https://sqlite.org/fileformat2.html).
+Validation is lazy. `openCursor` checks enough structure to reach the first
+leaf, and `Cursor.next` checks the next needed leaf/interior pages and any
+overflow chain for the row it returns. A returned prefix is no guarantee about
+later rows, other roots or freelist ownership; only `Cursor.next = ok none`
+means this cursor has finished checking its one rowid table tree. This is not
+global integrity checking, does not read index trees, and does not account for
+hot rollback journals or WAL content. See
+[SQLite file format §§1.6–1.7, 2.1](https://sqlite.org/fileformat2.html).
 -/
 
 public section
