@@ -11,3 +11,4 @@ PY
 topic=Silmaril.Machine.Ghidra.Backends.Codec.Observation
 lake build --wfail "+$topic.Checks"
 lake env leanchecker --fresh "$topic.Thms"
+echo 'Scratch mask observation checks and fresh kernel replay passed.'

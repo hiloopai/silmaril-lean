@@ -88,6 +88,41 @@ private theorem cost {l : Layout} {pc : Nat} {s t : Snapshot} {dst : Option Nat}
       congrArg (fun u => u.2.2.events) (Except.ok.inj eq)
     exact ⟨by simpa [mask] using congrArg Array.size log, fun _ => log⟩
 
+private theorem walk_trace (l : Layout) (n pc : Nat) (s : Snapshot) :
+    let raw := walk (sourceStep code l) .exhausted n pc s
+    (walk (sourceStep savedCode l) .exhausted n pc s).trace = raw.trace ↔ masks raw.trace = 0 := by
+  induction n generalizing pc s with
+  | zero => simp [walk, masks]
+  | succ n ih =>
+    have eq := step_eq l pc s s.2.events
+    change sourceStep savedCode l pc s = _ at eq
+    simp only [walk]
+    cases hx : sourceStep code l pc s with
+    | error => simp [eq, hx, Except.map, masks]
+    | ok flow =>
+      obtain ⟨dst, t⟩ := flow
+      by_cases mask : pc = 59
+      · have len := (cost hx).1
+        have ne : update (pc == 59) s.2.events.size s.2.events t ≠ t := by
+          intro e
+          have sizes := congrArg (fun u : Snapshot => u.2.events.size) e
+          simp only [update, withLog, Array.size_append, mask, ↓reduceIte] at len sizes
+          omega
+        subst pc
+        cases dst <;> simp [eq, hx, Except.map, masks] at ne ⊢ <;> simp [ne]
+      · rw [unchanged _ _ _ mask, hx]
+        cases dst with
+        | none => simp [masks, mask]
+        | some dst => simpa [masks, List.countP_cons, mask] using ih dst t
+
+public theorem raw_trace_iff (entry : Entry) (l : Layout) (x : UInt64) (s : State) (n : Nat) :
+    let raw := source code entry l x s n
+    (source savedCode entry l x s n).trace = raw.trace ↔ masks raw.trace = 0 := by
+  simp only [source, call]
+  split
+  · exact walk_trace _ _ _ _
+  · simp [masks]
+
 private theorem count_walk (l : Layout) (n pc : Nat) (s t : Snapshot)
     (h : (walk (sourceStep code l) .exhausted n pc s).result = .ok t) :
     let k := masks (walk (sourceStep code l) .exhausted n pc s).trace
