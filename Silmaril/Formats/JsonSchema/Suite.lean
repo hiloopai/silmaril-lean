@@ -14,10 +14,10 @@ share a schema load. The main schema has retrieval URI `Load.defaultBase`. A cas
 `externalSchemas` supply the external documents under their retrieval URIs. Nothing is retrieved.
 
 Tests by expected report:
-* 1264 with the suite's verdict (`valid`/`invalid`);
+* 1312 with the suite's verdict (`valid`/`invalid`);
 * 136 `undecided` (a pattern outside `prefixRegex` decides them);
 * 0 `instanceMalformed` (an unpaired surrogate is outside the data model);
-* 63 in test cases whose schema is rejected as `unsupported` (checked once per case);
+* 15 in test cases whose schema is rejected as `unsupported` (checked once per case);
 * 36 in `optional/dependencies-compatibility.json`, which asks for draft-07 `dependencies`:
   rejected under `UnknownPolicy.reject` (checked once per case);
 * 789 not emitted: test cases tagged `format-assertion`.
@@ -35,7 +35,7 @@ Per file:
 * `default.json`: 7 verdict
 * `dependentRequired.json`: 20 verdict
 * `dependentSchemas.json`: 20 verdict
-* `dynamicRef.json`: 2 verdict, 42 unsupported
+* `dynamicRef.json`: 44 verdict
 * `enum.json`: 55 verdict
 * `format-date-time.json`: 7 verdict, 41 skipped
 * `format-date.json`: 7 verdict, 75 skipped
@@ -79,14 +79,14 @@ Per file:
 * `ref.json`: 52 verdict
 * `required.json`: 18 verdict
 * `type.json`: 80 verdict
-* `unevaluatedItems.json`: 69 verdict, 2 unsupported
-* `unevaluatedProperties.json`: 117 verdict, 10 undecided, 2 unsupported
+* `unevaluatedItems.json`: 71 verdict
+* `unevaluatedProperties.json`: 119 verdict, 10 undecided
 * `uniqueItems.json`: 65 verdict
 * `vocabulary.json`: 5 unsupported
 * `optional/bignum.json`: 29 verdict
 * `optional/cross-draft.json`: 2 unsupported
 * `optional/dependencies-compatibility.json`: 36 rejected
-* `optional/dynamicRef.json`: 2 unsupported
+* `optional/dynamicRef.json`: 2 verdict
 * `optional/ecmascript-regex.json`: 74 undecided
 * `optional/float-overflow.json`: 1 verdict
 * `optional/format-assertion.json`: 4 unsupported
@@ -1123,72 +1123,136 @@ example : reportsAgree e968 s968 [
 -- dynamicRef.json: A $dynamicRef to a $dynamicAnchor in the same schema resource behaves like a normal $ref to an $anchor (2020)
 private def s980 : Bytes := (u "{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"}}}")
 private def e980 : List (String × Bytes) := []
-example : schemaKind e980 s980 = some .unsupported := by decide +kernel -- $dynamicRef
+example : reportsAgree e980 s980 [
+    ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- An array of strings is valid
+    ((u "[\"foo\",42]"), .outcome .invalid) -- An array containing non-strings is invalid
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: A $dynamicRef resolves to the first $dynamicAnchor still in scope that is encountered when the schema is evaluated (2020)
-private def s985 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/typical-dynamic-resolution/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\"}}}}}")
-private def e985 : List (String × Bytes) := []
-example : schemaKind e985 s985 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s990 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/typical-dynamic-resolution/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\"}}}}}")
+private def e990 : List (String × Bytes) := []
+example : reportsAgree e990 s990 [
+    ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- An array of strings is valid
+    ((u "[\"foo\",42]"), .outcome .invalid) -- An array containing non-strings is invalid
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: A $dynamicRef with intermediate scopes that don't include a matching $dynamicAnchor does not affect dynamic scope resolution (2020)
-private def s990 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-resolution-with-intermediate-scopes/root\",\"$ref\":\"intermediate-scope\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"intermediate-scope\":{\"$id\":\"intermediate-scope\",\"$ref\":\"list\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\"}}}}}")
-private def e990 : List (String × Bytes) := []
-example : schemaKind e990 s990 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1000 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-resolution-with-intermediate-scopes/root\",\"$ref\":\"intermediate-scope\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"intermediate-scope\":{\"$id\":\"intermediate-scope\",\"$ref\":\"list\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\"}}}}}")
+private def e1000 : List (String × Bytes) := []
+example : reportsAgree e1000 s1000 [
+    ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- An array of strings is valid
+    ((u "[\"foo\",42]"), .outcome .invalid) -- An array containing non-strings is invalid
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: An $anchor with the same name as a $dynamicAnchor is not used for dynamic scope resolution (2020)
-private def s995 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-resolution-ignores-anchors/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$anchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\"}}}}}")
-private def e995 : List (String × Bytes) := []
-example : schemaKind e995 s995 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1010 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-resolution-ignores-anchors/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$anchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\"}}}}}")
+private def e1010 : List (String × Bytes) := []
+example : run e1010 s1010 (u "[\"foo\",42]") = .outcome .valid := by decide +kernel -- Any array is valid
 
 -- dynamicRef.json: after leaving a dynamic scope, it is not used by a $dynamicRef (2020)
-private def s1000 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-leaving-dynamic-scope/main\",\"if\":{\"$id\":\"first_scope\",\"$defs\":{\"thingy\":{\"$comment\":\"this is first_scope#thingy\",\"$dynamicAnchor\":\"thingy\",\"type\":\"number\"}}},\"then\":{\"$id\":\"second_scope\",\"$ref\":\"start\",\"$defs\":{\"thingy\":{\"$comment\":\"this is second_scope#thingy, the final destination of the $dynamicRef\",\"$dynamicAnchor\":\"thingy\",\"type\":\"null\"}}},\"$defs\":{\"start\":{\"$comment\":\"this is the landing spot from $ref\",\"$id\":\"start\",\"$dynamicRef\":\"inner_scope#thingy\"},\"thingy\":{\"$comment\":\"this is the first stop for the $dynamicRef\",\"$id\":\"inner_scope\",\"$dynamicAnchor\":\"thingy\",\"type\":\"string\"}}}")
-private def e1000 : List (String × Bytes) := []
-example : schemaKind e1000 s1000 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1015 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-leaving-dynamic-scope/main\",\"if\":{\"$id\":\"first_scope\",\"$defs\":{\"thingy\":{\"$comment\":\"this is first_scope#thingy\",\"$dynamicAnchor\":\"thingy\",\"type\":\"number\"}}},\"then\":{\"$id\":\"second_scope\",\"$ref\":\"start\",\"$defs\":{\"thingy\":{\"$comment\":\"this is second_scope#thingy, the final destination of the $dynamicRef\",\"$dynamicAnchor\":\"thingy\",\"type\":\"null\"}}},\"$defs\":{\"start\":{\"$comment\":\"this is the landing spot from $ref\",\"$id\":\"start\",\"$dynamicRef\":\"inner_scope#thingy\"},\"thingy\":{\"$comment\":\"this is the first stop for the $dynamicRef\",\"$id\":\"inner_scope\",\"$dynamicAnchor\":\"thingy\",\"type\":\"string\"}}}")
+private def e1015 : List (String × Bytes) := []
+example : reportsAgree e1015 s1015 [
+    ((u "\"a string\""), .outcome .invalid), -- string matches /$defs/thingy, but the $dynamicRef does not stop here
+    ((u "42"), .outcome .invalid), -- first_scope is not in dynamic scope for the $dynamicRef
+    ((u "null"), .outcome .valid) -- /then/$defs/thingy is the final stop for the $dynamicRef
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: strict-tree schema, guards against misspelled properties (2020)
-private def s1005 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-tree.json\",\"$dynamicAnchor\":\"node\",\"$ref\":\"tree.json\",\"unevaluatedProperties\":false}")
-private def e1005 : List (String × Bytes) := [("http://localhost:1234/tree.json", (u "{\"description\":\"tree schema, extensible\",\"$dynamicAnchor\":\"node\",\"type\":\"object\",\"properties\":{\"data\":true,\"children\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#node\"}}}}"))]
-example : schemaKind e1005 s1005 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1026 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-tree.json\",\"$dynamicAnchor\":\"node\",\"$ref\":\"tree.json\",\"unevaluatedProperties\":false}")
+private def e1026 : List (String × Bytes) := [("http://localhost:1234/tree.json", (u "{\"description\":\"tree schema, extensible\",\"$dynamicAnchor\":\"node\",\"type\":\"object\",\"properties\":{\"data\":true,\"children\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#node\"}}}}"))]
+example : reportsAgree e1026 s1026 [
+    ((u "{\"children\":[{\"daat\":1}]}"), .outcome .invalid), -- instance with misspelled field
+    ((u "{\"children\":[{\"data\":1}]}"), .outcome .valid) -- instance with correct field
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: tests for implementation dynamic anchor and reference link (2020)
-private def s1010 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-extendible.json\",\"$ref\":\"extendible-dynamic-ref.json\",\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\",\"properties\":{\"a\":true},\"required\":[\"a\"],\"additionalProperties\":false}}}")
-private def e1010 : List (String × Bytes) := [("http://localhost:1234/extendible-dynamic-ref.json", (u "{\"description\":\"extendible array\",\"type\":\"object\",\"properties\":{\"elements\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#elements\"}}},\"required\":[\"elements\"],\"additionalProperties\":false,\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\"}}}"))]
-example : schemaKind e1010 s1010 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1036 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-extendible.json\",\"$ref\":\"extendible-dynamic-ref.json\",\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\",\"properties\":{\"a\":true},\"required\":[\"a\"],\"additionalProperties\":false}}}")
+private def e1036 : List (String × Bytes) := [("http://localhost:1234/extendible-dynamic-ref.json", (u "{\"description\":\"extendible array\",\"type\":\"object\",\"properties\":{\"elements\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#elements\"}}},\"required\":[\"elements\"],\"additionalProperties\":false,\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\"}}}"))]
+example : reportsAgree e1036 s1036 [
+    ((u "{\"a\":true}"), .outcome .invalid), -- incorrect parent schema
+    ((u "{\"elements\":[{\"b\":1}]}"), .outcome .invalid), -- incorrect extended schema
+    ((u "{\"elements\":[{\"a\":1}]}"), .outcome .valid) -- correct extended schema
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: $ref and $dynamicAnchor are independent of order - $defs first (2020)
-private def s1015 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-extendible-allof-defs-first.json\",\"allOf\":[{\"$ref\":\"extendible-dynamic-ref.json\"},{\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\",\"properties\":{\"a\":true},\"required\":[\"a\"],\"additionalProperties\":false}}}]}")
-private def e1015 : List (String × Bytes) := [("http://localhost:1234/extendible-dynamic-ref.json", (u "{\"description\":\"extendible array\",\"type\":\"object\",\"properties\":{\"elements\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#elements\"}}},\"required\":[\"elements\"],\"additionalProperties\":false,\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\"}}}"))]
-example : schemaKind e1015 s1015 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1047 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-extendible-allof-defs-first.json\",\"allOf\":[{\"$ref\":\"extendible-dynamic-ref.json\"},{\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\",\"properties\":{\"a\":true},\"required\":[\"a\"],\"additionalProperties\":false}}}]}")
+private def e1047 : List (String × Bytes) := [("http://localhost:1234/extendible-dynamic-ref.json", (u "{\"description\":\"extendible array\",\"type\":\"object\",\"properties\":{\"elements\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#elements\"}}},\"required\":[\"elements\"],\"additionalProperties\":false,\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\"}}}"))]
+example : reportsAgree e1047 s1047 [
+    ((u "{\"a\":true}"), .outcome .invalid), -- incorrect parent schema
+    ((u "{\"elements\":[{\"b\":1}]}"), .outcome .invalid), -- incorrect extended schema
+    ((u "{\"elements\":[{\"a\":1}]}"), .outcome .valid) -- correct extended schema
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: $ref and $dynamicAnchor are independent of order - $ref first (2020)
-private def s1020 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-extendible-allof-ref-first.json\",\"allOf\":[{\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\",\"properties\":{\"a\":true},\"required\":[\"a\"],\"additionalProperties\":false}}},{\"$ref\":\"extendible-dynamic-ref.json\"}]}")
-private def e1020 : List (String × Bytes) := [("http://localhost:1234/extendible-dynamic-ref.json", (u "{\"description\":\"extendible array\",\"type\":\"object\",\"properties\":{\"elements\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#elements\"}}},\"required\":[\"elements\"],\"additionalProperties\":false,\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\"}}}"))]
-example : schemaKind e1020 s1020 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1058 : Bytes := (u "{\"$id\":\"http://localhost:1234/strict-extendible-allof-ref-first.json\",\"allOf\":[{\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\",\"properties\":{\"a\":true},\"required\":[\"a\"],\"additionalProperties\":false}}},{\"$ref\":\"extendible-dynamic-ref.json\"}]}")
+private def e1058 : List (String × Bytes) := [("http://localhost:1234/extendible-dynamic-ref.json", (u "{\"description\":\"extendible array\",\"type\":\"object\",\"properties\":{\"elements\":{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#elements\"}}},\"required\":[\"elements\"],\"additionalProperties\":false,\"$defs\":{\"elements\":{\"$dynamicAnchor\":\"elements\"}}}"))]
+example : reportsAgree e1058 s1058 [
+    ((u "{\"a\":true}"), .outcome .invalid), -- incorrect parent schema
+    ((u "{\"elements\":[{\"b\":1}]}"), .outcome .invalid), -- incorrect extended schema
+    ((u "{\"elements\":[{\"a\":1}]}"), .outcome .valid) -- correct extended schema
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: $ref to $dynamicRef finds detached $dynamicAnchor (2020)
-private def s1025 : Bytes := (u "{\"$ref\":\"http://localhost:1234/detached-dynamicref.json#/$defs/foo\"}")
-private def e1025 : List (String × Bytes) := [("http://localhost:1234/detached-dynamicref.json", (u "{\"$defs\":{\"foo\":{\"$dynamicRef\":\"#detached\"},\"detached\":{\"$dynamicAnchor\":\"detached\",\"type\":\"integer\"}}}"))]
-example : schemaKind e1025 s1025 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1069 : Bytes := (u "{\"$ref\":\"http://localhost:1234/detached-dynamicref.json#/$defs/foo\"}")
+private def e1069 : List (String × Bytes) := [("http://localhost:1234/detached-dynamicref.json", (u "{\"$defs\":{\"foo\":{\"$dynamicRef\":\"#detached\"},\"detached\":{\"$dynamicAnchor\":\"detached\",\"type\":\"integer\"}}}"))]
+example : reportsAgree e1069 s1069 [
+    ((u "1"), .outcome .valid), -- number is valid
+    ((u "\"a\""), .outcome .invalid) -- non-number is invalid
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: $dynamicRef skips over intermediate resources - direct reference (2020)
-private def s1030 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-skips-intermediate-resource/main\",\"type\":\"object\",\"properties\":{\"bar-item\":{\"$ref\":\"item\"}},\"$defs\":{\"bar\":{\"$id\":\"bar\",\"type\":\"array\",\"items\":{\"$ref\":\"item\"},\"$defs\":{\"item\":{\"$id\":\"item\",\"type\":\"object\",\"properties\":{\"content\":{\"$dynamicRef\":\"#content\"}},\"$defs\":{\"defaultContent\":{\"$dynamicAnchor\":\"content\",\"type\":\"integer\"}}},\"content\":{\"$dynamicAnchor\":\"content\",\"type\":\"string\"}}}}}")
-private def e1030 : List (String × Bytes) := []
-example : schemaKind e1030 s1030 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1079 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-skips-intermediate-resource/main\",\"type\":\"object\",\"properties\":{\"bar-item\":{\"$ref\":\"item\"}},\"$defs\":{\"bar\":{\"$id\":\"bar\",\"type\":\"array\",\"items\":{\"$ref\":\"item\"},\"$defs\":{\"item\":{\"$id\":\"item\",\"type\":\"object\",\"properties\":{\"content\":{\"$dynamicRef\":\"#content\"}},\"$defs\":{\"defaultContent\":{\"$dynamicAnchor\":\"content\",\"type\":\"integer\"}}},\"content\":{\"$dynamicAnchor\":\"content\",\"type\":\"string\"}}}}}")
+private def e1079 : List (String × Bytes) := []
+example : reportsAgree e1079 s1079 [
+    ((u "{\"bar-item\":{\"content\":42}}"), .outcome .valid), -- integer property passes
+    ((u "{\"bar-item\":{\"content\":\"value\"}}"), .outcome .invalid) -- string property fails
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: $dynamicRef avoids the root of each schema, but scopes are still registered (2020)
-private def s1035 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-avoids-root-of-each-schema/base\",\"$ref\":\"first#/$defs/stuff\",\"$defs\":{\"first\":{\"$id\":\"first\",\"$defs\":{\"stuff\":{\"$ref\":\"second#/$defs/stuff\"},\"length\":{\"$comment\":\"unused, because there is no $dynamicAnchor here\",\"maxLength\":1}}},\"second\":{\"$id\":\"second\",\"$defs\":{\"stuff\":{\"$ref\":\"third#/$defs/stuff\"},\"length\":{\"$dynamicAnchor\":\"length\",\"maxLength\":2}}},\"third\":{\"$id\":\"third\",\"$defs\":{\"stuff\":{\"$dynamicRef\":\"#length\"},\"length\":{\"$dynamicAnchor\":\"length\",\"maxLength\":3}}}}}")
-private def e1035 : List (String × Bytes) := []
-example : schemaKind e1035 s1035 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1089 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-avoids-root-of-each-schema/base\",\"$ref\":\"first#/$defs/stuff\",\"$defs\":{\"first\":{\"$id\":\"first\",\"$defs\":{\"stuff\":{\"$ref\":\"second#/$defs/stuff\"},\"length\":{\"$comment\":\"unused, because there is no $dynamicAnchor here\",\"maxLength\":1}}},\"second\":{\"$id\":\"second\",\"$defs\":{\"stuff\":{\"$ref\":\"third#/$defs/stuff\"},\"length\":{\"$dynamicAnchor\":\"length\",\"maxLength\":2}}},\"third\":{\"$id\":\"third\",\"$defs\":{\"stuff\":{\"$dynamicRef\":\"#length\"},\"length\":{\"$dynamicAnchor\":\"length\",\"maxLength\":3}}}}}")
+private def e1089 : List (String × Bytes) := []
+example : reportsAgree e1089 s1089 [
+    ((u "\"hi\""), .outcome .valid), -- data is sufficient for schema at second#/$defs/length
+    ((u "\"hey\""), .outcome .invalid) -- data is not sufficient for schema at second#/$defs/length
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: A $dynamicRef to an $anchor in the same schema resource behaves like a normal $ref to an $anchor
-private def s1040 : Bytes := (u "{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"foo\":{\"$anchor\":\"items\",\"type\":\"string\"}}}")
-private def e1040 : List (String × Bytes) := []
-example : schemaKind e1040 s1040 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1099 : Bytes := (u "{\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"foo\":{\"$anchor\":\"items\",\"type\":\"string\"}}}")
+private def e1099 : List (String × Bytes) := []
+example : reportsAgree e1099 s1099 [
+    ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- An array of strings is valid
+    ((u "[\"foo\",42]"), .outcome .invalid) -- An array containing non-strings is invalid
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: A $ref to a $dynamicAnchor in the same schema resource behaves like a normal $ref to an $anchor
-private def s1045 : Bytes := (u "{\"type\":\"array\",\"items\":{\"$ref\":\"#items\"},\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"}}}")
-private def e1045 : List (String × Bytes) := []
-example : reportsAgree e1045 s1045 [
+private def s1109 : Bytes := (u "{\"type\":\"array\",\"items\":{\"$ref\":\"#items\"},\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"}}}")
+private def e1109 : List (String × Bytes) := []
+example : reportsAgree e1109 s1109 [
     ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- An array of strings is valid
     ((u "[\"foo\",42]"), .outcome .invalid) -- An array containing non-strings is invalid
   ] := by
@@ -1196,44 +1260,66 @@ example : reportsAgree e1045 s1045 [
   decide +kernel
 
 -- dynamicRef.json: A $dynamicRef without anchor in fragment behaves identical to $ref
-private def s1055 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamicRef-without-anchor/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#/$defs/items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\",\"type\":\"number\"}}}}}")
-private def e1055 : List (String × Bytes) := []
-example : schemaKind e1055 s1055 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1119 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamicRef-without-anchor/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#/$defs/items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"items\",\"type\":\"number\"}}}}}")
+private def e1119 : List (String × Bytes) := []
+example : reportsAgree e1119 s1119 [
+    ((u "[\"foo\",\"bar\"]"), .outcome .invalid), -- An array of strings is invalid
+    ((u "[24,42]"), .outcome .valid) -- An array of numbers is valid
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: A $dynamicRef without a matching $dynamicAnchor in the same schema resource behaves like a normal $ref to $anchor
-private def s1060 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-resolution-without-bookend/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to give the reference somewhere to resolve to when it behaves like $ref\",\"$anchor\":\"items\"}}}}}")
-private def e1060 : List (String × Bytes) := []
-example : schemaKind e1060 s1060 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1129 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-resolution-without-bookend/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to give the reference somewhere to resolve to when it behaves like $ref\",\"$anchor\":\"items\"}}}}}")
+private def e1129 : List (String × Bytes) := []
+example : run e1129 s1129 (u "[\"foo\",42]") = .outcome .valid := by decide +kernel -- Any array is valid
 
 -- dynamicRef.json: A $dynamicRef with a non-matching $dynamicAnchor in the same schema resource behaves like a normal $ref to $anchor
-private def s1065 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/unmatched-dynamic-anchor/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to give the reference somewhere to resolve to when it behaves like $ref\",\"$anchor\":\"items\",\"$dynamicAnchor\":\"foo\"}}}}}")
-private def e1065 : List (String × Bytes) := []
-example : schemaKind e1065 s1065 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1134 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/unmatched-dynamic-anchor/root\",\"$ref\":\"list\",\"$defs\":{\"foo\":{\"$dynamicAnchor\":\"items\",\"type\":\"string\"},\"list\":{\"$id\":\"list\",\"type\":\"array\",\"items\":{\"$dynamicRef\":\"#items\"},\"$defs\":{\"items\":{\"$comment\":\"This is only needed to give the reference somewhere to resolve to when it behaves like $ref\",\"$anchor\":\"items\",\"$dynamicAnchor\":\"foo\"}}}}}")
+private def e1134 : List (String × Bytes) := []
+example : run e1134 s1134 (u "[\"foo\",42]") = .outcome .valid := by decide +kernel -- Any array is valid
 
 -- dynamicRef.json: A $dynamicRef that initially resolves to a schema with a matching $dynamicAnchor resolves to the first $dynamicAnchor in the dynamic scope
-private def s1070 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/relative-dynamic-reference/root\",\"$dynamicAnchor\":\"meta\",\"type\":\"object\",\"properties\":{\"foo\":{\"const\":\"pass\"}},\"$ref\":\"extended\",\"$defs\":{\"extended\":{\"$id\":\"extended\",\"$dynamicAnchor\":\"meta\",\"type\":\"object\",\"properties\":{\"bar\":{\"$ref\":\"bar\"}}},\"bar\":{\"$id\":\"bar\",\"type\":\"object\",\"properties\":{\"baz\":{\"$dynamicRef\":\"extended#meta\"}}}}}")
-private def e1070 : List (String × Bytes) := []
-example : schemaKind e1070 s1070 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1139 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/relative-dynamic-reference/root\",\"$dynamicAnchor\":\"meta\",\"type\":\"object\",\"properties\":{\"foo\":{\"const\":\"pass\"}},\"$ref\":\"extended\",\"$defs\":{\"extended\":{\"$id\":\"extended\",\"$dynamicAnchor\":\"meta\",\"type\":\"object\",\"properties\":{\"bar\":{\"$ref\":\"bar\"}}},\"bar\":{\"$id\":\"bar\",\"type\":\"object\",\"properties\":{\"baz\":{\"$dynamicRef\":\"extended#meta\"}}}}}")
+private def e1139 : List (String × Bytes) := []
+example : reportsAgree e1139 s1139 [
+    ((u "{\"foo\":\"pass\",\"bar\":{\"baz\":{\"foo\":\"pass\"}}}"), .outcome .valid), -- The recursive part is valid against the root
+    ((u "{\"foo\":\"pass\",\"bar\":{\"baz\":{\"foo\":\"fail\"}}}"), .outcome .invalid) -- The recursive part is not valid against the root
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: A $dynamicRef that initially resolves to a schema without a matching $dynamicAnchor behaves like a normal $ref to $anchor
-private def s1075 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/relative-dynamic-reference-without-bookend/root\",\"$dynamicAnchor\":\"meta\",\"type\":\"object\",\"properties\":{\"foo\":{\"const\":\"pass\"}},\"$ref\":\"extended\",\"$defs\":{\"extended\":{\"$id\":\"extended\",\"$anchor\":\"meta\",\"type\":\"object\",\"properties\":{\"bar\":{\"$ref\":\"bar\"}}},\"bar\":{\"$id\":\"bar\",\"type\":\"object\",\"properties\":{\"baz\":{\"$dynamicRef\":\"extended#meta\"}}}}}")
-private def e1075 : List (String × Bytes) := []
-example : schemaKind e1075 s1075 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1149 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/relative-dynamic-reference-without-bookend/root\",\"$dynamicAnchor\":\"meta\",\"type\":\"object\",\"properties\":{\"foo\":{\"const\":\"pass\"}},\"$ref\":\"extended\",\"$defs\":{\"extended\":{\"$id\":\"extended\",\"$anchor\":\"meta\",\"type\":\"object\",\"properties\":{\"bar\":{\"$ref\":\"bar\"}}},\"bar\":{\"$id\":\"bar\",\"type\":\"object\",\"properties\":{\"baz\":{\"$dynamicRef\":\"extended#meta\"}}}}}")
+private def e1149 : List (String × Bytes) := []
+example : run e1149 s1149 (u "{\"foo\":\"pass\",\"bar\":{\"baz\":{\"foo\":\"fail\"}}}") = .outcome .valid := by decide +kernel -- The recursive part doesn't need to validate against the root
 
 -- dynamicRef.json: multiple dynamic paths to the $dynamicRef keyword (2020)
-private def s1080 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-with-multiple-paths/main\",\"if\":{\"properties\":{\"kindOfList\":{\"const\":\"numbers\"}},\"required\":[\"kindOfList\"]},\"then\":{\"$ref\":\"numberList\"},\"else\":{\"$ref\":\"stringList\"},\"$defs\":{\"genericList\":{\"$id\":\"genericList\",\"properties\":{\"list\":{\"items\":{\"$dynamicRef\":\"#itemType\"}}},\"$defs\":{\"defaultItemType\":{\"$comment\":\"Only needed to satisfy bookending requirement\",\"$dynamicAnchor\":\"itemType\"}}},\"numberList\":{\"$id\":\"numberList\",\"$defs\":{\"itemType\":{\"$dynamicAnchor\":\"itemType\",\"type\":\"number\"}},\"$ref\":\"genericList\"},\"stringList\":{\"$id\":\"stringList\",\"$defs\":{\"itemType\":{\"$dynamicAnchor\":\"itemType\",\"type\":\"string\"}},\"$ref\":\"genericList\"}}}")
-private def e1080 : List (String × Bytes) := []
-example : schemaKind e1080 s1080 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1154 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-with-multiple-paths/main\",\"if\":{\"properties\":{\"kindOfList\":{\"const\":\"numbers\"}},\"required\":[\"kindOfList\"]},\"then\":{\"$ref\":\"numberList\"},\"else\":{\"$ref\":\"stringList\"},\"$defs\":{\"genericList\":{\"$id\":\"genericList\",\"properties\":{\"list\":{\"items\":{\"$dynamicRef\":\"#itemType\"}}},\"$defs\":{\"defaultItemType\":{\"$comment\":\"Only needed to satisfy bookending requirement\",\"$dynamicAnchor\":\"itemType\"}}},\"numberList\":{\"$id\":\"numberList\",\"$defs\":{\"itemType\":{\"$dynamicAnchor\":\"itemType\",\"type\":\"number\"}},\"$ref\":\"genericList\"},\"stringList\":{\"$id\":\"stringList\",\"$defs\":{\"itemType\":{\"$dynamicAnchor\":\"itemType\",\"type\":\"string\"}},\"$ref\":\"genericList\"}}}")
+private def e1154 : List (String × Bytes) := []
+example : reportsAgree e1154 s1154 [
+    ((u "{\"kindOfList\":\"numbers\",\"list\":[1.1]}"), .outcome .valid), -- number list with number values
+    ((u "{\"kindOfList\":\"numbers\",\"list\":[\"foo\"]}"), .outcome .invalid), -- number list with string values
+    ((u "{\"kindOfList\":\"strings\",\"list\":[1.1]}"), .outcome .invalid), -- string list with number values
+    ((u "{\"kindOfList\":\"strings\",\"list\":[\"foo\"]}"), .outcome .valid) -- string list with string values
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- dynamicRef.json: $dynamicRef points to a boolean schema
-private def s1085 : Bytes := (u "{\"$defs\":{\"true\":true,\"false\":false},\"properties\":{\"true\":{\"$dynamicRef\":\"#/$defs/true\"},\"false\":{\"$dynamicRef\":\"#/$defs/false\"}}}")
-private def e1085 : List (String × Bytes) := []
-example : schemaKind e1085 s1085 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s1166 : Bytes := (u "{\"$defs\":{\"true\":true,\"false\":false},\"properties\":{\"true\":{\"$dynamicRef\":\"#/$defs/true\"},\"false\":{\"$dynamicRef\":\"#/$defs/false\"}}}")
+private def e1166 : List (String × Bytes) := []
+example : reportsAgree e1166 s1166 [
+    ((u "{\"true\":1}"), .outcome .valid), -- follow $dynamicRef to a true schema
+    ((u "{\"false\":1}"), .outcome .invalid) -- follow $dynamicRef to a false schema
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- enum.json: simple enum validation
-private def s1090 : Bytes := (u "{\"enum\":[1,2,3]}")
-private def e1090 : List (String × Bytes) := []
-example : reportsAgree e1090 s1090 [
+private def s1176 : Bytes := (u "{\"enum\":[1,2,3]}")
+private def e1176 : List (String × Bytes) := []
+example : reportsAgree e1176 s1176 [
     ((u "1"), .outcome .valid), -- one of the enum is valid
     ((u "4"), .outcome .invalid) -- something else is invalid
   ] := by
@@ -1241,9 +1327,9 @@ example : reportsAgree e1090 s1090 [
   decide +kernel
 
 -- enum.json: heterogeneous enum validation
-private def s1100 : Bytes := (u "{\"enum\":[6,\"foo\",[],true,{\"foo\":12}]}")
-private def e1100 : List (String × Bytes) := []
-example : reportsAgree e1100 s1100 [
+private def s1186 : Bytes := (u "{\"enum\":[6,\"foo\",[],true,{\"foo\":12}]}")
+private def e1186 : List (String × Bytes) := []
+example : reportsAgree e1186 s1186 [
     ((u "[]"), .outcome .valid), -- one of the enum is valid
     ((u "null"), .outcome .invalid), -- something else is invalid
     ((u "{\"foo\":false}"), .outcome .invalid), -- objects are deep compared
@@ -1254,9 +1340,9 @@ example : reportsAgree e1100 s1100 [
   decide +kernel
 
 -- enum.json: heterogeneous enum-with-null validation
-private def s1113 : Bytes := (u "{\"enum\":[6,null]}")
-private def e1113 : List (String × Bytes) := []
-example : reportsAgree e1113 s1113 [
+private def s1199 : Bytes := (u "{\"enum\":[6,null]}")
+private def e1199 : List (String × Bytes) := []
+example : reportsAgree e1199 s1199 [
     ((u "null"), .outcome .valid), -- null is valid
     ((u "6"), .outcome .valid), -- number is valid
     ((u "\"test\""), .outcome .invalid) -- something else is invalid
@@ -1265,9 +1351,9 @@ example : reportsAgree e1113 s1113 [
   decide +kernel
 
 -- enum.json: enums in properties
-private def s1124 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"enum\":[\"foo\"]},\"bar\":{\"enum\":[\"bar\"]}},\"required\":[\"bar\"]}")
-private def e1124 : List (String × Bytes) := []
-example : reportsAgree e1124 s1124 [
+private def s1210 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"enum\":[\"foo\"]},\"bar\":{\"enum\":[\"bar\"]}},\"required\":[\"bar\"]}")
+private def e1210 : List (String × Bytes) := []
+example : reportsAgree e1210 s1210 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- both properties are valid
     ((u "{\"foo\":\"foot\",\"bar\":\"bar\"}"), .outcome .invalid), -- wrong foo value
     ((u "{\"foo\":\"foo\",\"bar\":\"bart\"}"), .outcome .invalid), -- wrong bar value
@@ -1279,9 +1365,9 @@ example : reportsAgree e1124 s1124 [
   decide +kernel
 
 -- enum.json: enum with escaped characters
-private def s1138 : Bytes := (u "{\"enum\":[\"foo\\nbar\",\"foo\\rbar\"]}")
-private def e1138 : List (String × Bytes) := []
-example : reportsAgree e1138 s1138 [
+private def s1224 : Bytes := (u "{\"enum\":[\"foo\\nbar\",\"foo\\rbar\"]}")
+private def e1224 : List (String × Bytes) := []
+example : reportsAgree e1224 s1224 [
     ((u "\"foo\\nbar\""), .outcome .valid), -- member 1 is valid
     ((u "\"foo\\rbar\""), .outcome .valid), -- member 2 is valid
     ((u "\"abc\""), .outcome .invalid) -- another string is invalid
@@ -1290,9 +1376,9 @@ example : reportsAgree e1138 s1138 [
   decide +kernel
 
 -- enum.json: enum with false does not match 0
-private def s1149 : Bytes := (u "{\"enum\":[false]}")
-private def e1149 : List (String × Bytes) := []
-example : reportsAgree e1149 s1149 [
+private def s1235 : Bytes := (u "{\"enum\":[false]}")
+private def e1235 : List (String × Bytes) := []
+example : reportsAgree e1235 s1235 [
     ((u "false"), .outcome .valid), -- false is valid
     ((u "0"), .outcome .invalid), -- integer zero is invalid
     ((u "0.0"), .outcome .invalid) -- float zero is invalid
@@ -1301,9 +1387,9 @@ example : reportsAgree e1149 s1149 [
   decide +kernel
 
 -- enum.json: enum with [false] does not match [0]
-private def s1160 : Bytes := (u "{\"enum\":[[false]]}")
-private def e1160 : List (String × Bytes) := []
-example : reportsAgree e1160 s1160 [
+private def s1246 : Bytes := (u "{\"enum\":[[false]]}")
+private def e1246 : List (String × Bytes) := []
+example : reportsAgree e1246 s1246 [
     ((u "[false]"), .outcome .valid), -- [false] is valid
     ((u "[0]"), .outcome .invalid), -- [0] is invalid
     ((u "[0.0]"), .outcome .invalid) -- [0.0] is invalid
@@ -1312,9 +1398,9 @@ example : reportsAgree e1160 s1160 [
   decide +kernel
 
 -- enum.json: enum with true does not match 1
-private def s1171 : Bytes := (u "{\"enum\":[true]}")
-private def e1171 : List (String × Bytes) := []
-example : reportsAgree e1171 s1171 [
+private def s1257 : Bytes := (u "{\"enum\":[true]}")
+private def e1257 : List (String × Bytes) := []
+example : reportsAgree e1257 s1257 [
     ((u "true"), .outcome .valid), -- true is valid
     ((u "1"), .outcome .invalid), -- integer one is invalid
     ((u "1.0"), .outcome .invalid) -- float one is invalid
@@ -1323,9 +1409,9 @@ example : reportsAgree e1171 s1171 [
   decide +kernel
 
 -- enum.json: enum with [true] does not match [1]
-private def s1182 : Bytes := (u "{\"enum\":[[true]]}")
-private def e1182 : List (String × Bytes) := []
-example : reportsAgree e1182 s1182 [
+private def s1268 : Bytes := (u "{\"enum\":[[true]]}")
+private def e1268 : List (String × Bytes) := []
+example : reportsAgree e1268 s1268 [
     ((u "[true]"), .outcome .valid), -- [true] is valid
     ((u "[1]"), .outcome .invalid), -- [1] is invalid
     ((u "[1.0]"), .outcome .invalid) -- [1.0] is invalid
@@ -1334,9 +1420,9 @@ example : reportsAgree e1182 s1182 [
   decide +kernel
 
 -- enum.json: enum with 0 does not match false
-private def s1193 : Bytes := (u "{\"enum\":[0]}")
-private def e1193 : List (String × Bytes) := []
-example : reportsAgree e1193 s1193 [
+private def s1279 : Bytes := (u "{\"enum\":[0]}")
+private def e1279 : List (String × Bytes) := []
+example : reportsAgree e1279 s1279 [
     ((u "false"), .outcome .invalid), -- false is invalid
     ((u "0"), .outcome .valid), -- integer zero is valid
     ((u "0.0"), .outcome .valid) -- float zero is valid
@@ -1345,9 +1431,9 @@ example : reportsAgree e1193 s1193 [
   decide +kernel
 
 -- enum.json: enum with [0] does not match [false]
-private def s1204 : Bytes := (u "{\"enum\":[[0]]}")
-private def e1204 : List (String × Bytes) := []
-example : reportsAgree e1204 s1204 [
+private def s1290 : Bytes := (u "{\"enum\":[[0]]}")
+private def e1290 : List (String × Bytes) := []
+example : reportsAgree e1290 s1290 [
     ((u "[false]"), .outcome .invalid), -- [false] is invalid
     ((u "[0]"), .outcome .valid), -- [0] is valid
     ((u "[0.0]"), .outcome .valid) -- [0.0] is valid
@@ -1356,9 +1442,9 @@ example : reportsAgree e1204 s1204 [
   decide +kernel
 
 -- enum.json: enum with 1 does not match true
-private def s1215 : Bytes := (u "{\"enum\":[1]}")
-private def e1215 : List (String × Bytes) := []
-example : reportsAgree e1215 s1215 [
+private def s1301 : Bytes := (u "{\"enum\":[1]}")
+private def e1301 : List (String × Bytes) := []
+example : reportsAgree e1301 s1301 [
     ((u "true"), .outcome .invalid), -- true is invalid
     ((u "1"), .outcome .valid), -- integer one is valid
     ((u "1.0"), .outcome .valid) -- float one is valid
@@ -1367,9 +1453,9 @@ example : reportsAgree e1215 s1215 [
   decide +kernel
 
 -- enum.json: enum with [1] does not match [true]
-private def s1226 : Bytes := (u "{\"enum\":[[1]]}")
-private def e1226 : List (String × Bytes) := []
-example : reportsAgree e1226 s1226 [
+private def s1312 : Bytes := (u "{\"enum\":[[1]]}")
+private def e1312 : List (String × Bytes) := []
+example : reportsAgree e1312 s1312 [
     ((u "[true]"), .outcome .invalid), -- [true] is invalid
     ((u "[1]"), .outcome .valid), -- [1] is valid
     ((u "[1.0]"), .outcome .valid) -- [1.0] is valid
@@ -1378,9 +1464,9 @@ example : reportsAgree e1226 s1226 [
   decide +kernel
 
 -- enum.json: nul characters in strings
-private def s1237 : Bytes := (u "{\"enum\":[\"hello\\u0000there\"]}")
-private def e1237 : List (String × Bytes) := []
-example : reportsAgree e1237 s1237 [
+private def s1323 : Bytes := (u "{\"enum\":[\"hello\\u0000there\"]}")
+private def e1323 : List (String × Bytes) := []
+example : reportsAgree e1323 s1323 [
     ((u "\"hello\\u0000there\""), .outcome .valid), -- match string with nul
     ((u "\"hellothere\""), .outcome .invalid) -- do not match string lacking nul
   ] := by
@@ -1388,9 +1474,9 @@ example : reportsAgree e1237 s1237 [
   decide +kernel
 
 -- enum.json: empty enum
-private def s1247 : Bytes := (u "{\"enum\":[]}")
-private def e1247 : List (String × Bytes) := []
-example : reportsAgree e1247 s1247 [
+private def s1333 : Bytes := (u "{\"enum\":[]}")
+private def e1333 : List (String × Bytes) := []
+example : reportsAgree e1333 s1333 [
     ((u "\"foo\""), .outcome .invalid), -- string is invalid
     ((u "42"), .outcome .invalid), -- number is invalid
     ((u "null"), .outcome .invalid), -- null is invalid
@@ -1402,9 +1488,9 @@ example : reportsAgree e1247 s1247 [
   decide +kernel
 
 -- enum.json: characters with the same visual representation but different codepoint
-private def s1261 : Bytes := (u "{\"enum\":[\"\\u03bc\"]}")
-private def e1261 : List (String × Bytes) := []
-example : reportsAgree e1261 s1261 [
+private def s1347 : Bytes := (u "{\"enum\":[\"\\u03bc\"]}")
+private def e1347 : List (String × Bytes) := []
+example : reportsAgree e1347 s1347 [
     ((u "\"\\u03bc\""), .outcome .valid), -- character uses the same codepoint
     ((u "\"\\u00b5\""), .outcome .invalid) -- character looks the same but uses a different codepoint
   ] := by
@@ -1412,9 +1498,9 @@ example : reportsAgree e1261 s1261 [
   decide +kernel
 
 -- enum.json: characters with the same visual representation, but different number of codepoints
-private def s1271 : Bytes := (u "{\"enum\":[\"\\u00e4\"]}")
-private def e1271 : List (String × Bytes) := []
-example : reportsAgree e1271 s1271 [
+private def s1357 : Bytes := (u "{\"enum\":[\"\\u00e4\"]}")
+private def e1357 : List (String × Bytes) := []
+example : reportsAgree e1357 s1357 [
     ((u "\"\\u00e4\""), .outcome .valid), -- character uses the same codepoint
     ((u "\"a\\u0308\""), .outcome .invalid) -- character looks the same but uses combining marks
   ] := by
@@ -1422,9 +1508,9 @@ example : reportsAgree e1271 s1271 [
   decide +kernel
 
 -- format-date-time.json: validation of non-string date-time values
-private def s1281 : Bytes := (u "{\"format\":\"date-time\"}")
-private def e1281 : List (String × Bytes) := []
-example : reportsAgree e1281 s1281 [
+private def s1367 : Bytes := (u "{\"format\":\"date-time\"}")
+private def e1367 : List (String × Bytes) := []
+example : reportsAgree e1367 s1367 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1436,14 +1522,14 @@ example : reportsAgree e1281 s1281 [
   decide +kernel
 
 -- format-date-time.json: date-time annotation
-private def s1295 : Bytes := (u "{\"format\":\"date-time\"}")
-private def e1295 : List (String × Bytes) := []
-example : run e1295 s1295 (u "\"1990-02-31T15:59:60.123-08:00\"") = .outcome .valid := by decide +kernel -- invalid date-time string is only an annotation by default
+private def s1381 : Bytes := (u "{\"format\":\"date-time\"}")
+private def e1381 : List (String × Bytes) := []
+example : run e1381 s1381 (u "\"1990-02-31T15:59:60.123-08:00\"") = .outcome .valid := by decide +kernel -- invalid date-time string is only an annotation by default
 
 -- format-date.json: validation of non-string date values
-private def s1300 : Bytes := (u "{\"format\":\"date\"}")
-private def e1300 : List (String × Bytes) := []
-example : reportsAgree e1300 s1300 [
+private def s1386 : Bytes := (u "{\"format\":\"date\"}")
+private def e1386 : List (String × Bytes) := []
+example : reportsAgree e1386 s1386 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1455,14 +1541,14 @@ example : reportsAgree e1300 s1300 [
   decide +kernel
 
 -- format-date.json: date format annotation
-private def s1314 : Bytes := (u "{\"format\":\"date\"}")
-private def e1314 : List (String × Bytes) := []
-example : run e1314 s1314 (u "\"06/19/1963\"") = .outcome .valid := by decide +kernel -- invalid date string is only an annotation by default
+private def s1400 : Bytes := (u "{\"format\":\"date\"}")
+private def e1400 : List (String × Bytes) := []
+example : run e1400 s1400 (u "\"06/19/1963\"") = .outcome .valid := by decide +kernel -- invalid date string is only an annotation by default
 
 -- format-duration.json: validation of non-string duration values
-private def s1319 : Bytes := (u "{\"format\":\"duration\"}")
-private def e1319 : List (String × Bytes) := []
-example : reportsAgree e1319 s1319 [
+private def s1405 : Bytes := (u "{\"format\":\"duration\"}")
+private def e1405 : List (String × Bytes) := []
+example : reportsAgree e1405 s1405 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1474,14 +1560,14 @@ example : reportsAgree e1319 s1319 [
   decide +kernel
 
 -- format-duration.json: duration format annotation
-private def s1333 : Bytes := (u "{\"format\":\"duration\"}")
-private def e1333 : List (String × Bytes) := []
-example : run e1333 s1333 (u "\"PT1D\"") = .outcome .valid := by decide +kernel -- invalid duration string is only an annotation by default
+private def s1419 : Bytes := (u "{\"format\":\"duration\"}")
+private def e1419 : List (String × Bytes) := []
+example : run e1419 s1419 (u "\"PT1D\"") = .outcome .valid := by decide +kernel -- invalid duration string is only an annotation by default
 
 -- format-email.json: validation of non-string email values
-private def s1338 : Bytes := (u "{\"format\":\"email\"}")
-private def e1338 : List (String × Bytes) := []
-example : reportsAgree e1338 s1338 [
+private def s1424 : Bytes := (u "{\"format\":\"email\"}")
+private def e1424 : List (String × Bytes) := []
+example : reportsAgree e1424 s1424 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1493,14 +1579,14 @@ example : reportsAgree e1338 s1338 [
   decide +kernel
 
 -- format-email.json: email format annotation
-private def s1352 : Bytes := (u "{\"format\":\"email\"}")
-private def e1352 : List (String × Bytes) := []
-example : run e1352 s1352 (u "\"2962\"") = .outcome .valid := by decide +kernel -- invalid email string is only an annotation by default
+private def s1438 : Bytes := (u "{\"format\":\"email\"}")
+private def e1438 : List (String × Bytes) := []
+example : run e1438 s1438 (u "\"2962\"") = .outcome .valid := by decide +kernel -- invalid email string is only an annotation by default
 
 -- format-hostname.json: validation of non-string hostname values
-private def s1357 : Bytes := (u "{\"format\":\"hostname\"}")
-private def e1357 : List (String × Bytes) := []
-example : reportsAgree e1357 s1357 [
+private def s1443 : Bytes := (u "{\"format\":\"hostname\"}")
+private def e1443 : List (String × Bytes) := []
+example : reportsAgree e1443 s1443 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1512,14 +1598,14 @@ example : reportsAgree e1357 s1357 [
   decide +kernel
 
 -- format-hostname.json: hostname format annotation
-private def s1371 : Bytes := (u "{\"format\":\"hostname\"}")
-private def e1371 : List (String × Bytes) := []
-example : run e1371 s1371 (u "\"-a-host-name-that-starts-with--\"") = .outcome .valid := by decide +kernel -- invalid hostname string is only an annotation by default
+private def s1457 : Bytes := (u "{\"format\":\"hostname\"}")
+private def e1457 : List (String × Bytes) := []
+example : run e1457 s1457 (u "\"-a-host-name-that-starts-with--\"") = .outcome .valid := by decide +kernel -- invalid hostname string is only an annotation by default
 
 -- format-idn-email.json: validation of non-string idn-email values
-private def s1376 : Bytes := (u "{\"format\":\"idn-email\"}")
-private def e1376 : List (String × Bytes) := []
-example : reportsAgree e1376 s1376 [
+private def s1462 : Bytes := (u "{\"format\":\"idn-email\"}")
+private def e1462 : List (String × Bytes) := []
+example : reportsAgree e1462 s1462 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1531,14 +1617,14 @@ example : reportsAgree e1376 s1376 [
   decide +kernel
 
 -- format-idn-email.json: idn-email format
-private def s1390 : Bytes := (u "{\"format\":\"idn-email\"}")
-private def e1390 : List (String × Bytes) := []
-example : run e1390 s1390 (u "\"2962\"") = .outcome .valid := by decide +kernel -- invalid idn-email string is only an annotation by default
+private def s1476 : Bytes := (u "{\"format\":\"idn-email\"}")
+private def e1476 : List (String × Bytes) := []
+example : run e1476 s1476 (u "\"2962\"") = .outcome .valid := by decide +kernel -- invalid idn-email string is only an annotation by default
 
 -- format-idn-hostname.json: validation of non-string idn-hostname values
-private def s1395 : Bytes := (u "{\"format\":\"idn-hostname\"}")
-private def e1395 : List (String × Bytes) := []
-example : reportsAgree e1395 s1395 [
+private def s1481 : Bytes := (u "{\"format\":\"idn-hostname\"}")
+private def e1481 : List (String × Bytes) := []
+example : reportsAgree e1481 s1481 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1550,14 +1636,14 @@ example : reportsAgree e1395 s1395 [
   decide +kernel
 
 -- format-idn-hostname.json: idn-hostname format annotation
-private def s1409 : Bytes := (u "{\"format\":\"idn-hostname\"}")
-private def e1409 : List (String × Bytes) := []
-example : run e1409 s1409 (u "\"\\u302e\\uc2e4\\ub840.\\ud14c\\uc2a4\\ud2b8\"") = .outcome .valid := by decide +kernel -- invalid idn-hostname string is only an annotation by default
+private def s1495 : Bytes := (u "{\"format\":\"idn-hostname\"}")
+private def e1495 : List (String × Bytes) := []
+example : run e1495 s1495 (u "\"\\u302e\\uc2e4\\ub840.\\ud14c\\uc2a4\\ud2b8\"") = .outcome .valid := by decide +kernel -- invalid idn-hostname string is only an annotation by default
 
 -- format-ipv4.json: validation of non-string IP addresses
-private def s1414 : Bytes := (u "{\"format\":\"ipv4\"}")
-private def e1414 : List (String × Bytes) := []
-example : reportsAgree e1414 s1414 [
+private def s1500 : Bytes := (u "{\"format\":\"ipv4\"}")
+private def e1500 : List (String × Bytes) := []
+example : reportsAgree e1500 s1500 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1569,14 +1655,14 @@ example : reportsAgree e1414 s1414 [
   decide +kernel
 
 -- format-ipv4.json: ipv4 format annotation
-private def s1428 : Bytes := (u "{\"format\":\"ipv4\"}")
-private def e1428 : List (String × Bytes) := []
-example : run e1428 s1428 (u "\"127.0.0.0.1\"") = .outcome .valid := by decide +kernel -- invalid ipv4 string is only an annotation by default
+private def s1514 : Bytes := (u "{\"format\":\"ipv4\"}")
+private def e1514 : List (String × Bytes) := []
+example : run e1514 s1514 (u "\"127.0.0.0.1\"") = .outcome .valid := by decide +kernel -- invalid ipv4 string is only an annotation by default
 
 -- format-ipv6.json: validation of non-string ipv6 values
-private def s1433 : Bytes := (u "{\"format\":\"ipv6\"}")
-private def e1433 : List (String × Bytes) := []
-example : reportsAgree e1433 s1433 [
+private def s1519 : Bytes := (u "{\"format\":\"ipv6\"}")
+private def e1519 : List (String × Bytes) := []
+example : reportsAgree e1519 s1519 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1588,14 +1674,14 @@ example : reportsAgree e1433 s1433 [
   decide +kernel
 
 -- format-ipv6.json: ipv6 format
-private def s1447 : Bytes := (u "{\"format\":\"ipv6\"}")
-private def e1447 : List (String × Bytes) := []
-example : run e1447 s1447 (u "\"12345::\"") = .outcome .valid := by decide +kernel -- invalid ipv6 string is only an annotation by default
+private def s1533 : Bytes := (u "{\"format\":\"ipv6\"}")
+private def e1533 : List (String × Bytes) := []
+example : run e1533 s1533 (u "\"12345::\"") = .outcome .valid := by decide +kernel -- invalid ipv6 string is only an annotation by default
 
 -- format-iri-reference.json: validation of non-string iri-reference values
-private def s1452 : Bytes := (u "{\"format\":\"iri-reference\"}")
-private def e1452 : List (String × Bytes) := []
-example : reportsAgree e1452 s1452 [
+private def s1538 : Bytes := (u "{\"format\":\"iri-reference\"}")
+private def e1538 : List (String × Bytes) := []
+example : reportsAgree e1538 s1538 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1607,14 +1693,14 @@ example : reportsAgree e1452 s1452 [
   decide +kernel
 
 -- format-iri-reference.json: iri-reference format annotation
-private def s1466 : Bytes := (u "{\"format\":\"iri-reference\"}")
-private def e1466 : List (String × Bytes) := []
-example : run e1466 s1466 (u "\"\\\\\\\\WINDOWS\\\\fil\\u00eb\\u00df\\u00e5r\\u00e9\"") = .outcome .valid := by decide +kernel -- invalid iri-reference string is only an annotation by default
+private def s1552 : Bytes := (u "{\"format\":\"iri-reference\"}")
+private def e1552 : List (String × Bytes) := []
+example : run e1552 s1552 (u "\"\\\\\\\\WINDOWS\\\\fil\\u00eb\\u00df\\u00e5r\\u00e9\"") = .outcome .valid := by decide +kernel -- invalid iri-reference string is only an annotation by default
 
 -- format-iri.json: validation of non-string iri values
-private def s1471 : Bytes := (u "{\"format\":\"iri\"}")
-private def e1471 : List (String × Bytes) := []
-example : reportsAgree e1471 s1471 [
+private def s1557 : Bytes := (u "{\"format\":\"iri\"}")
+private def e1557 : List (String × Bytes) := []
+example : reportsAgree e1557 s1557 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1626,14 +1712,14 @@ example : reportsAgree e1471 s1471 [
   decide +kernel
 
 -- format-iri.json: iri format
-private def s1485 : Bytes := (u "{\"format\":\"iri\"}")
-private def e1485 : List (String × Bytes) := []
-example : run e1485 s1485 (u "\"http://2001:0db8:85a3:0000:0000:8a2e:0370:7334\"") = .outcome .valid := by decide +kernel -- invalid iri string is only an annotation by default
+private def s1571 : Bytes := (u "{\"format\":\"iri\"}")
+private def e1571 : List (String × Bytes) := []
+example : run e1571 s1571 (u "\"http://2001:0db8:85a3:0000:0000:8a2e:0370:7334\"") = .outcome .valid := by decide +kernel -- invalid iri string is only an annotation by default
 
 -- format-json-pointer.json: validation of non-string json-pointer values
-private def s1490 : Bytes := (u "{\"format\":\"json-pointer\"}")
-private def e1490 : List (String × Bytes) := []
-example : reportsAgree e1490 s1490 [
+private def s1576 : Bytes := (u "{\"format\":\"json-pointer\"}")
+private def e1576 : List (String × Bytes) := []
+example : reportsAgree e1576 s1576 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1645,14 +1731,14 @@ example : reportsAgree e1490 s1490 [
   decide +kernel
 
 -- format-json-pointer.json: json-pointer format
-private def s1504 : Bytes := (u "{\"format\":\"json-pointer\"}")
-private def e1504 : List (String × Bytes) := []
-example : run e1504 s1504 (u "\"/foo/bar~\"") = .outcome .valid := by decide +kernel -- invalid json-pointer string is only an annotation by default
+private def s1590 : Bytes := (u "{\"format\":\"json-pointer\"}")
+private def e1590 : List (String × Bytes) := []
+example : run e1590 s1590 (u "\"/foo/bar~\"") = .outcome .valid := by decide +kernel -- invalid json-pointer string is only an annotation by default
 
 -- format-regex.json: validation of non-string regex values
-private def s1509 : Bytes := (u "{\"format\":\"regex\"}")
-private def e1509 : List (String × Bytes) := []
-example : reportsAgree e1509 s1509 [
+private def s1595 : Bytes := (u "{\"format\":\"regex\"}")
+private def e1595 : List (String × Bytes) := []
+example : reportsAgree e1595 s1595 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1664,14 +1750,14 @@ example : reportsAgree e1509 s1509 [
   decide +kernel
 
 -- format-regex.json: regex format
-private def s1523 : Bytes := (u "{\"format\":\"regex\"}")
-private def e1523 : List (String × Bytes) := []
-example : run e1523 s1523 (u "\"^(abc]\"") = .outcome .valid := by decide +kernel -- invalid regex string is only an annotation by default
+private def s1609 : Bytes := (u "{\"format\":\"regex\"}")
+private def e1609 : List (String × Bytes) := []
+example : run e1609 s1609 (u "\"^(abc]\"") = .outcome .valid := by decide +kernel -- invalid regex string is only an annotation by default
 
 -- format-relative-json-pointer.json: validation of non-string relative-json-pointer values
-private def s1528 : Bytes := (u "{\"format\":\"relative-json-pointer\"}")
-private def e1528 : List (String × Bytes) := []
-example : reportsAgree e1528 s1528 [
+private def s1614 : Bytes := (u "{\"format\":\"relative-json-pointer\"}")
+private def e1614 : List (String × Bytes) := []
+example : reportsAgree e1614 s1614 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1683,14 +1769,14 @@ example : reportsAgree e1528 s1528 [
   decide +kernel
 
 -- format-relative-json-pointer.json: relative-json-pointer format
-private def s1542 : Bytes := (u "{\"format\":\"relative-json-pointer\"}")
-private def e1542 : List (String × Bytes) := []
-example : run e1542 s1542 (u "\"/foo/bar\"") = .outcome .valid := by decide +kernel -- invalid relative-json-pointer string is only an annotation by default
+private def s1628 : Bytes := (u "{\"format\":\"relative-json-pointer\"}")
+private def e1628 : List (String × Bytes) := []
+example : run e1628 s1628 (u "\"/foo/bar\"") = .outcome .valid := by decide +kernel -- invalid relative-json-pointer string is only an annotation by default
 
 -- format-time.json: validation of non-string time values
-private def s1547 : Bytes := (u "{\"format\":\"time\"}")
-private def e1547 : List (String × Bytes) := []
-example : reportsAgree e1547 s1547 [
+private def s1633 : Bytes := (u "{\"format\":\"time\"}")
+private def e1633 : List (String × Bytes) := []
+example : reportsAgree e1633 s1633 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1702,14 +1788,14 @@ example : reportsAgree e1547 s1547 [
   decide +kernel
 
 -- format-time.json: time format
-private def s1561 : Bytes := (u "{\"format\":\"time\"}")
-private def e1561 : List (String × Bytes) := []
-example : run e1561 s1561 (u "\"08:30:06 PST\"") = .outcome .valid := by decide +kernel -- invalid time string is only an annotation by default
+private def s1647 : Bytes := (u "{\"format\":\"time\"}")
+private def e1647 : List (String × Bytes) := []
+example : run e1647 s1647 (u "\"08:30:06 PST\"") = .outcome .valid := by decide +kernel -- invalid time string is only an annotation by default
 
 -- format-unknown.json: unknown format
-private def s1566 : Bytes := (u "{\"format\":\"unknown\"}")
-private def e1566 : List (String × Bytes) := []
-example : reportsAgree e1566 s1566 [
+private def s1652 : Bytes := (u "{\"format\":\"unknown\"}")
+private def e1652 : List (String × Bytes) := []
+example : reportsAgree e1652 s1652 [
     ((u "12"), .outcome .valid), -- unknown formats ignore integers
     ((u "13.7"), .outcome .valid), -- unknown formats ignore floats
     ((u "{}"), .outcome .valid), -- unknown formats ignore objects
@@ -1722,9 +1808,9 @@ example : reportsAgree e1566 s1566 [
   decide +kernel
 
 -- format-uri-reference.json: validation of non-string uri-reference values
-private def s1581 : Bytes := (u "{\"format\":\"uri-reference\"}")
-private def e1581 : List (String × Bytes) := []
-example : reportsAgree e1581 s1581 [
+private def s1667 : Bytes := (u "{\"format\":\"uri-reference\"}")
+private def e1667 : List (String × Bytes) := []
+example : reportsAgree e1667 s1667 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1736,14 +1822,14 @@ example : reportsAgree e1581 s1581 [
   decide +kernel
 
 -- format-uri-reference.json: uri-reference format annotation
-private def s1595 : Bytes := (u "{\"format\":\"uri-reference\"}")
-private def e1595 : List (String × Bytes) := []
-example : run e1595 s1595 (u "\"\\\\\\\\WINDOWS\\\\fileshare\"") = .outcome .valid := by decide +kernel -- invalid uri-reference string is only an annotation by default
+private def s1681 : Bytes := (u "{\"format\":\"uri-reference\"}")
+private def e1681 : List (String × Bytes) := []
+example : run e1681 s1681 (u "\"\\\\\\\\WINDOWS\\\\fileshare\"") = .outcome .valid := by decide +kernel -- invalid uri-reference string is only an annotation by default
 
 -- format-uri-template.json: validation of non-string uri-template values
-private def s1600 : Bytes := (u "{\"format\":\"uri-template\"}")
-private def e1600 : List (String × Bytes) := []
-example : reportsAgree e1600 s1600 [
+private def s1686 : Bytes := (u "{\"format\":\"uri-template\"}")
+private def e1686 : List (String × Bytes) := []
+example : reportsAgree e1686 s1686 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1755,14 +1841,14 @@ example : reportsAgree e1600 s1600 [
   decide +kernel
 
 -- format-uri-template.json: uri-template format annotation
-private def s1614 : Bytes := (u "{\"format\":\"uri-template\"}")
-private def e1614 : List (String × Bytes) := []
-example : run e1614 s1614 (u "\"http://example.com/dictionary/{term:1}/{term\"") = .outcome .valid := by decide +kernel -- invalid uri-template string is only an annotation by default
+private def s1700 : Bytes := (u "{\"format\":\"uri-template\"}")
+private def e1700 : List (String × Bytes) := []
+example : run e1700 s1700 (u "\"http://example.com/dictionary/{term:1}/{term\"") = .outcome .valid := by decide +kernel -- invalid uri-template string is only an annotation by default
 
 -- format-uri.json: validation of non-string uri values
-private def s1619 : Bytes := (u "{\"format\":\"uri\"}")
-private def e1619 : List (String × Bytes) := []
-example : reportsAgree e1619 s1619 [
+private def s1705 : Bytes := (u "{\"format\":\"uri\"}")
+private def e1705 : List (String × Bytes) := []
+example : reportsAgree e1705 s1705 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1774,14 +1860,14 @@ example : reportsAgree e1619 s1619 [
   decide +kernel
 
 -- format-uri.json: uri format annotation
-private def s1633 : Bytes := (u "{\"format\":\"uri\"}")
-private def e1633 : List (String × Bytes) := []
-example : run e1633 s1633 (u "\"//foo.bar/?baz=qux#quux\"") = .outcome .valid := by decide +kernel -- invalid uri string is only an annotation by default
+private def s1719 : Bytes := (u "{\"format\":\"uri\"}")
+private def e1719 : List (String × Bytes) := []
+example : run e1719 s1719 (u "\"//foo.bar/?baz=qux#quux\"") = .outcome .valid := by decide +kernel -- invalid uri string is only an annotation by default
 
 -- format-uuid.json: validation of non-string uuid values
-private def s1638 : Bytes := (u "{\"format\":\"uuid\"}")
-private def e1638 : List (String × Bytes) := []
-example : reportsAgree e1638 s1638 [
+private def s1724 : Bytes := (u "{\"format\":\"uuid\"}")
+private def e1724 : List (String × Bytes) := []
+example : reportsAgree e1724 s1724 [
     ((u "12"), .outcome .valid), -- all string formats ignore integers
     ((u "13.7"), .outcome .valid), -- all string formats ignore floats
     ((u "{}"), .outcome .valid), -- all string formats ignore objects
@@ -1793,14 +1879,14 @@ example : reportsAgree e1638 s1638 [
   decide +kernel
 
 -- format-uuid.json: uuid format annotation
-private def s1652 : Bytes := (u "{\"format\":\"uuid\"}")
-private def e1652 : List (String × Bytes) := []
-example : run e1652 s1652 (u "\"2eb8aa08-aa98-11ea-b4aa-73b441d1638\"") = .outcome .valid := by decide +kernel -- invalid uuid string is only an annotation by default
+private def s1738 : Bytes := (u "{\"format\":\"uuid\"}")
+private def e1738 : List (String × Bytes) := []
+example : run e1738 s1738 (u "\"2eb8aa08-aa98-11ea-b4aa-73b441d1638\"") = .outcome .valid := by decide +kernel -- invalid uuid string is only an annotation by default
 
 -- id.json: base URI change
-private def s1657 : Bytes := (u "{\"$id\":\"http://localhost:1234/\",\"items\":{\"$id\":\"baseUriChange/\",\"items\":{\"$ref\":\"folderInteger.json\"}}}")
-private def e1657 : List (String × Bytes) := [("http://localhost:1234/baseUriChange/folderInteger.json", (u "{\"type\":\"integer\"}"))]
-example : reportsAgree e1657 s1657 [
+private def s1743 : Bytes := (u "{\"$id\":\"http://localhost:1234/\",\"items\":{\"$id\":\"baseUriChange/\",\"items\":{\"$ref\":\"folderInteger.json\"}}}")
+private def e1743 : List (String × Bytes) := [("http://localhost:1234/baseUriChange/folderInteger.json", (u "{\"type\":\"integer\"}"))]
+example : reportsAgree e1743 s1743 [
     ((u "[[1]]"), .outcome .valid), -- base URI change ref valid
     ((u "[[\"a\"]]"), .outcome .invalid) -- base URI change ref invalid
   ] := by
@@ -1808,14 +1894,14 @@ example : reportsAgree e1657 s1657 [
   decide +kernel
 
 -- id.json: base URI change - change folder
-private def s1667 : Bytes := (u "{\"$id\":\"http://localhost:1234/scope_change_defs1.json\",\"type\":\"object\",\"properties\":{\"list\":{\"$ref\":\"baseUriChangeFolder/\"}},\"$defs\":{\"baz\":{\"$id\":\"baseUriChangeFolder/\",\"type\":\"array\",\"items\":{\"$ref\":\"folderInteger.json\"}}}}")
-private def e1667 : List (String × Bytes) := [("http://localhost:1234/baseUriChangeFolder/folderInteger.json", (u "{\"type\":\"integer\"}"))]
-example : schemaKind e1667 s1667 = some .unsupported := by decide +kernel -- $ref to a resource that is not given
+private def s1753 : Bytes := (u "{\"$id\":\"http://localhost:1234/scope_change_defs1.json\",\"type\":\"object\",\"properties\":{\"list\":{\"$ref\":\"baseUriChangeFolder/\"}},\"$defs\":{\"baz\":{\"$id\":\"baseUriChangeFolder/\",\"type\":\"array\",\"items\":{\"$ref\":\"folderInteger.json\"}}}}")
+private def e1753 : List (String × Bytes) := [("http://localhost:1234/baseUriChangeFolder/folderInteger.json", (u "{\"type\":\"integer\"}"))]
+example : schemaKind e1753 s1753 = some .unsupported := by decide +kernel -- $ref to a resource that is not given
 
 -- id.json: base URI change - change folder in subschema
-private def s1672 : Bytes := (u "{\"$id\":\"http://localhost:1234/scope_change_defs2.json\",\"type\":\"object\",\"properties\":{\"list\":{\"$ref\":\"baseUriChangeFolderInSubschema/#/$defs/bar\"}},\"$defs\":{\"baz\":{\"$id\":\"baseUriChangeFolderInSubschema/\",\"$defs\":{\"bar\":{\"type\":\"array\",\"items\":{\"$ref\":\"folderInteger.json\"}}}}}}")
-private def e1672 : List (String × Bytes) := [("http://localhost:1234/baseUriChangeFolderInSubschema/folderInteger.json", (u "{\"type\":\"integer\"}"))]
-example : reportsAgree e1672 s1672 [
+private def s1758 : Bytes := (u "{\"$id\":\"http://localhost:1234/scope_change_defs2.json\",\"type\":\"object\",\"properties\":{\"list\":{\"$ref\":\"baseUriChangeFolderInSubschema/#/$defs/bar\"}},\"$defs\":{\"baz\":{\"$id\":\"baseUriChangeFolderInSubschema/\",\"$defs\":{\"bar\":{\"type\":\"array\",\"items\":{\"$ref\":\"folderInteger.json\"}}}}}}")
+private def e1758 : List (String × Bytes) := [("http://localhost:1234/baseUriChangeFolderInSubschema/folderInteger.json", (u "{\"type\":\"integer\"}"))]
+example : reportsAgree e1758 s1758 [
     ((u "{\"list\":[1]}"), .outcome .valid), -- number is valid
     ((u "{\"list\":[\"a\"]}"), .outcome .invalid) -- string is invalid
   ] := by
@@ -1823,9 +1909,9 @@ example : reportsAgree e1672 s1672 [
   decide +kernel
 
 -- id.json: refs with relative uris and defs
-private def s1682 : Bytes := (u "{\"$id\":\"http://example.com/schema-relative-uri-defs1.json\",\"properties\":{\"foo\":{\"$id\":\"schema-relative-uri-defs2.json\",\"$defs\":{\"inner\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"$ref\":\"#/$defs/inner\"}},\"$ref\":\"schema-relative-uri-defs2.json\"}")
-private def e1682 : List (String × Bytes) := []
-example : reportsAgree e1682 s1682 [
+private def s1768 : Bytes := (u "{\"$id\":\"http://example.com/schema-relative-uri-defs1.json\",\"properties\":{\"foo\":{\"$id\":\"schema-relative-uri-defs2.json\",\"$defs\":{\"inner\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"$ref\":\"#/$defs/inner\"}},\"$ref\":\"schema-relative-uri-defs2.json\"}")
+private def e1768 : List (String × Bytes) := []
+example : reportsAgree e1768 s1768 [
     ((u "{\"foo\":{\"bar\":1},\"bar\":\"a\"}"), .outcome .invalid), -- invalid on inner field
     ((u "{\"foo\":{\"bar\":\"a\"},\"bar\":1}"), .outcome .invalid), -- invalid on outer field
     ((u "{\"foo\":{\"bar\":\"a\"},\"bar\":\"a\"}"), .outcome .valid) -- valid on both fields
@@ -1834,9 +1920,9 @@ example : reportsAgree e1682 s1682 [
   decide +kernel
 
 -- id.json: relative refs with absolute uris and defs
-private def s1693 : Bytes := (u "{\"$id\":\"http://example.com/schema-refs-absolute-uris-defs1.json\",\"properties\":{\"foo\":{\"$id\":\"http://example.com/schema-refs-absolute-uris-defs2.json\",\"$defs\":{\"inner\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"$ref\":\"#/$defs/inner\"}},\"$ref\":\"schema-refs-absolute-uris-defs2.json\"}")
-private def e1693 : List (String × Bytes) := []
-example : reportsAgree e1693 s1693 [
+private def s1779 : Bytes := (u "{\"$id\":\"http://example.com/schema-refs-absolute-uris-defs1.json\",\"properties\":{\"foo\":{\"$id\":\"http://example.com/schema-refs-absolute-uris-defs2.json\",\"$defs\":{\"inner\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"$ref\":\"#/$defs/inner\"}},\"$ref\":\"schema-refs-absolute-uris-defs2.json\"}")
+private def e1779 : List (String × Bytes) := []
+example : reportsAgree e1779 s1779 [
     ((u "{\"foo\":{\"bar\":1},\"bar\":\"a\"}"), .outcome .invalid), -- invalid on inner field
     ((u "{\"foo\":{\"bar\":\"a\"},\"bar\":1}"), .outcome .invalid), -- invalid on outer field
     ((u "{\"foo\":{\"bar\":\"a\"},\"bar\":\"a\"}"), .outcome .valid) -- valid on both fields
@@ -1845,9 +1931,9 @@ example : reportsAgree e1693 s1693 [
   decide +kernel
 
 -- id.json: $id must be resolved against nearest parent, not just immediate parent
-private def s1704 : Bytes := (u "{\"$id\":\"http://example.com/a.json\",\"$defs\":{\"x\":{\"$id\":\"http://example.com/b/c.json\",\"not\":{\"$defs\":{\"y\":{\"$id\":\"d.json\",\"type\":\"number\"}}}}},\"allOf\":[{\"$ref\":\"http://example.com/b/d.json\"}]}")
-private def e1704 : List (String × Bytes) := []
-example : reportsAgree e1704 s1704 [
+private def s1790 : Bytes := (u "{\"$id\":\"http://example.com/a.json\",\"$defs\":{\"x\":{\"$id\":\"http://example.com/b/c.json\",\"not\":{\"$defs\":{\"y\":{\"$id\":\"d.json\",\"type\":\"number\"}}}}},\"allOf\":[{\"$ref\":\"http://example.com/b/d.json\"}]}")
+private def e1790 : List (String × Bytes) := []
+example : reportsAgree e1790 s1790 [
     ((u "1"), .outcome .valid), -- number is valid
     ((u "\"a\""), .outcome .invalid) -- non-number is invalid
   ] := by
@@ -1855,9 +1941,9 @@ example : reportsAgree e1704 s1704 [
   decide +kernel
 
 -- id.json: order of evaluation: $id and $ref
-private def s1714 : Bytes := (u "{\"$comment\":\"$id must be evaluated before $ref to get the proper $ref destination\",\"$id\":\"https://example.com/ref-and-id1/base.json\",\"$ref\":\"int.json\",\"$defs\":{\"bigint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id1/int.json\",\"$id\":\"int.json\",\"maximum\":10},\"smallint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id1-int.json\",\"$id\":\"/ref-and-id1-int.json\",\"maximum\":2}}}")
-private def e1714 : List (String × Bytes) := []
-example : reportsAgree e1714 s1714 [
+private def s1800 : Bytes := (u "{\"$comment\":\"$id must be evaluated before $ref to get the proper $ref destination\",\"$id\":\"https://example.com/ref-and-id1/base.json\",\"$ref\":\"int.json\",\"$defs\":{\"bigint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id1/int.json\",\"$id\":\"int.json\",\"maximum\":10},\"smallint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id1-int.json\",\"$id\":\"/ref-and-id1-int.json\",\"maximum\":2}}}")
+private def e1800 : List (String × Bytes) := []
+example : reportsAgree e1800 s1800 [
     ((u "5"), .outcome .valid), -- data is valid against first definition
     ((u "50"), .outcome .invalid) -- data is invalid against first definition
   ] := by
@@ -1865,9 +1951,9 @@ example : reportsAgree e1714 s1714 [
   decide +kernel
 
 -- id.json: order of evaluation: $id and $anchor and $ref
-private def s1724 : Bytes := (u "{\"$comment\":\"$id must be evaluated before $ref to get the proper $ref destination\",\"$id\":\"https://example.com/ref-and-id2/base.json\",\"$ref\":\"#bigint\",\"$defs\":{\"bigint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id2/base.json#/$defs/bigint; another valid uri for this location: https://example.com/ref-and-id2/base.json#bigint\",\"$anchor\":\"bigint\",\"maximum\":10},\"smallint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id2/#/$defs/smallint; another valid uri for this location: https://example.com/ref-and-id2/#bigint\",\"$id\":\"/ref-and-id2/\",\"$anchor\":\"bigint\",\"maximum\":2}}}")
-private def e1724 : List (String × Bytes) := []
-example : reportsAgree e1724 s1724 [
+private def s1810 : Bytes := (u "{\"$comment\":\"$id must be evaluated before $ref to get the proper $ref destination\",\"$id\":\"https://example.com/ref-and-id2/base.json\",\"$ref\":\"#bigint\",\"$defs\":{\"bigint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id2/base.json#/$defs/bigint; another valid uri for this location: https://example.com/ref-and-id2/base.json#bigint\",\"$anchor\":\"bigint\",\"maximum\":10},\"smallint\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id2/#/$defs/smallint; another valid uri for this location: https://example.com/ref-and-id2/#bigint\",\"$id\":\"/ref-and-id2/\",\"$anchor\":\"bigint\",\"maximum\":2}}}")
+private def e1810 : List (String × Bytes) := []
+example : reportsAgree e1810 s1810 [
     ((u "5"), .outcome .valid), -- data is valid against first definition
     ((u "50"), .outcome .invalid) -- data is invalid against first definition
   ] := by
@@ -1875,14 +1961,14 @@ example : reportsAgree e1724 s1724 [
   decide +kernel
 
 -- id.json: order of evaluation: $id and $ref on nested schema
-private def s1734 : Bytes := (u "{\"$comment\":\"$id must be evaluated before $ref to get the proper $ref destination\",\"$id\":\"https://example.com/ref-and-id3/base.json\",\"$ref\":\"nested/foo.json\",\"$defs\":{\"foo\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id3/nested/foo.json\",\"$id\":\"nested/foo.json\",\"$ref\":\"./bar.json\"},\"bar\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id3/nested/bar.json\",\"$id\":\"nested/bar.json\",\"type\":\"number\"}}}")
-private def e1734 : List (String × Bytes) := []
-example : schemaKind e1734 s1734 = some .unsupported := by decide +kernel -- $ref to a resource that is not given
+private def s1820 : Bytes := (u "{\"$comment\":\"$id must be evaluated before $ref to get the proper $ref destination\",\"$id\":\"https://example.com/ref-and-id3/base.json\",\"$ref\":\"nested/foo.json\",\"$defs\":{\"foo\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id3/nested/foo.json\",\"$id\":\"nested/foo.json\",\"$ref\":\"./bar.json\"},\"bar\":{\"$comment\":\"canonical uri: https://example.com/ref-and-id3/nested/bar.json\",\"$id\":\"nested/bar.json\",\"type\":\"number\"}}}")
+private def e1820 : List (String × Bytes) := []
+example : schemaKind e1820 s1820 = some .unsupported := by decide +kernel -- $ref to a resource that is not given
 
 -- id.json: simple URN base URI with $ref via the URN
-private def s1739 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed\",\"minimum\":30,\"properties\":{\"foo\":{\"$ref\":\"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed\"}}}")
-private def e1739 : List (String × Bytes) := []
-example : reportsAgree e1739 s1739 [
+private def s1825 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed\",\"minimum\":30,\"properties\":{\"foo\":{\"$ref\":\"urn:uuid:deadbeef-1234-ffff-ffff-4321feebdaed\"}}}")
+private def e1825 : List (String × Bytes) := []
+example : reportsAgree e1825 s1825 [
     ((u "{\"foo\":37}"), .outcome .valid), -- valid under the URN IDed schema
     ((u "{\"foo\":12}"), .outcome .invalid) -- invalid under the URN IDed schema
   ] := by
@@ -1890,9 +1976,9 @@ example : reportsAgree e1739 s1739 [
   decide +kernel
 
 -- id.json: simple tag URI base URI with $ref via the tag URI
-private def s1749 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"tag:foo.example,2025:bar/baz\",\"minimum\":30,\"properties\":{\"foo\":{\"$ref\":\"tag:foo.example,2025:bar/baz\"}}}")
-private def e1749 : List (String × Bytes) := []
-example : reportsAgree e1749 s1749 [
+private def s1835 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"tag:foo.example,2025:bar/baz\",\"minimum\":30,\"properties\":{\"foo\":{\"$ref\":\"tag:foo.example,2025:bar/baz\"}}}")
+private def e1835 : List (String × Bytes) := []
+example : reportsAgree e1835 s1835 [
     ((u "{\"foo\":37}"), .outcome .valid), -- valid under the tag URI IDed schema
     ((u "{\"foo\":12}"), .outcome .invalid) -- invalid under the tag URI IDed schema
   ] := by
@@ -1900,9 +1986,9 @@ example : reportsAgree e1749 s1749 [
   decide +kernel
 
 -- id.json: simple base URI using an arbitrary URI scheme with $ref to that URI
-private def s1759 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"foo:bar/baz\",\"minimum\":30,\"properties\":{\"foo\":{\"$ref\":\"foo:bar/baz\"}}}")
-private def e1759 : List (String × Bytes) := []
-example : reportsAgree e1759 s1759 [
+private def s1845 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"foo:bar/baz\",\"minimum\":30,\"properties\":{\"foo\":{\"$ref\":\"foo:bar/baz\"}}}")
+private def e1845 : List (String × Bytes) := []
+example : reportsAgree e1845 s1845 [
     ((u "{\"foo\":37}"), .outcome .valid), -- valid under the arbitrary scheme IDed schema
     ((u "{\"foo\":12}"), .outcome .invalid) -- invalid under the arbitrary scheme IDed schema
   ] := by
@@ -1910,9 +1996,9 @@ example : reportsAgree e1759 s1759 [
   decide +kernel
 
 -- id.json: simple URN base URI with JSON pointer
-private def s1769 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"urn:uuid:deadbeef-1234-00ff-ff00-4321feebdaed\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
-private def e1769 : List (String × Bytes) := []
-example : reportsAgree e1769 s1769 [
+private def s1855 : Bytes := (u "{\"$comment\":\"URIs do not have to have HTTP(s) schemes\",\"$id\":\"urn:uuid:deadbeef-1234-00ff-ff00-4321feebdaed\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
+private def e1855 : List (String × Bytes) := []
+example : reportsAgree e1855 s1855 [
     ((u "{\"foo\":\"bar\"}"), .outcome .valid), -- a string is valid
     ((u "{\"foo\":12}"), .outcome .invalid) -- a non-string is invalid
   ] := by
@@ -1920,9 +2006,9 @@ example : reportsAgree e1769 s1769 [
   decide +kernel
 
 -- id.json: URN base URI with NSS
-private def s1779 : Bytes := (u "{\"$comment\":\"RFC 8141 \\u00a72.2\",\"$id\":\"urn:example:1/406/47452/2\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
-private def e1779 : List (String × Bytes) := []
-example : reportsAgree e1779 s1779 [
+private def s1865 : Bytes := (u "{\"$comment\":\"RFC 8141 \\u00a72.2\",\"$id\":\"urn:example:1/406/47452/2\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
+private def e1865 : List (String × Bytes) := []
+example : reportsAgree e1865 s1865 [
     ((u "{\"foo\":\"bar\"}"), .outcome .valid), -- a string is valid
     ((u "{\"foo\":12}"), .outcome .invalid) -- a non-string is invalid
   ] := by
@@ -1930,9 +2016,9 @@ example : reportsAgree e1779 s1779 [
   decide +kernel
 
 -- id.json: URN base URI with r-component
-private def s1789 : Bytes := (u "{\"$comment\":\"RFC 8141 \\u00a72.3.1\",\"$id\":\"urn:example:foo-bar-baz-qux?+CCResolve:cc=uk\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
-private def e1789 : List (String × Bytes) := []
-example : reportsAgree e1789 s1789 [
+private def s1875 : Bytes := (u "{\"$comment\":\"RFC 8141 \\u00a72.3.1\",\"$id\":\"urn:example:foo-bar-baz-qux?+CCResolve:cc=uk\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
+private def e1875 : List (String × Bytes) := []
+example : reportsAgree e1875 s1875 [
     ((u "{\"foo\":\"bar\"}"), .outcome .valid), -- a string is valid
     ((u "{\"foo\":12}"), .outcome .invalid) -- a non-string is invalid
   ] := by
@@ -1940,9 +2026,9 @@ example : reportsAgree e1789 s1789 [
   decide +kernel
 
 -- id.json: URN base URI with q-component
-private def s1799 : Bytes := (u "{\"$comment\":\"RFC 8141 \\u00a72.3.2\",\"$id\":\"urn:example:weather?=op=map&lat=39.56&lon=-104.85&datetime=1969-07-21T02:56:15Z\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
-private def e1799 : List (String × Bytes) := []
-example : reportsAgree e1799 s1799 [
+private def s1885 : Bytes := (u "{\"$comment\":\"RFC 8141 \\u00a72.3.2\",\"$id\":\"urn:example:weather?=op=map&lat=39.56&lon=-104.85&datetime=1969-07-21T02:56:15Z\",\"properties\":{\"foo\":{\"$ref\":\"#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
+private def e1885 : List (String × Bytes) := []
+example : reportsAgree e1885 s1885 [
     ((u "{\"foo\":\"bar\"}"), .outcome .valid), -- a string is valid
     ((u "{\"foo\":12}"), .outcome .invalid) -- a non-string is invalid
   ] := by
@@ -1950,9 +2036,9 @@ example : reportsAgree e1799 s1799 [
   decide +kernel
 
 -- id.json: URN base URI with URN and JSON pointer ref
-private def s1809 : Bytes := (u "{\"$id\":\"urn:uuid:deadbeef-1234-0000-0000-4321feebdaed\",\"properties\":{\"foo\":{\"$ref\":\"urn:uuid:deadbeef-1234-0000-0000-4321feebdaed#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
-private def e1809 : List (String × Bytes) := []
-example : reportsAgree e1809 s1809 [
+private def s1895 : Bytes := (u "{\"$id\":\"urn:uuid:deadbeef-1234-0000-0000-4321feebdaed\",\"properties\":{\"foo\":{\"$ref\":\"urn:uuid:deadbeef-1234-0000-0000-4321feebdaed#/$defs/bar\"}},\"$defs\":{\"bar\":{\"type\":\"string\"}}}")
+private def e1895 : List (String × Bytes) := []
+example : reportsAgree e1895 s1895 [
     ((u "{\"foo\":\"bar\"}"), .outcome .valid), -- a string is valid
     ((u "{\"foo\":12}"), .outcome .invalid) -- a non-string is invalid
   ] := by
@@ -1960,9 +2046,9 @@ example : reportsAgree e1809 s1809 [
   decide +kernel
 
 -- id.json: ref with absolute-path-reference
-private def s1819 : Bytes := (u "{\"$id\":\"http://example.com/ref/absref.json\",\"$defs\":{\"a\":{\"$id\":\"http://example.com/ref/absref/foobar.json\",\"type\":\"number\"},\"b\":{\"$id\":\"http://example.com/absref/foobar.json\",\"type\":\"string\"}},\"$ref\":\"/absref/foobar.json\"}")
-private def e1819 : List (String × Bytes) := []
-example : reportsAgree e1819 s1819 [
+private def s1905 : Bytes := (u "{\"$id\":\"http://example.com/ref/absref.json\",\"$defs\":{\"a\":{\"$id\":\"http://example.com/ref/absref/foobar.json\",\"type\":\"number\"},\"b\":{\"$id\":\"http://example.com/absref/foobar.json\",\"type\":\"string\"}},\"$ref\":\"/absref/foobar.json\"}")
+private def e1905 : List (String × Bytes) := []
+example : reportsAgree e1905 s1905 [
     ((u "\"foo\""), .outcome .valid), -- a string is valid
     ((u "12"), .outcome .invalid) -- an integer is invalid
   ] := by
@@ -1970,9 +2056,9 @@ example : reportsAgree e1819 s1819 [
   decide +kernel
 
 -- id.json: $id with file URI still resolves pointers - *nix
-private def s1829 : Bytes := (u "{\"$id\":\"file:///folder/file.json\",\"$defs\":{\"foo\":{\"type\":\"number\"}},\"$ref\":\"#/$defs/foo\"}")
-private def e1829 : List (String × Bytes) := []
-example : reportsAgree e1829 s1829 [
+private def s1915 : Bytes := (u "{\"$id\":\"file:///folder/file.json\",\"$defs\":{\"foo\":{\"type\":\"number\"}},\"$ref\":\"#/$defs/foo\"}")
+private def e1915 : List (String × Bytes) := []
+example : reportsAgree e1915 s1915 [
     ((u "1"), .outcome .valid), -- number is valid
     ((u "\"a\""), .outcome .invalid) -- non-number is invalid
   ] := by
@@ -1980,9 +2066,9 @@ example : reportsAgree e1829 s1829 [
   decide +kernel
 
 -- id.json: $id with file URI still resolves pointers - windows
-private def s1839 : Bytes := (u "{\"$id\":\"file:///c:/folder/file.json\",\"$defs\":{\"foo\":{\"type\":\"number\"}},\"$ref\":\"#/$defs/foo\"}")
-private def e1839 : List (String × Bytes) := []
-example : reportsAgree e1839 s1839 [
+private def s1925 : Bytes := (u "{\"$id\":\"file:///c:/folder/file.json\",\"$defs\":{\"foo\":{\"type\":\"number\"}},\"$ref\":\"#/$defs/foo\"}")
+private def e1925 : List (String × Bytes) := []
+example : reportsAgree e1925 s1925 [
     ((u "1"), .outcome .valid), -- number is valid
     ((u "\"a\""), .outcome .invalid) -- non-number is invalid
   ] := by
@@ -1990,9 +2076,9 @@ example : reportsAgree e1839 s1839 [
   decide +kernel
 
 -- id.json: URN ref with nested pointer ref
-private def s1849 : Bytes := (u "{\"$ref\":\"urn:uuid:deadbeef-4321-ffff-ffff-1234feebdaed\",\"$defs\":{\"foo\":{\"$id\":\"urn:uuid:deadbeef-4321-ffff-ffff-1234feebdaed\",\"$defs\":{\"bar\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\"}}}")
-private def e1849 : List (String × Bytes) := []
-example : reportsAgree e1849 s1849 [
+private def s1935 : Bytes := (u "{\"$ref\":\"urn:uuid:deadbeef-4321-ffff-ffff-1234feebdaed\",\"$defs\":{\"foo\":{\"$id\":\"urn:uuid:deadbeef-4321-ffff-ffff-1234feebdaed\",\"$defs\":{\"bar\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\"}}}")
+private def e1935 : List (String × Bytes) := []
+example : reportsAgree e1935 s1935 [
     ((u "\"bar\""), .outcome .valid), -- a string is valid
     ((u "12"), .outcome .invalid) -- a non-string is invalid
   ] := by
@@ -2000,9 +2086,9 @@ example : reportsAgree e1849 s1849 [
   decide +kernel
 
 -- id.json: retrieved nested refs resolve relative to their URI not $id
-private def s1859 : Bytes := (u "{\"$id\":\"http://localhost:1234/some-id\",\"properties\":{\"name\":{\"$ref\":\"nested/foo-ref-string.json\"}}}")
-private def e1859 : List (String × Bytes) := [("http://localhost:1234/nested/foo-ref-string.json", (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"$ref\":\"string.json\"}}}")), ("http://localhost:1234/nested/string.json", (u "{\"type\":\"string\"}"))]
-example : reportsAgree e1859 s1859 [
+private def s1945 : Bytes := (u "{\"$id\":\"http://localhost:1234/some-id\",\"properties\":{\"name\":{\"$ref\":\"nested/foo-ref-string.json\"}}}")
+private def e1945 : List (String × Bytes) := [("http://localhost:1234/nested/foo-ref-string.json", (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"$ref\":\"string.json\"}}}")), ("http://localhost:1234/nested/string.json", (u "{\"type\":\"string\"}"))]
+example : reportsAgree e1945 s1945 [
     ((u "{\"name\":{\"foo\":1}}"), .outcome .invalid), -- number is invalid
     ((u "{\"name\":{\"foo\":\"a\"}}"), .outcome .valid) -- string is valid
   ] := by
@@ -2010,9 +2096,9 @@ example : reportsAgree e1859 s1859 [
   decide +kernel
 
 -- id.json: remote HTTP ref with different $id
-private def s1869 : Bytes := (u "{\"$ref\":\"http://localhost:1234/different-id-ref-string.json\"}")
-private def e1869 : List (String × Bytes) := [("http://localhost:1234/different-id-ref-string.json", (u "{\"$id\":\"http://localhost:1234/real-id-ref-string.json\",\"$defs\":{\"bar\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\"}"))]
-example : reportsAgree e1869 s1869 [
+private def s1955 : Bytes := (u "{\"$ref\":\"http://localhost:1234/different-id-ref-string.json\"}")
+private def e1955 : List (String × Bytes) := [("http://localhost:1234/different-id-ref-string.json", (u "{\"$id\":\"http://localhost:1234/real-id-ref-string.json\",\"$defs\":{\"bar\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\"}"))]
+example : reportsAgree e1955 s1955 [
     ((u "1"), .outcome .invalid), -- number is invalid
     ((u "\"foo\""), .outcome .valid) -- string is valid
   ] := by
@@ -2020,9 +2106,9 @@ example : reportsAgree e1869 s1869 [
   decide +kernel
 
 -- id.json: remote HTTP ref with different URN $id
-private def s1879 : Bytes := (u "{\"$ref\":\"http://localhost:1234/urn-ref-string.json\"}")
-private def e1879 : List (String × Bytes) := [("http://localhost:1234/urn-ref-string.json", (u "{\"$id\":\"urn:uuid:feebdaed-ffff-0000-2020-1200deadbeef\",\"$defs\":{\"bar\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\"}"))]
-example : reportsAgree e1879 s1879 [
+private def s1965 : Bytes := (u "{\"$ref\":\"http://localhost:1234/urn-ref-string.json\"}")
+private def e1965 : List (String × Bytes) := [("http://localhost:1234/urn-ref-string.json", (u "{\"$id\":\"urn:uuid:feebdaed-ffff-0000-2020-1200deadbeef\",\"$defs\":{\"bar\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\"}"))]
+example : reportsAgree e1965 s1965 [
     ((u "1"), .outcome .invalid), -- number is invalid
     ((u "\"foo\""), .outcome .valid) -- string is valid
   ] := by
@@ -2030,9 +2116,9 @@ example : reportsAgree e1879 s1879 [
   decide +kernel
 
 -- id.json: remote HTTP ref with nested absolute ref
-private def s1889 : Bytes := (u "{\"$ref\":\"http://localhost:1234/nested-absolute-ref-to-string.json\"}")
-private def e1889 : List (String × Bytes) := [("http://localhost:1234/nested-absolute-ref-to-string.json", (u "{\"$defs\":{\"bar\":{\"$id\":\"http://localhost:1234/the-nested-id.json\",\"type\":\"string\"}},\"$ref\":\"http://localhost:1234/the-nested-id.json\"}"))]
-example : reportsAgree e1889 s1889 [
+private def s1975 : Bytes := (u "{\"$ref\":\"http://localhost:1234/nested-absolute-ref-to-string.json\"}")
+private def e1975 : List (String × Bytes) := [("http://localhost:1234/nested-absolute-ref-to-string.json", (u "{\"$defs\":{\"bar\":{\"$id\":\"http://localhost:1234/the-nested-id.json\",\"type\":\"string\"}},\"$ref\":\"http://localhost:1234/the-nested-id.json\"}"))]
+example : reportsAgree e1975 s1975 [
     ((u "1"), .outcome .invalid), -- number is invalid
     ((u "\"foo\""), .outcome .valid) -- string is valid
   ] := by
@@ -2040,9 +2126,9 @@ example : reportsAgree e1889 s1889 [
   decide +kernel
 
 -- if-then-else.json: ignore if without then or else
-private def s1899 : Bytes := (u "{\"if\":{\"const\":0}}")
-private def e1899 : List (String × Bytes) := []
-example : reportsAgree e1899 s1899 [
+private def s1985 : Bytes := (u "{\"if\":{\"const\":0}}")
+private def e1985 : List (String × Bytes) := []
+example : reportsAgree e1985 s1985 [
     ((u "0"), .outcome .valid), -- valid when valid against lone if
     ((u "\"hello\""), .outcome .valid) -- valid when invalid against lone if
   ] := by
@@ -2050,9 +2136,9 @@ example : reportsAgree e1899 s1899 [
   decide +kernel
 
 -- if-then-else.json: ignore then without if
-private def s1909 : Bytes := (u "{\"then\":{\"const\":0}}")
-private def e1909 : List (String × Bytes) := []
-example : reportsAgree e1909 s1909 [
+private def s1995 : Bytes := (u "{\"then\":{\"const\":0}}")
+private def e1995 : List (String × Bytes) := []
+example : reportsAgree e1995 s1995 [
     ((u "0"), .outcome .valid), -- valid when valid against lone then
     ((u "\"hello\""), .outcome .valid) -- valid when invalid against lone then
   ] := by
@@ -2060,9 +2146,9 @@ example : reportsAgree e1909 s1909 [
   decide +kernel
 
 -- if-then-else.json: ignore else without if
-private def s1919 : Bytes := (u "{\"else\":{\"const\":0}}")
-private def e1919 : List (String × Bytes) := []
-example : reportsAgree e1919 s1919 [
+private def s2005 : Bytes := (u "{\"else\":{\"const\":0}}")
+private def e2005 : List (String × Bytes) := []
+example : reportsAgree e2005 s2005 [
     ((u "0"), .outcome .valid), -- valid when valid against lone else
     ((u "\"hello\""), .outcome .valid) -- valid when invalid against lone else
   ] := by
@@ -2070,9 +2156,9 @@ example : reportsAgree e1919 s1919 [
   decide +kernel
 
 -- if-then-else.json: if and then without else
-private def s1929 : Bytes := (u "{\"if\":{\"exclusiveMaximum\":0},\"then\":{\"minimum\":-10}}")
-private def e1929 : List (String × Bytes) := []
-example : reportsAgree e1929 s1929 [
+private def s2015 : Bytes := (u "{\"if\":{\"exclusiveMaximum\":0},\"then\":{\"minimum\":-10}}")
+private def e2015 : List (String × Bytes) := []
+example : reportsAgree e2015 s2015 [
     ((u "-1"), .outcome .valid), -- valid through then
     ((u "-100"), .outcome .invalid), -- invalid through then
     ((u "3"), .outcome .valid) -- valid when if test fails
@@ -2081,9 +2167,9 @@ example : reportsAgree e1929 s1929 [
   decide +kernel
 
 -- if-then-else.json: if and else without then
-private def s1940 : Bytes := (u "{\"if\":{\"exclusiveMaximum\":0},\"else\":{\"multipleOf\":2}}")
-private def e1940 : List (String × Bytes) := []
-example : reportsAgree e1940 s1940 [
+private def s2026 : Bytes := (u "{\"if\":{\"exclusiveMaximum\":0},\"else\":{\"multipleOf\":2}}")
+private def e2026 : List (String × Bytes) := []
+example : reportsAgree e2026 s2026 [
     ((u "-1"), .outcome .valid), -- valid when if test passes
     ((u "4"), .outcome .valid), -- valid through else
     ((u "3"), .outcome .invalid) -- invalid through else
@@ -2092,9 +2178,9 @@ example : reportsAgree e1940 s1940 [
   decide +kernel
 
 -- if-then-else.json: validate against correct branch, then vs else
-private def s1951 : Bytes := (u "{\"if\":{\"exclusiveMaximum\":0},\"then\":{\"minimum\":-10},\"else\":{\"multipleOf\":2}}")
-private def e1951 : List (String × Bytes) := []
-example : reportsAgree e1951 s1951 [
+private def s2037 : Bytes := (u "{\"if\":{\"exclusiveMaximum\":0},\"then\":{\"minimum\":-10},\"else\":{\"multipleOf\":2}}")
+private def e2037 : List (String × Bytes) := []
+example : reportsAgree e2037 s2037 [
     ((u "-1"), .outcome .valid), -- valid through then
     ((u "-100"), .outcome .invalid), -- invalid through then
     ((u "4"), .outcome .valid), -- valid through else
@@ -2104,9 +2190,9 @@ example : reportsAgree e1951 s1951 [
   decide +kernel
 
 -- if-then-else.json: non-interference across combined schemas
-private def s1963 : Bytes := (u "{\"allOf\":[{\"if\":{\"exclusiveMaximum\":0}},{\"then\":{\"minimum\":-10}},{\"else\":{\"multipleOf\":2}}]}")
-private def e1963 : List (String × Bytes) := []
-example : reportsAgree e1963 s1963 [
+private def s2049 : Bytes := (u "{\"allOf\":[{\"if\":{\"exclusiveMaximum\":0}},{\"then\":{\"minimum\":-10}},{\"else\":{\"multipleOf\":2}}]}")
+private def e2049 : List (String × Bytes) := []
+example : reportsAgree e2049 s2049 [
     ((u "-100"), .outcome .valid), -- valid, but would have been invalid through then
     ((u "3"), .outcome .valid) -- valid, but would have been invalid through else
   ] := by
@@ -2114,9 +2200,9 @@ example : reportsAgree e1963 s1963 [
   decide +kernel
 
 -- if-then-else.json: if with boolean schema true
-private def s1973 : Bytes := (u "{\"if\":true,\"then\":{\"const\":\"then\"},\"else\":{\"const\":\"else\"}}")
-private def e1973 : List (String × Bytes) := []
-example : reportsAgree e1973 s1973 [
+private def s2059 : Bytes := (u "{\"if\":true,\"then\":{\"const\":\"then\"},\"else\":{\"const\":\"else\"}}")
+private def e2059 : List (String × Bytes) := []
+example : reportsAgree e2059 s2059 [
     ((u "\"then\""), .outcome .valid), -- boolean schema true in if always chooses the then path (valid)
     ((u "\"else\""), .outcome .invalid) -- boolean schema true in if always chooses the then path (invalid)
   ] := by
@@ -2124,9 +2210,9 @@ example : reportsAgree e1973 s1973 [
   decide +kernel
 
 -- if-then-else.json: if with boolean schema false
-private def s1983 : Bytes := (u "{\"if\":false,\"then\":{\"const\":\"then\"},\"else\":{\"const\":\"else\"}}")
-private def e1983 : List (String × Bytes) := []
-example : reportsAgree e1983 s1983 [
+private def s2069 : Bytes := (u "{\"if\":false,\"then\":{\"const\":\"then\"},\"else\":{\"const\":\"else\"}}")
+private def e2069 : List (String × Bytes) := []
+example : reportsAgree e2069 s2069 [
     ((u "\"then\""), .outcome .invalid), -- boolean schema false in if always chooses the else path (invalid)
     ((u "\"else\""), .outcome .valid) -- boolean schema false in if always chooses the else path (valid)
   ] := by
@@ -2134,9 +2220,9 @@ example : reportsAgree e1983 s1983 [
   decide +kernel
 
 -- if-then-else.json: if appears at the end when serialized (keyword processing sequence)
-private def s1993 : Bytes := (u "{\"then\":{\"const\":\"yes\"},\"else\":{\"const\":\"other\"},\"if\":{\"maxLength\":4}}")
-private def e1993 : List (String × Bytes) := []
-example : reportsAgree e1993 s1993 [
+private def s2079 : Bytes := (u "{\"then\":{\"const\":\"yes\"},\"else\":{\"const\":\"other\"},\"if\":{\"maxLength\":4}}")
+private def e2079 : List (String × Bytes) := []
+example : reportsAgree e2079 s2079 [
     ((u "\"yes\""), .outcome .valid), -- yes redirects to then and passes
     ((u "\"other\""), .outcome .valid), -- other redirects to else and passes
     ((u "\"no\""), .outcome .invalid), -- no redirects to then and fails
@@ -2146,9 +2232,9 @@ example : reportsAgree e1993 s1993 [
   decide +kernel
 
 -- if-then-else.json: then: false fails when condition matches
-private def s2005 : Bytes := (u "{\"if\":{\"const\":1},\"then\":false}")
-private def e2005 : List (String × Bytes) := []
-example : reportsAgree e2005 s2005 [
+private def s2091 : Bytes := (u "{\"if\":{\"const\":1},\"then\":false}")
+private def e2091 : List (String × Bytes) := []
+example : reportsAgree e2091 s2091 [
     ((u "1"), .outcome .invalid), -- matches if → then=false → invalid
     ((u "2"), .outcome .valid) -- does not match if → then ignored → valid
   ] := by
@@ -2156,9 +2242,9 @@ example : reportsAgree e2005 s2005 [
   decide +kernel
 
 -- if-then-else.json: else: false fails when condition does not match
-private def s2015 : Bytes := (u "{\"if\":{\"const\":1},\"else\":false}")
-private def e2015 : List (String × Bytes) := []
-example : reportsAgree e2015 s2015 [
+private def s2101 : Bytes := (u "{\"if\":{\"const\":1},\"else\":false}")
+private def e2101 : List (String × Bytes) := []
+example : reportsAgree e2101 s2101 [
     ((u "1"), .outcome .valid), -- matches if → else ignored → valid
     ((u "2"), .outcome .invalid) -- does not match if → else executes → invalid
   ] := by
@@ -2166,9 +2252,9 @@ example : reportsAgree e2015 s2015 [
   decide +kernel
 
 -- infinite-loop-detection.json: evaluating the same schema location against the same data location twice is not a sign of an infinite loop
-private def s2025 : Bytes := (u "{\"$defs\":{\"int\":{\"type\":\"integer\"}},\"allOf\":[{\"properties\":{\"foo\":{\"$ref\":\"#/$defs/int\"}}},{\"additionalProperties\":{\"$ref\":\"#/$defs/int\"}}]}")
-private def e2025 : List (String × Bytes) := []
-example : reportsAgree e2025 s2025 [
+private def s2111 : Bytes := (u "{\"$defs\":{\"int\":{\"type\":\"integer\"}},\"allOf\":[{\"properties\":{\"foo\":{\"$ref\":\"#/$defs/int\"}}},{\"additionalProperties\":{\"$ref\":\"#/$defs/int\"}}]}")
+private def e2111 : List (String × Bytes) := []
+example : reportsAgree e2111 s2111 [
     ((u "{\"foo\":1}"), .outcome .valid), -- passing case
     ((u "{\"foo\":\"a string\"}"), .outcome .invalid) -- failing case
   ] := by
@@ -2176,9 +2262,9 @@ example : reportsAgree e2025 s2025 [
   decide +kernel
 
 -- items.json: a schema given for items
-private def s2035 : Bytes := (u "{\"items\":{\"type\":\"integer\"}}")
-private def e2035 : List (String × Bytes) := []
-example : reportsAgree e2035 s2035 [
+private def s2121 : Bytes := (u "{\"items\":{\"type\":\"integer\"}}")
+private def e2121 : List (String × Bytes) := []
+example : reportsAgree e2121 s2121 [
     ((u "[1,2,3]"), .outcome .valid), -- valid items
     ((u "[1,\"x\"]"), .outcome .invalid), -- wrong type of items
     ((u "{\"foo\":\"bar\"}"), .outcome .valid), -- ignores non-arrays
@@ -2188,9 +2274,9 @@ example : reportsAgree e2035 s2035 [
   decide +kernel
 
 -- items.json: a schema given for prefixItems
-private def s2047 : Bytes := (u "{\"prefixItems\":[{\"type\":\"integer\"},{\"type\":\"string\"}]}")
-private def e2047 : List (String × Bytes) := []
-example : reportsAgree e2047 s2047 [
+private def s2133 : Bytes := (u "{\"prefixItems\":[{\"type\":\"integer\"},{\"type\":\"string\"}]}")
+private def e2133 : List (String × Bytes) := []
+example : reportsAgree e2133 s2133 [
     ((u "[1,\"foo\"]"), .outcome .valid), -- correct types
     ((u "[\"foo\",1]"), .outcome .invalid), -- wrong types
     ((u "[1]"), .outcome .valid), -- incomplete array of items
@@ -2202,9 +2288,9 @@ example : reportsAgree e2047 s2047 [
   decide +kernel
 
 -- items.json: items with boolean schema (true)
-private def s2061 : Bytes := (u "{\"items\":true}")
-private def e2061 : List (String × Bytes) := []
-example : reportsAgree e2061 s2061 [
+private def s2147 : Bytes := (u "{\"items\":true}")
+private def e2147 : List (String × Bytes) := []
+example : reportsAgree e2147 s2147 [
     ((u "[1,\"foo\",true]"), .outcome .valid), -- any array is valid
     ((u "[]"), .outcome .valid) -- empty array is valid
   ] := by
@@ -2212,9 +2298,9 @@ example : reportsAgree e2061 s2061 [
   decide +kernel
 
 -- items.json: items with boolean schema (false)
-private def s2071 : Bytes := (u "{\"items\":false}")
-private def e2071 : List (String × Bytes) := []
-example : reportsAgree e2071 s2071 [
+private def s2157 : Bytes := (u "{\"items\":false}")
+private def e2157 : List (String × Bytes) := []
+example : reportsAgree e2157 s2157 [
     ((u "[1,\"foo\",true]"), .outcome .invalid), -- any non-empty array is invalid
     ((u "[]"), .outcome .valid) -- empty array is valid
   ] := by
@@ -2222,9 +2308,9 @@ example : reportsAgree e2071 s2071 [
   decide +kernel
 
 -- items.json: prefixItems with boolean schemas
-private def s2081 : Bytes := (u "{\"prefixItems\":[true,false]}")
-private def e2081 : List (String × Bytes) := []
-example : reportsAgree e2081 s2081 [
+private def s2167 : Bytes := (u "{\"prefixItems\":[true,false]}")
+private def e2167 : List (String × Bytes) := []
+example : reportsAgree e2167 s2167 [
     ((u "[1]"), .outcome .valid), -- array with one item is valid
     ((u "[1,\"foo\"]"), .outcome .invalid), -- array with two items is invalid
     ((u "[]"), .outcome .valid) -- empty array is valid
@@ -2233,9 +2319,9 @@ example : reportsAgree e2081 s2081 [
   decide +kernel
 
 -- items.json: items and subitems
-private def s2092 : Bytes := (u "{\"$defs\":{\"item\":{\"type\":\"array\",\"items\":false,\"prefixItems\":[{\"$ref\":\"#/$defs/sub-item\"},{\"$ref\":\"#/$defs/sub-item\"}]},\"sub-item\":{\"type\":\"object\",\"required\":[\"foo\"]}},\"type\":\"array\",\"items\":false,\"prefixItems\":[{\"$ref\":\"#/$defs/item\"},{\"$ref\":\"#/$defs/item\"},{\"$ref\":\"#/$defs/item\"}]}")
-private def e2092 : List (String × Bytes) := []
-example : reportsAgree e2092 s2092 [
+private def s2178 : Bytes := (u "{\"$defs\":{\"item\":{\"type\":\"array\",\"items\":false,\"prefixItems\":[{\"$ref\":\"#/$defs/sub-item\"},{\"$ref\":\"#/$defs/sub-item\"}]},\"sub-item\":{\"type\":\"object\",\"required\":[\"foo\"]}},\"type\":\"array\",\"items\":false,\"prefixItems\":[{\"$ref\":\"#/$defs/item\"},{\"$ref\":\"#/$defs/item\"},{\"$ref\":\"#/$defs/item\"}]}")
+private def e2178 : List (String × Bytes) := []
+example : reportsAgree e2178 s2178 [
     ((u "[[{\"foo\":null},{\"foo\":null}],[{\"foo\":null},{\"foo\":null}],[{\"foo\":null},{\"foo\":null}]]"), .outcome .valid), -- valid items
     ((u "[[{\"foo\":null},{\"foo\":null}],[{\"foo\":null},{\"foo\":null}],[{\"foo\":null},{\"foo\":null}],[{\"foo\":null},{\"foo\":null}]]"), .outcome .invalid), -- too many items
     ((u "[[{\"foo\":null},{\"foo\":null},{\"foo\":null}],[{\"foo\":null},{\"foo\":null}],[{\"foo\":null},{\"foo\":null}]]"), .outcome .invalid), -- too many sub-items
@@ -2247,9 +2333,9 @@ example : reportsAgree e2092 s2092 [
   decide +kernel
 
 -- items.json: nested items
-private def s2106 : Bytes := (u "{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}}}}")
-private def e2106 : List (String × Bytes) := []
-example : reportsAgree e2106 s2106 [
+private def s2192 : Bytes := (u "{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}}}}")
+private def e2192 : List (String × Bytes) := []
+example : reportsAgree e2192 s2192 [
     ((u "[[[[1]],[[2],[3]]],[[[4],[5],[6]]]]"), .outcome .valid), -- valid nested array
     ((u "[[[[\"1\"]],[[2],[3]]],[[[4],[5],[6]]]]"), .outcome .invalid), -- nested array with invalid type
     ((u "[[[1],[2],[3]],[[4],[5],[6]]]"), .outcome .invalid) -- not deep enough
@@ -2258,19 +2344,19 @@ example : reportsAgree e2106 s2106 [
   decide +kernel
 
 -- items.json: items with null instance elements
-private def s2117 : Bytes := (u "{\"items\":{\"type\":\"null\"}}")
-private def e2117 : List (String × Bytes) := []
-example : run e2117 s2117 (u "[null]") = .outcome .valid := by decide +kernel -- allows null elements
+private def s2203 : Bytes := (u "{\"items\":{\"type\":\"null\"}}")
+private def e2203 : List (String × Bytes) := []
+example : run e2203 s2203 (u "[null]") = .outcome .valid := by decide +kernel -- allows null elements
 
 -- items.json: prefixItems with null instance elements
-private def s2122 : Bytes := (u "{\"prefixItems\":[{\"type\":\"null\"}]}")
-private def e2122 : List (String × Bytes) := []
-example : run e2122 s2122 (u "[null]") = .outcome .valid := by decide +kernel -- allows null elements
+private def s2208 : Bytes := (u "{\"prefixItems\":[{\"type\":\"null\"}]}")
+private def e2208 : List (String × Bytes) := []
+example : run e2208 s2208 (u "[null]") = .outcome .valid := by decide +kernel -- allows null elements
 
 -- items.json: prefixItems with no additional items permitted
-private def s2127 : Bytes := (u "{\"prefixItems\":[{},{},{}],\"items\":false}")
-private def e2127 : List (String × Bytes) := []
-example : reportsAgree e2127 s2127 [
+private def s2213 : Bytes := (u "{\"prefixItems\":[{},{},{}],\"items\":false}")
+private def e2213 : List (String × Bytes) := []
+example : reportsAgree e2213 s2213 [
     ((u "[]"), .outcome .valid), -- empty array
     ((u "[1]"), .outcome .valid), -- fewer number of items present (1)
     ((u "[1,2]"), .outcome .valid), -- fewer number of items present (2)
@@ -2281,14 +2367,14 @@ example : reportsAgree e2127 s2127 [
   decide +kernel
 
 -- items.json: additional items are allowed by default
-private def s2140 : Bytes := (u "{\"prefixItems\":[{\"type\":\"integer\"}]}")
-private def e2140 : List (String × Bytes) := []
-example : run e2140 s2140 (u "[1,\"foo\",false]") = .outcome .valid := by decide +kernel -- only the first item is validated
+private def s2226 : Bytes := (u "{\"prefixItems\":[{\"type\":\"integer\"}]}")
+private def e2226 : List (String × Bytes) := []
+example : run e2226 s2226 (u "[1,\"foo\",false]") = .outcome .valid := by decide +kernel -- only the first item is validated
 
 -- items.json: items does not look in applicators, valid case
-private def s2145 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[{\"minimum\":3}]}],\"items\":{\"minimum\":5}}")
-private def e2145 : List (String × Bytes) := []
-example : reportsAgree e2145 s2145 [
+private def s2231 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[{\"minimum\":3}]}],\"items\":{\"minimum\":5}}")
+private def e2231 : List (String × Bytes) := []
+example : reportsAgree e2231 s2231 [
     ((u "[3,5]"), .outcome .invalid), -- prefixItems in allOf does not constrain items, invalid case
     ((u "[5,5]"), .outcome .valid) -- prefixItems in allOf does not constrain items, valid case
   ] := by
@@ -2296,9 +2382,9 @@ example : reportsAgree e2145 s2145 [
   decide +kernel
 
 -- items.json: prefixItems validation adjusts the starting index for items
-private def s2155 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"items\":{\"type\":\"integer\"}}")
-private def e2155 : List (String × Bytes) := []
-example : reportsAgree e2155 s2155 [
+private def s2241 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"items\":{\"type\":\"integer\"}}")
+private def e2241 : List (String × Bytes) := []
+example : reportsAgree e2241 s2241 [
     ((u "[\"x\",2,3]"), .outcome .valid), -- valid items
     ((u "[\"x\",\"y\"]"), .outcome .invalid) -- wrong type of second item
   ] := by
@@ -2306,9 +2392,9 @@ example : reportsAgree e2155 s2155 [
   decide +kernel
 
 -- items.json: prefixItems with heterogeneous array
-private def s2165 : Bytes := (u "{\"prefixItems\":[{}],\"items\":false}")
-private def e2165 : List (String × Bytes) := []
-example : reportsAgree e2165 s2165 [
+private def s2251 : Bytes := (u "{\"prefixItems\":[{}],\"items\":false}")
+private def e2251 : List (String × Bytes) := []
+example : reportsAgree e2251 s2251 [
     ((u "[\"foo\",\"bar\",37]"), .outcome .invalid), -- heterogeneous invalid instance
     ((u "[null]"), .outcome .valid) -- valid instance
   ] := by
@@ -2316,9 +2402,9 @@ example : reportsAgree e2165 s2165 [
   decide +kernel
 
 -- maxItems.json: maxItems validation
-private def s2175 : Bytes := (u "{\"maxItems\":2}")
-private def e2175 : List (String × Bytes) := []
-example : reportsAgree e2175 s2175 [
+private def s2261 : Bytes := (u "{\"maxItems\":2}")
+private def e2261 : List (String × Bytes) := []
+example : reportsAgree e2261 s2261 [
     ((u "[1]"), .outcome .valid), -- shorter is valid
     ((u "[1,2]"), .outcome .valid), -- exact length is valid
     ((u "[1,2,3]"), .outcome .invalid), -- too long is invalid
@@ -2328,9 +2414,9 @@ example : reportsAgree e2175 s2175 [
   decide +kernel
 
 -- maxItems.json: maxItems validation with a decimal
-private def s2187 : Bytes := (u "{\"maxItems\":2.0}")
-private def e2187 : List (String × Bytes) := []
-example : reportsAgree e2187 s2187 [
+private def s2273 : Bytes := (u "{\"maxItems\":2.0}")
+private def e2273 : List (String × Bytes) := []
+example : reportsAgree e2273 s2273 [
     ((u "[1]"), .outcome .valid), -- shorter is valid
     ((u "[1,2,3]"), .outcome .invalid) -- too long is invalid
   ] := by
@@ -2338,9 +2424,9 @@ example : reportsAgree e2187 s2187 [
   decide +kernel
 
 -- maxLength.json: maxLength validation
-private def s2197 : Bytes := (u "{\"maxLength\":2}")
-private def e2197 : List (String × Bytes) := []
-example : reportsAgree e2197 s2197 [
+private def s2283 : Bytes := (u "{\"maxLength\":2}")
+private def e2283 : List (String × Bytes) := []
+example : reportsAgree e2283 s2283 [
     ((u "\"f\""), .outcome .valid), -- shorter is valid
     ((u "\"fo\""), .outcome .valid), -- exact length is valid
     ((u "\"foo\""), .outcome .invalid), -- too long is invalid
@@ -2351,9 +2437,9 @@ example : reportsAgree e2197 s2197 [
   decide +kernel
 
 -- maxLength.json: maxLength validation with a decimal
-private def s2210 : Bytes := (u "{\"maxLength\":2.0}")
-private def e2210 : List (String × Bytes) := []
-example : reportsAgree e2210 s2210 [
+private def s2296 : Bytes := (u "{\"maxLength\":2.0}")
+private def e2296 : List (String × Bytes) := []
+example : reportsAgree e2296 s2296 [
     ((u "\"f\""), .outcome .valid), -- shorter is valid
     ((u "\"foo\""), .outcome .invalid) -- too long is invalid
   ] := by
@@ -2361,9 +2447,9 @@ example : reportsAgree e2210 s2210 [
   decide +kernel
 
 -- maxProperties.json: maxProperties validation
-private def s2220 : Bytes := (u "{\"maxProperties\":2}")
-private def e2220 : List (String × Bytes) := []
-example : reportsAgree e2220 s2220 [
+private def s2306 : Bytes := (u "{\"maxProperties\":2}")
+private def e2306 : List (String × Bytes) := []
+example : reportsAgree e2306 s2306 [
     ((u "{\"foo\":1}"), .outcome .valid), -- shorter is valid
     ((u "{\"foo\":1,\"bar\":2}"), .outcome .valid), -- exact length is valid
     ((u "{\"foo\":1,\"bar\":2,\"baz\":3}"), .outcome .invalid), -- too long is invalid
@@ -2375,9 +2461,9 @@ example : reportsAgree e2220 s2220 [
   decide +kernel
 
 -- maxProperties.json: maxProperties validation with a decimal
-private def s2234 : Bytes := (u "{\"maxProperties\":2.0}")
-private def e2234 : List (String × Bytes) := []
-example : reportsAgree e2234 s2234 [
+private def s2320 : Bytes := (u "{\"maxProperties\":2.0}")
+private def e2320 : List (String × Bytes) := []
+example : reportsAgree e2320 s2320 [
     ((u "{\"foo\":1}"), .outcome .valid), -- shorter is valid
     ((u "{\"foo\":1,\"bar\":2,\"baz\":3}"), .outcome .invalid) -- too long is invalid
   ] := by
@@ -2385,9 +2471,9 @@ example : reportsAgree e2234 s2234 [
   decide +kernel
 
 -- maxProperties.json: maxProperties = 0 means the object is empty
-private def s2244 : Bytes := (u "{\"maxProperties\":0}")
-private def e2244 : List (String × Bytes) := []
-example : reportsAgree e2244 s2244 [
+private def s2330 : Bytes := (u "{\"maxProperties\":0}")
+private def e2330 : List (String × Bytes) := []
+example : reportsAgree e2330 s2330 [
     ((u "{}"), .outcome .valid), -- no properties is valid
     ((u "{\"foo\":1}"), .outcome .invalid) -- one property is invalid
   ] := by
@@ -2395,9 +2481,9 @@ example : reportsAgree e2244 s2244 [
   decide +kernel
 
 -- maximum.json: maximum validation
-private def s2254 : Bytes := (u "{\"maximum\":3.0}")
-private def e2254 : List (String × Bytes) := []
-example : reportsAgree e2254 s2254 [
+private def s2340 : Bytes := (u "{\"maximum\":3.0}")
+private def e2340 : List (String × Bytes) := []
+example : reportsAgree e2340 s2340 [
     ((u "2.6"), .outcome .valid), -- below the maximum is valid
     ((u "3.0"), .outcome .valid), -- boundary point is valid
     ((u "3.5"), .outcome .invalid), -- above the maximum is invalid
@@ -2407,9 +2493,9 @@ example : reportsAgree e2254 s2254 [
   decide +kernel
 
 -- maximum.json: maximum validation with unsigned integer
-private def s2266 : Bytes := (u "{\"maximum\":300}")
-private def e2266 : List (String × Bytes) := []
-example : reportsAgree e2266 s2266 [
+private def s2352 : Bytes := (u "{\"maximum\":300}")
+private def e2352 : List (String × Bytes) := []
+example : reportsAgree e2352 s2352 [
     ((u "299.97"), .outcome .valid), -- below the maximum is valid
     ((u "300"), .outcome .valid), -- boundary point integer is valid
     ((u "300.00"), .outcome .valid), -- boundary point float is valid
@@ -2419,9 +2505,9 @@ example : reportsAgree e2266 s2266 [
   decide +kernel
 
 -- maximum.json: exclusiveMaximum validation
-private def s2278 : Bytes := (u "{\"exclusiveMaximum\":3.0}")
-private def e2278 : List (String × Bytes) := []
-example : reportsAgree e2278 s2278 [
+private def s2364 : Bytes := (u "{\"exclusiveMaximum\":3.0}")
+private def e2364 : List (String × Bytes) := []
+example : reportsAgree e2364 s2364 [
     ((u "2.2"), .outcome .valid), -- below the exclusiveMaximum is valid
     ((u "3.0"), .outcome .invalid), -- boundary point is invalid
     ((u "3.5"), .outcome .invalid), -- above the exclusiveMaximum is invalid
@@ -2431,9 +2517,9 @@ example : reportsAgree e2278 s2278 [
   decide +kernel
 
 -- minItems.json: minItems validation
-private def s2290 : Bytes := (u "{\"minItems\":1}")
-private def e2290 : List (String × Bytes) := []
-example : reportsAgree e2290 s2290 [
+private def s2376 : Bytes := (u "{\"minItems\":1}")
+private def e2376 : List (String × Bytes) := []
+example : reportsAgree e2376 s2376 [
     ((u "[1,2]"), .outcome .valid), -- longer is valid
     ((u "[1]"), .outcome .valid), -- exact length is valid
     ((u "[]"), .outcome .invalid), -- too short is invalid
@@ -2443,9 +2529,9 @@ example : reportsAgree e2290 s2290 [
   decide +kernel
 
 -- minItems.json: minItems validation with a decimal
-private def s2302 : Bytes := (u "{\"minItems\":1.0}")
-private def e2302 : List (String × Bytes) := []
-example : reportsAgree e2302 s2302 [
+private def s2388 : Bytes := (u "{\"minItems\":1.0}")
+private def e2388 : List (String × Bytes) := []
+example : reportsAgree e2388 s2388 [
     ((u "[1,2]"), .outcome .valid), -- longer is valid
     ((u "[]"), .outcome .invalid) -- too short is invalid
   ] := by
@@ -2453,9 +2539,9 @@ example : reportsAgree e2302 s2302 [
   decide +kernel
 
 -- minLength.json: minLength validation
-private def s2312 : Bytes := (u "{\"minLength\":2}")
-private def e2312 : List (String × Bytes) := []
-example : reportsAgree e2312 s2312 [
+private def s2398 : Bytes := (u "{\"minLength\":2}")
+private def e2398 : List (String × Bytes) := []
+example : reportsAgree e2398 s2398 [
     ((u "\"foo\""), .outcome .valid), -- longer is valid
     ((u "\"fo\""), .outcome .valid), -- exact length is valid
     ((u "\"f\""), .outcome .invalid), -- too short is invalid
@@ -2466,9 +2552,9 @@ example : reportsAgree e2312 s2312 [
   decide +kernel
 
 -- minLength.json: minLength validation with a decimal
-private def s2325 : Bytes := (u "{\"minLength\":2.0}")
-private def e2325 : List (String × Bytes) := []
-example : reportsAgree e2325 s2325 [
+private def s2411 : Bytes := (u "{\"minLength\":2.0}")
+private def e2411 : List (String × Bytes) := []
+example : reportsAgree e2411 s2411 [
     ((u "\"foo\""), .outcome .valid), -- longer is valid
     ((u "\"f\""), .outcome .invalid) -- too short is invalid
   ] := by
@@ -2476,9 +2562,9 @@ example : reportsAgree e2325 s2325 [
   decide +kernel
 
 -- minProperties.json: minProperties validation
-private def s2335 : Bytes := (u "{\"minProperties\":1}")
-private def e2335 : List (String × Bytes) := []
-example : reportsAgree e2335 s2335 [
+private def s2421 : Bytes := (u "{\"minProperties\":1}")
+private def e2421 : List (String × Bytes) := []
+example : reportsAgree e2421 s2421 [
     ((u "{\"foo\":1,\"bar\":2}"), .outcome .valid), -- longer is valid
     ((u "{\"foo\":1}"), .outcome .valid), -- exact length is valid
     ((u "{}"), .outcome .invalid), -- too short is invalid
@@ -2492,9 +2578,9 @@ example : reportsAgree e2335 s2335 [
   decide +kernel
 
 -- minProperties.json: minProperties validation with a decimal
-private def s2351 : Bytes := (u "{\"minProperties\":1.0}")
-private def e2351 : List (String × Bytes) := []
-example : reportsAgree e2351 s2351 [
+private def s2437 : Bytes := (u "{\"minProperties\":1.0}")
+private def e2437 : List (String × Bytes) := []
+example : reportsAgree e2437 s2437 [
     ((u "{\"foo\":1,\"bar\":2}"), .outcome .valid), -- longer is valid
     ((u "{}"), .outcome .invalid) -- too short is invalid
   ] := by
@@ -2502,9 +2588,9 @@ example : reportsAgree e2351 s2351 [
   decide +kernel
 
 -- minimum.json: minimum validation
-private def s2361 : Bytes := (u "{\"minimum\":1.1}")
-private def e2361 : List (String × Bytes) := []
-example : reportsAgree e2361 s2361 [
+private def s2447 : Bytes := (u "{\"minimum\":1.1}")
+private def e2447 : List (String × Bytes) := []
+example : reportsAgree e2447 s2447 [
     ((u "2.6"), .outcome .valid), -- above the minimum is valid
     ((u "1.1"), .outcome .valid), -- boundary point is valid
     ((u "0.6"), .outcome .invalid), -- below the minimum is invalid
@@ -2514,9 +2600,9 @@ example : reportsAgree e2361 s2361 [
   decide +kernel
 
 -- minimum.json: minimum validation with signed integer
-private def s2373 : Bytes := (u "{\"minimum\":-2}")
-private def e2373 : List (String × Bytes) := []
-example : reportsAgree e2373 s2373 [
+private def s2459 : Bytes := (u "{\"minimum\":-2}")
+private def e2459 : List (String × Bytes) := []
+example : reportsAgree e2459 s2459 [
     ((u "-1"), .outcome .valid), -- negative above the minimum is valid
     ((u "0"), .outcome .valid), -- positive above the minimum is valid
     ((u "-2"), .outcome .valid), -- boundary point is valid
@@ -2529,9 +2615,9 @@ example : reportsAgree e2373 s2373 [
   decide +kernel
 
 -- minimum.json: exclusiveMinimum validation
-private def s2388 : Bytes := (u "{\"exclusiveMinimum\":1.1}")
-private def e2388 : List (String × Bytes) := []
-example : reportsAgree e2388 s2388 [
+private def s2474 : Bytes := (u "{\"exclusiveMinimum\":1.1}")
+private def e2474 : List (String × Bytes) := []
+example : reportsAgree e2474 s2474 [
     ((u "1.2"), .outcome .valid), -- above the exclusiveMinimum is valid
     ((u "1.1"), .outcome .invalid), -- boundary point is invalid
     ((u "0.6"), .outcome .invalid), -- below the exclusiveMinimum is invalid
@@ -2541,9 +2627,9 @@ example : reportsAgree e2388 s2388 [
   decide +kernel
 
 -- multipleOf.json: multipleOf int
-private def s2400 : Bytes := (u "{\"multipleOf\":2}")
-private def e2400 : List (String × Bytes) := []
-example : reportsAgree e2400 s2400 [
+private def s2486 : Bytes := (u "{\"multipleOf\":2}")
+private def e2486 : List (String × Bytes) := []
+example : reportsAgree e2486 s2486 [
     ((u "10"), .outcome .valid), -- int by int
     ((u "7"), .outcome .invalid), -- int by int fail
     ((u "\"foo\""), .outcome .valid) -- ignores non-numbers
@@ -2552,9 +2638,9 @@ example : reportsAgree e2400 s2400 [
   decide +kernel
 
 -- multipleOf.json: multipleOf number
-private def s2411 : Bytes := (u "{\"multipleOf\":1.5}")
-private def e2411 : List (String × Bytes) := []
-example : reportsAgree e2411 s2411 [
+private def s2497 : Bytes := (u "{\"multipleOf\":1.5}")
+private def e2497 : List (String × Bytes) := []
+example : reportsAgree e2497 s2497 [
     ((u "0"), .outcome .valid), -- zero is multiple of anything
     ((u "4.5"), .outcome .valid), -- 4.5 is multiple of 1.5
     ((u "-4.5"), .outcome .valid), -- -4.5 is multiple of 1.5
@@ -2564,9 +2650,9 @@ example : reportsAgree e2411 s2411 [
   decide +kernel
 
 -- multipleOf.json: multipleOf small number
-private def s2423 : Bytes := (u "{\"multipleOf\":0.0001}")
-private def e2423 : List (String × Bytes) := []
-example : reportsAgree e2423 s2423 [
+private def s2509 : Bytes := (u "{\"multipleOf\":0.0001}")
+private def e2509 : List (String × Bytes) := []
+example : reportsAgree e2509 s2509 [
     ((u "0.0075"), .outcome .valid), -- 0.0075 is multiple of 0.0001
     ((u "0.00751"), .outcome .invalid) -- 0.00751 is not multiple of 0.0001
   ] := by
@@ -2574,9 +2660,9 @@ example : reportsAgree e2423 s2423 [
   decide +kernel
 
 -- multipleOf.json: multipleOf very small number
-private def s2433 : Bytes := (u "{\"multipleOf\":1E-8}")
-private def e2433 : List (String × Bytes) := []
-example : reportsAgree e2433 s2433 [
+private def s2519 : Bytes := (u "{\"multipleOf\":1E-8}")
+private def e2519 : List (String × Bytes) := []
+example : reportsAgree e2519 s2519 [
     ((u "4E-8"), .outcome .valid), -- 4e-8 is multiple of 1e-8
     ((u "1.5E-8"), .outcome .invalid) -- 1.5e-8 is not multiple of 1e-8
   ] := by
@@ -2584,19 +2670,19 @@ example : reportsAgree e2433 s2433 [
   decide +kernel
 
 -- multipleOf.json: multipleOf when float division = inf
-private def s2443 : Bytes := (u "{\"type\":\"integer\",\"multipleOf\":0.123456789}")
-private def e2443 : List (String × Bytes) := []
-example : run e2443 s2443 (u "1E+308") = .outcome .invalid := by decide +kernel -- invalid, but naive implementations may raise an overflow error
+private def s2529 : Bytes := (u "{\"type\":\"integer\",\"multipleOf\":0.123456789}")
+private def e2529 : List (String × Bytes) := []
+example : run e2529 s2529 (u "1E+308") = .outcome .invalid := by decide +kernel -- invalid, but naive implementations may raise an overflow error
 
 -- multipleOf.json: small multiple of large integer
-private def s2448 : Bytes := (u "{\"type\":\"integer\",\"multipleOf\":1E-8}")
-private def e2448 : List (String × Bytes) := []
-example : run e2448 s2448 (u "12391239123") = .outcome .valid := by decide +kernel -- any integer is a multiple of 1e-8
+private def s2534 : Bytes := (u "{\"type\":\"integer\",\"multipleOf\":1E-8}")
+private def e2534 : List (String × Bytes) := []
+example : run e2534 s2534 (u "12391239123") = .outcome .valid := by decide +kernel -- any integer is a multiple of 1e-8
 
 -- not.json: not
-private def s2453 : Bytes := (u "{\"not\":{\"type\":\"integer\"}}")
-private def e2453 : List (String × Bytes) := []
-example : reportsAgree e2453 s2453 [
+private def s2539 : Bytes := (u "{\"not\":{\"type\":\"integer\"}}")
+private def e2539 : List (String × Bytes) := []
+example : reportsAgree e2539 s2539 [
     ((u "\"foo\""), .outcome .valid), -- allowed
     ((u "1"), .outcome .invalid) -- disallowed
   ] := by
@@ -2604,9 +2690,9 @@ example : reportsAgree e2453 s2453 [
   decide +kernel
 
 -- not.json: not multiple types
-private def s2463 : Bytes := (u "{\"not\":{\"type\":[\"integer\",\"boolean\"]}}")
-private def e2463 : List (String × Bytes) := []
-example : reportsAgree e2463 s2463 [
+private def s2549 : Bytes := (u "{\"not\":{\"type\":[\"integer\",\"boolean\"]}}")
+private def e2549 : List (String × Bytes) := []
+example : reportsAgree e2549 s2549 [
     ((u "\"foo\""), .outcome .valid), -- valid
     ((u "1"), .outcome .invalid), -- mismatch
     ((u "true"), .outcome .invalid) -- other mismatch
@@ -2615,9 +2701,9 @@ example : reportsAgree e2463 s2463 [
   decide +kernel
 
 -- not.json: not more complex schema
-private def s2474 : Bytes := (u "{\"not\":{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}}}}")
-private def e2474 : List (String × Bytes) := []
-example : reportsAgree e2474 s2474 [
+private def s2560 : Bytes := (u "{\"not\":{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}}}}")
+private def e2560 : List (String × Bytes) := []
+example : reportsAgree e2560 s2560 [
     ((u "1"), .outcome .valid), -- match
     ((u "{\"foo\":1}"), .outcome .valid), -- other match
     ((u "{\"foo\":\"bar\"}"), .outcome .invalid) -- mismatch
@@ -2626,9 +2712,9 @@ example : reportsAgree e2474 s2474 [
   decide +kernel
 
 -- not.json: forbidden property
-private def s2485 : Bytes := (u "{\"properties\":{\"foo\":{\"not\":{}}}}")
-private def e2485 : List (String × Bytes) := []
-example : reportsAgree e2485 s2485 [
+private def s2571 : Bytes := (u "{\"properties\":{\"foo\":{\"not\":{}}}}")
+private def e2571 : List (String × Bytes) := []
+example : reportsAgree e2571 s2571 [
     ((u "{\"foo\":1,\"bar\":2}"), .outcome .invalid), -- property present
     ((u "{\"bar\":1,\"baz\":2}"), .outcome .valid) -- property absent
   ] := by
@@ -2636,9 +2722,9 @@ example : reportsAgree e2485 s2485 [
   decide +kernel
 
 -- not.json: forbid everything with empty schema
-private def s2495 : Bytes := (u "{\"not\":{}}")
-private def e2495 : List (String × Bytes) := []
-example : reportsAgree e2495 s2495 [
+private def s2581 : Bytes := (u "{\"not\":{}}")
+private def e2581 : List (String × Bytes) := []
+example : reportsAgree e2581 s2581 [
     ((u "1"), .outcome .invalid), -- number is invalid
     ((u "\"foo\""), .outcome .invalid), -- string is invalid
     ((u "true"), .outcome .invalid), -- boolean true is invalid
@@ -2653,9 +2739,9 @@ example : reportsAgree e2495 s2495 [
   decide +kernel
 
 -- not.json: forbid everything with boolean schema true
-private def s2512 : Bytes := (u "{\"not\":true}")
-private def e2512 : List (String × Bytes) := []
-example : reportsAgree e2512 s2512 [
+private def s2598 : Bytes := (u "{\"not\":true}")
+private def e2598 : List (String × Bytes) := []
+example : reportsAgree e2598 s2598 [
     ((u "1"), .outcome .invalid), -- number is invalid
     ((u "\"foo\""), .outcome .invalid), -- string is invalid
     ((u "true"), .outcome .invalid), -- boolean true is invalid
@@ -2670,9 +2756,9 @@ example : reportsAgree e2512 s2512 [
   decide +kernel
 
 -- not.json: allow everything with boolean schema false
-private def s2529 : Bytes := (u "{\"not\":false}")
-private def e2529 : List (String × Bytes) := []
-example : reportsAgree e2529 s2529 [
+private def s2615 : Bytes := (u "{\"not\":false}")
+private def e2615 : List (String × Bytes) := []
+example : reportsAgree e2615 s2615 [
     ((u "1"), .outcome .valid), -- number is valid
     ((u "\"foo\""), .outcome .valid), -- string is valid
     ((u "true"), .outcome .valid), -- boolean true is valid
@@ -2687,14 +2773,14 @@ example : reportsAgree e2529 s2529 [
   decide +kernel
 
 -- not.json: double negation
-private def s2546 : Bytes := (u "{\"not\":{\"not\":{}}}")
-private def e2546 : List (String × Bytes) := []
-example : run e2546 s2546 (u "\"foo\"") = .outcome .valid := by decide +kernel -- any value is valid
+private def s2632 : Bytes := (u "{\"not\":{\"not\":{}}}")
+private def e2632 : List (String × Bytes) := []
+example : run e2632 s2632 (u "\"foo\"") = .outcome .valid := by decide +kernel -- any value is valid
 
 -- not.json: collect annotations inside a 'not', even if collection is disabled
-private def s2551 : Bytes := (u "{\"not\":{\"$comment\":\"this subschema must still produce annotations internally, even though the 'not' will ultimately discard them\",\"anyOf\":[true,{\"properties\":{\"foo\":true}}],\"unevaluatedProperties\":false}}")
-private def e2551 : List (String × Bytes) := []
-example : reportsAgree e2551 s2551 [
+private def s2637 : Bytes := (u "{\"not\":{\"$comment\":\"this subschema must still produce annotations internally, even though the 'not' will ultimately discard them\",\"anyOf\":[true,{\"properties\":{\"foo\":true}}],\"unevaluatedProperties\":false}}")
+private def e2637 : List (String × Bytes) := []
+example : reportsAgree e2637 s2637 [
     ((u "{\"bar\":1}"), .outcome .valid), -- unevaluated property
     ((u "{\"foo\":1}"), .outcome .invalid) -- annotations are still collected inside a 'not'
   ] := by
@@ -2702,9 +2788,9 @@ example : reportsAgree e2551 s2551 [
   decide +kernel
 
 -- oneOf.json: oneOf
-private def s2561 : Bytes := (u "{\"oneOf\":[{\"type\":\"integer\"},{\"minimum\":2}]}")
-private def e2561 : List (String × Bytes) := []
-example : reportsAgree e2561 s2561 [
+private def s2647 : Bytes := (u "{\"oneOf\":[{\"type\":\"integer\"},{\"minimum\":2}]}")
+private def e2647 : List (String × Bytes) := []
+example : reportsAgree e2647 s2647 [
     ((u "1"), .outcome .valid), -- first oneOf valid
     ((u "2.5"), .outcome .valid), -- second oneOf valid
     ((u "3"), .outcome .invalid), -- both oneOf valid
@@ -2714,9 +2800,9 @@ example : reportsAgree e2561 s2561 [
   decide +kernel
 
 -- oneOf.json: oneOf with base schema
-private def s2573 : Bytes := (u "{\"type\":\"string\",\"oneOf\":[{\"minLength\":2},{\"maxLength\":4}]}")
-private def e2573 : List (String × Bytes) := []
-example : reportsAgree e2573 s2573 [
+private def s2659 : Bytes := (u "{\"type\":\"string\",\"oneOf\":[{\"minLength\":2},{\"maxLength\":4}]}")
+private def e2659 : List (String × Bytes) := []
+example : reportsAgree e2659 s2659 [
     ((u "3"), .outcome .invalid), -- mismatch base schema
     ((u "\"foobar\""), .outcome .valid), -- one oneOf valid
     ((u "\"foo\""), .outcome .invalid) -- both oneOf valid
@@ -2725,29 +2811,29 @@ example : reportsAgree e2573 s2573 [
   decide +kernel
 
 -- oneOf.json: oneOf with boolean schemas, all true
-private def s2584 : Bytes := (u "{\"oneOf\":[true,true,true]}")
-private def e2584 : List (String × Bytes) := []
-example : run e2584 s2584 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
+private def s2670 : Bytes := (u "{\"oneOf\":[true,true,true]}")
+private def e2670 : List (String × Bytes) := []
+example : run e2670 s2670 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
 
 -- oneOf.json: oneOf with boolean schemas, one true
-private def s2589 : Bytes := (u "{\"oneOf\":[true,false,false]}")
-private def e2589 : List (String × Bytes) := []
-example : run e2589 s2589 (u "\"foo\"") = .outcome .valid := by decide +kernel -- any value is valid
+private def s2675 : Bytes := (u "{\"oneOf\":[true,false,false]}")
+private def e2675 : List (String × Bytes) := []
+example : run e2675 s2675 (u "\"foo\"") = .outcome .valid := by decide +kernel -- any value is valid
 
 -- oneOf.json: oneOf with boolean schemas, more than one true
-private def s2594 : Bytes := (u "{\"oneOf\":[true,true,false]}")
-private def e2594 : List (String × Bytes) := []
-example : run e2594 s2594 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
+private def s2680 : Bytes := (u "{\"oneOf\":[true,true,false]}")
+private def e2680 : List (String × Bytes) := []
+example : run e2680 s2680 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
 
 -- oneOf.json: oneOf with boolean schemas, all false
-private def s2599 : Bytes := (u "{\"oneOf\":[false,false,false]}")
-private def e2599 : List (String × Bytes) := []
-example : run e2599 s2599 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
+private def s2685 : Bytes := (u "{\"oneOf\":[false,false,false]}")
+private def e2685 : List (String × Bytes) := []
+example : run e2685 s2685 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
 
 -- oneOf.json: oneOf complex types
-private def s2604 : Bytes := (u "{\"oneOf\":[{\"properties\":{\"bar\":{\"type\":\"integer\"}},\"required\":[\"bar\"]},{\"properties\":{\"foo\":{\"type\":\"string\"}},\"required\":[\"foo\"]}]}")
-private def e2604 : List (String × Bytes) := []
-example : reportsAgree e2604 s2604 [
+private def s2690 : Bytes := (u "{\"oneOf\":[{\"properties\":{\"bar\":{\"type\":\"integer\"}},\"required\":[\"bar\"]},{\"properties\":{\"foo\":{\"type\":\"string\"}},\"required\":[\"foo\"]}]}")
+private def e2690 : List (String × Bytes) := []
+example : reportsAgree e2690 s2690 [
     ((u "{\"bar\":2}"), .outcome .valid), -- first oneOf valid (complex)
     ((u "{\"foo\":\"baz\"}"), .outcome .valid), -- second oneOf valid (complex)
     ((u "{\"foo\":\"baz\",\"bar\":2}"), .outcome .invalid), -- both oneOf valid (complex)
@@ -2757,9 +2843,9 @@ example : reportsAgree e2604 s2604 [
   decide +kernel
 
 -- oneOf.json: oneOf with empty schema
-private def s2616 : Bytes := (u "{\"oneOf\":[{\"type\":\"number\"},{}]}")
-private def e2616 : List (String × Bytes) := []
-example : reportsAgree e2616 s2616 [
+private def s2702 : Bytes := (u "{\"oneOf\":[{\"type\":\"number\"},{}]}")
+private def e2702 : List (String × Bytes) := []
+example : reportsAgree e2702 s2702 [
     ((u "\"foo\""), .outcome .valid), -- one valid - valid
     ((u "123"), .outcome .invalid) -- both valid - invalid
   ] := by
@@ -2767,9 +2853,9 @@ example : reportsAgree e2616 s2616 [
   decide +kernel
 
 -- oneOf.json: oneOf with required
-private def s2626 : Bytes := (u "{\"type\":\"object\",\"oneOf\":[{\"required\":[\"foo\",\"bar\"]},{\"required\":[\"foo\",\"baz\"]}]}")
-private def e2626 : List (String × Bytes) := []
-example : reportsAgree e2626 s2626 [
+private def s2712 : Bytes := (u "{\"type\":\"object\",\"oneOf\":[{\"required\":[\"foo\",\"bar\"]},{\"required\":[\"foo\",\"baz\"]}]}")
+private def e2712 : List (String × Bytes) := []
+example : reportsAgree e2712 s2712 [
     ((u "{\"bar\":2}"), .outcome .invalid), -- both invalid - invalid
     ((u "{\"foo\":1,\"bar\":2}"), .outcome .valid), -- first valid - valid
     ((u "{\"foo\":1,\"baz\":3}"), .outcome .valid), -- second valid - valid
@@ -2779,9 +2865,9 @@ example : reportsAgree e2626 s2626 [
   decide +kernel
 
 -- oneOf.json: oneOf with missing optional property
-private def s2638 : Bytes := (u "{\"oneOf\":[{\"properties\":{\"bar\":{},\"baz\":{}},\"required\":[\"bar\"]},{\"properties\":{\"foo\":{}},\"required\":[\"foo\"]}]}")
-private def e2638 : List (String × Bytes) := []
-example : reportsAgree e2638 s2638 [
+private def s2724 : Bytes := (u "{\"oneOf\":[{\"properties\":{\"bar\":{},\"baz\":{}},\"required\":[\"bar\"]},{\"properties\":{\"foo\":{}},\"required\":[\"foo\"]}]}")
+private def e2724 : List (String × Bytes) := []
+example : reportsAgree e2724 s2724 [
     ((u "{\"bar\":8}"), .outcome .valid), -- first oneOf valid
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- second oneOf valid
     ((u "{\"foo\":\"foo\",\"bar\":8}"), .outcome .invalid), -- both oneOf valid
@@ -2791,9 +2877,9 @@ example : reportsAgree e2638 s2638 [
   decide +kernel
 
 -- oneOf.json: nested oneOf, to check validation semantics
-private def s2650 : Bytes := (u "{\"oneOf\":[{\"oneOf\":[{\"type\":\"null\"}]}]}")
-private def e2650 : List (String × Bytes) := []
-example : reportsAgree e2650 s2650 [
+private def s2736 : Bytes := (u "{\"oneOf\":[{\"oneOf\":[{\"type\":\"null\"}]}]}")
+private def e2736 : List (String × Bytes) := []
+example : reportsAgree e2736 s2736 [
     ((u "null"), .outcome .valid), -- null is valid
     ((u "123"), .outcome .invalid) -- anything non-null is invalid
   ] := by
@@ -2801,9 +2887,9 @@ example : reportsAgree e2650 s2650 [
   decide +kernel
 
 -- pattern.json: pattern validation
-private def s2660 : Bytes := (u "{\"pattern\":\"^a*$\"}")
-private def e2660 : List (String × Bytes) := []
-example : reportsAgree e2660 s2660 [
+private def s2746 : Bytes := (u "{\"pattern\":\"^a*$\"}")
+private def e2746 : List (String × Bytes) := []
+example : reportsAgree e2746 s2746 [
     ((u "\"aaa\""), .outcome .undecided), -- a matching pattern is valid
     ((u "\"abc\""), .outcome .undecided), -- a non-matching pattern is invalid
     ((u "true"), .outcome .valid), -- ignores booleans
@@ -2817,14 +2903,14 @@ example : reportsAgree e2660 s2660 [
   decide +kernel
 
 -- pattern.json: pattern is not anchored
-private def s2676 : Bytes := (u "{\"pattern\":\"a+\"}")
-private def e2676 : List (String × Bytes) := []
-example : run e2676 s2676 (u "\"xxaayy\"") = .outcome .undecided := by decide +kernel -- matches a substring
+private def s2762 : Bytes := (u "{\"pattern\":\"a+\"}")
+private def e2762 : List (String × Bytes) := []
+example : run e2762 s2762 (u "\"xxaayy\"") = .outcome .undecided := by decide +kernel -- matches a substring
 
 -- pattern.json: pattern with Unicode property escape requires unicode mode
-private def s2681 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\p{Letter}+$\"}")
-private def e2681 : List (String × Bytes) := []
-example : reportsAgree e2681 s2681 [
+private def s2767 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\p{Letter}+$\"}")
+private def e2767 : List (String × Bytes) := []
+example : reportsAgree e2767 s2767 [
     ((u "\"Hello\""), .outcome .undecided), -- ASCII letters match
     ((u "\"\\u03c0\""), .outcome .undecided), -- Non-ASCII letters match
     ((u "\"123\""), .outcome .undecided) -- Digits do not match
@@ -2833,9 +2919,9 @@ example : reportsAgree e2681 s2681 [
   decide +kernel
 
 -- pattern.json: pattern with Unicode property escape
-private def s2692 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\p{Letter}+$\"}")
-private def e2692 : List (String × Bytes) := []
-example : reportsAgree e2692 s2692 [
+private def s2778 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\p{Letter}+$\"}")
+private def e2778 : List (String × Bytes) := []
+example : reportsAgree e2778 s2778 [
     ((u "\"\\u03c0\""), .outcome .undecided), -- a valid case with a Unicode letter
     ((u "\"\\u03c0\\u03bb\""), .outcome .undecided), -- another valid case with multiple Unicode letters
     ((u "\"123\""), .outcome .undecided) -- an invalid case where the string contains digits
@@ -2844,9 +2930,9 @@ example : reportsAgree e2692 s2692 [
   decide +kernel
 
 -- patternProperties.json: patternProperties validates properties matching a regex
-private def s2703 : Bytes := (u "{\"patternProperties\":{\"f.*o\":{\"type\":\"integer\"}}}")
-private def e2703 : List (String × Bytes) := []
-example : reportsAgree e2703 s2703 [
+private def s2789 : Bytes := (u "{\"patternProperties\":{\"f.*o\":{\"type\":\"integer\"}}}")
+private def e2789 : List (String × Bytes) := []
+example : reportsAgree e2789 s2789 [
     ((u "{\"foo\":1}"), .outcome .undecided), -- a single valid match is valid
     ((u "{\"foo\":1,\"foooooo\":2}"), .outcome .undecided), -- multiple valid matches is valid
     ((u "{\"foo\":\"bar\",\"fooooo\":2}"), .outcome .undecided), -- a single invalid match is invalid
@@ -2859,9 +2945,9 @@ example : reportsAgree e2703 s2703 [
   decide +kernel
 
 -- patternProperties.json: multiple simultaneous patternProperties are validated
-private def s2718 : Bytes := (u "{\"patternProperties\":{\"a*\":{\"type\":\"integer\"},\"aaa*\":{\"maximum\":20}}}")
-private def e2718 : List (String × Bytes) := []
-example : reportsAgree e2718 s2718 [
+private def s2804 : Bytes := (u "{\"patternProperties\":{\"a*\":{\"type\":\"integer\"},\"aaa*\":{\"maximum\":20}}}")
+private def e2804 : List (String × Bytes) := []
+example : reportsAgree e2804 s2804 [
     ((u "{\"a\":21}"), .outcome .undecided), -- a single valid match is valid
     ((u "{\"aaaa\":18}"), .outcome .undecided), -- a simultaneous match is valid
     ((u "{\"a\":21,\"aaaa\":18}"), .outcome .undecided), -- multiple matches is valid
@@ -2873,9 +2959,9 @@ example : reportsAgree e2718 s2718 [
   decide +kernel
 
 -- patternProperties.json: regexes are not anchored by default and are case sensitive
-private def s2732 : Bytes := (u "{\"patternProperties\":{\"[0-9]{2,}\":{\"type\":\"boolean\"},\"X_\":{\"type\":\"string\"}}}")
-private def e2732 : List (String × Bytes) := []
-example : reportsAgree e2732 s2732 [
+private def s2818 : Bytes := (u "{\"patternProperties\":{\"[0-9]{2,}\":{\"type\":\"boolean\"},\"X_\":{\"type\":\"string\"}}}")
+private def e2818 : List (String × Bytes) := []
+example : reportsAgree e2818 s2818 [
     ((u "{\"answer 1\":\"42\"}"), .outcome .undecided), -- non recognized members are ignored
     ((u "{\"a31b\":null}"), .outcome .undecided), -- recognized members are accounted for
     ((u "{\"a_x_3\":3}"), .outcome .undecided), -- regexes are case sensitive
@@ -2885,9 +2971,9 @@ example : reportsAgree e2732 s2732 [
   decide +kernel
 
 -- patternProperties.json: patternProperties with boolean schemas
-private def s2744 : Bytes := (u "{\"patternProperties\":{\"f.*\":true,\"b.*\":false}}")
-private def e2744 : List (String × Bytes) := []
-example : reportsAgree e2744 s2744 [
+private def s2830 : Bytes := (u "{\"patternProperties\":{\"f.*\":true,\"b.*\":false}}")
+private def e2830 : List (String × Bytes) := []
+example : reportsAgree e2830 s2830 [
     ((u "{\"foo\":1}"), .outcome .undecided), -- object with property matching schema true is valid
     ((u "{\"bar\":2}"), .outcome .undecided), -- object with property matching schema false is invalid
     ((u "{\"foo\":1,\"bar\":2}"), .outcome .undecided), -- object with both properties is invalid
@@ -2898,14 +2984,14 @@ example : reportsAgree e2744 s2744 [
   decide +kernel
 
 -- patternProperties.json: patternProperties with null valued instance properties
-private def s2757 : Bytes := (u "{\"patternProperties\":{\"^.*bar$\":{\"type\":\"null\"}}}")
-private def e2757 : List (String × Bytes) := []
-example : run e2757 s2757 (u "{\"foobar\":null}") = .outcome .undecided := by decide +kernel -- allows null values
+private def s2843 : Bytes := (u "{\"patternProperties\":{\"^.*bar$\":{\"type\":\"null\"}}}")
+private def e2843 : List (String × Bytes) := []
+example : run e2843 s2843 (u "{\"foobar\":null}") = .outcome .undecided := by decide +kernel -- allows null values
 
 -- patternProperties.json: patternProperties with Unicode property escape
-private def s2762 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^\\\\p{Letter}+$\":{\"type\":\"number\"}}}")
-private def e2762 : List (String × Bytes) := []
-example : reportsAgree e2762 s2762 [
+private def s2848 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^\\\\p{Letter}+$\":{\"type\":\"number\"}}}")
+private def e2848 : List (String × Bytes) := []
+example : reportsAgree e2848 s2848 [
     ((u "{\"\\u03c0\":1}"), .outcome .undecided), -- Unicode letter property name matches
     ((u "{\"\\u03c0\":\"1\"}"), .outcome .undecided), -- Unicode letter property name matches but value type is incorrect
     ((u "{\"123\":1}"), .outcome .undecided) -- Non-letter property name does not match pattern
@@ -2914,9 +3000,9 @@ example : reportsAgree e2762 s2762 [
   decide +kernel
 
 -- properties.json: object properties validation
-private def s2773 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"integer\"},\"bar\":{\"type\":\"string\"}}}")
-private def e2773 : List (String × Bytes) := []
-example : reportsAgree e2773 s2773 [
+private def s2859 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"integer\"},\"bar\":{\"type\":\"string\"}}}")
+private def e2859 : List (String × Bytes) := []
+example : reportsAgree e2859 s2859 [
     ((u "{\"foo\":1,\"bar\":\"baz\"}"), .outcome .valid), -- both properties present and valid is valid
     ((u "{\"foo\":1,\"bar\":{}}"), .outcome .invalid), -- one property invalid is invalid
     ((u "{\"foo\":[],\"bar\":{}}"), .outcome .invalid), -- both properties invalid is invalid
@@ -2928,9 +3014,9 @@ example : reportsAgree e2773 s2773 [
   decide +kernel
 
 -- properties.json: properties, patternProperties, additionalProperties interaction
-private def s2787 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"array\",\"maxItems\":3},\"bar\":{\"type\":\"array\"}},\"patternProperties\":{\"f.o\":{\"minItems\":2}},\"additionalProperties\":{\"type\":\"integer\"}}")
-private def e2787 : List (String × Bytes) := []
-example : reportsAgree e2787 s2787 [
+private def s2873 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"array\",\"maxItems\":3},\"bar\":{\"type\":\"array\"}},\"patternProperties\":{\"f.o\":{\"minItems\":2}},\"additionalProperties\":{\"type\":\"integer\"}}")
+private def e2873 : List (String × Bytes) := []
+example : reportsAgree e2873 s2873 [
     ((u "{\"foo\":[1,2]}"), .outcome .undecided), -- property validates property
     ((u "{\"foo\":[1,2,3,4]}"), .outcome .invalid), -- property invalidates property
     ((u "{\"foo\":[]}"), .outcome .undecided), -- patternProperty invalidates property
@@ -2944,9 +3030,9 @@ example : reportsAgree e2787 s2787 [
   decide +kernel
 
 -- properties.json: properties with boolean schema
-private def s2803 : Bytes := (u "{\"properties\":{\"foo\":true,\"bar\":false}}")
-private def e2803 : List (String × Bytes) := []
-example : reportsAgree e2803 s2803 [
+private def s2889 : Bytes := (u "{\"properties\":{\"foo\":true,\"bar\":false}}")
+private def e2889 : List (String × Bytes) := []
+example : reportsAgree e2889 s2889 [
     ((u "{}"), .outcome .valid), -- no property present is valid
     ((u "{\"foo\":1}"), .outcome .valid), -- only 'true' property present is valid
     ((u "{\"bar\":2}"), .outcome .invalid), -- only 'false' property present is invalid
@@ -2956,9 +3042,9 @@ example : reportsAgree e2803 s2803 [
   decide +kernel
 
 -- properties.json: properties with escaped characters
-private def s2815 : Bytes := (u "{\"properties\":{\"foo\\nbar\":{\"type\":\"number\"},\"foo\\\"bar\":{\"type\":\"number\"},\"foo\\\\bar\":{\"type\":\"number\"},\"foo\\rbar\":{\"type\":\"number\"},\"foo\\tbar\":{\"type\":\"number\"},\"foo\\fbar\":{\"type\":\"number\"}}}")
-private def e2815 : List (String × Bytes) := []
-example : reportsAgree e2815 s2815 [
+private def s2901 : Bytes := (u "{\"properties\":{\"foo\\nbar\":{\"type\":\"number\"},\"foo\\\"bar\":{\"type\":\"number\"},\"foo\\\\bar\":{\"type\":\"number\"},\"foo\\rbar\":{\"type\":\"number\"},\"foo\\tbar\":{\"type\":\"number\"},\"foo\\fbar\":{\"type\":\"number\"}}}")
+private def e2901 : List (String × Bytes) := []
+example : reportsAgree e2901 s2901 [
     ((u "{\"foo\\nbar\":1,\"foo\\\"bar\":1,\"foo\\\\bar\":1,\"foo\\rbar\":1,\"foo\\tbar\":1,\"foo\\fbar\":1}"), .outcome .valid), -- object with all numbers is valid
     ((u "{\"foo\\nbar\":\"1\",\"foo\\\"bar\":\"1\",\"foo\\\\bar\":\"1\",\"foo\\rbar\":\"1\",\"foo\\tbar\":\"1\",\"foo\\fbar\":\"1\"}"), .outcome .invalid) -- object with strings is invalid
   ] := by
@@ -2966,14 +3052,14 @@ example : reportsAgree e2815 s2815 [
   decide +kernel
 
 -- properties.json: properties with null valued instance properties
-private def s2825 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"null\"}}}")
-private def e2825 : List (String × Bytes) := []
-example : run e2825 s2825 (u "{\"foo\":null}") = .outcome .valid := by decide +kernel -- allows null values
+private def s2911 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"null\"}}}")
+private def e2911 : List (String × Bytes) := []
+example : run e2911 s2911 (u "{\"foo\":null}") = .outcome .valid := by decide +kernel -- allows null values
 
 -- properties.json: properties whose names are Javascript object property names
-private def s2830 : Bytes := (u "{\"properties\":{\"__proto__\":{\"type\":\"number\"},\"toString\":{\"properties\":{\"length\":{\"type\":\"string\"}}},\"constructor\":{\"type\":\"number\"}}}")
-private def e2830 : List (String × Bytes) := []
-example : reportsAgree e2830 s2830 [
+private def s2916 : Bytes := (u "{\"properties\":{\"__proto__\":{\"type\":\"number\"},\"toString\":{\"properties\":{\"length\":{\"type\":\"string\"}}},\"constructor\":{\"type\":\"number\"}}}")
+private def e2916 : List (String × Bytes) := []
+example : reportsAgree e2916 s2916 [
     ((u "[]"), .outcome .valid), -- ignores arrays
     ((u "12"), .outcome .valid), -- ignores other non-objects
     ((u "{}"), .outcome .valid), -- none of the properties mentioned
@@ -2986,9 +3072,9 @@ example : reportsAgree e2830 s2830 [
   decide +kernel
 
 -- propertyNames.json: propertyNames validation
-private def s2845 : Bytes := (u "{\"propertyNames\":{\"maxLength\":3}}")
-private def e2845 : List (String × Bytes) := []
-example : reportsAgree e2845 s2845 [
+private def s2931 : Bytes := (u "{\"propertyNames\":{\"maxLength\":3}}")
+private def e2931 : List (String × Bytes) := []
+example : reportsAgree e2931 s2931 [
     ((u "{\"f\":{},\"foo\":{}}"), .outcome .valid), -- all property names valid
     ((u "{\"foo\":{},\"foobar\":{}}"), .outcome .invalid), -- some property names invalid
     ((u "{}"), .outcome .valid), -- object without properties is valid
@@ -3002,9 +3088,9 @@ example : reportsAgree e2845 s2845 [
   decide +kernel
 
 -- propertyNames.json: propertyNames validation with pattern
-private def s2861 : Bytes := (u "{\"propertyNames\":{\"pattern\":\"^a+$\"}}")
-private def e2861 : List (String × Bytes) := []
-example : reportsAgree e2861 s2861 [
+private def s2947 : Bytes := (u "{\"propertyNames\":{\"pattern\":\"^a+$\"}}")
+private def e2947 : List (String × Bytes) := []
+example : reportsAgree e2947 s2947 [
     ((u "{\"a\":{},\"aa\":{},\"aaa\":{}}"), .outcome .undecided), -- matching property names valid
     ((u "{\"aaA\":{}}"), .outcome .undecided), -- non-matching property name is invalid
     ((u "{}"), .outcome .valid) -- object without properties is valid
@@ -3013,9 +3099,9 @@ example : reportsAgree e2861 s2861 [
   decide +kernel
 
 -- propertyNames.json: propertyNames with boolean schema true
-private def s2872 : Bytes := (u "{\"propertyNames\":true}")
-private def e2872 : List (String × Bytes) := []
-example : reportsAgree e2872 s2872 [
+private def s2958 : Bytes := (u "{\"propertyNames\":true}")
+private def e2958 : List (String × Bytes) := []
+example : reportsAgree e2958 s2958 [
     ((u "{\"foo\":1}"), .outcome .valid), -- object with any properties is valid
     ((u "{}"), .outcome .valid) -- empty object is valid
   ] := by
@@ -3023,9 +3109,9 @@ example : reportsAgree e2872 s2872 [
   decide +kernel
 
 -- propertyNames.json: propertyNames with boolean schema false
-private def s2882 : Bytes := (u "{\"propertyNames\":false}")
-private def e2882 : List (String × Bytes) := []
-example : reportsAgree e2882 s2882 [
+private def s2968 : Bytes := (u "{\"propertyNames\":false}")
+private def e2968 : List (String × Bytes) := []
+example : reportsAgree e2968 s2968 [
     ((u "{\"foo\":1}"), .outcome .invalid), -- object with any properties is invalid
     ((u "{}"), .outcome .valid) -- empty object is valid
   ] := by
@@ -3033,9 +3119,9 @@ example : reportsAgree e2882 s2882 [
   decide +kernel
 
 -- propertyNames.json: propertyNames with const
-private def s2892 : Bytes := (u "{\"propertyNames\":{\"const\":\"foo\"}}")
-private def e2892 : List (String × Bytes) := []
-example : reportsAgree e2892 s2892 [
+private def s2978 : Bytes := (u "{\"propertyNames\":{\"const\":\"foo\"}}")
+private def e2978 : List (String × Bytes) := []
+example : reportsAgree e2978 s2978 [
     ((u "{\"foo\":1}"), .outcome .valid), -- object with property foo is valid
     ((u "{\"bar\":1}"), .outcome .invalid), -- object with any other property is invalid
     ((u "{}"), .outcome .valid) -- empty object is valid
@@ -3044,9 +3130,9 @@ example : reportsAgree e2892 s2892 [
   decide +kernel
 
 -- propertyNames.json: propertyNames with enum
-private def s2903 : Bytes := (u "{\"propertyNames\":{\"enum\":[\"foo\",\"bar\"]}}")
-private def e2903 : List (String × Bytes) := []
-example : reportsAgree e2903 s2903 [
+private def s2989 : Bytes := (u "{\"propertyNames\":{\"enum\":[\"foo\",\"bar\"]}}")
+private def e2989 : List (String × Bytes) := []
+example : reportsAgree e2989 s2989 [
     ((u "{\"foo\":1}"), .outcome .valid), -- object with property foo is valid
     ((u "{\"foo\":1,\"bar\":1}"), .outcome .valid), -- object with property foo and bar is valid
     ((u "{\"baz\":1}"), .outcome .invalid), -- object with any other property is invalid
@@ -3056,9 +3142,9 @@ example : reportsAgree e2903 s2903 [
   decide +kernel
 
 -- ref.json: root pointer ref
-private def s2915 : Bytes := (u "{\"properties\":{\"foo\":{\"$ref\":\"#\"}},\"additionalProperties\":false}")
-private def e2915 : List (String × Bytes) := []
-example : reportsAgree e2915 s2915 [
+private def s3001 : Bytes := (u "{\"properties\":{\"foo\":{\"$ref\":\"#\"}},\"additionalProperties\":false}")
+private def e3001 : List (String × Bytes) := []
+example : reportsAgree e3001 s3001 [
     ((u "{\"foo\":false}"), .outcome .valid), -- match
     ((u "{\"foo\":{\"foo\":false}}"), .outcome .valid), -- recursive match
     ((u "{\"bar\":false}"), .outcome .invalid), -- mismatch
@@ -3068,9 +3154,9 @@ example : reportsAgree e2915 s2915 [
   decide +kernel
 
 -- ref.json: relative pointer ref to object
-private def s2927 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"integer\"},\"bar\":{\"$ref\":\"#/properties/foo\"}}}")
-private def e2927 : List (String × Bytes) := []
-example : reportsAgree e2927 s2927 [
+private def s3013 : Bytes := (u "{\"properties\":{\"foo\":{\"type\":\"integer\"},\"bar\":{\"$ref\":\"#/properties/foo\"}}}")
+private def e3013 : List (String × Bytes) := []
+example : reportsAgree e3013 s3013 [
     ((u "{\"bar\":3}"), .outcome .valid), -- match
     ((u "{\"bar\":true}"), .outcome .invalid) -- mismatch
   ] := by
@@ -3078,9 +3164,9 @@ example : reportsAgree e2927 s2927 [
   decide +kernel
 
 -- ref.json: relative pointer ref to array
-private def s2937 : Bytes := (u "{\"prefixItems\":[{\"type\":\"integer\"},{\"$ref\":\"#/prefixItems/0\"}]}")
-private def e2937 : List (String × Bytes) := []
-example : reportsAgree e2937 s2937 [
+private def s3023 : Bytes := (u "{\"prefixItems\":[{\"type\":\"integer\"},{\"$ref\":\"#/prefixItems/0\"}]}")
+private def e3023 : List (String × Bytes) := []
+example : reportsAgree e3023 s3023 [
     ((u "[1,2]"), .outcome .valid), -- match array
     ((u "[1,\"foo\"]"), .outcome .invalid) -- mismatch array
   ] := by
@@ -3088,9 +3174,9 @@ example : reportsAgree e2937 s2937 [
   decide +kernel
 
 -- ref.json: escaped pointer ref
-private def s2947 : Bytes := (u "{\"$defs\":{\"tilde~field\":{\"type\":\"integer\"},\"slash/field\":{\"type\":\"integer\"},\"percent%field\":{\"type\":\"integer\"}},\"properties\":{\"tilde\":{\"$ref\":\"#/$defs/tilde~0field\"},\"slash\":{\"$ref\":\"#/$defs/slash~1field\"},\"percent\":{\"$ref\":\"#/$defs/percent%25field\"}}}")
-private def e2947 : List (String × Bytes) := []
-example : reportsAgree e2947 s2947 [
+private def s3033 : Bytes := (u "{\"$defs\":{\"tilde~field\":{\"type\":\"integer\"},\"slash/field\":{\"type\":\"integer\"},\"percent%field\":{\"type\":\"integer\"}},\"properties\":{\"tilde\":{\"$ref\":\"#/$defs/tilde~0field\"},\"slash\":{\"$ref\":\"#/$defs/slash~1field\"},\"percent\":{\"$ref\":\"#/$defs/percent%25field\"}}}")
+private def e3033 : List (String × Bytes) := []
+example : reportsAgree e3033 s3033 [
     ((u "{\"slash\":\"aoeu\"}"), .outcome .invalid), -- slash invalid
     ((u "{\"tilde\":\"aoeu\"}"), .outcome .invalid), -- tilde invalid
     ((u "{\"percent\":\"aoeu\"}"), .outcome .invalid), -- percent invalid
@@ -3102,9 +3188,9 @@ example : reportsAgree e2947 s2947 [
   decide +kernel
 
 -- ref.json: nested refs
-private def s2961 : Bytes := (u "{\"$defs\":{\"a\":{\"type\":\"integer\"},\"b\":{\"$ref\":\"#/$defs/a\"},\"c\":{\"$ref\":\"#/$defs/b\"}},\"$ref\":\"#/$defs/c\"}")
-private def e2961 : List (String × Bytes) := []
-example : reportsAgree e2961 s2961 [
+private def s3047 : Bytes := (u "{\"$defs\":{\"a\":{\"type\":\"integer\"},\"b\":{\"$ref\":\"#/$defs/a\"},\"c\":{\"$ref\":\"#/$defs/b\"}},\"$ref\":\"#/$defs/c\"}")
+private def e3047 : List (String × Bytes) := []
+example : reportsAgree e3047 s3047 [
     ((u "5"), .outcome .valid), -- nested ref valid
     ((u "\"a\""), .outcome .invalid) -- nested ref invalid
   ] := by
@@ -3112,9 +3198,9 @@ example : reportsAgree e2961 s2961 [
   decide +kernel
 
 -- ref.json: ref applies alongside sibling keywords
-private def s2971 : Bytes := (u "{\"$defs\":{\"reffed\":{\"type\":\"array\"}},\"properties\":{\"foo\":{\"$ref\":\"#/$defs/reffed\",\"maxItems\":2}}}")
-private def e2971 : List (String × Bytes) := []
-example : reportsAgree e2971 s2971 [
+private def s3057 : Bytes := (u "{\"$defs\":{\"reffed\":{\"type\":\"array\"}},\"properties\":{\"foo\":{\"$ref\":\"#/$defs/reffed\",\"maxItems\":2}}}")
+private def e3057 : List (String × Bytes) := []
+example : reportsAgree e3057 s3057 [
     ((u "{\"foo\":[]}"), .outcome .valid), -- ref valid, maxItems valid
     ((u "{\"foo\":[1,2,3]}"), .outcome .invalid), -- ref valid, maxItems invalid
     ((u "{\"foo\":\"string\"}"), .outcome .invalid) -- ref invalid
@@ -3123,9 +3209,9 @@ example : reportsAgree e2971 s2971 [
   decide +kernel
 
 -- ref.json: property named $ref that is not a reference
-private def s2982 : Bytes := (u "{\"properties\":{\"$ref\":{\"type\":\"string\"}}}")
-private def e2982 : List (String × Bytes) := []
-example : reportsAgree e2982 s2982 [
+private def s3068 : Bytes := (u "{\"properties\":{\"$ref\":{\"type\":\"string\"}}}")
+private def e3068 : List (String × Bytes) := []
+example : reportsAgree e3068 s3068 [
     ((u "{\"$ref\":\"a\"}"), .outcome .valid), -- property named $ref valid
     ((u "{\"$ref\":2}"), .outcome .invalid) -- property named $ref invalid
   ] := by
@@ -3133,9 +3219,9 @@ example : reportsAgree e2982 s2982 [
   decide +kernel
 
 -- ref.json: property named $ref, containing an actual $ref
-private def s2992 : Bytes := (u "{\"properties\":{\"$ref\":{\"$ref\":\"#/$defs/is-string\"}},\"$defs\":{\"is-string\":{\"type\":\"string\"}}}")
-private def e2992 : List (String × Bytes) := []
-example : reportsAgree e2992 s2992 [
+private def s3078 : Bytes := (u "{\"properties\":{\"$ref\":{\"$ref\":\"#/$defs/is-string\"}},\"$defs\":{\"is-string\":{\"type\":\"string\"}}}")
+private def e3078 : List (String × Bytes) := []
+example : reportsAgree e3078 s3078 [
     ((u "{\"$ref\":\"a\"}"), .outcome .valid), -- property named $ref valid
     ((u "{\"$ref\":2}"), .outcome .invalid) -- property named $ref invalid
   ] := by
@@ -3143,9 +3229,9 @@ example : reportsAgree e2992 s2992 [
   decide +kernel
 
 -- ref.json: naive replacement of $ref with its destination is not correct
-private def s3002 : Bytes := (u "{\"$defs\":{\"a_string\":{\"type\":\"string\"}},\"enum\":[{\"$ref\":\"#/$defs/a_string\"}]}")
-private def e3002 : List (String × Bytes) := []
-example : reportsAgree e3002 s3002 [
+private def s3088 : Bytes := (u "{\"$defs\":{\"a_string\":{\"type\":\"string\"}},\"enum\":[{\"$ref\":\"#/$defs/a_string\"}]}")
+private def e3088 : List (String × Bytes) := []
+example : reportsAgree e3088 s3088 [
     ((u "\"this is a string\""), .outcome .invalid), -- do not evaluate the $ref inside the enum, matching any string
     ((u "{\"type\":\"string\"}"), .outcome .invalid), -- do not evaluate the $ref inside the enum, definition exact match
     ((u "{\"$ref\":\"#/$defs/a_string\"}"), .outcome .valid) -- match the enum exactly
@@ -3154,19 +3240,19 @@ example : reportsAgree e3002 s3002 [
   decide +kernel
 
 -- ref.json: $ref to boolean schema true
-private def s3013 : Bytes := (u "{\"$ref\":\"#/$defs/bool\",\"$defs\":{\"bool\":true}}")
-private def e3013 : List (String × Bytes) := []
-example : run e3013 s3013 (u "\"foo\"") = .outcome .valid := by decide +kernel -- any value is valid
+private def s3099 : Bytes := (u "{\"$ref\":\"#/$defs/bool\",\"$defs\":{\"bool\":true}}")
+private def e3099 : List (String × Bytes) := []
+example : run e3099 s3099 (u "\"foo\"") = .outcome .valid := by decide +kernel -- any value is valid
 
 -- ref.json: $ref to boolean schema false
-private def s3018 : Bytes := (u "{\"$ref\":\"#/$defs/bool\",\"$defs\":{\"bool\":false}}")
-private def e3018 : List (String × Bytes) := []
-example : run e3018 s3018 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
+private def s3104 : Bytes := (u "{\"$ref\":\"#/$defs/bool\",\"$defs\":{\"bool\":false}}")
+private def e3104 : List (String × Bytes) := []
+example : run e3104 s3104 (u "\"foo\"") = .outcome .invalid := by decide +kernel -- any value is invalid
 
 -- ref.json: Recursive references between schemas
-private def s3023 : Bytes := (u "{\"$ref\":\"http://localhost:1234/tree\"}")
-private def e3023 : List (String × Bytes) := [("http://localhost:1234/tree", (u "{\"description\":\"tree of nodes\",\"type\":\"object\",\"properties\":{\"meta\":{\"type\":\"string\"},\"nodes\":{\"type\":\"array\",\"items\":{\"$ref\":\"node\"}}}}")), ("http://localhost:1234/node", (u "{\"description\":\"node\",\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"number\"},\"subtree\":{\"$ref\":\"tree\"}}}"))]
-example : reportsAgree e3023 s3023 [
+private def s3109 : Bytes := (u "{\"$ref\":\"http://localhost:1234/tree\"}")
+private def e3109 : List (String × Bytes) := [("http://localhost:1234/tree", (u "{\"description\":\"tree of nodes\",\"type\":\"object\",\"properties\":{\"meta\":{\"type\":\"string\"},\"nodes\":{\"type\":\"array\",\"items\":{\"$ref\":\"node\"}}}}")), ("http://localhost:1234/node", (u "{\"description\":\"node\",\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"number\"},\"subtree\":{\"$ref\":\"tree\"}}}"))]
+example : reportsAgree e3109 s3109 [
     ((u "{\"meta\":\"root\",\"nodes\":[{\"value\":1,\"subtree\":{\"meta\":\"child\",\"nodes\":[{\"value\":1.1},{\"value\":1.2}]}},{\"value\":2,\"subtree\":{\"meta\":\"child\",\"nodes\":[{\"value\":2.1},{\"value\":2.2}]}}]}"), .outcome .valid), -- valid tree
     ((u "{\"meta\":\"root\",\"nodes\":[{\"value\":1,\"subtree\":{\"meta\":\"child\",\"nodes\":[{\"value\":\"string is invalid\"},{\"value\":1.2}]}},{\"value\":2,\"subtree\":{\"meta\":\"child\",\"nodes\":[{\"value\":2.1},{\"value\":2.2}]}}]}"), .outcome .invalid) -- invalid tree
   ] := by
@@ -3174,9 +3260,9 @@ example : reportsAgree e3023 s3023 [
   decide +kernel
 
 -- ref.json: refs with quote
-private def s3033 : Bytes := (u "{\"properties\":{\"foo\\\"bar\":{\"$ref\":\"#/$defs/foo%22bar\"}},\"$defs\":{\"foo\\\"bar\":{\"type\":\"number\"}}}")
-private def e3033 : List (String × Bytes) := []
-example : reportsAgree e3033 s3033 [
+private def s3119 : Bytes := (u "{\"properties\":{\"foo\\\"bar\":{\"$ref\":\"#/$defs/foo%22bar\"}},\"$defs\":{\"foo\\\"bar\":{\"type\":\"number\"}}}")
+private def e3119 : List (String × Bytes) := []
+example : reportsAgree e3119 s3119 [
     ((u "{\"foo\\\"bar\":1}"), .outcome .valid), -- object with numbers is valid
     ((u "{\"foo\\\"bar\":\"1\"}"), .outcome .invalid) -- object with strings is invalid
   ] := by
@@ -3184,14 +3270,14 @@ example : reportsAgree e3033 s3033 [
   decide +kernel
 
 -- ref.json: ref creates new scope when adjacent to keywords
-private def s3043 : Bytes := (u "{\"$defs\":{\"A\":{\"unevaluatedProperties\":false}},\"properties\":{\"prop1\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/A\"}")
-private def e3043 : List (String × Bytes) := []
-example : run e3043 s3043 (u "{\"prop1\":\"match\"}") = .outcome .invalid := by decide +kernel -- referenced subschema doesn't see annotations from properties
+private def s3129 : Bytes := (u "{\"$defs\":{\"A\":{\"unevaluatedProperties\":false}},\"properties\":{\"prop1\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/A\"}")
+private def e3129 : List (String × Bytes) := []
+example : run e3129 s3129 (u "{\"prop1\":\"match\"}") = .outcome .invalid := by decide +kernel -- referenced subschema doesn't see annotations from properties
 
 -- ref.json: ref to if
-private def s3048 : Bytes := (u "{\"allOf\":[{\"$ref\":\"#/if\"}],\"if\":{\"type\":\"integer\"}}")
-private def e3048 : List (String × Bytes) := []
-example : reportsAgree e3048 s3048 [
+private def s3134 : Bytes := (u "{\"allOf\":[{\"$ref\":\"#/if\"}],\"if\":{\"type\":\"integer\"}}")
+private def e3134 : List (String × Bytes) := []
+example : reportsAgree e3134 s3134 [
     ((u "\"foo\""), .outcome .invalid), -- a non-integer is invalid due to the $ref
     ((u "12"), .outcome .valid) -- an integer is valid
   ] := by
@@ -3199,9 +3285,9 @@ example : reportsAgree e3048 s3048 [
   decide +kernel
 
 -- ref.json: ref to then
-private def s3058 : Bytes := (u "{\"allOf\":[{\"$ref\":\"#/then\"}],\"then\":{\"type\":\"integer\"}}")
-private def e3058 : List (String × Bytes) := []
-example : reportsAgree e3058 s3058 [
+private def s3144 : Bytes := (u "{\"allOf\":[{\"$ref\":\"#/then\"}],\"then\":{\"type\":\"integer\"}}")
+private def e3144 : List (String × Bytes) := []
+example : reportsAgree e3144 s3144 [
     ((u "\"foo\""), .outcome .invalid), -- a non-integer is invalid due to the $ref
     ((u "12"), .outcome .valid) -- an integer is valid
   ] := by
@@ -3209,9 +3295,9 @@ example : reportsAgree e3058 s3058 [
   decide +kernel
 
 -- ref.json: ref to else
-private def s3068 : Bytes := (u "{\"allOf\":[{\"$ref\":\"#/else\"}],\"else\":{\"type\":\"integer\"}}")
-private def e3068 : List (String × Bytes) := []
-example : reportsAgree e3068 s3068 [
+private def s3154 : Bytes := (u "{\"allOf\":[{\"$ref\":\"#/else\"}],\"else\":{\"type\":\"integer\"}}")
+private def e3154 : List (String × Bytes) := []
+example : reportsAgree e3154 s3154 [
     ((u "\"foo\""), .outcome .invalid), -- a non-integer is invalid due to the $ref
     ((u "12"), .outcome .valid) -- an integer is valid
   ] := by
@@ -3219,9 +3305,9 @@ example : reportsAgree e3068 s3068 [
   decide +kernel
 
 -- ref.json: empty tokens in $ref json-pointer
-private def s3078 : Bytes := (u "{\"$defs\":{\"\":{\"$defs\":{\"\":{\"type\":\"number\"}}}},\"allOf\":[{\"$ref\":\"#/$defs//$defs/\"}]}")
-private def e3078 : List (String × Bytes) := []
-example : reportsAgree e3078 s3078 [
+private def s3164 : Bytes := (u "{\"$defs\":{\"\":{\"$defs\":{\"\":{\"type\":\"number\"}}}},\"allOf\":[{\"$ref\":\"#/$defs//$defs/\"}]}")
+private def e3164 : List (String × Bytes) := []
+example : reportsAgree e3164 s3164 [
     ((u "1"), .outcome .valid), -- number is valid
     ((u "\"a\""), .outcome .invalid) -- non-number is invalid
   ] := by
@@ -3229,9 +3315,9 @@ example : reportsAgree e3078 s3078 [
   decide +kernel
 
 -- ref.json: remote ref
-private def s3088 : Bytes := (u "{\"$ref\":\"http://localhost:1234/integer.json\"}")
-private def e3088 : List (String × Bytes) := [("http://localhost:1234/integer.json", (u "{\"type\":\"integer\"}"))]
-example : reportsAgree e3088 s3088 [
+private def s3174 : Bytes := (u "{\"$ref\":\"http://localhost:1234/integer.json\"}")
+private def e3174 : List (String × Bytes) := [("http://localhost:1234/integer.json", (u "{\"type\":\"integer\"}"))]
+example : reportsAgree e3174 s3174 [
     ((u "1"), .outcome .valid), -- remote ref valid
     ((u "\"a\""), .outcome .invalid) -- remote ref invalid
   ] := by
@@ -3239,9 +3325,9 @@ example : reportsAgree e3088 s3088 [
   decide +kernel
 
 -- ref.json: fragment within remote ref
-private def s3098 : Bytes := (u "{\"$ref\":\"http://localhost:1234/subSchemas.json#/$defs/integer\"}")
-private def e3098 : List (String × Bytes) := [("http://localhost:1234/subSchemas.json", (u "{\"$defs\":{\"integer\":{\"type\":\"integer\"}}}"))]
-example : reportsAgree e3098 s3098 [
+private def s3184 : Bytes := (u "{\"$ref\":\"http://localhost:1234/subSchemas.json#/$defs/integer\"}")
+private def e3184 : List (String × Bytes) := [("http://localhost:1234/subSchemas.json", (u "{\"$defs\":{\"integer\":{\"type\":\"integer\"}}}"))]
+example : reportsAgree e3184 s3184 [
     ((u "1"), .outcome .valid), -- remote fragment valid
     ((u "\"a\""), .outcome .invalid) -- remote fragment invalid
   ] := by
@@ -3249,9 +3335,9 @@ example : reportsAgree e3098 s3098 [
   decide +kernel
 
 -- ref.json: ref within remote ref
-private def s3108 : Bytes := (u "{\"$ref\":\"http://localhost:1234/subSchemas.json#/$defs/refToInteger\"}")
-private def e3108 : List (String × Bytes) := [("http://localhost:1234/subSchemas.json", (u "{\"$defs\":{\"integer\":{\"type\":\"integer\"},\"refToInteger\":{\"$ref\":\"#/$defs/integer\"}}}"))]
-example : reportsAgree e3108 s3108 [
+private def s3194 : Bytes := (u "{\"$ref\":\"http://localhost:1234/subSchemas.json#/$defs/refToInteger\"}")
+private def e3194 : List (String × Bytes) := [("http://localhost:1234/subSchemas.json", (u "{\"$defs\":{\"integer\":{\"type\":\"integer\"},\"refToInteger\":{\"$ref\":\"#/$defs/integer\"}}}"))]
+example : reportsAgree e3194 s3194 [
     ((u "1"), .outcome .valid), -- ref within ref valid
     ((u "\"a\""), .outcome .invalid) -- ref within ref invalid
   ] := by
@@ -3259,9 +3345,9 @@ example : reportsAgree e3108 s3108 [
   decide +kernel
 
 -- ref.json: root ref in remote ref
-private def s3118 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"name\":{\"$ref\":\"http://localhost:1234/name-defs.json#/$defs/orNull\"}}}")
-private def e3118 : List (String × Bytes) := [("http://localhost:1234/name-defs.json", (u "{\"$defs\":{\"orNull\":{\"anyOf\":[{\"type\":\"null\"},{\"$ref\":\"#\"}]}},\"type\":\"string\"}"))]
-example : reportsAgree e3118 s3118 [
+private def s3204 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"name\":{\"$ref\":\"http://localhost:1234/name-defs.json#/$defs/orNull\"}}}")
+private def e3204 : List (String × Bytes) := [("http://localhost:1234/name-defs.json", (u "{\"$defs\":{\"orNull\":{\"anyOf\":[{\"type\":\"null\"},{\"$ref\":\"#\"}]}},\"type\":\"string\"}"))]
+example : reportsAgree e3204 s3204 [
     ((u "{\"name\":\"foo\"}"), .outcome .valid), -- string is valid
     ((u "{\"name\":null}"), .outcome .valid), -- null is valid
     ((u "{\"name\":{\"name\":null}}"), .outcome .invalid) -- object is invalid
@@ -3270,9 +3356,9 @@ example : reportsAgree e3118 s3118 [
   decide +kernel
 
 -- ref.json: remote ref with ref to defs
-private def s3129 : Bytes := (u "{\"$ref\":\"http://localhost:1234/ref-and-defs.json\"}")
-private def e3129 : List (String × Bytes) := [("http://localhost:1234/ref-and-defs.json", (u "{\"$defs\":{\"inner\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"$ref\":\"#/$defs/inner\"}"))]
-example : reportsAgree e3129 s3129 [
+private def s3215 : Bytes := (u "{\"$ref\":\"http://localhost:1234/ref-and-defs.json\"}")
+private def e3215 : List (String × Bytes) := [("http://localhost:1234/ref-and-defs.json", (u "{\"$defs\":{\"inner\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"$ref\":\"#/$defs/inner\"}"))]
+example : reportsAgree e3215 s3215 [
     ((u "{\"bar\":1}"), .outcome .invalid), -- invalid
     ((u "{\"bar\":\"a\"}"), .outcome .valid) -- valid
   ] := by
@@ -3280,9 +3366,9 @@ example : reportsAgree e3129 s3129 [
   decide +kernel
 
 -- required.json: required validation
-private def s3139 : Bytes := (u "{\"properties\":{\"foo\":{},\"bar\":{}},\"required\":[\"foo\"]}")
-private def e3139 : List (String × Bytes) := []
-example : reportsAgree e3139 s3139 [
+private def s3225 : Bytes := (u "{\"properties\":{\"foo\":{},\"bar\":{}},\"required\":[\"foo\"]}")
+private def e3225 : List (String × Bytes) := []
+example : reportsAgree e3225 s3225 [
     ((u "{\"foo\":1}"), .outcome .valid), -- present required property is valid
     ((u "{\"bar\":1}"), .outcome .invalid), -- non-present required property is invalid
     ((u "[]"), .outcome .valid), -- ignores arrays
@@ -3295,19 +3381,19 @@ example : reportsAgree e3139 s3139 [
   decide +kernel
 
 -- required.json: required default validation
-private def s3154 : Bytes := (u "{\"properties\":{\"foo\":{}}}")
-private def e3154 : List (String × Bytes) := []
-example : run e3154 s3154 (u "{}") = .outcome .valid := by decide +kernel -- not required by default
+private def s3240 : Bytes := (u "{\"properties\":{\"foo\":{}}}")
+private def e3240 : List (String × Bytes) := []
+example : run e3240 s3240 (u "{}") = .outcome .valid := by decide +kernel -- not required by default
 
 -- required.json: required with empty array
-private def s3159 : Bytes := (u "{\"properties\":{\"foo\":{}},\"required\":[]}")
-private def e3159 : List (String × Bytes) := []
-example : run e3159 s3159 (u "{}") = .outcome .valid := by decide +kernel -- property not required
+private def s3245 : Bytes := (u "{\"properties\":{\"foo\":{}},\"required\":[]}")
+private def e3245 : List (String × Bytes) := []
+example : run e3245 s3245 (u "{}") = .outcome .valid := by decide +kernel -- property not required
 
 -- required.json: required with escaped characters
-private def s3164 : Bytes := (u "{\"required\":[\"foo\\nbar\",\"foo\\\"bar\",\"foo\\\\bar\",\"foo\\rbar\",\"foo\\tbar\",\"foo\\fbar\"]}")
-private def e3164 : List (String × Bytes) := []
-example : reportsAgree e3164 s3164 [
+private def s3250 : Bytes := (u "{\"required\":[\"foo\\nbar\",\"foo\\\"bar\",\"foo\\\\bar\",\"foo\\rbar\",\"foo\\tbar\",\"foo\\fbar\"]}")
+private def e3250 : List (String × Bytes) := []
+example : reportsAgree e3250 s3250 [
     ((u "{\"foo\\nbar\":1,\"foo\\\"bar\":1,\"foo\\\\bar\":1,\"foo\\rbar\":1,\"foo\\tbar\":1,\"foo\\fbar\":1}"), .outcome .valid), -- object with all properties present is valid
     ((u "{\"foo\\nbar\":\"1\",\"foo\\\"bar\":\"1\"}"), .outcome .invalid) -- object with some properties missing is invalid
   ] := by
@@ -3315,9 +3401,9 @@ example : reportsAgree e3164 s3164 [
   decide +kernel
 
 -- required.json: required properties whose names are Javascript object property names
-private def s3174 : Bytes := (u "{\"required\":[\"__proto__\",\"toString\",\"constructor\"]}")
-private def e3174 : List (String × Bytes) := []
-example : reportsAgree e3174 s3174 [
+private def s3260 : Bytes := (u "{\"required\":[\"__proto__\",\"toString\",\"constructor\"]}")
+private def e3260 : List (String × Bytes) := []
+example : reportsAgree e3260 s3260 [
     ((u "[]"), .outcome .valid), -- ignores arrays
     ((u "12"), .outcome .valid), -- ignores other non-objects
     ((u "{}"), .outcome .invalid), -- none of the properties mentioned
@@ -3330,9 +3416,9 @@ example : reportsAgree e3174 s3174 [
   decide +kernel
 
 -- type.json: integer type matches integers
-private def s3189 : Bytes := (u "{\"type\":\"integer\"}")
-private def e3189 : List (String × Bytes) := []
-example : reportsAgree e3189 s3189 [
+private def s3275 : Bytes := (u "{\"type\":\"integer\"}")
+private def e3275 : List (String × Bytes) := []
+example : reportsAgree e3275 s3275 [
     ((u "1"), .outcome .valid), -- an integer is an integer
     ((u "1.1"), .outcome .invalid), -- a float is not an integer
     ((u "\"foo\""), .outcome .invalid), -- a string is not an integer
@@ -3346,14 +3432,14 @@ example : reportsAgree e3189 s3189 [
   decide +kernel
 
 -- type.json: integer type matches integers (6)
-private def s3205 : Bytes := (u "{\"type\":\"integer\"}")
-private def e3205 : List (String × Bytes) := []
-example : run e3205 s3205 (u "1.0") = .outcome .valid := by decide +kernel -- a float with zero fractional part is an integer
+private def s3291 : Bytes := (u "{\"type\":\"integer\"}")
+private def e3291 : List (String × Bytes) := []
+example : run e3291 s3291 (u "1.0") = .outcome .valid := by decide +kernel -- a float with zero fractional part is an integer
 
 -- type.json: number type matches numbers
-private def s3210 : Bytes := (u "{\"type\":\"number\"}")
-private def e3210 : List (String × Bytes) := []
-example : reportsAgree e3210 s3210 [
+private def s3296 : Bytes := (u "{\"type\":\"number\"}")
+private def e3296 : List (String × Bytes) := []
+example : reportsAgree e3296 s3296 [
     ((u "1"), .outcome .valid), -- an integer is a number
     ((u "1.0"), .outcome .valid), -- a float with zero fractional part is a number
     ((u "1.1"), .outcome .valid), -- a float is a number
@@ -3368,9 +3454,9 @@ example : reportsAgree e3210 s3210 [
   decide +kernel
 
 -- type.json: string type matches strings
-private def s3227 : Bytes := (u "{\"type\":\"string\"}")
-private def e3227 : List (String × Bytes) := []
-example : reportsAgree e3227 s3227 [
+private def s3313 : Bytes := (u "{\"type\":\"string\"}")
+private def e3313 : List (String × Bytes) := []
+example : reportsAgree e3313 s3313 [
     ((u "1"), .outcome .invalid), -- 1 is not a string
     ((u "1.1"), .outcome .invalid), -- a float is not a string
     ((u "\"foo\""), .outcome .valid), -- a string is a string
@@ -3385,9 +3471,9 @@ example : reportsAgree e3227 s3227 [
   decide +kernel
 
 -- type.json: object type matches objects
-private def s3244 : Bytes := (u "{\"type\":\"object\"}")
-private def e3244 : List (String × Bytes) := []
-example : reportsAgree e3244 s3244 [
+private def s3330 : Bytes := (u "{\"type\":\"object\"}")
+private def e3330 : List (String × Bytes) := []
+example : reportsAgree e3330 s3330 [
     ((u "1"), .outcome .invalid), -- an integer is not an object
     ((u "1.1"), .outcome .invalid), -- a float is not an object
     ((u "\"foo\""), .outcome .invalid), -- a string is not an object
@@ -3400,9 +3486,9 @@ example : reportsAgree e3244 s3244 [
   decide +kernel
 
 -- type.json: array type matches arrays
-private def s3259 : Bytes := (u "{\"type\":\"array\"}")
-private def e3259 : List (String × Bytes) := []
-example : reportsAgree e3259 s3259 [
+private def s3345 : Bytes := (u "{\"type\":\"array\"}")
+private def e3345 : List (String × Bytes) := []
+example : reportsAgree e3345 s3345 [
     ((u "1"), .outcome .invalid), -- an integer is not an array
     ((u "1.1"), .outcome .invalid), -- a float is not an array
     ((u "\"foo\""), .outcome .invalid), -- a string is not an array
@@ -3415,9 +3501,9 @@ example : reportsAgree e3259 s3259 [
   decide +kernel
 
 -- type.json: boolean type matches booleans
-private def s3274 : Bytes := (u "{\"type\":\"boolean\"}")
-private def e3274 : List (String × Bytes) := []
-example : reportsAgree e3274 s3274 [
+private def s3360 : Bytes := (u "{\"type\":\"boolean\"}")
+private def e3360 : List (String × Bytes) := []
+example : reportsAgree e3360 s3360 [
     ((u "1"), .outcome .invalid), -- an integer is not a boolean
     ((u "0"), .outcome .invalid), -- zero is not a boolean
     ((u "1.1"), .outcome .invalid), -- a float is not a boolean
@@ -3433,9 +3519,9 @@ example : reportsAgree e3274 s3274 [
   decide +kernel
 
 -- type.json: null type matches only the null object
-private def s3292 : Bytes := (u "{\"type\":\"null\"}")
-private def e3292 : List (String × Bytes) := []
-example : reportsAgree e3292 s3292 [
+private def s3378 : Bytes := (u "{\"type\":\"null\"}")
+private def e3378 : List (String × Bytes) := []
+example : reportsAgree e3378 s3378 [
     ((u "1"), .outcome .invalid), -- an integer is not null
     ((u "1.1"), .outcome .invalid), -- a float is not null
     ((u "0"), .outcome .invalid), -- zero is not null
@@ -3451,9 +3537,9 @@ example : reportsAgree e3292 s3292 [
   decide +kernel
 
 -- type.json: type as array with one item
-private def s3310 : Bytes := (u "{\"type\":[\"string\"]}")
-private def e3310 : List (String × Bytes) := []
-example : reportsAgree e3310 s3310 [
+private def s3396 : Bytes := (u "{\"type\":[\"string\"]}")
+private def e3396 : List (String × Bytes) := []
+example : reportsAgree e3396 s3396 [
     ((u "\"foo\""), .outcome .valid), -- string is valid
     ((u "123"), .outcome .invalid) -- number is invalid
   ] := by
@@ -3461,9 +3547,9 @@ example : reportsAgree e3310 s3310 [
   decide +kernel
 
 -- type.json: multiple types can be specified in an array
-private def s3320 : Bytes := (u "{\"type\":[\"integer\",\"string\"]}")
-private def e3320 : List (String × Bytes) := []
-example : reportsAgree e3320 s3320 [
+private def s3406 : Bytes := (u "{\"type\":[\"integer\",\"string\"]}")
+private def e3406 : List (String × Bytes) := []
+example : reportsAgree e3406 s3406 [
     ((u "1"), .outcome .valid), -- an integer is valid
     ((u "\"foo\""), .outcome .valid), -- a string is valid
     ((u "1.1"), .outcome .invalid), -- a float is invalid
@@ -3476,9 +3562,9 @@ example : reportsAgree e3320 s3320 [
   decide +kernel
 
 -- type.json: type: array or object
-private def s3335 : Bytes := (u "{\"type\":[\"array\",\"object\"]}")
-private def e3335 : List (String × Bytes) := []
-example : reportsAgree e3335 s3335 [
+private def s3421 : Bytes := (u "{\"type\":[\"array\",\"object\"]}")
+private def e3421 : List (String × Bytes) := []
+example : reportsAgree e3421 s3421 [
     ((u "[1,2,3]"), .outcome .valid), -- array is valid
     ((u "{\"foo\":123}"), .outcome .valid), -- object is valid
     ((u "123"), .outcome .invalid), -- number is invalid
@@ -3489,9 +3575,9 @@ example : reportsAgree e3335 s3335 [
   decide +kernel
 
 -- type.json: type: array, object or null
-private def s3348 : Bytes := (u "{\"type\":[\"array\",\"object\",\"null\"]}")
-private def e3348 : List (String × Bytes) := []
-example : reportsAgree e3348 s3348 [
+private def s3434 : Bytes := (u "{\"type\":[\"array\",\"object\",\"null\"]}")
+private def e3434 : List (String × Bytes) := []
+example : reportsAgree e3434 s3434 [
     ((u "[1,2,3]"), .outcome .valid), -- array is valid
     ((u "{\"foo\":123}"), .outcome .valid), -- object is valid
     ((u "null"), .outcome .valid), -- null is valid
@@ -3502,9 +3588,9 @@ example : reportsAgree e3348 s3348 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems true
-private def s3361 : Bytes := (u "{\"unevaluatedItems\":true}")
-private def e3361 : List (String × Bytes) := []
-example : reportsAgree e3361 s3361 [
+private def s3447 : Bytes := (u "{\"unevaluatedItems\":true}")
+private def e3447 : List (String × Bytes) := []
+example : reportsAgree e3447 s3447 [
     ((u "[]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\"]"), .outcome .valid) -- with unevaluated items
   ] := by
@@ -3512,9 +3598,9 @@ example : reportsAgree e3361 s3361 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems false
-private def s3371 : Bytes := (u "{\"unevaluatedItems\":false}")
-private def e3371 : List (String × Bytes) := []
-example : reportsAgree e3371 s3371 [
+private def s3457 : Bytes := (u "{\"unevaluatedItems\":false}")
+private def e3457 : List (String × Bytes) := []
+example : reportsAgree e3457 s3457 [
     ((u "[]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\"]"), .outcome .invalid) -- with unevaluated items
   ] := by
@@ -3522,9 +3608,9 @@ example : reportsAgree e3371 s3371 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems as schema
-private def s3381 : Bytes := (u "{\"unevaluatedItems\":{\"type\":\"string\"}}")
-private def e3381 : List (String × Bytes) := []
-example : reportsAgree e3381 s3381 [
+private def s3467 : Bytes := (u "{\"unevaluatedItems\":{\"type\":\"string\"}}")
+private def e3467 : List (String × Bytes) := []
+example : reportsAgree e3467 s3467 [
     ((u "[]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\"]"), .outcome .valid), -- with valid unevaluated items
     ((u "[42]"), .outcome .invalid) -- with invalid unevaluated items
@@ -3533,14 +3619,14 @@ example : reportsAgree e3381 s3381 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with uniform items
-private def s3392 : Bytes := (u "{\"items\":{\"type\":\"string\"},\"unevaluatedItems\":false}")
-private def e3392 : List (String × Bytes) := []
-example : run e3392 s3392 (u "[\"foo\",\"bar\"]") = .outcome .valid := by decide +kernel -- unevaluatedItems doesn't apply
+private def s3478 : Bytes := (u "{\"items\":{\"type\":\"string\"},\"unevaluatedItems\":false}")
+private def e3478 : List (String × Bytes) := []
+example : run e3478 s3478 (u "[\"foo\",\"bar\"]") = .outcome .valid := by decide +kernel -- unevaluatedItems doesn't apply
 
 -- unevaluatedItems.json: unevaluatedItems with tuple (prefixItems)
-private def s3397 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"unevaluatedItems\":false}")
-private def e3397 : List (String × Bytes) := []
-example : reportsAgree e3397 s3397 [
+private def s3483 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"unevaluatedItems\":false}")
+private def e3483 : List (String × Bytes) := []
+example : reportsAgree e3483 s3483 [
     ((u "[\"foo\"]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\",\"bar\"]"), .outcome .invalid) -- with unevaluated items
   ] := by
@@ -3548,14 +3634,14 @@ example : reportsAgree e3397 s3397 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with items and prefixItems
-private def s3407 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"items\":true,\"unevaluatedItems\":false}")
-private def e3407 : List (String × Bytes) := []
-example : run e3407 s3407 (u "[\"foo\",42]") = .outcome .valid := by decide +kernel -- unevaluatedItems doesn't apply
+private def s3493 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"items\":true,\"unevaluatedItems\":false}")
+private def e3493 : List (String × Bytes) := []
+example : run e3493 s3493 (u "[\"foo\",42]") = .outcome .valid := by decide +kernel -- unevaluatedItems doesn't apply
 
 -- unevaluatedItems.json: unevaluatedItems with items
-private def s3412 : Bytes := (u "{\"items\":{\"type\":\"number\"},\"unevaluatedItems\":{\"type\":\"string\"}}")
-private def e3412 : List (String × Bytes) := []
-example : reportsAgree e3412 s3412 [
+private def s3498 : Bytes := (u "{\"items\":{\"type\":\"number\"},\"unevaluatedItems\":{\"type\":\"string\"}}")
+private def e3498 : List (String × Bytes) := []
+example : reportsAgree e3498 s3498 [
     ((u "[5,6,7,8]"), .outcome .valid), -- valid under items
     ((u "[\"foo\",\"bar\",\"baz\"]"), .outcome .invalid) -- invalid under items
   ] := by
@@ -3563,9 +3649,9 @@ example : reportsAgree e3412 s3412 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with nested tuple (prefixItems)
-private def s3422 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"allOf\":[{\"prefixItems\":[true,{\"type\":\"number\"}]}],\"unevaluatedItems\":false}")
-private def e3422 : List (String × Bytes) := []
-example : reportsAgree e3422 s3422 [
+private def s3508 : Bytes := (u "{\"prefixItems\":[{\"type\":\"string\"}],\"allOf\":[{\"prefixItems\":[true,{\"type\":\"number\"}]}],\"unevaluatedItems\":false}")
+private def e3508 : List (String × Bytes) := []
+example : reportsAgree e3508 s3508 [
     ((u "[\"foo\",42]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\",42,true]"), .outcome .invalid) -- with unevaluated items
   ] := by
@@ -3573,9 +3659,9 @@ example : reportsAgree e3422 s3422 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with nested items
-private def s3432 : Bytes := (u "{\"unevaluatedItems\":{\"type\":\"boolean\"},\"anyOf\":[{\"items\":{\"type\":\"string\"}},true]}")
-private def e3432 : List (String × Bytes) := []
-example : reportsAgree e3432 s3432 [
+private def s3518 : Bytes := (u "{\"unevaluatedItems\":{\"type\":\"boolean\"},\"anyOf\":[{\"items\":{\"type\":\"string\"}},true]}")
+private def e3518 : List (String × Bytes) := []
+example : reportsAgree e3518 s3518 [
     ((u "[true,false]"), .outcome .valid), -- with only (valid) additional items
     ((u "[\"yes\",\"no\"]"), .outcome .valid), -- with no additional items
     ((u "[\"yes\",false]"), .outcome .invalid) -- with invalid additional item
@@ -3584,9 +3670,9 @@ example : reportsAgree e3432 s3432 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with nested prefixItems and items
-private def s3443 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[{\"type\":\"string\"}],\"items\":true}],\"unevaluatedItems\":false}")
-private def e3443 : List (String × Bytes) := []
-example : reportsAgree e3443 s3443 [
+private def s3529 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[{\"type\":\"string\"}],\"items\":true}],\"unevaluatedItems\":false}")
+private def e3529 : List (String × Bytes) := []
+example : reportsAgree e3529 s3529 [
     ((u "[\"foo\"]"), .outcome .valid), -- with no additional items
     ((u "[\"foo\",42,true]"), .outcome .valid) -- with additional items
   ] := by
@@ -3594,9 +3680,9 @@ example : reportsAgree e3443 s3443 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with nested unevaluatedItems (prefixItems)
-private def s3453 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[{\"type\":\"string\"}]},{\"unevaluatedItems\":true}],\"unevaluatedItems\":false}")
-private def e3453 : List (String × Bytes) := []
-example : reportsAgree e3453 s3453 [
+private def s3539 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[{\"type\":\"string\"}]},{\"unevaluatedItems\":true}],\"unevaluatedItems\":false}")
+private def e3539 : List (String × Bytes) := []
+example : reportsAgree e3539 s3539 [
     ((u "[\"foo\"]"), .outcome .valid), -- with no additional items
     ((u "[\"foo\",42,true]"), .outcome .valid) -- with additional items
   ] := by
@@ -3604,9 +3690,9 @@ example : reportsAgree e3453 s3453 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with anyOf (prefixItems)
-private def s3463 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"anyOf\":[{\"prefixItems\":[true,{\"const\":\"bar\"}]},{\"prefixItems\":[true,true,{\"const\":\"baz\"}]}],\"unevaluatedItems\":false}")
-private def e3463 : List (String × Bytes) := []
-example : reportsAgree e3463 s3463 [
+private def s3549 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"anyOf\":[{\"prefixItems\":[true,{\"const\":\"bar\"}]},{\"prefixItems\":[true,true,{\"const\":\"baz\"}]}],\"unevaluatedItems\":false}")
+private def e3549 : List (String × Bytes) := []
+example : reportsAgree e3549 s3549 [
     ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- when one schema matches and has no unevaluated items
     ((u "[\"foo\",\"bar\",42]"), .outcome .invalid), -- when one schema matches and has unevaluated items
     ((u "[\"foo\",\"bar\",\"baz\"]"), .outcome .valid), -- when two schemas match and has no unevaluated items
@@ -3616,9 +3702,9 @@ example : reportsAgree e3463 s3463 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with oneOf (prefixItems)
-private def s3475 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"oneOf\":[{\"prefixItems\":[true,{\"const\":\"bar\"}]},{\"prefixItems\":[true,{\"const\":\"baz\"}]}],\"unevaluatedItems\":false}")
-private def e3475 : List (String × Bytes) := []
-example : reportsAgree e3475 s3475 [
+private def s3561 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"oneOf\":[{\"prefixItems\":[true,{\"const\":\"bar\"}]},{\"prefixItems\":[true,{\"const\":\"baz\"}]}],\"unevaluatedItems\":false}")
+private def e3561 : List (String × Bytes) := []
+example : reportsAgree e3561 s3561 [
     ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\",\"bar\",42]"), .outcome .invalid) -- with unevaluated items
   ] := by
@@ -3626,14 +3712,14 @@ example : reportsAgree e3475 s3475 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with not (prefixItems)
-private def s3485 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"not\":{\"not\":{\"prefixItems\":[true,{\"const\":\"bar\"}]}},\"unevaluatedItems\":false}")
-private def e3485 : List (String × Bytes) := []
-example : run e3485 s3485 (u "[\"foo\",\"bar\"]") = .outcome .invalid := by decide +kernel -- with unevaluated items
+private def s3571 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"not\":{\"not\":{\"prefixItems\":[true,{\"const\":\"bar\"}]}},\"unevaluatedItems\":false}")
+private def e3571 : List (String × Bytes) := []
+example : run e3571 s3571 (u "[\"foo\",\"bar\"]") = .outcome .invalid := by decide +kernel -- with unevaluated items
 
 -- unevaluatedItems.json: unevaluatedItems with if/then/else (prefixItems)
-private def s3490 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"if\":{\"prefixItems\":[true,{\"const\":\"bar\"}]},\"then\":{\"prefixItems\":[true,true,{\"const\":\"then\"}]},\"else\":{\"prefixItems\":[true,true,true,{\"const\":\"else\"}]},\"unevaluatedItems\":false}")
-private def e3490 : List (String × Bytes) := []
-example : reportsAgree e3490 s3490 [
+private def s3576 : Bytes := (u "{\"prefixItems\":[{\"const\":\"foo\"}],\"if\":{\"prefixItems\":[true,{\"const\":\"bar\"}]},\"then\":{\"prefixItems\":[true,true,{\"const\":\"then\"}]},\"else\":{\"prefixItems\":[true,true,true,{\"const\":\"else\"}]},\"unevaluatedItems\":false}")
+private def e3576 : List (String × Bytes) := []
+example : reportsAgree e3576 s3576 [
     ((u "[\"foo\",\"bar\",\"then\"]"), .outcome .valid), -- when if matches and it has no unevaluated items
     ((u "[\"foo\",\"bar\",\"then\",\"else\"]"), .outcome .invalid), -- when if matches and it has unevaluated items
     ((u "[\"foo\",42,42,\"else\"]"), .outcome .valid), -- when if doesn't match and it has no unevaluated items
@@ -3643,9 +3729,9 @@ example : reportsAgree e3490 s3490 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with boolean schemas
-private def s3502 : Bytes := (u "{\"allOf\":[true],\"unevaluatedItems\":false}")
-private def e3502 : List (String × Bytes) := []
-example : reportsAgree e3502 s3502 [
+private def s3588 : Bytes := (u "{\"allOf\":[true],\"unevaluatedItems\":false}")
+private def e3588 : List (String × Bytes) := []
+example : reportsAgree e3588 s3588 [
     ((u "[]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\"]"), .outcome .invalid) -- with unevaluated items
   ] := by
@@ -3653,9 +3739,9 @@ example : reportsAgree e3502 s3502 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with $ref (prefixItems)
-private def s3512 : Bytes := (u "{\"$ref\":\"#/$defs/bar\",\"prefixItems\":[{\"type\":\"string\"}],\"unevaluatedItems\":false,\"$defs\":{\"bar\":{\"prefixItems\":[true,{\"type\":\"string\"}]}}}")
-private def e3512 : List (String × Bytes) := []
-example : reportsAgree e3512 s3512 [
+private def s3598 : Bytes := (u "{\"$ref\":\"#/$defs/bar\",\"prefixItems\":[{\"type\":\"string\"}],\"unevaluatedItems\":false,\"$defs\":{\"bar\":{\"prefixItems\":[true,{\"type\":\"string\"}]}}}")
+private def e3598 : List (String × Bytes) := []
+example : reportsAgree e3598 s3598 [
     ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\",\"bar\",\"baz\"]"), .outcome .invalid) -- with unevaluated items
   ] := by
@@ -3663,9 +3749,9 @@ example : reportsAgree e3512 s3512 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems before $ref (prefixItems)
-private def s3522 : Bytes := (u "{\"unevaluatedItems\":false,\"prefixItems\":[{\"type\":\"string\"}],\"$ref\":\"#/$defs/bar\",\"$defs\":{\"bar\":{\"prefixItems\":[true,{\"type\":\"string\"}]}}}")
-private def e3522 : List (String × Bytes) := []
-example : reportsAgree e3522 s3522 [
+private def s3608 : Bytes := (u "{\"unevaluatedItems\":false,\"prefixItems\":[{\"type\":\"string\"}],\"$ref\":\"#/$defs/bar\",\"$defs\":{\"bar\":{\"prefixItems\":[true,{\"type\":\"string\"}]}}}")
+private def e3608 : List (String × Bytes) := []
+example : reportsAgree e3608 s3608 [
     ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- with no unevaluated items
     ((u "[\"foo\",\"bar\",\"baz\"]"), .outcome .invalid) -- with unevaluated items
   ] := by
@@ -3673,19 +3759,24 @@ example : reportsAgree e3522 s3522 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with $dynamicRef (2020-12)
-private def s3532 : Bytes := (u "{\"$id\":\"https://example.com/unevaluated-items-with-dynamic-ref/derived\",\"$ref\":\"./baseSchema\",\"$defs\":{\"derived\":{\"$dynamicAnchor\":\"addons\",\"prefixItems\":[true,{\"type\":\"string\"}]},\"baseSchema\":{\"$id\":\"./baseSchema\",\"$comment\":\"unevaluatedItems comes first so it's more likely to catch bugs with implementations that are sensitive to keyword ordering\",\"unevaluatedItems\":false,\"type\":\"array\",\"prefixItems\":[{\"type\":\"string\"}],\"$dynamicRef\":\"#addons\",\"$defs\":{\"defaultAddons\":{\"$comment\":\"Needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"addons\"}}}}}")
-private def e3532 : List (String × Bytes) := []
-example : schemaKind e3532 s3532 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s3618 : Bytes := (u "{\"$id\":\"https://example.com/unevaluated-items-with-dynamic-ref/derived\",\"$ref\":\"./baseSchema\",\"$defs\":{\"derived\":{\"$dynamicAnchor\":\"addons\",\"prefixItems\":[true,{\"type\":\"string\"}]},\"baseSchema\":{\"$id\":\"./baseSchema\",\"$comment\":\"unevaluatedItems comes first so it's more likely to catch bugs with implementations that are sensitive to keyword ordering\",\"unevaluatedItems\":false,\"type\":\"array\",\"prefixItems\":[{\"type\":\"string\"}],\"$dynamicRef\":\"#addons\",\"$defs\":{\"defaultAddons\":{\"$comment\":\"Needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"addons\"}}}}}")
+private def e3618 : List (String × Bytes) := []
+example : reportsAgree e3618 s3618 [
+    ((u "[\"foo\",\"bar\"]"), .outcome .valid), -- with no unevaluated items
+    ((u "[\"foo\",\"bar\",\"baz\"]"), .outcome .invalid) -- with unevaluated items
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems can't see inside cousins (prefixItems)
-private def s3537 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[true]},{\"unevaluatedItems\":false}]}")
-private def e3537 : List (String × Bytes) := []
-example : run e3537 s3537 (u "[1]") = .outcome .invalid := by decide +kernel -- always fails
+private def s3628 : Bytes := (u "{\"allOf\":[{\"prefixItems\":[true]},{\"unevaluatedItems\":false}]}")
+private def e3628 : List (String × Bytes) := []
+example : run e3628 s3628 (u "[1]") = .outcome .invalid := by decide +kernel -- always fails
 
 -- unevaluatedItems.json: item is evaluated in an uncle schema to unevaluatedItems (prefixItems)
-private def s3542 : Bytes := (u "{\"properties\":{\"foo\":{\"prefixItems\":[{\"type\":\"string\"}],\"unevaluatedItems\":false}},\"anyOf\":[{\"properties\":{\"foo\":{\"prefixItems\":[true,{\"type\":\"string\"}]}}}]}")
-private def e3542 : List (String × Bytes) := []
-example : reportsAgree e3542 s3542 [
+private def s3633 : Bytes := (u "{\"properties\":{\"foo\":{\"prefixItems\":[{\"type\":\"string\"}],\"unevaluatedItems\":false}},\"anyOf\":[{\"properties\":{\"foo\":{\"prefixItems\":[true,{\"type\":\"string\"}]}}}]}")
+private def e3633 : List (String × Bytes) := []
+example : reportsAgree e3633 s3633 [
     ((u "{\"foo\":[\"test\"]}"), .outcome .valid), -- no extra items
     ((u "{\"foo\":[\"test\",\"test\"]}"), .outcome .invalid) -- uncle keyword evaluation is not significant
   ] := by
@@ -3693,9 +3784,9 @@ example : reportsAgree e3542 s3542 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems depends on adjacent contains
-private def s3552 : Bytes := (u "{\"prefixItems\":[true],\"contains\":{\"type\":\"string\"},\"unevaluatedItems\":false}")
-private def e3552 : List (String × Bytes) := []
-example : reportsAgree e3552 s3552 [
+private def s3643 : Bytes := (u "{\"prefixItems\":[true],\"contains\":{\"type\":\"string\"},\"unevaluatedItems\":false}")
+private def e3643 : List (String × Bytes) := []
+example : reportsAgree e3643 s3643 [
     ((u "[1,\"foo\"]"), .outcome .valid), -- second item is evaluated by contains
     ((u "[1,2]"), .outcome .invalid), -- contains fails, second item is not evaluated
     ((u "[1,2,\"foo\"]"), .outcome .invalid) -- contains passes, second item is not evaluated
@@ -3704,9 +3795,9 @@ example : reportsAgree e3552 s3552 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems depends on multiple nested contains
-private def s3563 : Bytes := (u "{\"allOf\":[{\"contains\":{\"multipleOf\":2}},{\"contains\":{\"multipleOf\":3}}],\"unevaluatedItems\":{\"multipleOf\":5}}")
-private def e3563 : List (String × Bytes) := []
-example : reportsAgree e3563 s3563 [
+private def s3654 : Bytes := (u "{\"allOf\":[{\"contains\":{\"multipleOf\":2}},{\"contains\":{\"multipleOf\":3}}],\"unevaluatedItems\":{\"multipleOf\":5}}")
+private def e3654 : List (String × Bytes) := []
+example : reportsAgree e3654 s3654 [
     ((u "[2,3,4,5,6]"), .outcome .valid), -- 5 not evaluated, passes unevaluatedItems
     ((u "[2,3,4,7,8]"), .outcome .invalid) -- 7 not evaluated, fails unevaluatedItems
   ] := by
@@ -3714,9 +3805,9 @@ example : reportsAgree e3563 s3563 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems and contains interact to control item dependency relationship
-private def s3573 : Bytes := (u "{\"if\":{\"contains\":{\"const\":\"a\"}},\"then\":{\"if\":{\"contains\":{\"const\":\"b\"}},\"then\":{\"if\":{\"contains\":{\"const\":\"c\"}}}},\"unevaluatedItems\":false}")
-private def e3573 : List (String × Bytes) := []
-example : reportsAgree e3573 s3573 [
+private def s3664 : Bytes := (u "{\"if\":{\"contains\":{\"const\":\"a\"}},\"then\":{\"if\":{\"contains\":{\"const\":\"b\"}},\"then\":{\"if\":{\"contains\":{\"const\":\"c\"}}}},\"unevaluatedItems\":false}")
+private def e3664 : List (String × Bytes) := []
+example : reportsAgree e3664 s3664 [
     ((u "[]"), .outcome .valid), -- empty array is valid
     ((u "[\"a\",\"a\"]"), .outcome .valid), -- only a's are valid
     ((u "[\"a\",\"b\",\"a\",\"b\",\"a\"]"), .outcome .valid), -- a's and b's are valid
@@ -3730,9 +3821,9 @@ example : reportsAgree e3573 s3573 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with minContains = 0
-private def s3589 : Bytes := (u "{\"contains\":{\"type\":\"string\"},\"minContains\":0,\"unevaluatedItems\":false}")
-private def e3589 : List (String × Bytes) := []
-example : reportsAgree e3589 s3589 [
+private def s3680 : Bytes := (u "{\"contains\":{\"type\":\"string\"},\"minContains\":0,\"unevaluatedItems\":false}")
+private def e3680 : List (String × Bytes) := []
+example : reportsAgree e3680 s3680 [
     ((u "[]"), .outcome .valid), -- empty array is valid
     ((u "[0]"), .outcome .invalid), -- no items evaluated by contains
     ((u "[\"foo\",0]"), .outcome .invalid), -- some but not all items evaluated by contains
@@ -3742,9 +3833,9 @@ example : reportsAgree e3589 s3589 [
   decide +kernel
 
 -- unevaluatedItems.json: non-array instances are valid
-private def s3601 : Bytes := (u "{\"unevaluatedItems\":false}")
-private def e3601 : List (String × Bytes) := []
-example : reportsAgree e3601 s3601 [
+private def s3692 : Bytes := (u "{\"unevaluatedItems\":false}")
+private def e3692 : List (String × Bytes) := []
+example : reportsAgree e3692 s3692 [
     ((u "true"), .outcome .valid), -- ignores booleans
     ((u "123"), .outcome .valid), -- ignores integers
     ((u "1.0"), .outcome .valid), -- ignores floats
@@ -3756,14 +3847,14 @@ example : reportsAgree e3601 s3601 [
   decide +kernel
 
 -- unevaluatedItems.json: unevaluatedItems with null instance elements
-private def s3615 : Bytes := (u "{\"unevaluatedItems\":{\"type\":\"null\"}}")
-private def e3615 : List (String × Bytes) := []
-example : run e3615 s3615 (u "[null]") = .outcome .valid := by decide +kernel -- allows null elements
+private def s3706 : Bytes := (u "{\"unevaluatedItems\":{\"type\":\"null\"}}")
+private def e3706 : List (String × Bytes) := []
+example : run e3706 s3706 (u "[null]") = .outcome .valid := by decide +kernel -- allows null elements
 
 -- unevaluatedItems.json: unevaluatedItems can see annotations from if without then and else (prefixItems)
-private def s3620 : Bytes := (u "{\"if\":{\"prefixItems\":[{\"const\":\"a\"}]},\"unevaluatedItems\":false}")
-private def e3620 : List (String × Bytes) := []
-example : reportsAgree e3620 s3620 [
+private def s3711 : Bytes := (u "{\"if\":{\"prefixItems\":[{\"const\":\"a\"}]},\"unevaluatedItems\":false}")
+private def e3711 : List (String × Bytes) := []
+example : reportsAgree e3711 s3711 [
     ((u "[\"a\"]"), .outcome .valid), -- valid in case if is evaluated
     ((u "[\"b\"]"), .outcome .invalid) -- invalid in case if is evaluated
   ] := by
@@ -3771,14 +3862,14 @@ example : reportsAgree e3620 s3620 [
   decide +kernel
 
 -- unevaluatedItems.json: Evaluated items collection needs to consider instance location (prefixItems)
-private def s3630 : Bytes := (u "{\"prefixItems\":[{\"prefixItems\":[true,{\"type\":\"string\"}]}],\"unevaluatedItems\":false}")
-private def e3630 : List (String × Bytes) := []
-example : run e3630 s3630 (u "[[\"foo\",\"bar\"],\"bar\"]") = .outcome .invalid := by decide +kernel -- with an unevaluated item that exists at another location
+private def s3721 : Bytes := (u "{\"prefixItems\":[{\"prefixItems\":[true,{\"type\":\"string\"}]}],\"unevaluatedItems\":false}")
+private def e3721 : List (String × Bytes) := []
+example : run e3721 s3721 (u "[[\"foo\",\"bar\"],\"bar\"]") = .outcome .invalid := by decide +kernel -- with an unevaluated item that exists at another location
 
 -- unevaluatedProperties.json: unevaluatedProperties true
-private def s3635 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":true}")
-private def e3635 : List (String × Bytes) := []
-example : reportsAgree e3635 s3635 [
+private def s3726 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":true}")
+private def e3726 : List (String × Bytes) := []
+example : reportsAgree e3726 s3726 [
     ((u "{}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\"}"), .outcome .valid) -- with unevaluated properties
   ] := by
@@ -3786,9 +3877,9 @@ example : reportsAgree e3635 s3635 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties schema
-private def s3645 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":{\"type\":\"string\",\"minLength\":3}}")
-private def e3645 : List (String × Bytes) := []
-example : reportsAgree e3645 s3645 [
+private def s3736 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":{\"type\":\"string\",\"minLength\":3}}")
+private def e3736 : List (String × Bytes) := []
+example : reportsAgree e3736 s3736 [
     ((u "{}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with valid unevaluated properties
     ((u "{\"foo\":\"fo\"}"), .outcome .invalid) -- with invalid unevaluated properties
@@ -3797,9 +3888,9 @@ example : reportsAgree e3645 s3645 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties false
-private def s3656 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":false}")
-private def e3656 : List (String × Bytes) := []
-example : reportsAgree e3656 s3656 [
+private def s3747 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":false}")
+private def e3747 : List (String × Bytes) := []
+example : reportsAgree e3747 s3747 [
     ((u "{}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3807,9 +3898,9 @@ example : reportsAgree e3656 s3656 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with adjacent properties
-private def s3666 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}")
-private def e3666 : List (String × Bytes) := []
-example : reportsAgree e3666 s3666 [
+private def s3757 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}")
+private def e3757 : List (String × Bytes) := []
+example : reportsAgree e3757 s3757 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3817,9 +3908,9 @@ example : reportsAgree e3666 s3666 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with adjacent patternProperties
-private def s3676 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}")
-private def e3676 : List (String × Bytes) := []
-example : reportsAgree e3676 s3676 [
+private def s3767 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}")
+private def e3767 : List (String × Bytes) := []
+example : reportsAgree e3767 s3767 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3827,9 +3918,9 @@ example : reportsAgree e3676 s3676 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with adjacent bool additionalProperties
-private def s3686 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"additionalProperties\":true,\"unevaluatedProperties\":false}")
-private def e3686 : List (String × Bytes) := []
-example : reportsAgree e3686 s3686 [
+private def s3777 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"additionalProperties\":true,\"unevaluatedProperties\":false}")
+private def e3777 : List (String × Bytes) := []
+example : reportsAgree e3777 s3777 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no additional properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid) -- with additional properties
   ] := by
@@ -3837,9 +3928,9 @@ example : reportsAgree e3686 s3686 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with adjacent non-bool additionalProperties
-private def s3696 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"additionalProperties\":{\"type\":\"string\"},\"unevaluatedProperties\":false}")
-private def e3696 : List (String × Bytes) := []
-example : reportsAgree e3696 s3696 [
+private def s3787 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"additionalProperties\":{\"type\":\"string\"},\"unevaluatedProperties\":false}")
+private def e3787 : List (String × Bytes) := []
+example : reportsAgree e3787 s3787 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no additional properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid) -- with additional properties
   ] := by
@@ -3847,9 +3938,9 @@ example : reportsAgree e3696 s3696 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with nested properties
-private def s3706 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"properties\":{\"bar\":{\"type\":\"string\"}}}],\"unevaluatedProperties\":false}")
-private def e3706 : List (String × Bytes) := []
-example : reportsAgree e3706 s3706 [
+private def s3797 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"properties\":{\"bar\":{\"type\":\"string\"}}}],\"unevaluatedProperties\":false}")
+private def e3797 : List (String × Bytes) := []
+example : reportsAgree e3797 s3797 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- with no additional properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .invalid) -- with additional properties
   ] := by
@@ -3857,9 +3948,9 @@ example : reportsAgree e3706 s3706 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with nested patternProperties
-private def s3716 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"patternProperties\":{\"^bar\":{\"type\":\"string\"}}}],\"unevaluatedProperties\":false}")
-private def e3716 : List (String × Bytes) := []
-example : reportsAgree e3716 s3716 [
+private def s3807 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"patternProperties\":{\"^bar\":{\"type\":\"string\"}}}],\"unevaluatedProperties\":false}")
+private def e3807 : List (String × Bytes) := []
+example : reportsAgree e3807 s3807 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- with no additional properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .invalid) -- with additional properties
   ] := by
@@ -3867,9 +3958,9 @@ example : reportsAgree e3716 s3716 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with nested additionalProperties
-private def s3726 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"additionalProperties\":true}],\"unevaluatedProperties\":false}")
-private def e3726 : List (String × Bytes) := []
-example : reportsAgree e3726 s3726 [
+private def s3817 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"additionalProperties\":true}],\"unevaluatedProperties\":false}")
+private def e3817 : List (String × Bytes) := []
+example : reportsAgree e3817 s3817 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no additional properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid) -- with additional properties
   ] := by
@@ -3877,9 +3968,9 @@ example : reportsAgree e3726 s3726 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with nested unevaluatedProperties
-private def s3736 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"unevaluatedProperties\":true}],\"unevaluatedProperties\":{\"type\":\"string\",\"maxLength\":2}}")
-private def e3736 : List (String × Bytes) := []
-example : reportsAgree e3736 s3736 [
+private def s3827 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"unevaluatedProperties\":true}],\"unevaluatedProperties\":{\"type\":\"string\",\"maxLength\":2}}")
+private def e3827 : List (String × Bytes) := []
+example : reportsAgree e3827 s3827 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no nested unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid) -- with nested unevaluated properties
   ] := by
@@ -3887,9 +3978,9 @@ example : reportsAgree e3736 s3736 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with anyOf
-private def s3746 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"anyOf\":[{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]},{\"properties\":{\"baz\":{\"const\":\"baz\"}},\"required\":[\"baz\"]},{\"properties\":{\"quux\":{\"const\":\"quux\"}},\"required\":[\"quux\"]}],\"unevaluatedProperties\":false}")
-private def e3746 : List (String × Bytes) := []
-example : reportsAgree e3746 s3746 [
+private def s3837 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"anyOf\":[{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]},{\"properties\":{\"baz\":{\"const\":\"baz\"}},\"required\":[\"baz\"]},{\"properties\":{\"quux\":{\"const\":\"quux\"}},\"required\":[\"quux\"]}],\"unevaluatedProperties\":false}")
+private def e3837 : List (String × Bytes) := []
+example : reportsAgree e3837 s3837 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- when one matches and has no unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"not-baz\"}"), .outcome .invalid), -- when one matches and has unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .valid), -- when two match and has no unevaluated properties
@@ -3899,9 +3990,9 @@ example : reportsAgree e3746 s3746 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with oneOf
-private def s3758 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"oneOf\":[{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]},{\"properties\":{\"baz\":{\"const\":\"baz\"}},\"required\":[\"baz\"]}],\"unevaluatedProperties\":false}")
-private def e3758 : List (String × Bytes) := []
-example : reportsAgree e3758 s3758 [
+private def s3849 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"oneOf\":[{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]},{\"properties\":{\"baz\":{\"const\":\"baz\"}},\"required\":[\"baz\"]}],\"unevaluatedProperties\":false}")
+private def e3849 : List (String × Bytes) := []
+example : reportsAgree e3849 s3849 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"quux\":\"quux\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3909,14 +4000,14 @@ example : reportsAgree e3758 s3758 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with not
-private def s3768 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"not\":{\"not\":{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]}},\"unevaluatedProperties\":false}")
-private def e3768 : List (String × Bytes) := []
-example : run e3768 s3768 (u "{\"foo\":\"foo\",\"bar\":\"bar\"}") = .outcome .invalid := by decide +kernel -- with unevaluated properties
+private def s3859 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"not\":{\"not\":{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]}},\"unevaluatedProperties\":false}")
+private def e3859 : List (String × Bytes) := []
+example : run e3859 s3859 (u "{\"foo\":\"foo\",\"bar\":\"bar\"}") = .outcome .invalid := by decide +kernel -- with unevaluated properties
 
 -- unevaluatedProperties.json: unevaluatedProperties with if/then/else
-private def s3773 : Bytes := (u "{\"type\":\"object\",\"if\":{\"properties\":{\"foo\":{\"const\":\"then\"}},\"required\":[\"foo\"]},\"then\":{\"properties\":{\"bar\":{\"type\":\"string\"}},\"required\":[\"bar\"]},\"else\":{\"properties\":{\"baz\":{\"type\":\"string\"}},\"required\":[\"baz\"]},\"unevaluatedProperties\":false}")
-private def e3773 : List (String × Bytes) := []
-example : reportsAgree e3773 s3773 [
+private def s3864 : Bytes := (u "{\"type\":\"object\",\"if\":{\"properties\":{\"foo\":{\"const\":\"then\"}},\"required\":[\"foo\"]},\"then\":{\"properties\":{\"bar\":{\"type\":\"string\"}},\"required\":[\"bar\"]},\"else\":{\"properties\":{\"baz\":{\"type\":\"string\"}},\"required\":[\"baz\"]},\"unevaluatedProperties\":false}")
+private def e3864 : List (String × Bytes) := []
+example : reportsAgree e3864 s3864 [
     ((u "{\"foo\":\"then\",\"bar\":\"bar\"}"), .outcome .valid), -- when if is true and has no unevaluated properties
     ((u "{\"foo\":\"then\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .invalid), -- when if is true and has unevaluated properties
     ((u "{\"baz\":\"baz\"}"), .outcome .valid), -- when if is false and has no unevaluated properties
@@ -3926,9 +4017,9 @@ example : reportsAgree e3773 s3773 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with if/then/else, then not defined
-private def s3785 : Bytes := (u "{\"type\":\"object\",\"if\":{\"properties\":{\"foo\":{\"const\":\"then\"}},\"required\":[\"foo\"]},\"else\":{\"properties\":{\"baz\":{\"type\":\"string\"}},\"required\":[\"baz\"]},\"unevaluatedProperties\":false}")
-private def e3785 : List (String × Bytes) := []
-example : reportsAgree e3785 s3785 [
+private def s3876 : Bytes := (u "{\"type\":\"object\",\"if\":{\"properties\":{\"foo\":{\"const\":\"then\"}},\"required\":[\"foo\"]},\"else\":{\"properties\":{\"baz\":{\"type\":\"string\"}},\"required\":[\"baz\"]},\"unevaluatedProperties\":false}")
+private def e3876 : List (String × Bytes) := []
+example : reportsAgree e3876 s3876 [
     ((u "{\"foo\":\"then\"}"), .outcome .valid), -- when if is true and has no unevaluated properties
     ((u "{\"foo\":\"then\",\"bar\":\"bar\"}"), .outcome .invalid), -- when if is true and has unevaluated properties
     ((u "{\"baz\":\"baz\"}"), .outcome .valid), -- when if is false and has no unevaluated properties
@@ -3938,9 +4029,9 @@ example : reportsAgree e3785 s3785 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with if/then/else, else not defined
-private def s3797 : Bytes := (u "{\"type\":\"object\",\"if\":{\"properties\":{\"foo\":{\"const\":\"then\"}},\"required\":[\"foo\"]},\"then\":{\"properties\":{\"bar\":{\"type\":\"string\"}},\"required\":[\"bar\"]},\"unevaluatedProperties\":false}")
-private def e3797 : List (String × Bytes) := []
-example : reportsAgree e3797 s3797 [
+private def s3888 : Bytes := (u "{\"type\":\"object\",\"if\":{\"properties\":{\"foo\":{\"const\":\"then\"}},\"required\":[\"foo\"]},\"then\":{\"properties\":{\"bar\":{\"type\":\"string\"}},\"required\":[\"bar\"]},\"unevaluatedProperties\":false}")
+private def e3888 : List (String × Bytes) := []
+example : reportsAgree e3888 s3888 [
     ((u "{\"foo\":\"then\",\"bar\":\"bar\"}"), .outcome .valid), -- when if is true and has no unevaluated properties
     ((u "{\"foo\":\"then\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .invalid), -- when if is true and has unevaluated properties
     ((u "{\"baz\":\"baz\"}"), .outcome .invalid), -- when if is false and has no unevaluated properties
@@ -3950,9 +4041,9 @@ example : reportsAgree e3797 s3797 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with dependentSchemas
-private def s3809 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"dependentSchemas\":{\"foo\":{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]}},\"unevaluatedProperties\":false}")
-private def e3809 : List (String × Bytes) := []
-example : reportsAgree e3809 s3809 [
+private def s3900 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"dependentSchemas\":{\"foo\":{\"properties\":{\"bar\":{\"const\":\"bar\"}},\"required\":[\"bar\"]}},\"unevaluatedProperties\":false}")
+private def e3900 : List (String × Bytes) := []
+example : reportsAgree e3900 s3900 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"bar\":\"bar\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3960,9 +4051,9 @@ example : reportsAgree e3809 s3809 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with boolean schemas
-private def s3819 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[true],\"unevaluatedProperties\":false}")
-private def e3819 : List (String × Bytes) := []
-example : reportsAgree e3819 s3819 [
+private def s3910 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[true],\"unevaluatedProperties\":false}")
+private def e3910 : List (String × Bytes) := []
+example : reportsAgree e3910 s3910 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"bar\":\"bar\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3970,9 +4061,9 @@ example : reportsAgree e3819 s3819 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with $ref
-private def s3829 : Bytes := (u "{\"type\":\"object\",\"$ref\":\"#/$defs/bar\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false,\"$defs\":{\"bar\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}}}")
-private def e3829 : List (String × Bytes) := []
-example : reportsAgree e3829 s3829 [
+private def s3920 : Bytes := (u "{\"type\":\"object\",\"$ref\":\"#/$defs/bar\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false,\"$defs\":{\"bar\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}}}")
+private def e3920 : List (String × Bytes) := []
+example : reportsAgree e3920 s3920 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3980,9 +4071,9 @@ example : reportsAgree e3829 s3829 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties before $ref
-private def s3839 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":false,\"properties\":{\"foo\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\",\"$defs\":{\"bar\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}}}")
-private def e3839 : List (String × Bytes) := []
-example : reportsAgree e3839 s3839 [
+private def s3930 : Bytes := (u "{\"type\":\"object\",\"unevaluatedProperties\":false,\"properties\":{\"foo\":{\"type\":\"string\"}},\"$ref\":\"#/$defs/bar\",\"$defs\":{\"bar\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}}}")
+private def e3930 : List (String × Bytes) := []
+example : reportsAgree e3930 s3930 [
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- with no unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .invalid) -- with unevaluated properties
   ] := by
@@ -3990,24 +4081,29 @@ example : reportsAgree e3839 s3839 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with $dynamicRef (2020)
-private def s3849 : Bytes := (u "{\"$id\":\"https://example.com/unevaluated-properties-with-dynamic-ref/derived\",\"$ref\":\"./baseSchema\",\"$defs\":{\"derived\":{\"$dynamicAnchor\":\"addons\",\"properties\":{\"bar\":{\"type\":\"string\"}}},\"baseSchema\":{\"$id\":\"./baseSchema\",\"$comment\":\"unevaluatedProperties comes first so it's more likely to catch bugs with implementations that are sensitive to keyword ordering\",\"unevaluatedProperties\":false,\"properties\":{\"foo\":{\"type\":\"string\"}},\"$dynamicRef\":\"#addons\",\"$defs\":{\"defaultAddons\":{\"$comment\":\"Needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"addons\"}}}}}")
-private def e3849 : List (String × Bytes) := []
-example : schemaKind e3849 s3849 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s3940 : Bytes := (u "{\"$id\":\"https://example.com/unevaluated-properties-with-dynamic-ref/derived\",\"$ref\":\"./baseSchema\",\"$defs\":{\"derived\":{\"$dynamicAnchor\":\"addons\",\"properties\":{\"bar\":{\"type\":\"string\"}}},\"baseSchema\":{\"$id\":\"./baseSchema\",\"$comment\":\"unevaluatedProperties comes first so it's more likely to catch bugs with implementations that are sensitive to keyword ordering\",\"unevaluatedProperties\":false,\"properties\":{\"foo\":{\"type\":\"string\"}},\"$dynamicRef\":\"#addons\",\"$defs\":{\"defaultAddons\":{\"$comment\":\"Needed to satisfy the bookending requirement\",\"$dynamicAnchor\":\"addons\"}}}}}")
+private def e3940 : List (String × Bytes) := []
+example : reportsAgree e3940 s3940 [
+    ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid), -- with no unevaluated properties
+    ((u "{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"baz\"}"), .outcome .invalid) -- with unevaluated properties
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties can't see inside cousins
-private def s3854 : Bytes := (u "{\"allOf\":[{\"properties\":{\"foo\":true}},{\"unevaluatedProperties\":false}]}")
-private def e3854 : List (String × Bytes) := []
-example : run e3854 s3854 (u "{\"foo\":1}") = .outcome .invalid := by decide +kernel -- always fails
+private def s3950 : Bytes := (u "{\"allOf\":[{\"properties\":{\"foo\":true}},{\"unevaluatedProperties\":false}]}")
+private def e3950 : List (String × Bytes) := []
+example : run e3950 s3950 (u "{\"foo\":1}") = .outcome .invalid := by decide +kernel -- always fails
 
 -- unevaluatedProperties.json: unevaluatedProperties can't see inside cousins (reverse order)
-private def s3859 : Bytes := (u "{\"allOf\":[{\"unevaluatedProperties\":false},{\"properties\":{\"foo\":true}}]}")
-private def e3859 : List (String × Bytes) := []
-example : run e3859 s3859 (u "{\"foo\":1}") = .outcome .invalid := by decide +kernel -- always fails
+private def s3955 : Bytes := (u "{\"allOf\":[{\"unevaluatedProperties\":false},{\"properties\":{\"foo\":true}}]}")
+private def e3955 : List (String × Bytes) := []
+example : run e3955 s3955 (u "{\"foo\":1}") = .outcome .invalid := by decide +kernel -- always fails
 
 -- unevaluatedProperties.json: nested unevaluatedProperties, outer false, inner true, properties outside
-private def s3864 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"unevaluatedProperties\":true}],\"unevaluatedProperties\":false}")
-private def e3864 : List (String × Bytes) := []
-example : reportsAgree e3864 s3864 [
+private def s3960 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"unevaluatedProperties\":true}],\"unevaluatedProperties\":false}")
+private def e3960 : List (String × Bytes) := []
+example : reportsAgree e3960 s3960 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no nested unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid) -- with nested unevaluated properties
   ] := by
@@ -4015,9 +4111,9 @@ example : reportsAgree e3864 s3864 [
   decide +kernel
 
 -- unevaluatedProperties.json: nested unevaluatedProperties, outer false, inner true, properties inside
-private def s3874 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":true}],\"unevaluatedProperties\":false}")
-private def e3874 : List (String × Bytes) := []
-example : reportsAgree e3874 s3874 [
+private def s3970 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":true}],\"unevaluatedProperties\":false}")
+private def e3970 : List (String × Bytes) := []
+example : reportsAgree e3970 s3970 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no nested unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .valid) -- with nested unevaluated properties
   ] := by
@@ -4025,9 +4121,9 @@ example : reportsAgree e3874 s3874 [
   decide +kernel
 
 -- unevaluatedProperties.json: nested unevaluatedProperties, outer true, inner false, properties outside
-private def s3884 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"unevaluatedProperties\":false}],\"unevaluatedProperties\":true}")
-private def e3884 : List (String × Bytes) := []
-example : reportsAgree e3884 s3884 [
+private def s3980 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"string\"}},\"allOf\":[{\"unevaluatedProperties\":false}],\"unevaluatedProperties\":true}")
+private def e3980 : List (String × Bytes) := []
+example : reportsAgree e3980 s3980 [
     ((u "{\"foo\":\"foo\"}"), .outcome .invalid), -- with no nested unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .invalid) -- with nested unevaluated properties
   ] := by
@@ -4035,9 +4131,9 @@ example : reportsAgree e3884 s3884 [
   decide +kernel
 
 -- unevaluatedProperties.json: nested unevaluatedProperties, outer true, inner false, properties inside
-private def s3894 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}],\"unevaluatedProperties\":true}")
-private def e3894 : List (String × Bytes) := []
-example : reportsAgree e3894 s3894 [
+private def s3990 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}],\"unevaluatedProperties\":true}")
+private def e3990 : List (String × Bytes) := []
+example : reportsAgree e3990 s3990 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no nested unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .invalid) -- with nested unevaluated properties
   ] := by
@@ -4045,9 +4141,9 @@ example : reportsAgree e3894 s3894 [
   decide +kernel
 
 -- unevaluatedProperties.json: cousin unevaluatedProperties, true and false, true with properties
-private def s3904 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":true},{\"unevaluatedProperties\":false}]}")
-private def e3904 : List (String × Bytes) := []
-example : reportsAgree e3904 s3904 [
+private def s4000 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":true},{\"unevaluatedProperties\":false}]}")
+private def e4000 : List (String × Bytes) := []
+example : reportsAgree e4000 s4000 [
     ((u "{\"foo\":\"foo\"}"), .outcome .invalid), -- with no nested unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .invalid) -- with nested unevaluated properties
   ] := by
@@ -4055,9 +4151,9 @@ example : reportsAgree e3904 s3904 [
   decide +kernel
 
 -- unevaluatedProperties.json: cousin unevaluatedProperties, true and false, false with properties
-private def s3914 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"unevaluatedProperties\":true},{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}]}")
-private def e3914 : List (String × Bytes) := []
-example : reportsAgree e3914 s3914 [
+private def s4010 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"unevaluatedProperties\":true},{\"properties\":{\"foo\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}]}")
+private def e4010 : List (String × Bytes) := []
+example : reportsAgree e4010 s4010 [
     ((u "{\"foo\":\"foo\"}"), .outcome .valid), -- with no nested unevaluated properties
     ((u "{\"foo\":\"foo\",\"bar\":\"bar\"}"), .outcome .invalid) -- with nested unevaluated properties
   ] := by
@@ -4065,9 +4161,9 @@ example : reportsAgree e3914 s3914 [
   decide +kernel
 
 -- unevaluatedProperties.json: property is evaluated in an uncle schema to unevaluatedProperties
-private def s3924 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"object\",\"properties\":{\"bar\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}},\"anyOf\":[{\"properties\":{\"foo\":{\"properties\":{\"faz\":{\"type\":\"string\"}}}}}]}")
-private def e3924 : List (String × Bytes) := []
-example : reportsAgree e3924 s3924 [
+private def s4020 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"foo\":{\"type\":\"object\",\"properties\":{\"bar\":{\"type\":\"string\"}},\"unevaluatedProperties\":false}},\"anyOf\":[{\"properties\":{\"foo\":{\"properties\":{\"faz\":{\"type\":\"string\"}}}}}]}")
+private def e4020 : List (String × Bytes) := []
+example : reportsAgree e4020 s4020 [
     ((u "{\"foo\":{\"bar\":\"test\"}}"), .outcome .valid), -- no extra properties
     ((u "{\"foo\":{\"bar\":\"test\",\"faz\":\"test\"}}"), .outcome .invalid) -- uncle keyword evaluation is not significant
   ] := by
@@ -4075,9 +4171,9 @@ example : reportsAgree e3924 s3924 [
   decide +kernel
 
 -- unevaluatedProperties.json: in-place applicator siblings, allOf has unevaluated
-private def s3934 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":true},\"unevaluatedProperties\":false}],\"anyOf\":[{\"properties\":{\"bar\":true}}]}")
-private def e3934 : List (String × Bytes) := []
-example : reportsAgree e3934 s3934 [
+private def s4030 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":true},\"unevaluatedProperties\":false}],\"anyOf\":[{\"properties\":{\"bar\":true}}]}")
+private def e4030 : List (String × Bytes) := []
+example : reportsAgree e4030 s4030 [
     ((u "{\"foo\":1,\"bar\":1}"), .outcome .invalid), -- base case: both properties present
     ((u "{\"foo\":1}"), .outcome .valid), -- in place applicator siblings, bar is missing
     ((u "{\"bar\":1}"), .outcome .invalid) -- in place applicator siblings, foo is missing
@@ -4086,9 +4182,9 @@ example : reportsAgree e3934 s3934 [
   decide +kernel
 
 -- unevaluatedProperties.json: in-place applicator siblings, anyOf has unevaluated
-private def s3945 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":true}}],\"anyOf\":[{\"properties\":{\"bar\":true},\"unevaluatedProperties\":false}]}")
-private def e3945 : List (String × Bytes) := []
-example : reportsAgree e3945 s3945 [
+private def s4041 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":true}}],\"anyOf\":[{\"properties\":{\"bar\":true},\"unevaluatedProperties\":false}]}")
+private def e4041 : List (String × Bytes) := []
+example : reportsAgree e4041 s4041 [
     ((u "{\"foo\":1,\"bar\":1}"), .outcome .invalid), -- base case: both properties present
     ((u "{\"foo\":1}"), .outcome .invalid), -- in place applicator siblings, bar is missing
     ((u "{\"bar\":1}"), .outcome .valid) -- in place applicator siblings, foo is missing
@@ -4097,9 +4193,9 @@ example : reportsAgree e3945 s3945 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties + single cyclic ref
-private def s3956 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"x\":{\"$ref\":\"#\"}},\"unevaluatedProperties\":false}")
-private def e3956 : List (String × Bytes) := []
-example : reportsAgree e3956 s3956 [
+private def s4052 : Bytes := (u "{\"type\":\"object\",\"properties\":{\"x\":{\"$ref\":\"#\"}},\"unevaluatedProperties\":false}")
+private def e4052 : List (String × Bytes) := []
+example : reportsAgree e4052 s4052 [
     ((u "{}"), .outcome .valid), -- Empty is valid
     ((u "{\"x\":{}}"), .outcome .valid), -- Single is valid
     ((u "{\"x\":{},\"y\":{}}"), .outcome .invalid), -- Unevaluated on 1st level is invalid
@@ -4112,9 +4208,9 @@ example : reportsAgree e3956 s3956 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties + ref inside allOf / oneOf
-private def s3971 : Bytes := (u "{\"$defs\":{\"one\":{\"properties\":{\"a\":true}},\"two\":{\"required\":[\"x\"],\"properties\":{\"x\":true}}},\"allOf\":[{\"$ref\":\"#/$defs/one\"},{\"properties\":{\"b\":true}},{\"oneOf\":[{\"$ref\":\"#/$defs/two\"},{\"required\":[\"y\"],\"properties\":{\"y\":true}}]}],\"unevaluatedProperties\":false}")
-private def e3971 : List (String × Bytes) := []
-example : reportsAgree e3971 s3971 [
+private def s4067 : Bytes := (u "{\"$defs\":{\"one\":{\"properties\":{\"a\":true}},\"two\":{\"required\":[\"x\"],\"properties\":{\"x\":true}}},\"allOf\":[{\"$ref\":\"#/$defs/one\"},{\"properties\":{\"b\":true}},{\"oneOf\":[{\"$ref\":\"#/$defs/two\"},{\"required\":[\"y\"],\"properties\":{\"y\":true}}]}],\"unevaluatedProperties\":false}")
+private def e4067 : List (String × Bytes) := []
+example : reportsAgree e4067 s4067 [
     ((u "{}"), .outcome .invalid), -- Empty is invalid (no x or y)
     ((u "{\"a\":1,\"b\":1}"), .outcome .invalid), -- a and b are invalid (no x or y)
     ((u "{\"x\":1,\"y\":1}"), .outcome .invalid), -- x and y are invalid
@@ -4128,9 +4224,9 @@ example : reportsAgree e3971 s3971 [
   decide +kernel
 
 -- unevaluatedProperties.json: dynamic evaluation inside nested refs
-private def s3987 : Bytes := (u "{\"$defs\":{\"one\":{\"oneOf\":[{\"$ref\":\"#/$defs/two\"},{\"required\":[\"b\"],\"properties\":{\"b\":true}},{\"required\":[\"xx\"],\"patternProperties\":{\"x\":true}},{\"required\":[\"all\"],\"unevaluatedProperties\":true}]},\"two\":{\"oneOf\":[{\"required\":[\"c\"],\"properties\":{\"c\":true}},{\"required\":[\"d\"],\"properties\":{\"d\":true}}]}},\"oneOf\":[{\"$ref\":\"#/$defs/one\"},{\"required\":[\"a\"],\"properties\":{\"a\":true}}],\"unevaluatedProperties\":false}")
-private def e3987 : List (String × Bytes) := []
-example : reportsAgree e3987 s3987 [
+private def s4083 : Bytes := (u "{\"$defs\":{\"one\":{\"oneOf\":[{\"$ref\":\"#/$defs/two\"},{\"required\":[\"b\"],\"properties\":{\"b\":true}},{\"required\":[\"xx\"],\"patternProperties\":{\"x\":true}},{\"required\":[\"all\"],\"unevaluatedProperties\":true}]},\"two\":{\"oneOf\":[{\"required\":[\"c\"],\"properties\":{\"c\":true}},{\"required\":[\"d\"],\"properties\":{\"d\":true}}]}},\"oneOf\":[{\"$ref\":\"#/$defs/one\"},{\"required\":[\"a\"],\"properties\":{\"a\":true}}],\"unevaluatedProperties\":false}")
+private def e4083 : List (String × Bytes) := []
+example : reportsAgree e4083 s4083 [
     ((u "{}"), .outcome .invalid), -- Empty is invalid
     ((u "{\"a\":1}"), .outcome .valid), -- a is valid
     ((u "{\"b\":1}"), .outcome .valid), -- b is valid
@@ -4157,9 +4253,9 @@ example : reportsAgree e3987 s3987 [
   decide +kernel
 
 -- unevaluatedProperties.json: non-object instances are valid
-private def s4016 : Bytes := (u "{\"unevaluatedProperties\":false}")
-private def e4016 : List (String × Bytes) := []
-example : reportsAgree e4016 s4016 [
+private def s4112 : Bytes := (u "{\"unevaluatedProperties\":false}")
+private def e4112 : List (String × Bytes) := []
+example : reportsAgree e4112 s4112 [
     ((u "true"), .outcome .valid), -- ignores booleans
     ((u "123"), .outcome .valid), -- ignores integers
     ((u "1.0"), .outcome .valid), -- ignores floats
@@ -4171,14 +4267,14 @@ example : reportsAgree e4016 s4016 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties with null valued instance properties
-private def s4030 : Bytes := (u "{\"unevaluatedProperties\":{\"type\":\"null\"}}")
-private def e4030 : List (String × Bytes) := []
-example : run e4030 s4030 (u "{\"foo\":null}") = .outcome .valid := by decide +kernel -- allows null valued properties
+private def s4126 : Bytes := (u "{\"unevaluatedProperties\":{\"type\":\"null\"}}")
+private def e4126 : List (String × Bytes) := []
+example : run e4126 s4126 (u "{\"foo\":null}") = .outcome .valid := by decide +kernel -- allows null valued properties
 
 -- unevaluatedProperties.json: unevaluatedProperties not affected by propertyNames
-private def s4035 : Bytes := (u "{\"propertyNames\":{\"maxLength\":1},\"unevaluatedProperties\":{\"type\":\"number\"}}")
-private def e4035 : List (String × Bytes) := []
-example : reportsAgree e4035 s4035 [
+private def s4131 : Bytes := (u "{\"propertyNames\":{\"maxLength\":1},\"unevaluatedProperties\":{\"type\":\"number\"}}")
+private def e4131 : List (String × Bytes) := []
+example : reportsAgree e4131 s4131 [
     ((u "{\"a\":1}"), .outcome .valid), -- allows only number properties
     ((u "{\"a\":\"b\"}"), .outcome .invalid) -- string property is invalid
   ] := by
@@ -4186,9 +4282,9 @@ example : reportsAgree e4035 s4035 [
   decide +kernel
 
 -- unevaluatedProperties.json: unevaluatedProperties can see annotations from if without then and else
-private def s4045 : Bytes := (u "{\"if\":{\"patternProperties\":{\"foo\":{\"type\":\"string\"}}},\"unevaluatedProperties\":false}")
-private def e4045 : List (String × Bytes) := []
-example : reportsAgree e4045 s4045 [
+private def s4141 : Bytes := (u "{\"if\":{\"patternProperties\":{\"foo\":{\"type\":\"string\"}}},\"unevaluatedProperties\":false}")
+private def e4141 : List (String × Bytes) := []
+example : reportsAgree e4141 s4141 [
     ((u "{\"foo\":\"a\"}"), .outcome .undecided), -- valid in case if is evaluated
     ((u "{\"bar\":\"a\"}"), .outcome .undecided) -- invalid in case if is evaluated
   ] := by
@@ -4196,9 +4292,9 @@ example : reportsAgree e4045 s4045 [
   decide +kernel
 
 -- unevaluatedProperties.json: dependentSchemas with unevaluatedProperties
-private def s4055 : Bytes := (u "{\"properties\":{\"foo2\":{}},\"dependentSchemas\":{\"foo\":{},\"foo2\":{\"properties\":{\"bar\":{}}}},\"unevaluatedProperties\":false}")
-private def e4055 : List (String × Bytes) := []
-example : reportsAgree e4055 s4055 [
+private def s4151 : Bytes := (u "{\"properties\":{\"foo2\":{}},\"dependentSchemas\":{\"foo\":{},\"foo2\":{\"properties\":{\"bar\":{}}}},\"unevaluatedProperties\":false}")
+private def e4151 : List (String × Bytes) := []
+example : reportsAgree e4151 s4151 [
     ((u "{\"foo\":\"\"}"), .outcome .invalid), -- unevaluatedProperties doesn't consider dependentSchemas
     ((u "{\"bar\":\"\"}"), .outcome .invalid), -- unevaluatedProperties doesn't see bar when foo2 is absent
     ((u "{\"foo2\":\"\",\"bar\":\"\"}"), .outcome .valid) -- unevaluatedProperties sees bar when foo2 is present
@@ -4207,14 +4303,14 @@ example : reportsAgree e4055 s4055 [
   decide +kernel
 
 -- unevaluatedProperties.json: Evaluated properties collection needs to consider instance location
-private def s4066 : Bytes := (u "{\"properties\":{\"foo\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"unevaluatedProperties\":false}")
-private def e4066 : List (String × Bytes) := []
-example : run e4066 s4066 (u "{\"foo\":{\"bar\":\"foo\"},\"bar\":\"bar\"}") = .outcome .invalid := by decide +kernel -- with an unevaluated property that exists at another location
+private def s4162 : Bytes := (u "{\"properties\":{\"foo\":{\"properties\":{\"bar\":{\"type\":\"string\"}}}},\"unevaluatedProperties\":false}")
+private def e4162 : List (String × Bytes) := []
+example : run e4162 s4162 (u "{\"foo\":{\"bar\":\"foo\"},\"bar\":\"bar\"}") = .outcome .invalid := by decide +kernel -- with an unevaluated property that exists at another location
 
 -- unevaluatedProperties.json: Evaluated properties collection needs to consider instance location with patternProperties
-private def s4071 : Bytes := (u "{\"properties\":{\"foo\":{\"patternProperties\":{\"^bar$\":{\"type\":\"string\"}}}},\"unevaluatedProperties\":false}")
-private def e4071 : List (String × Bytes) := []
-example : reportsAgree e4071 s4071 [
+private def s4167 : Bytes := (u "{\"properties\":{\"foo\":{\"patternProperties\":{\"^bar$\":{\"type\":\"string\"}}}},\"unevaluatedProperties\":false}")
+private def e4167 : List (String × Bytes) := []
+example : reportsAgree e4167 s4167 [
     ((u "{\"foo\":{\"bar\":\"foo\"}}"), .outcome .undecided), -- with only the nested evaluated property
     ((u "{\"foo\":{\"bar\":\"foo\"},\"bar\":\"bar\"}"), .outcome .invalid) -- with an unevaluated property that exists at another location
   ] := by
@@ -4222,9 +4318,9 @@ example : reportsAgree e4071 s4071 [
   decide +kernel
 
 -- unevaluatedProperties.json: Evaluated properties collection needs to consider instance location with additionalProperties
-private def s4081 : Bytes := (u "{\"properties\":{\"foo\":{\"additionalProperties\":{\"type\":\"string\"}}},\"unevaluatedProperties\":false}")
-private def e4081 : List (String × Bytes) := []
-example : reportsAgree e4081 s4081 [
+private def s4177 : Bytes := (u "{\"properties\":{\"foo\":{\"additionalProperties\":{\"type\":\"string\"}}},\"unevaluatedProperties\":false}")
+private def e4177 : List (String × Bytes) := []
+example : reportsAgree e4177 s4177 [
     ((u "{\"foo\":{\"bar\":\"foo\"}}"), .outcome .valid), -- with only the nested evaluated property
     ((u "{\"foo\":{\"bar\":\"foo\"},\"bar\":\"bar\"}"), .outcome .invalid) -- with an unevaluated property that exists at another location
   ] := by
@@ -4232,9 +4328,9 @@ example : reportsAgree e4081 s4081 [
   decide +kernel
 
 -- uniqueItems.json: uniqueItems validation
-private def s4091 : Bytes := (u "{\"uniqueItems\":true}")
-private def e4091 : List (String × Bytes) := []
-example : reportsAgree e4091 s4091 [
+private def s4187 : Bytes := (u "{\"uniqueItems\":true}")
+private def e4187 : List (String × Bytes) := []
+example : reportsAgree e4187 s4187 [
     ((u "[1,2]"), .outcome .valid), -- unique array of integers is valid
     ((u "[1,1]"), .outcome .invalid), -- non-unique array of integers is invalid
     ((u "[1,2,1]"), .outcome .invalid), -- non-unique array of more than two integers is invalid
@@ -4266,9 +4362,9 @@ example : reportsAgree e4091 s4091 [
   decide +kernel
 
 -- uniqueItems.json: uniqueItems=false validation
-private def s4125 : Bytes := (u "{\"uniqueItems\":false}")
-private def e4125 : List (String × Bytes) := []
-example : reportsAgree e4125 s4125 [
+private def s4221 : Bytes := (u "{\"uniqueItems\":false}")
+private def e4221 : List (String × Bytes) := []
+example : reportsAgree e4221 s4221 [
     ((u "[1,2]"), .outcome .valid), -- unique array of integers is valid
     ((u "[1,1]"), .outcome .valid), -- non-unique array of integers is valid
     ((u "[1.0,1.00,1]"), .outcome .valid), -- numbers are unique if mathematically unequal
@@ -4287,9 +4383,9 @@ example : reportsAgree e4125 s4125 [
   decide +kernel
 
 -- uniqueItems.json: uniqueItems with an array of items (prefixItems)
-private def s4146 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":true}")
-private def e4146 : List (String × Bytes) := []
-example : reportsAgree e4146 s4146 [
+private def s4242 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":true}")
+private def e4242 : List (String × Bytes) := []
+example : reportsAgree e4242 s4242 [
     ((u "[false,true]"), .outcome .valid), -- [false, true] from items array is valid
     ((u "[true,false]"), .outcome .valid), -- [true, false] from items array is valid
     ((u "[false,false]"), .outcome .invalid), -- [false, false] from items array is not valid
@@ -4303,9 +4399,9 @@ example : reportsAgree e4146 s4146 [
   decide +kernel
 
 -- uniqueItems.json: uniqueItems with prefixItems and items=false
-private def s4162 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":true,\"items\":false}")
-private def e4162 : List (String × Bytes) := []
-example : reportsAgree e4162 s4162 [
+private def s4258 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":true,\"items\":false}")
+private def e4258 : List (String × Bytes) := []
+example : reportsAgree e4258 s4258 [
     ((u "[false,true]"), .outcome .valid), -- [false, true] from items array is valid
     ((u "[true,false]"), .outcome .valid), -- [true, false] from items array is valid
     ((u "[false,false]"), .outcome .invalid), -- [false, false] from items array is not valid
@@ -4316,9 +4412,9 @@ example : reportsAgree e4162 s4162 [
   decide +kernel
 
 -- uniqueItems.json: uniqueItems=false with prefixItems
-private def s4175 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":false}")
-private def e4175 : List (String × Bytes) := []
-example : reportsAgree e4175 s4175 [
+private def s4271 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":false}")
+private def e4271 : List (String × Bytes) := []
+example : reportsAgree e4271 s4271 [
     ((u "[false,true]"), .outcome .valid), -- [false, true] from items array is valid
     ((u "[true,false]"), .outcome .valid), -- [true, false] from items array is valid
     ((u "[false,false]"), .outcome .valid), -- [false, false] from items array is valid
@@ -4332,9 +4428,9 @@ example : reportsAgree e4175 s4175 [
   decide +kernel
 
 -- uniqueItems.json: uniqueItems=false with prefixItems and items=false
-private def s4191 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":false,\"items\":false}")
-private def e4191 : List (String × Bytes) := []
-example : reportsAgree e4191 s4191 [
+private def s4287 : Bytes := (u "{\"prefixItems\":[{\"type\":\"boolean\"},{\"type\":\"boolean\"}],\"uniqueItems\":false,\"items\":false}")
+private def e4287 : List (String × Bytes) := []
+example : reportsAgree e4287 s4287 [
     ((u "[false,true]"), .outcome .valid), -- [false, true] from items array is valid
     ((u "[true,false]"), .outcome .valid), -- [true, false] from items array is valid
     ((u "[false,false]"), .outcome .valid), -- [false, false] from items array is valid
@@ -4345,19 +4441,19 @@ example : reportsAgree e4191 s4191 [
   decide +kernel
 
 -- vocabulary.json: schema that uses custom metaschema with no validation vocabulary
-private def s4204 : Bytes := (u "{\"$schema\":\"http://localhost:1234/draft2020-12/metaschema-no-validation.json\",\"properties\":{\"badProperty\":false,\"numberProperty\":{\"minimum\":10}}}")
-private def e4204 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/metaschema-no-validation.json", (u "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"http://localhost:1234/draft2020-12/metaschema-no-validation.json\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/applicator\":true},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/applicator\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"}]}"))]
-example : schemaKind e4204 s4204 = some .unsupported := by decide +kernel -- $schema of another dialect
+private def s4300 : Bytes := (u "{\"$schema\":\"http://localhost:1234/draft2020-12/metaschema-no-validation.json\",\"properties\":{\"badProperty\":false,\"numberProperty\":{\"minimum\":10}}}")
+private def e4300 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/metaschema-no-validation.json", (u "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"http://localhost:1234/draft2020-12/metaschema-no-validation.json\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/applicator\":true},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/applicator\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"}]}"))]
+example : schemaKind e4300 s4300 = some .unsupported := by decide +kernel -- $schema of another dialect
 
 -- vocabulary.json: ignore unrecognized optional vocabulary (dynamic anchor)
-private def s4209 : Bytes := (u "{\"$schema\":\"http://localhost:1234/draft2020-12/metaschema-optional-vocabulary.json\",\"type\":\"number\"}")
-private def e4209 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/metaschema-optional-vocabulary.json", (u "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"http://localhost:1234/draft2020-12/metaschema-optional-vocabulary.json\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/validation\":true,\"http://localhost:1234/draft/2020-12/vocab/custom\":false},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/validation\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"}]}"))]
-example : schemaKind e4209 s4209 = some .unsupported := by decide +kernel -- $schema of another dialect
+private def s4305 : Bytes := (u "{\"$schema\":\"http://localhost:1234/draft2020-12/metaschema-optional-vocabulary.json\",\"type\":\"number\"}")
+private def e4305 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/metaschema-optional-vocabulary.json", (u "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"http://localhost:1234/draft2020-12/metaschema-optional-vocabulary.json\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/validation\":true,\"http://localhost:1234/draft/2020-12/vocab/custom\":false},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/validation\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"}]}"))]
+example : schemaKind e4305 s4305 = some .unsupported := by decide +kernel -- $schema of another dialect
 
 -- optional/bignum.json: integer
-private def s4214 : Bytes := (u "{\"type\":\"integer\"}")
-private def e4214 : List (String × Bytes) := []
-example : reportsAgree e4214 s4214 [
+private def s4310 : Bytes := (u "{\"type\":\"integer\"}")
+private def e4310 : List (String × Bytes) := []
+example : reportsAgree e4310 s4310 [
     ((u "12345678910111213141516171819202122232425262728293031"), .outcome .valid), -- a bignum is an integer
     ((u "-12345678910111213141516171819202122232425262728293031"), .outcome .valid) -- a negative bignum is an integer
   ] := by
@@ -4365,9 +4461,9 @@ example : reportsAgree e4214 s4214 [
   decide +kernel
 
 -- optional/bignum.json: number
-private def s4224 : Bytes := (u "{\"type\":\"number\"}")
-private def e4224 : List (String × Bytes) := []
-example : reportsAgree e4224 s4224 [
+private def s4320 : Bytes := (u "{\"type\":\"number\"}")
+private def e4320 : List (String × Bytes) := []
+example : reportsAgree e4320 s4320 [
     ((u "98249283749234923498293171823948729348710298301928331"), .outcome .valid), -- a bignum is a number
     ((u "-98249283749234923498293171823948729348710298301928331"), .outcome .valid) -- a negative bignum is a number
   ] := by
@@ -4375,14 +4471,14 @@ example : reportsAgree e4224 s4224 [
   decide +kernel
 
 -- optional/bignum.json: string
-private def s4234 : Bytes := (u "{\"type\":\"string\"}")
-private def e4234 : List (String × Bytes) := []
-example : run e4234 s4234 (u "98249283749234923498293171823948729348710298301928331") = .outcome .invalid := by decide +kernel -- a bignum is not a string
+private def s4330 : Bytes := (u "{\"type\":\"string\"}")
+private def e4330 : List (String × Bytes) := []
+example : run e4330 s4330 (u "98249283749234923498293171823948729348710298301928331") = .outcome .invalid := by decide +kernel -- a bignum is not a string
 
 -- optional/bignum.json: maximum integer comparison
-private def s4239 : Bytes := (u "{\"maximum\":18446744073709551615}")
-private def e4239 : List (String × Bytes) := []
-example : reportsAgree e4239 s4239 [
+private def s4335 : Bytes := (u "{\"maximum\":18446744073709551615}")
+private def e4335 : List (String × Bytes) := []
+example : reportsAgree e4335 s4335 [
     ((u "18446744073709551600"), .outcome .valid), -- comparison works for high numbers
     ((u "18446744073709551616"), .outcome .invalid) -- just above the maximum is invalid
   ] := by
@@ -4390,9 +4486,9 @@ example : reportsAgree e4239 s4239 [
   decide +kernel
 
 -- optional/bignum.json: float comparison with high precision
-private def s4249 : Bytes := (u "{\"exclusiveMaximum\":972783798187987123879878123.18878137}")
-private def e4249 : List (String × Bytes) := []
-example : reportsAgree e4249 s4249 [
+private def s4345 : Bytes := (u "{\"exclusiveMaximum\":972783798187987123879878123.18878137}")
+private def e4345 : List (String × Bytes) := []
+example : reportsAgree e4345 s4345 [
     ((u "972783798187987123879878123.188781369"), .outcome .valid), -- below the exclusive maximum is valid
     ((u "972783798187987123879878123.188781371"), .outcome .invalid) -- comparison works for high numbers
   ] := by
@@ -4400,9 +4496,9 @@ example : reportsAgree e4249 s4249 [
   decide +kernel
 
 -- optional/bignum.json: minimum integer comparison
-private def s4259 : Bytes := (u "{\"minimum\":-18446744073709551615}")
-private def e4259 : List (String × Bytes) := []
-example : reportsAgree e4259 s4259 [
+private def s4355 : Bytes := (u "{\"minimum\":-18446744073709551615}")
+private def e4355 : List (String × Bytes) := []
+example : reportsAgree e4355 s4355 [
     ((u "-18446744073709551600"), .outcome .valid), -- comparison works for very negative numbers
     ((u "-18446744073709551616"), .outcome .invalid) -- just below the minimum is invalid
   ] := by
@@ -4410,9 +4506,9 @@ example : reportsAgree e4259 s4259 [
   decide +kernel
 
 -- optional/bignum.json: float comparison with high precision on negative numbers
-private def s4269 : Bytes := (u "{\"exclusiveMinimum\":-972783798187987123879878123.18878137}")
-private def e4269 : List (String × Bytes) := []
-example : reportsAgree e4269 s4269 [
+private def s4365 : Bytes := (u "{\"exclusiveMinimum\":-972783798187987123879878123.18878137}")
+private def e4365 : List (String × Bytes) := []
+example : reportsAgree e4365 s4365 [
     ((u "-972783798187987123879878123.188781369"), .outcome .valid), -- above the exclusive minimum is valid
     ((u "-972783798187987123879878123.188781371"), .outcome .invalid) -- comparison works for very negative numbers
   ] := by
@@ -4420,9 +4516,9 @@ example : reportsAgree e4269 s4269 [
   decide +kernel
 
 -- optional/bignum.json: enum comparison with high precision
-private def s4279 : Bytes := (u "{\"enum\":[0.123456789123456789]}")
-private def e4279 : List (String × Bytes) := []
-example : reportsAgree e4279 s4279 [
+private def s4375 : Bytes := (u "{\"enum\":[0.123456789123456789]}")
+private def e4375 : List (String × Bytes) := []
+example : reportsAgree e4375 s4375 [
     ((u "0.123456789123456789"), .outcome .valid), -- the exact decimal is valid
     ((u "0.123456789123456788"), .outcome .invalid), -- a slightly smaller decimal is invalid
     ((u "0.123456789123456790"), .outcome .invalid) -- a slightly larger decimal is invalid
@@ -4431,9 +4527,9 @@ example : reportsAgree e4279 s4279 [
   decide +kernel
 
 -- optional/bignum.json: const comparison with high precision
-private def s4290 : Bytes := (u "{\"const\":0.123456789123456789}")
-private def e4290 : List (String × Bytes) := []
-example : reportsAgree e4290 s4290 [
+private def s4386 : Bytes := (u "{\"const\":0.123456789123456789}")
+private def e4386 : List (String × Bytes) := []
+example : reportsAgree e4386 s4386 [
     ((u "0.123456789123456789"), .outcome .valid), -- the exact decimal is valid
     ((u "0.123456789123456788"), .outcome .invalid), -- a slightly smaller decimal is invalid
     ((u "0.123456789123456790"), .outcome .invalid) -- a slightly larger decimal is invalid
@@ -4442,14 +4538,14 @@ example : reportsAgree e4290 s4290 [
   decide +kernel
 
 -- optional/bignum.json: all integers are multiples of 0.5, if overflow is handled
-private def s4301 : Bytes := (u "{\"type\":\"number\",\"multipleOf\":0.5}")
-private def e4301 : List (String × Bytes) := []
-example : run e4301 s4301 (u "1E+308") = .outcome .valid := by decide +kernel -- valid if optional overflow handling is implemented
+private def s4397 : Bytes := (u "{\"type\":\"number\",\"multipleOf\":0.5}")
+private def e4397 : List (String × Bytes) := []
+example : run e4397 s4397 (u "1E+308") = .outcome .valid := by decide +kernel -- valid if optional overflow handling is implemented
 
 -- optional/bignum.json: uniqueItems comparison with high precision
-private def s4306 : Bytes := (u "{\"uniqueItems\":true}")
-private def e4306 : List (String × Bytes) := []
-example : reportsAgree e4306 s4306 [
+private def s4402 : Bytes := (u "{\"uniqueItems\":true}")
+private def e4402 : List (String × Bytes) := []
+example : reportsAgree e4402 s4402 [
     ((u "[0.123456789123456789,0.123456789123456790]"), .outcome .valid), -- distinct high-precision decimals are unique
     ((u "[0.123456789123456789,0.123456789123456789]"), .outcome .invalid), -- the same high-precision decimal is not unique
     ((u "[0.123456789123456789,0.1234567891234567890]"), .outcome .invalid), -- trailing zeroes do not make decimals unique
@@ -4462,9 +4558,9 @@ example : reportsAgree e4306 s4306 [
   decide +kernel
 
 -- optional/bignum.json: multipleOf with integers above 2^53
-private def s4321 : Bytes := (u "{\"multipleOf\":3}")
-private def e4321 : List (String × Bytes) := []
-example : reportsAgree e4321 s4321 [
+private def s4417 : Bytes := (u "{\"multipleOf\":3}")
+private def e4417 : List (String × Bytes) := []
+example : reportsAgree e4417 s4417 [
     ((u "300000000000000000000"), .outcome .valid), -- 3e20 is multiple of 3
     ((u "100000000000000000000"), .outcome .invalid) -- 1e20 is not multiple of 3
   ] := by
@@ -4472,59 +4568,64 @@ example : reportsAgree e4321 s4321 [
   decide +kernel
 
 -- optional/cross-draft.json: refs to historic drafts are processed as historic drafts (7)
-private def s4331 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":true}},{\"$ref\":\"http://localhost:1234/draft7/ignore-dependentRequired.json\"}]}")
-private def e4331 : List (String × Bytes) := [("http://localhost:1234/draft7/ignore-dependentRequired.json", (u "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"dependentRequired\":{\"foo\":[\"bar\"]}}"))]
-example : schemaKind e4331 s4331 = some .unsupported := by decide +kernel -- $schema of another dialect
+private def s4427 : Bytes := (u "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"foo\":true}},{\"$ref\":\"http://localhost:1234/draft7/ignore-dependentRequired.json\"}]}")
+private def e4427 : List (String × Bytes) := [("http://localhost:1234/draft7/ignore-dependentRequired.json", (u "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"dependentRequired\":{\"foo\":[\"bar\"]}}"))]
+example : schemaKind e4427 s4427 = some .unsupported := by decide +kernel -- $schema of another dialect
 
 -- optional/cross-draft.json: refs to historic drafts are processed as historic drafts (2019)
-private def s4336 : Bytes := (u "{\"type\":\"array\",\"$ref\":\"http://localhost:1234/draft2019-09/ignore-prefixItems.json\"}")
-private def e4336 : List (String × Bytes) := [("http://localhost:1234/draft2019-09/ignore-prefixItems.json", (u "{\"$schema\":\"https://json-schema.org/draft/2019-09/schema\",\"prefixItems\":[{\"type\":\"string\"}]}"))]
-example : schemaKind e4336 s4336 = some .unsupported := by decide +kernel -- $schema of another dialect
+private def s4432 : Bytes := (u "{\"type\":\"array\",\"$ref\":\"http://localhost:1234/draft2019-09/ignore-prefixItems.json\"}")
+private def e4432 : List (String × Bytes) := [("http://localhost:1234/draft2019-09/ignore-prefixItems.json", (u "{\"$schema\":\"https://json-schema.org/draft/2019-09/schema\",\"prefixItems\":[{\"type\":\"string\"}]}"))]
+example : schemaKind e4432 s4432 = some .unsupported := by decide +kernel -- $schema of another dialect
 
 -- optional/dependencies-compatibility.json: single dependency
-private def s4341 : Bytes := (u "{\"dependencies\":{\"bar\":[\"foo\"]}}")
-private def e4341 : List (String × Bytes) := []
-example : rejectKind s4341 = some .unsupported := by decide +kernel
+private def s4437 : Bytes := (u "{\"dependencies\":{\"bar\":[\"foo\"]}}")
+private def e4437 : List (String × Bytes) := []
+example : rejectKind s4437 = some .unsupported := by decide +kernel
 
 -- optional/dependencies-compatibility.json: empty dependents
-private def s4346 : Bytes := (u "{\"dependencies\":{\"bar\":[]}}")
-private def e4346 : List (String × Bytes) := []
-example : rejectKind s4346 = some .unsupported := by decide +kernel
+private def s4442 : Bytes := (u "{\"dependencies\":{\"bar\":[]}}")
+private def e4442 : List (String × Bytes) := []
+example : rejectKind s4442 = some .unsupported := by decide +kernel
 
 -- optional/dependencies-compatibility.json: multiple dependents required
-private def s4351 : Bytes := (u "{\"dependencies\":{\"quux\":[\"foo\",\"bar\"]}}")
-private def e4351 : List (String × Bytes) := []
-example : rejectKind s4351 = some .unsupported := by decide +kernel
+private def s4447 : Bytes := (u "{\"dependencies\":{\"quux\":[\"foo\",\"bar\"]}}")
+private def e4447 : List (String × Bytes) := []
+example : rejectKind s4447 = some .unsupported := by decide +kernel
 
 -- optional/dependencies-compatibility.json: dependencies with escaped characters
-private def s4356 : Bytes := (u "{\"dependencies\":{\"foo\\nbar\":[\"foo\\rbar\"],\"foo\\\"bar\":[\"foo'bar\"]}}")
-private def e4356 : List (String × Bytes) := []
-example : rejectKind s4356 = some .unsupported := by decide +kernel
+private def s4452 : Bytes := (u "{\"dependencies\":{\"foo\\nbar\":[\"foo\\rbar\"],\"foo\\\"bar\":[\"foo'bar\"]}}")
+private def e4452 : List (String × Bytes) := []
+example : rejectKind s4452 = some .unsupported := by decide +kernel
 
 -- optional/dependencies-compatibility.json: single schema dependency
-private def s4361 : Bytes := (u "{\"dependencies\":{\"bar\":{\"properties\":{\"foo\":{\"type\":\"integer\"},\"bar\":{\"type\":\"integer\"}}}}}")
-private def e4361 : List (String × Bytes) := []
-example : rejectKind s4361 = some .unsupported := by decide +kernel
+private def s4457 : Bytes := (u "{\"dependencies\":{\"bar\":{\"properties\":{\"foo\":{\"type\":\"integer\"},\"bar\":{\"type\":\"integer\"}}}}}")
+private def e4457 : List (String × Bytes) := []
+example : rejectKind s4457 = some .unsupported := by decide +kernel
 
 -- optional/dependencies-compatibility.json: boolean subschemas
-private def s4366 : Bytes := (u "{\"dependencies\":{\"foo\":true,\"bar\":false}}")
-private def e4366 : List (String × Bytes) := []
-example : rejectKind s4366 = some .unsupported := by decide +kernel
+private def s4462 : Bytes := (u "{\"dependencies\":{\"foo\":true,\"bar\":false}}")
+private def e4462 : List (String × Bytes) := []
+example : rejectKind s4462 = some .unsupported := by decide +kernel
 
 -- optional/dependencies-compatibility.json: schema dependencies with escaped characters
-private def s4371 : Bytes := (u "{\"dependencies\":{\"foo\\tbar\":{\"minProperties\":4},\"foo'bar\":{\"required\":[\"foo\\\"bar\"]}}}")
-private def e4371 : List (String × Bytes) := []
-example : rejectKind s4371 = some .unsupported := by decide +kernel
+private def s4467 : Bytes := (u "{\"dependencies\":{\"foo\\tbar\":{\"minProperties\":4},\"foo'bar\":{\"required\":[\"foo\\\"bar\"]}}}")
+private def e4467 : List (String × Bytes) := []
+example : rejectKind s4467 = some .unsupported := by decide +kernel
 
 -- optional/dynamicRef.json: $dynamicRef skips over intermediate resources - pointer reference across resource boundary (2020)
-private def s4376 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-skips-intermediate-resource/optional/main\",\"type\":\"object\",\"properties\":{\"bar-item\":{\"$ref\":\"bar#/$defs/item\"}},\"$defs\":{\"bar\":{\"$id\":\"bar\",\"type\":\"array\",\"items\":{\"$ref\":\"item\"},\"$defs\":{\"item\":{\"$id\":\"item\",\"type\":\"object\",\"properties\":{\"content\":{\"$dynamicRef\":\"#content\"}},\"$defs\":{\"defaultContent\":{\"$dynamicAnchor\":\"content\",\"type\":\"integer\"}}},\"content\":{\"$dynamicAnchor\":\"content\",\"type\":\"string\"}}}}}")
-private def e4376 : List (String × Bytes) := []
-example : schemaKind e4376 s4376 = some .unsupported := by decide +kernel -- $dynamicRef
+private def s4472 : Bytes := (u "{\"$id\":\"https://test.json-schema.org/dynamic-ref-skips-intermediate-resource/optional/main\",\"type\":\"object\",\"properties\":{\"bar-item\":{\"$ref\":\"bar#/$defs/item\"}},\"$defs\":{\"bar\":{\"$id\":\"bar\",\"type\":\"array\",\"items\":{\"$ref\":\"item\"},\"$defs\":{\"item\":{\"$id\":\"item\",\"type\":\"object\",\"properties\":{\"content\":{\"$dynamicRef\":\"#content\"}},\"$defs\":{\"defaultContent\":{\"$dynamicAnchor\":\"content\",\"type\":\"integer\"}}},\"content\":{\"$dynamicAnchor\":\"content\",\"type\":\"string\"}}}}}")
+private def e4472 : List (String × Bytes) := []
+example : reportsAgree e4472 s4472 [
+    ((u "{\"bar-item\":{\"content\":42}}"), .outcome .valid), -- integer property passes
+    ((u "{\"bar-item\":{\"content\":\"value\"}}"), .outcome .invalid) -- string property fails
+  ] := by
+  apply reportsAgree_of_runAll
+  decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 regex $ does not match trailing newline
-private def s4381 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^abc$\"}")
-private def e4381 : List (String × Bytes) := []
-example : reportsAgree e4381 s4381 [
+private def s4482 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^abc$\"}")
+private def e4482 : List (String × Bytes) := []
+example : reportsAgree e4482 s4482 [
     ((u "\"abc\\\\n\""), .outcome .undecided), -- matches in Python, but not in ECMA 262
     ((u "\"abc\""), .outcome .undecided) -- matches
   ] := by
@@ -4532,9 +4633,9 @@ example : reportsAgree e4381 s4381 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 regex converts \t to horizontal tab
-private def s4391 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\t$\"}")
-private def e4391 : List (String × Bytes) := []
-example : reportsAgree e4391 s4391 [
+private def s4492 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\t$\"}")
+private def e4492 : List (String × Bytes) := []
+example : reportsAgree e4492 s4492 [
     ((u "\"\\\\t\""), .outcome .undecided), -- does not match
     ((u "\"\\t\""), .outcome .undecided) -- matches
   ] := by
@@ -4542,9 +4643,9 @@ example : reportsAgree e4391 s4391 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 regex escapes control codes with \c and upper letter
-private def s4401 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\cC$\"}")
-private def e4401 : List (String × Bytes) := []
-example : reportsAgree e4401 s4401 [
+private def s4502 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\cC$\"}")
+private def e4502 : List (String × Bytes) := []
+example : reportsAgree e4502 s4502 [
     ((u "\"\\\\cC\""), .outcome .undecided), -- does not match
     ((u "\"\\u0003\""), .outcome .undecided) -- matches
   ] := by
@@ -4552,9 +4653,9 @@ example : reportsAgree e4401 s4401 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 regex escapes control codes with \c and lower letter
-private def s4411 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\cc$\"}")
-private def e4411 : List (String × Bytes) := []
-example : reportsAgree e4411 s4411 [
+private def s4512 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\cc$\"}")
+private def e4512 : List (String × Bytes) := []
+example : reportsAgree e4512 s4512 [
     ((u "\"\\\\cc\""), .outcome .undecided), -- does not match
     ((u "\"\\u0003\""), .outcome .undecided) -- matches
   ] := by
@@ -4562,9 +4663,9 @@ example : reportsAgree e4411 s4411 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 \d matches ascii digits only
-private def s4421 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\d$\"}")
-private def e4421 : List (String × Bytes) := []
-example : reportsAgree e4421 s4421 [
+private def s4522 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\d$\"}")
+private def e4522 : List (String × Bytes) := []
+example : reportsAgree e4522 s4522 [
     ((u "\"0\""), .outcome .undecided), -- ASCII zero matches
     ((u "\"\\u07c0\""), .outcome .undecided), -- NKO DIGIT ZERO does not match (unlike e.g. Python)
     ((u "\"\\u07c0\""), .outcome .undecided) -- NKO DIGIT ZERO (as \u escape) does not match
@@ -4573,9 +4674,9 @@ example : reportsAgree e4421 s4421 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 \D matches everything but ascii digits
-private def s4432 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\D$\"}")
-private def e4432 : List (String × Bytes) := []
-example : reportsAgree e4432 s4432 [
+private def s4533 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\D$\"}")
+private def e4533 : List (String × Bytes) := []
+example : reportsAgree e4533 s4533 [
     ((u "\"0\""), .outcome .undecided), -- ASCII zero does not match
     ((u "\"\\u07c0\""), .outcome .undecided), -- NKO DIGIT ZERO matches (unlike e.g. Python)
     ((u "\"\\u07c0\""), .outcome .undecided) -- NKO DIGIT ZERO (as \u escape) matches
@@ -4584,9 +4685,9 @@ example : reportsAgree e4432 s4432 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 \w matches ascii letters only
-private def s4443 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\w$\"}")
-private def e4443 : List (String × Bytes) := []
-example : reportsAgree e4443 s4443 [
+private def s4544 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\w$\"}")
+private def e4544 : List (String × Bytes) := []
+example : reportsAgree e4544 s4544 [
     ((u "\"a\""), .outcome .undecided), -- ASCII 'a' matches
     ((u "\"\\u00e9\""), .outcome .undecided) -- latin-1 e-acute does not match (unlike e.g. Python)
   ] := by
@@ -4594,9 +4695,9 @@ example : reportsAgree e4443 s4443 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 \W matches everything but ascii letters
-private def s4453 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\W$\"}")
-private def e4453 : List (String × Bytes) := []
-example : reportsAgree e4453 s4453 [
+private def s4554 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\W$\"}")
+private def e4554 : List (String × Bytes) := []
+example : reportsAgree e4554 s4554 [
     ((u "\"a\""), .outcome .undecided), -- ASCII 'a' does not match
     ((u "\"\\u00e9\""), .outcome .undecided) -- latin-1 e-acute matches (unlike e.g. Python)
   ] := by
@@ -4604,9 +4705,9 @@ example : reportsAgree e4453 s4453 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 \s matches whitespace
-private def s4463 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\s$\"}")
-private def e4463 : List (String × Bytes) := []
-example : reportsAgree e4463 s4463 [
+private def s4564 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\s$\"}")
+private def e4564 : List (String × Bytes) := []
+example : reportsAgree e4564 s4564 [
     ((u "\" \""), .outcome .undecided), -- ASCII space matches
     ((u "\"\\t\""), .outcome .undecided), -- Character tabulation matches
     ((u "\"\\u000b\""), .outcome .undecided), -- Line tabulation matches
@@ -4623,9 +4724,9 @@ example : reportsAgree e4463 s4463 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: ECMA 262 \S matches everything but whitespace
-private def s4482 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\S$\"}")
-private def e4482 : List (String × Bytes) := []
-example : reportsAgree e4482 s4482 [
+private def s4583 : Bytes := (u "{\"type\":\"string\",\"pattern\":\"^\\\\S$\"}")
+private def e4583 : List (String × Bytes) := []
+example : reportsAgree e4583 s4583 [
     ((u "\" \""), .outcome .undecided), -- ASCII space does not match
     ((u "\"\\t\""), .outcome .undecided), -- Character tabulation does not match
     ((u "\"\\u000b\""), .outcome .undecided), -- Line tabulation does not match
@@ -4642,9 +4743,9 @@ example : reportsAgree e4482 s4482 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: patterns always use unicode semantics with pattern
-private def s4501 : Bytes := (u "{\"pattern\":\"\\\\p{Letter}cole\"}")
-private def e4501 : List (String × Bytes) := []
-example : reportsAgree e4501 s4501 [
+private def s4602 : Bytes := (u "{\"pattern\":\"\\\\p{Letter}cole\"}")
+private def e4602 : List (String × Bytes) := []
+example : reportsAgree e4602 s4602 [
     ((u "\"Les hivers de mon enfance etaient des saisons longues, longues. Nous vivions en trois lieux: l'ecole, l'eglise et la patinoire; mais la vraie vie etait sur la patinoire.\""), .outcome .undecided), -- ascii character in json string
     ((u "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""), .outcome .undecided), -- literal unicode character in json string
     ((u "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""), .outcome .undecided), -- unicode character in hex format in string
@@ -4654,9 +4755,9 @@ example : reportsAgree e4501 s4501 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: \w in patterns matches [A-Za-z0-9_], not unicode letters
-private def s4513 : Bytes := (u "{\"pattern\":\"\\\\wcole\"}")
-private def e4513 : List (String × Bytes) := []
-example : reportsAgree e4513 s4513 [
+private def s4614 : Bytes := (u "{\"pattern\":\"\\\\wcole\"}")
+private def e4614 : List (String × Bytes) := []
+example : reportsAgree e4614 s4614 [
     ((u "\"Les hivers de mon enfance etaient des saisons longues, longues. Nous vivions en trois lieux: l'ecole, l'eglise et la patinoire; mais la vraie vie etait sur la patinoire.\""), .outcome .undecided), -- ascii character in json string
     ((u "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""), .outcome .undecided), -- literal unicode character in json string
     ((u "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""), .outcome .undecided), -- unicode character in hex format in string
@@ -4666,9 +4767,9 @@ example : reportsAgree e4513 s4513 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: pattern with ASCII ranges
-private def s4525 : Bytes := (u "{\"pattern\":\"[a-z]cole\"}")
-private def e4525 : List (String × Bytes) := []
-example : reportsAgree e4525 s4525 [
+private def s4626 : Bytes := (u "{\"pattern\":\"[a-z]cole\"}")
+private def e4626 : List (String × Bytes) := []
+example : reportsAgree e4626 s4626 [
     ((u "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""), .outcome .undecided), -- literal unicode character in json string
     ((u "\"Les hivers de mon enfance \\u00e9taient des saisons longues, longues. Nous vivions en trois lieux: l'\\u00e9cole, l'\\u00e9glise et la patinoire; mais la vraie vie \\u00e9tait sur la patinoire.\""), .outcome .undecided), -- unicode character in hex format in string
     ((u "\"Les hivers de mon enfance etaient des saisons longues, longues. Nous vivions en trois lieux: l'ecole, l'eglise et la patinoire; mais la vraie vie etait sur la patinoire.\""), .outcome .undecided) -- ascii characters match
@@ -4677,9 +4778,9 @@ example : reportsAgree e4525 s4525 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: \d in pattern matches [0-9], not unicode digits
-private def s4536 : Bytes := (u "{\"pattern\":\"^\\\\d+$\"}")
-private def e4536 : List (String × Bytes) := []
-example : reportsAgree e4536 s4536 [
+private def s4637 : Bytes := (u "{\"pattern\":\"^\\\\d+$\"}")
+private def e4637 : List (String × Bytes) := []
+example : reportsAgree e4637 s4637 [
     ((u "\"42\""), .outcome .undecided), -- ascii digits
     ((u "\"-%#\""), .outcome .undecided), -- ascii non-digits
     ((u "\"\\u09ea\\u09e8\""), .outcome .undecided) -- non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)
@@ -4688,9 +4789,9 @@ example : reportsAgree e4536 s4536 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: pattern with non-ASCII digits
-private def s4547 : Bytes := (u "{\"pattern\":\"^\\\\p{digit}+$\"}")
-private def e4547 : List (String × Bytes) := []
-example : reportsAgree e4547 s4547 [
+private def s4648 : Bytes := (u "{\"pattern\":\"^\\\\p{digit}+$\"}")
+private def e4648 : List (String × Bytes) := []
+example : reportsAgree e4648 s4648 [
     ((u "\"42\""), .outcome .undecided), -- ascii digits
     ((u "\"-%#\""), .outcome .undecided), -- ascii non-digits
     ((u "\"\\u09ea\\u09e8\""), .outcome .undecided) -- non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)
@@ -4699,9 +4800,9 @@ example : reportsAgree e4547 s4547 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: patterns always use unicode semantics with patternProperties
-private def s4558 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"\\\\p{Letter}cole\":{}},\"additionalProperties\":false}")
-private def e4558 : List (String × Bytes) := []
-example : reportsAgree e4558 s4558 [
+private def s4659 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"\\\\p{Letter}cole\":{}},\"additionalProperties\":false}")
+private def e4659 : List (String × Bytes) := []
+example : reportsAgree e4659 s4659 [
     ((u "{\"l'ecole\":\"pas de vraie vie\"}"), .outcome .undecided), -- ascii character in json string
     ((u "{\"l'\\u00e9cole\":\"pas de vraie vie\"}"), .outcome .undecided), -- literal unicode character in json string
     ((u "{\"l'\\u00e9cole\":\"pas de vraie vie\"}"), .outcome .undecided), -- unicode character in hex format in string
@@ -4711,9 +4812,9 @@ example : reportsAgree e4558 s4558 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: \w in patternProperties matches [A-Za-z0-9_], not unicode letters
-private def s4570 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"\\\\wcole\":{}},\"additionalProperties\":false}")
-private def e4570 : List (String × Bytes) := []
-example : reportsAgree e4570 s4570 [
+private def s4671 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"\\\\wcole\":{}},\"additionalProperties\":false}")
+private def e4671 : List (String × Bytes) := []
+example : reportsAgree e4671 s4671 [
     ((u "{\"l'ecole\":\"pas de vraie vie\"}"), .outcome .undecided), -- ascii character in json string
     ((u "{\"l'\\u00e9cole\":\"pas de vraie vie\"}"), .outcome .undecided), -- literal unicode character in json string
     ((u "{\"l'\\u00e9cole\":\"pas de vraie vie\"}"), .outcome .undecided), -- unicode character in hex format in string
@@ -4723,9 +4824,9 @@ example : reportsAgree e4570 s4570 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: patternProperties with ASCII ranges
-private def s4582 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"[a-z]cole\":{}},\"additionalProperties\":false}")
-private def e4582 : List (String × Bytes) := []
-example : reportsAgree e4582 s4582 [
+private def s4683 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"[a-z]cole\":{}},\"additionalProperties\":false}")
+private def e4683 : List (String × Bytes) := []
+example : reportsAgree e4683 s4683 [
     ((u "{\"l'\\u00e9cole\":\"pas de vraie vie\"}"), .outcome .undecided), -- literal unicode character in json string
     ((u "{\"l'\\u00e9cole\":\"pas de vraie vie\"}"), .outcome .undecided), -- unicode character in hex format in string
     ((u "{\"l'ecole\":\"pas de vraie vie\"}"), .outcome .undecided) -- ascii characters match
@@ -4734,9 +4835,9 @@ example : reportsAgree e4582 s4582 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: \d in patternProperties matches [0-9], not unicode digits
-private def s4593 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^\\\\d+$\":{}},\"additionalProperties\":false}")
-private def e4593 : List (String × Bytes) := []
-example : reportsAgree e4593 s4593 [
+private def s4694 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^\\\\d+$\":{}},\"additionalProperties\":false}")
+private def e4694 : List (String × Bytes) := []
+example : reportsAgree e4694 s4694 [
     ((u "{\"42\":\"life, the universe, and everything\"}"), .outcome .undecided), -- ascii digits
     ((u "{\"-%#\":\"spending the year dead for tax reasons\"}"), .outcome .undecided), -- ascii non-digits
     ((u "{\"\\u09ea\\u09e8\":\"khajit has wares if you have coin\"}"), .outcome .undecided) -- non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)
@@ -4745,9 +4846,9 @@ example : reportsAgree e4593 s4593 [
   decide +kernel
 
 -- optional/ecmascript-regex.json: patternProperties with non-ASCII digits
-private def s4604 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^\\\\p{digit}+$\":{}},\"additionalProperties\":false}")
-private def e4604 : List (String × Bytes) := []
-example : reportsAgree e4604 s4604 [
+private def s4705 : Bytes := (u "{\"type\":\"object\",\"patternProperties\":{\"^\\\\p{digit}+$\":{}},\"additionalProperties\":false}")
+private def e4705 : List (String × Bytes) := []
+example : reportsAgree e4705 s4705 [
     ((u "{\"42\":\"life, the universe, and everything\"}"), .outcome .undecided), -- ascii digits
     ((u "{\"-%#\":\"spending the year dead for tax reasons\"}"), .outcome .undecided), -- ascii non-digits
     ((u "{\"\\u09ea\\u09e8\":\"khajit has wares if you have coin\"}"), .outcome .undecided) -- non-ascii digits (BENGALI DIGIT FOUR, BENGALI DIGIT TWO)
@@ -4756,24 +4857,24 @@ example : reportsAgree e4604 s4604 [
   decide +kernel
 
 -- optional/float-overflow.json: all integers are multiples of 0.5, if overflow is handled
-private def s4615 : Bytes := (u "{\"type\":\"number\",\"multipleOf\":0.5}")
-private def e4615 : List (String × Bytes) := []
-example : run e4615 s4615 (u "1E+308") = .outcome .valid := by decide +kernel -- valid if optional overflow handling is implemented
+private def s4716 : Bytes := (u "{\"type\":\"number\",\"multipleOf\":0.5}")
+private def e4716 : List (String × Bytes) := []
+example : run e4716 s4716 (u "1E+308") = .outcome .valid := by decide +kernel -- valid if optional overflow handling is implemented
 
 -- optional/format-assertion.json: schema that uses custom metaschema with format-assertion: false
-private def s4620 : Bytes := (u "{\"$id\":\"https://schema/using/format-assertion/false\",\"$schema\":\"http://localhost:1234/draft2020-12/format-assertion-false.json\",\"format\":\"ipv4\"}")
-private def e4620 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/format-assertion-false.json", (u "{\"$id\":\"http://localhost:1234/draft2020-12/format-assertion-false.json\",\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/format-assertion\":false},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/format-assertion\"}]}"))]
-example : schemaKind e4620 s4620 = some .unsupported := by decide +kernel -- $schema of another dialect
+private def s4721 : Bytes := (u "{\"$id\":\"https://schema/using/format-assertion/false\",\"$schema\":\"http://localhost:1234/draft2020-12/format-assertion-false.json\",\"format\":\"ipv4\"}")
+private def e4721 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/format-assertion-false.json", (u "{\"$id\":\"http://localhost:1234/draft2020-12/format-assertion-false.json\",\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/format-assertion\":false},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/format-assertion\"}]}"))]
+example : schemaKind e4721 s4721 = some .unsupported := by decide +kernel -- $schema of another dialect
 
 -- optional/format-assertion.json: schema that uses custom metaschema with format-assertion: true
-private def s4625 : Bytes := (u "{\"$id\":\"https://schema/using/format-assertion/true\",\"$schema\":\"http://localhost:1234/draft2020-12/format-assertion-true.json\",\"format\":\"ipv4\"}")
-private def e4625 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/format-assertion-true.json", (u "{\"$id\":\"http://localhost:1234/draft2020-12/format-assertion-true.json\",\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/format-assertion\":true},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/format-assertion\"}]}"))]
-example : schemaKind e4625 s4625 = some .unsupported := by decide +kernel -- $schema of another dialect
+private def s4726 : Bytes := (u "{\"$id\":\"https://schema/using/format-assertion/true\",\"$schema\":\"http://localhost:1234/draft2020-12/format-assertion-true.json\",\"format\":\"ipv4\"}")
+private def e4726 : List (String × Bytes) := [("http://localhost:1234/draft2020-12/format-assertion-true.json", (u "{\"$id\":\"http://localhost:1234/draft2020-12/format-assertion-true.json\",\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$vocabulary\":{\"https://json-schema.org/draft/2020-12/vocab/core\":true,\"https://json-schema.org/draft/2020-12/vocab/format-assertion\":true},\"$dynamicAnchor\":\"meta\",\"allOf\":[{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/core\"},{\"$ref\":\"https://json-schema.org/draft/2020-12/meta/format-assertion\"}]}"))]
+example : schemaKind e4726 s4726 = some .unsupported := by decide +kernel -- $schema of another dialect
 
 -- optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: pattern
-private def s4630 : Bytes := (u "{\"pattern\":\"^\\ud83d\\udc32*$\"}")
-private def e4630 : List (String × Bytes) := []
-example : reportsAgree e4630 s4630 [
+private def s4731 : Bytes := (u "{\"pattern\":\"^\\ud83d\\udc32*$\"}")
+private def e4731 : List (String × Bytes) := []
+example : reportsAgree e4731 s4731 [
     ((u "\"\""), .outcome .undecided), -- matches empty
     ((u "\"\\ud83d\\udc32\""), .outcome .undecided), -- matches single
     ((u "\"\\ud83d\\udc32\\ud83d\\udc32\""), .outcome .undecided), -- matches two
@@ -4786,9 +4887,9 @@ example : reportsAgree e4630 s4630 [
   decide +kernel
 
 -- optional/non-bmp-regex.json: Proper UTF-16 surrogate pair handling: patternProperties
-private def s4645 : Bytes := (u "{\"patternProperties\":{\"^\\ud83d\\udc32*$\":{\"type\":\"integer\"}}}")
-private def e4645 : List (String × Bytes) := []
-example : reportsAgree e4645 s4645 [
+private def s4746 : Bytes := (u "{\"patternProperties\":{\"^\\ud83d\\udc32*$\":{\"type\":\"integer\"}}}")
+private def e4746 : List (String × Bytes) := []
+example : reportsAgree e4746 s4746 [
     ((u "{\"\":1}"), .outcome .undecided), -- matches empty
     ((u "{\"\\ud83d\\udc32\":1}"), .outcome .undecided), -- matches single
     ((u "{\"\\ud83d\\udc32\\ud83d\\udc32\":1}"), .outcome .undecided), -- matches two
@@ -4799,9 +4900,9 @@ example : reportsAgree e4645 s4645 [
   decide +kernel
 
 -- optional/non-schemas.json: $id inside an enum is not a real identifier ($id/$defs)
-private def s4658 : Bytes := (u "{\"$defs\":{\"id_in_enum\":{\"enum\":[{\"$id\":\"https://localhost:1234/id/my_identifier.json\",\"type\":\"null\"}]},\"real_id_in_schema\":{\"$id\":\"https://localhost:1234/id/my_identifier.json\",\"type\":\"string\"},\"zzz_id_in_const\":{\"const\":{\"$id\":\"https://localhost:1234/id/my_identifier.json\",\"type\":\"null\"}}},\"anyOf\":[{\"$ref\":\"#/$defs/id_in_enum\"},{\"$ref\":\"https://localhost:1234/id/my_identifier.json\"}]}")
-private def e4658 : List (String × Bytes) := []
-example : reportsAgree e4658 s4658 [
+private def s4759 : Bytes := (u "{\"$defs\":{\"id_in_enum\":{\"enum\":[{\"$id\":\"https://localhost:1234/id/my_identifier.json\",\"type\":\"null\"}]},\"real_id_in_schema\":{\"$id\":\"https://localhost:1234/id/my_identifier.json\",\"type\":\"string\"},\"zzz_id_in_const\":{\"const\":{\"$id\":\"https://localhost:1234/id/my_identifier.json\",\"type\":\"null\"}}},\"anyOf\":[{\"$ref\":\"#/$defs/id_in_enum\"},{\"$ref\":\"https://localhost:1234/id/my_identifier.json\"}]}")
+private def e4759 : List (String × Bytes) := []
+example : reportsAgree e4759 s4759 [
     ((u "{\"$id\":\"https://localhost:1234/id/my_identifier.json\",\"type\":\"null\"}"), .outcome .valid), -- exact match to enum, and type matches
     ((u "\"a string to match #/$defs/id_in_enum\""), .outcome .valid), -- match $ref to $id
     ((u "1"), .outcome .invalid) -- no match on enum or $ref to $id
@@ -4810,9 +4911,9 @@ example : reportsAgree e4658 s4658 [
   decide +kernel
 
 -- optional/non-schemas.json: $id inside an unknown keyword is not a real identifier ($defs)
-private def s4669 : Bytes := (u "{\"$defs\":{\"id_in_unknown0\":{\"not\":{\"array_of_schemas\":[{\"$id\":\"https://localhost:1234/unknownKeyword/my_identifier.json\",\"type\":\"null\"}]}},\"real_id_in_schema\":{\"$id\":\"https://localhost:1234/unknownKeyword/my_identifier.json\",\"type\":\"string\"},\"id_in_unknown1\":{\"not\":{\"object_of_schemas\":{\"foo\":{\"$id\":\"https://localhost:1234/unknownKeyword/my_identifier.json\",\"type\":\"integer\"}}}}},\"anyOf\":[{\"$ref\":\"#/$defs/id_in_unknown0\"},{\"$ref\":\"#/$defs/id_in_unknown1\"},{\"$ref\":\"https://localhost:1234/unknownKeyword/my_identifier.json\"}]}")
-private def e4669 : List (String × Bytes) := []
-example : reportsAgree e4669 s4669 [
+private def s4770 : Bytes := (u "{\"$defs\":{\"id_in_unknown0\":{\"not\":{\"array_of_schemas\":[{\"$id\":\"https://localhost:1234/unknownKeyword/my_identifier.json\",\"type\":\"null\"}]}},\"real_id_in_schema\":{\"$id\":\"https://localhost:1234/unknownKeyword/my_identifier.json\",\"type\":\"string\"},\"id_in_unknown1\":{\"not\":{\"object_of_schemas\":{\"foo\":{\"$id\":\"https://localhost:1234/unknownKeyword/my_identifier.json\",\"type\":\"integer\"}}}}},\"anyOf\":[{\"$ref\":\"#/$defs/id_in_unknown0\"},{\"$ref\":\"#/$defs/id_in_unknown1\"},{\"$ref\":\"https://localhost:1234/unknownKeyword/my_identifier.json\"}]}")
+private def e4770 : List (String × Bytes) := []
+example : reportsAgree e4770 s4770 [
     ((u "\"a string\""), .outcome .valid), -- type matches second anyOf, which has a real schema in it
     ((u "null"), .outcome .invalid), -- type matches non-schema in first anyOf
     ((u "1"), .outcome .invalid) -- type matches non-schema in third anyOf
@@ -4821,9 +4922,9 @@ example : reportsAgree e4669 s4669 [
   decide +kernel
 
 -- optional/non-schemas.json: anchor inside an enum is not a real identifier ($anchor)
-private def s4680 : Bytes := (u "{\"$defs\":{\"anchor_in_enum\":{\"enum\":[{\"$anchor\":\"my_anchor\",\"type\":\"null\"}]},\"real_identifier_in_schema\":{\"$anchor\":\"my_anchor\",\"type\":\"string\"},\"zzz_anchor_in_const\":{\"const\":{\"$anchor\":\"my_anchor\",\"type\":\"null\"}}},\"anyOf\":[{\"$ref\":\"#/$defs/anchor_in_enum\"},{\"$ref\":\"#my_anchor\"}]}")
-private def e4680 : List (String × Bytes) := []
-example : reportsAgree e4680 s4680 [
+private def s4781 : Bytes := (u "{\"$defs\":{\"anchor_in_enum\":{\"enum\":[{\"$anchor\":\"my_anchor\",\"type\":\"null\"}]},\"real_identifier_in_schema\":{\"$anchor\":\"my_anchor\",\"type\":\"string\"},\"zzz_anchor_in_const\":{\"const\":{\"$anchor\":\"my_anchor\",\"type\":\"null\"}}},\"anyOf\":[{\"$ref\":\"#/$defs/anchor_in_enum\"},{\"$ref\":\"#my_anchor\"}]}")
+private def e4781 : List (String × Bytes) := []
+example : reportsAgree e4781 s4781 [
     ((u "{\"$anchor\":\"my_anchor\",\"type\":\"null\"}"), .outcome .valid), -- exact match to enum, and type matches
     ((u "{\"type\":\"null\"}"), .outcome .invalid), -- implementations that strip $anchor may match either definition
     ((u "\"a string to match #/$defs/anchor_in_enum\""), .outcome .valid), -- match $ref to $anchor
@@ -4833,9 +4934,9 @@ example : reportsAgree e4680 s4680 [
   decide +kernel
 
 -- optional/non-schemas.json: reference of a root arbitrary keyword
-private def s4692 : Bytes := (u "{\"unknown-keyword\":{\"type\":\"integer\"},\"properties\":{\"bar\":{\"$ref\":\"#/unknown-keyword\"}}}")
-private def e4692 : List (String × Bytes) := []
-example : reportsAgree e4692 s4692 [
+private def s4793 : Bytes := (u "{\"unknown-keyword\":{\"type\":\"integer\"},\"properties\":{\"bar\":{\"$ref\":\"#/unknown-keyword\"}}}")
+private def e4793 : List (String × Bytes) := []
+example : reportsAgree e4793 s4793 [
     ((u "{\"bar\":3}"), .outcome .valid), -- match
     ((u "{\"bar\":true}"), .outcome .invalid) -- mismatch
   ] := by
@@ -4843,9 +4944,9 @@ example : reportsAgree e4692 s4692 [
   decide +kernel
 
 -- optional/non-schemas.json: reference of a root arbitrary keyword with encoded ref
-private def s4702 : Bytes := (u "{\"unknown/keyword\":{\"type\":\"integer\"},\"properties\":{\"bar\":{\"$ref\":\"#/unknown~1keyword\"}}}")
-private def e4702 : List (String × Bytes) := []
-example : reportsAgree e4702 s4702 [
+private def s4803 : Bytes := (u "{\"unknown/keyword\":{\"type\":\"integer\"},\"properties\":{\"bar\":{\"$ref\":\"#/unknown~1keyword\"}}}")
+private def e4803 : List (String × Bytes) := []
+example : reportsAgree e4803 s4803 [
     ((u "{\"bar\":3}"), .outcome .valid), -- match
     ((u "{\"bar\":true}"), .outcome .invalid) -- mismatch
   ] := by
@@ -4853,9 +4954,9 @@ example : reportsAgree e4702 s4702 [
   decide +kernel
 
 -- optional/non-schemas.json: reference of an arbitrary keyword of a sub-schema
-private def s4712 : Bytes := (u "{\"properties\":{\"foo\":{\"unknown-keyword\":{\"type\":\"integer\"}},\"bar\":{\"$ref\":\"#/properties/foo/unknown-keyword\"}}}")
-private def e4712 : List (String × Bytes) := []
-example : reportsAgree e4712 s4712 [
+private def s4813 : Bytes := (u "{\"properties\":{\"foo\":{\"unknown-keyword\":{\"type\":\"integer\"}},\"bar\":{\"$ref\":\"#/properties/foo/unknown-keyword\"}}}")
+private def e4813 : List (String × Bytes) := []
+example : reportsAgree e4813 s4813 [
     ((u "{\"bar\":3}"), .outcome .valid), -- match
     ((u "{\"bar\":true}"), .outcome .invalid) -- mismatch
   ] := by
@@ -4863,9 +4964,9 @@ example : reportsAgree e4712 s4712 [
   decide +kernel
 
 -- optional/non-schemas.json: reference internals of known non-applicator
-private def s4722 : Bytes := (u "{\"examples\":[{\"type\":\"string\"}],\"$ref\":\"#/examples/0\"}")
-private def e4722 : List (String × Bytes) := []
-example : reportsAgree e4722 s4722 [
+private def s4823 : Bytes := (u "{\"examples\":[{\"type\":\"string\"}],\"$ref\":\"#/examples/0\"}")
+private def e4823 : List (String × Bytes) := []
+example : reportsAgree e4823 s4823 [
     ((u "\"a string\""), .outcome .valid), -- match
     ((u "42"), .outcome .invalid) -- mismatch
   ] := by
@@ -4873,9 +4974,9 @@ example : reportsAgree e4722 s4722 [
   decide +kernel
 
 -- optional/non-schemas.json: reference of an arbitrary keyword of a sub-schema with encoded ref
-private def s4732 : Bytes := (u "{\"properties\":{\"foo\":{\"unknown/keyword\":{\"type\":\"integer\"}},\"bar\":{\"$ref\":\"#/properties/foo/unknown~1keyword\"}}}")
-private def e4732 : List (String × Bytes) := []
-example : reportsAgree e4732 s4732 [
+private def s4833 : Bytes := (u "{\"properties\":{\"foo\":{\"unknown/keyword\":{\"type\":\"integer\"}},\"bar\":{\"$ref\":\"#/properties/foo/unknown~1keyword\"}}}")
+private def e4833 : List (String × Bytes) := []
+example : reportsAgree e4833 s4833 [
     ((u "{\"bar\":3}"), .outcome .valid), -- match
     ((u "{\"bar\":true}"), .outcome .invalid) -- mismatch
   ] := by

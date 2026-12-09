@@ -132,10 +132,10 @@ one of:
 | --- | --- | --- |
 | `malformed` | `notJson`, `duplicateName` | not one JSON text; a string with an unpaired surrogate; a repeated member name |
 | `invalid` | `invalid`, `badReference`, `duplicateIdentifier` | a schema that is not an object or boolean; `"minLength": -1` or `1.5`; `"type": "text"` or repeated type names; `"multipleOf": 0`; an empty `allOf`; repeated `required` names; a mistyped annotation (`"title": 3`); `$schema` below a resource root; a `$id` with a non-empty fragment; an `$anchor` that is not a plain name; two locations with one URI or anchor; a `$ref` into a known resource whose pointer or anchor names nothing, or whose target is not a schema |
-| `unsupported` | `unsupported`, `unknownKeyword`, `unresolvedResource` | `$dynamicRef`, `$vocabulary`, a `$schema` naming another dialect; a `$ref` to a resource that is neither in the document nor given as an external document (nothing is retrieved); unknown keywords under `UnknownPolicy.reject` |
+| `unsupported` | `unsupported`, `unknownKeyword`, `unresolvedResource` | `$vocabulary`, a `$schema` naming another dialect; a `$ref` to a resource that is neither in the document nor given as an external document (nothing is retrieved); unknown keywords under `UnknownPolicy.reject` |
 
 **Unsupported standard keywords are rejected**, never turned into unknown keywords. Ignoring
-`$dynamicRef`, for example, would accept instances the specification rejects.
+`$vocabulary`, for example, would silently drop the vocabulary choice it expresses.
 
 **Unknown keywords.** These are keywords that no 2020-12 vocabulary defines, such as `x-origin`,
 or draft-07's `definitions`, `dependencies` and `additionalItems`.
@@ -165,6 +165,20 @@ or draft-07's `definitions`, `dependencies` and `additionalItems`.
   Pointer fragment (`%XX`, `~0`/`~1`) or an anchor. The target is loaded with its own base and
   stored in `Document.defs` under that absolute key.
 * `loadWith_closed` proves that every reference of a loaded document resolves.
+
+**Dynamic references** (Core §8.2.3.2, `Load.Dyn`).
+* The dynamic scope is the sequence of resources entered during evaluation: the root, every
+  `$id` crossed lexically, and the resource of every reference target.
+* A `$dynamicRef` first resolves statically. If its target was made by `$dynamicAnchor "n"`
+  (the bookend), it is replaced by anchor `n` in the *outermost* resource in scope that has
+  `$dynamicAnchor "n"`. Otherwise it behaves as `$ref`.
+* Only that outermost resource per name matters, and it never changes once set. So a context is
+  one entry per such name, and there are finitely many contexts.
+* The loader loads each reference target once per context it is reached in, and names it by
+  context and key. Evaluation (`eval`, `evalA`) only follows the resulting static references and
+  is unchanged.
+* A document with no bookended `$dynamicRef` has no contexts, so its reference names, loaded
+  targets and verdicts are exactly those of static resolution.
 
 **Entrypoints.**
 * `validateJsonText opts regex fuel schemaBytes instanceBytes`, and `validateJsonTextWith` with a
@@ -196,14 +210,13 @@ This is **not** a complete or conformant 2020-12 implementation. Gap matrix:
 | --- | --- | --- |
 | Assertion keywords (validation and applicator vocabularies) | implemented | evaluated |
 | `$ref`, `$id`, `$anchor`, JSON Pointer fragments, external documents given by the caller | implemented | resolved |
-| `$dynamicAnchor` | partial: a plain anchor for `$ref` | resolved by `$ref` (sound, because only `$dynamicRef` consults dynamic scope) |
-| `$dynamicRef`, dynamic scope (Core §8.2.3.2) | not implemented | `unsupported` |
+| `$dynamicAnchor`, `$dynamicRef`, dynamic scope (Core §8.2.3.2, §7.1) | implemented in `Load` (`Dyn`): each reference target is specialised to the dynamic context it is reached in | resolved; a `$dynamicRef` without a `$dynamicAnchor` "bookend" behaves as `$ref` |
 | Retrieval of resources not given (network, file system, the meta-schemas) | not implemented, by design | `unresolvedResource` (`unsupported`) |
 | URI normalisation beyond dot segments (case, percent-encoding, ports; RFC 3986 §6.2.2), IRIs | not implemented | URIs that differ only so are different resources |
 | `unevaluatedItems`, `unevaluatedProperties` (Core §11) | implemented in the annotated semantics `Annotation.evalA` | evaluated; annotations flow through successful in-place applicators and static `$ref` |
 | Annotation collection (Core §7.7) | partial: only the evaluated-location sets (indices, member names) that Core §11 reads | annotation *values* (`title`, `default`, `format`, …) are not collected |
 | Output formats and output units (Core §12) | not implemented | only a verdict is reported |
-| Annotations through `$dynamicRef` | not implemented | `$dynamicRef` is `unsupported`, so no annotation flows through dynamic scope |
+| Annotations through `$dynamicRef` | implemented | they flow as through `$ref` |
 | `$vocabulary`, custom meta-schemas, dialects other than 2020-12 | not implemented | `unsupported` |
 | Format assertion vocabulary (Validation §7.2.2) | not implemented | `format` is an annotation, as in the default 2020-12 dialect; the suite's `format-assertion` cases are not emitted |
 | ECMA-262 regular expressions (`pattern`, `patternProperties`) | oracle parameter; bundled `prefixRegex` decides `^literal` (escaped syntax characters allowed) | other patterns: `undecided` where the verdict needs them, never a wrong verdict |
@@ -212,8 +225,8 @@ This is **not** a complete or conformant 2020-12 implementation. Gap matrix:
 
 The next landable slices, in order of test-suite value:
 1. A verified ECMA-262 regex fragment, as a sound `Dialect.regex`: 136 `undecided` tests.
-2. `$dynamicRef` with dynamic scope: 48 tests, including annotations through dynamic references.
-3. Format assertion as an opt-in vocabulary: 789 not-emitted tests.
+2. Format assertion as an opt-in vocabulary: 789 not-emitted tests.
+3. `$vocabulary` and meta-schema processing, and other dialects: 11 tests.
 
 ### Official test suite over bytes
 
@@ -223,30 +236,26 @@ It states the `Report` that `validateJsonTextWith` must produce (main retrieval 
 `defaultBase`), and the kernel checks every statement. To predict which cases the loader rejects,
 the script ports `Uri` and the identifier walk; a wrong prediction fails the build.
 
-* **1264** tests get the suite's verdict (`valid`/`invalid`). This includes every one of the
-  1075 of the previous version, with the same report. The 189 new verdicts are 69 of
-  `unevaluatedItems.json`, 117 of `unevaluatedProperties.json`, the last 2 of `not.json` and the
-  last 1 of `ref.json` (all now covered). The 4 remaining tests of the two `unevaluated` files use
-  `$dynamicRef`.
+* **1312** tests get the suite's verdict (`valid`/`invalid`). This includes every earlier verdict
+  with the same report. The 48 new verdicts are all of `dynamicRef.json` (42 newly covered),
+  `optional/dynamicRef.json` (2), and the last 2 tests of each `unevaluated*` file.
 * **136** tests are `undecided`, because their verdict needs a pattern outside `prefixRegex`.
-  This is the 126 before, plus 10 `unevaluatedProperties` tests whose annotations come from
-  `patternProperties` with an unanchored pattern. They are listed in
-  `scripts/json-schema/undecided.json`, and each one is checked to be exactly `undecided`.
-* **63** tests are in test cases whose schema is rejected as `unsupported`, checked once per test
+  They are listed in `scripts/json-schema/undecided.json`, and each one is checked to be exactly
+  `undecided`.
+* **15** tests are in test cases whose schema is rejected as `unsupported`, checked once per test
   case:
 
   | Reason | Tests |
   | --- | --- |
-  | `$dynamicRef` | 48 |
-  | `$schema` of another dialect | 11 |
-  | a `$ref` to a resource that is not given, such as the 2020-12 meta-schema | 4 |
+  | `$schema` of another dialect (`vocabulary.json` 5, `optional/format-assertion.json` 4, `optional/cross-draft.json` 2) | 11 |
+  | a `$ref` to a resource that is not given, such as the 2020-12 meta-schema (`id.json`) | 4 |
 
 * **36** tests (`optional/dependencies-compatibility.json`) ask for draft-07 `dependencies`.
   Their schemas are rejected under `UnknownPolicy.reject`.
 * **789** tests are not emitted. They are the test cases tagged `format-assertion`, which the
   suite's tag rule reserves for implementations that provide format assertion.
 
-None of the 1400 emitted verdict and `undecided` tests contradicts the suite.
+None of the 1448 emitted verdict and `undecided` tests contradicts the suite.
 
 ## MASL Bundle Mode and Web Tiles
 

@@ -36,7 +36,7 @@ OUT = pathlib.Path("Silmaril/Formats/JsonSchema/Suite.lean")
 FUEL = 64
 META = "https://json-schema.org/draft/2020-12/schema"
 
-UNSUPPORTED = {"$dynamicRef", "$vocabulary"}
+UNSUPPORTED = {"$vocabulary"}
 SCHEMA_ONE = {"not", "if", "then", "else", "items", "contains", "additionalProperties",
               "propertyNames", "contentSchema", "unevaluatedItems", "unevaluatedProperties"}
 SCHEMA_MANY = {"allOf", "anyOf", "oneOf", "prefixItems"}
@@ -214,7 +214,7 @@ def unsupported(schema, externals):
                     return k
                 if k == "$schema" and rt and v != META:
                     return "$schema of another dialect"
-                if k == "$ref" and isinstance(v, str):
+                if k in ("$ref", "$dynamicRef") and isinstance(v, str):
                     key = ref_key(b, v)
                     if key in done:
                         continue

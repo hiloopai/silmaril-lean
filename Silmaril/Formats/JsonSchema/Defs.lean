@@ -58,8 +58,10 @@ Implemented (each by `plan`):
 them undecided wherever they apply, so it never gives a wrong verdict for them. The annotated
 evaluator `Annotation.evalA` decides them and extends `eval` (`Annotation.Thms.eval_le_evalA`).
 
-Not implemented: `$dynamicRef` (dynamic scope), retrieval of resources not given to `Load`, `$vocabulary`
-processing, the format-assertion vocabulary, and output formats (Core §12). ECMA-262 regular
+`$dynamicRef` is resolved by `Load`, which specialises reference targets to the dynamic context
+they are reached in (`Load.Dyn`); evaluation only follows the resulting static references.
+
+Not implemented: retrieval of resources not given to `Load`, `$vocabulary` processing, the format-assertion vocabulary, and output formats (Core §12). ECMA-262 regular
 expressions are a parameter, not a model. `Load` rejects documents that use any of these,
 instead of treating them as unknown keywords.
 -/
