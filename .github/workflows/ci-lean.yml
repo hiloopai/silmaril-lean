@@ -29,11 +29,12 @@ env:
   # The path-scoped json-partition.yml generator job owns its workflow, tool and tests; it
   # also runs when either checked-in generated Lean example changes. Those two Lean modules
   # stay in Lake scope.
-  # The BNIL replay uses an isolated Lake package. Its library sources stay in root Lake scope.
+  # tools/bnil-varint and tools/bnil-demo are isolated BNIL Lake packages.
+  # Their shared library sources stay in root Lake scope.
   SCOPE_WORKFLOW_EXCLUSIONS: >-
     scope: SCOPE_EXCLUDE += ".github/workflows/ci-lean.yml"
     ".github/workflows/sqlite-replay-ledger.yml" "tools/sqlite-replay-ledger/**"
-    "tools/bnil-varint/**"
+    "tools/bnil-varint/**" "tools/bnil-demo/**"
     "examples/sqlite-named-bag/**"
     "benchmarks/json-kernel-bench/**"
     "benchmarks/blake3-chunk-perf/**" "benchmarks/blake3-paged-packed/**"
