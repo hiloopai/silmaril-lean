@@ -17,6 +17,9 @@ contract](../../Silmaril/X86/BufferLeaf/Defs.lean) · [ELF checker](../../Silmar
 | `get4`, `sqlite3Get4byte` | `8b 07 0f c8 c3` | 1294 / `0x29c41` | 204 / `0x227f0` |
 | `put4`, `sqlite3Put4byte` | `0f ce 89 37 c3` | 1288 / `0x299bb` | 209 / `0x22d10` |
 
+The GCC `-O0` bodies of both functions have separate
+[pinned spill contracts](x86-framed-leaf.md#pinned-spill-bodies).
+
 The GCC `-O1` and Clang `-O0` artifacts from the pinned matrix generator also
 have named bodies. Local builds reproduced the generator's recorded SHA-256
 values `9d40fe473528c715f72c32bec30b58ef70dd47d9b7f868f1809dfe22999e5021`

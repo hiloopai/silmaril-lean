@@ -94,6 +94,8 @@ private def wrongBranch : RegisterBody :=
   | .cfg program => .cfg (program.map fun node =>
     if node.offset = 3 then { node with action := .branch .l 10 } else node)
   | .straight ops => .straight ops
+  | .framed ops => .framed ops
+  | .spilled rule => .spilled rule
 
 theorem rejectsWrongBranchTarget :
     checkBody .registers slice0_3 wrongBranch = false := by decide +kernel

@@ -34,6 +34,38 @@ theorem RegisterCorrect.result {f : FunctionObject} {ops : List RegisterOp}
     ResultCorrect f result :=
   Proofs.X86.PureLeaf.register_result h value
 
+/-! ## Register simulation
+
+The per-instruction facts behind `check_registers_sound`, for certificates that
+place register operations inside a larger instruction sequence. -/
+
+/-- A registered instruction form retires with its operation's register and flag
+effect, no data access and unchanged memory. Selection reads conditions that an
+earlier live CMP defined. -/
+theorem RegisterOp.exec_of_mem {i : Ext.Instr} {op : RegisterOp} {known : Bool}
+    (h : i ∈ op.instructions) (allowed : op.allowed known = true) (m : MState)
+    (ready : known = true → ∀ c : Ext.Cond, (c.eval m.core.flags).isSome = true) :
+    i ≠ .ret ∧ MemEvent.extAccesses i m.core i.length = [] ∧
+      Ext.exec i m.core m.memory =
+        .ok { op.eval m.core with rip := m.core.rip + BitVec.ofNat 64 i.length } m.memory :=
+  Proofs.X86.PureLeaf.stepOp h allowed m ready
+
+/-- An operation preserves the CMP readiness that `cmpAfter` tracks. -/
+theorem RegisterOp.eval_cmpAfter (op : RegisterOp) (known : Bool) (s : State)
+    (ready : known = true → ∀ c : Ext.Cond, (c.eval s.flags).isSome = true) :
+    op.cmpAfter known = true → ∀ c : Ext.Cond, (c.eval (op.eval s).flags).isSome = true :=
+  Proofs.X86.PureLeaf.eval_cmpReady op known s ready
+
+/-- No operation writes RSP. -/
+theorem RegisterOp.eval_read_rsp (op : RegisterOp) (s : State) :
+    (op.eval s).read .rsp = s.read .rsp :=
+  Proofs.X86.PureLeaf.read_rsp op s
+
+/-- Operations neither read nor write RIP. -/
+theorem evalRegisterOps_with_rip (ops : List RegisterOp) (s : State) (rip : Word) :
+    evalRegisterOps ops { s with rip := rip } = { evalRegisterOps ops s with rip := rip } :=
+  Proofs.X86.PureLeaf.eval_with_rip ops s rip
+
 /-- The return value is independent of incoming flags, including undefined flags. -/
 theorem Program.eval_result (p : Program) (arg : BitVec 32) (flags : Flags) :
     (p.eval arg flags).rax.setWidth 32 = p.result arg :=

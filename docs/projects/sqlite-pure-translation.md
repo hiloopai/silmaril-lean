@@ -68,6 +68,8 @@ from each IR operation. The producer walks decoded instructions in the
 opposite direction and supplies only a candidate. The checker theorem
 depends on acceptance and the runtime premises. Accumulator mode also
 requires the first assignment before masking and restricts writes to EAX.
+Register-mode bodies inside the `-O0` frame-pointer prologue and epilogue
+have a separate [standard-frame checker](x86-framed-leaf.md).
 [Producer](../../tools/sqlite-pure-leaf/SqlitePurePropose.lean) ·
 [Rejection tests](../../tools/sqlite-pure-leaf/Checks.lean)
 

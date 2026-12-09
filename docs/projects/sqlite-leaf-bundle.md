@@ -31,6 +31,36 @@ conditional branch with two distinct return sites. The `-O2` and ET_REL
 versions use CMOV. The `-Og` threadsafe body exercises the straight-line
 register checker. [Exact artifact pins](../../tools/sqlite-leaf-bundle/profile.json)
 
+### Framed `-O0` bodies
+
+The Lean checker also accepts three bodies for frame-pointer code:
+
+- `RegisterBody.framed`: register operations inside the
+  `push rbp; mov rbp, rsp` prologue and the `pop rbp; ret` epilogue, checked
+  by the [standard-frame checker](x86-framed-leaf.md).
+- `RegisterBody.spilled`: a [pinned spill rule](x86-framed-leaf.md#pinned-spill-bodies)
+  whose result is observed in EAX, accepted when the slice is exactly its
+  encoding. Of the three rules, only `setlkTimeout` has the register profile.
+- `BufferBody.spilled`: the buffer rule's pinned spill encoding, with the
+  rule's recipe IR as its data path. Buffer bodies otherwise take the
+  `BufferBody.recipe` form, which still rejects the `-O0` slices.
+
+`Silmaril.Elf.LeafBundle.Framed.Checks` rebuilds the gcc `-O0` build from the
+host reader's inventory and offers every row as translated:
+
+- `sqlite3_threadsafe` as `mov eax, 1` in a framed body;
+- `sqlite3_setlk_timeout` as the spilled `setlkTimeout` rule;
+- `sqlite3Get4byte` and `sqlite3Put4byte` as spilled buffer bodies.
+
+Lean checks the bundle, derives each row's contract, including the threadsafe
+result 1, and binds each row's bytes to the pinned shared object.
+
+The replayed fixture still reports every `-O0` row as unsupported. Its
+producer, profile and expected statuses are inputs of the
+[SQLite replay ledger](../../tools/sqlite-replay-ledger/README.md), so
+translating the rows there needs a new ledger baseline.
+[Framed row checks](../../Silmaril/Elf/LeafBundle/Framed/Checks.lean)
+
 ## Producer and replay
 
 ```sh
@@ -123,6 +153,16 @@ entry, SysV stack alignment, and a readable backed return slot with a
 bounded RSP increment and exit address. They terminate at the first RET,
 make no pre-return data accesses, and preserve memory while accounting for
 the register and flag effects. [Register contracts](sqlite-pure-translation.md)
+Framed runs additionally require a readable and writable frame slot below the
+entry RSP, apart from the code. Their only pre-return data accesses are the
+store and reload of the caller's RBP in that slot, they restore RBP, and they
+change memory only in the slot. [Standard-frame contract](x86-framed-leaf.md)
+Spilled runs use the buffer leaves' entry state and require a readable and
+writable frame below the entry RSP, apart from the code. Their trace lists the
+exact frame and buffer accesses, and they restore RBP. They change memory only
+in the frame and, for the put body, the destination. A spilled buffer body's
+IR also implements the endian effect.
+[Spill contracts](x86-framed-leaf.md#pinned-spill-bodies)
 
 The buffer data-path IR implements the endian result or store bytes. Machine
 execution additionally requires an entry and runtime binding of the exact
