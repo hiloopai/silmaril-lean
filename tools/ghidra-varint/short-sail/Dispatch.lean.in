@@ -1,0 +1,65 @@
+import Lift.Model
+import Silmaril.Machine.Ghidra.Varint.CodecOracle.Thms
+import Lean.Util.CollectAxioms
+
+namespace ShortSail
+
+open Lift.Functions
+open Silmaril.Machine.Ghidra.Varint
+
+def layout : Lift.layout := ⟨16, 32, 72⟩
+
+/-- Replay the emitted pure dispatcher. The printing loop in the external
+driver is outside this semantics. Fuel includes the returning marker. -/
+def loop (entry : Int) : Nat → Int → Lift.regs → Lift.memory → Except Lift.fault (UInt64 × Lift.memory)
+  | 0, _, _, _ => .error (.Exhausted ())
+  | fuel + 1, pc, s, m =>
+    match step pc layout s m with
+    | .Failed e => .error e
+    | .Next (dst, t, u) => loop entry fuel dst t u
+    | .Done (t, u) => .ok ((if entry = 272 then (Sail.BitVec.truncate t.r_rax 8).toNat
+                              else (Sail.BitVec.truncate t.r_rax 32).toNat).toUInt64, u)
+
+def run (entry : Int) (x : UInt64) (m : Lift.memory) (fuel : Nat) :=
+  if valid layout then loop entry fuel entry (initial entry layout x.toBitVec) m
+  else .error (.BadLayout ())
+
+theorem valid_layout : valid layout = true := by decide
+
+set_option maxRecDepth 8192
+
+theorem d192 : step 192 = block_192 := rfl
+theorem d196 : step 196 = block_196 := rfl
+theorem d248 : step 248 = block_248 := rfl
+theorem d251 : step 251 = block_251 := rfl
+theorem d256 : step 256 = block_256 := rfl
+theorem d198 : step 198 = block_198 := rfl
+theorem d205 : step 205 = block_205 := rfl
+theorem d216 : step 216 = block_216 := rfl
+theorem d219 : step 219 = block_219 := rfl
+theorem d222 : step 222 = block_222 := rfl
+theorem d226 : step 226 = block_226 := rfl
+theorem d230 : step 230 = block_230 := rfl
+theorem d233 : step 233 = block_233 := rfl
+theorem d235 : step 235 = block_235 := rfl
+theorem d240 : step 240 = block_240 := rfl
+theorem d272 : step 272 = block_272 := rfl
+theorem d276 : step 276 = block_276 := rfl
+theorem d279 : step 279 = block_279 := rfl
+theorem d284 : step 284 = block_284 := rfl
+theorem d286 : step 286 = block_286 := rfl
+theorem d543 : step 543 = block_543 := rfl
+theorem d546 : step 546 = block_546 := rfl
+theorem d548 : step 548 = block_548 := rfl
+theorem d292 : step 292 = block_292 := rfl
+theorem d296 : step 296 = block_296 := rfl
+theorem d299 : step 299 = block_299 := rfl
+theorem d301 : step 301 = block_301 := rfl
+theorem d552 : step 552 = block_552 := rfl
+theorem d555 : step 555 = block_555 := rfl
+theorem d560 : step 560 = block_560 := rfl
+theorem d562 : step 562 = block_562 := rfl
+theorem d567 : step 567 = block_567 := rfl
+theorem d570 : step 570 = block_570 := rfl
+theorem d572 : step 572 = block_572 := rfl
+end ShortSail
