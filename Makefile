@@ -102,6 +102,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Timestamp.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralWrite.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralClock.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.SegmentInterval.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CanonicalResult.Tests
 CHECK_TARGETS += +Silmaril.Languages.DateTime.Tests
 CHECK_TARGETS += +Silmaril.Semantics.MaurerMachine.Audits
 
@@ -340,6 +341,9 @@ check-source:
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.SegmentInterval.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_segment_interval.py && \
 		$(PYTHON) -I tests/acl2/check_segment_interval.py)
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.CanonicalResult.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_canonical_result.py && \
+		$(PYTHON) -I tests/acl2/check_canonical_result.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_step.py
 	$(PYTHON) -B tests/acl2/check_x86_step.py
 	$(PYTHON) -I scripts/check-wasm-spec.py
