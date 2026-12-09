@@ -3,7 +3,7 @@ module
 public import Silmaril.Machine.MemInterface.Partial.Thms
 
 /-!
-# Two independent ways for partial adapters to conflict
+# Conflicts, compatible joins and backward composition
 
 The caller expects a bit. The target offers a bit-producing command
 and a command returning unit.
@@ -12,6 +12,8 @@ and a command returning unit.
 @[expose] public section
 
 namespace Silmaril.Machine.MemInterface.Interface.PartialHom.Examples
+
+open CategoryTheory
 
 abbrev caller : Interface := ⟨Unit, fun _ => Bool⟩
 abbrev target : Interface := ⟨Bool, fun d => if d then Bool else Unit⟩
@@ -59,5 +61,17 @@ theorem union_keep : union (keep false) (keep true) keep_compatible = send id :=
   apply ext
   · rintro ⟨⟩ d; simp [keep, send]
   · rintro ⟨⟩ (_ | _) b a <;> cases b <;> cases a <;> simp [keep, send, ofHom]
+
+def flip : caller ⟶ caller := ⟨id, fun _ => Bool.not⟩
+
+def flipThenKeep : toPartial.obj caller ⟶ toPartial.obj target :=
+  toPartial.map flip ≫ keep true
+
+/-- On the way back, `keep true` first rejects false, then `flip` negates
+the surviving true bit. -/
+theorem reply_flipThenKeep (b a : Bool) :
+    flipThenKeep.reply () true b a ↔ b = true ∧ a = false := by
+  change ((ofHom flip).comp (keep true)).reply () true b a ↔ _
+  cases a <;> simp [reply_comp, keep, send, ofHom, flip]
 
 end Silmaril.Machine.MemInterface.Interface.PartialHom.Examples

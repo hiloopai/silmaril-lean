@@ -16,6 +16,14 @@ intersection and compatible union. No decidability of either domain is assumed.
 
 namespace Silmaril.Machine.MemInterface.Interface
 
+open CategoryTheory
+
+/-- A copy of an interface for the category whose arrows are partial adapters.
+The wrapper keeps its category instance separate from the one on `Interface`. -/
+structure Partial : Type 1 where
+  /-- The unchanged command and reply types. -/
+  toInterface : Interface
+
 /-- A partial forward command map and, at each defined command pair, a
 partial backward map on replies. -/
 structure PartialHom (A B : Interface) : Type where
@@ -29,7 +37,7 @@ structure PartialHom (A B : Interface) : Type where
 
 namespace PartialHom
 
-variable {A B : Interface}
+variable {A B C : Interface}
 
 @[ext]
 theorem ext {f g : PartialHom A B}
@@ -104,6 +112,26 @@ def ofHom (f : Hom A B) : PartialHom A B where
   support x := x.elim fun h _ => h
   request_unique x y := x.symm.trans y
   reply_unique x y := x.elim fun _ hx => y.elim fun _ hy => hx.symm.trans hy
+
+/-- The total identity, viewed as a partial adapter. -/
+def identity (A : Interface) : PartialHom A A := ofHom (𝟙 A)
+
+/-- Compose `f` then `g`. Requests need only a common middle command `d`.
+Replies also need a middle reply `rB : B.Reply d`, produced by `g` and
+consumed by `f`. Both reply witnesses support the same request path. -/
+def comp (f : PartialHom A B) (g : PartialHom B C) : PartialHom A C where
+  request c e := ∃ d, f.request c d ∧ g.request d e
+  reply c e rC rA := ∃ d rB, f.reply c d rB rA ∧ g.reply d e rC rB
+  support := fun ⟨d, _, hf, hg⟩ => ⟨d, f.support hf, g.support hg⟩
+  request_unique := by
+    rintro _ _ _ ⟨d, hf, hg⟩ ⟨d', hf', hg'⟩
+    cases f.request_unique hf hf'
+    exact g.request_unique hg hg'
+  reply_unique := by
+    rintro _ _ _ _ _ ⟨d, b, hf, hg⟩ ⟨d', b', hf', hg'⟩
+    cases f.request_unique (f.support hf) (f.support hf')
+    cases g.reply_unique hg hg'
+    exact f.reply_unique hf hf'
 
 end PartialHom
 

@@ -2,18 +2,27 @@ module
 
 public import Silmaril.Machine.MemInterface.Partial.Defs
 public import Mathlib.Order.Bounds.Basic
+import Silmaril.Proofs.Machine.MemInterface.Partial.Category
 
 /-!
-# Extension and compatible joins of partial adapters
+# Partial adapters, their order and their ordinary category
 
 `⊥` and `⊓` have the usual order laws. A binary least upper bound exists
 exactly when both graphs agree on overlapping inputs. In that case
 `isLUB_union` identifies it with the pointwise union.
+
+`Interface.Partial` carries the category of partial adapters.
+`Interface.toPartial` keeps the underlying interface and faithfully maps
+each total adapter to its two graphs.
 -/
 
 @[expose] public section
 
-namespace Silmaril.Machine.MemInterface.Interface.PartialHom
+namespace Silmaril.Machine.MemInterface.Interface
+
+open CategoryTheory
+
+namespace PartialHom
 
 variable {A B : Interface} {f g u : PartialHom A B}
 variable {c : A.Cmd} {d : B.Cmd} {rB : B.Reply d} {rA : A.Reply c}
@@ -97,4 +106,89 @@ including their dependent reply maps. -/
 theorem ofHom_injective : Function.Injective (ofHom (A := A) (B := B)) :=
   fun _ _ h => ofHom_le_ofHom_iff.mp h.le
 
-end Silmaril.Machine.MemInterface.Interface.PartialHom
+/-! ## Composition and identities -/
+
+variable {C D : Interface}
+
+@[simp] theorem request_identity (x y : A.Cmd) :
+    (identity A).request x y ↔ x = y := Iff.rfl
+
+theorem reply_identity (x y : A.Cmd) (b : A.Reply y) (a : A.Reply x) :
+    (identity A).reply x y b a ↔ ∃ h : x = y, (h.symm ▸ b) = a := Iff.rfl
+
+theorem request_comp (f : PartialHom A B) (g : PartialHom B C) (x : A.Cmd) (z : C.Cmd) :
+    (f.comp g).request x z ↔ ∃ y, f.request x y ∧ g.request y z := Iff.rfl
+
+theorem reply_comp (f : PartialHom A B) (g : PartialHom B C) (x : A.Cmd) (z : C.Cmd)
+    (rC : C.Reply z) (rA : A.Reply x) :
+    (f.comp g).reply x z rC rA ↔ ∃ y rB, f.reply x y rB rA ∧ g.reply y z rC rB :=
+  Iff.rfl
+
+/-- A request with no adapted replies still passes through the next adapter. -/
+theorem requestOnly_comp {g : PartialHom B C} {e : C.Cmd} (h : g.request d e) :
+    (requestOnly c d).comp g = requestOnly c e := by
+  have he (z) : g.request d z ↔ z = e := ⟨fun k => g.request_unique k h, fun k => k.symm ▸ h⟩
+  apply ext <;> simp [request_comp, reply_comp, he, and_assoc]
+
+theorem comp_mono {f f' : PartialHom A B} {g g' : PartialHom B C}
+    (hf : f ≤ f') (hg : g ≤ g') : f.comp g ≤ f'.comp g' :=
+  ⟨fun ⟨y, h, k⟩ => ⟨y, hf.1 h, hg.1 k⟩,
+   fun ⟨y, b, h, k⟩ => ⟨y, b, hf.2 h, hg.2 k⟩⟩
+
+@[simp] theorem id_comp (f : PartialHom A B) : (identity A).comp f = f :=
+  Proofs.Machine.MemInterface.Partial.id_comp f
+
+@[simp] theorem comp_id (f : PartialHom A B) : f.comp (identity B) = f :=
+  Proofs.Machine.MemInterface.Partial.comp_id f
+
+theorem comp_assoc (f : PartialHom A B) (g : PartialHom B C) (h : PartialHom C D) :
+    (f.comp g).comp h = f.comp (g.comp h) :=
+  Proofs.Machine.MemInterface.Partial.comp_assoc f g h
+
+@[simp] theorem ofHom_id (A : Interface) : ofHom (𝟙 A) = identity A := rfl
+
+theorem ofHom_comp (f : A ⟶ B) (g : B ⟶ C) :
+    ofHom (f ≫ g) = (ofHom f).comp (ofHom g) :=
+  Proofs.Machine.MemInterface.Partial.ofHom_comp f g
+
+end PartialHom
+
+/-! ## Ordinary category and faithful graph functor -/
+
+namespace Partial
+
+instance instCategory : Category Partial where
+  Hom X Y := PartialHom X.toInterface Y.toInterface
+  id X := PartialHom.identity X.toInterface
+  comp f g := PartialHom.comp f g
+  id_comp := PartialHom.id_comp
+  comp_id := PartialHom.comp_id
+  assoc := PartialHom.comp_assoc
+
+theorem id_def (X : Partial) : 𝟙 X = PartialHom.identity X.toInterface := rfl
+
+theorem comp_def {X Y Z : Partial} (f : X ⟶ Y) (g : Y ⟶ Z) :
+    f ≫ g = PartialHom.comp f g := rfl
+
+end Partial
+
+/-- Retag each interface and map a total arrow to its request and reply graphs. -/
+def toPartial : Interface ⥤ Partial where
+  obj := Partial.mk
+  map := PartialHom.ofHom
+  map_id := PartialHom.ofHom_id
+  map_comp := PartialHom.ofHom_comp
+
+@[simp] theorem toPartial_obj_toInterface (A : Interface) :
+    (toPartial.obj A).toInterface = A := rfl
+
+@[simp] theorem toPartial_obj_of_toInterface (X : Partial) :
+    toPartial.obj X.toInterface = X := rfl
+
+theorem toPartial_map {A B : Interface} (f : A ⟶ B) :
+    toPartial.map f = PartialHom.ofHom f := rfl
+
+instance toPartial_faithful : toPartial.Faithful where
+  map_injective h := PartialHom.ofHom_injective h
+
+end Silmaril.Machine.MemInterface.Interface
