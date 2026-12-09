@@ -18,15 +18,29 @@ namespace Silmaril.Machine.MemInterface.Interface
 
 open CategoryTheory
 
-/-- A copy of an interface for the category whose arrows are partial adapters.
-The wrapper keeps its category instance separate from the one on `Interface`. -/
-structure Partial : Type 1 where
-  /-- The unchanged command and reply types. -/
-  toInterface : Interface
+universe uCmd uReply vCmd vReply wCmd wReply
+
+-- The result sort uses the maximum, but the two levels index different fields of Interface.
+set_option linter.checkUnivs false in
+/-- A category tag for the same dependent interfaces. Keep this a regular
+definition so instance search distinguishes it from `Interface`. -/
+def Partial := Interface.{uCmd, uReply}
+
+/-- Retag the interface without changing its commands or replies. -/
+def Partial.ofInterface (A : Interface.{uCmd, uReply}) : Partial.{uCmd, uReply} := A
+
+/-- Forget the category tag. -/
+def Partial.toInterface (X : Partial.{uCmd, uReply}) : Interface.{uCmd, uReply} := X
+
+@[simp] theorem Partial.toInterface_ofInterface (A : Interface.{uCmd, uReply}) :
+    (Partial.ofInterface A).toInterface = A := rfl
+
+@[simp] theorem Partial.ofInterface_toInterface (X : Partial.{uCmd, uReply}) :
+    Partial.ofInterface X.toInterface = X := rfl
 
 /-- A partial forward command map and, at each defined command pair, a
 partial backward map on replies. -/
-structure PartialHom (A B : Interface) : Type where
+structure PartialHom (A : Interface.{uCmd, uReply}) (B : Interface.{vCmd, vReply}) where
   /-- Command `c` is sent as `d`. -/
   request : A.Cmd → B.Cmd → Prop
   /-- At `(c, d)`, a reply from B is translated into a reply for A. -/
@@ -37,7 +51,8 @@ structure PartialHom (A B : Interface) : Type where
 
 namespace PartialHom
 
-variable {A B C : Interface}
+variable {A : Interface.{uCmd, uReply}} {B : Interface.{vCmd, vReply}}
+variable {C : Interface.{wCmd, wReply}}
 
 @[ext]
 theorem ext {f g : PartialHom A B}

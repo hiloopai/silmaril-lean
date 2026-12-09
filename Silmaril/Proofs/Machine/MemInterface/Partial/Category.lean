@@ -12,7 +12,10 @@ open CategoryTheory Silmaril.Machine.MemInterface
 open Interface (PartialHom)
 open Interface.PartialHom
 
-variable {A B C D : Interface}
+universe uCmd uReply vCmd vReply wCmd wReply xCmd xReply
+
+variable {A : Interface.{uCmd, uReply}} {B : Interface.{vCmd, vReply}}
+variable {C : Interface.{wCmd, wReply}} {D : Interface.{xCmd, xReply}}
 
 theorem id_comp (f : PartialHom A B) : (identity A).comp f = f := by
   apply PartialHom.ext
@@ -50,10 +53,10 @@ theorem comp_assoc (f : PartialHom A B) (g : PartialHom B C) (h : PartialHom C D
     exact ⟨fun ⟨e, rC, ⟨d, rB, hf, hg⟩, hh⟩ => ⟨d, rB, hf, e, rC, hg, hh⟩,
            fun ⟨d, rB, hf, e, rC, hg, hh⟩ => ⟨e, rC, ⟨d, rB, hf, hg⟩, hh⟩⟩
 
-theorem ofHom_comp (f : A ⟶ B) (g : B ⟶ C) :
-    ofHom (f ≫ g) = (ofHom f).comp (ofHom g) := by
+theorem ofHom_homComp (f : Interface.Hom A B) (g : Interface.Hom B C) :
+    ofHom (f.comp g) = (ofHom f).comp (ofHom g) := by
   apply PartialHom.ext
-  · simp [ofHom, comp]
+  · simp [ofHom, comp, Interface.Hom.comp]
   · intro c e rC rA
     constructor
     · rintro ⟨he, ha⟩

@@ -18,13 +18,16 @@ each total adapter to its two graphs.
 
 @[expose] public section
 
+universe uCmd uReply vCmd vReply wCmd wReply xCmd xReply
+
 namespace Silmaril.Machine.MemInterface.Interface
 
 open CategoryTheory
 
 namespace PartialHom
 
-variable {A B : Interface} {f g u : PartialHom A B}
+variable {A : Interface.{uCmd, uReply}} {B : Interface.{vCmd, vReply}}
+variable {f g u : PartialHom A B}
 variable {c : A.Cmd} {d : B.Cmd} {rB : B.Reply d} {rA : A.Reply c}
 
 theorem le_def : f ≤ g ↔
@@ -108,7 +111,7 @@ theorem ofHom_injective : Function.Injective (ofHom (A := A) (B := B)) :=
 
 /-! ## Composition and identities -/
 
-variable {C D : Interface}
+variable {C : Interface.{wCmd, wReply}} {D : Interface.{xCmd, xReply}}
 
 @[simp] theorem request_identity (x y : A.Cmd) :
     (identity A).request x y ↔ x = y := eq_comm
@@ -147,9 +150,13 @@ theorem comp_assoc (f : PartialHom A B) (g : PartialHom B C) (h : PartialHom C D
 
 @[simp] theorem ofHom_id (A : Interface) : ofHom (𝟙 A) = identity A := rfl
 
-theorem ofHom_comp (f : A ⟶ B) (g : B ⟶ C) :
+theorem ofHom_homComp (f : Hom A B) (g : Hom B C) :
+    ofHom (f.comp g) = (ofHom f).comp (ofHom g) :=
+  Proofs.Machine.MemInterface.Partial.ofHom_homComp f g
+
+theorem ofHom_comp {A B C : Interface.{uCmd, uReply}} (f : A ⟶ B) (g : B ⟶ C) :
     ofHom (f ≫ g) = (ofHom f).comp (ofHom g) :=
-  Proofs.Machine.MemInterface.Partial.ofHom_comp f g
+  ofHom_homComp f g
 
 end PartialHom
 
@@ -157,7 +164,7 @@ end PartialHom
 
 namespace Partial
 
-instance instCategory : Category Partial where
+instance instCategory : Category Partial.{uCmd, uReply} where
   Hom X Y := PartialHom X.toInterface Y.toInterface
   id X := PartialHom.identity X.toInterface
   comp f g := PartialHom.comp f g
@@ -173,8 +180,8 @@ theorem comp_def {X Y Z : Partial} (f : X ⟶ Y) (g : Y ⟶ Z) :
 end Partial
 
 /-- Retag each interface and map a total arrow to its request and reply graphs. -/
-def toPartial : Interface ⥤ Partial where
-  obj := Partial.mk
+def toPartial : Interface.{uCmd, uReply} ⥤ Partial.{uCmd, uReply} where
+  obj := Partial.ofInterface
   map := PartialHom.ofHom
   map_id := PartialHom.ofHom_id
   map_comp := PartialHom.ofHom_comp
@@ -188,7 +195,7 @@ def toPartial : Interface ⥤ Partial where
 theorem toPartial_map {A B : Interface} (f : A ⟶ B) :
     toPartial.map f = PartialHom.ofHom f := rfl
 
-instance toPartial_faithful : toPartial.Faithful where
+instance toPartial_faithful : toPartial.{uCmd, uReply}.Faithful where
   map_injective h := PartialHom.ofHom_injective h
 
 end Silmaril.Machine.MemInterface.Interface
