@@ -39,7 +39,7 @@ def ofOperations (O : Set (C.State → Option C.State)) : Computer.{u} :=
 
 def run := MaurerWP.run C.step
 
-def withStep (m : MaurerWP.Model C.Op C.State) : Computer.{u} :=
+@[implicit_reducible] def withStep (m : MaurerWP.Model C.Op C.State) : Computer.{u} :=
   { C with step := m }
 
 noncomputable def restrict (keep : C.Op → C.State → Prop) : Computer.{u} :=
@@ -99,7 +99,7 @@ noncomputable def replies : List H.A → H.State → Option (List Bool)
   | a :: w, s => (H.step a s).bind fun t => (replies w t).map (H.read a t :: ·)
 
 /-- Replace operation semantics while retaining every name and reply location. -/
-def withStep (m : MaurerWP.Model H.computer.Op H.State) : Machine.{u} :=
+@[implicit_reducible] def withStep (m : MaurerWP.Model H.computer.Op H.State) : Machine.{u} :=
   { H with computer := H.computer.withStep m }
 
 noncomputable def restrict (keep : H.computer.Op → H.State → Prop) : Machine.{u} :=
