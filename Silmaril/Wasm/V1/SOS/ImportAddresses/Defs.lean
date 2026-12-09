@@ -49,4 +49,20 @@ abbrev History {m n l : Nat} (a : Layout m n l) (host : NativeHost l) (hn : Boun
 def Lookup {m n l : Nat} (a : Layout m n l) (host : NativeHost l) (hn : Bound n) (schedule : List (Fin m)) : Prop :=
   ∀ i remaining p s, History a host hn schedule (i :: remaining) p s →
     s.funcs[(target a i).value]? = some (.host ⟨[], []⟩ (token a i))
+
+/-- Four imports live at 4,1,5,2 in an existing extent6 store; 0 and3 are NOT supplied. -/
+def exampleLayout : Layout 2 4 6 where
+  slot := ImportBindings.sparse.slot
+  slot_injective := ImportBindings.sparse.slot_injective
+  location j := if j.val = 0 then 4 else if j.val = 1 then 1 else if j.val = 2 then 5 else 2
+  location_injective := by decide
+  binding := ⟨(fun j => j + 2), (fun j => j + 4), by decide, by decide⟩
+def schedule : List (Fin 2) := [0, 1, 0]
+def seed (a : Layout 2 4 6) : NativeStore 6 := (prepared a ImportBindings.fourBound schedule).store
+def first (a : Layout 2 4 6) : NativeStore 6 := nativeBump (token a 0) (seed a)
+def second (a : Layout 2 4 6) : NativeStore 6 := nativeBump (token a 1) (first a)
+def third (a : Layout 2 4 6) : NativeStore 6 := nativeBump (token a 0) (second a)
+def word (a : Layout 2 4 6) (i : Fin 2) (count : Nat) : Value :=
+  .int .i32 (BitVec.ofNat 32 (100 * (token a i).val + count))
+def raw (a : Layout 2 4 6) : Values := [word a 0 0, word a 1 1, word a 0 2]
 end Silmaril.Wasm.V1.SOS.ImportAddresses
