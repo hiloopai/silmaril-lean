@@ -200,15 +200,17 @@ highlighting.
 Hosted CAS: <https://silmaril.autoresearch.inc/> (production) and
 <https://silmaril.staging.hiloop.ai/> (staging). GitHub Pages no longer serves it. The workflow
 runs on every push to `main` (and by hand: a dispatched run builds and tests its site without
-publishing it), and builds on hiloop's prove service (`make pages`). It is not a `workflow_run`
+publishing it), and builds on hiloop's prove service (`make pages-archive`). It is not a `workflow_run`
 of CI, because the prove service refuses OIDC tokens of `workflow_run` events. Its file name and
 path are fixed: hiloop authz (`services/authz/src/github.rs`, `release_publisher`) admits the
 Hosted CAS publish tokens only for a `push` to `main` from
 `hiloopai/silmaril-lean/.github/workflows/pages.yml@refs/heads/main`.
 
-The worker restores main's build from the shared Lake pool and runs `sil project dump`, `check`,
-`sqlite --httpvfs` and `explore --db _site/project.sqlite --out _site/index.html`, then the
-runner's exact-revision checkout runs a final `sil project explore` pass so `_site/_docs/` and
+The worker restores main's build from the shared Lake pool. `make pages-archive` runs
+`make pages` with a fresh temporary `_site`, leaving any existing `_site` in the checkout
+untouched. It runs `sil project dump`, `check`, `sqlite --httpvfs` and `explore` and packs
+the site and the Explorer binary into `pages-site.tar.gz`. The runner extracts `_site/` and
+runs a final `sil project explore` pass in its exact-revision checkout so `_site/_docs/` and
 `_site/index.html` carry the pushed commit's tracked `docs/` tree (which the prove worker's
 Lake-only checkout omits). The browser tests (below) run on that `_site`; then, for each
 environment, `silmaril-project cas pack-site` packs it as a `vc.hiloop.site.v1` record and

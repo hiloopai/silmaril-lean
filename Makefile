@@ -989,48 +989,58 @@ project-tool:
 # local or build-service HEAD may be a commit GitHub does not have, and its links would be broken.
 PAGES_SOURCE_URL ?= https://github.com/hiloopai/silmaril-lean
 PAGES_SOURCE_REV ?=
-# Compress only the worker-to-runner transport; Hosted CAS still serves the original
-# SQLite bytes after extraction. This keeps large public catalogs below the
-# prove service's per-output-file transfer limit without changing that limit.
+# A reused worker can have unmarked Explorer directories and stale sidecars.
+# Keep the checkout and build caches in place, but archive only a fresh _site.
+PAGES_ARCHIVE_ROOT :=
+override PAGES_DIR := $(if $(PAGES_ARCHIVE_ROOT),$(PAGES_ARCHIVE_ROOT)/)_site
+
 .PHONY: pages-archive
-pages-archive: pages
-	cp build/bin/silmaril-project _site/.silmaril-project-bin
-	tar -czf pages-site.tar.gz _site
-	rm -f _site/.silmaril-project-bin
+pages-archive:
+	@set -eu; \
+	stage=$$(mktemp -d .pages.XXXXXXXX); \
+	trap 'rm -rf "$$stage"' EXIT; \
+	$(MAKE) pages PAGES_ARCHIVE_ROOT="$$stage"
 
 pages: project-tool
 	build/bin/silmaril-project dump --lake lake
 	build/bin/silmaril-project check
 	build/bin/silmaril-project sqlite --httpvfs > /dev/null
-	mkdir -p _site
+	mkdir -p "$(PAGES_DIR)"
 	# Add the public corpus to the same DB the published Corpus tab opens.
-	rm -f _site/project.sqlite
-	PYTHONPATH="$(CURDIR)/scripts/corpus" $(PYTHON) scripts/corpus/database.py --base .lake/silmaril/project.sqlite --output _site/project.sqlite \
+	rm -f "$(PAGES_DIR)/project.sqlite"
+	PYTHONPATH="$(CURDIR)/scripts/corpus" $(PYTHON) scripts/corpus/database.py --base .lake/silmaril/project.sqlite --output "$(PAGES_DIR)/project.sqlite" \
 	  $(if $(PAGES_SOURCE_REV),--source-rev $(PAGES_SOURCE_REV))
 	# The component-test page reads the binaries, their WAT, the report and the oracle's results.
-	mkdir -p _site/component-tests
-	cp examples/component-tests/*.wasm examples/component-tests/*.wat examples/component-tests/*.json _site/component-tests/
-	$(PYTHON) -I tools/compiler-explorer/fixtures.py viewer --out _site
-	$(PYTHON) -I tools/compiler-explorer/pages.py --project _site/project.sqlite --out _site/compiler
+	mkdir -p "$(PAGES_DIR)/component-tests"
+	cp examples/component-tests/*.wasm examples/component-tests/*.wat examples/component-tests/*.json "$(PAGES_DIR)/component-tests/"
+	$(PYTHON) -I tools/compiler-explorer/fixtures.py viewer --out "$(PAGES_DIR)"
+	$(PYTHON) -I tools/compiler-explorer/pages.py --project "$(PAGES_DIR)/project.sqlite" --out "$(PAGES_DIR)/compiler"
 	# The Wasm component, module and function pages read static files next to the page.
 	lake build wasm-pages
-	.lake/build/bin/wasm-pages silmaril/artifacts.toml _site
+	.lake/build/bin/wasm-pages silmaril/artifacts.toml "$(PAGES_DIR)"
 	# The acceptor section reads the committed Wasmtime harness report (make acceptor-report).
-	cp tools/wasm-acceptor-harness/report.json _site/acceptor-runs.json
+	cp tools/wasm-acceptor-harness/report.json "$(PAGES_DIR)/acceptor-runs.json"
 	# The WAST tab reads the committed spec-suite report and oracle results.
-	$(PYTHON) -I tools/wasm-wast/gen.py site _site
+	$(PYTHON) -I tools/wasm-wast/gen.py site "$(PAGES_DIR)"
 	# The Containers tab reads the descriptions of the worked examples (docs/projects/containers-examples.md).
 	lake build --wfail Silmaril.Containers.Noop.Thms Silmaril.Containers.Fixtures.Thms Silmaril.Containers.Mini.Thms Silmaril.Containers.Http.Thms Silmaril.Containers.HttpServe.Thms
-	lake env lean --run examples/containers/Examples.lean --json _site/containers-examples.json
+	lake env lean --run examples/containers/Examples.lean --json "$(PAGES_DIR)/containers-examples.json"
 	# The ELF pages read the checked theorem modules of the pinned files (tools/elf-pages).
 	lake build --wfail elf-pages $(ELF_PINNED) $(ELF_REGION_PROOFS) Silmaril.Elf.Staged.Pinned.ZlibChecksums.Contracts
-	lake env .lake/build/bin/elf-pages _site
+	lake env .lake/build/bin/elf-pages "$(PAGES_DIR)"
 	# The SQLELF elf_sections tables read their checked theorem modules (tools/sqlelf-pages).
 	lake build --wfail sqlelf-pages
-	lake env .lake/build/bin/sqlelf-pages _site
+	lake env .lake/build/bin/sqlelf-pages "$(PAGES_DIR)"
 	# Index the finished SQLite snapshot and all of the published sidecars.
-	build/bin/silmaril-project explore --db _site/project.sqlite --out _site/index.html --vfs-chunk 65536 \
+	build/bin/silmaril-project explore --db "$(PAGES_DIR)/project.sqlite" --out "$(PAGES_DIR)/index.html" --vfs-chunk 65536 \
 	  $(if $(PAGES_SOURCE_REV),--source-url $(PAGES_SOURCE_URL) --source-rev $(PAGES_SOURCE_REV))
+ifneq ($(PAGES_ARCHIVE_ROOT),)
+	# Compress only the worker-to-runner transport to fit the per-file transfer limit.
+	cp build/bin/silmaril-project "$(PAGES_DIR)/.silmaril-project-bin"
+	tar -czf "$(PAGES_ARCHIVE_ROOT)/pages-site.tar.gz" -C "$(PAGES_ARCHIVE_ROOT)" _site
+	test ! -d pages-site.tar.gz
+	mv -f "$(PAGES_ARCHIVE_ROOT)/pages-site.tar.gz" pages-site.tar.gz
+endif
 
 # The committed runtime report of the acceptor components (tools/wasm-acceptor-harness/report.json):
 # every suite under Wasmtime, by this fixed command (the report records it and has no timestamps,
