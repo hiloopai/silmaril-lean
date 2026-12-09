@@ -24,7 +24,7 @@ parser with precedence climbing, which reproduces the grammar's resolutions:
   token continues an expression and cannot start one (`(`, `[`, `+`, `-` and `!` start the next
   statement: `prec_block` loses every shift/reduce conflict);
 * `become e(args)` takes the outermost postfix call of `e`; `dispatch e [ … ]` takes its case
-  list from a `[` that follows the whole index expression and is followed by a label or `else`.
+  list from a `[` followed by `else` or a case label, not a block label (`'name:`).
 
 Recursion is bounded by an explicit fuel (`64 × (tokens + 1)`), far above the nesting any
 token sequence can produce, so every function is total.
@@ -853,7 +853,7 @@ def tagSignature (s : Nat) : P (Ident × Option Ident × Option FuncType) := do
 mutual
 
 /-- `expression` at minimum precedence level `minPrec`. `dtop` marks the index expression of a
-`dispatch`, whose case list starts at a `[` followed by a label or `else`. -/
+`dispatch`, whose case list starts with `[else` or `['name,`. -/
 def expr : Nat → Nat → Bool → P (Instr Loc × Kind)
   | 0, _, _ => outOfFuel ts
   | n + 1, minPrec, dtop => do
@@ -934,7 +934,11 @@ def exprTail : Nat → Nat → Bool → Nat → Instr Loc → Kind → P (Instr 
       | .lbracket =>
         if dtop then
           let t2 ← peek2 ts
-          if t2 == .quote || t2 == .else_ then break
+          if t2 == .else_ then break
+          if t2 == .quote then
+            -- Only `'name:` can start an index; leave malformed cases to `caseLabels`.
+            if (identOrKeyword? (← peekAt ts 2).tok).isNone || (← peekAt ts 3).tok != .colon then
+              break
         let _ ← advance ts
         let (i, _) ← expr n 0 false
         let _ ← expect ts .rbracket "']'"

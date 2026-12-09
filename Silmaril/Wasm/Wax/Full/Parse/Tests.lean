@@ -279,6 +279,29 @@ def okb (b : String) : Bool := ok ("fn f() { " ++ b ++ " }")
   "(dispatch x (a) b (a:{} b:{}))"
 #guard body "dispatch x[0] ['a, else 'b] { }" == "(dispatch ([] x 0) (a) b ())"
 #guard !okb "dispatch a + b ['x, else 'y] { }"
+#guard body "dispatch x [else 'b] {}" == "(dispatch x () b ())"
+#guard body "dispatch x['else: do { 0 }] ['if, else 'do] {}" ==
+  "(dispatch ([] x (do else ()->() {0})) (if) do ())"
+
+-- Check the entire located tree: the first bracket belongs to the array access.
+#guard
+  let src := "fn f() { dispatch x['l: do { 0 }] [else 'b] {} }"
+  let x : Instr Loc := .ofDesc (.get ⟨"x", ⟨18, 19⟩⟩) ⟨18, 19⟩
+  let zero : Instr Loc := .ofDesc (.int "0") ⟨29, 30⟩
+  let block : Instr Loc := .ofDesc
+    (.block (some ⟨"l", ⟨20, 22⟩⟩) ⟨[], []⟩ ⟨[zero], ⟨27, 32⟩⟩) ⟨20, 32⟩
+  let idx : Instr Loc := .ofDesc (.arrayGet x block) ⟨18, 33⟩
+  let d : Instr Loc := .ofDesc (.dispatch idx [] ⟨"b", ⟨40, 42⟩⟩ []) ⟨9, 46⟩
+  let expected : Module Loc :=
+    [⟨.func ⟨"f", ⟨3, 4⟩⟩ none (some ⟨[], []⟩) (none, [d]) [], ⟨0, 48⟩⟩]
+  (parseString src).toOption == some expected && (parseBytes src.toUTF8).toOption == some expected
+
+-- The second bracket still needs a default. Fail at its closing `]`, not the block label.
+#guard
+  let src := "fn f() { dispatch x['l: do { 0 }] ['a] {} }"
+  match parseString src, parseBytes src.toUTF8 with
+  | .error e, .error e' => e.loc == ⟨37, 38⟩ && e'.loc == e.loc
+  | _, _ => false
 
 /-! ## Literals, structs and arrays -/
 
