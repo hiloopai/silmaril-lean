@@ -1,0 +1,67 @@
+import Slices
+
+namespace ShortSail
+
+open Lift.Functions
+open Silmaril.Machine.Ghidra.Varint
+open Codec (State Kind Event Tag)
+
+def covered (s : State) := s.base = 0 ∧ 80 ≤ s.bytes.size
+
+def tag (n : Nat) : Tag := if n = 1 then .buffer else .result
+
+def readPost (s : State) (a : Nat) (v : UInt8) : State :=
+  { s with events := s.events.push ⟨.load, .buffer, a, 1, v.toNat⟩ }
+
+def writePost (s : State) (a n v : Nat) : State :=
+  { s with bytes := write s.bytes a n v, events := s.events.push ⟨.store, tag n, a, n, v⟩ }
+
+private theorem location (s : State) (hs : covered s) (a n : Nat) (p : span a n) (k : Kind) :
+    Codec.region CodecOracle.layout s k a n = .ok (tag n) ∧
+    locate layout (encode s) a n = (if n = 1 then .Buffer else .Result) := by
+  obtain ⟨base, size⟩ := hs
+  have fits : a+n ≤ s.bytes.size := by unfold span at p; omega
+  have fitInt : ¬ ((s.bytes.size : Int) < (a : Int) + (n : Int)) := by omega
+  rcases p with ⟨rfl | rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    simp_all [Codec.region, CodecOracle.layout, locate, layout, encode, tag, pure, Except.pure]
+
+theorem read_pair (s : State) (hs : covered s) (a : Nat) (p : a = 16 ∨ a = 17)
+    (v : UInt8) (cell : s.bytes[a]? = some (some v)) :
+    Codec.load CodecOracle.layout s a = .ok (v.toNat, readPost s a v) ∧
+    read_byte layout (encode s) a = .Success (v.toBitVec, encode (readPost s a v)) := by
+  obtain ⟨cr, sr⟩ := location s hs a 1 (.inl ⟨p, rfl⟩) .load
+  obtain ⟨bit, payload⟩ := slices_read s.bytes a p v cell
+  constructor
+  · simp [Codec.load, cr, hs.1, cell, readPost, tag, bind, Except.bind, pure, Except.pure]
+  · unfold read_byte
+    change locate layout (encode s) a 1 = .Buffer at sr
+    rw [sr]
+    simp [encode, hs.1, Sail.Int.intAbs, show ((a : Int) * 8).toNat = a * 8 by omega, bit, payload, record, readPost, event, Sail.BitVec.toNatInt]
+
+theorem write_pair (s : State) (hs : covered s) (a n v : Nat) (p : span a n)
+    (hv : v < 256^n) :
+    let t := writePost s a n v
+    covered t ∧ Codec.store CodecOracle.layout s a n v = .ok t ∧
+    write_bytes layout (encode s) a n (BitVec.ofNat 64 v) = .Success (0, encode t) := by
+  obtain ⟨cr, sr⟩ := location s hs a n p .store
+  have fits : a+n ≤ s.bytes.size := by unfold span covered at *; omega
+  obtain ⟨sz, bits, bytes⟩ := slices_write s.bytes a n v p fits
+  have widths : n = 1 ∨ n = 8 := by unfold span at p; omega
+  refine ⟨⟨hs.1, by simpa [writePost, sz] using hs.2⟩, ?_, ?_⟩
+  · simp [Codec.store, widths, cr, hs.1, Nat.mod_eq_of_lt hv, writePost, write,
+      bind, Except.bind, pure, Except.pure]
+  · unfold write_bytes
+    rw [sr]
+    have bound : v < 2^64 := by rcases widths with rfl | rfl <;> omega
+    have offset : ((a : Int) * 8).toNat = a*8 := by omega
+    rcases widths with rfl | rfl <;>
+      simp [encode, writePost, tag, event, record, Sail.Int.intAbs, hs.1, sz,
+        Sail.BitVec.toNatInt, offset]
+    · have trunc : Sail.BitVec.truncate (BitVec.ofNat 64 v) 8 = BitVec.ofNat 8 v := by
+        apply BitVec.eq_of_toNat_eq
+        simp [Sail.BitVec.truncate]
+      rw [trunc]
+      exact ⟨bits, bytes, by omega⟩
+    · exact ⟨bits, bytes, by omega⟩
+
+end ShortSail

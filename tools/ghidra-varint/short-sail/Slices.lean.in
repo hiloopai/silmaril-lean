@@ -1,0 +1,89 @@
+import Packing
+
+namespace ShortSail
+
+private theorem read_digit (bits a : Nat) (f : Cell → Nat) (pre post : List Cell) (c : Cell)
+    (hb : bits = 1 ∨ bits = 8) (ha : a = 16 ∨ a = 17) (hp : pre.length = a)
+    (small : ∀ c, f c < 2^bits) :
+    (Sail.get_slice_int bits (pack (2^bits) f (pre ++ c :: post)) (a * bits)).toNat = f c := by
+  rw [get_eq, packed_append, pack, hp]
+  have bounds := packed_lt _ f small pre
+  rw [hp] at bounds
+  have byte := small c
+  rcases hb with rfl | rfl <;> rcases ha with rfl | rfl <;> omega
+
+private theorem write_digits (bits a n : Nat) (f : Cell → Nat) (pre old fresh post : List Cell)
+    (hb : bits = 1 ∨ bits = 8) (ha : (a = 16 ∨ a = 17) ∧ n = 1 ∨ a = 32 ∧ n = 8)
+    (hp : pre.length = a) (ho : old.length = n) (hf : fresh.length = n)
+    (small : ∀ c, f c < 2^bits) (v : BitVec (n * bits)) (hv : pack (2^bits) f fresh = v.toNat) :
+    Sail.set_slice_int (n * bits) (pack (2^bits) f (pre ++ old ++ post)) (a * bits) v =
+      (pack (2^bits) f (pre ++ fresh ++ post) : Nat) := by
+  rw [set_eq]
+  simp only [List.append_assoc, packed_append, hp, ho, hf, hv]
+  have bounds := packed_lt _ f small pre
+  have mid := packed_lt _ f small old
+  rw [hp] at bounds
+  rw [ho] at mid
+  rcases hb with rfl | rfl <;> rcases ha with ⟨rfl | rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> omega
+
+private theorem tiny (c : Cell) : live c < 2^1 := by unfold live; split <;> decide
+private theorem byte (c : Cell) : val c < 2^8 := (c.getD 0).toBitVec.isLt
+
+theorem slices_read (xs : Array Cell) (a : Nat) (ha : a = 16 ∨ a = 17) (v : UInt8)
+    (h : xs[a]? = some (some v)) :
+    Sail.get_slice_int 1 (ready xs.toList) a = 1#1 ∧
+    Sail.get_slice_int 8 (data xs.toList) (a*8) = v.toBitVec := by
+  have h' : xs.toList[a]? = some (some v) := by simpa using h
+  obtain ⟨pre, old, post, hp, ho, eq⟩ := window xs.toList a 1 (by
+    obtain ⟨ok, _⟩ := List.getElem?_eq_some_iff.mp h'
+    omega)
+  obtain ⟨c, rfl⟩ := List.length_eq_one_iff.mp ho
+  rw [eq, List.append_assoc, List.getElem?_append_right (by omega)] at h'
+  have hc : c = some v := by simpa [hp] using h'
+  subst c
+  rw [eq, List.append_assoc, List.singleton_append]
+  constructor
+  · apply BitVec.eq_of_toNat_eq
+    simpa [ready, live] using read_digit 1 a live pre post (some v) (.inl rfl) ha hp tiny
+  · apply BitVec.eq_of_toNat_eq
+    exact read_digit 8 a val pre post (some v) (.inr rfl) ha hp byte
+
+private theorem patch_ready (n v : Nat) (h : n = 1 ∨ n = 8) :
+    ready (patch v n) = 2^n - 1 := by
+  rcases h with rfl | rfl <;> simp [patch, List.range_succ, ready, pack, live]
+
+private theorem patch_data (n v : Nat) (h : n = 1 ∨ n = 8) :
+    data (patch v n) = v % 2^(8*n) := by
+  rcases h with rfl | rfl <;> simp [patch, List.range_succ, data, pack, val]
+  omega
+
+def span (a n : Nat) : Prop := (a = 16 ∨ a = 17) ∧ n = 1 ∨ a = 32 ∧ n = 8
+
+theorem slices_write (xs : Array Cell) (a n v : Nat) (pos : span a n) (fits : a+n ≤ xs.size) :
+    let ys := write xs a n v
+    ys.size = xs.size ∧
+    Sail.set_slice_int n (ready xs.toList) a (BitVec.ofNat n (2^n-1)) = ready ys.toList ∧
+    Sail.set_slice_int (n*8) (data xs.toList) (a*8) (BitVec.ofNat (n*8) v) = data ys.toList := by
+  obtain ⟨pre, old, post, hp, ho, eq⟩ := window xs.toList a n fits
+  have upd := write_window xs a n v pre old post hp ho eq
+  have hf : (patch v n).length = n := by simp [patch]
+  have sizes : (write xs a n v).size = xs.size := by
+    change (write xs a n v).toList.length = xs.toList.length
+    rw [upd, eq]
+    simp [ho, hf]
+  have hn : n = 1 ∨ n = 8 := by unfold span at pos; omega
+  refine ⟨sizes, ?_, ?_⟩
+  · have hw := write_digits 1 a n live pre old (patch v n) post (.inl rfl) pos hp ho hf tiny
+    simp only [Nat.mul_one, Nat.pow_one] at hw
+    rw [Nat.mul_one n] at hw
+    rw [upd, eq]
+    apply hw
+    change ready (patch v n) = _
+    rw [patch_ready _ _ hn, BitVec.toNat_ofNat]
+    rcases hn with rfl | rfl <;> decide
+  · rw [upd, eq]
+    apply write_digits 8 a n val pre old (patch v n) post (.inr rfl) pos hp ho hf byte
+    change data (patch v n) = _
+    rw [patch_data _ _ hn, BitVec.toNat_ofNat, Nat.mul_comm]
+
+end ShortSail

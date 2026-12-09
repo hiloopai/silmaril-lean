@@ -3,7 +3,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/../../.."
-oracle=812f7bc42944da38454c9cdfd3e7198d019d51eb
+oracle=f006cef5449e872c28e5f3961374860f52446f61
 backend=afc39bf533f2790e3b013983824d2e43bd021895
 support_rev=e4745c82fe329f162700020dcd31da6b342473b9
 tmp=$(mktemp -d)
@@ -43,8 +43,8 @@ lake update --keep-toolchain
 lake build --wfail +Lift.Model
 export LEAN_PATH="$tmp/proof:$tools/backends/codec/.lake/build/lib/lean:$(lake env printenv LEAN_PATH)"
 cd "$tmp/proof"
-for unit in Dispatch Paths; do
+for unit in Dispatch Paths Packing Slices Memory Calls; do
     cat "$here/$unit.lean.in" "$tools/monotonicity/Audit.lean.in" > "$unit.lean"
     lean -DwarningAsError=true -o "$unit.olean" "$unit.lean"
 done
-leanchecker --fresh Paths
+leanchecker --fresh Calls

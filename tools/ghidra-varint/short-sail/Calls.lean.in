@@ -1,0 +1,127 @@
+import Memory
+import Paths
+
+namespace ShortSail
+
+open Silmaril.Machine.Ghidra.Varint
+open Monotonicity
+open Short (Call)
+open Codec (State)
+open CodecOracle (Input Backing)
+
+def eval : Call → Lift.memory → Nat → Except Lift.fault (UInt64 × Lift.memory)
+  | .put x => run 192 x
+  | .get => run 272 0
+  | .length _ => fun _ _ => .error (.BadPC ())
+
+/-- An execution witness in the generated semantics for the entire admitted
+short domain, including arbitrary initial event logs and partial initialization. -/
+theorem executes (hs : covered s) (hc : Input c s) :
+    ∃ n t, Short.callSpec c s CodecOracle.layout = .ok (n, t) ∧
+      ∀ f, limit c ≤ f → eval c (encode s) f = .ok (n, encode t) := by
+  have valid := CodecOracle.abi.1
+  have buf : CodecOracle.layout.buffer = 16 := rfl
+  have res : CodecOracle.layout.result = 32 := rfl
+  cases hc with
+  | @put x _ hx =>
+    by_cases small : x.toNat < 128
+    · obtain ⟨_, raw, lift⟩ := write_pair s hs 16 1 x.toNat (.inl ⟨.inl rfl, rfl⟩) (by omega)
+      refine ⟨1, writePost s 16 1 x.toNat, ?_, ?_⟩
+      · simp [Short.callSpec, Short.putSpec, valid, small, buf, raw, pure, Except.pure, bind, Except.bind]
+      · intro f h
+        change 12 ≤ f at h
+        rw [show f = (f-5)+5 by omega]
+        apply put1 _ small
+        simpa using lift
+    · obtain ⟨hp, r₁, w₁⟩ := write_pair s hs 17 1 (x.toNat % 128) (.inl ⟨.inr rfl, rfl⟩) (by omega)
+      obtain ⟨_, r₂, w₂⟩ := write_pair _ hp 16 1 (128 + x.toNat / 128) (.inl ⟨.inl rfl, rfl⟩) (by omega)
+      refine ⟨2, writePost (writePost s 17 1 (x.toNat % 128)) 16 1 (128+x.toNat/128), ?_, ?_⟩
+      · simp [Short.callSpec, Short.putSpec, valid, small, buf, r₁, r₂, pure, Except.pure, bind, Except.bind]
+      · intro f h
+        change 12 ≤ f at h
+        rw [show f = (f-12)+12 by omega]
+        exact put2 x (by omega) hx _ _ _ _ w₁ w₂
+  | one a first lo =>
+    obtain ⟨raw, rd⟩ := read_pair s hs 16 (.inl rfl) a first
+    obtain ⟨_, put, wr⟩ := write_pair (readPost s 16 a) hs 32 8 a.toNat (.inr ⟨rfl, rfl⟩) (by omega)
+    refine ⟨1, writePost (readPost s 16 a) 32 8 a.toNat, ?_, ?_⟩
+    · simp [Short.callSpec, Short.getSpec, valid, lo, buf, res, raw, put, pure, Except.pure, bind, Except.bind]
+    · intro f h
+      change 16 ≤ f at h
+      rw [show f = (f-8)+8 by omega]
+      exact get1 a.toBitVec lo _ _ _ _ rd wr
+  | two a b first hi second lo =>
+    obtain ⟨r₁, rd₁⟩ := read_pair s hs 16 (.inl rfl) a first
+    obtain ⟨r₂, rd₂⟩ := read_pair (readPost s 16 a) hs 17 (.inr rfl) b second
+    have hbyte : a.toNat < 256 := a.toBitVec.isLt
+    obtain ⟨_, put, wr⟩ := write_pair (readPost (readPost s 16 a) 17 b) hs 32 8
+      ((a.toNat-128)*128+b.toNat) (.inr ⟨rfl, rfl⟩) (by omega)
+    refine ⟨2, writePost (readPost (readPost s 16 a) 17 b) 32 8 ((a.toNat-128)*128+b.toNat), ?_, ?_⟩
+    · simp [Short.callSpec, Short.getSpec, valid, Nat.not_lt.mpr hi, buf, res,
+        r₁, r₂, put, pure, Except.pure, bind, Except.bind]
+    · intro f h
+      change 16 ≤ f at h
+      rw [show f = (f-16)+16 by omega]
+      exact get2 a.toBitVec b.toBitVec hi lo _ _ _ _ _ rd₁ rd₂ wr
+
+private theorem loop_stable (e : Int) (n k : Nat) (pc : Int) (r : Lift.regs) (m : Lift.memory)
+    (h : loop e n pc r m ≠ .error (.Exhausted ())) :
+    loop e (k+n) pc r m = loop e n pc r m := by
+  induction n generalizing pc r m with
+  | zero => exact (h rfl).elim
+  | succ n ih =>
+    simp only [loop] at h ⊢
+    cases hx : Lift.Functions.step pc layout r m with
+    | Next next =>
+      obtain ⟨dst, t, u⟩ := next
+      simp only [hx] at h
+      exact ih _ _ _ h
+    | Done done => rfl
+    | Failed err => rfl
+
+/-- Fuel stability is distinct from behavior-set inclusion. -/
+theorem stable (c : Call) (m : Lift.memory) (n k : Nat)
+    (h : eval c m n ≠ .error (.Exhausted ())) : eval c m (k+n) = eval c m n := by
+  cases c with
+  | length => rfl
+  | put | get =>
+    simp only [eval, run, valid_layout, ↓reduceIte] at h ⊢
+    exact loop_stable _ _ _ _ _ _ h
+
+/-- Every completed execution, even with a smaller budget, is this result.
+This also rules out all non-timeout faults, without postulating success. -/
+theorem completed_unique (hs : covered s) (hc : Input c s)
+    (h : eval c (encode s) f ≠ .error (.Exhausted ())) :
+    ∃ n t, Short.callSpec c s CodecOracle.layout = .ok (n, t) ∧
+      eval c (encode s) f = .ok (n, encode t) := by
+  obtain ⟨n, t, spec, ran⟩ := executes hs hc
+  exact ⟨n, t, spec, (stable _ _ f (limit c) h).symm.trans (ran _ (by omega))⟩
+
+/-- The independently extracted x86 path, untrusted checked raw p-code
+and generated Sail dispatcher all complete with the same caller observation. -/
+theorem retirement (hs : Backing s) (hc : Input c s) :
+    ∃ n t, CodecOracle.invokeOn CodecOracle.image c s = some (n,t) ∧
+      Backing t ∧ Input .get t ∧
+      ∀ f, limit c ≤ f → Finishes (lower c) s CodecOracle.layout f (.ok (n,t)) ∧
+        eval c (encode s) f = .ok (n, encode t) := by
+  obtain ⟨n, t, ran, ht, next, raw⟩ := CodecOracle.retirement hs hc
+  have source : CodecOracle.oracle c s CodecOracle.layout (.ok (n,t)) :=
+    ⟨rfl, (n,t), ran, rfl⟩
+  have allowed := CodecOracle.admitted (p := .call c) ⟨hs, hc⟩
+  have eq := (pcode_exact _ _ _ allowed _).mp ((CodecOracle.call_iff hs hc _).mp source)
+  obtain ⟨a, u, spec, sail⟩ := executes ⟨hs.1, hs.2.1⟩ hc
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj (eq.trans spec))
+  exact ⟨n, t, ran, ht, next, fun f enough => ⟨raw f enough, sail f enough⟩⟩
+
+/-- The checked step is exactly invocation of the unmodified raw image.
+There is no scratch-read projection on these paths. -/
+theorem raw (hs : Backing s) (hc : Input c s) (desc : lower c = .codec e x)
+    (enough : limit c ≤ f) :
+    ∃ n t, Codec.invoke Codec.code e CodecOracle.layout x s f = .ok (n,t) ∧
+      eval c (encode s) f = .ok (n, encode t) ∧ log (encode t) = t.events.toList := by
+  obtain ⟨n, t, _, _, _, all⟩ := retirement hs hc
+  obtain ⟨h, sail⟩ := all f enough
+  rw [desc] at h
+  exact ⟨n, t, Codec.invokeChecked_code .. ▸ h.1, sail, log_eq t⟩
+
+end ShortSail
