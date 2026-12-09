@@ -14,11 +14,14 @@ on `RelInterface` uses these adapters as arrows. The faithful functor
 
 public section
 
+universe uCmd uReply vCmd vReply wCmd wReply xCmd xReply
+
 namespace Silmaril.Machine.MemInterface.Interface.RelHom
 
 open CategoryTheory
 
-variable {A B C D : Interface} {ι : Sort*}
+variable {A : Interface.{uCmd, uReply}} {B : Interface.{vCmd, vReply}}
+variable {C : Interface.{wCmd, wReply}} {D : Interface.{xCmd, xReply}} {ι : Sort*}
 
 /-! ## Observation and inclusion -/
 
@@ -105,9 +108,13 @@ theorem ofHom_injective : Function.Injective (ofHom : Hom A B → RelHom A B) :=
 
 @[simp] theorem ofHom_id (A : Interface) : ofHom (𝟙 A) = id A := rfl
 
-theorem ofHom_comp (f : A ⟶ B) (g : B ⟶ C) :
+theorem ofHom_homComp (f : Hom A B) (g : Hom B C) :
+    ofHom (f.comp g) = (ofHom f).comp (ofHom g) :=
+  Proofs.Machine.MemInterface.Relational.ofHom_homComp f g
+
+theorem ofHom_comp {A B C : Interface.{uCmd, uReply}} (f : A ⟶ B) (g : B ⟶ C) :
     ofHom (f ≫ g) = (ofHom f).comp (ofHom g) :=
-  Proofs.Machine.MemInterface.Relational.ofHom_comp f g
+  ofHom_homComp f g
 
 /-! ## Composition -/
 
@@ -188,7 +195,7 @@ open CategoryTheory
 
 /-- Only the tagged objects use relational arrows. The category on `Interface`
 continues to use total adapters. -/
-instance instCategory : Category.{0, 1} RelInterface where
+instance instCategory : Category RelInterface.{uCmd, uReply} where
   Hom X Y := Interface.RelHom X.toInterface Y.toInterface
   id X := Interface.RelHom.id X.toInterface
   comp := Interface.RelHom.comp
@@ -202,18 +209,18 @@ theorem comp_eq {X Y Z : RelInterface} (R : X ⟶ Y) (S : Y ⟶ Z) :
     R ≫ S = Interface.RelHom.comp R S := rfl
 
 /-- Keep each underlying interface and send a total adapter to its two graphs. -/
-@[expose] def totalGraph : Interface ⥤ RelInterface where
-  obj := RelInterface.mk
+@[expose] def totalGraph : Interface.{uCmd, uReply} ⥤ RelInterface.{uCmd, uReply} where
+  obj := RelInterface.ofInterface
   map := Interface.RelHom.ofHom
   map_id := Interface.RelHom.ofHom_id
   map_comp := Interface.RelHom.ofHom_comp
 
-@[simp] theorem totalGraph_obj (A : Interface) : totalGraph.obj A = RelInterface.mk A := rfl
+@[simp] theorem totalGraph_obj (A : Interface) : totalGraph.obj A = RelInterface.ofInterface A := rfl
 
 theorem totalGraph_map {A B : Interface} (f : A ⟶ B) :
     totalGraph.map f = Interface.RelHom.ofHom f := rfl
 
-instance : totalGraph.Faithful where
+instance : totalGraph.{uCmd, uReply}.Faithful where
   map_injective h := Interface.RelHom.ofHom_injective h
 
 end Silmaril.Machine.MemInterface.RelInterface

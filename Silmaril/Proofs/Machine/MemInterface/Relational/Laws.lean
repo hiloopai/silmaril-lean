@@ -10,7 +10,10 @@ namespace Silmaril.Proofs.Machine.MemInterface.Relational
 
 open Silmaril.Machine.MemInterface Interface Interface.RelHom CategoryTheory
 
-variable {A B C D : Interface}
+universe uCmd uReply vCmd vReply wCmd wReply xCmd xReply
+
+variable {A : Interface.{uCmd, uReply}} {B : Interface.{vCmd, vReply}}
+variable {C : Interface.{wCmd, wReply}} {D : Interface.{xCmd, xReply}}
 
 theorem id_comp (R : RelHom A B) : (Interface.RelHom.id A).comp R = R := by
   apply Interface.RelHom.ext
@@ -44,10 +47,10 @@ theorem comp_assoc (R : RelHom A B) (S : RelHom B C) (T : RelHom C D) :
     exact ⟨fun ⟨e, rC, ⟨d, rB, hR, hS⟩, hT⟩ => ⟨d, rB, hR, e, rC, hS, hT⟩,
            fun ⟨d, rB, hR, e, rC, hS, hT⟩ => ⟨e, rC, ⟨d, rB, hR, hS⟩, hT⟩⟩
 
-theorem ofHom_comp (f : A ⟶ B) (g : B ⟶ C) :
-    ofHom (f ≫ g) = (ofHom f).comp (ofHom g) := by
+theorem ofHom_homComp (f : Interface.Hom A B) (g : Interface.Hom B C) :
+    ofHom (f.comp g) = (ofHom f).comp (ofHom g) := by
   apply Interface.RelHom.ext
-  · simp [comp, ofHom, Interface.comp_cmdMap]
+  · simp [comp, ofHom, Interface.Hom.comp]
   · intro c e rC rA
     constructor
     · rintro ⟨rfl, h⟩

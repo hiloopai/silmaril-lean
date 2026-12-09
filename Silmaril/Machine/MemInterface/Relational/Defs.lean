@@ -16,15 +16,30 @@ paths. These are stateless relations on individual exchanges.
 
 namespace Silmaril.Machine.MemInterface
 
-/-- Tag an unchanged dependent interface for the category with relational arrows. -/
-structure RelInterface : Type 1 where
-  /-- The original commands and dependent reply types. -/
-  toInterface : Interface
+universe uCmd uReply vCmd vReply wCmd wReply
+
+-- The result sort uses the maximum, but the two levels index different fields of Interface.
+set_option linter.checkUnivs false in
+/-- A category tag for the same dependent interfaces. Keep this a regular
+definition so instance search distinguishes it from `Interface`. -/
+def RelInterface := Interface.{uCmd, uReply}
+
+/-- Retag the interface without changing its commands or replies. -/
+def RelInterface.ofInterface (A : Interface.{uCmd, uReply}) : RelInterface.{uCmd, uReply} := A
+
+/-- Forget the category tag. -/
+def RelInterface.toInterface (X : RelInterface.{uCmd, uReply}) : Interface.{uCmd, uReply} := X
+
+@[simp] theorem RelInterface.toInterface_ofInterface (A : Interface.{uCmd, uReply}) :
+    (RelInterface.ofInterface A).toInterface = A := rfl
+
+@[simp] theorem RelInterface.ofInterface_toInterface (X : RelInterface.{uCmd, uReply}) :
+    RelInterface.ofInterface X.toInterface = X := rfl
 
 namespace Interface
 
 /-- A relation on commands and a supported, contravariant relation on replies. -/
-structure RelHom (A B : Interface) where
+structure RelHom (A : Interface.{uCmd, uReply}) (B : Interface.{vCmd, vReply}) where
   /-- Command `c` may be forwarded as `d`. -/
   request : A.Cmd → B.Cmd → Prop
   /-- For this command pair, a reply from `B` may be returned to `A`. -/
@@ -36,7 +51,8 @@ namespace RelHom
 
 open CategoryTheory
 
-variable {A B C : Interface}
+variable {A : Interface.{uCmd, uReply}} {B : Interface.{vCmd, vReply}}
+variable {C : Interface.{wCmd, wReply}}
 
 @[ext] theorem ext {R S : RelHom A B}
     (hreq : ∀ c d, R.request c d ↔ S.request c d)
