@@ -1,0 +1,17 @@
+name = "bnil-varint-paths"
+defaultTargets = ["bnil-paths", "Paths"]
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "bnil-varint"
+path = ".."
+
+[[lean_lib]]
+name = "Paths"
+globs = ["Paths.+"]
+
+[[lean_exe]]
+name = "bnil-paths"
+root = "Main"
