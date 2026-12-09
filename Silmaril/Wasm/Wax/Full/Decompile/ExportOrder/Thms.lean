@@ -24,7 +24,7 @@ What production `Convert.decompile` does with the export section, stated exactly
   indices beyond the imported and defined ones, and memory exports with index at least
   `m.memories.length`, are not in `fieldTargets m`: they are dropped by `loweredExports`, so such
   modules are excluded by the hypothesis. The memory targets are numbered from `0` without the
-  offset of memory imports, so outside the supported no-memory-import domain a memory target need
+  offset of memory imports, so when imports and definitions coexist a memory target need
   not be an actual defined memory.
 * **Representative.** Under the same hypotheses `withFieldOrderExports m` passes the check and its
   export section is a permutation of `m`'s (`withFieldOrderExports_inFieldOrder`,
@@ -33,7 +33,7 @@ What production `Convert.decompile` does with the export section, stated exactly
   encoder outputs are shown only for the concrete `b = 7` example in `ExportOrder.Tests`. No
   semantic or observational equivalence between the two is claimed. Passing the export check
   does not make `decompile` succeed: its other checks (input validation, imported start
-  function, memory imports, tables, data, element segments, tags, unsupported instructions)
+  function, unsupported memory import layouts, tables, data, element segments, tags, unsupported instructions)
   still apply.
 
 **When `fieldTargets m` has no duplicates.** Up to reordering, `fieldTargets m` is the function

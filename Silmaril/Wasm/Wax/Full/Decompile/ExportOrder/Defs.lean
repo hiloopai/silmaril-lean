@@ -44,7 +44,7 @@ def importTargets (m : Wasm.Module) : List ExternIdx :=
     | _ => (xs, nf, ng)) ([], 0, 0)).1
 
 /-- One memory target per defined memory, numbered from `0` (`Convert.loweredExports` numbers
-them the same way). This models the supported domain, where `decompile` rejects memory imports.
+them the same way). This models the supported domain, where imported and defined memories cannot coexist.
 It is not the memory index space of an arbitrary module: with `k` memory imports, the `i`-th
 defined memory has index `k + i`, and this list does not apply the `k` offset. Outside the
 no-memory-import domain, membership in this list need not identify an actual defined memory:

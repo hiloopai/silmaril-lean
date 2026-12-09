@@ -281,12 +281,20 @@ def subType (s : SubType) : R String := do
   | .func ft => do pure s!"fn{← funcType ft}"
   | _ => unsupported "struct, array and continuation types"
 
+def memoryDecl (x : Ident) (aty : AddrType) (lo : UInt64) (hi : Option UInt64) : String :=
+  let a := match aty with | .i32 => "i32" | .i64 => "i64"
+  let lim := match hi with
+    | none => s!"[{lo.toNat}]"
+    | some h => s!"[{lo.toNat}, {h.toNat}]"
+  s!"memory {x.desc}: {a} {lim};"
+
 def importDecl (d : ImportDecl) : R String := do
   let attrs ← attributes d.attributes
   match d.kind with
   | .func t none false =>
     pure (attrs ++ s!"fn {d.id.desc}" ++ ((t.map fun t => s!": {t.desc}").getD "") ++ ";")
   | .global isMut t => do pure (attrs ++ s!"{if isMut then "let" else "const"} {d.id.desc}: {← valType t};")
+  | .memory aty (some (lo, hi)) none false => pure (attrs ++ memoryDecl d.id aty lo hi)
   | _ => unsupported "this import"
 
 def field : ModuleField Loc → R String
@@ -306,11 +314,7 @@ def field : ModuleField Loc → R String
     let ls := (l.map fun l => s!"'{l.desc}: ").getD ""
     pure s!"{← attributes attrs}fn {x.desc}{ts}{ss} {ls}{braced 0 (← stmts 1 body)}\n"
   | .memory x aty (some (lo, hi)) none false [] attrs => do
-    let a := match aty with | .i32 => "i32" | .i64 => "i64"
-    let lim := match hi with
-      | none => s!"[{lo.toNat}]"
-      | some h => s!"[{lo.toNat}, {h.toNat}]"
-    pure s!"{← attributes attrs}memory {x.desc}: {a} {lim};\n"
+    pure ((← attributes attrs) ++ memoryDecl x aty lo hi ++ "\n")
   | _ => unsupported "this module field"
 
 /-- **Render** a module as Wax source text. -/

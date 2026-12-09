@@ -61,21 +61,22 @@ The following are converted:
 
 - Types: function types, one per recursion group, final, with no supertypes.
 - Imports and exports of functions and globals.
-- Defined memories, as plain `memory` fields with their limits and exports.
+- Defined plain memories with their limits and exports, or a single unexported plain
+  memory import and no defined memories.
 - Globals.
 - Functions.
 - The start function.
 - Instructions:
   - numeric scalar instructions;
   - locals and globals;
-  - `memory.size`, `memory.grow`, `memory.fill` and `memory.copy` on defined memories;
-  - full-width scalar and packed integer loads and stores on defined memories;
+  - `memory.size`, `memory.grow`, `memory.fill` and `memory.copy` on these memories;
+  - full-width scalar and packed integer loads and stores on these memories;
   - `drop`, `nop`, `unreachable`, and untyped `select`;
   - `block`, `loop` and `if`, with an empty or single-value block type;
   - `br`, `br_if`, `br_table` and `return`, carrying at most one value;
   - `call`.
 
-Everything else is rejected with `outOfDomain`. This covers memory imports, other memory
+Everything else is rejected with `outOfDomain`. This covers other memory import layouts, other memory
 instructions, tables, data, element segments, tags, GC types and instructions, references, SIMD, exceptions, typed `select`,
 and block types with parameters. Later slices extend the domain.
 -/
@@ -356,8 +357,8 @@ def node (tys : List Wasm.SubType) (d : Nat) (h : Wasm.Instr) (ops : List (Instr
   | .localTee x => pure (mk (.tee (ident (localName x.toNat)) (op 0)), [])
   | .globalGet x => pure (mk (.get (ident (globalName x.toNat))), [])
   | .globalSet x => pure (mk (.set (ident (globalName x.toNat)) none (op 0)), [])
-  -- Validation checks the index and address width. Since importField rejects memory imports,
-  -- this index also names the corresponding defined memory in memField.
+  -- Validation checks the index and address width. Defined memories start at zero,
+  -- or the sole memory is imported as m_0.
   | .intLoad t none x a => scalarNode false (.int t) x a ops bs
   | .intLoad t (some (w, s)) x a =>
     match ops, bs with
@@ -545,6 +546,10 @@ def funcTypeOf (m : Wasm.Module) (x : Wasm.TypeIdx) : M Wasm.FuncType :=
 /-- `n` as a 32-bit index (indices of a decoded module are below `2^32`). -/
 def idx (n : Nat) : Fin (2 ^ 32) := ⟨n % 2 ^ 32, Nat.mod_lt _ (by decide)⟩
 
+/-- Imported memory types in Core index order. -/
+def memoryImports (m : Wasm.Module) : List Wasm.MemoryType :=
+  m.imports.filterMap fun im => match im.type with | .memory mt => some mt | _ => none
+
 def importField (m : Wasm.Module) (counts : Nat × Nat) (im : Wasm.Import) :
     M (Located (ModuleField Loc) × (Nat × Nat)) := do
   let (nf, ng) := counts
@@ -561,7 +566,17 @@ def importField (m : Wasm.Module) (counts : Nat × Nat) (im : Wasm.Import) :
       .global (gt.mutability == .var) (← valType gt.value),
       nameAttr :: exportAttrs m (.global ⟨idx ng⟩)⟩
     pure (L (.import_ (L im.moduleName.toUTF8.toList) (L decl)), (nf, ng + 1))
-  | _ => unsupported "imports other than functions and globals"
+  | .memory mt =>
+    -- No offset for memField or loweredExports. With no definitions, the export-order
+    -- check already rules out memory exports. Keep both other index spaces unchanged.
+    if (memoryImports m).length = 1 ∧ m.memories = [] then
+      let decl : ImportDecl := ⟨ident (memName 0),
+        .memory (match mt.address with | .i32 => .i32 | .i64 => .i64)
+          (some (UInt64.ofNat mt.limits.min.val, mt.limits.max.map fun x => UInt64.ofNat x.val))
+          none false, [nameAttr]⟩
+      pure (L (.import_ (L im.moduleName.toUTF8.toList) (L decl)), (nf, ng))
+    else unsupported "an imported memory must be the only memory"
+  | _ => unsupported "imports other than functions, globals and memories"
 
 /-- A literal without its ascription: in a typed global initializer the declared type fixes
 the literal's type, and an ascription is not a constant expression. -/

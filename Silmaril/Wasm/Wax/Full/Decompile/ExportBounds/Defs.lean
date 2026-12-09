@@ -9,7 +9,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.ExportOrder.Defs
 `ExportOrder.fieldTargets m` lists only function, global and memory targets: production
 `Convert.decompile` writes an export as an attribute of the imported or defined function or
 global, or the defined memory, it targets. Table and tag exports have no such field, nor do
-imported memories (`Convert.decompile` rejects memory imports). `FieldKindExports m` says every
+imported memories (`Convert.decompile` rejects memory re-exports). `FieldKindExports m` says every
 export of `m` is a function, global or memory export; it is a condition on export **kinds**
 only, not on index ranges or counts. `nmi m` counts memory imports. The memory targets of
 `fieldTargets` are `0, …, m.memories.length - 1`, without the `nmi m` offset, so they are the

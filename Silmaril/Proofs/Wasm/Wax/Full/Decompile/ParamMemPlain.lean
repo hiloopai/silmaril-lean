@@ -345,7 +345,7 @@ theorem textSeg_mem (x : String) (a : AddrType) (lo : UInt64) (hi : Option UInt6
 theorem render_mem (x : String) (a : AddrType) (lo : UInt64) (hi : Option UInt64) :
     Render.field (memTarget x a lo hi).desc = .ok (memText x a lo hi) := by
   cases a <;> cases hi <;>
-  · simp only [memTarget, Render.field, Render.attributes, List.mapM_nil]
+  · simp only [memTarget, Render.field, Render.memoryDecl, Render.attributes, List.mapM_nil]
     apply congrArg Except.ok
     apply String.ext
     simp [memText, limText, atName, String.toList_append]

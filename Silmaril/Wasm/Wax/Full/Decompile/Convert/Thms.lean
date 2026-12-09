@@ -13,6 +13,25 @@ address type validation belong to the module input stage. -/
 
 namespace Silmaril.Wasm.Wax.Full.Decompile.Convert
 
+/-- Local field conversion at index zero preserves both other import counters.
+Validation and the check excluding memory exports happen before this step. -/
+theorem importField_memory (m : Wasm.Module) (nf ng : Nat) (env name : String)
+    (mt : Wasm.MemoryType) (hi : memoryImports m = [mt]) (hd : m.memories = []) :
+    importField m (nf, ng) ⟨env, name, .memory mt⟩ =
+      .ok (L (.import_ (L env.toUTF8.toList) (L ⟨ident (memName 0),
+        .memory (match mt.address with | .i32 => .i32 | .i64 => .i64)
+          (some (UInt64.ofNat mt.limits.min.val, mt.limits.max.map fun x => UInt64.ofNat x.val))
+          none false, [stringAttr "import" name]⟩)), (nf, ng)) := by
+  simp [importField, hi, hd]
+  rfl
+
+theorem importField_memory_otherLayout (m : Wasm.Module) (nf ng : Nat) (env name : String)
+    (mt : Wasm.MemoryType) (h : ¬ ((memoryImports m).length = 1 ∧ m.memories = [])) :
+    importField m (nf, ng) ⟨env, name, .memory mt⟩ =
+      .error (.outOfDomain "an imported memory must be the only memory") := by
+  simp only [importField, ite_eq_right h]
+  rfl
+
 theorem node_memorySize (tys : List Wasm.SubType) (d : Nat) (x : Wasm.MemIdx) :
     node tys d (.memorySize x) [] [] =
       .ok (method "size" (mk (.get (ident (memName x.toNat)))) [], []) := rfl

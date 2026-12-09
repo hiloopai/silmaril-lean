@@ -37,7 +37,8 @@ memories after imports and before globals and functions. These samples check tha
   same text.
 * **Instructions.** Size, growth, fill, copy, full-width scalar and packed integer accesses use source and
   the Wax writer's plain-layout bytes, including mixed widths and stack holes.
-* **Unsupported controls.** Memory imports, data segments and vector accesses are rejected
+* **Imports.** A sole unexported memory retains its position and external names.
+* **Unsupported controls.** Other memory import layouts, data segments and vector accesses are rejected
   (`outOfDomain`).
 
 The Core memory type has only an address width and limits: there is no shared flag or custom page
@@ -406,18 +407,31 @@ def deadStore8 (t : Wasm.IntType) : Wasm.Module :=
 #guard invalidBoth (bulkModule [p64, p32, .intStore .i64 (some .i8) m1 ⟨0, 0⟩])
 #guard invalidBoth (bulkModule [.unreachable, .intStore .i64 (some .i32) ⟨3⟩ ⟨0, 0⟩])
 
+/-! ## Sole unexported memory import (evaluated) -/
+
+def import32 : Wasm.Import := ⟨"env", "heap", .memory ⟨.i32, ⟨1, none⟩⟩⟩
+def import64 : Wasm.Import := ⟨"host", "wide heap", .memory ⟨.i64, ⟨1, some 3⟩⟩⟩
+
+-- Exercise both import orders, the imported and defined function indices, and
+-- a load/store pair with i64 addresses and i32 values at memory index zero.
+#guard fixed (withMems [] [impE, runE] [[.memorySize m0, .drop]]
+  [⟨"env", "base", .global ⟨.const, .num (.int .i32)⟩⟩, import32, imp])
+#guard fixed (withMems [] [impE, runE]
+  [[.intConst .i64 8, .intConst .i64 0, .intLoad .i32 none m0 ⟨1, 4⟩,
+    .intStore .i32 none m0 ⟨2, 0⟩]] [imp, import64])
+#guard invalid (withMems [] [] [[.memorySize m1, .drop]] [import32])
+#guard invalid (withMems [] [] [[.intConst .i32 0, .intLoad .i32 none m0 ⟨2, 0⟩, .drop]] [import64])
+
 /-! ## Unsupported controls -/
 
--- A memory import, unexported: rejected as an import. Exported, it has no field to carry the
--- export, so the export-order check rejects it first.
-#guard rejected (withMems [] [] (imports := [⟨"e", "m", .memory ⟨.i32, ⟨1, none⟩⟩⟩]))
-  "imports other than functions and globals"
+#guard rejected (withMems [] [] (imports := [import32, import64]))
+  "an imported memory must be the only memory"
 #guard rejected (withMems [] [mem "m" 0] (imports := [⟨"e", "m", .memory ⟨.i32, ⟨1, none⟩⟩⟩]))
   "export order not reproducible by field order"
 #guard rejected { memRun with data := [⟨"hi".toUTF8, .passive⟩] }
   "tables, data, element segments or tags"
 #guard rejected (withMems memRun.memories [] [[.memorySize m0, .memoryGrow m1, .drop]]
-    [⟨"e", "m", .memory ⟨.i32, ⟨1, none⟩⟩⟩]) "imports other than functions and globals"
+    [⟨"e", "m", .memory ⟨.i32, ⟨1, none⟩⟩⟩]) "an imported memory must be the only memory"
 
 meta def outsideSlice (m : Wasm.Module) : Bool :=
   rejected m "instruction outside slice 1" && (Bridge.encodeCore m).toOption.any fun b =>

@@ -34,8 +34,7 @@ tag, decodes (`ExportBounds.Tests`).
 module without memory imports (`nmi m = 0`), the target premise holds **exactly** when every
 export is a function, global or memory export (`exportTargets_iff_of_valid`,
 `FieldKindExports`); table and tag exports are valid, but have no field to carry them. Those are
-the additional premises: one about kinds, and one excluding memory imports (which
-`Convert.decompile` rejects), neither about counts or ranges.
+the additional premises: one about kinds, and one excluding memory imports, neither about counts or ranges.
 
 **Composition** (`normalize_of_decode`, `NormalizedRoundTrip.spec_of_decode`): for a decoded,
 valid module without memory imports whose exports are all function, global or memory exports,
