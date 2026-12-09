@@ -15,7 +15,7 @@ open Silmaril.Machine.SQLite.Session.Savepoint (Control)
 open Silmaril.Formats.Sqlite.Sql.Transactions.Lemon (TransactionMode)
 open Silmaril.Machine.SQLite.Tokenizer (isSpace isWordStart isWordContinue)
 open Silmaril.Formats.Sqlite (Value)
-open Silmaril.Formats.Sqlite.Shell (signed64?)
+open Silmaril.Formats.Sqlite.Shell (RowLimit signed64?)
 open Std.Internal.Parsec Std.Internal.Parsec.String
 
 /-- Preserve the spelling for diagnostics. Replace comments with whitespace
@@ -176,6 +176,19 @@ private def ordering : Parser (String × Bool) := do
   unless desc do discard (accept "asc")
   return (name, desc)
 
+private def limitInteger : Parser Int := do
+  let .integer n ← number | fail "expected integer LIMIT or OFFSET"
+  return n.toInt
+
+private def rowLimit : Parser RowLimit := do
+  kw "limit"
+  let first ← limitInteger
+  if (← peek?) == some ',' then
+    symbol ','
+    return .ofInt (← limitInteger) first
+  let offset ← if ← accept "offset" then limitInteger else pure 0
+  return .ofInt first offset
+
 private def statement (verb : String) : Parser Statement := do
   match verb with
   | "create" =>
@@ -194,6 +207,7 @@ private def statement (verb : String) : Parser Statement := do
     let columns ← (symbol '*' *> pure none) <|> (some <$> commaList identifier)
     kw "from"
     return .select (← identifier) columns (← optional keyTest) (← optional ordering)
+      (← optional rowLimit)
   | "update" =>
     let name ← identifier
     kw "set"

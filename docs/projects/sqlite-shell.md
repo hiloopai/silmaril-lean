@@ -28,6 +28,7 @@ CREATE TABLE name (column type [PRIMARY KEY] [NOT NULL], …) [STRICT]
 DROP TABLE name
 INSERT INTO name [(column, …)] VALUES (literal, …) [, (literal, …) …]
 SELECT (* | column, …) FROM name [WHERE key = integer] [ORDER BY key [ASC | DESC]]
+    [LIMIT count [OFFSET skip] | LIMIT skip, count]
 UPDATE name SET column = literal WHERE key = integer
 DELETE FROM name WHERE key = integer
 BEGIN [DEFERRED | IMMEDIATE | EXCLUSIVE] [TRANSACTION]
@@ -74,6 +75,17 @@ ambiguous token boundaries from exposing executable fragments. The shared
   allocates 1 for an empty table or the largest rowid plus 1. Duplicate
   keys, allocation past the signed maximum, rowid changes and columns that
   shadow rowid names are refused. Scans default to ascending rowid.
+- Both session modes apply [LIMIT](https://sqlite.org/lang_select.html#the_limit_clause)
+  after filtering and ordering. For example, `ORDER BY id DESC LIMIT 2 OFFSET 1`
+  and `ORDER BY id DESC LIMIT 1, 2` both skip the highest key and return
+  up to two rows. A negative count removes the upper bound. A negative
+  offset skips nothing. A zero count or an offset past the last row returns
+  the selected column names with no rows.
+- Both bounds must be signed 64-bit decimal integer literals with at most
+  400 digits and any sign attached to the digits. The parser checks both
+  bounds and the evaluator binds all names even for `LIMIT 0`. Standalone
+  `OFFSET`, expressions, parameters, REALs, numeric strings and NULL bounds
+  are unsupported. The fixed `query` command keeps its [own grammar](#fixed-sample-files).
 - Indexes, joins, expressions, schema queries, ATTACH/DETACH,
   WAL, locking and VFS selection are outside this profile.
 
@@ -252,7 +264,7 @@ from a staging file automatically.
 The fixed `create`, `query` and `schema` commands retain their own profile.
 The generic session can edit an admitted sample and preserve its CREATE
 text. It never synthesizes a sample on a new path or falls back to the
-fixed SELECT parser (including LIMIT/OFFSET). Recreating a table named
+fixed SELECT parser. Recreating a table named
 `sample` produces quoted SQL, which the fixed reader does not accept.
 
 ## Fixed sample files
@@ -329,10 +341,18 @@ the C VDBE, or SQLite's storage implementation.
 
 ```sh
 make check CHECK_TARGETS=sqlite_lean
+lake --wfail build +Silmaril.Formats.Sqlite.Shell.RowLimit.Thms
+python3 -I tests/formats/sqlite-shell/check_limit.py
 python3 -I tests/formats/sqlite-shell/check_transactions.py
 python3 -I tests/formats/sqlite-shell/check_file.py
 tests/formats/sqlite-session-snapshot/run.sh
 ```
+
+The [row limit theorems](../../Silmaril/Formats/Sqlite/Shell/RowLimit/Thms.lean)
+characterize each retained position in an ordered list. The
+[LIMIT test](../../tests/formats/sqlite-shell/check_limit.py) compares
+both sessions to the pinned SQLite CLI and checks that reads preserve the
+packed file's contents, inode, modification time and directory entries.
 
 The [session tests](../../tests/formats/sqlite-shell/check_memory.py) exercise
 typed rows, table isolation, statement errors and invalid arguments. The standalone

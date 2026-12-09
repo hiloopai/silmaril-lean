@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Formats.Sqlite.Shell.RowLimit.Defs
 public import Silmaril.Machine.SQLite.Session.WriteAdapter.Defs
 
 /-! The shell binds names to the writable VDBE's logical tables. A statement
@@ -9,6 +10,7 @@ public section
 namespace SqliteSession
 
 open Silmaril.Formats.Sqlite (Value)
+open Silmaril.Formats.Sqlite.Shell (RowLimit)
 open Silmaril.Machine.SQLite.VirtualMachine.Writable
 open Silmaril.Machine.SQLite.Session.WriteAdapter
 
@@ -48,7 +50,7 @@ inductive Statement where
   | drop (name : String)
   | insert (name : String) (columns : Option (List String)) (values : List Row)
   | select (name : String) (columns : Option (List String)) (test : Option KeyTest)
-      (order : Option (String × Bool))
+      (order : Option (String × Bool)) (bounds : Option RowLimit)
   | update (name column : String) (value : Value) (test : KeyTest)
   | delete (name : String) (test : KeyTest)
 
@@ -135,7 +137,8 @@ private def insertRow (t : Table) (id : TableId) (indices : List Nat)
   applyWrite store (storeInsert id key row)
 
 private def selectRows (t : Table) (rows : Rows) (columns : Option (List String))
-    (test : Option KeyTest) (order : Option (String × Bool)) : Except String Result := do
+    (test : Option KeyTest) (order : Option (String × Bool))
+    (bounds : Option RowLimit) : Except String Result := do
   let names := columns.getD (t.columns.map (·.name))
   let projection ← names.mapM fun name => do
     if same name "rowid" then
@@ -150,6 +153,7 @@ private def selectRows (t : Table) (rows : Rows) (columns : Option (List String)
   if let some (column, desc) := order then
     t.checkKey column
     if desc then rows := rows.reverse
+  if let some limit := bounds then rows := limit.apply rows
   let projected ← rows.mapM fun (key, row) => projection.mapM fun (_, index) =>
     match index with
     | none => pure (.integer (Int64.ofInt key))
@@ -188,9 +192,9 @@ def execute (db : Database) : Statement → Except String (Database × Result)
         names.mapM fun n => Prod.snd <$> t.column n
     let store ← values.foldlM (insertRow t id indices) db.store
     return (db.publish store, .changed values.length)
-  | .select name columns test order => do
+  | .select name columns test order bounds => do
     let (t, id) ← db.table name
-    let result ← selectRows t (← readAll db.store id) columns test order
+    let result ← selectRows t (← readAll db.store id) columns test order bounds
     return (db, result)
   | .update name column value test => do
     let (t, id) ← db.table name

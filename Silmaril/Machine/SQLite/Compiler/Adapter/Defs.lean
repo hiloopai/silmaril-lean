@@ -84,8 +84,7 @@ def shellInterpreter : InterpreterSig ShellCode Vdbe.Table Shell.Result ShellInt
       if final.halted != some 0 then .error .vmReturnedError
       else
         let ordered := if code.query.descending then final.rows.reverse else final.rows
-        let rows := (ordered.drop code.query.offset).take
-          (code.query.limit.getD ordered.length)
+        let rows := Shell.RowLimit.apply ⟨code.query.limit, code.query.offset⟩ ordered
         match rows.mapM fun row =>
           match row with
           | [.integer id, .integer amount] =>

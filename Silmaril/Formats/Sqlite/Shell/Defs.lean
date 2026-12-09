@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Formats.Sqlite.Shell.RowLimit.Defs
 public import Silmaril.Formats.Sqlite.TableLeaf.Defs
 public import Silmaril.Formats.Sqlite.Vdbe.Defs
 
@@ -84,7 +85,7 @@ def execute (table : Vdbe.Table) (query : Query) : Except String Result := do
     | throw "read-only VM did not halt"
   if final.halted != some 0 then throw "read-only VM returned an error"
   let ordered := if query.descending then final.rows.reverse else final.rows
-  let rows := (ordered.drop query.offset).take (query.limit.getD ordered.length)
+  let rows := RowLimit.apply ⟨query.limit, query.offset⟩ ordered
   let rows ← rows.mapM fun row =>
     match row with
     | [.integer id, .integer amount] =>

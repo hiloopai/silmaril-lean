@@ -136,7 +136,9 @@ def check_sample(sql, path):
     assert session(path, "INSERT INTO sample VALUES(2,4),(1,NULL);", "error") == [
         "NOT NULL constraint failed: sample.amount"]
     select = "SELECT * FROM sample LIMIT 1;"
-    session(path, select, "error")  # No fallback to the fixed SELECT parser.
+    assert session(path, select, "rows")[0]["rows"] == [[1, -7]]
+    # A session must not fall back to the fixed parser's unbounded natural numbers.
+    session(path, "SELECT * FROM sample LIMIT 9223372036854775808;", "error")
     assert json.loads(successful(run(SHELL, "query", path, select)))["rows"] == [[1, -7]]
     assert successful(run(SHELL, "schema", path)) == SCHEMA + ";\n"
     assert stamp(path) == before
