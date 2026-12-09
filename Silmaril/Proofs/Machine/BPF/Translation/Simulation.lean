@@ -10,28 +10,6 @@ open Silmaril.Machine.BPF.Extended
 
 variable {α β σ : Type}
 
-/-- Invariant at source instruction boundaries. R8 and caller-saved registers
-are deliberately unconstrained. -/
-def Data (cfg : Config) (e : Classic.Env) (s : Classic.State) (t : State σ) : Prop :=
-  t.regs 0 = some (widen s.a) ∧ t.regs 7 = some (widen s.x) ∧
-  t.regs 9 = some (widen (.ofNat 32 e.packet.size)) ∧ t.regs 10 = some (framePointer 0) ∧
-  t.callers = [] ∧ t.world.packet = e.packet.toList ∧
-  ScratchMatches cfg.host t.world.memory s.mem
-
-def Agrees (cfg : Config) (e : Classic.Env) (pc : Nat) (endPC : Int) (d : Nat → Nat) :
-    Classic.Step → StepResult σ → Prop
-  | .next s, .next t =>
-    pc + 1 ≤ s.pc ∧ t.pc = endPC + d (s.pc - (pc + 1)) ∧ Data cfg e s t
-  | .halt h, .stop why _ => why = .exit (widen h.value)
-  | .ub _, _ => True
-  | _, _ => False
-
-def Simulates (cfg : Config) (e : Classic.Env) (s : Classic.State) (t : State σ)
-    (d : Nat → Nat) (i : ISA.Classic.Insn) : Prop :=
-  let b := lower d i
-  ∃ path : List Nat, path.length ≤ 6 ∧ Visits cfg t.pc b
-    (Agrees cfg e s.pc (t.pc + b.length) d (Classic.execute e s i)) path (.next t)
-
 @[local simp] private theorem trunc_imm (k : ISA.Imm) :
     (k.signExtend 64).setWidth 32 = k := by
   apply BitVec.eq_of_getLsbD_eq

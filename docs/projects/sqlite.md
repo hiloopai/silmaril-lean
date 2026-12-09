@@ -145,6 +145,10 @@ lake build --wfail +Silmaril.Machine.SQLite.Relational.Checks \
 
 ### 4. Executable shell CLI and file-format compatibility checks
 
+[`sqlite_lean session :memory:`](sqlite-shell.md#in-memory-sql-sessions)
+runs a script against one empty database with multiple typed tables. The
+session discards its state at exit. File commands use a separate fixed profile.
+
 For a concrete end-to-end Lean executable over a fixed two-page 512-byte
 `STRICT` table (`sample(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL)`):
 
