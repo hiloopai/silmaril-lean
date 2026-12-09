@@ -96,6 +96,13 @@ theorem false_return {a : H.A} {s : H.State} (h : H.reply a s = some false) :
   obtain ⟨t, step, cell⟩ := (H.reply_eq_iff a s false).mp h
   simp [withReplies, step, (H.read_eq_iff a t false).mpr cell]
 
+/-- With the interpretation and reply cells fixed, recording replies preserves
+and reflects refinement on the named actions. Unnamed operations need no comparison. -/
+theorem replies_safeRefines_iff (m n : Model H.computer.Op H.State) :
+    (smallStep (withReplies (H.withStep n))).SafeRefines (smallStep (withReplies (H.withStep m))) ↔
+      Submodel (H.withStep m).step (H.withStep n).step :=
+  (safeRefines_iff ..).trans (Proofs.submodel_withReplies_iff H m n)
+
 /-! ## Total computers and machines -/
 
 variable (C : MaurerMachine.Computer) (T : MaurerMachine.Machine)

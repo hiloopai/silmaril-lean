@@ -61,4 +61,16 @@ theorem run_withReplies (w : List H.A) (s : H.State) (log : List Bool) :
       simp [run_cons, withReplies, h, ih, MaurerUB.Machine.run, MaurerUB.Machine.replies,
         Option.map_map, Function.comp_def]
 
+theorem submodel_withReplies_iff (m n : Model H.computer.Op H.State) :
+    Submodel (withReplies (H.withStep m)) (withReplies (H.withStep n)) ↔
+      Submodel (H.withStep m).step (H.withStep n).step := by
+  constructor
+  · intro h a s t step
+    have e := h a (s, []) (t, [(H.withStep m).read a t]) (by simp [withReplies, step])
+    obtain ⟨x, edge, pair⟩ := Option.map_eq_some_iff.mp e
+    exact (Prod.mk.inj pair).1 ▸ edge
+  · intro h a x y step
+    obtain ⟨t, edge, rfl⟩ := Option.map_eq_some_iff.mp step
+    exact Option.map_eq_some_iff.mpr ⟨t, h a x.1 t edge, rfl⟩
+
 end Silmaril.Semantics.MaurerSemantics.Proofs
