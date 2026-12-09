@@ -81,7 +81,7 @@ narrowed register declaration and VeIR a missing terminator.
 | --- | --- |
 | [Silmaril CFG](../../../Silmaril/Machine/Ghidra/Backends/Thms.lean) | For any successful lowering, representable initial registers, PC and fuel, `trace_eq` preserves the raw trace and result, including errors. `source_result` connects the trace to the original interpreter. `lower_length` certifies the snapshot. `finished` and `length_eq` give the count at entry and preserve the opaque caller. |
 | [Sail-generated Lean](sail/Check.lean.in) | For the original graph, the actual generated dispatcher preserves control flow, RDI, RAX and ZF. A Lean loop with explicit fuel terminates from entry with the correct count for all inputs and at least 32 steps. The shift edit has a [proved counterexample](sail/Shift.lean.in). |
-| [VeIR interpreter](veir/Sound.lean) | Successful bounded replay agrees with upstream `interpretBlockCFG`. The guarded shift agrees with p-code and avoids poison. The all-input count theorem requires per-block agreement, a valid entry and an initial invariant. **The emitted graph has no proof of per-block agreement.** |
+| [VeIR interpreter](veir/Sound.lean) | The [length certificate](veir/Length/README.md) derives per-block agreement and valid entry for any verified context matching the reified graph. It proves full trace agreement, termination within 32 steps, unchanged memory and the count for every `UInt64` through upstream `interpretFunction`. The certificate has a separate check. |
 
 The [scalar proofs](../../../Silmaril/Machine/Ghidra/Backends/Scalar/Thms.lean)
 use Silmaril's [Sail bitvector dialect](../../../Silmaril/SSA/Sail/Defs.lean)
