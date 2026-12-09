@@ -296,29 +296,53 @@ theorem evalExpr_ccall5 {mode : Vex.Mode} {l : Layout} {g : Vex.Guest} {env : Ve
 
 /-! ## Marks & RET block lemmas -/
 
-theorem emitMarks_noExit (pc size : Nat) :
-    (emitMarks pc size).all (fun st => !isExitStmt st) = true := by
-  induction size using Nat.strongRecOn generalizing pc with
-  | ind size ih =>
-    cases size with
-    | zero => simp [emitMarks]
-    | succ n =>
-      unfold emitMarks
-      simp only [List.all_cons, isExitStmt, Bool.not_false, Bool.true_and]
-      exact ih (n + 1 - min 15 (n + 1)) (by omega) _
+theorem emitMarkSpans_noExit (ms : List MarkSpan) :
+    (emitMarkSpans ms).all (fun st => !isExitStmt st) = true := by
+  induction ms with
+  | nil => rfl
+  | cons m rest ih =>
+    simp only [emitMarkSpans, List.map_cons, List.all_cons, isExitStmt, Bool.not_false, Bool.true_and]
+    exact ih
 
-theorem emitMarks_exec {mode : Vex.Mode} {l : Layout} {types : List Nat}
-    {pc size : Nat} {g : Vex.Guest} {env : Vex.TempEnv} {s : State}
-    (hbound : pc + size < Vex.bitMod 64) :
-    Vex.execStmts mode l types (emitMarks pc size) g env s = .ok (.inl (g, env, s)) := by
-  induction size using Nat.strongRecOn generalizing pc with
-  | ind size ih =>
-    cases size with
-    | zero => simp [emitMarks, Vex.execStmts]
-    | succ n =>
-      unfold emitMarks
-      rw [execStmts_mark (by omega) (by omega)]
-      exact ih (n + 1 - min 15 (n + 1)) (by omega) (by omega)
+theorem emitMarkSpans_exec {mode : Vex.Mode} {l : Layout} {types : List Nat}
+    {startAddr total : Nat} {ms : List MarkSpan} {g : Vex.Guest} {env : Vex.TempEnv} {s : State}
+    (hchk : checkMarkSpans startAddr ms = .ok total) :
+    Vex.execStmts mode l types (emitMarkSpans ms) g env s = .ok (.inl (g, env, s)) := by
+  unfold checkMarkSpans at hchk
+  cases ms with
+  | nil => simp [throw, throwThe, MonadExceptOf.throw, Except.bind, bind] at hchk
+  | cons m rest =>
+    simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte] at hchk
+    have hgo : ∀ (xs : List MarkSpan) (exp tot : Nat),
+        checkMarkSpans.go exp tot xs = .ok total →
+        Vex.execStmts mode l types (emitMarkSpans xs) g env s = .ok (.inl (g, env, s)) := by
+      intro xs
+      induction xs with
+      | nil => intro _ _ _; rfl
+      | cons hd tl ih =>
+        intro exp tot h
+        unfold checkMarkSpans.go at h
+        by_cases hbad : (hd.len == 0 || hd.len > 15) = true
+        · simp [hbad, throw, throwThe, MonadExceptOf.throw, Except.bind, bind] at h
+        simp only [hbad, Bool.false_eq_true, ↓reduceIte, Except.bind, bind] at h
+        by_cases hne : (hd.pc != exp) = true
+        · simp [hne, throw, throwThe, MonadExceptOf.throw] at h
+        simp only [hne, Bool.false_eq_true, ↓reduceIte] at h
+        by_cases hov : hd.pc + hd.len ≥ Vex.bitMod 64
+        · simp [hov, throw, throwThe, MonadExceptOf.throw] at h
+        simp only [hov, ↓reduceIte] at h
+        have hlenPos : 0 < hd.len := by
+          have h0 : ¬(hd.len == 0) = true := fun h0 => hbad (by simp [h0])
+          have h0' : hd.len ≠ 0 := by simpa using h0
+          omega
+        have hlenLe : hd.len ≤ 15 := by
+          have h1 : ¬(decide (hd.len > 15) = true) := fun h1 => hbad (by simp [h1])
+          have h1' : ¬(hd.len > 15) := by simpa using h1
+          omega
+        simp only [emitMarkSpans, List.map_cons]
+        rw [execStmts_mark ⟨hlenPos, hlenLe⟩ (by omega)]
+        exact ih _ _ h
+    exact hgo (m :: rest) startAddr 0 hchk
 
 theorem emitRetBlock_exec {mode : Vex.Mode} {l : Layout} {pc size : Nat}
     {g : Vex.Guest} {s : State} (hsize : 0 < size ∧ size ≤ 15) :
@@ -328,6 +352,49 @@ theorem emitRetBlock_exec {mode : Vex.Mode} {l : Layout} {pc size : Nat}
   simp [Vex.execBlock, emitRetBlock, Vex.splitRetSuffix, Vex.matchRetSuffix,
     Vex.execStmts, Vex.checkRetTemps, Vex.checkRetTemp, Vex.offRIP, Vex.offRSP, hlen1, hlen2,
     Except.bind, bind, pure, Except.pure]
+
+theorem appendRetSuffix_split (e : Emit) (retPc retLen : Nat)
+    (hsize : 0 < retLen ∧ retLen ≤ 15) :
+    (e.appendRetSuffix retPc retLen).1 = e.types.length + 1 ∧
+    (e.appendRetSuffix retPc retLen).2.types = e.types ++ [64, 64, 64, 64] ∧
+    Vex.splitRetSuffix (e.appendRetSuffix retPc retLen).2.stmts =
+      (e.stmts, some ⟨retPc, retLen, e.types.length, e.types.length + 1,
+                      e.types.length + 2, e.types.length + 3⟩) := by
+  dsimp only [Emit.appendRetSuffix, Emit.addStmt, Emit.freshTmp, Emit.putStmt]
+  have h1 : 0 < retLen := hsize.1
+  have h2 : retLen ≤ 15 := hsize.2
+  let retStmts : List Vex.Raw.Stmt := [
+    .mark retPc retLen 0,
+    .wrTmp e.types.length (.get Vex.offRSP 64),
+    .wrTmp (e.types.length + 1) (.load .le 64 (.tmp e.types.length)),
+    .wrTmp (e.types.length + 2) (.op "Iop_Add64" [.tmp e.types.length, .const 64 8]),
+    .put Vex.offRSP (.tmp (e.types.length + 2)),
+    .wrTmp (e.types.length + 3) (.op "Iop_Sub64" [.tmp (e.types.length + 2), .const 64 128]),
+    .abiHint (.tmp (e.types.length + 3)) 128 (.tmp (e.types.length + 1))
+  ]
+  have hlen : (e.stmts ++ retStmts).length = e.stmts.length + 7 := by simp [retStmts]
+  have hne01 : (e.types.length != e.types.length + 1) = true := by simp [bne]
+  have hne02 : (e.types.length != e.types.length + 2) = true := by simp [bne]
+  have hne03 : (e.types.length != e.types.length + 3) = true := by simp [bne]
+  have hne12 : (e.types.length + 1 != e.types.length + 2) = true := by simp [bne]
+  have hne13 : (e.types.length + 1 != e.types.length + 3) = true := by simp [bne]
+  have hne23 : (e.types.length + 2 != e.types.length + 3) = true := by simp [bne]
+  refine ⟨by simp, by simp [List.append_assoc], ?_⟩
+  unfold Vex.splitRetSuffix
+  have hstmts : (((((((e.stmts ++ [.mark retPc retLen 0]) ++
+      [.wrTmp e.types.length (.get Vex.offRSP 64)]) ++
+      [.wrTmp (e.types ++ [64]).length (.load .le 64 (.tmp e.types.length))]) ++
+      [.wrTmp ((e.types ++ [64]) ++ [64]).length (.op "Iop_Add64" [.tmp e.types.length, .const 64 8])]) ++
+      [.put Vex.offRSP (.tmp ((e.types ++ [64]) ++ [64]).length)]) ++
+      [.wrTmp (((e.types ++ [64]) ++ [64]) ++ [64]).length
+        (.op "Iop_Sub64" [.tmp ((e.types ++ [64]) ++ [64]).length, .const 64 128])]) ++
+      [.abiHint (.tmp (((e.types ++ [64]) ++ [64]) ++ [64]).length) 128 (.tmp (e.types ++ [64]).length)]) =
+      e.stmts ++ retStmts := by
+    simp [retStmts, List.append_assoc]
+  rw [hstmts, hlen]
+  have hge7 : ¬(e.stmts.length + 7 < 7) := by omega
+  simp only [hge7, ↓reduceIte, Nat.add_sub_cancel, List.take_left, List.drop_left]
+  simp [retStmts, Vex.matchRetSuffix, Vex.offRSP, h1, h2, hne01, hne02, hne03, hne12, hne13, hne23]
 
 /-! ## Flag combinator lemmas (`readArchFlag`, `ensureFlagsLoaded`, `flushFlags`) -/
 

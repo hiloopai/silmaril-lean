@@ -46,6 +46,12 @@ inductive BridgeError where
   | unsupportedMemoryOp
   | unsupportedOp (name : String) (arity : Nat)
   | dynamicShiftUnsupported
+  | unboundedShift (width : Nat)
+  | targetHitsInternalRet (pc : Nat)
+  | overlappingInstruction (pc1 pc2 : Nat)
+  | nonFlatIR
+  | stmtBeforeFirstMark
+  | badPacketMarks
   | badConst (width value : Nat)
   | badWidth (width : Nat)
   | typeMismatch (expected actual : Nat)
@@ -438,27 +444,72 @@ def emitLengthOps (fallthrough : Nat) : List Varint.Op → Emit → Except Bridg
 
 end GhidraToVex
 
-/-- Emit contiguous valid `IMark`s (each `1 ≤ len ≤ 15`) covering `[pc, pc + size)`. -/
-def emitMarks (pc : Nat) : Nat → List Raw.Stmt
-  | 0 => []
-  | n + 1 =>
-    let remaining := n + 1
-    let step := min 15 remaining
-    .mark pc step 0 :: emitMarks (pc + step) (remaining - step)
-termination_by size => size
-decreasing_by omega
+/-- True variable-length x86 instruction mark `(pc, len)` with `1 ≤ len ≤ 15`. -/
+structure MarkSpan where
+  pc : Nat
+  len : Nat
+  deriving DecidableEq, Repr
 
-/-- Translate a single Ghidra `Varint.Instr` into an executable Valgrind VEX `Raw.Block`. -/
+/-- Executable block-level P-code packet produced by `vexToGhidraLengthPackets`.
+Explicitly distinct from a single-instruction x86 image (`List Varint.Instr`):
+carries the exact original contiguous `MarkSpan` boundaries of the source VEX
+IRSB (body marks plus optional terminal `RET` mark) together with the executable
+`Varint.Instr` group(s) so reverse translation preserves true instruction marks
+without inventing synthetic 15-byte chunks. -/
+structure LengthBlockPacket where
+  entry : Nat
+  bodyMarks : List MarkSpan
+  retMark? : Option MarkSpan := none
+  instrs : List Varint.Instr
+  deriving DecidableEq, Repr
+
+/-- Flatten a block-level packet program to its executable `Varint.Instr` list. -/
+def lengthPacketsToInstrs (ps : List LengthBlockPacket) : List Varint.Instr :=
+  (ps.map (·.instrs)).flatten
+
+/-- Emit exact `IMark(m.pc, m.len, 0)` statements from preserved `MarkSpan`s. -/
+def emitMarkSpans (ms : List MarkSpan) : List Raw.Stmt :=
+  ms.map fun m => .mark m.pc m.len 0
+
+/-- Validate a non-empty contiguous list of `MarkSpan`s starting at `startAddr`,
+returning their total byte length. -/
+def checkMarkSpans (startAddr : Nat) (ms : List MarkSpan) : Except BridgeError Nat := do
+  if ms.isEmpty then throw .badPacketMarks
+  let rec go (expected total : Nat) : List MarkSpan → Except BridgeError Nat
+    | [] => .ok total
+    | m :: rest => do
+      if m.len == 0 || m.len > 15 then throw (.badMark m.pc m.len 0)
+      if m.pc != expected then throw (.nonContiguousMarks expected m.pc)
+      if m.pc + m.len ≥ bitMod 64 then throw (.pcOverflow (m.pc + m.len))
+      go (expected + m.len) (total + m.len) rest
+  go startAddr 0 ms
+
+/-- Append the checked 7-statement LibVEX `RET` suffix at `(retPc, retLen)` using
+4 fresh 64-bit SSA temporaries, returning `(tRet, updatedEmit)`. -/
+def GhidraToVex.Emit.appendRetSuffix (e : GhidraToVex.Emit) (retPc retLen : Nat) :
+    Nat × GhidraToVex.Emit :=
+  let e := e.addStmt (.mark retPc retLen 0)
+  let (tRsp, e) := e.freshTmp 64 (.get Vex.offRSP 64)
+  let (tRet, e) := e.freshTmp 64 (.load .le 64 (.tmp tRsp))
+  let (tNewRsp, e) := e.freshTmp 64 (.op "Iop_Add64" [.tmp tRsp, .const 64 8])
+  let e := e.putStmt Vex.offRSP (.tmp tNewRsp)
+  let (tRed, e) := e.freshTmp 64 (.op "Iop_Sub64" [.tmp tNewRsp, .const 64 128])
+  let e := e.addStmt (.abiHint (.tmp tRed) 128 (.tmp tRet))
+  (tRet, e)
+
+/-- Translate a single raw x86-instruction `Varint.Instr` (`1 ≤ size ≤ 15`) into a flat
+Valgrind VEX `Raw.Block` with its exact single `IMark(i.pc, i.size, 0)`.
+Rejects `size = 0` and `size > 15` (multi-instruction block packets must use
+`ghidraLengthPacketToVex` with explicit `MarkSpan`s). -/
 def ghidraLengthInstrToVex (i : Varint.Instr) : Except BridgeError Raw.Block := do
-  if i.size == 0 then throw (.badMark i.pc i.size 0)
+  if i.size == 0 || i.size > 15 then throw (.badMark i.pc i.size 0)
   let fallthrough := i.pc + i.size
   if fallthrough ≥ bitMod 64 then throw (.pcOverflow fallthrough)
   match i.ops with
   | [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP] =>
-    if i.size > 15 then throw (.badMark i.pc i.size 0)
     return GhidraToVex.emitRetBlock i.pc i.size
   | _ =>
-    let e0 : GhidraToVex.Emit := { stmts := emitMarks i.pc i.size }
+    let e0 : GhidraToVex.Emit := { stmts := [.mark i.pc i.size 0] }
     let e ← GhidraToVex.emitLengthOps fallthrough i.ops e0
     return {
       address := i.pc
@@ -469,25 +520,118 @@ def ghidraLengthInstrToVex (i : Varint.Instr) : Except BridgeError Raw.Block := 
       ipOffset := Vex.offRIP
     }
 
+/-- Translate a block-level `LengthBlockPacket` back into a single flat Valgrind VEX
+`Raw.Block`, preserving its exact original variable-length `MarkSpan`s. -/
+def ghidraLengthPacketToVex (p : LengthBlockPacket) : Except BridgeError Raw.Block := do
+  let bodyLen ← checkMarkSpans p.entry p.bodyMarks
+  let bodyEnd := p.entry + bodyLen
+  if bodyEnd ≥ bitMod 64 then throw (.pcOverflow bodyEnd)
+  match p.retMark?, p.instrs with
+  | none, [i] =>
+    unless i.pc == p.entry && i.size == bodyLen do throw .badPacketMarks
+    match i.ops with
+    | [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP] =>
+      unless p.bodyMarks == [⟨i.pc, i.size⟩] do throw .badPacketMarks
+      return GhidraToVex.emitRetBlock i.pc i.size
+    | _ =>
+      let e0 : GhidraToVex.Emit := { stmts := emitMarkSpans p.bodyMarks }
+      let e ← GhidraToVex.emitLengthOps bodyEnd i.ops e0
+      return {
+        address := p.entry
+        types := e.types
+        statements := e.stmts
+        next := .const 64 bodyEnd
+        jumpKind := "Ijk_Boring"
+        ipOffset := Vex.offRIP
+      }
+  | some rm, [iBody, iRet] =>
+    if rm.len == 0 || rm.len > 15 then throw (.badMark rm.pc rm.len 0)
+    if rm.pc != bodyEnd then throw (.nonContiguousMarks bodyEnd rm.pc)
+    if rm.pc + rm.len ≥ bitMod 64 then throw (.pcOverflow (rm.pc + rm.len))
+    unless iBody.pc == p.entry && iBody.size == bodyLen do throw .badPacketMarks
+    unless iRet.pc == rm.pc && iRet.size == rm.len &&
+      iRet.ops == [.LOAD_RAM .RIP .RSP, .binary .INT_ADD .RSP .RSP (.k 8 8), .RETURN .RIP] do
+      throw .badPacketMarks
+    let e0 : GhidraToVex.Emit := { stmts := emitMarkSpans p.bodyMarks }
+    let e ← GhidraToVex.emitLengthOps rm.pc iBody.ops e0
+    let (tRet, e) := e.appendRetSuffix rm.pc rm.len
+    return {
+      address := p.entry
+      types := e.types
+      statements := e.stmts
+      next := .tmp tRet
+      jumpKind := "Ijk_Ret"
+      ipOffset := Vex.offRIP
+    }
+  | _, _ => throw .badPacketMarks
+
 def checkDistinctNat : List Nat → Except BridgeError Unit
   | [] => .ok ()
   | x :: xs =>
     if xs.contains x then .error (.duplicatePC x) else checkDistinctNat xs
 
-/-- Translate a complete Ghidra `Varint.Instr` program into a list of VEX `Raw.Block`s. -/
+/-- Reject overlapping half-open instruction spans `[pc, pc + size)` in a raw
+single-instruction x86 image. -/
+def checkNonOverlappingSpans : List (Nat × Nat) → Except BridgeError Unit
+  | [] => .ok ()
+  | (pc, sz) :: rest => do
+    for (pc2, sz2) in rest do
+      if pc < pc2 + sz2 && pc2 < pc + sz then
+        throw (.overlappingInstruction pc pc2)
+    checkNonOverlappingSpans rest
+
+/-- Translate a raw single-instruction Ghidra `Varint.Instr` program into a list of flat
+VEX `Raw.Block`s. Fails closed on duplicate PCs, sizes outside `1..15`, or overlapping spans. -/
 def ghidraLengthToVex (prog : List Varint.Instr) : Except BridgeError (List Raw.Block) := do
   if prog.isEmpty then throw .emptyProgram
   checkDistinctNat (prog.map (·.pc))
+  checkNonOverlappingSpans (prog.map fun i => (i.pc, i.size))
   prog.mapM ghidraLengthInstrToVex
+
+/-- Collect all explicit `.CBRANCH` targets in a `Varint.Op` list. -/
+def lengthOpTargets (ops : List Varint.Op) : List Nat :=
+  ops.filterMap fun op => match op with | .CBRANCH target _ => some target | _ => none
+
+/-- Fail closed if any `t ∈ targets` belongs to `forbidden`. -/
+def checkTargetsDisjoint (forbidden : List Nat) : List Nat → Except BridgeError Unit
+  | [] => .ok ()
+  | t :: rest =>
+    if forbidden.contains t then .error (.targetHitsInternalRet t)
+    else checkTargetsDisjoint forbidden rest
+
+/-- Fail closed if any packet's `.CBRANCH` targets or non-RET fallthroughs hit `forbidden`. -/
+def checkPacketTargetsDisjoint (forbidden : List Nat) : List LengthBlockPacket → Except BridgeError Unit
+  | [] => .ok ()
+  | p :: rest => do
+    checkTargetsDisjoint forbidden ((p.instrs.map fun i => lengthOpTargets i.ops).flatten)
+    if p.retMark?.isNone then
+      checkTargetsDisjoint forbidden (p.instrs.map fun i => i.pc + i.size)
+    checkPacketTargetsDisjoint forbidden rest
+
+/-- Translate a block-level `LengthBlockPacket` program into flat VEX `Raw.Block`s,
+preserving each packet's exact variable-length x86 instruction marks.
+Rejects empty programs, duplicate packet entries, duplicate flattened PCs, and any
+explicit branch/fallthrough or entry `0` targeting an internal split-RET PC. -/
+def ghidraLengthPacketsToVex (ps : List LengthBlockPacket) : Except BridgeError (List Raw.Block) := do
+  if ps.isEmpty then throw .emptyProgram
+  checkDistinctNat (ps.map (·.entry))
+  let flat := lengthPacketsToInstrs ps
+  checkDistinctNat (flat.map (·.pc))
+  let internalRetPcs := ps.filterMap fun p => p.retMark?.map (·.pc)
+  if internalRetPcs.contains 0 then throw (.targetHitsInternalRet 0)
+  checkPacketTargetsDisjoint internalRetPcs ps
+  ps.mapM ghidraLengthPacketToVex
 
 /-! ## Direction 2: Valgrind VEX `Raw.Block` → Ghidra `Varint.PCode` -/
 
 namespace VexToGhidra
 
 /-- Value binding for a VEX SSA temporary during translation into Ghidra p-code.
+`boundLt = some k` records a statically proven strict upper bound `val < k` (e.g., from a
+literal or masked `Iop_And*` expression) used to validate dynamic shift counts fail-closed.
 `ccNdep` tracks raw `GET:I64(cc_ndep)` solely as a guarded marker for `amd64g_calculate_condition`. -/
 inductive TmpBinding where
-  | val (vexBits : Nat) (ghidraOff : Nat)
+  | val (vexBits : Nat) (ghidraOff : Nat) (boundLt : Option Nat := none)
   | ccOpReg
   | ccDep1Reg
   | ccDep2Reg
@@ -767,6 +911,97 @@ def isConstVal (e : Raw.Expr) (expectedW : Nat) : Option Nat :=
   | .const w v => if w == expectedW && v < bitMod w then some v else none
   | _ => none
 
+/-- Statically sound strict upper bound `some k` (guaranteeing any runtime evaluation yields
+`< k`) for validating dynamic shift counts fail-closed. Returns `none` whenever no bound
+is established. -/
+def provedUpperBound (tmps : List (Nat × TmpBinding)) : Raw.Expr → Option Nat
+  | .const w v => if Vex.validWidth w && v < bitMod w then some (v + 1) else none
+  | .tmp id =>
+    match tmps.find? (·.1 == id) with
+    | some (_, .val _ _ (some k)) => some k
+    | _ => none
+  | .op "Iop_And8" [a, b] =>
+    if let some m := isConstVal b 8 then some (m + 1)
+    else if let some m := isConstVal a 8 then some (m + 1)
+    else none
+  | .op "Iop_And32" [a, b] =>
+    if let some m := isConstVal b 32 then some (m + 1)
+    else if let some m := isConstVal a 32 then some (m + 1)
+    else none
+  | .op "Iop_And64" [a, b] =>
+    if let some m := isConstVal b 64 then some (m + 1)
+    else if let some m := isConstVal a 64 then some (m + 1)
+    else none
+  | .op "Iop_1Uto8" [_] | .op "Iop_1Uto32" [_] | .op "Iop_1Uto64" [_] => some 2
+  | .op "Iop_64to8" [x] | .op "Iop_32to8" [x] =>
+    match provedUpperBound tmps x with
+    | some k => if k ≤ 256 then some k else none
+    | none => none
+  | .ite _ t f =>
+    match provedUpperBound tmps t, provedUpperBound tmps f with
+    | some kt, some kf => some (max kt kf)
+    | _, _ => none
+  | _ => none
+
+/-! ### Strict flat LibVEX IRSB structural checks -/
+
+def isAtom : Raw.Expr → Bool
+  | .const _ _ | .tmp _ => true
+  | _ => false
+
+def isFlatWrRhs : Raw.Expr → Bool
+  | .const _ _ | .get _ _ | .tmp _ => true
+  | .op _ args => args.all isAtom
+  | .load _ _ addr => isAtom addr
+  | .ite c t f => isAtom c && isAtom t && isAtom f
+  | .ccall _ _ args => args.all isAtom
+  | .«opaque» _ _ => false
+
+def isFlatStmt : Raw.Stmt → Bool
+  | .mark .. => true
+  | .wrTmp _ rhs => isFlatWrRhs rhs
+  | .put _ rhs => isAtom rhs
+  | .store _ a v => isAtom a && isAtom v
+  | .exit g _ _ _ => isAtom g
+  | .abiHint b _ n => isAtom b && isAtom n
+  | .«opaque» _ _ => false
+
+def checkValidTypes : List Nat → Except BridgeError Unit
+  | [] => .ok ()
+  | w :: rest =>
+    if Vex.validWidth w then checkValidTypes rest else .error (.badWidth w)
+
+/-- Strict LibVEX `IMark` check: requires statements to begin with `.mark startAddr len 0`
+(rejecting statements before the first mark), checks every mark is contiguous with
+`delta = 0`, `1 ≤ len ≤ 15`, no 64-bit overflow, and returns `(marks, totalLen)`. -/
+def checkMarksStrict (startAddr : Nat) (stmts : List Raw.Stmt) :
+    Except BridgeError (List MarkSpan × Nat) := do
+  match stmts with
+  | .mark addr len delta :: rest =>
+    if delta != 0 || len == 0 || len > 15 then throw (.badMark addr len delta)
+    if addr != startAddr then throw (.nonContiguousMarks startAddr addr)
+    if addr + len ≥ bitMod 64 then throw (.pcOverflow (addr + len))
+    let rec go (total : Nat) (acc : List MarkSpan) :
+        List Raw.Stmt → Except BridgeError (List MarkSpan × Nat)
+      | [] => .ok (acc.reverse, total)
+      | .mark a l d :: tl => do
+        if d != 0 || l == 0 || l > 15 then throw (.badMark a l d)
+        if a != startAddr + total then throw (.nonContiguousMarks (startAddr + total) a)
+        if a + l ≥ bitMod 64 then throw (.pcOverflow (a + l))
+        go (total + l) (⟨a, l⟩ :: acc) tl
+      | _ :: tl => go total acc tl
+    go len [⟨addr, len⟩] rest
+  | [] => throw (.badMark startAddr 0 0)
+  | _ :: _ => throw .stmtBeforeFirstMark
+
+/-- Check strict flat LibVEX well-formedness for a single block (valid types incl. unused,
+leading contiguous marks, flat statements, atomic `next`). -/
+def checkFlatVexBlock (b : Raw.Block) : Except BridgeError (List MarkSpan × Nat) := do
+  checkValidTypes b.types
+  unless isAtom b.next do throw .nonFlatIR
+  unless b.statements.all isFlatStmt do throw .nonFlatIR
+  checkMarksStrict b.address b.statements
+
 mutual
 
 /-- Translate a VEX expression into `Varint.PCode` ops, returning `(vexBits, varnode, emitState)`. -/
@@ -792,7 +1027,7 @@ def lowerExprL (e : EmitL) : Raw.Expr → Except BridgeError (Nat × Varint.Varn
   | .tmp id => do
     let some (_, b) := e.tmps.find? (·.1 == id) | throw (.undefinedTemp id)
     match b with
-    | .val w off =>
+    | .val w off _ =>
       let bytes ← bitsToBytes w
       return (w, .u off bytes, e)
     | .ccNdepReg => throw .misusedCCNdep
@@ -963,10 +1198,9 @@ def lowerOpL (e : EmitL) (name : String) (args : List Raw.Expr) :
     let (wa, va, e) ← lowerExprL e a
     let (wb, vb, e) ← lowerExprL e b
     unless wa == w && wb == 8 do throw (.typeMismatch w wa)
-    -- Only shifts with amount < w are defined in LibVEX; check if constant, or emit INT_RIGHT
-    -- (for dynamically masked shifts emitted by ghidraToVex, caller guarantees vb < w).
-    if let some amt := isConstVal b 8 then
-      unless amt < w do throw (.badConst 8 amt)
+    -- Fail closed unless shift count is statically proven `< w` (literal or bounded masked temp).
+    let some ub := provedUpperBound e.tmps b | throw (.unboundedShift w)
+    unless ub ≤ w do throw (.unboundedShift w)
     let (u, e) := e.freshU bytes
     return (w, u, e.addOp (.binary .INT_RIGHT u va vb))
   | "Iop_Shl8", [a, b] | "Iop_Shl32", [a, b] | "Iop_Shl64", [a, b] => do
@@ -1052,21 +1286,23 @@ def lowerStmtsL (types : List Nat) (blockEnd nextTarget : Nat) :
         unless declW == 64 do throw (.typeMismatch 64 declW)
         lowerStmtsL types blockEnd nextTarget rest { e with tmps := (id, .ccNdepReg) :: e.tmps }
       else
+        let bound := provedUpperBound e.tmps expr
         let (w, v, e) ← lowerExprL e expr
         unless w == declW do throw (.typeMismatch declW w)
         let bytes ← bitsToBytes w
         let (u, e) := e.freshU bytes
         let offU := match u with | .u o _ => o | _ => 0
         lowerStmtsL types blockEnd nextTarget rest
-          { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU) :: e.tmps }
+          { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU bound) :: e.tmps }
     | _ =>
+      let bound := provedUpperBound e.tmps expr
       let (w, v, e) ← lowerExprL e expr
       unless w == declW do throw (.typeMismatch declW w)
       let bytes ← bitsToBytes w
       let (u, e) := e.freshU bytes
       let offU := match u with | .u o _ => o | _ => 0
       lowerStmtsL types blockEnd nextTarget rest
-        { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU) :: e.tmps }
+        { (e.addOp (.unary .COPY u v)) with tmps := (id, .val w offU bound) :: e.tmps }
   | .put offset expr :: rest, e => do
     if offset == Vex.offRIP then
       let some _ := isConstVal expr 64 | throw .indirectNext
@@ -1139,46 +1375,95 @@ def ghidraLengthRetOps : List Varint.Op := [
   .RETURN .RIP
 ]
 
+/-- Collect all outgoing jump/fallthrough PCs of a VEX block (taken `.exit` targets plus
+`Ijk_Boring` fallthrough `.const 64`). -/
+def blockOutTargets (b : Raw.Block) : List Nat :=
+  let exits := b.statements.filterMap fun st =>
+    match st with | .exit _ taken _ _ => some taken | _ => none
+  if b.jumpKind == "Ijk_Boring" then
+    match isConstVal b.next 64 with
+    | some nxt => nxt :: exits
+    | none => exits
+  else exits
+
 end VexToGhidra
 
-/-- Translate a single Valgrind VEX `Raw.Block` into executable Ghidra `Varint.Instr`(s). -/
-def vexBlockToGhidraLength (b : Raw.Block) : Except BridgeError (List Varint.Instr) := do
+/-- Translate a single flat Valgrind VEX `Raw.Block` into an explicit block-level
+`LengthBlockPacket`, preserving all true variable-length x86 `MarkSpan`s.
+Fails closed on non-flat IR, invalid (even unused) type declarations, statements before
+the first `IMark`, unbounded shifts, or unsupported operations. -/
+def vexBlockToGhidraLengthPacket (b : Raw.Block) : Except BridgeError LengthBlockPacket := do
   unless b.ipOffset == Vex.offRIP do throw (.badExit b.jumpKind b.ipOffset)
-  let totalLen ← VexToGhidra.checkMarks b.address b.statements 0
+  let (allMarks, totalLen) ← VexToGhidra.checkFlatVexBlock b
   if b.jumpKind == "Ijk_Ret" then
     let (body, some rs) := Vex.splitRetSuffix b.statements | throw .badRet
-    unless b.next == .tmp rs.tRet do throw .badRet
+    let .tmp nextId := b.next | throw .badRet
+    unless nextId == rs.tRet do throw .badRet
     for id in [rs.tRsp, rs.tRet, rs.tNewRsp, rs.tRed] do
       let some w := b.types[id]? | throw (.undeclaredTemp id)
       unless w == 64 do throw (.typeMismatch 64 w)
     if body.isEmpty then
-      return [⟨b.address, rs.retLen, VexToGhidra.ghidraLengthRetOps⟩]
+      return {
+        entry := b.address
+        bodyMarks := [⟨b.address, rs.retLen⟩]
+        retMark? := none
+        instrs := [⟨b.address, rs.retLen, VexToGhidra.ghidraLengthRetOps⟩]
+      }
     else
-      let bodyLen ← VexToGhidra.checkMarks b.address body 0
+      let (bodyMarks, bodyLen) ← VexToGhidra.checkMarksStrict b.address body
       unless b.address + bodyLen == rs.retPc do
         throw (.nonContiguousMarks (b.address + bodyLen) rs.retPc)
       let e ← VexToGhidra.lowerStmtsL b.types rs.retPc rs.retPc body {}
       for id in [rs.tRsp, rs.tRet, rs.tNewRsp, rs.tRed] do
         if (e.tmps.find? (·.1 == id)).isSome then throw (.redefinedTemp id)
-      return [
-        ⟨b.address, bodyLen, e.ops⟩,
-        ⟨rs.retPc, rs.retLen, VexToGhidra.ghidraLengthRetOps⟩
-      ]
+      return {
+        entry := b.address
+        bodyMarks := bodyMarks
+        retMark? := some ⟨rs.retPc, rs.retLen⟩
+        instrs := [
+          ⟨b.address, bodyLen, e.ops⟩,
+          ⟨rs.retPc, rs.retLen, VexToGhidra.ghidraLengthRetOps⟩
+        ]
+      }
   else if b.jumpKind == "Ijk_Boring" then
     let some nextTarget := VexToGhidra.isConstVal b.next 64 | throw .indirectNext
     let blockEnd := b.address + totalLen
     let e ← VexToGhidra.lowerStmtsL b.types blockEnd nextTarget b.statements {}
-    return [⟨b.address, totalLen, e.ops⟩]
+    return {
+      entry := b.address
+      bodyMarks := allMarks
+      retMark? := none
+      instrs := [⟨b.address, totalLen, e.ops⟩]
+    }
   else
     throw (.badExit b.jumpKind b.ipOffset)
 
-/-- Translate a complete Valgrind VEX program into a list of Ghidra `Varint.Instr`s. -/
-def vexToGhidraLength (blocks : List Raw.Block) : Except BridgeError (List Varint.Instr) := do
+/-- Fail closed if any outgoing target of any VEX block hits `forbidden`. -/
+def checkBlocksTargetsDisjoint (forbidden : List Nat) : List Raw.Block → Except BridgeError Unit
+  | [] => .ok ()
+  | b :: rest => do
+    checkTargetsDisjoint forbidden (VexToGhidra.blockOutTargets b)
+    checkBlocksTargetsDisjoint forbidden rest
+
+/-- Translate a complete Valgrind VEX program into explicit block-level `LengthBlockPacket`s.
+Rejects empty programs, duplicate block entries, duplicate emitted PCs, and any program
+where the entry PC `0` or any source jump/fallthrough targets an internal split-RET PC. -/
+def vexToGhidraLengthPackets (blocks : List Raw.Block) :
+    Except BridgeError (List LengthBlockPacket) := do
   if blocks.isEmpty then throw .emptyProgram
   checkDistinctNat (blocks.map (·.address))
-  let nested ← blocks.mapM vexBlockToGhidraLength
-  let flat := nested.flatten
+  let packets ← blocks.mapM vexBlockToGhidraLengthPacket
+  let flat := lengthPacketsToInstrs packets
   checkDistinctNat (flat.map (·.pc))
-  return flat
+  let internalRetPcs := packets.filterMap fun p => p.retMark?.map (·.pc)
+  if internalRetPcs.contains 0 then throw (.targetHitsInternalRet 0)
+  checkBlocksTargetsDisjoint internalRetPcs blocks
+  return packets
+
+/-- Executable `Varint.Instr` projection of `vexToGhidraLengthPackets` (note: this is a
+block-level executable P-code group, NOT a single-instruction x86 image; see
+`vexToGhidraLengthPackets` for the preserved `MarkSpan` boundaries). -/
+def vexToGhidraLength (blocks : List Raw.Block) : Except BridgeError (List Varint.Instr) :=
+  (vexToGhidraLengthPackets blocks).map lengthPacketsToInstrs
 
 end Silmaril.Machine.Ghidra.Varint.VexGhidra
