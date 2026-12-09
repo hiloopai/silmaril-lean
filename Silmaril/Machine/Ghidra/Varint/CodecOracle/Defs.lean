@@ -117,4 +117,10 @@ def ShortProgram : Program Call → Prop
 
 def ready : Monotonicity.Domain := fun s l => l = layout ∧ Backing s ∧ Input .get s
 
+/-- A fully initialized caller with the noncanonical pair 80 00 and a valid slot. -/
+def witness : State :=
+  { bytes := ((Array.replicate 80 (some 0)).setIfInBounds 16 (some 128)).setIfInBounds 73 (some 16) }
+
+def pair (x : UInt64) : Program Call := .seq (.call (.put x)) (.call .get)
+
 end Silmaril.Machine.Ghidra.Varint.CodecOracle

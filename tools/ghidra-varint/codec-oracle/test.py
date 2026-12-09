@@ -1,5 +1,6 @@
 """Concrete runner controls. Every successful case checks the entire ordinary RAM."""
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -10,6 +11,9 @@ PUT1 = [192, 196, 248, 251, 256]
 PUT2 = [192, 196, 198, 205, 216, 219, 222, 226, 230, 233, 235, 240]
 GET1 = [272, 276, 279, 284, 286, 543, 546, 548]
 GET2 = [272, 276, 279, 284, 286, 292, 296, 299, 301, 552, 555, 560, 562, 567, 570, 572]
+
+
+TABLE = {}
 
 
 def require(ok, reason):
@@ -47,6 +51,18 @@ def call(exe, get, x=0, a=165, b=165, fuel=16, missing=80, error=None):
     actual = [line for line in steps if not line.startswith(("p ", "0x"))]
     require(pcs == path and ret == f"ok {n}", (args, pcs, ret))
     require(actual == [f"{k} {p} {v}" for k, p, v in ops], (args, actual))
+    if TABLE:
+        name = ("get" if get else "put") + str(n)
+        rows, result, columns = TABLE[name]
+        lane = v if get else x - (128 if n == 2 else 0)
+        cols = iter(columns)
+        expected = []
+        for pc, fetched, nxt, sp, halt, accesses in rows:
+            for k, address in accesses:
+                expected.append(f"{k[1].lower()} {address} {next(cols)[lane]}")
+            expected.append(f"p {pc} {len(fetched)} {nxt}")
+        actual = [line for line in steps if not line.startswith("0x")]
+        require(actual == expected and n == result, (args, "C versus oracle rows"))
     require(bytes.fromhex(final) == ram, (args, "final RAM"))
 
 
@@ -64,4 +80,7 @@ def check(exe):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3:
+        for name in ["put1", "put2", "get1", "get2"]:
+            TABLE[name] = json.loads((Path(sys.argv[2]) / f"{name}.json").read_text())
     check(sys.argv[1])

@@ -5,6 +5,7 @@ public import Silmaril.Machine.Ghidra.Varint.Monotonicity.Thms
 import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Paths
 import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Calls
 import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Programs
+import Silmaril.Proofs.Machine.Ghidra.Varint.CodecOracle.Pair
 
 /-! Results relative to the independent Sail x86 specialization in Snapshot.
 No execution or agreement premise is needed within this boundary. -/
@@ -16,6 +17,12 @@ namespace Silmaril.Machine.Ghidra.Varint.CodecOracle
 open Monotonicity
 open Codec (State)
 open Short (Call)
+
+/-- Low canonical pointers and disjoint data, scratch and linkage spans. -/
+theorem abi :
+    layout.valid ∧ layout.rsp % 16 = 8 ∧ layout.scratch = 62 ∧
+    layout.buffer + 9 ≤ layout.result ∧ layout.result + 8 ≤ layout.scratch ∧
+    layout.rsp + 8 < 2^47 ∧ 4096 < 2^47 := by decide
 
 theorem fetch :
     checks image 192 put1.rows ∧ checks image 192 put2.rows ∧
@@ -63,6 +70,17 @@ theorem retirement (h : Backing s) (hc : Input c s) :
   have done := terminates (p := .call c) (Proofs.allowed h hc)
   exact ⟨n, t, ran, ht, inp, fun fuel enough => eq ▸ done fuel enough⟩
 
+/-- A supplied lift is untrusted. Decode checks the whole syntax before
+execution. This covers only the public put/get descriptors selected by lower. -/
+theorem checked_candidate {raw out : List Codec.Instr} (accepted : Codec.decode raw = .ok out)
+    {entry : Codec.Entry} {x : UInt64} (desc : lower c = .codec entry x)
+    (h : Backing s) (hc : Input c s) :
+    ∃ n t, invoke c s = some (n, t) ∧ ∀ fuel, limit c ≤ fuel →
+      Codec.invokeChecked raw entry layout x s fuel = .ok (n, t) := by
+  obtain ⟨n, t, ran, _, _, done⟩ := retirement h hc
+  simp only [(Codec.decode_iff.mp accepted).1, desc] at done ⊢
+  exact ⟨n, t, ran, fun fuel enough => (done fuel enough).1⟩
+
 /-- All possible completed candidate executions, including smaller budgets. -/
 theorem call_iff (h : Backing s) (hc : Input c s) (r : Reply) :
     oracle c s layout r ↔ pcode (lower c) s layout r :=
@@ -99,5 +117,21 @@ theorem short_order (hp : ShortProgram p) (hq : ShortProgram q) :
     RefinesOn ready (runs oracle p) (runs oracle q) ↔
       RefinesOn ready (translated p) (translated q) :=
   order (fun _ _ h => ⟨h.1, ready_scoped hp ⟨rfl, h.2⟩, ready_scoped hq ⟨rfl, h.2⟩⟩)
+
+theorem ready_inhabited : ready witness layout := Proofs.inhabited
+
+/-- Recover the word in the result event and all eight bytes. No prior
+initialization of the buffer, result or scratch bytes is required. -/
+theorem roundtrip (x : UInt64) (hx : x.toNat < 16384) (s : State) (h : Backing s) :
+    ∃ u, (∀ y, runs oracle (pair x) s layout y ↔ y = .ok ([measured x, measured x], u)) ∧
+      u.events.back? = some ⟨.store, .result, 32, 8, x.toNat⟩ ∧
+      ∀ i, i < 8 → Short.byteAt? u (32 + i) = some (x.toNat / 256^i).toUInt8 :=
+  Proofs.roundtrip x hx s h
+
+theorem strict_pair :
+    let a := runs oracle (pair 128)
+    let b := runs oracle (.choice (pair 128) (pair 129))
+    RefinesOn ready a b ∧ ¬ RefinesOn ready b a :=
+  Proofs.strict
 
 end Silmaril.Machine.Ghidra.Varint.CodecOracle
