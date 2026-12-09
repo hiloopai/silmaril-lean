@@ -64,6 +64,15 @@ example : updated.backing.readByte? 0 = some 0 :=
 example : updated.backing.readByte? 2 = none :=
   (writeBytes_backing_outside written (location := 2) (by decide)).trans hole
 
+-- Writing zero to the mapped hole makes a checked read succeed.
+example : ∃ after, sample.writeBytes 2 [0] = some after ∧
+    after.backing.readByte? 2 = some 0 ∧ after.readWith .read 2 1 = some [0] := by
+  let filled := { sample with bytes := install sample.bytes 2 [0] }
+  have put : sample.writeBytes 2 [0] = some filled := by
+    simp [writeBytes, filled, show sample.checkSpan .write 2 1 = true by decide]
+  refine ⟨filled, put, writeBytes_backing_get put 0 (by decide), ?_⟩
+  exact readWith_eq filled .read 2 [0] (by decide) (writeBytes_get put)
+
 example : recomposeBacking (project sample) sample.bytes = sample := recompose_project _
 
 example : project (recomposeBacking (project sample) sample.bytes) = project sample :=
