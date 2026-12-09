@@ -19,9 +19,9 @@ import Silmaril.Proofs.Wasm.Wax.Full.Decompile.ParamCTreeCompileWat
   rendered source, a module equal to `ctreeAst t c` up to locations.
 * `Task.lowerCTree t c` (lowering lane): every module equal to `ctreeAst t c` up to locations
   lowers to the model `ctreeLowered t c`.
-* `compileWat_render_ctreeAst_of`: production `Pipeline.compileWat {} .plain` on the decompiler's
+* `compileWat_mode_render_ctreeAst_of`: production `Pipeline.compileWat {} mode` on the decompiler's
   rendered source `Render.render (ctreeAst t c)` returns exactly `ctreeWaxText t c`. This goes
-  through the shared seam `compileWat_of_parse_lower` and #8831's exact rendering.
+  through `compileWat_mode_of_parse_lower` and `renderModule_mode_ctreeLowered`.
 * `compileWat_readback_ctree_of`: and `CoreWat.textCore` reads that text back as
   `treeMod t c.code` (#8843).
 * `decompile_compileWat_readback_ctree_of`, `roundTrip_ctree_of`: from the module, through
@@ -45,13 +45,25 @@ theorem occModule_ctreeAst (t : Silmaril.Wasm.IntType) (c : CTree t) :
     occModule (ctreeAst t c) = [] :=
   Proofs.Wasm.Wax.Full.Decompile.Param.CTreeCompileWat.occModule_ctreeAst t c
 
+/-- Both upstream printers emit the exact same WAT on the lowered singleton model. -/
+theorem renderModule_mode_ctreeLowered (mode : Wat.Mode) (t : Silmaril.Wasm.IntType) (c : CTree t) :
+    Wat.renderModule mode (ctreeLowered t c) = .ok (ctreeWaxText t c) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeCompileWat.renderModule_mode_ctreeLowered mode t c
+
+/-- Exact production output on the rendered source in either mode, given parsing and lowering. -/
+theorem compileWat_mode_render_ctreeAst_of (mode : Wat.Mode) (t : Silmaril.Wasm.IntType) (c : CTree t)
+    (hP : Task.parseCTree t c) (hL : Task.lowerCTree t c) :
+    ∃ s, Render.render (ctreeAst t c) = .ok s ∧
+      Pipeline.compileWat {} mode s.toUTF8 = .ok (ctreeWaxText t c) :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeCompileWat.compileWat_mode_render_ctreeAst_of mode t c hP hL
+
 /-- **`compileWat` on the rendered source**, under `Task.parseCTree t c` and
 `Task.lowerCTree t c`: Wax's rendering of the model `ctreeLowered t c`. -/
 theorem compileWat_render_ctreeAst_of (t : Silmaril.Wasm.IntType) (c : CTree t)
     (hP : Task.parseCTree t c) (hL : Task.lowerCTree t c) :
     ∃ s, Render.render (ctreeAst t c) = .ok s ∧
       Pipeline.compileWat {} .plain s.toUTF8 = .ok (ctreeWaxText t c) :=
-  Proofs.Wasm.Wax.Full.Decompile.Param.CTreeCompileWat.compileWat_render_ctreeAst_of t c hP hL
+  compileWat_mode_render_ctreeAst_of .plain t c hP hL
 
 /-- **`compileWat`, then read back**, under `Task.parseCTree t c` and `Task.lowerCTree t c`. -/
 theorem compileWat_readback_ctree_of (t : Silmaril.Wasm.IntType) (c : CTree t)

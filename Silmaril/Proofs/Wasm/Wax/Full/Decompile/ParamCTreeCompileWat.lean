@@ -6,6 +6,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeLower.Defs
 public import Silmaril.Wasm.Wax.Full.LexInt.CTreeModule.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeWaxField.Thms
 public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTree.Thms
+import Silmaril.Wasm.Wax.Full.Decompile.Param.PreLayout.Thms
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTree.Thms
 * `parse_render_ctreeAst_of`: the parse premise `Task.parseCTree t c`, applied to the tokens that
   the production lexer reads from the rendered source (`LexInt.renderLex_ctree`), gives a parse
   `p` of that source, equal to `ctreeAst t c` up to locations.
-* `compileWat_render_ctreeAst_of`: the shared seam `compileWat_of_parse_lower`, with the
+* `compileWat_mode_render_ctreeAst_of`: the shared seam `compileWat_mode_of_parse_lower`, with the
   lowering premise `Task.lowerCTree t c` at that `p` and #8831's exact rendering.
 -/
 
@@ -51,14 +52,25 @@ theorem parse_render_ctreeAst_of (t : Silmaril.Wasm.IntType) (c : CTree t)
   obtain ⟨p, hp, hsame⟩ := hP ts hk
   exact ⟨s, p, hr, by simp only [parseString, parseBytes, hl, hp], hsame⟩
 
-theorem compileWat_render_ctreeAst_of (t : Silmaril.Wasm.IntType) (c : CTree t)
+theorem renderModule_mode_ctreeLowered (mode : Wat.Mode) (t : Silmaril.Wasm.IntType) (c : CTree t) :
+    Wat.renderModule mode (ctreeLowered t c) = .ok (ctreeWaxText t c) := by
+  have hp := renderModule_ctreeLowered_eq t c
+  cases mode with
+  | plain => exact hp
+  | wax =>
+    refine renderModule_wax_of_plain (preLayout_ctreeLowered t c) ?_ hp
+    intro d f hf
+    simp only [ctreeLowered, List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl <;> rfl
+
+theorem compileWat_mode_render_ctreeAst_of (mode : Wat.Mode) (t : Silmaril.Wasm.IntType) (c : CTree t)
     (hP : Task.parseCTree t c) (hL : Task.lowerCTree t c) :
     ∃ s, Render.render (ctreeAst t c) = .ok s ∧
-      Pipeline.compileWat {} .plain s.toUTF8 = .ok (ctreeWaxText t c) := by
+      Pipeline.compileWat {} mode s.toUTF8 = .ok (ctreeWaxText t c) := by
   obtain ⟨s, p, hr, hp, hsame⟩ := parse_render_ctreeAst_of t c hP
   refine ⟨s, hr, ?_⟩
-  rw [compileWat_of_parse_lower hp (openConds_of_sameUpToLoc hsame (occModule_ctreeAst t c))
-    (hL p hsame), renderModule_ctreeLowered_eq]
+  rw [compileWat_mode_of_parse_lower mode hp (openConds_of_sameUpToLoc hsame (occModule_ctreeAst t c))
+    (hL p hsame), renderModule_mode_ctreeLowered]
   rfl
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Param.CTreeCompileWat

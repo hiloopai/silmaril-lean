@@ -9,8 +9,9 @@ public import Silmaril.Wasm.Wax.Full.Decompile.Param.CTreeEntry.Thms
 
 `CTreeEntry` states the constant-tree entry points with the parser premise discharged by
 `parseCTree_holds`, leaving only `Task.lowerCTree t c`. `lowerCTree_total` (`CTreeLowerAt`)
-discharges that for every constant tree. `compileWat_ctreeText_total` pins the exact output on
-canonical rendered source. `compileWat_core_ctreeText_total` also gives structural Core equality
+discharges that for every constant tree. `compileWat_mode_ctreeText_total` pins the exact output of
+both `.wax` and `.plain` on canonical rendered source. `compileWat_mode_core_ctreeText_total`
+also gives structural Core equality
 between Silmaril's WAT reader and the production source round trip, at arbitrary depth.
 
 **Structural.** `pipeline_ctreeMod`: production `RoundTrip.pipeline` returns `treeMod t c.code`
@@ -32,20 +33,33 @@ namespace Silmaril.Wasm.Wax.Full.Decompile.Param
 open Silmaril.Wasm.Wax.Full
 open Silmaril.Wasm.Binaryen.Toolkit.Wat.Total
 
-/-- Exact production plain WAT for the source printed by `render_ctreeAst`. -/
-theorem compileWat_ctreeText_total (t : Silmaril.Wasm.IntType) (c : CTree t) :
-    Pipeline.compileWat {} .plain (String.ofList (ctreeText t c)).toUTF8 = .ok (ctreeWaxText t c) := by
-  obtain ⟨s, hr, hw⟩ := compileWat_render_ctreeAst_of t c (parseCTree_holds t c) (lowerCTree_total t c)
+/-- Both production modes emit the same exact WAT for the source printed by `render_ctreeAst`. -/
+theorem compileWat_mode_ctreeText_total (mode : Wat.Mode) (t : Silmaril.Wasm.IntType) (c : CTree t) :
+    Pipeline.compileWat {} mode (String.ofList (ctreeText t c)).toUTF8 = .ok (ctreeWaxText t c) := by
+  obtain ⟨s, hr, hw⟩ :=
+    compileWat_mode_render_ctreeAst_of mode t c (parseCTree_holds t c) (lowerCTree_total t c)
   rw [render_ctreeAst] at hr
   cases hr; exact hw
 
-/-- The WAT lexer and supported-module parser recover the same Core as the source pipeline. -/
+/-- Plain-mode specialization. -/
+theorem compileWat_ctreeText_total (t : Silmaril.Wasm.IntType) (c : CTree t) :
+    Pipeline.compileWat {} .plain (String.ofList (ctreeText t c)).toUTF8 = .ok (ctreeWaxText t c) :=
+  compileWat_mode_ctreeText_total .plain t c
+
+/-- In either mode, the WAT lexer and supported-module parser recover the source pipeline's Core. -/
+theorem compileWat_mode_core_ctreeText_total (mode : Wat.Mode) (t : Silmaril.Wasm.IntType) (c : CTree t) :
+    (Pipeline.compileWat {} mode (String.ofList (ctreeText t c)).toUTF8).toOption.bind
+        CoreWat.textCore = some (treeMod t c.code) ∧
+      RoundTrip.pipeline (treeMod t c.code) = .ok (treeMod t c.code) := by
+  rw [compileWat_mode_ctreeText_total]
+  exact ⟨textCore_ctreeWaxText t c, pipeline_ctreeMod_of_lowerCTree t c (lowerCTree_total t c)⟩
+
+/-- Plain-mode specialization of internal Core agreement. -/
 theorem compileWat_core_ctreeText_total (t : Silmaril.Wasm.IntType) (c : CTree t) :
     (Pipeline.compileWat {} .plain (String.ofList (ctreeText t c)).toUTF8).toOption.bind
         CoreWat.textCore = some (treeMod t c.code) ∧
-      RoundTrip.pipeline (treeMod t c.code) = .ok (treeMod t c.code) := by
-  rw [compileWat_ctreeText_total]
-  exact ⟨textCore_ctreeWaxText t c, pipeline_ctreeMod_of_lowerCTree t c (lowerCTree_total t c)⟩
+      RoundTrip.pipeline (treeMod t c.code) = .ok (treeMod t c.code) :=
+  compileWat_mode_core_ctreeText_total .plain t c
 
 /-- Bounded compatibility form of the production source pipeline equation. -/
 theorem pipeline_ctreeMod (t : Silmaril.Wasm.IntType) (c : CTree t)
