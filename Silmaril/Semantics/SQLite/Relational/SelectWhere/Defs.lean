@@ -276,19 +276,17 @@ def lookupTwo {leftWidth rightWidth : Nat} (leftRow rightRow : List SqlValue) :
 /-- Successful SELECT answer: ordered column labels (including duplicates) and
 row observations. Use `.bag` unless a separate ordering theorem fixes a
 sequence including ties. -/
-abbrev Answer := List String × ResultRows (List SqlValue)
+structure Answer where
+  labels : List String
+  rows : ResultRows (List SqlValue)
 
 namespace Answer
 
-def labels (answer : Answer) : List String := answer.1
-
-def rows (answer : Answer) : ResultRows (List SqlValue) := answer.2
-
 def ofRows (labels : List String) (rows : List (List SqlValue)) : Answer :=
-  (labels, .bag (rows : Multiset (List SqlValue)))
+  ⟨labels, .bag (rows : Multiset (List SqlValue))⟩
 
 def ofOrderedRows (labels : List String) (rows : List (List SqlValue)) : Answer :=
-  (labels, .ordered rows)
+  ⟨labels, .ordered rows⟩
 
 end Answer
 

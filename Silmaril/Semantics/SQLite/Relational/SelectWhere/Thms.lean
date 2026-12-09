@@ -50,7 +50,7 @@ theorem zeroRows_ne_oneNullRow (labels : List String) :
   have hcard := congrArg (fun rows => match rows with
     | Silmaril.Relational.ResultRows.bag rows => rows.card
     | _ => 0) (congrArg Answer.rows h)
-  simp [Answer.ofRows, Answer.rows] at hcard
+  simp [Answer.ofRows] at hcard
 
 end Observations
 
