@@ -231,6 +231,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CacheKeyBinder.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.TranslationKeyInputs.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Standard.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.ReadPermission.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.RecordTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.EnvironmentTests
@@ -365,6 +366,9 @@ check-source:
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_address_mode_dispatch.py && \
 		$(PYTHON) -I tests/acl2/check_address_mode_dispatch.py)
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.ReadPermission.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_rme08_read_permission.py && \
+		$(PYTHON) -I tests/acl2/check_rme08_read_permission.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_object_order.py --compare
 	$(PYTHON) -B tests/acl2/check_object_order.py
 	$(PYTHON) -B tools/acl2-x86isa/check_environment.py --compare
