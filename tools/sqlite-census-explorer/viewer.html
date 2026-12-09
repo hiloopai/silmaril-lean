@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SQLite 3.54.1 census explorer</title>
+<style>
+:root { --surface:#fcfcfb; --panel:#f4f4f2; --ink:#0b0b0b; --ink2:#52514e; --rule:#dddcd7;
+  --bar:#2a78d6; --bar-hi:#184f95; --merged:#0ca30c; --open:#c98500; --pending:#8a8986; }
+@media (prefers-color-scheme: dark) { :root { --surface:#1a1a19; --panel:#232322; --ink:#f0efec;
+  --ink2:#c3c2b7; --rule:#383835; --bar:#3987e5; --bar-hi:#86b6ef; } }
+* { box-sizing:border-box }
+body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--surface); color:var(--ink) }
+header { padding:16px 24px 8px; border-bottom:1px solid var(--rule) }
+h1 { font-size:20px; margin:0 0 4px } h2 { font-size:16px; margin:16px 0 6px }
+.sub { color:var(--ink2); font-size:13px }
+code { font:12px ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere }
+nav { display:flex; flex-wrap:wrap; gap:4px; padding:8px 24px; border-bottom:1px solid var(--rule) }
+nav button { border:1px solid var(--rule); background:var(--panel); color:var(--ink); padding:6px 10px; border-radius:6px; cursor:pointer; font:inherit }
+nav button[aria-selected=true] { border-color:var(--bar); box-shadow:inset 0 -2px 0 var(--bar) }
+main { padding:8px 24px 40px; max-width:1400px }
+.badge { display:inline-block; font-size:11px; padding:1px 6px; border-radius:9px; border:1px solid currentColor; margin-left:6px; vertical-align:1px }
+.s-merged-repository { color:var(--merged) } .s-measured-open-pr { color:var(--open) } .s-pending { color:var(--pending) }
+.tiles { display:flex; flex-wrap:wrap; gap:10px; margin:10px 0 }
+.tile { background:var(--panel); border-radius:8px; padding:8px 12px; min-width:150px }
+.tile b { display:block; font-size:18px } .tile span { color:var(--ink2); font-size:12px }
+.prov { background:var(--panel); border-radius:8px; padding:8px 12px; font-size:13px; color:var(--ink2) }
+.prov div { margin:2px 0 }
+.controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 }
+.controls input, .controls select { font:inherit; padding:4px 6px; border:1px solid var(--rule); border-radius:6px; background:var(--surface); color:var(--ink) }
+table { border-collapse:collapse; width:100%; font-size:13px }
+th, td { text-align:left; padding:3px 8px; border-bottom:1px solid var(--rule); white-space:nowrap }
+th { position:sticky; top:0; background:var(--surface); cursor:pointer; user-select:none }
+td.num, th.num { text-align:right; font-variant-numeric:tabular-nums }
+.tablewrap { max-height:60vh; overflow:auto; border:1px solid var(--rule); border-radius:8px }
+svg text { fill:var(--ink2); font-size:11px }
+.hist rect.bar { fill:var(--bar) } .hist rect.bar:hover, .hist rect.bar.sel { fill:var(--bar-hi) }
+.tip { position:fixed; pointer-events:none; background:var(--ink); color:var(--surface); padding:4px 8px; border-radius:6px; font-size:12px; display:none; z-index:9 }
+.muted { color:var(--ink2) }
+.pendingbox { border:1px dashed var(--pending); border-radius:8px; padding:12px; color:var(--ink2) }
+</style>
+</head>
+<body>
+<header>
+  <h1>SQLite 3.54.1 census explorer</h1>
+  <div class="sub" id="identity"></div>
+</header>
+<nav id="tabs" role="tablist"></nav>
+<main id="view"></main>
+<div class="tip" id="tip"></div>
+<script id="census-data" type="application/json">/*CENSUS_JSON*/null</script>
+<script id="telemetry-data" type="application/json">/*TELEMETRY_JSON*/null</script>
+<script>
+"use strict";
+const CENSUS = JSON.parse(document.getElementById("census-data").textContent);
+const TELEMETRY = JSON.parse(document.getElementById("telemetry-data").textContent);
+const fmt = n => typeof n === "number" ? n.toLocaleString("en-US") : String(n);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+};
+const tip = document.getElementById("tip");
+function showTip(ev, text) { tip.textContent = text; tip.style.display = "block";
+  tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+const badge = s => el("span", { class: "badge s-" + s, title: CENSUS.status_legend[s] || "" }, s);
+
+function provBox(ds) {
+  const box = el("div", { class: "prov" });
+  const one = (label, p) => {
+    if (!p) return;
+    const ref = p.pr ? el("a", { href: "https://github.com/hiloopai/silmaril-lean/pull/" + p.pr, target: "_blank", rel: "noopener" }, "#" + p.pr) : "main";
+    box.append(el("div", {}, label ? label + ": " : "", ref, " · ", el("code", {}, p.branch + " @ " + p.commit.slice(0, 12)),
+      p.path ? [" · ", el("code", {}, p.path)] : null, p.method ? [" — ", p.method] : null));
+  };
+  const p = ds.provenance;
+  if (p && p.commit) one("", p); else if (p) for (const [k, v] of Object.entries(p)) one(k, v);
+  box.append(el("div", {}, "Scope: ", ds.scope));
+  const u = Object.entries(ds.units || {});
+  if (u.length) box.append(el("div", {}, "Units: ", u.map(([k, v]) => k + " = " + v).join("; ")));
+  return box;
+}
+
+// Histogram over a numeric column: log2 bins for byte sizes, linear otherwise.
+function histogram(rows, col, { log2 = true, onPick, picked }) {
+  const vals = rows.map(r => r[col]).filter(v => typeof v === "number");
+  const W = 760, H = 180, P = { l: 48, r: 8, t: 8, b: 34 };
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("class", "hist");
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `Histogram of ${col}`);
+  svg.style.maxWidth = W + "px"; svg.style.width = "100%";
+  if (!vals.length) return svg;
+  let bins;
+  if (log2) {
+    const lo = Math.floor(Math.log2(Math.max(1, Math.min(...vals)))), hi = Math.floor(Math.log2(Math.max(1, Math.max(...vals))));
+    bins = []; for (let k = lo; k <= hi; k++) bins.push({ lo: k === lo ? 0 : 2 ** k, hi: 2 ** (k + 1), n: 0 });
+  } else {
+    const mn = Math.min(...vals), mx = Math.max(...vals), step = Math.max(1, Math.ceil((mx - mn + 1) / 30));
+    bins = []; for (let a = mn; a <= mx; a += step) bins.push({ lo: a, hi: a + step, n: 0 });
+  }
+  for (const v of vals) { const b = bins.find(b => v >= b.lo && v < b.hi) || bins[bins.length - 1]; b.n++; }
+  const max = Math.max(...bins.map(b => b.n)), bw = (W - P.l - P.r) / bins.length;
+  const NS = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  for (const f of [0, 0.5, 1]) {
+    const y = P.t + (H - P.t - P.b) * (1 - f);
+    svg.append(mk("line", { x1: P.l, x2: W - P.r, y1: y, y2: y, stroke: "var(--rule)" }));
+    const t = mk("text", { x: P.l - 4, y: y + 4, "text-anchor": "end" }); t.textContent = fmt(Math.round(max * f)); svg.append(t);
+  }
+  const short = n => n >= 1 << 20 ? (n / (1 << 20)) + "M" : n >= 1024 ? (n / 1024) + "K" : String(n);
+  bins.forEach((b, i) => {
+    const h = max ? (H - P.t - P.b) * b.n / max : 0, x = P.l + i * bw;
+    const label = log2 ? `[${short(b.lo)}, ${short(b.hi)})` : `[${fmt(b.lo)}, ${fmt(b.hi)})`;
+    const r = mk("rect", { x: x + 1, y: P.t + (H - P.t - P.b) - h, width: Math.max(1, bw - 2), height: h, rx: Math.min(4, bw / 4), class: "bar" + (picked && picked.lo === b.lo ? " sel" : "") });
+    const hit = mk("rect", { x, y: P.t, width: bw, height: H - P.t - P.b, fill: "transparent", style: "cursor:pointer" });
+    hit.addEventListener("mousemove", ev => { r.classList.add("sel"); showTip(ev, `${col} ${label}: ${fmt(b.n)} rows (click to filter)`); });
+    hit.addEventListener("mouseleave", () => { if (!(picked && picked.lo === b.lo)) r.classList.remove("sel"); hideTip(); });
+    hit.addEventListener("click", () => onPick && onPick(picked && picked.lo === b.lo ? null : { lo: b.lo, hi: b.hi }));
+    svg.append(r, hit);
+    if (bins.length <= 24 || i % 2 === 0) { const t = mk("text", { x: x + bw / 2, y: H - P.b + 14, "text-anchor": "middle" }); t.textContent = log2 ? short(b.lo) : fmt(b.lo); svg.append(t); }
+  });
+  const t = mk("text", { x: (W + P.l) / 2, y: H - 4, "text-anchor": "middle" }); t.textContent = col + (log2 ? " (log₂ bins)" : ""); svg.append(t);
+  return svg;
+}
+
+// A filterable, sortable table with a histogram that drills down on click.
+function explorer(container, ds, opts = {}) {
+  const cols = ds.columns.length ? ds.columns : [...new Set(ds.rows.flatMap(r => Object.keys(r)))];
+  const numeric = new Set(cols.filter(c => ds.rows.some(r => typeof r[c] === "number")));
+  const cats = cols.filter(c => !numeric.has(c) && new Set(ds.rows.map(r => String(r[c]))).size <= 40 && ds.rows.length > 1);
+  const state = { q: "", cat: {}, range: null, sort: opts.sort || null, dir: 1, limit: 500 };
+  const histCol = opts.hist && numeric.has(opts.hist) ? opts.hist : null;
+  const controls = el("div", { class: "controls" });
+  const search = el("input", { type: "search", placeholder: "filter text (substring, all columns)", size: 36, "aria-label": "Filter " + ds.id });
+  search.addEventListener("input", () => { state.q = search.value.toLowerCase(); render(); });
+  controls.append(search);
+  for (const c of cats) {
+    const sel = el("select", { "aria-label": c, "data-col": c }, el("option", { value: "" }, c + ": all"),
+      [...new Set(ds.rows.map(r => String(r[c])))].sort().map(v => el("option", { value: v }, v)));
+    sel.addEventListener("change", () => { state.cat[c] = sel.value; render(); });
+    controls.append(sel);
+  }
+  const count = el("span", { class: "muted", "data-role": "count" });
+  controls.append(count);
+  const histHost = el("div"), tableHost = el("div", { class: "tablewrap" });
+  container.append(controls, histHost, tableHost);
+  function filtered(ignoreRange = false) {
+    return ds.rows.filter(r => {
+      for (const [c, v] of Object.entries(state.cat)) if (v && String(r[c]) !== v) return false;
+      if (!ignoreRange && state.range && !(r[histCol] >= state.range.lo && r[histCol] < state.range.hi)) return false;
+      if (state.q && !cols.some(c => String(r[c]).toLowerCase().includes(state.q))) return false;
+      return true;
+    });
+  }
+  function render() {
+    let rows = filtered();
+    if (state.sort) rows = [...rows].sort((a, b) => { const x = a[state.sort], y = b[state.sort];
+      return (x === y ? 0 : x == null ? 1 : y == null ? -1 : x < y ? -1 : 1) * state.dir; });
+    const sum = opts.sumCol && rows.reduce((s, r) => s + (r[opts.sumCol] || 0), 0);
+    count.textContent = `${fmt(rows.length)} of ${fmt(ds.rows.length)} rows` + (opts.sumCol ? ` · Σ ${opts.sumCol} = ${fmt(sum)}` : "") +
+      (state.range ? ` · ${histCol} in [${fmt(state.range.lo)}, ${fmt(state.range.hi)})` : "");
+    histHost.replaceChildren();
+    if (histCol) histHost.append(histogram(filtered(true), histCol,
+      { log2: opts.log2 !== false, picked: state.range, onPick: rg => { state.range = rg; render(); } }));
+    const head = el("tr", {}, cols.map(c => el("th", { class: numeric.has(c) ? "num" : "", onclick: () => { state.dir = state.sort === c ? -state.dir : 1; state.sort = c; render(); } },
+      c + (state.sort === c ? (state.dir > 0 ? " ▲" : " ▼") : ""))));
+    const body = rows.slice(0, state.limit).map(r => el("tr", {}, cols.map(c => el("td", { class: numeric.has(c) ? "num" : "" }, r[c] == null ? "—" : fmt(r[c])))));
+    const table = el("table", { "data-dataset": ds.id }, el("thead", {}, head), el("tbody", {}, body));
+    tableHost.replaceChildren(table);
+    if (rows.length > state.limit) tableHost.append(el("div", { class: "muted", style: "padding:6px" }, `Showing first ${fmt(state.limit)}; `,
+      el("button", { onclick: () => { state.limit = Infinity; render(); } }, "show all")));
+  }
+  render();
+}
+
+const TABS = [];
+function tab(id, title, status, build) { TABS.push({ id, title, status, build }); }
+
+tab("overview", "Overview", null, v => {
+  const id = CENSUS.identity;
+  v.append(el("h2", {}, "Identity"), el("div", { class: "prov" },
+    el("div", {}, "SQLITE_SOURCE_ID ", el("code", {}, id.source_id)),
+    el("div", {}, "Fossil check-in (manifest.uuid) ", el("code", {}, id.fossil_checkin)),
+    el("div", {}, "Source archive ", el("code", {}, id.archive.name), ` ${fmt(id.archive.bytes)} B, SHA-256 `, el("code", {}, id.archive.sha256), " · ", el("a", { href: id.archive.url }, id.archive.url)),
+    el("div", {}, "Vendored amalgamation ", el("code", {}, id.amalgamation.path), ` ${fmt(id.amalgamation.bytes)} B, SHA-256 `, el("code", {}, id.amalgamation.sha256)),
+    el("div", {}, "HDD pilot ELF ", el("code", {}, id.elf.producer), ` → ${fmt(id.elf.bytes)} B, SHA-256 `, el("code", {}, id.elf.sha256))));
+  const src = CENSUS.datasets.find(d => d.id === "source_files").summary;
+  const fn = CENSUS.datasets.find(d => d.id === "elf_functions").summary;
+  const bb = CENSUS.datasets.find(d => d.id === "basic_blocks");
+  const fnTiles = "positive_defined_mapped_rows" in fn
+    ? [["ELF function rows (all sizes)", fn.positive_defined_mapped_rows], ["rows > 4096 B", fn.rows_gt_4096],
+       ["distinct ranges > 4096 B", fn.distinct_ranges_gt_4096], ["max function width (B)", fn.max_function_width],
+       ["declared bytes (row sum)", fn.declared_bytes_all_rows], ["union bytes", fn.union_bytes]]
+    : [["eligible function symbols", fn.eligible_symbols], ["distinct function ranges", fn.distinct_ranges], ["function union bytes", fn.union_byte_sum]];
+  if (bb && bb.summary) fnTiles.push(["static basic blocks", bb.summary.blocks]);
+  const cd = CENSUS.datasets.find(d => d.id === "c_declarations");
+  if (cd && cd.summary) fnTiles.push(["Clang source function definitions", cd.summary.function_definitions],
+    ["Clang source functions > 4096 B", cd.summary.functions_gt_4096], ["Clang max function span (B)", cd.summary.function_max]);
+  v.append(el("h2", {}, "Headline totals"), el("div", { class: "tiles" },
+    [["tracked files", src.files], ["tracked bytes", src.bytes], ["files < 512 B", src.lt_512.files], ["bytes in < 512 B", src.lt_512.bytes],
+     ["files < 4 KiB", src.lt_4096.files], ["bytes in < 4 KiB", src.lt_4096.bytes], ...fnTiles].map(([k, n]) => el("div", { class: "tile" }, el("b", {}, fmt(n)), el("span", {}, k)))));
+  v.append(el("h2", {}, "Datasets"), el("table", {}, el("thead", {}, el("tr", {}, ["dataset", "status", "rows", "source"].map(h => el("th", {}, h)))),
+    el("tbody", {}, CENSUS.datasets.map(d => el("tr", {}, el("td", {}, d.title), el("td", {}, badge(d.status)), el("td", { class: "num" }, fmt(d.rows.length)),
+      el("td", {}, d.provenance ? (d.provenance.pr ? "#" + d.provenance.pr : d.provenance.commit ? "main" : Object.values(d.provenance).map(p => "#" + p.pr).join(", ")) : "—")))),
+    el("tr", {}, el("td", {}, "Lean load/build/slice telemetry (optional)"), el("td", {}, TELEMETRY ? badge(TELEMETRY.status) : badge("pending")),
+      el("td", { class: "num" }, TELEMETRY ? fmt(TELEMETRY.rows.length) : "0"), el("td", {}, TELEMETRY && TELEMETRY.runs ? TELEMETRY.runs.map(r => "#" + r.provenance.pr).join(", ") : "—"))));
+  v.append(el("h2", {}, "Status legend"), el("div", { class: "prov" }, Object.entries(CENSUS.status_legend).map(([k, t]) => el("div", {}, badge(k), " ", t))));
+  v.append(el("h2", {}, `Build-time cross-checks (${CENSUS.checks.length}, all matched)`));
+  const box = el("div");
+  explorer(box, { id: "checks", columns: ["check", "value", "result"], rows: CENSUS.checks }, {});
+  v.append(box);
+});
+
+const OPTS = {
+  source_files: { hist: "bytes", sumCol: "bytes", sort: "path" },
+  elf_functions: { hist: "width", sumCol: "width", sort: "file_offset" },
+  lean_store: { hist: "source_bytes", sumCol: "source_bytes", sort: "module", log2: false },
+  basic_blocks: { hist: "bytes", sumCol: "bytes", sort: "file_offset" },
+  preprocessing: {},
+  c_declarations: { sort: "class" },
+  c_definitions: { hist: "width", sumCol: "width", sort: "source_offset" },
+  clang_ast: { sumCol: "nodes", sort: "nodes" },
+};
+for (const ds of CENSUS.datasets) {
+  tab(ds.id, ds.title, ds.status, v => {
+    v.append(el("h2", {}, ds.title, badge(ds.status)), provBox(ds));
+    if (ds.summary) v.append(el("div", { class: "tiles" }, Object.entries(ds.summary).filter(([, n]) => typeof n === "number").map(([k, n]) => el("div", { class: "tile" }, el("b", {}, fmt(n)), el("span", {}, k)))));
+    if (ds.exclusions) v.append(el("div", { class: "muted" }, "Symbol-table categories: ", Object.entries(ds.exclusions).map(([k, n]) => `${k} ${fmt(n)}`).join(" · ")));
+    if (ds.status === "pending") { v.append(el("div", { class: "pendingbox", "data-pending": ds.id }, "Pending — no rows. ", ds.scope)); return; }
+    const box = el("div"); v.append(box); explorer(box, ds, OPTS[ds.id] || {});
+  });
+}
+tab("telemetry", "Lean telemetry (optional)", TELEMETRY ? TELEMETRY.status : "pending", v => {
+  if (!TELEMETRY) { v.append(el("div", { class: "pendingbox" }, "No telemetry document embedded.")); return; }
+  const ds = { id: "telemetry", title: "Lean load/build/slice telemetry", columns: TELEMETRY.columns || [], rows: TELEMETRY.rows, provenance: null, scope: TELEMETRY.scope, units: TELEMETRY.units };
+  v.append(el("h2", {}, ds.title, badge(TELEMETRY.status)), provBox(ds));
+  for (const run of TELEMETRY.runs || []) {
+    const kv = (k, val) => el("div", {}, k + ": ", typeof val === "object" ? el("code", {}, JSON.stringify(val)) : el("code", {}, String(val)));
+    v.append(el("h2", {}, "Run ", el("code", {}, run.id), badge(run.status), " — input: ", run.input.label),
+      provBox({ provenance: run.provenance, scope: run.input.kind + (run.input.path ? " · " + run.input.path : "") + " · SHA-256 " + run.input.sha256, units: {} }),
+      el("div", { class: "prov", "data-run": run.id },
+        kv("geometry", run.geometry), run.topology ? kv("generated topology and artifacts", run.topology) : null,
+        ["toolchain", "lean_commit", "generator_commit"].filter(k => run[k]).map(k => kv(k, run[k])),
+        (run.notes || []).map(n => el("div", {}, "• " + n))));
+  }
+  v.append(el("h2", {}, "Measured phases (filter by run, input, process or cache)"));
+  const box = el("div"); v.append(box); explorer(box, ds, { hist: "wall_s", log2: false, sort: "run" });
+});
+
+const nav = document.getElementById("tabs"), view = document.getElementById("view");
+function select(id) {
+  const t = TABS.find(t => t.id === id) || TABS[0];
+  for (const b of nav.children) b.setAttribute("aria-selected", String(b.dataset.tab === t.id));
+  view.replaceChildren(); t.build(view);
+  if (location.hash.slice(1) !== t.id) history.replaceState(null, "", "#" + t.id);
+}
+for (const t of TABS) nav.append(el("button", { role: "tab", "data-tab": t.id, onclick: () => select(t.id) }, t.title, t.status ? badge(t.status) : null));
+document.getElementById("identity").append(`SQLite ${CENSUS.identity.version} · check-in `, el("code", {}, CENSUS.identity.fossil_checkin.slice(0, 16)), ` · schema `, el("code", {}, CENSUS.schema),
+  " · team-internal: names, paths, counts, offsets, sizes and provenance only");
+window.addEventListener("hashchange", () => select(location.hash.slice(1)));
+select(location.hash.slice(1));
+</script>
+</body>
+</html>
