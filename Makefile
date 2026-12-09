@@ -203,6 +203,7 @@ CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.DashD.Thms +Silmaril.Wasm.Wax.Full.Dash
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Conditions.Defines.Tests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Fragment.Literal.Thms +Silmaril.Wasm.Wax.Full.Fragment.Literal.Tests
 CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Fragment.ParseProfile.Thms +Silmaril.Wasm.Wax.Full.Fragment.ParseProfile.Tests
+CHECK_TARGETS += +Silmaril.Wasm.Wax.Full.Quote.Elab +Silmaril.Wasm.Wax.Full.Quote.Tests
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Required.Thms parquet-timestamp-required-lz4-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.Thms parquet-timestamp-lz4-dictionary-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V2.Thms parquet-timestamp-lz4-dictionary-v2-regression

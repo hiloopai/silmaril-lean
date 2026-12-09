@@ -427,3 +427,13 @@ Check: `lake build --wfail Silmaril.Wasm.Wax.Full.Relocate.Thms`.
 `lake build --wfail Silmaril.Wasm.Wax.Full.Syntax.Defs Silmaril.Wasm.Wax.Full.Token.Defs
 Silmaril.Wasm.Wax.Full.Options.Defs Silmaril.Wasm.Wax.Full.Identifier.Defs
 Silmaril.Wasm.Wax.Full.Preprocess.Tests`
+
+## Quoting a module in Lean
+
+`wax_module% "…"` elaborates Wax source text to an explicit `Silmaril.Wasm.Module` term by
+running `Pipeline.compile` at elaboration time and reading its bytes with the Core 3.0
+decoder, so it accepts what both phases accept. It is opt-in and adds nothing to the layers
+above. Its `Failure` keeps four kinds apart: a rejection by this pipeline (no claim about the
+reference), a lane that does not lower a construct yet, output this development's own target
+validator rejected (`Error.invalid`, a defect here), and a Core 3.0 decoder rejection on the
+emitted bytes. See [Wax quotation](wasm-wax-quotation.md).
