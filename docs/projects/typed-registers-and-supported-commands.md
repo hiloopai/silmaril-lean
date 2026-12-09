@@ -25,7 +25,7 @@ The following declarations live in `Silmaril.Machine.TypedRegister`.
   uses injectivity to project a write in the image to just one cell. With merged
   names a single write can change several observed cells.
 
-For [finite layouts](register-layout.md), use `ofLayout` and `ofRename`.
+For [finite layouts](compositional-isa/register-layout.md), use `ofLayout` and `ofRename`.
 `project_ofRename` identifies projection with the existing frame's `get`.
 For a decidable subset, `Context.project_inclusion` does the same for
 `RegisterFrame.subset`. These frames already provide write-back operations.

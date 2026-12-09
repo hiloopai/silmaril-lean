@@ -9,7 +9,7 @@ and a step on the storage of exactly that footprint. The step is framed into the
 memory, no instruction fetch, no decoder.
 
 Every module builds with `--wfail`. Nothing uses `sorry` or adds an axiom. The pinned audits
-at the end of [`Examples.lean`](../../Silmaril/Machine/ArchFragment/Examples.lean) list at
+at the end of [`Examples.lean`](../../../Silmaril/Machine/ArchFragment/Examples.lean) list at
 most `propext`, `Classical.choice` and `Quot.sound`. Concrete runs are checked by the kernel
 (`decide +kernel` or `rfl`).
 
@@ -17,11 +17,11 @@ most `propext`, `Classical.choice` and `Quot.sound`. Concrete runs are checked b
 
 | Header | Contents |
 | --- | --- |
-| [`Machine/ArchFragment/Schema`](../../Silmaril/Machine/ArchFragment/Schema/Defs.lean) | `schemaOf`, `Schema` (typed keys and kinds, complete key list), `layout`, `fp`, `Storage`, `fileEquiv`, `localEquiv`; the footprint as a layout of its own `sub` with `incl : Rename (sub p) layout` (`Rename.ofNames`) and `subEquiv`; aliases `viewAt` (`RegisterLayout.view`). Laws: `frame_comp_localEquiv`, `frame_incl`, `incl_liftM` |
-| [`Machine/ArchFragment/Arch`](../../Silmaril/Machine/ArchFragment/Arch/Defs.lean) | `Arch M`: `fp`, `regs`, `localStep`, `toLayoutFrag`, `sem`, `toFrag`, `schemaHom`, `single`/`point`/`singleHom`, `familyMap`/`family`, `restrict`, `onCarrier`/`carrierHom`; `writeKey` |
-| [`Machine/ArchFragment/RiscV`](../../Silmaril/Machine/ArchFragment/RiscV/Defs.lean) | RV64I `ADD`, `ADDI`, `ADDW` |
-| [`Machine/ArchFragment/X86`](../../Silmaril/Machine/ArchFragment/X86/Defs.lean) | x86-64 `ADD`, `ADDSS`, `VPXOR` (VEX.256), `VPXORD` (EVEX.512, unmasked), `FCHS`; the aliases `xmmAlias`, `ymmAlias` |
-| [`Machine/ArchFragment/Examples`](../../Silmaril/Machine/ArchFragment/Examples.lean) | Concrete checked runs, families, common carriers, promotion along renamings, aliases, axiom pins |
+| [`Machine/ArchFragment/Schema`](../../../Silmaril/Machine/ArchFragment/Schema/Defs.lean) | `schemaOf`, `Schema` (typed keys and kinds, complete key list), `layout`, `fp`, `Storage`, `fileEquiv`, `localEquiv`; the footprint as a layout of its own `sub` with `incl : Rename (sub p) layout` (`Rename.ofNames`) and `subEquiv`; aliases `viewAt` (`RegisterLayout.view`). Laws: `frame_comp_localEquiv`, `frame_incl`, `incl_liftM` |
+| [`Machine/ArchFragment/Arch`](../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean) | `Arch M`: `fp`, `regs`, `localStep`, `toLayoutFrag`, `sem`, `toFrag`, `schemaHom`, `single`/`point`/`singleHom`, `familyMap`/`family`, `restrict`, `onCarrier`/`carrierHom`; `writeKey` |
+| [`Machine/ArchFragment/RiscV`](../../../Silmaril/Machine/ArchFragment/RiscV/Defs.lean) | RV64I `ADD`, `ADDI`, `ADDW` |
+| [`Machine/ArchFragment/X86`](../../../Silmaril/Machine/ArchFragment/X86/Defs.lean) | x86-64 `ADD`, `ADDSS`, `VPXOR` (VEX.256), `VPXORD` (EVEX.512, unmasked), `FCHS`; the aliases `xmmAlias`, `ymmAlias` |
+| [`Machine/ArchFragment/Examples`](../../../Silmaril/Machine/ArchFragment/Examples.lean) | Concrete checked runs, families, common carriers, promotion along renamings, aliases, axiom pins |
 
 Proofs longer than a few lines are in `Silmaril/Proofs/Machine/ArchFragment/`. The x86 and
 RISC-V modules use only public headers of the existing models (`Silmaril.X86`,
@@ -52,7 +52,7 @@ project adds only what typed keys need.
   own. `S.incl p : Rename (S.sub p) S.layout` is `Rename.ofNames` with the identity on names,
   and its conditions are proved once for all footprints. `frame_incl` proves that the frame of
   this renaming is the footprint frame. This is the bridge that
-  [register layouts](register-layout.md) lists as missing.
+  [register layout guide](register-layout.md#not-here-yet) lists as missing.
 * **Aliases are views.** `S.viewAt k v` is `RegisterLayout.view` of the cell `k` through a lens
   `v` on its values. On x86, XMMi and YMMi are `viewAt (zmm i) xmmLow` and `ymmLow`.
 

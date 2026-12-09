@@ -6,20 +6,20 @@ instructions contravariantly and frame the registers of one fragment inside the 
 another. Nothing here models memory, a particular instruction set or a decoder.
 
 Every module builds with `--wfail`. Nothing uses `sorry` or adds an axiom. The pinned audits
-in [`Examples.lean`](../../Silmaril/Machine/RegisterFragment/Examples.lean) list at most
+in [`Examples.lean`](../../../Silmaril/Machine/RegisterFragment/Examples.lean) list at most
 `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Modules
 
 | Header | Contents |
 | --- | --- |
-| [`Machine/RegisterFrame`](../../Silmaril/Machine/RegisterFrame/Defs.lean) | `RegisterFrame S R`: a split of a state into touched registers and an untouched rest; `ofEquiv`, the canonical `Untouched` part and `equiv : S ≃ R × Untouched`; `lift`, `liftM`; register-file subsets |
-| [`Machine/RegisterFragment`](../../Silmaril/Machine/RegisterFragment/Defs.lean) | `Frag M`, `OpFrag M`, their categories, `Frag.toOp`, `OpFrag.support`, `OpFrag.supportAdjunction`, `EffectMap` and `Frag.mapEffect` |
-| [`Machine/RegisterFragment/Join`](../../Silmaril/Machine/RegisterFragment/Join/Defs.lean) | `PMap` under extension, `FlatUB` (flat order, UB on top), embeddings into UB-aware and nondeterministic steps |
-| [`Machine/RegisterFragment/Sim`](../../Silmaril/Machine/RegisterFragment/Sim/Defs.lean) | `Relator M` and its instances, `Sim` |
-| [`Machine/RegisterFragment/Control`](../../Silmaril/Machine/RegisterFragment/Control/Defs.lean) | `CFrag M`: steps that return the next address; `forget`, `CFragIso`, `reify` |
-| [`Machine/RegisterFragment/Transport`](../../Silmaril/Machine/RegisterFragment/Transport/Defs.lean) | `SimHom`, the category `SimCat L` of simulations, `SimCat.transport`, `EffectMap.Preserves`/`Reflects`, `SimCat.mapEffect` |
-| [`Machine/RegisterFragment/OpControl`](../../Silmaril/Machine/RegisterFragment/OpControl/Defs.lean) | `OpCFrag M`: opcode-partial `CFrag`; `CFrag.toOp`, `OpCFrag.support`, `OpCFrag.forget` |
+| [`Machine/RegisterFrame`](../../../Silmaril/Machine/RegisterFrame/Defs.lean) | `RegisterFrame S R`: a split of a state into touched registers and an untouched rest; `ofEquiv`, the canonical `Untouched` part and `equiv : S ≃ R × Untouched`; `lift`, `liftM`; register-file subsets |
+| [`Machine/RegisterFragment`](../../../Silmaril/Machine/RegisterFragment/Defs.lean) | `Frag M`, `OpFrag M`, their categories, `Frag.toOp`, `OpFrag.support`, `OpFrag.supportAdjunction`, `EffectMap` and `Frag.mapEffect` |
+| [`Machine/RegisterFragment/Join`](../../../Silmaril/Machine/RegisterFragment/Join/Defs.lean) | `PMap` under extension, `FlatUB` (flat order, UB on top), embeddings into UB-aware and nondeterministic steps |
+| [`Machine/RegisterFragment/Sim`](../../../Silmaril/Machine/RegisterFragment/Sim/Defs.lean) | `Relator M` and its instances, `Sim` |
+| [`Machine/RegisterFragment/Control`](../../../Silmaril/Machine/RegisterFragment/Control/Defs.lean) | `CFrag M`: steps that return the next address; `forget`, `CFragIso`, `reify` |
+| [`Machine/RegisterFragment/Transport`](../../../Silmaril/Machine/RegisterFragment/Transport/Defs.lean) | `SimHom`, the category `SimCat L` of simulations, `SimCat.transport`, `EffectMap.Preserves`/`Reflects`, `SimCat.mapEffect` |
+| [`Machine/RegisterFragment/OpControl`](../../../Silmaril/Machine/RegisterFragment/OpControl/Defs.lean) | `OpCFrag M`: opcode-partial `CFrag`; `CFrag.toOp`, `OpCFrag.support`, `OpCFrag.forget` |
 
 Each header has a `Thms.lean` beside it. Proofs longer than a few lines are in
 `Silmaril/Proofs/Machine/RegisterFrame/` and `Silmaril/Proofs/Machine/RegisterFragment/`.
@@ -183,7 +183,7 @@ The three orders:
 ### Workflow
 
 The end-to-end section of
-[`Examples.lean`](../../Silmaril/Machine/RegisterFragment/Examples.lean) checks each step:
+[`Examples.lean`](../../../Silmaril/Machine/RegisterFragment/Examples.lean) checks each step:
 
 1. Write each opcode's step on its own registers as `R → FlatUB (Option R)`. For example, `dec`
    decrements and is blocked at zero (`ok none`), while `decPartial` leaves zero unspecified.
@@ -342,7 +342,7 @@ Transport of control and opcode-partial arrows goes through these functors. For 
 SimCat.transport L` transport the supported part. No simulation relation is defined directly
 on `OpCFrag`.
 
-[`Transport/Examples.lean`](../../Silmaril/Machine/RegisterFragment/Transport/Examples.lean)
+[`Transport/Examples.lean`](../../../Silmaril/Machine/RegisterFragment/Transport/Examples.lean)
 works through one example of each:
 
 * a framing arrow is transported and composed with a relational refinement;
@@ -368,7 +368,7 @@ works through one example of each:
 
 ## Checking
 
-With dependencies restored (see [development](../development.md)):
+With dependencies restored (see [development](../../development.md)):
 
 ```sh
 lake build --wfail Silmaril.Machine.RegisterFrame.Thms \
