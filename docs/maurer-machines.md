@@ -38,8 +38,8 @@ are subtypes. Two operations that agree on every admissible state are equal
 (`Computer.op_ext`). Neither $S$ nor $O$ is assumed inhabited.
 
 The splice law permits independent choice at each address between two
-admissible states. To recover the subset formulation in the papers, take the
-subset where the proposed state agrees with the first one. Any two states
+admissible states. The subset on which the proposed state agrees with the
+first one realizes the splice in the papers. Any two states
 differ at finitely many addresses. This permits infinite memory and imposes
 no uniform bound on the number of changes. Given a reference state,
 `Computer.mem_iff` characterizes the admitted states by their pointwise
@@ -119,8 +119,9 @@ computer morphisms will preserve the resulting replies.
 `Option C.M` as memory, retaining each address under `some`. The new address
 `none` stores the encoding of false. `padState` and `padOp` are bijections.
 `extensionForgetIso` recovers the computer up to natural isomorphism in the
-semantic category. Literal memory has changed, and forgetting a general
-machine loses the information about which names select each operation and what they reply.
+semantic category. The memory has changed. Forgetting a general machine
+loses the information about which names select each operation and what
+they reply.
 
 ## Verification
 
@@ -128,8 +129,7 @@ From the repository root with the pinned toolchain and dependencies, run
 
 ```sh
 lake build --wfail Silmaril.Semantics.MaurerMachine.Audits
-lake env leanchecker --fresh Silmaril.Semantics.MaurerMachine
-lake env leanchecker Silmaril.Semantics.MaurerMachine Silmaril.Proofs.Semantics.MaurerMachine
+lake env leanchecker --fresh Silmaril.Semantics.MaurerMachine.Audits
 make check-source
 ```
 
