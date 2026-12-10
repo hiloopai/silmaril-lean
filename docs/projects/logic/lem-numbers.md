@@ -269,8 +269,10 @@ exactly for odd exponents. The proof splits the exponent into
 The [Isabelle proofs](../../../tests/lem/library/numbers/NumberLaws.thy)
 also show that this algorithm computes powers in every multiplicative
 monoid. Both backends give the same modular word formula as Lean.
-The native proofs cover the ordinary recursive functions whose source
-bodies the Lean linker cannot yet elaborate.
+The [Lean source rule](lem-recursion.md#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument)
+also checks the ordinary `gen_pow_aux` body, preserving the multiplication
+order even for operations without algebraic laws. The two signed
+power bodies still lack Lean source admission.
 
 ## Printer sites and absent operations
 
@@ -367,11 +369,14 @@ those groups at their original spans. Selecting all three uses every
 Num declaration. The driver reports the first failure separately on
 each target and exits with a failure if either link fails.
 
-| Source | Signature | First unsupported expression |
+With `--powers gen_pow_aux`, both targets check 1400 of 1428
+declarations and 359 of 367 assertions, with the same primitive schemes.
+
+| Source | Signature | Status of ordinary source link |
 | --- | --- | --- |
-| [gen_pow_aux][genpow] | `forall 'a. ('a -> 'a -> 'a) -> 'a -> 'a -> nat -> 'a` | Line 368 matches the exponent on 0, 1 and an offset of 2. The recursive call halves it and changes both the accumulator and the base. |
-| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Line 1507 branches on zero and sign. The recursive results are multiplied or divided by the base. |
-| [realPowInteger][realpow] | `real -> integer -> real` | Line 1688 uses the same scheme at the real type. |
+| [gen_pow_aux][genpow] | `forall 'a. ('a -> 'a -> 'a) -> 'a -> 'a -> nat -> 'a` | Checked on both targets, including the dependent HOL4 word powers. |
+| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Blocked at line 1507, which branches on zero and sign. The recursive results are multiplied or divided by the base. |
+| [realPowInteger][realpow] | `real -> integer -> real` | Blocked at line 1688, which uses the same scheme at the real type. |
 
 The measure for the last two is the natural absolute value of the
 integer exponent. All three need the actual arithmetic and comparison
