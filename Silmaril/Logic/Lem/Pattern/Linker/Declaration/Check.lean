@@ -53,6 +53,7 @@ def destructure (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub : 
     (go : Recur w s.visible []) : Check (Destructured R s src rhs pub) :=
   letI := w.types
   (checkRowShape src rhs).bind fun _ =>
+  (TupleArity.check src.span (TupleArity.ofPattern src)).bind fun arities =>
   match recur go [] rhs (domainWith? R (constructorDomain? R s.visible []) (pendingType s) src) with
   | .error e => .error e
   | .ok ⟨⟨a, u⟩, hu⟩ =>
@@ -65,7 +66,7 @@ def destructure (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub : 
           let out ← installAll s (project p u) src.span (List.finRange (p.scope []).length)
           let bindings := binds_of_projections total (fun i => out.values i (List.mem_finRange i))
           return ⟨out.world, out.extension, _, hu,
-            out.extension.types_eq, a, p, hp, u, h, total, ok, rfl, bindings⟩
+            out.extension.types_eq, a, p, hp, u, h, arities.down, total, ok, rfl, bindings⟩
         else reject src.span "pattern coverage unproved"
       else reject src.span "publication disagrees with typed pattern binders"
 

@@ -179,3 +179,17 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/Pattern
   diff -u expected results
 )
 echo "All 98 comparison probes agree with the pinned OCaml implementation."
+
+# Check that each negative example parsed and failed during type checking.
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternTuples.lean --conflicts "$work"
+(
+  cd "$work"
+  for file in conflict*.lem; do
+    if LEMLIB="$lem/library" "$lem/bin/lem" -hol -isa "$file" >diagnostic 2>&1; then
+      echo "Lem unexpectedly accepted $file" >&2
+      exit 1
+    fi
+    grep -q 'Type error: type mismatch' diagnostic
+  done
+)
+echo "The pinned type checker rejected all conflicting tuple patterns."

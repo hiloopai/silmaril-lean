@@ -23,6 +23,13 @@ theorem Governed.standard (p : Standard.Prepared target) (hn : bindingRhs b = no
     Governed p.patterns p.rules (.value (.plain ts b)) :=
   Proofs.standardDecl p hn
 
+/-- Even when the input has only a Core type, explicit tuple groups
+across all source arms agree. This applies to both matches and functions. -/
+theorem standard_case_arities (p : Standard.Prepared target) {v : World} {ns ps ls Γ src a code}
+    {rows : Expression.Rows} (hr : v.rules = some p.rules)
+    (h : Lowers v ns ps ls Γ (.cases src rows) a code) : TupleArity.Consistent rows.arities :=
+  (origin_in h hr (.standard p (.here True.intro)) True.intro).case_arities
+
 /-- An active destructuring declaration in the parsed files has its
 simultaneous interpretation in the final runtime. -/
 theorem standard_bindings (d : Standard.Linked target sources) {k}

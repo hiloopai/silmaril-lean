@@ -172,8 +172,7 @@ def tupleTemplate : Surface.Pattern → Surface.Ty
 termination_by p => sizeOf p
 
 def checkPatternType (p : Surface.Pattern) (ty : Surface.Ty) : Check Unit :=
-  if Resolver.agreesOnTuples p ty then .ok ()
-  else reject p.span "pattern tuple arity mismatch"
+  (TupleArity.check p.span (TupleArity.ofType ty ++ TupleArity.ofPattern p)).map fun _ => ()
 
 /-- Compare the original scrutinee or RHS with a row before erasure. -/
 def checkRowShape (p : Surface.Pattern) (src : Surface.Expr) : Check Unit := do

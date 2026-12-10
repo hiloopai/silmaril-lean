@@ -59,6 +59,10 @@ private def client : String :=
 
 public def main (args : List String) : IO Unit := do
   if args == ["--client"] then return ← IO.println client
+  if let ["--conflicts", dir] := args then
+    for (src, i) in Pattern.Linker.TupleTests.conflicts.zipIdx do
+      IO.FS.writeFile (System.FilePath.mk dir / s!"conflict{i}.lem") src
+    return
   let [dir] := args | throw (IO.userError "expected the pinned Lem library directory")
   let bool ← IO.FS.readFile (dir ++ "/bool.lem")
   let basic ← IO.FS.readFile (dir ++ "/basic_classes.lem")
