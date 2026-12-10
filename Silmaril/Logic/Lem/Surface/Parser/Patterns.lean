@@ -31,11 +31,11 @@ private def patternAtom (nested atom : P Pattern) : P Pattern := located do
     next
     if ← accept ")" then return .lit .unit
     let p ← nested
-    let node ←
-      if ← accept "as" then pure (PatternNode.alias p (← name))
-      else if ← accept ":" then pure (.typed p (← ty))
-      else if ← accept "," then pure (.tuple (p :: (← sepBy1 "," nested)))
-      else pure (.paren p)
+    let node ← match ← peek with
+      | .sym "as" => next; pure (PatternNode.alias p (← name))
+      | .sym ":" => next; pure (.typed p (← ty))
+      | .sym "," => next; pure (.tuple (p :: (← sepBy1 "," nested)))
+      | _ => pure (.paren p)
     expect ")"
     return node
   | .sym "<|" =>
