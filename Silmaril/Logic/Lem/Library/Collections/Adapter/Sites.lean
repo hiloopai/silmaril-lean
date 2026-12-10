@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Printers
+import all Init.Data.String.Legacy
 
 /-! # The type required at each pinned printer site -/
 
@@ -66,8 +67,24 @@ def printerSlot? (k : Key) : Option Slot :=
     | [m, x] => ordinary? m x
     | _ => none
 
+private theorem update_fields : ("%e |+ (%e, %e)".splitOn "%e").length = 4 := by decide_cbv
+
+/-- Decide the common operand rule without reducing String.splitOn in
+the kernel for HOL4's literal update template. All other formats use
+the general decision. -/
+def checkOperands (arity : Nat) (xs : List Surface.Name) (rhs : Surface.TermRep) :
+    Decidable (Directives.operandsOK .function arity xs rhs) :=
+  match rhs with
+  | .special fmt es =>
+    if h : fmt = "%e |+ (%e, %e)" then
+      decidable_of_iff (xs.length ≤ arity ∧ (xs.map (·.val)).Nodup ∧ es.length = 3)
+        (by simp [Directives.operandsOK, Directives.isTerm, Directives.formatOK, h, update_fields])
+    else inferInstance
+  | _ => inferInstance
+
 def matchesSite (t : Surface.Target) (s : Scope) (id : Surface.Path) (xs : List Surface.Name)
     (rhs : Surface.TermRep) (e : Slot) (pr : Printer) : Bool :=
+  letI := checkOperands (Directives.arity e.profile.plain.body) xs rhs
   [e.owner] == s.path && components id == [e.ascii.getD e.name] &&
     !Directives.Linker.locked t s.visible id e.key &&
     Directives.Linker.formalsOK s.visible (xs.map Directives.variablePattern) &&
