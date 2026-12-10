@@ -40,6 +40,7 @@ natural number. A polynomial with nonnegative coefficients is nonnegative.
 | `proves cs (.le a b)` | For every assignment satisfying `cs`, `a ≤ b`. Equality requires both directions. |
 | `compatible cs a b` | The erased Core types agree for every such assignment, including all nominal slots. |
 | `width? cs start stop hint` | The hinted or synthesized polynomial is the unique natural width satisfying `start + width = stop`. |
+| `factor? cs stride total` | The stride is positive. At every admitted assignment the inferred count is the unique natural solution of `stride * count = total`. |
 | `solve? cs eqs` | Each pair relates a callee size to a caller size. At every admitted caller assignment, the returned polynomials evaluate to the unique solution of **all** pairs. |
 
 ### Combining declared ranges
@@ -61,9 +62,9 @@ For a goal `a ≤ b`, first test the signed polynomial `b − a` directly
 and after subtracting any single premise. If needed, `remainder?`
 searches for a combination of premises. An inequality supplies one
 nonnegative difference and an equation supplies both orientations.
-Each step cancels a negative coefficient using the same monomial in a
-premise. It scales both polynomials by natural numbers and subtracts
-the scaled premise. At each admitted assignment the remainder is at
+Each step cancels a negative coefficient by subtracting a multiple of
+a premise. Only the premise can receive a variable multiplier.
+At each admitted assignment the remainder is at
 most the accumulated positive scale times `b − a`.
 [`remainder?_sound`](../../../Silmaril/Logic/Lem/Numeric/Solver/Thms.lean)
 therefore proves the original inequality on success at **any** search budget.
@@ -81,9 +82,40 @@ the affine shape. Division of the proposed difference gives a candidate.
 Substitution and a second check cover every equation, including nonlinear
 ones. [The proofs](../../../Silmaril/Logic/Lem/Numeric/Solver/Thms.lean)
 trust neither the probes nor the candidate. A missing independent pivot
-or inexact division can prevent a solution. The default breadth-first
-search visits at most 64 remainders. It chooses one negative coefficient
-at a time and does not multiply a premise by a symbolic variable.
+or inexact division can prevent a solution.
+
+### Symbolic strides
+
+```lem
+val pick : forall 'a ''s ''w ''i ''j. ''w >= ''i + 1, ''s >= ''j + 1 =>
+  vector 'a (''s * ''w) -> vector bool ''s -> vector bool ''i -> vector bool ''j -> 'a
+let pick xs stride row col = let part = xs.[''s * ''i .. ''s * (''i + 1)] in part.[''j]
+```
+
+The last three arguments fix the stride and both coordinates by their
+lengths. The slice contains one row of `s` elements. Direct access at
+`s*i + j` gives the same value. The gap for the strict bound is
+`s*(w − i − 1) + (s − j − 1)` over the integers. The first premise
+can be multiplied by the nonnegative stride. The second excludes an
+empty row. Similarly, given `w = i + n`, a slice from `s*i` to
+`s*w` has inferred width `s*n`, even at stride zero.
+
+The breadth-first search tries constant multipliers first. On nonlinear
+goals it can retry with monomial multiples of premises up to the goal's
+degree. It visits at most 64 remainders **per pass** by default and
+chooses one negative coefficient at each step. Monomials can vanish.
+The scale applied to the goal stays a positive integer.
+
+At a call, `factor?` tries polynomial long division of the observed
+width and of either side of a declared equation, up to 64 terms per
+candidate. It checks the stride's positivity and the product against
+the original width. `factor?_unique` follows by natural-number
+cancellation. By `factor?_none`, even one admitted assignment with
+a zero stride or a nondivisible total precludes this inference. For
+example, the vectors of widths `s` and `s*n` can both be empty for
+every `n`. A family returning `n` then needs another observation or
+an explicit size argument.
+
 Failure of open search means unknown. Polynomial expansion can be large.
 There is no general satisfiability test or principal numeric inference claim.
 A scheme with inconsistent ranges has no admitted instance.
@@ -176,9 +208,9 @@ A symbolic definition must supply all of the following.
 [Instance selection](../../../Silmaril/Logic/Lem/Numeric/Adapter/Match.lean)
 matches argument types and the expected result through arrows, products,
 lists and nominal arguments. The solver can propagate a known size through
-a declared equality and isolate a missing summand. For example, given
-`p = m + n`, an input of width 3 and a result of width 1 determine offset
-2. The returned `Match` certifies equality of the observed types and
+a declared equality and isolate a missing summand or factor. For
+example, given `p = m + n`, an input of width 3 and a result of width
+1 determine offset 2. The returned `Match` certifies equality of the observed types and
 admission of the callee for every admitted caller assignment. The extended search has
 no general uniqueness or completeness theorem. Missing information and
 inconsistent repeated slots are errors.
@@ -384,6 +416,11 @@ give exact evaluation in induced internal HOL models and transfer a kernel
 proof with true premises at the chosen assignment. All-size consequence
 requires certificates for all admitted assignments.
 
+Under the same model hypotheses, `Expr.eval_index_slice` equates the
+lowered slice access and direct access at `lo + j`. It requires the
+slice equation, its end bound and `j < count`. `slice_index_bound`
+derives the direct bound from these three obligations.
+
 ## Upstream and foreign targets
 
 The reference is [rems-project/lem at 3802cb04][lem]. Its [Ott rules][ott]
@@ -409,6 +446,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Thms
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 python3 -B tests/lem/numeric.py
 ```
 
@@ -420,9 +458,17 @@ together. They cover imports, shadowing, target selection, hidden sizes,
 aliases and uses of a single family at several widths. A
 [kernel theorem](../../../Silmaril/Logic/Lem/Numeric/Adapter/Examples.lean)
 computes a named assertion from parsed slice and index syntax.
+The [Matrix regression](../../../Silmaril/Logic/Lem/Numeric/Adapter/Standard/Tests.lean)
+certifies the parse, the successful standard link and the exact profile
+of `Matrix.cell` on both target selections. For arbitrary natural
+arguments `[s, w, i, j]` and Core element type `a`, the explicit import
+succeeds exactly when `i < w`, `j < s` and the requested type is
+`vector a (s*w) -> a`. This theorem characterizes admission. The
+positional laws above describe evaluation.
+
 The optional [replay](../../../tests/lem/numeric.py) checks the binding text,
-compares the common linker with Lem's identity backend on 27 inputs
-and probes the standalone OCaml helper. It needs Git,
+compares 27 typing decisions with Lem's identity backend, checks its
+behavior on symbolic products and probes the standalone OCaml helper. It needs Git,
 Python 3, OCaml, ocamlbuild, ocamlfind and Zarith. A local Lem Git checkout
 can be supplied as its argument.
 
@@ -456,6 +502,16 @@ selects lines 5, 22–25 and 275–278 of `Basic_classes.lem`. It exercises
 defaults and target replacements separately. It does not realize that
 file's structural comparator or undefined foreign orderings.
 
+On eight additional vector inputs and the class client `rowEq`, Lem
+aborts with exit code 2 at the [variable-product case of its
+normalizer][product]. The replay reports these failures separately.
+The embedding evaluates direct and sliced access, a call through a named
+product width, a suffix in a sized datatype and a class comparison on a
+row. It rejects weak row and column bounds, a partial row and an
+ambiguous zero-stride call. The two explicit zero-stride specializations
+return different counts at the same erased type. These variable products
+extend the behavior of the pinned checker.
+
 | Reference file | SHA-256 |
 | --- | --- |
 | [`library/basic_classes.lem`][basic] | `5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79` |
@@ -478,6 +534,7 @@ file's structural comparator or undefined foreign orderings.
 [ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L2105-L2120
 [checker]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1355-L1382
 [range]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1508-L1514
+[product]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1143-L1163
 [word]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1448-L1508
 [trans]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L1041-L1072
 [ocaml]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/ocaml-lib/vector.ml#L29-L35
