@@ -28,7 +28,7 @@ theorem code_defines {jobs : List Job} (code : Code w jobs v) (tail : Extension 
     (h : Job.definition k ns spec e ∈ jobs) : Defines z k ns spec e := by
   induction code with
   | done => cases h
-  | claim _ _ ih => exact ih tail ((List.mem_cons.mp h).resolve_left (by simp))
+  | install _ _ _ ih | claim _ _ ih => exact ih tail ((List.mem_cons.mp h).resolve_left (by simp))
   | defn sig b agrees fresh rest ih =>
     rcases List.mem_cons.mp h with eq | mem
     · cases eq
@@ -50,7 +50,7 @@ theorem code_claims {jobs : List Job} (code : Code w jobs v) :
     code.claims.map Claim.job = jobs.filter Job.isClaim := by
   induction code with
   | done => rfl
-  | defn _ _ _ _ _ ih => simpa [Code.claims, Job.isClaim] using ih
+  | install _ _ _ ih | defn _ _ _ _ _ ih => simpa [Code.claims, Job.isClaim] using ih
   | claim _ _ ih => simp [Code.claims, Claim.job, List.filter_cons, Job.isClaim, ih]
 
 theorem claims (files : Files target reg w fs out v) :
@@ -86,7 +86,7 @@ theorem visible_files {f : Surface.File} {name x : String} {m : Namespace} :
       (∃ i, (x, i) ∈ reg ∧ i.exports = m) ∧
       ∃ p ∈ f.imports, ∃ i, p.rest = [] ∧ reg.lookup p.root.val = some i ∧
         (x = p.root.val ∨ x ∈ i.requires) := by
-  simp only [startScope, publicNames, Namespace.modules, List.mem_map, List.mem_filter,
+  simp only [startScope, publicNames, Namespace.mk, Namespace.modules, List.mem_map, List.mem_filter,
     List.contains_iff_mem, accessible_iff]
   constructor
   · rintro ⟨⟨y, j⟩, ⟨hm, n, i, ⟨p, hp, path⟩, hi, h⟩, eq⟩

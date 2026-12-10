@@ -12,26 +12,26 @@ variable {u v : World}
 theorem injective (f : Extension u v) (s : Scheme) : Function.Injective (f.hom s) := by
   induction f with
   | id => exact fun _ _ h => h
-  | add => exact fun _ _ h => Sum.inl.inj h
+  | add | install => exact fun _ _ h => Sum.inl.inj h
   | comp _ _ h g => exact g.comp h
 
 theorem reduct [D : TypeModel] (f : Extension u v) : Model.reduct f.hom v.model = u.model := by
   induction f with
-  | id | add => rfl
+  | id | add | install => rfl
   | comp e f h g =>
     change Model.reduct e.hom (Model.reduct f.hom _) = _
     rw [g, h]
 
 theorem data (f : Extension u v) : u.data.comp f.hom = v.data := by
   induction f with
-  | id | add => rfl
+  | id | add | install => rfl
   | comp e f h g =>
     change Hom.comp (Hom.comp _ e.hom) f.hom = _
     rw [h, g]
 
 theorem lists (f : Extension u v) : u.lists.comp f.hom = v.lists := by
   induction f with
-  | id | add => rfl
+  | id | add | install => rfl
   | comp e f h g =>
     change Hom.comp (Hom.comp _ e.hom) f.hom = _
     rw [h, g]
@@ -43,6 +43,12 @@ theorem lookup (f : Extension u v) (x : Key) (c : Entry u.frag)
   | add w k sig t fresh =>
     have ne : x ≠ k := by intro h; subst x; rw [fresh] at hx; cases hx
     simp only [World.extend, ite_eq_right ne, hx, Option.map_some, Extension.hom]
+  | install w p _ =>
+    have ne : p.names x = none := by
+      cases h : p.names x with
+      | none => rfl
+      | some v => rw [p.fresh x v h] at hx; cases hx
+    simp only [World.install, ne, hx, Option.map_some, Extension.hom]
   | comp e f h g => exact g (c.map e.hom) (h c hx)
 
 private def oldEntry {F G : Fragment} : Entry (F.sum G) → Option (Entry F)
@@ -62,6 +68,25 @@ private theorem unmap {w : World} {k x : Key} {s : Scheme} {t : Body w.frag s}
     obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h
     exact hd
 
+private def side {F G : Fragment} : Entry (F.sum G) → Entry F ⊕ Entry G
+  | ⟨s, .inl c⟩ => .inl ⟨s, c⟩
+  | ⟨s, .inr c⟩ => .inr ⟨s, c⟩
+
+private theorem splitEntry {w : World} {x : Key} {p : Primitives w}
+    {c : Entry (w.install p).frag} (h : (w.install p).lookup x = some c) :
+    match side (F := w.frag) (G := p.frag) c with
+    | .inl a => w.lookup x = some a
+    | .inr a => p.names x = some a := by
+  cases e : p.names x with
+  | none =>
+    simp only [World.install, e] at h
+    obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact ha
+  | some a =>
+    simp only [World.install, e] at h
+    cases Option.some.inj h
+    rfl
+
 private def Distinct (w : World) :=
   ∀ (x y : Key) (c : Entry w.frag), w.lookup x = some c → w.lookup y = some c → x = y
 
@@ -69,6 +94,13 @@ private theorem distinct (f : Extension u v) (h : Distinct u) : Distinct v := by
   induction f with
   | id => exact h
   | comp _ _ a b => exact b (a h)
+  | install w p _ =>
+    intro x y c hx hy
+    have a := splitEntry hx
+    have b := splitEntry hy
+    cases d : side (F := w.frag) (G := p.frag) c <;> rw [d] at a b
+    · exact h x y _ a b
+    · exact p.unique x y _ a b
   | add w k s t _ =>
     intro x y c hx hy
     have a := unmap hx
@@ -77,9 +109,9 @@ private theorem distinct (f : Extension u v) (h : Distinct u) : Distinct v := by
     · exact a.trans b.symm
     · exact h x y _ a b
 
-theorem keys (f : Extension World.initial v) {x y : Key} {c : Entry v.frag}
+theorem keys (f : Extension u v) (empty : ∀ k, u.lookup k = none) {x y : Key} {c : Entry v.frag}
     (hx : v.lookup x = some c) (hy : v.lookup y = some c) : x = y := by
-  have initial : Distinct World.initial := fun _ _ _ bad => nomatch bad
+  have initial : Distinct u := by intro a _ _ bad; rw [empty a] at bad; cases bad
   exact distinct f initial x y c hx hy
 
 variable {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
@@ -90,7 +122,7 @@ theorem typed (h : Lowers u ns ps ls Γ e a l) : HasType u.frag Γ l a := by
   | var => exact .var _
   | global => exact .global _
   | bool => exact .bool _
-  | nil => exact Term.erase_typed _
+  | adapter | nil => exact Term.erase_typed _
   | paren _ ih | block _ ih | typed _ _ ih | binop _ ih | cons _ ih => exact ih
   | app _ _ hf hx => exact .app hf hx
   | lam _ _ _ h => exact .lam h
@@ -101,6 +133,9 @@ theorem typed (h : Lowers u ns ps ls Γ e a l) : HasType u.frag Γ l a := by
 theorem transport (f : Extension u v) (h : Lowers u ns ps ls Γ e a l) :
     Lowers v ns ps ls Γ e a (l.map f.hom) := by
   induction h with
+  | adapter w g r b hr hb =>
+    rw [← Term.erase_map, ← Term.map_comp]
+    exact .adapter w (g.comp f) r b hr hb
   | var h k => exact .var h k
   | global r h k l => exact .global (r.map f.hom) h k (lookup f _ _ l)
   | bool => exact .bool

@@ -71,7 +71,7 @@ theorem Development.ordered (b : Development t inputs) :
 instead resolve to the same canonical key. -/
 theorem Development.key_injective (b : Development t inputs) {x y : Key} {c : Entry b.world.frag}
     (hx : b.world.lookup x = some c) (hy : b.world.lookup y = some c) : x = y :=
-  Proofs.keys b.files.extension hx hy
+  Proofs.keys b.files.extension (fun _ => rfl) hx hy
 
 /-- Every definition obligation has its required type, correct lowering and
 the same denotation after all files have been linked. -/
