@@ -22,6 +22,12 @@ theorem rename_comp (σ : A ⟶ B) (τ : B ⟶ C) (p : A.Code) :
   change p.val.map (τ.map.comp σ.map).obj = (p.val.map σ.map.obj).map τ.map.obj
   simp [Function.comp_def]
 
+@[simp] theorem rename_quote (σ : A ⟶ B) (v : Obj A.S A.D A.P) :
+    rename σ (Program.quote v) = Program.quote (σ.map.obj v) := by
+  apply Subtype.ext
+  change [Obj.sym (σ.map.sym A.quote), σ.map.obj v] = [Obj.sym B.quote, σ.map.obj v]
+  rw [σ.quote]
+
 theorem rename_body (σ : A ⟶ B) (p : A.Code) :
     (rename σ p).body = σ.map.obj p.body :=
   (σ.map.obj_list p.val).symm

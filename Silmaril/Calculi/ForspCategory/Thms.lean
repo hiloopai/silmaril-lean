@@ -44,6 +44,14 @@ variable (f g : Program rules.quote D P) (st : ListStore S D P W) (r : Partial.O
 
 @[simp] theorem denote_skip : denote rules spec Program.skip = Partial.pureT := rfl
 
+@[simp] theorem denote_quote (v : Obj S D P) :
+    denote rules spec (Program.quote v) = Partial.push v :=
+  (Partial.denote_quote 0 0).trans (Partial.seq_pure _)
+
+theorem denote_literal (v : Obj S D P) (hv : v ≠ .sym rules.quote) (hl : v.isLiteral = true) :
+    denote rules spec (Program.word v hv) = Partial.push v :=
+  (Partial.denote_literal hl 0).trans (Partial.seq_pure _)
+
 theorem denote_seq :
     denote rules spec (f.seq g) = Partial.seq (denote rules spec f) (denote rules spec g) :=
   Partial.denote_append f.property g.val
