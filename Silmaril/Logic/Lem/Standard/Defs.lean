@@ -103,18 +103,24 @@ theorem Prepared.catalogues_included (p : Prepared t) : p.catalogues.Included p.
   Proofs.catalogues_included p
 
 def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.types :=
+  letI := p.types
   let j : Component p.catalogues p.externalRules p.types := {
     rules := p.catalogues_included
     declarationStep := by
-      intros; rcases ‹_ ∨ _› with ((no | no | no) | no) | no <;> contradiction
+      intros; rcases ‹_ ∨ _› with (no | no) | ((no | no | no) | no) | no <;> contradiction
     notes := .id
-    primitives := (Component.refl (D := p.types) p.catalogues).primitives }
+    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim Empty.elim) id, by
+      funext s x; rcases x with (e | e) | x
+      · exact Empty.elim e
+      · exact Empty.elim e
+      · rfl⟩ }
   (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans p.externalPart
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
 def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types)
-    (qualified : Hooks (some r) p.types) : Hooks (some r) p.types :=
+    (qualified : Hooks (some r) p.types)
+    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
   let lists := (Library.Lists.adapter t p.types).combine (Recursion.Source.adapter t p.types) rfl
   let core := p.libraryDispatch.combine lists rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
@@ -126,7 +132,7 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
   let syntaxPart := (Component.left (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl).trans
     ((Component.right h).trans i)
-  let casesPart := p.viewHooks a syntaxPart (p.stringViews scalar)
+  let casesPart := p.viewHooks a syntaxPart (p.stringViews scalar) full
   let classes := Classes.Adapter.adapter t p.types
   let bindings := qualified.orElse (casesPart.orElse (classes r cls))
   numbers.orElse ((core r ((Component.left h).trans i)).orElse bindings)
@@ -141,26 +147,43 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
   let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
   let directives := sites.combine tokens rfl
   let declarations := relations.combine directives rfl
-  let basic := (Library.Basic.adapter t p.types).combine (Library.Structural.adapter t p.groups) rfl
+  let basicAdapter : Adapter p.basicRules p.types := fun _ i =>
+    Library.Basic.hooks (t := t) i.rules ((predicateMap p.predicates?).map (fullThrough i.primitives))
+  let basic := basicAdapter.combine (Library.Structural.adapter t p.groups) rfl
   let printers := (Library.Numbers.Sites.adapter p.numbers p.types).combine basic rfl
   let prim := printers.combine p.wordDispatch p.selected.symm
   fun r i =>
     let inventory := p.classes.trans i
     let qualified := Numeric.Adapter.Constrained.hooks (p.numericPart.trans i)
       inventory (p.qualifiedPart.trans i) p.vectors.symm
-    let bindings := p.expressionHooks (p.expressionPart.trans i) qualified
-    let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
-    let source := bindings.orElse (declarations r ((dec.trans p.sourcePart).trans i))
     let numPart : Component p.numbers.rules p.rules p.types :=
       (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans p.externalPart
     let num := p.numberAdapter r (numPart.trans i)
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
-    let lib := p.cataloguePart.trans i
+    let catalogues := p.cataloguePart.trans i
+    let same : (unavailableRules t).target = p.libraryRules.target := rfl
+    let absent := (Component.left same).trans catalogues
+    let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.rules t).target := rfl
+    let missing := Unavailable.adapter t p.types r ((Component.left targets).trans absent)
+    let unavailable := Library.Collections.Unavailable.adapter t p.types p.collections r
+      ((Component.right targets).trans absent)
+    let lib := (Component.right same).trans catalogues
     let keys := (Component.left h).trans lib
     let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
-    protectSites (size.orElse (num.orElse ((prim r keys).orElse (coll.orElse source))))
+    let basicPart : Component p.basicRules p.printerRules p.types :=
+      (Component.left (a := p.basicRules) (b := Library.Structural.rules t) rfl).trans
+        (by unfold Prepared.printerRules; apply Component.right)
+    let sitesPart := (Component.left (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
+    let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
+    let bindings := p.expressionHooks (p.expressionPart.trans i) qualified full
+    let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
+    -- Dedicated profiles check their own keys before a selected empty
+    -- directive can mark an ordinary specification as unavailable.
+    let source := bindings.orElse (missing.orElse (declarations r ((dec.trans p.sourcePart).trans i)))
+    let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
+    protectSites (imports.orElse source)
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
@@ -168,16 +191,22 @@ def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
 def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 
 /-- Entry point for clients that already have a checked parse. -/
-def linkFiles (target : Surface.Target) (fs : List Surface.File) :
+def linkFiles (target : Surface.Target) (fs : List Surface.File)
+    (full? : Option ((D : TypeModel) → Predicates D) := none) :
     Check (Σ p : Prepared target, DevelopmentWith p.rules p.types fs) := do
-  let p ← prepare target fs
+  let p ← prepare target fs full?
   return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩
+
+section
+attribute [local irreducible] Prepared.rules
 
 /-- Retain the carrier choices, the exact parse and the common linker's
 complete typed file chain. -/
 structure Linked (target : Surface.Target) (sources : Sources) where
   prepared : Prepared target
   source : SourceDevelopmentWith prepared.rules prepared.types sources
+
+end
 
 variable {ss : Sources}
 
@@ -206,11 +235,14 @@ def Linked.specializeQualified (d : Linked t ss) (path : Surface.Path) (sizes : 
     (args : List (Ty 0)) (a : Ty 0) :=
   Numeric.Adapter.Constrained.specialize d.prepared.classes d.prepared.qualifiedPart d.development path sizes args a
 
-def linkSources (target : Surface.Target) (sources : Sources) : Check (Linked target sources) :=
+/-- The optional interpretation must agree with full universal quantification.
+The checker builds typed terms. It need not evaluate their logical values. -/
+def linkSources (target : Surface.Target) (sources : Sources)
+    (full? : Option ((D : TypeModel) → Predicates D) := none) : Check (Linked target sources) :=
   match h : parseSources sources with
   | .error e => .error e
   | .ok fs => do
-    let ⟨p, b⟩ ← linkFiles target fs
+    let ⟨p, b⟩ ← linkFiles target fs full?
     return ⟨p, fs, h, b⟩
 
 /-- Start with a subset of a prepared batch, retaining carriers needed later. -/
