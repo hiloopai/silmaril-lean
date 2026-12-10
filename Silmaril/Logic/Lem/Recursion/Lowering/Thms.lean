@@ -45,6 +45,15 @@ open ToHOL
 
 variable (g : Group F S) (N : Model (F.sum S.fragment)) (δ : TyEnv n)
 
+/-- A common interface for targets that interpret the two typed Core terms. -/
+theorem core_equation_iff (i : Fin k) (c : Clause F S (S.dom i) (S.cod i))
+    (hc : c ∈ (g.rules i).clauses) (ρ : Env δ c.ctx) :
+    let x : Key S δ := ⟨i, c.pattern.eval builtinModel δ ρ⟩
+    let f := S.table (N.reduct Hom.right) δ
+    (c.lhs i).eval (N.sum builtinModel) δ ρ = c.body.lower.eval (N.sum builtinModel) δ ρ ↔
+      g.step (N.reduct Hom.left) f x = f x :=
+  Proofs.core_equation_iff N δ g i c hc ρ
+
 /-- Pointwise equation transfer also applies to partial groups. Use
 `Completes.guarded` on the right when the argument is in the domain. -/
 theorem equation_iff (i : Fin k) (c : Clause F S (S.dom i) (S.cod i))

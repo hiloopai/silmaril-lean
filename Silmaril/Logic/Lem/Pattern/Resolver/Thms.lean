@@ -11,7 +11,7 @@ namespace Silmaril.Logic.Lem.Pattern.Resolver
 
 open Core
 
-variable [TypeModel] {F : Fragment} {M : Model F} {n : Nat} {R : Resolver M n}
+variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n : Nat} {R : Resolver M n}
   {l : Locals n} {a r : Ty n} {body : Body F r}
   {rows : List (Surface.Pattern × Surface.Expr)} {cs : List (Clause M l a r)}
 

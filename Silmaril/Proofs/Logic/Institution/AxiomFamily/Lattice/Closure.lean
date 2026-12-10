@@ -29,4 +29,13 @@ theorem isIso_comorphism {A B : AxiomFamily I} (h : A ≤ B)
   exact ⟨⟨𝟭 Sign, inv f⟩, Inst.CoHom.ext rfl (IsIso.hom_inv_id f),
     Inst.CoHom.ext rfl (IsIso.inv_hom_id f)⟩
 
+/-- Composition with the inverse gives a section of the model restriction. -/
+theorem modelExpansive_of_isIso {A B : AxiomFamily I} (h : A ≤ B)
+    [IsIso (comorphism I h)] (S : Sign) : Corridor.ModelExpansive (component I S h) := by
+  let f := comorphism I h
+  have he : Corridor.ModelExpansive ((f ≫ inv f).ρ.app S) := by
+    rw [IsIso.hom_inv_id]
+    exact Corridor.modelExpansive_id _
+  exact Function.Surjective.of_comp (g := ((inv f).ρ.app S).mod.obj) he
+
 end Silmaril.Proofs.Logic.Institution.AxiomFamily

@@ -32,7 +32,16 @@ run_elab do
     ``HOL.judgmentTests_isIso, ``HOL.models_sup_iff, ``Examples.standard_tests,
     ``Examples.both_mem_join, ``Examples.both_not_mem_union, ``Examples.testsAsOne_admitted,
     ``Examples.admitted_inf_strict, ``Examples.generatedTheory_inf_strict]
-  for name in checked ++ lattice do
+  let comparison := [``AxiomFamily.isIso_comorphism_iff,
+    ``semanticClosure_deductiveClosure, ``deductiveClosure_semanticClosure,
+    ``SemanticTheory.gi, ``SemanticTheory.toDeductive_ofDeductive_eq_iff,
+    ``SemanticTheory.ofDeductive_iSup, ``SemanticTheory.toDeductive_iInf,
+    ``SemanticTheory.generation_eq, ``SemanticTheory.closedFamilyIso, ``deductiveGenerationIso,
+    ``deductiveFamilyIso, ``deductiveFamilyIso_hom_app, ``deductiveFamily_map_isIso_iff,
+    ``Examples.conditional_lt_deductive, ``Examples.conditional_lt_semantic,
+    ``Examples.ofDeductive_not_injective, ``Examples.conditional_isIso,
+    ``Examples.padded_semantic_lt, ``Examples.padded_not_isIso]
+  for name in checked ++ lattice ++ comparison do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do
         throwError "{name} depends on unapproved axiom {ax}"

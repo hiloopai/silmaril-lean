@@ -191,6 +191,14 @@ theorem isIso_comorphism {A B : AxiomFamily I} (h : A ≤ B)
   Proofs.Logic.Institution.AxiomFamily.isIso_comorphism I h fun T =>
     isIso_component I T h (Subtype.ext (congrArg (fun D : AxiomFamily I => D.obj T) e))
 
+/-- The canonical inclusion is invertible exactly when the two presentations
+have the same consequences at every signature. -/
+theorem isIso_comorphism_iff {A B : AxiomFamily I} (h : A ≤ B) :
+    IsIso (comorphism I h) ↔ semanticClosure I A = semanticClosure I B :=
+  ⟨fun _ => (semanticClosure_eq_iff I A B).mpr fun T =>
+    (modelExpansive_iff I T h).mp (Proofs.Logic.Institution.AxiomFamily.modelExpansive_of_isIso I h T),
+   isIso_comorphism I h⟩
+
 /-- The extension functor factors up to natural isomorphism through the lattice
 of closed families. The two monotone maps take closure and forget closedness. -/
 noncomputable def familyClosureIso :

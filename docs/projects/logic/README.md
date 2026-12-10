@@ -19,6 +19,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
   rooms and corridors over the library's Lean declarations (types and edge endpoints checked by
   Lean, facts with their axioms), an audit of what the registry omits, the pinned Hets logic
   graph the records relate to, and the explorer's graph, table, registry and coverage pages.
+- **[Lem to HOL sequents](lem-targets.md)** — Specialization, shallow interpretation,
+  proof borrowing and model coverage for the HOL sequent institution.
 - **[HOL4 as a target for Lem](logic-hol4.md)** — Qualified constants, typed lowering to HOL,
   Lean implementations and conservative definitions.
 - **[Operational institutions](operational-institutions.md)** — Labelled step institutions
@@ -40,6 +42,10 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
 
 For a model of strategies and effects, see [game semantics](games.md).
 
+- **[Lem directives](lem-directives.md)** — Typed expansion under binders,
+  polymorphic instantiation and consequence after eliminating definitions.
+- **[Lem classes](lem-classes.md)** — Qualified Core schemes, dictionary operations
+  and ordered resolution of ordinary and default instances.
 - **[Lem type inference](lem-inference.md)** — Most general unifiers, rank-one
   elaboration into Core, principal schemes and ambiguity checks.
 - **[Lambda calculi](lambda-cube.md)** — Eight cube corners, STLC categorical semantics,

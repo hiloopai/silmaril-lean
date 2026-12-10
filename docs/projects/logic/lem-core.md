@@ -231,9 +231,9 @@ of arbitrary HOL models, and no external HOL4 or Isabelle/HOL comorphism.
 ## Extending the fragment
 
 - A source elaborator must justify name resolution, inference, pattern coverage,
-  class dictionaries and type instantiation (§§7.4, 7.8, 9). Lem inline
-  expansion (§6.2.3) additionally needs capture-avoiding substitution and
-  a denotation law for expanded bodies. The Lean macros take core terms only.
+  class dictionaries and type instantiation (§§7.4, 7.8, 9). [Lem inline
+  expansion](lem-directives.md) (§6.2.3) proves capture-avoiding substitution
+  and a denotation law for typed templates. The Lean macros take core terms only.
 - Lists and direct recursive datatypes support structural folds. General
   payload type expressions, numeric parameters on inductive declarations,
   nested or mutual datatypes, and dependent indices remain open.
