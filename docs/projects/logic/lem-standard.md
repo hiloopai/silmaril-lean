@@ -1,0 +1,177 @@
+# Link Lem files and transfer named claims
+
+Use [`Silmaril.Logic.Lem.Standard`][api] (re-exported by `Silmaril.Logic`) for proofs or
+[`Standard.Defs`][client] for the executable client. Pick `.hol` or
+`.isabelle` to select declarations. Supply the complete import closure as
+filename/text pairs. The existing [file linker](lem-elaboration.md) resolves
+imports, orders dependencies, checks each active declaration in its preceding
+scope and retains the typed chain. No per-file policy or external search path
+is needed.
+
+```lean
+module
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+
+open Silmaril.Logic.Lem
+
+def files : Elaboration.Sources := [
+  ("use.lem", "import Bits
+    assert someOn : exists (x MEM Bits.flags). match x with false -> false | true -> true end
+    assert allOn : forall (x MEM Bits.flags). x"),
+  ("bits.lem", "let flags = [false; true]")]
+
+def observe (t : Surface.Target) : Elaboration.Check (List Bool) :=
+  (Standard.linkSources t files).map fun d =>
+    d.development.claims.map Elaboration.Claim.run
+
+#guard (observe .hol).toOption == some [true, false]
+#guard (observe .isabelle).toOption == some [true, false]
+```
+
+A false claim is a successful observation. An error carries a source span and
+a diagnostic. The [kernel-checked example][example] proves the parse, link
+and two observations for a named pair of files, then proves entailment for
+one claim and failure of entailment for the other in both target rooms.
+
+## Use the same development across clients
+
+| API | Result |
+| --- | --- |
+| `Standard.linkSources target sources` | `Linked target sources` with `.source.parsed`, `.source.inputs`, `.prepared` and `.development`. |
+| `Standard.linkFiles target files` | A prepared table and a `DevelopmentWith` indexed by the supplied ASTs. A caller using this route supplies any required parse evidence. |
+| `Standard.prepare target files` | A carrier table, policy and hooks for all files in the batch. |
+| `prepared.start sources` | Link a dependency-closed prefix on that table. |
+| `Standard.linkAfter linked more` | Link only the new files. The result certifies the concatenation of the original named inputs and the new ones. |
+| `linked.specialize path sizes args expected` | A typed import of a public numeric family, including a size absent from the result type. Both arities, constraints and the closed type must agree. |
+| `linked.signature` | The [pinned development](lem-development.md) used by both target institutions. |
+
+For [native Lean values](lem-shallow.md), pass `.development` to the
+existing shallow lookups. Use `Claim.run` to observe the designated runtime.
+The generic model used by `Claim.value` can interpret primitives differently.
+
+Prepare the **whole batch** first when a later file declares a new datatype
+or witness. For instance, parse `base ++ client` with
+`Elaboration.parseSources`, call `Standard.prepare`, then `p.start base`
+and `Standard.linkAfter d client`. This preserves earlier definitions without
+replaying them. A carrier-changing continuation requires a fresh whole-batch
+link. Preparation alone installs no values and gives no visibility to an
+unimported declaration.
+
+## Carriers and dispatch
+
+The [prepass][carriers] fixes the scalar library, length-indexed vectors,
+characteristic sets, partial maps and 32- and 64-bit words. It reserves
+relation witness layouts, then uses
+`Datatype.Adapter.prepareOver` to allocate nominal groups, records and
+transparent aliases in dependency order. Only declared names enter scope.
+Agreement proofs refer to the final table. `Prepared.maps` and
+`Prepared.words` retain the qualified heads without publishing their names.
+The map carrier includes infinite domains. Its [finite-map comparison](lem-collections.md)
+requires a finite domain.
+`Prepared.vectors` proves `Numeric.Vector.types p.types = p.types`.
+`Prepared.library` and `Prepared.numeric` include equality proofs for the
+published `adapterAt` operations. Their executable forms move primitive
+inclusions across the equality so unrelated hooks still reduce in the kernel.
+
+- [Library](lem.md) checks external specifications and active Bool bodies.
+  Uninterpreted opaque heads are rejected. [Numeral conversion](lem-classes.md)
+  requires the visible inline Num class, a determined type and a selected
+  dictionary. There is no default numeric type.
+- [Integer and word operations](lem-numbers.md) use the target-specific
+  Num and Num_extra catalogues. The HOL4 profile chooses quotient zero and
+  remainder equal to the dividend for signed division by zero. This pins
+  one completion of the unspecified HOL4 operations. Isabelle fixes those
+  same zero-divisor values. The word operations use signed comparisons
+  and unsigned division.
+- [Datatypes](lem-datatypes.md) and [numeric families](lem-numeric.md) share
+  the ordered vector profile. Sized constructors have no ordinary entry at a
+  sample width. [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
+  use the same [constructor, field and vector views][views].
+- [Recursion](lem-recursion.md), [inductive relations](lem-indreln.md) and
+  [classes](lem-classes.md) install checked bodies or packages. Their
+  specialized body languages have limits. In particular, size-polymorphic
+  bodies cannot call overloads through the internal dictionary parameter.
+- [Directives](lem-directives.md) check inline equations and interpreted
+  Boolean, function and HOL ordering tokens. Ordering needs the declared
+  Basic_classes variant and its actual constructor keys. A recognized form commits even on
+  error. The combined reservations prevent ordinary inference from
+  bypassing dedicated checks. [Dispatch][dispatch] keeps backend theory
+  imports and eligible external printer templates in `linked.foreignSites`.
+  Annotated Num conversion printers must agree with the scoped specification.
+  The [list policy](lem-lists.md) checks the exact selected printer and live
+  scheme in List, List_extra and Sorting. A printer leaves the existing
+  interpretation in place. These sites supply no backend agreement equation.
+
+The executable relation handler needs a finite or decreasing implementation.
+`Prepared.logicalHooks` offers full-space semantics for plain predicates via
+the same policy and the generic linker. It is noncomputable. Generated
+functions still require executable implementations and result carriers.
+Preparation reserves a pointed option for `Maybe.maybe` unless the input
+defines the type. In that case generated functions need an additional
+isomorphism to the source datatype that the client does not yet construct.
+
+## What the proofs establish
+
+See the [public statements][thms] for the precise hypotheses.
+
+- `linkAfter_continues` needs success of the named continuation. One embedding
+  preserves every old named claim and has bijective reduct for the pinned
+  models. `Development.Continues.trans` composes these results.
+- `Linked.named_targets` needs a successful canonical claim lookup with
+  observation `b`. Empty-premise entailment in the pinned source and both
+  restricted target institutions is equivalent to `b = true`. The HOL4
+  theorem works for every name supply. Target selection fixes one source
+  development before either lowering. Different selections can give different
+  source meanings.
+- `Linked.external` needs a specification job with the symbol's publication
+  and canonical key. `Linked.number` needs a specification job and a
+  successful number catalogue lookup. The catalogue keys are provably
+  disjoint from the scalar, Boolean and list constructor keys.
+  `Linked.numeric` needs a plain binding job publishing
+  a family. These conclusions concern the final runtime, including all
+  admitted size assignments. `Linked.datatypes` needs a source occurrence
+  outside the three opaque scalar declarations in Num. The result gives
+  the allocation and constructor equations in the final runtime.
+- `Linked.printer` recovers the checked library or list rule for every
+  foreign term site. For list subjects, `Library.Lists.Records.repAt`
+  gives the original symbol and its runtime preservation along the
+  supplied extension.
+- `Linked.replacement` needs a term-representation job outside
+  `linked.foreignSites`. It yields the lowered right-hand side and the
+  canonical symbol equation at every type assignment.
+- An active relation occurrence suffices for `Linked.relations`. For
+  recursive groups, classes and instances apply the corresponding
+  `declaredIn` theorem with the supplied `Prepared.governs…` proof.
+  `Prepared.patternOrigin` recovers first-match evidence and child lowerings
+  for nodes satisfying `needsStep`. Use `Prepared.governsSugar` with
+  `Sugar.Adapter.origin_of_governed` on extension-only collection forms.
+
+An arbitrary union need not give a rule exclusive ownership of a node.
+For other overlapping constructs use the actual component judgment or prove
+the ownership premise of the component theorem. The target statements use
+semantic models whose reduct satisfies the linked contract. They certify
+neither external kernel executions nor agreement with an upstream printer.
+
+## Reproduce the checks
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
+```
+
+The [mixed regressions][tests] exercise both targets, fresh and incremental
+linking, admission failures, shadowing, dictionaries and typed replacements.
+At [Lem 3802cb0][pin], the original Bool, Debug and Assert_extra roots link.
+Bool supplies 22 true observations. Both targets stop in Basic_classes at
+the explicitly undefined representation of `defaultCompare`. See the [library guide](lem.md) for the
+pinned compiler audit and its policy.
+
+[api]: ../../../Silmaril/Logic/Lem/Standard.lean
+[client]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
+[thms]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
+[carriers]: ../../../Silmaril/Logic/Lem/Standard/Carriers.lean
+[dispatch]: ../../../Silmaril/Logic/Lem/Standard/Dispatch.lean
+[views]: ../../../Silmaril/Logic/Lem/Standard/Views.lean
+[example]: ../../../Silmaril/Logic/Lem/Standard/Examples/Thms.lean
+[tests]: ../../../Silmaril/Logic/Lem/Standard/Tests.lean
+[pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library

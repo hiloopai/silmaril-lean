@@ -1,10 +1,12 @@
 # Blocks and regions
 
-**Checked for finite paths and acyclic block routing.** On certified inputs,
-expansion and contraction preserve the ordered events and the full outcome
-of the supplied instruction relation. The [test ISA][checks] covers a split,
-an independent suffix entry and a branch. The RV64 example below, hardware
-decoding, concurrent execution and loop equivalence remain open.
+**Checked for finite and infinite executions of certified routed regions.**
+For the same ISA, support and admitted input, `regions_split` equates
+the behaviors of two source layouts, even with loops. It preserves finite
+first exits and terminals, finite prefixes ending at a stuck instruction,
+and the ordered visible word of each infinite internal run. The [test
+ISAs][checks] exercise independent suffix entry, branching and loops.
+The RV64 example below, hardware decoding and concurrent execution remain open.
 
 ## Checking a source family
 
@@ -21,11 +23,14 @@ use a common state `S` and a fixed image.
    successor must satisfy the suffix certificate. At an internal cut its
    concrete PC must also equal `advance` applied to the old PC and length.
    At the last transfer, use `post` to constrain exit labels and state.
-3. For `rs : RegionId → Region S Label BlockId`, prove `M.Wired src (rs id)`.
-   The selected block must start at the admitted label and all its instruction
-   starts must be in support. Every internal block transfer must enter the
-   admitted domain at a strictly lower natural-number rank. The rank is on
-   routed labels, so a suffix can also be an entry.
+3. For `rs : RegionId → Region S Label BlockId`, prove `M.Closed src (rs id)`.
+   At every admitted input the selected block must satisfy `Valid` and all
+   its instruction starts must lie in support. Its normal final transfer
+   must renew admission whenever the destination lies in support.
+   `Closed` ignores `Region.rank`, so a constant rank suffices.
+   The stronger `M.Wired src (rs id)` also requires strict descent at
+   internal block transfers. `Wired.closed` forgets descent and
+   `Wired.not_diverges` rules out infinite internal dispatch from admission.
 
 The correspondence is `label (pc s) = ℓ`. A label can denote several
 addresses. The certificate must hold at **each** admitted concrete state.
@@ -40,8 +45,8 @@ of the supplied image are adapter obligations.
 | `blocks_expand` | A list of block ids and the source flattened by `Machine.Block.compile`. This syntactic law alone says nothing about decoding. |
 | `block_simulation`, `sequence_simulation`, `prefix_simulation` | Source and PC dispatch for the specified number of instructions, ending early on a terminal. A prefix can be observed even without a completed suffix. |
 | `sequence_append`, `valid_cut`, `sequence_post` | Resumption at the actual intermediate state and the postcondition on normal completion. |
-| `block_first`, `region_composition`, `regions_iff` | Finite first boundaries of instruction dispatch and, respectively, one exiting path or the routed block family. |
-| `prefix_runs`, `regions_runs` | A [`Machine.Trace.Runs`][runs] witness over instruction dispatch with the same events and tagged endpoint. This projection forgets the boundary restriction. |
+| `block_first`, `closed_composition`, `regions_closed_iff` | Finite first boundaries of instruction dispatch and, respectively, one exiting path or the routed block family. `region_composition` and `regions_iff` retain the ranked API. |
+| `prefix_runs`, `regions_closed_runs`, `regions_runs` | A [`Machine.Trace.Runs`][runs] witness over instruction dispatch with the same events and tagged endpoint. This projection forgets the boundary restriction. |
 
 `Op S E T` keeps `List E` with either `.ok s` or a tagged fault, stop or
 unsupported outcome carrying `T`. In the lifted [first-exit system][region],
@@ -51,11 +56,19 @@ certificate at a reached occurrence. A decoded unsupported instruction can
 report its own terminal. The laws imply neither progress nor inhabited entry
 domains. They compare the same state and event types on both sides.
 
-The [checks][checks] use two banks with the same abstract offsets. Two flips
+The first [test ISA][checks] uses two banks with the same abstract offsets. Two flips
 followed by a branch exit at offset 3 or 4. Direct entry at offset 1 flips
 the incoming bit once. Any terminal there retains events `[0, 1]` from entry
 0 and skips the branch. Negative tests cover the wrong bank, a bad length,
-a hidden exit before reentry and a nondecreasing rank.
+a hidden exit before reentry and a nondecreasing rank under `Wired`.
+
+In `LoopTest`, offset 0 emits `[7]` and enters the loop at 1. Group
+offsets 1 and 2 together or split them into two blocks. `regroup`
+proves equality of all three behaviors from 0. `silent` and `visible`
+lift repeated traversals to dispatch runs with output `[7]` followed by
+silence or an infinite repetition of `[1, 2]`, respectively. The latter
+machine can also fault with `[7, 1, 2, 1, 3]`. Disabling the rule at 2
+leaves a stuck prefix `[7, 1]` and excludes divergence from 0.
 
 ```sh
 lake build --wfail +Silmaril.Machine.Block.Paths.Checks
@@ -130,8 +143,9 @@ judgments. An unknown target needs an upper bound such as `Targets.top`.
 Scope the comparison to one image, admitted states, support, observation policy
 and environment. Wire actual internal transfers to admitted entries and iterate
 until first exit or a terminal outcome. The existing [`family_sound`][wiring]
-uses local invariants and wiring to bound outward labels. For acyclic routing,
-`region_composition` proves both directions for finite traces.
+uses local invariants and wiring to bound outward labels. For certified
+routing, `closed_composition` proves both directions by induction on
+finite execution witnesses.
 
 1. **Expansion.** For each macro execution, exhibit an instruction path with
    matching entry, events in order and exit or terminal prefix. Concatenate
@@ -154,12 +168,14 @@ environment cannot intervene there. See [memory and scheduling](memory.md).
 The path laws leave `E` arbitrary. For a single thread, use
 [`FreeI I A`][free] with local terminal results in `A`. With a logging
 handler, [`Supported.run`][run] returns the result and updated handler state
-including the chronological log. Use `Sigma I.Reply` as the event type.
+including the chronological log. Use [`Logged.Exchange I`][logged]
+(`Sigma I.Reply`) as the event type.
 Emit only the new suffix when the initial log is nonempty. Retain abort
 replies and the observable handler state even on failure. `effects_append`
 projects concatenated logs to the union of the selected effects.
 
-For interleaving, a transition `H tid c s r s'` advances just that thread
+For interleaving, [`Logged.Interleaving.Step`][logged] uses a handler
+transition `H tid c s r s'` to advance just that thread
 from `request c k` to `k r` and emits `(tid, ⟨c, r⟩)`. Compose such runs
 with [`Runs.append`][runs] at the same shared state and **all** thread
 continuations. The checked dispatch witnesses above have instruction steps.
@@ -167,17 +183,63 @@ A request-level comparison still needs a simulation preserving those finer
 cuts, including prefixes of instructions that have yet to retire. Neither
 instruction nor block atomicity follows from equality of completed logs.
 
-### Extending the comparison to loops
+### Stuck prefixes and infinite executions
 
-First replace rank induction for finite runs by induction on execution
-witnesses, retaining the entry and support checks. For divergence, relate
-small steps with a cursor into the current block to [`Diverges`][region].
-Prove expansion and contraction of infinite executions, using nonempty
-blocks to rule out infinitely many macro steps with no instruction steps.
-Keep the event list per step so a run with a finite observable prefix and
-an infinite silent tail stays distinct from an infinite observable trace.
-These proofs are open. Any fairness requirement needs a separate scheduler
-assumption and a proof that grouping preserves it.
+For a fixed RegionId, `regions_cases` proves that at least one of the
+following behaviors exists at each admitted input. Different choices
+of a nondeterministic relation can realize several cases from the same
+input. The two layouts in `regions_split` can have different block ids,
+routes and admission domains. They must share support and both admit
+the input being compared.
+
+- `regions` records the first exit or tagged terminal with its events.
+- `regionsBlocked` retains the log and the exact stuck state. By
+  `inside_iff`, an internal dispatch prefix consists of complete
+  internal blocks followed by a proper, possibly empty source prefix.
+  `AtCut` exposes the next occurrence. By `regionsBlocked_iff`, no
+  rule there means [`Stuck`][region] at that reachable state. A block
+  with no completed outcome can still have emitted events before this
+  cut. A pending request that another thread can enable requires the
+  finer [memory semantics](memory.md).
+- `regionsInfinite` records the visible word of **one** infinite internal
+  execution. `regionsInfinite_iff` gives exactly the words of dispatch.
+  The word is represented by all its finite list prefixes, including
+  those ending within a step's log. These observation prefixes introduce
+  no scheduling cuts.
+
+A stuck state itself cannot diverge (`Execution.stuck_not_diverges`).
+If no finite exit or terminal is possible **and** no internal prefix
+reaches a stuck state, every reachable state has an internal successor.
+Classical choice then supplies an infinite run. Absence of a first exit
+alone does not imply divergence.
+
+`Execution.Within` exposes the normal states and event lists of
+[`Diverges`][region] via `Execution.diverges_iff`. Each index requires
+an actual transition. `expand_infinite` joins finite instruction witnesses
+at the shared full states of a given routed run. `contract_infinite`
+partitions a given dispatch run by the source lengths at its reached
+entries. `region_diverges_iff` gives the resulting equivalence for the
+existing divergence judgment.
+
+In both directions `Groups` starts the instruction cuts at zero and
+advances by the selected source length. Every source has a head, so the
+cuts are strictly increasing and cover arbitrarily late instruction indices.
+No uniform length bound or nonempty event list is required. At each cut
+the states agree and the next block emits the concatenation of the
+instruction logs up to the next cut. `Groups.log` and `Groups.prefixes`
+give cumulative and observable agreement.
+
+| Behavior of a single infinite run | Checked characterization |
+| --- | --- |
+| `SilentAfter es` | The log reaches exactly `es` and all later steps emit `[]`. Equivalently, `es` is the greatest visible prefix (`Execution.silent_iff`). |
+| `InfinitelyVisible` | Nonempty emissions occur arbitrarily late. Equivalently, cumulative event counts are unbounded (`Execution.visible_unbounded`). |
+
+`Execution.visible_iff` makes these cases exhaustive and disjoint.
+`Groups.silent_iff` and `Groups.visible_iff` preserve them in both
+directions. Visibility here counts every element of `E` supplied by
+the adapter. Divergence inside a single unfinished instruction is
+outside this step relation. The results imply neither fairness nor
+instruction or block atomicity.
 
 ### Other adapters
 
@@ -230,6 +292,7 @@ for changes of state or observation are still a proposal.
 [laws]: ../../../../Silmaril/Machine/Block/Paths/Thms.lean
 [checks]: ../../../../Silmaril/Machine/Block/Paths/Checks.lean
 [runs]: ../../../../Silmaril/Machine/Trace.lean
+[logged]: ../../../../Silmaril/Machine/MemInterface/Logged/Defs.lean
 [free]: ../../../../Silmaril/Machine/MemInterface/V2/Free/Defs.lean
 [run]: ../../../../Silmaril/Machine/MemInterface/Supported/Defs.lean
 [arch]: arch-fragments.md#the-generic-api

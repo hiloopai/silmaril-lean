@@ -41,6 +41,26 @@ theorem streams : Equiv stream doubled :=
 
 theorem streams_in_EQ : edge EQ stream doubled := EQ_iff.mp streams
 
+/-- Prove the same equality by a three-row derivation through EQgen. -/
+theorem streams_pure : (logic.{0} axioms).Derives Ground.signature ∅
+    (sentence (seq (equal stream doubled))) :=
+  finite_eq (Proofs.Logic.Isabelle.Logics.CCL.Examples.stream_rows stream_eval doubled_eval) (by simp)
+
+/-- Alternatively the semantic proof transfers by regular completeness. -/
+theorem streams_regular : Regular [stream, doubled, .pair .tt doubled, .tt] :=
+  Proofs.Logic.Isabelle.Logics.CCL.Examples.regular_streams stream_eval doubled_eval
+
+example : (logic.{0} axioms).Derives Ground.signature ∅ (sentence (seq (equal stream doubled))) :=
+  (regular_equality_iff streams_regular (by simp) (by simp)).mp streams
+
+theorem stream_terminates : (logic.{0} axioms).Derives Ground.signature ∅ (sentence (seq (Trm stream))) :=
+  (trm_iff stream).mp ⟨_, stream_eval⟩
+
+/-- Bottom is an order row against this stream, but cannot equal it. -/
+theorem not_bottom_stream : ¬ (logic.{0} axioms).Derives Ground.signature ∅
+    (sentence (seq (equal .bot stream))) :=
+  fun d => eq_bot_iff.mp ((valid_equal standard _ _).mp (pure_sound standard d)).symm _ stream_eval
+
 theorem stream_unfold : (logic.{0} axioms).Derives Ground.signature ∅
     (sentence (seq (equal stream (.pair .tt stream)))) :=
   (Ground.derives_empty_iff system code _).mp

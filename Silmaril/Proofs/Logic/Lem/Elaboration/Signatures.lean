@@ -115,26 +115,27 @@ theorem discharge (block : Layout t s ds u jobs) (h : s.pending.lookup x = some 
 
 /-- Locate the remainder of the lexical block after an installation. -/
 theorem after_install {sc d p} (block : Layout t s ds u jobs) (job : Job.install sc d p ∈ jobs) :
-    ∃ rest out js, Layout t (sc.install p d.val) rest out js ∧ js ⊆ jobs := by
+    Action t sc d.val (sc.install p d.val) [.install sc d p] ∧
+      ∃ rest out js, Layout t (sc.install p d.val) rest out js ∧ js ⊆ jobs := by
   induction block with
   | done => cases job
   | @step _ decl _ _ _ _ _ hd hr ih =>
     rcases List.mem_append.mp job with m | m
     · obtain ⟨span, node⟩ := decl
       cases hd with
-      | install =>
+      | install en on ext valid spec =>
         cases List.mem_singleton.mp m
-        exact ⟨_, _, _, hr, fun _ h => List.mem_append_right _ h⟩
+        exact ⟨.install en on ext valid spec, _, _, _, hr, fun _ h => List.mem_append_right _ h⟩
       | value | claim => cases List.mem_singleton.mp m
       | _ => cases m
-    · obtain ⟨_, _, _, b, sub⟩ := ih m
-      exact ⟨_, _, _, b, fun _ h => List.mem_append_right _ (sub h)⟩
+    · obtain ⟨a, _, _, _, b, sub⟩ := ih m
+      exact ⟨a, _, _, _, b, fun _ h => List.mem_append_right _ (sub h)⟩
   | nest _ _ _ ib ir =>
     rcases List.mem_append.mp job with m | m
-    · obtain ⟨_, _, _, b, sub⟩ := ib m
-      exact ⟨_, _, _, b, fun _ h => List.mem_append_left _ (sub h)⟩
-    · obtain ⟨_, _, _, b, sub⟩ := ir m
-      exact ⟨_, _, _, b, fun _ h => List.mem_append_right _ (sub h)⟩
+    · obtain ⟨a, _, _, _, b, sub⟩ := ib m
+      exact ⟨a, _, _, _, b, fun _ h => List.mem_append_left _ (sub h)⟩
+    · obtain ⟨a, _, _, _, b, sub⟩ := ir m
+      exact ⟨a, _, _, _, b, fun _ h => List.mem_append_right _ (sub h)⟩
 
 private theorem unchanged_families {α : Type} (op : Scope → α → Scope)
     (h : ∀ s a, (op s a).pendingFamilies = s.pendingFamilies) (xs : List α) (s : Scope) :

@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Collections.Types.Defs
 public import Silmaril.Logic.Lem.Sugar.Sets.Defs
-public import Silmaril.Logic.Lem.Classes.Dictionary.Defs
+public import Silmaril.Logic.Lem.Classes.Adapter.Context
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.Defs
 
 /-! # External specifications of the six Lem collection modules -/
@@ -129,7 +129,14 @@ def Op.slot : Op → Slot
   | .closureByEq => mkSlot "Relation" "transitiveClosureByEq" 1 [] ((a ⇒ a ⇒ .bool) ⇒ rel a ⇒ rel a)
   | .closureByCmp => mkSlot "Relation" "transitiveClosureByCmp" 1 [] (cmp (.prod a a) ⇒ rel a ⇒ rel a)
 
-abbrev Op.profile (o : Op) := o.slot.profile
+/-- Preserve every class identity and its position, including when all
+of its methods are inactive on this target. -/
+def project (ctx : Classes.Adapter.Context) (q : Qualified) : Qualified :=
+  ⟨q.plain, q.needs.map fun r => ⟨ctx.carrierClass r.cls, r.param⟩⟩
+
+/-- The pinned set and map comparisons select only OCaml and Coq. The
+linker verifies the projection against the actual class inventory. -/
+abbrev Op.profile (o : Op) := project {erased := [setType, mapKeyType]} o.slot.profile
 
 /-- Interpretations of the unconstrained operation. Class evidence remains
 in the public type. Prover primitives use extensional equality. -/

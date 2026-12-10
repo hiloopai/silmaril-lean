@@ -122,3 +122,103 @@ example : ¬ (machine none).Wired src { graph with rank := fun _ => 0 } := by
   simp [src, Source.code, graph, ISA.Valid, ISA.here, machine] at edge
 
 end Silmaril.Machine.Block.Paths.Test
+
+namespace Silmaril.Machine.Block.Paths.LoopTest
+
+/-- Enter once at 0, then repeat 1,2. The second instruction of the loop
+can instead fault, or have no rule at all if disabled. -/
+def machine (emit enabled : Bool) : ISA Nat Nat Nat Nat Nat Unit where
+  pc := id
+  label := id
+  advance := Nat.add
+  image i := some (i, 1)
+  step i _ _ es y := match i with
+    | 0 => es = [7] ∧ y = .ok 1
+    | 1 => es = (if emit then [1] else []) ∧ y = .ok 2
+    | _ => enabled = true ∧
+        ((es = (if emit then [2] else []) ∧ y = .ok 1) ∨ (es = [3] ∧ y = .error (.fault ())))
+
+def source (split : Bool) (i : Nat) : Source Nat Nat :=
+  ⟨⟨i, i, 1⟩, if i = 1 ∧ split = false then [⟨2, 2, 1⟩] else []⟩
+
+def graph (split : Bool) : Region Nat Nat Nat where
+  support i := i < 3
+  admit i := i = 0 ∨ i = 1 ∨ (split = true ∧ i = 2)
+  route := id
+  rank _ := 0
+
+variable (emit enabled split : Bool)
+
+theorem closed : (machine emit enabled).Closed (source split) (graph split) := by
+  rintro i (rfl | rfl | ⟨rfl, rfl⟩) <;> (try cases split) <;>
+    simp [source, Source.code, graph, ISA.here, ISA.Valid, machine] <;> omega
+
+theorem regroup :
+    let M := machine emit enabled
+    M.regions (source false) graph false 0 = M.regions (source true) graph true 0 ∧
+    M.regionsBlocked (source false) graph false 0 = M.regionsBlocked (source true) graph true 0 ∧
+    M.regionsInfinite (source false) graph false 0 = M.regionsInfinite (source true) graph true 0 :=
+  ISA.regions_split (closed emit enabled false) (closed emit enabled true) (.inl rfl) (.inl rfl) rfl
+
+def loop (emit : Bool) : Execution Nat Nat where
+  state n := if n = 0 then 0 else 1
+  events n := if n = 0 then [7] else if emit then [1, 2] else []
+
+theorem repeats :
+    let M := machine emit true
+    Execution.Within M.here (graph false).support (M.routed (source false) (graph false)) 0
+      (loop emit) := by
+  refine ⟨rfl, fun n => ?_, fun n => ?_⟩
+  · cases n <;> simp [loop, graph, machine, ISA.here]
+  · cases n <;> cases emit <;>
+      simp [loop, graph, ISA.routed, ISA.blocks, source, Source.code, sequence, seq, idle,
+        ISA.occurrence, ISA.here, machine]
+
+theorem silent :
+    let M := machine false true
+    ∃ pc, Execution.Within M.here (graph false).support M.dispatch 0 pc ∧ pc.SilentAfter [7] := by
+  obtain ⟨pc, _, run, h⟩ := ISA.expand_infinite (closed false true false) (.inl rfl) (repeats false)
+  exact ⟨pc, run, h.silent_iff.mp ⟨1, rfl, fun m hm => by simp [loop, show m ≠ 0 by omega]⟩⟩
+
+theorem visible :
+    let M := machine true true
+    ∃ pc, Execution.Within M.here (graph false).support M.dispatch 0 pc ∧
+      pc.InfinitelyVisible ∧ pc.prefixes = (loop true).prefixes := by
+  obtain ⟨pc, _, run, h⟩ := ISA.expand_infinite (closed true true false) (.inl rfl) (repeats true)
+  exact ⟨pc, run, h.visible_iff.mp (fun n => ⟨n + 1, by omega, by simp [loop]⟩), h.prefixes.symm⟩
+
+/-- The same entry can also fault after a complete traversal. -/
+theorem fault :
+    (machine true true).regions (source false) graph false 0 [7, 1, 2, 1, 3] (.error (.fault ())) := by
+  have run := repeats true
+  refine ⟨.inl rfl, ?_⟩
+  refine .step (es := [7]) (rest := [1, 2, 1, 3]) (t := Except.ok 1) (run.internal 0) (run.step 0) ?_
+  refine .step (es := [1, 2]) (rest := [1, 3]) (t := Except.ok 1) (run.internal 1) (run.step 1) ?_
+  refine .leave (run.internal 2) ?_ id
+  simp [system, graph, ISA.routed, ISA.blocks, source, Source.code, sequence, seq, idle,
+    ISA.occurrence, ISA.here, machine]
+
+theorem blocked :
+    (machine true false).regionsBlocked (source false) graph false 0 [7, 1] 2 := by
+  apply (ISA.regionsBlocked_iff (closed true false false)).mpr
+  refine ⟨.inl rfl, ?_, by simp [Semantics.Region.Stuck, system, ISA.dispatch, machine]⟩
+  refine .step (es := [7]) (rest := [1]) (t := .ok 1) (show 0 < 3 by decide) ⟨rfl, rfl⟩ ?_
+  refine .step (es := [1]) (rest := []) (t := .ok 2) (show 1 < 3 by decide) ⟨rfl, rfl⟩ ?_
+  exact .refl (show 2 < 3 by decide)
+
+/-- The disabled variant has no infinite alternative from the entry. -/
+theorem disabled :
+    let M := machine true false
+    ¬ Semantics.Region.Diverges (system M.here M.dispatch) (inside (graph false).support) (.ok 0) := by
+  dsimp only
+  rw [Execution.diverges_iff]
+  rintro ⟨pc, h⟩
+  have a := h.step 0
+  rw [h.start] at a
+  have b := h.step 1
+  rw [Except.ok.inj a.2] at b
+  have c := h.step 2
+  rw [Except.ok.inj b.2] at c
+  exact Bool.false_ne_true c.1
+
+end Silmaril.Machine.Block.Paths.LoopTest

@@ -102,6 +102,30 @@ assert second : both false
 #guard !(mixedRun .hol (pairs.replace "false -> y end" "false -> (y : nat) end")).isOk
 #guard !(mixedRun .hol (pairs.replace "Ord ('a * 'b)" "Ord ('b * 'b)")).isOk
 
+/-- The SetType and MapKeyType forwarding pattern from the pinned
+library. Neither comparator is available to prover clients. -/
+private def forwarding := "
+class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> bool end
+instance (SetType bool) let setElemCompare x = match x with true -> false | false -> true end end
+class (MapKeyType 'a) val {ocaml;coq} mapKeyCompare : 'a -> bool end
+default_instance forall 'a. SetType 'a => (MapKeyType 'a)
+  let mapKeyCompare = setElemCompare
+end
+val accepts : forall 'a. MapKeyType 'a => 'a -> bool
+let accepts x = true
+assert present : accepts false
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (mixedRun t forwarding).toOption == some [true] &&
+  !(mixedRun t (forwarding ++ "assert inaccessible : mapKeyCompare true")).isOk &&
+  !(mixedRun t (forwarding ++ "assert missing : accepts [true]")).isOk &&
+  !(mixedRun t (forwarding.replace "SetType 'a =>" "")).isOk &&
+  !(mixedRun t (forwarding.replace "let mapKeyCompare = setElemCompare" "let mapKeyCompare = false")).isOk
+
+-- On a target retaining the fields, the same declaration computes.
+#guard (mixedRun .ocaml (forwarding ++ "assert observes : mapKeyCompare true")).toOption == some [true, false]
+
 private def numbers (target : Surface.Target) (num client : String) : Elaboration.Check (List Bool) :=
   let D := Library.Scalar.types .unit
   let a := (adapter target D).combine (Library.Adapter.adapter target .unit) rfl

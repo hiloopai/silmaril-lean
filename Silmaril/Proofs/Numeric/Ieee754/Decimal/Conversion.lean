@@ -143,6 +143,20 @@ private theorem neighbors (x : ℚ) (hx : 0 ≤ x) :
       exact (separated F d n full hn).resolve_left
         (not_le.mpr ((lt_of_le_of_ne below h).trans_le hle))
 
+-- Any bracket has the same endpoints as the computed one, even across a carry.
+theorem bracket_gap {x : ℚ} {d u : Number} (hx : 0 ≤ x) (h : Bracket F x d u)
+    (hne : d.value ≠ u.value) : u.value - d.value = power (qexp F x) := by
+  let a := down F x
+  let b := if a.value = x then a else step F a
+  obtain ⟨⟨ha, hb, al, bu, low, high, _⟩, full, _⟩ := neighbors F x hx
+  obtain ⟨hd, hu, dl, uu, lo, hi, _⟩ := h
+  have da : d.value = a.value := le_antisymm (low d hd dl) (lo a ha al)
+  have ub : u.value = b.value := le_antisymm (hi b hb bu) (high u hu uu)
+  have ax : a.value ≠ x := fun eq => hne (by simp [da, ub, b, eq])
+  rw [da, ub, show b = step F a from ite_eq_right ax, (step_bounds F a ha full).2.2]
+  change _ - a.coefficient * power a.exponent = power a.exponent
+  ring
+
 private theorem fits_le (n : Number) (h : F.Fits n) : n.value ≤ F.maxFinite.value := by
   obtain ⟨⟨hc, _⟩, he⟩ := h
   have bound : n.coefficient ≤ F.limit - 1 := by omega

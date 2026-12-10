@@ -11,6 +11,8 @@ import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
+import Silmaril.Logic.Lem.Recursion.Source.Hooks
+meta import Silmaril.Logic.Lem.Recursion.Source.Hooks
 
 /-! Replay directive processing against resolution snapshots from pinned Lem. -/
 
@@ -67,6 +69,18 @@ private def checked {α : Type} : Except Diagnostic α → IO α
   | .ok x => return x
 
 abbrev Slots := Std.HashMap (Target × Subject) Slot
+
+-- The recursion policy supplies exactly List.(::) at the specification.
+-- The following ASCII directive must export the same key to an importing file.
+private def checkCons (t : Target) (block : String) : Elaboration.Check Bool :=
+  let ss := [("list.lem", block), ("client.lem", "import List let one = List.cons true [false]")]
+  let a := (Recursion.Source.adapter t .unit).combine (Directives.Linker.adapter t .unit) rfl
+  (Elaboration.linkSourcesWith _ .unit a.hooks ss).map fun d =>
+    let w := d.development.world
+    let k := Recursion.Spine.Cons.key
+    (d.development.exports.lookup "List").any (fun m => m.exports.values.lookup "cons" == some k) &&
+    (w.lookup k).any (fun c => decide (c.1 = Recursion.Spine.Cons.scheme)) &&
+    (w.lookup ["List", "cons"]).isNone && (w.lookup ["Client", "one"]).isSome
 
 private def checkConst (file : File) (slots : Slots) : IO Unit := do
   let sym : Subject := ⟨.function, ["Function", "const"]⟩
@@ -125,6 +139,11 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
     for target in [Target.hol, .isabelle] do
       unless ← checked (Directives.Linker.Tests.checkBool target file.source) do
         throw <| IO.userError s!"Bool.lem representations failed for {repr target}"
+  if file.filename == "library/list.lem" then
+    let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 33).take 3)
+    for target in [Target.hol, .isabelle] do
+      unless ← checked (checkCons target block) do
+        throw <| IO.userError s!"List.lem lines 34–36 failed for {repr target}"
   if file.filename == "library/debug.lem" then
     for target in [Target.hol, .isabelle] do
       unless ← checked (checkDebug target file.source) do

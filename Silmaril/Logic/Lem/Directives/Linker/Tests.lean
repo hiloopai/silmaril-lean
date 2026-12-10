@@ -94,6 +94,50 @@ private def choices := "let inline {hol} select x = x
 #guard results "val (++) [`append`] : bool -> bool -> bool let inline append x y = x
   assert alias : true ++ false" == some [true]
 
+-- A separate unrestricted spelling and a second name for that spelling
+-- discharge one pending primary. Both names travel through the interface.
+private def forward := "val (++) : forall 'a. 'a -> 'a -> 'a
+  declare ascii_rep function (++) = `first`
+  declare ascii_rep function first = `keep`
+  declare {hol} ascii_rep function keep = `displayOnly`
+  let inline keep x y = x"
+
+#guard match link [("base.lem", forward),
+    ("client.lem", "open import Base assert a : first true false assert b : keep false true")] with
+  | .error _ => false
+  | .ok d =>
+    let b := d.development
+    let key := ["Base", "++"]
+    b.claims.map (·.run) == [true, false] && (b.exports.lookup "Base").any fun m =>
+      m.exports.values.lookup "first" == some key && m.exports.values.lookup "keep" == some key &&
+      (m.exports.values.lookup "displayOnly").isNone &&
+      (presentation m.exports .hol ⟨.function, key⟩).ascii == some "displayOnly" &&
+      (b.world.lookup ["Base", "first"]).isNone && (b.world.lookup ["Base", "keep"]).isNone &&
+      (b.world.lookup key).any fun c => c.1.arity == 1
+
+#guard results "val f : bool declare ascii_rep function f = `g`
+  let g = true assert p : f" == some [true]
+#guard results "val f : bool declare ascii_rep function f = `g`
+  let f = false assert p : g" == some [false]
+#guard results "val f : bool declare ascii_rep function f = `g`
+  let lem_transform g = true assert {lem} p : f" .lem == some [true]
+#guard results "module M = struct let f = false end val f : bool
+  declare ascii_rep function M.f = `g` let f = true assert p : g" == some [false]
+#guard fails "val f : bool declare ascii_rep function f = `f` let f = true" "publication"
+#guard fails "val f : bool val g : bool declare ascii_rep function f = `g`" "publication"
+#guard fails "val f : bool declare ascii_rep function f = `g`
+  declare ascii_rep function f = `g` let f = true" "publication"
+#guard (results "val f : bool declare ascii_rep function f = `g`").isNone
+#guard (results "val f : bool declare ascii_rep function f = `g` let g = g").isNone
+#guard (results "val f : bool declare ascii_rep function f = `g`
+  assert early : g let f = true").isNone
+#guard (results "val f : forall 'a. 'a -> 'a declare ascii_rep function f = `g`
+  let g x = true").isNone
+#guard (results "val f : bool declare {hol} ascii_rep function f = `g`
+  let f = true assert missing : g").isNone
+#guard (results "val f : bool module N = struct declare ascii_rep function f = `g`
+  end let f = true").isNone
+
 -- The chosen representation really replaces the body. An unchanged call
 -- to f would still contain the conditional and its Data primitive.
 private def overrideUsed : Bool := Id.run do

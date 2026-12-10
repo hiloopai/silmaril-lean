@@ -1,0 +1,145 @@
+module
+
+public import Silmaril.Logic.Lem.Standard.Defs
+public import Silmaril.Logic.Lem.Classes.Adapter.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
+public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Lists.Thms
+public import Silmaril.Logic.Lem.Library.Numbers.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Thms
+public import Silmaril.Logic.Lem.Recursion.Source
+public import Silmaril.Logic.Lem.Sugar.Adapter.Thms
+public import Silmaril.Logic.Lem.Development.Continuation.Thms
+public import Silmaril.Logic.Lem.Development.Targets.Instances
+
+import Silmaril.Proofs.Logic.Lem.Standard.Declarations
+import Silmaril.Proofs.Logic.Lem.Standard.Expressions
+
+/-! # Recover dedicated source rules and transfer named results to the prover institutions -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Standard
+
+variable {t : Surface.Target} {ss : Elaboration.Sources}
+
+/-- Full-space semantics for plain predicates, under the very same rules.
+Generated witnesses and modes still need executable implementations. -/
+noncomputable def Prepared.logicalHooks (p : Prepared t) :=
+  (p.adapterWith (Indreln.Source.Adapter.logical t p.types p.realizer)).hooks
+
+/-- These inversion laws cover both direct and premise-based jobs.
+Use them with the individual adapters' whole-file soundness theorems. -/
+theorem Prepared.ownsRelations (p : Prepared t) : Indreln.Source.Adapter.OwnsRelations p.rules :=
+  Proofs.relations p
+
+theorem Prepared.governsRecursion (p : Prepared t) (ts bs) :
+    Recursion.Source.Governed p.rules (.value (.recursive ts bs)) :=
+  Proofs.recursion p ts bs
+
+theorem Prepared.governsClass (p : Prepared t) (flag x arg ms) :
+    Classes.Adapter.Governed p.rules (.classDef flag x arg ms) :=
+  Proofs.classDef p flag x arg ms
+
+theorem Prepared.governsInstance (p : Prepared t) (flag q c arg ds) :
+    Classes.Adapter.Governed p.rules (.instanceDef flag q c arg ds) :=
+  Proofs.instanceDef p flag q c arg ds
+
+/-- Sets, quantification, comprehensions and do blocks must use the collection
+rules. Ordinary list literals have more than one lowering. -/
+theorem Prepared.governsSugar (p : Prepared t) : Sugar.Adapter.Governed p.sugar p.rules :=
+  Proofs.sugar p
+
+/-- An actual lowering of a case or a non-simple binder retains the original
+first-match derivation and lowerings for every child in the final frame. -/
+theorem Prepared.patternOrigin (p : Prepared t) {v : Elaboration.World} {ns ps ls Γ e a code}
+    (hr : v.rules = some p.rules) (he : Pattern.Linker.needsStep e)
+    (h : Elaboration.Lowers v ns ps ls Γ e a code) :
+    Pattern.Linker.Origin p.patterns v ns ps ls Γ e a code :=
+  Proofs.pattern p hr he h
+
+/-- An immediately interpreted specification has an exact library meaning.
+Pending specifications alone do not establish this equation. -/
+theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.Symbol}
+    (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ e.publication ∈ d.development.files.jobs)
+    (owner : s.key e.name = e.key) :
+    (∃ w, Library.Adapter.Origin t w s ⟨l, .spec x ascii ty⟩ e) ∧
+      e.Realized d.prepared.types d.development.world.frame :=
+  Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
+
+/-- A published number operation denotes its selected catalogue value even
+after other imports. The catalogue keys exclude all competing installations. -/
+theorem Linked.number (d : Linked t ss) {s l x ty e}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
+    (found : d.prepared.numbers.lookup (s.key x.val) = some e) :
+    Library.Numbers.Specifies d.prepared.numbers s e (.spec x none ty) ∧
+      e.Realized d.development.world.frame :=
+  Proofs.number d job found
+
+/-- Except for the explicit opaque Num heads, every source group allocates
+its declared types and exports its constructors. The tail extension transports
+the equations to the final runtime, including all sizes of a family. -/
+theorem Linked.datatypes (d : Linked t ss) {k ds}
+    (src : Elaboration.InSources d.source.inputs k (.types ds))
+    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares k x c) :
+    Datatype.Adapter.Declared d.prepared.groups d.development.world k ds :=
+  Proofs.types d src localType
+
+/-- All admitted instances still denote the same symbolic source body.
+Use `Numeric.Adapter.Defines.eval_import` with the resolved key and a specialization. -/
+theorem Linked.numeric (d : Linked t ss) {s l ts b p}
+    (job : Elaboration.Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
+    (family : p.families ≠ []) :
+    ∃ before x rhs, Elaboration.bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
+      Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame :=
+  Proofs.numeric d job family
+
+/-- A foreign term site retains a checked library subject. For list sites
+apply `Library.Lists.Records.repAt` with the extension to the final world. -/
+theorem Linked.printer (d : Linked t ss) {s l dst kind path xs rep pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.foreignSites) :
+    ∃ w : Elaboration.World, Nonempty (Elaboration.Extension w d.development.world) ∧
+      (Library.Adapter.Declaration t d.prepared.types w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub w.frame ∨
+        Library.Lists.Records t w.frame s (.directive (.termRep dst kind path xs rep)) pub) :=
+  Proofs.printer d job
+
+/-- Every term representation outside the explicitly reported foreign sites
+has a lowering of the original replacement and an equation at every assignment. -/
+theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
+    (internal : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∉ d.foreignSites) :
+    Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
+  apply Proofs.replacement d job
+  simpa [Linked.foreignSites, job, foreignSite] using internal
+
+/-- An active relation group retains its least predicates and all requested
+generated meanings in the final runtime, even after unrelated installations. -/
+theorem Linked.relations (d : Linked t ss) {path ts rs rules}
+    (src : Elaboration.InSources d.source.inputs path (.relations ts rs rules))
+    (on : Elaboration.selected t ts) :
+    Indreln.Source.Adapter.Realized d.development.world path rs rules :=
+  Indreln.Source.Adapter.source_relations d.prepared.ownsRelations d.development src on
+
+def Linked.signature (d : Linked t ss) := Development.adapted d.development
+
+/-- One embedding preserves all old named claims and has bijective model reduct. -/
+theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : linkAfter d more = .ok next) : Development.Continues d.development next.development :=
+  Proofs.continues ok
+
+/-- Both rooms use the same source declaration and admit exactly the
+reducts of the pinned linked contract. A false observation refutes validity. -/
+theorem Linked.named_targets (d : Linked t ss) {key : Elaboration.Key} {b : Bool}
+    (h : (d.development.claims.map fun c => (c.key, c.run)).lookup key = some b) :
+    ∃ p, Development.named d.development key = some p ∧
+      ((Development.plain.room d.signature).Entails ∅ p ↔ b = true) ∧
+      (∀ V, ((Development.hol4 V).I.obj d.signature).Entails ∅
+        (HOL4.FromLem.Family.sentence V p) ↔ b = true) ∧
+      ((Development.isabelle.I.obj d.signature).Entails ∅ (ToIsabelle.translate p) ↔ b = true) := by
+  obtain ⟨p, found, valid⟩ := Development.named_result d.development h
+  exact ⟨p, found, valid, fun V => Set.image_empty _ ▸ (Development.hol4_entails d.signature ∅ p V).symm.trans valid,
+    Set.image_empty _ ▸ (Development.isabelle_entails d.signature ∅ p).symm.trans valid⟩
+
+end Silmaril.Logic.Lem.Standard

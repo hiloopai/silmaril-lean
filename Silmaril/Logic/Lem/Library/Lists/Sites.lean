@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Dictionary.Defs
-public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.Defs
+public import Silmaril.Logic.Lem.Library.Collections.Catalog.Defs
 public import Silmaril.Logic.Lem.Recursion.Spine.Import
 
 /-! # Selected printer sites of List, List_extra and Sorting at Lem 3802cb0 -/
@@ -11,12 +10,10 @@ namespace Silmaril.Logic.Lem.Library.Lists
 open Core Elaboration
 open Indreln.Source.Adapter (maybeTy)
 
-/-- The two methods in the pinned Basic_classes.Eq dictionary. Its type
-alone imposes no laws on the equality test. -/
 def comparison {n} (a : Ty n) : Ty n := .arr a (.arr a .bool)
 
-def eqClass : Classes.Class :=
-  ⟨["Basic_classes", "Eq"], [("=", comparison (.param 0)), ("<>", comparison (.param 0))], false⟩
+/-- Use the same pinned Eq dictionary as the other collections. -/
+abbrev eqClass := Collections.eqType
 
 inductive Printer where
   | token (name : String)

@@ -162,13 +162,28 @@ def ofRat? (x : ℚ) : Option (Decimal F) :=
 
 def ofExact? (x : Exact.Decimal) : Option (Decimal F) := ofRat? x.toRat
 
+/-- Signed scientific input. `s` marks a negative exponent, `neg` a negative value. -/
+def ofScientificWith (mode : RoundingMode) (neg : Bool) (m : Nat) (s : Bool) (e : Nat) :
+    Result (Decimal F) :=
+  ofNumberWith mode neg ⟨m, if s then -(e : Int) else e⟩
+
+/-- Error at the input's finest quantum. The two infinities direct the *signed* result. -/
+def ErrorBound (F : DecimalFormat) (mode : RoundingMode) (neg : Bool) (x r : ℚ) : Prop :=
+  let err := Std.signed neg r - Std.signed neg x
+  let spacing := power (qexp F x)
+  match mode with
+  | .nearestTiesToEven | .nearestTiesToAway => |err| ≤ spacing / 2
+  | .towardZero => r ≤ x ∧ |err| < spacing
+  | .towardNegative => err ≤ 0 ∧ |err| < spacing
+  | .towardPositive => 0 ≤ err ∧ |err| < spacing
+
 instance (n : Nat) : OfNat (Decimal F) n :=
   ⟨(ofNumberWith .nearestTiesToEven false ⟨n, 0⟩).value⟩
 
 /-- Lean supplies the mantissa and exponent sign separately. Unary minus flips the value sign. -/
 instance : OfScientific (Decimal F) where
   ofScientific m s e :=
-    (ofNumberWith .nearestTiesToEven false ⟨m, if s then -(e : Int) else e⟩).value
+    (ofScientificWith .nearestTiesToEven false m s e).value
 
 /-- Greatest lower and least upper magnitudes across *all* admissible quantum exponents. -/
 def Bracket (F : DecimalFormat) (x : ℚ) (d u : Number) : Prop :=

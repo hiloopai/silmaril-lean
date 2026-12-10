@@ -73,9 +73,22 @@ def ofRat? (F : Format) (q : ℚ) : Option (Number F) :=
   let r := ⌊q / F.step⌋
   if (r : ℚ) * F.step = q then ofRaw? F r else none
 
+/-- Round an arbitrary rational once, checking the resulting coefficient. -/
+def round? (G : Format) (mode : Ieee754.RoundingMode) (q : ℚ) : Option (Number G) :=
+  ofRaw? G (G.roundedRaw mode q)
+
+/-- Allow a signed mantissa so the sign is applied before rounding and range checking. -/
+def ofScientific? (G : Format) (mode : Ieee754.RoundingMode) (m e : Int) : Option (Number G) :=
+  round? G mode (Exact.Decimal.ofScaled m e).toRat
+
+/-- Lean supplies an unsigned mantissa and the sign of the exponent.
+Nearest-even is the literal default. Overflow remains observable. -/
+instance : OfScientific (Option (Number F)) where
+  ofScientific m negExp e := ofScientific? F .nearestTiesToEven m (if negExp then -(e : ℤ) else e)
+
 /-- Round to the destination grid and reject overflow. -/
 def rescale? (x : Number F) (G : Format) (mode : Ieee754.RoundingMode) : Option (Number G) :=
-  ofRaw? G (G.roundedRaw mode x.toRat)
+  round? G mode x.toRat
 
 def rescaleWrapping (x : Number F) (G : Format) (mode : Ieee754.RoundingMode) : Number G :=
   ofRawWrapping G (G.roundedRaw mode x.toRat)

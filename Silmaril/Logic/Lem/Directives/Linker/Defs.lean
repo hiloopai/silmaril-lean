@@ -12,7 +12,7 @@ open Elaboration
 local value. The canonical key must match that pending signature. -/
 def known (w : Frame) (s : Scope) (sym : Subject) : Bool :=
   match sym.kind with
-  | .function => (w.lookup sym.key).isSome || s.pending.any fun (x, _) => s.key x == sym.key
+  | .function => (w.lookup sym.key).isSome || (w.familyAt sym.key).isSome || localPromise s sym.key
   | .ty | .mod => true
   | .field => false
 
@@ -34,7 +34,21 @@ inductive Preserves (t : Surface.Target) (w : Frame) (s : Scope) (d : Surface.De
   | typeRep {k} : Plans t s d.val (.typeRep k) → Preserves t w s d (annotateKey k) w
   | ignore : Plans t s d.val .ignore → Preserves t w s d {} w
   | metadata {sym op} : Plans t s d.val (.admin sym op) → known w s sym →
-      renameFree t s d.val sym → Preserves t w s d (adminPub sym op) w
+      renameFree t s d.val sym → Preserves t w s d (adminPub s sym op) w
+
+/-- An unrestricted ASCII site refers to one key in both namespaces.
+An immediate symbol survives in the final world. A local promise must
+be discharged at its original full scheme or numeric profile. -/
+def LinkedAlias (v : World) (owner : Key) (p : Surface.Path) (name : String) : Prop :=
+  ∃ (s : Scope) (k : Key) (pub : Publication), s.path = owner ∧
+    Address s.visible .function p k ∧ simpleAscii name ∧ pub.valid s ∧
+    let out := s.install pub (.directive (.asciiRep .all .function p name))
+    out.visible.values.lookup name = some k ∧ out.exports.values.lookup name = some k ∧
+    (((∀ x, k = s.key x → s.pending.lookup x = none ∧ s.pendingFamilies.lookup x = none) ∧
+      ((v.lookup k).isSome ∨ (v.familyAt k).isSome)) ∨
+     (∃ x sig c, k = s.key x ∧ s.pending.lookup x = some sig ∧ v.lookup k = some ⟨sig.scheme, c⟩) ∨
+     (∃ x sig f, k = s.key x ∧ s.pendingFamilies.lookup x = some sig ∧
+       v.familyAt k = some f ∧ sig.profile = f.profile))
 
 /-- A stored symbol in the resulting frame must mean the value of the
 original closed, typed RHS in the preceding frame at every assignment. -/

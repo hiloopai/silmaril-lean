@@ -14,7 +14,34 @@ lattice. `LK.inst` is its image under `Isabelle.family`. `LK0.axioms` and
 | [LK0.FirstOrder.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK0/FirstOrder/Thms.lean) | First-order and reflection rules, local and global readings of assumptions |
 | [LK0.Presentation.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK0/Presentation/Thms.lean) | The LK0 objects and ground proof equivalence |
 | [LK0.Derivations.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK0/Derivations/Thms.lean) | Gentzen closure, natural-deduction simulation and worked derivations |
+| [LK0.Completeness.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK0/Completeness/Thms.lean) | Description-free first-order completeness and the external-premise counterexample |
+| [LK.Completeness.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK/Completeness/Thms.lean) | LK0 conservativity and exact comparison with first-order proofs and validity |
 | [LK.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK/Thms.lean) | The LK objects, all native comparisons and the strict extension theorem |
+
+## Writing sequents in Lean
+
+Import [LK0.Quotation.Defs](../../../Silmaril/Logic/Isabelle/Logics/LK0/Quotation/Defs.lean)
+and open the quotation scope. Both calculi use the same constructors. For example,
+the following equations are definitional.
+
+```lean
+open Silmaril.Logic.Isabelle.Logics
+open scoped LK0.Quotation
+
+example {k} (a : LK0.Term k) :
+    isa_lk_term%[k | THE x :: i. x = ‹a›] = .the (.eq (.var 0) a.shift) := rfl
+
+example (g : List (LK0.Formula 0)) :
+    isa_lk_seq%[0 | False, $g, False ⊢] =
+      LK0.FirstOrder.seq [] (.bot :: (g ++ [.bot])) [] := rfl
+```
+
+`isa_lk%[k | …]` produces a formula. The binder declarations use sort `i`.
+Splice a native term or formula with `‹…›` and a sequence with `$g`. The
+shared grammar shifts each ambient splice once per enclosing binder. It also
+handles `≠`, `if … then … else …` and nested descriptions. A sequent quotation
+produces an object judgment with no local premises. Apply `LK.sentence` to
+obtain its Pure encoding.
 
 ## What a judgment says
 
@@ -52,7 +79,8 @@ LK0 admits a second sound interpretation in which local hypotheses must hold at
 every assignment in every structure of a chosen class. In the class of all
 structures the premise holds because P can be false. The conclusion fails because
 P can be true. This separates the two systems **with an external assumption**.
-It does not claim a difference in their closed first-order theorems.
+Without external judgments the two systems agree on all description-free end
+sequents, including those with parameters.
 
 ## Comparisons
 
@@ -64,14 +92,41 @@ It does not claim a difference in their closed first-order theorems.
 | `LK0.Native`, `recover` | Injective UFOL embedding commuting with renaming and substitution. Exact UFOL syntax recovery. Description-free LK formulas translate back with equivalent truth. |
 | `ufol_iff`, `nd_iff`, `fol_iff`, `UFOLImage.iso` | Native Tarski satisfaction in the corresponding expansion. The fixed-signature UFOL institution comparison uses structures up to elementary equivalence and only identity model morphisms. |
 | `LK0.of_nd`, `LK.of_nd`, `of_fol` | Every native first-order natural-deduction proof transfers, including proofs with external assumptions. Isabelle/FOL transfers via its native translation. |
-| `Agreement.nd_iff_pure`, `fol_pure_iff` | Two-way proof agreement for closed end sequents on nullary predicates, truth, negation and conjunction, with no external judgments. Intermediate proofs are unrestricted. |
+| `nd_derives_iff`, `nd_iff_pure`, `LK.fol_iff_pure` | Two-way proof agreement for **every** native UFOL end sequent at any scope, without external judgments. |
+| `pure_iff_readSequent`, `LK.pure_iff_valid`, `LK.lk0_iff_pure` | For **all** description-free end sequents with empty local and external Pure contexts, LK and LK0 provability coincide with native first-order derivability and validity in every nonempty structure. |
+| `Agreement.countermodel` | Independent finite case analysis for the closed Boolean fragment. |
 
 The natural-deduction simulation uses all 13 rules of the
 [existing checker](../../../Silmaril/Logic/Consequence/FirstOrder/Derivation/Defs.lean).
 In particular, subset weakening is derived by block thinning, exchange and contraction.
 Equality elimination uses a shifted fixed premise so substitution changes exactly the
-intended occurrences. The propositional converse uses finite case splitting in the
-native calculus to build a countermodel whenever a sequent lacks a native proof.
+intended occurrences.
+
+## Why the first-order converse holds
+
+1. The [native completeness theorem](../../../Silmaril/Logic/Consequence/FirstOrder/Completeness/Thms.lean)
+   applies to any signature with a constant. The proof maps the finitely many
+   symbols in the end sequent into a countable supply of fresh names. A
+   consistent theory rejecting a universal can reject a fresh instance. The
+   proof abstracts that constant throughout the tree and checks the shift
+   under each binder. Saturation and the quotient of terms by proved equality
+   give a nonempty countermodel. Signature maps transport proofs back.
+2. LK0 proves both directions of the Boolean and quantifier expansions into
+   the native basis. The readback uses the implication from the conjunction
+   of the left list to the disjunction of the right list. An empty conjunction
+   is true and an empty disjunction is false. LK0 derives the original sequent
+   by assembling the left list and distributing the right list.
+3. LK soundness and LK0 inclusion give the converse and conservativity.
+   Intermediate proofs can use descriptions, reflection and, in LK, its two
+   extra rules. Only the end sequent is required to be description-free.
+
+The **object antecedent** is unrestricted. Arbitrary external judgments
+change the comparison. `LK0.Native.shift_external` moves an assumed
+nullary predicate from scope zero to scope one. `scope_obstruction` proves
+that native ND cannot do this. Every ND rule premise has at least the scope
+of its conclusion, so a positive-scope proof cannot use that leaf.
+
+## Representation limits
 
 The source is polymorphic over types of class `term`. The concrete object uses the
 [Isabelle/FOL signature](../../../Silmaril/Logic/Isabelle/Logics/FOL/Defs.lean)
@@ -83,8 +138,8 @@ Its number expands by scope, hypotheses, goal, sides and tagged syntax. Pairing
 can produce large numerals. Reflection is represented by explicit equality
 judgments. The translation does not reimplement arbitrary Pure higher-order
 unification, meta-equality rewriting, sort polymorphism or Isabelle tactics.
-There is no claim of an unrestricted institution isomorphism, first-order
-completeness or a converse to the full first-order proof simulation.
+There is no unrestricted institution isomorphism or completeness claim for
+end judgments containing descriptions or local Pure premises.
 
 ## Checks and release references
 
@@ -97,6 +152,7 @@ also check the transitive axioms of the main results.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Isabelle.Logics.LK.Examples
+lake build --wfail +Silmaril.Logic.Consequence.FirstOrder.Completeness.Examples
 isabelle version
 isabelle build -c -o quick_and_dirty=false -o skip_proofs=false -D tests/isabelle/lk
 isabelle build_log -v LK_Examples

@@ -16,6 +16,10 @@ theorem number_injective : Function.Injective (@number t k) :=
 theorem inst_shift (e : Expr t k) (a : Term k) : e.shift.inst a = e :=
   Silmaril.Proofs.Logic.Isabelle.Logics.LK0.inst_shift e a
 
+theorem inst_new (p : Formula (k + 1)) :
+    (p.rename (Institution.Examples.UFOL.liftRename Fin.succ)).inst (.var 0) = p :=
+  Silmaril.Proofs.Logic.Isabelle.Logics.LK0.inst_new p
+
 theorem eval_rename (e : Expr t k) (σ : Fin k → Fin m) (ρ : Fin m → M.carrier) :
     (e.rename σ).eval M ρ = e.eval M (ρ ∘ σ) :=
   Silmaril.Proofs.Logic.Isabelle.Logics.LK0.eval_rename M e σ ρ

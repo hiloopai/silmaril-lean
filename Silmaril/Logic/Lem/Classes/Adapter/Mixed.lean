@@ -59,7 +59,7 @@ inductive Mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) :
       Mixed w s d info p (w.extend k q.lower (abstractArgs (q.domains Ty.param) u)) note [c]
   | factory (a : Source.ParsedInstance) (xs : Fields w a.profile)
       (cs : a.profile.cls.Field → DeclPremise w.frag) {old} :
-      Source.InstanceIn s.visible (lookupClass s.visible info.classes) d.val a →
+      info.Instance s.visible d.val a → a.profile.cls ∉ info.context.erased →
       freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
       Reports w info.context a.profile old →
       (∀ i, ChildOf s.visible a.params (slots a.profile.spec) (a.bodies i).val (xs i) (cs i)) →
@@ -67,6 +67,15 @@ inductive Mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) :
         (w.extend (s.key (factoryName d.span)) a.profile.builder.lower
           (abstractArgs (a.profile.spec.domains Ty.param) (Dictionary.pack w.data xs)))
         (.factory (s.key (factoryName d.span)) a.profile old) (List.ofFn cs)
+  | inactive (a : Source.ParsedInstance) (xs : Fields w a.profile)
+      (cs : a.profile.cls.Field → DeclPremise w.frag) {old} :
+      info.Instance s.visible d.val a → a.profile.cls ∈ info.context.erased →
+      freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
+      Reports w info.context (emptyProfile a.profile) old →
+      (∀ i, ChildOf s.visible a.params (slots a.profile.spec) (a.bodies i).val (xs i) (cs i)) →
+      Mixed w s d info (instanceNames d.span)
+        (w.extend (s.key (factoryName d.span)) _ (emptyBody a.profile))
+        (.factory (s.key (factoryName d.span)) (emptyProfile a.profile) old) (List.ofFn cs)
 
 structure CheckedChange (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) where
   world : World
@@ -88,21 +97,26 @@ def mixedValue (go : CheckChildren w s.visible) {e ps q k p note}
   else reject d.span "invalid qualified scheme or duplicate definition"
 
 def mixedFactory (go : CheckChildren w s.visible) (fuel : Nat) : Check (CheckedChange w s d info) :=
-  (Source.readInstanceIn s.visible (lookupClass s.visible info.classes) fuel d).bind fun ⟨a, ha⟩ =>
+  (info.readInstance s.visible fuel d).bind fun ⟨a, ha⟩ =>
   let r := a.profile
   let k := s.key (factoryName d.span)
   if h : freshInstance s info.context r ∧ (w.lookup k).isNone then
     have hf := Option.isNone_iff_eq_none.mp h.2
-    (overlap w info.context r d.span fuel).bind fun ⟨_, ho⟩ =>
     let check := fun i => checkChild go a.params (slots r.spec) (a.bodies i) r.spec.ctx
       (r.cls.field r.spec.plain.body i)
-    (Elaboration.gather check).bind fun fields => do
+    (Elaboration.gather check).bind fun fields =>
     let xs := fun i => (fields i).val.1
     let cs := fun i => (fields i).val.2
-    return ⟨_, .add w k _ _ hf, _, _, _, .factory a xs cs ha h.1 hf ho (fun i => (fields i).property.1), by
+    have ok : ∀ c ∈ List.ofFn cs, c.Lowered (w := w) := by
       intro c hc
       obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hc
-      exact (fields i).property.2⟩
+      exact (fields i).property.2
+    if he : r.cls ∈ info.context.erased then
+      (overlap w info.context (emptyProfile r) d.span fuel).bind fun ⟨_, ho⟩ =>
+      .ok ⟨_, .add w k _ _ hf, _, _, _, .inactive a xs cs ha he h.1 hf ho (fun i => (fields i).property.1), ok⟩
+    else
+      (overlap w info.context r d.span fuel).bind fun ⟨_, ho⟩ =>
+      .ok ⟨_, .add w k _ _ hf, _, _, _, .factory a xs cs ha he h.1 hf ho (fun i => (fields i).property.1), ok⟩
   else reject d.span "duplicate instance identity"
 
 /-- Recover arguments in order from the flattened inferred arrow. -/

@@ -70,7 +70,7 @@ theorem blocks_expand (M : ISA S A L I E T) (src : B → Source L I) (bs : List 
   | nil => rfl
   | cons b bs ih => rw [sequence, ih, compile_cons, sequence_append, ISA.blocks]
 
-private theorem occurrence_eq {o : Occurrence L I} (h : M.Valid post (o :: code) s) :
+theorem occurrence_eq {o : Occurrence L I} (h : M.Valid post (o :: code) s) :
     M.occurrence o s = M.dispatch s := by
   funext es y
   simp [ISA.occurrence, ISA.dispatch, h.1, h.2.1]
@@ -178,22 +178,241 @@ theorem block_first {b : Source L I}
         exact resume_out _ _ _ hout
     _ = _ := by rw [seq_idle]
 
-theorem region_composition {src : B → Source L I} {g : Region S L B}
-    (w : M.Wired src g) (hs : g.admit s) :
-    first M.here g.support (M.routed src g) s = first M.here g.support M.dispatch s := by
-  generalize he : g.rank (M.here s) = n
-  induction n using Nat.strongRecOn generalizing s with
-  | ind n ih =>
+private theorem valid_mono {q : S → Prop} (hq : ∀ t, post t → q t)
+    (h : M.Valid post code s) : M.Valid q code s := by
+  induction code generalizing s with
+  | nil => exact hq s h
+  | cons o rest ih =>
+    refine ⟨h.1, h.2.1, h.2.2.1, fun xs t ht => ?_⟩
+    obtain ⟨fall, valid⟩ := h.2.2.2 xs t ht
+    exact ⟨fall, ih valid⟩
+
+variable {src : B → Source L I} {g : Region S L B}
+
+theorem wired_closed (w : M.Wired src g) : M.Closed src g := by
+  intro s hs
+  obtain ⟨sub, h⟩ := w s hs
+  exact ⟨sub, valid_mono (fun t ht hi => (ht hi).1) h⟩
+
+open Semantics.Region (Inside FirstExit)
+
+private theorem inside_append {m : Semantics.Region.TransitionSystem S L E T}
+    {V : L → Prop} {xs ys : List E} {u : S}
+    (a : Inside m V s xs t) (b : Inside m V t ys u) : Inside m V s (xs ++ ys) u := by
+  induction a with
+  | refl => exact b
+  | step hin edge _ ih => rw [List.append_assoc]; exact .step hin edge (ih b)
+
+private theorem inside_exit {m : Semantics.Region.TransitionSystem S L E T}
+    {V : L → Prop} {xs ys : List E} {u : S}
+    (a : Inside m V s xs t) (b : FirstExit m V t ys u) : FirstExit m V s (xs ++ ys) u := by
+  induction a with
+  | refl => exact b
+  | step hin edge _ ih => rw [List.append_assoc]; exact .step hin edge (ih b)
+
+private theorem path_inside {suffix : List (Occurrence L I)} (h : M.Valid post (code ++ suffix) s)
+    (sub : ∀ o ∈ code, U o.label) (ht : U (M.here t))
+    (run : sequence M.occurrence code s es (.ok t)) :
+    Inside (system M.here M.dispatch) (inside U) (.ok s) es (.ok t) := by
+  induction code generalizing s es with
+  | nil => obtain ⟨rfl, eq⟩ := run; cases Except.ok.inj eq; exact .refl ht
+  | cons o rest ih =>
+    rcases run with ⟨u, xs, ys, hp, hq, rfl⟩ | ⟨_, _, bad⟩
+    · have hereIn : U (M.here s) := h.1.symm ▸ sub o (.head _)
+      have edge : M.dispatch s xs (.ok u) := occurrence_eq h ▸ hp
+      exact .step hereIn edge
+        (ih (h.2.2.2 xs u hp.2).2 (fun a ha => sub a (.tail _ ha)) hq)
+    · cases bad
+
+/-- In the absence of finite maximal runs every internally reachable state
+has a normal successor in support. Iterate a choice of such successors. -/
+theorem infinite_of_progress (hin : U (here s))
+    (no : ∀ es y, ¬ first here U p s es y)
+    (live : ∀ es t, Inside (system here p) (inside U) (.ok s) es (.ok t) →
+      ¬ Semantics.Region.Stuck (system here p) (.ok t)) :
+    ∃ x, Execution.Within here U p s x := by
+  let Reach := {t : S // U (here t) ∧ ∃ es, Inside (system here p) (inside U) (.ok s) es (.ok t)}
+  have next (a : Reach) : ∃ events, ∃ b : Reach, p a.val events (.ok b.val) := by
+    obtain ⟨hi, es, run⟩ := a.property
+    have moves : ∃ xs y, p a.val xs y := by
+      by_contra h
+      exact live es _ run ⟨fun xs y edge => h ⟨xs, y, edge⟩, fun _ bad => by cases bad⟩
+    obtain ⟨xs, y, edge⟩ := moves
+    have stays : inside U ((system here p).pc y) := by
+      by_contra out
+      exact no _ _ (inside_exit run (.leave hi edge out))
+    cases y with
+    | error => contradiction
+    | ok t =>
+      have last : Inside (system here p) (inside U) (.ok a.val) (xs ++ []) (.ok t) :=
+        .step hi edge (.refl stays)
+      exact ⟨xs, ⟨t, stays, _, inside_append run last⟩, edge⟩
+  choose events succ edge using next
+  let path : Nat → Reach := Nat.rec ⟨s, hin, [], .refl hin⟩ (fun _ a => succ a)
+  exact ⟨⟨fun n => (path n).val, fun n => events (path n)⟩,
+    rfl, fun n => (path n).property.1, fun n => edge (path n)⟩
+
+variable (w : M.Closed src g)
+include w
+
+theorem admitted_inside (hs : g.admit s) : g.support (M.here s) :=
+  (w s hs).2.1.symm ▸ (w s hs).1 _ (.head _)
+
+private theorem expand_inside (hs : g.admit s)
+    (run : Inside (system M.here (M.routed src g)) (inside g.support) (.ok s) es (.ok t)) :
+    g.admit t ∧ Inside (system M.here M.dispatch) (inside g.support) (.ok s) es (.ok t) := by
+  generalize a : Except.ok s = start, b : Except.ok t = stop at run
+  induction run generalizing s t with
+  | refl hin => cases a; cases b; exact ⟨hs, .refl hin⟩
+  | @step _ mid _ xs ys _ edge tail ih =>
+    cases a
+    cases mid with
+    | error => cases tail <;> contradiction
+    | ok u =>
+      have hu : g.support (M.here u) := by cases tail <;> assumption
+      obtain ⟨sub, h⟩ := w s hs
+      obtain ⟨ht, more⟩ := ih (sequence_post h edge hu) rfl b
+      exact ⟨ht, inside_append (path_inside (suffix := []) _ (by simpa using h) sub hu edge) more⟩
+
+private theorem expand_first (hs : g.admit s)
+    (run : first M.here g.support (M.routed src g) s es y) :
+    first M.here g.support M.dispatch s es y := by
+  unfold first at run
+  generalize a : Except.ok s = start at run
+  induction run generalizing s with
+  | @leave _ dest _ _ edge out =>
+    cases a
     obtain ⟨sub, h⟩ := w s hs
-    have hin : g.support (M.here s) := h.1.symm ▸ sub _ (.head _)
-    rw [first_unfold _ _ _ hin, ← resume_in M.dispatch _ _ hin,
-      ← resume_path _ h sub]
-    apply seq_congr rfl
-    intro xs t ht
-    by_cases hi : g.support (M.here t)
-    · obtain ⟨ht', lt⟩ := sequence_post h ht hi
-      rw [resume_in _ _ _ hi, resume_in _ _ _ hi]
-      exact ih _ (he ▸ lt) ht' rfl
-    · rw [resume_out _ _ _ hi, resume_out _ _ _ hi]
+    rw [← resume_in _ _ _ (admitted_inside w hs), ← resume_path _ h sub]
+    cases dest with
+    | error k => exact .inr ⟨k, edge, rfl⟩
+    | ok u => exact .inl ⟨u, _, [], edge, .inl ⟨out, rfl, rfl⟩, (List.append_nil _).symm⟩
+  | @step _ mid _ xs ys _ edge tail ih =>
+    cases a
+    cases mid with
+    | error => cases tail <;> contradiction
+    | ok u =>
+      have hu : g.support (M.here u) := by cases tail <;> assumption
+      obtain ⟨sub, h⟩ := w s hs
+      exact inside_exit (path_inside (suffix := []) _ (by simpa using h) sub hu edge)
+        (ih (sequence_post h edge hu) rfl)
+
+private theorem cut_start (hs : g.admit s) : ∃ o, M.AtCut src g s [] s o :=
+  ⟨_, s, [], [], [], _, .refl (admitted_inside w hs), rfl, ⟨rfl, rfl⟩, rfl⟩
+
+private theorem expand_cut {o : Occurrence L I} (hs : g.admit s)
+    (c : M.AtCut src g s es t o) :
+    Inside (system M.here M.dispatch) (inside g.support) (.ok s) es (.ok t) ∧
+      M.occurrence o t = M.dispatch t := by
+  obtain ⟨u, xs, ys, pre, rest, blocks, eq, path, rfl⟩ := c
+  obtain ⟨hu, run⟩ := expand_inside w hs blocks
+  obtain ⟨sub, h⟩ := w u hu
+  rw [eq] at sub h
+  have next := valid_cut h path
+  have ht : g.support (M.here t) := next.1.symm ▸ sub o (by simp)
+  exact ⟨inside_append run (path_inside _ h (fun a ha => sub a (by simp [ha])) ht path),
+    occurrence_eq next⟩
+
+/-- Advance the cut by one dispatch. Close the block at a terminal or its
+last transfer. Every other normal retirement stays in support. -/
+private theorem advance_cut {o : Occurrence L I} {zs : List E}
+    (hs : g.admit s) (c : M.AtCut src g s es t o) (edge : M.dispatch t zs y) :
+    (∃ v a, y = .ok v ∧ g.support (M.here v) ∧ M.AtCut src g s (es ++ zs) v a) ∨
+    (¬ inside g.support ((system M.here M.dispatch).pc y) ∧
+      first M.here g.support (M.routed src g) s (es ++ zs) y) := by
+  obtain ⟨u, xs, ys, pre, rest, blocks, eq, path, rfl⟩ := c
+  have hu := (expand_inside w hs blocks).1
+  obtain ⟨sub, h⟩ := w u hu
+  rw [eq] at sub h
+  have next := valid_cut h path
+  rw [← occurrence_eq next] at edge
+  rw [List.append_assoc]
+  have finish (done : sequence M.occurrence (o :: rest) t zs y) :
+      M.routed src g u (ys ++ zs) y := by
+    unfold ISA.routed ISA.blocks
+    rw [eq, sequence_append]
+    exact .inl ⟨t, ys, zs, path, done, rfl⟩
+  have hin := admitted_inside w hu
+  cases y with
+  | error k =>
+    exact .inr ⟨id, inside_exit blocks (.leave hin (finish (.inr ⟨k, edge, rfl⟩)) id)⟩
+  | ok v =>
+    have one : sequence M.occurrence [o] t zs (.ok v) := by
+      simpa only [sequence, seq_idle] using edge
+    cases rest with
+    | nil =>
+      by_cases hv : g.support (M.here v)
+      · have last : Inside (system M.here (M.routed src g)) (inside g.support)
+            (.ok u) (ys ++ zs) (.ok v) := by
+          rw [← List.append_nil (ys ++ zs)]
+          exact .step hin (finish one) (.refl hv)
+        exact .inl ⟨v, _, rfl, hv, v, _, [], [], _, inside_append blocks last, rfl,
+          ⟨rfl, rfl⟩, (List.append_nil _).symm⟩
+      · exact .inr ⟨hv, inside_exit blocks (.leave hin (finish one) hv)⟩
+    | cons a tail =>
+      have valid := (next.2.2.2 zs v edge.2).2
+      have hv : g.support (M.here v) := valid.1.symm ▸ sub a (by simp)
+      refine .inl ⟨v, a, rfl, hv, u, xs, ys ++ zs, pre ++ [o], tail, blocks, by simp [eq], ?_, rfl⟩
+      rw [sequence_append]
+      exact .inl ⟨t, ys, zs, path, one, rfl⟩
+
+theorem inside_iff (hs : g.admit s) :
+    Inside (system M.here M.dispatch) (inside g.support) (.ok s) es (.ok t) ↔
+      ∃ o, M.AtCut src g s es t o := by
+  refine ⟨fun run => ?_, fun ⟨_, c⟩ => (expand_cut w hs c).1⟩
+  suffices aux : ∀ {u xs o}, M.AtCut src g s xs u o →
+      Inside (system M.here M.dispatch) (inside g.support) (.ok u) es (.ok t) →
+      ∃ a, M.AtCut src g s (xs ++ es) t a by
+    obtain ⟨_, c⟩ := cut_start w hs
+    exact aux c run
+  clear run
+  intro u xs o c run
+  generalize a : Except.ok u = start, b : Except.ok t = stop at run
+  induction run generalizing u xs o t with
+  | refl => cases a; cases b; rw [List.append_nil]; exact ⟨o, c⟩
+  | step _ edge tail ih =>
+    cases a
+    rcases advance_cut w hs c edge with ⟨v, k, rfl, _, c'⟩ | ⟨out, _⟩
+    · rw [← List.append_assoc]; exact ih c' rfl b
+    · cases tail <;> contradiction
+
+theorem closed_composition (hs : g.admit s) :
+    first M.here g.support (M.routed src g) s = first M.here g.support M.dispatch s := by
+  funext es y
+  apply propext
+  refine ⟨expand_first w hs, fun run => ?_⟩
+  suffices aux : ∀ {u xs o}, M.AtCut src g s xs u o →
+      first M.here g.support M.dispatch u es y →
+      first M.here g.support (M.routed src g) s (xs ++ es) y by
+    obtain ⟨_, c⟩ := cut_start w hs
+    exact aux c run
+  clear run
+  intro u xs o c run
+  unfold first at run
+  generalize a : Except.ok u = start at run
+  induction run generalizing u xs o with
+  | leave _ edge out =>
+    cases a
+    rcases advance_cut w hs c edge with ⟨_, _, rfl, hin, _⟩ | ⟨_, done⟩
+    · exact (out hin).elim
+    · exact done
+  | step _ edge tail ih =>
+    cases a
+    rcases advance_cut w hs c edge with ⟨_, _, rfl, _, c'⟩ | ⟨out, _⟩
+    · rw [← List.append_assoc]; exact ih c' rfl
+    · cases tail <;> contradiction
+
+theorem blocked_iff (hs : g.admit s) :
+    (∃ o, M.AtCut src g s es t o ∧ ∀ xs y, ¬ M.occurrence o t xs y) ↔
+      Inside (system M.here M.dispatch) (inside g.support) (.ok s) es (.ok t) ∧
+      Semantics.Region.Stuck (system M.here M.dispatch) (.ok t) := by
+  constructor
+  · rintro ⟨o, c, no⟩
+    obtain ⟨run, eq⟩ := expand_cut w hs c
+    rw [eq] at no
+    exact ⟨run, no, fun _ bad => by cases bad⟩
+  · rintro ⟨run, no, _⟩
+    obtain ⟨o, c⟩ := (inside_iff w hs).mp run
+    exact ⟨o, c, by rw [(expand_cut w hs c).2]; exact no⟩
 
 end Silmaril.Machine.Block.Paths.Proofs

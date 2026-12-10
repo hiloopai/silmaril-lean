@@ -88,6 +88,8 @@ private def rejects (old new : String) : Bool :=
   ! (run .hol (files.map fun (path, text) => (path, text.replace old new))).isOk
 
 #guard rejects "[`member`]" "[`other`]"
+#guard rejects "{ocaml;coq} setElemCompare" "setElemCompare"
+#guard rejects "{ocaml;coq} mapKeyCompare" "mapKeyCompare"
 #guard rejects "MapKeyType 'k, SetType 'k" "SetType 'k, MapKeyType 'k"
 #guard rejects "MapKeyType 'k, SetType 'k" "MapKeyType 'k, SetType 'v"
 #guard rejects "val universal" "val choose : forall 'a. SetType 'a => set 'a -> 'a  val universal"

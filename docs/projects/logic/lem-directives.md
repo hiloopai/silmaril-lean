@@ -106,7 +106,24 @@ that evidence, including for the example token policy.
 frame for administrative jobs and source type identities.
 `Metadata.published` proves that readback prepends the installed setting.
 `published_alias` proves its spelling points to the same key in both
-the visible and exported namespace.
+the visible and exported namespace. `linked_ascii` starts from the
+original unrestricted source occurrence. With `Accounts` for that node
+(`Accounts.self` for the standalone policy), it recovers the resolved
+subject, valid publication and final typed lookup. A local pending
+signature is discharged at the promised scheme or numeric profile.
+For example, the following checks at one polymorphic key.
+
+```lem
+val (++) : forall 'a. 'a -> 'a -> 'a
+declare ascii_rep function (++) = `first`
+declare ascii_rep function first = `keep`
+let inline keep x y = x
+```
+
+The source alias is visible immediately, but using its value before
+the definition fails. Put numeric family definitions under the primary
+spelling. Their aliases can be used after discharge. A nested block
+cannot forward an unresolved promise from its parent.
 
 The [use-site checker](../../../Silmaril/Logic/Lem/Directives/Linker/Use.lean)
 specializes the stored term without resolving its free globals again.
@@ -136,10 +153,7 @@ Fields, numeric type parameters, distinct carriers, target sorts, pattern
 families, special formats, undefined representations and active backend
 imports have no default interpretation. Unclaimed active extensions are
 errors. Put specialized adapters before the generic one for overlapping
-forms. The standalone policy can annotate a local pending value. A
-separate ASCII directive publishing a source alias must currently follow
-the definition. For a forward reference write the alias on `val`.
-Explicit signatures can be needed for mixed syntax. Synthetic
+forms. Explicit signatures can be needed for mixed syntax. Synthetic
 parameter names for existing schemes cannot resolve written type variables.
 
 ## Source type substitutions
@@ -347,6 +361,16 @@ for HOL and Isabelle. It checks the exact five replacement keys in
 order, all 22 assertion values and two client calls. The pattern
 adapter handles the original match definitions. A regression rejects
 a disjunction spelling for a function implementing conjunction.
+
+The
+[`List.(::)` import](../../../Silmaril/Logic/Lem/Recursion/Spine/Import.lean)
+supplies the constructor at the original `val`. For both targets, the
+replay checks the separate ASCII declaration in
+[List.lem lines 34–36](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L34-L36)
+and a client applying `List.cons`. The constructor is already installed
+in this example. The [forward alias tests](../../../Silmaril/Logic/Lem/Directives/Linker/Tests.lean)
+exercise the pending case, including imported spellings, collisions,
+premature references and incorrectly typed definitions.
 
 The replay checks the complete
 [Debug.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/debug.lem)
