@@ -36,9 +36,9 @@ reads these slices with nonzero padding and advances the GP/FP offsets from
 [Layout.Defs](../Silmaril/X86/ABI/SysV/Layout/Defs.lean) works independently
 of a signature, memory, tag lookup or machine execution. `Ty.layout` returns
 size and alignment in bytes, cleaned classes, immediate member offsets in
-bits, a value shape and leaf positions for enclosing aggregates. Keeping
-leaf positions matters when a nested record begins partway through an
-eightbyte. A layout error precludes planning.
+bits, a value shape and a `ClassTree` for enclosing aggregates. The tree
+retains the grouping and relative offset of each child. A layout error
+precludes planning.
 
 | Object | Value and layout |
 | --- | --- |
@@ -55,6 +55,22 @@ nonzero bit-fields may cross unit boundaries. Unaligned ordinary fields
 force MEMORY. Unions overlay their members at zero and classify all arms.
 The value selects just one arm. The terminal product is Unit and the
 terminal sum is Empty.
+
+Class merging is order-sensitive across group boundaries. For instance,
+in a union of long double and `struct { float a; int b; long c; }`,
+the record's first eightbyte becomes INTEGER before meeting X87.
+Both union orders return in RAX/RDX. Flattening the float into the
+outer union could merge SSE with X87 prematurely and force MEMORY.
+
+`ClassTree.place` checks alignment at the cumulative position, classifies
+each child on the enclosing eightbyte grid, and passes its cleaned classes
+to the parent. A packed `struct { char c; int i; }` spills on its own.
+After three leading bytes the integer lands at byte four, and the whole
+eight-byte parent fits one GP register. The child's standalone MEMORY
+classification cannot be reused there. `group_grid` proves that rebasing
+to a grid boundary preserves each member's absolute position.
+`group_at_origin` relates recursive classification at zero to the
+standalone group layout.
 
 `Shape.encode` produces a mask and payload. `Pattern.canonical` clears
 unspecified bits. `Shape.Represents` requires coverage of the mask, agreement
@@ -266,6 +282,9 @@ gcc -std=c11 -O0 -Wall -Wextra -Werror tests/x86/abi-sysv/crosscheck.c -o /tmp/s
 On a host supporting AVX-512F, repeat the GCC command with `-mavx512f`
 and run the resulting binary. The [native probe](../tests/x86/abi-sysv/crosscheck.c)
 passed with GCC 14.2.0 on x86-64, both with and without that option.
-Disassembly of the wide call showed EAX set to 4. The probe checks selected
-layouts, materialized offsets, stack advancement, copy independence and values.
+Disassembly of the wide call showed EAX set to 4. The probe checks both union orders, a nested union, realignment of a packed
+child, a mixed child starting at byte four, materialized offsets, stack
+advancement, copy independence and values. With one named int, the GP
+offset advances from 8 to 24 after the record union, to 32 after a long,
+and to 48 after the reversed union. The FP and overflow cursors stay put.
 The Lean examples distinguish executable guards from kernel-checked examples.

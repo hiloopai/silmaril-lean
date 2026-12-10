@@ -44,6 +44,92 @@ def offsets (t : Ty) := t.layout.toOption.map (·.offsets)
 #guard (layout (.vector 24)).isNone
 #guard (layout (.struct [long] { alignment := 3 })).isNone
 
+-- A long double overlaid with a record. Neither arm order introduces
+-- a hidden return pointer, and following varargs keep their GP slots.
+def recordArm := Ty.struct [float, .int, long]
+def unionU := Ty.union [ld, recordArm]
+def reversed := Ty.union [recordArm, ld]
+def recordSig : Signature :=
+  { named := [.int], result := some unionU, mode := .variadic [unionU, long, reversed] }
+
+#guard layout unionU == some ⟨16, 16, [.integer, .integer]⟩
+#guard layout reversed == layout unionU
+#guard recordSig.plan.toOption.map Plan.result ==
+  some (.direct [⟨0, 8, .gp .rax⟩, ⟨8, 8, .gp .rdx⟩])
+#guard recordSig.plan.toOption.map (fun p => p.extras.map (·.place)) ==
+  some [.registers 1 0, .registers 3 0, .registers 4 0]
+
+def recordReader : Reader := fun r => match r.source with
+  | .memory 4104 => some 0x23f800000  -- float 1, int 2
+  | .memory 4112 => some 3
+  | .memory 4120 => some 123
+  | .memory 4128 => some 0x540800000  -- float 4, int 5
+  | .memory 4136 => some 6
+  | _ => none
+
+def recordValues : Option (Nat × Nat × Nat × VaList) := do
+  let h : VaHandle [unionU, long, reversed] ← vaStart recordSig 2048 4096
+  let arm : recordArm.shape.Tags := ((), (), (), ())
+  let tags : Tags [unionU, long, reversed] := (Sum.inr (Sum.inl arm), (), Sum.inl arm, ())
+  let (vs, finish) ← vaReadAll recordReader _ tags h
+  return ((unionU.shape.encode vs.1).canonical, vs.2.1.toNat,
+    (reversed.shape.encode vs.2.2.1).canonical, finish)
+
+#guard recordValues == some (3 * 2^64 + 0x23f800000, 123, 6 * 2^64 + 0x540800000,
+  ⟨48, 48, 2048, 4096⟩)
+
+-- The packed child's int is unaligned at offset one in isolation.
+-- Three leading bytes in the enclosing record restore its alignment.
+def packedP := Ty.struct [char, .int] { packed := true }
+def realignedR := Ty.struct [.array char 3, packedP]
+def realignedSig : Signature :=
+  { named := [.int], result := some realignedR, mode := .variadic [packedP, realignedR, long] }
+#guard layout packedP == some ⟨5, 1, [.memory]⟩
+#guard layout realignedR == some ⟨8, 1, [.integer]⟩
+#guard classes (.struct [.array char 2, packedP]) == some [.memory]
+#guard realignedSig.plan.toOption.map (fun p => p.extras.map (·.place)) ==
+  some [.stack 0, .registers 1 0, .registers 2 0]
+#guard realignedSig.plan.toOption.map Plan.result == some (.direct [⟨0, 8, .gp .rax⟩])
+
+example : classes unionU = some [.integer, .integer] := by decide +kernel
+example : classes reversed = some [.integer, .integer] := by decide +kernel
+example : classes realignedR = some [.integer] := by decide +kernel
+
+-- Regrouping changes the two x87 merges. The inner union must first
+-- merge SSE with INTEGER, then both of its eightbytes meet the outer arm.
+def nested := Ty.union [ld, .union [.double, .array long 2]]
+def shifted := Ty.struct [float, .struct [.int, float]]
+def nestedSig : Signature :=
+  { named := [nested], result := some nested, mode := .variadic [nested, long, .double, shifted] }
+
+#guard layout nested == some ⟨16, 16, [.integer, .integer]⟩
+#guard classes (.union [ld, .union [.double, .scalar (.integer .int128 .signed)]]) ==
+  some [.integer, .integer]
+#guard classes (.union [ld, .double, .array long 2]) == some [.memory]
+#guard classes (.struct [float, .array (.struct [.int, float]) 1]) == some [.integer, .sse]
+#guard classes (.struct [float, .union [.struct [.int, float], .array float 2]]) ==
+  some [.integer, .sse]
+#guard nestedSig.plan.toOption.map Plan.result ==
+  some (.direct [⟨0, 8, .gp .rax⟩, ⟨8, 8, .gp .rdx⟩])
+#guard nestedSig.plan.toOption.bind (fun p => p.argumentRanges.toOption) ==
+  some [[⟨0, 8, .register (.gp .rdi)⟩, ⟨8, 8, .register (.gp .rsi)⟩],
+        [⟨0, 8, .register (.gp .rdx)⟩, ⟨8, 8, .register (.gp .rcx)⟩],
+        [⟨0, 8, .register (.gp .r8)⟩], [⟨0, 8, .register (.vector 0 0)⟩],
+        [⟨0, 8, .register (.gp .r9)⟩, ⟨8, 4, .register (.vector 1 0)⟩]]
+
+def nestedCursors : Option (List VaList) := do
+  let h : VaHandle [nested, long, .double, shifted] ← vaStart nestedSig 2048 4096
+  let (_, second) ← vaLocate h
+  let (_, third) ← vaLocate second
+  let (_, fourth) ← vaLocate third
+  let (_, finish) ← vaLocate fourth
+  return [← h.live, ← second.live, ← third.live, ← fourth.live, ← finish.live]
+
+#guard nestedCursors == some [⟨16, 48, 2048, 4096⟩, ⟨32, 48, 2048, 4096⟩,
+  ⟨40, 48, 2048, 4096⟩, ⟨40, 64, 2048, 4096⟩, ⟨48, 80, 2048, 4096⟩]
+
+example : classes nested = some [.integer, .integer] := by decide +kernel
+
 def fields : Members :=
   .bits .int .unsigned 3 true (.bits .int .signed 5 true
     (.bits .long .unsigned 0 false (.member char .nil)))

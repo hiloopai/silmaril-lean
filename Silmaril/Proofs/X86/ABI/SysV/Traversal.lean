@@ -467,4 +467,20 @@ theorem unrestricted_frame (call : Ffi.Call) (final : Ffi.State) (extra : Ffi.Fo
   · exact fun frame => frame.1
   · exact fun mapped => ⟨mapped, fun _ outside => (outside (.inl trivial)).elim⟩
 
+theorem group_grid (size alignment : Nat) (fields : ClassMembers) (origin off : Nat)
+    (grid : origin % 64 = 0) :
+    let f := (ClassTree.group size alignment fields).place origin off
+    (origin + f.offsetBits) % 64 = 0 ∧
+      ∀ member, origin + f.offsetBits + (off % 64 + member) = origin + off + member := by
+  simp only [ClassTree.place]
+  split <;> dsimp only <;> exact ⟨by omega, fun _ => by omega⟩
+
+theorem group_at_origin (size alignment : Nat) (fields : ClassMembers) (sh : Shape)
+    (offsets : List Nat) :
+    let l := Layout.group size alignment fields sh offsets
+    (l.tree.place 0 0).object.classes = l.object.classes := by
+  simp [Layout.group, ClassTree.place]
+  split_ifs <;> simp only [aggregate, Object.memory]
+  split_ifs <;> rfl
+
 end Silmaril.Proofs.X86.ABI.SysV

@@ -166,39 +166,80 @@ def Shape.decode (s : Shape) (tags : s.Tags) (image : Pattern) : Option s.Value 
   let v := s.project tags image.payload
   if (s.encode v).Matches image then some v else none
 
+mutual
+  /-- Preserve member boundaries since class merging is not associative. -/
+  inductive ClassTree where
+    | atom (object : Object) (bitWidth : Option Nat := none)
+    | group (size alignment : Nat) (members : ClassMembers)
+    deriving Repr
+
+  inductive ClassMembers where
+    | nil
+    | cons (offsetBits : Nat) (child : ClassTree) (rest : ClassMembers)
+    deriving Repr
+end
+
+mutual
+  /-- Classify on the enclosing eightbyte grid. `origin` is the absolute
+  bit position of its first eightbyte and `off` is relative to that origin.
+  A group includes its leading partial eightbyte, so its cleaned classes
+  start at a grid boundary. Check alignment at the actual position
+  before normalization. The resulting Field is for classification only. -/
+  def ClassTree.place : ClassTree → Nat → Nat → Field
+    | .atom object width, origin, off =>
+        if fieldUnaligned ⟨origin + off, object, width⟩ then
+          ⟨off, .memory object.size 1, none⟩
+        else ⟨off, { object with align := 1 }, width⟩
+    | .group size alignment fields, origin, off =>
+        let lead := off % 64
+        let start := off - lead
+        let extent := size + lead / 8
+        if (origin + off) % (8 * alignment) != 0 || extent > 64 then
+          ⟨start, .memory extent 1, none⟩
+        else
+          let children := fields.place (origin + start) lead
+          ⟨start, aggregate extent 1 children, none⟩
+
+  def ClassMembers.place : ClassMembers → Nat → Nat → List Field
+    | .nil, _, _ => []
+    | .cons offset child rest, origin, lead =>
+        child.place origin (lead + offset) :: rest.place origin lead
+end
+
 structure Layout where
   object : Object
   shape : Shape
   /-- Immediate member offsets in declaration order, in bits. -/
   offsets : List Nat
-  /-- Leaf positions for classification in an enclosing eightbyte grid. -/
-  leaves : List Field
+  /-- Recursive groups with offsets relative to their immediate parent. -/
+  tree : ClassTree
   deriving Repr
 
 def Layout.atom (object : Object) (shape : Shape) : Layout :=
-  ⟨object, shape, [], [⟨0, object, none⟩]⟩
+  ⟨object, shape, [], .atom object⟩
 
-def Layout.atBits (l : Layout) (offset : Nat) : List Field :=
-  if offset % (8 * l.object.align) != 0 || l.object.classes == [.memory] then
-    [⟨offset, .memory l.object.size l.object.align, none⟩]
-  else l.leaves.map fun f => { f with offsetBits := offset + f.offsetBits }
+def Layout.group (size alignment : Nat) (fields : ClassMembers)
+    (shape : Shape) (offsets : List Nat) : Layout :=
+  let object := if size > 64 then Object.memory size alignment
+    else aggregate size alignment (fields.place 0 0)
+  ⟨object, shape, offsets, .group size alignment fields⟩
 
 structure RecordTail where
   endBit : Nat
   align : Nat
   shape : Shape
   offsets : List Nat
-  leaves : List Field
+  fields : ClassMembers
 
 def RecordTail.prepend (tail : RecordTail) (kind : AggregateKind)
-    (offset width alignment : Nat) (shape : Option Shape) (leaves : List Field) : RecordTail :=
+    (offset width alignment : Nat) (shape : Option Shape) (child : ClassTree) : RecordTail :=
   let combined := match shape with
     | none => tail.shape
     | some member =>
         if kind == .union then .choice member tail.shape
         else .product offset member tail.shape
   ⟨max (offset + width) tail.endBit, max alignment tail.align, combined,
-    offset :: tail.offsets, leaves ++ tail.leaves⟩
+    offset :: tail.offsets, .cons offset child tail.fields⟩
 
 /-- Natural fields share a storage unit when they fit. A packed nonzero
 bit-field may cross unit boundaries. A zero-width barrier still aligns. -/
@@ -220,40 +261,41 @@ mutual
           throw "unsupported complex component"
         let part := Shape.bits f.layout.valueBits
         let shape := Shape.product 0 part (.product (8 * f.layout.size) part .unit)
-        let l := Layout.atom (.floating f) part
-        return ⟨complex f, shape, [0, 8 * f.layout.size],
-          l.leaves ++ l.atBits (8 * f.layout.size)⟩
+        let component := ClassTree.atom (.floating f)
+        let fields := ClassMembers.cons 0 component (.cons (8 * f.layout.size) component .nil)
+        let obj := complex f
+        return ⟨obj, shape, [0, 8 * f.layout.size], .group obj.size obj.align fields⟩
     | .array elem count => do
         let l ← elem.layout
         let size := count * l.object.size
         let stride := 8 * l.object.size
-        let leaves := if size > 64 || stride == 0 then [] else
-          (List.range count).flatMap fun i => l.atBits (i * stride)
-        return ⟨aggregate size l.object.align leaves, .array count stride l.shape, [], leaves⟩
+        let fields := if size > 64 || stride == 0 then ClassMembers.nil else
+          (List.range count).foldr (fun i rest => .cons (i * stride) l.tree rest) .nil
+        return .group size l.object.align fields (.array count stride l.shape) []
     | .record kind style fields => do
         unless validAlignment style.alignment do throw "invalid record alignment"
         let tail ← fields.layout kind style.packed 0
         let alignment := max style.alignment tail.align
         let size := alignUp ((tail.endBit + 7) / 8) alignment
-        return ⟨aggregate size alignment tail.leaves, tail.shape, tail.offsets, tail.leaves⟩
+        return .group size alignment tail.fields tail.shape tail.offsets
 
   def Members.layout : Members → AggregateKind → Bool → Nat → Except String RecordTail
     | .nil, kind, _, cursor =>
-        .ok ⟨cursor, 1, if kind == .union then .never else .unit, [], []⟩
+        .ok ⟨cursor, 1, if kind == .union then .never else .unit, [], .nil⟩
     | .member t rest, kind, packed, cursor => do
         let l ← t.layout
         let alignment := if packed then 1 else l.object.align
         let off := alignUp cursor (8 * alignment)
         let width := 8 * l.object.size
         let tail ← rest.layout kind packed (if kind == .union then 0 else off + width)
-        return tail.prepend kind off width alignment (some l.shape) (l.atBits off)
+        return tail.prepend kind off width alignment (some l.shape) l.tree
     | .bits base _ width named rest, kind, packed, cursor => do
         if base == .int128 || width > 8 * base.bytes || (named && width == 0) then
           throw "invalid bit-field"
         let off := bitOffset packed cursor (8 * base.bytes) width
         let tail ← rest.layout kind packed (if kind == .union then 0 else off + width)
         return tail.prepend kind off width (if packed || !named then 1 else base.bytes)
-          (if named then some (.bits width) else none) [⟨off, .integer base.bytes, some width⟩]
+          (if named then some (.bits width) else none) (.atom (.integer base.bytes) (some width))
 end
 
 /-- Standalone local/global arrays have a stronger alignment than member arrays. -/
