@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Scheduling.Priority.Defs
 public import Silmaril.Logic.Lem.Elaboration.Code.Check
+public import Silmaril.Logic.Lem.NameRestriction.Check
 public import Silmaril.Logic.Lem.Elaboration.Layout.Check
 public import Silmaril.Logic.Lem.Surface.Defs
 
@@ -27,7 +28,8 @@ def elaborateFileWith (t : Surface.Target) (reg : Registry) (w : World)
       let start := fileScope reg w f name
       (layoutWith hooks.plan t (origin f) fuel start f.decls).bind fun ⟨(s, jobs), h⟩ => do
         let ⟨v, code⟩ ← compileWith fuel w hooks jobs
-        return ⟨v, name, named, fresh, ready, s, jobs, h, code⟩
+        (NameRestriction.check (nameRules reg f jobs) fuel code).map fun names =>
+          ⟨v, name, named, fresh, ready, s, jobs, h, code, names.down⟩
 
 def elaborateFile (t : Surface.Target) (reg : Registry) (w : World) :=
   elaborateFileWith t reg w {}

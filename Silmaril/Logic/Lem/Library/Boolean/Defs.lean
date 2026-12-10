@@ -245,6 +245,6 @@ def load (t : Surface.Target) (f : Surface.File) : Check (Import t empty ops f.d
   checkBlock (4 * f.source.utf8ByteSize + 1) t empty ops f.decls
 
 def Import.registry {t ds} (b : Import t empty ops ds) : Registry :=
-  [("Bool", ⟨b.exports, []⟩)]
+  [("Bool", {exports := b.exports, requires := []})]
 
 end Silmaril.Logic.Lem.Library.Boolean

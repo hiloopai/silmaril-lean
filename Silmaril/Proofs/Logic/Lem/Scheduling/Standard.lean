@@ -21,7 +21,7 @@ private theorem prepare_step (P : Protected I heads)
       (prepareScope t (4 * f.source.utf8ByteSize + 1) P (fileScope reg
         (World.start {target := t, builtins, typeBindings := P.plan.mixedBuiltins} P.plan.types)
         f name) f.decls).bind fun x =>
-          prepareFiles t builtins n x.1 ((name, ⟨x.2.exports, accessible reg x.2.requests⟩) :: reg) ys := by
+          prepareFiles t builtins n x.1 ((name, ⟨x.2.exports, accessible reg x.2.requests, []⟩) :: reg) ys := by
   obtain ⟨p, hp, rfl, rfl⟩ := pick_of_next first
   cases xs with
   | nil => cases first
