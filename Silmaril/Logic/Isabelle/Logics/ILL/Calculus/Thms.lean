@@ -23,6 +23,10 @@ theorem invariant_sound : system.LocallySound invariant :=
 theorem cannot_forget_atom : ¬ system.derives [] (.ctx [] [.atom 0]) :=
   Silmaril.Proofs.Logic.Isabelle.Logics.ILL.cannot_forget_atom
 
+theorem Restricted.infer {r ps c} (h : Step r ps c) (hr : r ≠ .context4b)
+    (hp : ∀ p ∈ ps, restricted.derives [] p) : restricted.derives [] c :=
+  Silmaril.Proofs.Logic.Isabelle.Logics.ILL.useRule h hr hp
+
 theorem bang_duplicates (p : Formula) : restricted.derives [] (.seq [.bang p] (.tens p p)) :=
   Silmaril.Proofs.Logic.Isabelle.Logics.ILL.bang_duplicates p
 

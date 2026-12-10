@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Isabelle.Logics.ILL.Defs
+public import Silmaril.Logic.Isabelle.Logics.ILL.Tensor.Thms
 
 /-! # Adequacy, concrete interpretations and strict separation of the two ILL objects -/
 
