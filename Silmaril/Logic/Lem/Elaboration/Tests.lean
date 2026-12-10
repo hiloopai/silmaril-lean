@@ -78,9 +78,24 @@ private def annotated : Sources := [
     let consume xs = true
     end")]
 
+private def grouped (client : String) : Sources := [
+  ("client.lem", "import Middle module P = Middle.M " ++ client),
+  ("middle.lem", "import Base module M = Base.Inner"),
+  ("base.lem", "module Inner = struct
+    val x [`copy`] : bool * bool * bool let x = (true,false,true)
+    val y : bool * (bool * bool) let y = (true,(false,true))
+    val use : bool -> bool * bool * bool -> bool let use b p = b
+    val give : bool -> bool * (bool * bool) let give b = (b,(b,b))
+    end")]
+
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (grouped "val keep : bool * bool * bool -> bool * bool * bool
+    let keep p = let z = p in if true then z else P.copy
+    assert forwarded : P.use true (keep P.copy)
+    assert shadowed : let copy = P.y in P.use true P.copy",
+    [(["Client", "forwarded"], true), (["Client", "shadowed"], true)]),
   (annotated, [(["Client", "priority"], true), (["Client", "fresh"], true),
     (["Client", "product"], true), (["Client", "shadow"], false)]),
   (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
@@ -180,6 +195,17 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (grouped "val z : bool * (bool * bool) let z = P.copy", "tuple grouping"),
+  (grouped "let z = (P.y : bool * bool * bool)", "tuple grouping"),
+  (grouped "assert bad : P.use true P.y", "tuple grouping"),
+  (grouped "let bad = P.use true (P.give false)", "tuple grouping"),
+  (grouped "val bad : bool * bool * bool -> bool
+      let bad (p : bool * (bool * bool)) = true", "tuple grouping"),
+  (grouped "val bad : bool * bool * bool -> bool
+      let bad p = let p = P.y in P.use true p", "tuple grouping"),
+  (grouped "val z : list (bool * bool * bool) let z = [P.y]", "tuple grouping"),
+  (grouped "val z : bool * (bool * bool * bool) let z = (true,P.y)", "tuple grouping"),
+  (grouped "let bad = if true then P.y else P.copy", "tuple grouping"),
   (one "let k (x:'a) (y:'b) = (x : 'b)", "type mismatch"),
   (one "let k (x:'a) = if x then true else false", "type mismatch"),
   (one "let k = let xs = ([] : list 'a) in true", "ambiguous annotation"),

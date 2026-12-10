@@ -57,19 +57,22 @@ abbrev domain := domainIn (.mk [] [] [])
 
 /-- Pair the right spine intrinsically. Only actual source components
 are sent back through the composed checker and its expression hooks. -/
-def synthTuple (go : (t : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val))
-    (l r : Surface.Expr) (xs : List Surface.Expr) (hint : Option (Ty ps.length)) :
+def synthTupleKeys (go : (t : Surface.Expr) → Option (Ty ps.length) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val))
+    (keys : List (Ty ps.length)) (l r : Surface.Expr) (xs : List Surface.Expr) (hint : Option (Ty ps.length)) :
     Check (Synth w ns ps ls Γ (.tuple (l :: r :: xs))) :=
   let (left, right) := match hint with
     | some (.prod a b) => (some a, some b)
     | _ => (none, none)
-  (go l left).bind fun ⟨a, t, ht⟩ => match xs with
+  (go l left keys.head?).bind fun ⟨a, t, ht⟩ => match xs with
   | [] => do
-    let ⟨b, u, hu⟩ ← go r right
+    let ⟨b, u, hu⟩ ← go r right keys.tail.head?
     return ⟨.prod a b, .app (.app ((Data.pair a b).map w.data) t) u, .pair ht hu⟩
   | x :: rest => do
-    let ⟨b, u, hu⟩ ← synthTuple go r x rest right
+    let ⟨b, u, hu⟩ ← synthTupleKeys go keys.tail r x rest right
     return ⟨.prod a b, .app (.app ((Data.pair a b).map w.data) t) u, .tuple ht hu⟩
+
+def synthTuple (go : (t : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val)) :=
+  synthTupleKeys (fun x h _ => go x h) []
 
 /-- The last argument guides source grouping only. It is never used
 as a carrier or as a Core type instance. -/
@@ -106,15 +109,18 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
             if let some b := hint then
               if let some a := argumentType Γ u.val b then
                 let fn ← check f (.arr a b)
-                let arg ← check x a
+                let arg ← requireType x.span a (← recur ls Γ δ x (some a) (Shape.operand fuel δ fn))
                 return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
             let ⟨a, t, ht⟩ ← go x none
             let some b := appliedType Γ u.val a hint
               | reject span "inconsistent or undetermined application type"
             let fn ← check f (.arr a b)
+            if let some expected := Shape.operand fuel δ fn then
+              let arg ← requireType x.span a (← recur ls Γ δ x (some a) (some expected))
+              return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
             return ⟨b, .app fn.term t, .app fn.lowers ht⟩
       let ⟨.arr a b, fn, hf⟩ ← go f none | reject f.span "applied a non-function"
-      let v ← check x a
+      let v ← requireType x.span a (← recur ls Γ δ x (some a) (Shape.operand fuel δ ⟨fn, hf⟩))
       return ⟨b, .app fn v.term, .app hf v.lowers⟩
     | .binop l op r => do
       let ⟨a, t, h⟩ ← go ⟨span, operatorApp l op r⟩ hint
@@ -146,18 +152,24 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
     | .ite c t f => do
       let pred ← check c .bool
       let ⟨a, yes, hy⟩ ← recur ls Γ δ t hint group
-      let no ← requireType f.span a (← recur ls Γ δ f (some a) group)
+      let expected := group <|> (if TupleShape.clear a then none else
+        (Shape.readNode w ns ps ls Γ δ fuel t.val a).map fun k => k.val.val)
+      let no ← requireType f.span a (← recur ls Γ δ f (some a) expected)
       let cond := (Data.cond (Γ := Γ) a).map w.data
       return ⟨a, .app (.app (.app cond pred.term) yes) no.term, .ite pred.lowers hy no.lowers⟩
-    | .tuple (l :: r :: xs) => synthTuple go l r xs hint
+    | .tuple (l :: r :: xs) => do
+      let keys := group.bind Shape.parts
+      if keys.any (fun ts => ts.length != 2 + xs.length) then reject span "conflicting source tuple grouping"
+      synthTupleKeys (recur ls Γ δ) (keys.getD []) l r xs hint
     | .list [] =>
       match hint with
       | some (.list a) => .ok ⟨.list a, (Lists.nil a).map w.lists, .nil⟩
       | _ => reject span "empty list requires a list type"
     | .list (h :: ts) => do
       let elt := match hint with | some (.list a) => some a | _ => none
-      let ⟨a, x, hx⟩ ← go h elt
-      let xs ← check ⟨span, .list ts⟩ (.list a)
+      let elemKey := match group with | some (.list a) => some a | _ => none
+      let ⟨a, x, hx⟩ ← recur ls Γ δ h elt elemKey
+      let xs ← requireType span (.list a) (← recur ls Γ δ ⟨span, .list ts⟩ (some (.list a)) group)
       let cons := (Lists.cons (Γ := Γ) a).map w.lists
       return ⟨.list a, .app (.app cons x) xs.term, .list hx xs.lowers⟩
     | .cons h t => do
@@ -192,6 +204,14 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
   synthNodeKeys w ns ps fuel (fun xs ctx _ t h _ => recur xs ctx t h)
     ls Γ (.empty Γ) e hint none
 
+/-- A user scheme with an ambiguous product cannot be checked by
+looking at the erased constraints alone. -/
+def groupedGlobal {F : Fragment} {n} : Inference.Expr F n → Bool
+  | .var _ | .bool _ => false
+  | .global (s := s) _ => !TupleShape.clear s.body
+  | .lam b => groupedGlobal b
+  | .app f x => groupedGlobal f || groupedGlobal x
+
 def synthKeys (w : World) (hook : KeyExpressionHook w) (ns : Namespace) (ps : List String) :
     Nat → KeyRecur w ns ps
   | 0, _, _, _, e, _, _ => reject e.span "expression depth exhausted"
@@ -206,7 +226,9 @@ def synthKeys (w : World) (hook : KeyExpressionHook w) (ns : Namespace) (ps : Li
         let grouped := group.any fun x => !TupleShape.clear x
         let inferred := if needsConstraints e.val && !grouped then
           (resolveExpr w ns (fuel+1) ls e).bind fun u =>
-            if implicitTypes u.val && !determinedLocal e.val u.val then checkResolved Γ u hint
+            if implicitTypes u.val && !determinedLocal e.val u.val && !groupedGlobal u.val &&
+                !(List.finRange ls.length).any (fun i => !TupleShape.clear (Γ i)) then
+              checkResolved Γ u hint
             else none
           else none
         match inferred with

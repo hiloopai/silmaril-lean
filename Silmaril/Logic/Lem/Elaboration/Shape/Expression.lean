@@ -28,6 +28,9 @@ inductive Grouping (w : World) (ns : Namespace) (ps ls : List String)
   | tuple {es : List Surface.Expr} (ks : Fin es.length → Ty ps.length) :
       2 ≤ es.length → (∀ i, Grouping w ns ps ls Γ δ (es.get i).val (ks i)) →
       Grouping w ns ps ls Γ δ (.tuple es) (TupleShape.tuple (List.ofFn ks))
+  | app {f x a b} : Grouping w ns ps ls Γ δ f.val (.arr a b) → Grouping w ns ps ls Γ δ (.app f x) b
+  | binop {l op r a} : Grouping w ns ps ls Γ δ (operatorApp l op r) a →
+      Grouping w ns ps ls Γ δ (.binop l op r) a
   | ite {c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
       Grouping w ns ps ls Γ δ (.ite c t f) a
 
@@ -64,6 +67,25 @@ def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
           pack a (x.val.subst σ) (Grouping.globalKey σ hl hk found hx known)
         else none
 
+/-- Propose a function carrier from a local, a monomorphic global
+or an annotation. The reader checks the original head at this type. -/
+def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
+    Nat → Surface.ExprNode → Option (Ty ps.length)
+  | 0, _ => none
+  | _+1, .ident p => do
+    if let some i := ls.finIdxOf? p.root.val then
+      guard p.rest.isEmpty
+      return Γ i
+    let ⟨k, _⟩ ← (ns.resolve p.root.span (components p)).toOption
+    let ⟨⟨0, a⟩, _⟩ ← w.lookup k | none
+    return a.subst Fin.elim0
+  | fuel+1, .typed _ t => (lowerTypeIn ns ps fuel t).toOption.map Subtype.val
+  | fuel+1, .paren t | fuel+1, .block t => headType w ns ps ls Γ fuel t.val
+  | fuel+1, .app f _ => do
+    let .arr _ b ← headType w ns ps ls Γ fuel f.val | none
+    return b
+  | _, _ => none
+
 def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) →
     Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
@@ -87,6 +109,14 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
         let ks := fun i => (xs i).val
         pack a _ (Grouping.tuple ks width fun i => (xs i).property)
       else none
+    | .app f _ => do
+      let ty ← headType w ns ps ls Γ fuel f.val
+      let x ← go f.val ty
+      have h : Grouping w ns ps ls Γ δ f.val x.val.val := x.property
+      match key : x.val.val with
+      | .arr _ v => pack a v (Grouping.app (key ▸ h))
+      | _ => none
+    | .binop l op r => (go (operatorApp l op r) a).map fun x => ⟨x.val, .binop x.property⟩
     | .ite _ t f => do
       let ⟨x, h⟩ ← go t.val a
       let ⟨y, g⟩ ← go f.val a
@@ -95,6 +125,20 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
 
 def read (fuel : Nat) : Reader w ns ps ls Γ (Of w ns ps ls Γ) :=
   fun δ e a _ => readNode w ns ps ls Γ δ fuel e a
+
+/-- The immediate components of a source tuple key. -/
+def parts {n} : Ty n → Option (List (Ty n))
+  | .prod a b => some [a, b]
+  | .named c _ ts => if TupleShape.tagged c then some (List.ofFn ts) else none
+  | _ => none
+
+/-- Grouping of the next argument of a checked function. -/
+def operand {f a b} (fuel : Nat) (δ : Locals Γ) (fn : Checked w ns ps ls Γ f (.arr a b)) :
+    Option (Ty ps.length) := do
+  guard (!TupleShape.clear a)
+  let k ← fn.shape (read fuel) δ
+  let .arr u _ := k.val.val | none
+  return u
 
 /-- A legacy recursive hook may add locals. Preserve a key only for
 an unchanged trailing environment and recheck each requested carrier.

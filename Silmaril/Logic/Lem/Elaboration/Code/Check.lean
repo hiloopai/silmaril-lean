@@ -43,6 +43,10 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : KeyExp
       if let some result := hook ns [] (synthUsing w hook ns [] (fuel - 1)) [] Fin.elim0 (.empty _) e none then
         return mono (← result)
       let g ← generalizeResolved e.span u
+      -- Keep the principal Core witness. The additional pass can only
+      -- reject a use which fails at that rigid scheme in the source scope.
+      if groupedGlobal u.val then
+        let _ ← checkBodyKeys fuel w hook ns g.sig e
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
     if bare : annotations = [] then
