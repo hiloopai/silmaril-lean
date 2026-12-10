@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Defs
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Thms
+import Silmaril.Logic.Lem.Library.Lists.Extra.Literal.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 public section
@@ -14,47 +15,16 @@ variable (d : Op)
 private def failRef (isa : Bool) := (Shallow.value? (project isa).development failure.key
   failure.scheme).get (by cases isa <;> lem_rfl)
 
--- Recover the primitive inclusion used at the failwith installation.
--- Its carrier transport is propositional. Use the symbolDefinition
--- witness to justify the constant function before reducing any folds.
-private def libPart {t} (p : Lem.Standard.Prepared t) :
-    Component (Library.Adapter.rules t p.types) p.rules p.types :=
-  let h : p.coreRules.target = p.termRules.target := rfl
-  let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
-    Component.left (a := Library.Adapter.rules t p.types)
-      (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
-  lib.trans ((Component.left h).trans p.expressionPart)
+private def point (I : TypeModel) (δ : TyEnv 1) : @Val _ I δ Library.Scalar.failScheme.body :=
+  fun _ => (δ 0).point
 
-private def includeLib {t} (p : Lem.Standard.Prepared t) : Library.Adapter.BasisIn p.types p.rules :=
-  includeThrough (p.scalars.eq_types.symm ▸ (libPart p).primitives) (Library.Adapter.ownBasis t p.types)
-
-private def stdWorld {t} (p : Lem.Standard.Prepared t) :=
-  let w := World.start p.rules p.types
-  w.extend Cons.key Cons.scheme (Cons.body w)
-
-private def definition {t} (p : Lem.Standard.Prepared t) :=
-  Library.Adapter.symbolDefinition (includeLib p) (stdWorld p) rfl p.scalars.eq_types.symm failure
-
-private def evalFail {t} (p : Lem.Standard.Prepared t) (δ : TyEnv 1) :=
-  @Term.value _ p.types _ _ (stdWorld p).runtime (definition p).val δ
-
-private theorem reference (isa : Bool) (δ : TyEnv 1) :
-    (failRef isa).apply δ = evalFail (project isa).prepared δ := by cases isa <;> lem_rfl
-
-private abbrev Fails (I : TypeModel) := (δ : TyEnv 1) → @Val _ I δ Library.Scalar.failScheme.body
-private def point (I : TypeModel) : Fails I := fun δ _ => (δ 0).point
-
-private theorem point_at {I B : TypeModel} (h : I = Library.Scalar.types B)
-    {F : Fragment} (M : @Model I F) (c : F.Const Library.Scalar.failScheme)
-    (ok : (h ▸ M : @Model (Library.Scalar.types B) F) _ c = point (Library.Scalar.types B)) :
-    M _ c = point I := by subst I; exact ok
-
-private theorem eval_point {t} (p : Lem.Standard.Prepared t) : evalFail p = point p.types := by
-  let w := (stdWorld p).extend failure.key failure.scheme (definition p).val
-  obtain ⟨hd, c, found, h⟩ := (definition p).property
-  have key : w.lookup failure.key = some ⟨failure.scheme, .inr .fresh⟩ := by simp only [w, World.extend, ↓reduceIte]
-  cases eq_of_heq (Sigma.mk.inj (Option.some.inj (found.symm.trans key))).2
-  exact point_at hd w.runtime (.inr .fresh) (funext h)
+-- Resolve the scalar import via its publication in the actual Standard job list.
+private theorem failure_point (isa : Bool) : runtime isa _ (failRef isa).symbol = point (types isa) := by
+  have key : (failRef isa).key = failure.key := by cases isa <;> lem_rfl
+  have job : (project isa).development.files.jobs.any Extra.Literal.publishesFailure = true := by
+    cases isa <;> lem_rfl
+  funext τ m
+  exact Extra.Literal.failure_point (project isa) (failRef isa) key job τ m
 
 private def saved (isa : Bool) :=
   ((finalWorld isa).bodyAt (value d isa).key).get (by cases d <;> cases isa <;> lem_rfl)
@@ -101,10 +71,8 @@ private def expanded (isa : Bool) (δ : TyEnv d.params.length) :=
 
 private theorem replay (isa : Bool) (δ : TyEnv d.params.length) :
     (value d isa).apply δ = expanded d isa δ := by
-  have h : runtime isa _ (failRef isa).symbol = point (types isa) :=
-    (funext (reference isa)).trans (eval_point _)
   unfold expanded
-  rw [specialized_eq _ _ _ h]
+  rw [specialized_eq _ _ _ (failure_point isa)]
   exact agrees _ _ (value d isa).found (saved d isa) (saved_scheme d isa) δ
 
 local instance : TypeModel := world.types
