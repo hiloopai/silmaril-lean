@@ -61,6 +61,16 @@ theorem linked_ascii {r : Rules} {D : Core.TypeModel} {inputs owner p name}
     LinkedAlias b.world owner p name :=
   Proofs.linked_ascii b covers src
 
+/-- With the unavailable policy first, each unrestricted spelling refers
+to either a realized symbol or a type-only key absent from both runtimes.
+Successful source links and continuations check registry separation. -/
+theorem linked_ascii_or_unavailable {r : Rules} {D : Core.TypeModel} {inputs owner p name}
+    (b : DevelopmentWith ((Unavailable.rules r.target).union r rfl) D inputs) (checked : b.separated)
+    (covers : Accounts r.target r (.directive (.asciiRep .all .function p name)))
+    (src : InSources inputs owner (.directive (.asciiRep .all .function p name))) :
+    LinkedAlias b.world owner p name ∨ UnavailableAlias b.world owner p name :=
+  Proofs.linked_ascii_or_unavailable b checked covers src
+
 /-- Readback sees the new operation first and preserves the previous ones. -/
 theorem Metadata.published {s d sym op} (m : Metadata s d sym op) (on : installs t d) :
     operations (s.install (adminPub s sym op) (.directive d)).visible t sym =

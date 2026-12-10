@@ -51,6 +51,16 @@ def LinkedAlias (v : World) (owner : Key) (p : Surface.Path) (name : String) : P
      (∃ x sig f, k = s.key x ∧ s.pendingFamilies.lookup x = some sig ∧
        v.familyAt k = some f ∧ sig.profile = f.profile))
 
+/-- A source spelling for a type-only signature. In a separated build
+neither ordinary nor numeric calls can obtain an implementation. -/
+def UnavailableAlias (v : World) (owner : Key) (p : Surface.Path) (name : String) : Prop :=
+  ∃ (s : Scope) (k : Key) (sig : Signature), s.path = owner ∧
+    Address s.visible .function p k ∧ simpleAscii name ∧ s.visible.unavailableAt k = some sig ∧
+    let pub := Unavailable.aliasPub k name
+    let out := s.install pub (.directive (.asciiRep .all .function p name))
+    pub.valid s ∧ out.visible.values.lookup name = some k ∧ out.exports.values.lookup name = some k ∧
+      v.lookup k = none ∧ v.familyAt k = none
+
 /-- A stored symbol in the resulting frame must mean the value of the
 original closed, typed RHS in the preceding frame at every assignment. -/
 def Denotes (w v : Frame) (key : Key) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
