@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Numeric.Link.Thms
 public import Silmaril.Logic.Lem.Numeric.Source.Thms
 public import Silmaril.Logic.Lem.Numeric.ToHOL.Thms

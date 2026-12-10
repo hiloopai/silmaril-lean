@@ -40,3 +40,37 @@ theorem eval_instance {T : TypeModel} {M : @Model (Vector.types T) F}
   body.eval_lower D V ν ok δ (fun i => i.elim0)
 
 end Silmaril.Logic.Lem.Numeric.Scheme
+
+namespace Silmaril.Logic.Lem.Numeric
+
+variable {T : Core.TypeModel} {F : Core.Fragment} {M : @Core.Model (Vector.types T) F}
+  {n k d : Nat} {cs : List (Constraint k)} {Γ : Context n k d}
+
+private theorem eval_ref [Core.TypeModel] {G : Core.Ctx n d}
+    (N : Core.Model F) (δ : Core.TyEnv n) (ρ : Core.Env δ G)
+    (r : Core.Ref F n) {a} (e : r.type = a) :
+    HEq ((r.term e).eval N δ ρ) (N _ r.sym (fun i => (r.args i).denote δ)) := by
+  cases e
+  exact cast_heq _ _
+
+/-- The casts in a Core reference only align the instantiated carriers. -/
+theorem Global.eval_expr (g : Global F n cs) (ν : Assignment k) (ok : Satisfies cs ν)
+    (δ : Core.TyEnv n) (ρ : @Core.Env _ _ (Vector.types T) δ (Γ ν)) :
+    letI := Vector.types T
+    let r := (g.atSize ν ok).val
+    HEq (g.expr.eval M ν ok δ ρ) (M _ r.sym (fun i => (r.args i).denote δ)) := by
+  letI := Vector.types T
+  exact eval_ref M δ ρ _ _
+
+/-- Specialization invokes the original symbol at the computed size assignment
+and the callee's type environment. No solver or symbol search is assumed. -/
+theorem Family.eval_global (p : Family F) (τ : Fin p.arity → Ty n k) (σ : Fin p.lengths → Core.NumExpr k)
+    (valid : ∀ ν, Satisfies cs ν → Satisfies p.scheme.ranges (fun i => (σ i).eval ν))
+    (ν : Assignment k) (ok : Satisfies cs ν) (δ : Core.TyEnv n)
+    (ρ : @Core.Env _ _ (Vector.types T) δ (Γ ν)) :
+    letI := Vector.types T
+    HEq ((p.global τ σ valid).expr.eval M ν ok δ ρ)
+      (M _ (p.symbol _ (valid ν ok)) (fun i => ((τ i).erase ν).denote δ)) :=
+  Global.eval_expr _ ν ok δ ρ
+
+end Silmaril.Logic.Lem.Numeric
