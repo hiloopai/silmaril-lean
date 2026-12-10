@@ -85,12 +85,73 @@ the delivered observations. For real actuals, `lift_add`, `lift_mul` and
 `finite_reveal` to transport input certificates and `erased_add_mul`
 for the erased operator expression.
 
+## Real specifications for IEEE arithmetic
+
+[IEEE lifts](../../../../Silmaril/Numeric/Approx/Witness/IEEE.lean) ·
+[x87 error bounds](../../../../Silmaril/Numeric/Approx/Witness/IEEEThms.lean) ·
+[Arithmetic examples](../../../../Silmaril/Numeric/Approx/Witness/IEEETests.lean)
+
+Both `Witness` and `ErasedWitness` expose `F32Real`, `F64Real` and
+`X87Real`. They reuse the [format views](approximation-formats.md). The
+actual component is a real number even when a computation on the approximate
+component overflows or returns NaN.
+
+On the first two types, `+` and `*` use the existing
+[F32 and F64 operators](../../../../Silmaril/Numeric/Ieee754.lean)
+with nearest-even rounding and the model's canonical arithmetic NaN.
+The examples check that the binary32 computation
+`−1 + (1 + 2⁻²³) * (1 − 2⁻²³)` returns positive zero with error `2⁻⁴⁶`.
+For explicit rounding and flags, use `liftResult` with
+[`Binary.addWith` or `Binary.mulWith`](../../../../Silmaril/Numeric/Ieee754/Defs.lean)
+on binary carriers. For example, given `u v : ErasedWitness Binary32 ℝ`,
+
+```lean
+ErasedWitness.liftResult (Binary.mulWith .towardZero) (.mk (· * ·)) u v
+```
+
+`project_liftResult` recovers the entire underlying result, including flags.
+These binary carriers have their own positive canonical quiet NaN policy.
+
+### Controlled x87 addition and multiplication
+
+`X87Real` uses `Formats.Supported80`. Check raw words with
+`Supported80.ofRaw?` before constructing a pair. Unsupported encodings are
+rejected. Supported images, including pseudo-denormals, keep their original bits.
+
+Call `Witness.x87?` or `ErasedWitness.x87?` with `.add` or `.mul`, the
+two separate 2-bit control fields and the operands. For example,
+`ErasedWitness.x87? .add 0 2 u v` rounds upward with 24 significant bits.
+The extended exponent range applies at every precision.
+
+| Bits | PC (9–8) | RC (11–10) |
+| --- | --- | --- |
+| 00 | 24 significant bits | Nearest, ties to even |
+| 01 | Reserved, returns `none` | Toward negative infinity |
+| 10 | 53 significant bits | Toward positive infinity |
+| 11 | 64 significant bits | Toward zero |
+
+The operation runs the [standard x87 profile](../../../../Silmaril/Numeric/Ieee754/Std/Isa.lean)
+with the hardware reading and its NaN selection, then checks the packed image.
+If that check fails the result is `none`. Success returns the pair and the
+five IEEE flags for that operation. There is no implicit control setting,
+sticky state or substitution for failure. `project_x87?` preserves the
+entire optional result, `actual_x87?` identifies the actual on success and
+`reveal_x87?` relates the two lifts.
+
+`finite_x87_add`, `finite_x87_mul` and `error_x87_add_mul` apply the generic
+rules to successful erased operations with supplied finite observations and
+local error estimates. The last theorem permits different controls at the two
+steps. These are reference-profile computations. Instruction execution,
+exception masks, traps, stack effects, C1 and the denormal-operand flag are
+outside their scope. No equivalence to the X86 executor is claimed.
+
 ## Check
 
 At the repository root with the pinned toolchain and dependencies,
 
 ```sh
 lake build --wfail Silmaril.Proofs.Numeric.Approx.Witness.Propagation \
-  Silmaril.Proofs.Numeric.Approx.Witness.Observations Silmaril.Numeric.Approx.Witness.Tests
-make check CHECK_TARGETS='+Silmaril.Numeric.Approx.Witness.Tests'
+  Silmaril.Proofs.Numeric.Approx.Witness.Observations \
+  Silmaril.Numeric.Approx.Witness.Tests Silmaril.Numeric.Approx.Witness.IEEETests
+make check CHECK_TARGETS='+Silmaril.Numeric.Approx.Witness.Tests +Silmaril.Numeric.Approx.Witness.IEEETests'
 ```

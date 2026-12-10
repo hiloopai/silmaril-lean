@@ -15,11 +15,17 @@ namespace Silmaril.Numeric.Ieee754.X87Extended80
 @[simp] theorem ofBits_toBits (x : X87Extended80) : ofBits x.toBits = x :=
   Proofs.Numeric.Ieee754.X87Extended80.ofBits_toBits x
 
+theorem toBits_bijective : Function.Bijective toBits :=
+  ⟨Function.LeftInverse.injective ofBits_toBits, Function.RightInverse.surjective toBits_ofBits⟩
+
 theorem signOfBits_toBits (x : X87Extended80) : signOfBits x.toBits = x.sign :=
   Proofs.Numeric.Ieee754.X87Extended80.signOfBits_toBits x
 
 theorem exponentOfBits_toBits (x : X87Extended80) : exponentOfBits x.toBits = x.exponent :=
   Proofs.Numeric.Ieee754.X87Extended80.exponentOfBits_toBits x
+
+theorem integerBit_toBits (x : X87Extended80) : x.toBits.getLsbD 63 = x.integerBit :=
+  Proofs.Numeric.Ieee754.X87Extended80.integerBit_toBits x
 
 @[simp] theorem sign_pack (s : Bool) (e m : Nat) : (pack s e m).sign = s :=
   Proofs.Numeric.Ieee754.X87Extended80.sign_pack s e m
@@ -31,7 +37,9 @@ theorem exponentOfBits_toBits (x : X87Extended80) : exponentOfBits x.toBits = x.
     (pack s e m).significand.toNat = m % 2 ^ 64 :=
   Proofs.Numeric.Ieee754.X87Extended80.significand_pack s e m
 
-theorem exponent_lt (x : X87Extended80) : x.exponent < 2 ^ 15 := BitVec.isLt _
+theorem exponent_lt (x : X87Extended80) : x.exponent < 2 ^ 15 := by
+  rw [← exponentOfBits_toBits x]
+  exact BitVec.isLt _
 
 theorem integerBit_eq (x : X87Extended80) :
     x.integerBit = decide (2 ^ 63 ≤ x.significand.toNat) :=

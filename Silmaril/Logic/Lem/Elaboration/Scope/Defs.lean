@@ -150,6 +150,7 @@ structure Scope where
   inactiveNames : List String := []
   modules : List String := []
   pending : List (String × Signature) := []
+  pendingTypes : List (String × Surface.Ty) := []
   pendingFamilies : List (String × Numeric.Source.Signature) := []
   familySpecs : List (String × (Namespace × Surface.Scheme)) := []
   labels : List String := []
@@ -189,14 +190,17 @@ def validAlias (s : Scope) (x : String) : Option String → Bool
         y != x && s.available y
 
 /-- A specification's optional ASCII spelling refers to the *same* symbol. -/
-def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature) : Scope :=
+def specify (s : Scope) (x : String) (ascii : Option String) (sig : Signature)
+    (source : Option Surface.Ty := none) : Scope :=
   let names := (x :: ascii.toList).map fun y => (y, s.key x)
   {s.publish (.mk [] names []) with
+    pendingTypes := source.toList.map (x, ·) ++ s.pendingTypes
     pending := (x, sig) :: s.pending, aliases := ascii.toList ++ s.aliases}
 
 def bind (s : Scope) (x : String) : Scope :=
   {s.publish (.mk [] [(x, s.key x)] []) with
     defined := x :: s.defined
+    pendingTypes := s.pendingTypes.filter (fun e => e.1 != x)
     pending := s.pending.filter (fun e => e.1 != x)}
 
 def useModules (s : Scope) (a : Surface.ModuleAction) (ms : List Namespace) : Scope :=
@@ -286,6 +290,7 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     typeNames := p.typeNames ++ s.typeNames
     defined := primary ++ s.defined
     aliases := aliases.map Prod.fst ++ alts ++ s.aliases
+    pendingTypes := s.pendingTypes.filter (fun e => !p.values.contains e.1)
     pending := s.pending.filter (fun e => !p.values.contains e.1)}
   let out := match p.pending with
     | none => out

@@ -27,7 +27,7 @@ private theorem leading_eq (q : Int) :
   have hp : 1 ≤ F.prec := by cases F <;> decide
   rw [DecimalFormat.leading, scaled_pow, Nat.cast_sub hp, Nat.cast_one]
 
-private theorem scale (n : Number) (q : Int) (h : q ≤ n.exponent) :
+theorem scale (n : Number) (q : Int) (h : q ≤ n.exponent) :
     ((n.coefficient * 10 ^ (n.exponent - q).toNat : Nat) : ℚ) * power q = n.value := by
   rw [Nat.cast_mul, mul_assoc, scaled_pow, Int.toNat_of_nonneg (sub_nonneg.mpr h),
     sub_add_cancel]
