@@ -149,9 +149,14 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
       unless ← checked (Directives.Linker.Carriers.Tests.checkCmm target block) do
         throw <| IO.userError s!"Cmm.lem lines 174–197 failed for {repr target}"
   if file.filename == "library/basic_classes.lem" then
-    let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 85).take 16)
+    let lines := file.source.splitOn "\n"
+    let block := String.intercalate "\n" ((lines.drop 85).take 16)
     unless ← checked (Directives.Linker.OrderingTokens.Tests.checkBlock block) do
       throw <| IO.userError "Basic_classes.lem lines 86–101 failed for HOL"
+    let defaults := block ++ "\n" ++ String.intercalate "\n" ((lines.drop 165).take 31)
+    for target in [Target.hol, .isabelle] do
+      unless ← checked (Directives.Linker.OrderingTokens.Tests.checkDefaults target defaults) do
+        throw <| IO.userError s!"Basic_classes.lem unavailable defaults failed for {repr target}"
   if file.filename == "library/bool.lem" then
     for target in [Target.hol, .isabelle] do
       unless ← checked (Directives.Linker.Tests.checkBool target file.source) do

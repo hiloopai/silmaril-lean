@@ -52,6 +52,42 @@ private def inspect (t : Surface.Target) (outer inner spelling msg : String) (au
 #guard inspect .hol "lem_bool" "xyzinner" "screen" "latest" true
 #guard inspect .isabelle "Lem_bool" "XYZinner" "first" "earlier" false
 
+-- A spelling for an explicitly unavailable value still has a presentation.
+private def missing := ("m.lem", "val f [`first`] : bool -> bool
+  declare ascii_rep function first = `second`
+  declare hol target_rep function second = ;;
+  let {isabelle} f x = x")
+
+private def showMissing := ("client.lem", "import M
+  declare ascii_rep function M.second = `third`
+  declare {hol} ascii_rep function third = `screen`
+  declare rename function M.f = value
+  declare compile_message third = \"warning\"
+  declare termination_argument M.first = manual")
+
+private def testMissing (t : Surface.Target) : Check Bool := do
+  let a := (Unavailable.adapter t .unit).combine (Linker.adapter t .unit) rfl
+  (linkSourcesWith _ .unit a.hooks [missing, showMissing]).bind fun seed => do
+    let b := seed.development
+    let k := ["M", "f"]
+    let sym : Subject := ⟨.function, k⟩
+    let ns := publicNames b.exports
+    let p : Surface.Path := ⟨⟨default, "Client"⟩, [⟨default, "third"⟩]⟩
+    let h ← ofBuild b
+    let hol := t == .hol
+    let use ← parseSources [("use.lem", "import Client assert used : Client.third true")]
+    let valid := match linkAfter a.hooks b use with
+      | .error e => hol && e.message.contains "unavailable"
+      | .ok d => !hol && d.claims.map (·.run) == [true]
+    return valid && (ns.unavailableAt k).isSome == hol && (b.world.lookup k).isNone == hol &&
+      (!hol || (b.world.inlineAt k).isNone) && locked t ns p k == hol && !marked t ns p k &&
+      (read h.val sym).ascii == some (if hol then "screen" else "third") &&
+      (read h.val sym).renamed == some "value" && (read h.val sym).automatic == some false &&
+      warnings h.val [k] == [(k, "warning")]
+
+#guard (testMissing .hol).toOption == some true
+#guard (testMissing .isabelle).toOption == some true
+
 -- The plain linker schedules no job for the val.
 #guard match linkSources .hol [("m.lem", "val f [`alias`] : bool let f = true assert p : alias")] with
   | .error _ => false

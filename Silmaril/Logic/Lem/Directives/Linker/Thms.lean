@@ -38,6 +38,13 @@ theorem no_inline_of_no_symbol (absent : w.lookup k = none) : w.inlineAt k = non
   | none => rfl
   | some b => cases absent.symm.trans b.found
 
+/-- Adding the unavailable-signature rules cannot bypass a template equation. -/
+theorem Accounts.unavailable {node} (mark : isTemplate t node) :
+    Accounts t (Unavailable.rules t) node := by
+  refine ⟨?_, False.elim⟩
+  intro _ _ _ _ _ h
+  cases h.1 <;> contradiction
+
 /-- The ASCII spelling denotes the original key in both namespaces. -/
 theorem published_alias (s : Scope) (d : Surface.DeclNode) (sym : Subject) (x : String) :
     let out := s.install (adminPub s sym (.ascii x true)) d

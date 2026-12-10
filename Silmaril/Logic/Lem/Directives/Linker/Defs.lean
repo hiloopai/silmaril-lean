@@ -8,8 +8,8 @@ public import Silmaril.Logic.Lem.Directives.Linker.Declaration
 namespace Silmaril.Logic.Lem.Directives.Linker
 open Elaboration
 
-/-- Administrative settings may precede the definition of a specified
-local value. The canonical key must match that pending signature. -/
+/-- A local promise or a visible unavailable signature at the canonical
+key suffices for presentation. Neither supplies a runtime value. -/
 def known (w : Frame) (s : Scope) (sym : Subject) : Bool :=
   match sym.kind with
   | .function => (w.lookup sym.key).isSome || (w.familyAt sym.key).isSome ||
