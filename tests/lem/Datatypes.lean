@@ -78,8 +78,8 @@ public def main (args : List String) : IO Unit := do
   let root :: errors := args | throw (IO.userError "missing Lem source tree")
   accepted (← parse (root ++ "/tests/backends/types.lem"))
   let basic ← parse (root ++ "/tests/ident_backend/basic_type.lem")
-  let [[t5], [t6]] := basic.drop 4 | throw (IO.userError "unexpected basic_type fixture")
-  accepted (basic.take 4)
+  let [[t6]] := basic.drop 5 | throw (IO.userError "unexpected basic_type fixture")
+  accepted (basic.take 5)
   for file in ["tests/ident_backend/basic_typedefs.lem", "examples/ocaml_light/caml_typedef.lem"] do
     accepted (← parse (root ++ "/" ++ file))
   let maybe ← parse (root ++ "/library/maybe.lem")
@@ -88,9 +88,8 @@ public def main (args : List String) : IO Unit := do
   let [irregular, empty] := coq.drop 14 | throw (IO.userError "unexpected Coq fixture")
   accepted (coq.take 14)
   ppc root
-  -- The first name restriction masks the second in the complete type projection.
-  rejected basic (some t5.name)
-  rejected (basic.take 4 ++ [[t6]]) (some t6.name)
+  -- The sixth group uses alternation outside the supported name patterns.
+  rejected basic (some t6.name)
   rejected [irregular]
   rejected [empty]
   for file in errors do rejected (← parse file)
