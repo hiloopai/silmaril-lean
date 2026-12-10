@@ -3,6 +3,7 @@ module
 import Silmaril.Logic.Lem.Pattern.Linker.Examples.Thms
 import Silmaril.Logic.Lem.Pattern.Linker.ImportTests
 import Silmaril.Logic.Lem.Pattern.Linker.TupleTests
+import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Tests
 meta import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
 
 /-! # Parsed patterns through standard, continued and combined linker hooks -/
