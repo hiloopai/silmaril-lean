@@ -22,6 +22,27 @@ theorem Extension.lookup (f : Extension w v) {k : Key} {c : Entry w.frag}
     (h : w.lookup k = some c) : v.lookup k = some (c.map f.hom) :=
   Proofs.lookup f k c h
 
+/-- Partial inverse for canonical identities. Fresh primitive batches
+have no computable inverse in general, so omit their new slots. -/
+abbrev World.Identities (w : World) :=
+  ∀ s (c : w.frag.Const s), Option {k : Key // w.lookup k = some ⟨s, c⟩}
+
+def Extension.moveKey (e : Extension w v) (ids : w.Identities) (s : Scheme) (c : w.frag.Const s) :
+    Option {k : Key // v.lookup k = some ⟨s, e.hom s c⟩} :=
+  (ids s c).map fun ⟨k, h⟩ => ⟨k, e.lookup h⟩
+
+def Extension.trackKeys {w v : World} : Extension w v → w.Identities → v.Identities
+  | .id _, ids => ids
+  | .comp f g, ids => g.trackKeys (f.trackKeys ids)
+  | .add w k s t fresh, ids =>
+      fun
+      | _, .inl c => (Extension.add w k s t fresh).moveKey ids _ c
+      | _, .inr .fresh => some ⟨k, by simp [World.extend]⟩
+  | .install w p h, ids =>
+      fun
+      | _, .inl c => (Extension.install w p h).moveKey ids _ c
+      | _, .inr _ => none
+
 theorem Extension.reduct (f : Extension w v) :
     @Model.reduct D _ _ f.hom (@v.model D) = @w.model D := @Proofs.reduct _ _ D f
 
