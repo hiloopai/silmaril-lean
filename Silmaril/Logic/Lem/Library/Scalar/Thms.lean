@@ -9,6 +9,28 @@ public section
 namespace Silmaril.Logic.Lem.Library.Scalar
 open Core
 
+theorem types_other (base : TypeModel) (c : TypeCtor) (h : c ∉ heads) :
+    (types base).interpret c = base.interpret c := by
+  cases c with | mk p n a b =>
+    unfold types; dsimp
+    split <;> first | rfl | exact (h (by decide)).elim
+
+theorem types_heads (base other : TypeModel) (c : TypeCtor) (h : c ∈ heads) :
+    (types base).interpret c = (types other).interpret c := by
+  simp [heads, Elaboration.scalarTypes] at h
+  rcases h with h|h|h|h|h|h|h|h <;> subst c <;> rfl
+
+theorem Realizes.eq_types {D : TypeModel} (h : Realizes D) : types D = D := by
+  refine congrArg TypeModel.mk (funext fun c => ?_)
+  exact if which : c ∈ heads then (types_heads D .unit c which).trans (h c which).symm
+    else types_other D c which
+
+theorem realizes_types (base : TypeModel) : Realizes (types base) := types_heads base .unit
+
+theorem Realizes.congr {D T : TypeModel} (h : Realizes D)
+    (same : ∀ c ∈ heads, T.interpret c = D.interpret c) : Realizes T :=
+  fun c hc => (same c hc).trans (h c hc)
+
 variable {n d : Nat} {Γ : Ctx n d} (base : TypeModel) (δ : TyEnv n)
   (ρ : @Env n d (types base) δ Γ)
 
