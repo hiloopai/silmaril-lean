@@ -19,6 +19,11 @@ abbrev fromNative := Ground.fromNative.{u} system FOL.code
 
 noncomputable abbrev fragmentIso := Ground.fragmentIso.{u} system FOL.code
 
+theorem modelExpansive : fromNative.{u}.ModelExpansive := Ground.modelExpansive system FOL.code
+
+theorem axioms_ne_bot : axioms ≠ ⊥ :=
+  Ground.rules_ne_bot FOL.sentence (D := system) (Step.infinity (k := 0) (Γ := []))
+
 theorem derives_iff (Γ : List FOL.Seq) (j : FOL.Seq) :
     system.derives Γ j ↔ (Isabelle.logic.{0} axioms).Derives Ground.signature
       (FOL.sentence '' {p | p ∈ Γ}) (FOL.sentence j) :=

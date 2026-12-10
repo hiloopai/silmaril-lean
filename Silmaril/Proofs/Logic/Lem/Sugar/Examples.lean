@@ -79,6 +79,14 @@ public theorem linked :
   | error _ => rw [h] at values; cases values
   | ok d => rw [h] at values; exact ⟨d, rfl, Option.some.inj values⟩
 
+-- Build Eq.refl on the proposed value. Kernel conversion checks the actual
+-- exported function, including its body at neutral arguments.
+private meta def kernelRefl : Lean.Elab.Tactic.TacticM Unit :=
+  Lean.Elab.Tactic.liftMetaTactic1 fun g => do
+    let some (_, _, rhs) := (← Lean.Meta.whnf (← g.getType)).eq? | throwError "expected equality"
+    g.assign (← Lean.Meta.mkEqRefl rhs)
+    return none
+
 open Classical in
 private noncomputable def allTrue (f : Nat → Bool) := decide (∀ n, f n = true)
 
@@ -88,15 +96,26 @@ private theorem every_value : linkedEvery = .ok allTrue := by
   have parsed : parseSources everySources = parseSources everySources := rfl
   conv at parsed => rhs; cbv
   rw [linkedEvery, observe logicalHooks readEvery parsed]
-  -- Only Eq.refl is constructed. Kernel conversion compares the actual
-  -- exported function with the classical decision at every argument.
-  run_tac Lean.Elab.Tactic.liftMetaTactic1 fun g => do
-    let some (_, _, rhs) := (← Lean.Meta.whnf (← g.getType)).eq? | throwError "expected equality"
-    g.assign (← Lean.Meta.mkEqRefl rhs)
-    return none
+  run_tac kernelRefl
 
 public theorem every :
     ∃ f, linkedEvery = .ok f ∧ ∀ p, f p = true ↔ ∀ n : Nat, p n = true :=
   ⟨allTrue, every_value, fun p => by simp [allTrue]⟩
+
+private def visits (a b : Nat) (p : Nat → Bool) : Bool :=
+  if p a then (if p b then (if p a then true else false) else false) else false
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 2000000 in
+private theorem bounded_value : linkedBounded = .ok visits := by
+  have parsed : parseSources boundedSources = parseSources boundedSources := rfl
+  conv at parsed => rhs; cbv
+  rw [linkedBounded, observe fileHooks readBounded parsed]
+  run_tac kernelRefl
+
+public theorem bounded :
+    ∃ f, linkedBounded = .ok f ∧ ∀ a b p, f a b p = true ↔ p a = true ∧ p b = true := by
+  refine ⟨visits, bounded_value, fun a b p => ?_⟩
+  cases ha : p a <;> cases hb : p b <;> simp [visits, ha, hb]
 
 end Silmaril.Logic.Lem.Sugar.Examples.Proofs

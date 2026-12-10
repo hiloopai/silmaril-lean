@@ -27,7 +27,11 @@ structure Inventory where
 def Inventory.add (info : Inventory) : Note → Inventory
   | .cls c is =>
     let keys := is.map fun i => (methodKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
-    { info with classes := c :: info.classes, context.methods := keys ++ info.context.methods }
+    let absent := (List.finRange c.methods.length).filter (!is.contains ·)
+    let hidden := absent.map fun i => (inactiveKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
+    { info with classes := c :: info.classes
+                context.methods := keys ++ info.context.methods
+                context.inactive := hidden ++ info.context.inactive }
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
   | .definition k q => { info with context.qualified := (k, q) :: info.context.qualified }
@@ -60,7 +64,7 @@ def instanceModule (p : Profile) : String :=
     | .bool => "bool"
     | .list _ => "list"
     | .arr .. => "fun"
-    | .prod .. => "tup2"
+    | .prod .. => "tup" ++ toString p.spec.plain.arity
     | .named c .. => String.intercalate "_" (c.modulePath ++ [c.name])
   String.intercalate "_" (["Instance"] ++ p.cls.path ++ [head])
 

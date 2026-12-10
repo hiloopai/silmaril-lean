@@ -58,6 +58,15 @@ def boolCall? (ns : Elaboration.Namespace) (l : Locals n) (src : Surface.ExprNod
 
 variable (R : Config M n) (C : Child F n)
 
+/-- Only grouping and matching type ascriptions may surround the enumerated
+set. This rule cannot turn an arbitrary predicate into a finite domain. -/
+inductive SetDisplay (a : Ty n) (es : List Surface.Expr) : Surface.Expr → Prop where
+  | literal {s} : SetDisplay a es ⟨s, .set es⟩
+  | paren {s e} : SetDisplay a es e → SetDisplay a es ⟨s, .paren e⟩
+  | block {s e} : SetDisplay a es e → SetDisplay a es ⟨s, .block e⟩
+  | typed {s e ty} : R.patterns.annotation? ty = some (R.sets.type a) →
+      SetDisplay a es e → SetDisplay a es ⟨s, .typed e ty⟩
+
 /-- Membership restrictions are checked before pattern scope extension. -/
 inductive Range (l : Locals n) : Binder → {a : Ty n} → Domain M l.ctx a → Pat M a → Prop where
   | name {x a Q} : Range l (.name x) (a := a) (.unbounded Q) (.bind x.val)
@@ -65,6 +74,9 @@ inductive Range (l : Locals n) : Binder → {a : Ty n} → Domain M l.ctx a → 
       Range l (.list src e) (.list xs) p
   | set {src e a Q s p hp} : C l e (R.sets.type a) s → R.patterns.resolve l src a = .ok ⟨p, hp⟩ →
       Range l (.set src e) (.set Q (R.sets.unpack s)) p
+  | finite {src e a es ts p hp} : SetDisplay R a es e →
+      List.Forall₂ (fun x t => C l x a t) es ts → R.patterns.resolve l src a = .ok ⟨p, hp⟩ →
+      Range l (.set src e) (.finite ts) p
 
 inductive Query : Ty n → Type where
   | quant (u : Bool) (body : Surface.Expr) : Query .bool
@@ -110,6 +122,7 @@ inductive From (l : Locals n) : Surface.ExprNode → {a : Ty n} → Expr M l a �
   | binary {src op x y p q} : boolCall? R.ns l src = some (.binary op x y) →
       C l x .bool p → C l y .bool q → From l src (.binary op p q)
   | list {es a ts} : List.Forall₂ (fun e t => C l e a t) es ts → From l (.list es) (.list ts)
+  | empty {a} : From l (.set []) (R.sets.pack (.empty a))
   | set {es a ts Q} : List.Forall₂ (fun e t => C l e a t) es ts →
       From l (.set es) (R.sets.pack (.set Q ts))
   | quant {u bs body t} : bs ≠ [] → QueryOf R C l [] bs (.quant u body) t →

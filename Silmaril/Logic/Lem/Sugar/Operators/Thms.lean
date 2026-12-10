@@ -39,7 +39,7 @@ theorem eval_all (Q : Full M) (p : Val δ a → Bool) :
     (Q.all a).eval M δ ρ p = true ↔ ∀ x, p x = true :=
   Proofs.eval_all δ ρ Q p
 
-theorem eval_singleton (Q : LogicAt M a) (t : Term F Γ a) (x : Val δ a) :
+theorem eval_singleton (Q : EqualityAt M a) (t : Term F Γ a) (x : Val δ a) :
     (L.singleton Q t).eval M δ ρ x = true ↔ t.eval M δ ρ = x :=
   Proofs.eval_singleton L δ ρ Q t x
 
@@ -55,7 +55,7 @@ theorem eval_union (dom : Domain M Γ a) (k : Term F Γ (.arr a (setTy b))) (y :
     (dom.union L k).eval M δ ρ y = true ↔ ∃ x, dom.mem δ ρ x ∧ k.eval M δ ρ x y = true :=
   Proofs.eval_union L δ ρ dom k y
 
-theorem eval_setLiteral (Q : LogicAt M a) (ts : List (Term F Γ a)) (y : Val δ a) :
+theorem eval_setLiteral (Q : EqualityAt M a) (ts : List (Term F Γ a)) (y : Val δ a) :
     (L.setLiteral Q ts).eval M δ ρ y = true ↔ ∃ t ∈ ts, t.eval M δ ρ = y :=
   Proofs.eval_setLiteral L δ ρ Q ts y
 

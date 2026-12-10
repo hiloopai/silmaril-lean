@@ -90,7 +90,7 @@ source annotations, before abstracting the prerequisite dictionaries. -/
 def FieldOf (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInstance)
     (B : Backend w.frag) (i : v.profile.cls.Field)
     (u : Term w.frag v.profile.spec.ctx (v.profile.cls.field v.profile.spec.plain.body i)) : Prop :=
-  ∃ t, TypedAt (Link.view w (ctx.names w)) ns v.params (v.bodies i).val _ t ∧ Inserts B v.profile.spec t u
+  ∃ t, TypedAt (ctx.fieldView w v.profile.cls i) (ctx.fieldScope ns v.profile.cls i) v.params (v.bodies i).val _ t ∧ Inserts B v.profile.spec t u
 
 def Constructs (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInstance)
     (out : Body w.frag v.profile.builder.lower) : Prop :=
@@ -104,7 +104,9 @@ def factory (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInsta
   let B : Backend w.frag := ⟨w.data, rs, fuel⟩
   let field := fun i => show Option {u // FieldOf w ctx ns v B i u} from do
     let ty := v.profile.cls.field v.profile.spec.plain.body i
-    let ⟨t, ht⟩ ← (checkAt (Link.view w (ctx.names w)) ns v.params (v.bodies i) fuel ty).toOption
+    let view := ctx.fieldView w v.profile.cls i
+    let scope := ctx.fieldScope ns v.profile.cls i
+    let ⟨t, ht⟩ ← (checkAt view scope v.params (v.bodies i) fuel ty).toOption
     match h : B.body v.profile.spec t with
     | none => none
     | some u => return ⟨u, t, ht, B.translate_sound h⟩

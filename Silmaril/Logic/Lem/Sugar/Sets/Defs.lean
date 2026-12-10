@@ -24,6 +24,7 @@ theorem realizes_bind (T : TypeModel) : Realizes (T.bind head meaning) :=
 inductive Sym : Scheme → Type where
   | box : Sym ⟨1, .arr (setTy (.param 0)) (ty (.param 0))⟩
   | unbox : Sym ⟨1, .arr (ty (.param 0)) (setTy (.param 0))⟩
+  | natEq : Sym ⟨0, .arr .nat (setTy .nat)⟩
 
 def fragment : Fragment := ⟨Sym⟩
 
@@ -36,10 +37,18 @@ theorem carrier (h : Realizes T) (δ : TyEnv n) (a : Ty n) :
 def model (h : Realizes T) : Model fragment
   | _, .box, δ => cast (carrier h δ (.param 0)).symm
   | _, .unbox, δ => cast (carrier h δ (.param 0))
+  | _, .natEq, _ => fun (x y : Nat) => decide (x = y)
 
 structure Codec (M : Model F) where
   realizes : Realizes T
   included : Includes M (model realizes)
+
+/-- A binary test on computed values, independent of numeral elaboration. -/
+def Codec.naturals (k : Codec M) : EqualityAt M (.nat : Ty n) :=
+  .test (fun t => .app (.global ⟨_, k.included.hom _ Sym.natEq, Fin.elim0⟩) t) fun {_} {Γ} δ ρ t x =>
+    let eq : Term fragment Γ (.arr .nat (setTy .nat)) := .global ⟨_, Sym.natEq, Fin.elim0⟩
+    (congrArg (fun N => eq.eval N δ ρ (t.eval M δ ρ) x = true) k.included.agrees).to_iff.trans
+      (@decide_eq_true_iff _ (Nat.decEq (t.eval M δ ρ) x))
 
 def Codec.write (k : Codec M) : Term F Γ (.arr (setTy a) (ty a)) :=
   .global ⟨_, k.included.hom _ Sym.box, fun _ => a⟩

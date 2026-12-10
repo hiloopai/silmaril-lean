@@ -47,7 +47,8 @@ def expression (inc : (rules t).Included r) (hr : w.rules = some r) :
   match e with
   | ⟨_, .ident p⟩ => reference inc hr ns ps ls Γ p hint
   | ⟨_, .app f x⟩ =>
-    if mark : inlineHead t ns ls f.val then some (application inc hr go ls Γ f x hint mark) else none
+    if mark : inlineHead t ns ls f.val then some (application inc hr go ls Γ f x hint mark)
+    else ordinaryApp t go ls Γ f x hint
   | _ => none
 
 variable {s : Scope} {d : Surface.Decl} {p : Publication}

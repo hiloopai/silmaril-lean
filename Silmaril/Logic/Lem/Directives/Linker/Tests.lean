@@ -2,9 +2,11 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
+public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Defs
 public import Silmaril.Logic.Lem.Elaboration.Defs
 meta import Silmaril.Logic.Lem.Directives.Linker.Hooks
 meta import Silmaril.Logic.Lem.Directives.Linker.Combinators
+meta import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Defs
 import Silmaril.Logic.Lem.ToHOL.Defs
 meta import Silmaril.Logic.Lem.ToHOL.Defs
 meta import Silmaril.Logic.Lem.Elaboration.Defs
@@ -141,8 +143,34 @@ private def withCombinators (t : Surface.Target) : Hooks (some (policy t)) TypeM
   | .ok _ => false
   | .error e => e.message.contains "no checked equation"
 
+private def booleans (t : Surface.Target) : Hooks (some (BooleanTokens.withPatterns t .unit)) .unit :=
+  (((adapter t .unit).combine (BooleanTokens.adapter t .unit) rfl).combine
+    (Pattern.Linker.adapter t .unit) rfl).hooks
+
+private def booleanError (rep : String) : String :=
+  let src := "val f : bool -> bool -> bool let f a b = if a then b else false
+    declare hol target_rep function f = infix `" ++ rep ++ "`"
+  match linkSourcesWith _ _ (booleans .hol) [("ops.lem", src)] with
+  | .ok _ => ""
+  | .error e => e.message
+
+-- Disjunction has exactly the same type. A spelling for another target
+-- cannot supply even an interpretation of the right connective.
+#guard booleanError "/\\" == ""
+#guard (booleanError "\\/").contains "no checked equation"
+#guard (booleanError "\\<and>").contains "backend expression"
+
+/-- Recheck the entire unmodified Bool.lem, including all original match
+expressions and 22 assertions, then use the installed bodies in a client. -/
+public def checkBool (t : Surface.Target) (src : String) : Check Bool :=
+  let client := "open import Bool assert p : true && (not false) assert q : xor true true"
+  (linkSourcesWith _ _ (booleans t) [("use.lem", client), ("bool.lem", src)]).map fun b =>
+    let keys := ["not", "&&", "||", "-->", "<->"].map fun x => ["Bool", x]
+    b.development.files.extension.replaced == keys &&
+      b.development.claims.map (·.run) == List.replicate 23 true ++ [false]
+
 /-- Called on the original Function.lem text by the pinned replay. The input
-is a contiguous declaration block, without imports or the uncurry pattern. -/
+is the contiguous remainder of the file after the initial source imports. -/
 public def checkFunction (t : Surface.Target) (block : String) : Check Bool := do
   let use := ("client.lem", "open import Function
     val captured : bool -> bool -> bool
@@ -151,12 +179,19 @@ public def checkFunction (t : Surface.Target) (block : String) : Check Bool := d
     assert b : flip const true false
     assert c : comb id id true
     assert d : apply id false
-    assert e : rev_apply true id")
+    assert e : rev_apply true id
+    assert f : uncurry const (true, false)
+    assert g : curry (uncurry const) false true")
   let ss := [use, ("function.lem", block)]
-  (linkSourcesWith (policy t) TypeModel.unit (withCombinators t) ss).map fun b =>
-    let values := b.development.claims.map (·.run)
-    let expanded := (b.development.claims.drop 1).all fun c => (ToHOL.refs c.term).isEmpty
-    values == [true, false, true, false, true] && expanded && !(link ss t).isOk
+  let withPatterns := ((adapter t .unit).combine (Examples.quotations t .unit) rfl).combine
+    (Pattern.Linker.adapter t .unit) rfl
+  (linkSourcesWith _ _ withPatterns.hooks ss).map fun d => Id.run do
+    let values := d.development.claims.map (·.run)
+    let expanded := ((d.development.claims.drop 1).take 4).all fun c => (ToHOL.refs c.term).isEmpty
+    let plain := (adapter t .unit).combine (Pattern.Linker.adapter t .unit) rfl
+    let .error e := linkSourcesWith _ _ plain.hooks ss | return false
+    return values == [true, false, true, false, true, true, false] && expanded &&
+      e.message.contains "backend expression"
 
 private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
   let inline const x y = x
@@ -173,7 +208,11 @@ private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
   val ($) [`apply`] : forall 'a 'b. ('a -> 'b) -> ('a -> 'b)
   let apply f = (fun x -> f x)
   let inline {isabelle;ocaml;hol} apply f x = f x
-  let inline rev_apply x f = f x"
+  let inline rev_apply x f = f x
+  val curry : forall 'a 'b 'c. (('a * 'b) -> 'c) -> 'a -> 'b -> 'c
+  let curry f = (fun a b -> f (a, b))
+  val uncurry : forall 'a 'b 'c. ('a -> 'b -> 'c) -> ('a * 'b) -> 'c
+  let uncurry f (a,b) = f a b"
 
 #guard (checkFunction .hol combinatorBlock).toOption == some true
 #guard (checkFunction .isabelle combinatorBlock).toOption == some true
