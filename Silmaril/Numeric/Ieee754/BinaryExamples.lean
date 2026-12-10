@@ -65,3 +65,69 @@ example (x y : Binary64) (m : RoundingMode) :
       (Std.exactAdd m x.datum y.datum) (Binary.addWith m x y).value.datum
       (Binary.addWith m x y).flags :=
   Binary.deliver_spec m _
+
+-- (1 + 2^-10) * (1 - 2^-10) - 1 = -2^-20, an exact binary16 subnormal.
+-- Separate operations round the product to 1 and lose the entire residual.
+private def a : Binary16 := ⟨0x3C01#_⟩
+private def b : Binary16 := ⟨0x3BFE#_⟩
+example : Binary.fmaWith .nearestTiesToEven a b (-1) =
+    ⟨⟨0x8010#_⟩, {}⟩ := by decide +kernel
+example : (a * b - 1).bits = 0#_ := by decide +kernel
+example : Binary.fmaWith .towardNegative (1 : Binary16) 1 (-1) =
+    ⟨⟨0x8000#_⟩, {}⟩ := by decide +kernel
+-- No overflow from an unrepresentable intermediate product.
+example : Binary.fmaWith .nearestTiesToEven (65504 : Binary16) 2 (-65504) =
+    ⟨⟨0x7BFF#_⟩, {}⟩ := by decide +kernel
+example : Binary.fmaWith .towardPositive (1 : Binary16) 1 ⟨0x1000#_⟩ =
+    ⟨⟨0x3C01#_⟩, { inexact := true }⟩ := by decide +kernel
+
+-- Infinity times zero with a quiet NaN addend signals invalid.
+private def inf : Binary16 := ⟨0x7C00#_⟩
+private def qnan : Binary16 := ⟨0xFE01#_⟩
+example : Binary.fmaWith .nearestTiesToEven inf 0 qnan =
+    ⟨⟨0x7E00#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+
+-- Irrational result on either side of the exact root, and exceptional inputs.
+example : (Binary.sqrt (2 : Binary32)).bits = 0x3FB504F3#_ := by decide +kernel
+example : Binary.sqrtWith .towardPositive (2 : Binary32) =
+    ⟨⟨0x3FB504F4#_⟩, { inexact := true }⟩ := by decide +kernel
+example : Binary.sqrtWith .towardZero (-0 : Binary64) =
+    ⟨⟨0x8000000000000000#_⟩, {}⟩ := by decide +kernel
+example : Binary.sqrtWith .nearestTiesToEven (-1 : Binary16) =
+    ⟨⟨0x7E00#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.sqrtWith .nearestTiesToEven qnan = ⟨⟨0x7E00#_⟩, {}⟩ := by decide +kernel
+example : Binary.sqrtWith .nearestTiesToEven (4 : Binary128) =
+    ⟨⟨0x40000000000000000000000000000000#_⟩, {}⟩ := by decide +kernel
+
+-- Narrowing at a midpoint and below the subnormal range. Widening a signaling NaN.
+private def midpoint : Binary32 := ⟨0x3F801000#_⟩
+example : (Binary.convert midpoint : Binary16).bits = 0x3C00#_ := by decide +kernel
+example : (Binary.convertWith .nearestTiesToAway midpoint : Result Binary16) =
+    ⟨⟨0x3C01#_⟩, { inexact := true }⟩ := by decide +kernel
+example : (Binary.convertWith .towardPositive (⟨0x33000000#_⟩ : Binary32) : Result Binary16) =
+    ⟨⟨1#_⟩, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : (Binary.convertWith .towardZero snan : Result Binary32) =
+    ⟨⟨0x7FC00000#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+example : (Binary.convert (-0 : Binary16) : Binary32).bits = 0x80000000#_ := by decide +kernel
+
+example (x y z : Binary32) :
+    (Binary.sqrtWith .nearestTiesToEven (Binary.fmaWith .nearestTiesToEven x y z).value).value =
+      Binary.sqrt (Binary.fma x y z) := by simp
+
+example (x : Binary32) (y : Binary16) :
+    (Binary.convertWith .nearestTiesToEven x : Result Binary16).value.fields = y.fields ↔
+      Binary.convert x = y := by simp
+
+open scoped Silmaril.Numeric.Ieee754.Binary
+
+-- The real-valued relation itself has no executable decision procedure.
+example : Std.OpSpec Std.Interchange.binary32.encoding
+    (Std.NaNSpec.ofFun (fun _ => Std.Interchange.binary32.encoding.defaultNaN false))
+    .afterRounding .towardNegative [(2 : Binary32).fields] (Std.exactSqrt (2 : Binary32).datum)
+    (⟨0x3FB504F3#_⟩ : Binary32).fields { inexact := true } := by binary_verify
+
+example : Std.OpSpec Std.Interchange.binary16.encoding
+    (Std.NaNSpec.ofFun (fun _ => Std.Interchange.binary16.encoding.defaultNaN false))
+    .afterRounding .nearestTiesToEven [a.fields, b.fields, (-1 : Binary16).fields]
+    (Std.exactFma true .nearestTiesToEven a.datum b.datum (-1 : Binary16).datum)
+    (⟨0x8010#_⟩ : Binary16).fields {} := by binary_verify
