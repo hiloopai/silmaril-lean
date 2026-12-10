@@ -48,7 +48,7 @@ private def spec := "val f : list bool -> bool let rec f [] = true and f (x :: x
 #guard fails (spec ++ "f [x]") "decrease"
 #guard fails (spec ++ "let xs = f xs in f xs") "type mismatch"
 #guard fails (spec ++ "if x then f xs else f [x]") "decrease"
-#guard fails (spec ++ "if f xs then true else false") "explicit let"
+#guard fails (spec ++ "if f [x] then true else false") "decrease"
 #guard fails (spec ++ "let g = f in g xs") "tail call"
 #guard fails (spec ++ "f xs and f [] = true") "two clauses"
 #guard fails "val f : list bool -> bool let rec f [] = true and f (x :: x) = true" "duplicate cons"
@@ -57,6 +57,25 @@ private def spec := "val f : list bool -> bool let rec f [] = true and f (x :: x
 #guard fails "val f : nat -> bool let rec f 0 = true and f (x + 1) = f x" "class instances"
 #guard fails "val f : list bool -> list bool
   let rec f [] = [] and f (x :: xs) = let ys = f xs in f ys" "decrease"
+
+-- Both the guard and one arm recurse. The arm still sees the original
+-- tail and head after the extra guard-result binder has been introduced.
+#guard (run (one (spec ++ "if f xs then x else f xs
+  assert p : f [true; true] assert q : f [true; false]"))).toOption == some [true, false]
+
+private def combine := "let combine (x : bool) (v : bool) = if x then v else false "
+#guard (run (one (combine ++ spec ++ "combine x (f xs)
+  assert p : f [true; true] assert q : f [true; false]"))).toOption == some [true, false]
+#guard fails (combine ++ spec ++ "combine x (f [x])") "decrease"
+
+-- A mutual group with distinct result types. The prior helper consumes
+-- a returned pair, while the other member consumes a returned Boolean.
+#guard (run (one "let take (p : bool * bool) = true
+  val f : list bool -> bool
+  val g : list bool -> (bool * bool)
+  let rec f [] = false and f (h :: t) = take (g t)
+      and g [] = (false, true) and g (h :: t) = let b = f t in (h, b)
+  assert p : f [true; false]")).toOption == some [true]
 
 -- Two calls in one body use the original tail across intervening binders.
 #guard (run (one (spec ++ "let a = f xs in let b = f xs in if x then a else b

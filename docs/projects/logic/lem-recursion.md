@@ -36,10 +36,11 @@ The [checker][sourcecheck] requires a fresh name and a visible, preceding
 monomorphic arrow signature for each member. Each has a single list
 argument and two clauses, nil followed by cons. Clauses for different
 members can interleave. The head and tail must be distinct variables.
-Results may differ between functions. Use a tail call or bind a call
-with `let` before using its result. Every call must pass the original
-tail. An explicit `if` demands only the selected arm. Its guard may
-use old symbols, pattern variables and earlier answers. Both arms
+Results may differ between functions. Every call must pass the original
+tail. Use a tail call, bind the answer with `let`, or supply it directly
+as the final argument of an ordinary application such as
+`combine x (fold xs)`. An explicit `if` evaluates its guard, which
+can itself make calls, and demands only the selected arm. Both arms
 must pass the decrease check, even under a constant guard.
 The checker rejects incomplete clauses, calls on previous answers
 and uses of group members as first-class values. Previously installed
@@ -55,7 +56,8 @@ The checks yield complementary guarantees.
   in the expansion of each old model with the standard scalar
   interpretation. [`Demand.eval`][demand] uses that hypothesis for
   the conditional and allows an arbitrary table of recursive answers.
-  `Row.equation` works in any validating expansion with these scalars.
+  `Body.run_choose` proves the demand order even for missing answers
+  in bounded execution. `Row.equation` works in any validating expansion with these scalars.
 - The [declaration policy][hooks] specifies correspondence of the clauses
   and totality of the least partial graph. Its executable primitives use
   bounded evaluation and are proved equal to well-founded evaluation.

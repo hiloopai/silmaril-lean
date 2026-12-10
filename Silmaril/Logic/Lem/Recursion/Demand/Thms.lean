@@ -7,7 +7,26 @@ public section
 
 namespace Silmaril.Logic.Lem.Recursion
 
-open Core
+open Core Directives Indreln.Binders
+
+variable {F : Fragment} {n k d l : Nat} {S : Signature n k} {Γ : Ctx n d} {Δ : Ctx n l} {a b : Ty n}
+
+section
+
+variable {I : TypeModel} {δ : TyEnv n} {m : Type → Type} [Monad m]
+  (M : Model F) (f : Table S δ m)
+
+theorem Body.run_subst (t : Body F S Γ b) (σ : Inline.Sub F Γ Δ) (ρ : Env δ Δ) :
+    (t.subst σ).run M f ρ = t.run M f (fun i => (σ i).eval M δ ρ) :=
+  Proofs.run_subst M f t σ ρ
+
+/-- Also holds with missing answers, e.g. the bounded interpreter in Option. -/
+theorem Body.run_choose [LawfulMonad m] (t : Body F S Γ .bool) (y z : Body F S Γ b) (ρ : Env δ Γ) :
+    (t.choose y z).run M f ρ =
+      (t.run M f ρ >>= fun v => if (show Bool from v) then y.run M f ρ else z.run M f ρ) :=
+  Proofs.run_choose M f t y z ρ
+
+end
 
 variable {I : TypeModel} {F : Fragment} {n k d : Nat} {S : Signature n k} {Γ : Ctx n d}
     {b : Ty n} {data : Hom Data.fragment F} {t : Term (F.sum S.fragment) Γ b} {r : Body F S Γ b}
