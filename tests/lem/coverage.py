@@ -311,6 +311,13 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
         if name == "library/bool.lem":
             replay_bool(src, work, row)
         for t in TARGETS:
+            if name == "library/function.lem" and row[t]["logical"]["phase"] != "ok":
+                raise SystemExit(f"failed logical Function link for {t}")
+            if name == "library/tuple.lem":
+                expected = [["Tuple", k] for k in ("fst_snd", "curry_uncurry", "uncurry_curry")]
+                claims = row[t]["logical"].get("openClaims", [])
+                if [c["key"] for c in claims if c["file"] == name] != expected:
+                    raise SystemExit(f"lost an open Tuple obligation for {t}")
             if name == REAL_SLICE:
                 check_reals(row[t], by_path["library/num.lem"][t], t)
             if row["group"] == "obligations":

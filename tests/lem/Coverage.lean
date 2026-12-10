@@ -40,6 +40,9 @@ private def failure (phase : String) (e : Surface.Diagnostic) : Json :=
 private def values {w : World} (claims : List (Claim w)) : List (Key × Bool) :=
   claims.map fun c => (c.key, c.run)
 
+private def groupArrow {n} (ty : Core.Ty n) (text : String) : String :=
+  if ty matches .arr .. then "(" ++ text ++ ")" else text
+
 -- Render the closed scalar types and the rank-one comparison signatures
 -- in the reference printer's notation. Preserve other nominal profiles verbatim.
 private def typeText (params : List String) : Core.Ty params.length → String
@@ -52,10 +55,8 @@ private def typeText (params : List String) : Core.Ty params.length → String
   | .list t =>
     let elem := typeText params t
     "list " ++ (if t matches .arr .. | .list .. then "(" ++ elem ++ ")" else elem)
-  | .prod a b => "(" ++ typeText params a ++ " * " ++ typeText params b ++ ")"
-  | .arr a b =>
-    let arg := typeText params a
-    (if a matches .arr .. then "(" ++ arg ++ ")" else arg) ++ " -> " ++ typeText params b
+  | .prod a b => "(" ++ groupArrow a (typeText params a) ++ " * " ++ groupArrow b (typeText params b) ++ ")"
+  | .arr a b => groupArrow a (typeText params a) ++ " -> " ++ typeText params b
 
 private def typeOnly (site : String × Option String × Signature) : Json :=
   let (name, ascii, sig) := site
