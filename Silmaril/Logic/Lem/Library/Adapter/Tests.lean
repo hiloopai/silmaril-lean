@@ -94,4 +94,18 @@ private def continuation : Check (List Bool) :=
 
 #guard continuation.toOption == some [true, false]
 
+private def unrelated := Scalar.head ["Example"] "t"
+private abbrev prepared := (Scalar.types .unit).bind unrelated (fun _ _ => ⟨Nat, 0⟩)
+private theorem kept : Scalar.Realizes prepared :=
+  (Scalar.realizes_types .unit).congr fun c hc =>
+    TypeModel.bind_other (Scalar.types .unit) (c := unrelated) (d := c)
+      (fun he => (show unrelated ∉ Scalar.heads by decide) (he.symm ▸ hc)) _
+
+private def checkPrepared (t : Surface.Target) (ss : Sources) : Check (List Bool) :=
+  (linkSourcesWith (rules t prepared) prepared (adapterAt t kept).hooks ss).map
+    fun b => b.development.claims.map Claim.run
+
+#guard (checkPrepared .hol [strings, nums, client]).toOption == some [true, false]
+#guard (checkPrepared .isabelle [strings, nums, client]).toOption == some [true, false]
+
 end Silmaril.Logic.Lem.Library.Adapter.Tests

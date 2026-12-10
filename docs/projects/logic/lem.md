@@ -36,7 +36,13 @@ visible import. Use `Claim.run` for the designated runtime. `Claim.value`
 uses the generic model, whose interpretation of the basis can differ.
 
 Use `Library.Adapter.adapter target base` with `Elaboration.Adapter.combine`
-on the common carriers `Scalar.types base`. The lower-level `hooks` takes
+on the common carriers `Scalar.types base`. If another component has
+already prepared a table `D`, use `Library.Adapter.adapterAt target h`
+on `D`, with policy `rules target D` and `h : Scalar.Realizes D`.
+Use `Scalar.realizes_types` and `Scalar.Realizes.congr` to carry this
+proof through any extension that preserves the eight `Scalar.heads`.
+
+The lower-level `hooks` takes
 `Rules.Included` and a faithful `BasisIn` embedding. `Basis.on` fixes
 the interpretation before elaboration. Put a comprehensive directive
 adapter first if it also handles the library's metadata sites. Keep

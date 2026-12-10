@@ -38,6 +38,13 @@ on the HOL and Isabelle targets. Unrelated type constructors keep their meanings
     | ["Num"], "int", 0, 0 | ["Num"], "integer", 0, 0 => fun _ _ => ⟨Int, 0⟩
     | _, _, _, _ => base.interpret c
 
+def heads : List TypeCtor :=
+  scalarTypes ++ ["natural", "int", "integer"].map (head ["Num"])
+
+/-- Exactly the type operators on which the scalar model depends. -/
+def Realizes (D : TypeModel) : Prop :=
+  ∀ c ∈ heads, D.interpret c = (types .unit).interpret c
+
 inductive Number where
   | nat | natural | int | integer
   deriving DecidableEq

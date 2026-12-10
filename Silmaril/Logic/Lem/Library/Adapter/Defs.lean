@@ -203,6 +203,12 @@ def adapter (target : Surface.Target) (base : TypeModel) :
     Elaboration.Adapter (rules target base) (Scalar.types base) :=
   fun _ c => hooks c.rules (includeThrough c.primitives (ownBasis target base))
 
+/-- A prepared table may extend the initial scalar model, for example with
+datatype carriers. Only the eight scalar heads must be preserved. -/
+def adapterAt (target : Surface.Target) {D : TypeModel} (h : Scalar.Realizes D) :
+    Elaboration.Adapter (rules target D) D :=
+  cast (congrArg (Elaboration.Adapter (rules target D)) h.eq_types) (adapter target D)
+
 def standard (target : Surface.Target) (base : TypeModel) :=
   (adapter target base).hooks
 
