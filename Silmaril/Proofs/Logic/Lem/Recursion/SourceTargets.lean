@@ -51,4 +51,15 @@ theorem curriedRealized {s t span ts bs p w after}
   exact ⟨b, o, u, rfl, ha, o.forms u, cert, ok, (o.valid_iff _).mp valid,
     (o.arms.targets_iff w.lists (o.world u).runtime std.2).mpr valid⟩
 
+theorem orderedRealized {s t span ts bs p w after}
+    (d : Spine.Ordered.Declares t w s ⟨span, .value (.recursive ts bs)⟩ p after)
+    (std : Standard w.frame) : Spine.Ordered.RealizedAt w s bs after := by
+  obtain ⟨cs, ⟨_, src, o, u, eq, _, _, rfl, cert, ok, ha⟩, checked⟩ := d
+  cases eq
+  let _ := w.types
+  let N := (w.extend (s.key (name src)) o.sig.scheme u).runtime
+  have valid : o.code.arms.Valid N := (ok _ _ std.1 std.2 _).mpr rfl
+  exact ⟨src, o, u, rfl, ha, checked, cert, ok, (o.code.valid_iff N std.1 std.2).mp valid,
+    (o.code.arms.targets_iff w.lists N std.2).mpr valid⟩
+
 end Silmaril.Logic.Lem.Recursion.Source.Proofs

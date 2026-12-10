@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Source
 public import Silmaril.Logic.Lem.Development.Recursive.Source
-public import Silmaril.Logic.Lem.Recursion.Spine.Targets
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Thms
 public import Silmaril.Logic.Lem.Recursion.Targets.Thms
 public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
 
@@ -40,6 +40,6 @@ def GroupRealized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : 
 /-- The same source declaration, with witnesses in all three targets.
 Curried definitions retain their portable Core body. -/
 def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
-  GroupRealized s bs after ∨ Spine.Realized s bs after
+  GroupRealized s bs after ∨ Spine.Realized s bs after ∨ ∃ w, Spine.Ordered.RealizedAt w s bs after
 
 end Silmaril.Logic.Lem.Recursion.Source

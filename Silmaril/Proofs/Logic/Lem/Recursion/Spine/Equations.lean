@@ -136,26 +136,29 @@ theorem arm_value (M : Model (w.frag.sum (decl o.sig.result))) (δ : TyEnv o.sig
     erw [drop]
     rfl
 
-theorem portable (ok : o.arms.Implements w.data w.lists u)
+theorem portable {k : Elaboration.Key} (arms : Arms w.frag a t)
+    (u : Elaboration.Body w.frag ⟨n, t⟩) (ok : arms.Implements w.data w.lists u)
     (P : Development.InstallPolicy) (C : Development.Contract w.frag)
-    (tail : Elaboration.Extension (o.world u) v)
-    (A : (Development.Signature.mk v (Development.follow P tail (C.define (Elaboration.define u)))).Model)
+    (tail : Elaboration.Extension (w.extend k ⟨n, t⟩ u) v)
+    (A : (Development.Signature.mk v (Development.follow P tail (C.define (Elaboration.define (s := ⟨n, t⟩) u)))).Model)
     (hd : @Model.reduct A.val.types _ _ v.data A.val.terms = @Data.model A.val.types)
     (hl : @Model.reduct A.val.types _ _ v.lists A.val.terms = @Lists.model A.val.types) :
-    v.lookup (s.key (Source.name b)) = some ⟨o.sig.scheme, tail.hom _ (.inr .fresh)⟩ ∧
+    v.lookup k = some ⟨⟨n, t⟩, tail.hom _ (.inr .fresh)⟩ ∧
     letI := A.val.types
-    o.arms.Valid (A.val.terms.reduct tail.hom) ∧
-      o.arms.Targets w.lists (A.val.terms.reduct tail.hom) := by
+    (A.val.terms.reduct tail.hom).reduct (w.data.comp Hom.left) = Data.model ∧
+    (A.val.terms.reduct tail.hom).reduct (w.lists.comp Hom.left) = Lists.model ∧
+    arms.Valid (A.val.terms.reduct tail.hom) ∧
+      arms.Targets w.lists (A.val.terms.reduct tail.hom) := by
   let _ := A.val.types
   obtain ⟨lookup, law⟩ := Development.after_definition P C u tail A
   let X := A.val.terms.reduct tail.hom
   let old := X.reduct Hom.left
-  have eq : X = old.sum ((Elaboration.define u).model old) := by
+  have eq : X = old.sum ((Elaboration.define (s := ⟨n, t⟩) u).model old) := by
     funext ty sym
     cases sym with
     | inl _ => rfl
     | inr sym => cases sym; exact law
-  let D := C.define (Elaboration.define u)
+  let D := C.define (Elaboration.define (s := ⟨n, t⟩) u)
   have dc := (Development.inclusion P tail D).data
   have lc := (Development.inclusion P tail D).lists
   erw [Development.inclusion_hom P tail D] at dc lc
@@ -165,9 +168,9 @@ theorem portable (ok : o.arms.Implements w.data w.lists u)
   have lists : old.reduct w.lists = Lists.model := by
     erw [← lc] at hl
     exact hl
-  have valid : o.arms.Valid X := by
+  have valid : arms.Valid X := by
     rw [eq]
     exact (ok _ old data lists _).mpr rfl
-  exact ⟨lookup, valid, (targets_iff _ _ X lists).mpr valid⟩
+  exact ⟨lookup, data, lists, valid, (targets_iff _ _ X lists).mpr valid⟩
 
 end Silmaril.Logic.Lem.Recursion.Spine.Proofs
