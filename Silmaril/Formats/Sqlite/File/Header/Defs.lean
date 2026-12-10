@@ -110,7 +110,7 @@ end Header
 def parseHeader? (source : Bytes) : Option Header :=
   Header.read? (View.ofBytes source)
 
-@[simp] theorem parseHeader?_eq_read?_ofBytes (source : Bytes) :
+theorem parseHeader?_eq_read?_ofBytes (source : Bytes) :
     parseHeader? source = Header.read? (View.ofBytes source) := rfl
 
 end Silmaril.Formats.Sqlite.File
