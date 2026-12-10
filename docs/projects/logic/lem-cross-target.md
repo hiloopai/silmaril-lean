@@ -68,6 +68,9 @@ def files := [("branch.lem", "
 
 Pass `true` to require a preceding specification for every tagged ordinary
 binding. The default permits inferred signatures as in the pinned checker.
+For logical clients pass `some Standard.fullPredicates` as the third
+argument. Both selections use the supplied certified interpretation.
+Linking a quantified claim does not prove it or compute its truth.
 Supply the whole import closure as filename/text pairs. To reuse two
 prepared or resumed developments of that same batch, call `compare h i`.
 Linker diagnostics retain their target and source span. Joint errors identify
@@ -233,8 +236,9 @@ cases where the original shape cannot be determined.
   families. The two typed logs supply the retained class constraints separately.
   These checks do not invert erasure.
   The checker conservatively rejects right-nested products anywhere in
-  shared tagged profiles because flat triples and nested pairs can erase
-  alike. Scope checks can be stricter than necessary for unused names.
+  plain types at a shared key if the two selections disagree on whether
+  to use the declaration. Flat triples and nested pairs can erase alike.
+  One declaration selected by both targets does not trigger this check. Scope checks can be stricter than necessary for unused names.
   The pairwise scans are intended for development-sized batches.
 - The vector example checks different numeric family bodies in Standard.
   The pinned compiler reports an unimplemented numerical-variable feature

@@ -21,8 +21,8 @@ open Elaboration
 variable {ss : Sources} {manual : Bool}
 
 /-- No pruning or rewriting of either set of inputs. -/
-theorem runs {d : Linked ss manual} (ok : linkSources ss manual = .ok d) :
-    Standard.linkSources .hol ss = .ok d.hol ∧ Standard.linkSources .isabelle ss = .ok d.isa :=
+theorem runs {full?} {d : Linked ss manual} (ok : linkSources ss manual full? = .ok d) :
+    Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
   Proofs.runs ok
 
 /-- Exact for this joint policy, including when the jobs came from resumed developments. -/
@@ -37,9 +37,10 @@ theorem compare_manual (h : Standard.Linked .hol ss) (i : Standard.Linked .isabe
   exact Proofs.manual_iff
 
 /-- Any consistent pair obtained by these two runs is the combined result. -/
-theorem linkSources_iff (d : Linked ss manual) :
-    linkSources ss manual = .ok d ↔
-      Standard.linkSources .hol ss = .ok d.hol ∧ Standard.linkSources .isabelle ss = .ok d.isa :=
+theorem linkSources_iff (d : Linked ss manual)
+    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none) :
+    linkSources ss manual full? = .ok d ↔
+      Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
   ⟨runs, fun ⟨h, i⟩ => Proofs.link_ok h i⟩
 
 theorem Linked.inputs_eq (d : Linked ss manual) : d.hol.source.inputs = d.isa.source.inputs :=

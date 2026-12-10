@@ -53,7 +53,7 @@ structure Typed (s : Site) (a b : Option Profile) (plain : Option Profile := non
   known : s.body → a.isSome ∨ b.isSome
   hol : s.body → s.on .hol → a.isSome
   isa : s.body → s.on .isabelle → b.isSome
-  tuples : s.tagged → s.body → a.isSome → b.isSome → (plain <|> a).any Profile.ambiguous = false
+  tuples : s.on .hol ≠ s.on .isabelle → s.body → a.isSome → b.isSome → (plain <|> a).any Profile.ambiguous = false
 
 def checkTyped (s : Site) (a b : Option Profile) (plain : Option Profile := none) :
     Check (PLift (Typed s a b plain)) := do
@@ -63,7 +63,7 @@ def checkTyped (s : Site) (a b : Option Profile) (plain : Option Profile := none
     else reject s.span s!"neither target installs {repr s.key}"
   if h : s.body → s.on .hol → a.isSome then
     if i : s.body → s.on .isabelle → b.isSome then
-      if t : s.tagged → s.body → a.isSome → b.isSome → (plain <|> a).any Profile.ambiguous = false then
+      if t : s.on .hol ≠ s.on .isabelle → s.body → a.isSome → b.isSome → (plain <|> a).any Profile.ambiguous = false then
         return ⟨⟨compatible.down, known.down, h, i, t⟩⟩
       else reject s.span s!"ambiguous source tuple arity for {repr s.key}"
     else reject s.span s!"Isabelle/HOL did not install {repr s.key}"

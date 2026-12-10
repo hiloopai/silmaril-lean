@@ -70,9 +70,12 @@ def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (ma
     return ⟨⟨av.down, names.down, owners.down, src.down, qualified.down, typed.down, installed.down, pub, scopes.down⟩⟩
   else reject default "HOL4 and Isabelle/HOL export different source namespaces"
 
-def linkSources (ss : Sources) (manual : Bool := false) : Check (Linked ss manual) := do
-  let h ← (Standard.linkSources .hol ss).mapError fun e => {e with message := "HOL4: " ++ e.message}
-  let i ← (Standard.linkSources .isabelle ss).mapError fun e => {e with message := "Isabelle/HOL: " ++ e.message}
+/-- Pass the same optional certified predicate interpretation to both
+links. The default keeps the ordinary executable profile. -/
+def linkSources (ss : Sources) (manual : Bool := false)
+    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none) : Check (Linked ss manual) := do
+  let h ← (Standard.linkSources .hol ss full?).mapError fun e => {e with message := "HOL4: " ++ e.message}
+  let i ← (Standard.linkSources .isabelle ss full?).mapError fun e => {e with message := "Isabelle/HOL: " ++ e.message}
   match compare h i manual with
   | .error e => .error e
   | .ok ok => .ok ⟨h, i, ok.down⟩
