@@ -240,13 +240,18 @@ the signature job's key and publication. The
 [realization theorem](../../../Silmaril/Logic/Lem/Library/Collections/Client/Thms.lean)
 recovers the value from the Standard policy and the extension to the
 final world. `Client.lookup_realized` also recovers the selected
-optional-result codec. Apply `Realized.shallow` and
-`Carriers.lookup_eq` to read the entry as an option.
+optional-result codec. `Client.hasCodec` gives the presence proof for
+`Client.read`. With a canonical key and a lookup installation,
+`Client.read_eq` proves that decoding the imported value at any key
+returns the original table entry.
 
 The [kernel regression](../../../Silmaril/Logic/Lem/Library/Collections/Client/Tests.lean)
-parses the map head, class, union and both printers and re-exports the
-symbol from another module. `Client.merge_eq` applies to any arguments
-and dictionary prefix. The two imports agree exactly when their input
+parses the Maybe datatype, map head, class, [lookup][lookup], union
+and the selected printers. It re-exports both operations from another
+module and reads the merged table through that lookup. For arbitrary
+keys, tables and dictionary prefixes, HOL4 prefers the first entry
+and Isabelle prefers the second. Both return absence exactly when
+both entries are missing. The unions agree exactly when the input
 tables agree on shared keys. The HOL4 finite-map comparison still
 requires finite domains.
 
@@ -264,6 +269,7 @@ These tests do not establish that the complete dependency files link.
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests +Silmaril.Logic.Lem.Library.Collections.Client.Tests'
 ```
 
+[lookup]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L117-L122
 [default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L138-L141
 [find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L17-L24
 [convert]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L32-L36
