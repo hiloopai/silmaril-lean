@@ -44,6 +44,15 @@ private def admitted (s : String) : Option Bool := do
 #guard admitted "type t = | X and u = | X" == some false
 #guard admitted "type t = <| x : bool |> type u = <| x : bool |>" == some false
 
+-- The first member obtains a seed only in the last round. Closing the
+-- chain instead leaves every member without a finite witness.
+private def chain (last : String) : String :=
+  let links := (List.range 31).map fun i => s!"t{i} = | C{i} of t{i+1}"
+  "type " ++ String.intercalate " and " links ++ " and t31 = | " ++ last
+
+#guard admitted (chain "Done") == some true
+#guard admitted (chain "Back of t0") == some false
+
 /-- The alias changes the width while preserving the argument, and widths
 remain part of the result's nominal identity. -/
 private def specialized : Bool := (do

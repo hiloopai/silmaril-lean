@@ -7,12 +7,6 @@ namespace Silmaril.Logic.Lem.Datatype.Group.Proofs
 
 variable {H : Header} {G : Group H}
 
-private theorem tabulate_eq {n : Nat} {A : Fin n → Type} (f : ∀ i, A i) :
-    tabulate f = f := by
-  induction n with
-  | zero => rfl
-  | succ _ ih => exact funext (Fin.cases rfl (congrFun (ih fun i => f i.succ)))
-
 private def ready (p : G.Pool) := Finset.univ.filter fun i => (p i).isSome
 
 @[simp] private theorem mem_ready (p : G.Pool) (i : H.Index) : i ∈ ready p ↔ (p i).isSome := by
@@ -50,7 +44,7 @@ theorem complete (inh : ∀ i, Nonempty (G.Seed (.member i))) :
     induction n with
     | zero => exact .inr (Nat.zero_le _)
     | succ n ih =>
-      rw [pool, tabulate_eq]
+      rw [pool_succ]
       let p := G.pool n
       by_cases full : ready p = Finset.univ
       · exact .inl (Finset.Subset.antisymm (Finset.subset_univ _) (full ▸ persists p))
