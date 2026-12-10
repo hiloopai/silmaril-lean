@@ -4,6 +4,7 @@ public import Silmaril.Numeric.Ieee754.Decimal.Defs
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Conversion
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Error
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Arithmetic
+import Silmaril.Proofs.Numeric.Ieee754.Decimal.Integral
 import Silmaril.Numeric.Exact.Thms
 
 /-! # Decimal conversions and arithmetic, with separate numerical and cohort guarantees -/
@@ -174,5 +175,19 @@ theorem fmaWith_spec (mode : RoundingMode) (x y z : Decimal F) (p : Policy := {}
 @[simp] theorem divWith_rne (x y : Decimal F) : (divWith .nearestTiesToEven x y).value = x / y := rfl
 @[simp] theorem fmaWith_rne (x y z : Decimal F) :
     (fmaWith .nearestTiesToEven x y z).value = fma x y z := rfl
+
+/-- No rounding of the residual is needed, even for a quotient larger than the format. -/
+theorem remainderWith_spec (x y : Decimal F) (p : Policy := {}) :
+    ExactDelivery p.nan [x, y] (remExponent x y) false (Std.exactRem x.datum y.datum)
+      (remainderWith x y p) :=
+  Proofs.Numeric.Ieee754.Decimal.remainder_spec x y p
+
+/-- The integral magnitude always fits at the requested exponent. -/
+theorem roundToIntegralWith_spec (mode : RoundingMode) (signal : Bool) (x : Decimal F)
+    (p : Policy := {}) :
+    let (e, changed) := Std.exactRoundToIntegral mode x.datum
+    ExactDelivery p.nan [x] (max x.exponent 0) (signal && changed) e
+      (roundToIntegralWith mode signal x p) :=
+  Proofs.Numeric.Ieee754.Decimal.integral_spec mode signal x p
 
 end Silmaril.Numeric.Ieee754.Decimal

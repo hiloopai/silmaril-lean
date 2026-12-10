@@ -142,6 +142,31 @@ See [IEEE 754-2019][ieee] §§5.2, 5.4.1, 5.5.1, 6.1–6.3 and 7.2–7.6.
 [General Decimal Arithmetic][gda] gives worked examples of preferred
 exponents. This model uses IEEE's five flags and the policies above.
 
+### Remainder and integral rounding
+
+`remainderWith x y p` uses the exact signed quotient rounded to the
+nearest integer, ties to even. Its numerical result is `x − y × k`
+at exponent `min a b`. A zero has the dividend's sign. A finite
+dividend with an infinite divisor retains its representation. An
+infinite dividend or zero divisor signals invalid unless a NaN operand
+determines the outcome. The integer quotient has unbounded precision.
+
+`roundToIntegralWith mode signalInexact x p` keeps the input sign and
+uses exponent `max a 0`. Inexact is raised only when requested and
+the numerical value changes. Changing `10.00` to `10` is exact.
+Both operations use the same optional diagnostic policy as addition.
+The value-only defaults are `remainder` and `roundToIntegral` (nearest
+ties to even, quiet). See [IEEE 754-2019][ieee] §§5.3.1 and 5.9.
+
+`remainderWith_spec` and `roundToIntegralWith_spec` give
+`ExactDelivery`. For numerical outcomes, the specified magnitude
+always fits at the preferred exponent. [The proof][integral] bounds
+the remainder by both operand magnitudes and expresses it as an
+integer multiple of the finer quantum. Integral rounding either
+preserves a nonnegative exponent or produces an integer coefficient
+bounded by the original coefficient. There is no additional error
+or flag from decimal delivery.
+
 ## What is proved and tested
 
 For every nonnegative rational magnitude, [the proof][proof] finds the greatest
@@ -193,7 +218,7 @@ or decimal arithmetic.
 The proofs establish agreement with the stated decimal model. External
 decimal arithmetic validation and bit encoding are outside their scope.
 
-1. Extend delivery to square root, integral rounding and remainder.
+1. Extend delivery to square root.
    Quantize, same-quantum tests and total order need representation-level laws.
 2. Independently define raw words for binary integer decimal (BID) and densely
    packed decimal (DPD). Specify sign, combination field, exponent bias,
@@ -226,3 +251,4 @@ decimal arithmetic validation and bit encoding are outside their scope.
 [table]: https://speleotrove.com/decimal/dbspec.html
 [arith]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Arithmetic.lean
 [gda]: https://speleotrove.com/decimal/daops.html
+[integral]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Integral.lean
