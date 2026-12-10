@@ -81,6 +81,7 @@ def check(work, remote):
     run("ocamlbuild", "-use-ocamlfind", "-pkg", "yojson", "reference_directives.native",
         cwd=src / "src")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Tests",
+        "+Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests",
         "+Silmaril.Logic.Lem.Recursion.Source.Hooks",
         "+Silmaril.Logic.Lem.Directives.Linker.Tests", "+Silmaril.Logic.Lem.Library.Adapter.Defs")

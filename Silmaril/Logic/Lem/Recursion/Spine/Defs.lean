@@ -36,6 +36,34 @@ def Focus.diagonal : {t : Ty n} → Focus a t → (List (Val δ a) → Val δ t)
   | _, .here _, f => fun xs => f xs xs
   | _, .next _ r, f => fun x => r.diagonal fun xs => f xs x
 
+/-- Remove just the focused argument. All other quantification
+is represented by equality at a (possibly higher-order) function type. -/
+def Focus.rest : {t : Ty n} → Focus a t → Ty n
+  | _, .here b => b
+  | _, .next b r => .arr b r.rest
+
+/-- Restore a shadowed list parameter without using its value. -/
+def Focus.ignore : {t : Ty n} → (p : Focus a t) → Val δ p.rest → Val δ t
+  | _, .here _, f => fun _ => f
+  | _, .next _ r, f => fun x => r.ignore (f x)
+
+def Focus.insert {d : Nat} {Γ : Ctx n d} : {t : Ty n} → (p : Focus a t) →
+    Term F Γ p.rest → Term F Γ t
+  | _, .here _, f => .lam (rename (Directives.Inline.shift Γ (.list a)) f)
+  | _, .next b r, f => .lam (r.insert (.app (rename (Directives.Inline.shift Γ b) f) (.var 0)))
+
+def Focus.stepType (p : Focus a t) : Bool → Ty n
+  | false => t
+  | true => p.rest
+
+def Focus.restoreValue (p : Focus a t) : (shadow : Bool) → Val δ (p.stepType shadow) → Val δ t
+  | false, f => f
+  | true, f => p.ignore f
+
+def Focus.restore {Γ : Ctx n d} (p : Focus a t) : (shadow : Bool) → Term F Γ (p.stepType shadow) → Term F Γ t
+  | false, f => f
+  | true, f => p.insert f
+
 abbrev decl (t : Ty n) := Elaboration.single ⟨n, t⟩
 
 variable {Γ : Ctx n d} {Δ : Ctx n l}

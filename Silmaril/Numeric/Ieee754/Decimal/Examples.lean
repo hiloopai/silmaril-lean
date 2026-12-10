@@ -161,3 +161,47 @@ example : addWith .towardZero qnan snan = ⟨qnan, { invalidOperation := true }�
 example : mulWith .towardZero snan 1 { nan := .canonical } = invalid := by decide +kernel
 example : fmaWith .towardZero pinf 0 qnan = ⟨qnan, { invalidOperation := true }⟩ := by decide +kernel
 example : fmaWith .towardZero pinf 0 qnan { infZeroQNaN := false } = .pure qnan := by decide +kernel
+
+-- IEEE remainder uses a nearest-even quotient of unbounded precision.
+example : remainder (7.0 : Decimal32) 2 = -1.0 := by decide +kernel
+example : remainder (5 : Decimal64) (-2.00) = 1.00 := by decide +kernel
+example : remainderWith (-12.0 : Decimal32) 3.00 = .pure (-0.00) := by decide +kernel
+example : remainderWith (1e90 : Decimal32) 3e-101 = .pure 1e-101 := by decide +kernel
+example : remainderWith (-1e3) pinf = .pure (-1e3) := by decide +kernel
+example : remainderWith pinf 2 = invalid := by decide +kernel
+example : remainderWith (1 : Decimal32) 0 = invalid := by decide +kernel
+example : remainderWith 1 snan { nan := .canonical } = invalid := by decide +kernel
+
+example : roundToIntegral (2.5 : Decimal128) = 2 := by decide +kernel
+example : roundToIntegralWith .nearestTiesToAway true (-2.50 : Decimal32) =
+    ⟨-3, { inexact := true }⟩ := by decide +kernel
+example : roundToIntegralWith .towardPositive false (-1e-101 : Decimal32) =
+    .pure (-0) := by decide +kernel
+example : roundToIntegralWith .towardNegative true (-0.1 : Decimal32) =
+    ⟨-1, { inexact := true }⟩ := by decide +kernel
+example : roundToIntegralWith .towardZero true (10.00 : Decimal32) = .pure 10 := by decide +kernel
+example : roundToIntegralWith .towardZero true (-10e5 : Decimal32) = .pure (-10e5) := by decide +kernel
+example : roundToIntegralWith .towardZero true (-pinf) = .pure (-pinf) := by decide +kernel
+example : roundToIntegralWith .towardZero false snan { nan := .canonical } =
+    invalid := by decide +kernel
+
+-- Square root selects the nearest cohort at floor(exponent / 2) on exact results.
+example : sqrt (4.0 : Decimal32) = 2.0 := by decide +kernel
+example : sqrt (0.0400 : Decimal64) = 0.20 := by decide +kernel
+example : sqrt (144 : Decimal128) = 12 := by decide +kernel
+example : sqrtWith .towardNegative (-0e-101 : Decimal32) = .pure (-0e-51) := by decide +kernel
+example : sqrtWith .nearestTiesToEven (2 : Decimal32) =
+    ⟨1.414214, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardZero (2 : Decimal32) =
+    ⟨1.414213, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardPositive (99.99999 : Decimal32) =
+    ⟨10.00000, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .nearestTiesToAway (1e-101 : Decimal32) =
+    ⟨3.162278e-51, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardPositive (9.999999e96 : Decimal32) =
+    ⟨3.162278e48, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardZero (-1 : Decimal32) = invalid := by decide +kernel
+example : sqrtWith .towardZero (-pinf) = invalid := by decide +kernel
+example : sqrtWith .towardZero pinf = .pure pinf := by decide +kernel
+example : sqrtWith .towardZero qnan = .pure qnan := by decide +kernel
+example : sqrtWith .towardZero snan { nan := .canonical } = invalid := by decide +kernel

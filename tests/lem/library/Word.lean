@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Library.Word.Clients
-meta import Silmaril.Logic.Lem.Library.Word.Clients
+import Silmaril.Logic.Lem.Library.Word.SizeTests
+meta import Silmaril.Logic.Lem.Library.Word.SizeTests
 import Silmaril.Logic.Lem.Library.Word.SequenceTests
 meta import Silmaril.Logic.Lem.Library.Word.SequenceTests
 
@@ -40,15 +40,17 @@ private def numSlice (f : Surface.File) : Surface.File :=
   { f with decls := f.decls.filter fun d => match d.val with
     | .types [x] => ["int32", "int64", "natural", "integer"].contains x.name.val
     | .spec x .. => ["natFromNumeral", "integerFromNumeral", "int32FromNumeral",
-        "int64FromNumeral", "int32Less", "int64Less"].contains x.val
+        "int64FromNumeral", "integerFromNatural", "naturalFromNumeral", "int32Less", "int64Less", "natLess"].contains x.val
     | .classDef _ x .. => x.val == "Numeral"
     | .instanceDef _ _ cls ⟨_, .app x []⟩ _ =>
-      components cls == ["Numeral"] && ["nat", "integer", "int32", "int64"].contains x.root.val
+      components cls == ["Numeral"] && ["nat", "natural", "integer", "int32", "int64"].contains x.root.val
     | _ => false }
+
+private def wrappers := ["wordFromInteger", "wordFromNatural", "wordToHex", "size", "size_itself", "size_test_fn"]
 
 private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surface.File := do
   let t := b.target
-  let ops := symbols.filter fun e => e.enabled t && e.owner == [owner]
+  let ops := catalogue.filter fun e => e.enabled t && e.owner == [owner]
   let names := ops.map Symbol.name
   let mut vals := []
   let mut reps := []
@@ -60,6 +62,11 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
       let num := paths.filter (fun p => components p == ["Num"])
       must (num.length == 1) "missing Num import"
       keep := {d with val := .modules .openImport num} :: keep
+    | .classDef _ x .. => if owner == "Machine_word" && x.val == "Size" then keep := d :: keep
+    | .instanceDef _ _ cls ty _ =>
+      let byte := match ty.val with | .app x [] => components x == ["ty8"] | _ => false
+      if owner == "Machine_word" && (components cls == ["Numeral"] || (components cls == ["Size"] && byte)) then
+        keep := d :: keep
     | .types [decl] => if (opaque? Clients.byte decl).isSome then keep := d :: keep
     | .backendModules .. | .directive (.renameModule ..) => keep := d :: keep
     | .directive (.sorts _ id ..) | .directive (.typeRep _ id ..) =>
@@ -68,7 +75,7 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
       if names.contains x.val then
         vals := x.val :: vals
         keep := d :: keep
-      else if x.val == "wordToHex" then keep := d :: keep
+      else if wrappers.contains x.val then keep := d :: keep
     | .directive (.termRep dst .function id ps rhs) =>
       if dst == t && names.contains id.root.val then
         let some e := find? t [owner, id.root.val] | reject d.span "missing primitive"
@@ -78,7 +85,7 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
     | .value _ =>
       let some keys := inactiveBindings d.val | reject d.span "unclassified definition"
       must (!keys.any names.contains) "catalogue overlaps selected source body"
-      if keys == ["wordToHex"] then keep := d :: keep
+      if keys.any wrappers.contains then keep := d :: keep
     | _ => pure ()
   for xs in [vals, reps] do
     must (xs.length == names.length && names.all xs.contains) ("missing or repeated site in " ++ owner)
@@ -95,9 +102,14 @@ private def audit (b : Backend) (word mw num : Surface.File) : Check Unit := do
   sizes b.target mw
   let a ← slice b "Word" word
   let m ← slice b "Machine_word" mw
-  let clients ← parseSources [("client.lem", Clients.client), ("fixed.lem", fixedClient)]
+  let clients ← parseSources [("client.lem", Clients.client), ("fixed.lem", fixedClient),
+    ("sized.lem", SizeTests.client ++ "
+let signed : mword ty8 = wordFromInteger 129
+let naturalVal : mword ty8 = wordFromNatural 2
+assert casts : signedLess signed naturalVal")]
   let out ← Clients.run b (numSlice num :: a :: m :: clients)
-  must (out == [true, false, true, b.target == .isabelle, true, true]) s!"unexpected results {out}"
+  must (out == [true, false, true, b.target == .isabelle, true, true, true, true, false, true, true, true])
+    s!"unexpected results {out}"
 
 private def sequenceSlice (t : Surface.Target) (maybeFile word : Surface.File) : Check Unit := do
   let typeOnly (f : Surface.File) (name : String) : Surface.File :=
@@ -126,4 +138,4 @@ public def main (args : List String) : IO Unit := do
   for b in [Clients.hol, .isabelle] do
     IO.ofExcept ((audit b w m num).mapError toString)
     IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
-    IO.println s!"{repr b.target} checked BitSeq, 312 widths, {(symbols.filter (·.enabled b.target)).length} externals and six client assertions"
+    IO.println s!"{repr b.target} checked BitSeq, 312 widths, {(catalogue.filter (·.enabled b.target)).length} externals and twelve client assertions"

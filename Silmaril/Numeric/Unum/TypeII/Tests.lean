@@ -1,8 +1,9 @@
 module
 
 import Silmaril.Numeric.Unum.TypeII.Thms
+meta import Silmaril.Numeric.Unum.TypeII.Defs
 
-/-! Kernel checks of Figures 2, 5 and 8 of Gustafson's Type II proposal. -/
+/-! Checks of Figures 2, 5 and 8 of Gustafson's Type II proposal and literal encoding. -/
 
 open Silmaril.Numeric.Unum.TypeII Silmaril.Numeric.Approx
 
@@ -87,3 +88,56 @@ example : enclose (binary.decode (ofBits 0b1000)) = {Value.negInf, Value.posInf}
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Env.isPoint_rat_iff
+
+-- Coefficient and exponent signs are independent. The lattice controls exactness.
+example : binary.encode 0.5 = ofBits 0b0010 := by decide +kernel
+example : binary.encode (-5e-1) = ofBits 0b1110 := by decide +kernel
+example : binary.encode (-0.0) = ofBits 0b0000 := by decide +kernel
+example : binary.encode 0.1 = ofBits 0b0001 := by decide +kernel
+example : decimal.encode 0.1 = ofBits 0b0010 := by decide +kernel
+example : decimal.encode (-1e1) = ofBits 0b1010 := by decide +kernel
+example : binary.ofScaled (-125) (-2) = ofBits 0b1011 := by decide +kernel
+example : binary.encode (-1.25) = ofBits 0b1011 := by decide +kernel
+example : binary.encode 1.25 = ofBits 0b0101 := by decide +kernel
+example : binary.encode 2.0 = ofBits 0b0110 := by decide +kernel
+example : binary.encode 2.01 = ofBits 0b0111 := by decide +kernel
+example : binary.encode (-2.01) = ofBits 0b1001 := by decide +kernel
+example : two.encode (-1.0) = ofBits 0b11 := by decide +kernel
+example : two.encode 1.0 = ofBits 0b01 := by decide +kernel
+
+-- The rational adapter returns a word whose real enclosure contains the exact input.
+example : toValue (-1.25 : ℚ) ∈ enclose (binary.decode (binary.encode (-1.25))) :=
+  binary.encode_mem _
+
+example : ¬ IsPoint (binary.decode (binary.encode 0.1)) := by
+  rw [Env.isPoint_rat_iff]
+  decide +kernel
+
+example : enclose (decimal.decode (decimal.encode 0.1)) = {toValue (0.1 : ℚ)} := by
+  rw [Env.encode_singleton_iff]
+  exact ⟨⟨4, by decide⟩, by decide +kernel⟩
+
+-- A 32-bit environment with 2^29 entries supplied by a function.
+private def wide : Env ℚ 30 where
+  u i := (i.val : ℚ) + 1
+  first i h := by simp [h]
+  increasing i j h := by
+    exact add_lt_add_left (Nat.cast_lt.mpr (show i.val < j.val from h)) 1
+
+#guard (wide.encode 0.1).val = 2 ^ 30 - 18
+#guard (wide.encode (-1.25)).val = 3 * 2 ^ 30 - 1
+
+/-- info: 'Silmaril.Numeric.Unum.TypeII.Env.encode_spec' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Env.encode_spec
+
+/-- info: 'Silmaril.Numeric.Unum.TypeII.Env.encode_singleton_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Env.encode_singleton_iff
+
+/-- info: 'Silmaril.Numeric.Unum.TypeII.Env.encode_neg_scientific' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Env.encode_neg_scientific

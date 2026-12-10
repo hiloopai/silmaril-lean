@@ -83,21 +83,76 @@ that this agrees with decoding in the lifted real environment.
 `Env.isPoint_iff` and `Env.isPoint_rat_iff` allow `Approx.point` precisely
 for even codes other than `2q`. There is no point view of arbitrary cells.
 
+## Encoding rational and scientific inputs
+
+For a rational lattice, supply the environment explicitly. These expressions
+use Lean's existing rational literal syntax and return the unsigned word.
+
+```lean
+import Silmaril.Numeric.Unum.TypeII.Thms
+
+open Silmaril.Numeric.Unum.TypeII Silmaril.Numeric.Approx
+
+example {n : Nat} (E : Env ℚ n) : Word n := E.encode (-1.25e-1)
+example {n : Nat} (E : Env ℚ n) : Word n := E.ofScaled (-125) (-3)
+
+example {n : Nat} (E : Env ℚ n) (x : ℚ) :
+    toValue x ∈ enclose (E.decode (E.encode x)) := E.encode_mem x
+```
+
+Both literal examples encode exactly `−125 × 10⁻³`. `Env.ofScaled` accepts
+two signed integers and uses [`Exact.Decimal.ofScaled`](exact-values.md).
+In Lean's [rational scientific notation](https://github.com/leanprover/lean4/blob/67dafde474fbaf278d6d7f822068549bf6e532fa/src/Init/Data/Rat/Lemmas.lean),
+`OfScientific.ofScientific m s e` takes a natural coefficient and exponent
+magnitude. Only the exponent receives the sign bit `s` (`true` means
+negative). Unary minus negates the coefficient before encoding.
+`Env.encode_scientific` and `Env.encode_neg_scientific` relate these two
+forms to `ofScaled`. Zero has a single encoding. No new literal or point
+instance is installed on the raw word.
+
+The encoder bisects the ranks strictly between `0` and `4q`. At each
+step it compares the input with the knot at the midpoint. Equality returns
+that exact rank. A strict comparison selects the corresponding open half.
+When only one rank remains, it is the intervening odd code, possibly a ray.
+The final rotation restores the original word order. The recursion starts at
+depth `n + 1`, so at most `n + 1` knot lookups are needed. The cost of
+an individual lookup and of exact rational arithmetic depends on the
+environment and the operands.
+
+The [search proof](../../../../Silmaril/Proofs/Numeric/Unum/TypeII/Encoding.lean)
+uses the partition and strict order to keep the unique containing rank inside
+the open search range. It gives the following public guarantees.
+
+| Checked law | Meaning |
+| --- | --- |
+| `Env.encode_spec`, `Env.ofScaled_spec` | A word's shared enclosure contains the exact input if and only if the encoder returns that word. |
+| `Env.encode_point_iff`, `Env.isPoint_encode_iff`, `Env.encode_singleton_iff` | The output is a point with exactly the input value if and only if the input equals a knot. |
+| `Env.encode_between_iff`, `Env.encode_below_iff`, `Env.encode_above_iff` | Strict inequalities characterize each adjacent gap and both outer rays. |
+| `Env.encode_zero`, `Env.encode_ne_infinity`, `Env.encode_only_finite` | Zero returns code zero. Rational inputs never return the infinity code or admit a nonfinite observation. |
+
+For example, `0.1` maps to `0001` with lattice `{1, 2}`, meaning
+`(0, 1/2)`. With `{1, 10}` it maps to `0010`, meaning exactly `1/10`.
+There is no rounding to a nearby knot or saturation at an extreme.
+
 ## Limits and verification
 
 The reflection laws concern lattice indices. Word-level arithmetic, rounding,
-a search algorithm for encoding an input, sets of real numbers (SORNs) encoded
-as bit masks, operation tables and ISA semantics are outside this development.
-Real-valued interpretation is mathematical. The rational decoder is executable.
+sets of real numbers (SORNs) encoded as bit masks, operation tables and ISA
+semantics are outside this development. Real-valued interpretation is
+mathematical. Encoding and decoding are executable for rational lattices.
 
 The [tests](../../../../Silmaril/Numeric/Unum/TypeII/Tests.lean) check complete
 two-, three- and four-bit tables, the alternative decimal lattice, wraparound,
 open real membership, singleton eligibility and the infinity enclosure.
-They also guard the axiom dependencies of the partition, cast and singleton laws.
+Literal checks exercise both signs, both exponent directions, zero, exact
+endpoints, gaps and rays. Executable checks use a 32-bit environment with
+`2^29` entries computed on demand. Axiom guards cover the partition, cast,
+singleton, search and signed literal laws.
 
 ```bash
 lake build --wfail +Silmaril.Numeric.Unum.TypeII.Defs \
   +Silmaril.Proofs.Numeric.Unum.TypeII.Mapping \
   +Silmaril.Proofs.Numeric.Unum.TypeII.Observations \
+  +Silmaril.Proofs.Numeric.Unum.TypeII.Encoding \
   +Silmaril.Numeric.Unum.TypeII.Thms +Silmaril.Numeric.Unum.TypeII.Tests
 ```

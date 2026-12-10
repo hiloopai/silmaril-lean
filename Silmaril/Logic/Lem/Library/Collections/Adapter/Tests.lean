@@ -28,8 +28,15 @@ open import Basic_classes
 open import {hol} `lemTheory`
 open import {isabelle} `$LIB_DIR/Lem`
 val empty : forall 'a. SetType 'a => set 'a
+declare hol target_rep function empty = `EMPTY`
+declare isabelle target_rep function empty = `{}`
 val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool
+let inline {coq} member = memberBy setElemCompare
+declare isabelle target_rep function member = infix `\\<in>`
+declare hol target_rep function member = infix `IN`
 val (union) : forall 'a. SetType 'a => set 'a -> set 'a -> set 'a
+declare hol target_rep function (union) = infix `UNION`
+declare isabelle target_rep function (union) = infix `\\<union>`
 val difference : forall 'a. SetType 'a => set 'a -> set 'a -> set 'a")
 
 private def extra := ("set_extra.lem", "
@@ -40,6 +47,8 @@ private def maps := ("map.lem", "
 open import Basic_classes Set
 open import {hol} `finite_mapTheory` `finite_mapLib`
 type map 'k 'v
+declare isabelle target_rep type map = `Map.map`
+declare hol target_rep type map = `fmap`
 class ( MapKeyType 'a )
   val {ocaml;coq} mapKeyCompare : 'a -> 'a -> ordering
 end
@@ -47,8 +56,14 @@ default_instance forall 'a. SetType 'a => ( MapKeyType 'a )
   let mapKeyCompare = setElemCompare
 end
 val empty : forall 'k 'v. MapKeyType 'k => map 'k 'v
+declare hol target_rep function empty = `FEMPTY`
+declare isabelle target_rep function empty = `Map.empty`
 val domain : forall 'k 'v. MapKeyType 'k, SetType 'k => map 'k 'v -> set 'k
-val (union) : forall 'k 'v. MapKeyType 'k => map 'k 'v -> map 'k 'v -> map 'k 'v")
+declare isabelle target_rep function domain = `Map.dom`
+declare hol target_rep function domain = `FDOM`
+val (union) : forall 'k 'v. MapKeyType 'k => map 'k 'v -> map 'k 'v -> map 'k 'v
+declare isabelle target_rep function (union) = infix `++`
+declare hol target_rep function (union) = `FUNION`")
 
 private def client := ("client.lem", "
 open import Basic_classes Set Set_extra Map
@@ -79,7 +94,7 @@ private def run (t : Surface.Target) (ss : Sources) : Check (List Bool) := do
     let h : Carriers P.types := ⟨x.agrees _ (by decide), x.agrees _ (by decide)⟩
     let a := (P.adapter t).combine (Classes.Adapter.adapter t P.types) rfl
     let cls := Component.right (D := P.types) (a := P.rules t) (b := Classes.Adapter.rules t) rfl
-    (linkFilesWith _ _ (over (h.executable t none) a cls).hooks fs).bind (observe h)
+    (linkFilesWith _ _ (over (h.executable t none) a cls (some ⟨h.maps⟩)).hooks fs).bind (observe h)
 
 #guard (run .hol files).toOption == some [true, false, true]
 #guard (run .isabelle files).toOption == some [false, false, true]
@@ -94,6 +109,9 @@ private def rejects (old new : String) : Bool :=
 #guard rejects "MapKeyType 'k, SetType 'k" "MapKeyType 'k, SetType 'v"
 #guard rejects "val universal" "val choose : forall 'a. SetType 'a => set 'a -> 'a  val universal"
 #guard rejects "val universal" "val universal : forall 'a. SetType 'a => set 'a  val universal"
+#guard rejects "`FUNION`" "`UNION`"
+#guard rejects "`fmap`" "`Map.map`"
+#guard rejects "`FDOM`" "`FDOM` declare hol target_rep function domain = `FDOM`"
 #guard rejects "finite_mapLib" "wrongTheory"
 #guard external? .hol ["Map", "delete"] == none
 #guard external? .hol ["Relation", "relId"] == none

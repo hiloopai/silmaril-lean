@@ -3,8 +3,10 @@
 The [integer API](../../../../Silmaril/Numeric/Superaccumulator/Binned/Thms.lean)
 reduces signed significands at their original shifts. The
 [packed API](../../../../Silmaril/Numeric/Superaccumulator/Binned/Packed/Thms.lean)
-accepts any IEEE `Interchange` format. Import the corresponding `Defs`
-module for executable code alone.
+accepts finite operands in any IEEE `Interchange` format. The
+[delivery API](../../../../Silmaril/Numeric/Superaccumulator/Binned/Delivery/Thms.lean)
+also handles exceptional values and rounds once to a packed word with
+flags. Import the corresponding `Defs` module for executable code alone.
 
 For example, in binary64 let `L` be the largest finite number and `u` the
 least positive subnormal. The dot product of `[(L,L), (u,u), (-L,L)]`
@@ -66,12 +68,44 @@ to cover every partial reduction of a partition, even before cancellation.
 
 Execution uses arbitrary-precision integers. The width results concern
 representability, with no proof of a machine-word update loop, carry
-schedule, runtime bound or performance advantage. The accumulator returns
-no IEEE flags or NaN payloads and retains no sign of zero. The packed
+schedule, runtime bound or performance advantage. The raw map carries
+no IEEE flags, NaN payloads or zero signs. The packed
 tests compose an in-range dot with
 [`Precision.ofRatWith_error`](../../../../Silmaril/Numeric/Ieee754/Precision/Binary/Thms.lean)
-for one nearest-even rounding. A separate finalizer can consume `grid`
-with the appropriate quantum.
+for one nearest-even rounding.
+
+## IEEE delivery and dense refinement
+
+Use `Binned.sumWith mode xs` or `Binned.dotWith mode pairs` for a complete
+packed result. For partitioned inputs, use `accumulate F .sum` or
+`accumulate F .dot` on each partition, combine with `Sparse.merge` and
+call `Sparse.finish` once. The type `Sparse F k` enforces matching
+formats and operations for merges. Its global count includes every input.
+Only finite terms update the bins. The separate presence bits use the
+[dense reduction policy](superaccumulator.md), including signed zeros,
+canonical NaNs, infinities and sticky invalid operations. Exceptional
+products use the shared IEEE classifier. Finite products still take the
+integer path.
+
+- `accumulate_bins` identifies the stored map with the reduction of all
+  successful decompositions. `accumulate_finite` recovers the exact map
+  returned by `sum?` or `dot?` on success. `accumulate_bounds` gives
+  the same per-bin storage guarantees when specials occur.
+- `sparse_assoc`, `sparse_comm`, `sparse_empty`, `accumulate_append`
+  and `accumulate_perm` provide equality of the entire sparse state.
+- `push_dense`, `merge_dense`, `accumulate_dense` and
+  `accumulate_reduction` identify the expanded total, count and summary
+  with the dense state, including any permitted dense reduction tree.
+  `accumulate_capacity` and `accumulate_word` transfer the dense bound
+  and signed word round trip to the final integer.
+- `sumWith_dense` and `dotWith_dense` give equality of packed bits and
+  all flags in every rounding direction. `sumWith_spec` and
+  `dotWith_spec` relate delivery to the reference on decoded operands.
+
+`Sparse.finish` expands the map once through `Sparse.toDense` and calls
+the shared finalizer. Its rational rounding and exceptional-value policy
+are inherited from the dense API. There is no direct rounding algorithm
+on individual bins.
 
 ## Related designs
 
@@ -94,10 +128,11 @@ with the appropriate quantum.
 
 ## Verification
 
-The repository's Numeric module globs include both kernel test modules.
+The repository's Numeric module globs include all three kernel test modules.
 From the project root run
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Superaccumulator.Binned.Tests \
-  +Silmaril.Numeric.Superaccumulator.Binned.Packed.Tests
+  +Silmaril.Numeric.Superaccumulator.Binned.Packed.Tests \
+  +Silmaril.Numeric.Superaccumulator.Binned.Delivery.Tests
 ```

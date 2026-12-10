@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Optional replay with pinned, built checkouts of Lem and HOL4.
+set -euo pipefail
+HOL=$(cd "${HOL:?set HOL to the HOL4 checkout}" && pwd)
+LEM=$(cd "${LEM:?set LEM to the Lem checkout}" && pwd)
+test "$(git -C "$HOL" rev-parse HEAD)" = b92a6db59ff2b41870fb3481adec0323bdb8803f
+test "$(git -C "$LEM" rev-parse HEAD)" = 3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+export LEMLIB="$LEM/library"
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cd "$dir"
+cat >observe.lem <<'LEM'
+open import Basic_classes
+let equal (x : bool * bool) (y : bool * bool) = x = y
+let unequal (x : bool * bool) (y : bool * bool) = x <> y
+let samePair (x : bool * bool) (y : bool * bool) = pairEqual x y
+let sameFunction (f : bool -> bool) (g : bool -> bool) = unsafe_structural_equality f g
+assert yes : unsafe_structural_equality ((fun (x : bool) -> x), true) ((fun b -> (fun z -> z) b), true)
+assert no : unsafe_structural_equality ((fun (x : bool) -> x), false) ((fun b -> (fun z -> z) b), true)
+LEM
+"$LEM/bin/lem" -hol observe.lem
+(cd "$LEMLIB" && "$LEM/bin/lem" -hol -outdir "$dir" -auxiliary_level none bool.lem basic_classes.lem)
+sha256sum -c - <<'HASH'
+8da6a70f6b685d7bf70b5a2738edc263e78a5af81ca469b603e143e9ecd76640  lem_boolScript.sml
+b6b304d843aaeb4817d883470aa0c56498790db2757729ecebcb9604dc0eb95a  lem_basic_classesScript.sml
+e4a240444f4241e3ff1895a7a060f9613872df1a445e45b2474c7f197f15123e  observeScript.sml
+2df2388f29e4c96246a6bb25cdf5579c6617fc7108b9536c24d776cf9b3cac72  observeAuxiliaryScript.sml
+HASH
+
+cat >verifyScript.sml <<'HOL'
+open HolKernel Parse boolLib bossLib observeTheory
+val _ = new_theory "verify"
+val {Thy,Tyop,Args} = Type.dest_thy_type ``:bool # bool``
+val _ = if (Thy,Tyop,length Args) = ("pair","prod",2) then () else raise Fail "type"
+fun check (thy,name,expected) =
+  let val stored = type_of (prim_mk_const {Thy=thy,Name=name})
+  in ignore (Type.match_type stored expected);
+     ignore (Type.match_type expected stored) end
+val _ = List.app check
+  [("min","=", ``:'a -> 'a -> bool``), ("pair",",", ``:'a -> 'b -> 'a # 'b``),
+   ("pair","FST", ``:'a # 'b -> 'a``), ("pair","SND", ``:'a # 'b -> 'b``)]
+fun isNative th =
+  let val (_,eq) = strip_forall (concl th)
+      val {Thy,Name,Ty} = Term.dest_thy_const (fst (strip_comb (rhs eq)))
+  in if (Thy,Name) = ("min","=") then () else raise Fail "comparison" end
+val _ = List.app isNative [equal_def,samePair_def,sameFunction_def]
+val law = prove(``(!x y a b. observe$equal (x,y) (a,b) <=> x = a /\ y = b) /\
+    (!p q. observe$samePair p q <=> FST p = FST q /\ SND p = SND q) /\
+    (!p q. observe$unequal p q <=> ~observe$equal p q) /\
+    (!f g. observe$sameFunction f g <=> !x. f x = g x)``,
+  REWRITE_TAC [equal_def,samePair_def,unequal_def,sameFunction_def,
+               pairTheory.PAIR_FST_SND_EQ, pairTheory.FST, pairTheory.SND, FUN_EQ_THM])
+HOL
+# Prove the first emitted formula and the negation of the second.
+# Read only the two quotations. Do not run the Lem assertion driver.
+sed -nE 's/^val _ = lem_assertion "(yes|no)" (.*);$/val \1 = \2;/p' \
+  observeAuxiliaryScript.sml >>verifyScript.sml
+cat >>verifyScript.sml <<'HOL'
+fun head tm =
+  let val {Thy,Name,Ty} = Term.dest_thy_const (fst (strip_comb tm))
+  in (Thy,Name) end
+fun shape tm =
+  if head tm = ("min","=") andalso head (lhs tm) = ("pair",",") andalso
+     head (rhs tm) = ("pair",",") andalso type_of (lhs tm) = ``:(bool -> bool) # bool``
+  then () else raise Fail "assertion"
+val _ = List.app shape [yes,no]
+fun checked th =
+  if null (hyp th) andalso (Tag.isEmpty (Thm.tag th) orelse Tag.isDisk (Thm.tag th))
+  then () else raise Fail "hypotheses or tags"
+val _ = List.app checked [pairTheory.FST, pairTheory.SND, pairTheory.PAIR, law,
+  prove (yes, simp []), prove (mk_neg no, simp [])]
+val _ = export_theory()
+HOL
+"$HOL/bin/Holmake" -I "$HOL/src/sort" verifyTheory.uo
+
+reject() {
+  printf 'open import Basic_classes\nlet test (x : bool) = %s\n' "$1" >reject.lem
+  if "$LEM/bin/lem" -hol reject.lem >reject.log 2>&1; then
+    echo "unexpected HOL acceptance of $1" >&2
+    exit 1
+  fi
+  grep -Fq "$2" reject.log
+}
+for fn in defaultCompare defaultLess defaultLessEq defaultGreater defaultGreaterEq; do
+  reject "$fn x x" "'Basic_classes.$fn' is explicitly declared undefined for target hol"
+done
+reject "pairEqualBy unsafe_structural_equality unsafe_structural_equality (x,x) (x,x)" \
+       "unbound variable for targets {hol}: pairEqualBy"
+echo 'Verified two native comparisons and six unavailable uses.'

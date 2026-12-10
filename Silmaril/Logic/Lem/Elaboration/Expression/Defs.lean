@@ -36,6 +36,26 @@ def bindingRhs (b : Surface.Binding Surface.Expr) : Option (Surface.Name × Surf
     return (x, annotate t rhs)
   | .function x ps => return (x, curry ps rhs)
 
+/-- Reject direct source tuple clashes before erasing arity into binary
+products. This guard compares visible syntax. It never unfolds a type
+alias, guesses a type for a variable, or bypasses the Core check. -/
+def checkTupleShape : Nat → Surface.Ty → Surface.Expr → Check Unit
+  | 0, _, e => reject e.span "tuple check depth exhausted"
+  | k+1, ty, e =>
+    match ty.val, e.val with
+    | .paren t, _ => checkTupleShape k t e
+    | _, .paren u | _, .block u | _, .typed u _ | _, .letIn _ u => checkTupleShape k ty u
+    | _, .ite _ t f => do checkTupleShape k ty t; checkTupleShape k ty f
+    | .arrow _ b, .lambda (_ :: rest) body => checkTupleShape k b (curry rest body)
+    | .tuple ts, .tuple es => do
+      if ts.length != es.length then
+        reject e.span s!"tuple arity mismatch, expected {ts.length} components, found {es.length}"
+      for (t, u) in ts.zip es do checkTupleShape k t u
+    | .app p [t], .list es => do
+      if components p == ["list"] then
+        for u in es do checkTupleShape k t u
+    | _, _ => .ok ()
+
 /-- Use the operator tree already fixed by the source parser. -/
 def operatorApp (l : Surface.Expr) (op : Surface.Name) (r : Surface.Expr) : Surface.ExprNode :=
   .app ⟨l.span, .app ⟨op.span, .ident ⟨op, []⟩⟩ l⟩ r
@@ -84,6 +104,10 @@ inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
         (.app (.app (.app ((Data.cond (Γ := Γ) a).map w.data).erase u) v) z)
   | pair {ls Γ l r a b u v} : Lowers w ns ps ls Γ l.val a u → Lowers w ns ps ls Γ r.val b v →
       Lowers w ns ps ls Γ (.tuple [l, r]) (.prod a b)
+        (.app (.app ((Data.pair (Γ := Γ) a b).map w.data).erase u) v)
+  | tuple {ls Γ l m r xs a b u v} : Lowers w ns ps ls Γ l.val a u →
+      Lowers w ns ps ls Γ (.tuple (m :: r :: xs)) b v →
+      Lowers w ns ps ls Γ (.tuple (l :: m :: r :: xs)) (.prod a b)
         (.app (.app ((Data.pair (Γ := Γ) a b).map w.data).erase u) v)
   | nil {ls Γ a} : Lowers w ns ps ls Γ (.list []) (.list a)
       ((Lists.nil (Γ := Γ) a).map w.lists).erase

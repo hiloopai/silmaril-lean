@@ -48,6 +48,12 @@ theorem eval_read {t} (M : Model) (ρ : Fin k → M.carrier) (e : Expr t k) (h :
     eval M ρ (read e h) = e.eval M ρ :=
   Proofs.Logic.Isabelle.Logics.LK0.Native.eval_read M ρ e h
 
+/-- Ordinary syntax is independent of the behavior of descriptions. -/
+theorem interpret_eq_eval {t} (M : DescriptionModel) (ρ : Fin k → M.base.carrier)
+    (e : Expr t k) (h : ordinary e) : e.interpret M ρ = e.eval M.base ρ :=
+  (Proofs.Logic.Isabelle.Logics.LK0.Native.interpret_read M ρ e h).symm.trans
+    (eval_read M.base ρ e h)
+
 theorem holds_formula (M : Model) (ρ : Fin k → M.carrier) (p : UFOL.Formula signature k) :
     (formula p).eval M ρ ↔ p.Holds M ρ :=
   Proofs.Logic.Isabelle.Logics.LK0.Native.holds_formula M ρ p

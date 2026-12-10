@@ -303,5 +303,95 @@ instance : Div (Decimal F) := ⟨fun x y => (divWith .nearestTiesToEven x y).val
 
 def fma (x y z : Decimal F) : Decimal F := (fmaWith .nearestTiesToEven x y z).value
 
+/-! ## Remainder and rounding to an integer (§§5.3.1, 5.9) -/
+
+def remExponent (x y : Decimal F) : Int :=
+  match y with
+  | .inf _ => x.exponent
+  | _ => min x.exponent y.exponent
+
+/-- IEEE remainder, using the integer nearest to the exact quotient, ties to even. -/
+def remainderWith (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver .nearestTiesToEven p.nan [x, y] (remExponent x y) (Std.exactRem x.datum y.datum)
+
+def remainder (x y : Decimal F) : Decimal F := (remainderWith x y).value
+
+/-- `signalInexact` selects roundToIntegralExact. The sign survives rounding to zero. -/
+def roundToIntegralWith (mode : RoundingMode) (signalInexact : Bool) (x : Decimal F)
+    (p : Policy := {}) : Result (Decimal F) :=
+  let (e, changed) := Std.exactRoundToIntegral mode x.datum
+  let out := deliver mode p.nan [x] (max x.exponent 0) e
+  { out with flags := { out.flags with inexact := signalInexact && changed } }
+
+def roundToIntegral (x : Decimal F) : Decimal F :=
+  (roundToIntegralWith .nearestTiesToEven false x).value
+
+/-- A numerical outcome is delivered exactly at the requested exponent, with only
+the explicitly requested inexact flag. Special outcomes use the ordinary policy. -/
+def ExactDelivery (p : NaNPolicy) (xs : List (Decimal F)) (q : Int) (inexact : Bool)
+    (e : Std.Exact ℚ) (out : Result (Decimal F)) : Prop :=
+  match e with
+  | .num neg x => out.value.datum = .fin neg x ∧ out.value.exponent = q ∧
+    out.flags = { inexact := inexact }
+  | _ => Deliver .nearestTiesToEven p xs q e out
+
+/-! ## Square root (§5.4.1) -/
+
+/-- For positive finite inputs the root is always normal in these formats. -/
+def sqrtQexp (F : DecimalFormat) (x : ℚ) : Int :=
+  Int.log 10 x / 2 - (F.prec : Int) + 1
+
+def sqrtDown (F : DecimalFormat) (x : ℚ) : Number :=
+  let q := sqrtQexp F x
+  ⟨Nat.sqrt ⌊x / power q ^ 2⌋₊, q⟩
+
+/-- Compare with the exact midpoint by squaring, without approximating the root. -/
+def sqrtChoose (mode : RoundingMode) (x : ℚ) (d u : Number) : Number :=
+  Std.pickBy mode false (4 * x < (d.value + u.value) ^ 2)
+    ((d.value + u.value) ^ 2 < 4 * x) (d.coefficient % 2 = 0) d u
+
+/-- Precondition: a positive magnitude in this format. The overflow branch is unreachable. -/
+def sqrtPositive (F : DecimalFormat) (mode : RoundingMode) (n : Number) : Result (Decimal F) :=
+  let d := sqrtDown F n.value
+  let u := if d.value ^ 2 = n.value then d else step F d
+  let r := sqrtChoose mode n.value d u
+  if h : F.Fits r then
+    withPreferred (n.exponent / 2)
+      ⟨.finite false r h, { inexact := decide (r.value ^ 2 ≠ n.value) }⟩
+  else overflow F mode false
+
+def sqrtWith (mode : RoundingMode) (x : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  let special := deliver mode p.nan [x] (x.exponent / 2)
+  match x with
+  | .nan _ s _ => special (.nan s)
+  | .inf neg => if neg then special (.nan true) else special (.inf false false)
+  | .finite neg n _ =>
+    if n.value = 0 then special (.num neg 0)
+    else if neg then special (.nan true) else sqrtPositive F mode n
+
+def sqrt (x : Decimal F) : Decimal F := (sqrtWith .nearestTiesToEven x).value
+
+/-- Neighbors of the nonnegative root, specified by order of squares on the entire grid. -/
+def SqrtBracket (F : DecimalFormat) (x : ℚ) (d u : Number) : Prop :=
+  F.Fits d ∧ F.Fits u ∧ power F.emin ≤ d.value ∧
+  d.value ^ 2 ≤ x ∧ x ≤ u.value ^ 2 ∧
+  (∀ m, F.Admits m → m.value ^ 2 ≤ x → m.value ≤ d.value) ∧
+  (∀ m, F.Admits m → x ≤ m.value ^ 2 → u.value ≤ m.value) ∧
+  d.exponent = sqrtQexp F x
+
+def SqrtSpec (mode : RoundingMode) (p : NaNPolicy) (x : Decimal F) (out : Result (Decimal F)) : Prop :=
+  let q := x.exponent / 2
+  let special := Deliver mode p [x] q
+  match x.datum with
+  | .nan s => special (.nan s) out
+  | .inf neg => if neg then special (.nan true) out else special (.inf false false) out
+  | .fin neg m =>
+    if m = 0 then out.value.datum = .fin neg 0 ∧ out.value.exponent = q ∧ out.flags = Flags.empty
+    else if neg then special (.nan true) out
+    else ∃ d u, SqrtBracket F m d u ∧
+      let r := (sqrtChoose mode m d u).value
+      out.value.datum = .fin false r ∧ out.flags = { inexact := decide (r ^ 2 ≠ m) } ∧
+      Cohort q out
+
 end Decimal
 end Silmaril.Numeric.Ieee754

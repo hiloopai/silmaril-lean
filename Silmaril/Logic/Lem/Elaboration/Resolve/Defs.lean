@@ -39,6 +39,9 @@ inductive Resolved (w : World) (ns : Namespace) :
       Resolved w ns ls (.ite c t f) (.app (.app (.app (.global (w.data _ .cond)) u) v) z)
   | pair {ls l r u v} : Resolved w ns ls l.val u → Resolved w ns ls r.val v →
       Resolved w ns ls (.tuple [l, r]) (.app (.app (.global (w.data _ .pair)) u) v)
+  | tuple {ls l m r xs u v} : Resolved w ns ls l.val u →
+      Resolved w ns ls (.tuple (m :: r :: xs)) v →
+      Resolved w ns ls (.tuple (l :: m :: r :: xs)) (.app (.app (.global (w.data _ .pair)) u) v)
   | nil {ls} : Resolved w ns ls (.list []) (.global (w.lists _ .nil))
   | list {ls h ts u v} : Resolved w ns ls h.val u → Resolved w ns ls (.list ts) v →
       Resolved w ns ls (.list (h :: ts)) (.app (.app (.global (w.lists _ .cons)) u) v)

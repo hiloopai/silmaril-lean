@@ -25,7 +25,41 @@ theorem Arms.targets_iff (e : Arms F a t) (l : Hom Lists.fragment F) (N : Model 
 variable {w v : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding} (o : Origin w s b)
 
 theorem Origin.forms (u : Elaboration.Body w.frag o.sig.scheme) : o.Forms u :=
-  Proofs.forms o u
+  let a := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
+  ⟨Elaboration.Lowers.map a o.baseChecked, Elaboration.Lowers.map a o.stepChecked⟩
+
+/-- No termination or validity hypothesis. Substituting the new
+global agrees with supplying any candidate to the two checked arms. -/
+theorem Origin.arm_value (N : Model (w.frag.sum (decl o.sig.result))) (δ : TyEnv o.sig.params.length)
+    (xs : List (Val δ o.elt)) :
+    o.arms.value N δ xs = o.value (N.reduct Hom.left) δ (N _ (.inr .fresh) δ) xs :=
+  Proofs.arm_value o N δ xs
+
+theorem Origin.valid_iff (N : Model (w.frag.sum (decl o.sig.result))) :
+    o.arms.Valid N ↔ o.Equations N := by
+  simp only [Arms.Valid, o.arm_value, Origin.Equations]
+  rfl
+
+theorem Origin.targets_iff (N : Model (w.frag.sum (decl o.sig.result)))
+    (std : N.reduct (w.lists.comp Hom.left) = Lists.model) :
+    o.arms.Targets w.lists N ↔ o.Equations N :=
+  (o.arms.targets_iff w.lists N std).trans (o.valid_iff N)
+
+/-- Use directly with the semantic installation witness from
+`RealizedAt`. This covers every body implementing the original
+equations, without knowing which fold the checker emitted. -/
+theorem Origin.portable_of_implements (u : Elaboration.Body w.frag o.sig.scheme)
+    (ok : o.arms.Implements w.data w.lists u) (P : Development.InstallPolicy)
+    (C : Development.Contract w.frag) (tail : Elaboration.Extension (o.world u) v)
+    (A : (Development.Signature.mk v (Development.follow P tail (C.define (Elaboration.define u)))).Model)
+    (hd : @Model.reduct A.val.types _ _ v.data A.val.terms = @Data.model A.val.types)
+    (hl : @Model.reduct A.val.types _ _ v.lists A.val.terms = @Lists.model A.val.types) :
+    v.lookup (s.key (Source.name b)) = some ⟨o.sig.scheme, tail.hom _ (.inr .fresh)⟩ ∧
+    letI := A.val.types
+    o.Equations (A.val.terms.reduct tail.hom) ∧ o.arms.Targets w.lists (A.val.terms.reduct tail.hom) := by
+  let _ := A.val.types
+  obtain ⟨lookup, valid, targets⟩ := Proofs.portable o u ok P C tail A hd hl
+  exact ⟨lookup, (o.valid_iff _).mp valid, targets⟩
 
 /-- Follow any subsequent linker history. Every final interpretation
 admitting the ordinary definition and preserving the two primitive

@@ -12,6 +12,38 @@ open Inference (forget)
 
 variable {F : Fragment} {n d : Nat} {Γ : Ctx n d} {l : Linked F n d} {a : Ty n}
 
+theorem type_tuple {ns : Namespace} {ps : List String} {a : Ty ps.length}
+    (s : Surface.Span) (x last : Surface.Ty) (xs : List Surface.Ty) :
+    TypeIn ns ps (.tuple ((x :: xs) ++ [last])) a ↔
+      TypeIn ns ps ((x :: xs).foldr (fun t u => ⟨s, .tuple [t, u]⟩) last).val a := by
+  induction xs generalizing x a with
+  | nil => rfl
+  | cons y ys ih =>
+    constructor
+    · intro h
+      cases ys <;> cases h with
+      | tuple hl hr => exact .prod hl ((ih y).mp hr)
+    · intro h
+      cases h with
+      | prod hl hr =>
+        cases ys <;> exact .tuple hl ((ih y).mpr hr)
+
+theorem resolved_tuple {w : World} {ns : Namespace} {ls : List String} {a : Inference.Expr w.frag ls.length}
+    (s : Surface.Span) (x last : Surface.Expr) (xs : List Surface.Expr) :
+    Resolved w ns ls (.tuple ((x :: xs) ++ [last])) a ↔
+      Resolved w ns ls ((x :: xs).foldr (fun t u => ⟨s, .tuple [t, u]⟩) last).val a := by
+  induction xs generalizing x a with
+  | nil => rfl
+  | cons y ys ih =>
+    constructor
+    · intro h
+      cases ys <;> cases h with
+      | tuple hl hr => exact .pair hl ((ih y).mp hr)
+    · intro h
+      cases h with
+      | pair hl hr =>
+        cases ys <;> exact .tuple hl ((ih y).mpr hr)
+
 private theorem isApp {f x} (h : HasType F Γ l a) (e : forget l = .app f x) :
     ∃ b t u, l = .app t u ∧ HasType F Γ t (.arr b a) ∧ forget t = f ∧
       HasType F Γ u b ∧ forget u = x := by
@@ -70,13 +102,13 @@ theorem recover (h : Resolved w ns ls e u) {Γ : Ctx ps.length ls.length}
     obtain ⟨σ, rfl, rfl⟩ := isGlobal typed eq
     rw [one σ]
     exact .nil
-  | pair _ _ ih ik =>
+  | pair _ _ ih ik | tuple _ _ ih ik =>
     obtain ⟨_, _, _, rfl, hf, ef, hr, er⟩ := isApp typed eq
     obtain ⟨_, _, _, rfl, hg, eg, hl, el⟩ := isApp hf ef
     obtain ⟨σ, rfl, ty⟩ := isGlobal hg eg
     cases ty
     rw [two σ]
-    exact .pair (ih hl el) (ik hr er)
+    first | exact .pair (ih hl el) (ik hr er) | exact .tuple (ih hl el) (ik hr er)
   | list _ _ ih ik =>
     obtain ⟨_, _, _, rfl, hf, ef, hr, er⟩ := isApp typed eq
     obtain ⟨_, _, _, rfl, hg, eg, hl, el⟩ := isApp hf ef

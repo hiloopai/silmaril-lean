@@ -83,7 +83,7 @@ A manually supplied contract is a specification and can be inconsistent.
 | [Stock linker](../../../Silmaril/Logic/Lem/Development/Source/Thms.lean) | `stock_bijective` allows an arbitrary starting contract when adapter rules are absent. `closed_models` fixes the stock primitives and ranges over all nominal interpretations. |
 | Designated adapter runtime | `pinned_models` and `pinned_bijective` start with the singleton runtime. Installation uses the batch's proof that its implementation equals its reference. `adapted_valid` reduces validity to `Claim.run = true` in this one model. `named_result` accepts a proved lookup in the linker's list of runtime results. |
 | [Relational imports](../../../Silmaril/Logic/Lem/Development/Primitives/Thms.lean) | For a relation `R M v` between the old interpretation and a fresh table, the reduct image is exactly the admitted `M` with some such `v`. A unique table gives unique expansion. `pinned_image` shows that one pinned step covers at most the designated old runtime. |
-| [Recursive groups](../../../Silmaril/Logic/Lem/Development/Recursive/Thms.lean) | `solutions` checks the actual clauses with the generated builtins fixed. Totality at every type assignment implies unique expansion. A successful structural check supplies the executable witness. Equations alone do not prove termination. |
+| [Recursive groups](../../../Silmaril/Logic/Lem/Development/Recursive/Thms.lean) | `solutions` checks the actual clauses with the generated builtins fixed. Totality at every type assignment implies unique expansion. An accepted source group supplies a ranked executable witness. Equations alone do not prove termination. |
 
 `Covers` gives a sufficient stepwise condition on a whole history. Surjective
 reduct gives preservation **and reflection** of old consequences. To refute
@@ -235,6 +235,92 @@ Every direct or premise-bearing declaration rule accepting the node must
 imply the recursion policy there. Inclusion of the recursion rules in
 the union alone gives only the forward inclusion.
 
+## Whole named files under the standard policy
+
+Use the [standard client](lem-standard.md) entry point
+[`Standard.linkSources`](../../../Silmaril/Logic/Lem/Standard/Defs.lean)
+with a target and a list of filename/text pairs. A successful result `d`
+contains the exact parse in `d.source.parsed`, the selected carriers and
+rules in `d.prepared`, and the linked build in `d.development`.
+For an existing AST use `Standard.linkFiles`. If a later batch declares
+new carriers, first call `Standard.prepare` on **all** the files, then
+start the prefix with `Prepared.start`. Preparing the prefix by itself
+can select a different type model.
+
+[`Standard.linkAfter_continues`](../../../Silmaril/Logic/Lem/Standard/Thms.lean)
+gives the pinned continuation from a successful `Standard.linkAfter`.
+For a different import contract, import
+[`Development.Continuation.Standard`](../../../Silmaril/Logic/Lem/Development/Continuation/Standard.lean).
+`standard_append` recovers the parsed suffix and the actual appended
+build. Apply `appendEmbedding` and check coverage of the suffix under
+the chosen contract. `standard_prepared` identifies the tables on
+both sides. `standard_value_eq` compares two native lookups at the
+same canonical key, scheme and type assignment.
+
+The [worked continuations](../../../Silmaril/Logic/Lem/Development/Examples/Prepared.lean)
+reuse the named files from the [shallow client](../../../Silmaril/Logic/Lem/Shallow/StandardExamples.lean).
+
+* The list library and its first client install no primitive batch.
+  The complete history uniquely expands every admitted initial model.
+  The public function `Sequence.first` keeps its native value at every
+  type assignment. Eliminating the definitions in `Client.nonempty` leaves 20
+  primitive occurrences and no free type parameters. These
+  occurrences use polymorphic schemes. With the prepared carriers,
+  agreement at these instances suffices for `open_yes`. The
+  contract admits a distinct table assigning the distinguished
+  point to every monomorphic instance, including zero to the
+  internal numeral one. This is a model of the lowered assertions.
+  It need not validate unrelated source constructs.
+* The second client uses Isabelle selection and declares
+  `Flags.flag`. The prefix uses carriers prepared for both files.
+  The history installs a primitive batch.
+  `flags_models` gives the exact final model class for any initial
+  contract with this pinned batch. A native proof of `Flags.ready`
+  validates the translated assertion in the restricted HOL room.
+  `Linked.named_targets` takes a proved lookup in the runtime results
+  and covers the HOL4 and Isabelle/HOL rooms at `Linked.signature`.
+
+For example, translate the open consequence to the HOL room on the
+**same** import contract.
+
+```lean
+module
+
+public import Silmaril.Logic.Lem.Development.Examples.Prepared
+
+open Silmaril.Logic.Lem Development Examples.Prepared
+open Shallow.StandardExamples (d yes)
+
+example : (hol.I.obj (linked d.development pinned contract)).Entails ∅
+    (ToHOL.sentence (assertion yes.claim)) :=
+  Set.image_empty _ ▸ (hol_entails _ ∅ _).mp open_yes
+```
+
+These are instances of the existing development institution and its three
+target rooms. `Linked.signature` is pinned. Unique expansion over more
+general imports concerns the **lowered definitions**. Using a source
+policy's component semantics there requires validation at those imports.
+Standard supplies `Prepared.governsRecursion` for recursive values.
+For numeric definitions, `Linked.numeric` requires an actual plain-value
+installation publishing a family. `Linked.external` requires the
+specified publication and canonical owner. Merely accepting a declaration
+under a union of rules would not identify its implementation.
+
+`standard_foreignSites` shows that the list of recorded foreign sites is
+a prefix of the later list. The [filter](../../../Silmaril/Logic/Lem/Standard/Dispatch.lean)
+includes backend module imports
+and term representations with nonempty metadata. `Linked.replacement` needs both the actual
+installation job and evidence that it is outside the foreign sites.
+Recording a backend import or replacement does not certify its
+interpretation. To use facts from a foreign theory in a semantic
+proof, supply the simultaneous validation required by `Target.borrow`.
+
+For a numeric family, `Linked.specialize` can take explicit sizes and
+type arguments. `family_import_eq` compares two successful imports
+across an extension on common carriers. Both spellings must resolve
+to the same canonical family and both ordered argument lists must
+agree. A shared erased result type alone cannot identify the instance.
+
 ## Targets and proof assumptions
 
 [`Target.lower`](../../../Silmaril/Logic/Lem/Development/Targets/Defs.lean)
@@ -285,7 +371,16 @@ registered at the open example.
 ## Reproduce and interpret the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Development +Silmaril.Logic.Lem.Development.Recursive.Source +Silmaril.Logic.Lem.Development.Examples.Composition.Thms +Silmaril.Logic.Lem.Development.Examples.Token +Silmaril.Logic.Lem.Development.Examples.Source +Silmaril.Logic.Lem.Development.Examples.Linked.Thms +Silmaril.Logic.Lem.Development.Examples.Continuation +Silmaril.LogicGraph.Consequence.Coverage.Defs'
+make check CHECK_TARGETS="\
+  +Silmaril.Logic.Lem.Development \
+  +Silmaril.Logic.Lem.Development.Recursive.Source \
+  +Silmaril.Logic.Lem.Development.Examples.Composition.Thms \
+  +Silmaril.Logic.Lem.Development.Examples.Token \
+  +Silmaril.Logic.Lem.Development.Examples.Source \
+  +Silmaril.Logic.Lem.Development.Examples.Linked.Thms \
+  +Silmaril.Logic.Lem.Development.Examples.Continuation \
+  +Silmaril.Logic.Lem.Development.Examples.Prepared \
+  +Silmaril.LogicGraph.Consequence.Coverage.Defs"
 ```
 
 These semantic statements concern successfully linked Core terms with the

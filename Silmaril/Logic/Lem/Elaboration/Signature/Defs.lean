@@ -33,6 +33,8 @@ inductive TypeIn (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty p
       TypeIn ns ps (.app p [t]) (.list a)
   | prod {t u a b} : TypeIn ns ps t.val a → TypeIn ns ps u.val b →
       TypeIn ns ps (.tuple [t, u]) (.prod a b)
+  | tuple {t u v ts a b} : TypeIn ns ps t.val a → TypeIn ns ps (.tuple (u :: v :: ts)) b →
+      TypeIn ns ps (.tuple (t :: u :: v :: ts)) (.prod a b)
   | arr {t u a b} : TypeIn ns ps t.val a → TypeIn ns ps u.val b →
       TypeIn ns ps (.arrow t u) (.arr a b)
   | paren {t a} : TypeIn ns ps t.val a → TypeIn ns ps (.paren t) a
@@ -140,6 +142,10 @@ def lowerTypeIn (ns : Namespace) (ps : List String) :
       let ⟨a, h⟩ ← lowerTypeIn ns ps k t
       let ⟨b, g⟩ ← lowerTypeIn ns ps k u
       return ⟨.prod a b, .prod h g⟩
+    | .tuple (t :: u :: v :: ts) => do
+      let ⟨a, h⟩ ← lowerTypeIn ns ps k t
+      let ⟨b, g⟩ ← lowerTypeIn ns ps k ⟨span, .tuple (u :: v :: ts)⟩
+      return ⟨.prod a b, .tuple h g⟩
     | .arrow t u => do
       let ⟨a, h⟩ ← lowerTypeIn ns ps k t
       let ⟨b, g⟩ ← lowerTypeIn ns ps k u

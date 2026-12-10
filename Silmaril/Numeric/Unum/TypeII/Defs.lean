@@ -108,6 +108,32 @@ def Env.atRank (E : Env K n) (r : Word n) : Cell K :=
 /-- Decode the original unsigned bit pattern. -/
 def Env.decode (E : Env K n) (w : Word n) : Cell K := E.atRank (cut w)
 
+/-- Search the open rank range from `2*lo` to `2*(lo + 2^d)`.
+Its midpoint is an exact knot unless only the intervening gap remains. -/
+def Env.bisect (E : Env ℚ n) (x : ℚ) (d lo : Nat)
+    (h : lo + 2 ^ d ≤ 2 * quarter n) : Word n :=
+  match d with
+  | 0 => ⟨2 * lo + 1, by omega⟩
+  | k + 1 =>
+    let mid := lo + 2 ^ k
+    have hm : lo < mid ∧ mid < 2 * quarter n := by
+      have := Nat.two_pow_pos k
+      rw [pow_succ] at h
+      omega
+    let y := E.knot ⟨mid - 1, by omega⟩
+    if x < y then E.bisect x k lo (by omega)
+    else if y < x then E.bisect x k mid (by rw [pow_succ] at h; omega)
+    else ⟨2 * mid, by omega⟩
+
+/-- Return the original word for the unique cell containing the rational input.
+Lean's rational literal syntax works directly, e.g. `E.encode (-1.25e-1)`. -/
+def Env.encode (E : Env ℚ n) (x : ℚ) : Word n :=
+  cut (E.bisect x (n + 1) 0 (by simp [quarter, pow_succ, Nat.mul_comm]))
+
+/-- Signed coefficient and signed decimal exponent, without intermediate rounding. -/
+def Env.ofScaled (E : Env ℚ n) (m e : Int) : Word n :=
+  E.encode (Exact.Decimal.ofScaled m e).toRat
+
 /-- A rational u-lattice also defines a partition of the entire projective real line. -/
 noncomputable def Env.real (E : Env ℚ n) : Env ℝ n where
   u i := Approx.toReal (E.u i)

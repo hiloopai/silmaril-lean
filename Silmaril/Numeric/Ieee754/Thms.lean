@@ -232,4 +232,122 @@ theorem convertWith_riscv {G : Std.Interchange} (mode : RoundingMode) (x : Binar
 scoped macro "binary_verify" : tactic =>
   `(tactic| (first | rw [sqrtWith_opSpec_iff] | rw [deliver_opSpec_iff]) <;> decide +kernel)
 
+/-! ## Same-format operations and integers -/
+
+/-- Agreement for every rational outcome, including all four infix operators. -/
+theorem deliver_riscv (mode : RoundingMode) (ins : List Std.Fields) (e : Std.Exact ℚ) :
+    ((deliver F mode e).value.fields, (deliver F mode e).flags) =
+      Std.runOp F.encoding (Std.Isa.riscv.nan F.encoding) .afterRounding mode ins e :=
+  (deliver_opSpec_iff mode ins e _ _).mp (Std.runOp_spec _ _ _ _ _ _)
+
+/-- No flags or change in numerical value for representable in-range magnitudes. -/
+theorem deliver_num_exact (mode : RoundingMode) (neg : Bool) {x : ℚ}
+    (hr : F.fmt.grid.Rep x) (hm : x ≤ F.fmt.maxFinite) :
+    let r := deliver F mode (.num neg x)
+    r.value.datum = .fin neg x ∧ r.flags = {} := by
+  have h := Std.roundQ_spec F.fmt .afterRounding mode neg (Std.Grid.rep_nonneg hr)
+  rw [Precision.roundQ_exact hr hm] at h
+  exact (deliver_num_spec mode neg (Std.Grid.rep_nonneg hr)).unique h
+
+theorem remainder_spec (x y : Binary F) :
+    Std.Deliver F.fmt .afterRounding .nearestTiesToEven (Std.exactRem x.datum y.datum)
+      (remainder x y).datum (remainderResult x y).flags :=
+  deliver_spec _ _
+
+theorem remainder_riscv (x y : Binary F) :
+    ((remainder x y).fields, (remainderResult x y).flags) =
+      Std.Isa.riscv.rem F.encoding x.fields y.fields :=
+  deliver_riscv .nearestTiesToEven [x.fields, y.fields] _
+
+/-- The fixed-direction variant adds no inexact flag of its own. -/
+theorem roundToIntegral_spec (mode : RoundingMode) (x : Binary F) :
+    let r := roundToIntegralWith mode false x
+    Std.Deliver F.fmt .afterRounding mode (Std.exactRoundToIntegral mode x.datum).1
+      r.value.datum r.flags := by
+  simpa only [roundToIntegralWith, Bool.false_and, Bool.or_false] using
+    deliver_spec (F := F) mode (Std.exactRoundToIntegral mode x.datum).1
+
+theorem roundToIntegralWith_riscv (mode : RoundingMode) (exact : Bool) (x : Binary F) :
+    ((roundToIntegralWith mode exact x).value.fields, (roundToIntegralWith mode exact x).flags) =
+      Std.Isa.riscv.roundToIntegral F.encoding mode exact x.fields :=
+  congrArg (fun p : Std.Fields × Flags =>
+    (p.1, ({ p.2 with inexact := p.2.inexact || (exact && (Std.exactRoundToIntegral mode x.datum).2) } : Flags)))
+    (deliver_riscv (F := F) mode [x.fields] (Std.exactRoundToIntegral mode x.datum).1)
+
+/-- The Exact variant has the same value as the fixed-direction variant.
+Only the inexact flag can change. -/
+theorem roundToIntegralWith_exact (mode : RoundingMode) (x : Binary F) :
+    let r := roundToIntegralWith mode false x
+    roundToIntegralWith mode true x =
+      { r with flags.inexact := r.flags.inexact || (Std.exactRoundToIntegral mode x.datum).2 } := by
+  simp only [roundToIntegralWith, Bool.true_and, Bool.false_and, Bool.or_false]
+
+@[simp] theorem roundToIntegralWith_rne (exact : Bool) (x : Binary F) :
+    (roundToIntegralWith .nearestTiesToEven exact x).value = roundToIntegral x := rfl
+
+/-- Import the integer spacing and safe-radius results for `ofRatWith` by rewriting. -/
+theorem ofIntWith_eq (mode : RoundingMode) (n : ℤ) :
+    ofIntWith (F := F) mode n = ofRatWith mode n := by
+  by_cases h : (n : ℚ) = 0 <;> simp [ofIntWith, Std.exactOfInt, Std.ofSigned, ofRatWith, h]
+
+@[simp] theorem ofIntWith_rne (n : ℤ) : (ofIntWith (F := F) .nearestTiesToEven n).value = ofInt n := rfl
+
+theorem ofIntWith_spec (mode : RoundingMode) (n : ℤ) :
+    Std.Deliver F.fmt .afterRounding mode (Std.exactOfInt n)
+      (ofIntWith (F := F) mode n).value.datum (ofIntWith (F := F) mode n).flags :=
+  deliver_spec mode _
+
+theorem toIntWith_spec (mode : RoundingMode) (policy : Std.IntOverflowPolicy) (t : Std.IntFormat)
+    (exact : Bool) (x : Binary F) :
+    let r := toIntWith mode policy t exact x
+    (r.value, r.flags) = Std.toInt policy t mode exact x.datum := rfl
+
+theorem toIntWith_chaos (mode : RoundingMode) (policy : Std.IntOverflowPolicy) (t : Std.IntFormat)
+    (hp : ∀ r, t.lo ≤ policy t r ∧ policy t r ≤ t.hi) (exact : Bool) (x : Binary F) :
+    let r := toIntWith mode policy t exact x
+    Std.ToIntChaos t mode exact x.datum (r.value, r.flags) :=
+  ⟨policy, hp, rfl⟩
+
+@[simp] theorem toIntWith_rne (policy : Std.IntOverflowPolicy) (t : Std.IntFormat) (x : Binary F) :
+    (toIntWith .nearestTiesToEven policy t false x).value = toInt policy t x := rfl
+
+@[simp] theorem exactScaleB_fin (s : Bool) (m : ℚ) (n : ℤ) :
+    exactScaleB (.fin s m) n = .num s (m * 2 ^ n) := by
+  by_cases h : m = 0 <;> simp [exactScaleB, h]
+
+theorem scaleBWith_spec (mode : RoundingMode) (x : Binary F) (n : ℤ) :
+    Std.Deliver F.fmt .afterRounding mode (exactScaleB x.datum n)
+      (scaleBWith mode x n).value.datum (scaleBWith mode x n).flags :=
+  deliver_spec mode _
+
+@[simp] theorem scaleBWith_rne (x : Binary F) (n : ℤ) :
+    (scaleBWith .nearestTiesToEven x n).value = scaleB x n := rfl
+
+theorem logB_spec (x : Binary F) :
+    Std.Deliver F.fmt .afterRounding .nearestTiesToEven (exactLogB x.datum)
+      (logB x).datum (logBResult x).flags :=
+  deliver_spec _ _
+
+/-- On positive magnitudes the executable exponent is the mathematical floor logarithm. -/
+theorem logBResult_fin {x : Binary F} {s : Bool} {m : ℚ}
+    (hd : x.datum = .fin s m) (hm : 0 < m) :
+    logBResult x = ofIntWith .nearestTiesToEven (Int.log 2 m) := by
+  simp only [logBResult, hd, exactLogB, ite_eq_right hm.ne', Std.Grid.floorLog2_eq hm, ofIntWith]
+
+theorem compareOp_spec (signaling : Bool) (x y : Binary F) :
+    ((compareOp signaling x y).value, (compareOp signaling x y).flags) =
+      Std.compareOp signaling x.datum y.datum := rfl
+
+theorem equal_eq (x y : Binary F) : equal x y = ((compareOp false x y).value == some .eq) := rfl
+
+@[simp] theorem fields_copySign (x y : Binary F) :
+    (copySign x y).fields = { x.fields with sign := y.fields.sign } := by
+  unfold copySign
+  cases hx : x.fields.sign <;> cases hy : y.fields.sign <;> simp [hx] <;> rw [← hx]
+
+@[simp] theorem fields_abs (x : Binary F) : (abs x).fields = { x.fields with sign := false } := by
+  unfold abs
+  cases hx : x.fields.sign <;> simp [hx]
+  rw [← hx]
+
 end Silmaril.Numeric.Ieee754.Binary
