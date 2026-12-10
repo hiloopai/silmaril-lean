@@ -23,6 +23,17 @@ theorem select (env : Env) (stack : List Frame) (flag : Sym) (ann : List Annot)
       ⟨.effectExpr (if b then yes else no) env, stack, m⟩ :=
   Proofs.select file labels m env stack flag ann yes no b hf
 
+/-- Execute inside a caller. Only the two live lookups matter. False
+requires neither a pointer nor a slot. True retains the access annotation
+above the original stack, including its nearest exclusion token. -/
+theorem runWith (env : Env) (stack : List Frame) (b : Bool)
+    (hf : env.lookup p.flag = some (boolean b))
+    (read : b = true → env.lookup p.ptr =
+      some (.object (.pointer (.allocated p.input.allocation p.input.base.index))) ∧ Slot p m) :
+    Run file labels ⟨.effectExpr (erased p) env, stack, m⟩
+      (if b then ["Load"] else []) (resultAt p b p.input.specifiedInteger m stack) :=
+  Proofs.runWith p file labels m env stack b hf read
+
 /-- The source guard, type literal and pointer reference reach the actual
 load primitive with the original memory. No slot validity is needed yet. -/
 theorem ready : Local file labels false (entry p true m) []

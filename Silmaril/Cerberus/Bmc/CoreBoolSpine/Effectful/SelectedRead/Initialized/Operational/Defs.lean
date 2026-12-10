@@ -22,11 +22,14 @@ def entry (b : Bool) (m : Mem.Concrete.State) : State :=
 
 /-- The active endpoint retains the four-byte read annotation. The inactive
 endpoint is the source's literal unspecified value, independent of `z`. -/
-def result (b : Bool) (z : Int) (m : Mem.Concrete.State) : State :=
+def resultAt (b : Bool) (z : Int) (m : Mem.Concrete.State) (stack : List Frame) : State :=
   if b then
-    (IntSlot.Op.read.returned z p.input.base.index []).at {m with lastUsed := some p.input.allocation}
+    (IntSlot.Op.read.returned z p.input.base.index stack).at {m with lastUsed := some p.input.allocation}
   else
-    ⟨.value (.loaded (.unspecified intTy)), [], m⟩
+    ⟨.value (.loaded (.unspecified intTy)), stack, m⟩
+
+def result (b : Bool) (z : Int) (m : Mem.Concrete.State) : State :=
+  resultAt p b z m []
 
 /-- Real initialized bytes at the exact parameter allocation and base.
 This includes concrete alignment, lifetime, signed range and provenance facts. -/

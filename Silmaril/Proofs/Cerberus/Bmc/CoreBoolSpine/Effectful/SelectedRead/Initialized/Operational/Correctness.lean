@@ -40,53 +40,56 @@ private def load : EE := .mk [] (.action (.mk .pos (.mk p.loc () (.load
 
 private def alternative : EE := .mk [] (.pure (.mk [] () (.val (.loaded (.unspecified intTy)))))
 
--- The two arm expressions are fixed by definitional reduction of the
--- entire erased source at entry. The guard lookup comes from the final insert.
-private theorem branch (b : Bool) : Local file labels false (entry p b m) []
-    ⟨.effectExpr (if b then load p else alternative) (p.env b), [], m⟩ :=
-  select file labels m (p.env b) [] p.flag p.guardAnn (load p) alternative b (Map.lookup_insert _ _ _)
+-- Both arms are fixed by definitional reduction of the erased source.
+private theorem branch (env : Env) (stack : List Frame) (b : Bool)
+    (hf : env.lookup p.flag = some (boolean b)) :
+    Local file labels false ⟨.effectExpr (erased p) env, stack, m⟩ []
+      ⟨.effectExpr (if b then load p else alternative) env, stack, m⟩ :=
+  select file labels m env stack p.flag p.guardAnn (load p) alternative b hf
 
-theorem ready : Local file labels false (entry p true m) []
-    ((IntSlot.Op.read.ready p.input.allocation p.input.base.index [] []).at m) := by
-  have hp : (p.env true).lookup p.ptr =
-      some (.object (.pointer (.allocated p.input.allocation p.input.base.index))) := by
-    have eq := congrArg (fun key => Finmap.lookup key (p.env true)) p.same
-    exact eq.trans ((Map.lookup_insert_of_key_ne _ _ p.distinct).trans (Map.lookup_insert _ _ _))
+private theorem readyAt (env : Env) (stack : List Frame)
+    (hf : env.lookup p.flag = some (boolean true))
+    (hp : env.lookup p.ptr = some (.object (.pointer (.allocated p.input.allocation p.input.base.index)))) :
+    Local file labels false ⟨.effectExpr (erased p) env, stack, m⟩ []
+      ((IntSlot.Op.read.ready p.input.allocation p.input.base.index [] stack).at m) := by
   let ty : PE := .mk [] () (.val (.ctype intTy))
   let ptr : PE := .mk p.ptrAnn () (.sym p.ptr)
-  let k : List Frame := [.arguments (.memory .load) [] [ptr] (p.env true)]
-  let k' : List Frame := [.arguments (.memory .load) [.ctype intTy] [] (p.env true)]
-  refine (branch p file labels m true).thenSilent ?_
-  change Local file labels false ⟨.effectExpr (load p) (p.env true), [], m⟩ [] _
-  refine silent (.pureExpr ty (p.env true)) k ?_ ?_ ?_
+  let k : List Frame := .arguments (.memory .load) [] [ptr] env :: stack
+  let k' : List Frame := .arguments (.memory .load) [.ctype intTy] [] env :: stack
+  refine (branch p file labels m env stack true hf).thenSilent ?_
+  change Local file labels false ⟨.effectExpr (load p) env, stack, m⟩ [] _
+  refine silent (.pureExpr ty env) k ?_ ?_ ?_
   · simp [load, requestAux, awaitsScheduling, arguments, k, ty, ptr]
   · simp [Interleave.Plain]
   refine silent (.value (.ctype intTy)) k ?_ ?_ ?_
   · simp [ty, requestAux, awaitsScheduling, runtimeValue]
   · simp [Interleave.Plain]
-  refine silent (.pureExpr ptr (p.env true)) k' ?_ ?_ ?_
+  refine silent (.pureExpr ptr env) k' ?_ ?_ ?_
   · simp [k, k', requestAux, awaitsScheduling]
   · simp [Interleave.Plain]
   let v : Dynamics.Val := .object (.pointer (.allocated p.input.allocation p.input.base.index))
   refine silent (.value v) k' ?_ ?_ ?_
   · simp [ptr, v, requestAux, awaitsScheduling, hp]
   · simp [Interleave.Plain]
-  refine silent (.apply (.memory .load) [.ctype intTy, v]) [] ?_ ?_ .refl
+  refine silent (.apply (.memory .load) [.ctype intTy, v]) stack ?_ ?_ .refl
   · simp [k', requestAux, awaitsScheduling]
   · simp [Interleave.Plain]
 
-theorem inactive : Run file labels (entry p false m) [] ⟨.value (.loaded (.unspecified intTy)), [], m⟩ := by
+private theorem inactiveAt (env : Env) (stack : List Frame)
+    (hf : env.lookup p.flag = some (boolean false)) :
+    Run file labels ⟨.effectExpr (erased p) env, stack, m⟩ []
+      ⟨.value (.loaded (.unspecified intTy)), stack, m⟩ := by
   apply Local.sound
-  refine (branch p file labels m false).thenSilent ?_
-  change Local file labels false ⟨.effectExpr alternative (p.env false), [], m⟩ [] _
-  let k : List Frame := [.diagnosticLocation m.currentLocation]
-  refine silent (.pureExpr (.mk [] () (.val (.loaded (.unspecified intTy)))) (p.env false)) k ?_ ?_ ?_
+  refine (branch p file labels m env stack false hf).thenSilent ?_
+  change Local file labels false ⟨.effectExpr alternative env, stack, m⟩ [] _
+  let k : List Frame := .diagnosticLocation m.currentLocation :: stack
+  refine silent (.pureExpr (.mk [] () (.val (.loaded (.unspecified intTy)))) env) k ?_ ?_ ?_
   · simp [alternative, k, requestAux, awaitsScheduling]
   · simp [Interleave.Plain]
   refine silent (.value (.loaded (.unspecified intTy))) k ?_ ?_ ?_
   · simp [requestAux, awaitsScheduling, runtimeValue, runtimeLoaded]
   · simp [Interleave.Plain]
-  refine silent (.value (.loaded (.unspecified intTy))) [] ?_ ?_ .refl
+  refine silent (.value (.loaded (.unspecified intTy))) stack ?_ ?_ .refl
   · simp [k, requestAux, awaitsScheduling]
   · simp [Interleave.Plain]
 
@@ -100,17 +103,48 @@ private theorem load_memory {s t : State}
     unfold request
     simp only [req]
 
-theorem active (slot : Slot p m) :
-    Run file labels (entry p true m) ["Load"] (result p true p.input.specifiedInteger m) ∧
+private theorem activeAt (env : Env) (stack : List Frame)
+    (hf : env.lookup p.flag = some (boolean true))
+    (hp : env.lookup p.ptr = some (.object (.pointer (.allocated p.input.allocation p.input.base.index))))
+    (slot : Slot p m) :
+    Run file labels ⟨.effectExpr (erased p) env, stack, m⟩ ["Load"]
+      (resultAt p true p.input.specifiedInteger m stack) ∧
     Slot p {m with lastUsed := some p.input.allocation} := by
-  obtain ⟨m', step, held⟩ := IntSlot.Op.read.step (file := file) (labels := labels) [] [] slot
+  obtain ⟨m', step, held⟩ := IntSlot.Op.read.step (file := file) (labels := labels) [] stack slot
   have mem : m' = {m with lastUsed := some p.input.allocation} := by
     have actual := load_memory file labels step
-    have expected := TypedBranch.loadReady file labels [] [] slot
+    have expected := TypedBranch.loadReady file labels [] stack slot
     have eq := actual.symm.trans expected
     exact (Request.memory.inj eq).2.1
   subst m'
-  exact ⟨((ready p file labels m).tail step).sound, held⟩
+  exact ⟨((readyAt p file labels m env stack hf hp).tail step).sound, held⟩
+
+theorem runWith (env : Env) (stack : List Frame) (b : Bool)
+    (hf : env.lookup p.flag = some (boolean b))
+    (read : b = true → env.lookup p.ptr =
+      some (.object (.pointer (.allocated p.input.allocation p.input.base.index))) ∧ Slot p m) :
+    Run file labels ⟨.effectExpr (erased p) env, stack, m⟩
+      (if b then ["Load"] else []) (resultAt p b p.input.specifiedInteger m stack) := by
+  cases b
+  · exact inactiveAt p file labels m env stack hf
+  · exact (activeAt p file labels m env stack hf (read rfl).1 (read rfl).2).1
+
+private theorem pointer : (p.env true).lookup p.ptr =
+    some (.object (.pointer (.allocated p.input.allocation p.input.base.index))) := by
+  have eq := congrArg (fun key => Finmap.lookup key (p.env true)) p.same
+  exact eq.trans ((Map.lookup_insert_of_key_ne _ _ p.distinct).trans (Map.lookup_insert _ _ _))
+
+theorem ready : Local file labels false (entry p true m) []
+    ((IntSlot.Op.read.ready p.input.allocation p.input.base.index [] []).at m) :=
+  readyAt p file labels m _ [] (Map.lookup_insert _ _ _) (pointer p)
+
+theorem inactive : Run file labels (entry p false m) [] ⟨.value (.loaded (.unspecified intTy)), [], m⟩ :=
+  inactiveAt p file labels m (p.env false) [] (Map.lookup_insert _ _ _)
+
+theorem active (slot : Slot p m) :
+    Run file labels (entry p true m) ["Load"] (result p true p.input.specifiedInteger m) ∧
+    Slot p {m with lastUsed := some p.input.allocation} :=
+  activeAt p file labels m _ [] (Map.lookup_insert _ _ _) (pointer p) slot
 
 theorem agreement {z : Int} {b : Bool} {ρ : Model} (hm : p.atInput z b ρ)
     (slot : b = true → Slot p m) :
