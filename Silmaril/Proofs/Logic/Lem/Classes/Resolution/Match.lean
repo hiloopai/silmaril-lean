@@ -15,6 +15,17 @@ private def extend (σ : Fin k → Ty n) (x : Nat) : Ty n :=
 @[simp] private theorem extend_fin (σ : Fin k → Ty n) (i : Fin k) :
     extend σ i.val = σ i := by simp [extend]
 
+theorem parameters_perm {r : Profile} (h : r.Valid) :
+    (parameters r.spec.plain).Perm (List.range r.spec.plain.arity) := by
+  apply (List.perm_ext_iff_of_nodup h.2.2.1 List.nodup_range).mpr
+  intro x
+  rw [List.mem_range]
+  constructor
+  · intro hx
+    simpa using (Inference.instantiate_fresh (n := 0) r.spec.plain 0 hx).2
+  · intro hx
+    exact h.2.2.2 ⟨x, hx⟩
+
 theorem unique_args (hc : ∀ i : Fin s.arity, i.val ∈ parameters s)
     {σ τ : Fin s.arity → Ty n} (h : s.body.subst σ = s.body.subst τ) : σ = τ := by
   have eq : Pattern.decode Fin.elim0 (extend σ) (instantiate s 0) =

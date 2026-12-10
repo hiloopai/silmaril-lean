@@ -112,17 +112,17 @@ coverage does not measure semantic coverage.
 
 | Form | Supported | Diagnosed or deferred |
 | --- | --- | --- |
-| Types and schemes | `bool`, `nat`, `list a`, binary products, arrows, parentheses, rank-one parameters and scoped nominal or transparent profiles with interleaved types and closed sizes | Wildcards, larger tuples, backend types, free lengths, class and range constraints |
-| Signatures and instances | Rigid `val` parameters, optional ASCII alias, checked instances, principal inference and top-level generalization for the implicit fragment | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
+| Types and schemes | `bool`, `nat`, `list a`, products of two or more components, arrows, parentheses, rank-one parameters and scoped nominal or transparent profiles with interleaved types and closed sizes | Wildcards, backend types, free lengths, class and range constraints |
+| Signatures and instances | Rigid `val` and implicit annotation parameters, optional ASCII alias, checked instances, principal inference and top-level generalization for the implicit fragment | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
 | Bindings and patterns | Plain nonrecursive values and curried functions, bare or singly parenthesized variables, typed variables, function result annotations | Wildcards, destructuring, constructor, literal, alias and offset patterns, inline and transformation bindings, recursive groups |
-| Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, binary tuple, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
+| Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, tuples, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
 | Declarations | Modules, aliases, all five source module actions, specifications, plain definitions, closed Boolean assertions, lemmas and theorems | Type groups, inductive relations, classes and instances, active backend directives and imports, open or polymorphic claims |
 | Targets | One of HOL, Isabelle, Coq or OCaml, explicit sets, complements and `non_exec` | Document output, simultaneous validation for several backends |
 
 [Resolution][implicit] fixes local indices and canonical global identities.
 In the annotation-free fragment, [rank-one inference](lem-inference.md)
 supplies missing lambda domains and fresh type arguments at every global
-use. It solves application, conditional, pair, list and local-binding
+use. It solves application, conditional, tuple, list and local-binding
 constraints together. At an unsigned declaration boundary, generalize in
 order of first occurrence in the result type. A phantom parameter or
 hidden variable absent from that type makes the declaration ambiguous.
@@ -133,8 +133,8 @@ rigid type. Fully determined atoms keep their explicit instances.
 the same erased, resolved tree lowers the source. `Principal.instance_iff`
 characterizes all result types in any parameter scope for that tree, and
 `Principal` also requires uniqueness at each type. `Admitted` accepts
-agreement with a supplied signature, monomorphic synthesis, or this
-principal-scheme evidence for an unsigned body. Principality concerns
+agreement with a supplied signature, monomorphic synthesis, principal
+generalization or the rigid annotation rule below. Principality concerns
 the fixed identities and binder structure. It does not assert uniqueness
 among interpretations of overloaded syntax.
 
@@ -145,6 +145,42 @@ It can constrain a polymorphic head with a checked argument. A typed
 function result binds inside its parameters. A mixed body may still need
 an explicit signature, including when unannotated parameters surround
 a specialized form. It is never generalized by discarding annotations.
+
+For an unsigned binding such as [`genericCompare`][generic],
+[`annotationParams`][annotations] collects the distinct ordinary type
+variables in the lowered binding's **source syntax**. Names are ordered
+by first occurrence in the traversal and shared across parameters,
+local lets, annotations and adapter children. Each definition starts
+a fresh scope. The checker passes these rigid names to the composed
+expression checker. A preceding `val` supplies its own parameter scope
+instead. Assertions have no parameters. The pinned checker likewise
+[checks free variables at the binding boundary][free].
+
+`Annotated` requires the exact list of names, no duplicates and an
+occurrence of every slot in the exported Core type. `Code.defn` also
+requires lowering at that signature. [`Annotated.unique_args`][laws]
+proves that two substitutions yielding the same type agree on every
+slot. This rule rejects hidden annotation variables. It does not
+generalize additional unknowns or establish principality for mixed forms.
+
+The [type grammar][tuple-grammar] groups prefix application before
+products and products before right-associative arrows. For example,
+`list 'a * bool * 'b -> 'b` takes a triple as its single argument.
+[`TypeIn.tuple_iff` and `Resolved.tuple_iff`][infer-laws] identify
+the same Core type and resolved expression as a right fold of pairs,
+for any tuple of at least two components. The original tuple remains
+in the lowering derivation. Only actual components reach expression
+hooks or reservation checks.
+
+[Upstream compares tuple arities][tuple-arity]. The ordinary checker
+retains the source type of a pending `val` and checks visible tuple
+literals against it and local type annotations. It catches direct arity
+clashes, including within a list, a grouped component or a function
+result. A flat triple and a pair ending in a pair have the same Core
+carrier. Arity can still be lost through aliases, inferred variables
+and applications. The fold theorems concern representation only.
+Full source type compatibility and class selection require preserving
+arity through those uses.
 
 The parser fixes source grouping. Infix operators, including `::`, resolve
 as ordinary values applied twice. List literals use `Core.Lists` directly.
@@ -361,10 +397,17 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **27 assertion values
-across 10 developments**, including false results, and checks **17 matching
+It compiles Lem's generated OCaml and compares **31 assertion values
+across 11 developments**, including false results, and checks **25 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
+
+The [pattern replay](../../../tests/lem/patterns.sh) checks all three
+branches of `genericCompare` on different argument types and runs
+45 lexicographic comparisons at arities two through six. The composed
+linker uses unmodified declarations selected from `basic_classes.lem`
+and the full `bool.lem`. The same client also runs against the pinned
+OCaml library. Neither replay runs a prover.
 
 Two developments extract `not` and its assertions from [bool.lem][bool]
 and `id`, `comb`, `flip` and `curry` from [function.lem][function].
@@ -410,3 +453,8 @@ stops at an active directive on all 30 HOL library closures.
 [profiles]: ../../../Silmaril/Logic/Lem/Elaboration/Scope/Profiles.lean
 [family]: ../../../Silmaril/Logic/Lem/Numeric/Link/Family.lean
 [mixed]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Families.lean
+[annotations]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Annotations.lean
+[generic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
+[tuple-grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L273-L291
+[tuple-arity]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1477-L1481
+[free]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L721-L736

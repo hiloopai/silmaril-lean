@@ -75,9 +75,19 @@ def ofRatWith (mode : RoundingMode) (q : ℚ) : Result (Binary F) :=
 
 instance (n : Nat) : OfNat (Binary F) n := ⟨(ofRatWith .nearestTiesToEven n).value⟩
 
+/-- The standard rational literal. `s` is true for a negative exponent. -/
+abbrev scientificMagnitude (m : Nat) (s : Bool) (e : Nat) : ℚ :=
+  OfScientific.ofScientific m s e
+
+/-- Round once from a signed scientific input. The value sign `neg` is independent
+of the exponent sign `s` and is preserved even for a zero mantissa. -/
+def ofScientificWith (mode : RoundingMode) (neg : Bool) (m : Nat) (s : Bool) (e : Nat) :
+    Result (Binary F) :=
+  deliver F mode (.num neg (scientificMagnitude m s e))
+
 /-- Lean's rational scientific literal is exact. The Boolean is the exponent sign. -/
 instance : OfScientific (Binary F) where
-  ofScientific m s e := (ofRatWith .nearestTiesToEven (OfScientific.ofScientific m s e : ℚ)).value
+  ofScientific m s e := (ofScientificWith .nearestTiesToEven false m s e).value
 
 /-- Negation toggles only the sign bit, including on zeros and signaling NaNs. -/
 instance : Neg (Binary F) := ⟨fun x => ⟨x.bits ^^^ BitVec.ofNat _ (2 ^ (F.w + F.t))⟩⟩

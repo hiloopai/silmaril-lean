@@ -433,13 +433,14 @@ also exercise rejected inputs, partial records, ordering and vector segments.
 The same script [replays](../../../tests/lem/PatternTuples.lean) the
 complete pinned `Bool.lem`, selected ordering definitions and the
 unconstrained comparisons from `pairCompare` to `sextupleCompare`.
-It spells product types of arity three through six and probe arguments
-as nested pairs. The source patterns and bodies are unchanged. For
-each target the linker evaluates 22 Boolean assertions, nine ordering
-assertions and 45 comparison probes. Each position is tested as the
+The [common linker](lem-elaboration.md) accepts the original flat
+product signatures, probe arguments and annotated `genericCompare`.
+For each target it evaluates 22 Boolean assertions, nine ordering
+assertions, three `genericCompare` probes and 45 tuple comparisons. Each position is tested as the
 first difference in both directions, with later differences reversed.
-The replay excludes class and instance declarations, external equality
-and backend representations of ordering.
+The Lean replay excludes class and instance declarations, external
+equality and backend representations of ordering. The same 48 client
+probes also run against the full pinned OCaml library.
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
 [comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L471

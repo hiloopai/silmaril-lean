@@ -131,3 +131,42 @@ example : Std.OpSpec Std.Interchange.binary16.encoding
     .afterRounding .nearestTiesToEven [a.fields, b.fields, (-1 : Binary16).fields]
     (Std.exactFma true .nearestTiesToEven a.datum b.datum (-1 : Binary16).datum)
     (⟨0x8010#_⟩ : Binary16).fields {} := by binary_verify
+
+-- The literal's first sign is unary minus. Its second sign belongs to the exponent.
+example : (-1.25e3 : Binary16) =
+    (Binary.ofScientificWith .nearestTiesToEven true 125 false 1).value := by decide +kernel
+example : (-1e-1 : Binary16) =
+    (Binary.ofScientificWith .nearestTiesToEven true 1 true 1).value := by decide +kernel
+example : (-0.0 : Binary16).bits = 0x8000#_ := by decide +kernel
+example : (Binary.ofScientificWith .towardPositive true 0 true 30 : Result Binary16) =
+    ⟨⟨0x8000#_⟩, {}⟩ := by decide +kernel
+
+-- A negative midpoint and a negative input just beyond it. The intermediate
+-- binary64 rounding hits the midpoint and loses the last decimal digit.
+example : (Binary.ofScientificWith .nearestTiesToEven true 100048828125 true 11 :
+    Result Binary16) = ⟨⟨0xBC00#_⟩, { inexact := true }⟩ := by decide +kernel
+example : (Binary.ofScientificWith .nearestTiesToAway true 100048828125 true 11 :
+    Result Binary16) = ⟨⟨0xBC01#_⟩, { inexact := true }⟩ := by decide +kernel
+example : (-1.00048828125000000001 : Binary16).bits = 0xBC01#_ ∧
+    (Binary.convert (-1.00048828125000000001 : Binary64) : Binary16).bits =
+      0xBC00#_ := by decide +kernel
+
+-- An exact least subnormal (2^-24) and a smaller, inexact magnitude.
+example : (Binary.ofScientificWith .nearestTiesToEven false 59604644775390625 true 24 :
+    Result Binary16) = ⟨⟨1#_⟩, {}⟩ := by decide +kernel
+example : (Binary.ofScientificWith .towardNegative true 1 true 8 : Result Binary16) =
+    ⟨⟨0x8001#_⟩, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : (Binary.ofScientificWith .towardPositive true 1 true 8 : Result Binary16) =
+    ⟨⟨0x8000#_⟩, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : (Binary.ofScientificWith .nearestTiesToEven true 1 false 5 : Result Binary16) =
+    ⟨⟨0xFC00#_⟩, { overflow := true, inexact := true }⟩ := by decide +kernel
+example : (Binary.ofScientificWith .towardZero true 1 false 5 : Result Binary16) =
+    ⟨⟨0xFBFF#_⟩, { overflow := true, inexact := true }⟩ := by decide +kernel
+
+-- Apply the symbolic signed error theorem directly to Lean's literal notation.
+example :
+    let f := Std.Interchange.binary16.fmt
+    let r := Precision.nearest f true (1e-1 : ℚ)
+    (-1e-1 : Binary16).datum = .fin true r ∧
+      |-r - (-1e-1 : ℚ)| ≤ Precision.errorBound f (1e-1 : ℚ) :=
+  Binary.ofScientific_error (F := .binary16) true 1 true 1 (by decide +kernel)

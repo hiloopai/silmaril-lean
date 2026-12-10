@@ -167,6 +167,22 @@ private def guarded : Hooks (some guardedRules) TypeModel.unit where
   | .ok _ => false
   | .error e => e.message == "reserved name"
 
+-- A synthetic pair on the right spine cannot intercept a real component
+-- or block principal inference. An actual nested pair still reaches the hook.
+private def binaryRule : Rules where
+  target := .hol
+  reserved _ node := node matches .tuple [_, _]
+
+private def binaryHook : Hooks (some binaryRule) TypeModel.unit where
+  expression _ _ _ ns _ _ _ _ e _ :=
+    if binaryRule.reserved ns e.val then some (reject e.span "reserved pair") else none
+
+#guard (linkSourcesWith _ _ binaryHook [("test.lem",
+  "let make x y z = (x,y,z) let more (x:'a) = (true,x,x,x)")]).isOk
+#guard match linkSourcesWith _ _ binaryHook [("test.lem", "let k = (true,(true,false),false)")] with
+  | .error e => e.message == "reserved pair"
+  | .ok _ => false
+
 -- A model defined on fixed carriers. The rule names this model and
 -- requires the literal to be its actual primitive in the current world.
 local instance : TypeModel := TypeModel.unit

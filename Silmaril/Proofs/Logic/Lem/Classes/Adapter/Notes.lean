@@ -24,6 +24,40 @@ theorem erased_iff (notes : List Note) (ns : Elaboration.Namespace) (c : Class) 
   | nil => simp
   | cons n ns ih => rw [List.foldr_cons, add, List.mem_cons]; exact or_congr Iff.rfl ih
 
+private theorem installed_key {ks rs} (h : Installed w ks rs) {r : Entry w.frag} (hr : r ∈ rs) :
+    ∃ k, (k, r.profile) ∈ ks ∧ w.lookup k = some ⟨_, r.factory⟩ := by
+  induction h with
+  | nil => cases hr
+  | cons k a hk _ ih =>
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact ⟨k, .head _, hk⟩
+    · obtain ⟨k, hm, he⟩ := ih hr
+      exact ⟨k, .tail _ hm, he⟩
+
+private theorem selected_previous {rs n} {g : Goal n} {e : Evidence w.frag g} {old}
+    (hs : Selected rs e) (he : some old = prior e) :
+    ∃ r ∈ rs, r.profile = old ∧ old.cls = g.cls ∧ old.isDefault = false := by
+  cases hs with
+  | need => cases he
+  | use r σ eq xs _ first _ =>
+    obtain ⟨l, t, hl, _⟩ := first
+    cases hd : r.profile.isDefault <;> simp [prior, Evidence.root, Option.filter, hd] at he
+    subst old
+    exact ⟨r, by simp [hl], rfl, congrArg Goal.cls eq, hd⟩
+
+theorem reports_previous {ctx p old} (h : Reports w ctx p (some old)) :
+    ∃ (k : Elaboration.Key) (sym : w.frag.Const old.builder.lower),
+      (k, old) ∈ ctx.factories ∧ w.lookup k = some ⟨_, sym⟩ ∧
+      old.cls = p.cls ∧ old.isDefault = false ∧
+      (old.tupleArity = none ∨ old.tupleArity = p.tupleArity) := by
+  obtain ⟨rs, hi, ⟨_, he⟩ | ⟨e, hs, he⟩⟩ := h
+  · cases he
+  obtain ⟨r, hr, rfl, eq, hd⟩ := selected_previous hs he
+  obtain ⟨hr, elig⟩ := List.mem_filter.mp hr
+  obtain ⟨k, hk, hl⟩ := installed_key hi hr
+  refine ⟨k, r.factory, hk, hl, eq, hd, ?_⟩
+  simpa using elig
+
 theorem reports_unique {ctx p x y} (hx : Reports w ctx p x) (hy : Reports w ctx p y) : x = y := by
   obtain ⟨rs, hr, hx⟩ := hx
   obtain ⟨ts, ht, hy⟩ := hy

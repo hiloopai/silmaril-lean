@@ -1,7 +1,7 @@
-# Decimal floating-point representations and conversions
+# Decimal floating-point representations, conversions and arithmetic
 
 Import [`Ieee754.Decimal.Defs`][defs] for executable code or
-[`Ieee754.Decimal.Thms`][thms] for the conversion laws. `Decimal32`,
+[`Ieee754.Decimal.Thms`][thms] for the proved laws. `Decimal32`,
 `Decimal64` and `Decimal128` name three instances of `Decimal F` in
 `Silmaril.Numeric.Ieee754`. They model decimal floating-point representations
 independently of any bit encoding.
@@ -89,6 +89,84 @@ bound, toward positive a signed upper bound, and toward zero gives
 at the **input** exponent, even across a decade boundary. These are
 absolute bounds with no assumption that the result is normal.
 
+## Arithmetic and preferred exponents
+
+`+`, `-`, `*`, `/` and `Decimal.fma` use nearest ties to even and
+the default `Decimal.Policy`, returning only the value. Each `With`
+operation takes the rounding mode first, then the operands, then an
+optional policy. It returns the value and all five flags. Unary minus
+and `negate` flip only the sign, even on signaling NaNs. `negate`
+returns empty flags.
+
+For finite operands write `a`, `b`, `c` for their stored exponents.
+
+| Operation | Preferred exponent | Exact example |
+| --- | --- | --- |
+| `addWith`, `subWith` | `min a b` | `1.20 + 3 = 4.20` |
+| `mulWith` | `a + b` | `1.20 × 3.0 = 3.600` |
+| `divWith` | `a − b` | `2.400 / 2.0 = 1.20`, `1 / 8 = 0.125` |
+| `fmaWith` | `min (a + b) c` | `1.20 × 3.0 + 2 = 5.600` |
+
+The [exact operations][ops] determine the signed magnitude, infinity
+or invalid outcome. `deliver` rounds a numerical outcome once on the
+decimal grid. Only the final sum in FMA is rounded. The product has
+unbounded exponent and precision and contributes no intermediate flags.
+The conversion rules for overflow and tininess before rounding apply here.
+
+For an exact finite result, `prefer` removes trailing coefficient zeros
+up to the preferred exponent, clamped to the format. An exact zero can
+take any fitting exponent. For an inexact result the finest representation
+is retained. [The proof][arith] shows that among **all** fitting members
+of the cohort, the distance to the preferred exponent is minimal for
+exact results, and the exponent itself is minimal for inexact results.
+This includes a carry, a rounded zero and finite overflow. `deliver_spec`
+and the five `With_spec` theorems give this `Cohort` law together with
+`RoundSpec`, or the precise exceptional result and flags.
+
+- Exact cancellation gives negative zero only toward negative. Like-signed
+  zero summands retain their sign. Products and quotients use sign XOR.
+  Finite divided by infinity gives signed zero at `qmin`.
+- Finite nonzero divided by zero gives signed infinity with division by
+  zero. Zero divided by zero, infinity divided by infinity, opposite
+  infinities in a sum and zero times infinity signal invalid.
+- The default NaN policy quiets the first NaN in operand order, preserving
+  its sign and diagnostic. Subtraction uses the original second operand
+  for this choice. With no NaN operand or with `{ nan := .canonical }`,
+  the result is a positive quiet NaN with zero diagnostic. Any signaling
+  NaN raises invalid, independently of which diagnostic is returned.
+- By default FMA signals invalid for an infinite factor times zero with
+  a quiet NaN addend. `{ infZeroQNaN := false }` suppresses invalid in
+  this case. IEEE §7.2(c) leaves this choice to the implementation.
+
+See [IEEE 754-2019][ieee] §§5.2, 5.4.1, 5.5.1, 6.1–6.3 and 7.2–7.6.
+[General Decimal Arithmetic][gda] gives worked examples of preferred
+exponents. This model uses IEEE's five flags and the policies above.
+
+### Remainder and integral rounding
+
+`remainderWith x y p` uses the exact signed quotient rounded to the
+nearest integer, ties to even. Its numerical result is `x − y × k`
+at exponent `min a b`. A zero has the dividend's sign. A finite
+dividend with an infinite divisor retains its representation. An
+infinite dividend or zero divisor signals invalid unless a NaN operand
+determines the outcome. The integer quotient has unbounded precision.
+
+`roundToIntegralWith mode signalInexact x p` keeps the input sign and
+uses exponent `max a 0`. Inexact is raised only when requested and
+the numerical value changes. Changing `10.00` to `10` is exact.
+Both operations use the same optional diagnostic policy as addition.
+The value-only defaults are `remainder` and `roundToIntegral` (nearest
+ties to even, quiet). See [IEEE 754-2019][ieee] §§5.3.1 and 5.9.
+
+`remainderWith_spec` and `roundToIntegralWith_spec` give
+`ExactDelivery`. For numerical outcomes, the specified magnitude
+always fits at the preferred exponent. [The proof][integral] bounds
+the remainder by both operand magnitudes and expresses it as an
+integer multiple of the finer quantum. Integral rounding either
+preserves a nonnegative exponent or produces an integer coefficient
+bounded by the original coefficient. There is no additional error
+or flag from decimal delivery.
+
 ## What is proved and tested
 
 For every nonnegative rational magnitude, [the proof][proof] finds the greatest
@@ -121,6 +199,11 @@ signed zeros, cohorts, exact conversion and a signaling NaN. In decimal32,
 `1.00000050000000001` rounds to `1.000001`. A decimal64 intermediate would
 yield the even midpoint and change the decimal32 result to `1.000000`.
 
+The arithmetic examples also cover diagnostic selection, flags, cancellation,
+clamping, nonterminating division and fused cancellation. In decimal32,
+`1.000001 × 0.999999 − 1` gives exactly `−1e−12` with FMA. Rounding
+the product first gives zero after subtraction.
+
 ## Scope and next steps
 
 The [numeric conventions][conventions] and [binary API guide][binary] describe
@@ -132,14 +215,10 @@ magnitude. Its [shortest-string][shortest], [repr][repr] and
 the [binary TestFloat and hardware checks][std] validate decimal interchange
 or decimal arithmetic.
 
-The proofs establish agreement with the stated conversion model. IEEE conformance
-also requires operation-specific preferred exponents, exceptional behavior and
-encoding rules. There are no decimal arithmetic instances or raw bit casts here.
+The proofs establish agreement with the stated decimal model. External
+decimal arithmetic validation and bit encoding are outside their scope.
 
-1. Specify preferred exponents and NaN propagation per operation. Extend the
-   [standard exact outcomes][ops] with cohort information. Prove delivery for
-   add/subtract, multiply, divide and fused multiply-add before exposing
-   operators. Square root needs a rounding proof for irrational inputs.
+1. Extend delivery to square root.
    Quantize, same-quantum tests and total order need representation-level laws.
 2. Independently define raw words for binary integer decimal (BID) and densely
    packed decimal (DPD). Specify sign, combination field, exponent bias,
@@ -170,3 +249,6 @@ encoding rules. There are no decimal arithmetic instances or raw bit casts here.
 [ops]: ../../../Silmaril/Numeric/Ieee754/Std/Ops.lean
 [ieee]: https://doi.org/10.1109/IEEESTD.2019.8766229
 [table]: https://speleotrove.com/decimal/dbspec.html
+[arith]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Arithmetic.lean
+[gda]: https://speleotrove.com/decimal/daops.html
+[integral]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Integral.lean

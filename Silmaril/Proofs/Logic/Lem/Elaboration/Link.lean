@@ -128,7 +128,7 @@ theorem typed (h : Lowers u ns ps ls Γ e a l) : HasType u.frag Γ l a := by
   | lam _ _ _ h => exact .lam h
   | letIn _ _ _ ht hb => exact .app (.lam hb) ht
   | ite _ _ _ hc ht hf => exact .app (.app (.app (Term.erase_typed _) hc) ht) hf
-  | pair _ _ hl hr | list _ _ hl hr => exact .app (.app (Term.erase_typed _) hl) hr
+  | pair _ _ hl hr | tuple _ _ hl hr | list _ _ hl hr => exact .app (.app (Term.erase_typed _) hl) hr
 
 theorem transport (f : Extension u v) (h : Lowers u ns ps ls Γ e a l) :
     Lowers v ns ps ls Γ e a (l.map f.hom) := by
@@ -160,6 +160,9 @@ theorem transport (f : Extension u v) (h : Lowers u ns ps ls Γ e a l) :
   | pair _ _ h k =>
     simp only [Linked.map, ← Term.erase_map, ← Term.map_comp, data f]
     exact .pair h k
+  | tuple _ _ h k =>
+    simp only [Linked.map, ← Term.erase_map, ← Term.map_comp, data f]
+    exact .tuple h k
   | list _ _ h k =>
     simp only [Linked.map, ← Term.erase_map, ← Term.map_comp, lists f]
     exact .list h k

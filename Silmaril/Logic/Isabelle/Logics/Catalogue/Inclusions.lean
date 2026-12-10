@@ -37,29 +37,18 @@ theorem zf_not_isIso : ¬ IsIso ZF.inclusion.{u} :=
 theorem ccl_square :
     Ground.nativeMap.{u} CCL.inclusion ≫ CCL.fromNative =
       Name.fol.comparison.fromNative ≫ CCL.fromFOL :=
-  Ground.fromNative_natural CCL.inclusion (a := FOL.code) (b := FOL.code) (fun _ => rfl)
+  CCL.fromFOL_natural
 
 theorem lcf_square :
     Ground.nativeMap.{u} LCF.inclusion ≫ LCF.fromNative =
       Name.fol.comparison.fromNative ≫ LCF.fromFOL :=
-  Ground.fromNative_natural LCF.inclusion (a := FOL.code) (b := FOL.code) (fun _ => rfl)
-
-private theorem separates_fol {E : Computational.Rules} (j : FOL.Seq)
-    (d : (Computational.extend E).derives [] j) (h : ¬ j.ValidIn Computational.constantModel) :
-    ¬ IsIso (family.{u}.map (homOfLE (Computational.proper j d h).le)) :=
-  Ground.not_isIso_of_new_theorem rfl (fun p => h (FOL.sound p _ (by simp))) d
+  LCF.fromFOL_natural
 
 /-- FOL alone can identify the tagged pair with bottom. -/
-theorem ccl_not_isIso : ¬ IsIso CCL.fromFOL.{u} :=
-  separates_fol (Computational.seq (CCL.equal (.inl .bot) .bot).neg)
-    (CCL.Law.distinct (.pair .tt .bot)).derives
-    (fun h => h (fun _ => false) (fun _ a => (List.not_mem_nil a).elim) rfl)
+theorem ccl_not_isIso : ¬ IsIso CCL.fromFOL.{u} := CCL.fromFOL_not_isIso
 
 /-- FOL can interpret the approximation predicate as the universal relation. -/
-theorem lcf_not_isIso : ¬ IsIso LCF.fromFOL.{u} :=
-  separates_fol (LCF.judgment (.neg (.less (.bit true : LCF.Tm .void .tr) .uu)))
-    (LCF.Law.not_less_uu true).derives
-    (fun h => h (fun _ => false) (fun _ a => (List.not_mem_nil a).elim) trivial)
+theorem lcf_not_isIso : ¬ IsIso LCF.fromFOL.{u} := LCF.fromFOL_not_isIso
 
 def fromLK0 : LK0.inst.{u} ⟶ LK.inst.{u} :=
   family.map (homOfLE LK.lk0_lt.le)

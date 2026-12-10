@@ -157,11 +157,22 @@ def Evidence.root {g : Goal n} : Evidence F g → Option (Entry F)
   | .need _ => none
   | .use r .. => some r
 
+/-- In a valid tuple head all components are distinct parameters and
+every parameter occurs. The bound arity identifies the flat tuple. -/
+def Profile.tupleArity (r : Profile) : Option Nat :=
+  if r.spec.plain.body matches .prod .. then some r.spec.plain.arity else none
+
+/-- During registration a default can pass the same head on as a
+prerequisite. A matching ordinary instance only asks for parameters.
+Keep tuple candidates of the declared arity throughout that search. -/
+def overlapTable (rs : List (Entry F)) (p : Profile) : List (Entry F) :=
+  rs.filter fun r => r.profile.tupleArity.isNone || r.profile.tupleArity == p.tupleArity
+
 /-- Install newest first, returning the ordinary instance to warn about.
 Exhausted overlap search leaves registration to the caller. -/
 def register (rs : List (Entry F)) (depth : Nat) (r : Entry F) :
     Option (List (Entry F) × Option (Entry F)) :=
-  match resolve rs depth (r.result Ty.param) with
+  match resolve (overlapTable rs r.profile) depth (r.result Ty.param) with
   | .exhausted => none
   | .missing => some (r :: rs, none)
   | .found p => some (r :: rs, p.root.filter fun old => !old.profile.isDefault)

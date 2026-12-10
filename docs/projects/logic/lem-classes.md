@@ -242,6 +242,25 @@ and module names in the same scope. `Classes.Adapter.overrides` reads
 warnings from `inc.readNotes`. Each associates the new factory key with
 the previously selected ordinary profile. The factory itself is private.
 
+In the [reference matcher](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L968-L999)
+two tuple heads must have the same arity. At registration the source
+head must be flat. `Profile.Valid.parameters_perm` shows that its
+parameters occur exactly once. `overlapTable` retains the matching
+tuple arity when searching for the prior instance. The new table
+still contains every registered factory. `Reports.previous` recovers
+an actual earlier key and symbol of the same class, excludes defaults
+and rules out cross-arity tuple warnings.
+
+At an expression use the shared Core representation right-associates
+products. The pinned compiler distinguishes a triple from a pair
+whose right component is a pair. With a method returning false on pairs
+and true on triples, a pinned test returned true on `(true,true,true)`
+and false on `(true,(true,true))`. Search on just the lowered type
+can select the triple for both. The registration rule cannot recover
+source arity at such a use. Expression-level agreement with the
+reference requires retaining the source tuple shape or proving the
+competing interpretations agree on the particular operands.
+
 ### What a successful link guarantees
 
 - `declared` covers every class, instance and explicitly constrained

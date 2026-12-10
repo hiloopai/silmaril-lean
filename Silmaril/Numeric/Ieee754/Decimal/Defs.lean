@@ -5,7 +5,7 @@ public import Silmaril.Numeric.Ieee754.Decimal
 public import Silmaril.Numeric.Ieee754.Std.Ops
 
 /-!
-# Decimal floating-point representations and conversion
+# Decimal floating-point representations, conversion and arithmetic
 
 Finite representations retain the sign and the existing `Decimal.Number`
 (coefficient and quantum exponent). Structural equality distinguishes cohort
@@ -199,6 +199,141 @@ def RoundSpec (F : DecimalFormat) (mode : RoundingMode) (neg : Bool) (x : ℚ)
     let r := Std.pick mode neg (d.coefficient % 2 = 0) x d.value u.value
     if F.maxFinite.value < r then out = overflow F mode neg
     else out.value.datum = .fin neg r ∧ out.flags = finiteFlags F x r
+
+/-! ## Decimal arithmetic (IEEE 754-2019 §§5.2, 5.4.1, 6, 7) -/
+
+/-- A choice of quiet diagnostic, independent of the invalid-operation flag. -/
+inductive NaNPolicy where
+  | first | canonical
+  deriving DecidableEq, Repr
+
+/-- The default preserves the first NaN's sign and payload and signals invalid for
+`fma(∞, 0, qNaN)`. Signaling operands always raise invalid in arithmetic. -/
+structure Policy where
+  nan : NaNPolicy := .first
+  infZeroQNaN : Std.FmaInfZeroQNaN := true
+  deriving DecidableEq, Repr
+
+def canonicalNaN (F : DecimalFormat) : Decimal F :=
+  .nan false false ⟨0, by cases F <;> decide +kernel⟩
+
+def quietNaN (p : NaNPolicy) (xs : List (Decimal F)) : Decimal F :=
+  match p with
+  | .canonical => canonicalNaN F
+  | .first =>
+    match xs.find? (fun x => x.datum.isNaN) with
+    | some (.nan neg _ payload) => .nan neg false payload
+    | _ => canonicalNaN F
+
+/-- Only finite operands supply a quantum. Zero here for specials is a placeholder. -/
+def exponent : Decimal F → Int
+  | .finite _ n _ => n.exponent
+  | _ => 0
+
+/-- A finite dividend divided by infinity gives a signed zero at the least quantum. -/
+def divExponent (x y : Decimal F) : Int :=
+  match y with
+  | .inf _ => F.qmin
+  | _ => x.exponent - y.exponent
+
+/-- Start at the finest quantum and remove only as many trailing zeros as
+the preferred exponent permits. Zero can move directly to any fitting exponent. -/
+def prefer (F : DecimalFormat) (q : Int) (n : Number) : Number :=
+  let target := max F.qmin (min F.qmax q)
+  if n.coefficient = 0 then ⟨0, target⟩
+  else trim (target - n.exponent).toNat n
+
+def withPreferred (q : Int) (out : Result (Decimal F)) : Result (Decimal F) :=
+  if out.flags.inexact then out else
+  match out.value with
+  | .finite neg n _ =>
+    let m := prefer F q n
+    if h : F.Fits m then ⟨.finite neg m h, out.flags⟩ else out
+  | _ => out
+
+/-- Exact results minimize exponent distance over the entire cohort. Inexact results
+use the smallest possible exponent, including at zero and on finite overflow. -/
+def Cohort (q : Int) (out : Result (Decimal F)) : Prop :=
+  match out.value with
+  | .finite _ n _ => ∀ m, F.Fits m → m.value = n.value →
+    if out.flags.inexact then n.exponent ≤ m.exponent
+    else (n.exponent - q).natAbs ≤ (m.exponent - q).natAbs
+  | _ => True
+
+/-- One decimal rounding after the exact operation, followed by exact cohort selection. -/
+def deliver (mode : RoundingMode) (p : NaNPolicy) (xs : List (Decimal F)) (q : Int) :
+    Std.Exact ℚ → Result (Decimal F)
+  | .nan inv => ⟨quietNaN p xs, { invalidOperation := inv }⟩
+  | .inf neg dz => ⟨.inf neg, { divisionByZero := dz }⟩
+  | .num neg x => withPreferred q (roundWith F mode neg |x|)
+
+/-- The numerical and representation contracts are separate. -/
+def Deliver (mode : RoundingMode) (p : NaNPolicy) (xs : List (Decimal F)) (q : Int)
+    (exact : Std.Exact ℚ) (out : Result (Decimal F)) : Prop :=
+  match exact with
+  | .nan inv => out.value.datum = .nan false ∧ out.value = quietNaN p xs ∧
+    out.flags = { invalidOperation := inv }
+  | .inf neg dz => out = ⟨.inf neg, { divisionByZero := dz }⟩
+  | .num neg x => RoundSpec F mode neg |x| out ∧ Cohort q out
+
+/-- Quiet sign-bit operation (§5.5.1), including for signaling NaNs. -/
+def negate (x : Decimal F) : Result (Decimal F) := .pure (-x)
+
+def addWith (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver mode p.nan [x, y] (min x.exponent y.exponent) (Std.exactAdd mode x.datum y.datum)
+
+def subWith (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver mode p.nan [x, y] (min x.exponent y.exponent) (Std.exactSub mode x.datum y.datum)
+
+def mulWith (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver mode p.nan [x, y] (x.exponent + y.exponent) (Std.exactMul x.datum y.datum)
+
+def divWith (mode : RoundingMode) (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver mode p.nan [x, y] (divExponent x y) (Std.exactDiv x.datum y.datum)
+
+/-- The unrounded product participates in both the sum and the preferred exponent. -/
+def fmaWith (mode : RoundingMode) (x y z : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver mode p.nan [x, y, z] (min (x.exponent + y.exponent) z.exponent)
+    (Std.exactFma p.infZeroQNaN mode x.datum y.datum z.datum)
+
+instance : Add (Decimal F) := ⟨fun x y => (addWith .nearestTiesToEven x y).value⟩
+instance : Sub (Decimal F) := ⟨fun x y => (subWith .nearestTiesToEven x y).value⟩
+instance : Mul (Decimal F) := ⟨fun x y => (mulWith .nearestTiesToEven x y).value⟩
+instance : Div (Decimal F) := ⟨fun x y => (divWith .nearestTiesToEven x y).value⟩
+
+def fma (x y z : Decimal F) : Decimal F := (fmaWith .nearestTiesToEven x y z).value
+
+/-! ## Remainder and rounding to an integer (§§5.3.1, 5.9) -/
+
+def remExponent (x y : Decimal F) : Int :=
+  match y with
+  | .inf _ => x.exponent
+  | _ => min x.exponent y.exponent
+
+/-- IEEE remainder, using the integer nearest to the exact quotient, ties to even. -/
+def remainderWith (x y : Decimal F) (p : Policy := {}) : Result (Decimal F) :=
+  deliver .nearestTiesToEven p.nan [x, y] (remExponent x y) (Std.exactRem x.datum y.datum)
+
+def remainder (x y : Decimal F) : Decimal F := (remainderWith x y).value
+
+/-- `signalInexact` selects roundToIntegralExact. The sign survives rounding to zero. -/
+def roundToIntegralWith (mode : RoundingMode) (signalInexact : Bool) (x : Decimal F)
+    (p : Policy := {}) : Result (Decimal F) :=
+  let (e, changed) := Std.exactRoundToIntegral mode x.datum
+  let out := deliver mode p.nan [x] (max x.exponent 0) e
+  { out with flags := { out.flags with inexact := signalInexact && changed } }
+
+def roundToIntegral (x : Decimal F) : Decimal F :=
+  (roundToIntegralWith .nearestTiesToEven false x).value
+
+/-- A numerical outcome is delivered exactly at the requested exponent, with only
+the explicitly requested inexact flag. Special outcomes use the ordinary policy. -/
+def ExactDelivery (p : NaNPolicy) (xs : List (Decimal F)) (q : Int) (inexact : Bool)
+    (e : Std.Exact ℚ) (out : Result (Decimal F)) : Prop :=
+  match e with
+  | .num neg x => out.value.datum = .fin neg x ∧ out.value.exponent = q ∧
+    out.flags = { inexact := inexact }
+  | _ => Deliver .nearestTiesToEven p xs q e out
 
 end Decimal
 end Silmaril.Numeric.Ieee754

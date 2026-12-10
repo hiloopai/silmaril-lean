@@ -85,7 +85,7 @@ inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Sc
       Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
   | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
       s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
-      Action target s (.spec x ascii ty) (s.specify x.val ascii sig) []
+      Action target s (.spec x ascii ty) (s.specify x.val ascii sig (some ty.body)) []
   | inactive {d xs} : active target d = false → reservations s d = some xs →
       (xs.any s.aliases.contains) = false → Action target s d (xs.foldl Scope.reserve s) []
   | inactiveClaim {k ts x e} : selected target (claimTargets k ts) = false → x.val ∉ s.labels →
@@ -95,7 +95,7 @@ inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Sc
   | alias {x p m} : x.val ∉ s.modules → s.visible.ContainsModule (components p) m →
       Action target s (.moduleAlias x p) (s.putModule x.val m) []
   | spec {x ascii ty sig} : s.available x.val = true → s.validAlias x.val ascii = true →
-      Specifies ty sig → Action target s (.spec x ascii ty) (s.specify x.val ascii sig) []
+      Specifies ty sig → Action target s (.spec x ascii ty) (s.specify x.val ascii sig (some ty.body)) []
   | value {ts b x e} : selected target ts = true → bindingRhs b = some (x, e) →
       x.val ∉ s.defined → x.val ∉ s.aliases →
       Action target s (.value (.plain ts b)) (s.bind x.val)

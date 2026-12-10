@@ -86,6 +86,13 @@ has [RATN and RATD][rat], with a natural denominator. Lem prints
 projections but does not establish that those two foreign spellings resolve
 to HOL4 constants.
 
+There is also a semantic difference at a zero denominator. HOL4's
+`rat_cons_def` passes the pair (0,0) to `abs_frac`, just as `rat_minv 0`
+does. Thus the `rat_cons` printer for `rationalFromFrac n 0` gives `z`.
+The ordinary Lem body divides two embedded integers and gives `n * z`.
+For example, at `n = 0` these disagree whenever `z ≠ 0`. The linker
+keeps the ordinary definition.
+
 Import `Numbers.Fields.Thms` for `Fields.catalogue p z empty base`.
 It includes the rational catalogue and adds 13 operations on mathematical
 reals. The real interpretation is noncomputable. Both tables provide
@@ -110,20 +117,51 @@ prints unresolved `XXX` and `???` for those heads.
   inferred types checked at export because a separate nominal `val` can
   prevent kernel reduction.
 
+## Printer sites and absent operations
+
+`Numbers.Sites.Thms` supplies a metadata component. Compose
+`Sites.adapter C D` **before** the general directive rules. With the
+standard linker, compose `Sites.adapter p.numbers p.types` with
+`p.adapter` for a prepared file chain `p`.
+
+- A recognized numerical function printer needs the exact target token,
+  formal positions, scoped annotations, canonical key, live scheme and
+  saved body. The original target directive stays in the job.
+  `Records.body_after` transports that original body through any extension.
+  A matching printer cannot establish a semantic equation or replace an
+  ordinary definition. HOL4 overloads `~` for two scalar negations at
+  the stated signed schemes.
+- Type printers check the scoped type, backend head and word width.
+  To retain the two unused nominal float heads, explicitly select
+  `C.withFloatHeads`. This leaves their meanings to the supplied
+  type model and records the unresolved `XXX` or `???` text.
+- Isabelle's four unmapped Num_extra specifications can be recorded
+  at their verified schemes without publishing a value.
+  `Records.absent` gives absence from the runtime at the site.
+  A consumer that needs one of those functions will fail to link.
+- `Sites.preserves` proves frame identity for every accepted site.
+  `Sites.excludes` discharges the disjointness premise for all named
+  installations.
+
 ## Replay
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
 The replay hashes and parses both original files, rejects overlapping
 keys and selected ordinary definitions, and links a slice of specifications,
-opaque declarations and theory imports. It checks 68 HOL4 and 62 Isabelle
-exports beyond Scalar, including rationals. It compares the residual
+printer sites, opaque declarations and theory imports. It checks 68 HOL4
+and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
-the four unmapped Isabelle declarations. The regression module also checks ordinary consumers,
-the class-dependent interpretation of negative word literals and a
+the four unmapped Isabelle declarations. The standard linker then checks
+slices of 605 HOL4 and 615 Isabelle declarations, including target annotations, classes,
+instances, overloaded negations, and ordinary successors and conversions.
+These counts include source nodes inactive at the selected target.
+One client assertion is deliberately false. The regression modules check
+ordinary consumers, the class-dependent interpretation of negative word literals and a
 kernel-checked re-export. These are slices. Unresolved backend
 representations, ordinary recursive bodies, class
 dependencies and assertions require further work for whole-module linking.
