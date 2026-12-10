@@ -81,6 +81,18 @@ def code (expr : Obj S D P) (st : Store E K W) : m (Outcome S E K W) :=
 def applyValue (v : Obj S D P) (st : Store E K W) : m (Outcome S E K W) :=
   denoteConfig rules h ⟨.force v .nil, st, []⟩
 
+/-- Restore a saved lexical environment only on a successful return. -/
+def restore (env : E) : Outcome S E K W → Outcome S E K W
+  | .ok st => .ok { st with env }
+  | .error e => .error e
+
+/-- The meaning of a primitive reply, before running the remaining code. -/
+def respond : Action S D P × Store E K W → m (Outcome S E K W)
+  | (.next, st) => pure (.ok st)
+  | (.force v, st) => applyValue rules h v st
+  | (.compute expr, st) => code rules h expr st >>= pure ∘ restore st.env
+  | (.fail e, st) => pure (.error (e, st))
+
 /-- A Forsp command as an ordinary monadic computation. -/
 def denote (expr : Obj S D P) : EvalM S E K W m Unit :=
   ExceptT.mk fun st => code rules h expr st >>= pure ∘ commandResult
