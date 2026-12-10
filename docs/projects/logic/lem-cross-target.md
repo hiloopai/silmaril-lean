@@ -68,8 +68,10 @@ def files := [("branch.lem", "
 
 Pass `true` to require a preceding specification for every tagged ordinary
 binding. The default permits inferred signatures as in the pinned checker.
-For logical clients pass `some Standard.fullPredicates` as the third
-argument. Both selections use the supplied certified interpretation.
+Pass `(profile := Standard.mathematical)` for full predicates, reals,
+unique description and mathematical collection operations. A custom
+`profile` receives the target. A third positional argument such as
+`some Standard.fullPredicates` overrides predicates on both sides.
 Linking a quantified claim does not prove it or compute its truth.
 Supply the whole import closure as filename/text pairs. To reuse two
 prepared or resumed developments of that same batch, call `compare h i`.
@@ -239,6 +241,18 @@ cases where the original shape cannot be determined.
 
 ### Checking dependencies by name
 
+For a whole-batch result `ok : linkSources ss manual full? profile = .ok d`,
+`d.typesEq? ok` returns a proof of equal carrier interpretations when
+neither selection created relation witnesses. More generally,
+`d.preparation ok layouts` and `d.types_eq ok layouts` take equality
+of the two witness layout lists, including their designated points.
+The proof shows that the datatype planner returns identical results
+for fixed inputs and initial carriers on *any* two targets. It follows
+nested modules and imports and proves that differences in the hint
+for empty representations cannot affect allocation. Both the prepared
+carriers and the optional Maybe codec agree. The initial plans for
+resumed batches can depend on additional files.
+
 For ordinary definitions the [agreement checker][agree-check] can
 establish the primitive agreements too. Give `d.agreement? types keys`
 a proof that the two carrier interpretations coincide and a list of
@@ -287,6 +301,29 @@ Failure is inconclusive. Pattern binders, opaque operations and
 alternative terms with the same meaning can fall outside rigid
 resolution or typed syntax comparison. This checks the installed
 meanings. It does not validate a later backend rewrite.
+
+### Mathematical collections
+
+Import [CrossTarget.Collections.Thms][collections]. For a successful
+mathematical joint link with equal witness layouts,
+`d.uniformCollection o` checks that both developments installed the
+same catalogue operation. It excludes HOL4's unspecified ordered-list
+conversion and [Map.union][map-source], which prefers opposite sides
+on the two targets. On the latter, [decoded results agree exactly when
+the tables agree on their common domain][map-client].
+
+`d.collection_binding` supplies a typed symbol in
+`d.collectionFragment` for every admitted key. `d.collection_eq`
+derives equality of the designated polymorphic functions, including all
+dictionary arguments, from the two installation laws, common codec and
+Standard's off-domain choices. `d.entails_collections` transfers
+entailment in both directions for any premises and conclusion mapped
+from this fragment. This result is about the designated interpretations.
+It includes no agreement assumption on the exported functions and
+does not certify foreign printers. The [kernel test][collections-test]
+uses the pinned Relation closure block with reduced imports and a
+re-export. It checks the reindexed symbol on both sides. The type-only
+comparison variants cannot enter the fragment.
 
 ## Checking a later choice of instances
 
@@ -402,6 +439,36 @@ the parse and both links, checks the observations by kernel conversion
 and audits the theorem's axioms. This step needs substantially more
 memory than the ordinary replay. It leaves the repository unchanged.
 
+### Whole mathematical library replay
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests
+python3 -B tests/lem/cross_library.py --output /tmp/lem-library.json --kernel-bool
+```
+
+The [runner][corpus] invokes the pinned compiler with both selections,
+then passes each unchanged library root and its import closure to
+Standard. The root comes first, followed by the other modules from
+the printed environment in filename order. The compiler rejects
+[Transform][transform] before printing its environment. Its single
+import supplies the closure for the independent Silmaril check.
+The runner retains each target's first diagnostic, including on roots
+that cannot reach joint comparison. Successful runs record closed and
+open claim counts, qualified and unavailable names, the carrier check,
+the four Function bodies and common collection keys.
+
+The checking-only profile is proved equal to `Standard.mathematical`.
+The corpus run does not evaluate the claims. The optional kernel check
+separately proves the complete original Bool link under this profile,
+equal carrier interpretations and all 22 Boolean assertions per target.
+The report distinguishes pinned emission from successes in the joint checker.
+
+[collections]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Thms.lean
+[collections-test]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Tests.lean
+[map-client]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Tests.lean
+[map-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
+[transform]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213
+[corpus]: ../../../tests/lem/cross_library.py
 [defs]: ../../../Silmaril/Logic/Lem/CrossTarget/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
 [identity]: ../../../Silmaril/Logic/Lem/CrossTarget/Identity.lean
