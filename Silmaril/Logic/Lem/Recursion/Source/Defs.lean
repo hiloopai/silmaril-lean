@@ -14,17 +14,42 @@ open Elaboration (Scope World)
 variable {w : World} {s : Scope} {bs : List Binding}
 
 /-- Every member has a complete source derivation. Installation
-requires a structural termination proof for the combined group. -/
+requires a decreasing rank for the combined group. -/
 structure Accepted (w : World) (s : Scope) (bs : List Binding) where
   header : Header w s bs
   group : Group w.frag header.sig
   source : ∀ i, Rows header (header.bindings i) (group.rules i)
-  checked : group.structural = true
+  checked : group.ranked = true
+
+namespace Accepted
+
+variable {I : TypeModel} (q : Accepted w s bs) (M : Model w.frag)
+
+theorem total (δ : TyEnv 0) : q.group.Total M δ :=
+  q.group.ranked_total M δ q.checked
+
+def eval (δ : TyEnv 0) : Table q.header.sig δ Id :=
+  q.group.evalBound M δ (q.group.ranked_decreases M δ q.checked)
+
+theorem eval_eq (δ : TyEnv 0) : q.eval M δ = q.group.solution M δ (q.total M δ) :=
+  q.group.evalBound_eq M δ _ _
+
+def expand : Model (w.frag.sum q.header.sig.fragment) :=
+  M.sum (q.header.sig.model (q.eval M))
+
+theorem expand_eq : q.expand M = q.group.extend M (q.total M) :=
+  congrArg (fun f => M.sum (q.header.sig.model f)) (funext (q.eval_eq M))
+
+theorem expand_valid : q.group.Valid (q.expand M) := by
+  rw [q.expand_eq]
+  exact q.group.extend_valid M (q.total M)
+
+end Accepted
 
 def Accepted.world (q : Accepted w s bs) : World :=
   letI := w.types
-  w.batch q.header.lookup (q.header.sig.model (q.group.evalStructural q.checked w.runtime))
-    (fun [_] => q.header.sig.model (q.group.evalStructural q.checked w.model))
+  w.batch q.header.lookup (q.header.sig.model (q.eval w.runtime))
+    (fun [_] => q.header.sig.model (q.eval w.model))
 
 /-- Frame of a table extending the predecessor runtime. The embedding
 also transports original bodies, alternate expansions and typed notes. -/
@@ -46,7 +71,7 @@ def Accepted.DefinesClause (q : Accepted w s bs) (src : Binding) : Prop :=
     ∀ (I : TypeModel) (δ : TyEnv 0),
       letI := I
       ∀ (old : Model w.frag), old.reduct w.data = Data.model → ∀ ρ : Env δ p.ctx,
-        let N := q.group.checkedExtend q.checked old
+        let N := q.expand old
         N _ (.inr (.fn i)) δ (p.term.eval builtinModel δ ρ) = r.rhs.term.eval N δ ρ
 
 /-- Preserve both lexical arms and the value for every input. -/
@@ -64,7 +89,7 @@ def Accepted.DefinesCases (q : Accepted w s bs) (src : Binding) : Prop :=
       letI := I
       ∀ (old : Model w.frag), old.reduct w.data = Data.model → old.reduct w.lists = Lists.model →
       ∀ xs : List (Val δ a),
-        let N := q.group.checkedExtend q.checked old
+        let N := q.expand old
         N _ (.inr (.fn i)) δ (Cases.input e δ xs) = c.value N δ xs
 
 def Accepted.Defines (q : Accepted w s bs) (src : Binding) : Prop :=

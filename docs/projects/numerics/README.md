@@ -27,6 +27,7 @@ The [IEEE 754 core](../../Ieee754Std.md) underlies
 [floating-point process support](ieee754.md). See also
 [linear optimization](linear-optimization.md).
 
+- **[Binary fixed-point numbers](fixed-point.md)** — Q-format words, exact values, rounding and overflow on rescaling.
 - **[libm specifications](libm.md)** — A specification lattice for C99/POSIX libm over the
   IEEE 754 model and Mathlib's reals: special cases, error bounds in ulps, correct rounding,
   glibc's documented bounds and fixed implementations (musl `sin`/`cos`); 43 `double` functions

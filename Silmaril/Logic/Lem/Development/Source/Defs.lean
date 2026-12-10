@@ -50,6 +50,7 @@ def step (e : Extension u v) (C : Contract u.frag) (A : Contract v.frag)
   hom := e.hom
   injective := e.injective
   names _ _ := e.lookup
+  families _ _ := e.family
   data := data
   lists := lists
   laws _ hp := Or.inl ⟨_, hp, rfl⟩
@@ -60,8 +61,7 @@ def inclusion (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contrac
   match u, v, e with
   | _, _, .id _ => .id _
   | _, _, .note w _ | _, _, .replace w _ _ =>
-    ⟨Hom.id _, fun _ => Function.injective_id, fun _ _ h => h, rfl, rfl,
-      (Embedding.id ⟨w, C⟩).laws, fun _ h => h⟩
+    { Embedding.id ⟨w, C⟩ with hom := Hom.id _ }
   | _, _, .add w k s t h => step (.add w k s t h) C (definitions (Elaboration.define t)) rfl rfl
   | _, _, .install w p h => step (.install w p h) C (P p) rfl rfl
   | _, _, .comp a b => (inclusion P a C).comp (inclusion P b (follow P a C))

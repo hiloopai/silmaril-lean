@@ -9,11 +9,24 @@ import Silmaril.Proofs.Logic.Lem.Development.Continuation
 
 namespace Silmaril.Logic.Lem.Development
 open Core
-open Elaboration (World Build Key DevelopmentWith)
+open Elaboration (World Build Files Key DevelopmentWith)
 
 variable {t : Surface.Target} {fs gs : List Surface.File} {reg : Elaboration.Registry}
   {u : World} (P : InstallPolicy) (C : Contract u.frag) (a : Build t reg u fs)
   (b : Build t a.exports a.world gs)
+
+theorem jobs_append {mid out : Elaboration.Registry} {v w : World}
+    (a : Files t reg u fs mid v) (b : Files t mid v gs out w) :
+    (a.append b).jobs = a.jobs ++ b.jobs := by
+  induction a with
+  | nil => rfl
+  | cons x more ih => simp only [Files.append, Files.jobs, ih, List.append_assoc]
+
+/-- Keep the public family specification in the namespace of the first
+matching job. Use `Build.familySpec_origin` to recover the source site. -/
+theorem familySpec_append (k : Key) :
+    (a.append b).familySpec k = (a.familySpec k).or (b.familySpec k) := by
+  simp only [Build.familySpec, Build.append, jobs_append, List.findSome?_append]
 
 /-- The first match wins, with old terms renamed along the new file chain. -/
 theorem named_append (k : Key) :

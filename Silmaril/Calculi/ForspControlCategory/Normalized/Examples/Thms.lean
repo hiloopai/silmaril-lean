@@ -69,4 +69,17 @@ theorem no_reversed_log (k : Nat) (x : Value (Atoms Sorts)) :
   rintro ⟨j, _, swapped⟩
   exact TraceAdequacy.Examples.no_swapped_word j swapped
 
+open Silmaril.Semantics.NondeterministicTrace
+
+/-- Any admitted replacement satisfying the Forsp poll equation has the
+same exact language of finite mutable returns and logged back edges. -/
+theorem replacement_words (a : Entry.RTL sig port)
+    (eq : (model port letters logging).Sat (.eq (translateRTL letters.opcode a) polling))
+    (v : Result Sorts) (w : Log) :
+    (v, w) ∈ TraceAdequacy.sourcePaths (TraceView.finite Log) (TraceAdequacy.logFailure Log)
+      a logger initial .unit ↔ ∃ j, v = result j ∧ w = word j := by
+  rw [(sat_embedded_paths letters (TraceView.finite Log) (TraceAdequacy.logFailure Log)
+    Silmaril.Elgot.WriterT.stateEmbedding logger spec_exact a admitted).mp eq, TraceAdequacy.source_adequacy]
+  exact TraceAdequacy.Examples.least_words v w
+
 end Silmaril.Calculi.ForspControlCategory.Normalized.Examples

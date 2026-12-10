@@ -15,6 +15,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
   translations and Hets-style development graphs.
 - **[Axiom inclusion and the Isabelle extension functor](axiom-lattices.md)** — Raw presentations,
   closed theories, model restriction and two HOL instances with the semantics of four rule schemas.
+- **[Isabelle2026 object logics](isabelle-logics.md)** — Thirteen axiom families, their
+  unfolded institutions, native comparisons and the limits of the released rules.
 - **[The logic graph](../logic-graph.md)** — Registries of institutions, comorphisms, morphisms,
   rooms and corridors over the library's Lean declarations (types and edge endpoints checked by
   Lean, facts with their axioms), an audit of what the registry omits, the pinned Hets logic

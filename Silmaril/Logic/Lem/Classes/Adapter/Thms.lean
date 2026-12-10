@@ -135,6 +135,29 @@ theorem Constructs.installed_denotes {j out k v} (h : Constructs w ctx ns j out)
   obtain ⟨rs, t, hr, he, ht⟩ := h.denotes enabled i
   exact ⟨sym, rs, t, hk, hr, he, fun δ ds => by rw [hv δ]; exact ht δ ds⟩
 
+section
+open Indreln.Binders
+variable {z : World} {keys : List (Key × Profile)} {before : List (Entry w.frag)}
+  {n d m : Nat} {Γ : Ctx n d} {Δ : Ctx n m} {a : Ty n}
+
+theorem Installed.map (e : Extension w z) (h : Installed w keys before) :
+    Installed z keys (before.map (Entry.map e.hom)) := Proofs.installed_map e h
+
+/-- For the same ordered factory keys and profiles, rechecking a
+transported typed body agrees with its eager interpretation in the
+earlier world. No assumption of global instance coherence is needed. -/
+theorem reinsert_after (e : Extension w z) (enabled : w.rules.isSome)
+    (B : Backend z.frag) (data : B.data = z.data)
+    (h₁ : Installed w keys before) (h₂ : Installed z keys B.instances)
+    {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source w.frag) Γ a} {u : Term w.frag Δ a}
+    (old : Translates w.data before r b t u) (hd : B.Decided (t.map (Symbol.map e.hom))) :
+    letI := w.types
+    ∃ v, B.translate r b (t.map (Symbol.map e.hom)) = some v ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Δ), u.eval w.runtime δ ρ = v.eval (z.runtimeAt e.types_eq) δ ρ :=
+  Proofs.reinsert_after e enabled B data h₁ h₂ old hd
+
+end
+
 theorem Converted.denotes {base} {hd : w.types = Library.Scalar.types base} {lib : Library.Adapter.Imports base w hd}
     {n d k} {Γ : Ctx n d} {a : Ty n} {u : Term w.frag Γ a}
     {b : Bindings Γ} (h : Converted ctx ns lib b k u) (enabled : w.rules.isSome) :
