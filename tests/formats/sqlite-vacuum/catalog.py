@@ -120,3 +120,43 @@ src, out = base / "cycle", base / "cycle-out"
 src.write_bytes(bad)
 assert subprocess.run([native, "into", src, out], capture_output=True).returncode == 1
 assert not out.exists() and src.read_bytes() == bad
+
+for label, setup in [("zero", ""), ("sentinel", "pragma page_size=512; pragma user_version=3;")]:
+    (base / (label + ".db")).touch()
+    compare(label, setup, "", "create table t(x); select count(*) from t;")
+
+
+def resize(src, label, size, reserve):
+    before = src.read_bytes()
+    ref = base / (label + ".ref")
+    out = base / (label + ".lean")
+    sql(src, f"pragma page_size={size}; vacuum into 'file:{ref.name}?reserve={reserve}';")
+    subprocess.run([native, "into", "--page-size", str(size), "--reserve", str(reserve),
+                    src, out], check=True)
+    assert before == src.read_bytes()
+    assert out.read_bytes()[16:21] == ref.read_bytes()[16:21]
+    assert sql(out, "pragma page_size; pragma schema_version;") == sql(
+        ref, "pragma page_size; pragma schema_version;")
+    for db in [ref, out]:
+        assert sql(db, "pragma integrity_check") == b"ok\n", db
+        query = "select k,n,typeof(tag),hex(tag),hex(b) from w indexed by tags order by n"
+        assert sql(db, query) == sql(src, query)
+    return ref
+
+
+src = base / "primary.db"
+for size, reserve in [(512, 32), (512, 33), (65536, 0), (1024, 255), (4096, 0)]:
+    src = resize(src, f"resize-{size}-{reserve}", size, reserve)
+
+for option, arg in [("--page-size", "513"), ("--reserve", "256")]:
+    out = base / "invalid"
+    assert subprocess.run([native, "into", option, arg, src, out], capture_output=True).returncode == 1
+    assert not out.exists()
+
+# Never silently discard possible codec metadata.
+reserved = bytearray((base / "resize-512-32.ref").read_bytes())
+reserved[511] = 12
+src = base / "codec.db"
+src.write_bytes(reserved)
+assert subprocess.run([native, "into", src, out], capture_output=True).returncode == 1
+assert not out.exists() and src.read_bytes() == reserved

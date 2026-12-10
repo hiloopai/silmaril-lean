@@ -6,7 +6,7 @@ open Silmaril.Formats
 open Silmaril.Formats.Sqlite
 
 private def usage : String :=
-  "sqlite_vacuum_lean into [--allow-empty-existing] SOURCE DEST\n" ++
+  "sqlite_vacuum_lean into [--allow-empty-existing] [--page-size N] [--reserve N] SOURCE DEST\n" ++
   "sqlite_vacuum_lean check SOURCE\n" ++
   "sqlite_vacuum_lean in-place SOURCE    # unsupported in this deliverable; refuses\n\n" ++
   "Native Lean VACUUM INTO slice. INTO creates DEST from SOURCE without mutating SOURCE.\n" ++
@@ -81,18 +81,26 @@ private def writeDestination (dest : System.FilePath) (bytes : Bytes) (allowEmpt
       handle.write bytes.data
       handle.flush
 
+private def parseInto (opt : Vacuum.Options) (allow : Bool) :
+    List String → Option (Vacuum.Options × Bool × String × String)
+  | "--allow-empty-existing" :: rest => parseInto opt true rest
+  | "--page-size" :: n :: rest => do
+      let size ← n.toNat?
+      parseInto { opt with pageSize? := some size } allow rest
+  | "--reserve" :: n :: rest => do
+      let reserve ← n.toNat?
+      parseInto { opt with reserve? := some reserve } allow rest
+  | [src, dest] => some (opt, allow, src, dest)
+  | _ => none
+
 private def runInto (args : List String) : IO UInt32 := do
-  let (allowEmptyExisting, rest) :=
-    match args with
-    | "--allow-empty-existing" :: tail => (true, tail)
-    | tail => (false, tail)
-  match rest with
-  | [sourceText, destText] =>
+  match parseInto {} false args with
+  | some (opt, allowEmptyExisting, sourceText, destText) =>
       let source := System.FilePath.mk sourceText
       let dest := System.FilePath.mk destText
       let input ← readSource source
       admitDestination source dest allowEmptyExisting
-      let result ← match Vacuum.compactInto input with
+      let result ← match Vacuum.compactInto input opt with
         | .ok result => pure result
         | .error error => throw (IO.userError error.message)
       admitDestination source dest allowEmptyExisting

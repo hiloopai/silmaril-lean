@@ -47,8 +47,22 @@ def planTree (pageSize root : Nat) (tree : Tree) : Except Error BTree.Rowid.Writ
       mapWriter (BTree.Rowid.Write.encode pageSize root (root + 1) [] cells)
   | .index records => mapWriter (BTree.Index.Write.encode pageSize root records)
 
-def normalizedHeader (db : Supported) (pageCount : Nat) : List UInt8 :=
+structure Options where
+  pageSize? : Option Nat := none
+  reserve? : Option Nat := none
+
+/-- The pinned sqlite3BtreeSetPageSize raises 512 to 1024 when
+the requested reserve would leave fewer than 480 usable bytes. -/
+def Options.geometry (opt : Options) (source : File.Header) : Except Error (Nat × Nat) := do
+  let size := opt.pageSize?.getD source.pageSize
+  let reserve := opt.reserve?.getD source.reserved
+  require (File.validPageSize size && reserve ≤ 255) (.unsupported "invalid requested page geometry")
+  pure (if size == 512 && reserve > 32 then 1024 else size, reserve)
+
+def normalizedHeader (db : Supported) (pageCount size reserve : Nat) : List UInt8 :=
   let header := db.headerPrefix.toList
+  let header := writeAt 16 2 (if size == 65536 then 1 else size) header
+  let header := writeAt 20 1 reserve header
   let header := writeAt 28 4 pageCount header
   let header := writeAt 32 4 0 header
   let header := writeAt 36 4 0 header
@@ -58,16 +72,19 @@ def normalizedHeader (db : Supported) (pageCount : Nat) : List UInt8 :=
 
 /-- Require a dense page plan, including page one, before materializing.
 Sorting once avoids repeated linear lookups in large plans. -/
-def materializePages (pageCount : Nat) (pages : List BTree.Rowid.Write.Page) : Except Error Bytes := do
+def materializePages (pageCount size reserve : Nat) (pages : List BTree.Rowid.Write.Page) : Except Error Bytes := do
   let ordered := pages.mergeSort fun a b => a.number ≤ b.number
   require (ordered.map (·.number) == List.range' 1 pageCount) .verification
   let mut data := ByteArray.empty
+  let tail := (Bytes.ofList (List.replicate reserve 0)).data
   for page in ordered do
-    data := data ++ (Bytes.ofList page.bytes).data
+    require (page.bytes.length + reserve == size) .verification
+    data := data ++ (Bytes.ofList page.bytes).data ++ tail
   pure ⟨data⟩
 
-def encodeSupported (db : Supported) : Except Error Bytes := do
-  let pageSize := db.image.header.pageSize
+def encodeSupported (db : Supported) (opt : Options := {}) : Except Error Bytes := do
+  let (size, reserve) ← opt.geometry db.image.header
+  let usable := size - reserve
   let mut next := 2
   let mut pages := []
   let mut catalog : List BTree.Rowid.Write.Cell := []
@@ -76,15 +93,15 @@ def encodeSupported (db : Supported) : Except Error Bytes := do
     match obj.tree? with
     | none => catalog := ⟨row.rowid, row.payload⟩ :: catalog
     | some tree =>
-        let plan ← planTree pageSize next tree
+        let plan ← planTree usable next tree
         let payload ← fromOption .verification (remapRoot? row plan.root)
         catalog := ⟨row.rowid, payload⟩ :: catalog
         pages := plan.pages ++ pages
         next := plan.next
-  let schema ← mapWriter (BTree.Rowid.Write.encode pageSize 1 next (List.replicate 100 0) catalog.reverse)
+  let schema ← mapWriter (BTree.Rowid.Write.encode usable 1 next (List.replicate 100 0) catalog.reverse)
   let count := schema.next - 1
   let schemaPages := schema.pages.map fun p =>
-    if p.number == 1 then { p with bytes := normalizedHeader db count ++ p.bytes.drop 100 } else p
-  materializePages count (schemaPages ++ pages)
+    if p.number == 1 then { p with bytes := normalizedHeader db count size reserve ++ p.bytes.drop 100 } else p
+  materializePages count size reserve (schemaPages ++ pages)
 
 end Silmaril.Formats.Sqlite.Vacuum
