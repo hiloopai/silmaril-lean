@@ -126,21 +126,35 @@ theorem standard_eq (h : Schedule [] xs order) (h' : Schedule [] ys order)
     rw [eq]
     cases linkFilesWith plan.rules plan.types plan.hooks ys <;> rfl
 
+private theorem with_classify {r : Rules} {D : Core.TypeModel} (hooks : Hooks (some r) D)
+    (s : Schedule [] xs order) (hv : r.validTypes) (eq : r.target = t) (ht : t = .hol ∨ t = .isabelle)
+    {res} (run : linkFilesWith r D hooks xs = res) :
+    match res with
+    | .ok b => b.order = order
+    | .error e => FileError t [] (World.start r D) hooks order e := by
+  have target : r.target matches .hol | .isabelle | .ocaml | .coq | .lem := by
+    rw [eq]
+    rcases ht with rfl | rfl <;> rfl
+  subst t
+  have hc := after_classify (imports := ⟨[], .refl [], [], World.start r D, .nil ..⟩)
+    (adapter := hooks) s hv target
+  unfold linkFilesWith at run
+  rw [run] at hc
+  cases res <;> exact hc
+
+private theorem target_eq (plan : Standard.Prepared t) : plan.rules.target = t := rfl
+
 theorem standard_classify {plan : Standard.Prepared t} (s : Schedule [] xs order)
     (hp : Standard.prepare t xs = .ok plan) (hv : plan.rules.validTypes)
     (ht : t = .hol ∨ t = .isabelle) :
     match Standard.linkFiles t xs with
     | .ok b => b.2.order = order
     | .error err => FileError t [] (World.start plan.rules plan.types) plan.hooks order err := by
-  have target : plan.rules.target matches .hol | .isabelle | .ocaml | .coq | .lem := by
-    rcases ht with rfl | rfl <;> rfl
-  have hc := after_classify (imports := ⟨[], .refl [], [], World.start plan.rules plan.types, .nil ..⟩)
-    (adapter := plan.hooks) s hv target
   unfold Standard.linkFiles
   rw [hp]
   simp only [bind, Except.bind]
   cases eq : linkFilesWith plan.rules plan.types plan.hooks xs <;>
-    unfold linkFilesWith at eq <;> rw [eq] at hc <;> exact hc
+    exact with_classify plan.hooks s hv (target_eq plan) ht eq
 
 theorem standard_order {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types xs}
     (h : Standard.linkFiles t xs = .ok d) : Schedule [] xs d.2.order := by
