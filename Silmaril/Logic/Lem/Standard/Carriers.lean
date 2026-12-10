@@ -60,6 +60,10 @@ theorem width_mem {size name n} (h : (wordProfile size).lookup name = some n) :
   (wordProfile size).types (Numbers.Rational.extend (Numeric.Vector.types
     (collections.bind maybeHead (fun _ args => ⟨Option (args (0 : Fin 1)).carrier, none⟩))))
 
+/-- Full quantification is optional and has no finite sampling implementation. -/
+abbrev Predicates (D : TypeModel) :=
+  {q : @Model D ⟨Indreln.Compile.Quantifier⟩ // q = @Indreln.Compile.quantifierModel D}
+
 /-- Datatype and witness evidence refers to the *same* final carrier table. -/
 structure Prepared (target : Surface.Target) where
   groups : Datatype.Adapter.Prepared
@@ -71,10 +75,21 @@ structure Prepared (target : Surface.Target) where
   widths : Datatype.Agrees (widthHeads size) groups.types (base size)
   witnesses : Datatype.Agrees layouts.heads groups.types (layouts.extend (base size))
   results? : Option (Results groups.types)
+  predicates? : Option (Predicates groups.types) := none
 
 variable {t : Surface.Target} (p : Prepared t)
 
 abbrev Prepared.types := p.groups.types
+
+/-- Select the classical predicate model before starting the first file.
+The executable preparation leaves this component empty. -/
+noncomputable def fullPredicates (D : TypeModel) : Predicates D :=
+  ⟨@Indreln.Compile.quantifierModel D, rfl⟩
+
+def Prepared.withPredicates (full? : Option ((D : TypeModel) → Predicates D)) : Prepared t :=
+  match full? with
+  | none => p
+  | some q => { p with predicates? := some (q p.types) }
 
 theorem Prepared.scalars : Scalar.Realizes p.types :=
   (Scalar.realizes_types _).congr fun c hc => p.retained c (by simp [fixed, hc])

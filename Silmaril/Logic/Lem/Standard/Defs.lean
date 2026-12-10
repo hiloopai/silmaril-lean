@@ -114,17 +114,21 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
 def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types)
-    (qualified : Hooks (some r) p.types) : Hooks (some r) p.types :=
+    (qualified : Hooks (some r) p.types)
+    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
   let lists := (Library.Lists.adapter t p.types).combine (Recursion.Source.adapter t p.types) rfl
   let core := p.libraryDispatch.combine lists rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
-  let terms := (p.withViews a).combine (Classes.Adapter.adapter t p.types) rfl
   let h : p.coreRules.target = p.termRules.target := rfl
   let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
     Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
   let numbers := Classes.Adapter.numerals (p.classPart.trans i)
     (lib.trans ((Component.left h).trans i)) p.scalars.eq_types.symm
-  let bindings := qualified.orElse (terms r ((Component.right h).trans i))
+  let part := (Component.right h).trans i
+  let eq : p.syntaxRules.target = (Classes.Adapter.rules t).target := rfl
+  let views := p.viewHooks a ((Component.left eq).trans part) full
+  let classes := Classes.Adapter.hooks (p.classPart.trans i)
+  let bindings := qualified.orElse (views.orElse classes)
   numbers.orElse ((core r ((Component.left h).trans i)).orElse bindings)
 
 def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
@@ -137,16 +141,15 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
   let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
   let directives := sites.combine tokens rfl
   let declarations := relations.combine directives rfl
-  let basic := (Library.Basic.adapter t p.types).combine (Library.Structural.adapter t p.groups) rfl
+  let basicAdapter : Adapter p.basicRules p.types := fun _ i =>
+    Library.Basic.hooks (t := t) i.rules ((predicateMap p.predicates?).map (fullThrough i.primitives))
+  let basic := basicAdapter.combine (Library.Structural.adapter t p.groups) rfl
   let printers := (Library.Numbers.Sites.adapter p.numbers p.types).combine basic rfl
   let prim := printers.combine p.wordDispatch p.selected.symm
   fun r i =>
     let inventory := p.classes.trans i
     let qualified := Numeric.Adapter.Constrained.hooks (p.numericPart.trans i)
       inventory (p.qualifiedPart.trans i) p.vectors.symm
-    let bindings := p.expressionHooks (p.expressionPart.trans i) qualified
-    let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
-    let source := bindings.orElse (declarations r ((dec.trans p.sourcePart).trans i))
     let numPart : Component p.numbers.rules p.rules p.types :=
       (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans p.externalPart
     let num := p.numberAdapter r (numPart.trans i)
@@ -161,6 +164,14 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
+    let basicPart : Component p.basicRules p.printerRules p.types :=
+      (Component.left (a := p.basicRules) (b := Library.Structural.rules t) rfl).trans
+        (by unfold Prepared.printerRules; apply Component.right)
+    let sitesPart := (Component.left (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
+    let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
+    let bindings := p.expressionHooks (p.expressionPart.trans i) qualified full
+    let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
+    let source := bindings.orElse (declarations r ((dec.trans p.sourcePart).trans i))
     let imports := size.orElse (num.orElse ((prim r keys).orElse coll))
     protectSites (missing.orElse (imports.orElse source))
 
@@ -170,9 +181,11 @@ def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
 def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 
 /-- Entry point for clients that already have a checked parse. -/
-def linkFiles (target : Surface.Target) (fs : List Surface.File) :
+def linkFiles (target : Surface.Target) (fs : List Surface.File)
+    (full? : Option ((D : TypeModel) → Predicates D) := none) :
     Check (Σ p : Prepared target, DevelopmentWith p.rules p.types fs) := do
-  let p ← prepare target fs
+  let original ← prepare target fs
+  let p := original.withPredicates full?
   return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩
 
 section
@@ -213,11 +226,14 @@ def Linked.specializeQualified (d : Linked t ss) (path : Surface.Path) (sizes : 
     (args : List (Ty 0)) (a : Ty 0) :=
   Numeric.Adapter.Constrained.specialize d.prepared.classes d.prepared.qualifiedPart d.development path sizes args a
 
-def linkSources (target : Surface.Target) (sources : Sources) : Check (Linked target sources) :=
+/-- The optional interpretation must agree with full universal quantification.
+The checker builds typed terms. It need not evaluate their logical values. -/
+def linkSources (target : Surface.Target) (sources : Sources)
+    (full? : Option ((D : TypeModel) → Predicates D) := none) : Check (Linked target sources) :=
   match h : parseSources sources with
   | .error e => .error e
   | .ok fs => do
-    let ⟨p, b⟩ ← linkFiles target fs
+    let ⟨p, b⟩ ← linkFiles target fs full?
     return ⟨p, fs, h, b⟩
 
 /-- Start with a subset of a prepared batch, retaining carriers needed later. -/

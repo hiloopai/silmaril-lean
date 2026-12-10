@@ -176,8 +176,21 @@ def foreignSite : Job → Bool
   | .install _ ⟨_, .directive (.sorts ..)⟩ p => !p.metadata.isEmpty
   | _ => false
 
+def predicateBasis {D : TypeModel} : Option (Predicates D) → (T : TypeModel) → Basis T
+  | none => Basis.empty
+  | some q => Basis.on q.val
+
+def predicateMap {D : TypeModel} (q : Option (Predicates D)) :
+    Option (@Sugar.Full D _ (predicateBasis q D).reference) :=
+  match q with
+  | none => none
+  | some q => some ⟨(Basis.onSelf q.val).hom, q.property⟩
+
+def Prepared.basicRules (p : Prepared t) :=
+  { Library.Basic.rules t with basis := predicateBasis p.predicates? }
+
 def Prepared.printerRules (p : Prepared t) :=
-  (Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl
+  (Library.Numbers.Sites.rules p.numbers).union (p.basicRules.union (Library.Structural.rules t) rfl) rfl
 
 def Prepared.libraryRules (p : Prepared t) :=
   (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl

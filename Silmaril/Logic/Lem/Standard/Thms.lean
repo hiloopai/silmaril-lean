@@ -7,6 +7,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Basic.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Thms
@@ -73,6 +74,15 @@ theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.
     (∃ w, Library.Adapter.Origin t w s ⟨l, .spec x ascii ty⟩ e) ∧
       e.Realized d.prepared.types d.development.world.frame :=
   Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
+
+/-- Structural equality in the final world characterizes Lean equality
+at every pointed carrier, including function spaces. -/
+theorem Linked.structural (d : Linked t ss) {s l x ascii ty}
+    (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ Library.Basic.structuralSite ∈ d.development.files.jobs)
+    (scope : s.path = ["Basic_classes"]) :
+    Library.Basic.Specifies s .structural (.spec x ascii ty) ∧
+      Library.Basic.Op.structural.Realized d.development.world.frame :=
+  (Library.Basic.installed d.development (Proofs.basic _ scope) job).2
 
 /-- A published number operation denotes its selected catalogue value even
 after other imports. The catalogue keys exclude all competing installations. -/
@@ -166,11 +176,11 @@ theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ mor
 /-- Apply `Build.undefinedSource` and `Build.noImplementation` to a
 selected empty representation. Neither runtime table binds its canonical
 key, in the final world or in any preceding world. -/
-theorem linkSources_separated {d : Linked t ss} (ok : linkSources t ss = .ok d) :
+theorem linkSources_separated {q} {d : Linked t ss} (ok : linkSources t ss q = .ok d) :
     d.development.separated :=
   Proofs.sourcesSeparated ok
 
-theorem linkFiles_separated {fs p b} (ok : linkFiles t fs = .ok ⟨p, b⟩) : b.separated :=
+theorem linkFiles_separated {fs p b q} (ok : linkFiles t fs q = .ok ⟨p, b⟩) : b.separated :=
   Proofs.filesSeparated ok
 
 theorem Prepared.start_separated {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :

@@ -7,6 +7,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Development.Continuation.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Thms
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Basic.Thms
 public import Silmaril.Logic.Lem.Library.Numbers.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
@@ -267,6 +268,16 @@ private theorem dispatch (a : Prepared t)
     ∃ cs, owner a w s d p v cs :=
   h.elim (fun law => ⟨_, direct a law⟩) (fun ⟨_, law⟩ => ⟨_, step a law⟩)
 
+public theorem basic (a : Prepared t) {l x y ty} (scope : s.path = ["Basic_classes"]) :
+    Library.Basic.Governed a.rules s ⟨l, .spec x y ty⟩ Library.Basic.structuralSite := by
+  intro _ _ h
+  obtain ⟨_, law⟩ := dispatch a h
+  have diff : ∀ x ∈ Library.Basic.structuralSite.values, s.key x ≠ Recursion.Spine.Cons.key := by
+    simp [Scope.key, scope, Recursion.Spine.Cons.key]
+  have spec := law (List.cons_ne_nil _ _) diff
+  rw [specRule, scope] at spec
+  exact spec
+
 public theorem spec (a : Prepared t) {l x y ty} {e : Library.Adapter.Symbol} (key : s.key e.name = e.key) :
     Library.Adapter.Governed a.rules a.types s ⟨l, .spec x y ty⟩ e.publication := by
   intro _ _ h
@@ -440,26 +451,26 @@ public theorem instanceDef (a : Prepared t) (flag q c arg ds) :
     Classes.Adapter.Governed a.rules (.instanceDef flag q c arg ds) :=
   ⟨fun _ _ _ _ _ h => direct a h, fun _ _ _ _ _ _ h => step a h⟩
 
-public theorem filesSeparated {fs p b} (ok : linkFiles t fs = .ok ⟨p, b⟩) : b.separated := by
+public theorem filesSeparated {fs p b full} (ok : linkFiles t fs full = .ok ⟨p, b⟩) : b.separated := by
   unfold linkFiles at ok
   cases hp : prepare t fs with
   | error => rw [hp] at ok; cases ok
   | ok q =>
     rw [hp] at ok
-    cases hb : linkFilesWith q.rules q.types q.hooks fs with
+    cases hb : linkFilesWith (q.withPredicates full).rules (q.withPredicates full).types (q.withPredicates full).hooks fs with
     | error => simp [bind, Except.bind, hb] at ok
     | ok v =>
       simp only [bind, Except.bind, hb] at ok
       cases Except.ok.inj ok
       exact Elaboration.linkAfter_separated hb
 
-public theorem sourcesSeparated {ss} {d : Linked t ss}
-    (ok : Standard.linkSources t ss = .ok d) : d.development.separated := by
+public theorem sourcesSeparated {ss full} {d : Linked t ss}
+    (ok : Standard.linkSources t ss full = .ok d) : d.development.separated := by
   unfold Standard.linkSources at ok
   split at ok
   · cases ok
   · rename_i fs _
-    cases h : linkFiles t fs with
+    cases h : linkFiles t fs full with
     | error => rw [h] at ok; cases ok
     | ok batch =>
       cases batch

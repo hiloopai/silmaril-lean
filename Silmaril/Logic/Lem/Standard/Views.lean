@@ -64,19 +64,30 @@ def Prepared.syntaxRules :=
   (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl).union
     (Sugar.Adapter.standardRules t p.sets p.sugar) rfl
 
+/-- Compose the symbol maps without evaluating the interpretation of the
+quantifier. The reduct equation is needed only in the proof. -/
+def fullThrough {D : TypeModel} {F G} {M : @Model D F} {N : @Model D G}
+    (i : @Pattern.Includes D _ _ M N) (q : @Sugar.Full D _ N) : @Sugar.Full D _ M :=
+  ⟨q.hom.comp i.hom, (includeThrough i q).agrees⟩
+
 /-- Both consumers see the same nominal observations and vector operators.
 The enclosing component supplies their reference inclusions after every import. -/
+def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r}
+    (i : Component p.syntaxRules r p.types) (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference)) :
+    Hooks (some r) p.types :=
+  let patterns := Pattern.Linker.attach a p.patterns (fun j => p.views j)
+  let eq₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
+  let eq₂ : (p.viewRules.union _ eq₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
+  let casesPart := (Component.left eq₂).trans i
+  let collections := (Component.right eq₂).trans i
+  (patterns r casesPart).orElse (Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
+    let v := p.views ((Component.left eq₁).trans casesPart) w hr hd
+    let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
+    let k := Sugar.Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
+      (full.map (fullThrough (w.includes hr hd)))
+    some {k with observations := v.data.observations, views? := some ⟨v, rfl⟩})
+
 def Prepared.withViews (a : Adapter p.viewRules p.types) : Adapter p.syntaxRules p.types :=
-  fun r i =>
-    let patterns := Pattern.Linker.attach a p.patterns (fun j => p.views j)
-    let eq₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
-    let eq₂ : (p.viewRules.union _ eq₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
-    let casesPart := (Component.left eq₂).trans i
-    let collections := (Component.right eq₂).trans i
-    (patterns r casesPart).orElse (Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
-      let v := p.views ((Component.left eq₁).trans casesPart) w hr hd
-      let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
-      let k := Sugar.Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
-      some {k with observations := v.data.observations, views? := some ⟨v, rfl⟩})
+  fun _ i => p.viewHooks a i none
 
 end Silmaril.Logic.Lem.Standard
