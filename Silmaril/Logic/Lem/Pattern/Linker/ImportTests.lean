@@ -1,9 +1,9 @@
 module
 
 import Silmaril.Logic.Lem.Pattern.Linker.Defs
-import Silmaril.Logic.Lem.Library.Scalar.Thms
+import Silmaril.Logic.Lem.Library.Adapter.Defs
 meta import Silmaril.Logic.Lem.Pattern.Linker.Defs
-meta import Silmaril.Logic.Lem.Library.Scalar.Thms
+meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 
 /-! # Share the actual scalar unit in expressions and pattern coverage across files -/
 
@@ -13,26 +13,12 @@ open Core Elaboration Library
 
 local instance scalarTypes : TypeModel := Scalar.types .unit
 
-private def units : Rules where
-  target := .hol
-  basis := Basis.on (Scalar.model .unit)
-  expression f _ _ _ Γ e a t := ∃ lib : ImportAt f (Scalar.model .unit),
-    e = .lit .unit ∧ a = Scalar.unit ∧ HEq t ((Scalar.litUnit (Γ := Γ)).map lib.symbols.hom)
-
-private def supply {r : Rules} (i : Component units r scalarTypes) (w : World)
+private def supply {t : Surface.Target} {r : Rules}
+    (i : Component (Library.Adapter.rules t .unit) r scalarTypes) (w : World)
     (hr : w.rules = some r) (hd : w.types = scalarTypes) : ImportAt w.frame (Scalar.model .unit) :=
-  ⟨hd, includeThrough (i.includes hr hd) (Basis.onSelf (Scalar.model .unit))⟩
-
-private def literals : Adapter units scalarTypes := fun _ i => {
-  expression w hr hd ns ps _ ls Γ e _ :=
-    match e with
-    | ⟨_, .lit .unit⟩ =>
-      let lib := supply i w hr hd
-      let t := (Scalar.litUnit (Γ := Γ)).map lib.symbols.hom
-      let rule : units.expression w.frame ns ps ls Γ (.lit .unit) Scalar.unit t :=
-        ⟨lib, rfl, rfl, HEq.rfl⟩
-      some (.ok ⟨_, Checked.adapt t hr (i.rules.2.1 _ _ _ _ _ _ _ _ rule)⟩)
-    | _ => none }
+  let lib : Library.Adapter.Imports .unit w hd :=
+    includeThrough (i.includes hr hd) (Library.Adapter.ownBasis t .unit)
+  ⟨hd, lib.scalar⟩
 
 private def unitConstant {n : Nat} {F : Fragment} {M : Model F} (i : Includes M (Scalar.model .unit)) :
     Constant M (Scalar.unit : Ty n) where
@@ -50,12 +36,19 @@ private def profile : Profile :=
         | _ => none
       else R.constant? lit ty }
 
-private def withUnits := (attach literals profile supply).hooks
-
-#guard match linkSourcesWith _ _ withUnits [
+private def imported (target : Surface.Target) : Bool := Id.run do
+  let units := attach (Library.Adapter.adapter target .unit) profile supply
+  let .ok d := linkSourcesWith _ _ units.hooks [
     ("base.lem", "let ((), b) = ((), true) val yes : unit -> bool let yes () = b"),
-    ("use.lem", "import Base assert p : match () with () -> Base.yes () end")] with
-  | .ok d => d.development.claims.map Claim.run == [true]
-  | .error _ => false
+    ("use.lem", "import Base assert p : match () with () -> Base.yes () end")] | return false
+  let w := d.development.world
+  let some saved := w.frame.bodyAt ["Base", "b"] | return false
+  if eq : saved.scheme = ⟨0, .bool⟩ then
+    let body : Body w.frag ⟨0, .bool⟩ := eq ▸ saved.term
+    return d.development.claims.map Claim.run == [true] &&
+      @Term.value _ w.types _ _ w.runtime body Fin.elim0
+  else return false
+
+#guard imported .hol && imported .isabelle
 
 end Silmaril.Logic.Lem.Pattern.Linker.Tests

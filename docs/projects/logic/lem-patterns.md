@@ -98,7 +98,8 @@ model, observations and resolver extension. `attach base profile supply`
 passes the companion component to `supply` in each world. It can obtain an
 `ImportAt` from the carrier equality and `Component.includes`.
 The [unit example](../../../Silmaril/Logic/Lem/Pattern/Linker/ImportTests.lean)
-uses the same scalar symbol for expressions and patterns and proves
+attaches to the scalar library for both prover targets, checks the saved
+body of a projected definition and proves
 coverage using the singleton carrier. For a custom policy use
 `rulesWith` and `hooksWith` directly. The identity and specialization
 of extra names are the profile's responsibility. Refutable views without
