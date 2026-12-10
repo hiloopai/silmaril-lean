@@ -47,7 +47,7 @@ successful full source can reach native IPC publication.
 `Mixed.convert_readback` binds that publication to the same schema,
 groups, ordered nested nullable rows and exact EOS. Dictionary pages
 and other nested shapes are outside this profile.
-[Public theorem headers](../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/Mixed/Thms.lean)
+[Public theorem headers](../../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/Mixed/Thms.lean)
 
 ## Independent reproduction
 
@@ -67,7 +67,7 @@ the CRC mutations. Lean checks the authored transition refusals,
 including both directions of a V2 boundary and a continuation through
 an empty intervening V1 page. The limit and failure controls check that
 the first group stays in the trace under a rejecting IPC row budget.
-[Pinned PyArrow writer option](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/python/pyarrow/parquet/core.py#L839-L843) · [Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../scripts/parquet-list-snappy-mixed/observations.txt)
+[Pinned PyArrow writer option](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/python/pyarrow/parquet/core.py#L839-L843) · [Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../../scripts/parquet-list-snappy-mixed/observations.txt)
 
 ```sh
 set -o pipefail

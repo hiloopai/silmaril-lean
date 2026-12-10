@@ -63,10 +63,10 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopPlacement.Thms
 lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.LoopPlacement.Regression
 ```
 
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopPlacement/Defs.lean
-[thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopPlacement/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopPlacement/Regression.lean
-[discovery]: sea-of-nodes-gcm-discovery.md
-[checker]: sea-of-nodes-gcm-legality.md
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopPlacement/Defs.lean
+[thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopPlacement/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopPlacement/Regression.lean
+[discovery]: ../sea-of-nodes-gcm-discovery.md
+[checker]: ../sea-of-nodes-gcm-legality.md
 [paper]: https://doi.org/10.1145/207110.207154
 [pdf]: https://web.archive.org/web/20140908214434id_/https://courses.cs.washington.edu/courses/cse501/06wi/reading/click-pldi95.pdf

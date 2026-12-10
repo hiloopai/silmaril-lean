@@ -37,7 +37,7 @@ It never silently becomes a raw resource. The HTML adapter uses the bounded HTML
 typed parser structure.
 
 The HTML adapter lives in the `Markup` leaf region, because the bounded HTML parser is in `Parse`
-and `Formats` does not import `Parse` (see [markup.md](markup.md)). Migration:
+and `Formats` does not import `Parse` (see [markup.md](../formats/markup.md)). Migration:
 `Silmaril.Formats.WebTiles.htmlResourceParser` → `Silmaril.Markup.WebTiles.htmlResourceParser`,
 `Silmaril.Formats.WebTiles.htmlParserObj` → `Silmaril.Markup.Html.htmlParserObj`,
 `Silmaril.Formats.WebTiles.html_parser_functional` → `Silmaril.Markup.Html.htmlParserObj_functional`.

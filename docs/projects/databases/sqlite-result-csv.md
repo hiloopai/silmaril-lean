@@ -50,7 +50,7 @@ SILMARIL_REPLAY_MODULE=Silmaril.Formats.Sqlite.ResultInterop.Csv.Thms \
 python3 -I tests/formats/sqlite-result-csv/oracle.py
 ```
 
-[theorem]: ../../Silmaril/Formats/Sqlite/ResultInterop/Csv/Thms.lean
-[oracle]: ../../tests/formats/sqlite-result-csv/oracle.py
+[theorem]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Csv/Thms.lean
+[oracle]: ../../../tests/formats/sqlite-result-csv/oracle.py
 [sqlite]: https://github.com/sqlite/sqlite/tree/f3d536d37825302e31ed0eddd811c689f38f85a3
 [cpython]: https://github.com/python/cpython/tree/6cb20a219a860eaf687b2d968b41c480c7461909

@@ -80,8 +80,8 @@ make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Int32ByteArrayGroup.File.Tes
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-int32-byte-array-file/Axioms.lean
 ```
 
-[defs]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/File/Defs.lean
-[thms]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/File/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/File/Tests.lean
-[oracle]: ../../scripts/parquet-int32-byte-array-file/EmptyGroup.py
-[empty]: ../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet
+[defs]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/File/Defs.lean
+[thms]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/File/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/File/Tests.lean
+[oracle]: ../../../scripts/parquet-int32-byte-array-file/EmptyGroup.py
+[empty]: ../../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet

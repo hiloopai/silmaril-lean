@@ -2,7 +2,7 @@
 
 This page records, for Wasm 1.0, 2.0 and 3.0, what is proved between the SpecTec transcription of
 the official specification (`WebAssembly/spec@608711107b`, read as in
-[spectec/README.md](spectec/README.md)) and the hand-written Core models (`V1.Execution.Step`,
+[spectec/README.md](../spectec/README.md)) and the hand-written Core models (`V1.Execution.Step`,
 `V2.Execution.Step`, `Execution.Core.Step`). The **SpecTec script is the reference**. The Core
 models are not normative, and agreement on tests is not evidence for this bridge. Each claim below
 names a Lean theorem, and its assumptions are the ones in that statement.

@@ -14,7 +14,7 @@ The model runner enumerates these complete source traces:
 | `sample(true)` | no import | defined guest trap | 70 |
 | `sample(false)` | answer not delivered | waiting | no exit |
 
-The [WIT file](../../examples/containers/sync-component/world.wit) declares a synchronous
+The [WIT file](../../../examples/containers/sync-component/world.wit) declares a synchronous
 `choose: func() -> bool` import and `sample: func(trap: bool) -> bool` export. Its names and
 function types are represented by the existing `Wasm.Component.Iface`, `Val`, and `Wasi.World`
 types. This binding is handwritten, not a proved WIT parser/importer. `choose_result_typed`

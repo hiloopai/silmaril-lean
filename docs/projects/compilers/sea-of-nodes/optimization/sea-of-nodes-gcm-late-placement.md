@@ -63,7 +63,7 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LatePlacement.Thms
 [coverage]: ../coverage.md#global-code-motionglobal-value-numbering
 [legality]: sea-of-nodes-gcm-legality.md
 [synthesis]: ../../sea-of-nodes-gcm-synthesized-dominator-tree.md
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LatePlacement/Defs.lean
-[theorems]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LatePlacement/Thms.lean
-[example]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LatePlacement/Example/Defs.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LatePlacement/Regression.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LatePlacement/Defs.lean
+[theorems]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LatePlacement/Thms.lean
+[example]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LatePlacement/Example/Defs.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LatePlacement/Regression.lean

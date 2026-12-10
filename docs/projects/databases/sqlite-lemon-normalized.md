@@ -1,10 +1,10 @@
 # Kernel replay of the SQLite Lemon normalized boundary
 
-The SQLite [normalized theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Thms.lean)
+The SQLite [normalized theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Thms.lean)
 close `Policy.check = true` and `QueryAgreement` for the complete admitted
 default and extended normalized inputs. The policy and runtime queries for
 each input use the corresponding pinned grammar from
-[the SQLite source certificate](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Thms.lean).
+[the SQLite source certificate](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Thms.lean).
 The exported acceptance theorems quantify over every complete token stream,
 EOF payload, positive fixed capacity, and per-push fuel bound. The trace
 records executed callbacks, projecting transparent folds out of their

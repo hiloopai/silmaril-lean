@@ -42,7 +42,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/arrow-struct-in
 python3 scripts/arrow-struct-int32-int64-oracle/check.py
 ```
 
-The [SHA-256 pins](../../scripts/arrow-struct-int32-int64-oracle/fixtures.json)
+The [SHA-256 pins](../../../scripts/arrow-struct-int32-int64-oracle/fixtures.json)
 cover eight genuine PyArrow IPC inputs and three labeled byte edits. CPython
 3.13.5 and PyArrow 26.0.1 inspect the actual Lean streams and original
 producer bytes, including the signed endpoints, out-of-INT32 values, hidden

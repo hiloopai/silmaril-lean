@@ -18,7 +18,7 @@ profiles. Primitive symbols have zero regions and one result. `extract`
 reads each primitive from that result slot after decoding and retains the
 data carriers. The structural fields consist of scoped data, encodings, and
 the two operation laws.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Restricted/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Restricted/Defs.lean)
 
 ## Change of signature and satisfaction
 
@@ -39,9 +39,9 @@ category. It lowers sentences forwards and extracts models backwards.
 The two naturality squares use the existing equation translation and the
 extraction reduct law. The global scoped MLIR institution retains its model
 category.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Restricted/Thms.lean) ·
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Restricted/Thms.lean) ·
 [Signature translation](sea-of-nodes-diamond-mlir-naturality.md) ·
-[Comorphism interface](../../../../Silmaril/Logic/Institution/Morphism.lean)
+[Comorphism interface](../../../../../Silmaril/Logic/Institution/Morphism.lean)
 
 ## Model boundary
 
@@ -53,7 +53,7 @@ the checked observation separates it from the induced family.
 The first-arm γ model from #3266 fails the γ law for any choice of
 decodings. The singleton carrier from the other #3266 counterexample
 admits no Boolean decoding.
-[Boundary regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/MLIR/Institution/Restricted/Regression.lean) ·
+[Boundary regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/MLIR/Institution/Restricted/Regression.lean) ·
 [#3266](https://github.com/hiloopai/silmaril-lean/pull/3266)
 
 ```sh

@@ -30,8 +30,8 @@ exactly for φ-free modules, given the typed import tuple and total
 primitive machine. Lean proves that the two presentations link to
 the same export tuple, including the saved captures, bodies and global
 identities.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Thms.lean)
 
 Invocation has two separate bounds. Call depth counts the current
 activation and is decreased at each nested call. The loop bound counts
@@ -47,7 +47,7 @@ client's exported wrapper at depth two. The imported closure reads the
 initialized global and returns an updated state. The test also checks
 the global's identity, depth exhaustion, graph/term link agreement,
 and rejection of φ.
-[Fixture](../../../../tests/ssa/RVSDGModuleLinking.lean)
+[Fixture](../../../../../tests/ssa/RVSDGModuleLinking.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Thms

@@ -9,7 +9,7 @@ expression and declaration syntax. PDF SHA-256
 
 ## Schemas and values
 
-Import [`Silmaril.SSA.Sail.Structured.Records.Thms`](../../../Silmaril/SSA/Sail/Structured/Records/Thms.lean).
+Import [`Silmaril.SSA.Sail.Structured.Records.Thms`](../../../../Silmaril/SSA/Sail/Structured/Records/Thms.lean).
 Use namespace `Silmaril.Sail.Structured.Records`.
 
 * A `Layout` has a declaration name and ordered, unique labels.
@@ -43,7 +43,7 @@ r.embed.get f = .scalar (r.get f)
 (r.set f v).embed = r.embed.set f (.scalar v)
 ```
 
-The [checked example](../../../Silmaril/SSA/Sail/Structured/Records/Tests.lean)
+The [checked example](../../../../Silmaril/SSA/Sail/Structured/Records/Tests.lean)
 embeds flat boolean `Flags` inside `State` alongside a byte. It models
 the value update corresponding to `{s with flags = {s.flags with carry = b}}`.
 For arbitrary inputs it checks the new carry, the unchanged zero flag and

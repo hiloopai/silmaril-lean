@@ -5,7 +5,7 @@ one nominated header assignment in the program it emits. An accepted
 deletion removes exactly that assignment and keeps the order of all
 surviving quads. The typed register bank, preheader, branch ports and
 both feedback blocks stay as they were in the redirected program.
-[Executable checker](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Deletion/Defs.lean) ·
+[Executable checker](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Deletion/Defs.lean) ·
 [Automatic return redirect](sea-of-nodes-gvn-cyclic-automatic-return.md)
 
 The check follows the nominated write's value through the actual
@@ -27,8 +27,8 @@ of the complete banks. The native step theorem therefore preserves the
 selected occurrence and packet or the returned word. The composition
 theorems preserve all labelled header arrivals and every native CFG
 block-budget result from the original input bank.
-[Acyclic deletion](../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Thms.lean) ·
-[Native deletion and composition laws](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Deletion/Thms.lean)
+[Acyclic deletion](../../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Thms.lean) ·
+[Native deletion and composition laws](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Deletion/Thms.lean)
 
 ```lean
 module
@@ -58,7 +58,7 @@ complete feedback packets. Delaying the false edge's recomputation
 leaves an earlier read and causes refusal. The packet-only fixture
 also refuses an omitted overwrite on the false edge, where the slot
 has no instruction use and remains observable in its outgoing bank.
-[Native regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
+[Native regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
 
 ## Automatic cleanup
 
@@ -68,7 +68,7 @@ accepted by the same checked deletion test and starts a fresh scan on the
 residual program. Each success removes one write, so the redirected header's
 binding count is enough fuel. At the end, every remaining index fails this
 specific check. The test still requires an overwrite before any surviving
-read or full-packet export. [Discovery and cleanup laws](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Deletion/Cleanup/Thms.lean)
+read or full-packet export. [Discovery and cleanup laws](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Deletion/Cleanup/Thms.lean)
 
 The three-write fixture first removes index 1. That removal eliminates the
 only read of the temporary value at index 0 and exposes the second deletion.
@@ -110,4 +110,4 @@ be observed in complete packets. Dropping such a slot would require
 a projection simulation for both feedback occurrences and the
 retained header and return reads.
 [Pinned PLDI paper](sea-of-nodes-gvn-cyclic-pass.md#sources) ·
-[Existing single-backedge projection laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Blocks/Prune/Thms.lean)
+[Existing single-backedge projection laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Blocks/Prune/Thms.lean)

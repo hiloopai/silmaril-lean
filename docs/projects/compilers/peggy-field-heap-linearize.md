@@ -42,7 +42,7 @@ The fixture recovers load–store–load, observes the loads in reverse order
 with a repeated port, and checks aliased receivers, sticky faults, and
 retention of a read made before a fault. The forked graph differs only in
 one token edge and is rejected even though it passes the acyclic demand
-check. [Definitions](../../Silmaril/SSA/Peggy/FieldHeap/Linearize/Defs.lean) · [Theorems](../../Silmaril/SSA/Peggy/FieldHeap/Linearize/Thms.lean) · [Fixture](../../tests/ssa/PeggyFieldHeapLinearize.lean)
+check. [Definitions](../../../Silmaril/SSA/Peggy/FieldHeap/Linearize/Defs.lean) · [Theorems](../../../Silmaril/SSA/Peggy/FieldHeap/Linearize/Thms.lean) · [Fixture](../../../tests/ssa/PeggyFieldHeapLinearize.lean)
 
 The supported operations are field loads and stores and their projections.
 This fragment has no reversion for reachable control nodes, the synthetic

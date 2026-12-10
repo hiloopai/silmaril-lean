@@ -6,7 +6,7 @@ Boolean guard and ordered Level 1 witness. The source pin is ACL2 8.7 at
 covers STOP, SPLIT, NOLIFT-SPLIT, and the restricted live UREWRITE,
 CREWRITE and CREWRITE-ONCE paths at the confirmed #7116 pin.
 [Source](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp) ·
-[Milawa notice](../../NOTICES/milawa/LICENSE.md)
+[Milawa notice](../../../NOTICES/milawa/LICENSE.md)
 
 ## Records and acceptance
 

@@ -8,8 +8,8 @@ final source and parser states. That guarantee includes lexical errors,
 resource failures, early parser stops and invalid replies. Pending pulls and
 ordinary shifts use the tokenizer's decreasing rank. An accepted run can
 recover the same tokens, final parser state, action world and per-push
-effects in Lemon's bounded source-loop sequence. [Client definitions](../../Silmaril/Machine/Lemon/Pipeline/Defs.lean) ·
-[Lemon acceptance](../../Silmaril/Machine/Lemon/Pipeline/Acceptance/Thms.lean)
+effects in Lemon's bounded source-loop sequence. [Client definitions](../../../Silmaril/Machine/Lemon/Pipeline/Defs.lean) ·
+[Lemon acceptance](../../../Silmaril/Machine/Lemon/Pipeline/Acceptance/Thms.lean)
 
 ## Install and prove the Lir entries
 
@@ -40,9 +40,9 @@ effects in Lemon's bounded source-loop sequence. [Client definitions](../../Silm
    An installed driver needs its own proof that its execution implements the
    call sequence and its exit status, memory and trace.
 
-[Lir interface](../../Silmaril/Machine/Lemon/Pipeline/Lir/Defs.lean) ·
-[Lir theorems](../../Silmaril/Machine/Lemon/Pipeline/Lir/Thms.lean) ·
-[Typed actions](../../Silmaril/Formats/Lemon/Runtime/Actions/Defs.lean)
+[Lir interface](../../../Silmaril/Machine/Lemon/Pipeline/Lir/Defs.lean) ·
+[Lir theorems](../../../Silmaril/Machine/Lemon/Pipeline/Lir/Thms.lean) ·
+[Typed actions](../../../Silmaril/Formats/Lemon/Runtime/Actions/Defs.lean)
 
 ## Bind the SysV artifact
 
@@ -69,8 +69,8 @@ reply, world transition and effects.
 
 Either route supplies `Installed.client`. `Installed.observeReturn` also
 exposes the ABI and typed outcome guarantee for every admitted native first
-return. [SysV theorems](../../Silmaril/Machine/Lemon/Pipeline/SysV/Thms.lean) ·
-[Link and validation guide](lir-sysv-bag-link.md) · [Lemon compilation](sqlite-lemon-validation.md)
+return. [SysV theorems](../../../Silmaril/Machine/Lemon/Pipeline/SysV/Thms.lean) ·
+[Link and validation guide](../compilers/lir-sysv-bag-link.md) · [Lemon compilation](sqlite-lemon-validation.md)
 
 The Lir fixture loads a byte from linear memory after a pending pull, passes
 an ordinary token and then EOF, and executes a watched provider on each push.
@@ -81,7 +81,7 @@ need their own proofs. The Lemon acceptance adapter covers completed
 fixed-capacity pushes with the supplied fuel and action contracts. SQLite's
 synthetic semicolon policy, growable stacks, recovery and unsupported
 fuel or overflow cases are outside the SQLite grammar scope here.
-[Fixture](../../Silmaril/Machine/Lemon/Pipeline/Lir/Checks.lean) ·
+[Fixture](../../../Silmaril/Machine/Lemon/Pipeline/Lir/Checks.lean) ·
 [Source-loop policy](lemon-token-source.md) ·
 [Pinned grammar obligations](sqlite-lemon-grammar-source.md)
 

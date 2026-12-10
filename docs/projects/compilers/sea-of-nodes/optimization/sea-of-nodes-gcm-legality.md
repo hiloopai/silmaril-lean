@@ -5,8 +5,8 @@ for a single pure total computation. The typed CFG supplies the block
 arguments, bindings and terminators. Its structural paths include both
 arms of every conditional. The checker applies the operand constraint
 from Click’s schedule-early pass and the use constraint from
-schedule-late to a supplied candidate. [Definitions](../../../../Silmaril/SSA/SeaOfNodes/GCM/Defs.lean) ·
-[Typed CF definitions](../../../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean)
+schedule-late to a supplied candidate. [Definitions](../../../../../Silmaril/SSA/SeaOfNodes/GCM/Defs.lean) ·
+[Typed CF definitions](../../../../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean)
 
 ## Certificate and positions
 
@@ -16,7 +16,7 @@ reachable and that address-prefix ancestry implies dominance along all
 structural entry paths. A certificate can omit dominance facts or leave
 blocks unadmitted, so rejection is conservative. This keeps the CFG and
 certificate in SSA. The existing Machine and Automata dominator-tree APIs
-sit outside SSA’s allowed region dependencies. [Region map](../../../../regions.toml)
+sit outside SSA’s allowed region dependencies. [Region map](../../../../../regions.toml)
 
 A position counts the original bindings completed in a block. Position
 zero is after block-argument binding. At any position, the proposed
@@ -29,7 +29,7 @@ block, a branch occurrence and the argument index. The occurrences are
 an unconditional jump and the two separate conditional arms. The argument
 index must be in range for the chosen target’s typed parameter list. Its
 read takes place at the source terminator after all the source bindings.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/GCM/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/GCM/Thms.lean)
 
 ## What acceptance proves
 
@@ -64,7 +64,7 @@ rejects that candidate, and a path to the left arm witnesses why the
 merge cannot dominate the read. The regression also checks an absent
 branch occurrence, an out-of-range edge argument, a placement before
 its same-block operand and a placement after its same-block user.
-[Lean regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Regression.lean)
+[Lean regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.GCM.Thms +Silmaril.Proofs.SSA.SeaOfNodes.GCM.Regression'

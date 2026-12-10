@@ -633,7 +633,7 @@ reaches the target set is accepted by `A`.
 
 This is the direction that uses the saturation rule. The converse — that everything `A`
 accepts does reach the target set — is **not** proved here; see
-`docs/projects/apds-saturation.md`. -/
+`docs/projects/computability/apds-saturation.md`. -/
 theorem accepts_of_reaches {s : System P Γ} {A A₀ : Automaton (P ⊕ X) Γ}
     (hclosed : SatClosed s A) (hedges : ∀ e ∈ A₀.edges, e ∈ A.edges)
     (hfinal : ∀ q ∈ A₀.final, q ∈ A.final) {tgt : Config P Γ → Prop}

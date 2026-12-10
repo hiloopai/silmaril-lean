@@ -2,7 +2,7 @@
 
 An **institution** packages a language and its meaning so that consistent symbol
 renaming preserves truth. Silmaril's institution core is `Silmaril.Logic.Institution`;
-the facade `Silmaril.Inst` ([logic-inst.md](logic-inst.md)) supplies shorter names, builders,
+the facade `Silmaril.Inst` ([logic-inst.md](../logic/logic-inst.md)) supplies shorter names, builders,
 transfer lemmas and typed logic graphs over those types. The Wasm institutions themselves are
 listed in the [Wasm catalogue](wasm-catalog.md#institutions-over-these-shapes).
 
@@ -202,7 +202,7 @@ The facade companion checks these applications against their actual APIs:
 | --- | --- |
 | Wasm observational semantics | `natToIntC`, `intOut_valid_one_le'`; [Wasm catalogue](wasm-catalog.md#institutions-over-these-shapes) |
 | Unified Wasm institution | `Uf`, signature-inclusion satisfaction examples; `Silmaril.Wasm.Unified.Inst` |
-| Games | `refReading`, `refC`, `gameSpec_allModelExpansive`; [games](games.md), counter cell `Silmaril.Games.Examples.Counter` |
+| Games | `refReading`, `refC`, `gameSpec_allModelExpansive`; [games](../logic/games.md), counter cell `Silmaril.Games.Examples.Counter` |
 | SpecTec grammars | `fullC`, `fullCoHom_modelExpansive`; `Silmaril.Wasm.SpecTec.GrammarInst` |
 | Trace specifications (`Spec.Format`) | Identity/composition and satisfaction along `LogicMap.coHom`; `Silmaril.Wasm.Spec.InstFacade` |
 | Atlas charts | `chartPlain`, `chartInst`, conditional `transitionSemi`; `Silmaril.Wasm.Atlas` |

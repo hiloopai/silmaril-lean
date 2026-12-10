@@ -46,7 +46,7 @@ header offset and the page's logical slot index.
   the first failed read. `readAll_complete` and `readAll_first_error`
   construct the respective observed traces from those binder reads.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Int96/File/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int96/File/Thms.lean)
 
 ## Independent fixtures
 
@@ -66,9 +66,9 @@ only group 0. A separate indexed read verifies that group 2 remains
 readable. The scoped Lean test root loads the exact pinned files and
 tests both interpretations and the nested failure.
 
-[Fixture generator and SHA-256 pins](../../scripts/parquet-int96-file/check-fixtures.py) ·
-[Lean tests](../../Silmaril/Formats/Parquet/Int96/File/Tests.lean) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Fixture generator and SHA-256 pins](../../../scripts/parquet-int96-file/check-fixtures.py) ·
+[Lean tests](../../../Silmaril/Formats/Parquet/Int96/File/Tests.lean) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Int96.File.Tests

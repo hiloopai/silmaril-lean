@@ -87,8 +87,8 @@ python3 -I scripts/zstd-literal-oracle/check_frame.py
 [offsets]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.5
 [rle]: zstd-rle-sequences.md
 [execution]: zstd-sequence-execution.md
-[defs]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Rle/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Rle/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Rle/Tests.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Rle/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Rle/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Rle/Tests.lean
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
-[oracle]: ../../scripts/zstd-literal-oracle/check_rle_frame.py
+[oracle]: ../../../scripts/zstd-literal-oracle/check_rle_frame.py

@@ -9,20 +9,20 @@ citation and artifact hash are in the [PEG core notes](peggy.md).
 ## Input and certificate
 
 1. Build typed tables or pass numeric wiring through
-   [`PEG.RawGraph.check`](../../Silmaril/SSA/PEG/Builder.lean). The bridge
+   [`PEG.RawGraph.check`](../../../Silmaril/SSA/PEG/Builder.lean). The bridge
    accepts `Graph … 0`, so a label can be a parameter, primitive or φ. Supply
    a rank for each node to
-   [`Acyclic.Ranked.check`](../../Silmaril/SSA/Peggy/Acyclic/Defs.lean).
+   [`Acyclic.Ranked.check`](../../../Silmaril/SSA/Peggy/Acyclic/Defs.lean).
    It checks strict descent at every operand of every node, including
    unreachable rows. Numbering can refer forward. A valid rank is a
    certificate supplied by the caller.
-2. [`Bridge.Egg.encodeOutputs`](../../Silmaril/SSA/Peggy/Bridge/Egg/Defs.lean)
+2. [`Bridge.Egg.encodeOutputs`](../../../Silmaril/SSA/Peggy/Bridge/Egg/Defs.lean)
    recursively unfolds root references into sorted Egg terms. Parameter
    variables name slots in the ordered input signature. Symbols retain the
    result sort and ordered operand sorts. Each occurrence of a reference to
    a shared producer unfolds to the same term.
 3. Supply a table of `Core.Rule`s and one
-   [`Core.Replay.Receipt`](../../Silmaril/Logic/Egg/Core/Replay/Defs.lean)
+   [`Core.Replay.Receipt`](../../../Silmaril/Logic/Egg/Core/Replay/Defs.lean)
    per output position. Each rewrite refers to a bounded rule index and
    gives a sorted substitution and a receipt per declared guard. The other
    constructors support reflexivity, symmetry, transitivity and congruence.
@@ -51,7 +51,7 @@ strictly in every argument, including unused arguments, and propagates
 the selected arm otherwise. The Egg algebra has ordinary total functions
 on these option-valued carriers.
 
-[`encode_eval` and `encodeOutputs_eval`](../../Silmaril/SSA/Peggy/Bridge/Egg/Thms.lean)
+[`encode_eval` and `encodeOutputs_eval`](../../../Silmaril/SSA/Peggy/Bridge/Egg/Thms.lean)
 relate the independent graph denotation to Egg evaluation.
 `checkOutputs_sound` proves equality of the entire ordered output vector,
 including each result's definedness, for every shared input valuation and
@@ -72,7 +72,7 @@ They carry no sharing or resource bounds.
 
 ## Figure 11 correspondence
 
-[`Bridge.Figure11.Thms`](../../Silmaril/SSA/Peggy/Bridge/Figure11/Thms.lean)
+[`Bridge.Figure11.Thms`](../../../Silmaril/SSA/Peggy/Bridge/Figure11/Thms.lean)
 relates this bridge to the [guarded native PEG denotation](peg-semantics.md).
 The graph rank makes native demands well founded. The adapter retains
 every data carrier, relates Bool and Nat to their lifted versions, and
@@ -114,7 +114,7 @@ lake env leanchecker tests.ssa.PeggyEgg
 scripts/check-layout.sh
 ```
 
-The [regression fixture](../../tests/ssa/PeggyEgg.lean) checks replay of a
+The [regression fixture](../../../tests/ssa/PeggyEgg.lean) checks replay of a
 guarded φ simplification under a primitive with shared operands, rejection
 of a wrong guard, a broken transitivity join, swapped roots and a
 well-typed cycle, and evaluation with partial inputs and an undefined

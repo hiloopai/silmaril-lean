@@ -29,7 +29,7 @@ capture and the old outer result moves from producer 2 to producer 1.
 The adapter leaves rotated results, nonzero cases and other suffix
 shapes to the caller. This step leaves dead-literal removal, outer-add
 cleanup and recursive Java peepholing outside its scope.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/Defs.lean)
 
 `suffixEdit?_redirects` gives the exact wiring and
 `suffixEdit?_agrees` preserves every original suffix read through the
@@ -38,7 +38,7 @@ occurrence. `rewrite?_returns_iff` and
 `materialize_then_rewrite?_returns_iff` preserve and reflect finite
 returns against the intermediate and original programs, respectively,
 for all typed inputs.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/Thms.lean)
 
 ```lean
 module
@@ -79,4 +79,4 @@ The regression also uses an arm-local subtraction as the live Φ
 operand. It covers reversed Region order, a wrapping return, refusal
 of nonzero and outer-zero cases, and a left tag paired with the wrong
 actual suffix.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/Regression.lean)

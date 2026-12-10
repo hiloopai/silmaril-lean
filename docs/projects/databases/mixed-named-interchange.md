@@ -43,9 +43,9 @@ lake build --wfail +Silmaril.Formats.Relational.NamedTable.MixedIpc.Interchange.
 python3.13 scripts/mixed-named-interchange-oracle/check.py --out /tmp/mixed-named-interchange
 ```
 
-[theorems]: ../../Silmaril/Formats/Relational/NamedTable/MixedIpc/Interchange/Thms.lean
+[theorems]: ../../../Silmaril/Formats/Relational/NamedTable/MixedIpc/Interchange/Thms.lean
 [parquet]: parquet-mixed-named-import.md
 [ipc]: arrow-mixed-named-table.md
-[writer]: ../../Silmaril/Formats/Parquet/FlatInt32Writer/Defs.lean
+[writer]: ../../../Silmaril/Formats/Parquet/FlatInt32Writer/Defs.lean
 [export]: arrow-mixed-named-export.md
-[oracle]: ../../scripts/mixed-named-interchange-oracle/check.py
+[oracle]: ../../../scripts/mixed-named-interchange-oracle/check.py

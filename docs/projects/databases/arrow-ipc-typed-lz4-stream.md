@@ -74,10 +74,10 @@ python3 -I tests/formats/arrow-ipc/lz4-frame/fixture.py --regenerate
 python3 -I scripts/arrow-ipc-dictionary/typed_lz4.py
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_lz4.py
-[pins]: ../../tests/formats/arrow-ipc/lz4-frame/manifest.json
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_lz4.py
+[pins]: ../../../tests/formats/arrow-ipc/lz4-frame/manifest.json
 [arrow]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/docs/source/format/Columnar.rst
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs

@@ -2,7 +2,7 @@
 
 The reference profile is SQLite 3.54.1 on Linux x86-64, with nominal Julian
 milliseconds and explicit clock and local-time replies. The executable
-[fixed-context fixture](../../tests/formats/sqlite-datetime/README.md) records
+[fixed-context fixture](../../../tests/formats/sqlite-datetime/README.md) records
 native SQL outcomes and local-time calls. The [public seam](sqlite-datetime-seam.md)
 describes the evaluator interfaces. The [landed ordered institution guide][ordered-guide]
 describes the observation adapter. The [coverage matrix](#coverage-matrix)
@@ -20,7 +20,7 @@ amalgamation's `date.c` section.
 [Release](https://sqlite.org/releaselog/3_54_1.html) ·
 [Fossil check-in](https://sqlite.org/src/info/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76) ·
 [Split date.c](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1) ·
-[Corpus package](../../corpus/sqlite/package.toml)
+[Corpus package](../../../corpus/sqlite/package.toml)
 
 | Artifact | Verified SHA3-256 |
 | --- | --- |
@@ -36,7 +36,7 @@ build uses `-std=gnu11 -O2 -ffp-contract=off -fno-fast-math`,
 `-DHAVE_LOCALTIME_R=1 -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION=1`,
 and links with `-lm -pthread`. The full datetime, floating-point and local-time
 functions and the local-time test hook are enabled. The normal SQL function
-arity limit in this build is 1000. The [runner](../../tests/formats/sqlite-datetime/run.sh)
+arity limit in this build is 1000. The [runner](../../../tests/formats/sqlite-datetime/run.sh)
 checks both used corpus inputs. The C probe checks the runtime source ID.
 The [effects runner][effects-runner] uses `-O0` with the same floating-point
 flags and tests the reentrant, static-buffer and omitted-localtime variants.
@@ -712,18 +712,18 @@ From the repository root, build each shell against its own amalgamation.
 )
 ```
 
-[native]: ../../tests/formats/sqlite-datetime/expected.txt
-[version-probe]: ../../tests/formats/sqlite-datetime/version-probe.sql
-[core]: ../../Silmaril/Formats/Sqlite/DateTime/Defs.lean
-[core-laws]: ../../Silmaril/Formats/Sqlite/DateTime/Thms.lean
-[core-tests]: ../../Silmaril/Formats/Sqlite/DateTime/Tests.lean
-[institution]: ../../Silmaril/Project/Formats/SqliteDateTime/Thms.lean
+[native]: ../../../tests/formats/sqlite-datetime/expected.txt
+[version-probe]: ../../../tests/formats/sqlite-datetime/version-probe.sql
+[core]: ../../../Silmaril/Formats/Sqlite/DateTime/Defs.lean
+[core-laws]: ../../../Silmaril/Formats/Sqlite/DateTime/Thms.lean
+[core-tests]: ../../../Silmaril/Formats/Sqlite/DateTime/Tests.lean
+[institution]: ../../../Silmaril/Project/Formats/SqliteDateTime/Thms.lean
 [leap]: sqlite-datetime-nominal-leap.md
-[leap-laws]: ../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Thms.lean
-[leap-tests]: ../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Tests.lean
+[leap-laws]: ../../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Thms.lean
+[leap-tests]: ../../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Tests.lean
 [windows]: sqlite-windows-dst.md
-[windows-laws]: ../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Thms.lean
-[windows-tests]: ../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Tests.lean
+[windows-laws]: ../../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Thms.lean
+[windows-tests]: ../../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Tests.lean
 [pure #5598]: https://github.com/hiloopai/silmaril-lean/pull/5598
 [effects #5591]: https://github.com/hiloopai/silmaril-lean/pull/5591
 [ordered SQL #5606]: https://github.com/hiloopai/silmaril-lean/pull/5606

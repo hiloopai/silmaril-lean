@@ -31,8 +31,8 @@ common unit and its inverse for the two unit maps, and the identity for
 the comparison between units. The regression checks that interchange
 on products in `Type` swaps the middle coordinates. Both tensor slots
 use the same chosen braided structure.
-[Braided construction](../../Silmaril/Semantics/Categories/Duoidal/Braided/Defs.lean) ·
-[Product regression](../../Silmaril/Proofs/Semantics/Categories/Duoidal/Braided/Regression.lean)
+[Braided construction](../../../Silmaril/Semantics/Categories/Duoidal/Braided/Defs.lean) ·
+[Product regression](../../../Silmaril/Proofs/Semantics/Categories/Duoidal/Braided/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.Semantics.Categories.Duoidal.Braided.Regression
@@ -112,17 +112,17 @@ lake build --wfail +Silmaril.Proofs.Semantics.Categories.Duoidal.Examples.Brooke
 [glf]: https://arxiv.org/abs/1507.08710v2
 [brookes]: https://www.cs.cmu.edu/~brookes/papers/FullAbstractionSharedVariable.pdf
 [dvir]: https://arxiv.org/abs/2501.15104v3
-[core]: ../../Silmaril/Semantics/Categories/Duoidal/Defs.lean
-[trace]: ../../Silmaril/Semantics/Brookes/Defs.lean
-[laws]: ../../Silmaril/Semantics/Brookes/Parallel/Thms.lean
-[carrier]: ../../Silmaril/Semantics/Categories/Duoidal/Examples/Brookes/Carrier/Thms.lean
-[example]: ../../Silmaril/Semantics/Categories/Duoidal/Examples/Brookes/Thms.lean
-[regression]: ../../Silmaril/Proofs/Semantics/Categories/Duoidal/Examples/Brookes/Regression.lean
-[freyd]: ../../Silmaril/Semantics/Categories/Thms.lean
-[central]: ../../Silmaril/Semantics/Categories/Freyd/CentralUnit/Thms.lean
-[ordered]: ../../Silmaril/Semantics/Categories/Freyd/Parallel/Thms.lean
-[interchange]: ../../Silmaril/Semantics/Categories/Premonoidal/Interchange/Thms.lean
-[pairing]: ../../Silmaril/Semantics/Elgot/Parallel/Defs.lean
-[pair-laws]: ../../Silmaril/Semantics/Elgot/Parallel/Thms.lean
+[core]: ../../../Silmaril/Semantics/Categories/Duoidal/Defs.lean
+[trace]: ../../../Silmaril/Semantics/Brookes/Defs.lean
+[laws]: ../../../Silmaril/Semantics/Brookes/Parallel/Thms.lean
+[carrier]: ../../../Silmaril/Semantics/Categories/Duoidal/Examples/Brookes/Carrier/Thms.lean
+[example]: ../../../Silmaril/Semantics/Categories/Duoidal/Examples/Brookes/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Semantics/Categories/Duoidal/Examples/Brookes/Regression.lean
+[freyd]: ../../../Silmaril/Semantics/Categories/Thms.lean
+[central]: ../../../Silmaril/Semantics/Categories/Freyd/CentralUnit/Thms.lean
+[ordered]: ../../../Silmaril/Semantics/Categories/Freyd/Parallel/Thms.lean
+[interchange]: ../../../Silmaril/Semantics/Categories/Premonoidal/Interchange/Thms.lean
+[pairing]: ../../../Silmaril/Semantics/Elgot/Parallel/Defs.lean
+[pair-laws]: ../../../Silmaril/Semantics/Elgot/Parallel/Thms.lean
 [letpar]: letpariter-ordered-freyd.md
 [bib]: letpariter-ordered-freyd.bib

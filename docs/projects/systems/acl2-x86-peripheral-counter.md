@@ -75,10 +75,10 @@ PYTHONSAFEPATH=1 make check CHECK_TARGETS='+Silmaril.Logic.ACL2.X86Run.Status.Ti
 python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 ```
 
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
-[closure]: ../../corpus/acl2/x86-dependencies/step-closure.json
-[fixture]: ../../corpus/acl2/x86-peripheral-counter/acl2-8.7.json
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/Timestamp/Thms.lean
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[closure]: ../../../corpus/acl2/x86-dependencies/step-closure.json
+[fixture]: ../../../corpus/acl2/x86-peripheral-counter/acl2-8.7.json
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/Status/Timestamp/Thms.lean
 [evex]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/evex-opcodes-dispatch.lisp#L201
 [prefixes]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/get-prefixes.lisp#L63
 [faults]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/interrupt-servicing.lisp#L236

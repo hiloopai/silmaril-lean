@@ -2,7 +2,7 @@
 
 The proof uses the existing unstripped SQLite 3.54.1 x86-64 Linux library built with
 Debian GCC 14.2.0-19 at `-O2`. The archive and ELF identities are recorded in the
-[compiler manifest](../../corpus/sqlite/equivalence/native-compilers/manifest.json).
+[compiler manifest](../../../corpus/sqlite/equivalence/native-compilers/manifest.json).
 The file and ELF virtual offsets coincide for these spans.
 
 | Pin | SHA-256 |
@@ -12,8 +12,8 @@ The file and ELF virtual offsets coincide for these spans.
 | `btreeParseCellPtrNoPayload`, `[0x117b0, 0x117e2)` | `e51e80745b69d060c89aa80ab417ec3c4214e13adbdfd07eac96f6c677acdef0` |
 | `sqlite3GetVarint` through the common return, `[0x10a40, 0x10a78)` | `98d4342657a0a7833bdc244b0593229a582dd13bd3a2938b1164e59500a35566` |
 
-[Definitions and contract](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Defs.lean) ·
-[Public theorems](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Thms.lean)
+[Definitions and contract](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Defs.lean) ·
+[Public theorems](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Thms.lean)
 
 `firstReturn` begins with the caller at the supplied load bias in the modeled
 read-only image of this file. The entry has a System V stack and readable saved
@@ -61,7 +61,7 @@ outer first return and emits exactly one call observation. Its site is ELF VA
 `sqlite3GetVarint`. `callTrace_prefix` proves that every finite execution prefix
 through that return has either the empty call list or that singleton list.
 `observedCall_iff` identifies the site-target relation of those prefixes with
-the singleton edge. [Call graph theorem statements](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/CallGraph/Thms.lean)
+the singleton edge. [Call graph theorem statements](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/CallGraph/Thms.lean)
 
 The observation model is sequential `Silmaril.X86.Open9` over a core and one
 modeled memory. `Open9.step` exposes the successor state. The memory events at
@@ -73,7 +73,7 @@ observation. `callTrace_iff_runsIn` establishes that each guarded Open9 run admi
 this projection. Because fetch and step are deterministic, an arbitrary prefix
 agrees with the projected run to the first return. The outer return guard uses
 both the saved entry return PC and the entry RSP plus eight.
-[Call observation definitions](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/CallGraph/Defs.lean)
+[Call observation definitions](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/CallGraph/Defs.lean)
 
 The call theorem uses the ELF above, a common page-aligned `ET_DYN` bias with
 each load extent bounded by `2^47` and file size at most memory size
@@ -85,7 +85,7 @@ In particular, `RSP ≥ 8`, `RSP + 8 < 2^64`, `RSI + 4 < 2^64`, and
 `RDX + 24 ≤ 2^64` as natural address bounds. The only input byte used is the
 readable byte below 128 at RSI+4. The private call slot and the write-only
 `CellInfo` permitted by the contract suffice for the run.
-[Entry contract](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Defs.lean)
+[Entry contract](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Defs.lean)
 
 For the provisional `silmaril/call-graph/v1` contract, use the ELF SHA-256
 above as the artifact identity, sequential Open9 as the model, and `Entry`
@@ -114,7 +114,7 @@ done
 The build prints the transitive axioms of the public theorems. The example checks
 the singleton call at nonzero bias with a single readable input byte, using kernel
 decision for the bounded memory witness.
-[Example and axiom audit](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Checks.lean)
+[Example and axiom audit](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Checks.lean)
 
 The [GCC matrix replay](sqlite-varint-matrix-reuse.md) checks the one-byte path
 on a second pinned ELF with different addresses and a different call immediate.

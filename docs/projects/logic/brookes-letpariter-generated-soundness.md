@@ -45,9 +45,9 @@ give equality of completed observations, productive prefix families, and
 silent divergence. This development leaves the rule record for that
 specialization open. [Ranked weak simulation][simulation]
 
-[theorem]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/GeneratedSoundness/Thms.lean
-[dispatch]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/GeneratedSoundness/Dispatch.lean
-[rules]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/GeneratedSoundness/Defs.lean
+[theorem]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/GeneratedSoundness/Thms.lean
+[dispatch]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/GeneratedSoundness/Dispatch.lean
+[rules]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/GeneratedSoundness/Defs.lean
 [lowering]: https://github.com/hiloopai/silmaril-lean/pull/5727
 [inventory]: brookes-letpariter-generators.md
 [finite]: https://github.com/hiloopai/silmaril-lean/pull/3730

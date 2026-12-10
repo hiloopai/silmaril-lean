@@ -88,5 +88,5 @@ for module in "$root".{Defs,Thms,Checks} \
 done
 ```
 
-[defs]: ../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Defs.lean
-[thms]: ../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Thms.lean
+[defs]: ../../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Defs.lean
+[thms]: ../../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Thms.lean

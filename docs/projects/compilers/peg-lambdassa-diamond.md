@@ -8,8 +8,8 @@ ordered tuple of the declared result sorts. References may repeat. The
 false arm over the concatenated table without giving it access to the true
 arm's slots, then emits one PEG φ per result position under the same guard.
 `peg_wellFounded` discharges the guarded Figure 11 evaluator's demand premise.
-[Adapter definitions](../../Silmaril/SSA/PEG/Bridge/LambdaSSA/Defs.lean) ·
-[PEG builder](../../Silmaril/SSA/PEG/Simple/Graph.lean)
+[Adapter definitions](../../../Silmaril/SSA/PEG/Bridge/LambdaSSA/Defs.lean) ·
+[PEG builder](../../../Silmaril/SSA/PEG/Simple/Graph.lean)
 
 A typed global PEG reference guarantees a vertex's result sort, and a
 topological order can guarantee acyclicity. Neither determines which branch
@@ -33,7 +33,7 @@ in their declared order. The predecessor list is false then true, while
 dispatch selects the true block at label zero or the false block at label
 one. The existing occurrence-indexed `PhiView` latches from the selected
 edge's environment, and the join returns the packet at external exit zero.
-[Existing diamond lowering and edge transfer](../../Silmaril/SSA/SeaOfNodes/Diamond/Arms/LambdaSSA/Thms.lean)
+[Existing diamond lowering and edge transfer](../../../Silmaril/SSA/SeaOfNodes/Diamond/Arms/LambdaSSA/Thms.lean)
 
 - `ScopedDiamond.lower_hasType` checks the original ordered parameter types and one external exit with the packed result type.
 - `ScopedDiamond.observe_diamond` identifies the defined Figure 11 root tuple with the selected predecessor's ordered result tuple.
@@ -50,7 +50,7 @@ the existing λSSA finite-return theorem. Its domain is one outer diamond
 and pure total acyclic computations within the three tables. Loops,
 partial primitives, effects, traps, divergence, and general SSA control
 reconstruction are outside the theorem.
-[Preservation statements](../../Silmaril/SSA/PEG/Bridge/LambdaSSA/Thms.lean) ·
+[Preservation statements](../../../Silmaril/SSA/PEG/Bridge/LambdaSSA/Thms.lean) ·
 [Ordered PEG bridge](peg-ir-bridge.md)
 
 ## Checks
@@ -73,4 +73,4 @@ arm computations, a mixed-sort join packet, a repeated result and a shared
 operand. It checks predecessor occurrence identity, rejects an out-of-scope
 arm reference, and rules out the internal join label and a changed state as
 external observations.
-[Regression](../../tests/ssa/PEGIRBridge.lean)
+[Regression](../../../tests/ssa/PEGIRBridge.lean)

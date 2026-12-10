@@ -23,7 +23,7 @@ profiles and limits come from their existing entry points.
 through EOS, the exact written layout, and successful native Parquet readback
 in footer order. The native readback carries the original names and the
 per-group wire witness at each input batch ordinal.
-[Public API and proofs](../../Silmaril/Formats/Parquet/ListFile/Writer/FromIpc/Thms.lean)
+[Public API and proofs](../../../Silmaril/Formats/Parquet/ListFile/Writer/FromIpc/Thms.lean)
 
 `roundTrip` composes successful forward conversion with
 `Parquet.ListFile.Multi.ToIpc.convert` using the same Parquet readback limits.
@@ -47,7 +47,7 @@ batch and noncanonical-child inputs byte for byte. The mixed fixture
 includes both signed INT32 endpoints. A late truncated batch is rejected
 with its original index even when the source also has an unsupported child
 name or would exceed a sink limit.
-[Pinned dependencies](parquet-column-index.md#pinned-independent-fixture) · [Byte hashes and observations](../../scripts/arrow-list-parquet-roundtrip/observations.txt)
+[Pinned dependencies](parquet-column-index.md#pinned-independent-fixture) · [Byte hashes and observations](../../../scripts/arrow-list-parquet-roundtrip/observations.txt)
 
 ```sh
 set -o pipefail

@@ -15,7 +15,7 @@ The three expansion recognizers additionally arity-check the supplied formula
 `B`. Other methods fall back to the Level 1 dispatcher. The recursive checker
 checks every child. [Dispatcher and recursion][dispatcher] · [Recognizer
 generator][generator] · [Pattern compiler][patterns] ·
-[Milawa license notice](../../NOTICES/milawa/LICENSE.md)
+[Milawa license notice](../../../NOTICES/milawa/LICENSE.md)
 
 | File under `books/projects/milawa` | SHA-256 |
 | --- | --- |

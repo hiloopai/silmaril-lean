@@ -71,8 +71,8 @@ python3 -m venv /tmp/parquet-flat-zstd-oracle
 /tmp/parquet-flat-zstd-oracle/bin/python -I scripts/parquet-flat-zstd/check.py
 ```
 
-[thms]: ../../Silmaril/Formats/Parquet/FlatColumn/Zstd/Thms.lean
-[oracle]: ../../scripts/parquet-flat-zstd/check.py
-[zstd]: zstd-huffman-frame.md
+[thms]: ../../../Silmaril/Formats/Parquet/FlatColumn/Zstd/Thms.lean
+[oracle]: ../../../scripts/parquet-flat-zstd/check.py
+[zstd]: ../formats/zstd-huffman-frame.md
 [idl]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L752-L782
 [compression]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md#zstd

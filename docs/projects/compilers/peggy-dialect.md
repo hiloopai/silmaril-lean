@@ -1,6 +1,6 @@
 # Fixed-sort Peggy signatures
 
-[`Dialect.Defs`](../../Silmaril/SSA/Peggy/Dialect/Defs.lean) defines
+[`Dialect.Defs`](../../../Silmaril/SSA/Peggy/Dialect/Defs.lean) defines
 `Silmaril.SSA.Peggy.Dialect.FixedSortSignature Data`. An object supplies an
 instruction alphabet indexed by ordered operand sorts and one result sort.
 A morphism `f : S ⟶ T` maps each opcode forward in its own profile. Maps can
@@ -16,7 +16,7 @@ specified forest. `Equation.map` relabels both sides at the shared boundary
 and loop frame. The graph-level operation reuses the core's relabelling
 and admission theorem.
 
-[`Dialect.Thms`](../../Silmaril/SSA/Peggy/Dialect/Thms.lean) proves identity
+[`Dialect.Thms`](../../../Silmaril/SSA/Peggy/Dialect/Thms.lean) proves identity
 and composition on equations and packages them in `sentenceFunctor`.
 `Equation`, `Equation.map`, `Equation.map_id` and `Equation.map_comp` have the
 shapes of `Sen`, `map`, `map_id` and `map_comp` in `Silmaril.Inst.Plain`,
@@ -25,7 +25,7 @@ contravariant `reduct` and its laws, and `Sat` with `sat_map`. The latter must
 relate satisfaction of the relabelled equation in a target model to
 satisfaction of the source equation in its reduct. The guarded PEG evaluator
 and its transport theorem supply the semantic step.
-[Institution builders](../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
+[Institution builders](../../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
 
 ## Extending to maps of sorts
 
@@ -58,4 +58,4 @@ lake env leanchecker Silmaril.SSA.Peggy.Dialect.Thms
 The dialect fixture compares two open recurrences with theta feedback. It
 identifies two distinct unary opcodes, renames their image in a third dialect,
 and checks functoriality, admission, the loop frame and repeated roots.
-[Lean fixture](../../tests/ssa/PeggyDialect.lean)
+[Lean fixture](../../../tests/ssa/PeggyDialect.lean)

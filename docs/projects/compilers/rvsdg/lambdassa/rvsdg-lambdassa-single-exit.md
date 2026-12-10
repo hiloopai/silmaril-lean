@@ -8,7 +8,7 @@ constructors to their expression counterparts and returns the branch
 argument at exit zero. It preserves de Bruijn indices, including the
 payload binders of a case. Its computation is equivalent to the
 syntax-directed `ExitExpression` relation.
-[Definitions](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Region/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Region/Defs.lean)
 
 The RVSDG admission still comes from the typed expression fragments.
 The recovered expression must be unary straight-line code or a terminal
@@ -25,7 +25,7 @@ The proof commutes that injection through the repository's categorical
 binder and contextual case. Both graph soundness theorems identify this
 arrow with the RVSDG graph arrow under the typed input map and singleton
 exit observation in a strong Elgot Freyd model. The admitted regions use
-no iteration. [Theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Region/Thms.lean)
+no iteration. [Theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Region/Thms.lean)
 
 The fixture lowers an actual region-level primitive let and recovers a
 nested three-way region-level case spine. It also checks rejection of
@@ -33,7 +33,7 @@ a nonzero exit and of a CFG binder. Computed selectors, branch-local
 instructions, mixed straight-line and γ composition, and multiple exits
 remain extensions. A sentence-level comorphism additionally needs
 reindexing naturality and a model comparison that preserves and reflects
-the shared observation. [Fixture](../../../../tests/ssa/RVSDGSingleExit.lean)
+the shared observation. [Fixture](../../../../../tests/ssa/RVSDGSingleExit.lean)
 
 ## Reproduce
 

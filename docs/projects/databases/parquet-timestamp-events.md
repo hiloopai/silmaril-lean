@@ -6,7 +6,7 @@ by serialized schema-node ordinal (root at zero). The Arrow event schema
 keeps that leaf's name and nullability. Every pull uses the retained
 binding and the existing checked selected-group decoder.
 [Selected leaf profile](parquet-timestamp-leaf.md) ·
-[Arrow event API](../../Silmaril/Formats/Arrow/Events/Defs.lean)
+[Arrow event API](../../../Silmaril/Formats/Arrow/Events/Defs.lean)
 
 Parquet MILLIS, MICROS and NANOS map to the same Arrow unit.
 `isAdjustedToUTC=true` gives the Arrow annotation `some "UTC"` and the
@@ -38,7 +38,7 @@ tag policy and the supported PLAIN page profile, comes from the binder.
 - `readAll_open_error` and `readAll_first_error` identify the typed
   failure and, for a group failure, its complete successful prefix.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/Thms.lean)
 
 ## Independent fixtures
 
@@ -59,8 +59,8 @@ preceding groups and rejects the damaged last group. Silmaril checks the
 exact terminal error, retained batches and collected rows. The oracle
 also tests bounded close after the empty group and a typed root-selection
 open failure.
-[Generator and oracle](../../tests/formats/parquet-timestamp-events/check-fixtures.py) ·
-[Fixture SHA-256 pins](../../tests/formats/parquet-timestamp-events/fixtures.json)
+[Generator and oracle](../../../tests/formats/parquet-timestamp-events/check-fixtures.py) ·
+[Fixture SHA-256 pins](../../../tests/formats/parquet-timestamp-events/fixtures.json)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Timestamp.Leaf.Events.Thms +Silmaril.Formats.Parquet.Timestamp.Leaf.Thms +Silmaril.Formats.Parquet.Date.Events.Tests parquet-flat-scan-regression parquet-page-regression parquet-footer-regression'

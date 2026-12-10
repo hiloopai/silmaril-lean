@@ -13,7 +13,7 @@ pinned upstream revisions, and table/push differential checks, see
 
 ### Abstract transition semantics
 
-[`Runtime/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Defs.lean)
+[`Runtime/Defs.lean`](../../../Silmaril/Formats/Lemon/Runtime/Defs.lean)
 parameterizes the push engine over a grammar `Machine` (which supplies shift,
 reduce, accept, error, and invalid decisions) and a relational `Handler` (which
 gives semantic values, world effects, and observations for reductions, hooks,
@@ -40,7 +40,7 @@ The effects at each finite return match `tool/lempar.c`:
 
 ### Byte ownership and storage lifecycle
 
-[`Runtime/Memory/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Defs.lean)
+[`Runtime/Memory/Defs.lean`](../../../Silmaril/Formats/Lemon/Runtime/Memory/Defs.lean)
 models bounded, aligned byte regions (`Memory`) with logical release-domain
 ownership (`owner`) and active-object tokens (`activeObject`). Live slots own
 semantic values through `Encoding.ownsValues` and hold byte representations of
@@ -66,9 +66,9 @@ caller bytes outside `sizeof(yyParser)`. Builds defining
 
 ### Proved Lean theorems and kernel-checked examples
 
-[`Runtime/Memory/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean)
+[`Runtime/Memory/Thms.lean`](../../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean)
 proves six theorems (standard axioms; proofs in
-[`Proofs/Formats/Lemon/Runtime/Memory.lean`](../../Silmaril/Proofs/Formats/Lemon/Runtime/Memory.lean)):
+[`Proofs/Formats/Lemon/Runtime/Memory.lean`](../../../Silmaril/Proofs/Formats/Lemon/Runtime/Memory.lean)):
 
 - `Feed.preservesCapacity` and `Trace.preservesCapacity`: single feeds and
   multi-feed traces preserve `stack.length < capacity`.
@@ -82,7 +82,7 @@ proves six theorems (standard axioms; proofs in
 - `Spec.alloc_null_unchanged`: a failed (null) allocation leaves memory
   unchanged while permitting callback world effects.
 
-[`Runtime/Tests.lean`](../../Silmaril/Formats/Lemon/Runtime/Tests.lean)
+[`Runtime/Tests.lean`](../../../Silmaril/Formats/Lemon/Runtime/Tests.lean)
 exercises acceptance and reuse, syntax error, overflow, successful and null
 allocation, the `nullFree = false` restriction, borrowed storage reinitialization,
 and rejection of `Spec.free` on borrowed storage.
@@ -94,8 +94,8 @@ actions, remain open.
 
 ## Native layout and ABI evidence
 
-Under `--push`, [`tools/sqlite-lemon/check.sh`](../../tools/sqlite-lemon/check.sh)
-compiles [`LemonAbi.c`](../../tests/formats/sqlite-lemon/LemonAbi.c) against the
+Under `--push`, [`tools/sqlite-lemon/check.sh`](../../../tools/sqlite-lemon/check.sh)
+compiles [`LemonAbi.c`](../../../tests/formats/sqlite-lemon/LemonAbi.c) against the
 standalone `parse.c` (both default and extended profiles) rather than the
 amalgamation, because the amalgamation defines `sqlite3Parser_ENGINEALWAYSONSTACK`
 and omits `Alloc`/`Free`. `LemonAbi.c` statically asserts the macro profile
@@ -106,7 +106,7 @@ and omits `Alloc`/`Free`. `LemonAbi.c` statically asserts the macro profile
 `sqlite3ParserInit`, `sqlite3ParserAlloc`, `sqlite3ParserFinalize`,
 `sqlite3ParserFree`, `sqlite3ParserFallback`).
 
-The [fixed-depth native fixture](../../tests/formats/sqlite-lemon/fixtures/lemon-push.y)
+The [fixed-depth native fixture](../../../tests/formats/sqlite-lemon/fixtures/lemon-push.y)
 additionally checks callback size (`sizeof(yyParser)`), null allocation, guarded
 null free, successful allocation/free, borrowed reinitialization, and
 preservation of a 2-byte suffix adjacent to the caller's `yyParser`.
@@ -169,9 +169,9 @@ linked executable:
    extending contexts (`Extends`). Justify every relocated call and data
    reference in `TU.image`; the `tu_sat_of_code` shortcut applies only when
    `u.object.relocations = []`.
-   [Unit](../../Silmaril/X86/Link/Unit/Defs.lean) ·
-   [Contract](../../Silmaril/X86/Link/Contract/Defs.lean) ·
-   [Function specs](../../Silmaril/X86/Link/FnSpec/Thms.lean)
+   [Unit](../../../Silmaril/X86/Link/Unit/Defs.lean) ·
+   [Contract](../../../Silmaril/X86/Link/Contract/Defs.lean) ·
+   [Function specs](../../../Silmaril/X86/Link/FnSpec/Thms.lean)
 
 2. **Discharge imported guarantees and table data.** Use `AbiCompatible` to
    check unit ABI tags and `ImportsClosed` to supply a provider (up to
@@ -185,9 +185,9 @@ linked executable:
    (`externalsTag` / `policy.externals`) and safety proofs at their resolved
    addresses; by contrast, `validated_compose` currently requires strictly
    closed imports (`ImportsClosed (logicOn I) units []`).
-   [ABI](../../Silmaril/X86/Link/Abi/Defs.lean) ·
-   [Composition](../../Silmaril/X86/Link/Contract/Thms.lean) ·
-   [Data-section lemmas](../../Silmaril/X86/Link/FnSpec/Thms.lean)
+   [ABI](../../../Silmaril/X86/Link/Abi/Defs.lean) ·
+   [Composition](../../../Silmaril/X86/Link/Contract/Thms.lean) ·
+   [Data-section lemmas](../../../Silmaril/X86/Link/FnSpec/Thms.lean)
 
 3. **Validate each linked image.** Pin the input objects, selected archive
    members (provenance), link arguments, output bytes, and a linker `Witness`
@@ -203,9 +203,9 @@ linked executable:
    relocation profile in `Relocation.link` supports only `R_X86_64_64`, `PC32`,
    `PLT32`, `32`, and `32S` (`-fno-pic -no-pie` and `--no-relax`), and rejects
    COMMON, TLS, IFUNC, section groups, and GOT/PLT synthesis or relaxation.
-   [Validation defs](../../Silmaril/X86/Link/Validate/Defs.lean) ·
-   [Validation theorems](../../Silmaril/X86/Link/Validate/Thms.lean) ·
-   [x86-64 relocation profile](../../Silmaril/X86/Linking/Defs.lean)
+   [Validation defs](../../../Silmaril/X86/Link/Validate/Defs.lean) ·
+   [Validation theorems](../../../Silmaril/X86/Link/Validate/Thms.lean) ·
+   [x86-64 relocation profile](../../../Silmaril/X86/Linking/Defs.lean)
 
 4. **Establish loaded preconditions and dynamic-ELF limits.** Under closed
    imports, `validated_compose` yields step-indexed partial correctness (`SafeN`,
@@ -222,10 +222,10 @@ linked executable:
    combining them; dynamic relocation, GOT/PLT initialization, and symbol
    interposition remain outside these theorems and require a separate loader
    argument.
-   [Loaded function specs](../../Silmaril/X86/Link/FnSpec/Thms.lean) ·
-   [ELF binding defs](../../Silmaril/Elf/Link/ElfBind/Defs.lean) ·
-   [ELF binding theorems](../../Silmaril/Elf/Link/ElfBind/Thms.lean) ·
-   [Sparse dynamic-ELF reader](../../Silmaril/Elf/Link/Dyn/Elf/Thms.lean)
+   [Loaded function specs](../../../Silmaril/X86/Link/FnSpec/Thms.lean) ·
+   [ELF binding defs](../../../Silmaril/Elf/Link/ElfBind/Defs.lean) ·
+   [ELF binding theorems](../../../Silmaril/Elf/Link/ElfBind/Thms.lean) ·
+   [Sparse dynamic-ELF reader](../../../Silmaril/Elf/Link/Dyn/Elf/Thms.lean)
 
 ### First target artifact and remaining limits
 
@@ -236,7 +236,7 @@ covering both successful and failed outer allocation. Compiling with PIC can
 introduce unsupported relocations—for example, SQLite references to
 `sqlite3CtypeMap` can emit `R_X86_64_REX_GOTPCRELX`, which requires separate
 handling outside `Relocation.link`. The
-[public LibMini example](../../Silmaril/Machine/Link/Examples/LibMiniClient/Thms.lean)
+[public LibMini example](../../../Silmaril/Machine/Link/Examples/LibMiniClient/Thms.lean)
 demonstrates end-to-end validation through a loaded `FnSpec` (`len1_composed`).
 A Lemon byte-to-machine representation lemma, a relocation-parametric parser
 `TU.Sat` proof, and the two certified links remain future work. Because

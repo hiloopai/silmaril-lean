@@ -84,7 +84,7 @@ preceding complete group. The controls check original attained
 slots and the original chunk end when a shared occurrence is absent.
 An independent Compact, Hybrid, CRC and signed-word decode checks
 all original frame spans, counters and atoms under test.
-[Producer and fixture pins](../../scripts/parquet-recursive-tree-rows-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-tree-rows-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Thms

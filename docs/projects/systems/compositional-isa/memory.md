@@ -165,22 +165,22 @@ retains the reply and successor state even on abort. Use that level for
 logging, and prove the projection to the coarser dialect separately.
 Concurrent adequacy and general Sail translation remain open.
 
-[interface]: ../../../Silmaril/Machine/MemInterface/Defs.lean
-[free]: ../../../Silmaril/Machine/MemInterface/V2/Free/Defs.lean
-[step]: ../../../Silmaril/Machine/MemInterface/V2/StepCat/Defs.lean
-[rv-ext]: ../../../Silmaril/Machine/RiscV/Ext/Machine/Defs.lean
-[supported]: ../../../Silmaril/Machine/MemInterface/Supported/Thms.lean
-[partial]: ../../../Silmaril/Machine/MemInterface/Partial/Thms.lean
-[relational]: ../../../Silmaril/Machine/MemInterface/Relational/Thms.lean
-[effects]: ../../../Silmaril/Semantics/Region/Effects/Defs.lean
-[maurer]: ../../maurer-machines.md#admissible-memory
-[tso]: ../../../Silmaril/X86/MemoryModel/Tso/Defs.lean
-[tso-laws]: ../../../Silmaril/X86/MemoryModel/Tso/Thms.lean
-[bridge]: ../../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Defs.lean
-[bridge-laws]: ../../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Thms.lean
-[v2]: ../../../Silmaril/Machine/MemInterface/V2/Defs.lean
-[dialect]: ../../../Silmaril/Machine/MemInterface/V2/Sail/Thms.lean
-[interp]: ../../../Silmaril/Machine/MemInterface/V2/Sail/Interp.lean
+[interface]: ../../../../Silmaril/Machine/MemInterface/Defs.lean
+[free]: ../../../../Silmaril/Machine/MemInterface/V2/Free/Defs.lean
+[step]: ../../../../Silmaril/Machine/MemInterface/V2/StepCat/Defs.lean
+[rv-ext]: ../../../../Silmaril/Machine/RiscV/Ext/Machine/Defs.lean
+[supported]: ../../../../Silmaril/Machine/MemInterface/Supported/Thms.lean
+[partial]: ../../../../Silmaril/Machine/MemInterface/Partial/Thms.lean
+[relational]: ../../../../Silmaril/Machine/MemInterface/Relational/Thms.lean
+[effects]: ../../../../Silmaril/Semantics/Region/Effects/Defs.lean
+[maurer]: ../../../maurer-machines.md#admissible-memory
+[tso]: ../../../../Silmaril/X86/MemoryModel/Tso/Defs.lean
+[tso-laws]: ../../../../Silmaril/X86/MemoryModel/Tso/Thms.lean
+[bridge]: ../../../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Defs.lean
+[bridge-laws]: ../../../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Thms.lean
+[v2]: ../../../../Silmaril/Machine/MemInterface/V2/Defs.lean
+[dialect]: ../../../../Silmaril/Machine/MemInterface/V2/Sail/Thms.lean
+[interp]: ../../../../Silmaril/Machine/MemInterface/V2/Sail/Interp.lean
 [read]: https://github.com/rems-project/sail/blob/e9e7eb3180b84176272905fc5afa00f7efdd901d/lib/concurrency_interface/read_write_v2.sail#L90-L145
 [write]: https://github.com/rems-project/sail/blob/e9e7eb3180b84176272905fc5afa00f7efdd901d/lib/concurrency_interface/read_write_v2.sail#L205-L227
 [barrier]: https://github.com/rems-project/sail/blob/e9e7eb3180b84176272905fc5afa00f7efdd901d/lib/concurrency_interface/barrier.sail#L54-L59

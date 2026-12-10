@@ -26,7 +26,7 @@ and the result. The proof uses monotonicity and the least-fixed-point
 law. One pop reads the assignment left by the previous pop. The
 native simultaneous feedback semantics stays in the original equations
 and coverage theorem.
-[Public API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Thms.lean)
+[Public API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Thms.lean)
 
 ## Example
 
@@ -58,7 +58,7 @@ The last calls report `[control, phi 1]` after widening the byte and
 `[result]` after enabling only exit. The regressions also check that
 an already pending Φ job keeps its position and that a second
 cross-field pop can use a fact published by the first.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Regression.lean)
 
 ## Rice source and scope
 

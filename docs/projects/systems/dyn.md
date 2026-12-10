@@ -59,9 +59,9 @@ checks the sha256 of the committed files and `--build` rebuilds them.
 the pinned `examples/elf/pinned/gnu-sha256sum`, read through `Dyn.PinBytes.sha256sum`), a PIE
 with `DF_BIND_NOW` and `DT_NEEDED = [libcrypto.so.3, libc.so.6]`. `libcrypto.so.3`, `libc.so.6`
 and `ld.so` enter only through byte ranges (`Sha256sum.Scope`); the theorems hold for every file
-agreeing with them. Licences: [`NOTICES/effects-examples`](../../NOTICES/effects-examples/README.md)
-(coreutils), [`NOTICES/glibc`](../../NOTICES/glibc/README.md),
-[`NOTICES/openssl`](../../NOTICES/openssl/README.md).
+agreeing with them. Licences: [`NOTICES/effects-examples`](../../../NOTICES/effects-examples/README.md)
+(coreutils), [`NOTICES/glibc`](../../../NOTICES/glibc/README.md),
+[`NOTICES/openssl`](../../../NOTICES/openssl/README.md).
 
 * `Sha256sum.sha_slots` (`Sha256sum.Thms`): the eager slot table of all 84 relocations.
 * `Sha256sum.sha256sum_stdin` (stdin): for every `libcrypto.so.3`, `libc.so.6` and `ld.so`
@@ -108,7 +108,7 @@ A theorem here rests on:
 
 `libc.so.6` and `ld.so` enter only through short byte ranges (the tables symbol lookup reads),
 and every theorem holds for every file agreeing with them. Their licence is in
-[`NOTICES/glibc`](../../NOTICES/glibc/README.md). The generated facts (layouts, listings, block
+[`NOTICES/glibc`](../../../NOTICES/glibc/README.md). The generated facts (layouts, listings, block
 certificates) are not trusted: Lean re-checks them with `decide +kernel`.
 
 `Dyn.Stdio.Defs` repeats `Silmaril.Libc.Stdio.Defs` (the `%d` scanner and printer) in this

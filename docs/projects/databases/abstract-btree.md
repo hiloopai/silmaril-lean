@@ -5,7 +5,7 @@ B+-tree shape. Each interior divider is an inclusive upper fence for its
 left child. Routing chooses the first fence greater than or equal to the
 query, or the explicit rightmost child. The tree is parameterized by the key
 and value types. Validity and lookup use a `LinearOrder` on the keys.
-[Definitions](../../Silmaril/Semantics/BTree/Defs.lean) ·
+[Definitions](../../../Silmaril/Semantics/BTree/Defs.lean) ·
 [SQLite file format, B-tree pages](https://sqlite.org/fileformat2.html#b_tree_pages)
 
 ## Invariants and operations
@@ -29,19 +29,19 @@ and value types. Validity and lookup use a `LinearOrder` on the keys.
   routed lookup to lookup in the flattened leaf bindings. `Tree.toOrderedMap`
   exposes the existing ordered-map view, with hit and miss characterizations
   in `Tree.lookup_eq_some_iff` and `Tree.lookup_eq_none_iff`.
-  [Statements](../../Silmaril/Semantics/BTree/Thms.lean)
+  [Statements](../../../Silmaril/Semantics/BTree/Thms.lean)
 
 ## Inventory
 
 | Existing abstraction | Role in a refinement |
 | --- | --- |
-| [OrderedMap](../../Silmaril/Semantics/OrderedMap/Thms.lean) | Reused as the contents specification and for binding membership. |
-| [Prolly](../../Silmaril/Semantics/Prolly/Defs.lean) and [Prolly routing](../../Silmaril/Semantics/Prolly/Routing/Thms.lean) | Already model height-indexed leaf data and first-inclusive-fence routing. Every child there carries its actual maximum key and shape is built by a chunking policy. Arbitrary upper fences and an unfenced rightmost child need the branch shape here. |
-| [SQLite `ReadModel`](../../Silmaril/Formats/Sqlite/BTree/Query/ReadModel/Defs.lean) | The existing row-list and equality lookup interface for SQL consumers. A later adapter can instantiate it using the abstract bindings and lookup. |
-| [SQLite file image](../../Silmaril/Formats/Sqlite/File/Defs.lean), [table leaf](../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean), [leaf writer](../../Silmaril/Formats/Sqlite/BTree/LeafWrite/Thms.lean), and [multi-divider interior](../../Silmaril/Machine/SqliteVfs/FileView/Admission/InteriorChild/MultiDivider/Thms.lean) | Byte-view bounds, packed page decoding, restricted leaf writes, and a restricted interior selection and fill contract. The interior profile uses 512-byte pages without reserved space. The available decoders cover particular physical layouts. |
-| [SQLite VFS page fill](../../Silmaril/Machine/SqliteVfs/PageRead/Thms.lean), [file-view agreement](../../Silmaril/Machine/SqliteVfs/FileView/Thms.lean), [retaining mutations](../../Silmaril/Machine/SqliteVfs/PageRead/MutationTrace/Thms.lean), and [completed VFS observations](sqlite-vfs-completed-observation.md) | Strict full-page acquisition, byte agreement with an image view, agreement across retaining traces, and projection of completed exchanges from the existing container model. These are concrete adapter inputs. |
-| [Process memory](../../Silmaril/Process/Memory.lean), [semantic arenas](../../Silmaril/Semantics/Arena/Defs.lean), and [abstract model sets](../../Silmaril/Semantics/Region/Abstract/Defs.lean) | Process memory already gives byte-span framing with permissions. Arenas model optional slots independently of addresses. Abstract models use sets of observations. None is needed to define the tree or its lookup. |
-| [Wasm B-tree V2](../../Silmaril/WasmSpec/BTree/V2/Defs.lean) | Precedent for distinct owned pages and a page frame. Its abstract nodes carry a physical page number and signed 32-bit keys, store keys in internal nodes, and use a fixed Wasm memory layout. |
+| [OrderedMap](../../../Silmaril/Semantics/OrderedMap/Thms.lean) | Reused as the contents specification and for binding membership. |
+| [Prolly](../../../Silmaril/Semantics/Prolly/Defs.lean) and [Prolly routing](../../../Silmaril/Semantics/Prolly/Routing/Thms.lean) | Already model height-indexed leaf data and first-inclusive-fence routing. Every child there carries its actual maximum key and shape is built by a chunking policy. Arbitrary upper fences and an unfenced rightmost child need the branch shape here. |
+| [SQLite `ReadModel`](../../../Silmaril/Formats/Sqlite/BTree/Query/ReadModel/Defs.lean) | The existing row-list and equality lookup interface for SQL consumers. A later adapter can instantiate it using the abstract bindings and lookup. |
+| [SQLite file image](../../../Silmaril/Formats/Sqlite/File/Defs.lean), [table leaf](../../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean), [leaf writer](../../../Silmaril/Formats/Sqlite/BTree/LeafWrite/Thms.lean), and [multi-divider interior](../../../Silmaril/Machine/SqliteVfs/FileView/Admission/InteriorChild/MultiDivider/Thms.lean) | Byte-view bounds, packed page decoding, restricted leaf writes, and a restricted interior selection and fill contract. The interior profile uses 512-byte pages without reserved space. The available decoders cover particular physical layouts. |
+| [SQLite VFS page fill](../../../Silmaril/Machine/SqliteVfs/PageRead/Thms.lean), [file-view agreement](../../../Silmaril/Machine/SqliteVfs/FileView/Thms.lean), [retaining mutations](../../../Silmaril/Machine/SqliteVfs/PageRead/MutationTrace/Thms.lean), and [completed VFS observations](sqlite-vfs-completed-observation.md) | Strict full-page acquisition, byte agreement with an image view, agreement across retaining traces, and projection of completed exchanges from the existing container model. These are concrete adapter inputs. |
+| [Process memory](../../../Silmaril/Process/Memory.lean), [semantic arenas](../../../Silmaril/Semantics/Arena/Defs.lean), and [abstract model sets](../../../Silmaril/Semantics/Region/Abstract/Defs.lean) | Process memory already gives byte-span framing with permissions. Arenas model optional slots independently of addresses. Abstract models use sets of observations. None is needed to define the tree or its lookup. |
+| [Wasm B-tree V2](../../../Silmaril/WasmSpec/BTree/V2/Defs.lean) | Precedent for distinct owned pages and a page frame. Its abstract nodes carry a physical page number and signed 32-bit keys, store keys in internal nodes, and use a fixed Wasm memory layout. |
 
 ## Later page refinement
 
@@ -94,11 +94,11 @@ its reference equality lookup to `List.lookup` separately from page access.
 This proposal makes no codec, pager, or native execution refinement claim.
 
 Run the checks from the repository root with the pins in
-[`lean-toolchain`](../../lean-toolchain) and [`lake-manifest.json`](../../lake-manifest.json).
+[`lean-toolchain`](../../../lean-toolchain) and [`lake-manifest.json`](../../../lake-manifest.json).
 The examples check two interior levels, multiple dividers, an equal-divider
 hit, the rightmost descent, a missing fence key, the empty tree, and
 rejection of a child that contains its exclusive lower divider.
-[Examples](../../Silmaril/Semantics/BTree/Checks.lean)
+[Examples](../../../Silmaril/Semantics/BTree/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Semantics.BTree.Checks

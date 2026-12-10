@@ -54,7 +54,7 @@ make check CHECK_TARGETS='+Silmaril.Logic.ACL2.X86Run.WithStep.LongModeCandidate
 [source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/segmentation.lisp#L380-L395
 [bounds]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/segmentation.lisp#L153-L163
 [rme]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/top-level-memory.lisp#L184-L207
-[proof]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/LongModeCandidate/Thms.lean
-[fixture]: ../../corpus/acl2/x86-long-mode-candidate/acl2-8.7.json
-[mode]: ../../corpus/acl2/x86-operation-mode/acl2-8.7.json
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[proof]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/LongModeCandidate/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-long-mode-candidate/acl2-8.7.json
+[mode]: ../../../corpus/acl2/x86-operation-mode/acl2-8.7.json
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

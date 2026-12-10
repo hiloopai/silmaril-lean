@@ -15,7 +15,7 @@ bare decimals and bare identifiers, including raw and Unicode names. The
 `..=` operator requires an upper bound. Names keep their existing `Expr.path`
 and `Ident` carriers. Calls, qualified paths, written type arguments,
 parenthesized bounds, and brace expression bounds are outside this profile.
-[Parser](../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Parser.lean)
+[Parser](../../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Parser.lean)
 
 `parseRangeForHeaderPrefix_iff` and `parseRangeForPrefix_iff` characterize the
 exact successful result on inputs derived by `RangeForHeaderPrefix` and
@@ -30,11 +30,11 @@ weight and three. Full-loop fuel also takes the maximum with one plus the body
 demand. The theorems quantify over the original outer EOF and preserve its
 grouped sibling suffix. Production accepts legacy body forms outside the
 checked let-body relation.
-[Relations](../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Defs.lean)
-[Theorems](../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Thms.lean)
-[Fixtures and axiom audit](../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Checks.lean)
+[Relations](../../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Defs.lean)
+[Theorems](../../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Thms.lean)
+[Fixtures and axiom audit](../../../Silmaril/Languages/Rust/Grammar/ForLoop/Range/Checks.lean)
 
-Run `python3 docs/projects/rust-range-for-label-probe.py` with Rust 1.85.0
+Run `python3 docs/projects/compilers/rust-range-for-label-probe.py` with Rust 1.85.0
 installed through rustup. The probe asserts the compiler commit and Edition
 2024 phase outcomes. Unraw `'_` and `'static` and malformed label punctuation
 fail during parsing. An unresolved jump target fails by `-Zno-analysis`, and a

@@ -45,7 +45,7 @@ python3 -I tests/acl2/check_peripheral_tty.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Run.Status.PeripheralTTY.Tests
 ```
 
-[proof]: ../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralTTY/Thms.lean
-[fixture]: ../../corpus/acl2/x86-peripheral-tty/acl2-8.7.json
+[proof]: ../../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralTTY/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-peripheral-tty/acl2-8.7.json
 [source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/x86.lisp#L124-L156
 [buffer]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/tty.lisp#L83-L104

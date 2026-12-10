@@ -21,7 +21,7 @@ when present. The inner GZIP checksum and exact declared expanded length
 are checked by the member decoder. V1 expansion covers the full
 body, including any definition-level section. Dictionary offsets and
 V2 page headers are typed refusals in this opt-in profile.
-[Executable profile](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Defs.lean)
+[Executable profile](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Defs.lean)
 
 `pageWire_exact` identifies the original stored slice, CRC status,
 independent byte bounds, exact single-member expansion, level mask
@@ -31,7 +31,7 @@ the original footer index and establish their exact nullable slot total.
 Date32 batch per original footer group through exact EOS. The first-error
 laws retain the earlier complete event batches and report the original
 group, page, offset and cause before writer checks.
-[Public contracts](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Thms.lean)
+[Public contracts](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Thms.lean)
 
 ## Independent checks
 
@@ -45,7 +45,7 @@ exact GZIP member consumption and inner trailers, and PyArrow reads the
 actual Lean-emitted IPC. The fixture also exercises the inclusive
 stored and expanded chunk caps.
 [Pinned Arrow source](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90)
-· [Fixture hashes and observations](../../scripts/parquet-date-gzip-v1-oracle/fixtures.json)
+· [Fixture hashes and observations](../../../scripts/parquet-date-gzip-v1-oracle/fixtures.json)
 
 Two separately labeled malformed mutations reject a late outer CRC and
 a late inner GZIP CRC with a recomputed valid outer CRC. PyArrow reads
@@ -55,7 +55,7 @@ cap. Other controls use genuine inputs with independently lowered
 stored, expanded or GZIP call budgets, and genuine out-of-profile GZIP
 V2 and dictionary chunks. The strict PLAIN profile rejects the
 GZIP files at its original codec check.
-[Oracle](../../scripts/parquet-date-gzip-v1-oracle/check.py)
+[Oracle](../../../scripts/parquet-date-gzip-v1-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Leaf.Gzip.Thms +Silmaril.Formats.Parquet.Date.Leaf.Gzip.Tests'

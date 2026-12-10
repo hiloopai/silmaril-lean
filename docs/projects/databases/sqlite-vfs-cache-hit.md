@@ -3,7 +3,7 @@
 `CacheHit.lookup` checks one slot for the same handle generation, page
 number and page size. An absent, vacant, or mismatched slot yields no
 bytes. A hit is a pure observation and emits no VFS exchange.
-[Definitions](../../Silmaril/Machine/SqliteVfs/PageRead/CacheHit/Defs.lean)
+[Definitions](../../../Silmaril/Machine/SqliteVfs/PageRead/CacheHit/Defs.lean)
 
 `hit_after_fill_matches_refetch` starts from a caller-owned vacant slot and
 an admitted page address on a live handle. The page must fit the original
@@ -15,7 +15,7 @@ must have the same optional byte. The proof derives that the current read
 still fits. Bytes outside the interval and full file lengths may differ.
 The reference outcome contains exactly one successful exchange with the
 same bytes as the hit, preserves its file state, and installs the page.
-[Public theorems](../../Silmaril/Machine/SqliteVfs/PageRead/CacheHit/Thms.lean)
+[Public theorems](../../../Silmaril/Machine/SqliteVfs/PageRead/CacheHit/Thms.lean)
 
 `runHit_matches_refetch` additionally proves the VFS trace of the reference
 operation is valid. The cache and VFS branches give the same complete
@@ -40,4 +40,4 @@ empty leaf. An in-range value change gives different rows when the
 byte-agreement premise is absent. The larger parser and VM fixtures use
 test-only evaluator imports. The general theorem proofs use ordinary
 imports and are kernel checked.
-[Checks](../../Silmaril/Machine/SqliteVfs/PageRead/CacheHit/Checks.lean)
+[Checks](../../../Silmaril/Machine/SqliteVfs/PageRead/CacheHit/Checks.lean)

@@ -168,10 +168,10 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.Thms
 lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.LoopHoist.Regression
 ```
 
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Defs.lean
-[thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Regression.lean
-[lower]: ../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Thms.lean
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Defs.lean
+[thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Regression.lean
+[lower]: ../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Thms.lean
 [forest]: sea-of-nodes-gcm-loop-forest.md
 [diamond]: sea-of-nodes-gcm-hoist.md
 [paper]: https://doi.org/10.1145/207110.207154

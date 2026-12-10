@@ -7,9 +7,9 @@ size parameter is bounded by the encoded length, the comparison charge is justif
 encoding, and the charge of the solver core becomes single-exponential in the length of the
 input string — with no hypotheses at all.
 
-[`Encode.Defs`](../../Silmaril/Computability/Pds/Encode/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Encode/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Encode/Examples.lean)
+[`Encode.Defs`](../../../Silmaril/Computability/Pds/Encode/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Encode/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Encode/Examples.lean)
 
 ## Four tokens, and why the numbers are unary
 

@@ -81,5 +81,5 @@ directory and runs the Lean check with warnings as errors. During elaboration
 the check parses, resolves, level-checks and lowers the staged source. The
 Lean kernel checks the semantic equations over the emitted terms.
 This is a source acceptance result for the pinned fixture and interpretation.
-[Driver](../../tests/semantics/tla-source-acceptance/check.py)
-· [Lean check](../../tests/semantics/tla-source-acceptance/HourClock.lean)
+[Driver](../../../tests/semantics/tla-source-acceptance/check.py)
+· [Lean check](../../../tests/semantics/tla-source-acceptance/HourClock.lean)

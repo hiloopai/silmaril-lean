@@ -98,9 +98,9 @@ The [audit][axioms] prints the transitive axioms of the public definitions and
 theorem statements. The repository policy admits only `propext`,
 `Classical.choice`, and `Quot.sound` for this topic.
 
-[thms]: ../../Silmaril/Semantics/Brookes/Thms.lean
-[regression]: ../../Silmaril/Proofs/Semantics/Brookes/Regression.lean
-[axioms]: ../../tests/semantics/brookes/Axioms.lean
+[thms]: ../../../Silmaril/Semantics/Brookes/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Semantics/Brookes/Regression.lean
+[axioms]: ../../../tests/semantics/brookes/Axioms.lean
 [brookes-doi]: https://doi.org/10.1006/inco.1996.0056
 [brookes-pdf]: https://www.cs.cmu.edu/~brookes/papers/FullAbstractionSharedVariable.pdf
 [brookes-lics]: https://www.cs.cmu.edu/~brookes/papers/lics93final.pdf

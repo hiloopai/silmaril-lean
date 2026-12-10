@@ -46,14 +46,14 @@ The prepared mixed query composes these plans for one Int32 predicate
 column and one UTF-8 field under an aggregate budget.
 [Mixed selective query](parquet-mixed-selective-query.md)
 
-[Generic plan](../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Defs.lean) ·
-[Lean laws](../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Thms.lean) ·
-[UTF-8 binding](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Window/Defs.lean) ·
+[Generic plan](../../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Defs.lean) ·
+[Lean laws](../../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Thms.lean) ·
+[UTF-8 binding](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Window/Defs.lean) ·
 [Mixed window assembly](parquet-mixed-row-window.md)
 
 ## Reproduction
 
-The test reuses the [pinned mixed V1 file](../../data/parquet-mixed-row-window/mixed-v1.parquet).
+The test reuses the [pinned mixed V1 file](../../../data/parquet-mixed-row-window/mixed-v1.parquet).
 Signed page admission supplies `[4,8)`. The UTF-8 plan verifies four
 original pages and decodes precisely pages 1 and 2. The Int32 plan
 verifies three pages and decodes precisely page 1. Both compare to their
@@ -64,8 +64,8 @@ ordinary reader and preparation both refuse the corrupt value. PyArrow
 26.0.1 and Thrift 0.25.0 independently regenerate the original pin, check
 its page cuts and read its rows. The oracle derives the corrupt byte's
 position from the last UTF-8 page and confirms PyArrow's full validation
-refuses the mutation. [Native controls](../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Tests.lean) ·
-[Independent oracle](../../scripts/parquet-mixed-row-window/Oracle.py)
+refuses the mutation. [Native controls](../../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Tests.lean) ·
+[Independent oracle](../../../scripts/parquet-mixed-row-window/Oracle.py)
 
 ```sh
 lake build --wfail parquet-flat-scan-regression +Silmaril.Formats.Parquet.FlatColumn.Window.Selective.Axioms

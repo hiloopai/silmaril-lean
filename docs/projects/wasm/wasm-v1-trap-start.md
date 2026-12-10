@@ -1,7 +1,7 @@
 # Native V1: real prepared nop-prefix unreachable starts
 
 Continuation of [nop-family inversion](wasm-v1-family-inversion.md).
-Public API: [TrapStart/Thms](../../Silmaril/Wasm/V1/SOS/TrapStart/Thms.lean).
+Public API: [TrapStart/Thms](../../../Silmaril/Wasm/V1/SOS/TrapStart/Thms.lean).
 
 ## Genuine module and instantiation boundary
 

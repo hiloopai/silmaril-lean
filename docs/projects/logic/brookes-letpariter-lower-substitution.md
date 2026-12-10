@@ -88,13 +88,13 @@ make check CHECK_TARGETS='+Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Tra
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetParIterLowerRawSubstitution.lean
 ```
 
-[transport]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Regression.lean
-[audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Axioms.lean
+[transport]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Regression.lean
+[audit]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Axioms.lean
 [simulation]: https://github.com/hiloopai/silmaril-lean/pull/5865
-[raw]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/Thms.lean
-[raw-regression]: ../../tests/ssa/BrookesLetParIterLowerRawSubstitution.lean
-[raw-audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/Axioms.lean
+[raw]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/Thms.lean
+[raw-regression]: ../../../tests/ssa/BrookesLetParIterLowerRawSubstitution.lean
+[raw-audit]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/Axioms.lean
 [congruence]: https://github.com/hiloopai/silmaril-lean/pull/5885
 [contextual]: https://github.com/hiloopai/silmaril-lean/pull/5917
-[import-smoke]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/ImportSmoke.lean
+[import-smoke]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/ImportSmoke.lean

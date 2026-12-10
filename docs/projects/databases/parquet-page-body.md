@@ -1,6 +1,6 @@
 # Parquet data-page bodies
 
-[`PageBody`](../../Silmaril/Formats/Parquet/PageBody/Defs.lean) relates the
+[`PageBody`](../../../Silmaril/Formats/Parquet/PageBody/Defs.lean) relates the
 stored body of one Parquet data page to its expanded bytes. It depends only on
 the column's footer codec id, the exact stored slice, the page version and the
 two declared sizes:
@@ -15,7 +15,7 @@ no resource limit:
 
 - UNCOMPRESSED is the identity.
 - GZIP is the existing declarative RFC 1952 file `ContainerSpec.GzipFile`
-  ([`ContainerSpec`](../../Silmaril/Formats/Compression/ContainerSpec/Defs.lean)).
+  ([`ContainerSpec`](../../../Silmaril/Formats/Compression/ContainerSpec/Defs.lean)).
   A file is one or more members, each with:
   - the fixed header fields and the optional FEXTRA, FNAME, FCOMMENT and FHCRC
     fields;
@@ -29,7 +29,7 @@ no resource limit:
   them.
 - SNAPPY is the raw block grammar and denotation
   [`Snappy.Wire.Decodes`](parquet-raw-snappy.md#independent-grammar-and-denotation).
-- ZSTD is [`Zstd.Format.Decodes`](zstd-huffman-frame.md#budget-free-one-frame-relation):
+- ZSTD is [`Zstd.Format.Decodes`](../formats/zstd-huffman-frame.md#budget-free-one-frame-relation):
   exactly one standard frame, with no dictionary, the header grammar, the
   content checksum verified when present, and some finite budget. Skippable
   and concatenated frames are not specified.
@@ -44,7 +44,7 @@ LZO and Brotli are not specified.
 Specifying any of these needs an independent grammar or denotation first.
 Resource limits are the separate `Fits`.
 
-[`PageBody.Thms`](../../Silmaril/Formats/Parquet/PageBody/Thms.lean) proves:
+[`PageBody.Thms`](../../../Silmaril/Formats/Parquet/PageBody/Thms.lean) proves:
 
 - `decode_specified_sound`: for every specified codec, a `Payload.decode`
   success is `Expands` at the declared sizes within the limits.
@@ -90,12 +90,12 @@ For ZSTD pages, which do not go through `Payload.decode`:
   codec 6 for V1 and V2.
 - `zstd_decodePage_holds`: the INT32 ZSTD callback supplies `Holds` and `Fits`.
 
-[`Ordered.Zstd.Pages`](../../Silmaril/Formats/Parquet/WholeFile/Ordered/Zstd/Pages/Thms.lean)
+[`Ordered.Zstd.Pages`](../../../Silmaril/Formats/Parquet/WholeFile/Ordered/Zstd/Pages/Thms.lean)
 lifts these to whole files. `int32_zstd` and `byteArray_zstd` show that every
 ZSTD chunk of an `Ordered.Zstd` derivation satisfies `ZstdChunkWire`: each page
 additionally satisfies `PageBody.Holds` under codec 6.
 
-[`Ordered.Codec.Snappy`](../../Silmaril/Formats/Parquet/WholeFile/Ordered/Codec/Snappy/Thms.lean)
+[`Ordered.Codec.Snappy`](../../../Silmaril/Formats/Parquet/WholeFile/Ordered/Codec/Snappy/Thms.lean)
 lifts these to whole files. `int32_snappy` and `byteArray_snappy` show that
 every Snappy chunk of an `Ordered.Codec` derivation satisfies
 `SnappyChunkWire`: each page additionally satisfies `PageBody.Holds` under
@@ -103,7 +103,7 @@ codec 1.
 
 ## Common PLAIN callback and LZ4_RAW chunks
 
-[`FlatColumn.Plain.decodePage`](../../Silmaril/Formats/Parquet/FlatColumn/Plain/Defs.lean)
+[`FlatColumn.Plain.decodePage`](../../../Silmaril/Formats/Parquet/FlatColumn/Plain/Defs.lean)
 is the common PLAIN page callback for any `ScalarPage.Kind`. It generalizes
 `Plain.ByteArray.File.decodePage`: page parameters, including the footer codec,
 come from the header and chunk metadata, and `ScalarPage.decode` does the rest.
@@ -115,9 +115,9 @@ walk. Their pages carry no CRC, as for the other non-Snappy profiles.
 
 ## Codec table
 
-[`PageBody.table`](../../Silmaril/Formats/Parquet/PageBody/Table/Defs.lean)
+[`PageBody.table`](../../../Silmaril/Formats/Parquet/PageBody/Table/Defs.lean)
 is the Parquet instance of the generic
-[`Compression.Lossless`](../../Silmaril/Formats/Compression/Lossless/Defs.lean).
+[`Compression.Lossless`](../../../Silmaril/Formats/Compression/Lossless/Defs.lean).
 It binds each specified footer codec id (0, 1, 2, 5, 6, 7) to its `Expands`
 extension. LZO (3) and Brotli (4) are missing, not empty. `gzipZstd` is the
 scoped GZIP/ZSTD table, and `gzipZstd_le` includes it in `table`.
@@ -134,7 +134,7 @@ does the same for codec 0.
 
 ## Page bodies over a codec collection
 
-[`PageBody/Collection`](../../Silmaril/Formats/Parquet/PageBody/Collection/Defs.lean)
+[`PageBody/Collection`](../../../Silmaril/Formats/Parquet/PageBody/Collection/Defs.lean)
 states the page-body relation for any collection of abstract extensions
 `t : Lossless.Table Bytes Int`, and keeps checked implementations separate.
 
@@ -148,7 +148,7 @@ states the page-body relation for any collection of abstract extensions
   witness, generic in its error type. `payload : Checked table Payload.Error`
   is the existing `Payload.decode`, which succeeds on codecs 0, 1, 2 and 7.
   `checked zstd lz4Budget : Checked table DispatchError`
-  ([`Collection/Dispatch`](../../Silmaril/Formats/Parquet/PageBody/Collection/Dispatch/Defs.lean))
+  ([`Collection/Dispatch`](../../../Silmaril/Formats/Parquet/PageBody/Collection/Dispatch/Defs.lean))
   covers every supported codec. ZSTD uses the existing
   `FlatColumn.Zstd.decodePayload`, unchanged (`dispatch_zstd`). Legacy LZ4 uses
   `Lz4Hadoop.decode` with exact-size checks. Other ids use `Payload.decode`
@@ -157,7 +157,7 @@ states the page-body relation for any collection of abstract extensions
 
 ### Checked page bodies
 
-[`Collection/Body`](../../Silmaril/Formats/Parquet/PageBody/Collection/Body/Defs.lean)
+[`Collection/Body`](../../../Silmaril/Formats/Parquet/PageBody/Collection/Body/Defs.lean)
 lifts any checked slice decoder `C : Checked t ε` to a whole page body,
 `bodyWith C limits codecId sizes version stored`.
 

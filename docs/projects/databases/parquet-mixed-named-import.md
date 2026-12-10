@@ -41,4 +41,4 @@ python3.13 scripts/parquet-mixed-named-oracle/check.py --out /tmp/parquet-mixed-
 
 [converter]: parquet-mixed-to-ipc.md
 [importer]: arrow-mixed-named-table.md
-[oracle]: ../../scripts/parquet-mixed-named-oracle/check.py
+[oracle]: ../../../scripts/parquet-mixed-named-oracle/check.py

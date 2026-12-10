@@ -101,6 +101,6 @@ python3 -I scripts/lz4-raw-oracle/check.py
 [parquet]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md#lz4_raw
 [wire]: https://github.com/lz4/lz4/blob/ebb370ca83af193212df4dcbadcc5d87bc0de2f0/doc/lz4_Block_format.md
 [license]: https://github.com/lz4/lz4/blob/ebb370ca83af193212df4dcbadcc5d87bc0de2f0/lib/LICENSE
-[thms]: ../../Silmaril/Formats/Compression/Lz4Raw/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Lz4Raw/Tests.lean
-[oracle]: ../../scripts/lz4-raw-oracle/check.py
+[thms]: ../../../Silmaril/Formats/Compression/Lz4Raw/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Lz4Raw/Tests.lean
+[oracle]: ../../../scripts/lz4-raw-oracle/check.py

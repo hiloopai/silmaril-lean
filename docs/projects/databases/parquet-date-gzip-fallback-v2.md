@@ -6,8 +6,8 @@ PLAIN dictionary followed by a nonempty RLE_DICTIONARY prefix and a nonempty
 PLAIN suffix of V2 data pages. The dictionary keeps the whole-body GZIP
 representation and decodes to signed little-endian INT32 entries. The same
 one-way phase check used for V1 preserves the original frame order, offsets
-and earlier header errors. [Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/V2/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/V2/Thms.lean)
+and earlier header errors. [Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/V2/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/V2/Thms.lean)
 
 The reader checks the original chunk extent, cumulative declared expansion,
 and row total before decoding bodies. It verifies each full stored body and
@@ -18,7 +18,7 @@ suffix expands as one exact bounded GZIP member. When the flag is false, the
 suffix bytes are used directly at their checked size. The shared
 `Gzip.V2.prepareFor_frame` law covers both branches for either encoding. The
 mask and counts agree with ordered checked dictionary references or signed
-PLAIN words. [Shared V2 law](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/V2/Thms.lean) ·
+PLAIN words. [Shared V2 law](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/V2/Thms.lean) ·
 [Parquet page headers](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift) ·
 [Parquet GZIP profile](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md#gzip)
 
@@ -40,8 +40,8 @@ suffix and raw level extents. PyArrow independently reads back native Lean
 IPC. Native tests re-decode each admitted data page with a zero GZIP call cap
 to test the flag selection. Mutated header and integrity probes are labeled,
 including the assembled final suffix with a second GZIP member.
-[Oracle](../../scripts/parquet-date-gzip-fallback-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-gzip-fallback-v2-oracle/fixtures.json)
+[Oracle](../../../scripts/parquet-date-gzip-fallback-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-gzip-fallback-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Fallback.Gzip.V2.Thms \

@@ -167,7 +167,7 @@ Composition does not construct a dominator tree. That additionally needs a
 chosen graph, edge coverage from execution (and any converse needed for an
 exact claim), a root/admitted entry set, reachability, and the appropriate
 single-entry constraints. Reuse the existing
-[`Automata.Graph`](../../Silmaril/Automata/Graph/Defs.lean) dominance and region
+[`Automata.Graph`](../../../Silmaril/Automata/Graph/Defs.lean) dominance and region
 tree APIs, which distinguish sound trees, exact dominator trees and nonunique
 region bracketings. This framework does not reimplement them.
 
@@ -199,7 +199,7 @@ transport are proved. Models form a discrete category. Existential erasure
 is not claimed to be a sentence translation: a reduct may lose witnesses.
 Arbitrary binary encodings and gluing operations are not claimed to be
 categorical. See the existing
-[institution API and references](../../Silmaril/Logic/Institution/Basic.lean).
+[institution API and references](../../../Silmaril/Logic/Institution/Basic.lean).
 
 ## Concrete adapter boundaries and pending gates
 
@@ -245,7 +245,7 @@ categorical. See the existing
   soundness using the existing CFG machine. Nested byte maps, complete
   table coverage and the block-segment/instruction-index bridge remain gates.
   See the [adapter scope matrix](region-adapters.md) and
-  [existing CFG guide](wasm-cfg.md).
+  [existing CFG guide](../wasm/wasm-cfg.md).
 
 ## Fixture coverage
 

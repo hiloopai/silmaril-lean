@@ -196,9 +196,9 @@ validation.
 
 ## Grouped-token correspondence
 
-[Grammar/ExternBlock/Defs.lean](../../Silmaril/Languages/Rust/Grammar/ExternBlock/Defs.lean)
+[Grammar/ExternBlock/Defs.lean](../../../Silmaril/Languages/Rust/Grammar/ExternBlock/Defs.lean)
 defines `Grammar.ExternBlockPrefix` on grouped siblings.
-[Grammar/ExternBlock/Thms.lean](../../Silmaril/Languages/Rust/Grammar/ExternBlock/Thms.lean)
+[Grammar/ExternBlock/Thms.lean](../../../Silmaril/Languages/Rust/Grammar/ExternBlock/Thms.lean)
 states both directions for `Grammar.productionForeignMemberGrammar`.
 
 - `Grammar.parseExternBlockPrefix_sound` takes a successful production parse
@@ -566,9 +566,9 @@ Edition 2024 visibility parser.
 
 ```sh
 rustup toolchain install 1.85.0 --profile minimal
-python3 docs/projects/rust-extern-blocks-probe.py
+python3 docs/projects/compilers/rust-extern-blocks-probe.py
 rustup target add --toolchain 1.85.0 i686-pc-windows-msvc wasm32-unknown-unknown
-python3 docs/projects/rust-extern-blocks-probe.py --cross-targets
+python3 docs/projects/compilers/rust-extern-blocks-probe.py --cross-targets
 ```
 
 ### Extern item statements in blocks

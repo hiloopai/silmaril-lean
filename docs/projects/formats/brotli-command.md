@@ -57,8 +57,8 @@ the full decoded bytes. Every command uses its exact bit cap, and every
 positive-width command checks one-bit-short rejection. Authored controls
 cover zero-bit singletons, maximum-width extras, and typed truncation
 or cap failure in either extra field.
-[Manifest](../../scripts/brotli-command/fixtures.json)
-· [Replay](../../scripts/brotli-command/check.py)
+[Manifest](../../../scripts/brotli-command/fixtures.json)
+· [Replay](../../../scripts/brotli-command/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Command.Tests

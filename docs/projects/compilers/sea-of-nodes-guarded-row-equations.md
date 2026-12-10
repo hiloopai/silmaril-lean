@@ -151,8 +151,8 @@ lake build --wfail \
 
 [native]: sea-of-nodes/control-flow/sea-of-nodes-loop-institution.md
 [fuel]: https://github.com/hiloopai/silmaril-lean/pull/3779
-[thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Institution/Thms.lean
-[occurrences]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Thms.lean
-[regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Institution/Regression.lean
-[reindex]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Reindex/Thms.lean
-[reindex-regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Reindex/Regression.lean
+[thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Institution/Thms.lean
+[occurrences]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Institution/Regression.lean
+[reindex]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Reindex/Thms.lean
+[reindex-regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Reindex/Regression.lean

@@ -27,7 +27,7 @@ pruned-placement criterion. Inside each block, the transfer reuses the
 ordered quad join's version builder and the quad loop's numbered
 dataflow transfer. An outgoing entry names its inherited definition or
 the block's last assignment to that register.
-[Quad join](sea-of-nodes-quad-join.md) · [Quad loop](sea-of-nodes-quad-loop.md)
+[Quad join](../sea-of-nodes-quad-join.md) · [Quad loop](../sea-of-nodes-quad-loop.md)
 
 `Graph.edge_agrees` reads the selected column and the successor's merged
 inputs against the predecessor's actual producer values. Both reconstruct
@@ -37,15 +37,15 @@ existing typed local dataflow for the visited blocks. Missing versions
 stay undefined, and the theorem proves all needed versions are present.
 The result covers reaching versions and placement, with complete target
 control graphs, backedges, and dominance frontier algorithms outside its scope.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Thms.lean)
 
 The regression has two joins. The entry can reach the shared successor
 directly or through the first join, with two parallel occurrences from
 that join to the successor. It checks the incoming versions, the Φ slots,
 the branch-local self-overwrite, and the untouched stride. The three paths
 return banks `(8, 5, 2)`, `(11, 8, 2)`, and `(15, 10, 2)` respectively.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/CFG/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/CFG/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.CFG.Regression

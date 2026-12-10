@@ -26,9 +26,9 @@ CSLib dependencies serve the Wasm toolkit and these logics.
 | Guide | Definitions, results and examples |
 | --- | --- |
 | [Abstraction Logic](abstraction-logic.md) | Shaped binders, schematic substitution, the seven-rule soundness theorem, and checked UFOL and propositional comparisons to a canonical model profile |
-| [IEEE scalar digital simulation](ieee-digital-simulation.md) | Verilog four-state and VHDL nine-state gates, driver resolution and checked conversions |
-| [HOL](logic-hol.md) | Two HOL calculi, standard-model soundness, classical consistency and rule translations |
-| [Metamath](metamath.md) | Text checker soundness, tree/string correspondence, theory morphisms and concrete presentations |
+| [IEEE scalar digital simulation](../numerics/ieee-digital-simulation.md) | Verilog four-state and VHDL nine-state gates, driver resolution and checked conversions |
+| [HOL](../logic-hol.md) | Two HOL calculi, standard-model soundness, classical consistency and rule translations |
+| [Metamath](../metamath.md) | Text checker soundness, tree/string correspondence, theory morphisms and concrete presentations |
 | [Lambda cube](lambda-cube.md) | PTS inclusions, System F/Fω relational models and concrete Hets logic graphs |
 | [Arithmetic and set theory](logic-arithmetic.md) | Q, PA, second-order subsystems, scoped ZF/ZFC, proof compilation and shared-fragment correspondence |
 
@@ -36,7 +36,7 @@ CSLib dependencies serve the Wasm toolkit and these logics.
 
 Import `Silmaril.Logic.ManyValued.Defs` for executable values and
 `Silmaril.Logic.ManyValued` for their laws. The checked tables are in
-[`Silmaril.Logic.ManyValued.Examples`](../../Silmaril/Logic/ManyValued/Examples.lean).
+[`Silmaril.Logic.ManyValued.Examples`](../../../Silmaril/Logic/ManyValued/Examples.lean).
 
 | Values | Default truth order | Information order |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ The main results are:
   between them, heterogeneous graph examples, and selected CASL algebra and order
   presentations with Lean model witnesses.
 
-The [verification theorem header](../../Silmaril/Logic/Institution/Hets/Verification/Thms.lean)
+The [verification theorem header](../../../Silmaril/Logic/Institution/Hets/Verification/Thms.lean)
 keeps the model-preservation statements short; its construction and induction
 proofs are separate. Other implementation modules retain their detailed proofs
 and original theorem names. The library models the specification mathematics;
@@ -161,12 +161,12 @@ additional executable integration.
 
 ## Relation to compilers
 
-The [compiler APIs](compilers.md) express behavioral specification transport for
+The [compiler APIs](../compilers/compilers.md) express behavioral specification transport for
 program transformations. The institution API gives the general signature-indexed
 language for this kind of reasoning. Their concrete adapter, and game-semantics
 instances, can be added without making the logic modules depend on Wasm.
 
 Scholarly sources, exact artifact hashes and pinned upstream rule references
-are recorded in [references.bib](../../references.bib). Consistency results use
+are recorded in [references.bib](../../../references.bib). Consistency results use
 Lean's ambient models and standard axioms; they are external metatheorems about
 the stated object calculi.

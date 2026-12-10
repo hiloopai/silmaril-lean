@@ -10,7 +10,7 @@ precedence path to consume the range would change the existing successful
 prefix result. The production definitions for expression, postfix, assignment,
 grouping and lowering keep their existing implementations. This change adds
 two views of existing parser steps and proves the operational prerequisite.
-[Production parser](../../Silmaril/Languages/Rust/Grammar/Parser.lean)
+[Production parser](../../../Silmaril/Languages/Rust/Grammar/Parser.lean)
 
 ## Checked precedence
 
@@ -25,7 +25,7 @@ production premises. The latter uses the argument group's closing byte.
 Parenthesized expressions and other recursive atom internals are within the
 atom premise. The relation uses the parser's fuel at each step and makes no
 fuel sufficiency claim for either delegate.
-[Relations](../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/Defs.lean)
+[Relations](../../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/Defs.lean)
 
 - `localLetInitPrefix_of_precedence` realizes every derivation on the actual
   production initializer delegate. `localLetInitPrefix_iff_precedence` proves
@@ -43,8 +43,8 @@ fuel sufficiency claim for either delegate.
   `localLetInitPrefix_stopsAtCompoundDot` transfers the boundary to
   production given a tighter derivation ending there.
 
-[Theorems](../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/Thms.lean)
-[Source checks and axiom audit](../../Silmaril/Languages/Rust/Frontend/ExprPrecedenceChecks.lean)
+[Theorems](../../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/Thms.lean)
+[Source checks and axiom audit](../../../Silmaril/Languages/Rust/Frontend/ExprPrecedenceChecks.lean)
 
 ## Rust 1.85.0 Edition 2024
 

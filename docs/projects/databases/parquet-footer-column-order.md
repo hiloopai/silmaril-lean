@@ -7,7 +7,7 @@ and an optional typed order marker. The flat profile admits required and
 optional physical leaves. The schema root is serialized at ordinal zero,
 so the leaf is at schema ordinal `column + 1` and the marker at order ordinal
 `column`. Both lists come from FileMetaData in the same checked footer.
-[Public API](../../Silmaril/Formats/Parquet/Footer/ColumnOrder/Defs.lean) · [Pinned FileMetaData layout](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L1440-L1457)
+[Public API](../../../Silmaril/Formats/Parquet/Footer/ColumnOrder/Defs.lean) · [Pinned FileMetaData layout](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L1440-L1457)
 
 The footer-byte cap applies before slicing. Compact depth, fields, collection
 size and byte limits apply while traversing the original footer. The exact
@@ -49,7 +49,7 @@ leave the member's logical interpretation to the type-specific APIs.
   annotation presence. Annotation presence precedes any marker
   interpretation, and the marker tag precedes its payload check.
   `read_eq_reference` carries the equality through the whole read result.
-[Accessor theorem header](../../Silmaril/Formats/Parquet/Footer/ColumnOrder/Thms.lean) · [Signed compatibility theorem header](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Compatibility/Thms.lean)
+[Accessor theorem header](../../../Silmaril/Formats/Parquet/Footer/ColumnOrder/Thms.lean) · [Signed compatibility theorem header](../../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Compatibility/Thms.lean)
 
 The shared accessor is opt-in. The signed diagnostic uses its raw selection
 stage. DATE and TIMESTAMP keep their existing typed annotation APIs.
@@ -71,7 +71,7 @@ missing, short, and surplus lists, wrong field and element types, empty
 or multi-arm unions, nonempty known markers, and the footer cap. Signed
 controls combine annotation presence with bad order metadata and verify
 the original error precedence.
-[Fixture](../../data/parquet-footer-column-order/two-leaves.parquet) · [Oracle](../../scripts/parquet-footer-column-order/Oracle.py) · [Extents and hashes](../../scripts/parquet-footer-column-order/observations.txt) · [Producer pins](parquet-column-index.md#pinned-independent-fixture)
+[Fixture](../../../data/parquet-footer-column-order/two-leaves.parquet) · [Oracle](../../../scripts/parquet-footer-column-order/Oracle.py) · [Extents and hashes](../../../scripts/parquet-footer-column-order/observations.txt) · [Producer pins](parquet-column-index.md#pinned-independent-fixture)
 
 ```sh
 set -o pipefail

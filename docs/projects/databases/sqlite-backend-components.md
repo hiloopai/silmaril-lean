@@ -25,9 +25,9 @@ replay also covers represented `Page.UndefArray` states. The caller
 selects the root/page. An API that follows SQLite interior-page pointers
 from a file root, dispatches among indexes, or proves whole-file
 correspondence to a checked catalog is outside this development.
-[Headers](../../Silmaril/Machine/SQLite/BTree/Thms.lean) ·
-[Pager](../../Silmaril/Machine/SQLite/Pager/Thms.lean) ·
-[VFS](../../Silmaril/Machine/SQLite/VFS/Thms.lean) ·
+[Headers](../../../Silmaril/Machine/SQLite/BTree/Thms.lean) ·
+[Pager](../../../Silmaril/Machine/SQLite/Pager/Thms.lean) ·
+[VFS](../../../Silmaril/Machine/SQLite/VFS/Thms.lean) ·
 [Track B](sqlite-track-b/read-bridge.md)
 
 ## Named open and transaction boundary
@@ -55,7 +55,7 @@ exact keys and represents existing files. Native VFS registration,
 dispatch and filename canonicalization, aliasing, permissions, OS descriptor
 reuse, file creation, platform I/O, mmap, device characteristics, randomness
 and time are outside the backing contract.
-[Named-open implementation](../../Silmaril/Machine/SQLite/VFS/Defs.lean) ·
+[Named-open implementation](../../../Silmaril/Machine/SQLite/VFS/Defs.lean) ·
 [Native URI and entry point][uri] · [Native VFS ABI][vfs]
 
 A `LockGrant` is a caller-supplied certificate input for one open identity.
@@ -71,7 +71,7 @@ outside this model. Native SHARED/RESERVED/PENDING/EXCLUSIVE transitions,
 inter-connection exclusion, busy handlers and retries, shared-cache table
 locks, VFS file locks, SQLite connection mutexes and thread scheduling are
 outside the checked composition.
-[Access definitions](../../Silmaril/Machine/SQLite/Pager/Defs.lean) ·
+[Access definitions](../../../Silmaril/Machine/SQLite/Pager/Defs.lean) ·
 [Native file lock levels][locks] · [Unix lock path][unix] ·
 [B-Tree transaction entry][btree-begin] · [Pager begin][pager-begin]
 
@@ -132,8 +132,8 @@ constrains the order of later operations.
   transition. The checked counterexample `badShortRead` is well-typed
   and violates the VFS short-read zero-fill profile.
 
-[Read composition statements](../../Silmaril/Machine/SQLite/BTree/Thms.lean) ·
-[Executable fixtures](../../Silmaril/Machine/SQLite/BTree/Checks.lean) ·
+[Read composition statements](../../../Silmaril/Machine/SQLite/BTree/Thms.lean) ·
+[Executable fixtures](../../../Silmaril/Machine/SQLite/BTree/Checks.lean) ·
 [Track A read map](track-a-reading-map.md) · [Track D handoff](sqlite-track-d/handoff-v1.md)
 
 The stable read effects are `TrackA.Read.Adapter.PagerSignature` and

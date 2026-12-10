@@ -18,7 +18,7 @@ proof accounts for every incoming occurrence, and conditional arms
 reference distinct edges. The runner needs only the initial bank.
 Block numbers strictly increase on each transfer, so it always reaches
 a return on the admitted finite profile.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Run/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Run/Defs.lean)
 
 `Program.run_iff` proves that the runner returns exactly the guard-selected
 checked path and the value read by its final terminator. `Edge.take_eval`
@@ -26,7 +26,7 @@ identifies the successor bank transfer, and `Edge.take_occurrences` identifies
 the appended successor and incoming position. `Program.terminator_from_versions`
 proves that reading the post-body version map gives the same terminator
 observation, including the exact edge on a transfer.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Run/Thms.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Run/Thms.lean) ·
 [Reaching versions and placement](sea-of-nodes-quad-cfg-phi.md)
 
 For a λSSA emitter, `CFG.compileBlock` provides each block's numbered producer
@@ -43,15 +43,15 @@ A first target lowering can pass the full bank as typed block arguments.
 Using only placed Φs would also require a representation for inherited
 cross-block values. This slice ends at the source runner and version
 interface, with target emission and return correspondence left open.
-[Scheduler](../../Silmaril/SSA/SeaOfNodes/Diamond/LambdaSSA/Thms.lean) ·
-[Occurrence-indexed arguments](../../Silmaril/SSA/PhiView/Defs.lean)
+[Scheduler](../../../Silmaril/SSA/SeaOfNodes/Diamond/LambdaSSA/Thms.lean) ·
+[Occurrence-indexed arguments](../../../Silmaril/SSA/PhiView/Defs.lean)
 
 The executable fixture tests a predicate overwritten before its branch,
 a bypass, an unconditional jump, and two parallel arms to the same
 successor. The parallel cases both return `11` and record distinct incoming
 positions `1` and `2`. The bypass and the path through the updating arm
 return `13` and `21`.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/CFG/Run/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/CFG/Run/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.CFG.Run.Regression

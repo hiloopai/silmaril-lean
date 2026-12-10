@@ -5,7 +5,7 @@ compiler with a decision evaluated on the current outer store. A true
 decision runs the existing projection-only capture, child while, and
 loop-free commit. A false decision runs a loop-free update from the same
 old outer store. The child body remains loop-free.
-[Compiler](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Conditional/Defs.lean)
+[Compiler](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Conditional/Defs.lean)
 
 The lowered step joins the completion marker and each live data slot
 with Figure 11 φ nodes that use the same guard. The guard and the selected
@@ -32,12 +32,12 @@ marker yields a successful original source execution and the matching
 ordered roots. The compiler provides checked well-founded demand, and
 the interpretation may have partial primitives. The unconditional
 parent/child API continues to use the same shared activation proof.
-[Theorems](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Conditional/Thms.lean)
+[Theorems](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Conditional/Thms.lean)
 
 The countdown takes, skips, then takes again, with child lengths three
 and one and result `7`. A separate fixture skips a child with a bottom
 strict operation and completes. Selecting that child leaves defined data
-and a bottom completion marker. [Regressions](../../tests/ssa/PEGSimple.lean)
+and a bottom completion marker. [Regressions](../../../tests/ssa/PEGSimple.lean)
 
 The fragment has one outer loop and at most one unconditional child
 within the selected arm. It retains projection-only captures and

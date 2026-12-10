@@ -49,8 +49,8 @@ same checked group in full. Each unsupported condition refuses the
 relevant admission step. The single-group API remains available alongside
 the ordered file API below.
 
-[API](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Defs.lean) ·
-[Query law](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Thms.lean) ·
+[API](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Defs.lean) ·
+[Query law](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Thms.lean) ·
 [Signed omission](parquet-column-index-pruning.md) ·
 [Independent per-column windows](parquet-selective-column-window.md)
 
@@ -97,12 +97,12 @@ ordinary ordered full-file query. The result preserves the shared
 nullable predicate, ordered projection and EOS, with cumulative caps
 and the original group ordinals. Retained windows may induce a different
 logical batch partition.
-[Ordered file API](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Defs.lean) ·
-[Proofs](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Thms.lean)
+[Ordered file API](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Defs.lean) ·
+[Proofs](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Thms.lean)
 
 ## Reproduction
 
-The native regression reuses the [pinned PyArrow file](../../data/parquet-mixed-row-window/mixed-v1.parquet).
+The native regression reuses the [pinned PyArrow file](../../../data/parquet-mixed-row-window/mixed-v1.parquet).
 For `number > 0`, it checks the retained interval `[4,8)` and actual
 callback ordinals `[1]` for Int32 and `[1,2]` for UTF-8. The predicate
 column is omitted from output. The resulting text rows are a null and
@@ -120,10 +120,10 @@ lake env leanchecker --fresh Silmaril.Formats.Parquet.FlatProjection.Events.RowW
 python3 -I scripts/parquet-mixed-row-window/Oracle.py
 ```
 
-[Native regression](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Tests.lean) ·
-[Independent oracle](../../scripts/parquet-mixed-row-window/Oracle.py)
+[Native regression](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Tests.lean) ·
+[Independent oracle](../../../scripts/parquet-mixed-row-window/Oracle.py)
 
-The ordered-group regression uses a separate [three-group PyArrow pin](../../data/parquet-mixed-selective-groups/mixed-v1.parquet).
+The ordered-group regression uses a separate [three-group PyArrow pin](../../../data/parquet-mixed-selective-groups/mixed-v1.parquet).
 The predicate `number > 0` retains `[4,8)` in groups 0 and 2 and has no
 retained intervals in group 1. Each retained interval invokes predicate
 page 1 and UTF-8 pages 1 and 2. The six ordered text rows include two
@@ -141,8 +141,8 @@ lake env leanchecker --fresh Silmaril.Formats.Parquet.FlatProjection.Events.RowW
 python3 -I scripts/parquet-mixed-selective-groups/Oracle.py
 ```
 
-[Ordered-group regression](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Tests.lean) ·
-[PyArrow and Thrift oracle](../../scripts/parquet-mixed-selective-groups/Oracle.py)
+[Ordered-group regression](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Query/Groups/Tests.lean) ·
+[PyArrow and Thrift oracle](../../../scripts/parquet-mixed-selective-groups/Oracle.py)
 
 ## Ordered selected leaves
 

@@ -7,7 +7,7 @@ IPC projection has unit DAY. The Parquet relation opens one checked
 snapshot and reads every footer index in order. It projects the logical
 descriptor and the same signed words. The raw annotation and file layout are
 outside this observation.
-[Observation API](../../Silmaril/Formats/Parquet/Date/RoundTrip/Defs.lean)
+[Observation API](../../../Silmaril/Formats/Parquet/Date/RoundTrip/Defs.lean)
 
 The endpoints use the existing one-column profiles. IPC uses the checked
 little-endian DATE V5 stream with explicit EOS and unit DAY. Parquet input
@@ -15,10 +15,10 @@ uses the checked required or optional flat INT32 DATE binder with
 uncompressed PLAIN V1 or V2 and rejects page CRCs. The reverse writer emits PLAIN V1 and both
 modern DATE and matching converted type 6. The input binder admits modern
 DATE, matching modern and converted DATE, or converted-only DATE.
-[IPC profile](arrow-date-stream.md)
-· [Parquet DATE admission](parquet-date-binding.md)
-· [Parquet to IPC](parquet-date-to-ipc.md)
-· [IPC to Parquet groups](date32-ipc-to-parquet-groups.md)
+[IPC profile](../databases/arrow-date-stream.md)
+· [Parquet DATE admission](../databases/parquet-date-binding.md)
+· [Parquet to IPC](../databases/parquet-date-to-ipc.md)
+· [IPC to Parquet groups](../databases/date32-ipc-to-parquet-groups.md)
 
 Both round-trip laws require each conversion to succeed. For
 `ipc_roundtrip`, the reverse writer and forward reader use the same
@@ -37,7 +37,7 @@ intermediate. `parquet_at` identifies the exact checked footer count and,
 at every observed index, the original group reader, ordered nullable words
 and row count. These proofs use the existing one-way contracts and the
 Date32 scalar inverses.
-[Theorem header](../../Silmaril/Formats/Parquet/Date/RoundTrip/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Date/RoundTrip/Thms.lean)
 
 ## Pinned probes
 
@@ -53,8 +53,8 @@ edit of a PyArrow footer. Its return trip recovers the logical descriptor
 and signed slots while emitting both DATE annotations. An independent
 PyArrow file with zero row groups produces schema-only IPC and exercises
 the typed reverse refusal.
-[Fixture and tool hashes](../../scripts/date-roundtrip-oracle/fixtures.json)
-· [Oracle](../../scripts/date-roundtrip-oracle/check.py)
+[Fixture and tool hashes](../../../scripts/date-roundtrip-oracle/fixtures.json)
+· [Oracle](../../../scripts/date-roundtrip-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.RoundTrip.Thms +Silmaril.Formats.Parquet.Date.RoundTrip.Tests +Silmaril.Formats.Parquet.Date.FromIpc.Multi.Thms +Silmaril.Formats.Parquet.Date.FromIpc.Multi.Tests +Silmaril.Formats.Parquet.Date.Events.ToIpc.Thms +Silmaril.Formats.Parquet.Date.Events.ToIpc.Tests parquet-flat-scan-regression arrow_ipc_metadata_tests'

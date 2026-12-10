@@ -4,7 +4,7 @@ The adapter is in `Silmaril.Machine.SQLite.TrackA.Read.Interaction`. It
 reuses the standalone read case from PR #3555 and the interaction foundation
 from PR #3543 at `61d4a44f4514730e0779c4180a768abc21086ed7`. The `Machine`
 region's declared dependencies include `Semantics`.
-[Standalone read case](read-case.md) · [Pinned interaction API](https://github.com/hiloopai/silmaril-lean/blob/61d4a44f4514730e0779c4180a768abc21086ed7/Silmaril/Semantics/TrackA/Interaction/Defs.lean) · [Region map](../../../regions.toml)
+[Standalone read case](read-case.md) · [Pinned interaction API](https://github.com/hiloopai/silmaril-lean/blob/61d4a44f4514730e0779c4180a768abc21086ed7/Silmaril/Semantics/TrackA/Interaction/Defs.lean) · [Region map](../../../../regions.toml)
 
 ## Checked correspondence
 
@@ -27,7 +27,7 @@ region's declared dependencies include `Semantics`.
   completed VFS exchanges. The handled Pager request is silent in this
   tree's observation. The open `vfsTree` exposes VFS exchanges as visible
   edges at the lower boundary.
-[Public theorem statements](../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Thms.lean) · [Typed adapters](../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Defs.lean)
+[Public theorem statements](../../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Thms.lean) · [Typed adapters](../../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Defs.lean)
 
 The VFS tree is open to other replies of the request's type. The theorem
 selects the reply supplied by the given backing handler. The scope is a

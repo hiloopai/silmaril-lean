@@ -16,8 +16,8 @@ singleton table can use its compiled block directly. A stage uses the
 native RVSDG γ for two or more occurrences. A typed predicate decision
 tree returns an in-range occurrence index and passes the current bank
 to the selected child. Only that child executes.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Finite/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Finite/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Finite/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Finite/Thms.lean)
 
 A plan sequences these stages. Lowering binds each selected bank to a
 γ result tuple and uses its output ports for the next stage.
@@ -31,7 +31,7 @@ columns of their actual numbered children. One arm changes the predicate
 used by a second join, so the second selector must read the first join's
 result. Starting from `(x, y) = (3, 5)`, the three choices return
 `(8, 13)`, `(3, 8)` and `(13, 18)`, respectively.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Join/Finite/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Join/Finite/Regression.lean)
 
 This slice realizes the closed, occurrence-indexed part of Cliff Click,
 *From Quads to Graphs: An Intermediate Representation’s Journey*, Rice

@@ -49,7 +49,7 @@ Labeled later-page word and CRC failures preserve the first complete
 group and the original group, column, page, byte and cursor coordinates
 under both projections. An empty carrier exercises the typed open
 failure.
-[Producer and fixture pins](../../scripts/parquet-recursive-list-path-events-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-list-path-events-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.Events.Thms

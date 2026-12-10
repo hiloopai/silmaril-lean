@@ -5,7 +5,7 @@ for the lexical scope `[.int]` and requested result type. Its first step
 maps Layout stops to `Sum.inl`. Admission and evaluation failures use
 `Sum.inr` with the Scalar `C0.Stop`. A successful read must carry
 `.signed .sint n` and supplies the mathematical value to slot 0.
-[Adapter definitions](../../../Silmaril/Compiler/C/Compact/LayoutScalar/Defs.lean)
+[Adapter definitions](../../../../Silmaril/Compiler/C/Compact/LayoutScalar/Defs.lean)
 
 `EntryRel` requires a live object binding at the projected ID, matching
 nominal tag and slab schema, the field's schema metadata, an initialized
@@ -15,7 +15,7 @@ Layout slots and fixes the projected Scalar activation to the initialized
 observation, the field address's alignment, and containment in the object's
 extent. The byte base is an entry parameter. The Layout table indexes live
 objects by identity.
-[Public theorems](../../../Silmaril/Compiler/C/Compact/LayoutScalar/Thms.lean)
+[Public theorems](../../../../Silmaril/Compiler/C/Compact/LayoutScalar/Thms.lean)
 
 The read law uses `Layout.projection_agrees`. The continuation proof derives
 the slot reader from the typed activation and uses `Scalar.admit_sound` and
@@ -26,7 +26,7 @@ and scalar slots on success. `Flow.Step.Agrees.bind` composes the two laws.
 on success. The interface covers a read-only activation and its single
 handoff slot. C block cleanup and object lifetime transitions are outside
 that interface.
-[Composition proof](../../../Silmaril/Proofs/Compiler/C/CompactLayoutScalar/ReadCast.lean)
+[Composition proof](../../../../Silmaril/Proofs/Compiler/C/CompactLayoutScalar/ReadCast.lean)
 
 ## Worked source
 
@@ -36,8 +36,8 @@ proves admission, successful evaluation of the initialized slot, and
 `Scalar.Expr.defined_cast` premises for both casts. For every representable
 signed-int seed `n`, the inner result is `n % 256`. Its range `[0, 255]`
 establishes definedness of the outer cast back to signed `int`.
-[C source](../../../examples/compiles-to/compact-layout-scalar/field-cast.c) ·
-[Compact checks](../../../examples/compiles-to/CompilesToExamples/CompactLayoutScalar/Model.lean)
+[C source](../../../../examples/compiles-to/compact-layout-scalar/field-cast.c) ·
+[Compact checks](../../../../examples/compiles-to/CompilesToExamples/CompactLayoutScalar/Model.lean)
 
 The runner checks the same padded slab in all three entries. The extent is
 12 bytes with alignment 4 and the signed `value` field starts at offset
@@ -48,7 +48,7 @@ same tag. Core parameter allocation 0 at 12288 stores the typed pointer to
 that base with provenance 7. The runner checks the actual signed-int field
 load, live extent and initialized fields before and after execution. Padding
 is outside the observation.
-[Seed and execution](../../../examples/compiles-to/CompilesToExamples/CompactLayoutScalar/Fixture.lean)
+[Seed and execution](../../../../examples/compiles-to/CompilesToExamples/CompactLayoutScalar/Fixture.lean)
 
 | Initialized field | Compact | Projected Flow | C2 | Corrected Core |
 | ---: | ---: | ---: | ---: | ---: |
@@ -65,7 +65,7 @@ freshness `⟨⟨[]⟩, 100, 100000⟩`. Core starts at the prepared procedure b
 with scheduler choice 0 and fuel 4,000. C2 calls the same source function
 with fuel 4,000. The three C2/Core observations are bounded executions.
 The generic theorem applies to the compact Flow handoff.
-[Exact results](../../../examples/compiles-to/compact-layout-scalar/results.tsv) ·
+[Exact results](../../../../examples/compiles-to/compact-layout-scalar/results.tsv) ·
 [Historical Explorer diagnostic and six-seed runtime regression](https://github.com/hiloopai/silmaril-lean/blob/4a95324012cdab8324bab953a249adc158cffd52/tools/compiler-explorer/field-cast-runtime/README.md)
 
 ## Reproduce and browse
@@ -80,8 +80,8 @@ the preview, and replays the new modules through the kernel. The proof
 module checks that elaboration with the runtime carried by the quoted
 Core document produces its exact bindings. The compiled regeneration uses
 the production `ElabAil` entry on the C source.
-[Lean checks](../../../examples/compiles-to/CompilesToExamples/CompactLayoutScalar/Checks.lean) ·
-[Artifact hashes](../../../examples/compiles-to/compact-layout-scalar/SHA256SUMS)
+[Lean checks](../../../../examples/compiles-to/CompilesToExamples/CompactLayoutScalar/Checks.lean) ·
+[Artifact hashes](../../../../examples/compiles-to/compact-layout-scalar/SHA256SUMS)
 
 ```sh
 lake build --wfail +Silmaril.Compiler.C.Compact.LayoutScalar.Thms
@@ -96,4 +96,4 @@ python3 -I tools/compiler-explorer/cexplorer.py serve "$db"
 The standalone Explorer row links the exact artifacts and results. Its
 evidence list is empty. The theorem statements and replay are available
 through the Lean modules above.
-[Explorer manifest](../../../examples/compiles-to/compact-layout-scalar/explorer.json)
+[Explorer manifest](../../../../examples/compiles-to/compact-layout-scalar/explorer.json)

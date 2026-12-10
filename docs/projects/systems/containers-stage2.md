@@ -213,7 +213,7 @@ full GNU/glibc has a different model and import contracts. File-operand binary c
 not established. A full container-runtime transfer additionally needs Ext/Ext8/native ISA and
 syscall/refusal correspondence, clone freedom, supported event mapping and maximal-run/progress
 simulation; this finite-report bridge does not claim those laws. See
-[the SHA development](sha256sum.md) and [the existing CLI header](../../Silmaril/Elf/LpsCli/Sha256sum/Thms.lean).
+[the SHA development](../sha256sum.md) and [the existing CLI header](../../../Silmaril/Elf/LpsCli/Sha256sum/Thms.lean).
 
 All APIs on this page are experimental. No new axiom, proof-policy exception, digest assumption,
 check bypass or claimed Wasmtime theorem is introduced.

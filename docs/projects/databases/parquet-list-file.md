@@ -30,7 +30,7 @@ validator. Their contents and bloom filters play no role in decoding.
 External columns, dictionary or index pages, V2, compression, additional
 columns, other LIST layouts, and cross-page continuation are outside the
 admitted reader.
-[Page rules and proof](parquet-list-v1.md) · [File contract](../../Silmaril/Formats/Parquet/ListFile/Thms.lean)
+[Page rules and proof](parquet-list-v1.md) · [File contract](../../../Silmaril/Formats/Parquet/ListFile/Thms.lean)
 
 `ListFile.openSource` supplies an abstract Arrow batch event source
 with one `nullableListOfNullableInt32` column. A present value has type
@@ -60,7 +60,7 @@ oracle checks same-length mutations for a wrong logical arm or
 converted code, a wrong chunk path, a mismatched late slot count, and
 a leading continuation in the second group. The last two preserve the
 first complete batch and report the original typed cause.
-[Fixture pins and mutation observations](../../scripts/parquet-list-file/observations.txt) · [Producer versions and hashes](parquet-column-index.md#pinned-independent-fixture)
+[Fixture pins and mutation observations](../../../scripts/parquet-list-file/observations.txt) · [Producer versions and hashes](parquet-column-index.md#pinned-independent-fixture)
 
 ```sh
 set -o pipefail

@@ -7,7 +7,7 @@ expansion, the mapped operands form the input context and each mapped result
 gets one term. Substitution instantiates the block. An operation with isolated
 regions is forwarded, and every yield term is translated in its own mapped
 parameter context. Region-bearing operation templates that invoke or transform
-their source regions are outside this interface. [Translation definitions](../../Silmaril/SSA/MLIR/Institution/Translation/Defs.lean)
+their source regions are outside this interface. [Translation definitions](../../../Silmaril/SSA/MLIR/Institution/Translation/Defs.lean)
 
 ## Composition and semantics
 
@@ -19,7 +19,7 @@ on the raw substitution category, with laws `syntax_id` and `syntax_comp`.
 evaluation of the original term in the induced source model. `syntax_denote`
 gives the functor equality, `reduct_comp` gives the composition law for induced
 models, and `satisfaction` gives the corresponding equivalence for equations.
-[Translation theorems](../../Silmaril/SSA/MLIR/Institution/Translation/Thms.lean)
+[Translation theorems](../../../Silmaril/SSA/MLIR/Institution/Translation/Thms.lean)
 
 The worked dialect adds a unary `double` primitive to the scalar arithmetic
 signature. The independent source model uses addition. The lowering expands
@@ -28,7 +28,7 @@ signature. The independent source model uses addition. The lowering expands
 specified source models at every positive width. `lower_satisfaction` applies
 this to all source equations. `scopedDouble_denote` checks a doubling inside an
 isolated body, with a separate unused outer input. `scopedDouble_i8` computes
-144 from 200 at width eight. [Lowering example](../../Silmaril/SSA/MLIR/Institution/Translation/Examples/Thms.lean)
+144 from 200 at width eight. [Lowering example](../../../Silmaril/SSA/MLIR/Institution/Translation/Examples/Thms.lean)
 
 ## Observational quotient and products
 
@@ -41,8 +41,8 @@ Context concatenation and its slot projections form a binary product
 interprets the quotient in `Type` (`quotient_denote`). An interpretation
 acts on quotient arrows when each selected target model induces a selected
 source model (`quotient_translate`).
-[Quotient theorems](../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Thms.lean) ·
-[Product theorems](../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Products/Thms.lean)
+[Quotient theorems](../../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Thms.lean) ·
+[Product theorems](../../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Products/Thms.lean)
 
 ## Common slice with LambdaSSA and LetIter
 
@@ -57,7 +57,7 @@ The LambdaSSA observation includes the exit label and returned value. The
 LetIter observation includes the returned value with the empty free environment.
 `Arith.arrow_eq_iff_lambdaSSA_eval` and `Arith.arrow_eq_iff_letIter_eval`
 give both directions for these return observations.
-[Comparison theorems](../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Arith/Thms.lean)
+[Comparison theorems](../../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Arith/Thms.lean)
 
 The existing universal `Region.Obs` and `Tm.Obs` quantify over instruction
 relations, environments, faults and divergence. Restricting their evaluation
@@ -71,7 +71,7 @@ existing single-exit observation theorem. These results compare equality of
 parallel arrows on the specified slice. A compositional comparison functor
 into a target category with restricted observations remains to be constructed.
 [Existing observational interfaces](ssa.md) ·
-[Comparison theorems](../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Arith/Thms.lean)
+[Comparison theorems](../../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Arith/Thms.lean)
 
 The definitions build directly on the typed syntax, raw category and arithmetic
 translation in [#2150](https://github.com/hiloopai/silmaril-lean/pull/2150) at

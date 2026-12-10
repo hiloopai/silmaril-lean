@@ -50,7 +50,7 @@ codec stream, stored and decoded caps, malformed and trailing Snappy,
 signed extents, invalid levels, boundary rules and both footer totals.
 Late CRC and codec failures retain the earlier group and original
 address through empty projection and ahead of exhausted IPC limits.
-[Producer, source and IPC pins](../../scripts/parquet-recursive-two-list-snappy-oracle/fixtures.json)
+[Producer, source and IPC pins](../../../scripts/parquet-recursive-two-list-snappy-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Rows.ToIpc.Thms

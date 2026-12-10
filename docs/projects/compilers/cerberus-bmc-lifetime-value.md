@@ -42,7 +42,7 @@ true. The AST matcher still rejects it. The replacement is never asserted.
 
 ## Checked wire and trust boundary
 
-[`BmcLifetimeValue.lean`](../../tests/cerberus/BmcLifetimeValue.lean) joins the
+[`BmcLifetimeValue.lean`](../../../tests/cerberus/BmcLifetimeValue.lean) joins the
 reported AST classes for Common, payload, receiver, return, and both sampled
 return arguments, and checks the Event against the exact prior occurrence
 receipt. Only **after** checking those identities does it compare the first

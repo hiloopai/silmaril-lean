@@ -96,17 +96,17 @@ lake build --wfail +Silmaril.Semantics.ConcurrentTrace.Ideals.Thms \
   +Silmaril.Proofs.Semantics.ConcurrentTrace.Ideals.Regression
 ```
 
-[sequences]: ../../Silmaril/Semantics/ConcurrentTrace/PartialSequence/Defs.lean
-[prefixes]: ../../Silmaril/Semantics/ConcurrentTrace/PartialSequence/Thms.lean
-[ideals]: ../../Silmaril/Semantics/ConcurrentTrace/Ideals/Thms.lean
-[event-sync]: ../../Silmaril/Semantics/ConcurrentTrace/EventSync/Thms.lean
-[regression]: ../../Silmaril/Proofs/Semantics/ConcurrentTrace/Ideals/Regression.lean
-[paths]: ../../Silmaril/Foundations/InfiniteTrace.lean
-[itrees]: ../../Silmaril/Semantics/ITree/Defs.lean
-[itree-traces]: ../../Silmaril/Semantics/ITree/Trace/Defs.lean
-[writer]: ../../Silmaril/Semantics/TraceModels/Defs.lean
-[printing]: calco2019-examples-traces.md
-[brookes]: ../../Silmaril/Semantics/Brookes/Iteration/Thms.lean
-[fusion]: ../../Silmaril/Semantics/Domain/Kleene/Fusion/Thms.lean
-[complete-elgot]: ../../Silmaril/Semantics/Calco2019/CompleteElgot/Thms.lean
+[sequences]: ../../../Silmaril/Semantics/ConcurrentTrace/PartialSequence/Defs.lean
+[prefixes]: ../../../Silmaril/Semantics/ConcurrentTrace/PartialSequence/Thms.lean
+[ideals]: ../../../Silmaril/Semantics/ConcurrentTrace/Ideals/Thms.lean
+[event-sync]: ../../../Silmaril/Semantics/ConcurrentTrace/EventSync/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Semantics/ConcurrentTrace/Ideals/Regression.lean
+[paths]: ../../../Silmaril/Foundations/InfiniteTrace.lean
+[itrees]: ../../../Silmaril/Semantics/ITree/Defs.lean
+[itree-traces]: ../../../Silmaril/Semantics/ITree/Trace/Defs.lean
+[writer]: ../../../Silmaril/Semantics/TraceModels/Defs.lean
+[printing]: ../logic/calco2019-examples-traces.md
+[brookes]: ../../../Silmaril/Semantics/Brookes/Iteration/Thms.lean
+[fusion]: ../../../Silmaril/Semantics/Domain/Kleene/Fusion/Thms.lean
+[complete-elgot]: ../../../Silmaril/Semantics/Calco2019/CompleteElgot/Thms.lean
 [book-of-traces]: https://doi.org/10.1142/2563

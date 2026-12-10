@@ -9,7 +9,7 @@ candidate and typed schedule. Its `output` is an existing SIMPLE program,
 executable with `Program.runLoopFree`. The caller supplies an instruction
 signature, decidable primitive equality, rule schemas and a search depth.
 The pipeline derives the graph, receipts and schedule.
-[Pipeline API](../../Silmaril/SSA/Peggy/SimpleValidation/Defs.lean)
+[Pipeline API](../../../Silmaril/SSA/Peggy/SimpleValidation/Defs.lean)
 
 The contextual selector minimizes its existing count of distinct reachable
 primitive and φ vertices among the explored candidates. Depth zero selects
@@ -41,7 +41,7 @@ for an `ok` result, and `Accepted.runLoopFree` gives the executable result
 The theorem covers defined returns with pure, possibly partial primitives.
 Failure and divergence correspondence remain outside the contract. The
 pipeline does not evaluate a source during optimization.
-[Public theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/Peggy/SimpleValidation/Thms.lean)
 
 ## Worked example
 
@@ -61,7 +61,7 @@ schedule.
 The false-arm assignment stays guarded. The fixture also checks the
 explicit reversion rejection for a program with one value whose writer
 the scheduler would duplicate across both arms.
-[Executable fixture](../../tests/ssa/PeggySimpleValidation.lean)
+[Executable fixture](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.Peggy.SimpleValidation.Thms PEGCoreTests PeggyEggTests PeggySimpleValidationTests'

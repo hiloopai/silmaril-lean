@@ -59,15 +59,15 @@ command caps. The runner checks that failures publish no output.
 [Oracle runner][oracle]
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878.html#section-3.1.1
-[thms]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Huffman/Thms.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Huffman/Thms.lean
 [window]: zstd-sequence-frame.md#window-boundary
-[fixtures]: ../../scripts/zstd-huffman-frame-oracle/fixtures.json
-[oracle]: ../../scripts/zstd-huffman-frame-oracle/check.py
+[fixtures]: ../../../scripts/zstd-huffman-frame-oracle/fixtures.json
+[oracle]: ../../../scripts/zstd-huffman-frame-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
 
 ## Budget-free one-frame relation
 
-[`Zstd.Format`](../../Silmaril/Formats/Compression/Zstd/Format/Defs.lean)
+[`Zstd.Format`](../../../Silmaril/Formats/Compression/Zstd/Format/Defs.lean)
 restates one exact frame without the header parser and with resource budgets
 split out.
 

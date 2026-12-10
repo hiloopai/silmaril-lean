@@ -15,7 +15,7 @@ tuples. Waiting places agree on the selected child position and saved
 input tuple, and their live child markings match recursively under that
 child's own map. Fresh initial markings satisfy this relation. Every
 typed marking has a unique counterpart in either direction.
-[Definitions](../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Isomorphism/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Isomorphism/Defs.lean)
 
 The proof locates each spine firing at a numbered vertex, compares its
 published input colours using the preserved wire origins, and rebuilds
@@ -35,14 +35,14 @@ any pair of related markings. These are statements about the existing
 fine-grained firing relation. The previous graph evaluation invariance
 theorem concerns finite returns. The trace theorem here counts actual
 firings. Infinite and fair executions are outside its scope.
-[Public theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Isomorphism/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Isomorphism/Thms.lean)
 
 The fixture chooses a γ arm that runs θ twice. It swaps the γ node
 and its independent root sibling, and swaps two independent body
 vertices inside θ. It exhibits a sibling firing while both regions
 are live, checks the exact fresh restart on the renumbered graph, and
 pairs all ten firings with matching full value/state observations.
-[Fixture](../../../../tests/ssa/RVSDGNestedPetriIsomorphism.lean)
+[Fixture](../../../../../tests/ssa/RVSDGNestedPetriIsomorphism.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.NestedTheta.Petri.Isomorphism.Thms

@@ -7,8 +7,8 @@ back to the header on true and returning a register on false. The
 source runner follows the original terminators and charges one unit
 per block visit. `Source.check_sound` proves that a successful check
 preserves all bodies and terminators.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Thms.lean)
 
 The profile uses the ordered CFG blocks of Cliff Click's *From Quads
 to Graphs*, §2 and Figure 1, and the current-definition map and
@@ -31,7 +31,7 @@ activation schedules the header and latch in order across the forced
 jump. The distinct latch boundary is present in the source CFG.
 The checked shape and pure total operations make this fusion sufficient
 for return observations.
-[Native graph](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
+[Native graph](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
 [Reused compiler](sea-of-nodes-quad-preheader-loop.md)
 
 At source fuel below three, no return is possible. At fuel `f ≥ 3`,
@@ -47,7 +47,7 @@ next header. The two-backedge input returns `29` at source fuel seven
 and exhausts at six. The checker rejects an entry-to-latch bypass that
 would give the latch two incoming edges. Extra joins, multiple
 backedges, and Φ pruning are outside this profile.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.Loop.Tail.Regression

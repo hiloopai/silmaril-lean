@@ -12,7 +12,7 @@ of the reviewed v1 PDF is
   `Term.var (i - 1)`. Its code is $i$ ones followed by a zero, so a
   zero-based index $j$ costs $j+2$ bits. Both abstraction and application
   cost two header bits. The checked size is `(encode t).length`.
-  [Codec definitions](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Defs.lean)
+  [Codec definitions](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Defs.lean)
 - **§4, fixed context.** The formula (2) counts terms that fit under
   $m$ fixed outer binders, as expressed by `WellScoped m`. The paper's
   phrase “at most $m$ distinct free indices” can also describe a different
@@ -24,13 +24,13 @@ of the reviewed v1 PDF is
   and $n-k$, for each $0 \le k \le n$. The encoding length of the left
   subterm identifies its split uniquely. Lean proves membership in this
   partition, absence of duplicates, and the sum of the branch cardinalities.
-  [Counting theorems](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Thms.lean)
+  [Counting theorems](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Thms.lean)
 - **§5, unrestricted terms.** Every term of length $n$ fits under
   $n-1$ outer binders, using natural-number subtraction. The resulting
   unrestricted count satisfies the recurrence with variable contribution one.
   Lean checks both tables in the paper at bit lengths 0–19, together with
   the context boundary at length 3.
-  [Checked examples](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Examples.lean)
+  [Checked examples](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Examples.lean)
 - **§7, unranking computability.** `unrank` takes a zero-based
   `Fin (count m n)` and indexes the verified list. The order is
   abstraction, applications by increasing left size and then left and
@@ -41,7 +41,7 @@ of the reviewed v1 PDF is
   total length. Figure 3 uses quotient and remainder by the right
   block's count for the ordered pair, where the prose refers to Cantor
   pairing. The implementation materializes the list for unranking.
-  [Counting definitions](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Defs.lean)
+  [Counting definitions](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Defs.lean)
 
 ## Formal generating series
 
@@ -52,7 +52,7 @@ $n$ in the variable series, so the bounded case uses $n+1 \le m$ and the
 unrestricted case contributes one. Section 5's coefficient stabilization
 holds for $m \ge n-1$, with natural subtraction. In particular the diagonal
 coefficient $[z^n]S_n(z)$ is $S_{\infty,n}$, including the zero coefficient
-at $n=0$. [Series definitions](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Series/Defs.lean)
+at $n=0$. [Series definitions](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Series/Defs.lean)
 
 The equations below use the formal inverse of $1-z$, which has constant
 coefficient one. They follow coefficient by coefficient from the size
@@ -72,14 +72,14 @@ term $z^2 S_\infty(z)^2$ used above. The two-bit shift forces the constant
 and linear coefficients to vanish. Induction on degree proves that the
 fixed-context equations determine the entire family at once and that the
 unrestricted quadratic has a unique formal solution.
-[Series theorems](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Series/Thms.lean)
+[Series theorems](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Series/Thms.lean)
 · [v1 PDF, p. 6](https://arxiv.org/pdf/1401.0379v1#page=6)
 
 The encoding injects the size-$n$ ranks into the $2^n$ binary strings of
 length $n$. Geometric comparison proves absolute summability of the
 fixed-context and unrestricted coefficient series for complex $|z|<1/2$.
 The exact radii, singularity analysis, radicals and coefficient asymptotics
-remain outside the checked scope. [Convergence theorems](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Series/Convergence/Thms.lean)
+remain outside the checked scope. [Convergence theorems](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Counting/Series/Convergence/Thms.lean)
 
 ```sh
 lake build --wfail \

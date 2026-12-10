@@ -8,8 +8,8 @@ including the certificate's invariant-slot mode. The designated return slot
 requires a nonempty carried tuple. Row numbers can be interleaved. The
 adapter accepts the certificate returned by the supplied-boundary checker
 or by automatic inference.
-[Region checker](../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Defs.lean) ·
-[Compiler](../../Silmaril/SSA/PEG/Bridge/Theta/Region/Defs.lean)
+[Region checker](../../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Defs.lean) ·
+[Compiler](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/Defs.lean)
 
 Each scheduled primitive emits one numbered RVSDG vertex. Typed scope
 entries resolve to carried arguments or earlier results, so shared rows
@@ -25,8 +25,8 @@ Figure 11 interpreter, primitives still demand all of their arguments.
 For the PEG observation theorem the boundary's exit opcode must implement
 Boolean negation. This makes a true PEG pass sample correspond to the false
 RVSDG continuation test.
-[Numbered θ semantics](../../Silmaril/SSA/RVSDG/Theta/Thms.lean) ·
-[Preservation statements](../../Silmaril/SSA/PEG/Bridge/Theta/Region/Thms.lean)
+[Numbered θ semantics](../../../Silmaril/SSA/RVSDG/Theta/Thms.lean) ·
+[Preservation statements](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/Thms.lean)
 
 - `body_run` identifies the numbered body's tag and payload with the checked guard and update slices.
 - `returns_iff_trace` matches a finite RVSDG return to the existing reversion trace. Every successful while body step corresponds to a θ restart, and the final false guard gives the mandatory stopping activation.
@@ -61,4 +61,4 @@ old second accumulator, and the second sums both old accumulators. Reading
 the new first accumulator would give `2` at the first step instead of `11`.
 The checked RVSDG return projects the same value, `12`, as guarded PEG
 evaluation. A second run starts at exit and returns immediately.
-[Regression](../../tests/ssa/PEGStructuredTheta.lean)
+[Regression](../../../tests/ssa/PEGStructuredTheta.lean)

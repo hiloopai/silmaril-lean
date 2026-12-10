@@ -80,11 +80,11 @@ transitive axiom dependencies against `propext`, `Classical.choice`, and
 `Quot.sound`. The Python tests mutate translated call identity, arity,
 formal binding, stobj metadata, layout, initializers and a ground result.
 
-[toy]: ../../tests/logic/acl2/toy-defstobj.lsp
-[defs]: ../../Silmaril/Logic/ACL2/Standard/FixedLayout/Defs.lean
-[thms]: ../../Silmaril/Logic/ACL2/Standard/FixedLayout/Thms.lean
-[source]: ../../Silmaril/Logic/ACL2/Standard/FixedLayout/Source.lean
-[fixture]: ../../corpus/acl2/toy-defstobj/acl2-8.7.json
+[toy]: ../../../tests/logic/acl2/toy-defstobj.lsp
+[defs]: ../../../Silmaril/Logic/ACL2/Standard/FixedLayout/Defs.lean
+[thms]: ../../../Silmaril/Logic/ACL2/Standard/FixedLayout/Thms.lean
+[source]: ../../../Silmaril/Logic/ACL2/Standard/FixedLayout/Source.lean
+[fixture]: ../../../corpus/acl2/toy-defstobj/acl2-8.7.json
 [nth]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L3882-L3890
 [update]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L14105-L14122
 [generator]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/other-events.lisp#L20618-L20670

@@ -26,8 +26,8 @@ consumer observes that payload and token in source order. An absent finite
 return remains absent on both sides. The SSA observation groups blocked
 execution and nontermination under absence of a finite return.
 
-[Definitions](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Serial/Defs.lean) ·
-[Binary law and serial adequacy](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Serial/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Serial/Defs.lean) ·
+[Binary law and serial adequacy](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Serial/Thms.lean)
 
 ## Constructing and recovering a pipeline
 
@@ -58,7 +58,7 @@ types. The fixture runs two separate cut checks, composes their reverse
 certificates, and checks the same observation for the recovered CFG's
 actual denotation. A typed mutation of the second cut keeps its data
 edge and reads the entry token. The checker rejects it.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSASerialCuts.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSASerialCuts.lean)
 
 ## Route typed producer exits in the flat CFG
 
@@ -76,9 +76,9 @@ that bypasses the consumer and a numeric exit that enters it after feedback.
 The consumer observes the producer's exact state on one input and reaches a
 selected undefined primitive on another. The numbered serial graph emitter
 still uses the homogeneous handoff described above.
-[Typed linker](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Defs.lean) ·
-[Denotation theorem](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Thms.lean) ·
-[Exit-routing fixture](../../../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/NestedFeedback/Regression.lean)
+[Typed linker](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Defs.lean) ·
+[Denotation theorem](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Thms.lean) ·
+[Exit-routing fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/NestedFeedback/Regression.lean)
 
 ## Reproduce
 

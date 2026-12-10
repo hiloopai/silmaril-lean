@@ -58,7 +58,7 @@ preserves the completed group and terminal cause through empty
 projection. The native IPC route returns the same original failure
 ahead of writer limits. A genuine Snappy pageless source exercises the footer refusal.
 The reader also admits [bounded single-member GZIP](parquet-recursive-gzip.md).
-[Fixture pins](../../scripts/parquet-recursive-v2-snappy-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-v2-snappy-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

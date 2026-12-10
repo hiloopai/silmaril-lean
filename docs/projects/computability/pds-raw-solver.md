@@ -5,7 +5,7 @@
 `cand` stack. [The preflight](pds-preflight.md) runs the semantic validator in front of the
 packer. This topic joins the three into **one** `Turing.TM2` program that starts on raw bits.
 
-## The join ([`PackSolver`](../../Silmaril/Computability/Pds/PackSolver/Defs.lean))
+## The join ([`PackSolver`](../../../Silmaril/Computability/Pds/PackSolver/Defs.lean))
 
 `solveProgram F hand` is generic in the front `F`. `F` can be any machine over the packer's
 stacks `Pack.PStk` and state `Grammar.St` with a handoff label.
@@ -31,7 +31,7 @@ reachability answer. It takes at most `assembleBound q + 2 + 2 ^ (129 · (|frame
 transitions: the packer's charge including its normalization, the overhead, and
 `Normalize.normalized_reaches`.
 
-## The whole raw solver ([`RawSolver`](../../Silmaril/Computability/Pds/RawSolver/Defs.lean))
+## The whole raw solver ([`RawSolver`](../../../Silmaril/Computability/Pds/RawSolver/Defs.lean))
 
 `rawProgram` is `solveProgram (Preflight.preProgram packDown) (.inr .hand)`: the validator, then
 the packer, then the prepared query machine. `rawSolver` packages it as a

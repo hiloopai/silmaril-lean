@@ -43,18 +43,18 @@ object order, and environment and TLB predicates already used by the run.
 with its named interpretation in the admitted run model for every standard
 object and every remaining table. Neither theorem requires pointwise
 agreement as an input.
-[Pure helper equations](acl2-pure-helpers.md) ·
+[Pure helper equations](../logic/acl2-pure-helpers.md) ·
 [Logical record model](acl2-x86-tlb.md) · [Agreement theorems][thms]
 
 `partSelectLowHigh_agrees` identifies the arity-three binding with the
 translated logical Bitops body for every standard payload and pair of bounds.
-[Bit-selection correspondence](acl2-bit-selection.md) · [Agreement theorems][thms]
+[Bit-selection correspondence](../logic/acl2-bit-selection.md) · [Agreement theorems][thms]
 
 `prefixesAdr_agrees`, `prefixesNum_agrees`, and `prefixesNxt_agrees`
 identify the unary bindings with the corresponding translated ACL2 bodies
 for every standard object. `PREFIXES-FIX$INLINE`, `LOGHEAD$INLINE`, and
 `PART-SELECT-WIDTH-LOW$INLINE` are internal to the checked projection terms.
-[Projection correspondence](acl2-prefixes-projections.md) · [Agreement theorems][thms]
+[Projection correspondence](../logic/acl2-prefixes-projections.md) · [Agreement theorems][thms]
 
 `appView_agrees` proves that the installed unary reader evaluates the
 public translated body on every standard object. The proof uses the
@@ -146,6 +146,6 @@ and package, suffix, and arity checks. The axiom audit
 permits `propext`, `Classical.choice`, and `Quot.sound`.
 [Regressions][tests]
 
-[defs]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Defs.lean
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
-[tests]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Tests.lean
+[defs]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Defs.lean
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[tests]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Tests.lean

@@ -48,10 +48,10 @@ are interpreted via the public soundness theorems. The refinement example
 exercises propagation of a syntactic premise in a model whose hom order is
 equality.
 
-See the [syntax and judgments](../../Silmaril/Calculi/Duoidal/Defs.lean),
-[model interface](../../Silmaril/Calculi/Duoidal/Model.lean),
-[soundness theorems](../../Silmaril/Calculi/Duoidal/Thms.lean), and
-[maintained regression](../../tests/calculi/duoidal/Regression.lean).
+See the [syntax and judgments](../../../Silmaril/Calculi/Duoidal/Defs.lean),
+[model interface](../../../Silmaril/Calculi/Duoidal/Model.lean),
+[soundness theorems](../../../Silmaril/Calculi/Duoidal/Thms.lean), and
+[maintained regression](../../../tests/calculi/duoidal/Regression.lean).
 The coherence follows Aguiar and Mahajan, *Monoidal Functors, Species and Hopf
 Algebras*, [§6.1](https://pi.math.cornell.edu/~maguiar/a.pdf).
 

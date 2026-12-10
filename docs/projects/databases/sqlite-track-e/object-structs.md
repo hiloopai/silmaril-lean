@@ -204,8 +204,8 @@ make check CHECK_TARGETS=+"$root".StructChecks
 ```
 
 [coverage]: https://github.com/hiloopai/silmaril-lean/blob/9aeb8467ad1e1f962f9f166965e9fabc4e7e03b4/docs/projects/sqlite-track-e/coverage-v1.md
-[release]: ../../../corpus/sqlite/releases.toml#L13-L16
-[header]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h#L149-L153
+[release]: ../../../../corpus/sqlite/releases.toml#L13-L16
+[header]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h#L149-L153
 [manifest]: https://sqlite.org/src/raw/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76
 [mirror]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/manifest.uuid
 [connection]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/sqliteInt.h#L1699-L1706

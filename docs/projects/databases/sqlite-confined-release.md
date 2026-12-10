@@ -1,7 +1,7 @@
 # One confined lock release under SC and FIFO TSO
 
-[Definitions](../../Silmaril/X86/Concurrency/Sqlite/Release/Defs.lean) ·
-[Theorems](../../Silmaril/X86/Concurrency/Sqlite/Release/Thms.lean)
+[Definitions](../../../Silmaril/X86/Concurrency/Sqlite/Release/Defs.lean) ·
+[Theorems](../../../Silmaril/X86/Concurrency/Sqlite/Release/Thms.lean)
 
 An outlined primitive issues a locked byte RMW that reads `1` and writes
 `0` at the selected lock address. An admitted abstract input starts at the

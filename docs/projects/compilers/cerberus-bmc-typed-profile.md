@@ -1,12 +1,12 @@
 # Pinned typed Core capture for the singleton global reader
 
-This is an opt-in source **capture and check** for `int g = 17; int read_g(void) { return g; }`. The input is [global-reader.c](../../tests/cerberus/fixtures/global-reader.c). It does not infer Core types from C or pretty output, and is not a source-translation or upstream startup theorem.
+This is an opt-in source **capture and check** for `int g = 17; int read_g(void) { return g; }`. The input is [global-reader.c](../../../tests/cerberus/fixtures/global-reader.c). It does not infer Core types from C or pretty output, and is not a source-translation or upstream startup theorem.
 
 ## Export point and wire boundary
 
 At Cerberus [`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a), [`backend/bmc/main.ml:204–210`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/main.ml#L204-L210) sends elaborated Core into `Bmc.bmc`. [`backend/bmc/bmc.ml:519–534`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc.ml#L519-L534) obtains `Result typed_core` from the Core typechecker before optional sequentialisation and `bmc_file`. [`core_typing_aux.lem:222–231`](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/frontend/model/core_typing_aux.lem#L222-L231) constructs `Pexpr annot bTy …`; its `export_pexpr` is a typechecker materialisation step, not a serializer. The stock `--ast` option accepts Cabs/Ail, not Core; `--pp=core` is diagnostic text only.
 
-The [corpus README](../../benchmarks/cerberus-elaboration/oracle/README.md#how-they-were-produced) describes a separately linked tagged exporter, run with Core typechecking disabled. Its source/build target is not present in the corpus or pinned BMC checkout. The legacy `Codec.pexpr` decodes a `Unit` middle field and `Codec.Document.file` has type `Core.File M Unit Unit`. Neither a legacy decode nor filling in missing slots is evidence of typed source import. This bridge uses a small [new patch](../../tools/cerberus-bmc/typed-profile-v1.patch) at `Result typed_core`, enabled only via `SILMARIL_BMC_TYPED_PROFILE`.
+The [corpus README](../../../benchmarks/cerberus-elaboration/oracle/README.md#how-they-were-produced) describes a separately linked tagged exporter, run with Core typechecking disabled. Its source/build target is not present in the corpus or pinned BMC checkout. The legacy `Codec.pexpr` decodes a `Unit` middle field and `Codec.Document.file` has type `Core.File M Unit Unit`. Neither a legacy decode nor filling in missing slots is evidence of typed source import. This bridge uses a small [new patch](../../../tools/cerberus-bmc/typed-profile-v1.patch) at `Result typed_core`, enabled only via `SILMARIL_BMC_TYPED_PROFILE`.
 
 | Wire component | Typed profile v1 |
 | --- | --- |
@@ -39,7 +39,7 @@ lake env lean -DwarningAsError=true -DautoImplicit=false --run \
   benchmarks/cerberus-elaboration/oracle/cast-narrow/core.sexp.gz
 ```
 
-The runner checks the patch/pin and copies the fixture as relative `global-reader.c` with relative `CERB_INSTALL_PREFIX=./install` so source and library paths are reproducible without rewriting AST data. It checks the generated capture byte-for-byte against the committed fixture and records command and hashes. An extra-global control produces no capture. The [Lean tests](../../tests/cerberus/BmcTypedProfile.lean) reject altered version, erased and wrong pure-expression types, unknown annotation, legacy location, wrong reader key, and duplicate linkage key.
+The runner checks the patch/pin and copies the fixture as relative `global-reader.c` with relative `CERB_INSTALL_PREFIX=./install` so source and library paths are reproducible without rewriting AST data. It checks the generated capture byte-for-byte against the committed fixture and records command and hashes. An extra-global control produces no capture. The [Lean tests](../../../tests/cerberus/BmcTypedProfile.lean) reject altered version, erased and wrong pure-expression types, unknown annotation, legacy location, wrong reader key, and duplicate linkage key.
 
 The replay uses the captured declaration data in `Allocate.prepare`, not the earlier hand-assembled typed fixture. It separately checks the pinned `cast-narrow` runtime document at the retained converter key, runs `Initializer.execute`, and runs the selected reader in the resulting memory. Replay observes `Create; Store; Load` and `Specified(17)` at locally derived allocation `(6,104)`. An optional trailing `CVC5 REQUEST_FILE` pair requests and revalidates the staged model. Pinned cvc5 1.4.2 revalidated 340 values and 365 assertions and agreed on read `17`. This is not a proof that the runtime is a whole-file erasure of the typed snapshot, that the local address equals upstream's, or that arbitrary source files are admitted.
 
@@ -47,6 +47,6 @@ The replay uses the captured declaration data in `Allocate.prepare`, not the ear
 | --- | --- |
 | `global-reader.c` | `9e8855dcc402dca6e8448441b2df2e6c7db3a8982997309c5c9029b35313e5e7` |
 | Export patch | `7cf2d3ce6ac8514286607ea3a38f90d633de5395c4dc355d1b3910f2bb189dcb` |
-| [Typed capture](../../tests/cerberus/fixtures/global-reader-typed-v1.sexp) | `2a75763377aab0bcf691b67d296d422466a099b4d5c7b631c9e2cf3acf7ce8cc` |
+| [Typed capture](../../../tests/cerberus/fixtures/global-reader-typed-v1.sexp) | `2a75763377aab0bcf691b67d296d422466a099b4d5c7b631c9e2cf3acf7ce8cc` |
 | Generic upstream DOT, byte-identical to the unmodified comparison | `30b28c9bceb5637f9f119182d3d9f9fabf83d7323d3f091d0d8972c15b5fc09f` |
 | Staged typed request with values | `6c186b706775cccaa400a8e7c84568b5de6413cc8986c6d09d4b28cfbb56752b` |

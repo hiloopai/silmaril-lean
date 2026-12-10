@@ -39,17 +39,17 @@ represented faithfully by `CoreType`, so this obstruction does not reject the
 owned representation itself.
 
 The implementation is in
-[`Payload.lean`](../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/Owned/CombinedCallDelete/Payload.lean),
+[`Payload.lean`](../../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/Owned/CombinedCallDelete/Payload.lean),
 its proof is in
-[`OwnedDerivationPayload.lean`](../../Silmaril/Proofs/Semantics/Rust/RustBelt/CPS/Typing/OwnedDerivationPayload.lean),
+[`OwnedDerivationPayload.lean`](../../../Silmaril/Proofs/Semantics/Rust/RustBelt/CPS/Typing/OwnedDerivationPayload.lean),
 and the public declarations are re-exported by
-[`CombinedCallDelete/Thms.lean`](../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/Owned/CombinedCallDelete/Thms.lean).
+[`CombinedCallDelete/Thms.lean`](../../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/Owned/CombinedCallDelete/Thms.lean).
 
 The owned `CoreType` representation and its semantic conversion lemmas are in
-[`Owned/Defs.lean`](../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/Owned/Defs.lean)
-and [`OwnedDerivation.lean`](../../Silmaril/Proofs/Semantics/Rust/RustBelt/CPS/Typing/OwnedDerivation.lean).
+[`Owned/Defs.lean`](../../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/Owned/Defs.lean)
+and [`OwnedDerivation.lean`](../../../Silmaril/Proofs/Semantics/Rust/RustBelt/CPS/Typing/OwnedDerivation.lean).
 The open payload and layout extraction are in
-[`OwnerConversion/Example/Defs.lean`](../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/OpenSort/Judgment/Layout/OwnerConversion/Example/Defs.lean)
+[`OwnerConversion/Example/Defs.lean`](../../../Silmaril/Semantics/Rust/RustBelt/CPS/Typing/Derivation/OpenSort/Judgment/Layout/OwnerConversion/Example/Defs.lean)
 and [#7700](https://github.com/hiloopai/silmaril-lean/pull/7700).
 
 The current path-based seam is `PathOwnedRelation` and

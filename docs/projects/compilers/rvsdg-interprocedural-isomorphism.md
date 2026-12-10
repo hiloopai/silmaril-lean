@@ -19,7 +19,7 @@ full function signature and compares its ordered captures and nested
 body. δ keeps its global value sort and compares its ordered captures
 and primitive/γ initializer. φ keeps its ordered member interfaces
 and compares its outer captures, member captures, and λ bodies.
-[Definitions](../../Silmaril/SSA/RVSDG/Interprocedural/Isomorphism/Defs.lean)
+[Definitions](../../../Silmaril/SSA/RVSDG/Interprocedural/Isomorphism/Defs.lean)
 
 The term relation reads the actual bindings in each region and checks
 its endpoint wires, node kinds and positional children directly.
@@ -30,9 +30,9 @@ the same endpoint evidence under this inclusion. The graph relation
 uses its own vertex tables and child graphs. The bridge transports the
 same proposed ω bijection through encoding and linearization.
 The existing exact round trips describe a fixed numbering.
-[Nested term definitions](../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Terms/Defs.lean) ·
-[Nested bridge](../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Terms/Thms.lean)
-[Theorems](../../Silmaril/SSA/RVSDG/Interprocedural/Isomorphism/Thms.lean)
+[Nested term definitions](../../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Terms/Defs.lean) ·
+[Nested bridge](../../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Terms/Thms.lean)
+[Theorems](../../../Silmaril/SSA/RVSDG/Interprocedural/Isomorphism/Thms.lean)
 
 In this φ representation a recursion argument, the physical λ
 definition, the region result and the external φ output share a member
@@ -50,7 +50,7 @@ producers feeding a φ member's λ body. The wrapper's capture of the
 second φ output and an import re-export keep their ports. The body witnesses start from the inductive bindings. The negative
 checks reject switching same-typed recursion arguments or export slots
 and exchanging physical φ definitions under fixed result origins.
-[Fixture](../../tests/ssa/RVSDGInterproceduralIsomorphism.lean)
+[Fixture](../../../tests/ssa/RVSDGInterproceduralIsomorphism.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Isomorphism.Thms

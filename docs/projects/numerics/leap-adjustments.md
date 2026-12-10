@@ -241,7 +241,7 @@ bound counts active windows. `Schedule.smear_strictMono` uses its signed
 upper-slope hypothesis, with the existing reciprocal-width sufficient
 condition for linear ramps.
 [UnixClock #4311](https://github.com/hiloopai/silmaril-lean/pull/4311) ·
-[Core smear theorems](../../Silmaril/Numeric/UnixClock/Thms.lean)
+[Core smear theorems](../../../Silmaril/Numeric/UnixClock/Thms.lean)
 
 The datetime architecture points to `UnixProfiles.Integration` for named
 software clocks. On a history `h`, use `h.smear (googleRamps h.schedule)`
@@ -254,7 +254,7 @@ errors when the supplied support contains the single event's full physical
 noon-to-noon window. The C∞ ramp is a separate mathematical profile with
 independently chosen durations.
 [Datetime architecture #5527](https://github.com/hiloopai/silmaril-lean/pull/5527) ·
-[Integration laws](../../Silmaril/Numeric/UnixProfiles/Integration/Thms.lean)
+[Integration laws](../../../Silmaril/Numeric/UnixProfiles/Integration/Thms.lean)
 
 `Numeric.TimeZone.Named` consumes nominal Unix ticks after physical
 conversion and exact tick representation.

@@ -41,9 +41,9 @@ target's pushed word**: neither `Checker.ruleOk` nor `Checker.valid` nor
 decide. What is here is one check per rule for the first two conditions and one per **target of
 each rule** for the third.
 
-[`Clause.Defs`](../../Silmaril/Computability/Pds/Clause/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Clause/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Clause/Examples.lean)
+[`Clause.Defs`](../../../Silmaril/Computability/Pds/Clause/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Clause/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Clause/Examples.lean)
 
 ## Passes, and why they compose
 
@@ -161,7 +161,7 @@ same operation reused six times.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
+[`Examples`](../../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
 step function in the kernel. A query with two rules and an edge — every condition holding — is
 **120 bits**, accepted in exactly **6234** transitions, a 6235th unavailable, with the encoding
 intact on the input stack and the output stack empty. Five failures are rejected in five

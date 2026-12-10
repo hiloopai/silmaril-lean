@@ -22,7 +22,7 @@ and **gap** (a verification gap).
 
 | item | status | evidence | next step |
 |---|---|---|---|
-| end-to-end runs with linear memory are not kernel-checked | **closed for the checked 64 KiB fixtures** | `Memory.writeSlice` supports direct kernel checks (`hi_mem_direct`, `exportCall_hi`, `recordsTyped_hi`; `docs/projects/wasm-kernel-memory.md`). `Ref.KMem.Examples.hi_mem` separately transports the kernel-checked `KMem` run to `core3 neverFail` (`docs/projects/wasm-memrep.md`). | check larger and write-heavy runs |
+| end-to-end runs with linear memory are not kernel-checked | **closed for the checked 64 KiB fixtures** | `Memory.writeSlice` supports direct kernel checks (`hi_mem_direct`, `exportCall_hi`, `recordsTyped_hi`; `docs/projects/wasm/wasm-kernel-memory.md`). `Ref.KMem.Examples.hi_mem` separately transports the kernel-checked `KMem` run to `core3 neverFail` (`docs/projects/wasm/wasm-memrep.md`). | check larger and write-heavy runs |
 | no proof that a REF component accepts *only* certain bytes | **gap** | `Accepted` is existential; only inclusions are shown | invariants of REF runs (e.g. a component that never calls `accept` accepts nothing) |
 | upstream parity suites (wasm-tools, jco, wac, wasmtime) | **gap** | not run by CI (`docs/projects/wasm-components.md`) | run them in a scheduled job |
 

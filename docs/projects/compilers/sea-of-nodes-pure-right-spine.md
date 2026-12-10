@@ -26,8 +26,8 @@ and routes the original result and suffix. `step_agrees` proves that
 every original typed read is preserved under that routing.
 `step_eval_eq` preserves the return at every input using wrapping
 `BitVec 64` arithmetic.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/RightSpine/Defs.lean) ·
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/RightSpine/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/RightSpine/Defs.lean) ·
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/RightSpine/Thms.lean)
 
 ```lean
 module
@@ -57,7 +57,7 @@ earlier swap, a non-add right operand, same-source doubling, and an
 add that the literal scan predicts to be zero. This step performs at
 most one rotation. The ordered dispatcher handles the preceding swap
 and the later non-Φ comparator. Phi push-through remains open.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/RightSpine/Regression.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/RightSpine/Regression.lean) ·
 [Ordered dispatcher](sea-of-nodes-pure-add-idealize.md) ·
 [Chapter 8 coverage](sea-of-nodes-pure-sub-self.md#chapter-8-rule-coverage)
 

@@ -25,7 +25,7 @@ row. Completion requires exact EOS.
 The Lean proofs connect each observed batch to the original message and
 body. They reify the original physical Int32 slots from the output, and
 prove dictionary expansion against the schema ID in field order.
-[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Thms.lean)
 
 ## Interoperability
 
@@ -57,7 +57,7 @@ Schema, bases, records and EOS.
 The writer returns bytes after the public mixed reader recovers the
 declared schema, the exact bases in the requested order, the original
 tagged columns and the reference typed batches through EOS.
-[Round-trip theorem](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Writer/Thms.lean)
+[Round-trip theorem](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Writer/Thms.lean)
 
 The native regression emits `mixed-int32-dictionary-writer.arrows` with base
 IDs 2 and 7 in frame order, interleaved fields, and three batches including
@@ -94,7 +94,7 @@ its post-Schema ordinal and absolute frame offset. A value or index error
 also reports the zero-based schema field position. The wire theorems
 identify the original body and prove that the buffer span for a selected
 field begins after the sum of the preceding field arities.
-[Reader and theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Utf8/Thms.lean)
+[Reader and theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Utf8/Thms.lean)
 
 PyArrow 26.0.1 produces and rereads `mixed-dictionary-utf8-int32.arrows`.
 The 2,432-byte stream has two fields of each kind and three batches
@@ -119,7 +119,7 @@ entry, row, batch and work budgets using the schema's two- and
 three-buffer arities. On success the public reader recovers the exact
 schema, ordered bases, the original physical values and null slots,
 and the typed batches through EOS.
-[Round-trip theorem](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Utf8/Writer/Thms.lean)
+[Round-trip theorem](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Utf8/Writer/Thms.lean)
 
 The native fixture `mixed-utf8-int32-dictionary-writer.arrows` interleaves
 two fields of each kind, writes bases 2 and 17 in that order, and has

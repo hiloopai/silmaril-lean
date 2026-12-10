@@ -12,7 +12,7 @@ entire updated bank back to the header. The source tests before feedback
 assignments, whereas the existing tail-tested profile tests after latch
 assignments.
 [Source bypass](rice-loop-sccp-bypass-dispatch.md) ·
-[Emitter and admission API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/Defs.lean)
+[Emitter and admission API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/Defs.lean)
 
 `compile_returns_iff` preserves and reflects each finite return value against
 the original two-route source. `compile_diverges_iff` relates all-budget CF
@@ -23,7 +23,7 @@ compares observations at those respective budgets for any feedback limit,
 including exhaustion before a return or on a nonreturning execution.
 `entry_frame`, `header_frame` and `feedback_frame` give the exact emitted jump
 arguments.
-[Checked laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/Thms.lean)
+[Checked laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/Thms.lean)
 
 ## Run the example
 
@@ -45,7 +45,7 @@ The observation pair lists the original result first and the CF result
 second. The reaching bank lists the new continue bit, unchanged selector
 and new byte. An immediate exit on the true-route contract returns `7`
 before the feedback assignment that would write `99`.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/Regression.lean)
 
 Rice §3.6, Figure 3.7 (printed p. 26), supplies the cyclic reachability
 motivation. The backend here is the repository's pure, fixed-width

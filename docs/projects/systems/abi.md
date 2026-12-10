@@ -47,7 +47,7 @@ in `Silmaril.X86.*` namespaces the public tree does not otherwise use. They are 
 | The open machine keeps the thread pointer (`Task.openStepKeepsFs`) | open: `def Task.… : Prop`, used as a hypothesis |
 | Rung 01 leaves (`sat_add_u32`, `bswap32_manual`, `clamp_i32`, `gcd_u32`) | proved on the open machine, tied to the pinned executable |
 | libmini `Realizes` certificates | proved |
-| The x86 models themselves | trusted definitions (see [the x86 guide](../x86.md)) |
+| The x86 models themselves | trusted definitions (see [the x86 guide](../../x86.md)) |
 
 No `sorry`, no `axiom` beyond the standard three, no `native_decide`.
 

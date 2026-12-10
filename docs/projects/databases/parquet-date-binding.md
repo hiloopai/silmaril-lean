@@ -37,7 +37,7 @@ snapshot. `readGroup_date32Count` recovers the advertised count.
 `RowGroup.civilSlot` preserves index and null meaning, and
 `RowGroup.date32_civil` recovers the signed payload vector from its civil
 view. `readGroup_scan_error` preserves the physical scanner's typed error.
-[Public theorem headers](../../Silmaril/Formats/Parquet/Date/Thms.lean)
+[Public theorem headers](../../../Silmaril/Formats/Parquet/Date/Thms.lean)
 
 ## Pinned fixtures
 
@@ -53,8 +53,8 @@ full file hashes and the host Arrow observations where applicable.
 The V1 fixture includes both signed Int32 bounds, astronomical year zero,
 1969-12-31, null, the epoch, and 2000-02-29. PyArrow checks ordered raw words
 at the extreme dates and uses Python civil dates where representable. Lean
-checks both the Date32 words and the Gregorian fields. [Fixture manifest](../../scripts/parquet-date-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-oracle/check.py)
+checks both the Date32 words and the Gregorian fields. [Fixture manifest](../../../scripts/parquet-date-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Thms +Silmaril.Formats.Parquet.Date.Tests parquet-flat-scan-regression'

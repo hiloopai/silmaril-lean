@@ -7,7 +7,7 @@ zero and advance in order. Their concatenated schedules align at the
 same physical indices, and their endpoints carry the current footprint
 policy and pool relation. The premise is source safety for every
 reachable pool in the actual growing runtime, as in the finite theorem.
-[Statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Fair/Thms.lean)
+[Statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Fair/Thms.lean)
 [Finite safety and returns](pldi25-example18-finite-fork.md)
 
 ## Frozen round rule and old indices
@@ -74,7 +74,7 @@ slots, including the child at index 3. A separate round selects
 the child twice before its boundary and matches its return, so
 the child is no longer active there. A prefix that omits the
 fork is checked as well.
-[Checked schedules](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked schedules](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The fair-run theorem is conditional on an actual infinite target
 run. The admitted caller follows a finite phase machine, and the

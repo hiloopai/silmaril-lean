@@ -17,7 +17,7 @@ gives the exact schema, row counts, paired signed nullable INT32 and
 nullable octets in each original group, and a checked witness that the
 wire terminates at exact EOS. Null, an empty octet string and embedded
 zero remain distinct.
-[Theorem header](../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/ToIpc/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/ToIpc/Thms.lean)
 
 Source admission and the first selected read failure keep their exact
 cause under the source tag. A late failure leaves the previous complete
@@ -34,7 +34,7 @@ sizes and final EOS independently against the selected Parquet rows.
 The cases cover the V1 and V2 fixtures with differing page cuts, an
 intact sibling selection from a damaged file, the empty-middle
 `[3, 0, 2]` shape, nullable INT32 with signed endpoints, and a
-schema-only stream. [Source fixture pins](../../scripts/parquet-mixed-preparation-oracle/sha256.json)
+schema-only stream. [Source fixture pins](../../../scripts/parquet-mixed-preparation-oracle/sha256.json)
 
 The controls cover source byte-cap precedence, selected late failures,
 and exact writer errors at both the record and running-budget stages.

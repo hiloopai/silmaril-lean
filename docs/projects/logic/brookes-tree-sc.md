@@ -7,8 +7,8 @@ both access modes, reply-dependent loads, and immediate writes. Locations
 have decidable equality and stores are total functions `R → Nat`. An empty
 lock type excludes both mutex commands. The comparison uses raw SC, so it
 includes executions that a separate race policy may reject.
-[Definitions](../../Silmaril/Semantics/Brookes/TreeSC/Defs.lean)
-[Theorems](../../Silmaril/Semantics/Brookes/TreeSC/Thms.lean)
+[Definitions](../../../Silmaril/Semantics/Brookes/TreeSC/Defs.lean)
+[Theorems](../../../Silmaril/Semantics/Brookes/TreeSC/Thms.lean)
 
 ## Observations and scope
 
@@ -47,8 +47,8 @@ paths, fairness, and general stuckness are outside the finite comparison.
 Track A's complete observations retain their distinct endings. A regression
 checks that the weak ITree divergence has both an empty prefix and the
 separate divergence observation.
-[Track A interaction contract](track-a-interaction.md)
-[Track A SC contract](track-a-concurrency.md)
+[Track A interaction contract](../databases/track-a-interaction.md)
+[Track A SC contract](../databases/track-a-concurrency.md)
 
 ## Checked laws
 
@@ -76,7 +76,7 @@ reader again, from a cell initially 0. It checks the event list, the stores
 at the gap, and that both threads finish. Filtering by the reader yields
 replies 0 and 1. The projected frames form a finished open observation with
 the 0-to-1 peer gap. The same frames fail closed continuity.
-[Lean regressions](../../Silmaril/Proofs/Semantics/Brookes/TreeSC/Regression.lean)
+[Lean regressions](../../../Silmaril/Proofs/Semantics/Brookes/TreeSC/Regression.lean)
 
 The Track A race and reads-from predicates use positions in the full SC event
 history. Filtering changes those positions and can erase the supplying
@@ -111,7 +111,7 @@ world-preserving observation map with a store law. C3 checks the
 world-independent read/write interface.
 [CTree paper](https://doi.org/10.1145/3571254)
 [Coq definitions from the POPL branch](https://github.com/vellvm/ctrees/blob/popl23/theories/Core/CTreeDefinitions.v)
-[Lean guarded erasure](../../Silmaril/Semantics/TrackA/Interaction/Guarded/Thms.lean)
+[Lean guarded erasure](../../../Silmaril/Semantics/TrackA/Interaction/Guarded/Thms.lean)
 
 ## C1 adapter seam
 

@@ -13,9 +13,9 @@ silent. An attempted enter while owned has no enabled step, and only the owner
 can dispatch, restore, or release. Returning an error uses the same restore and
 release steps as returning success. A VFS reply is an input to the model, and
 the handler's internal execution is represented by a single dispatch-and-return
-step. [Definitions](../../Silmaril/Machine/SqliteControl/Defs.lean) ·
-[Theorem](../../Silmaril/Machine/SqliteControl/Thms.lean) ·
-[Kernel regressions](../../Silmaril/Machine/SqliteControl/Checks.lean)
+step. [Definitions](../../../Silmaril/Machine/SqliteControl/Defs.lean) ·
+[Theorem](../../../Silmaril/Machine/SqliteControl/Thms.lean) ·
+[Kernel regressions](../../../Silmaril/Machine/SqliteControl/Checks.lean)
 
 ## Source and observation boundary
 
@@ -43,8 +43,8 @@ and the enter/try/leave wrappers at 30692–30726. The reference build uses
 `SQLITE_THREADSAFE=1`. Its x86-64 shared-library SHA-256 is
 `fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`.
 [Upstream archive](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) ·
-[Corpus provenance and flags](../../corpus/sqlite/package.toml) ·
-[Amalgamation](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L192575) ·
+[Corpus provenance and flags](../../../corpus/sqlite/package.toml) ·
+[Amalgamation](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L192575) ·
 [SQLite file-control API](https://sqlite.org/c3ref/file_control.html)
 
 The scope of the theorem is the hand port. It supplies a reference for a future
@@ -104,8 +104,8 @@ observable addresses and error results under explicit admission conditions.
    code and runtime. The public `lll_lock` bridge supplies a method and a
    specific nonrecursive primitive result. SQLite's recursive connection
    mutex and callback re-entry require their own evidence.
-   [TSO/SC bridge](../../Silmaril/Process/Mt/Drf/Prim/Thms.lean) ·
-   [Public litmus theorems](../../Silmaril/Process/Mt/Drf/Litmus/Thms.lean) ·
+   [TSO/SC bridge](../../../Silmaril/Process/Mt/Drf/Prim/Thms.lean) ·
+   [Public litmus theorems](../../../Silmaril/Process/Mt/Drf/Litmus/Thms.lean) ·
    [x86-TSO paper](https://www.cl.cam.ac.uk/~pes20/weakmemory/cacm.pdf)
 3. **Wasm builds.** The upstream 3.54.1 browser recipe sets
    `SQLITE_THREADSAFE=0` and omits shared cache. Test one SQLite instance
@@ -119,9 +119,9 @@ observable addresses and error results under explicit admission conditions.
    outcomes. The WasmFX thread examples model cooperative continuation
    scheduling. These are separate boundaries from shared-memory pthreads.
    [Pinned upstream build](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/wasm/GNUmakefile#L406) ·
-   [Core memory profile](../../Silmaril/Wasm/Execution/Core/MemoryProfile/Defs.lean) ·
-   [Wasm host calls](../../Silmaril/Wasm/Abstract/HostEval/Defs.lean) ·
-   [WasmFX example](../../Silmaril/Wasm/FX/Examples/Threads/Defs.lean) ·
+   [Core memory profile](../../../Silmaril/Wasm/Execution/Core/MemoryProfile/Defs.lean) ·
+   [Wasm host calls](../../../Silmaril/Wasm/Abstract/HostEval/Defs.lean) ·
+   [WasmFX example](../../../Silmaril/Wasm/FX/Examples/Threads/Defs.lean) ·
    [Wasm threads proposal](https://github.com/WebAssembly/threads/blob/main/proposals/threads/Overview.md)
 4. **File/process locks and crash durability.** Use two independent processes
    opening the same fresh database through the exact VFS. In rollback-journal

@@ -54,4 +54,4 @@ twelve labeled edits exercise the first reached error coordinates,
 including late definition, signed extent, checksum and frame failures.
 Nineteen typed refusals also cover the bounded reader limits and
 footer row total.
-[Fixture pins](../../scripts/parquet-recursive-chunk-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-chunk-oracle/fixtures.json)

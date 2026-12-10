@@ -1,8 +1,8 @@
 # SQLite Lemon source loop
 
-[Source rules](../../Silmaril/Formats/Lemon/Runtime/SourceLoop/Defs.lean) ·
-[Generic simulation](../../Silmaril/Formats/Lemon/Runtime/SourceLoop/Thms.lean) ·
-[SQLite profile theorem](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Thms.lean) ·
+[Source rules](../../../Silmaril/Formats/Lemon/Runtime/SourceLoop/Defs.lean) ·
+[Generic simulation](../../../Silmaril/Formats/Lemon/Runtime/SourceLoop/Thms.lean) ·
+[SQLite profile theorem](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Thms.lean) ·
 [Pinned Lemon template](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lempar.c#L860-L1083)
 
 `SourceLoop.Step` is a relation for one iteration of the pinned `Parse` loop
@@ -65,15 +65,15 @@ call whenever all those calls return. The calls of any run are an exact
 prefix of `runPushes` over the complete request list. With source witnesses
 for the full list and acceptance at EOF, `accepted_replay` gives the same
 reports and concatenated events as replaying the full list. Both results
-have pinned-profile instances. [Sequence theorems](../../Silmaril/Formats/Lemon/Runtime/SourceLoop/Sequence/Thms.lean) ·
-[Pinned instances](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Sequence/Thms.lean)
+have pinned-profile instances. [Sequence theorems](../../../Silmaril/Formats/Lemon/Runtime/SourceLoop/Sequence/Thms.lean) ·
+[Pinned instances](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Sequence/Thms.lean)
 
 For the syntax hooks and a fitting initial stack,
 `Semantics.runCompleteSyntax_eq_run` identifies the summary with
 `Semantics.run`, including early stops. Its result can be combined with the
 existing grammar acceptance theorem by supplying that theorem's policy and
-runtime agreement premises. [Syntax bridge](../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Thms.lean) ·
-[Grammar acceptance](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
+runtime agreement premises. [Syntax bridge](../../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Thms.lean) ·
+[Grammar acceptance](../../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
 
 ### Source acceptance and syntax trees
 
@@ -92,7 +92,7 @@ covers payload-free decisions, productions at policy occurrences, and
 goto and target validity along policy edges. The theorem transports these
 facts into the source table's policy agreement and applies the same
 acceptance proof. This allows a sparse query certificate to supply the
-reference premises. [Acceptance header](../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Acceptance/Thms.lean)
+reference premises. [Acceptance header](../../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Acceptance/Thms.lean)
 
 `Profile.source_stream_accepted_iff` closes the policy and query premises
 for both pinned SQLite profiles. For each supplied positive fixed stack
@@ -111,7 +111,7 @@ quantifying over positive capacity and fuel and choosing fuel equal to the
 derivation's maximum decision count in the reverse direction. This
 consequence still quantifies over finite-stack derivations and has no
 separate theorem in the public header.
-[Pinned theorem](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Acceptance/Thms.lean) ·
+[Pinned theorem](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Acceptance/Thms.lean) ·
 [Query certificate](sqlite-lemon-emitted-bridge.md)
 
 The fixed-depth native fixture, generated with the pinned template, checks
@@ -119,8 +119,8 @@ that shift and empty-rule overflow destroy the three live entries top first,
 then invoke the overflow hook. It checks the exact recorded event order and
 empty return stack. The corresponding Lean stream replay also checks
 acceptance at EOF, early rejection, both overflows, and exhaustion after a
-committed pending reduction with later calls still scheduled. [Fixture](../../tests/formats/sqlite-lemon/fixtures/lemon-push.y) ·
-[Trace checks](../../tests/formats/sqlite-lemon/LemonPush.lean)
+committed pending reduction with later calls still scheduled. [Fixture](../../../tests/formats/sqlite-lemon/fixtures/lemon-push.y) ·
+[Trace checks](../../../tests/formats/sqlite-lemon/LemonPush.lean)
 
 ## Check
 

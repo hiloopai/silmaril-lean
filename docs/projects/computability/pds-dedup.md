@@ -79,7 +79,7 @@ states — and every transition descends it.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
+[`Examples`](../../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
 step function in the kernel. The 120-bit query every pass accepts now takes **9482** transitions
 (8666 before this pass); the membership and canonicality rejections are unchanged — 792, 4496,
 5575, 5925, 5931, 3474, 3159, 4915, and 48 and 144 for syntax — because the new pass runs last.

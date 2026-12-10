@@ -51,4 +51,4 @@ edit distinguish `some ""` from `none`. The late semantic control retains
 its original failure under both repeat and zero-width projection. A legacy
 stream checks open errors and a labeled late legacy envelope checks the
 reached framing error.
-[Fixture pins](../../scripts/arrow-recursive-events-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-events-oracle/fixtures.json)

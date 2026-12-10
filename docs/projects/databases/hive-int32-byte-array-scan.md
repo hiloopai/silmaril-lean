@@ -1,6 +1,6 @@
 # Hive manifests with selected INT32 and BYTE_ARRAY columns
 
-[`Manifest.int32ByteArraySnapshotOpener`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Defs.lean)
+[`Manifest.int32ByteArraySnapshotOpener`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Defs.lean)
 opens immutable Parquet bytes by their literal manifest path. It binds a
 named INT32 leaf and a named opaque BYTE_ARRAY leaf using the
 [checked paired file source](parquet-int32-byte-array-file.md). The physical
@@ -34,7 +34,7 @@ selected prefix, including completed groups of the failing file. Its
 error carries the original literal path and the Parquet payload unchanged
 inside the Hive error wrappers.
 
-[`Manifest.scanInt32ByteArraySnapshots_eq_reference`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Thms.lean)
+[`Manifest.scanInt32ByteArraySnapshots_eq_reference`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Thms.lean)
 proves exact trace equality with an independent ordered group fold. The
 fold shares checked file admission and the typed source, denotes its
 groups directly, and projects materialized rows before building aligned
@@ -43,14 +43,14 @@ corresponding ordered row and terminal observation.
 
 ## Logical action budget
 
-[`scanInt32ByteArraySnapshotsBounded`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Bounded/Defs.lean)
+[`scanInt32ByteArraySnapshotsBounded`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Bounded/Defs.lean)
 uses the common [bounded manifest traversal](hive-file-manifest.md#one-budget-across-checked-snapshots)
 with this checked opener. Charge one action per attempted literal open,
 one per group pull, and one for the explicit file EOS pull. Each repeated
 path is charged independently. A filtered partition still consumes its
 actions and preserves its reached failure.
 
-[`Int32ByteArrayScanCost` and its laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Bounded/Thms.lean)
+[`Int32ByteArrayScanCost` and its laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Bounded/Thms.lean)
 witness the actions through manifest EOS or the first reached failure for
 every prepared manifest. The scan returns `.closed` exactly below that
 cost. At any budget its aligned batches form an ordered prefix of the
@@ -61,7 +61,7 @@ these logical actions over supplied immutable snapshots.
 
 ## Opt-in skip-open pruning
 
-[`scanInt32ByteArraySnapshotsBoundedSkippingRejected`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Pruning/Defs.lean)
+[`scanInt32ByteArraySnapshotsBoundedSkippingRejected`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Pruning/Defs.lean)
 filters supplied occurrences by the pure partition predicate, then runs
 the existing bounded scan on that list. False and unknown occurrences
 spend no checked-open, group or EOS actions and produce no errors.
@@ -69,7 +69,7 @@ Each retained occurrence keeps its position relative to other retained
 entries and pays its own actions, including repeats. The strict bounded
 entry point keeps its existing error and budget semantics.
 
-[`scanInt32ByteArraySnapshotsBoundedSkippingRejected_exact_boundary`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Pruning/Thms.lean)
+[`scanInt32ByteArraySnapshotsBoundedSkippingRejected_exact_boundary`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Pruning/Thms.lean)
 gives the exact cutoff for the retained-occurrence cost. Its emitted
 batches form an ordered prefix of the complete skip-open trace.
 `scanInt32ByteArraySnapshotsBoundedSkippingRejected_eq_scan_of_cost`
@@ -94,7 +94,7 @@ counts logical open and pull actions over supplied snapshots.
 
 ## Fixtures
 
-[Lean checks](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Checks.lean)
+[Lean checks](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/Checks.lean)
 reuse the existing [pinned PyArrow V1/V2 byte-array files](parquet-plain-byte-array-file.md#independent-fixtures)
 and [empty-middle file](parquet-int32-byte-array-file.md#producer-fixtures).
 The existing producer recipes give exact hashes and PyArrow and Thrift

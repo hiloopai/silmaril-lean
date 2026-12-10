@@ -10,7 +10,7 @@ has a fixed input and output signature. `WhileProgram.source` embeds this
 fragment into the existing `Program P true` and uses its finite execution
 judgment. [Paper, §6](https://arxiv.org/pdf/1012.1802v3#page=31) ·
 [Loop-free frontend](peg-simple.md) ·
-[Compiler](../../Silmaril/SSA/PEG/Simple/While/Defs.lean)
+[Compiler](../../../Silmaril/SSA/PEG/Simple/While/Defs.lean)
 
 ## Wiring and admission
 
@@ -31,7 +31,7 @@ lexicographic rank passes `DemandRank.check` for every compiled graph.
 The separate structural proof shows that every cycle contains feedback,
 no cycle contains a sampling or index edge, and the single loop is in
 scope. Demand well-foundedness covers every sampled index, including
-indices greater than the initial request. [Admission proofs](../../Silmaril/Proofs/SSA/PEG/Simple/While/Guard.lean)
+indices greater than the initial request. [Admission proofs](../../../Silmaril/Proofs/SSA/PEG/Simple/While/Guard.lean)
 
 ## Successful returns
 
@@ -46,8 +46,8 @@ The final false source guard gives the first true exit test. This
 establishes the exact pass result. The carried values at all earlier
 steps establish the defined prefix for eval. The theorem holds at any
 initial observation index because both pass and eval replace the single
-loop coordinate when sampling. [Public theorems](../../Silmaril/SSA/PEG/Simple/While/Thms.lean) ·
-[Preservation proof](../../Silmaril/Proofs/SSA/PEG/Simple/While/Returns.lean)
+loop coordinate when sampling. [Public theorems](../../../Silmaril/SSA/PEG/Simple/While/Thms.lean) ·
+[Preservation proof](../../../Silmaril/Proofs/SSA/PEG/Simple/While/Returns.lean)
 
 The source still distinguishes finite failure from absence of a finite
 execution. The PEG observation follows Figure 11 and uses a single
@@ -57,7 +57,7 @@ primitive. The fixture also exhibits a finite source failure when that
 arm is taken. The factorial tests retain the manually wired graph and
 prove the automatic compiler result for every natural accumulator and
 counter, with concrete checks at zero and ten iterations.
-[Regression fixture](../../tests/ssa/PEGSimple.lean) ·
+[Regression fixture](../../../tests/ssa/PEGSimple.lean) ·
 [Figure 11 conventions](peg-semantics.md)
 
 ## Checked scalar reversion
@@ -70,7 +70,7 @@ and compares the full serialized table. The comparison checks every sort,
 opcode, wire, loop parent and root. The dialect supplies decidable equality
 at each opcode profile. Success produces the existing SIMPLE while over
 the initial parameter, updating the single carried slot and returning it.
-[Extractor](../../Silmaril/SSA/PEG/Simple/Revert/While/Defs.lean)
+[Extractor](../../../Silmaril/SSA/PEG/Simple/Revert/While/Defs.lean)
 
 `Form.compile_extract` proves exact recovery of the three primitive symbols
 on the compiler image. `Certificate.compile_eq` proves that recompilation
@@ -81,7 +81,7 @@ covers Figure 11's earliest pass and every earlier eval sample needed
 for the successful return. The observation theorem goes from an extracted
 SIMPLE return to the input PEG. `Certificate.returns_of_defined` supplies
 the reverse direction when the guard and complete body step are total.
-[Public theorems](../../Silmaril/SSA/PEG/Simple/Revert/While/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/PEG/Simple/Revert/While/Thms.lean)
 
 This is a canonical case of §7.3 with one unnested loop and the existing
 compiler's numbering. It checks the exact eval/pass pairing and θ feedback
@@ -91,7 +91,7 @@ and LICM remain separate obligations. The fixture exercises the extractor,
 proves the recovered loop's countdown return at zero and arbitrary finite
 iterations, and rejects a sorted table whose pass bypasses the negation.
 [Paper §7](https://arxiv.org/pdf/1012.1802v3#page=40) ·
-[Regression](../../tests/ssa/PEGCanonicalWhile.lean)
+[Regression](../../../tests/ssa/PEGCanonicalWhile.lean)
 
 ## Simultaneous two-slot reversion
 
@@ -105,8 +105,8 @@ comparator checks the root, pass, θ initialization and feedback, operand
 order, and all other rows against the existing compiler.
 `Certificate.compile_eq` proves that every accepted table is exactly
 recovered by recompilation.
-[Extractor](../../Silmaril/SSA/PEG/Simple/Revert/While/Pair/Defs.lean) ·
-[Public certificates](../../Silmaril/SSA/PEG/Simple/Revert/While/Pair/Thms.lean)
+[Extractor](../../../Silmaril/SSA/PEG/Simple/Revert/While/Pair/Defs.lean) ·
+[Public certificates](../../../Silmaril/SSA/PEG/Simple/Revert/While/Pair/Thms.lean)
 
 The generated body assigns the left and right updates to fresh slots
 and projects them together into carried order. The right assignment
@@ -134,7 +134,7 @@ SIMPLE return, and `runFuel_of_defined` proves that the pass count is
 sufficient fuel for the executable runner. The emitted pair body satisfies the contract when its test
 and both update opcodes are total on defined operands and the negation
 opcode has its stated meaning.
-[Compiler theorem](../../Silmaril/SSA/PEG/Simple/While/Thms.lean)
+[Compiler theorem](../../../Silmaril/SSA/PEG/Simple/While/Thms.lean)
 
 The regression returns 16 from an initial counter of 3 and accumulator
 of 10. Its counterexample uses a defined left result and a partial right
@@ -143,7 +143,7 @@ fails in that iteration. This is why the reverse theorem requires
 totality of the whole scheduled step, including updates omitted by the
 return demand. General table reconstruction, nested loop extraction,
 loop fusion and LICM remain separate obligations.
-[Regression](../../tests/ssa/PEGCanonicalWhile.lean) ·
+[Regression](../../../tests/ssa/PEGCanonicalWhile.lean) ·
 [Paper §7.3](https://arxiv.org/pdf/1012.1802v3#page=43)
 
 ## Follow-up

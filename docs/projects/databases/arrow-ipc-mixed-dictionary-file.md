@@ -30,7 +30,7 @@ record bytes. A selected field uses its own node and the buffer span
 after all preceding field arities. Dictionary indices expand using
 the base bound to the field's schema ID. Indexed reads agree with
 sequential observation throughout the prefix and at the first error.
-[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Thms.lean)
 
 PyArrow 26.0.1 independently produces and rereads
 `file-mixed-dictionary-utf8-int32.arrow` with six interleaved fields and
@@ -41,7 +41,7 @@ by ordinal and checks their sequential results. A bad-offset mutation
 in footer record 1 preserves the earlier batch and leaves record 2
 readable. Native controls also exercise incorrect footer schema,
 metadata extents, overlap and dictionary coverage.
-[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+[Producer and oracle](../../../scripts/arrow-ipc-dictionary/fixtures.py)
 
 ## Checked writer
 
@@ -59,7 +59,7 @@ The public indexed reader checks the assembled bytes against the planned
 schema and extents. The Lean round-trip theorem recovers exact bases,
 original physical columns and typed batches by ordinal and proves
 agreement with sequential observation.
-[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Writer/Thms.lean)
+[Writer theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Writer/Thms.lean)
 
 PyArrow 26.0.1 independently reads
 `mixed-utf8-int32-dictionary-writer.arrow`. It checks six interleaved
@@ -97,7 +97,7 @@ span in the original input. `readBatchAt_slot` identifies the full
 width-sized little-endian word and the validity result for a selected
 slot. `observe_indexed` and `observe_failure` relate ordinal reads to
 the completed prefix and the first error.
-[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Signed/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Signed/Thms.lean)
 
 PyArrow 26.0.1 produces and independently reads
 `file-mixed-signed-dictionary-indices.arrow`, with all four widths,
@@ -108,7 +108,7 @@ Its second footer record lies physically first. In a separate in-memory
 mutation of that record, both readers report the Int64 value `4294967296`
 as out of range and still read the earlier footer record. The native
 reader also preserves that batch in its sequential failure prefix.
-[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+[Producer and oracle](../../../scripts/arrow-ipc-dictionary/fixtures.py)
 
 ### Checked signed-width writer
 
@@ -126,7 +126,7 @@ work and byte budgets. A successful write recovers both footer vectors
 and exact extents, the supplied schema widths and bases, and the original
 signed slots and typed values at every record ordinal. Sequential
 observation agrees with all selected reads.
-[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Signed/Writer/Thms.lean)
+[Writer theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Signed/Writer/Thms.lean)
 
 PyArrow 26.0.1 reads all four widths in the same file with three batches,
 including a zero-row batch. The oracle compares indexed and sequential
@@ -136,7 +136,7 @@ footer descriptor and width-specific extent. The 5,658-byte
 `0ca111cf6d43e889ede8b3c7bffe9bc485e12396da2211aa49e013eb76e878e8`.
 The native tests also refuse index `128` for a signed Int8 field with
 a 129-entry base.
-[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Readback oracle](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)
 
 ## Signed and unsigned dictionary index widths
 
@@ -158,7 +158,7 @@ slot keeps the complete nonnegative integer. Dictionary values expand
 against the base identified by the schema ID. Indexed and sequential
 reads agree through the first refusal, including its absolute offset
 and the earlier successful fields for a localized column error.
-[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Integer/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Integer/Thms.lean)
 
 PyArrow 26.0.1 produces and reads the pinned
 `file-mixed-integer-dictionary-indices.arrow` with all four unsigned
@@ -173,7 +173,7 @@ that record. Both readers preserve access to the earlier footer batch
 and reject the invalid row. PyArrow exposes the full positive index
 in the array and prints its signed interpretation in the validation
 diagnostic. The native reader reports the full unsigned value.
-[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+[Producer and oracle](../../../scripts/arrow-ipc-dictionary/fixtures.py)
 
 ### Checked signed and unsigned file writer
 
@@ -190,7 +190,7 @@ allocating wire buffers. Theorems show that the public reader recovers
 the exact planned footer descriptors and extents, declared schema
 widths and signedness, full bases, original integer slots and typed
 batches. Indexed and sequential reads agree by footer ordinal.
-[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Integer/Writer/Thms.lean)
+[Writer theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Integer/Writer/Thms.lean)
 
 PyArrow 26.0.1 reads the 6,354-byte
 `mixed-integer-dictionary-writer.arrow` with all four unsigned widths,
@@ -199,4 +199,4 @@ oracle checks the embedded and footer schemas, exact frame descriptors
 and index extents, and UInt8 index 128. Native tests accept UInt8 index
 255 and reject 256 in a 257-entry base. The emitted file has SHA-256
 `53eda3a2d4fe4ec45210c81b54b1e13a4487f9cb130a3717111bc68a54ace382`.
-[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Readback oracle](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)

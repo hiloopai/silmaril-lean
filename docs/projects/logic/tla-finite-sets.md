@@ -6,7 +6,7 @@
 infinite sets. Empty cardinality is zero. Enumeration cardinality is the
 cardinality of the list's `toFinset` under classical value equality, so repeats
 count once. Finiteness is closed under subsets, unions and differences.
-[Tagged definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/FiniteSets/Defs.lean) · [Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/FiniteSets/Thms.lean)
+[Tagged definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/FiniteSets/Defs.lean) · [Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/FiniteSets/Thms.lean)
 
 The covering theorem uses the same domain as Figure 18.2. A sequence is in
 `Seq(S)`, and every member of `S` occurs at an index in `1..Len(seq)`.
@@ -25,7 +25,7 @@ operation and original operand. These denotations are noncomputable on the
 arbitrary tagged carrier. An executable consumer would need a finite
 enumeration and an equality test for its representation. The Lean count
 imposes no executable bounds or Java error behavior.
-[Tagged operator definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/FiniteSets/Defs.lean) · [Pinned TLC implementation](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/FiniteSets.java)
+[Tagged operator definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/FiniteSets/Defs.lean) · [Pinned TLC implementation](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/FiniteSets.java)
 
 ## Source selection and premises
 
@@ -41,7 +41,7 @@ reuse the pinned source IDs in `Sequences.parsedNumericAt`, including
 `Naturals` unit 0 for `Nat`. Unadmitted numeric tool stubs fail lowering.
 Evaluate with the tagged collection and Boolean adapters and
 `FiniteSets.external policy invalid`, fixing the policies across valuations.
-[Source selector](../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Defs.lean) · [Pinned FiniteSets](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/FiniteSets.tla) · [Pinned Naturals](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla)
+[Source selector](../../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Defs.lean) · [Pinned FiniteSets](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/FiniteSets.tla) · [Pinned Naturals](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla)
 
 ## Verification and follow-ups
 
@@ -49,7 +49,7 @@ Evaluate with the tagged collection and Boolean adapters and
 in scope. The pinned TLA+ inputs are checked in as unedited source fixtures.
 The standalone script verifies their SHA-256 pins before building the test
 module.
-[Fixture license](../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Fixtures/standard/LICENSE.md)
+[Fixture license](../../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Fixtures/standard/LICENSE.md)
 
 ```sh
 python3 -I scripts/tla-finite-sets/check.py
@@ -63,7 +63,7 @@ a foreign signature lacks admission, and ill-typed and infinite operands
 exercise the exact policy calls. The optional Java check builds from the
 pinned archive, runs SANY on the original standards and fixture, and runs TLC
 on the four in-domain assertions.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Fixtures/FiniteSetsSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Tests.lean) · [Pins and oracle](../../scripts/tla-finite-sets/check.py)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Fixtures/FiniteSetsSource.tla) · [Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/FiniteSets/Tests.lean) · [Pins and oracle](../../../scripts/tla-finite-sets/check.py)
 
 Bag cardinality reuses finiteness for the domain of a positive-multiplicity
 graph and sums its multiplicities. [Bags gate](tla-bags.md) The TLC

@@ -26,7 +26,7 @@ blocks, checked literal and sequence tables, and an exact optional
 checksum. It rejects skippable frames, external dictionary IDs,
 concatenation and trailing bytes. Compressed matches obey the existing
 strict `distance < Window_Size` check. PyArrow can emit frames outside
-the checked window, output and work caps. [Zstd frame profile](zstd-huffman-frame.md) ·
+the checked window, output and work caps. [Zstd frame profile](../formats/zstd-huffman-frame.md) ·
 [Frame preflight](arrow-ipc-zstd.md)
 
 The typed traversal uses the same schema, frame, entry, record and
@@ -67,10 +67,10 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Valu
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd.py
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Thms.lean
-[shared]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Compressed/Defs.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Thms.lean
+[shared]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Compressed/Defs.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd.py
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs
 [schema]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs

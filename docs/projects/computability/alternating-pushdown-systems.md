@@ -9,9 +9,9 @@ Analysis of Pushdown Automata: Application to Model-Checking*, CONCUR 1997, LNCS
 135–150), in the alternating form also used by Cachat (*Symbolic Strategy Synthesis for
 Games on Pushdown Graphs*, ICALP 2002).
 
-[`Pds.Defs`](../../Silmaril/Computability/Pds/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Examples.lean)
+[`Pds.Defs`](../../../Silmaril/Computability/Pds/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Examples.lean)
 
 This topic does two things: it defines that model, and it compiles an
 [alternating pushdown automaton](pushdown-alternating.md) **together with one fixed word**
@@ -58,7 +58,7 @@ of a machine state and the number of letters read:
   member pops the same single symbol, and every member can read there (`groupUsable`).
 
 **No rule carries a read label**; the input is gone. The correspondence, in
-[`Thms`](../../Silmaril/Computability/Pds/Thms.lean), is an iff:
+[`Thms`](../../../Silmaril/Computability/Pds/Thms.lean), is an iff:
 
 ```
 theorem reaches_iff_accepts (hpop : PopsOne m) (hi : i ≤ w.length) :

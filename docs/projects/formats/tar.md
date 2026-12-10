@@ -6,7 +6,7 @@ between writing and reading archives.
 
 ## Definitions
 
-[`Formats/Tar/Defs.lean`](../../Silmaril/Formats/Tar/Defs.lean):
+[`Formats/Tar/Defs.lean`](../../../Silmaril/Formats/Tar/Defs.lean):
 
 | Concept | Definitions |
 | --- | --- |
@@ -19,7 +19,7 @@ between writing and reading archives.
 
 ## Results
 
-[`Formats/Tar/Thms.lean`](../../Silmaril/Formats/Tar/Thms.lean), proofs in
+[`Formats/Tar/Thms.lean`](../../../Silmaril/Formats/Tar/Thms.lean), proofs in
 `Silmaril/Proofs/Formats/Tar/`:
 
 - `parseHeader_encodeHeader`: a written header reads back as the same entry and

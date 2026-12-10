@@ -68,6 +68,6 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 [select]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/decoding-and-spec-utils.lisp#L783
 [state]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/state.lisp#L377
 [descriptor]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/segmentation-structures.lisp#L164
-[fixture]: ../../corpus/acl2/x86-address-size/acl2-8.7.json
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/AddressSize/Thms.lean
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-address-size/acl2-8.7.json
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/AddressSize/Thms.lean
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

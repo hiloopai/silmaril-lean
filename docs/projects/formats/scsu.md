@@ -18,7 +18,7 @@ dynamic windows), §7.3 (supplementary characters as quoted surrogates), Table 6
 
 ## Scope
 
-[`Scsu/Initial`](../../Silmaril/Formats/Compression/Scsu/Initial/Defs.lean)
+[`Scsu/Initial`](../../../Silmaril/Formats/Compression/Scsu/Initial/Defs.lean)
 decodes from the initial state and admits only streams that never change it:
 
 - pass bytes `00`, `09`, `0A`, `0D`, `20`–`7F`;

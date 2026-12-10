@@ -49,4 +49,4 @@ oracle independently inspects the Compact headers, CRCs, level streams,
 length words and original page intervals. A labeled CRC control and a
 labeled shortened value retain the reached group, column, page and cursor
 in their typed refusals.
-[Fixture pins](../../scripts/parquet-recursive-byte-array-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-byte-array-oracle/fixtures.json)

@@ -8,14 +8,14 @@ in one model, including at digests for which no whole is named yet?
 
 ## Closed observations and naming models
 
-[`Fact`](../../Silmaril/Semantics/Naming/ByteRange/Extension/Defs.lean) is the
+[`Fact`](../../../Silmaril/Semantics/Naming/ByteRange/Extension/Defs.lean) is the
 minimal local semantics: an exact range at an offset (`Slice`), an exact whole,
 or an exact end. A range of zero bytes still has its offset as a lower bound;
 it does not assert EOF. A whole contributes all its bytes and its length. An
 EOF contributes length but no bytes. `Observations` is a predicate on names and
 facts, not a finite list or a set tied to a single claimed length.
 
-[`Observations.exists_model_iff`](../../Silmaril/Semantics/Naming/ByteRange/Extension/Thms.lean)
+[`Observations.exists_model_iff`](../../../Silmaril/Semantics/Naming/ByteRange/Extension/Thms.lean)
 requires exactly:
 
 1. The old relation is binding, and every old payload already satisfies all
@@ -44,7 +44,7 @@ have a binding model but cannot satisfy this extra condition.
 
 ## Compression realizability
 
-[`Compression.WitnessFamily.union`](../../Silmaril/Crypto/Blake3/Range/Extension/Thms.lean)
+[`Compression.WitnessFamily.union`](../../../Silmaril/Crypto/Blake3/Range/Extension/Thms.lean)
 glues local witnesses for the queried digests. Each support must legally name
 its chosen compatible whole, agree with the base table, and agree pairwise
 (including with itself): same input implies same output, and same output
@@ -61,7 +61,7 @@ facts nor collision-freedom of the current table suffices for realizability.
 
 ## What the checker alone cannot imply
 
-The two [counterexample theorems](../../Silmaril/Crypto/Blake3/Range/Extension/Counterexample/Thms.lean)
+The two [counterexample theorems](../../../Silmaril/Crypto/Blake3/Range/Extension/Counterexample/Thms.lean)
 use the same 19-row, canonical and collision-free abstract compression table.
 Lean evaluates the existing `verifyRangeWithEOF?` and `verifyRange?` to certify
 the following results (the table is not the concrete BLAKE3 compression
@@ -87,7 +87,7 @@ function):
   observation. Comparing matched parent inputs, flags, counters and final
   blocks does not force agreement between these unmatched paths.
 
-[`CertifiedAt.model`](../../Silmaril/Crypto/Blake3/Range/Extension/Thms.lean)
+[`CertifiedAt.model`](../../../Silmaril/Crypto/Blake3/Range/Extension/Thms.lean)
 gives a sufficient guard directly over checker evidence: for each queried
 digest, use one common geometry for all its observations, and require any
 already-named payload at that digest to match that extent. With matched

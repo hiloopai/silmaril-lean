@@ -4,7 +4,7 @@
 one-column TIMESTAMP schema, and a caller-supplied V5 Schema frame. It
 returns the exact named database update and complete IPC stream together
 after successful emission and readback.
-[Entry point](../../Silmaril/Formats/Arrow/TimestampStream/FromCsv/Defs.lean)
+[Entry point](../../../Silmaril/Formats/Arrow/TimestampStream/FromCsv/Defs.lean)
 
 The checked reader admits one flat, little-endian, bodyless TIMESTAMP Schema.
 The next offset must equal the supplied frame length. The declaration must
@@ -31,7 +31,7 @@ the exact descriptor and ordered nullable counts.
 and proves the checked reader recovers the ordered signed nullable counts
 at the same schema. `convert_readback` also identifies the exact named insertion
 and the decoded CSV rows. Failures return the typed error alone.
-[Public laws](../../Silmaril/Formats/Arrow/TimestampStream/FromCsv/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Arrow/TimestampStream/FromCsv/Thms.lean)
 
 The oracle pins Schema frames from PyArrow 26.0.1 and typed CSV from
 CPython 3.13.5, including all four units, a zoned case with both signed
@@ -40,8 +40,8 @@ annotation. PyArrow independently reads the complete emitted streams. The
 controls cover each schema descriptor mismatch, unsupported V4 and
 multiple fields, truncated and extra frames, malformed and noncanonical
 CSV, nullability, name occupancy, and limits.
-[Fixture and oracle](../../scripts/arrow-timestamp-from-csv-oracle/check.py) ·
-[Pinned PyArrow and NumPy requirements](../../tests/formats/arrow-ipc/requirements.txt)
+[Fixture and oracle](../../../scripts/arrow-timestamp-from-csv-oracle/check.py) ·
+[Pinned PyArrow and NumPy requirements](../../../tests/formats/arrow-ipc/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.TimestampStream.FromCsv.Checks

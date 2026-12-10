@@ -352,17 +352,17 @@ lake build --wfail +Silmaril.Semantics.Categories.Premonoidal.Interchange.Thms
 make check CHECK_TARGETS='+Silmaril.Proofs.Semantics.Categories.Premonoidal.Interchange.Regression'
 ```
 
-[lean]: ../../Silmaril/Semantics/Categories/Premonoidal/Interchange/Thms.lean
-[letiter]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Thms.lean
-[constructors]: ../../Silmaril/Raw/SSA/Isotope/LetIter/ProofRelevant/Semantics/Categorical.lean
-[categories]: ../../Silmaril/Semantics/Categories/Thms.lean
-[elgot]: ../../Silmaril/Raw/Semantics/Categories/Freyd/Elgot.lean
-[coproduct]: ../../Silmaril/Raw/Semantics/Categories/Freyd/Distributive.lean
-[soundness]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Soundness/Thms.lean
-[core]: ../../Silmaril/Semantics/Brookes/Thms.lean
-[brookes-iter]: ../../Silmaril/Semantics/Brookes/Iteration/Thms.lean
-[brookes-par]: ../../Silmaril/Semantics/Brookes/Parallel/Thms.lean
-[generic]: ../../Silmaril/Semantics/Elgot/Parallel/Defs.lean
+[lean]: ../../../Silmaril/Semantics/Categories/Premonoidal/Interchange/Thms.lean
+[letiter]: ../../../Silmaril/SSA/Isotope/LetIter/Categorical/Thms.lean
+[constructors]: ../../../Silmaril/Raw/SSA/Isotope/LetIter/ProofRelevant/Semantics/Categorical.lean
+[categories]: ../../../Silmaril/Semantics/Categories/Thms.lean
+[elgot]: ../../../Silmaril/Raw/Semantics/Categories/Freyd/Elgot.lean
+[coproduct]: ../../../Silmaril/Raw/Semantics/Categories/Freyd/Distributive.lean
+[soundness]: ../../../Silmaril/SSA/Isotope/LetIter/Categorical/Soundness/Thms.lean
+[core]: ../../../Silmaril/Semantics/Brookes/Thms.lean
+[brookes-iter]: ../../../Silmaril/Semantics/Brookes/Iteration/Thms.lean
+[brookes-par]: ../../../Silmaril/Semantics/Brookes/Parallel/Thms.lean
+[generic]: ../../../Silmaril/Semantics/Elgot/Parallel/Defs.lean
 [ssa-source]: https://arxiv.org/abs/2411.09347v2
 [am]: https://pi.math.cornell.edu/~maguiar/a.pdf
 [glf]: https://arxiv.org/abs/1507.08710v2
@@ -370,11 +370,11 @@ make check CHECK_TARGETS='+Silmaril.Proofs.Semantics.Categories.Premonoidal.Inte
 [kappe]: https://arxiv.org/abs/1710.02787v3
 [brookes]: https://www.cs.cmu.edu/~brookes/papers/FullAbstractionSharedVariable.pdf
 [dvir]: https://arxiv.org/abs/2501.15104v3
-[ordered]: ../../Silmaril/Semantics/Categories/Freyd/Parallel/Thms.lean
-[native-par]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Parallel/Thms.lean
-[evaluator]: ../../Silmaril/SSA/Isotope/LetParIter/Categorical/Thms.lean
-[mixed-laws]: ../../Silmaril/SSA/Isotope/LetParIter/Categorical/Laws/Defs.lean
-[mixed-closure]: ../../Silmaril/SSA/Isotope/LetParIter/Categorical/Soundness/Thms.lean
-[kleisli]: ../../Silmaril/SSA/Isotope/LetParIter/Categorical/Kleisli/Thms.lean
-[mixed-regression]: ../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/Terms.lean
+[ordered]: ../../../Silmaril/Semantics/Categories/Freyd/Parallel/Thms.lean
+[native-par]: ../../../Silmaril/SSA/Isotope/LetIter/Categorical/Parallel/Thms.lean
+[evaluator]: ../../../Silmaril/SSA/Isotope/LetParIter/Categorical/Thms.lean
+[mixed-laws]: ../../../Silmaril/SSA/Isotope/LetParIter/Categorical/Laws/Defs.lean
+[mixed-closure]: ../../../Silmaril/SSA/Isotope/LetParIter/Categorical/Soundness/Thms.lean
+[kleisli]: ../../../Silmaril/SSA/Isotope/LetParIter/Categorical/Kleisli/Thms.lean
+[mixed-regression]: ../../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/Terms.lean
 [brookes-model]: brookes-letpariter.md

@@ -15,8 +15,8 @@ prove that the same shared abstract evaluator reads the original
 feedback fact from the restricted bank. The proof follows typed
 origins through producer order. It checks syntactic operand support,
 so a primitive can still ignore an operand that the graph supplies.
-[Support API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Support/Thms.lean) ·
-[Φ API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Thms.lean)
+[Support API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Support/Thms.lean) ·
+[Φ API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Thms.lean)
 
 The mixed FIFO retains its queue order, duplicate suppression, and
 proof that the queue drains to the entire simultaneous solution.
@@ -44,7 +44,7 @@ open Silmaril.SSA.SeaOfNodes.Loop.SCCP.Worklist.Phi.Support.Example
 The Boolean destination reads a byte through two producers. Widening
 the old flag leaves that job unqueued. Widening the byte wakes the
 producer-fed Boolean job and the byte's direct self-feedback job.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Support/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Support/Regression.lean)
 
 ## Rice source
 

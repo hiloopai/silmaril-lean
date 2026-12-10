@@ -61,7 +61,7 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.Corridor.Replay.Step.
 
 [paper]: https://doi.org/10.1145/207110.207154
 [walk]: sea-of-nodes-gcm-saved-header-walk.md
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Defs.lean
-[thms]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Thms.lean
-[example]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Example/Defs.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Regression.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Thms.lean
+[example]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Example/Defs.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/PreheaderSearch/Regression.lean

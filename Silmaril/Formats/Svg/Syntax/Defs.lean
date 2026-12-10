@@ -24,7 +24,7 @@ Attribute microsyntaxes (path data, transforms, lengths, colours), CSS in
 `style` elements and attributes, content models, the DOM, referencing and
 rendering are outside this module. `elementNames` is the element index of SVG 2
 (Appendix F of the pinned Candidate Recommendation, see
-[docs/projects/xml-svg.md](../../../../docs/projects/xml-svg.md)); an element in
+[docs/projects/formats/xml-svg.md](../../../../docs/projects/formats/xml-svg.md)); an element in
 the SVG namespace that is not listed there is kept with its name.
 -/
 

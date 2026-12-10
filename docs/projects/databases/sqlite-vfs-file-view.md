@@ -8,8 +8,8 @@ of that one read range. With `size = image.header.pageSize` and
 read of `[offset, offset + size)`. Its reply has the length of the physical
 page view and agrees with that view at every in-range byte. There are no
 reads outside that interval. The entire backing state is unchanged.
-[Statements](../../Silmaril/Machine/SqliteVfs/FileView/Thms.lean) ·
-[File page view](../../Silmaril/Formats/Sqlite/File/Defs.lean)
+[Statements](../../../Silmaril/Machine/SqliteVfs/FileView/Thms.lean) ·
+[File page view](../../../Silmaril/Formats/Sqlite/File/Defs.lean)
 
 `image_page_fill` applies the same boundary to the owned page fill. An owned
 vacancy is the additional premise. The outcome holds the exact page in the
@@ -17,7 +17,7 @@ target slot and retains the singleton VFS exchange. Every other slot keeps its
 previous value. The checked example installs bytes from a second-page view
 while keeping the first-page resident slot.
 [Page fill](sqlite-page-read.md) ·
-[Checks](../../Silmaril/Machine/SqliteVfs/FileView/Checks.lean)
+[Checks](../../../Silmaril/Machine/SqliteVfs/FileView/Checks.lean)
 
 A reported view entails the range fits the shared snapshot, so these theorems
 take the full-read branch. A truncated file or absent logical page can fail

@@ -84,8 +84,8 @@ python3 -I scripts/zstd-fse-oracle/check.py
 [appendix]: https://www.rfc-editor.org/rfc/rfc8878#appendix-A
 [defaults]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.2
 [rle-frame]: zstd-sequence-execution.md
-[defs]: ../../Silmaril/Formats/Compression/Zstd/FseTable/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/FseTable/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/FseTable/Tests.lean
-[oracle]: ../../scripts/zstd-fse-oracle/check.py
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/FseTable/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/FseTable/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/FseTable/Tests.lean
+[oracle]: ../../../scripts/zstd-fse-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

@@ -30,11 +30,11 @@ through U+007E, plus U+000D (CR) and U+000A (LF), in any sequence including the
 empty string. CSV quoting handles commas, double quotes and line breaks in the
 complete tagged cell. The codec preserves the exact UTF-8 bytes, including spaces
 and line breaks. Tabs, NUL, DEL, non-ASCII characters and malformed UTF-8 are
-rejected. [CSV wire profile](rfc4180-csv.md) · [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)
+rejected. [CSV wire profile](../formats/rfc4180-csv.md) · [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)
 
 `utf8_parse_isSome_iff` and `utf8_print_eq_some_iff` give the exact success
 conditions. `utf8_parsePrint` and `utf8_printParse` give both exact cell laws on
-that subset. [Public theorem header](../../Silmaril/Formats/Csv/Typed/Codecs/Thms.lean)
+that subset. [Public theorem header](../../../Silmaril/Formats/Csv/Typed/Codecs/Thms.lean)
 
 ## Host interoperability
 
@@ -46,7 +46,7 @@ Lean, then parses the actual Lean-produced bytes and compares the canonical
 spelling. The 14 hash-pinned vectors cover both Int32 endpoints, small signed
 values, empty text, tag-like text, spaces, quotes and embedded line breaks.
 Lean regressions also exercise the tagged CSV representation and rejection
-cases. [Fixture manifest](../../scripts/csv-codecs-oracle/fixtures.json) ·
+cases. [Fixture manifest](../../../scripts/csv-codecs-oracle/fixtures.json) ·
 [CPython source pin](https://github.com/python/cpython/tree/6cb20a219a860eaf687b2d968b41c480c7461909)
 
 ```sh

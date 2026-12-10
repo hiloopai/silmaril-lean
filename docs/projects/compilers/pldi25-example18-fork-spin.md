@@ -8,7 +8,7 @@ returned on both sides and retains the Example 18 `PostExit` state
 relation. The recursive peer owns one public byte in a block disjoint
 from the other peer footprints, the caller's referent and temporary
 cell, and the model's permitted callee writes.
-[Statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Thms.lean)
+[Statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Thms.lean)
 
 `match_ordinary` inverts a physical step, then matches the selected
 script or the recursive peer's dispatch, store, or discard. The store
@@ -49,7 +49,7 @@ checks fair coverage of all three kinds of boundaries. Its source has
 the same installed table and initial pool, so `target_safe` discharges
 reachable source safety and the round theorem produces a fair source
 run.
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The theorem starts after the caller has returned. A live caller would
 need a call-table admissibility proof that can ignore the recursive

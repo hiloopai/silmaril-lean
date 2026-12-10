@@ -6,7 +6,7 @@ branch, call one instruction before branching, or select typed case arms.
 Cases can nest and local branches can feed back. The constructors emit the
 repository's actual LambdaSSA `Region.cfg` and its typing derivation. A loop
 and a conditional θ use the same syntax and typing as their existing
-translations. [Flat fragment and adapters](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Defs.lean)
+translations. [Flat fragment and adapters](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Defs.lean)
 
 `Flat.link` takes a producer whose two exits both carry the consumer's entry
 type. It embeds the producer locals into the first part of one block table,
@@ -22,7 +22,7 @@ uses coherent region typing, pure uniformity for the typed dispatcher
 injections and the existing Elgot codiagonal factorization for a one-way
 handoff. The consumer entry can perform effects. Its old local table has
 no edge to that new entry. The theorem makes no commutation assumption on
-the primitive actions. [Denotation theorem](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Thms.lean)
+the primitive actions. [Denotation theorem](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Thms.lean)
 
 For the conditional θ and a subsequent loop, the finite-return theorem
 uses the two actual numbered component graphs. Its intermediate witness
@@ -32,14 +32,14 @@ the two existing source-free graph decompositions, `Flat.recover`
 constructs the linked typed CFG. Finite returns of the recovered region
 are equivalent to the two graph observations. Its `Part.none` corresponds
 to absence of any pair of finite returns. The SSA observation cannot
-distinguish blocking from divergence. [Observation and recovery laws](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Observations/Thms.lean)
+distinguish blocking from divergence. [Observation and recovery laws](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Observations/Thms.lean)
 
 The fixture runs a conditional θ followed by a second loop. Both loops
 take feedback. The consumer reads the token accumulated by the gate and
 producer and returns `(3, 11)` at the second typed exit, with the expected
 ordered token. An undefined entry has no finite return. The fixture also
 uses the two existing reverse decomposition witnesses to recover the CFG.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
 
 The graph boundary here is a typed pair of checked components. A single
 numbered composite graph still needs a scope-preserving splice operation:

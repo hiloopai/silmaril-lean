@@ -19,9 +19,9 @@ and proves them in the `Thms` headers.
 `layoutTy` rejects bit-fields. The bit-level API supports both System V and Microsoft x64
 policies and proves `bitLayout_wf` for both. Its System V placement discharges
 `Task.bitfieldLayout`.
-[Bit-field layout guide](c-layout.md)
+[Bit-field layout guide](../compilers/c-layout.md)
 
-The [C-like declaration relations](c-declaration-relations.md) reuse these
+The [C-like declaration relations](../compilers/c-declaration-relations.md) reuse these
 placement rules for ordered structural correspondence and profile-indexed
 layout agreement at typed function-bag boundaries.
 
@@ -40,7 +40,7 @@ fragments, a decidable holds relation and a one-lemma frame rule. On top of it:
 ## Finite maps and sets
 
 Kernel-friendly byte tries, range maps and bit-mask sets (`BytesTrie`, `NatRangeMap`,
-`NatBitSet`) are documented in [finmaps.md](finmaps.md).
+`NatBitSet`) are documented in [finmaps.md](../formats/finmaps.md).
 
 ## Build
 

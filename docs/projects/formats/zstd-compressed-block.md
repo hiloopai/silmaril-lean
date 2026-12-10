@@ -63,12 +63,12 @@ python3 -I scripts/zstd-compressed-block-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.2.4
-[defs]: ../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Thms.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Thms.lean
 [literals]: zstd-literal-block.md
 [tables]: zstd-repeat-tables.md
 [reverse]: zstd-sequence-decode.md
 [window]: zstd-rle-frame.md
-[tests]: ../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Tests.lean
-[oracle]: ../../scripts/zstd-compressed-block-oracle/check.py
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Tests.lean
+[oracle]: ../../../scripts/zstd-compressed-block-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

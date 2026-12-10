@@ -78,7 +78,7 @@ with it (`SStep P L`), for an **arbitrary** silmaril profile `P`.
 * Store preservation: the host answers with values, traps or exception
   addresses and cannot change the Wasm store (the store is hidden in the
   instance strategy). Hosts writing the module's memory are outside this
-  fragment; see `docs/projects/games.md`.
+  fragment; see `docs/projects/logic/games.md`.
 * Scalar interfaces, as in M2.
 
 Proofs: `Silmaril.Proofs.Wasm.Game.StatefulEnv.*`.

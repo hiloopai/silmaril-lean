@@ -5,7 +5,7 @@ The single-pair checker uses the existing native
 of nominated typed word-slot equations and a replacement return slot
 in that same program.
 [Single-pair checker and native model](sea-of-nodes-gvn-cyclic-two-backedges.md) ·
-[Family definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Defs.lean)
+[Family definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Defs.lean)
 
 The preheader check starts with independent typed argument keys. The
 header check starts from one seed for the entire family. Merging a
@@ -17,7 +17,7 @@ seed, then checks every equation on the resulting bank. The same
 post-header keys check the return operand. Word keys retain exact
 operand order, and both occurrences are checked independently of
 the predicate values.
-[Word value numbers](../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Defs.lean)
+[Word value numbers](../../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Defs.lean)
 
 `certify?` returns a `Certificate` with separate evidence for the
 preheader, each feedback occurrence, and the return use.
@@ -30,7 +30,7 @@ every bank satisfying the family. `rewrite_step_of_arrives` supplies
 that condition at each actual arrival. `rewrite_run_eq` and its corollaries
 preserve every common-budget result, finite returns and absence from
 the original typed input.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Thms.lean)
 
 ```lean
 module
@@ -69,7 +69,7 @@ of a single subtraction rejects the false occurrence, even though
 the other equation there still checks. Forcing that rejected
 redirect would return `5` on that route. A separate seed check joins
 overlapping nominations.
-[Executable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
+[Executable regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.TwoBackedges

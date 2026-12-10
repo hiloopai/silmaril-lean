@@ -54,8 +54,8 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values
 python3 -I scripts/arrow-ipc-dictionary/typed_lz4_file_writer.py /tmp/typed-lz4-file-writer
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Writer/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_lz4_file_writer.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Writer/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_file_writer.py
 [arrow]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/docs/source/format/Columnar.rst#ipc-file-format

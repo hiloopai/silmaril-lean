@@ -5,7 +5,7 @@ signature category from [#4047](https://github.com/hiloopai/silmaril-lean/pull/4
 It translates each checked loop equation to the two typed Isotope regions
 emitted by [#4180](https://github.com/hiloopai/silmaril-lean/pull/4180).
 The common carried list gives the entry and sole exit packet types in order.
-[Definitions and bundled arrows](../../Silmaril/SSA/Peggy/Bridge/Theta/LambdaSSA/Thms.lean)
+[Definitions and bundled arrows](../../../Silmaril/SSA/Peggy/Bridge/Theta/LambdaSSA/Thms.lean)
 
 The factorization is `peggyToThetaImage` followed by `thetaImageToNative`.
 The intermediate sentence retains the actual numbered θ equation and its
@@ -15,7 +15,7 @@ model. The native endpoints retain the particular scheduled lowering,
 which the existing θ sentence interface does not carry. Forgetting those
 endpoints recovers the existing `peggyToTheta` comorphism on the
 underlying Peggy equation. `thetaImage_agrees` proves equality of the
-two bundled composites. [Paired compiler image](../../Silmaril/SSA/Peggy/Bridge/Theta/LambdaSSA/Defs.lean)
+two bundled composites. [Paired compiler image](../../../Silmaril/SSA/Peggy/Bridge/Theta/LambdaSSA/Defs.lean)
 
 The existing Isotope observational institution uses fixed opcode alphabets
 and also observes faults and divergence. The restricted target here
@@ -39,14 +39,14 @@ precomposes the primitive functions and retains the carriers and the
 marked Boolean negation law. The guard test keeps its false-exit and
 true-feedback polarity. `returns_map` uses preservation and reflection
 of native evaluation even for an opcode map that identifies two names.
-[Native relabeling](../../Silmaril/SSA/PEG/Bridge/Theta/Region/LambdaSSA/Relabel/Thms.lean) ·
-[Finite evaluation under relabeling](../../Silmaril/SSA/Isotope/LambdaSSA/InstructionMap/Thms.lean)
+[Native relabeling](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/LambdaSSA/Relabel/Thms.lean) ·
+[Finite evaluation under relabeling](../../../Silmaril/SSA/Isotope/LambdaSSA/InstructionMap/Thms.lean)
 
 The three-slot regression identifies `add` with `addAlt`. The native
 relabeling changes the return from `(0, 11, 12)` to `(0, 12, 14)`. The
 same changed tuple is observed by the original code in the reduct. The
 equation is false before relabeling and true after the two opcodes are
-identified. [Regression](../../tests/ssa/PEGStructuredTheta.lean)
+identified. [Regression](../../../tests/ssa/PEGStructuredTheta.lean)
 
 ## Checks
 

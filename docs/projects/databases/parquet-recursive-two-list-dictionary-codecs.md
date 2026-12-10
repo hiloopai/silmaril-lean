@@ -48,7 +48,7 @@ dictionary. Typed late failures preserve the original addressed source
 error under both selections and ahead of exhausted IPC output limits.
 The mixed Zstd control rejects an index that exists in an earlier LZ4
 dictionary and lies outside the local table.
-[Producer, source and IPC pins](../../scripts/parquet-recursive-two-list-dictionary-codecs-oracle/fixtures.json)
+[Producer, source and IPC pins](../../../scripts/parquet-recursive-two-list-dictionary-codecs-oracle/fixtures.json)
 
 ## Remaining structural gaps
 

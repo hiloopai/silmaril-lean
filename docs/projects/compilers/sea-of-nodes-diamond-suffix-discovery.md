@@ -27,7 +27,7 @@ scans for exact add reuse, then for the first producer admitted by
 after each edit, so a candidate always belongs to the current table.
 Signed source IDs are unnecessary for this subset. The executed rule
 list and composed partial route are available in the result.
-[Discovery definitions](../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Discovery/Defs.lean) ·
+[Discovery definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Discovery/Defs.lean) ·
 [Typed replay and packet semantics](sea-of-nodes-diamond-suffix-replay.md)
 
 Exact add reuse calls `GVN.Pass.eliminateCandidate?` on an add
@@ -74,7 +74,7 @@ exact add reuse and unused deletion with the complete packet. `normalize_stable`
 second run makes no further edits. `normalize_agrees` preserves mapped
 reads through the replay route, and `normalize_packet_eq` preserves
 all packet values.
-[Discovery theorems](../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Discovery/Thms.lean)
+[Discovery theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Discovery/Thms.lean)
 
 `Materialize.SuffixReplay.Discovery.normalize` uses the actual emitted
 program and the word return as its packet. It preserves the capture
@@ -82,7 +82,7 @@ and the entire occurrence-indexed diamond. The two
 `materialize_then_normalize_*` theorems preserve and reflect finite
 returns and their absence for every typed input of the original
 two-Φ graph.
-[Diamond theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Discovery/Thms.lean)
+[Diamond theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Discovery/Thms.lean)
 
 ```lean
 module
@@ -183,4 +183,4 @@ and observes its downstream subtraction and outgoing packet use.
 The surviving add feeds both the original outer add and the new
 subtraction. With reversed operands, both producers stay live and
 the packet reads keep distinct addresses.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Discovery/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Discovery/Regression.lean)

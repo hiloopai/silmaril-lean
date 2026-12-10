@@ -13,7 +13,7 @@ p. 74. [Figure 6](https://arxiv.org/pdf/1012.1802v3#page=15) ·
 
 ## Matched fragment and law
 
-The [matcher](../../Silmaril/SSA/Peggy/Worked/StrengthReduction/Defs.lean)
+The [matcher](../../../Silmaril/SSA/Peggy/Worked/StrengthReduction/Defs.lean)
 checks a typed count multiplication with a designated nullary factor
 on the left and an actual θ on the right. The θ initializer must be
 the designated nullary base. Its feedback node must be the designated
@@ -73,7 +73,7 @@ and six. Definedness of the operands alone would allow that mismatch.
 ## Executable SIMPLE counterpart of Figure 6(e)
 
 The same worked test passes the actual result of (b→c→d) to the
-[automatic closed-loop reverter](../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Closed/Automatic/Thms.lean).
+[automatic closed-loop reverter](../../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Closed/Automatic/Thms.lean).
 The call names only the graph and the instruction identities for zero,
 unit increment and Boolean negation. The reverter finds the eval and pass
 leaves reached from the ordered roots through primitive operations. It uses
@@ -124,7 +124,7 @@ wrong θ both fail extraction despite having valid demand ranks.
 ## External parameters
 
 The same entry point accepts a typed parameter list. The
-[parameter scope adapter](../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Parameters/Defs.lean)
+[parameter scope adapter](../../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Parameters/Defs.lean)
 loads each parameter row from the input port named by its label and
 projects those bindings unchanged through each iteration. Distinct rows
 can reference the same input port. The initializer may read parameters.

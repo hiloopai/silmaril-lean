@@ -48,7 +48,7 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.ExitSink.Compact.Mini
 
 [paper]: https://doi.org/10.1145/207110.207154
 [compact]: sea-of-nodes-gcm-compact-exit.md
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Defs.lean
-[thms]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Thms.lean
-[example]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Example/Defs.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Regression.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Thms.lean
+[example]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Example/Defs.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Compact/Minimality/Regression.lean

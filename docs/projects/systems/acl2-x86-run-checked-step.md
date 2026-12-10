@@ -42,6 +42,6 @@ PYTHONSAFEPATH=1 make check CHECK_TARGETS='+Silmaril.Logic.ACL2.X86Run.WithStep.
 The test target audits the composition and its theorems against `propext`,
 `Classical.choice` and `Quot.sound`.
 
-[frontier]: ../../Silmaril/Logic/ACL2/X86Step/Source.lean#L55
-[defs]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Defs.lean
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Thms.lean
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Step/Source.lean#L55
+[defs]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Defs.lean
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Thms.lean

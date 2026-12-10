@@ -20,7 +20,7 @@ leaf-decode, or VM failure separate from a completed search. `.ok none`
 is absence and `.ok (some value)` is a match. The VM halt status is local to
 the model and has no asserted mapping to a SQLite C status code or its
 B-Tree comparison out parameter.
-[Definitions](../../../Silmaril/Machine/SQLite/TrackA/Read/Defs.lean)
+[Definitions](../../../../Silmaril/Machine/SQLite/TrackA/Read/Defs.lean)
 
 - `program_lookup` applies to any `Vdbe.Table` with its built-in
   `ReadModel.get_eq` law and any `Int64` key. It checks a successful halt
@@ -38,7 +38,7 @@ B-Tree comparison out parameter.
   page read. The warm run starts with that returned file and cache, gives
   the same logical lookup and poststates, and records no exchanges. The
   theorem validates the concatenated trace.
-[Public theorem statements](../../../Silmaril/Machine/SQLite/TrackA/Read/Thms.lean)
+[Public theorem statements](../../../../Silmaril/Machine/SQLite/TrackA/Read/Thms.lean)
 
 ## Model limits
 
@@ -68,7 +68,7 @@ The executable fixtures encode a 512-byte-page image with rowid 42 and
 value 7 through the repository's writer. They check the found key, absent
 key 41, cold and warm VFS exchanges, and a truncated backing file. The
 kernel replay rechecks the named modules over their imported `.olean`s.
-[Fixtures and axiom audit](../../../Silmaril/Machine/SQLite/TrackA/Read/Checks.lean)
+[Fixtures and axiom audit](../../../../Silmaril/Machine/SQLite/TrackA/Read/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Machine.SQLite.TrackA.Read.Checks

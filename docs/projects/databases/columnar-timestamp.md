@@ -1,7 +1,7 @@
 # Arrow and Parquet timestamp payloads
 
 `Silmaril.Formats.ColumnarTimestamp.Defs` connects the [fixed-point timestamp
-core](timestamp.md) and the Gregorian date core to signed 64-bit timestamp
+core](../numerics/timestamp.md) and the Gregorian date core to signed 64-bit timestamp
 payloads. The logical descriptors are the inputs a future schema adapter
 supplies once the wire tags and physical type have been checked.
 

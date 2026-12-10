@@ -6,7 +6,7 @@ snapshot, and IPC limits. It writes a flat INT32 Parquet file, opens and reads
 that immutable snapshot through EOS, exports the named table as typed UTF-8
 CSV, and writes a complete Arrow IPC stream from that export. It returns
 the named update and all three wire results together on success.
-[Entry point](../../Silmaril/Formats/Csv/ParquetIpc/Defs.lean)
+[Entry point](../../../Silmaril/Formats/Csv/ParquetIpc/Defs.lean)
 
 The common profile has a nonempty schema of distinct names. Every column is
 Parquet OPTIONAL and Arrow nullable signed INT32, in the declared order.
@@ -36,12 +36,12 @@ are tagged with `exportCsv`, preserving the indexed read cause where present.
 IPC admission and writing errors are tagged with `writeIpc`. All failures
 return the error alone. Both named operations check the original immutable
 database, and the result updates only the requested name.
-[Public theorems](../../Silmaril/Formats/Csv/ParquetIpc/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Csv/ParquetIpc/Thms.lean)
 
 The checks exercise a two-column zero-row table, mixed nulls and signed
 endpoints, occupied names, an out-of-order header, a snapshot read limit,
 and an IPC budget failure.
-[Lean checks](../../Silmaril/Formats/Csv/ParquetIpc/Checks.lean)
+[Lean checks](../../../Silmaril/Formats/Csv/ParquetIpc/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.ParquetIpc.Checks

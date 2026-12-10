@@ -11,24 +11,24 @@ first slice.
 
 | Public interface | What the proposal can use |
 | --- | --- |
-| [Operational transitions](../../Silmaril/Logic/Operational/Defs.lean) and [run transport](../../Silmaril/Logic/Operational/Thms.lean) | `Signature` fixes state and label types. `Signature.Hom` maps both forwards. `System F` adds an edge predicate over a shape and `System.Hom` requires one target step per source step with the mapped label. `System.Hom.runs` transports CSLib `MTr` with the mapped labels in order. `System.forget` discards the edge predicate. |
-| [Operational policy](../../Silmaril/Semantics/Operational/Policy/Defs.lean) and [program interface](../../Silmaril/Semantics/Operational/Program/Defs.lean) | `OpSem` has an unlabelled step and finite observation relation. `WithUB` adds a state predicate, and `HasOpSem` adds relational initialization. `OpSim` maps a source step to a possibly empty target path, compares the same observation type, and preserves possible observations and UB. `OpSim.safe_of_safe` transfers target safety back to the source. |
-| [Machine shapes](../../Silmaril/Logic/Operational/Machines/Thms.lean) and [Core adapter](../../Silmaril/Wasm/Institution/Operational/Thms.lean) | `WasmShape.signatures = toStack ⋙ StackShape.signatures`. `Institution.Operational.system P host` supplies actual `Core.Step P host` with label `Unit`. `encode` and `decode` are inverse, and `step_iff` proves exact one-step satisfaction. |
-| [Wasm execution and UB](operational-ub.md), [program entry](opsem-programs.md) and [SpecTec bridge](wasm-spec-bridge.md) | The intrinsic integer/local and one-memory slices have guarded finite-outcome results. The versioned SpecTec whole-step results have profile, host and configuration hypotheses. The Core operational adapter alone supplies no result, instantiation or component equivalence. |
+| [Operational transitions](../../../Silmaril/Logic/Operational/Defs.lean) and [run transport](../../../Silmaril/Logic/Operational/Thms.lean) | `Signature` fixes state and label types. `Signature.Hom` maps both forwards. `System F` adds an edge predicate over a shape and `System.Hom` requires one target step per source step with the mapped label. `System.Hom.runs` transports CSLib `MTr` with the mapped labels in order. `System.forget` discards the edge predicate. |
+| [Operational policy](../../../Silmaril/Semantics/Operational/Policy/Defs.lean) and [program interface](../../../Silmaril/Semantics/Operational/Program/Defs.lean) | `OpSem` has an unlabelled step and finite observation relation. `WithUB` adds a state predicate, and `HasOpSem` adds relational initialization. `OpSim` maps a source step to a possibly empty target path, compares the same observation type, and preserves possible observations and UB. `OpSim.safe_of_safe` transfers target safety back to the source. |
+| [Machine shapes](../../../Silmaril/Logic/Operational/Machines/Thms.lean) and [Core adapter](../../../Silmaril/Wasm/Institution/Operational/Thms.lean) | `WasmShape.signatures = toStack ⋙ StackShape.signatures`. `Institution.Operational.system P host` supplies actual `Core.Step P host` with label `Unit`. `encode` and `decode` are inverse, and `step_iff` proves exact one-step satisfaction. |
+| [Wasm execution and UB](../logic/operational-ub.md), [program entry](../logic/opsem-programs.md) and [SpecTec bridge](../wasm/wasm-spec-bridge.md) | The intrinsic integer/local and one-memory slices have guarded finite-outcome results. The versioned SpecTec whole-step results have profile, host and configuration hypotheses. The Core operational adapter alone supplies no result, instantiation or component equivalence. |
 
-The Core typing-policy example is [`Intrinsic.rawSem`](../../Silmaril/Wasm/Execution/Core/Intrinsic/OpSem/Defs.lean).
+The Core typing-policy example is [`Intrinsic.rawSem`](../../../Silmaril/Wasm/Execution/Core/Intrinsic/OpSem/Defs.lean).
 It enforces `ConfigOk` on host-free small steps and observations.
-[`State.raw_safe` and `State.may_iff`](../../Silmaril/Wasm/Execution/Core/Intrinsic/OpSem/Thms.lean)
+[`State.raw_safe` and `State.may_iff`](../../../Silmaril/Wasm/Execution/Core/Intrinsic/OpSem/Thms.lean)
 apply at the erasure of an intrinsic state. `observeResult` keeps a Core trap
 distinct from returned values and uncaught exceptions. Division by zero and
 out-of-bounds memory access in the relevant Wasm profiles are specified traps.
 The one-memory fixture also gives a well-typed `memory.size` outside that
 slice's admission policy. A declared divergent host call has a Core self-loop.
 A missing host outcome and a component request pending an embedder reply
-require their own interpretation. [Core steps](../../Silmaril/Wasm/Execution/Core/Step.lean),
-[intrinsic policy test](../../tests/wasm/intrinsic-machine/OpSem.lean),
-[memory test](../../tests/wasm/memory-profile/Regression.lean),
-[entry test](../../tests/wasm/module-entry/Regression.lean)
+require their own interpretation. [Core steps](../../../Silmaril/Wasm/Execution/Core/Step.lean),
+[intrinsic policy test](../../../tests/wasm/intrinsic-machine/OpSem.lean),
+[memory test](../../../tests/wasm/memory-profile/Regression.lean),
+[entry test](../../../tests/wasm/module-entry/Regression.lean)
 
 ## Rule presentations and their category
 
@@ -91,7 +91,7 @@ as in `OpSim.trans`. If observation payloads change, first align them with
 step with zero steps and can relate multiple states. It supplies neither a
 map of labelled edges nor infinite-run transport. Strengthen it with a
 progress argument for stuttering, labelled path matching and terminal
-adequacy when those observations matter. [Simulation laws](../../Silmaril/Semantics/Operational/Policy/Thms.lean)
+adequacy when those observations matter. [Simulation laws](../../../Silmaril/Semantics/Operational/Policy/Thms.lean)
 
 ## An institution for SOS judgments
 
@@ -109,17 +109,17 @@ reduce a target model `M` by `M ∘ fJ`. Then
 `SatΤ M (map f φ) ↔ SatΣ (reduct f M) φ`: for a clause, the two sides
 quantify over the same list positions. Show identity and composition for name
 maps, sentence maps and reducts. Use the existing
-[`atomicInstitution` and `Fragment.atomic`](../../Silmaril/Logic/Fragments/Institution/Thms.lean)
+[`atomicInstitution` and `Fragment.atomic`](../../../Silmaril/Logic/Fragments/Institution/Thms.lean)
 when their sentence fragment suffices. For dedicated finite clause syntax,
 build `Room.{u,u,u}` using Mathlib `Discrete`, matching the operational
-institution's room universes. [`Builders.Plain`](../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
+institution's room universes. [`Builders.Plain`](../../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
 is another builder, with model hom universe zero. Comorphism builders require
 matching sentence and model category universes, so use one discrete
 representation across the intended link or explicitly lift it.
 
-Concretely, [`ClassicInstitution`](../../Silmaril/Logic/Institution/Basic.lean)
+Concretely, [`ClassicInstitution`](../../../Silmaril/Logic/Institution/Basic.lean)
 has `Sen : Sign ⥤ Type` and `Mod : Signᵒᵖ ⥤ Cat`. In the bundled
-[`Inst`](../../Silmaril/Logic/Institution/Morphism.lean), `I : Sign ⥤ Room`
+[`Inst`](../../../Silmaril/Logic/Institution/Morphism.lean), `I : Sign ⥤ Room`
 packages these as corridors with sentences forwards, model functors backwards
 and satisfaction in both directions. The shape projection gives an
 `Inst.Hom` **from SOS to Operational**: `η : Φ ⋙ I_Operational ⟶ I_SOS`
@@ -275,9 +275,9 @@ the closure of unions. With arbitrary ground axioms every judgment predicate
 can be presented, which says nothing about realizability by well-formed
 Python rules or about correlations across programs. The repo's
 `WithUB.Included` and primitive pointwise meet/join compare steps, endpoints
-and markers. [`WithUB.Permits`](../../Silmaril/Semantics/Operational/Determinism/Defs.lean)
+and markers. [`WithUB.Permits`](../../../Silmaril/Semantics/Operational/Determinism/Defs.lean)
 orders ordinary relations forwards and immediate UB backwards.
-[`enforce_permits`](../../Silmaril/Semantics/Operational/Determinism/Thms.lean)
+[`enforce_permits`](../../../Silmaril/Semantics/Operational/Determinism/Thms.lean)
 gives `(M.enforce goodG).Permits (M.enforce goodF)` when
 `goodF s → goodG s`. It is a primitive policy comparison. Adding an edge
 to an already marked state can introduce reachable UB even with the same
@@ -347,8 +347,8 @@ defined trap. [Python language reference §6.7](https://docs.python.org/release/
 2. **Rules and the existing Wasm adapter.** Place finite positive rule
    closure, map and induction in `Silmaril/Semantics/SOS/{Defs,Thms}.lean`.
    Check for overlap with the existing
-   [reachability derivation](../../Silmaril/Logic/Reachability/Derivation/Defs.lean)
-   and [rule-scheme adapter](../../Silmaril/Logic/Reachability/RuleSystem/Defs.lean).
+   [reachability derivation](../../../Silmaril/Logic/Reachability/Derivation/Defs.lean)
+   and [rule-scheme adapter](../../../Silmaril/Logic/Reachability/RuleSystem/Defs.lean).
    The latter generates a binary reachability relation from valuations of
    left and right patterns. The SOS need here is mutually recursive positive
    judgment premises.
@@ -389,8 +389,8 @@ headers and direct clients with `lake build --wfail`, run the new regressions
 with `lake env lean -DwarningAsError=true`, and run the relevant
 `make check CHECK_TARGETS=…` gates. Audit transitive axioms for the rules,
 institution and transport theorems. Existing checks on the public interfaces
-include the [operational-institution regression](../../tests/semantics/operational-institutions/Regression.lean)
-and [policy regression](../../tests/semantics/operational-policy/Regression.lean).
+include the [operational-institution regression](../../../tests/semantics/operational-institutions/Regression.lean)
+and [policy regression](../../../tests/semantics/operational-policy/Regression.lean).
 The proposal adds no Lean implementation.
 
 ## Sources
@@ -407,4 +407,4 @@ The proposal adds no Lean implementation.
   [Expressions chapter](https://docs.python.org/release/3.12.13/reference/expressions.html)
 * Institution definitions and variance follow Goguen–Burstall, §2.1 and §2.5,
   and Goguen–Roşu, §4. Exact public artifact references are recorded in
-  [references.bib](../../references.bib).
+  [references.bib](../../../references.bib).

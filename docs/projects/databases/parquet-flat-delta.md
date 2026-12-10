@@ -70,9 +70,9 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-f
 
 [scalar]: parquet-scalar-page.md#header-and-body-adapter
 [delta]: parquet-delta-page.md
-[thms]: ../../Silmaril/Formats/Parquet/FlatScan/Delta/Thms.lean
-[checks]: ../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Delta/Checks.lean
-[oracle]: ../../scripts/parquet-flat-delta/Oracle.py
+[thms]: ../../../Silmaril/Formats/Parquet/FlatScan/Delta/Thms.lean
+[checks]: ../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Delta/Checks.lean
+[oracle]: ../../../scripts/parquet-flat-delta/Oracle.py
 [idl]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift
 [encodings]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md
 [pins]: parquet-flat-page.md#independent-page-fixtures

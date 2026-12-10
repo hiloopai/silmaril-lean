@@ -72,5 +72,5 @@ open WriteAdmission.Example (unsafeDiagnostic readOnlyDiagnostic withinImageChec
 -- This collision is entirely inside the first image and both paths reject.
 ```
 
-[Public laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/WriteAdmission/Thms.lean) ·
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/WriteAdmission/Regression.lean)
+[Public laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/WriteAdmission/Thms.lean) ·
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/WriteAdmission/Regression.lean)

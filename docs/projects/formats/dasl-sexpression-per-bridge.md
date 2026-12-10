@@ -1,7 +1,7 @@
 # DASL S-expression recovery PER bridge
 
 Import `Silmaril.Formats.Dasl.SExp.Bridge.Thms`. The bridge uses the
-[optional-placement codecs](../dasl-sexpressions.md) and the existing
+[optional-placement codecs](../../dasl-sexpressions.md) and the existing
 [inline proper presentation](dasl-format-presentations.md), not a new syntax.
 
 | Carrier | Equivalence and support |

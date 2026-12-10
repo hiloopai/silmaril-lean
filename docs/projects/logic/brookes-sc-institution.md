@@ -3,8 +3,8 @@
 A target supplies the semantics of a fixed world. Over that world,
 signatures choose which operations to expose and which labels to give
 them.
-[Institution header](../../Silmaril/Logic/BrookesSC/Thms.lean)
-[Effect interface](../../Silmaril/Games/BrookesSC/Thms.lean)
+[Institution header](../../../Silmaril/Logic/BrookesSC/Thms.lean)
+[Effect interface](../../../Silmaril/Games/BrookesSC/Thms.lean)
 
 ## Fixed worlds and signature arrows
 
@@ -86,8 +86,8 @@ and its reduct. Swapping which external operation is selected changes
 the truth of the translated inequation. The same target checks owner-only
 release and acquisition by another thread after release. It also exhibits
 two models with a refinement arrow in one direction only.
-[State examples](../../Silmaril/Proofs/Logic/BrookesSC/Examples.lean)
-[Aliasing example](../../Silmaril/Proofs/Games/BrookesSC/Examples.lean)
+[State examples](../../../Silmaril/Proofs/Logic/BrookesSC/Examples.lean)
+[Aliasing example](../../../Silmaril/Proofs/Games/BrookesSC/Examples.lean)
 
 ## Brookes and tree comparisons
 

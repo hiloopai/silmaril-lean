@@ -38,8 +38,8 @@ spinning θ. Both equations are checked after migration and inclusion. A
 separate bypass observation checks that the unselected spinning arm does
 not run.
 
-[Public API](../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Stateless/Thms.lean) ·
-[Fixture](../../../../tests/ssa/RVSDGNestedThetaStatelessInstitution.lean)
+[Public API](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Stateless/Thms.lean) ·
+[Fixture](../../../../../tests/ssa/RVSDGNestedThetaStatelessInstitution.lean)
 
 ## Reproduce
 

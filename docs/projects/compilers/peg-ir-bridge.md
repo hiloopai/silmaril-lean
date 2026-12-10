@@ -7,8 +7,8 @@ both operands selected by φ and operands of vertices unreachable from the
 roots. Clients with a differently numbered DAG can supply a topological
 permutation to `Graph.reindex` and check the resulting table. The zero loop
 frame leaves parameters, instructions and φ as the available labels.
-[PEG core](../../Silmaril/SSA/PEG/Thms.lean) ·
-[Bridge definitions](../../Silmaril/SSA/PEG/Bridge/RVSDG/Defs.lean)
+[PEG core](../../../Silmaril/SSA/PEG/Thms.lean) ·
+[Bridge definitions](../../../Silmaril/SSA/PEG/Bridge/RVSDG/Defs.lean)
 
 ## Translation and observation
 
@@ -34,8 +34,8 @@ each vertex as it extends the RVSDG local store. At φ, both arm values are
 defined in the fragment, so Figure 11's lazy choice and eager value-select
 return the same value. A partial primitive, effect, trap, or divergent
 computation would need its own observation and evaluation-order theorem.
-[Guarded Figure 11 semantics](../../Silmaril/SSA/PEG/Semantics/Thms.lean) ·
-[RVSDG theorems](../../Silmaril/SSA/PEG/Bridge/RVSDG/Thms.lean)
+[Guarded Figure 11 semantics](../../../Silmaril/SSA/PEG/Semantics/Thms.lean) ·
+[RVSDG theorems](../../../Silmaril/SSA/PEG/Bridge/RVSDG/Thms.lean)
 
 `translateMLIR` uses the existing RVSDG–MLIR profile map and expression
 translation. MLIR expressions may duplicate a shared producer. The theorem
@@ -43,8 +43,8 @@ translation. MLIR expressions may duplicate a shared producer. The theorem
 PEG observation. It uses the existing bridge's denotation theorem and the
 fact that the induced MLIR model pulls back to the same RVSDG model.
 The target is typed regionless equation syntax.
-[RVSDG–MLIR bridge](rvsdg-mlir-regionless.md) ·
-[PEG–MLIR theorems](../../Silmaril/SSA/PEG/Bridge/MLIR/Thms.lean)
+[RVSDG–MLIR bridge](../rvsdg-mlir-regionless.md) ·
+[PEG–MLIR theorems](../../../Silmaril/SSA/PEG/Bridge/MLIR/Thms.lean)
 
 ## Satisfaction and institutional lifting
 
@@ -70,13 +70,13 @@ The current proofs depend only on the PEG core and guarded denotation.
 | --- | --- |
 | Typed λSSA | The scoped PEG diamond uses the existing typed λSSA producer blocks and ordered tuple join. Its shared prefix and independent arm scopes certify availability. Arbitrary flat PEG tables still need a control-reconstruction and scoping pass. [Scoped PEG diamond](peg-lambdassa-diamond.md) |
 | Forward flat CFG / λRTL | The checked single-entry lowering allocates named temporaries and returns the packed roots at an external exit. It uses `CFG.run_flatten` and preserves the argument store and unallocated temporaries. Multi-block extensions need to check suffix lookup, pass live-ins and prove lexical/store agreement across joins. [Checked PEG adapter](peg-forward-cfg.md) · [Forward CFG validation](cfg-validation.md) |
-| Machine RTL | Specialize the typed λSSA region to `Machine.OfLambdaSSA.RootFits` and `Compiles`, then use `ofLambdaSSA_eval_iff` with a matching call oracle and frame. Its finite outcomes are a packed word return or a trap with exact final memory. An adapter needs a word representation and ordered packing theorem, an unchanged memory argument for pure code, and a separate account of traps or absent finite outcomes where those are admitted. [Machine RTL fragment](../../Silmaril/Machine/OfLambdaSSA/Thms.lean) |
+| Machine RTL | Specialize the typed λSSA region to `Machine.OfLambdaSSA.RootFits` and `Compiles`, then use `ofLambdaSSA_eval_iff` with a matching call oracle and frame. Its finite outcomes are a packed word return or a trap with exact final memory. An adapter needs a word representation and ordered packing theorem, an unchanged memory argument for pure code, and a separate account of traps or absent finite outcomes where those are admitted. [Machine RTL fragment](../../../Silmaril/Machine/OfLambdaSSA/Thms.lean) |
 
 Extending PEG loops through structured RVSDG θ requires matching the initial
 and feedback iteration indices, exit polarity, the first true in
 the defined pass prefix, and every prefix demand of monotonized eval. Loop reversion to CFGs also
 requires an explicit control-flow schedule and a return/divergence
-observation. [Peggy roadmap](peggy.md) · [Ordered θ semantics](rvsdg-ordered-runtime-theta.md)
+observation. [Peggy roadmap](peggy.md) · [Ordered θ semantics](../rvsdg-ordered-runtime-theta.md)
 
 ## Checks
 
@@ -95,4 +95,4 @@ done
 
 The fixture evaluates both φ choices in both target evaluators, compares them
 to the guarded PEG observation, checks sharing and rejects a typed self-edge.
-It also checks strict bottom in a primitive and an unselected bottom φ arm. [Regression](../../tests/ssa/PEGIRBridge.lean)
+It also checks strict bottom in a primitive and an unselected bottom φ arm. [Regression](../../../tests/ssa/PEGIRBridge.lean)

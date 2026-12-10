@@ -11,7 +11,7 @@ definition, and every claim about a language is a problem with answers (proofs) 
 | Record kinds `language_domain`, `measure`, `language_interpretation`, `language` | `Silmaril.Project.Registry.Language.Defs` |
 | Standard shapes `silmaril.shapes.language.*`, built-in domains and measures | `Silmaril.Project.Shapes.Language.Defs`, readings in `….Thms` |
 | Wasm interpretations | `Silmaril.Project.Languages.Wasm.Defs` |
-| Regular expressions over any monoid | `Silmaril.Semantics.Accept.MonoidRegex` ([accept-regex.md](../accept-regex.md)) |
+| Regular expressions over any monoid | `Silmaril.Semantics.Accept.MonoidRegex` ([accept-regex.md](../../accept-regex.md)) |
 | Worked fixtures (the self-test) | `examples/project/ProjectSelfTest/Languages.lean` |
 | Database tables | `tools/silmaril-project/src/project/schema/languages.rs` |
 

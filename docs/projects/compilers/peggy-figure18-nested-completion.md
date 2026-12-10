@@ -5,7 +5,7 @@ on every continuing step, projects a typed child entry from its old store,
 runs one unconditional child while, then commits from the child exit
 store. The capture can duplicate outer slots or carry them through the
 child for the commit. The child body and commit are loop-free and can use
-the conditional completion compiler. [Compiler](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Defs.lean)
+the conditional completion compiler. [Compiler](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Defs.lean)
 
 The emitted PEG uses the structured compiler's parent relation and demand
 rank. Each loop retains an ordinary Figure 11 first pass and a carried
@@ -27,14 +27,14 @@ continuing outer coordinate. The proof uses the scoped single-loop
 correspondence for every child activation and the existing loop-free
 interpreter correspondence for the commit. It requires neither global
 primitive totality nor a separate termination premise.
-[Theorems](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Thms.lean)
+[Theorems](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Nested/Thms.lean)
 
 The regressions reuse the countdown source with child trip counts two
 then one and accumulated result `4`. A second graph retains a defined
 data result despite a discarded strict operation failing in the child.
 Its completion root is bottom when the parent continues and defined
 when the parent takes zero trips with the same child input.
-[Regressions](../../tests/ssa/PEGSimple.lean)
+[Regressions](../../../tests/ssa/PEGSimple.lean)
 
 The fragment has one outer loop and one child, with projection-only
 captures. It covers successful completion and uses bottom as the common

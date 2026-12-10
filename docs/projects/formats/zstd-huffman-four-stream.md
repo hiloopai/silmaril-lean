@@ -63,10 +63,10 @@ python3 -I scripts/zstd-huffman-four-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.1.6
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FourStream/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FourStream/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FourStream/Tests.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FourStream/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FourStream/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FourStream/Tests.lean
 [single]: zstd-huffman-stream.md
-[oracle]: ../../scripts/zstd-huffman-four-oracle/check.py
+[oracle]: ../../../scripts/zstd-huffman-four-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
 [native-header]: https://github.com/facebook/zstd/blob/f8745da6ff1ad1e7bab384bd1f9d742439278e99/lib/decompress/zstd_decompress_block.c

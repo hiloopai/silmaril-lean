@@ -16,7 +16,7 @@ temporal cases classify fairness and leads-to syntax. Value lowering, action and
 temporal denotation, and proof verification are separate tasks. Fairness still
 requires implicit-binding support before replay inside INSTANCE.
 
-[Whole-source regression](../../tests/semantics/tla-resolution/ACP_SB.lean) ·
+[Whole-source regression](../../../tests/semantics/tla-resolution/ACP_SB.lean) ·
 [Level API](tla-expression-levels.md) ·
 [Binding paths](tla-module-resolution.md)
 
@@ -76,4 +76,4 @@ lake env lean -DautoImplicit=false -DwarningAsError=true \
 ```
 
 [Pinned source](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/acp/ACP_SB.tla) ·
-[Existing parser harness pin](../../tests/semantics/tla-parser/check.py)
+[Existing parser harness pin](../../../tests/semantics/tla-parser/check.py)

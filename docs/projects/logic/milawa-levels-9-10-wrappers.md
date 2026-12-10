@@ -2,7 +2,7 @@
 
 The typed entry points are `Silmaril.Logic.Milawa.Level9.Wrapper.Thms` and
 `Silmaril.Logic.Milawa.Level10.Wrapper.Thms`. The source is ACL2 8.7 at
-`bc6f4f49e81a0711214a8d91f0d06e0e084d2204`. [Level 9 source][level9] · [Level 10 source][level10] · [Milawa notice](../../NOTICES/milawa/LICENSE.md)
+`bc6f4f49e81a0711214a8d91f0d06e0e084d2204`. [Level 9 source][level9] · [Level 10 source][level10] · [Milawa notice](../../../NOTICES/milawa/LICENSE.md)
 
 ## Wrapper scope
 

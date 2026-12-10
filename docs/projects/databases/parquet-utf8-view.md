@@ -44,9 +44,9 @@ fails at group 2, column 1, page 0, header offset 142. Footer edits
 exercise modern-only, converted-only, missing, inconsistent, and
 malformed annotations.
 
-[Definitions](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-utf8-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-utf8-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.Utf8.Checks \
@@ -83,9 +83,9 @@ text, multibyte text and NUL. Controls exercise the later expansion cap,
 CRC mismatch and invalid UTF-8 with exact page coordinates, along with
 codec and dictionary admission.
 
-[Definitions](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Snappy/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Snappy/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-snappy-utf8-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Snappy/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Snappy/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-snappy-utf8-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.Utf8.Snappy.Checks
@@ -128,9 +128,9 @@ exercise invalid used entry 0, invalid unused entry 4, and out-of-range
 index 7 on data page 2. The unused-entry edit leaves PyArrow's decoded
 rows and the opaque reader's selected bytes identical to the clean file.
 
-[Definitions](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-dictionary-utf8-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-dictionary-utf8-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.Utf8.Dictionary.Checks
@@ -169,9 +169,9 @@ null without changing its length. The transition control swaps two complete
 producer frames and independently checks both intact bodies in their new
 order. Separate PLAIN-only and dictionary-only files exercise missing phases.
 
-[Definitions](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-fallback-utf8-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-fallback-utf8-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.Utf8.Fallback.Checks
@@ -215,9 +215,9 @@ UTF-8, out-of-range indices, the original dictionary and data CRC
 errors, and a false expanded footer size. Separate controls check both
 page and chunk caps before IPC admission.
 
-[Definitions](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Snappy/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Snappy/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-snappy-dictionary-utf8-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Snappy/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Dictionary/Snappy/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-snappy-dictionary-utf8-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.Utf8.Dictionary.Snappy.Checks
@@ -260,9 +260,9 @@ an invalid dictionary entry and swap two intact frames to return to
 tag 8 with both CRCs still valid. Separate producer files cover either
 missing phase.
 
-[Definitions](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Snappy/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Snappy/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-snappy-fallback-utf8-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Snappy/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/Fallback/Snappy/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-snappy-fallback-utf8-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.Utf8.Fallback.Snappy.Checks
@@ -303,9 +303,9 @@ an empty string. Separate controls exercise source truncation,
 invalid UTF-8 in the last source batch, explicitly binary input,
 and writer budgets.
 
-[Definitions](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/FromIpc/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/FromIpc/Thms.lean) ·
-[Fixture hashes](../../scripts/utf8-view-to-parquet-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/FromIpc/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/Utf8/FromIpc/Thms.lean) ·
+[Fixture hashes](../../../scripts/utf8-view-to-parquet-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.Utf8.FromIpc.Checks

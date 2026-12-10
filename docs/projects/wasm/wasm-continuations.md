@@ -11,19 +11,19 @@ That is a useful presentation heuristic, not the Core execution or validation
 specification. Current Core admits an `if` that consumes stack-supplied values
 in addition to its condition and produces multiple results.
 
-In the [Core reduction rules](../../Silmaril/Wasm/Execution/Core/Step.lean), `if`
+In the [Core reduction rules](../../../Silmaril/Wasm/Execution/Core/Step.lean), `if`
 first selects a block by popping the condition. `Step.block` moves exactly the
 declared parameters into the label body and uses the result arity for the label.
 `Steps.ctxtInstrs` retains the surrounding value prefix and continuation. For
 `br_if`, fallthrough consumes only the condition; the taken branch invokes `br`,
 and `brLabelZero` passes the target's results rather than executing the remainder
-inside the label. The [Core typing rules](../../Silmaril/Wasm/Validation/Instructions.lean)
+inside the label. The [Core typing rules](../../../Silmaril/Wasm/Validation/Instructions.lean)
 encode those same boundaries. `Examples.lean` checks the two-step `if` entry in
 Core with an arbitrary preserved prefix and an arbitrary suffix of instructions.
 
 ## Representations and theorem boundary
 
-[`Continuation/Defs`](../../Silmaril/Wasm/Binaryen/Continuation/Defs.lean) defines
+[`Continuation/Defs`](../../../Silmaril/Wasm/Binaryen/Continuation/Defs.lean) defines
 unchecked `Raw` and intrinsically indexed `Code ctx inputs outputs raw`. The
 right-associated `let_` binds an operation's output suffix for its continuation;
 it does not name arbitrary registers or duplicate values. The consumed and

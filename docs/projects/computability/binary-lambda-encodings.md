@@ -42,6 +42,6 @@ scripts/check-layout.sh
 [paper]: https://drops.dagstuhl.de/storage/16dagstuhl-seminar-proceedings/dsp-vol06051/DagSemProc.06051.4/DagSemProc.06051.4.pdf
 [doi]: https://doi.org/10.4230/DagSemProc.06051.4
 [examples]: binary-lambda-paper-examples.md
-[defs]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Encodings/Defs.lean
-[thms]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Encodings/Thms.lean
-[semantics]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Semantics/Thms.lean
+[defs]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Encodings/Defs.lean
+[thms]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Encodings/Thms.lean
+[semantics]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Semantics/Thms.lean

@@ -6,11 +6,11 @@ solver and [the decision bridge](apda-decision-bridge.md) still ran the old enum
 This topic switches them over, and removes the second enumeration in the pipeline: the
 acceptance check.
 
-[`Solver.Defs`](../../Silmaril/Computability/Pds/Solver/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Solver/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Solver/Examples.lean) ·
-[`Bridge.Thms`](../../Silmaril/Computability/Pds/Bridge/Thms.lean) ·
-[`Bridge.Examples`](../../Silmaril/Computability/Pds/Bridge/Examples.lean)
+[`Solver.Defs`](../../../Silmaril/Computability/Pds/Solver/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Solver/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Solver/Examples.lean) ·
+[`Bridge.Thms`](../../../Silmaril/Computability/Pds/Bridge/Thms.lean) ·
+[`Bridge.Examples`](../../../Silmaril/Computability/Pds/Bridge/Examples.lean)
 
 ## What runs now
 
@@ -65,7 +65,7 @@ correctly only for a state *in* that list. Both are discharged rather than hypot
   `solverStates m w` — so the same hypothesis that the solver already needed is also exactly
   what the tabulated check needs. Nothing new is assumed.
 
-[`Solver.Examples`](../../Silmaril/Computability/Pds/Solver/Examples.lean) also *checks*
+[`Solver.Examples`](../../../Silmaril/Computability/Pds/Solver/Examples.lean) also *checks*
 that the invariant is not decoration: asked about a state outside the ambient list, the
 table has no entry and the check returns `false` even though that state does accept the word.
 
@@ -134,7 +134,7 @@ inside the *statements* of the transfer theorems, which is where they belong.
 
 ## Examples
 
-[`Bridge.Examples`](../../Silmaril/Computability/Pds/Bridge/Examples.lean) keeps every
+[`Bridge.Examples`](../../../Silmaril/Computability/Pds/Bridge/Examples.lean) keeps every
 earlier decision and **re-decides all of them on the optimized path**: `a` accepted by
 empty stack, by final state and by both; `b` rejected by empty stack; `a` rejected under
 final state `start`; and the vacuous machine, whose empty universal group accepts `b`

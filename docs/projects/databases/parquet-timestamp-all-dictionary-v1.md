@@ -37,7 +37,7 @@ scalar fallback tags remain outside the dictionary profile. A typed
 source error stops at the first failed group and retains the complete
 earlier Events before IPC writer admission.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarAndDictionary/WithV1/AllCodecs/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarAndDictionary/WithV1/AllCodecs/Thms.lean) ·
 [Prior Snappy/GZIP V1 profile](parquet-timestamp-dictionary-v1-groups.md) ·
 [Pinned Parquet encodings](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md) ·
 [Pinned Thrift IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift) ·
@@ -62,9 +62,9 @@ chosen stored dictionary and expanded chunk limits. The comparator
 checks the indexed error and complete earlier prefix under a zero
 IPC batch budget.
 
-[Comparator](../../scripts/parquet-timestamp-all-dictionary-v1-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-all-dictionary-v1-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-all-dictionary-v1-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-all-dictionary-v1-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.ScalarAndDictionary.WithV1.AllCodecs.Thms

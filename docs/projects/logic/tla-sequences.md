@@ -9,8 +9,8 @@ sets `[1..n -> S]`. Its membership laws give both that union equation and
 the equivalent condition that every element of a tuple belongs to `S`.
 The length zero graph is included even for an empty alphabet.
 [Reference §18.1](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=357) ·
-[Mathematical definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Defs.lean) ·
-[Checked laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean)
+[Mathematical definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Defs.lean) ·
+[Checked laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean)
 
 | Operator | Admissible inputs and result |
 | --- | --- |
@@ -24,7 +24,7 @@ For other operands the corresponding operation returns the fixed
 `SequencePolicy` value for the operation and its original operands. This
 includes `Head(<<>>)` and `Tail(<<>>)`. `Len`, `Append`, and `Tail` recognize
 exactly the sequence domains above. The interpretation is mathematical and
-noncomputable. [Tagged operator definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Defs.lean)
+noncomputable. [Tagged operator definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Defs.lean)
 
 ## SelectSeq
 
@@ -38,7 +38,7 @@ graphs when the input is a sequence and the test agrees with a Boolean
 predicate on its entries. The value interpretation returns `none` for a
 non-sequence operand or any non-Boolean test result on its entries.
 [Pinned SelectSeq](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L53-L65) ·
-[Tagged equations](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean)
+[Tagged equations](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean)
 
 `DataElab.Sequences.SelectSeq.check` resolves and level-checks the caller
 and its imports against the original parsed Naturals and Sequences files.
@@ -55,8 +55,8 @@ and Boolean premises. This boundary covers unqualified calls and actuals.
 General nested `SelectSeq` expressions, qualified calls and actuals,
 signature-only operators, and arbitrary recursive expansion are outside
 this profile.
-[Checked adapter](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/SelectSeq/Defs.lean) ·
-[Native parsed fixtures and axiom audit](../../tests/semantics/tla-sequence-source/SelectSeq.lean)
+[Checked adapter](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/SelectSeq/Defs.lean) ·
+[Native parsed fixtures and axiom audit](../../../tests/semantics/tla-sequence-source/SelectSeq.lean)
 
 ### Naturals tool stubs in the direct adapter
 
@@ -107,10 +107,10 @@ the stub reading `<<25>>`, and it audits the transitive axioms of `check` and
 both results. The reference script has SANY accept both fixtures and reject
 redeclaring `>` while extending Naturals, and has TLC check every value in the
 table, including `Direct # <<25>>`.
-[Stub fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SelectSeqStubs.tla) ·
-[Caller `>` fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SelectSeqOwnGt.tla) ·
-[Lean controls](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/SelectSeqTests.lean) ·
-[Pins and oracle](../../scripts/tla-sequence-slices/check.py) ·
+[Stub fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SelectSeqStubs.tla) ·
+[Caller `>` fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SelectSeqOwnGt.tla) ·
+[Lean controls](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/SelectSeqTests.lean) ·
+[Pins and oracle](../../../scripts/tla-sequence-slices/check.py) ·
 [Pinned Naturals](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla)
 
 ## Concatenation and SubSeq
@@ -147,8 +147,8 @@ the model's choice.
 | `concatBody_subSeq_adjacent` | Adjacent slices at any split point concatenate back to `s`. |
 | `apply_subSeq`, `apply_subSeq_outside` | Position `i` of the result is `s[i + m - 1]`. At a source index outside `1..Len(s)` that is the fixed application policy. |
 
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean)
 
 ### Source profile
 
@@ -163,14 +163,14 @@ pinned IDs, as do unadmitted Naturals stubs such as `*`. The opt-in
 [mixed profile](#mixed-profile-append-head-and-tail) also admits `Append`,
 `Head` and `Tail`. The signature-only BoundedQueue profile and the direct
 `SelectSeq` adapter are unchanged.
-[Source selector](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Defs.lean)
+[Source selector](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Defs.lean)
 
 `concatTerm`, `subSeqTerm` and `lenTerm` name the expanded bodies with a
 separate term for each copy of an actual. `eval_concatTerm` and
 `eval_subSeqTerm` evaluate them whenever each copy denotes the same value
 under every witness assignment, so they compose over nested expansions.
 `eval_subSeqTerm` holds for any first operand and integer bounds.
-[Source equations](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Thms.lean)
+[Source equations](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Thms.lean)
 
 ### Fixture and checks
 
@@ -205,9 +205,9 @@ archive. SANY accepts both standards and the fixture and rejects the two
 redeclarations ("already defined or declared"). TLC, which overrides `\o`,
 `SubSeq` and `Len` in `tlc2.module.Sequences`, checks the 12 constant
 equations above and the state split from `x = <<1, 2>>`.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SlicesSource.tla) ·
-[Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Tests.lean) ·
-[Pins and oracle](../../scripts/tla-sequence-slices/check.py) ·
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SlicesSource.tla) ·
+[Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Tests.lean) ·
+[Pins and oracle](../../../scripts/tla-sequence-slices/check.py) ·
 [Pinned TLC overrides](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/Sequences.java#L147-L326)
 
 ### Reference, TLC and fixed policies
@@ -252,7 +252,7 @@ parse error. The native parser rejects the infix form too. Qualified
 concatenation is the prefix call.
 [Pinned grammar](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/javacc/tla%2B.jj)
 
-The [qualified fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/QualifiedSource.tla)
+The [qualified fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/QualifiedSource.tla)
 extends only Naturals and defines `S` and `T` as in the unqualified fixture.
 The test module checks the following.
 
@@ -325,10 +325,10 @@ constructor site.
 | `eval_headTerm`, `denotes_headTerm_cons`, `denotes_headTerm_empty` | `Head(s)` is `s[1]` for every operand: the first element of a nonempty tuple, and the fixed application policy at `<< >>`. |
 | `eval_tailTerm`, `eval_tailArmTerm`, `denotes_tailTerm_cons`, `denotes_tailTerm_empty` | `Tail(s)` is the no-witness choice at `<< >>` and the arm otherwise. At an integer `Len` choice the arm is `tailBody`. A nonempty tuple loses its first element. |
 
-[Tagged laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean) ·
-[Source equations](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Thms.lean)
+[Tagged laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean) ·
+[Source equations](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Thms.lean)
 
-The [mixed fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/MixedSource.tla)
+The [mixed fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/MixedSource.tla)
 extends Naturals and Sequences, declares `Q == INSTANCE Sequences`, and
 reuses `S` and `T`. The test module proves the following over arbitrary
 tagged policies and valuations.
@@ -367,8 +367,8 @@ its pinned body is a recursive function definition. A checked endpoint call
 composes it with this profile, as described in the next section. Strings
 in this profile, richer INSTANCE forms and closed-form `Append` values on non-sequence
 operands are not covered.
-[Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/MixedTests.lean) ·
-[Pins and oracle](../../scripts/tla-sequence-slices/check.py)
+[Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/MixedTests.lean) ·
+[Pins and oracle](../../../scripts/tla-sequence-slices/check.py)
 
 ### Mixed SelectSeq calls
 
@@ -389,7 +389,7 @@ profiles are unchanged. Their primitive test now calls the shared
 `Slices.naturalsStub` for its Naturals part. The direct adapter rejects the
 stubs instead of expanding them; see
 [Naturals tool stubs](#naturals-tool-stubs-in-the-direct-adapter).
-[Checked call](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/SelectSeq/Defs.lean)
+[Checked call](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/SelectSeq/Defs.lean)
 
 | Law | Statement |
 | --- | --- |
@@ -397,9 +397,9 @@ stubs instead of expanding them; see
 | `MixedCall.eval_of_denotes` | The same, with the operand given by `Slices.Denotes`, so the `\o`, `SubSeq`, `Append`, `Head` and `Tail` equations supply it. The result keeps the passing entries in order. |
 | `MixedCall.eval_of_nonsequence`, `MixedCall.eval_of_nonboolean` | An operand that is not a sequence, or a non-Boolean test result at any entry, gives `none`. |
 
-[Laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/SelectSeq/Thms.lean)
+[Laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/SelectSeq/Thms.lean)
 
-The [SelectSeq fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SelectSeqSource.tla)
+The [SelectSeq fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/Fixtures/SelectSeqSource.tla)
 extends Naturals and Sequences, declares `Q == INSTANCE Sequences`, and
 reuses `S` and `T`. The test module checks the calls from the parsed fixture
 and proves the following over arbitrary tagged policies and valuations.
@@ -444,8 +444,8 @@ state-level definition whose result is one `SelectSeq` call. `SelectSeq`
 under another operator, nested or qualified `SelectSeq` calls, lowering of
 the recursive body, and general recursive-function or higher-order lowering
 are not covered.
-[Lean equations, controls and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/SelectSeqTests.lean) ·
-[Pins and oracle](../../scripts/tla-sequence-slices/check.py)
+[Lean equations, controls and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Slices/SelectSeqTests.lean) ·
+[Pins and oracle](../../../scripts/tla-sequence-slices/check.py)
 
 ## Library identity and source check
 
@@ -461,7 +461,7 @@ Sequences' `LOCAL INSTANCE Naturals`, which introduces no exports. The
 standard definitions supply reference equations for the interpretation.
 [Pinned Sequences](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla) ·
 [Pinned Naturals](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla) ·
-[Adapter](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Defs.lean)
+[Adapter](../../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Defs.lean)
 
 ### Original Tail body
 
@@ -482,7 +482,7 @@ checked Tail operator uses `SequencePolicy .tail` for both the empty tuple
 and nonsequences.
 [Pinned Tail](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L41-L46) ·
 [Pinned MemQWr](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L63-L67) ·
-[Lean gate and equations](../../tests/semantics/tla-sequence-source/Case.lean)
+[Lean gate and equations](../../../tests/semantics/tla-sequence-source/Case.lean)
 
 ### BoundedQueue
 
@@ -518,8 +518,8 @@ theorems are outside the check. The sequence signature
 admits `Head`, which the queue does not call. Concatenation, `SubSeq` and
 recursion remain outside this signature profile; the first two have the
 [parsed-body profile](#concatenation-and-subseq).
-[BoundedQueue source](../../tests/semantics/tla-parser/BoundedQueue.tla) ·
-[Lean fixture](../../tests/semantics/tla-sequence-source/BoundedQueue.lean) ·
+[BoundedQueue source](../../../tests/semantics/tla-parser/BoundedQueue.tla) ·
+[Lean fixture](../../../tests/semantics/tla-sequence-source/BoundedQueue.lean) ·
 [Temporal bridge](tla-data-temporal.md)
 
 | Input | SHA-256 |
@@ -537,7 +537,7 @@ and queue theorems for dependencies on axioms beyond the three allowed by
 project policy.
 It runs in `make check` with the library, sequence profile or DataElab
 temporal targets.
-[Gate](../../tests/semantics/tla-sequence-source/check.py) · [Axiom policy](../../policy.toml)
+[Gate](../../../tests/semantics/tla-sequence-source/check.py) · [Axiom policy](../../../policy.toml)
 
 ### QueueSafety proof tree
 
@@ -632,6 +632,6 @@ and the controller update to `"done"`. Both equations include the source
 frame. The cache constructor uses the ordinary tagged collection policy for
 the `Proc` bound. These are branch equations under the enclosing `Next`
 scope, where `Proc` membership is checked by the outer quantifier.
-[Importable equations](../../Silmaril/Logic/Temporal/TLA/DataElab/WriteThroughCache/Thms.lean) ·
-[Exact source regression](../../tests/semantics/tla-temporal-source/WriteThroughCacheEnqueue.lean) ·
+[Importable equations](../../../Silmaril/Logic/Temporal/TLA/DataElab/WriteThroughCache/Thms.lean) ·
+[Exact source regression](../../../tests/semantics/tla-temporal-source/WriteThroughCacheEnqueue.lean) ·
 [Pinned action definitions](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L28-L52)

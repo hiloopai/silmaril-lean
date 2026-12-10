@@ -29,9 +29,9 @@ public place in a separate old allocation, and the proof carries its
 store certificate through local allocation and retag. The checked
 example uses an auxiliary byte containing 37 and retains an existing
 cousin on the referent allocation.
-[Access and world theorems](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Thms.lean)
-[Literal entry client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Thms.lean)
-[Executable checks](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Checks.lean)
+[Access and world theorems](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Thms.lean)
+[Literal entry client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Thms.lean)
+[Executable checks](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Checks.lean)
 
 ## Referent and adequacy boundary
 
@@ -75,7 +75,7 @@ related well-formed entry states, a fixed-write certificate for the
 separate public read, admitted base `g` tables, disjoint permitted stores
 and source safety at literal entry. Fair-divergence and contextual
 refinement are outside this interface.
-[Ranked adapter and observation theorem](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Adapter/Thms.lean)
+[Ranked adapter and observation theorem](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Adapter/Thms.lean)
 
 ## Readers at both call sites
 
@@ -107,7 +107,7 @@ This one-slot no-fork interface admits the two installed named
 one-byte bodies. Each read retains its fixed-write certificate, public
 view and block separation from the referent. The observation theorem here covers safety and returns. The earlier f-only theorem continues
 to admit the existing finite g grammar.
-[Active reader and two-call theorem](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Adapter/Thms.lean)
+[Active reader and two-call theorem](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Adapter/Thms.lean)
 
 ## Fair rounds and fixed store peers
 
@@ -140,7 +140,7 @@ every actual selection, with no heap or footprint independence premise
 needed for this bound. The checked schedule `[1, 0, 0]` overwrites the former
 `f` byte with 91, then dispatches `g` and reads 53 from a separate allocation.
 The pool rank goes from 14 to 11.
-[Termination and fair-divergence theorems](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Termination/Thms.lean)
+[Termination and fair-divergence theorems](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Read/Termination/Thms.lean)
 
 ## Fixed-pool readers from literal InitCall
 
@@ -176,7 +176,7 @@ The checked three-slot client selects the caller for entry, dispatches
 zero. Given source safety in that fixture, the sum rank supplies an
 actual target completion from the loaded binding. The physical scheduler
 matches the full schedule with a source return of the empty value.
-[Reader-aware fixed-pool theorems](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Thms.lean)
+[Reader-aware fixed-pool theorems](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Thms.lean)
 
 ## Frozen anchors
 

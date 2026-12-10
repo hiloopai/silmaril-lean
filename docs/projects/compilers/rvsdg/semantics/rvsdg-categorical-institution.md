@@ -6,7 +6,7 @@ shared with the deterministic institution. Its discrete models choose objects
 for value and snapshot sorts, finite selector cocones for γ, and arrows for
 primitives. Satisfaction compares arrows at the common ordered graph
 boundary. The result can include both state snapshots and selector ports.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Institution/Categorical/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Institution/Categorical/Defs.lean)
 
 A signature morphism relabels each primitive at the same indexed input and
 output signature, including primitives inside γ arms. The model reduct keeps
@@ -16,7 +16,7 @@ relabelled term and the original term in the reduct give the same arrow
 at every open prefix. The γ case equates the arm families pointwise before
 applying the same coproduct eliminator. The term–graph agreement theorem
 transfers this to numbered graphs. Applying the result to both sides of
-an equation proves the corridor's satisfaction condition. [Theorems](../../../../Silmaril/SSA/RVSDG/Institution/Categorical/Thms.lean)
+an equation proves the corridor's satisfaction condition. [Theorems](../../../../../Silmaril/SSA/RVSDG/Institution/Categorical/Thms.lean)
 
 `toRuntime` is an institution comorphism from the Cartesian institution in
 `Type` to the deterministic institution. Its signature functor and sentence
@@ -26,7 +26,7 @@ standard finite selectors. This adapter commutes with every dialect reduct
 on model objects. The deterministic characterization of graph arrow equality
 proves the comparison's satisfaction equivalence. The three-arm opcode
 migration fixture checks the categorical corridor and both a satisfied and
-a refuted equation under the comparison. [Checked fixture](../../../../tests/ssa/RVSDGInstitution.lean)
+a refuted equation under the comparison. [Checked fixture](../../../../../tests/ssa/RVSDGInstitution.lean)
 
 The category is fixed throughout reindexing, and its chosen products give
 every port the structural maps of a value, including state snapshots. The

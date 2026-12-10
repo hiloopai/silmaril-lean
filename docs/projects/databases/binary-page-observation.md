@@ -33,10 +33,10 @@ ordered nullable octet rows agree. Page boundaries, batch boundaries,
 and empty batches contribute no additional observations. `readPage_count`
 ties each page's decoded size to its header count, and
 `observation_rowCount` sums the component slot counts.
-[Theorem header](../../Silmaril/Formats/Relational/BinaryObservation/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Relational/BinaryObservation/Thms.lean)
 
 CPython 3.13.5, PyArrow 26.0.1, and Apache Thrift 0.25.0 reproduce the
-[fixture hashes](../../scripts/binary-page-observation-oracle/sha256.json).
+[fixture hashes](../../../scripts/binary-page-observation-oracle/sha256.json).
 PyArrow writes and reads two Parquet groups of four rows each and BinaryView
 IPC batches of sizes `[2, 0, 6]`. Their ordered values include null, empty,
 NUL, non-UTF-8 octets, and both sides of the 12-byte inline boundary.
@@ -44,7 +44,7 @@ Thrift identifies the actual projected page windows. Lean checks both
 observations and eleven typed rejections, including truncated bodies,
 descriptor mismatches, and multiple bad pages with the first error retained.
 The oracle generates the bytes in a temporary directory.
-[Fixture oracle](../../scripts/binary-page-observation-oracle/check.py)
+[Fixture oracle](../../../scripts/binary-page-observation-oracle/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Relational.BinaryObservation.Checks

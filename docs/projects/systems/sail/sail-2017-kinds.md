@@ -9,7 +9,7 @@ and `uint8` through `uint64` at the four printed widths.
 
 ## Contract
 
-Import [`Silmaril.SSA.Sail.Structured.Kinds.Thms`](../../../Silmaril/SSA/Sail/Structured/Kinds/Thms.lean).
+Import [`Silmaril.SSA.Sail.Structured.Kinds.Thms`](../../../../Silmaril/SSA/Sail/Structured/Kinds/Thms.lean).
 The namespace is `Silmaril.Sail.Structured.Kinds2017`.
 
 * `signature name` looks up an ordered list of argument kinds.

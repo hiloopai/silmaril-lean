@@ -5,10 +5,10 @@ at the representation level. Choose the interface by the input and the policy yo
 
 | Interface | Input and result |
 | --- | --- |
-| [`Cbor.decode`](../../Silmaril/Formats/Cbor/Value/Defs.lean) | Whole bytes to one definite `Value`. Accepts non-shortest arguments. |
-| [`Cbor.decodeEvents`](../../Silmaril/Formats/Cbor/Events/Defs.lean) | Whole bytes to one event list. Also handles indefinite arrays, maps and chunked strings. |
+| [`Cbor.decode`](../../../Silmaril/Formats/Cbor/Value/Defs.lean) | Whole bytes to one definite `Value`. Accepts non-shortest arguments. |
+| [`Cbor.decodeEvents`](../../../Silmaril/Formats/Cbor/Events/Defs.lean) | Whole bytes to one event list. Also handles indefinite arrays, maps and chunked strings. |
 | `Value.toEvents` | Flattens a tree already in memory. |
-| [`Events.Definite.run`](../../Silmaril/Formats/Cbor/Events/Definite/Defs.lean) | An event chunk and a stack to the remaining stack or failure. Does no byte parsing. |
+| [`Events.Definite.run`](../../../Silmaril/Formats/Cbor/Events/Definite/Defs.lean) | An event chunk and a stack to the remaining stack or failure. Does no byte parsing. |
 | `Events.Definite.ofEvents` | Batch inverse for one definite item. Validates before encoding and decoding through the existing codec. |
 
 ## Representation and policy
@@ -30,8 +30,8 @@ event list cannot detect a missing, extra or mismatched definite end.
 `encodeEvents` writes shortest heads, retaining the stored float width, map order
 and indefinite forms. For example, `18 00` and `00` both decode to `uint 0`,
 which encodes as `00`. Shortest heads alone imply neither
-[deterministic CBOR](../../Silmaril/Formats/Cbor/Deterministic/Defs.lean) nor
-[DRISL](../../Silmaril/Formats/Cbor/Drisl/Defs.lean).
+[deterministic CBOR](../../../Silmaril/Formats/Cbor/Deterministic/Defs.lean) nor
+[DRISL](../../../Silmaril/Formats/Cbor/Drisl/Defs.lean).
 
 ## Structural validation
 
@@ -40,12 +40,12 @@ chunk. Only `some .done` accepts at EOF. An item slot remains open across a tag.
 A container replaces it with a count of child slots and the expected end.
 No allocation proportional to a declared count is required.
 
-[Theorems](../../Silmaril/Formats/Cbor/Events/Definite/Thms.lean) prove chunk
+[Theorems](../../../Silmaril/Formats/Cbor/Events/Definite/Thms.lean) prove chunk
 composition including failure, consumption of one slot by any encodable tree,
 and acceptance exactly of flattened encodable trees. Every accepted list satisfies
 `ItemEv`. Reconstruction succeeds precisely for the encodable tree that flattens
-to the input. The broader [event codec laws](../../Silmaril/Formats/Cbor/Events/Thms.lean)
+to the input. The broader [event codec laws](../../../Silmaril/Formats/Cbor/Events/Thms.lean)
 cover re-decoding emitted bytes even for indefinite streams.
 
-Build the laws and [checked examples](../../Silmaril/Formats/Cbor/Events/Definite/Examples.lean)
+Build the laws and [checked examples](../../../Silmaril/Formats/Cbor/Events/Definite/Examples.lean)
 with `lake build --wfail +Silmaril.Formats.Cbor.Events.Definite.Examples`.

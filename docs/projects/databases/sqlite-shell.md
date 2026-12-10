@@ -38,7 +38,7 @@ RELEASE [SAVEPOINT] name
 ```
 
 Separate statements with semicolons. The last semicolon is optional.
-The [batch reader](../../tools/sqlite-lean/SqliteCreate/Session/Input.lean) ignores
+The [batch reader](../../../tools/sqlite-lean/SqliteCreate/Session/Input.lean) ignores
 empty statements and accepts `--` and `/* … */` comments. Names are ASCII
 case-insensitive. Bare names match `[A-Za-z_][A-Za-z_0-9]*`. Use double
 quotes for keywords or other names and single quotes for text. Double the
@@ -68,7 +68,7 @@ ambiguous token boundaries from exposing executable fragments. The shared
 - In STRICT tables, INT, INTEGER, TEXT and BLOB accept their own storage
   class or NULL. REAL also accepts integers, converting to binary64.
   STRICT ANY preserves all classes. Ordinary memory tables allow a single
-  type word or an omitted type and use the [bounded affinity model](../../Silmaril/Semantics/SQLite/Relational/Affinity/Defs.lean).
+  type word or an omitted type and use the [bounded affinity model](../../../Silmaril/Semantics/SQLite/Relational/Affinity/Defs.lean).
   For example, ordinary ANY converts `'0007'` to 7. Unsupported conversions
   return a statement error.
 - `key` is `rowid` or the single optional `INTEGER PRIMARY KEY` column.
@@ -81,7 +81,7 @@ ambiguous token boundaries from exposing executable fragments. The shared
 
 ### Transactions and savepoints
 
-The [session stack](../../Silmaril/Machine/SQLite/Session/Savepoint/Defs.lean)
+The [session stack](../../../Silmaril/Machine/SQLite/Session/Savepoint/Defs.lean)
 holds snapshots of the entire catalog and row store. Reads see pending
 edits. Rollback restores dropped tables and removes newly created ones.
 The connection keeps root allocation monotone across rollbacks.
@@ -127,9 +127,9 @@ Each statement emits one JSON line with `sql`, `kind` and `detail`.
 | `rows` | Ordered `columns` and `rows`. Cells are JSON null, integer, floating-point number, string or `{"blob":"00FF"}`. |
 | `error` | Diagnostic string |
 
-The [execution function](../../tools/sqlite-lean/SqliteCreate/Session/Database.lean)
+The [execution function](../../../tools/sqlite-lean/SqliteCreate/Session/Database.lean)
 binds names in the writable VM's catalog and applies
-[`Session.WriteAdapter`](../../Silmaril/Machine/SQLite/Session/WriteAdapter/Defs.lean)
+[`Session.WriteAdapter`](../../../Silmaril/Machine/SQLite/Session/WriteAdapter/Defs.lean)
 operations directly to its logical store. It does not compile SQL to bytecode.
 The driver buffers the batch and uses ordered lists of rows, so this profile
 is intended for small scripts.
@@ -177,7 +177,7 @@ adds the following restrictions.
 - An absent path starts with no tables. Only a committed edit creates the
   file. A zero-byte file or an unsupported image fails before any frame runs,
   with exit 1, a diagnostic on stderr and no JSON.
-- The [checked catalog](../../Silmaril/Formats/Sqlite/File/LeafCatalog/README.md)
+- The [checked catalog](../../../Silmaril/Formats/Sqlite/File/LeafCatalog/README.md)
   admits a packed 512-byte schema leaf and one packed 512-byte leaf per
   STRICT table. The session requires finite REALs and forbids rowid shadowing.
   Identifiers must match `[A-Za-z_][A-Za-z0-9_]*` even when quoted. The
@@ -185,10 +185,10 @@ adds the following restrictions.
   unquoted sample below. Indexes, other schema objects, freeblocks, freelists,
   interior pages, overflow, auto-vacuum and WAL are unsupported.
 - Every edit must fit immediately, even inside BEGIN or a savepoint.
-  The [driver](../../tools/sqlite-lean/SqliteCreate/Session.lean) stages the entire
+  The [driver](../../../tools/sqlite-lean/SqliteCreate/Session.lean) stages the entire
   checked encoding alongside the logical snapshot. An oversize or otherwise
   invalid statement leaves the previous rows, schema and marks intact.
-- The [snapshot adapter](../../tools/sqlite-lean/SqliteCreate/Session/LeafSnapshot.lean)
+- The [snapshot adapter](../../../tools/sqlite-lean/SqliteCreate/Session/LeafSnapshot.lean)
   preserves imported SQL by logical root, including `INT`. New and recreated
   tables get quoted SQL and require `INTEGER` for integer columns.
   Rollback never lowers the allocation floor. On disk
@@ -224,7 +224,7 @@ An UPDATE matching a row reports `"1"` even when the value is unchanged.
 It dirties the transaction and, if committed, replaces the file with mode
 `0600` and advances the change counter.
 
-The [file boundary](../../tools/sqlite-lean/SqliteCreate/Session/SnapshotFile.lean)
+The [file boundary](../../../tools/sqlite-lean/SqliteCreate/Session/SnapshotFile.lean)
 rejects symlinks in the path, nonregular or multiply linked files, missing
 parents, `..`, colons (including URI spellings), and reserved sidecar or
 staging suffixes. It checks for `-journal`, `-wal` and `-shm` entries,
@@ -319,7 +319,7 @@ roles, including bare signed values for legacy creation. Success exits
 driver reports SQL, database and I/O errors on stderr with status `1`.
 Legacy requests retain the Lean runtime's request error text.
 Failed requests emit no result on stdout. Successful creation is silent.
-[CLI framework](cli.md)
+[CLI framework](../tools/cli.md)
 
 The VM executes a table scan or rowid seek. Projection and slicing are
 applied to its result. Its value and table-read interfaces depend only on
@@ -336,11 +336,11 @@ tests/formats/sqlite-session-snapshot/run.sh
 ```
 
 The shell target runs the memory, transaction and file suites.
-The [session tests](../../tests/formats/sqlite-shell/check_memory.py) exercise
+The [session tests](../../../tests/formats/sqlite-shell/check_memory.py) exercise
 typed rows, table isolation, statement errors and invalid arguments. The standalone
-[transaction test](../../tests/formats/sqlite-shell/check_transactions.py)
+[transaction test](../../../tests/formats/sqlite-shell/check_transactions.py)
 compares the native session's output against the pinned SQLite library.
-The [file session test](../../tests/formats/sqlite-shell/check_file.py)
+The [file session test](../../../tests/formats/sqlite-shell/check_file.py)
 uses fresh fixtures, separate processes and the hash-checked SQLite shell on
 Linux x86-64. With `strace` installed, run
 `python3 -I tests/formats/sqlite-shell/check_file.py --trace` to check
@@ -351,7 +351,7 @@ metadata and `integrity_check`, including an exact-fit mixed-width leaf.
 The front-end tests also cover argv and stdin queries, schema text, help,
 exact exit classes, invalid inputs, existing files, symlinks and competing
 creates at the same path.
-[SQLite source and artifact provenance](../../corpus/sqlite/package.toml)
+[SQLite source and artifact provenance](../../../corpus/sqlite/package.toml)
 
 The opcode descriptions were cross-checked against public SQLite
 `src/vdbe.c` at `1e4e45df2465b56feeccc75f413be502768f95a9`,

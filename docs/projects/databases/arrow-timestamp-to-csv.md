@@ -5,7 +5,7 @@ TIMESTAMP profile through explicit EOS. It takes an immutable byte stream,
 a database, a vacant destination name, IPC limits, and separate CSV row and
 byte caps. Success returns the exact named update, typed schema, and UTF-8
 CSV bytes together.
-[Entry point](../../Silmaril/Formats/Arrow/TimestampStream/ToCsv/Defs.lean) ·
+[Entry point](../../../Silmaril/Formats/Arrow/TimestampStream/ToCsv/Defs.lean) ·
 [Checked IPC profile](arrow-timestamp-stream.md)
 
 The schema preserves the field name, unit (seconds, milliseconds,
@@ -29,7 +29,7 @@ batches contribute rows in wire order. The row cap is checked after the IPC
 read and before CSV encoding. The byte cap is checked on the encoded CSV
 before returning the result. A failed read, export, or cap returns its error
 alone.
-[Public laws](../../Silmaril/Formats/Arrow/TimestampStream/ToCsv/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Arrow/TimestampStream/ToCsv/Thms.lean)
 
 `rows_order` identifies the exact flattened slots. `convert_readback`
 identifies the named insertion and recovers its exact typed rows by decoding
@@ -42,8 +42,8 @@ CPython 3.13.5 independently computes the canonical CSV rows. The checks
 cover all four units, zoned and local schemas, a non-nullable field, empty
 and multiple batches, signed endpoints, a schema-only stream, indexed late
 IPC failure, missing EOS, name occupancy, and writer limits.
-[Oracle](../../scripts/arrow-timestamp-csv-oracle/check.py) ·
-[Pinned PyArrow and NumPy requirements](../../tests/formats/arrow-ipc/requirements.txt)
+[Oracle](../../../scripts/arrow-timestamp-csv-oracle/check.py) ·
+[Pinned PyArrow and NumPy requirements](../../../tests/formats/arrow-ipc/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.TimestampStream.ToCsv.Checks

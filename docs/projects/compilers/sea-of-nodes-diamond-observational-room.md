@@ -10,8 +10,8 @@ indexed by the number of ambient bound values. `scope` takes the actual
 emitted CFG and derives a scope witness from its typing.
 `translateEquation` constructs the existing observational equation between
 the scoped CFGs at the length of their common input context.
-[Existing observational API](../../Silmaril/SSA/Isotope/Institution/Observational/Thms.lean) ·
-[Fiber definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/LambdaSSA/Institution/Fiber/Defs.lean) ·
+[Existing observational API](../../../Silmaril/SSA/Isotope/Institution/Observational/Thms.lean) ·
+[Fiber definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/LambdaSSA/Institution/Fiber/Defs.lean) ·
 [Generated room (#3347)](https://github.com/hiloopai/silmaril-lean/pull/3347)
 
 At a native model and typed input, `inputModel` uses the lowering's tagged
@@ -35,8 +35,8 @@ so the translated equation holds even for unequal diamonds.
 input, and `translated_satisfaction` composes this with the native equation
 iff. The fixed-alphabet fibers and their scope indexing are the domain of
 this factorization.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/LambdaSSA/Institution/Fiber/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/LambdaSSA/Institution/Regression.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/LambdaSSA/Institution/Fiber/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/LambdaSSA/Institution/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.LambdaSSA.Institution.Fiber.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.LambdaSSA.Institution.Regression'

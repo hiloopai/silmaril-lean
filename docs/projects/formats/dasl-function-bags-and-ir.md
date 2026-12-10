@@ -123,6 +123,6 @@ python3 -I scripts/check-dasl-function-bag.py --check-lean
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-See [`docs/projects/dasl-bag-execution-seam.md`](dasl-bag-execution-seam.md) for
+See [`docs/projects/formats/dasl-bag-execution-seam.md`](dasl-bag-execution-seam.md) for
 the composed execution theorems, explicit assumptions, fail-closed checks, and
 scaling roadmap.

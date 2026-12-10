@@ -224,7 +224,7 @@ realization remain separate; there is no whole-checker parity claim.
 
 ### Derived local occurrence registration
 
-[`Occurrence.run`](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/GuardJoin/Occurrence/Defs.lean)
+[`Occurrence.run`](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/GuardJoin/Occurrence/Defs.lean)
 feeds `structuralRun` from the accepted typed file and a runtime Core
 document with the matching pin field. It computes the effect UIDs and
 pure alpha-names from occurrence paths. It looks up the actual callee body

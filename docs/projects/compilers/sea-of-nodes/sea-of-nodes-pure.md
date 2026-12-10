@@ -4,7 +4,7 @@ A `Pure.Program` consists of a typed producer table and one returned wire.
 The table orders each producer after its dependencies. An operand can read
 an entry argument or a numbered earlier result, and several operands can
 read the same wire. `Program.eval` runs the source table with total primitive
-functions and reads the returned value. [Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/Defs.lean)
+functions and reads the returned value. [Definitions](../../../../Silmaril/SSA/SeaOfNodes/Pure/Defs.lean)
 
 The following example uses eight-bit modular arithmetic. The third binding
 reads both operands from vertex 1, which computes `x + 1` once.
@@ -55,7 +55,7 @@ comparison in both directions to `Equation.toRVSDG` in the induced
 `Pure.toRVSDGModel`. The lowered program emits only simple value-port
 vertices and keeps their original order and wires. The modeled fragment is
 straight-line and pure, with one returned value.
-[Theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/Thms.lean)
+[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Pure/Thms.lean)
 
 The producer table and source evaluator currently live in
 `SeaOfNodes.Diamond.Defs`. The pure facade imports that header and uses
@@ -64,7 +64,7 @@ could give both clients a common dataflow header and share the primitive
 emitter. The [Sea of Nodes inventory](coverage.md) records the source
 literature and the broader proof obligations.
 
-Run the [regression](../../../tests/ssa/SeaOfNodesPure.lean) from the repository root.
+Run the [regression](../../../../tests/ssa/SeaOfNodesPure.lean) from the repository root.
 
 ```sh
 make check CHECK_TARGETS=+Silmaril.SSA.SeaOfNodes.Pure.Thms

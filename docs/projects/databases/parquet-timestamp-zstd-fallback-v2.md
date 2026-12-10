@@ -30,7 +30,7 @@ Compressed suffixes and the leading dictionary use the checked
 dictionary-free Zstandard frame profile, with match distances below
 the declared window size and default limits of an 8 MiB window and
 43,690 commands per block. The frame content checksum is verified when
-present. [Frame profile](zstd-huffman-frame.md) ·
+present. [Frame profile](../formats/zstd-huffman-frame.md) ·
 [Dictionary-only V2](parquet-timestamp-zstd-dictionary-v2.md) ·
 [PLAIN V2](parquet-timestamp-zstd-v2.md)
 
@@ -59,9 +59,9 @@ reentry, and competing failures across pages and groups. Genuine V1,
 PLAIN-only and dictionary-only files exercise the narrow profile
 boundaries.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Zstd/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-zstd-fallback-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-zstd-fallback-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Zstd/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-zstd-fallback-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-zstd-fallback-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

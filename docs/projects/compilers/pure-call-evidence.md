@@ -82,8 +82,8 @@ for module in Silmaril.Semantics.PureCallEvidence.Defs \
 done
 ```
 
-[Definitions](../../Silmaril/Semantics/PureCallEvidence/Defs.lean) ·
-[Theorems](../../Silmaril/Semantics/PureCallEvidence/Thms.lean) ·
-[Word fixtures](../../Silmaril/Proofs/Semantics/PureCallEvidence/Examples.lean) ·
-[Typed operations](sqlite-state-operations.md) ·
+[Definitions](../../../Silmaril/Semantics/PureCallEvidence/Defs.lean) ·
+[Theorems](../../../Silmaril/Semantics/PureCallEvidence/Thms.lean) ·
+[Word fixtures](../../../Silmaril/Proofs/Semantics/PureCallEvidence/Examples.lean) ·
+[Typed operations](../databases/sqlite-state-operations.md) ·
 [Profiled translation ceilings](module-translation.md#profiled-syntax-and-semantic-ceilings)

@@ -8,8 +8,8 @@ refused. The existing checked tail chain places its test on the latch.
 Here the test precedes the dispatcher and feedback assignments, so the
 compact source keeps that header test and the original visit order.
 [Checked dispatch](rice-loop-sccp-dispatch.md) ·
-[Tail chain](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Defs.lean) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Defs.lean)
+[Tail chain](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Defs.lean)
 
 The kept-block map fixes entry, header and dispatcher at indices 0, 1
 and 2. Compact index 3 names the original selected block, which was 3
@@ -24,7 +24,7 @@ maps the backedge to the selected original feedback occurrence.
 `predecessor_bank` preserves the entire typed register bank delivered by
 either retained predecessor. `feedback_arrival` identifies that bank on
 every continuing arrival covered by the original entry facts.
-[Remapping and header laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Thms.lean)
+[Remapping and header laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Thms.lean)
 
 `runFrom_retained` proves exact runner agreement with the checked
 five-block source at any retained index and bank. The composed
@@ -54,7 +54,7 @@ The layout shows the original block indices in compact order and the
 new dispatcher target. The outer option in a run reports admission.
 The inner option records native return or exhaustion. The continuing
 fixture is the same nonreturning loop checked by the dispatcher rewrite.
-[Regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Regression.lean)
+[Regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Regression.lean)
 
 Rice §3.6, Figure 3.7 (printed p. 26), gives cyclic reachability.
 This cleanup uses the existing singleton certificate to remove one

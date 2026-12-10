@@ -48,7 +48,7 @@ well-formed-but-out-of-scope input fails at the flag check.
 **This is validation, not solving.** It decides one conjunct of
 [the encoded checker's](../Checker/Defs.lean) `valid`; it does not check the others and does
 not decide reachability. See
-[docs/projects/pds-work-stacks.md](../../../../docs/projects/pds-work-stacks.md).
+[docs/projects/computability/pds-work-stacks.md](../../../../docs/projects/computability/pds-work-stacks.md).
 -/
 
 @[expose] public section

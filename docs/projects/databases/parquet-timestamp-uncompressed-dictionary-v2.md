@@ -48,9 +48,9 @@ broader readers still accept them. Other controls cover a bad dictionary
 CRC, a late raw-level CRC, an out-of-range literal reference, unequal sizes
 under both flag values, and byte and entry caps.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Uncompressed/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-uncompressed-dictionary-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-uncompressed-dictionary-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Uncompressed/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-uncompressed-dictionary-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-uncompressed-dictionary-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

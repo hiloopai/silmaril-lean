@@ -90,8 +90,8 @@ with the encoded same result and unchanged ambient state. Both use the
 model induced by the word operations. The checked `signed_min` fixture
 exercises both predecessor edges. General SSA reconstruction, calls and
 C semantics are outside this comparison.
-[Public theorems](../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Thms.lean) ·
-[Checked fixture](../../../../Silmaril/Proofs/Machine/SeaOfNodes/Diamond/RTL/MLIR/Example.lean)
+[Public theorems](../../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Thms.lean) ·
+[Checked fixture](../../../../../Silmaril/Proofs/Machine/SeaOfNodes/Diamond/RTL/MLIR/Example.lean)
 
 ```sh
 lake build --wfail +Silmaril.Machine.SeaOfNodes.Diamond.RTL.MLIR.Thms \
@@ -165,9 +165,9 @@ SILMARIL_REPLAY_MODULE=Silmaril.SSA.SeaOfNodes.Diamond.MLIR.Thms \
   lake env lean tools/compiler-explorer/Replay.lean
 ```
 
-[bridge]: ../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Defs.lean
-[theorem]: ../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Thms.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/MLIR/Regression.lean
+[bridge]: ../../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Defs.lean
+[theorem]: ../../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Thms.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/MLIR/Regression.lean
 [diamond-defs]: https://github.com/hiloopai/silmaril-lean/blob/2831cc375cec231ab1569cd145cefff82a1972a4/Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean
 [diamond-theorem]: https://github.com/hiloopai/silmaril-lean/blob/2831cc375cec231ab1569cd145cefff82a1972a4/Silmaril/SSA/SeaOfNodes/Diamond/Thms.lean#L37-L42
 [initial-alphabet]: https://github.com/hiloopai/silmaril-lean/blob/6c318c923a18b46f6974d0c0564ed9da0310636b/Silmaril/SSA/RVSDG/MLIR/Graph/Defs.lean#L19-L20

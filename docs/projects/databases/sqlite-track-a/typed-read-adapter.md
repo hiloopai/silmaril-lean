@@ -15,7 +15,7 @@ error. The composed execution handles the existing open VFS tree. On an
 admitted cold miss the backing handler's actual reply feeds that tree's
 page acceptance and VM continuation. It records exchanges as it handles
 them. Both paths use `Coalgebra.handle`.
-[Typed trees and handlers](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean)
+[Typed trees and handlers](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean)
 
 - `interpretations_agree` applies to any backing handler, starting file and
   cache, requested slot and page, and `Int64` key. Both handled trees reach
@@ -31,7 +31,7 @@ them. Both paths use `Coalgebra.handle`.
   an existing page view, a live handle, the admitted read range, a vacant
   owned slot, and successful decoding of the leaf. Both results equal the
   logical lookup and the final history is the singleton full-page exchange.
-[Public statements](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Thms.lean)
+[Public statements](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Thms.lean)
 
 The fixture runs a single two-call tree over a backing that counts requests.
 It checks rowid 42 returning 7 and rowid 41 returning absence. For each key,
@@ -41,7 +41,7 @@ It also checks the composed cold VFS execution. Ordinary I/O errors and short
 reads remain typed failures. The pinned C path can proceed with zero-filled
 short-read bytes. The comparison concerns the Lean models for a designated
 leaf and excludes C or native refinement and multi-page execution.
-[Checks](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Checks.lean) · [Pinned C path evidence](https://github.com/hiloopai/silmaril-lean/blob/627432c060169951a08c2454b1c524831ce48793/docs/projects/sqlite-track-a/header-inventory/operations.md)
+[Checks](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Checks.lean) · [Pinned C path evidence](https://github.com/hiloopai/silmaril-lean/blob/627432c060169951a08c2454b1c524831ce48793/docs/projects/sqlite-track-a/header-inventory/operations.md)
 
 ```sh
 lake build --wfail +Silmaril.Machine.SQLite.TrackA.Read.Interaction.Checks \

@@ -12,10 +12,10 @@ and the prepared value carries no connection update.
 
 | Component | Concrete state and operation | Abstract judgment and public theorem |
 | --- | --- | --- |
-| Tokenizer | A character suffix, scanned to a list of normalized tokens | `Lexes` specifies complete lexical coverage, including maximal word runs. `tokenize_iff` relates it to executable success. `lexes_render` relates canonical tokens to their text. [Header](../../Silmaril/Machine/SQLite/Tokenizer/Thms.lean) |
-| Parser | A list of tokens and a two-name AST | `Grammar` specifies the complete stream and `parse_iff` characterizes success. `represents_print` takes a `Statement.WellFormed` hypothesis and gives a lexical and grammar witness for printed text. [Header](../../Silmaril/Machine/SQLite/Parser/Thms.lean) |
-| Code Generator | A D3 connection, checked request and D3 prepared result | `Prepares` uses the D3 resolver relation. `prepare_iff` covers every planner outcome, including catalog rejection, missing names and the resolved plan with an empty binding. [Header](../../Silmaril/Machine/SQLite/CodeGenerator/Thms.lean) |
-| SQL Command Processor | Text and a D3 connection | `parse_iff` and `parse_print` relate text to the AST. `prepare_iff` characterizes successful text preparation by composing text representation and catalog planning. [Header](../../Silmaril/Machine/SQLite/CommandProcessor/Thms.lean) |
+| Tokenizer | A character suffix, scanned to a list of normalized tokens | `Lexes` specifies complete lexical coverage, including maximal word runs. `tokenize_iff` relates it to executable success. `lexes_render` relates canonical tokens to their text. [Header](../../../Silmaril/Machine/SQLite/Tokenizer/Thms.lean) |
+| Parser | A list of tokens and a two-name AST | `Grammar` specifies the complete stream and `parse_iff` characterizes success. `represents_print` takes a `Statement.WellFormed` hypothesis and gives a lexical and grammar witness for printed text. [Header](../../../Silmaril/Machine/SQLite/Parser/Thms.lean) |
+| Code Generator | A D3 connection, checked request and D3 prepared result | `Prepares` uses the D3 resolver relation. `prepare_iff` covers every planner outcome, including catalog rejection, missing names and the resolved plan with an empty binding. [Header](../../../Silmaril/Machine/SQLite/CodeGenerator/Thms.lean) |
+| SQL Command Processor | Text and a D3 connection | `parse_iff` and `parse_print` relate text to the AST. `prepare_iff` characterizes successful text preparation by composing text representation and catalog planning. [Header](../../../Silmaril/Machine/SQLite/CommandProcessor/Thms.lean) |
 
 The tokenizer works on Lean strings and consumes unquoted ASCII words starting
 with a letter or underscore. It folds ASCII case before lookup, so supplied
@@ -36,7 +36,7 @@ projection. A missing table or column in admitted scope becomes a D3
 resolution error. Text rejected by the lexer or grammar has its own channel.
 The fixtures check both channels, a mixed-case success with an empty binding,
 two missing-name cases, and view and shadowed-rowid rejection.
-[Checks](../../Silmaril/Machine/SQLite/CommandProcessor/Checks.lean)
+[Checks](../../../Silmaril/Machine/SQLite/CommandProcessor/Checks.lean)
 
 ## Bytecode and execution
 
@@ -49,9 +49,9 @@ without accessing the VM. A bound plan emits the existing VM's
 `pointProgram` at the resolved zero-based column ordinal, the supplied
 database and root, and the signed 64-bit key embedded as an immediate.
 The program runs from `VirtualMachine.initial` with six steps of fuel.
-[Compiler header](../../Silmaril/Machine/SQLite/CodeGenerator/Bytecode/Thms.lean) ·
-[Execution header](../../Silmaril/Machine/SQLite/CommandProcessor/Execute/Thms.lean) ·
-[VM header](../../Silmaril/Machine/SQLite/VirtualMachine/Thms.lean)
+[Compiler header](../../../Silmaril/Machine/SQLite/CodeGenerator/Bytecode/Thms.lean) ·
+[Execution header](../../../Silmaril/Machine/SQLite/CommandProcessor/Execute/Thms.lean) ·
+[VM header](../../../Silmaril/Machine/SQLite/VirtualMachine/Thms.lean)
 
 `CodeGenerator.Represents` requires the chosen location to contain a
 VM table whose entry list matches the resolved D3 row list in order, by
@@ -87,14 +87,14 @@ D3's integer. A missing VM table is a runtime fault. File/catalog
 consistency, storage-backed execution, query optimization, general
 SQLite grammar, the C handle lifecycle and native SQLite equivalence
 are outside these results.
-[Fixtures](../../Silmaril/Machine/SQLite/CommandProcessor/Execute/Checks.lean)
+[Fixtures](../../../Silmaril/Machine/SQLite/CommandProcessor/Execute/Checks.lean)
 
 `CommandProcessor.pointRead_sat_iff_execute` composes this execution judgment
 with a `CatalogPointRead` sentence. The same bound sentence can be evaluated
 against each snapshot with the declared table schema. In each case, the text
 must represent the declared names and the addressed VM table must represent
 that snapshot's resolved projection.
-[Query theorem](../../Silmaril/Machine/SQLite/CommandProcessor/Query/Thms.lean) ·
+[Query theorem](../../../Silmaril/Machine/SQLite/CommandProcessor/Query/Thms.lean) ·
 [Catalog sentences](relational-query-institutions.md#sqlite-point-reads)
 
 ## Upstream source and reproduction

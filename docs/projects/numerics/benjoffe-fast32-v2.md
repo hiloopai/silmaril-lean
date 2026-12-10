@@ -23,8 +23,8 @@ The result holds for both widths of `CMPTYPE`. A is the active source. B and C
 select their respective `SCALE` and `ERAS` pairs from the comments. The last two
 columns give the error after encoding the observed date and subtracting the
 input at the immediately adjacent day on each side.
-[Definitions](../../Silmaril/Numeric/Gregorian/BenjoffeFast32V2/Defs.lean) ·
-[Theorems](../../Silmaril/Numeric/Gregorian/BenjoffeFast32V2/Thms.lean)
+[Definitions](../../../Silmaril/Numeric/Gregorian/BenjoffeFast32V2/Defs.lean) ·
+[Theorems](../../../Silmaril/Numeric/Gregorian/BenjoffeFast32V2/Thms.lean)
 
 | Profile | SCALE | ERAS | Exact interval | Lower neighbor and error | Upper neighbor and error |
 |---|---:|---:|---|---|---|
@@ -41,8 +41,8 @@ signed conversion explicitly. Article 1 and 2 apply it through their
 `int32_t` return type. The inverse is exact for every date whose Gregorian
 encoding succeeds and fits the signed 32-bit output, including both endpoints.
 The theorem also bounds the inverse's signed addition, multiplication and casts.
-[Boundary fixtures](../../Silmaril/Numeric/Gregorian/BenjoffeFast32V2/Tests.lean) ·
-[Inverse proof](../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/Inverse.lean)
+[Boundary fixtures](../../../Silmaril/Numeric/Gregorian/BenjoffeFast32V2/Tests.lean) ·
+[Inverse proof](../../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/Inverse.lean)
 
 ## Proof and source contract
 
@@ -50,21 +50,21 @@ The theorem also bounds the inverse's signed addition, multiplication and casts.
   admitted inputs. At positive multiples of 146097 the reciprocal
   underestimates `c` by one and leaves the padding equal. Reversing within each
   1461-day Julian block then gives the March year and ordinal of the proved
-  mathematical Boost decoder. [Calendar proof](../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/Calendar.lean)
+  mathematical Boost decoder. [Calendar proof](../../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/Calendar.lean)
 - The negative year reciprocal has error 79 after multiplying its magnitude
   by 1461 and subtracting `128 * 2^32`. The quotient proof bounds the error
   before extracting the signed high word. For each reverse-day residue modulo
   1461 the low fraction is monotone as the four-year block increases. Lean
   checks the two extremal blocks for each residue and profile by kernel
   reduction. The interval proof transfers the common branch, month quotient and
-  day quotient to every intervening block. [Phase proof](../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/Phase.lean)
+  day quotient to every intervening block. [Phase proof](../../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/Phase.lean)
 - The C++20 model uses 32-bit `int` and `unsigned int` and exact-width 64-bit
   products. Reverse subtraction happens in UInt32 before either `CMPTYPE`
   conversion. The model uses a signed 64-bit multiply and arithmetic right
   shifts by 5 and 32, with a proof that the signed product fits. The width
   proof also covers the low word, `yrs & 3`, the unsigned phase addition with a
   signed shift constant, the year cast and the month and day fields.
-  [Width proof](../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/FixedWidth.lean)
+  [Width proof](../../../Silmaril/Proofs/Numeric/Gregorian/BenjoffeFast32V2/FixedWidth.lean)
 
 ## Constant pins and host replay
 
@@ -79,7 +79,7 @@ rounding before the cast. Lean's proof begins with those integer values.
 Floating evaluation on other compiler profiles and equivalence to generated
 machine code are outside the proof. The host replay selects the Apple
 AArch64 arithmetic branch through the preprocessor on x86-64. Native AArch64
-execution is untested. [Compile-time assertions and host fixtures](../../tests/numeric/benjoffe-fast32-v2/probe.cpp)
+execution is untested. [Compile-time assertions and host fixtures](../../../tests/numeric/benjoffe-fast32-v2/probe.cpp)
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Gregorian.BenjoffeFast32V2.Thms +Silmaril.Numeric.Gregorian.BenjoffeFast32V2.Tests
@@ -93,8 +93,8 @@ It downloads and verifies the three pinned source headers in a temporary
 directory and prints the boundary tuples and signed day deltas. The oracle
 uses January starts and month lengths. The Lean fixtures also compare against
 the common `CivilDate` reference and the proved Boost and Neri–Schneider
-models. [Host replay](../../tests/numeric/benjoffe-fast32-v2/run.sh) ·
-[Axiom audit](../../tests/numeric/benjoffe-fast32-v2/Axioms.lean)
+models. [Host replay](../../../tests/numeric/benjoffe-fast32-v2/run.sh) ·
+[Axiom audit](../../../tests/numeric/benjoffe-fast32-v2/Axioms.lean)
 
 ## Source license
 

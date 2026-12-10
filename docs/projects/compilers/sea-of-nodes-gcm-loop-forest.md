@@ -71,9 +71,9 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopForest.Thms
 lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.LoopForest.Regression
 ```
 
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopForest/Defs.lean
-[thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopForest/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopForest/Regression.lean
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopForest/Defs.lean
+[thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopForest/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopForest/Regression.lean
 [single]: sea-of-nodes-gcm-natural-loop.md
 [ranking]: sea-of-nodes-gcm-loop-placement.md
 [paper]: https://doi.org/10.1145/207110.207154

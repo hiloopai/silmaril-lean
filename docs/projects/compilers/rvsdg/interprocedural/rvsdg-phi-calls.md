@@ -18,8 +18,8 @@ ordinary argument tuple. Module linking traverses the same typed graph
 or term interfaces used for λ, δ, φ and ω. `link_toGraph` proves exact
 agreement on exports, including member references and numbered global
 identities.
-[Runtime definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Defs.lean) ·
-[Recursive linker](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Defs.lean)
+[Runtime definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Defs.lean) ·
+[Recursive linker](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Defs.lean)
 
 The inductive `Returns` judgment has explicit premises for entering a
 callable, running its body, applying a callable, entering the chosen γ
@@ -35,7 +35,7 @@ decreases, while its body and callees still receive the full per-θ
 budget. Exhaustion at a particular bound leaves divergence undecided.
 The linker takes a supplied import tuple. External import cycles and
 linking by symbol name are outside this slice.
-[Public theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Thms.lean)
 
 The first fixture links two mutually recursive members. The first
 captures the second through a recursion argument, and the second
@@ -45,7 +45,7 @@ and return the captured value and final state at zero. A second linked
 φ member enters θ and calls itself inside the selected γ arm of the
 body. The fixture checks exhaustion independently at each bound and
 the exact returned tuple when both bounds suffice.
-[Fixtures](../../../../tests/ssa/RVSDGPhiCalls.lean)
+[Fixtures](../../../../../tests/ssa/RVSDGPhiCalls.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Thms
@@ -67,7 +67,7 @@ frame keeps this enclosing continuation. Each body starts with empty
 locals and takes the carried tuple as its input. Selector `1` feeds
 back the carried ports to a fresh body activation. Selector `0` returns
 those ports to the enclosing binding, which resumes the saved suffix.
-[Machine definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Defs.lean)
+[Machine definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Defs.lean)
 
 At each step the proof invariant interprets the active job and each
 pending frame with the independent `Returns` judgment. Induction on
@@ -76,7 +76,7 @@ continuing θ rules. The theorem `completes_iff_returns` gives both
 directions for all existing jobs, including θ. The real bounded
 evaluator agrees on the same full tuple through `Recursive.call_iff`.
 The theorem concerns finite returns.
-[Adequacy API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Thms.lean)
+[Adequacy API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Thms.lean)
 
 The linked φ regression descends twice before a base call. An exact
 intermediate configuration contains both non-tail application frames,
@@ -93,7 +93,7 @@ carried tuple to the same parent continuation. The final state
 `[1, 4, 2, 5, 4, 2, 6, 3, 1]` records the parent prefix, both body and
 callee activations, feedback, exit, and the resumed suffix. The
 bounded evaluator agrees and exhausts with only one allowed iteration.
-[Continuation fixture](../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
+[Continuation fixture](../../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Thms
@@ -111,7 +111,7 @@ steps preserve the ambient store and use the existing control, stack,
 closure resolution, γ selection and θ restart rules. Linking still
 uses the existing total linker, including its δ initializers. The
 partial actions apply during invocation.
-[Shared state model](../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Defs.lean)
+[Shared state model](../../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Defs.lean)
 
 A selected primitive with an undefined result has its own
 `Config.Blocked` observation. It retains the attempted primitive,
@@ -131,7 +131,7 @@ is no transition out of a block, a path to that endpoint cannot have
 passed an earlier block. The canonical total lift recovers the
 original control steps and finite `Returns` exactly, with a constant
 extra store.
-[Public theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Thms.lean)
 
 The linked λ/φ fixture calls a selected γ arm from an active θ body.
 A preceding primitive updates the explicit state from `7` to `8`
@@ -140,7 +140,7 @@ returns the updated tuple. Tag `1` blocks at that arm's primitive
 with both updates visible and all five pending frames intact.
 The regression computes both finite paths directly from machine steps
 and reflects them into the independent judgment.
-[Linked fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Regression.lean)
+[Linked fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Partial.Regression
@@ -149,7 +149,7 @@ make check CHECK_TARGETS='+Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Rec
 
 ### Productive feedback with partial actions
 
-The [partial feedback judgment](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Feedback/Defs.lean)
+The [partial feedback judgment](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Feedback/Defs.lean)
 pairs the carried tuple with the ambient store. Each iteration starts
 with fresh locals, derives a successful finite evaluation of the actual
 θ body, and selects feedback. Replay takes a nonempty segment to the next
@@ -171,11 +171,11 @@ cutoff of `23` leaves two completed feedback iterations and blocks in
 the third body at state wire `10`, store `23`, with all five frames
 live. Finite reflection recovers the exact blocked observation, and
 determinism excludes an infinite trace from that blocked run's entry.
-[Replay theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Feedback/Thms.lean)
+[Replay theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Feedback/Thms.lean)
 
 ### Nested call descent with partial actions
 
-A [partial call prefix](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Defs.lean)
+A [partial call prefix](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Defs.lean)
 starts in an opened caller and stops at its selected application.
 Earlier bindings, including returning calls, use successful
 `Partial.Eval` derivations and thread the ambient store. A prefix may
@@ -192,7 +192,7 @@ from the certificate. The linked regression completes a helper call in
 each activation before making a non-tail recursive call. Its second
 recursive checkpoint has state wire `9`, store `22`, and two distinct
 pending state-changing suffix frames.
-[Replay theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Thms.lean)
+[Replay theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Thms.lean)
 
 The finite interval theorem also recovers a prefix from observed
 microsteps using only steps within that finite interval. The caller
@@ -207,7 +207,7 @@ recursive call is still poised to open, with state wire `8`, store
 `21`, and the caller's state-changing suffix pending.
 
 On a supplied infinite partial-machine stream, the
-[first-child theorem](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Extraction/Thms.lean)
+[first-child theorem](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Extraction/Thms.lean)
 selects the least later call whose frame stays live, when one exists
 inside a live caller. Its earlier calls have first returns to their own
 frames strictly before the selected entry. An earlier job that popped
@@ -217,7 +217,7 @@ The linked fixture extracts the child at step 15 from an infinite
 stream. A return to its saved frame would run the remaining suffix to
 a terminal return, which contradicts the observed infinite steps.
 
-The [complementary local theorem](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Extraction/Theta/Thms.lean)
+The [complementary local theorem](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/CallDescent/Extraction/Theta/Thms.lean)
 starts in a caller whose frame stays live and whose later calls all
 return. It locates one live θ on the same stream and recovers its
 successive completed feedback iterations. The first returns of the
@@ -228,7 +228,7 @@ each cycle.
 
 ### Divergence from a linked export
 
-[The root equivalence](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Divergence/Thms.lean)
+[The root equivalence](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Divergence/Thms.lean)
 starts at an actual selected export with an empty stack and a specified
 ambient store. An infinite machine stream keeps that initial call live
 because a return to the empty stack cannot take another step. Iterated
@@ -248,7 +248,7 @@ and δ initialization, with partial actions during invocation.
 
 ### Classifying partial invocation outcomes
 
-[Progress and trichotomy](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Classification/Thms.lean)
+[Progress and trichotomy](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Partial/Classification/Thms.lean)
 classify the outcomes of a totally linked export with partial primitive
 actions during invocation. Every intrinsically typed configuration
 either returns to the empty stack, is blocked at a selected undefined
@@ -283,7 +283,7 @@ attaches or removes the same outer stack on both sides of each local
 step, so nested calls and loops keep their ordinary transitions.
 `iteration_iff_segment` then matches one feedback iteration to
 the actual body followed by its feedback edge.
-[Definitions and finite correspondence](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Feedback/Thms.lean)
+[Definitions and finite correspondence](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Feedback/Thms.lean)
 
 The stream theorem places every supplied carried tuple at a
 successive restart of one actual continuation trace, with the same
@@ -300,7 +300,7 @@ Each activation calls the linked φ member to completion and adds
 iteration and the next two restarts with distinct full carried tuples
 and the original parent frame. The fixture gives a finite derivation
 for every iteration and exercises both directions of the stream proof.
-[Linked fixture](../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
+[Linked fixture](../../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Feedback.Thms
@@ -329,7 +329,7 @@ ensures that every return to the saved frame takes feedback.
 from any finite sequence of feedback derivations and an infinite
 delimited body stream. Both branches require a genuine microstep
 at every index.
-[Theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Feedback/Divergence/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Feedback/Divergence/Thms.lean)
 
 The regression keeps the linked productive feedback example and
 extracts its checkpoints from the microsteps. A second linked driver
@@ -338,7 +338,7 @@ suffix. At step 24 the machine has two such suffixes waiting and
 the argument state is `[1, 4, 1, 1]`. The proof uses typed machine
 progress and finite adequacy to construct an infinite body stream
 with zero completed feedback iterations.
-[Linked fixtures](../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
+[Linked fixtures](../../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Feedback.Divergence.Thms
@@ -379,8 +379,8 @@ premise that intervening θ activations have also returned. These
 results concern unbounded call nesting after finite feedback in each
 prefix. Infinite sequences of completed θ feedback use the separate
 feedback theorems.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Defs.lean) ·
-[Proof statements](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Defs.lean) ·
+[Proof statements](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Thms.lean)
 
 The ω fixture links a φ group with a returning helper and two mutually
 recursive members. Each prefix calls the helper to completion, updates
@@ -396,7 +396,7 @@ The regression checks fresh locals after restart and the ordered
 stack at step 42. It contains both θ frames and six saved binding
 frames, with argument state `[7, 8, 7, 8]`. The fixture also checks
 the empty feedback prefix and reflects the first active-θ call interval.
-[Linked fixture](../../../../tests/ssa/RVSDGRecursiveDescent.lean)
+[Linked fixture](../../../../../tests/ssa/RVSDGRecursiveDescent.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Descent.Thms
@@ -438,13 +438,13 @@ and linked calls resolve through the total typed resolver. Infinite
 streams must take an actual step at every index. Primitive failure,
 nondeterministic scheduling and finite stuck execution are outside
 this classification.
-[Public theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Completeness/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Completeness/Thms.lean)
 
 The linked regressions supply raw streams with no call or restart
 checkpoints. One invokes a φ export that repeatedly makes a non-tail
 recursive call with a pending suffix. The other invokes a φ export
 with an always-feedback θ and no deeper call.
-[Linked fixtures](../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
+[Linked fixtures](../../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Descent.Completeness.Thms
@@ -477,14 +477,14 @@ positions.
 the existing simulation. The finite-call branch observes the route
 from its final call to θ on the supplied trace. The independent
 reaching judgment below reflects that route and replays it.
-[Root theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Completeness/Global/Thms.lean)
+[Root theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/Completeness/Global/Thms.lean)
 
 The linked fixture starts at an exported λ that calls a φ member
 and leaves its suffix pending. The classifier extracts a nonempty
 finite chain ending at the φ call at microstep 3 and finds
 productive θ feedback inside it. The trace supplies no chain
 or restart checkpoints.
-[Linked fixture](../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
+[Linked fixture](../../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Descent.Completeness.Global.Thms
@@ -517,7 +517,7 @@ existing infinite call descent. The other uses the finite chain and
 productive feedback steps. Completeness uses the classical rooted
 classifier. The equivalence applies to the deterministic machine
 with total single-step primitives and explicit state ports.
-[Public theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/ThetaReach/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/Descent/ThetaReach/Thms.lean)
 
 The linked relay fixture constructs its certificate from the syntax
 and finite return rules. The exported λ calls the φ member, which
@@ -526,7 +526,7 @@ runs the certificate through the forward implication and uses the
 original raw relay execution to exercise the reverse implication.
 A second finite route checks a carried state of `[1, 4, 2, 5]`
 after a completed feedback iteration with a linked return.
-[Linked fixture](../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
+[Linked fixture](../../../../../tests/ssa/RVSDGRecursiveContinuations.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Descent.ThetaReach.Thms
@@ -541,7 +541,7 @@ calls in callees and arms. Each application references a callee body and maps
 its live entry ports through typed argument and capture wires. A single callee
 can be used at multiple sites with different demands. The executable
 `Code.liveIn` computes the corresponding shared `GenKill` least may solution.
-[Compositional API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Thms.lean)
+[Compositional API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Thms.lean)
 
 The application witness takes its callable from a typed entry port and
 identifies the closure's captures with typed origins in the caller's entry.
@@ -571,13 +571,13 @@ The γ fixture pins different capture demands for its calling and fallback
 arms. At a block in the callee it observes three saved frames. After supplying
 the same value and store to both invocations, the γ suffix returns demanded
 value `60` and exact store `55`, even though the second exit differs.
-[Linked γ regression](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/GammaRegression.lean)
+[Linked γ regression](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/GammaRegression.lean)
 
 The fixture applies one two-binding λ twice. The first call's computed result
 feeds the second, which demands a different output port. The second probe
 can block even though its computed data result is dead. The fixture also
 resumes a saved stack from a first-call block and checks the later call.
-[Compositional regression](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Regression.lean)
+[Compositional regression](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Regression.lean)
 
 ### θ feedback through static calls
 
@@ -604,7 +604,7 @@ probe advances the store to `22`, then the seed feeds a new request that blocks
 after restart. Resuming at store `40` exits through an effectful suffix and
 returns demanded value `50` and store `45`. Resuming at store `50` restarts
 and reaches the same typed block at that store.
-[Linked θ regression](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/ThetaRegression.lean)
+[Linked θ regression](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/ThetaRegression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.StaticDemand.Regression
@@ -620,7 +620,7 @@ its result users to that summary and maps live ports through its typed
 argument and capture wires. `Singleton.closed` checks that the supplied
 summary covers the body's shared `GenKill` liveness at every demand.
 The self reference is admitted as a static call target.
-[Singleton API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Singleton/Thms.lean)
+[Singleton API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Singleton/Thms.lean)
 
 `Singleton.Ready` checks the member's actual λ capture wiring and requires
 every recursive call to resolve to the group's member with the witnessed
@@ -639,7 +639,7 @@ blocked after descent at store `22`, and resumption through the saved
 frames to store `60`. A separate input repeatedly descends through the same
 linked member. The regression proves productive execution for that input
 using actual runner transitions.
-[Singleton regression](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Singleton/Regression.lean)
+[Singleton regression](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Singleton/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.StaticDemand.Singleton.Regression
@@ -656,7 +656,7 @@ ports determine the callee's demand. `Family.Ready` checks that each
 recursive target and its capture witnesses agree with the resolver's
 actual member and λ capture wires. The family reference prefix is
 reserved for static dispatch.
-[Family API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Thms.lean)
+[Family API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Thms.lean)
 
 `Family.calls_prefix` proves agreement at every finite observation depth
 by consuming an actual resolver step before applying the induction
@@ -673,7 +673,7 @@ second result of B and back to the first result of A. The unrelated result
 varies while the payload and store agree. A zero capture blocks after both
 call edges, and resumption runs both saved non-tail suffixes. A separate
 input productively alternates between the same two linked members.
-[Family regression](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Family regression](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.StaticDemand.Family.Regression
@@ -709,7 +709,7 @@ leaves the recursive reference prefix dead as data. The existing
 capture witnesses. `Template.linked_prefixes_agree` uses the inferred
 summary with the same partial runner and saved-suffix agreement.
 Dynamic target selection remains outside this admission.
-[Synthesis API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Synthesis/Thms.lean)
+[Synthesis API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Synthesis/Thms.lean)
 
 A variant of the two-member fixture seeds demand at A's second result
 in round one. Round two carries it to B's second result and round
@@ -717,7 +717,7 @@ three carries it back to A's first result. The spare input stays dead
 even at full output demand. The linked runner returns payload `41`
 at store `46`, blocks on the zero capture at store `24`, and returns
 at store `70` after both saved suffix effects run on resumption.
-[Linked fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Linked fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ### Linked λ consumers of a φ family
 
@@ -743,7 +743,7 @@ and the typed attempted primitive and store at a block. The saved
 suffixes agree observationally after a common primitive result and
 resumption store. `Family.lambda_calls_prefix` also accepts an actual
 closure body and captures at the post-link store for other link layouts.
-[Wrapper API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Wrapper/Thms.lean)
+[Wrapper API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Wrapper/Thms.lean)
 
 In the linked fixture, requesting the λ's result makes a formal payload
 live through the earlier φ call. Empty demand removes the payload read,
@@ -751,7 +751,7 @@ while the selector input and the potentially blocking capture stay live.
 Varying the spare formal preserves the result `41` and store `56`.
 A zero capture blocks at store `24`, and resumption runs the two φ
 suffixes and the λ suffix to store `80`.
-[Linked fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Linked fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ### Ordered static λ bindings
 
@@ -773,7 +773,7 @@ suffix observations after common resumption. This admission uses a
 φ seed and ordered λ additions. It takes static resolution proofs and
 successful-link evidence from the caller. Dynamic targets and automatic
 discovery of the ordered prefix are outside this admission.
-[Ordered demand API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Thms.lean)
+[Ordered demand API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Thms.lean)
 
 The linked λ→λ→φ fixture uses a synthesized seed and two uses of
 `addLambda`. The later λ reads both the earlier λ's linker position and
@@ -781,7 +781,7 @@ the earlier φ member as a capture witness. Result demand flows across
 both applications and leaves the spare formal dead. The actual export
 returns `41` at store `66`, blocks at store `24`, and resumes through
 both λ suffixes and both φ suffixes to store `90`.
-[Linked fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Linked fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ### Checking a whole linked demand prefix
 
@@ -794,7 +794,7 @@ membership tables, attaches the computed summaries, and uses the existing
 linker equations to identify both successful link results and the final
 export's captures. `Export.linked_prefixes_agree` consumes that result
 directly.
-[Whole-prefix API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Thms.lean)
+[Whole-prefix API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Thms.lean)
 
 This slice compares two links of the same φ/λ module with a common
 initial store and exports the last checked λ. The
@@ -804,7 +804,7 @@ a same-signature copy of the first λ at a skipped position and
 redirects the last λ's capture there. The runner can call that copy,
 while admission rejects the unchecked position. It also rejects a site
 that takes its callable from a formal input.
-[Linked fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Linked fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ### Running backward demand on a numbered λ export
 
@@ -840,7 +840,7 @@ though the number of masks still grows exponentially with output arity.
 `Template.admitWithEarlier` installs the computed table and its closure
 proof. `Plan.phiWithEarlier` still checks the actual linked capture
 positions and uses supplied typed resolution.
-[Ordered synthesis API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Groups/Synthesis/Thms.lean)
+[Ordered synthesis API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Groups/Synthesis/Thms.lean)
 
 To compute each group in link order, write it as a
 `Scope.GroupTemplate` and use `Scope.synthesizeGroup`. The template
@@ -849,7 +849,7 @@ extends that scope with its computed summaries and typed member
 positions. Use `Plan.analyzeNumberedFromOrdinary` to start at ordinary
 imports with an empty dispatch and admit λ and φ bindings using the
 existing plan. This entry point covers the plan's λ/φ fragment.
-[Ordered template API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Synthesis/Defs.lean)
+[Ordered template API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Synthesis/Defs.lean)
 
 For a numbered module with one leading δ, use `DeltaPrefix.check` to
 run both initializations and obtain the exact typed result row on each
@@ -861,7 +861,7 @@ no callable summaries. The existing typed capture check recognizes
 ordinary initialized globals by type and checks callable positions as
 before. This entry point analyzes the exported invocation after
 initialization. Interleaved δ bindings remain outside it.
-[Leading δ API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Delta/Thms.lean)
+[Leading δ API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Delta/Thms.lean)
 
 The δ→φ→λ fixture uses a synthesized φ summary for the member that
 reads the initialized global. The export calls the actual member and
@@ -870,7 +870,7 @@ global live under empty demand. Varying the dead formal preserves
 exact return, the typed block and resumption through the λ's saved
 suffix. A same-payload global from another vertex fails the witness
 equality.
-[Leading δ fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Delta/Regression.lean)
+[Leading δ fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Delta/Regression.lean)
 
 For repeated initializers, `LinkedRemainder.start` indexes the actual
 numbered link by the remaining source. `checkDelta` runs the next δ
@@ -881,14 +881,14 @@ group synthesis. `addGroup` reuses the checked group admission and
 `analyze` runs the existing demand plan on the remaining λ/φ suffix.
 Each δ must succeed at a common post-step store. The δ initialization
 itself is outside the invocation liveness guarantee.
-[Composable prefix API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Remainder/Thms.lean)
+[Composable prefix API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Remainder/Thms.lean)
 
 The interleaved δ→φ→δ→λ regression reads the first initialized
 global in the second initializer and reuses the φ dispatch after
 the second δ. It checks both initialized captures are live under
 empty result demand, exact return and resumption, and rejection
 when the received stores diverge at the second initializer.
-[Interleaved δ fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Delta/Regression.lean)
+[Interleaved δ fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Delta/Regression.lean)
 
 The cross-group fixture starts with a λ and synthesizes both groups'
 summaries in order. The exported λ calls the second group and then
@@ -899,7 +899,7 @@ export result is requested. The blocking capture and recursion counter
 stay live even with empty result demand. Varying an unrelated dead
 formal preserves the exact return, the first group's block, and the
 resumed return through both non-tail suffixes.
-[Cross-group fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Groups/EarlierRegression.lean)
+[Cross-group fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Groups/EarlierRegression.lean)
 
 `GraphPlan` and `admitGraph` certify paired numbered runtime behavior.
 That certificate has no demand-indexed summaries, so the analysis uses
@@ -907,7 +907,7 @@ the per-family demand certificates directly. The two-group regression
 uses both public entry points on the same numbered module and checks one
 live data capture per group, a dead formal, and exact return, block and
 resumption through the λ suffix.
-[Two-group fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Groups/Regression.lean)
+[Two-group fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Groups/Regression.lean)
 
 The successful result exposes the existing `GenKill` problem through
 `problem`. Its executable `liveIn` list agrees with the least `mayOut 0`
@@ -917,7 +917,7 @@ actual runner. Callable dispatch evidence stays in the checked link.
 The numbered θ/γ fixture consumes the formal facts, varies a dead input,
 and checks exact return, block, and resumption. The swapped θ backedge
 fails the same public admission.
-[Numbered demand API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Thms.lean)
+[Numbered demand API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Thms.lean)
 
 `ExportAnalysis.substituteDeadFormals` consumes these facts to prepare
 invocation arguments. It chooses the original value at each live port
@@ -937,7 +937,7 @@ common post-link store. The client is one unshifted δ→λ in a distinct
 unit. `Scope.Checked.addInitialized` appends the two initialized rows
 when both runs reach the same post-initialization store. The client λ
 supplies typed static body resolution for those rows.
-[Provider composition API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Thms.lean)
+[Provider composition API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Thms.lean)
 
 The fixture uses a provider λ that probes its initialized capture and a
 client λ that probes its own global after the provider call. The public
@@ -945,7 +945,7 @@ analysis keeps both probe inputs live even at empty result demand.
 Substituting the client's dead formal preserves the exact return, the
 typed provider block, and resumption through the client suffix. A
 same-signature import with a stale capture fails admission.
-[Provider composition fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Regression.lean)
+[Provider composition fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Regression.lean)
 
 ### Looking up demand indices in a checked provider assembly
 
@@ -976,7 +976,7 @@ entry point takes a successful client initializer receipt at the
 assembly's common final store and returns the usual `ExportAnalysis`.
 Client resolution can be supplied explicitly or inferred from the checked
 named imports with `NamedImports.analyzeLayoutsDirect`.
-[Named provider demand API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Named/Thms.lean)
+[Named provider demand API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Named/Thms.lean)
 
 `NamedImports.analyzeLayouts` accepts independent typed initializer and
 capture layouts for the same λ body. It checks each import against its
@@ -1009,7 +1009,7 @@ Use `AllocationHistory.Segment.reassemble` with the provider's own
 `chain.historyL` or `historyR` to recover the full trace. The witnesses
 cover certified links in disjoint allocation histories. Opaque allocations
 and shared ancestors are outside this interface.
-[Typed provider lookup](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Isomorphism/RecursiveCall/Numbered/Admission/Prefix/Graph/Import/Allocation/Thms.lean)
+[Typed provider lookup](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Isomorphism/RecursiveCall/Numbered/Admission/Prefix/Graph/Import/Allocation/Thms.lean)
 
 ### Analyzing relocated allocating layouts
 
@@ -1028,7 +1028,7 @@ typed, related, admitted response packets at a common store. The fixture
 moves both allocations from vertex 0 to 1 and checks exact success, block
 and resumption in both layouts. The right client rejects a same-payload
 provider closure that still captures vertex 0.
-[Relocated allocation API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Relocation/Thms.lean)
+[Relocated allocation API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Analysis/Provider/Relocation/Thms.lean)
 
 ### Synthesizing direct call resolution
 
@@ -1049,12 +1049,12 @@ through its outer context. The checker rejects missing source descriptions,
 formal callees, and computed origins for callees or capture witnesses.
 Inline closure descriptions use the explicit plan constructors with
 supplied resolution proofs. Invocation uses the same linked runner.
-[Direct resolution API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Thms.lean)
+[Direct resolution API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Thms.lean)
 
 `synthesize_complete` proves success for a direct forwarding derivation
 whose call sites match the supplied slot sources and paired checked
 membership. The whole-prefix fold also checks each binding's admission.
-[Completeness theorem](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Completeness/Thms.lean)
+[Completeness theorem](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Completeness/Thms.lean)
 
 The linked fixture reorders captures through a ternary γ and then through
 a binary γ in its first arm. The runner checks every branch choice,
@@ -1062,7 +1062,7 @@ including typed probes and resumption through both nested suffixes. The
 spare formal stays dead. Substituting a same-signature φ target from the
 wrong linker position rejects admission even when the affected inner arm
 would be unselected.
-[Linked γ fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Linked γ fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ### Tracking captured calls through θ feedback
 
@@ -1081,8 +1081,8 @@ suffixes at exact stores. Swapping two same-signature callables on the
 backedge rejects admission, even with the right target on initial entry.
 θ bodies that need computed or permuted origins for call operands still
 use supplied resolution proofs.
-[Feedback and checker API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Thms.lean)
-[Linked θ fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Feedback and checker API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Thms.lean)
+[Linked θ fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ### Tracking callable results at a γ join
 
@@ -1099,8 +1099,8 @@ fixture forwards the same target and witness through distinct arm ports,
 calls through the joined results, and keeps an ordinary argument dead.
 It checks exact returns and resumption after blocks in both the arm and
 the suffix. Changing the target in an unselected arm rejects admission.
-[Join checker](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Thms.lean)
-[Linked join fixture](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
+[Join checker](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Ordered/Prefix/Direct/Thms.lean)
+[Linked join fixture](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/StaticDemand/Family/Regression.lean)
 
 ### Single-call admission
 
@@ -1110,7 +1110,7 @@ callee executes one primitive before returning through wired results. The
 caller forwards selected results and may also return its own arguments.
 The admission uses only λ vertices and this single static application.
 Dynamic targets, recursive calls and partial initializers are outside it.
-[API](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Demand/Thms.lean)
+[API](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Demand/Thms.lean)
 
 The requested caller results select the callee result demand. The shared
 least may solution identifies the live entry ports of that callee. The
@@ -1125,7 +1125,7 @@ supplied a common hypothetical primitive result and store. Those stacks can
 contain different dead values. The regression resumes a suspended invocation
 and checks a block with two saved frames. Changing the live capture at that
 same call makes the primitive return and change the store.
-[Regression](../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Demand/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Demand/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Demand.Regression

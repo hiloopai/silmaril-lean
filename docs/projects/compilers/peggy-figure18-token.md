@@ -38,7 +38,7 @@ requires the complete guard prefix; a defined completion eval requires the
 marker through that first exit. At zero trips it needs the seed and the
 initial guard, with no body step. This represents the paper's loop
 completion output with an ordinary pass and a token eval for this fragment.
-[Compiler](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Defs.lean)
+[Compiler](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Defs.lean)
 
 ## Correspondence
 
@@ -49,7 +49,7 @@ SIMPLE run and establishes the matching data result. The proof uses the
 actual Figure 11 first pass and token samples to justify each complete
 source step. It also uses the existing loop-free interpreter's
 correspondence with `Exec`. The emitted PEG supplies the completion
-evidence directly. [Theorems](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Thms.lean)
+evidence directly. [Theorems](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Thms.lean)
 
 The straight-line #4615 countdown retains the same data result `0` and first
 pass `2` on the failing input, with a bottom completion root. The conditional
@@ -58,7 +58,7 @@ when the selected probe is defined, even though a row in the untaken arm
 is bottom. Swapping only the probe input makes the selected operation fail.
 The data result still equals `0` and the completion root is bottom in both
 directions. Zero-trip runs define both roots with either direction selected
-by the input. [Regressions](../../tests/ssa/PEGSimple.lean)
+by the input. [Regressions](../../../tests/ssa/PEGSimple.lean)
 
 This slice handles one loop. The [parent/child extension](peggy-figure18-nested-completion.md)
 uses the same marker semantics at each child activation. Arbitrary effect

@@ -34,9 +34,9 @@ counts. The original record suffix has a final EOS at the exact end
 of the emitted carrier. The Projected Events API and standalone
 single-field reader retain their existing admissions.
 
-[Bridge laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Projection/ToIpc/Thms.lean) ·
-[Ordered reader laws](../../Silmaril/Formats/Arrow/TimestampStream/Ordered/Thms.lean) ·
-[Writer laws](../../Silmaril/Formats/Arrow/TimestampStream/Ordered/Writer/Thms.lean) ·
+[Bridge laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Projection/ToIpc/Thms.lean) ·
+[Ordered reader laws](../../../Silmaril/Formats/Arrow/TimestampStream/Ordered/Thms.lean) ·
+[Writer laws](../../../Silmaril/Formats/Arrow/TimestampStream/Ordered/Writer/Thms.lean) ·
 [Projected Events](parquet-timestamp-events-projection.md) ·
 [Pinned Arrow Schema IDL](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs) ·
 [Pinned Arrow IPC layout](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst)
@@ -63,9 +63,9 @@ The comparator rejects bytes after EOS and checks writer refusal
 for misalignment, required nulls, signed overflow, named timezones
 and the zero-width row budget.
 
-[Comparator](../../scripts/parquet-timestamp-projection-ipc-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-projection-ipc-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-projection-ipc-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-projection-ipc-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Projection.ToIpc.Thms

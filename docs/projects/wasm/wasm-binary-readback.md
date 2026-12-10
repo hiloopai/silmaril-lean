@@ -1,17 +1,17 @@
 # Wasm binary read-back
 
 The executable Core 3.0 decoder `Binary.Core.decode?` is proved **sound**
-([`DecodeSound.lean`](../../Silmaril/Wasm/Binary/Core/DecodeSound.lean)): what it returns is
+([`DecodeSound.lean`](../../../Silmaril/Wasm/Binary/Core/DecodeSound.lean)): what it returns is
 encoded by its input in the specification's grammar `Binary.Core.Encodes`. This development
 proves the converse, **completeness**, and the laws it gives the certified encoder
 `Binaryen.Exe.encodeModule?`.
 
 | Module | Contents |
 | --- | --- |
-| [`Readback/Defs`](../../Silmaril/Wasm/Binary/Core/Readback/Defs.lean) | `ReadsBack p bs a` (the reader `p` consumes exactly `bs` and returns `a`, whatever follows) and `Complete G p` (it does so for every pair of the production `G`) |
-| [`Readback/Thms`](../../Silmaril/Wasm/Binary/Core/Readback/Thms.lean) | completeness of every reader (LEB128, vectors, names, all types, instructions, entries, sections) and of `decode?`; exactness and output agreement |
-| [`Canonical/Defs`](../../Silmaril/Wasm/Binary/Core/Canonical/Defs.lean), [`Canonical/Thms`](../../Silmaril/Wasm/Binary/Core/Canonical/Thms.lean) | `canonical? = decode?` then `encodeModule?`; read-back of the encoder, injectivity, fixed points |
-| [`Proofs/…/Readback`](../../Silmaril/Proofs/Wasm/Binary/Core/Readback) | the proofs: combinators and LEB128 (`Basic`), types (`Types`), instructions by induction on fuel (`Instructions`), entries, the section loop and modules (`Module`) |
+| [`Readback/Defs`](../../../Silmaril/Wasm/Binary/Core/Readback/Defs.lean) | `ReadsBack p bs a` (the reader `p` consumes exactly `bs` and returns `a`, whatever follows) and `Complete G p` (it does so for every pair of the production `G`) |
+| [`Readback/Thms`](../../../Silmaril/Wasm/Binary/Core/Readback/Thms.lean) | completeness of every reader (LEB128, vectors, names, all types, instructions, entries, sections) and of `decode?`; exactness and output agreement |
+| [`Canonical/Defs`](../../../Silmaril/Wasm/Binary/Core/Canonical/Defs.lean), [`Canonical/Thms`](../../../Silmaril/Wasm/Binary/Core/Canonical/Thms.lean) | `canonical? = decode?` then `encodeModule?`; read-back of the encoder, injectivity, fixed points |
+| [`Proofs/…/Readback`](../../../Silmaril/Proofs/Wasm/Binary/Core/Readback) | the proofs: combinators and LEB128 (`Basic`), types (`Types`), instructions by induction on fuel (`Instructions`), entries, the section loop and modules (`Module`) |
 
 ## Statements
 
@@ -92,14 +92,14 @@ A compiler whose binary output is `encodeModule? (lower s)` (for example the Wax
 
 For the **Wax Core Fragment only** (entry point `Silmaril.Wasm.Wax.toWasm`, validated lowering
 `Wax.lowerValid`; not the full Wax development under `Silmaril.Wasm.Wax.Full`) these corollaries
-are in [`Wax/CoreFragment/Codec/Thms`](../../Silmaril/Wasm/Wax/CoreFragment/Codec/Thms.lean),
+are in [`Wax/CoreFragment/Codec/Thms`](../../../Silmaril/Wasm/Wax/CoreFragment/Codec/Thms.lean),
 namespace `Silmaril.Wasm.Wax.CoreFragment.Codec`: `toWasm_profile` (the output encodes a valid
 lowered module), `toWasm_decode?` (decoding returns it exactly within the locals limit, and fails
 otherwise), `toWasm_canonical?` and `toWasm_conforms_iff`.
 
 ## Round trips (Wasm → Wax → Wasm)
 
-[`RoundTrip/Thms`](../../Silmaril/Wasm/Binary/Core/RoundTrip/Thms.lean) lifts any module-level
+[`RoundTrip/Thms`](../../../Silmaril/Wasm/Binary/Core/RoundTrip/Thms.lean) lifts any module-level
 round trip `P : Wasm.Module → Except ε Wasm.Module` (for example
 `Wax.Full.Decompile.RoundTrip.pipeline`) to binaries. Schematically,
 `liftBytes P b = decode? b >>= P >>= encodeModule?`; this mixes `Option` (`decode?`) and

@@ -7,7 +7,7 @@ The preheader stays in place. The original guard and feedback wires are
 embedded in the larger scope using the existing GVN weakening operation.
 The caller supplies `Literals`, a literal encoder in the graph’s opcode
 signature with a proof of its interpretation in the analysis model.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/ReturnFold/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/ReturnFold/Defs.lean) ·
 [Loop SCCP](rice-loop-sccp.md)
 
 `rewrite_ok_iff` identifies the exact accepted result. `rewrite_error_iff`
@@ -19,7 +19,7 @@ exit. At a covered concrete input, the native SCCP return theorem
 identifies that value with the literal. `evalBackedges_eq` gives equality
 at every native backedge budget. `returns_iff` and `noFiniteReturn_iff`
 give the corresponding finite return and divergence guarantees.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/ReturnFold/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/ReturnFold/Thms.lean)
 
 The fixture extends the existing eight-bit loop’s opcode profile with a
 literal. With increment zero and an unclassified external flag, every
@@ -52,7 +52,7 @@ guard folding, and general CFG rewriting are separate. The Rice
 dissertation describes using constants after analysis in §3.8 and the
 opening of Chapter 4.
 [Rice dissertation](https://hdl.handle.net/1911/16807) ·
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/ReturnFold/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/ReturnFold/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Proofs.SSA.SeaOfNodes.Loop.SCCP.ReturnFold.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Loop.SCCP.Regression'

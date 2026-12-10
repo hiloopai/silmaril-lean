@@ -21,7 +21,7 @@ The entry point assumes resolved bindings, the list of declared globals,
 single assignment of explicit globals, and legal load identifiers. The
 [source adapter](#resolving-module-declarations) collects the scopes for an
 admitted normalized AST.
-[Definitions](../../Silmaril/Languages/Starlark/Modules/Defs.lean)
+[Definitions](../../../Silmaril/Languages/Starlark/Modules/Defs.lean)
 
 The host supplies a pure catalog of already published modules. It determines
 how labels are interpreted. All modules in a catalog share the same heap
@@ -55,7 +55,7 @@ bodies independently of the direct denotation. The module rules and
 denotation share validation, namespace entry, the pure catalog contract,
 and publication or failure restoration. Calls start with the finite linked
 declaration table and remove the active declaration on descent.
-[Operational rules](../../Silmaril/Languages/Starlark/Modules/Operational/Defs.lean) · [Theorem header](../../Silmaril/Languages/Starlark/Modules/Thms.lean)
+[Operational rules](../../../Silmaril/Languages/Starlark/Modules/Operational/Defs.lean) · [Theorem header](../../../Silmaril/Languages/Starlark/Modules/Thms.lean)
 
 ## Resolving module declarations
 
@@ -87,7 +87,7 @@ Only identifier leaves join the enclosing lexical block.
 The module command uses the shared direct binder in source order. A failed
 initialization retains earlier heap effects, including partial writes into
 its slots, and follows the existing failure path without publication.
-[Pattern semantics][pattern-assignment] · [Source assignment fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Checks.lean)
+[Pattern semantics][pattern-assignment] · [Source assignment fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Checks.lean)
 
 The `assignListComp` and `assignDictComp` forms in `Statement` and
 `Command` resolve comprehensions assigned to a name. Only that destination joins the
@@ -124,7 +124,7 @@ name leaves enter through `Statement.forInTarget`, for example
 rejects non-name leaves even in skipped code. A single identifier can use
 `Statement.forIn`. The module command type admits
 only top-level forms permitted in this profile.
-[For statements in the pinned spec][loops] · [Resolved loops](starlark-functions.md#calls-inside-loops) · [Source loop fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/LoopChecks.lean)
+[For statements in the pinned spec][loops] · [Resolved loops](starlark-functions.md#calls-inside-loops) · [Source loop fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/LoopChecks.lean)
 
 Defaults resolve in the enclosing scope. Function bodies use the function's
 own parameters and locals, and each declaration captures the free slots its
@@ -135,7 +135,7 @@ definition command and installs the closure only after they succeed.
 An ordinary quoted `SourceExpr` coerces to a plain expression. The
 [UTF-8 module frontend](starlark-frontend.md#indented-nested-function-definitions)
 now emits the same lexical definition for indented nested `def` suites.
-[Name binding in the pinned spec][names] · [Resolver](../../Silmaril/Languages/Starlark/Modules/Resolve/Defs.lean) · [Comprehension defaults](starlark-functions.md#comprehensions-in-parameter-defaults)
+[Name binding in the pinned spec][names] · [Resolver](../../../Silmaril/Languages/Starlark/Modules/Resolve/Defs.lean) · [Comprehension defaults](starlark-functions.md#comprehensions-in-parameter-defaults)
 
 ```lean
 module
@@ -192,13 +192,13 @@ The pinned Starlark spec rejects slice assignment targets.
 [UTF-8 indexed initialization](starlark-frontend.md#module-level-indexed-stores) uses
 the existing normalized simple and augmented indexed commands. These operands
 read the collected block and add no declarations.
-[Theorem header](../../Silmaril/Languages/Starlark/Modules/Resolve/Thms.lean) · [Lean source fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Checks.lean)
+[Theorem header](../../../Silmaril/Languages/Starlark/Modules/Resolve/Thms.lean) · [Lean source fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Checks.lean)
 
 Pinned Starlark-Go checks cover static and dynamic name errors, captures,
 defaults, load aliases, and loop scope and control. Go rejects the
 load-then-global collision and accepts the global-then-load order. The Lean adapter follows the
 Bazel-team spec and rejects both.
-[Pinned Go comparison](../../examples/starlark/scope/check.go) · [Name binding in the pinned spec][names]
+[Pinned Go comparison](../../../examples/starlark/scope/check.go) · [Name binding in the pinned spec][names]
 
 ### Lexical block collection
 
@@ -232,7 +232,7 @@ global and runtime validation remain in the existing checked entry point.
 The function collection theorem takes the parent context as input.
 Whole-source execution, unproved binder grammar including load aliases
 and loop targets, and broader leaf and RHS elaboration remain open.
-[Block judgments](../../Silmaril/Languages/Starlark/Modules/Resolve/Block/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Block/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Block/Checks.lean)
+[Block judgments](../../../Silmaril/Languages/Starlark/Modules/Resolve/Block/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Block/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Block/Checks.lean)
 
 ### Nested function captures
 
@@ -289,7 +289,7 @@ a list reference, then invokes it after escape. It also observes a
 separately forwarded module slot before and after initialization. Lean
 checks the emitted lists and runtime local-cell tags. The observable
 results agree with pinned Go.
-[Judgments](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Defs.lean) · [Forwarding judgments](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Forwarding/Defs.lean) · [Forwarding theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Forwarding/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Forwarding/Checks.lean) · [Pinned Go fixtures](../../examples/starlark/scope/check.go) · [Pinned definition semantics](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#function-definitions) · [Go lexical selection](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L960-L990) · [Go shared cells](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L642-L661)
+[Judgments](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Defs.lean) · [Forwarding judgments](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Forwarding/Defs.lean) · [Forwarding theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Forwarding/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Forwarding/Checks.lean) · [Pinned Go fixtures](../../../examples/starlark/scope/check.go) · [Pinned definition semantics](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#function-definitions) · [Go lexical selection](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L960-L990) · [Go shared cells](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L642-L661)
 
 ### Checked module entry and positional binding
 
@@ -321,7 +321,7 @@ surplus argument errors before body entry.
 The module entry bridge takes evaluated positional actuals. The source
 site and operand theorems below supply these premises in a bounded
 profile.
-[Binding judgments](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Entry/Defs.lean) · [Entry theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Entry/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Entry/Checks.lean)
+[Binding judgments](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Entry/Defs.lean) · [Entry theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Entry/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Entry/Checks.lean)
 
 ### Root definition sites and call operands
 
@@ -360,7 +360,7 @@ defaults, other argument forms, loads, and broader bodies are outside
 this proof. The Lean fixtures distinguish operand failures from
 surplus arity and exercise linked code, later unrelated definitions,
 and a copy of the live closure.
-[Judgments](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/RootCall/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/RootCall/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/RootCall/Checks.lean) · [Pinned call semantics](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions)
+[Judgments](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/RootCall/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/RootCall/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/RootCall/Checks.lean) · [Pinned call semantics](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions)
 
 ### Wrapper returns and reached command prefixes
 
@@ -397,7 +397,7 @@ command site. A reached operand or arity error skips the assignment.
 The reached-prefix judgment composes source steps in order. Its
 transfer theorem preserves the final state at a reached error and passes
 a complete trace through the checked publication boundary.
-[Wrapper judgments](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Wrapper/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Wrapper/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Wrapper/Checks.lean)
+[Wrapper judgments](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Wrapper/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Wrapper/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Wrapper/Checks.lean)
 
 ### Mixed leaf execution and publication
 
@@ -436,7 +436,7 @@ Go's `Program.Init` exposes a mutable partial namespace on failure.
 `ExecFileOptions` also exposes that namespace and freezes it. The
 checked Lean failure result contains the restored caller and the
 retained heap.
-[Source judgments](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Leaf/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Leaf/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Leaf/Checks.lean) · [Pinned Go fixture](../../scripts/starlark/mixed-leaf.go)
+[Source judgments](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Leaf/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Leaf/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Leaf/Checks.lean) · [Pinned Go fixture](../../../scripts/starlark/mixed-leaf.go)
 
 ### Constructing the bounded module trace
 
@@ -475,7 +475,7 @@ success and two error cases. The corresponding evaluator checks cover
 a frozen private tuple, an uninitialized read after a shared write,
 and an index error before surplus-argument rejection. The live-binding
 theorem below extends this schedule to independent definitions and calls.
-[Profile](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Checks.lean)
+[Profile](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Checks.lean)
 
 ### Traces with multiple live callees
 
@@ -514,7 +514,7 @@ uses an alias to the escaped child. The failure control reaches an
 uninitialized read after the second definition mutates the list and
 skips the remaining call. The Go control observes the residual state
 through `Program.Init`.
-[Profile and invariant](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/multi-callee/check.go)
+[Profile and invariant](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/multi-callee/check.go)
 
 ### Checked positional defaults
 
@@ -551,7 +551,7 @@ The definition-only theorem also has controls for a reached
 definition-time error. Go's comparison observes its returned globals
 and errors. The Lean fixtures check the residual allocation and its
 freeze bit directly.
-[Profile and source rules](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Checks.lean) · [Pinned spec][default-parameters] · [Pinned Go comparison](../../scripts/starlark/positional-defaults/check.go)
+[Profile and source rules](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Checks.lean) · [Pinned spec][default-parameters] · [Pinned Go comparison](../../../scripts/starlark/positional-defaults/check.go)
 
 #### Defaulted calls in the multiple-callee trace
 
@@ -588,7 +588,7 @@ escaping wrapper below. Broader nested definitions, defaulted bodies
 and operands, computed callable provenance, keywords and spreads,
 loads and text parsing remain outside the theorem. The existing rejection of
 duplicate module bindings also applies.
-[Profile and source rules](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/default-call-trace/check.go)
+[Profile and source rules](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/default-call-trace/check.go)
 
 #### Escaping nested defaults
 
@@ -618,7 +618,7 @@ Starlark-Go agrees on the results and reached error. The Lean checks
 also inspect the exact residual heap and restored caller. More general
 wrapper bodies, nested chains of defaulted declarations, and captures
 in a defaulted child body need separate source rules.
-[Profile and source rules](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Defs.lean) · [Frame and body theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Thms.lean) · [Module theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/escaping-defaults/check.go)
+[Profile and source rules](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Defs.lean) · [Frame and body theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Thms.lean) · [Module theorem](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Bindings/Defaults/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/escaping-defaults/check.go)
 
 #### Compositional bodies for defaulted calls
 
@@ -655,7 +655,7 @@ frame premise. The checked module integration derives this premise
 for captures of module bindings and for the nested case below.
 Control flow and wider body operands and assignment targets remain
 outside the compositional body profile.
-[Body rules and frame invariant](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Body/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Body/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Body/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/defaulted-body/check.go)
+[Body rules and frame invariant](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Body/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Body/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Body/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/defaulted-body/check.go)
 
 ## Enclosing captures in defaulted bodies
 
@@ -703,7 +703,7 @@ the capture kinds, retained allocations and caller restoration. The
 pinned Go control checks visible results, failure state and freezing
 with its default file options. Checked modules reject repeated name
 bindings through the existing collision check.
-[Source rules](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Scoped/Defs.lean) · [Capture and frame theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Scoped/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Scoped/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/nested-default-body/check.go)
+[Source rules](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Scoped/Defs.lean) · [Capture and frame theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Scoped/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Escape/Scoped/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/nested-default-body/check.go)
 
 ## Lexical defaults and reached definitions
 
@@ -726,7 +726,7 @@ from actual module cells and its child's captures from reached locals.
 
 The lexical rule covers read-only operands and singleton list allocation.
 Calls and wider effects in defaults remain outside this rule.
-[Lexical rules](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Lexical/Defs.lean) · [Default and definition theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Lexical/Thms.lean)
+[Lexical rules](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Lexical/Defs.lean) · [Default and definition theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Lexical/Thms.lean)
 
 ### Reached nested definitions and forwarded cells
 
@@ -758,7 +758,7 @@ from the first default in the residual heap.
 
 The local theorem takes independent source elaboration, the compiled
 declaration lookup, and a reached parent frame invariant.
-[Local source rules and theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Thms.lean)
+[Local source rules and theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Thms.lean)
 
 ### Sequencing reached definitions
 
@@ -798,7 +798,7 @@ the existing evaluator and pinned Starlark-Go.
 
 The existing module theorem covers its separately documented call
 shapes.
-[Sequence rules and theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/forwarded-default/check.go)
+[Sequence rules and theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Recursive elaboration of nested suites
 
@@ -836,7 +836,7 @@ cell. Lean and pinned Go check both variants and rejection of a
 duplicate grandchild parameter through the existing validator.
 
 Syntax validation remains in checked module resolution.
-[Recursive source rules and theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/forwarded-default/check.go)
+[Recursive source rules and theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Whole-suite execution after activation
 
@@ -873,7 +873,7 @@ skips the rest of the suite and the later module invocations.
 
 The suite proof covers straight-line lexical assignments, returns and
 nested definitions with the bounded positional default operands.
-[Execution theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Thms.lean) · [Alias operand theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Thms.lean)
+[Execution theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Thms.lean) · [Alias operand theorem](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Thms.lean)
 
 ### Positional calls through a local closure
 
@@ -906,7 +906,7 @@ activation frame.
 
 The expression theorem uses the body's declaration lookup in a
 checked table and membership in the available declaration set.
-[Call rules and theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Thms.lean)
+[Call rules and theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Thms.lean)
 
 ### Positional call assignments in recursive suites
 
@@ -951,7 +951,7 @@ The immediate-copy rule covers the existing lexical, integer,
 index and singleton-list positional operands. The suite profile
 below removes the syntactic adjacency requirement for owned
 locals.
-[Suite rules and theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/forwarded-default/check.go)
+[Suite rules and theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Live local closure provenance
 
@@ -993,7 +993,7 @@ reads or returned values, calls through untracked values, other
 expression positions, untracked dispatch, loads and text parsing
 remain outside the suite profile. The load-free module theorem below
 connects this suite to publication.
-[Provenance rules and theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/Checks.lean) · [Pinned Go comparison](../../scripts/starlark/forwarded-default/check.go)
+[Provenance rules and theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/Checks.lean) · [Pinned Go comparison](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Explicit named arguments at tracked local calls
 
@@ -1033,7 +1033,7 @@ running the body. The Go comparison uses valid identifiers and
 stays within Go's per-kind explicit operand count limits. The checked
 positional spread profile is described below. Arbitrary dispatch and
 module publication remain separate.
-[Named rules and theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go validation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go binding](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1384-L1512)
+[Named rules and theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go validation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go binding](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1384-L1512)
 
 ### Keyword-only parameters in checked local suites
 
@@ -1068,7 +1068,7 @@ a nonempty required-only suffix. `Signature.validateCore` enforces the
 prose rule for strict normalized signature checks. The nullary call diagnostic
 difference is tracked separately above. The tracked suite also supports
 named positional collection as described below.
-[Recursive header theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Thms.lean) · [Binder and call theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Pinned function-definition spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#function-definitions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L819-L899) · [Pinned Go controls](../../scripts/starlark/forwarded-default/check.go)
+[Recursive header theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Thms.lean) · [Binder and call theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Pinned function-definition spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#function-definitions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L819-L899) · [Pinned Go controls](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Named positional collection in checked local suites
 
@@ -1098,7 +1098,7 @@ failure. Lean checks ordered retained allocations, the empty tuple key,
 the exact packed contents and restored caller state. The nullary call
 diagnostic difference still applies. Keyword collection composes with
 this profile as described below.
-[Binder and packing theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/VarargsChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go binding](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1384-L1512) · [Go controls](../../scripts/starlark/forwarded-default/check.go)
+[Binder and packing theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/VarargsChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go binding](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1384-L1512) · [Go controls](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Terminal keyword collection in checked local suites
 
@@ -1140,7 +1140,7 @@ model. The earlier nullary diagnostic difference still applies.
 The checked positional and mapping call-site spreads below
 compose with this binder. Arbitrary dispatch and module publication
 remain outside this checked suite theorem.
-[Binder and packing theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/KwargsChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1418-L1512) · [Go controls](../../scripts/starlark/forwarded-default/check.go)
+[Binder and packing theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/KwargsChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1418-L1512) · [Go controls](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Terminal positional spread in checked local suites
 
@@ -1178,7 +1178,7 @@ residual private heap are Lean observations.
 Call-bearing spread operands need a separate checked evaluation rule.
 General dispatch remains outside the tracked-local proof. The published
 wrapper proof below composes the same positional operand rule with loading.
-[Call theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/SpreadChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1650-L1727) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L380) · [Differential controls](../../scripts/starlark/forwarded-default/check.go)
+[Call theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/SpreadChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1650-L1727) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L380) · [Differential controls](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Terminal mapping spread in checked local suites
 
@@ -1219,7 +1219,7 @@ errors and effects, while the Lean checks inspect that private prefix and
 the exact retained state. Call-bearing carrier expressions and untracked
 dispatch remain separate. The module theorem below uses the same
 argument rules for reached global aliases.
-[Call and mapping theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/MappingChecks.lean) · [Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L380) · [Go dictionary insertion](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L469-L487) · [Differential controls](../../scripts/starlark/forwarded-default/check.go)
+[Call and mapping theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/MappingChecks.lean) · [Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L380) · [Go dictionary insertion](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L469-L487) · [Differential controls](../../../scripts/starlark/forwarded-default/check.go)
 
 ### Checked source calls through module publication
 
@@ -1257,7 +1257,7 @@ body after packing. Lean observes the captured global slot and exact
 residual allocations. Publication freezes the reachable values and
 leaves the module binding cell itself outside closure-local freezing.
 
-[Module theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Checks.lean) · [Pinned Go controls](../../scripts/starlark/published-checked/check.go)
+[Module theorem](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Checks.lean) · [Pinned Go controls](../../../scripts/starlark/published-checked/check.go)
 
 ## Callable returns through module publication
 
@@ -1295,7 +1295,7 @@ profile. The [checked import profile](#checked-callable-imports) carries an
 escaped closure through a single producer-to-consumer load. General
 carriers, untracked dispatch and broader command and body forms remain
 open.
-[Return theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/escaped-checked/check.go)
+[Return theorem](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../../scripts/starlark/escaped-checked/check.go)
 
 ## Checked callable imports
 
@@ -1361,7 +1361,7 @@ collector. Defaults use the existing
 lexical operand profile of reads, integer literals, singleton list
 allocation and indexing. Definition-time calls and broader wrapper
 bodies remain separate.
-[Suite theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
+[Suite theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../../scripts/starlark/imported-checked/check.go)
 
 ### Composing checked imports
 
@@ -1462,7 +1462,7 @@ retained heap, including the absence of a new tuple on binding failure.
 Pinned Go constructs its private tuple during binding before keyword
 validation. Failed binding exposes no tuple through the Go API, so the Go
 controls compare observable outcomes and reached operand effects.
-[Wrapper preparation theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1430-L1499)
+[Wrapper preparation theorem](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1430-L1499)
 
 With terminal `**kwargs`, the same checked wrapper layout places the
 keyword collector after the ordinary formals and any positional collector.
@@ -1478,7 +1478,7 @@ reachable shared list freeze on publication. Binding and operand failures
 skip collection. A reached wrapper-body failure retains both collector
 allocations and leaves the residual consumer cells unfrozen. All failures
 preserve earlier publications and restore the caller.
-[Wrapper preparation theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean)
+[Wrapper preparation theorem](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean)
 
 Pinned Go privately allocates the keyword dictionary before the positional
 tuple and can populate it before a later binding failure. The oracle checks
@@ -1499,7 +1499,7 @@ non-string mapping key fails before positional expansion. Both failures
 retain the reached temporaries and skip the imported body and consumer
 publication. Cold and genuinely preloaded controls check caller restoration
 and retained cache entries.
-[Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
+[Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../../scripts/starlark/imported-checked/check.go)
 
 The pinned prose gives source-order operand evaluation and terminal spread
 placement. The precedence between the two expansion checks follows the
@@ -1524,7 +1524,7 @@ last control supplies the dictionary through the general normalized
 caller, whose ordinary argument admits a dictionary display. The
 other controls instantiate the checked importer graph. Lean checks
 the retained temporaries, preserved dependency cache and restored caller.
-[Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
+[Lean controls](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../../scripts/starlark/imported-checked/check.go)
 
 The wrapper theorem starts at normalized syntax. The UTF-8 frontend guide
 tracks accepted headers and operand syntax.
@@ -1536,7 +1536,7 @@ this section continues to use lexical defaults.
 Arbitrary incoming caches, calls in defaults, untracked exports and calls
 through parameter values remain outside the checked wrapper profile.
 
-[Chain theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Chain/Thms.lean)
+[Chain theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Chain/Thms.lean)
 
 ## Finite-manifest loader
 
@@ -1550,7 +1550,7 @@ The table uses the first matching label when entries repeat.
 The linked declaration table is supplied up front and its signatures and
 bodies are checked by the shared module validator. Each source's own
 commands, allocations and publication are processed on demand.
-[Loader definitions](../../Silmaril/Languages/Starlark/Modules/Loader/Defs.lean)
+[Loader definitions](../../../Silmaril/Languages/Starlark/Modules/Loader/Defs.lean)
 
 - A missing label reports the requester and label. An ID outside the
   manifest reports an unknown module when it is requested.
@@ -1571,14 +1571,14 @@ and publication freeze use the same primitives as `initializeModule`.
 Canonical resolution, successful-publication caching and cycle rejection
 are policies of this host model. Filesystem I/O, concurrency, custom host
 thread state, failure caching and backtraces remain open.
-[Theorem header](../../Silmaril/Languages/Starlark/Modules/Loader/Thms.lean) · [Load statements][loading] · [Module execution][modules]
+[Theorem header](../../../Silmaril/Languages/Starlark/Modules/Loader/Thms.lean) · [Load statements][loading] · [Module execution][modules]
 
 The Go loader fixture supplies the same host policy through `Thread.Load`.
 It uses `Program.Init` and freezes globals only on success. This lets it
 compare dependency order, aliases and failure effects in the pinned
 engine. The cycle and cache policy come from the fixture's host, and the
 Go convenience wrapper freezes a partial mapping even on failure.
-[Lean loader fixtures](../../Silmaril/Languages/Starlark/Modules/Loader/Checks.lean) · [Go loader fixtures](../../examples/starlark/loader/check.go)
+[Lean loader fixtures](../../../Silmaril/Languages/Starlark/Modules/Loader/Checks.lean) · [Go loader fixtures](../../../examples/starlark/loader/check.go)
 
 The Lean fixtures cover cross-module captures, private freezing, file-local
 aliases, validation, missing exports and failure restoration. The native
@@ -1589,7 +1589,7 @@ publication through `ExecFileOptions` and observe failure effects through
 `Program.Init`. Go's convenience wrapper also freezes the partial global
 mapping on error. The Lean failure and loader fixtures check the shared
 heap and absence of publication on failure under the pinned prose policy.
-[Lean fixtures](../../Silmaril/Languages/Starlark/Modules/Checks.lean) · [Native fixtures](../../Silmaril/Languages/Starlark/Modules/ExpressionChecks.lean) · [Go fixtures](../../examples/starlark/modules/check.go) · [Pinned starlark-go][go]
+[Lean fixtures](../../../Silmaril/Languages/Starlark/Modules/Checks.lean) · [Native fixtures](../../../Silmaril/Languages/Starlark/Modules/ExpressionChecks.lean) · [Go fixtures](../../../examples/starlark/modules/check.go) · [Pinned starlark-go][go]
 
 ```sh
 lake build --wfail +Silmaril.Languages.Starlark.Modules.Checks \

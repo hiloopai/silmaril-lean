@@ -8,5 +8,5 @@ public import Silmaril.Calculi.LambdaCube.PER.ParametricityOmega.Defs
 public import Silmaril.Calculi.LambdaCube.Hets.Defs
 
 /-! Lambda-cube specifications, typing, semantic interfaces, relational
-interpretations and institution graphs. See `docs/projects/lambda-cube.md`.
+interpretations and institution graphs. See `docs/projects/logic/lambda-cube.md`.
 Some implementation modules also contain their supporting theorems. -/

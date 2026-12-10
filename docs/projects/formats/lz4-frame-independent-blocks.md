@@ -6,7 +6,7 @@ and stored blocks in wire order, including zero-byte stored blocks, and
 accepts an empty frame. The header uses one of the four standard block
 maxima of 64 KiB, 256 KiB, 1 MiB or 4 MiB. Both the stored payload size and
 the decoded size of each block must fit the advertised maximum.
-[Decoder](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Defs.lean) ·
+[Decoder](../../../Silmaril/Formats/Compression/Lz4Frame/Multi/Defs.lean) ·
 [Pinned frame specification](https://github.com/lz4/lz4/blob/ebb370ca83af193212df4dcbadcc5d87bc0de2f0/doc/lz4_Frame_format.md)
 
 The shared header parser verifies the XXH32 header checksum. When
@@ -48,8 +48,8 @@ the checked raw denotation starting with an empty history. The
 concatenation is the public result and the theorem establishes the exact
 frame and output lengths and all four caps. The one-block decoder and
 Arrow IPC expansion retain their existing admission profiles.
-[Public laws](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Thms.lean) ·
-[One-block IPC profile](arrow-ipc-lz4-frame.md)
+[Public laws](../../../Silmaril/Formats/Compression/Lz4Frame/Multi/Thms.lean) ·
+[One-block IPC profile](../databases/arrow-ipc-lz4-frame.md)
 
 ## Reproduction
 
@@ -61,8 +61,8 @@ Lean's output and pins the original frame hashes. Native parser controls
 cover exact and one-under budgets, checksum corruption, fresh raw
 history after a stored block, truncation, unsupported flags, appended
 frames and the existing one-block refusal.
-[Oracle](../../scripts/lz4-frame-multi-oracle/check.py) ·
-[Fixture hashes](../../scripts/lz4-frame-multi-oracle/fixtures.json)
+[Oracle](../../../scripts/lz4-frame-multi-oracle/check.py) ·
+[Fixture hashes](../../../scripts/lz4-frame-multi-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Lz4Frame.Multi.Axioms arrow_ipc_metadata_tests
@@ -103,8 +103,8 @@ adjacent size words, payload extents and checksums, exact source
 concatenation, EndMark, and trailer. `StoredBlocks.block_at` identifies
 the exact encoded and source intervals by block ordinal. Compressed
 data blocks, linked encoding and IPC binding are outside this writer profile.
-[Writer](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Thms.lean)
+[Writer](../../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Thms.lean)
 
 The native controls use two full blocks and a short tail, a corrupted
 stored payload, zero-block empty input and exact and one-under caps.
@@ -113,7 +113,7 @@ the flags, content size, every stored word and payload, exact EndMark
 and trailer extent, and the original bytes. It pins the emitted hashes
 for an empty frame, one exact-size block and two full blocks with a
 short third block.
-[Writer oracle](../../scripts/lz4-frame-multi-oracle/check_writer.py)
+[Writer oracle](../../../scripts/lz4-frame-multi-oracle/check_writer.py)
 
 ```sh
 roots='parquet-flat-scan-regression +Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Axioms'
@@ -162,8 +162,8 @@ carrier to exact same-cap consumption. `BlocksWire.block_at` and
 intervals and their source cuts. Each compressed block has the raw LZ4
 denotation with empty history. The existing one-block Arrow writer
 shares the raw run helper for its original profile.
-[Writer](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Compress/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Compress/Thms.lean)
+[Writer](../../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Compress/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Compression/Lz4Frame/Multi/Writer/Compress/Thms.lean)
 
 Pinned liblz4 v1.10.0 decodes a 66,117-byte Lean-emitted frame containing
 two 267-byte compressed blocks around a 65,536-byte stored block. The
@@ -172,7 +172,7 @@ exact physical extents and the full 196,608 decoded bytes. It also
 checks empty parity against the stored writer pin. The native controls
 exercise exact and one-under cumulative quotas and a short run that
 uses stored encoding.
-[Compression oracle](../../scripts/lz4-frame-multi-oracle/check_compressed_writer.py)
+[Compression oracle](../../../scripts/lz4-frame-multi-oracle/check_compressed_writer.py)
 
 ```sh
 roots='parquet-flat-scan-regression +Silmaril.Formats.Compression.Lz4Frame.Multi.Writer.Compress.Axioms'

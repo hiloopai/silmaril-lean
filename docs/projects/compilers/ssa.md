@@ -11,10 +11,10 @@ that machine function" against definitions a reviewer can read.
 
 Every module is in the root `Silmaril` library; there is no executable.
 
-The [LambdaIter family matrix](lambda-iter-family.md) records the assumptions of
+The [LambdaIter family matrix](../logic/lambda-iter-family.md) records the assumptions of
 the semantics comparisons and the forward flat SSA/RTL commuting square.
 
-The [LetIter heap reindexing note](letiter-heap-reindexing.md) describes the typed
+The [LetIter heap reindexing note](../logic/letiter-heap-reindexing.md) describes the typed
 allocation dialect and its finite trace theorem.
 
 ## The calculi and translations
@@ -70,12 +70,12 @@ bridge relates the two.
 | Categorical support | `Silmaril.Semantics.Categories.Thms` | re-exports Raw premonoidal, Freyd, distributive Freyd and Elgot-monad category theory used by the categorical let-iter semantics |
 | Behaviours | `Silmaril.Semantics.Behaviour.Thms` | re-exports Raw labelled traces, contracts, refinement, the compilation relation `Implements`, simulation conventions and equivalence over `Silmaril.Machine.Behaviour` |
 | LetIter denotational soundness | `Silmaril.SSA.Isotope.LetIter.Thms` | proof-relevant typed equations preserve direct monadic denotations and the corresponding categorical arrows in the Kleisli model of a lawful Elgot monad |
-| LetParIter | [Use and model contract](letpariter.md) | Independent typed pairing in the shared let syntax, native feedback, and monadic soundness under explicit parallel laws |
+| LetParIter | [Use and model contract](../logic/letpariter.md) | Independent typed pairing in the shared let syntax, native feedback, and monadic soundness under explicit parallel laws |
 | λSSA categorical semantics | `Silmaril.SSA.Isotope.LambdaSSA.Categorical.{Defs,Thms}` | expression and region denotation graphs, totality for exact typing, and uniqueness under the respective coherence hypotheses |
 | Let-family institutions | `Silmaril.SSA.Isotope.Institution.Thms` | re-exports the Raw equational institutions of let-seq, let-case and let-iter, inclusion comorphisms with borrowing, syntactic initiality, refinement institutions and `eqToRef`, observational institutions and `iterSSAIso` |
-| Native relational institutions | [Sequential Isotope institutions](isotope-relational-institutions.md) | Exact typed LetSeq, LetCase and LetIter equations, primitive relational models, and satisfaction under signature change |
-| LetParIter institution | [Model and sentence API](letpariter-institution.md) | Exact native equations, strict Elgot model arrows, signature reducts, and satisfaction on the embedded LetIter fragment |
-| Cross-tier institution adapters | [Comparison contracts](isotope-institution-adapters.md) | Exact witness maps, signature reducts, and satisfaction comparisons across six tiers |
+| Native relational institutions | [Sequential Isotope institutions](../logic/isotope-relational-institutions.md) | Exact typed LetSeq, LetCase and LetIter equations, primitive relational models, and satisfaction under signature change |
+| LetParIter institution | [Model and sentence API](../logic/letpariter-institution.md) | Exact native equations, strict Elgot model arrows, signature reducts, and satisfaction on the embedded LetIter fragment |
+| Cross-tier institution adapters | [Comparison contracts](../logic/isotope-institution-adapters.md) | Exact witness maps, signature reducts, and satisfaction comparisons across six tiers |
 | Free UB | [Construction and coverage](ssa-ub.md) | Fresh instruction symbols, a monad on ordered specifications, greatest elements in the initial syntax quotient, and a typed LetCase translation |
 | Thesis initiality | `Silmaril.SSA.Thesis.Thms` | re-exports the Raw port of the thesis λiter and λcase (`Silmaril.Raw.SSA.Thesis`): `Syn.isInitial` in `Alg S`, equational completeness |
 | Thesis categorical models | `Silmaril.SSA.Thesis.Categorical.Thms` | λiter derivations denoted in strong Elgot Freyd categories, `Alg.ofCategorical`, initiality into those models, non-vacuity of `Alg S` |
@@ -120,21 +120,21 @@ register and label equality, and infinitely many register names. Deversioning
 fixes version-zero registers and injectively assigns the remaining versions
 used by the region to fresh names.
 
-For cyclic named CFGs, [`Cyclic.Versioning.roundTrip_run_obs`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/RoundTrip/Thms.lean)
+For cyclic named CFGs, [`Cyclic.Versioning.roundTrip_run_obs`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/RoundTrip/Thms.lean)
 gives the same-store equality of the whole Elgot computation of the exit
 label and payload. The mutable readback keeps each incoming packet and its
 decoder. A block receives its live-ins in that packet, so decoding never
 depends on stale register values. The result adds lawful Elgot iteration to
 the acyclic assumptions and projects away the final store.
 
-In the lexical-to-mutable-to-lexical direction, [`Cyclic.RoundTrip.runSSA_deversion_reversion`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/RoundTrip/Thms.lean)
+In the lexical-to-mutable-to-lexical direction, [`Cyclic.RoundTrip.runSSA_deversion_reversion`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/RoundTrip/Thms.lean)
 compares the original and re-versioned graphs in the same lexical environment.
 The entry reads only version-zero names and each labelled body reads its free
 inputs from its packet parameter. The general renaming theorem only requires
 agreement on the entry's free inputs after renaming. The source can use a
-handwritten packet layout, as in the [non-image back-edge regression](../../Silmaril/Proofs/SSA/LambdaRTL/CFG/Cyclic/RoundTrip/Regression.lean).
+handwritten packet layout, as in the [non-image back-edge regression](../../../Silmaril/Proofs/SSA/LambdaRTL/CFG/Cyclic/RoundTrip/Regression.lean).
 
-[Named cyclic observational classes](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Comparison/Thms.lean)
+[Named cyclic observational classes](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Comparison/Thms.lean)
 fix the register and label types, instruction alphabet, value carrier and
 lawful Elgot monad. Equivalence compares the entire exit-label and payload
 computation for every pair-lawful model and every common store on the original
@@ -144,7 +144,7 @@ and deversioning inverse maps on these classes, including admitted handwritten
 tables. The satisfaction theorems transport equations between classes in each
 common model, with signatures held fixed.
 
-[Named cyclic equation institutions](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Institution/Thms.lean)
+[Named cyclic equation institutions](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Institution/Thms.lean)
 use primitive alphabets as signatures and functions as renamings. The model
 category at each signature is discrete on the pair-lawful models. Reduct
 precomposes the primitive interpretation and preserves the packet operations.
@@ -153,7 +153,7 @@ change-of-signature law on equations. `comparisonIso` is a natural isomorphism
 of room functors over this signature category. Its sentence translations
 commute with renamings on observational classes, with identity on models.
 
-[Named cyclic refinement](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Institution/Refinement/Thms.lean)
+[Named cyclic refinement](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Institution/Refinement/Thms.lean)
 uses the same signatures and the inclusion order on `Part`. A sentence
 `lhs ≤ rhs` requires every terminating exit and payload of `lhs` to be
 returned by `rhs` at the same store. Divergence and failure both give the
@@ -162,7 +162,7 @@ deversioning give an order isomorphism on the observational classes and a
 natural isomorphism of the two refinement institutions. The comparison
 transports semantic refinement between the named interfaces.
 
-[Plugging exit continuations](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Institution/Refinement/Plugging/Thms.lean)
+[Plugging exit continuations](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Institution/Refinement/Plugging/Thms.lean)
 is monotone in both the program and a pointwise ordered continuation on the
 exit label and packet. A continuation can use a common external store. For a
 raw handler called with the producer's final store, independence from that
@@ -170,9 +170,9 @@ store is equivalent to factoring through the observed label and packet.
 A packet-closed continuation table has this property: each labelled body
 reads its free inputs from the incoming packet, even across back edges.
 With a store-reading continuation, a single discarded assignment suffices
-to [distinguish equal classes](../../Silmaril/Proofs/SSA/LambdaRTL/CFG/Cyclic/Institution/Refinement/Plugging/Regression.lean).
+to [distinguish equal classes](../../../Silmaril/Proofs/SSA/LambdaRTL/CFG/Cyclic/Institution/Refinement/Plugging/Regression.lean).
 
-[Executable cyclic linking](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Thms.lean)
+[Executable cyclic linking](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Thms.lean)
 uses finite input and output ports carrying one value of the common carrier.
 Every private address names a packet-closed block. Linking allocates disjoint
 private ranges and a forwarding block per intermediate port. The right stage
@@ -181,7 +181,7 @@ the resulting ordinary named CFG agrees with staged exit plugging.
 Observational classes of these graphs form a category with the wire identity
 and linker composition, which is monotone for terminating-result inclusion.
 
-[The named refinement interpretation](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Institution/Thms.lean)
+[The named refinement interpretation](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Institution/Thms.lean)
 widens private addresses to naturals and keeps public ports tagged. It maps
 each packet arrow to one named program class per input port, with the packet
 in the designated register. Refinement of the arrow agrees with named
@@ -192,7 +192,7 @@ compare the images on classes. The ordinary versioner wraps internal
 transfers in a carry tuple, including version-zero live-in slots at entry,
 so the resulting syntax can have a wider entry interface than a single wire.
 
-[Syntactic packet CFG simulation](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Simulation/Thms.lean)
+[Syntactic packet CFG simulation](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Simulation/Thms.lean)
 checks a finite map on private labels and preserves public exits. A source
 block either matches a target block after relabelling or forwards its packet
 unchanged to the same mapped address. The forwarding check tracks which
@@ -216,7 +216,7 @@ For a table of typed forwarders, a failed terminal search at an input implies
 from a cycle into a wire, since the cycle contributes no terminating result.
 The total traversal also rejects cycles in unused blocks, even when their
 absence from all input paths makes them observationally invisible. The
-[regressions](../../Silmaril/Proofs/SSA/LambdaRTL/CFG/Cyclic/Link/Simulation/Regression.lean)
+[regressions](../../../Silmaril/Proofs/SSA/LambdaRTL/CFG/Cyclic/Link/Simulation/Regression.lean)
 exercise a linked multi-block chain and both reachable and unused cycles.
 
 `CopyChain.refinement?` decides the same comparison on the larger fragment in
@@ -245,7 +245,7 @@ handoff port, and private diagnostics use the linked address of their stage.
 The linked graph is entry-typed exactly when the left inputs are supported and
 the right inputs are supported at the intermediate ports those inputs return.
 
-[Packet field routing](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Fields/Thms.lean)
+[Packet field routing](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Fields/Thms.lean)
 checks named blocks that copy registers, build pairs, and destructure known
 pairs. The interface uses one fixed width and the usual right-nested pairs
 ending in unit. Each output slot selects an input slot, so blocks can permute
@@ -259,7 +259,7 @@ distinct field maps can be distinguished by some packed input. Pair-lawfulness
 and two distinct field values suffice. Branches, primitive calls, and
 destructuring opaque fields are outside the checker.
 
-[Variable-width routing](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Fields/Width/Thms.lean)
+[Variable-width routing](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Fields/Width/Thms.lean)
 assigns widths to each port and private label. It checks that each
 input agrees with its entry label, and checks each reachable jump at the
 declared target width. Routes have type `Fin target → Fin source` and compose
@@ -279,7 +279,7 @@ produces a packed input for the right stage. All-store satisfaction implies
 packed satisfaction. The converse fails for a one-field block that normalizes
 the tail of a raw pair, while a wire keeps it.
 
-[Boolean packet control](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Fields/Boolean/Thms.lean)
+[Boolean packet control](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Fields/Boolean/Thms.lean)
 checks a block with one sum-case on a Boolean input field and a jump in the
 selected arm. The model splits its Boolean tags to left and right with unit
 payloads. The checker explores finite label/packet pairs over Boolean fields,
@@ -396,7 +396,7 @@ tensor isomorphisms. The paper's Freyd interface instead takes the
 computation unit and tensor as Cartesian structure in the pure wide
 subcategory. [The Denotational Semantics of SSA, Definition 5.3](https://arxiv.org/abs/2411.09347)
 
-The [ordered parallel composition guide](letpariter-ordered-freyd.md) describes the extra
+The [ordered parallel composition guide](../logic/letpariter-ordered-freyd.md) describes the extra
 Freyd model laws for independent branches sharing a LetIter context.
 It records the Lean interchange lemmas and the concrete Brookes boundary.
 
@@ -506,7 +506,7 @@ thesis algebra).
 
 ### Structured acyclic λSSA and LetCase
 
-[`Silmaril.SSA.Isotope.Bridge.Acyclic.Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Thms.lean)
+[`Silmaril.SSA.Isotope.Bridge.Acyclic.Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Thms.lean)
 compares exact, single-exit λSSA with LetCase over the same typed instruction
 alphabet. It admits open positional contexts, nested cases and nested joins.
 Each join has one local label. Its entry transfers to that label, and the
@@ -524,19 +524,19 @@ The continuation cannot jump back to its own label.
   `StateT σ SetM` denotation. Primitive instructions must agree on finite
   outcomes at typed inputs. `Code.denote_ofLetSeq` composes the same translation
   with the existing LetSeq inclusion in any shared typed monadic model.
-  The [branch/join regression](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/Thms.lean)
+  The [branch/join regression](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/Thms.lean)
   checks both tags, the captured value and the order of their effects.
 - The square gives preservation and reflection of finite outcomes for this
   observation class. Equational completeness is a separate result relative to
   the operation algebras in
-  [`Isotope.Institution.Thms`](../../Silmaril/SSA/Isotope/Institution/Thms.lean)
-  and to the thesis λcase [`Alg S`](../../Silmaril/SSA/Thesis/Thms.lean).
-  The [quantitative categorical results](../../Silmaril/SSA/Isotope/Refinement/Models/Initiality/Thms.lean)
+  [`Isotope.Institution.Thms`](../../../Silmaril/SSA/Isotope/Institution/Thms.lean)
+  and to the thesis λcase [`Alg S`](../../../Silmaril/SSA/Thesis/Thms.lean).
+  The [quantitative categorical results](../../../Silmaril/SSA/Isotope/Refinement/Models/Initiality/Thms.lean)
   concern the quantitative syntax at a fixed signature, with completeness for
   singleton-input judgments.
 - `denote_underBinder` proves that weakening a continuation drops the arm's
   payload and retains its newly bound result. `denote_bindLetCase` then
-  validates the exact [`bindLetCase` equation](../../Silmaril/Raw/SSA/Isotope/LetCase/LocallyNameless/Equiv.lean#L172)
+  validates the exact [`bindLetCase` equation](../../../Silmaril/Raw/SSA/Isotope/LetCase/LocallyNameless/Equiv.lean#L172)
   in the distributive Freyd model. It uses centrality of
   `J.map (duplicate E) ≫ (tensorIso E E).inv` at the original environment
   `E`, because the bind retains that environment across effectful branches.
@@ -544,7 +544,7 @@ The continuation cannot jump back to its own label.
   A shared tensor comparison supplies centrality by
   `denote_bindLetCase_of_sharedTensor`. Agreement of independently chosen
   typing derivations uses the separate `TypingCoherent` hypothesis.
-  [Exact LetCase denotation and laws](../../Silmaril/SSA/Isotope/LetCase/Categorical/Thms.lean)
+  [Exact LetCase denotation and laws](../../../Silmaril/SSA/Isotope/LetCase/Categorical/Thms.lean)
 - `Code.denote_toSSA` relates the compiled LetCase arrow to the existing
   categorical denotation of `Code.toSSA`, with a map of environments on
   input and the selected label injection on output. The latter semantics uses
@@ -553,8 +553,8 @@ The continuation cannot jump back to its own label.
   unit and region typing coherence. With the same local diagonal condition
   as LetCase, `Code.denote_toSSA_distributeJoin` proves equality of the
   original and rewritten λSSA regions.
-  [Categorical comparison](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Categorical/Realization/Thms.lean)
-- The [central-unit Freyd counterexample](../../Silmaril/SSA/Isotope/LetIter/Counterexample/Diagonal/Thms.lean)
+  [Categorical comparison](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Categorical/Realization/Thms.lean)
+- The [central-unit Freyd counterexample](../../../Silmaril/SSA/Isotope/LetIter/Counterexample/Diagonal/Thms.lean)
   shows that a central unit alone can fail to centralize the transported
   diagonal in a plain Freyd category. The checked shared-tensor hypothesis
   gives a sufficient condition in the distributive setting.
@@ -565,15 +565,15 @@ The continuation cannot jump back to its own label.
   with primitive and type translation, including the exact derivations.
   `Code.toSSA_mapSignature` identifies the resulting positional code with
   the existing λSSA instruction map. These statements use preservation of
-  unit, products, sums and the empty type. [Typed signature change](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Signature/Thms.lean)
-- The existing [LetCase institution](../../Silmaril/Raw/SSA/Isotope/Institution/LetCase.lean#L61)
+  unit, products, sums and the empty type. [Typed signature change](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Signature/Thms.lean)
+- The existing [LetCase institution](../../../Silmaril/Raw/SSA/Isotope/Institution/LetCase.lean#L61)
   has exact equation sentences and operation-algebra models over
   `InstrSig τ ε`. Its primitive maps fix types and effects.
   `reify_mapSentence` commutes with its actual sentence map in positional
   syntax. Reification into positional code is independent of the typing
   derivation. The more general type-changing `SignatureMap` acts on syntax
   and contexts outside that fixed-type signature category.
-  [Signature category](../../Silmaril/Raw/SSA/Isotope/Institution/InstrSig.lean)
+  [Signature category](../../../Silmaril/Raw/SSA/Isotope/Institution/InstrSig.lean)
 - For small signatures and an empty named context, `reifyCorridor` sends
   LetCase equations to the exact structured SSA room at each signature.
   The model functor goes back from the discrete class of
@@ -583,7 +583,7 @@ The continuation cannot jump back to its own label.
   `sat_compile_iff` and `sat_reify_iff` give satisfaction in both directions
   under this reduct. `denote_eq_of_sameTerm` gives agreement for independently
   chosen exact derivations in this class.
-  [Exact equation comparison](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Thms.lean)
+  [Exact equation comparison](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Thms.lean)
 - `ssaInst` extends these rooms to the primitive signature category.
   `mapEquation` preserves the actual typed operand derivations chosen by
   the LetCase algebra fold. The model reduct restricts primitive arrows
@@ -593,7 +593,7 @@ The continuation cannot jump back to its own label.
   and composition, and `ssaSat_map_iff` gives satisfaction invariance.
   `reifyComorphism` bundles reification and the LetCase algebra reduct
   over the identity signature functor on the stated coherent model class.
-  [Exact institution and comorphism](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Functor/Thms.lean)
+  [Exact institution and comorphism](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Functor/Thms.lean)
 - For type-changing `SignatureMap`s, `pullbackTypes` and
   `pullbackInstructions` reuse the target's chosen type-former isomorphisms
   and primitive arrows with equality transport. They preserve identity and
@@ -601,7 +601,7 @@ The continuation cannot jump back to its own label.
   with the target interpretations of the mapped contexts.
   `RegionWitnessPullback` is equivalent to source typing coherence
   together with preservation of the selected region denotations.
-  [Dependent model pullback](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Pullback/Thms.lean)
+  [Dependent model pullback](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Pullback/Thms.lean)
 - `mapTermWitness` and `mapRegionWitness` prove forward relabelling for
   the existing relational semantics. For a nonempty CFG the proof transports
   the entry and block witnesses, preserves the two finite-label routing
@@ -609,14 +609,14 @@ The continuation cannot jump back to its own label.
   arrow. This supplies `RegionWitnessPullback` in every supported coherent
   target, including non-thin computation categories. The Maybe Kleisli
   case-and-join probe identifies two distinct source payload types.
-  [Witness transport](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Pullback/Witness/Thms.lean) ·
-  [Case-and-join probe](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/TypeChange/Thms.lean)
+  [Witness transport](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Pullback/Witness/Thms.lean) ·
+  [Case-and-join probe](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/TypeChange/Thms.lean)
 - `TypeSignature` bundles primitive signatures with their type and effect
   universes. Its maps preserve the full type syntax. `ssaTypeInst` extends
   `ssaSignatureCorridor` to this category. Its sentence laws retain the exact
   derivations, with context and result transports justified explicitly.
   The probe exercises a composite between three type universes.
-  [Exact SSA institution](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/TypeChange/Thms.lean)
+  [Exact SSA institution](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/TypeChange/Thms.lean)
 - `letCaseTypeInst` uses the existing presentations and operation-algebra
   reduct. Its initial-algebra fold agrees with `mapCaseSignature`, and the
   algebra of a coherent SSA pullback is exactly the LetCase reduct.
@@ -624,7 +624,7 @@ The continuation cannot jump back to its own label.
   On the included primitive maps, both signature actions and the
   reification components agree with the fixed-type comorphism.
   The comparison uses forward transport of source witnesses.
-  [Type-changing comorphism](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/TypeChange/Comparison/Thms.lean)
+  [Type-changing comorphism](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/TypeChange/Comparison/Thms.lean)
 - Given a chosen distributive Freyd interpretation of the types, the
   exact LetCase arrow carriers determine where to read back each primitive
   arrow. The algebra has that Freyd presentation exactly when all its
@@ -638,14 +638,14 @@ The continuation cannot jump back to its own label.
   SSA denotation agrees with the iteration-free interpretation, and the
   expansion preserves exact satisfaction. Reification reflects equational
   consequence on the class of algebras in the image of the reduct.
-  [Expansion criterion and section](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Thms.lean)
+  [Expansion criterion and section](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Thms.lean)
 - A validated LetCase algebra carries this presentation and coherence on
   chosen types. Its reduct uses the existing LetCase operation map, with
   carriers identified by the dependent type pullback. Primitive readback
   after reduct gives exactly the restricted instruction model. Expanding
   the reduced algebra therefore gives the same coherent SSA model as
   expanding first and applying the witnessed SSA pullback.
-  [Object-level expansion square](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/TypeChange/Thms.lean)
+  [Object-level expansion square](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/TypeChange/Thms.lean)
 - The validated LetCase institution keeps the original exact equations,
   with equality arrows between models carrying a chosen presentation.
   Expansion and validation are inverse model functors onto the entire
@@ -658,7 +658,7 @@ The continuation cannot jump back to its own label.
   equation can change the structured code while preserving truth in every
   coherent model. Its fixed points are exactly the reified sentences.
   Equational consequence agrees on the validated class.
-  [Validated institutional retraction](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Institution/Thms.lean)
+  [Validated institutional retraction](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Institution/Thms.lean)
 - The retraction becomes an institution isomorphism when each sentence
   is taken up to agreement on satisfaction in every model of its room.
   Signature maps respect this relation by evaluating each mapped sentence
@@ -669,8 +669,8 @@ The continuation cannot jump back to its own label.
   after the composite signature change. Completeness of a syntactic
   rewrite theory still requires deriving equivalence from this model-wise
   agreement.
-  [Semantic quotient isomorphism](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Institution/Quotient/Thms.lean) ·
-  [Let-to-join regression](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/TypeChange/Thms.lean)
+  [Semantic quotient isomorphism](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Institution/Quotient/Thms.lean) ·
+  [Let-to-join regression](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/TypeChange/Thms.lean)
 - The two-exit comparison uses native positional regions with exits
   `[A, B]`. Its structured fragment has left and right branches, case
   trees, and the acyclic binary dispatcher for existing single-exit code.
@@ -685,8 +685,8 @@ The continuation cannot jump back to its own label.
   fragment with the same coherence and central-unit assumptions.
   The joined guarded finite-interface comparison treats a separate
   quotient and model interface.
-  [Native encoding](../../Silmaril/SSA/Isotope/Bridge/Acyclic/TwoExit/Categorical/Thms.lean) ·
-  [Two-exit satisfaction and signature squares](../../Silmaril/SSA/Isotope/Bridge/Acyclic/TwoExit/Institution/Thms.lean) ·
+  [Native encoding](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/TwoExit/Categorical/Thms.lean) ·
+  [Two-exit satisfaction and signature squares](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/TwoExit/Institution/Thms.lean) ·
   [Joined guarded comparison](https://github.com/hiloopai/silmaril-lean/pull/3532)
 - The native structured fragment extends to every finite ordered label list.
   Its branches select an index, case trees share the outward interface, and
@@ -704,9 +704,9 @@ The continuation cannot jump back to its own label.
   positional denotation and compares to validated LetCase by a
   comorphism. This construction covers the stated structured region
   forms at arbitrary finite interfaces.
-  [Finite-exit typing](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FiniteExit/Thms.lean) ·
-  [Categorical round trips](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FiniteExit/Categorical/Thms.lean) ·
-  [Native institution](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FiniteExit/Institution/Thms.lean)
+  [Finite-exit typing](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FiniteExit/Thms.lean) ·
+  [Categorical round trips](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FiniteExit/Categorical/Thms.lean) ·
+  [Native institution](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FiniteExit/Institution/Thms.lean)
 - A positional table uses the existing typed jump and case blocks. Every
   block reads its own payload, and the entry can evaluate an arbitrary
   exact operand in its surrounding context. The executable checker uses
@@ -720,10 +720,10 @@ The continuation cannot jump back to its own label.
   to one shared classifier and two outward positions, with the selected
   arm running before that classifier. Unfolding can duplicate shared
   block code. The fragment covers one CFG table of payload-only blocks.
-  [Checker and lowering](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Defs.lean) ·
-  [Cycle criterion](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Thms.lean) ·
-  [Denotation](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Categorical/Thms.lean) ·
-  [Diamond and cycle regressions](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Regression.lean)
+  [Checker and lowering](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Defs.lean) ·
+  [Cycle criterion](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Thms.lean) ·
+  [Denotation](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Categorical/Thms.lean) ·
+  [Diamond and cycle regressions](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Regression.lean)
 - Ranked positional blocks can read the shared typed ambient context as
   well as their newest packet. The checker still uses all local targets.
   The structured lowering projects away intervening packet binders while
@@ -736,9 +736,9 @@ The continuation cannot jump back to its own label.
   shared bias in both arms and again at their common successor. Its
   state-trace examples record the entry, classifier, selected arm and
   shared computation in order.
-  [Captured tables](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Defs.lean) ·
-  [Denotation square](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/Thms.lean) ·
-  [Diamond trace](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Regression.lean)
+  [Captured tables](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Defs.lean) ·
+  [Denotation square](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/Thms.lean) ·
+  [Diamond trace](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Regression.lean)
 - Every successful captured lowering produces a LetCase term in a typed
   grammar of an entry binder, jumps, cases and indexed outward returns.
   A witness for this grammar allows reverse compilation of the actual term
@@ -749,9 +749,9 @@ The continuation cannot jump back to its own label.
   assumptions. Numbering the grammar tree can duplicate shared blocks.
   The reverse compiler requires a grammar witness, which the successful
   forward lowering supplies.
-  [Grammar and certification](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Thms.lean) ·
-  [Ordered-exit round trip](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Categorical/Thms.lean) ·
-  [Three-exit state traces](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Regression.lean)
+  [Grammar and certification](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Thms.lean) ·
+  [Ordered-exit round trip](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Categorical/Thms.lean) ·
+  [Three-exit state traces](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Regression.lean)
 - The ranked captured and witnessed LetCase equations use the existing
   ordered finite-exit interface and discrete coherent and validated models.
   Their forward comparison commutes with signature changes on actual typed
@@ -762,9 +762,9 @@ The continuation cannot jump back to its own label.
   the same models. A shared successor can be duplicated in the native
   round trip, and the quotient establishes model-wise equivalence for this
   grammar. Syntactic rewrite completeness is a separate question.
-  [Signature and satisfaction squares](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Thms.lean) ·
-  [Institution isomorphism](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Semantic/Thms.lean) ·
-  [Shared successor and type collision](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Semantic/Regression.lean)
+  [Signature and satisfaction squares](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Thms.lean) ·
+  [Institution isomorphism](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Semantic/Thms.lean) ·
+  [Shared successor and type collision](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Semantic/Regression.lean)
 - Native rewrite reflection for the witnessed LetCase grammar fails at
   effectful empty elimination. At a signature with effectful primitives
   from unit to empty, direct abort and binding the empty result before
@@ -777,8 +777,8 @@ The continuation cannot jump back to its own label.
   the witnessed equation and cannot have the required Freyd presentation.
   The witness uses only outward position zero and allows any tail of the
   ordered exit interface.
-  [Witness and model obstruction](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Rewrite/Thms.lean) ·
-  [Existing independence proof](../../Silmaril/SSA/Isotope/LetIter/Categorical/Empty/Thms.lean)
+  [Witness and model obstruction](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Rewrite/Thms.lean) ·
+  [Existing independence proof](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Empty/Thms.lean)
 - The opt-in empty-sequencing repair `AbortEquiv false` is complete for
   exact LetCase over `Ty α` at every primitive signature and every bound
   context (`Stop.abortEquiv_iff_valid_general`). Argument and reply types are
@@ -828,8 +828,8 @@ The continuation cannot jump back to its own label.
 
   Native `Equiv false` stays incomplete here (`Reply.EmptyBoundary`).
   Declared-pure primitives are covered below only when they return unit.
-  [Repaired reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Thms.lean) ·
-  [Examples](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Example/Thms.lean)
+  [Repaired reflection](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Thms.lean) ·
+  [Examples](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Example/Thms.lean)
 - Declared-pure primitives that return unit, at the empty free context. The
   setting is any effect type `ε` with `HasEff Φ ε` and any purity test `pe`.
   `Stop.Pure.PureUnit pe` requires every `f` with `IsPure pe f` to have result
@@ -856,8 +856,8 @@ The continuation cannot jump back to its own label.
     halts. Noting the atom is natively `()` (`note_abortEquiv`), and the model
     answers it with `pure ()` (`prunP_note`). `halt_not_validAt` still
     separates the two halting requests.
-  [Pure-unit reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Thms.lean) ·
-  [Pure note example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Example/Thms.lean)
+  [Pure-unit reflection](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Thms.lean) ·
+  [Pure note example](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Example/Thms.lean)
 - Declared-pure primitives that return atoms, at the empty free context and an
   atomic bound context. `Stop.PureAtom.PureAtomic pe` requires every
   declared-pure result to be an atom; arguments may have any type. Validity
@@ -888,8 +888,8 @@ The continuation cannot jump back to its own label.
     request. Binding `succ a` once and joining it with itself replays to
     `join (succ a) (succ a)`. Sending `succ a` differs from sending `a`, and
     `join` observes the order of its arguments.
-  [Pure atom reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Thms.lean) ·
-  [Pure atom example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Example/Thms.lean)
+  [Pure atom reflection](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Thms.lean) ·
+  [Pure atom example](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Example/Thms.lean)
 - Mixed continuations with declared-pure atom results, at the empty free
   context and an atomic bound context. Terms are arbitrary: a request's reply
   may feed declared-pure calls whose results later requests consume.
@@ -916,8 +916,8 @@ The continuation cannot jump back to its own label.
       (`askBindSend_abortEquiv`).
     - Sending `succ` of the reply is separated from sending `succ` of the
       original input (`reply_ne_input`).
-  [Mixed reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Thms.lean) ·
-  [Reply versus input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Example/Thms.lean)
+  [Mixed reflection](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Thms.lean) ·
+  [Reply versus input](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Example/Thms.lean)
 - Declared-pure atom results at every bound context, with the empty free
   context. `PureAtom.General.abortEquiv_iff_validAt` proves `AbortEquiv pe`
   equals `Stop.Pure.ValidAt pe` under `PureAtomic pe`. Atom-free or layered
@@ -939,8 +939,8 @@ The continuation cannot jump back to its own label.
     component (`reply_ne_second`).
   - Not covered: declared-pure results other than atoms, and combining them
     with unit results.
-  [General reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Thms.lean) ·
-  [Pair context](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Example/Thms.lean)
+  [General reflection](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Thms.lean) ·
+  [Pair context](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Example/Thms.lean)
 - Declared-pure results generated from atoms, unit and products, with the
   empty free context. `PureAtom.PureProduct pe` covers the unit fragment
   (`pureProduct_of_unit`) and the atom fragment (`pureProduct_of_atomic`),
@@ -968,8 +968,8 @@ The continuation cannot jump back to its own label.
       atom (`leaf_ne`).
     - Noting an atom and discarding the unit result is erased natively
       (`note_erased`).
-  [Product reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Thms.lean) ·
-  [Product and unit example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Example/Thms.lean)
+  [Product reflection](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Thms.lean) ·
+  [Product and unit example](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Example/Thms.lean)
 - Declared-pure sum results: separators and query reuse only, with no
   reflection yet. `PureAtom.PureSum pe` allows declared-pure results generated
   from atoms, unit, products and sums. A single interpretation of a pure call
@@ -1001,8 +1001,8 @@ The continuation cannot jump back to its own label.
     LetCase-to-LetIter inclusion, which these separators would establish; no
     syntactic retraction from LetIter back to LetCase is available.
     Empty results are not covered.
-  [Oracle separators and reuse](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Thms.lean) ·
-  [Repeated query](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Example/Thms.lean)
+  [Oracle separators and reuse](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Thms.lean) ·
+  [Repeated query](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Example/Thms.lean)
 - Finite Boolean pure query trees: a first fragment of sum reflection. A
   Boolean query is a pure term of type `unit + unit`. A raw tree
   (`PureAtom.Bool.QTree.raw`) cases on query terms and ends in leaves.
@@ -1031,8 +1031,8 @@ The continuation cannot jump back to its own label.
     - leaves that make requests or further queries, whose per-assignment
       equality would need leaf reflection inside the oracle models;
     - sum results other than `unit + unit`, and general sum reflection.
-  [Boolean query trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Thms.lean) ·
-  [Two queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Example/Thms.lean)
+  [Boolean query trees](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Thms.lean) ·
+  [Two queries](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Example/Thms.lean)
 - Boolean query trees with effectful leaves. A native leaf
   (`Bool.NativeLeaf`) calls no declared-pure primitive. It may perform
   requests and continue on their replies.
@@ -1059,8 +1059,8 @@ The continuation cannot jump back to its own label.
     - leaves that call declared-pure primitives, which would need the leaf
       reflection at `pe` rather than at the all-effectful signature;
     - sum results other than `unit + unit`, and general sum reflection.
-  [Effectful leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Thms.lean) ·
-  [Request leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Example/Thms.lean)
+  [Effectful leaves](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Thms.lean) ·
+  [Request leaves](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Example/Thms.lean)
 - Adaptive Boolean queries. An adaptive program binds a pure Boolean answer
   and computes a later query's argument from it, as in
   `let b = test a in test (case b x y)`. A fixed-key tree, by contrast,
@@ -1087,8 +1087,8 @@ The continuation cannot jump back to its own label.
     program; no generic adaptive-program syntax or compiler is given.
   - Residual: arguments depending on effectful replies; sum results other
     than `unit + unit`; and general sum reflection.
-  [Adaptive queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Thms.lean) ·
-  [Switching argument](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Example/Thms.lean)
+  [Adaptive queries](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Thms.lean) ·
+  [Switching argument](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Example/Thms.lean)
 - A cofactor compiler for an adaptive Boolean surface grammar. `Bool.AProg`
   programs have `h` typed Boolean history slots and the constructors:
   - `leaf`: a query-free native leaf;
@@ -1118,8 +1118,8 @@ The continuation cannot jump back to its own label.
     - leaves depend on the history only through `branch`;
     - arguments depending on effectful replies, sums other than `unit + unit`,
       and general sum reflection are not covered.
-  [Cofactor compiler](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Thms.lean) ·
-  [Compiled programs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Example/Thms.lean)
+  [Cofactor compiler](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Thms.lean) ·
+  [Compiled programs](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Example/Thms.lean)
 - Table-free completeness for the adaptive Boolean grammar.
   `Bool.surface_iff_auto` proves that, for `PureSum pe` and an atomic context,
   any two `AProg` programs are valid-equal exactly when natively equal. No
@@ -1144,8 +1144,8 @@ The continuation cannot jump back to its own label.
     - a query-free program is covered by `plain_iff`.
   - Grammar limits are unchanged: `sym`/`sel` arguments, leaves dependent on
     the history only through `branch`, and no dependence on effectful replies.
-  [Table-free completeness](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Thms.lean) ·
-  [Duplicate and zero queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Example/Thms.lean)
+  [Table-free completeness](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Thms.lean) ·
+  [Duplicate and zero queries](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Example/Thms.lean)
 - Product-calling leaves in signatures with pure sums. `PureAtom.ProdCalls pe t`
   states that every declared-pure call in `t` has a product-generated result.
   It is a condition on the term; the signature may still declare pure sums
@@ -1176,8 +1176,8 @@ The continuation cannot jump back to its own label.
     - A constant query is removed natively (`constant_equiv`).
   - Still not covered: leaves calling pure primitives with sum results, sum
     payloads, and queries depending on effectful replies.
-  [Product-calling leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Thms.lean) ·
-  [Split leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Example/Thms.lean)
+  [Product-calling leaves](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Thms.lean) ·
+  [Split leaves](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Example/Thms.lean)
 - One declared-pure sum query with arbitrary payloads. Under `PureSum pe`,
   `SumPayload.sumCase_iff` covers a case on a declared-pure call returning
   `A + B` at a fixed symbolic argument. `SumPayload.letQuery_iff` covers a
@@ -1207,8 +1207,8 @@ The continuation cannot jump back to its own label.
       their native interchange.
     - query arguments that are not fixed symbolic values;
     - queries depending on effectful replies.
-  [One sum query](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Thms.lean) ·
-  [Atom payload lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Example/Thms.lean)
+  [One sum query](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Thms.lean) ·
+  [Atom payload lookup](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Example/Thms.lean)
 - A finite list of fixed declared-pure queries with arbitrary payloads.
   `MultiQuery.queries_iff` covers `bindQueries q body`: bind each fixed query
   of the list `q` (operator and symbolic argument over `Δ`) by `let`, then run
@@ -1245,8 +1245,8 @@ The continuation cannot jump back to its own label.
     - query arguments that mention earlier answers (adaptive keys);
     - queries inside bodies or under case branches;
     - queries depending on effectful replies.
-  [Query lists](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Thms.lean) ·
-  [Two lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Example/Thms.lean)
+  [Query lists](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Thms.lean) ·
+  [Two lookups](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Example/Thms.lean)
 - Two programs binding different lists of fixed declared-pure queries.
   `QueryReplay.lists_iff` covers programs binding lists `q` and `q'`, which
   may differ in order, repeat queries, or contain queries the other lacks,
@@ -1273,8 +1273,8 @@ The continuation cannot jump back to its own label.
   - Still missing: adaptive keys that mention earlier answers, queries inside
     bodies or under case branches, and queries depending on effectful
     replies.
-  [Query replay](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Thms.lean) ·
-  [Reordered lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Example/Thms.lean)
+  [Query replay](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Thms.lean) ·
+  [Reordered lookups](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Example/Thms.lean)
 - Fixed queries keyed on the reply of a shared request.
   `ReplyQuery.request_lists_iff` covers two programs that share one
   effectful request head `let r = g(a)`, with symbolic argument `a` and an
@@ -1302,8 +1302,8 @@ The continuation cannot jump back to its own label.
     - different request heads on the two sides;
     - query arguments that mention earlier query answers;
     - queries inside bodies or under case branches.
-  [Reply-keyed queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Thms.lean) ·
-  [Looking up a reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Example/Thms.lean)
+  [Reply-keyed queries](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Thms.lean) ·
+  [Looking up a reply](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Example/Thms.lean)
 - One pure query on each side of a shared request. `Interleave.let_comm`
   commutes a pure binding natively past any term that does not use its
   answer, with the continuation's two newest slots exchanged. The term may be
@@ -1324,8 +1324,8 @@ The continuation cannot jump back to its own label.
   - Scope: exactly one early and one late query. Longer lists around the
     request, several requests, and keys mentioning earlier query answers are
     still missing.
-  [Interleaved queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Thms.lean) ·
-  [Lookups around a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Example/Thms.lean)
+  [Interleaved queries](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Thms.lean) ·
+  [Lookups around a request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Example/Thms.lean)
 - Query blocks of any length around a shared request.
   - `Blocks.blocks_normal` covers an early block `q` over `Δ`, a request
     `g(a)` with `a` over `Δ`, and a late block `s` over `Δ.snoc R`. Either
@@ -1348,8 +1348,8 @@ The continuation cannot jump back to its own label.
       (`reply_ne_input`).
   - Excluded: request arguments or keys that use an earlier pure answer, and
     several requests.
-  [Query blocks](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Thms.lean) ·
-  [Blocks of different lengths](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Example/Thms.lean)
+  [Query blocks](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Thms.lean) ·
+  [Blocks of different lengths](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Example/Thms.lean)
 - Query blocks along a shared spine of requests. A `Spine Φ Δ` is a finite
   sequence of requests whose arguments may use earlier replies. A
   `Sched Φ sp` places one fixed query block before each request and one after
@@ -1371,8 +1371,8 @@ The continuation cannot jump back to its own label.
     - request arguments or keys that use a pure answer;
     - different spines on the two sides;
     - requests or pure queries inside the body.
-  [Request spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Thms.lean) ·
-  [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Example/Thms.lean)
+  [Request spines](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Thms.lean) ·
+  [Two requests](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Example/Thms.lean)
 - Spine alignment without a given shared spine. `SpineAlign.spine_align`
   covers two schedules over possibly different effectful spines with pure
   product-calling leaves. If they are valid-equal, their spines are equal.
@@ -1394,8 +1394,8 @@ The continuation cannot jump back to its own label.
     - bodies that make requests or bind queries;
     - request arguments or keys that use a pure answer;
     - spines whose replies are not all inhabited.
-  [Spine alignment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Thms.lean) ·
-  [Different spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Example/Thms.lean)
+  [Spine alignment](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Thms.lean) ·
+  [Different spines](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Example/Thms.lean)
 - Spines with empty replies, without inhabitance hypotheses.
   - `DeadReply.dead_collapse`: in a context with no environment of the
     separating model, typed terms are natively equal. The mixed reflection
@@ -1418,8 +1418,8 @@ The continuation cannot jump back to its own label.
     - an empty input slot collapses everything (`initial_dead`).
   - Excluded: bodies that make requests or bind queries, and request arguments
     or keys that use a pure answer.
-  [Dead replies](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Thms.lean) ·
-  [Empty-reply example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Example/Thms.lean)
+  [Dead replies](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Thms.lean) ·
+  [Empty-reply example](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Example/Thms.lean)
 - Queries keyed on a sum payload. `AdaptiveSum.sumCase_lists_iff` covers
   `case f(arg) of inl a ⇒ bindQueries ql bl | inr b ⇒ bindQueries qr br`.
   Branch keys may use the payload. Branch queries must not use `f`, must have
@@ -1434,8 +1434,8 @@ The continuation cannot jump back to its own label.
   - Limits:
     - branch queries reusing `f` could alias the prefix key and are excluded;
     - only one adaptive layer is covered.
-  [Payload-keyed queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Thms.lean) ·
-  [Looking up a payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Example/Thms.lean)
+  [Payload-keyed queries](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Thms.lean) ·
+  [Looking up a payload](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Example/Thms.lean)
 - Payload-keyed queries reusing the prefix operator.
   - `AdaptiveAlias.sumCase_keys_iff`: branch queries may reuse `f` at any
     typed key other than the weakened prefix key `branchKey f arg`.
@@ -1455,8 +1455,8 @@ The continuation cannot jump back to its own label.
   - Scope:
     - repeats are collapsed only at the head of the left branch;
     - general mixed lists and further adaptive layers are not assembled.
-  [Reusing the prefix operator](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Thms.lean) ·
-  [Looking up again](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Example/Thms.lean)
+  [Reusing the prefix operator](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Thms.lean) ·
+  [Looking up again](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Example/Thms.lean)
 - One adaptive layer with arbitrary mixed branch lists.
   `AdaptiveMixed.sumCase_mixed_iff` covers both branches of both programs.
   Their lists may contain payload-keyed queries, reuse `f`, and repeat the
@@ -1475,8 +1475,8 @@ The continuation cannot jump back to its own label.
       (`both_ne_twice`).
   - Multiple adaptive layers still need a path-indexed compatible pin
     environment and nested-injection collapse.
-  [Mixed branch lists](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Thms.lean) ·
-  [Repeated lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Example/Thms.lean)
+  [Mixed branch lists](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Thms.lean) ·
+  [Repeated lookup](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Example/Thms.lean)
 - Shared trees of pure sum queries. `SumTree.tree_iff` covers a shared finite
   tree of cases on fixed declared-pure sum queries. Internal keys may use
   ancestor payloads and reuse operators. Each program has its own leaf query
@@ -1497,8 +1497,8 @@ The continuation cannot jump back to its own label.
       below);
     - effectful requests inside trees, including request arguments that depend
       on pure payloads.
-  [Sum trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Thms.lean) ·
-  [Nested lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Example/Thms.lean)
+  [Sum trees](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Thms.lean) ·
+  [Nested lookups](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Example/Thms.lean)
 - Leaf repeats in shared sum trees. `SumTree.tree_repeats_iff` extends
   `tree_iff`: leaf lists may exactly repeat any ancestor key, weakened to the
   leaf, at any positions, mixed with new payload-keyed keys (`LeafOK`). Node
@@ -1518,8 +1518,8 @@ The continuation cannot jump back to its own label.
     The two programs remain separated.
   - Internal nodes that exactly repeat an ancestor key are handled by
     `tree_prune_iff` below.
-  [Leaf repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Thms.lean) ·
-  [Repeated nested lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Example/Thms.lean)
+  [Leaf repeats](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Thms.lean) ·
+  [Repeated nested lookups](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Example/Thms.lean)
 - Node repeats in shared sum trees. `SumTree.tree_prune_iff` drops the
   last key condition: node and leaf keys may exactly repeat ancestor keys.
   It needs only declared-pure node operators (`NodesPure`) and `LeafOK`
@@ -1540,8 +1540,8 @@ The continuation cannot jump back to its own label.
     - the unreachable `inr` branch of the repeat is irrelevant
       (`dead_irrelevant`, `dead_valid`);
     - sending `a'` is natively sending `a` (`payload_reused`).
-  [Node repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Thms.lean) ·
-  [Internal repeat](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Example/Thms.lean)
+  [Node repeats](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Thms.lean) ·
+  [Internal repeat](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Example/Thms.lean)
 - Shared control trees of pure cases and requests. `ControlTree.tree_iff`
   joins the sum-tree and request fragments. A shared finite tree may
   interleave, in any order:
@@ -1564,8 +1564,8 @@ The continuation cannot jump back to its own label.
     (`payload_ne_reply`).
   - Open: requests inside leaf query lists. Exact repeats and different
     test trees are handled below.
-  [Control trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Thms.lean) ·
-  [Request between lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Example/Thms.lean)
+  [Control trees](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Thms.lean) ·
+  [Request between lookups](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Example/Thms.lean)
 - Exact repeats in control trees. `ControlTree.tree_repeats_iff` and
   `ControlTree.tree_prune_iff` port the pure-tree normalizations across
   requests. Case keys and leaf queries may repeat ancestor case keys across
@@ -1583,8 +1583,8 @@ The continuation cannot jump back to its own label.
     - sending `b` stays separated from sending `r`.
   - The pure-tree theorems are kept as they are. Deriving them from these
     would need a back-embedding of request-free control trees.
-  [Control-tree repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlNormal/Thms.lean) ·
-  [Repeat after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlNormal/Example/Thms.lean)
+  [Control-tree repeats](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlNormal/Thms.lean) ·
+  [Repeat after a request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlNormal/Example/Thms.lean)
 - Two different trees of fixed pure tests. `TestTree.tests_iff` compares
   programs whose test trees differ in:
   - order;
@@ -1610,8 +1610,8 @@ The continuation cannot jump back to its own label.
       give positive opposite-order equalities directly;
     - different request spines below a shared pure branching (via
       `spines_iff`).
-  [Different test trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Thms.lean) ·
-  [Opposite orders](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Example/Thms.lean)
+  [Different test trees](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Thms.lean) ·
+  [Opposite orders](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Example/Thms.lean)
 - Different terminal spines below a shared control tree.
   `ControlTree.spine_iff` compares two programs that share a path-distinct
   control tree. At each leaf, each program has its own terminal spine of
@@ -1635,8 +1635,8 @@ The continuation cannot jump back to its own label.
     - query blocks scheduled inside terminal spines;
     - bodies that make requests;
     - different prefix trees.
-  [Terminal spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Thms.lean) ·
-  [Spines after a lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Example/Thms.lean)
+  [Terminal spines](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Thms.lean) ·
+  [Spines after a lookup](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Example/Thms.lean)
 - Scheduled terminal spines below a shared control tree.
   `ControlTree.sched_iff` lets each terminal spine carry its own schedule of
   pure query blocks. Block keys may use matched payloads and available
@@ -1667,8 +1667,8 @@ The continuation cannot jump back to its own label.
     - block queries repeating a prefix key (documented avoidance);
     - bodies that make requests;
     - different prefix trees.
-  [Scheduled spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Thms.lean) ·
-  [Scheduled spines after a lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Example/Thms.lean)
+  [Scheduled spines](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Thms.lean) ·
+  [Scheduled spines after a lookup](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Example/Thms.lean)
 - Different test trees as terminal segments. `ControlTree.test_iff` places
   different-order test trees below an arbitrary shared, path-distinct mixed
   control tree. Each program's tests are over the leaf's entry context, so
@@ -1688,8 +1688,8 @@ The continuation cannot jump back to its own label.
     - tests straddling different or branch-dependent requests;
     - exact repeats of prefix keys among the tests;
     - different prefix trees.
-  [Terminal test trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Thms.lean) ·
-  [Opposite orders after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Example/Thms.lean)
+  [Terminal test trees](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Thms.lean) ·
+  [Opposite orders after a request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Example/Thms.lean)
 - Reordering pure tests with arbitrary continuations. `case_commute` is the
   native commutation of two independent declared-pure sum tests. The
   residual continuations are arbitrary well-typed terms, with any requests,
@@ -1707,8 +1707,8 @@ The continuation cannot jump back to its own label.
     - changing the reachable argument from `a` to `b` separates.
   - Next: tests between different requests are not hoisted. The explicit
     full case basis is below (`basis_replay`).
-  [Commuting tests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Thms.lean) ·
-  [Either order before a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Example/Thms.lean)
+  [Commuting tests](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Thms.lean) ·
+  [Either order before a request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Example/Thms.lean)
 - An explicit basis for different test trees. `basis_replay` replays a test
   tree with arbitrary well-typed residuals into the full case basis
   `basisTree B` of a duplicate-free key list `B` covering it. This tree tests
@@ -1731,8 +1731,8 @@ The continuation cannot jump back to its own label.
   - Open:
     - keys on earlier payloads;
     - tests between different requests.
-  [Explicit basis](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Thms.lean) ·
-  [Three lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Example/Thms.lean)
+  [Explicit basis](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Thms.lean) ·
+  [Three lookups](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Example/Thms.lean)
 - Different test segments around a request. `twoseg_iff` compares two
   independently given programs. Each is a first segment of fixed pure tests,
   then at every leaf its own request (with an argument on selected
@@ -1755,8 +1755,8 @@ The continuation cannot jump back to its own label.
   - Open:
     - tests across branch-dependent requests.
     Finite depth beyond two is below.
-  [Two segments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Thms.lean) ·
-  [Tests around a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Example/Thms.lean)
+  [Two segments](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Thms.lean) ·
+  [Tests around a request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Example/Thms.lean)
 - Test segments around requests, to any finite depth. `deep_iff` compares
   two independently given programs of the same depth `k`: test trees whose
   leaves (kit `segKit pe k`) are, at depth `k + 1`, a request followed by
@@ -1780,8 +1780,8 @@ The continuation cannot jump back to its own label.
     `relay(a)` and `relay(b)`:
     - different test orders in segments 1 and 2 are natively equal;
     - relaying `b` versus `r₁` at the second request separates.
-  [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Thms.lean) ·
-  [Three segments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Example/Thms.lean)
+  [Any depth](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Thms.lean) ·
+  [Three segments](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Example/Thms.lean)
 - Segments that may return or request, at different depths. `ragged_iff`
   compares two independently given programs with their own bounds. After
   each fixed-test segment, each branch either returns (a pure
@@ -1804,8 +1804,8 @@ The continuation cannot jump back to its own label.
     - after a shared `halt(a)` with an empty reply, a bound-2 program
       issuing `relay(x)` and a bound-1 program returning are natively equal;
     - returning where the other requests `halt(a)` separates.
-  [Ragged depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Thms.lean) ·
-  [Depths after an empty reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Example/Thms.lean)
+  [Ragged depth](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Thms.lean) ·
+  [Depths after an empty reply](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Example/Thms.lean)
 - Ranked test phases: later keys over earlier slots. `phase_iff` extends
   `ragged_iff`: a segment after a request may test keys over earlier slots
   only, without mentioning the latest reply, under a rank `rk` on
@@ -1826,8 +1826,8 @@ The continuation cannot jump back to its own label.
     `UsesTop`:
     - adding `peek(x)` before the request is natively equal;
     - sending the later payload `b` versus `a` separates.
-  [Ranked phases](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Thms.lean) ·
-  [A later test over an earlier slot](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Example/Thms.lean)
+  [Ranked phases](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Thms.lean) ·
+  [A later test over an earlier slot](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Example/Thms.lean)
 - Recalling a pure key after a request: a native replay step across one
   typed intervening request. Under `case e of inl x ⇒ …`, a later test of
   the same pure key, weakened across the reply binder of `r ← g(a)`, is
@@ -1852,8 +1852,8 @@ The continuation cannot jump back to its own label.
       which needs this step along every common-basis path, at any position
       and request depth (one request level is done below);
     - adaptive keys.
-  [Recall](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Thms.lean) ·
-  [Recalling after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Example/Thms.lean)
+  [Recall](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Thms.lean) ·
+  [Recalling after a request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Example/Thms.lean)
 - Rank-free completeness across one request. `seg2_iff_spine` and
   `seg2_iff_ret` compare two programs whose first segments' leaves return,
   or issue one request followed by a later segment of any pure tests,
@@ -1873,8 +1873,8 @@ The continuation cannot jump back to its own label.
     their payloads are observed by a later `send`.
   - Open: more than one request boundary (the pass is applied at one
     level); adaptive keys.
-  [One request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Thms.lean) ·
-  [Repeated keys after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Example/Thms.lean)
+  [One request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Thms.lean) ·
+  [Repeated keys after a request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Example/Thms.lean)
 - Recall at any depth below a case. `DeepRecallProofs.tree_recall_left`
   and `tree_recall_right`: under a case on a pure key, the whole
   continuation control tree, through any number of intervening cases and
@@ -1891,7 +1891,7 @@ The continuation cannot jump back to its own label.
     later payload is observed.
   - Rank-free completeness at any depth is below (`ctl_iff`). Adaptive
     keys remain separate.
-  [Deeper repeat](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepRecall/Example/Thms.lean)
+  [Deeper repeat](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepRecall/Example/Thms.lean)
 - Rank-free completeness at any depth. `ctl_iff` compares two
   independently given control trees: fixed pure case tests and effectful
   requests in any finite interleaving, ending in returns. The trees may
@@ -1918,8 +1918,8 @@ The continuation cannot jump back to its own label.
     keys within a segment, and keys over atom components of an earlier pair
     reply or the atom payload of an earlier sum reply, are covered. Keys
     that are not symbols remain open.
-  [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Thms.lean) ·
-  [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Example/Thms.lean)
+  [Any depth](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Thms.lean) ·
+  [Two requests](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Example/Thms.lean)
 - Compiling loop-free LetCase syntax. `Frag` is a syntax-directed fragment
   of typed LetCase terms: returns (pure, product-calling terms, including
   pure query blocks), `case f(s)` on a pure sum-valued call with a symbolic
@@ -2319,7 +2319,7 @@ The continuation cannot jump back to its own label.
     packed raw trees differ under every choice, since the raw continuation
     accepts the malformed reply `inl ()`. Open: unconstrained raw
     interpretations (not models of `ValidAt`) and reachable cycles.
-    One reachable cycle, [`FlatLetCase.Cyclic.loopT`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Cyclic/Categorical/Thms.lean)
+    One reachable cycle, [`FlatLetCase.Cyclic.loopT`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Cyclic/Categorical/Thms.lean)
     (rejected by `entryCheck`): its erased run takes the back edge once and
     exits with `()` (`Cyclic.run`). In every strong Elgot Freyd model, two
     `contextualLoop_fixpoint` unfoldings take its singleton dispatcher to the
@@ -2330,7 +2330,7 @@ The continuation cannot jump back to its own label.
     row type (`Card` sums sizes), and uniqueness is not claimed. This
     certifies one bounded run only; it is not a cyclic completeness result.
     Cyclic positional tables compile to one LetIter loop
-    ([`Table.iter_denote`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Thms.lean)):
+    ([`Table.iter_denote`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Thms.lean)):
     the state is the packed sum of the block parameter types, the body cases
     on it and routes local targets to `inr` and ordered exits to `inl`. For
     every table (back edges included, no ranking) the compiled loop's
@@ -2340,16 +2340,16 @@ The continuation cannot jump back to its own label.
     repaired class). The proof conjugates the native step by the packing
     isomorphism (pure uniformity), with no unfolding.
     For the original λSSA region the same holds at `denoteRegion`
-    ([`Table.toSSA_denote_iter`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Region/Thms.lean)):
+    ([`Table.toSSA_denote_iter`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Region/Thms.lean)):
     with a LetCase entry operand, the region arrow is the compiled loop's
     LetIter arrow after `contextMap`, under `RegionTypingCoherent` in addition.
     Flat CFG block and entry code (`let`, `let₂`, `case`, jumps) compiles to
     LetIter code with the same structural region arrow
-    ([`Body.iterD_denotes`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Thms.lean)):
+    ([`Body.iterD_denotes`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Thms.lean)):
     after `contextMap`, jumps are packed into `coprod (packed exits)
     (packed block parameters)` and `decodeAll` restores the original labels.
     A whole cyclic flat graph with captured variables is one LetIter loop
-    ([`Witness.graphD_denotes`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/Thms.lean)):
+    ([`Witness.graphD_denotes`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/Thms.lean)):
     `case (entry) (exit) (iter state (dispatch))`, whose arrow after
     `contextMap` and `unpackLabel` is a structural denotation of the original
     `.cfg` region (back edges allowed, at least one block), given a central
@@ -2357,17 +2357,17 @@ The continuation cannot jump back to its own label.
     proof relates the two loops by the pure state map `snd ≫ packLabel`
     (contextual uniformity) without unfolding either.
     Validity of compiled flat graphs is LetIter abort equivalence
-    ([`Witness.graph_valid_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/Validity/Thms.lean)),
+    ([`Witness.graph_valid_iff_iterAbortEquiv`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/Validity/Thms.lean)),
     reduces to LetCase `AbortEquiv` under finite certificates
     (`graph_valid_iff_abortEquiv`), and gives equal `denoteRegion` of the
     original regions in coherent repaired-class models. Flat code carries
     constant tags, so a certificate can cross a reachable cycle:
-    [`loopT_cert`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Cyclic/Certified/Thms.lean)
+    [`loopT_cert`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Cyclic/Certified/Thms.lean)
     unfolds the compiled `loopT` twice to `inl ()`, and `loopT_regionDenotes`
     recovers, through the general bridge, the residual found directly by
     `Cyclic.loopT_denotes`. Loops without a finite certificate are not covered.
     Operationally
-    ([`runTm_graphTm`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Run/Thms.lean)),
+    ([`runTm_graphTm`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Run/Thms.lean)),
     the raw erased run of the compiled LetIter loop (`runTm`, with `iter` as
     the actual weak interaction-tree iterator) equals the run of the original
     flat graph under `Interaction.region`, with exits packed. This holds for
@@ -2382,10 +2382,10 @@ The continuation cannot jump back to its own label.
     Valid LetIter equations, loops included, hold in every admissible choice
     model: `irun` runs a LetIter derivation in the finite-history monad
     `CObs`, whose Elgot iteration is the least fixed point of finite runs, and
-    [`irun_choice_eq_of_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Thms.lean)
+    [`irun_choice_eq_of_valid`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Thms.lean)
     applies repaired validity to the existing Kleisli model of `CObs`.
     The raw run computes those typed runs, loops included
-    ([`irun_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Run/Thms.lean)):
+    ([`irun_obs`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Run/Thms.lean)):
     under the primitive of a total choice, at the encoding of a typed
     environment, the typed finite histories of `runTm` are exactly the outcomes
     of `irun (choiceModel pe ch)`. There is no certificate or ranking: both
@@ -2394,7 +2394,7 @@ The continuation cannot jump back to its own label.
     level. Regression: the compiled `pollG` and `spinG` loops
     (`poll_irun_pending`, `poll_irun_done`, `spin_irun`).
     Hence cyclic observational soundness
-    ([`obs_eq_of_abortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Sound/Thms.lean)):
+    ([`obs_eq_of_abortEquiv`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Sound/Thms.lean)):
     repaired validity or LetIter `AbortEquiv` gives equal typed histories of
     the raw runs under every total choice, at every encoded environment. For
     typed flat graphs this holds of the original flat runs
@@ -2403,7 +2403,7 @@ The continuation cannot jump back to its own label.
     to the compiled `pollG` loop have its unbounded pending histories.
     Neither `pollG` nor `spinG` is abort-equivalent to an immediate return.
     The converse is pinned as `CyclicReflection pe`
-    ([`Observe/Reflect`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reflect/Thms.lean)):
+    ([`Observe/Reflect`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reflect/Thms.lean)):
     for fixed `pe` and signature, equal raw observations (`ObsRuns`, at
     separated encoded environments) imply LetIter `AbortEquiv`. `ObsRuns` is
     exactly equality of the typed runs `irun` (`obsRuns_iff_irun`). Without an
@@ -2422,7 +2422,7 @@ The continuation cannot jump back to its own label.
     product-valued pure primitives and a pure test. That argument is cited,
     not formalized. The case without pure sum-valued tests is open.
     Equal observations of one-request loops invert to a step relation
-    ([`oneStep_inversion`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Invert/Thms.lean)).
+    ([`oneStep_inversion`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Invert/Thms.lean)).
     For a loop that makes exactly one visible request per step, equal
     outcomes from two states give the same first request. For every reply
     they also give the same exit, or continuation states with equal
@@ -2431,7 +2431,7 @@ The continuation cannot jump back to its own label.
     states of a flipping polling loop differ (`flip_states_differ`).
     In a sharply scoped fragment the quotient is constructed rather than
     supplied
-    ([`iter_abortEquiv_of_obsRuns_oneStep`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Quotient/Thms.lean)).
+    ([`iter_abortEquiv_of_obsRuns_oneStep`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Quotient/Thms.lean)).
     The fragment: a fully visible signature, closed programs, enumeration
     states, and loop-free bodies making exactly one visible request per step.
     There, equal raw observations of two loops give LetIter `AbortEquiv`
@@ -2447,7 +2447,7 @@ The continuation cannot jump back to its own label.
     regrouped steps, pure tests, captured variables and non-enumeration
     states.
     Regrouped requests reduce to one request per step
-    ([`regroup_abortEquiv`](../../Silmaril/SSA/Isotope/LetIter/Regroup/Thms.lean)).
+    ([`regroup_abortEquiv`](../../../Silmaril/SSA/Isotope/LetIter/Regroup/Thms.lean)).
     A two-phase loop is natively equal to its phase-split loop on `S + M`,
     whose enumeration component records the next phase. The phases are
     one-variable terms `p₁ : S ⊢ B + M` and `p₂ : M ⊢ B + S`. The derivation
@@ -2459,7 +2459,7 @@ The continuation cannot jump back to its own label.
     because one step of `twoPoll` completes two exchanges
     (`twoBody_not_oneStep`). Scope: two phases that read only their input.
     Bounded chains of visible phases split the same way
-    ([`Chain.regroup_equiv`](../../Silmaril/SSA/Isotope/LetIter/Regroup/Chain/Thms.lean)).
+    ([`Chain.regroup_equiv`](../../../Silmaril/SSA/Isotope/LetIter/Regroup/Chain/Thms.lean)).
     A `Chain` lists `k` one-variable phases `p₀ : S ⊢ B + M₁`, …,
     `p_{k-1} : M_{k-1} ⊢ B + S`. Its intermediate types `Mᵢ` are explicit,
     and every phase may exit to `B`. The batched loop runs all phases per
@@ -2477,7 +2477,7 @@ The continuation cannot jump back to its own label.
     phases are not represented (loops inside one phase are allowed); no
     finiteness of state is needed.
     Batched one-request phase chains reflect from whole-run observations
-    ([`PChain.batched_abortEquiv_iff_obsRuns`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Chain/Thms.lean)).
+    ([`PChain.batched_abortEquiv_iff_obsRuns`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Chain/Thms.lean)).
     A `PChain` lists closed, loop-free LetCase phases with their exact
     derivations and explicit intermediate types; it embeds as a #7888
     chain. Its hypotheses are:
@@ -2501,7 +2501,7 @@ The continuation cannot jump back to its own label.
     (`three_one_poll_abortEquiv`). Its whole-run equality is computed by
     Elgot uniformity on the split loop.
     Closed one-request-block flat graphs reflect natively
-    ([`Witness.regionValidity_iff_obs_oneRequest`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OneRequest/Thms.lean)).
+    ([`Witness.regionValidity_iff_obs_oneRequest`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OneRequest/Thms.lean)).
     Two original typed flat graphs have repaired-valid `.cfg` regions
     (#7686) exactly when their original flat runs have equal typed weak
     observations under every total choice. They may differ in size, and no
@@ -2532,7 +2532,7 @@ The continuation cannot jump back to its own label.
     parameters, silent or multi-request blocks, declared-pure primitives,
     and RTL.
     The per-block witness follows from the written syntax
-    ([`Witness.regionValidity_iff_obs_syntactic`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OneRequest/Syntactic/Thms.lean)).
+    ([`Witness.regionValidity_iff_obs_syntactic`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OneRequest/Syntactic/Thms.lean)).
     An operation-free LetCase term runs purely, to a single value in every
     model (`mrun_opFree'`). So a block `let₁ (op f x) k` with operation-free
     `x` and `k` (the boolean `oneRequestBlock`) is a one-request block in a
@@ -2541,7 +2541,7 @@ The continuation cannot jump back to its own label.
     (`poll3_poll1_iff_syntactic`).
     Single flat blocks may also make several requests in a bounded straight
     line
-    ([`chainGraph_regionValidity_iff_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Inline/Thms.lean)).
+    ([`chainGraph_regionValidity_iff_obs`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Inline/Thms.lean)).
     A `SegChain` is a typed chain of syntactic one-request segments. Label
     `0` continues to the next segment or, from the last, back to the loop
     head. Intermediate values pass through one typed variable. The block
@@ -2571,7 +2571,7 @@ The continuation cannot jump back to its own label.
       gives the same iff between a syntactic one-request-block graph, with
       any number of blocks, and a single-block chain.
     - *Regression*
-      ([`one_two_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Inline/Example/Thms.lean)):
+      ([`one_two_valid`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Inline/Example/Thms.lean)):
       - a block polling up to twice per iteration inlines to the written
         `twoBlock`, which is not a one-request block;
       - its iff against the split two-block graph is instantiated
@@ -2583,7 +2583,7 @@ The continuation cannot jump back to its own label.
       pure signatures, non-enumeration states, captures, and RTL validity or
       refinement.
     One inlined row may also sit in an otherwise arbitrary graph
-    ([`rowGraph_regionValidity_iff_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/InlineRow/Thms.lean)).
+    ([`rowGraph_regionValidity_iff_obs`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/InlineRow/Thms.lean)).
     A `RowChain` types row `0` as request segments.
     - Intermediate segments continue or exit, and `Flat.inlineAt` relabels
       their exits in order into the graph's exits.
@@ -2606,7 +2606,7 @@ The continuation cannot jump back to its own label.
     along this derivable equivalence, not along a run simulation.
 
     *Regression*
-    ([`twoRow_one_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/InlineRow/Example/Thms.lean)):
+    ([`twoRow_one_valid`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/InlineRow/Example/Thms.lean)):
     - In a two-row graph, row `0` polls twice and then jumps to row `1`;
       row `1` polls and jumps back.
     - Row `0` is not a one-request block.
@@ -2616,7 +2616,7 @@ The continuation cannot jump back to its own label.
       a validity premise, so the regions are valid.
 
     The packed-state permutation is now available
-    ([`permute_equiv'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Permute/Thms.lean)).
+    ([`permute_equiv'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Permute/Thms.lean)).
     `FiniteCFG.permute π` reindexes rows: row `j` is old row `π j`, and
     every jump to old row `i`, from the entry or a block, is relabeled to
     `π⁻¹ i`. Exits are fixed, so ordered exits stay fixed.
@@ -2636,7 +2636,7 @@ The continuation cannot jump back to its own label.
     `rowGraph_regionValidity_iff_obs_at` is its converse.
 
     *Regression*
-    ([`swapRow_one_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Permute/Example/Thms.lean)):
+    ([`swapRow_one_valid`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Permute/Example/Thms.lean)):
     - `swapRow` is `twoRow` with its rows transposed. The inlined row is now
       row `1`, and both the entry and row `0` jump to it.
     - The nonzero-row iff is instantiated (`swapRow_one_iff`).
@@ -2644,7 +2644,7 @@ The continuation cannot jump back to its own label.
       against one poll per iteration by composing with `twoRow_one_valid`.
 
     The split loop is reified back into a flat graph
-    ([`uninline0_equiv'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Uninline/Thms.lean)).
+    ([`uninline0_equiv'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Uninline/Thms.lean)).
     When row `0` inlines a continuation `K` after its first segment `s`,
     `g.uninline0 s K` is the graph with one fresh row:
     - row `0` holds `s`, continuing to the fresh last row;
@@ -2667,7 +2667,7 @@ The continuation cannot jump back to its own label.
     observations along the step.
 
     *Regression*
-    ([`twoInl_one_iff`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Uninline/Example/Thms.lean)):
+    ([`twoInl_one_iff`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Uninline/Example/Thms.lean)):
     - `twoInl` has two inlined two-poll rows that jump to each other.
     - Reifying row `0` leaves row `1` inlined, and `twoInl_reified_valid`
       holds by the step alone.
@@ -2676,7 +2676,7 @@ The continuation cannot jump back to its own label.
       Its observations are not computed.
 
     Certified graphs iterate the step to a normal form
-    ([`normalize'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Cert/Thms.lean)).
+    ([`normalize'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Cert/Thms.lean)).
     A `CertGraph` gives every row a `RowChain` certificate whose inlined code
     is the row's block. Each certificate's segments are one-request with
     enumeration intermediates. The row's depth is its number of pending
@@ -2699,7 +2699,7 @@ The continuation cannot jump back to its own label.
     simulation), and #7939's syntactic converse closes the normal forms.
 
     *Regression*
-    ([`threeG_one_iff`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Cert/Example/Thms.lean)):
+    ([`threeG_one_iff`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Cert/Example/Thms.lean)):
     - `threeRow` is one row with three polling segments (`pending = 2`).
     - Its first step leaves row `0` one-request and a fresh row of depth
       `1`.
@@ -2712,7 +2712,7 @@ The continuation cannot jump back to its own label.
     validity stay outside these theorems.
 
     Certified graphs extend to read-only captures
-    ([`ocertified_regionValidity_iff_obs`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OpenCert/Thms.lean)).
+    ([`ocertified_regionValidity_iff_obs`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OpenCert/Thms.lean)).
     - **Capture-aware inlining.** In an open row certificate (`ORowChain`),
       segments are typed over the captures and the segment's input.
       `Flat.inlineC` inlines a tail that reads the captures directly, with the
@@ -2734,7 +2734,7 @@ The continuation cannot jump back to its own label.
       `regionValidity_of_valuations` concludes.
 
     *Regression*
-    ([`capG_split_valid'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OpenCert/Example/Thms.lean)):
+    ([`capG_split_valid'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/OpenCert/Example/Thms.lean)):
     - `capG`'s inlined row has a second segment that reads a capture
       `b : unit + unit` (as `bv 6` after inlining) and jumps to row `1` or
       back to row `0`.
@@ -2747,7 +2747,7 @@ The continuation cannot jump back to its own label.
     blocks and mixed signatures stay excluded.
 
     *Silent rows, by derivation*
-    ([`Silent/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Silent/Thms.lean)).
+    ([`Silent/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Silent/Thms.lean)).
     A row is silent when its block is operation-free.
     - **Entry inlining** (`inlineEntry_equiv'`): any row `j` can be
       inlined into the entry, so every `br j a` becomes `let x := a; block j`.
@@ -2765,7 +2765,7 @@ The continuation cannot jump back to its own label.
       `silentPrefix_equiv` composes this with entry inlining.
 
     *Regression*
-    ([`silG_chain`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Silent/Example/Thms.lean)):
+    ([`silG_chain`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Silent/Example/Thms.lean)):
     - The entry reaches a silent forwarding row (`br 1 (inl ())`), then a
       silent pure case, then the visible polling row.
     - Silence, the ranking and the inlined entry are checked by `decide`
@@ -2787,7 +2787,7 @@ The continuation cannot jump back to its own label.
     - The silent-row results here use no observation at all.
 
     *Rows reached mid-loop*
-    ([`Forward/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Forward/Thms.lean)).
+    ([`Forward/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Forward/Thms.lean)).
     `inlineRowAll_equiv'`: a row that does not jump to itself can be inlined
     at every jump to it, in the entry and in every block. This is a LetIter
     `Equiv`.
@@ -2808,7 +2808,7 @@ The continuation cannot jump back to its own label.
       cannot remove it; that needs a separate law, not run simulation.
 
     *Regression*
-    ([`fwdG_small'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Forward/Example/Thms.lean)):
+    ([`fwdG_small'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Forward/Example/Thms.lean)):
     - A visible `query(inl ())` sends its reply to a silent row.
     - The silent row routes `inl` to the next `query` with operand `inr ()`,
       and `inr` to exit `1` of two ordered exits.
@@ -2817,7 +2817,7 @@ The continuation cannot jump back to its own label.
       operand-recording observations.
 
     *Closed silent components*
-    ([`Collapse/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Collapse/Thms.lean)).
+    ([`Collapse/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Collapse/Thms.lean)).
     `collapse_equiv'` covers a component `C` whose rows are operation-free,
     jump only inside `C`, and reach no exit.
     - It collapses `C` to a canonical `unit` self-loop `spin`
@@ -2835,7 +2835,7 @@ The continuation cannot jump back to its own label.
       reaches no exit, divergence is not identified with return.
 
     *Regression*
-    ([`twoG_small'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Collapse/Example/Thms.lean)):
+    ([`twoG_small'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Collapse/Example/Thms.lean)):
     - a singleton silent row that flips its `unit + unit` state forever, and
       a two-row silent cycle;
     - each is reached from a `query` reply whose sibling reply takes exit
@@ -2844,7 +2844,7 @@ The continuation cannot jump back to its own label.
       and the exit, and is repaired-valid against its collapse.
 
     *State-dependent silent routing*
-    ([`Expand/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Expand/Thms.lean)).
+    ([`Expand/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Expand/Thms.lean)).
     `expand_equiv'` splits a row whose parameter has type `B + C` into
     rows `jL : B` and `jR : C`.
     - Rows `jL` and `jR` run the block on `inl x` and on `inr x`.
@@ -2861,7 +2861,7 @@ The continuation cannot jump back to its own label.
       spins.
 
     *Regression*
-    ([`esc_classified'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Expand/Example/Thms.lean)):
+    ([`esc_classified'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Expand/Example/Thms.lean)):
     - A `query(inl ())` reply reaches a silent row whose state `inl`
       escapes through exit `1` and whose state `inr` spins.
     - Expansion, normalization by `caseBeta`/`letBeta`, and #8140's
@@ -2871,7 +2871,7 @@ The continuation cannot jump back to its own label.
     - Validity and equal observations follow; no observation is assumed.
 
     *The finite silent-orbit classifier*
-    ([`Classify/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Classify/Thms.lean)).
+    ([`Classify/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Classify/Thms.lean)).
     The input interface (`SilentFwd`) has silent rows that are `unit` rows
     whose block is one jump with an operation-free payload. #8152's block
     normalization produces it.
@@ -2890,7 +2890,7 @@ The continuation cannot jump back to its own label.
       `NoSelfAlong` side condition is checked on examples in this slice.
 
     *Regression*
-    ([`cyc_classified'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Classify/Example/Thms.lean)):
+    ([`cyc_classified'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Classify/Example/Thms.lean)):
     - A `query(inr ())` reply reaches a transient silent row that leads into
       a two-row silent cycle. The other reply reaches a silent row that
       exits through exit `1` of two.
@@ -2900,7 +2900,7 @@ The continuation cannot jump back to its own label.
     - Validity and equal observations follow; no observation is assumed.
 
     *Generic farthest-first deletion*
-    ([`Delete/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Delete/Thms.lean)).
+    ([`Delete/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Delete/Thms.lean)).
     `FiniteCFG.classified g silent spin` is defined for any graph in forwarding
     form.
     - It inlines every terminating silent row with #8140, in
@@ -2936,7 +2936,7 @@ The continuation cannot jump back to its own label.
         one-request.
 
     *Regressions*
-    ([`Delete/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Delete/Example/Thms.lean)):
+    ([`Delete/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Delete/Example/Thms.lean)):
     - **A two-row terminating chain beside a spin** (`chain_block'`).
       Ranks `2` and `1` order the chain `1 → 2 → exit₁`. Row `2` is also
       entered directly from a visible row. The classified graph is computed
@@ -2952,7 +2952,7 @@ The continuation cannot jump back to its own label.
     arbitrary source syntax.
 
     *The observational converse with a canonical spin*
-    ([`Spin/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Spin/Thms.lean)).
+    ([`Spin/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Spin/Thms.lean)).
     - **Audit.** #7930's inversion separated an exit from a continuation by
       the pending first request that every one-request iteration exhibits.
       A spin state has no such request, so that argument does not cover it
@@ -2988,7 +2988,7 @@ The continuation cannot jump back to its own label.
       - `Witness.region_obs_silent`: a region that enters a silent row
         observes nothing.
     - *Regression*
-      ([`Spin/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Spin/Example/Thms.lean)):
+      ([`Spin/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Spin/Example/Thms.lean)):
       - #8156's `cycFinal` (query, then spin or exit `1`) satisfies the
         syntactic hypotheses, and the converse is instantiated against its
         `inl ()`-operand variant.
@@ -3005,8 +3005,8 @@ The continuation cannot jump back to its own label.
       - RTL.
 
     *Classification, pruning and the converse, end to end*
-    ([`Prune/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Thms.lean),
-    [`Prune/Pipeline/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Pipeline/Thms.lean)).
+    ([`Prune/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Thms.lean),
+    [`Prune/Pipeline/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Pipeline/Thms.lean)).
     - **Generic pruning.** `restrictFlat keep f h` renames every jump of `f`
       to the retained rows' new indices.
       - It takes a proof `h` that every target is retained, so deleted rows
@@ -3038,7 +3038,7 @@ The continuation cannot jump back to its own label.
     - #8177's graph lemmas gain `Witness.region_exit_one_iff`: one exchange
       then an exit is observed exactly when the entry block's run makes it.
     - *Regression*
-      ([`Prune/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Example/Thms.lean)):
+      ([`Prune/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Prune/Example/Thms.lean)):
       - #8152's state-dependent `escG` is expanded, normalized, classified
         and pruned to `escP`: the request, then exit `1` (the second ordered
         exit) on `inl`, or the spin on `inr`.
@@ -3054,7 +3054,7 @@ The continuation cannot jump back to its own label.
       - RTL.
 
     *The classified converse with read-only enumeration captures*
-    ([`Capture/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Capture/Thms.lean)).
+    ([`Capture/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Capture/Thms.lean)).
     - **Route** (#8104). Each capture valuation gives a closed specialized
       graph. #7975's `obs_specialize'` moves observations there, and
       #8186's end-to-end converse closes it. Compiler commutation and
@@ -3073,7 +3073,7 @@ The continuation cannot jump back to its own label.
         (`Witness.regionValidity_iff_obs_capture_stable`).
       - Effects, exact operands and ordered exits are unchanged.
     - *Regression*
-      ([`Capture/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Capture/Example/Thms.lean)):
+      ([`Capture/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Capture/Example/Thms.lean)):
       - In `capG`, after `query(inl ())` a capture `κ` selects the spin
         (`inl`) or the second ordered exit (`inr`).
       - `capG'` makes the opposite selection inside its visible row.
@@ -3087,8 +3087,8 @@ The continuation cannot jump back to its own label.
       The RTL composition follows below.
 
     *Capture-branch forwarding rows and the compiled RTL iff*
-    ([`Branch/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Branch/Thms.lean),
-    [`NamedFlat/Branch/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Branch/Thms.lean)).
+    ([`Branch/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Branch/Thms.lean),
+    [`NamedFlat/Branch/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Branch/Thms.lean)).
     - **SSA.** A silent row may be a tree of `case` on a capture with unit
       jumps at the leaves (`fwdTree`).
       - Specialization makes every scrutinee a constructor
@@ -3117,7 +3117,7 @@ The continuation cannot jump back to its own label.
       independently of termination. Stores matter only at the read-only
       captures.
     - *Regression*
-      ([`NamedFlat/Branch/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Branch/Example/Thms.lean)):
+      ([`NamedFlat/Branch/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Branch/Example/Thms.lean)):
       - `spinR` runs `r := query(κ)`, then a silent row that branches on
         `κ`. On `inl` it enters a two-row silent cycle; on `inr` it takes
         the second ordered exit.
@@ -3132,7 +3132,7 @@ The continuation cannot jump back to its own label.
       - native RTL validity or refinement.
 
     *A writable register through versioned packets*
-    ([`NamedFlat/Mutable/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Thms.lean)).
+    ([`NamedFlat/Mutable/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Thms.lean)).
     - **Existing infrastructure.** `CFG.Cyclic.Versioning.compile` already
       threads every read register through the packets of internal jumps:
       - reads use the current version;
@@ -3157,7 +3157,7 @@ The continuation cannot jump back to its own label.
         registers into each exit payload, and the elaboration runs the
         original table and projects its actual final store.
     - *Regression*
-      ([`NamedFlat/Mutable/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Example/Thms.lean)).
+      ([`NamedFlat/Mutable/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Example/Thms.lean)).
       `loopR` runs `y := query(r); r := y`. It then leaves through the
       second ordered exit on `y = 0`, or jumps back otherwise.
       - `r` is not read-only (`not_readOnly'`).
@@ -3179,8 +3179,8 @@ The continuation cannot jump back to its own label.
       - Native RTL refinement.
 
     *Compiled validity of one internal writable register*
-    ([`Reparam/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Thms.lean),
-    [`NamedFlat/Mutable/Valid/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Valid/Thms.lean)).
+    ([`Reparam/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Thms.lean),
+    [`NamedFlat/Mutable/Valid/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Valid/Thms.lean)).
     - **Packing, audited.** The versioned entry packs the register's initial
       store value into the packet. Each row has parameter type
       `unit × (T × unit)` (a `unit` argument and the one-register packet).
@@ -3221,7 +3221,7 @@ The continuation cannot jump back to its own label.
         compiler's output: acceptance, `Body.check?` typing, prefixed rows,
         and the entry jump.
     - *Regression*
-      ([`NamedFlat/Mutable/Valid/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Valid/Example/Thms.lean)).
+      ([`NamedFlat/Mutable/Valid/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Valid/Example/Thms.lean)).
       `loopR` runs `y := query(r); r := y`. It leaves through the second
       ordered exit on `inl`, and jumps back on `inr`. `staleR` omits the
       write.
@@ -3237,7 +3237,7 @@ The continuation cannot jump back to its own label.
         pending `query(inr ())`. It is a typed weak observation of `loopR`
         but not of `staleR`, under any choice from matching Boolean stores
         (`choiceObs_loop_ne_stale'`). The reusable inversion is in
-        [`RawChoice/Observe/Next/Thms`](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/RawChoice/Observe/Next/Thms.lean):
+        [`RawChoice/Observe/Next/Thms`](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/RawChoice/Observe/Next/Thms.lean):
         - a tree starting with request `f a` has only the pending call
           `⟨f, a⟩` with no events (`obs_vis_pending_iff`);
         - a history whose first event is `⟨f, a, y⟩` is that event before a
@@ -3246,7 +3246,7 @@ The continuation cannot jump back to its own label.
           (`obs_vis_next_pending_iff`), and different next requests give
           different observations (`obs_ne_of_next_pending`).
     - **Source transport**
-      ([`NamedFlat/Mutable/Source/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Source/Thms.lean)).
+      ([`NamedFlat/Mutable/Source/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Source/Thms.lean)).
       `RegSource source r` is the checked source-side witness. Its layout
       assumptions are explicit:
       - every block is `y := f(a); β` with call-free `β` (one visible
@@ -3268,10 +3268,10 @@ The continuation cannot jump back to its own label.
         rows' `Body.check?` typing on the compiled tables.
 
       The written `loopR` and the unwritten `staleR` are both `RegSource`s
-      ([`Source/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Source/Example/Thms.lean)).
+      ([`Source/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Source/Example/Thms.lean)).
     - **Typing preservation**
-      ([`NamedFlat/Typed/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Typed/Thms.lean),
-      [`Mutable/Typed/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Typed/Thms.lean)).
+      ([`NamedFlat/Typed/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Typed/Thms.lean),
+      [`Mutable/Typed/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Typed/Thms.lean)).
       `bodyTyped jump Γ β` types an RTL body under the registers definitely
       initialized at each point (`Γ : V → Option (Ty α)`).
       - Values are inferable: variables, `unit` and pairs. An operand is a
@@ -3299,7 +3299,7 @@ The continuation cannot jump back to its own label.
         typed, and the iff follows from the sources. `injR`, which writes
         `r := inl ()`, is not typed.
     - **Checked injection writes**
-      ([`Mutable/Check/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Check/Thms.lean)).
+      ([`Mutable/Check/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Check/Thms.lean)).
       - `NamedFlat.operand` now elaborates `inl v` and `inr v` to
         unannotated SSA injections; `abort` stays rejected. Every
         simulation and structural proof over `operand` gained the injection
@@ -3321,7 +3321,7 @@ The continuation cannot jump back to its own label.
         compiled iff with the direct witness. #8242's `regTyped` theorem is
         kept.
       - Tests
-        ([`Mutable/Check/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Check/Example/Thms.lean)):
+        ([`Mutable/Check/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Check/Example/Thms.lean)):
         - `injR` (`r := inl ()`) compiles exactly to `injG`, checks from the
           source, and instantiates the iff against `loopR`;
         - `r := inl y`, with `y : unit + unit`, is rejected against the left
@@ -3329,7 +3329,7 @@ The continuation cannot jump back to its own label.
         - a fresh `t := inl ()` needs an annotation;
         - synthesis alone still rejects `injR`.
     - **Finite packet normalization**
-      ([`Reparam/Norm/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Norm/Thms.lean)),
+      ([`Reparam/Norm/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Norm/Thms.lean)),
       the first slice for several registers.
       - A `Retract pe A B` is the data `reparam_equiv'` needs:
         operation-free `enc` and `dec`, their typings, and a derivable
@@ -3349,7 +3349,7 @@ The continuation cannot jump back to its own label.
         `(unit + unit) + (unit + unit)`.
       - `empty` register types are excluded.
     - **Several internal registers**
-      ([`Mutable/Regs/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Regs/Thms.lean)).
+      ([`Mutable/Regs/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Regs/Thms.lean)).
       - Fragment (`RegsSource source regs`):
         - a fixed ordered layout `regs = [(r₁, T₁), …, (rₖ, Tₖ)]` of
           pairwise distinct registers, equal to the versioner's register
@@ -3378,7 +3378,7 @@ The continuation cannot jump back to its own label.
         initial valuation, and stores holding it at the registers.
         Register types must be built from `unit` and `+`.
       - Tests
-        ([`Mutable/Regs/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Regs/Example/Thms.lean)):
+        ([`Mutable/Regs/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Regs/Example/Thms.lean)):
         - The signature has one request
           `query : (unit + unit) × (unit + unit) → unit + unit`, which
           reads both registers `a` and `b`.
@@ -3392,7 +3392,7 @@ The continuation cannot jump back to its own label.
         - Through the iff, the pair is not compiled-valid
           (`two_stale_invalid'`).
     - **Finite block arguments**
-      ([`Mutable/Args/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Thms.lean)).
+      ([`Mutable/Args/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Thms.lean)).
       - Fragment (`ArgsSource source regs p`):
         - each label `ℓ` has an argument type `ptys ℓ`, built from `unit`
           and `+`;
@@ -3428,7 +3428,7 @@ The continuation cannot jump back to its own label.
         typed reply. So a separation at a later exchange lifts through a
         common prefix.
       - Tests
-        ([`Mutable/Args/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Example/Thms.lean)):
+        ([`Mutable/Args/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Example/Thms.lean)):
         - Block `A` takes `p : unit` and block `B` takes
           `p : unit + unit`. There is one Boolean register `a`.
         - `A` requests `qa(a)`, writes `a := inl ()`, and passes the reply
@@ -3443,7 +3443,7 @@ The continuation cannot jump back to its own label.
         - Through the iff, the pair is not compiled-valid
           (`arg_stale_invalid'`).
     - **External entry arguments**
-      ([`Mutable/Args/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Thms.lean)).
+      ([`Mutable/Args/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Thms.lean)).
       - `EntrySource source regs p`: the entry is `br L p`. It reads the
         initial value of the shared formal `p`, an external input of type
         `ptys L`, which may be any finite enumeration.
@@ -3465,7 +3465,7 @@ The continuation cannot jump back to its own label.
         - Rows are typed for any inputs (`compile_block_typedArgsN'`), since
           they read only their own parameter.
       - Tests
-        ([`Mutable/Args/Entry/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Entry/Example/Thms.lean)):
+        ([`Mutable/Args/Entry/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Entry/Example/Thms.lean)):
         - The entry is `br A p`, with `p : unit + unit`, and the register is
           `a : unit + unit`.
         - `A` requests `qa(a)`, reading only the register, and forwards `p`
@@ -3480,7 +3480,7 @@ The continuation cannot jump back to its own label.
         - Through the iff, the reset is not compiled-valid
           (`entry_reset_invalid'`).
     - **Selected live-outs**
-      ([`Mutable/Args/Live/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Thms.lean)).
+      ([`Mutable/Args/Live/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Thms.lean)).
       This composes #8209's live-out payloads with the external-entry iff.
       - `fields : K → List (V × Ty α)` selects ordered typed registers per
         exit; a common selection is `fun _ => sel`.
@@ -3513,7 +3513,7 @@ The continuation cannot jump back to its own label.
         the same first request that return different typed values after the
         same reply have different observations.
       - Tests
-        ([`Mutable/Args/Live/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Example/Thms.lean)):
+        ([`Mutable/Args/Live/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Example/Thms.lean)):
         - The entry argument is `p : unit + unit`, and the registers are `b`
           and `a`. The selection is `a`.
         - All three tables request `q((p, (b, a)))` and exit through `X`
@@ -3529,7 +3529,7 @@ The continuation cannot jump back to its own label.
         - `live_b_valid'`: `liveR` and `bR` differ only in the unselected
           `b` and are compiled-valid with the live-out.
     - **Live-out typing from the source**
-      ([`Mutable/Args/Live/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Thms.lean)).
+      ([`Mutable/Args/Live/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Thms.lean)).
       - The exit invariant `liveInvD` threads the path environment through
         `let`, `let₂` and `case` as the typing checker does. At each external
         exit `ℓ` it requires every selected register to be definitely
@@ -3551,7 +3551,7 @@ The continuation cannot jump back to its own label.
       - Tests:
         - `live_typed'`, `keep_typed'` and `b_typed'` in `Live/Example` are
           now derived from the sources.
-        - [`Live/Inv/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Inv/Example/Thms.lean)
+        - [`Live/Inv/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Live/Inv/Example/Thms.lean)
           has two exits, `X` selecting `a` and `Y` selecting `b`.
           - `multiR` reaches both and types from source; the compiled iff
             against `okR` follows from the source certificates.
@@ -3561,9 +3561,9 @@ The continuation cannot jump back to its own label.
           - `okR` makes the same rebinding before `Y`, which does not observe
             `a`, and is accepted.
     - **Ranked silent forwarding rows**
-      ([`Mutable/Args/Silent/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Silent/Thms.lean)).
+      ([`Mutable/Args/Silent/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Silent/Thms.lean)).
       - Flat layer
-        ([`Reparam/Silent/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Silent/Thms.lean)):
+        ([`Reparam/Silent/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/Silent/Thms.lean)):
         - Every row is silent (operation-free) or prefixed one-request.
           Silent rows may carry any parameter type and unpack it.
         - The termination certificate is #8131's `SilentRank`: silent rows
@@ -3600,7 +3600,7 @@ The continuation cannot jump back to its own label.
           iff with silent rows, for every entry value and initial register
           values. The final store is dropped.
       - Tests
-        ([`Mutable/Args/Silent/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Silent/Example/Thms.lean)):
+        ([`Mutable/Args/Silent/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/Silent/Example/Thms.lean)):
         - `A` requests `q((p, a))` and writes `a := y`, then branches to the
           exit `X` or to `S1`.
         - `S1` (`t := (p, p); (u, v) := t; br S2 u`) and `S2` (`br B p`)
@@ -3615,11 +3615,11 @@ The continuation cannot jump back to its own label.
         - Through the iff, the pair is not compiled-valid
           (`silent_stale_invalid'`).
     - **A ranked silent entry row**
-      ([`Mutable/Args/SilentEntry/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentEntry/Thms.lean)).
+      ([`Mutable/Args/SilentEntry/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentEntry/Thms.lean)).
       - The SSA converse still needs a direct entry jump to a visible row,
         so the silent prefix is removed derivably for each valuation (flat
         layer:
-        [`Reparam/SilentEntry/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/SilentEntry/Thms.lean)).
+        [`Reparam/SilentEntry/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/SilentEntry/Thms.lean)).
         - Entry certificate: the entry is value code (operands built from
           variables, `unit`, pairs and injections) and jumps only to rows.
           It reaches silent rows only inside a set `E` of value-code,
@@ -3653,7 +3653,7 @@ The continuation cannot jump back to its own label.
       - `obs_ne_of_first` (in `RawChoice/Observe/Next/Thms`): different
         first requests give different observations.
       - Tests
-        ([`Mutable/Args/SilentEntry/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentEntry/Example/Thms.lean)):
+        ([`Mutable/Args/SilentEntry/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentEntry/Example/Thms.lean)):
         - The entry `br S0 p` jumps to the silent `S0`:
           `t := (p, p); (u, w) := t; a := u; case w { br A p } { br B p }`.
         - `A` and `B` request `q((p, a))` and exit through `X` and `Y`.
@@ -3664,9 +3664,9 @@ The continuation cannot jump back to its own label.
         - So dropping the silent write is not compiled-valid
           (`entry_stale_invalid'`).
     - **A silent entry that may exit immediately**
-      ([`Mutable/Args/SilentExit/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentExit/Thms.lean)).
+      ([`Mutable/Args/SilentExit/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentExit/Thms.lean)).
       - Flat layer
-        ([`Reparam/SilentExit/Thms`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/SilentExit/Thms.lean)):
+        ([`Reparam/SilentExit/Thms`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Reparam/SilentExit/Thms.lean)):
         - `entry_normX'`: a closed, typed, value-code entry is derivably
           one jump `br i v`. The target `i` is either a row the entry
           already reached or an ordered exit. The payload `v` is a value
@@ -3704,7 +3704,7 @@ The continuation cannot jump back to its own label.
           value of the finite argument type and every initial register
           packet.
       - Tests
-        ([`Mutable/Args/SilentExit/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentExit/Example/Thms.lean)):
+        ([`Mutable/Args/SilentExit/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/SilentExit/Example/Thms.lean)):
         - `S0(p): t := (p, p); (u, w) := t; a := u; case w { br A p } { br X w }`,
           and `A(p): z := q((p, a)); br Y z`. Both exits carry a Boolean.
         - `choiceObs_visible'`: on `p = inl ()` the run reaches `A` and can
@@ -3719,7 +3719,7 @@ The continuation cannot jump back to its own label.
         - The earlier visible-entry examples (`Args`, `Entry`, `Live`,
           `Live/Inv`, `Silent`, `SilentEntry`) still build unchanged.
     - **Selected live-outs with ranked silent rows**
-      ([`Mutable/Args/LiveSilent/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveSilent/Thms.lean)).
+      ([`Mutable/Args/LiveSilent/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveSilent/Thms.lean)).
       - Composes #8322's source-typed selected live-outs with #8357's ranked
         silent rows, including a silent entry that exits immediately.
       - `LiveSilentSource` is `SilentExitSource` stated on the source, with
@@ -3754,7 +3754,7 @@ The continuation cannot jump back to its own label.
         - each exit observes its original payload and exactly the final
           values it selects.
       - Tests
-        ([`Mutable/Args/LiveSilent/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveSilent/Example/Thms.lean)):
+        ([`Mutable/Args/LiveSilent/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveSilent/Example/Thms.lean)):
         - The tables:
           - `S0(p): case p { br A p } { br S1 p }`
           - `S1(p): a := p; br X p`
@@ -3771,7 +3771,7 @@ The continuation cannot jump back to its own label.
         - Both typings exist (`write_stale_typed'`,
           `write_stale_live_typed'`), so neither claim is vacuous.
     - **Live-outs when attachment permutes the register layout**
-      ([`Mutable/Args/LivePerm/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LivePerm/Thms.lean)).
+      ([`Mutable/Args/LivePerm/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LivePerm/Thms.lean)).
       - This lifts the order part of the same-layout premise `hsupp`. The
         source is typed in its own layout `regsS`, which is a permutation of
         the live-out table's layout `regs` (`regsS.Perm regs`): the same
@@ -3811,7 +3811,7 @@ The continuation cannot jump back to its own label.
         layout. Observations are read by name, each selected tuple keeps
         its declared order, and the exit signature `liveD` is unchanged.
       - Tests
-        ([`Mutable/Args/LivePerm/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LivePerm/Example/Thms.lean)):
+        ([`Mutable/Args/LivePerm/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LivePerm/Example/Thms.lean)):
         - The tables:
           - `S0(p): case p { br A p } { br X p }`
           - `A(p): z := q((a, b)); br Y z`
@@ -3827,7 +3827,7 @@ The continuation cannot jump back to its own label.
           They expose `b = inr ()` and `b = inl ()`, so the pair is not
           compiled-valid (`perm_wrong_invalid'`). The typings exist.
     - **Live-out selections that add new registers**
-      ([`Mutable/Args/LiveExt/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveExt/Thms.lean)).
+      ([`Mutable/Args/LiveExt/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveExt/Thms.lean)).
       - The live-out layout `regs` may now be a permutation of
         `regsS ++ extra`. The new registers `extra` are:
         - selected at some exit;
@@ -3862,7 +3862,7 @@ The continuation cannot jump back to its own label.
 
         `…_extS` states it with entry packets in the expanded source layout.
       - Tests
-        ([`Mutable/Args/LiveExt/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveExt/Example/Thms.lean)):
+        ([`Mutable/Args/LiveExt/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Args/LiveExt/Example/Thms.lean)):
         - The tables:
           - `S0(p): case p { br A p } { br X p }`
           - `A(p): z := q((p, a)); br Y z`
@@ -3879,7 +3879,7 @@ The continuation cannot jump back to its own label.
         - Through the iff, the pair is not compiled-valid
           (`ext_write_invalid'`). The typings exist.
     - **Native ordered refinement: soundness**
-      ([`Mutable/Refine/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Thms.lean)).
+      ([`Mutable/Refine/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Thms.lean)).
       - Existing pieces inspected:
         - LambdaRTL's `Institution.Refinement` is terminating-result
           inclusion in `Part`, with no requests.
@@ -3916,7 +3916,7 @@ The continuation cannot jump back to its own label.
           primitive steps;
         - then the existing `denoteRegion_le_of_refinement`.
       - Tests
-        ([`Mutable/Refine/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Example/Thms.lean)):
+        ([`Mutable/Refine/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Example/Thms.lean)):
         - The tables:
           - `A(p): z := lo((p, a)); a := z; br B p`
           - `B(p): w := q((p, a)); br X w`
@@ -3937,7 +3937,7 @@ The continuation cannot jump back to its own label.
         The categorical refutation of the reverse inequality is in the
         next item.
     - **From ordered compiled validity to the observation order**
-      ([`Mutable/Refine/Extract/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Extract/Thms.lean)).
+      ([`Mutable/Refine/Extract/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Extract/Thms.lean)).
       - Inspected first:
         - the ordered trace model `TraceModel` (Kleisli `Tagged`, ordered
           by inclusion);
@@ -3970,7 +3970,7 @@ The continuation cannot jump back to its own label.
         - `SilentExitSource.not_orderedRegionValidity_of_not_obsLe` is the
           refutation form.
       - Tests
-        ([`Mutable/Refine/Extract/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Extract/Example/Thms.lean)):
+        ([`Mutable/Refine/Extract/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Extract/Example/Thms.lean)):
         - The compiled `hiR` is not below the compiled `loR`, a strict
           categorical refutation (`hi_lo_not_ordered'`).
         - The wrong-operand `opR`, with operand `lo((a, p))`, is not below
@@ -3983,7 +3983,7 @@ The continuation cannot jump back to its own label.
         - source equational saturation, silent cycles and live-out
           combinations are not treated.
     - **Ordered validity from paired-state simulations**
-      ([`Mutable/Refine/Paired/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Paired/Thms.lean)).
+      ([`Mutable/Refine/Paired/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Paired/Thms.lean)).
       - Inspected first:
         - the finite-state equality converse (`Observe/Quotient`), which
           combines the two loops and quotients equally observed states;
@@ -4006,7 +4006,7 @@ The continuation cannot jump back to its own label.
         independently, and no assumption on history-dependent choices is
         made.
       - Tests
-        ([`Mutable/Refine/Paired/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Paired/Example/Thms.lean)):
+        ([`Mutable/Refine/Paired/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Paired/Example/Thms.lean)):
         - `fwdR` differs from `loR` by block labels, block order, and pure
           forwarding inside row `A`. Lockstep rejects `fwdR ⊑ hiR`.
         - `fwdR` and `loR` give the same two-request tree, so the equality
@@ -4020,7 +4020,7 @@ The continuation cannot jump back to its own label.
         semantic paired machine are below. Reifying that machine as a
         compiled table is not done.
     - **Local extraction and the canonical paired machine**
-      ([`Mutable/Refine/Local/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Local/Thms.lean)).
+      ([`Mutable/Refine/Local/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Local/Thms.lean)).
       States are the lowered trees of fully visible deterministic request
       machines, at arbitrary states. The observations are finitary: every
       finite history, under every reply. By `choiceObs_irrelevant'` no
@@ -4056,7 +4056,7 @@ The continuation cannot jump back to its own label.
             payload, and paired requests pair related labels at one
             operand.
       - Test: a repeated identical request
-        ([`Mutable/Refine/Local/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Local/Example/Thms.lean)).
+        ([`Mutable/Refine/Local/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Local/Example/Thms.lean)).
         - `firstR` and `lastR` both request `q((p, p))` twice. They exit
           with the first and the second reply, respectively.
         - `choiceObs_rep'` computes both lowered trees.
@@ -4069,7 +4069,7 @@ The continuation cannot jump back to its own label.
           would identify the two tables.
       - The reification is below.
     - **Reifying the paired machine as a table**
-      ([`Mutable/Refine/Reify/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Reify/Thms.lean)).
+      ([`Mutable/Refine/Reify/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Reify/Thms.lean)).
       - Fragment:
         - a fully visible signature;
         - no registers: the only input is the shared formal `p`, the entry
@@ -4130,7 +4130,7 @@ The continuation cannot jump back to its own label.
         valuations. The reified table branches on the entry argument, so one
         table serves all of them. The observation order is valuation-wise.
       - Test
-        ([`Mutable/Refine/Reify/Example/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Reify/Example/Thms.lean)).
+        ([`Mutable/Refine/Reify/Example/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Mutable/Refine/Reify/Example/Thms.lean)).
         - `twoR` asks `lo(())` in two blocks. `loopR` asks `hi(())` from one
           block entered twice, counted by its argument through a silent
           entry and a silent row.
@@ -4172,14 +4172,14 @@ The continuation cannot jump back to its own label.
     whose blocks are `x := f(a); β` with call-free `β`
     (`CFG.oneRequestBlocks`) to a graph whose compiled blocks are all
     syntactic one-request blocks
-    ([`elaborate_oneRequest'`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Thms.lean)).
+    ([`elaborate_oneRequest'`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Thms.lean)).
     A written RTL table elaborates block-for-block to that polling graph
     (`pollRTL3_elaborate`).
     The universe gap between named RTL runs and the choice primitives is
     closed by lifting result values only. Weak-tree translation now commutes
     with sequencing and complete iteration under a result map across
     universes
-    ([`Hom.tree_bind_map`, `Hom.tree_iter_map`](../../Silmaril/Semantics/ITree/Signature/Map/Thms.lean)).
+    ([`Hom.tree_bind_map`, `Hom.tree_iter_map`](../../../Silmaril/Semantics/ITree/Signature/Map/Thms.lean)).
     The cross-universe `Part` iteration law follows from finite runs. Hence
     a region run under `liftPrim ULift.up ULift.down instr` is the lifted
     run (`region_lift'`). Lowering inverts the lift, so equality can be
@@ -4187,10 +4187,10 @@ The continuation cannot jump back to its own label.
     packet-closed RTL table accepted by `elaborate` with no captures,
     lowering the actual mutable RTL run gives exactly the elaborated
     graph's region run
-    ([`run_lower'`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Lift/Thms.lean)).
+    ([`run_lower'`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Lift/Thms.lean)).
     Together with the block certificate, this gives a scoped RTL-level
     converse
-    ([`compiledRegionValidity_iff_choiceObs`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Thms.lean)).
+    ([`compiledRegionValidity_iff_choiceObs`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Thms.lean)).
     *Compiled region validity* is repaired validity of the elaborated `.cfg`
     regions; no independent RTL validity is claimed. It holds exactly when
     the actual RTL runs have equal typed weak observations under every total
@@ -4213,7 +4213,7 @@ The continuation cannot jump back to its own label.
 
     Hence their compiled regions are valid (`rtl3_rtl1_valid`).
     Captures of enumeration type reduce exactly to closed instances
-    ([`abortEquiv_of_valuations`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Instances/Thms.lean)).
+    ([`abortEquiv_of_valuations`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Instances/Thms.lean)).
     An open `AbortEquiv` over an enumeration context follows from all
     closed valuations. The proof uses only the LetIter laws:
     - unit: `unitEta` and `letBeta`;
@@ -4228,7 +4228,7 @@ The continuation cannot jump back to its own label.
     what would let the closed one-request converse and RTL initial stores
     discharge each instance. Non-enumeration captures are not covered.
     Specializing the captures commutes exactly with compilation
-    ([`graphTm_bsubst'`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Specialize/Thms.lean)).
+    ([`graphTm_bsubst'`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Specialize/Thms.lean)).
     `FiniteCFG.bsubst` substitutes a graph's captures: the entry at its own
     depth, and each row under its parameter. Labels, block count and exits
     are unchanged. Compiling the result is syntactically equal to
@@ -4248,7 +4248,7 @@ The continuation cannot jump back to its own label.
 
     RTL tables with captures reduce to this through matched initial
     stores
-    ([`compiledRegionValidity_iff_choiceObs_open`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Thms.lean)).
+    ([`compiledRegionValidity_iff_choiceObs_open`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Thms.lean)).
     `run_lower_inputs'` extends the lifted RTL run equation to captures:
     the initial store must hold the lifted environment at every captured
     register. For packet-closed one-request tables with injective,
@@ -4260,7 +4260,7 @@ The continuation cannot jump back to its own label.
     registers.
 
     Regression with an observable capture
-    ([`capture_valid`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Capture/Thms.lean)).
+    ([`capture_valid`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/OneRequest/Observe/Capture/Thms.lean)).
     Two written RTL tables, one and two polling blocks, read a
     `unit + unit` capture at the entry and exit with it after any terminal
     reply. They are checked as follows:
@@ -4273,7 +4273,7 @@ The continuation cannot jump back to its own label.
     `capture_varies` shows the observations differ across capture values,
     so mismatched stores break the equality.
     Blocks may also read captured registers that nothing writes
-    ([`run_readOnly_obs`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Captures/Thms.lean)).
+    ([`run_readOnly_obs`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Captures/Thms.lean)).
     Suppose no instruction assigns a register of `C`, no block parameter is
     in `C`, and blocks read only their parameter and `C` (`ReadOnly C`).
     Then the actual mutable run projects to the lexical run. The proof
@@ -4282,7 +4282,7 @@ The continuation cannot jump back to its own label.
     exactly `PacketClosed` (`readOnly_empty_iff`).
 
     Blocks that read captures are elaborated by a capture-exposing mode
-    ([`elaborateCaptures`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Defs.lean)).
+    ([`elaborateCaptures`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Defs.lean)).
     The elaborator `elaborateWith` takes each block's row names as an
     explicit parameter.
     - The default `elaborate` hides captures from blocks; it is
@@ -4293,7 +4293,7 @@ The continuation cannot jump back to its own label.
     - With no captures, the two modes agree (`elaborateCaptures_nil'`).
 
     The results
-    ([`Rows/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Thms.lean))
+    ([`Rows/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Thms.lean))
     are:
     - *Lexical simulation* (`runSSA_tree_captures'`): the lexical RTL run
       is the elaborated weak-tree run whenever the environment holds the
@@ -4311,7 +4311,7 @@ The continuation cannot jump back to its own label.
       matched stores have equal typed weak observations.
 
     Regression
-    ([`readRA_readRB_iff`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Example/Thms.lean)):
+    ([`readRA_readRB_iff`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Example/Thms.lean)):
     two tables, with one and two polling blocks, exit with a captured
     register read inside a block.
     - The default elaborator rejects them (`readRA_elaborate_none'`).
@@ -4328,7 +4328,7 @@ The continuation cannot jump back to its own label.
       through the block-read iff.
 
     *Multi-request RTL blocks*
-    ([`compiledRegionValidity_iff_choiceObs_certified`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Thms.lean)).
+    ([`compiledRegionValidity_iff_choiceObs_certified`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Thms.lean)).
     The one-request premise can be replaced by an open SSA certificate
     (#8104) on the capture-exposing elaboration, `O.g.erase = g.erase`.
     Under the same source conditions (distinct, read-only, enumeration
@@ -4339,7 +4339,7 @@ The continuation cannot jump back to its own label.
     `ocertified_regionValidity_iff_obs`.
 
     Regression
-    ([`twoReq_split_choiceObs`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Cert/Example/Thms.lean)):
+    ([`twoReq_split_choiceObs`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Rows/Cert/Example/Thms.lean)):
     - `twoReqR`'s block `0` makes two requests, `r1 := poll(()); p := r1;
       r2 := poll(())`. It then reads the capture `x` to jump to block `1`
       or back to block `0`, or exits with `p`. The table is not
@@ -4356,8 +4356,8 @@ The continuation cannot jump back to its own label.
       certificate that elaborates to it is not yet proved.
 
     *Source row certificates*
-    ([`SrcRow/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcRow/Thms.lean),
-    [`SrcCert/Thms`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcCert/Thms.lean))
+    ([`SrcRow/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcRow/Thms.lean),
+    [`SrcCert/Thms`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcCert/Thms.lean))
     remove the hand-written SSA certificate.
     - **Source row** (`SrcRow`): written RTL syntax for a chain of
       one-request segments. `last β` is a one-request body.
@@ -4387,7 +4387,7 @@ The continuation cannot jump back to its own label.
       RTL iff, with source certificates.
 
     Regression
-    ([`twoReq_split_choiceObs_source`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcCert/Example/Thms.lean)):
+    ([`twoReq_split_choiceObs_source`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/SrcCert/Example/Thms.lean)):
     - `twoReqR`'s block `0` is the source row
       `cons r1 poll () p (unit + unit) r1 (last tail)`; all other blocks of
       `twoReqR` and `splitR` are `last` rows.
@@ -4405,7 +4405,7 @@ The continuation cannot jump back to its own label.
     without an SSA certificate, mixed pure signatures, non-enumeration
     parameters, RTL equivalence or refinement, and unrestricted CFGs.
     Loop-free runs make boundedly many visible events
-    ([`obs_embed_bounded`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
+    ([`obs_embed_bounded`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Bound/Thms.lean),
     at most `opCount` per outcome). So a program with unboundedly long
     observed histories is not `AbortEquiv` to any loop-free term
     (`not_abortEquiv_embed`) and has no finite-unfolding certificate. This
@@ -4413,7 +4413,7 @@ The continuation cannot jump back to its own label.
     (`pollLoop_not_finite`, `pollG_not_finite`).
     Loops that do not unfold finitely reflect when an observed one-step
     simulation exists
-    ([`iter_abortEquiv_of_obsQuotient`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Simulate/Thms.lean)).
+    ([`iter_abortEquiv_of_obsQuotient`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Simulate/Thms.lean)).
     Take loop-free bodies and pure state maps into a common loop-free
     dispatcher. If each uniformity square (one step then the map, against
     the map then one dispatcher step) and the mapped start states have equal
@@ -4427,7 +4427,7 @@ The continuation cannot jump back to its own label.
     regrouping steps, e.g. polling twice per iteration against once.
     For original flat graphs whose entry jumps to a block, the compiled
     graph is natively one loop
-    ([`graphTm_equiv_iter`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Simulate/Graph/Thms.lean)),
+    ([`graphTm_equiv_iter`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Observe/Simulate/Graph/Thms.lean)),
     so an observed common quotient of the compiled loops gives native
     repaired region validity of the `.cfg` regions
     (`Witness.regionValidity_of_obsQuotient`). Regression: `pollG` and a
@@ -4437,7 +4437,7 @@ The continuation cannot jump back to its own label.
     (`parityG_region_pending`). The state maps are supplied, not derived
     from whole-run observations.
     The converse of `denoteRegion_eq_of_valid` also holds on the original regions
-    ([`Witness.regionValidity_iff_valid`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
+    ([`Witness.regionValidity_iff_valid`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Iter/Graph/RegionValidity/Thms.lean)).
     Over free type codes `Ty α`, the `.cfg` regions of two flat graphs have
     equal `denoteRegion` in every repaired-class model exactly when the
     compiled loops are valid, hence LetIter abort-equivalent. The proof
@@ -4451,7 +4451,7 @@ The continuation cannot jump back to its own label.
     for example, the repaired syntactic model to be `RegionTypingCoherent`.
     Full native syntax (nested CFGs anywhere, any block counts, cross-level
     back edges) is covered by the existing native compiler `SSAIter.encodeRegion`
-    ([`encodeRegion_denotes`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Thms.lean)):
+    ([`encodeRegion_denotes`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Thms.lean)):
     for every exactly typed native region, the compiled LetIter program's arrow,
     after `contextMap` and decoded by `decSum`, is a structural `RegionDenotes`
     arrow of the original region. The model is a central-unit strong Elgot Freyd
@@ -4466,7 +4466,7 @@ The continuation cannot jump back to its own label.
     `inl ()` (`nested_cert`), so it equals the direct exit `br 0 ()`
     natively in every repaired-class model (`nested_regionValidity`).
     The same compiler also preserves raw runs on full native syntax
-    ([`runTm_encodeRegion`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Run/Thms.lean)).
+    ([`runTm_encodeRegion`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Run/Thms.lean)).
     For every raw primitive and environment, the LetIter run of
     `encodeRegion r` equals the native interaction run `Interaction.region r`
     with the exit packed, as a weak bisimilarity. The proof is by induction on
@@ -4482,7 +4482,7 @@ The continuation cannot jump back to its own label.
     native run equals that of `let y = f () in br 0 y` under every primitive
     (`region_effNested`), so their compiled programs have equal raw trees.
     Full native regions also have an institution
-    ([`regionInst`, `encodeComorphism`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Institution/Thms.lean)).
+    ([`regionInst`, `encodeComorphism`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Institution/Thms.lean)).
     Its sentences are equations between typed native regions (nested CFGs
     included). Its models are the coherent region models of `ssaInst`, with
     the same reduct, and the satisfaction condition is the existing
@@ -4497,7 +4497,7 @@ The continuation cannot jump back to its own label.
     nested cross-level equation through the corridor from LetIter soundness
     and the certificate.
     Refinement transfers too, model by model
-    ([`denoteRegion_le_iff`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/Thms.lean)).
+    ([`denoteRegion_le_iff`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/Thms.lean)).
     In a computation category with hom preorders and monotone composition
     (the hypothesis form of `LetParIter.Refinement`), native region arrows
     are ordered exactly when the arrows of their compiled programs are. The
@@ -4508,7 +4508,7 @@ The continuation cannot jump back to its own label.
     syntactic LetIter refinement: that also needs monotone whiskering, case
     and `contextualLoop`, as below.
     Syntactic LetIter refinement is sound in ordered strong Elgot Freyd models
-    ([`Ordered.denote_le_of_refinement`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/Thms.lean)).
+    ([`Ordered.denote_le_of_refinement`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/Thms.lean)).
     `Ordered.Laws` fixes the four semantic premises: monotone composition,
     monotone left whiskering, monotone copairing and monotone categorical
     iteration. Monotonicity of `extend`, `bind`, `pair`, `caseWithContext` and
@@ -4519,14 +4519,14 @@ The continuation cannot jump back to its own label.
     Completeness is not claimed.
     The laws hold in a concrete non-discrete model: Kleisli `SetM`, ordered by
     pointwise inclusion of result sets, with least-fixed-point iteration
-    ([`SetModel.setLaws`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/SetModel/Thms.lean)).
+    ([`SetModel.setLaws`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/SetModel/Thms.lean)).
     With a coin signature (`flip ()` returns both tags) and the primitive step
     `inl () ⊑ flip ()`, the native regions `br 0 (inl ())` and
     `br 0 (flip ())` satisfy `denoteRegion` `≤` by the transported soundness
     theorem, and the reverse inequality fails
-    ([`exitInl_le_exitFlip`, `not_exitFlip_le_exitInl`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/SetModel/Thms.lean)).
+    ([`exitInl_le_exitFlip`, `not_exitFlip_le_exitInl`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/SetModel/Thms.lean)).
     Refinement also has institutions
-    ([`orderedRegionInst`, `orderedEncodeComorphism`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Institution/Ordered/Thms.lean)).
+    ([`orderedRegionInst`, `orderedEncodeComorphism`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Institution/Ordered/Thms.lean)).
     Sentences are inequalities between typed native regions (full syntax) or
     compiled LetIter terms. Each model carries its own chosen hom preorder on
     `C` and a proof of `Ordered.Laws` for it (`HomOrder`); no sentence
@@ -4535,14 +4535,14 @@ The continuation cannot jump back to its own label.
     `orderedEncodeComorphism` compiles by `encodeRegion`, and its satisfaction
     condition (`encodeLe_iff`) is #7827's `denoteRegion_le_iff` in the
     model's order. Regression
-    ([`Example`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Institution/Ordered/Example/Thms.lean)):
+    ([`Example`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Institution/Ordered/Example/Thms.lean)):
     the coin model satisfies `br 0 (inl ()) ⊑ br 0 (flip ())` natively and
     after compilation, and does not satisfy the converse in either. These are
     categorical hom-order institutions. They are separate from the
     undefined-behaviour ordered-algebra and observational institutions.
     Completeness is not claimed.
     Toward completeness
-    ([`Ordered.Separation`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/Separation/Thms.lean)):
+    ([`Ordered.Separation`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/Separation/Thms.lean)):
     `Refinement` is incomplete for ordered validity even with no primitive
     refinements. The direct and sequenced aborts of an effectful empty
     scrutinee are equal in every lawful ordered model of the locally small
@@ -4558,7 +4558,7 @@ The continuation cannot jump back to its own label.
     validity.
     For nonempty primitive theories closed under pure substitution, the
     repaired syntactic model is a separating ordered model
-    ([`refinement_iff_repairedOrderedValidity`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Ordered/Thms.lean)).
+    ([`refinement_iff_repairedOrderedValidity`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Ordered/Thms.lean)).
     Its quotient homs carry the preorder `repairedOrder pe R`: repaired
     refinement of representatives, well defined since `AbortEquiv` is
     contained in it. All four `Ordered.Laws` hold (`repairedOrder_laws`), from
@@ -4569,12 +4569,12 @@ The continuation cannot jump back to its own label.
     ordered validity in the coherent model class at the signature universe
     (the class of `RepairedCategoricalValidity`).
     For the coin theory the free order is strict
-    ([`OrderedExample.not_flip_le_inl`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Ordered/Example/Thms.lean)).
+    ([`OrderedExample.not_flip_le_inl`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Ordered/Example/Thms.lean)).
     The composition and packing renamings need the theory to be closed under
     pure substitution (`SubstClosed`).
     The iff also holds for the locally small class with `Type 1` objects
     (`Ordered.OrderedLocallySmallValidity`, which contains Kleisli `SetM`)
-    ([`refinement_iff_orderedLocallySmallValidity`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Ordered/LocallySmall/Thms.lean)).
+    ([`refinement_iff_orderedLocallySmallValidity`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Ordered/LocallySmall/Thms.lean)).
     The separating model is lifted along the existing `ULift` model lift.
     The lift has the same homs, so the order is read directly on it.
     Copairing and iteration differ from the original by the coproduct
@@ -4583,7 +4583,7 @@ The continuation cannot jump back to its own label.
     statement is exported from the lift's proof module; its local instances
     stay local.
     Native region inequalities follow
-    ([`compiledRefinement_iff_orderedRegionValidity`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/Complete/Thms.lean)).
+    ([`compiledRefinement_iff_orderedRegionValidity`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/Complete/Thms.lean)).
     Take exactly typed native λSSA regions `r`, `r'` (full syntax, free type
     codes, same bound context and exit family) and a primitive theory `R` on
     LetIter terms closed under pure substitution. Then compiled refinement,
@@ -4593,19 +4593,19 @@ The continuation cannot jump back to its own label.
     small ordered class in which `R` holds (`OrderedRegionValidity`). This
     composes the iff above with #7827. The syntactic side is refinement of the
     compiled programs, not an independent rewrite system on native regions.
-    Regression ([`CompleteExample`](../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/Complete/Example/Thms.lean)):
+    Regression ([`CompleteExample`](../../../Silmaril/SSA/Isotope/Bridge/RegionIter/Order/Complete/Example/Thms.lean)):
     `br 0 (inl ()) ≤ br 0 (flip ())` holds in every model of the class
     satisfying the coin theory. The compiled programs are not related in the
     other direction, because the Kleisli `SetM` coin model refutes it.
     Primitive theories need not be closed under substitution
-    ([`refinement_substClosure_iff`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/Closure/Thms.lean)).
+    ([`refinement_substClosure_iff`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/Closure/Thms.lean)).
     Refinement over the pure substitution closure of `R` (with
     `AbortSequence`) is exactly ordered validity in the locally small class of
     models of `R` itself. A lawful ordered model of `R` satisfies every
     substitution instance by the categorical substitution lemma and monotone
     composition.
     Compiled LetCase refinement
-    ([`LetCase.Ordered.compiled_iff`](../../Silmaril/SSA/Isotope/LetCase/Ordered/Thms.lean)):
+    ([`LetCase.Ordered.compiled_iff`](../../../Silmaril/SSA/Isotope/LetCase/Ordered/Thms.lean)):
     native LetCase `Refinement` over a theory `R` and LetCase abort sequencing
     maps along `Morphism.CaseIter.embed` to LetIter refinement of the embedded
     programs (`compiled_of_refinement`). That compiled refinement is exactly
@@ -4622,10 +4622,10 @@ The continuation cannot jump back to its own label.
     Remaining gaps, in order:
     1. LetCase soundness in distributive Freyd models without `Iteration`:
        done for the direct LetCase denotation
-       ([`denote_equiv`, `denote_abortEquiv`, `denote_le_of_refinement`](../../Silmaril/SSA/Isotope/LetCase/Categorical/Equations/Thms.lean)).
+       ([`denote_equiv`, `denote_abortEquiv`, `denote_le_of_refinement`](../../../Silmaril/SSA/Isotope/LetCase/Categorical/Equations/Thms.lean)).
        All 15 core laws are proved directly, including `letBeta` through the
        LetCase pure substitution lemma
-       ([`denote_pure_bsubst`](../../Silmaril/SSA/Isotope/LetCase/Categorical/Substitution/Thms.lean)).
+       ([`denote_pure_bsubst`](../../../Silmaril/SSA/Isotope/LetCase/Categorical/Substitution/Thms.lean)).
        The model assumptions are typing coherence, shared tensor comparisons
        (central transported diagonals), a central unit and value
        interpretations of pure primitives. Refinement soundness holds for
@@ -4635,7 +4635,7 @@ The continuation cannot jump back to its own label.
     2. Native completeness for all ordered distributive Freyd models, for
        nonempty substitution-closed theories. This needs a native separating
        syntactic model. First slice
-       ([`LetCase.Syntactic`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Thms.lean)):
+       ([`LetCase.Syntactic`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Thms.lean)):
        - the native LetCase syntactic category: one-variable LetCase terms
          modulo repaired `AbortEquiv`, built from LetCase syntax only;
        - a refinement preorder on its actual quotient homs;
@@ -4643,9 +4643,9 @@ The continuation cannot jump back to its own label.
        - reflection of one-variable representatives (`mk_eq_iff`,
          `mk_le_iff`);
        - a strict coin refinement in it
-         ([`CoinExample`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Example/Thms.lean)).
+         ([`CoinExample`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Example/Thms.lean)).
        Binary coproducts
-       ([`LetCase.Syntactic` coproducts](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Coproducts/Thms.lean)):
+       ([`LetCase.Syntactic` coproducts](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Coproducts/Thms.lean)):
        - injections `inl x` and `inr x`, and copairing `case x f g`;
        - laws from native `letBeta`, `caseBetaL`/`caseBetaR`, `caseEta` and
          `bindLetCase`;
@@ -4653,13 +4653,13 @@ The continuation cannot jump back to its own label.
        - monotone copairing, for both the native and Mathlib's chosen copairing
          (`descHom_mono`, `coprod_desc_mono`).
        Initial object
-       ([`isInitial`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Initial/Thms.lean)).
+       ([`isInitial`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Initial/Thms.lean)).
        Every one-variable term out of `empty` is exactly equivalent to `abort x`
        (`eq_abort`), by pure `letBeta` (with `abort x` pure) and
        `emptyInitial`. So `empty` is initial in the existing quotient, with no
        new rule, and the native category has finite coproducts.
        Whiskering
-       ([`LetCase.Syntactic` whiskering](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Whisker/Thms.lean)):
+       ([`LetCase.Syntactic` whiskering](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Whisker/Thms.lean)):
        - left and right whiskering on the quotient homs, from `let₂`
          destructuring and `pair`;
        - left whiskering is a functor (`whiskerLeftHom_id`,
@@ -4670,12 +4670,12 @@ The continuation cannot jump back to its own label.
        - both are monotone for substitution-closed theories (`whiskerLeft_mono`
          is the `FreydLaws` whiskering law).
        Unitors
-       ([`leftUnitor`, `rightUnitor`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Unitors/Thms.lean)):
+       ([`leftUnitor`, `rightUnitor`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Unitors/Thms.lean)):
        - isomorphisms on the quotient homs (`pair () x` and `let₂ x x₀`, and
          the mirror);
        - natural against whiskering by arbitrary arrows.
        Associator
-       ([`associator`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Associator/Thms.lean)):
+       ([`associator`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Associator/Thms.lean)):
        - an isomorphism `(X ⊗ Y) ⊗ Z ≅ X ⊗ (Y ⊗ Z)` from nested `let₂`
          destructuring and `pair`;
        - natural in each argument separately, for arbitrary arrows
@@ -4686,7 +4686,7 @@ The continuation cannot jump back to its own label.
        input, using pure `letBeta`, `pairBeta`, `pairEta`, `bindLet` and
        `bindLetPair`. No new syntax rule or iteration is involved.
        Premonoidal structure
-       ([`premonoidalCategory`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Premonoidal/Thms.lean)):
+       ([`premonoidalCategory`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Premonoidal/Thms.lean)):
        - every pure one-variable term is central (`isCentral_of_pure`). Both
          schedules normalize past the paired destructuring, and the pure term
          is substituted by `letBeta`. Two arbitrary effects are never
@@ -4698,14 +4698,14 @@ The continuation cannot jump back to its own label.
          satisfies LetCase's `FreydLaws` (monotone composition, left
          whiskering and chosen copairing).
        Braiding
-       ([`symmetricPremonoidalCategory`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Braiding/Thms.lean)):
+       ([`symmetricPremonoidalCategory`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Braiding/Thms.lean)):
        - the pure swap `let₂ x (pair x₀ x₁)`, self-inverse;
        - natural in each argument separately for arbitrary arrows, with no
          interchange of two arbitrary arrows;
        - both hexagons and centrality;
        - a checked `SymmetricPremonoidalCategory` instance.
        Left distributor
-       ([`distributivePremonoidalCategory`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Distributor/Thms.lean)):
+       ([`distributivePremonoidalCategory`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Distributor/Thms.lean)):
        - `nativeDistributor`: the copairing of the whiskered injections, with
          the pure inverse `let₂ x (case x₀ (inl (pair x₂ x₀)) (inr (pair x₂ x₀)))`
          by case and pairing;
@@ -4719,8 +4719,8 @@ The continuation cannot jump back to its own label.
        including the initial object, is a field of `DistributiveFreydCategory`
        on the Freyd functor.
        Value category
-       ([`Value`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Values/Thms.lean),
-       [coproducts](../../Silmaril/SSA/Isotope/LetCase/Syntactic/ValueCoproducts/Thms.lean)):
+       ([`Value`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Values/Thms.lean),
+       [coproducts](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/ValueCoproducts/Thms.lean)):
        - the wide subcategory of classes with a pure representative, with no new
          quotient. Pure homs are central, but pure is not identified with
          central;
@@ -4734,7 +4734,7 @@ The continuation cannot jump back to its own label.
          The inclusion preserves finite coproducts, including the initial
          object (`PreservesFiniteCoproducts`).
        Freyd functor
-       ([`valueDistributiveFreydCategory`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/ValueFreyd/Thms.lean)):
+       ([`valueDistributiveFreydCategory`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/ValueFreyd/Thms.lean)):
        - on pure homs, native whiskering is the cartesian whiskering of
          `Value`. Keeping the whiskered component holds for any arrow;
          discarding it uses purity;
@@ -4748,7 +4748,7 @@ The continuation cannot jump back to its own label.
          computation one, with the pure inverse `distInvTm`;
        - a checked `DistributiveFreydCategory` instance on the inclusion.
        Type and instruction models
-       ([`nativeTypeModel`, `nativeInstructionModel`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/NativeModel/Thms.lean)):
+       ([`nativeTypeModel`, `nativeInstructionModel`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/NativeModel/Thms.lean)):
        - a type denotes its native object. The product and unit comparisons
          are identities, the coproduct comparison is the native/chosen
          comparison, and `empty` is initial;
@@ -4762,14 +4762,14 @@ The continuation cannot jump back to its own label.
          environment repacking is the native associator, then the whiskered
          inverse associator (`map_envPairHom`, `denote_let₂`).
        - contextual `case`
-         ([`caseWithContext_native`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/NativeCase/Thms.lean)):
+         ([`caseWithContext_native`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/NativeCase/Thms.lean)):
          `caseWithContext J (s ≫ J ci) l r = bind J s (δ⁻¹ ≫ case x l r)`.
          Both sides evaluate the scrutinee once and pass the same kept
          environment to the selected branch. The inverse value distributor,
          after the coproduct comparisons, is the native inverse distributor
          (`denote_case`).
        Packing
-       ([`denote_eq_pack_of`, `typingCoherent_of`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Packing/Thms.lean)):
+       ([`denote_eq_pack_of`, `typingCoherent_of`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Packing/Thms.lean)):
        - `pack Γ t` is `substAll` of the environment projection paths: bound
          index `i` by `boundVarTm i`, and a free name by `fst x` followed by
          its path through `Γ`. The empty context is `unit`, so every context
@@ -4782,7 +4782,7 @@ The continuation cannot jump back to its own label.
          three binder steps `Task.packLet₁`, `Task.packLet₂` and
          `Task.packCase`.
        Binder steps
-       ([`packLet₁`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/PackingBinders/Thms.lean)):
+       ([`packLet₁`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/PackingBinders/Thms.lean)):
        - at the explicit extension `pair (fst x) (pair (snd x) v)`, a free
          path is the old path at `x`, the newest bound path is `v`, and bound
          path `j + 1` is the old path `j` at `x` (`ext_free`, `ext_bound_zero`,
@@ -4801,7 +4801,7 @@ The continuation cannot jump back to its own label.
        `TypingCoherent` for the native model (`typingCoherent`), hold
        unconditionally.**
        Reflection
-       ([`native_refinement_iff`, `native_separating`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/NativeReflection/Thms.lean)),
+       ([`native_refinement_iff`, `native_separating`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/NativeReflection/Thms.lean)),
        for closed syntax (names `Empty`, free context `nil`), any bound context
        (the empty one included) and any substitution-closed `R`:
        - the assembly term `pair () (pair (… pair () x_{n-1} …) x₀)` cancels
@@ -4817,7 +4817,7 @@ The continuation cannot jump back to its own label.
          (`FreydLaws`), typing-coherent, central unit, and satisfaction is
          exactly refinement.
        All-model soundness and completeness
-       ([`refinement_iff_modelValid`, `closure_refinement_iff_modelValid`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/Completeness/Thms.lean)),
+       ([`refinement_iff_modelValid`, `closure_refinement_iff_modelValid`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/Completeness/Thms.lean)),
        for closed syntax:
        - `ModelValid pe R β a b A` quantifies over lawful ordered distributive
          Freyd models in `Type`. They are typing-coherent, have shared tensor
@@ -4837,7 +4837,7 @@ The continuation cannot jump back to its own label.
          substitution-closed, but every lawful model satisfying it satisfies
          `op f t ≤ t` for every pure `t`.
        Environment substitution
-       ([`equiv_substAll`, `refinement_substAll`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/EnvSubst/Thms.lean)):
+       ([`equiv_substAll`, `refinement_substAll`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/EnvSubst/Thms.lean)):
        - `substAll` targets terms over any name universe. Two environment
          substitutions compose to one (`substAll_substAll`), and it commutes
          with bound substitution and instantiation;
@@ -4848,7 +4848,7 @@ The continuation cannot jump back to its own label.
          refinement when each primitive instance maps to a target instance
          (`refinement_substAll`).
        Open reflection over the empty primitive theory
-       ([`open_abortEquiv_iff`, `open_order_iff`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenReflection/Thms.lean)),
+       ([`open_abortEquiv_iff`, `open_order_iff`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenReflection/Thms.lean)),
        for any name universe and any bound context:
        - `NameResolved Γ`: every slot is named, and its name resolves in `Γ`
          to that slot's type. Anonymous slots and names shadowed at a
@@ -4866,7 +4866,7 @@ The continuation cannot jump back to its own label.
        - regression: `x : unit`, bound `y : unit`,
          `let z = x in (z, y)` against `(x, y)`, in both directions.
        Primitive theories over open syntax
-       ([`open_refinement_iff`, `packed_refinement_iff`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenTheory/Thms.lean)),
+       ([`open_refinement_iff`, `packed_refinement_iff`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenTheory/Thms.lean)),
        over a name-resolved context:
        - pullback `OpenInstance pe R Γ`: an instance of the closed theory `R` is
          read in `Γ` only through a typed pure interpretation of its bound
@@ -4884,9 +4884,9 @@ The continuation cannot jump back to its own label.
        - regression: the coin axiom under the binder `let z = x in _`, and the
          open instance `inl x ⊑ flip x`.
        Open syntax against all lawful models
-       ([`open_refinement_iff_modelValid`, `open_closure_refinement_iff_modelValid`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenCompleteness/Thms.lean)):
+       ([`open_refinement_iff_modelValid`, `open_closure_refinement_iff_modelValid`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenCompleteness/Thms.lean)):
        - semantic environment substitution
-         ([`denote_substAll_along`](../../Silmaril/SSA/Isotope/LetCase/Categorical/EnvSubstitution/Thms.lean)):
+         ([`denote_substAll_along`](../../../Silmaril/SSA/Isotope/LetCase/Categorical/EnvSubstitution/Thms.lean)):
          in any distributive Freyd model, substituting a whole environment
          from `Γ` to `Γ'` (any name universes) precomposes an environment
          map. Closed syntax read in `Γ` precomposes
@@ -4905,12 +4905,12 @@ The continuation cannot jump back to its own label.
          instance `y ⊢ inl y ⊑ flip y` holding at the free name `x` in every
          model of it.
        Open primitive theories against all lawful models
-       ([`packed_refinement_iff_modelValid`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenTheoryCompleteness/Thms.lean)):
+       ([`packed_refinement_iff_modelValid`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenTheoryCompleteness/Thms.lean)):
        - semantic packing comparison: in every lawful model each projection
          path of `pack Γ` denotes the read it encodes, through the model's
          iterated product comparisons. This covers the projections, their
          sequencing
-         ([`denote_fst`, `denote_seq`](../../Silmaril/SSA/Isotope/LetCase/Categorical/Projection/Thms.lean)),
+         ([`denote_fst`, `denote_seq`](../../../Silmaril/SSA/Isotope/LetCase/Categorical/Projection/Thms.lean)),
          and the recursion of `ctxLookup` and `boundLookup`. So a model of the
          open theory `R'` satisfies its packed instances, with no hypothesis on
          `Γ`;
@@ -4941,24 +4941,24 @@ The continuation cannot jump back to its own label.
        `false`, closed syntax, any bound context):
        - the empty theory (#7938, from `Finite.Stop`'s equational separator);
        - primitive-identification theories
-         ([`Identify.refinement_iff_valid`](../../Silmaril/SSA/Isotope/LetCase/Ordered/Identify/Thms.lean)).
+         ([`Identify.refinement_iff_valid`](../../../Silmaril/SSA/Isotope/LetCase/Ordered/Identify/Thms.lean)).
          These are nonempty and substitution-closed. An idempotent,
          type-preserving renaming of primitives collapses every closure
          instance to a diagonal pair, which reduces them to the empty theory.
          Refinement is repaired equality of the collapses.
        Directed theories, first slice
-       ([`Directed.not_valid_reverse`](../../Silmaril/SSA/Isotope/LetCase/Ordered/Directed/Thms.lean)):
+       ([`Directed.not_valid_reverse`](../../../Silmaril/SSA/Isotope/LetCase/Ordered/Directed/Thms.lean)):
        - the Kleisli category of nondeterministic tagged traces, ordered by
          inclusion of outcomes, satisfies the ordered `Laws`, iteration
          included
-         ([`TraceModel.traceLaws`](../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/TraceModel/Thms.lean));
+         ([`TraceModel.traceLaws`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Ordered/TraceModel/Thms.lean));
        - for one inequality `op lo t ⊑ op hi t` between two primitives of the
          same type, added to any signature, #6781's pending-request trace
          model with `hi` also answering as `lo` satisfies the theory. It
          distinguishes the reverse, so the reverse is neither valid in the
          ordered Elgot class nor natively derivable;
        - **ordered readback and conservativity at every bound context**
-         ([`refinement_iff_valid`, `refinement_iff_drun`](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Directed/Thms.lean)).
+         ([`refinement_iff_valid`, `refinement_iff_drun`](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Directed/Thms.lean)).
          At an atomic context, inclusion of directed runs at the canonical
          environment reflects into native refinement over `lo ⊑ hi`:
          - pending tags at the empty log identify heads, and a left `lo` may
@@ -4979,7 +4979,7 @@ The continuation cannot jump back to its own label.
          In both, the forward direction is valid and derivable, and the
          reverse is neither.
        A preorder on primitives
-       ([`refinement_iff_valid_pre`](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Preorder/Thms.lean)):
+       ([`refinement_iff_valid_pre`](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Preorder/Thms.lean)):
        - the setting is a signature `PSig K P src trg` whose fibre `P k` of
          primitives `src k → trg k` carries any `Preorder`. Equivalences and
          cycles are allowed. The axioms are `op ⟨k, p⟩ t ⊑ op ⟨k, q⟩ t` for
@@ -4999,7 +4999,7 @@ The continuation cannot jump back to its own label.
          reverse fails; `d` is incomparable both ways; the cycle `e ≤ f ≤ e`
          has `e ≠ f`; a two-request program refines one way only.
        Free names
-       ([`open_refinement_iff_elgot`](../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenPreorder/Thms.lean)):
+       ([`open_refinement_iff_elgot`](../../../Silmaril/SSA/Isotope/LetCase/Syntactic/OpenPreorder/Thms.lean)):
        - the model class is exactly the closed one. In a strong Elgot model
          the embedded LetIter denotation is the direct LetCase one, and the
          LetIter order laws give the LetCase ones;
@@ -5027,7 +5027,7 @@ The continuation cannot jump back to its own label.
        as #7929 does for LetIter. Done for outward single-exit endpoints over
        the test signature `TSig` (pure generators, the test, visible requests,
        `abort` through empty replies) at `TEff.pure`
-       ([`Bridge.Acyclic.Native.Ordered`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Thms.lean)):
+       ([`Bridge.Acyclic.Native.Ordered`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Thms.lean)):
        the existing native `OrderedRegionValidity` at the endpoint typings is
        exactly LetCase refinement of the compiled code
        (`Endpoint.orderedRegionValidity_iff_refine`), exactly ordered validity
@@ -5036,13 +5036,13 @@ The continuation cannot jump back to its own label.
        forms at every canonical context leaf. Soundness
        (`orderedRegionValidity_of_code`) holds at any signature over `Ty α`.
        Native syntactic ordered replay
-       ([`Native.Ordered.Replay`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Replay/Thms.lean)):
+       ([`Native.Ordered.Replay`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Replay/Thms.lean)):
        `CodeLe` on written single-exit code is the typed contextual and
        transitive closure of native `ReplayEqv` on the guarded embeddings,
        the oriented request-label step on operands (`OpLe`), and congruence
        at every structured position. `CodeLe.sound` gives native ordered
        validity. Native pure β
-       ([`Native.PureReplay`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/PureReplay/Thms.lean)):
+       ([`Native.PureReplay`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/PureReplay/Thms.lean)):
        `ReplaySeed`'s let β is value β, and its existing pure discharge needs
        constructor values at every input (atom-free) and no pure
        instructions, so it does not apply to `TSig`. `PureReplayEqv` adds the
@@ -5057,13 +5057,13 @@ The continuation cannot jump back to its own label.
        (scrutinee and body) congruences replay unconditionally. On the
        regression's written CFG, `CodeLe` holds exactly for ordered labels.
        Independent native derivations
-       ([`PureReplay.Example`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/PureReplay/Example/Thms.lean)):
+       ([`PureReplay.Example`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/PureReplay/Example/Thms.lean)):
        sharing `g(a)` across a request continuation is one pure β step;
        pruning a repeated `test(g(a))` across a request is pure β, case
        extensionality (`caseValue`), `caseInl`/`caseInr`, `letValue` and pure
        β, giving native ordered validity both ways. Typed renaming is
        admissible (`CodeLe.rename`, through `Code.rename` and
-       [`Code.guardedSSA_rename`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Rename/Thms.lean)),
+       [`Code.guardedSSA_rename`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Rename/Thms.lean)),
        so both `pair` components replay by the native left-to-right A-normal
        form. Native empty sequencing (`PureReplayEqv.abort_seq`, the existing
        sound seed `ReturnStep.splitAbort`) gives the `abort` congruence. So
@@ -5071,30 +5071,30 @@ The continuation cannot jump back to its own label.
        (`CodeLe.of_refinement`): on reified renderings `CodeLe` is exactly
        LetCase refinement and native ordered validity
        (`CodeLe.ofLetCase_iff`, `CodeLe.ofLetCase_iff_valid`). Regressions:
-       [`Ordered.PairExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/PairExample/Thms.lean)
+       [`Ordered.PairExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/PairExample/Thms.lean)
        (strict request refinement in a pair's second component under a
        request first component) and
-       [`Ordered.AbortExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/AbortExample/Thms.lean)
+       [`Ordered.AbortExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/AbortExample/Thms.lean)
        (a request with an empty reply followed by unreachable code, natively
        equal to a direct `abort`; moving an observable request before the
        `abort` is not derivable). The written-code round trip is native
-       ([`Code.roundTrip_in`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Native/Comparison/Thms.lean),
+       ([`Code.roundTrip_in`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Native/Comparison/Thms.lean),
        in every contextual extension of the replay seed, at every signature).
        It is a structural induction on the written guarded embedding
-       ([`Code.roundTrip_of_operand`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Syntactic/Thms.lean)):
+       ([`Code.roundTrip_of_operand`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Syntactic/Thms.lean)):
        written `let` becomes a join by the linked join law, `let₂`, `case`
        and `join` are congruences, and each branch operand uses the replay
        seed's operand reifier. So at the outward single-exit `TSig` endpoints
        at `TEff.pure`, `CodeLe` on **written** code is exactly compiled
        refinement and exactly native ordered validity (`CodeLe.iff_refine`,
        `CodeLe.iff_valid`). Regression
-       ([`Ordered.WrittenExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/WrittenExample/Thms.lean)):
+       ([`Ordered.WrittenExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/WrittenExample/Thms.lean)):
        a CFG written with region lets and a compound returned operand,
        whose guarded embedding differs from its rendering, is compared
        natively with itself and with the join-written `codeT` exactly for
        ordered labels; testing `g(a)` instead of `g(y)` is rejected.
        Finite outward multi-exit endpoints
-       ([`Native.Ordered.MultiExit`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/MultiExit/Thms.lean)).
+       ([`Native.Ordered.MultiExit`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/MultiExit/Thms.lean)).
        For written `FiniteExit` code at an ordered exit list `List.ofFn E`,
        `ExitLe` is native ordered replay on the **actual regions**. It is
        generated by native equational replay at the exit list and by
@@ -5107,7 +5107,7 @@ The continuation cannot jump back to its own label.
        `CodeLe.iff_valid` give `FiniteExit.exitLe_iff_valid`: `ExitLe`
        between the actual regions is exactly native ordered validity of the
        multi-exit endpoints. Regression
-       ([`Ordered.MultiExitExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/MultiExitExample/Thms.lean)):
+       ([`Ordered.MultiExitExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/MultiExitExample/Thms.lean)):
        two exits of payload type `()`; a strict request label on the live
        exit holds one way only, and swapping the two exits is rejected.
        Scope: acyclic single-entry code with outward exits only, `TSig`,
@@ -5115,7 +5115,7 @@ The continuation cannot jump back to its own label.
        context. Not claimed: cyclic or non-outward interfaces, other
        signatures and purity tests.
        In the refinement institutions
-       ([`Native.Ordered.Institution`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Institution/Thms.lean)):
+       ([`Native.Ordered.Institution`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Institution/Thms.lean)):
        written finite-exit inequalities form an institution
        `orderedExitInstitution` over the existing signature category
        `InstrSig τ ε` and the existing ordered region models. Sentences are
@@ -5138,11 +5138,11 @@ The continuation cannot jump back to its own label.
          LetCase refinement institution (`exitLe_iff_entails`).
 
        Regression
-       ([`Ordered.InstitutionExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/InstitutionExample/Thms.lean)):
+       ([`Ordered.InstitutionExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/InstitutionExample/Thms.lean)):
        two equal-payload exits and the nonidentity reindexing `raise`.
 
        Model-level LetCase bridge
-       ([`Native.Ordered.LetCaseModels`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/LetCaseModels/Thms.lean)).
+       ([`Native.Ordered.LetCaseModels`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/LetCaseModels/Thms.lean)).
        A comorphism into the unrestricted LetCase ordered-algebra
        institution with the packed sentence map is obstructed
        (`no_packed_corridor_into_letCase`, at `J` with shared tensor
@@ -5164,13 +5164,13 @@ The continuation cannot jump back to its own label.
          (`exitLe_holds_arrow`);
        - the syntactic square `packedPair (mapExit g e) = Pair.map
          (casePres.map g) (packedPair e)` holds, derivations included
-         ([`PackedNaturality`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/PackedNaturality/Thms.lean),
+         ([`PackedNaturality`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/PackedNaturality/Thms.lean),
          from application/cast agreement `translate_eq_relabelOperand`,
          pack-encode naturality and compilation naturality). With it, the
          written-exit corridors form a bundled comorphism into the realized
          institution (`exitRealizedComorphism`);
        - for **all** ordered region models
-         ([`Reflection`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Reflection/Thms.lean)),
+         ([`Reflection`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Reflection/Thms.lean)),
          each carrier of the arrow algebra is reflected to its posetal
          quotient (mutually `≤` arrows identified; operations descended
          through representatives). The quotient map preserves and reflects
@@ -5182,7 +5182,7 @@ The continuation cannot jump back to its own label.
          posetal corridor (`exitReflected_realized`).
 
        - reflection at one fixed `J`
-         ([`FixedJ`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FixedJ/Thms.lean)).
+         ([`FixedJ`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FixedJ/Thms.lean)).
          An arbitrary fixed `J` does not reflect: the Kleisli functor of the
          terminal monad (`JCollapse`) has singleton hom-sets, so every
          inequality is valid there (`fixedRegionValidity_collapse`). It still
@@ -5199,12 +5199,12 @@ The continuation cannot jump back to its own label.
          `ExitLe` holds exactly when every admissible model over `JT`
          satisfies the packed sentence (`exitLe_iff_reflected_trace`).
          Regression
-         ([`FixedJExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FixedJExample/Thms.lean)):
+         ([`FixedJExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FixedJExample/Thms.lean)):
          both the swap of two equal-payload exits and a strict request key
          are valid at `JCollapse`, but neither is `ExitLe`, and `JT`
          refutes both. The criterion is sufficient, not necessary.
        - transport to checked acyclic flat tables at their original exits
-         ([`Flat`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Flat/Thms.lean)).
+         ([`Flat`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Flat/Thms.lean)).
          The tables are the captured positional CFGs `Positional.Capture.Table`
          under the global rank check. Their rows read the ambient context and
          their packet, and jump or case to rows or to outward exits.
@@ -5221,15 +5221,15 @@ The continuation cannot jump back to its own label.
            refinement, not a native flat rewrite, and
            `Table.exitLe_iff_traceValid` gives validity at the fixed `JT`.
          Regression
-         ([`FlatExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatExample/Thms.lean)):
+         ([`FlatExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatExample/Thms.lean)):
          a four-row table with a reachable join and two `()` exits. The label
          step is a native flat derivation (`flat_native`), `lo < hi` holds one
          way only (`flat_strict`), and swapping the join row's exits is
          rejected (`flat_swap_not`), via equal test-model runs with the
          structured two-exit code.
        - the reachable-only checker on `FiniteCFG` rows with `let` and `let₂` bodies
-         ([`FlatLetCase.Exit`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Exit/Thms.lean),
-         [`FlatReach`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatReach/Thms.lean)).
+         ([`FlatLetCase.Exit`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Exit/Thms.lean),
+         [`FlatReach`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatReach/Thms.lean)).
          - `FiniteExit` has a pair-destructuring case `let₂`. It evaluates its
            pair operand once and binds the first then the second component.
            Typing, encoding, the denotation square, the packed reification,
@@ -5251,18 +5251,18 @@ The continuation cannot jump back to its own label.
            LetCase refinement) and `exitLe_iff_traceValid`, with no condition
            on any row.
          Regressions:
-         - [`FlatReachExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatReachExample/Thms.lean):
+         - [`FlatReachExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatReachExample/Thms.lean):
            a reachable join, a `let` row, an unreachable two-row cycle and two
            `()` exits. `lo < hi` holds one way only, and the exit swap is
            rejected.
-         - [`FlatPairExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatPairExample/Thms.lean):
+         - [`FlatPairExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/FlatPairExample/Thms.lean):
            the entry destructures the effectful pair reply `r_l(a) : () × ()`
            once, tests the first component, and jumps to a join row with the
            selected component. The label law holds exactly (`flat_label_iff`),
            and swapping the used components is rejected (`flat_swap_not`).
          Both tables pass `entryCheck` and fail the global rank check.
        - one reachable loop header
-         ([`Loop`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Loop/Thms.lean)).
+         ([`Loop`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/Loop/Thms.lean)).
          `loopRegion a body` is `cfg (br 0 a) 1 [body]`. The body is typed at
          `A :: L`, with the back edge at position `0`.
          - Model-wise square `loopRegion_denote`: the native loop arrow is the
@@ -5280,14 +5280,14 @@ The continuation cannot jump back to its own label.
          - The converse is not claimed: whole-loop observations can agree
            while bodies differ.
          Regression
-         ([`LoopExample`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/LoopExample/Thms.lean)):
+         ([`LoopExample`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Native/Ordered/LoopExample/Thms.lean)):
          a loop whose back edge carries the request `s_l(x)`, with one exit.
          `l ≤ l'` lifts natively (`loop_native`, `loop_valid`). At the body
          level `lo < hi` is strict and the back-edge/exit swap is rejected.
          Whole-loop rejection is open: it needs an adequacy lemma for
          `contextualLoop` in the `CObs` trace model.
        Operational reflection of flat RTL tables is separate work.
-    Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
+    Consequently ([`Table.nativeAgree_iff_iterAbortEquiv`](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Iter/Validity/Thms.lean))
     two cyclic tables agree natively in every repaired-class model exactly
     when their compiled loops are LetIter abort-equivalent (an equational
     characterization with uniformity, not a decision procedure). With finite
@@ -5346,35 +5346,35 @@ The continuation cannot jump back to its own label.
     - compound input slots opened differently by the two terms (`OpenPair`
       opens the same slots for both);
     - loops.
-  [Fragment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Thms.lean) ·
-  [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean) ·
-  [Let-bound case](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Bind/Thms.lean) ·
-  [Product reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Pair/Thms.lean) ·
-  [Sum reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Sum/Thms.lean) ·
-  [Any reply shape](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Thms.lean) ·
-  [Nested reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Example/Thms.lean) ·
-  [Shape dispatch](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeClosure/Thms.lean) ·
-  [Shape under a prefix](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Thms.lean) ·
-  [Pinned re-test after a shape request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Example/Thms.lean) ·
-  [Shape trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Thms.lean) ·
-  [Nested shape requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Example/Thms.lean) ·
-  [Let-bound shape computation](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Bind/Thms.lean) ·
-  [Aborts on empty replies](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Abort/Thms.lean) ·
-  [Bound Boolean pure result](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/PureBind/Thms.lean) ·
-  [Compound input slots](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Thms.lean) ·
-  [Earlier compound input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Example/Thms.lean) ·
-  [Pinned compound payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Pin/Example/Thms.lean) ·
-  [Dispatched tests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Thms.lean) ·
-  [Dispatched pair re-test](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Example/Thms.lean) ·
-  [Compound pure sources](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Thms.lean) ·
-  [Nested sum-of-product source](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Example/Thms.lean) ·
-  [Pure outputs as request arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeArg/Thms.lean) ·
-  [Dispatch keys on pure outputs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeKey/Thms.lean) ·
-  [Destructured pure product](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/PureLet2/Thms.lean) ·
-  [Nested sum-valued pure calls](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/SumArg/Thms.lean) ·
-  [Derivation-directed ANF](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Thms.lean) ·
-  [ANF over nested pure arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Example/Thms.lean) ·
-  [Requests in argument positions](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Effect/Thms.lean)
+  [Fragment](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Thms.lean) ·
+  [Payload-dependent key](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean) ·
+  [Let-bound case](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Bind/Thms.lean) ·
+  [Product reply](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Pair/Thms.lean) ·
+  [Sum reply](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Sum/Thms.lean) ·
+  [Any reply shape](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Thms.lean) ·
+  [Nested reply](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Example/Thms.lean) ·
+  [Shape dispatch](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeClosure/Thms.lean) ·
+  [Shape under a prefix](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Thms.lean) ·
+  [Pinned re-test after a shape request](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Example/Thms.lean) ·
+  [Shape trees](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Thms.lean) ·
+  [Nested shape requests](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Example/Thms.lean) ·
+  [Let-bound shape computation](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Bind/Thms.lean) ·
+  [Aborts on empty replies](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Abort/Thms.lean) ·
+  [Bound Boolean pure result](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/PureBind/Thms.lean) ·
+  [Compound input slots](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Thms.lean) ·
+  [Earlier compound input](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Example/Thms.lean) ·
+  [Pinned compound payload](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Pin/Example/Thms.lean) ·
+  [Dispatched tests](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Thms.lean) ·
+  [Dispatched pair re-test](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Example/Thms.lean) ·
+  [Compound pure sources](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Thms.lean) ·
+  [Nested sum-of-product source](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Example/Thms.lean) ·
+  [Pure outputs as request arguments](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeArg/Thms.lean) ·
+  [Dispatch keys on pure outputs](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeKey/Thms.lean) ·
+  [Destructured pure product](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/PureLet2/Thms.lean) ·
+  [Nested sum-valued pure calls](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/SumArg/Thms.lean) ·
+  [Derivation-directed ANF](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Thms.lean) ·
+  [ANF over nested pure arguments](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Example/Thms.lean) ·
+  [Requests in argument positions](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/ANF/Effect/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
@@ -5399,8 +5399,8 @@ The continuation cannot jump back to its own label.
     (`hidden_empty_not_abortEquiv`). Native completeness at contexts where
     every slot is visible would need a LetCase reopening of closed equations,
     which is not proved here.
-  [Named reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Named/Thms.lean) ·
-  [Hidden empty slot](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Named/Example/Thms.lean)
+  [Named reflection](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Named/Thms.lean) ·
+  [Hidden empty slot](../../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Named/Example/Thms.lean)
 - At a fixed finite structural primitive signature and structural older
   context, the native LetCase equation classes at literal packed inputs
   form a category. The typed input variable is the identity and the typed
@@ -5414,9 +5414,9 @@ The continuation cannot jump back to its own label.
   readback squares. The regression composes independently written terms
   and graphs under two older captures, takes both round trips, and
   separates two terms that differ only in the capture they read.
-  [Written category and hom squares](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/Thms.lean) ·
-  [Native category and equivalence](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Thms.lean) ·
-  [Captured composition and round trips](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Regression.lean)
+  [Written category and hom squares](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/Thms.lean) ·
+  [Native category and equivalence](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Thms.lean) ·
+  [Captured composition and round trips](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Regression.lean)
 - A semantic functor takes the native captured LetCase category to the
   handled-trace program category at one primitive tree interpretation and
   one reply policy. Handled-trace programs have a single input, so every
@@ -5434,9 +5434,9 @@ The continuation cannot jump back to its own label.
   written term with one older capture and two unit-payload exits, and
   checks the pending request, the exit chosen by the handler state, and
   the second request of a composite.
-  [Packing](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Defs.lean) ·
-  [Functors and contextual equations](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Thms.lean) ·
-  [State-dependent handler](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Regression.lean)
+  [Packing](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Defs.lean) ·
+  [Functors and contextual equations](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Thms.lean) ·
+  [State-dependent handler](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Regression.lean)
 - At the free request and reply interpretation, handled traces reflect
   native equality of captured operands over a structural older context.
   Each primitive is one request with its typed argument, answered at its
@@ -5452,9 +5452,9 @@ The continuation cannot jump back to its own label.
   different native classes that the scripted and permissive policies
   separate. The result is for this free interpretation, for the finite
   structural signature, and for acyclic captured terms.
-  [Free interpretation and policies](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Reflection/Defs.lean) ·
-  [Reflection and faithfulness](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Reflection/Thms.lean) ·
-  [Separating history](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Reflection/Regression.lean)
+  [Free interpretation and policies](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Reflection/Defs.lean) ·
+  [Reflection and faithfulness](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Reflection/Thms.lean) ·
+  [Separating history](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Reflection/Regression.lean)
 - The directed version compares three relations on captured operands at
   the free interpretation. The tree relation includes every finite
   observation of one free tree in the other, in every older environment,
@@ -5472,9 +5472,9 @@ The continuation cannot jump back to its own label.
   reply types of the signature. A tree-level example with an empty reply
   type has no complete observation and loses its pending request, and
   silent divergence is strictly below a request.
-  [Directed relations](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Refinement/Defs.lean) ·
-  [Bridge and collapse](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Refinement/Thms.lean) ·
-  [Pending request and limits](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Refinement/Regression.lean)
+  [Directed relations](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Refinement/Defs.lean) ·
+  [Bridge and collapse](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Refinement/Thms.lean) ·
+  [Pending request and limits](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Refinement/Regression.lean)
 - The captured comparison is connected to the existing institutions. The
   sentences are the existing ranked, grammar and LetCase equations at the
   finite structural signature, each read as a directed sentence. The
@@ -5504,11 +5504,11 @@ The continuation cannot jump back to its own label.
   of ranked sentences and rendering of grammar sentences are natural in
   the renaming, and readback is natural up to satisfaction. Signature
   morphisms that translate types are not morphisms of this category.
-  [Sentences, models and rooms](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Defs.lean) ·
-  [Satisfaction squares](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Thms.lean) ·
-  [Renamings](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Renaming/Thms.lean) ·
-  [Institutions over renamings](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Renaming/Category/Thms.lean) ·
-  [Three models and a renaming](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Regression.lean)
+  [Sentences, models and rooms](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Defs.lean) ·
+  [Satisfaction squares](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Thms.lean) ·
+  [Renamings](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Renaming/Thms.lean) ·
+  [Institutions over renamings](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Renaming/Category/Thms.lean) ·
+  [Three models and a renaming](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Regression.lean)
 - The handled-trace reading is compared with the existing categorical
   model class on the same structural signatures. That class has objects
   in `Type 1` and homs in `Type`. The free request tree monad sends
@@ -5529,9 +5529,9 @@ The continuation cannot jump back to its own label.
   can satisfy a sentence that is not valid in the class. The free tree
   model is not made a model of the existing rooms, which fix the smaller
   universes.
-  [Validity at chosen universes](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Defs.lean) ·
-  [Kleisli adapter and comparisons](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Thms.lean) ·
-  [Composites in the categorical class](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/CategoricalRegression.lean)
+  [Validity at chosen universes](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Defs.lean) ·
+  [Kleisli adapter and comparisons](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Thms.lean) ·
+  [Composites in the categorical class](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/CategoricalRegression.lean)
 - In the existing categorical ranked room, soundness and completeness are
   stated at the original ordered-exit arrows. In every model of the room,
   two ranked entries have the same ordered-exit arrow exactly when their
@@ -5551,9 +5551,9 @@ The continuation cannot jump back to its own label.
   handled-trace models, and it is preserved and reflected by injective
   renamings that keep the typed interface. The existing signature reduct
   transfers satisfaction in all models of the room.
-  [Supported models and validity](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Defs.lean) ·
-  [Soundness and completeness](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Thms.lean) ·
-  [Ranked sentences in the room](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/RankedValidityRegression.lean)
+  [Supported models and validity](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Defs.lean) ·
+  [Soundness and completeness](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Thms.lean) ·
+  [Ranked sentences in the room](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/RankedValidityRegression.lean)
 - The supported models of the ranked room are closed under reducts along
   relabellings of instruction signatures, which keep source types, target
   types and effects. The existing reduct keeps the type interpretation and
@@ -5570,9 +5570,9 @@ The continuation cannot jump back to its own label.
   need not be injective. The regression takes the reduct of the ordered trace model over
   a two-primitive signature: it is a supported model over the
   one-primitive signature that rejects a sentence with an older capture.
-  [Relabelling and restricted room](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Reduct/Defs.lean) ·
-  [Model law and functoriality](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Reduct/Thms.lean) ·
-  [A non-identity reduct](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/SupportedReductRegression.lean)
+  [Relabelling and restricted room](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Reduct/Defs.lean) ·
+  [Model law and functoriality](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Reduct/Thms.lean) ·
+  [A non-identity reduct](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/SupportedReductRegression.lean)
 - The supported models are also closed under the existing pullback along
   signature maps that translate types and effects and keep the type
   formers. Every exact LetIter derivation over the source signature, at
@@ -5592,8 +5592,8 @@ The continuation cannot jump back to its own label.
   signature. Soundness holds there for a derivable sentence with an older
   capture of atom type, and it rejects a sentence whose translated
   operands differ at the ordered trace model.
-  [Pullback law and restricted corridor](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/TypeChange/Thms.lean) ·
-  [An atom sent to a structural type](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/SupportedPullbackRegression.lean)
+  [Pullback law and restricted corridor](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/TypeChange/Thms.lean) ·
+  [An atom sent to a structural type](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/SupportedPullbackRegression.lean)
 - The supported rooms are packaged over type-changing signatures with a
   chosen effect marker. A morphism is an existing type-changing signature
   morphism whose effect map sends the source marker to the target marker.
@@ -5607,9 +5607,9 @@ The continuation cannot jump back to its own label.
   no reflection of validity and no completeness. The regression composes
   an effect map from counts to Booleans with a type map sending an atom to
   the two-tag sum, and carries a captured sentence through both.
-  [Marked signatures](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/TypeChange/Marked/Defs.lean) ·
-  [Functor and comparison](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/TypeChange/Marked/Thms.lean) ·
-  [Composable effect and type changes](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/MarkedSupportedRegression.lean)
+  [Marked signatures](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/TypeChange/Marked/Defs.lean) ·
+  [Functor and comparison](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/TypeChange/Marked/Thms.lean) ·
+  [Composable effect and type changes](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/MarkedSupportedRegression.lean)
 - Completeness in the ranked room is extended to signatures with atoms,
   for one class of sentences. The signatures are the structural ones whose
   primitive argument and reply types are built from atoms, unit and
@@ -5633,10 +5633,10 @@ The continuation cannot jump back to its own label.
   while the original is not, so that translation reflects neither
   validity nor native equality. Sending it to the two-tag sum reflects on
   that sentence, and the pullback of the target's trace model rejects it.
-  [Atom-bearing definitions](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Defs.lean) ·
-  [Completeness and the reflection criterion](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Thms.lean) ·
-  [Region coherence with atoms](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Coherence/Thms.lean) ·
-  [Captured atoms and two translations](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomTraceRegression.lean)
+  [Atom-bearing definitions](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Defs.lean) ·
+  [Completeness and the reflection criterion](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Thms.lean) ·
+  [Region coherence with atoms](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Coherence/Thms.lean) ·
+  [Captured atoms and two translations](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomTraceRegression.lean)
 - The same completeness holds for one branching class with atoms. In a
   tagged signature every primitive takes an argument built from atoms,
   unit and ordered products and replies under one of its ordered tags;
@@ -5659,9 +5659,9 @@ The continuation cannot jump back to its own label.
   returned under one tag, the older capture used as the request
   argument, the order of two requests, and a payload used as the next
   request argument.
-  [Tagged signatures and case trees](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Separation and completeness](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Branches, returned atoms and request order](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomBranchingRegression.lean)
+  [Tagged signatures and case trees](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Separation and completeness](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Branches, returned atoms and request order](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomBranchingRegression.lean)
 - The case trees have ordered exits. The exits are a list of atom sorts,
   and a leaf returns one atom slot at one exit of the same sort. Two
   exits may have the same sort. The value a leaf returns is a token under
@@ -5676,9 +5676,9 @@ The continuation cannot jump back to its own label.
   the same payload at a different exit under one tag, and in a nested arm
   the same fresh reply atom at a different exit and a different atom at
   the same exit.
-  [Exits and case trees](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Exit reflection](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Two exits of one sort](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomExitRegression.lean)
+  [Exits and case trees](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Exit reflection](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Two exits of one sort](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomExitRegression.lean)
 - The exits of the case trees carry product payloads. The exits are an
   ordered list of types, and a leaf returns a payload at one exit of the
   type of the payload. The payload is assembled from the atom slots in
@@ -5696,9 +5696,9 @@ The continuation cannot jump back to its own label.
   at the first and third. A changed exit alone and a changed product
   alone are each told apart, at a leaf and in a nested arm whose product
   pairs a fresh reply atom with an older capture.
-  [Payload exits and case trees](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Leaf reflection](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Product payloads at four exits](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomProductExitRegression.lean)
+  [Payload exits and case trees](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Leaf reflection](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Product payloads at four exits](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomProductExitRegression.lean)
 - The replies of the case trees have finitely many ordered tags with
   tuple payloads. A reply has at least one tag, and each tag carries its
   own ordered tuple of atoms, which may be empty and may differ from tag
@@ -5723,9 +5723,9 @@ The continuation cannot jump back to its own label.
   assignment of two behaviours to two tags, the order of the reply atoms
   of a pair, and, in a nested request on a pair component and an older
   capture, which component is used and in which order.
-  [Tagged tuple replies and case trees](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Token induction over pending replies](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Three tags and pair payloads](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomReplyRegression.lean)
+  [Tagged tuple replies and case trees](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Token induction over pending replies](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Three tags and pair payloads](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomReplyRegression.lean)
 - The direct spelling of a request case is natively equal to the
   bind-then-case spelling of the case trees. A direct case tree cases on
   a request itself, `case (op f a) l r`, and no slot holds the reply; a
@@ -5748,9 +5748,9 @@ The continuation cannot jump back to its own label.
   explicitly, with request order and exits kept, and a changed exit, a
   changed component, a changed order and a changed request order are
   each told apart in the direct syntax.
-  [Direct case trees and normal forms](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Native equation and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A nested direct tree](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomDirectRegression.lean)
+  [Direct case trees and normal forms](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Native equation and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A nested direct tree](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomDirectRegression.lean)
 - Every spelling of a request on a tagged tuple reply is covered. A
   spelled tree has three heads for a request: bind the reply, as the case
   trees do; destructure the reply as a pair at the request, when it has
@@ -5778,9 +5778,9 @@ The continuation cannot jump back to its own label.
   forms are checked explicitly, and a changed component, a fresh atom
   for the older capture, a changed argument and a changed argument order
   are each told apart.
-  [Spelled trees and normal forms](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Native equations and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [Pair and case heads](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomSpelledRegression.lean)
+  [Spelled trees and normal forms](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Native equations and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [Pair and case heads](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomSpelledRegression.lean)
 - A pure pair destructuring may be interleaved with a later request. In
   a spelled tree, a pending pair of atoms may be held as one slot across
   one later request and destructured after it. The pair is the bound
@@ -5806,9 +5806,9 @@ The continuation cannot jump back to its own label.
   eager spellings are valid together, and a changed component, a changed
   order and an older capture in place of the new reply are each told
   apart. It also holds the pair arm of a case across a request.
-  [Held pairs in spelled trees](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Commuting equation and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A pair held across a request](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomHeldRegression.lean)
+  [Held pairs in spelled trees](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Commuting equation and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A pair held across a request](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomHeldRegression.lean)
 - The pair may be held across a chain of requests of any finite length.
   The chain is a sequence of requests, each with a one-tag reply of at
   most one atom, and it ends by destructuring the pair. The dependencies
@@ -5835,9 +5835,9 @@ The continuation cannot jump back to its own label.
   spellings are valid together with the same ordered-exit arrow, and a
   removed dependency, a changed component, a changed reply, a changed
   order and an older capture in place of a reply are each told apart.
-  [Chains with a held pair](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Chain equation and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A pair held across three requests](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomChainRegression.lean)
+  [Chains with a held pair](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Chain equation and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A pair held across three requests](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomChainRegression.lean)
 - Case trees carry a typed renaming action, and with it a right-nested
   tuple of any number of atoms may be held across the same chains. A
   body is renamed along any renaming of its context. A pending tuple or
@@ -5874,11 +5874,11 @@ The continuation cannot jump back to its own label.
   older capture in place of a reply are each told apart. A second tree
   holds the rest of the triple again across a request on its first
   atom.
-  [Renaming and binding under a pending tuple](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Renaming laws](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Chains with a held tuple](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Naturality and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A triple held across dependent requests](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomTupleRegression.lean)
+  [Renaming and binding under a pending tuple](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Renaming laws](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Chains with a held tuple](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Naturality and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A triple held across dependent requests](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomTupleRegression.lean)
 - A request of such a chain may have a compound reply. Its reply has
   one tag with any tuple of atoms. It is bound and unpacked in order,
   `let₁ (op g a) (let₂ (bv 0) …)`, and the chain continues under the
@@ -5917,11 +5917,11 @@ The continuation cannot jump back to its own label.
   last reply, an older capture in place of that reply and a changed
   order are each told apart. A second tree holds a triple across a
   request with a triple reply.
-  [Telescopes and binding under a pending tuple](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Telescope laws](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Chain replies of any tuple](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Interchange equations and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A compound reply under a held tuple](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomCompoundReplyRegression.lean)
+  [Telescopes and binding under a pending tuple](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Telescope laws](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Chain replies of any tuple](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Interchange equations and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A compound reply under a held tuple](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomCompoundReplyRegression.lean)
 - A request of such a chain may have a reply with several tags. The
   reply is bound and cased on right after the request,
   `let₁ (op g a) (case (bv 0) l r)`. The first arm unpacks its tuple and
@@ -5969,11 +5969,11 @@ The continuation cannot jump back to its own label.
   capture in place of the payload of the second tag and a changed order
   are each told apart. A second tree holds a triple across the same
   request.
-  [Telescopes past telescopes](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Telescope laws](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Chain replies with several tags](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Case interchange and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A held tuple across a request with two tags](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomHeldTagsRegression.lean)
+  [Telescopes past telescopes](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Telescope laws](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Chain replies with several tags](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Case interchange and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A held tuple across a request with two tags](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomHeldTagsRegression.lean)
 - Two tuples may be packed at once. Inside a chain with a held tuple,
   the reply of a request with one tag of two or more atoms may stay one
   slot across a subchain of further requests, and is then destructured
@@ -6008,10 +6008,10 @@ The continuation cannot jump back to its own label.
   older capture in place of a fresh component, and the two components
   exchanged are each told apart. A second tree keeps a triple packed
   under a held pair.
-  [Kept tuples in chains](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Two-hold equation and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [Telescope laws](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Two tuples packed at once](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomTwoHeldRegression.lean)
+  [Kept tuples in chains](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Two-hold equation and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [Telescope laws](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Two tuples packed at once](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomTwoHeldRegression.lean)
 - Any number of tuples may be packed at once, with one grammar. The
   chains of the six entries above are now one family indexed by a stack
   of packed tuples, newest first; there is no family per number of
@@ -6058,11 +6058,11 @@ The continuation cannot jump back to its own label.
   components exchanged are each told apart. A second tree keeps the
   pair payload of one tag of a two-tag reply packed across a request
   while an older pair is held.
-  [Stacks of packed tuples](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Stack laws](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Chains over a stack](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Indexed interchange and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [Three tuples packed at once](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomStackRegression.lean)
+  [Stacks of packed tuples](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Stack laws](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Chains over a stack](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Indexed interchange and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [Three tuples packed at once](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomStackRegression.lean)
 - Packed tuples may be opened in any order. The grammar of the entry
   above gets one constructor and no new family. A typed selection names
   any tuple of the stack, with the atoms of the selected tuple and the
@@ -6097,11 +6097,11 @@ The continuation cannot jump back to its own label.
   returned components exchanged are each told apart. A second tree opens
   the three pairs oldest first, the reverse of their binding order, and
   is one sentence with the first.
-  [Selections of a packed tuple](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
-  [Selection laws](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
-  [Selecting in a chain](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Selection interchange and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [The oldest of three opened first](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomSelectRegression.lean)
+  [Selections of a packed tuple](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Defs.lean) ·
+  [Selection laws](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Thms.lean) ·
+  [Selecting in a chain](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Selection interchange and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [The oldest of three opened first](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomSelectRegression.lean)
 - The inspection of a reply with several tags may be delayed across one
   later request: `let₁ (op g a) (let₁ (op h b) (case s l r))`, where `s`
   is the slot of the reply of `g`. The stored reply is a slot of sum
@@ -6141,9 +6141,9 @@ The continuation cannot jump back to its own label.
   branches are observed. An eager tree whose arms ask different requests
   is told apart from the delayed chain. A second tree delays the
   inspection under a held pair.
-  [Delayed cases in chains](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Sum-slot equations and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A reply inspected after a later request](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomDelayedCaseRegression.lean)
+  [Delayed cases in chains](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Sum-slot equations and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A reply inspected after a later request](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomDelayedCaseRegression.lean)
 - The inspection may be delayed across a finite prefix. Between the
   request with several tags and the case on its reply there may be any
   number of requests, each with its reply bound, and pattern lets on
@@ -6179,9 +6179,9 @@ The continuation cannot jump back to its own label.
   the eager spelling are valid together with the same ordered-exit
   arrow. The removed dependency, a changed component under the first
   tag and a changed component under the second tag are each told apart.
-  [Prefix shapes and deferred cases](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
-  [Finite-prefix equation and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [A reply inspected after two dependent requests](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomPrefixRegression.lean)
+  [Prefix shapes and deferred cases](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Defs.lean) ·
+  [Finite-prefix equation and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [A reply inspected after two dependent requests](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomPrefixRegression.lean)
 - Spelled trees have a typed renaming action, and with it the
   specializations of a delayed case are computed. The action is defined
   on all the spelled families at once: trees in body position, heads of
@@ -6219,9 +6219,9 @@ The continuation cannot jump back to its own label.
   into a context with one more capture, the tree has the renamed term
   and the renamed normal form, and the renamed trees are valid together
   there.
-  [Renaming action and computed specializations](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Defs.lean) ·
-  [Normal forms and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Thms.lean) ·
-  [A delayed case built from its prefix and its arms](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomPrefixBuiltRegression.lean)
+  [Renaming action and computed specializations](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Defs.lean) ·
+  [Normal forms and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Thms.lean) ·
+  [A delayed case built from its prefix and its arms](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomPrefixBuiltRegression.lean)
 - The delayed case is built from one prefix and the original arms for
   any number of tags. A prefix has a renaming action of its own. The end
   context of a prefix is not an input, so the renamed prefix comes with
@@ -6269,11 +6269,11 @@ The continuation cannot jump back to its own label.
   under each of the three tags are told apart. The renaming action on
   trees goes through both nested delayed cases and gives the renamed
   normal form.
-  [Prefix renaming](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Defs.lean) ·
-  [Compatibility with specialization](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Thms.lean) ·
-  [Tag spines and the general constructor](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Spine/Defs.lean) ·
-  [Native equation and coverage](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Spine/Thms.lean) ·
-  [Three tags after two dependent requests](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomPrefixSpineRegression.lean)
+  [Prefix renaming](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Defs.lean) ·
+  [Compatibility with specialization](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Renaming/Thms.lean) ·
+  [Tag spines and the general constructor](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Spine/Defs.lean) ·
+  [Native equation and coverage](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Spine/Thms.lean) ·
+  [Three tags after two dependent requests](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomPrefixSpineRegression.lean)
 - The prefix may branch. While a reply with two tags is stored as one
   slot, the prefix may ask a request and case on its reply at once, and
   each arm continues on its own. The scope is a tree-shaped prefix with
@@ -6323,10 +6323,10 @@ The continuation cannot jump back to its own label.
   changing an arm of the first stored tag and changing an arm of the
   second stored tag are each told apart. The renaming action goes
   through the tree-shaped shape.
-  [Case exchange and the tree-shaped prefix equation](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
-  [Trees with computed specializations](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Branch/Defs.lean) ·
-  [Native equation and scope](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Branch/Thms.lean) ·
-  [A stored reply after one binary branch](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomBranchPrefixRegression.lean)
+  [Case exchange and the tree-shaped prefix equation](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Thms.lean) ·
+  [Trees with computed specializations](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Branch/Defs.lean) ·
+  [Native equation and scope](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Branch/Thms.lean) ·
+  [A stored reply after one binary branch](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomBranchPrefixRegression.lean)
 - A shared join before the stored reply is inspected is expanded into
   the tree-shaped prefix. A join is a let whose bound term is a case:
   `let₁ (case y A B) K`. The two arms of a branch each compute a value
@@ -6372,9 +6372,9 @@ The continuation cannot jump back to its own label.
   instead of the reply in the first arm, with the same requests, is told
   apart, and so is a changed arm of the stored reply in the
   continuation.
-  [Join nodes and their expansion](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Join/Defs.lean) ·
-  [Join inlining and ranked transfer](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Join/Thms.lean) ·
-  [A join before the stored reply](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomJoinRegression.lean)
+  [Join nodes and their expansion](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Join/Defs.lean) ·
+  [Join inlining and ranked transfer](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Join/Thms.lean) ·
+  [A join before the stored reply](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomJoinRegression.lean)
 - The spelled grammar is connected to a written source graph. The
   source level of the ranked sentences is the checked captured table: a
   flat acyclic graph whose rows have one block parameter each, read the
@@ -6423,8 +6423,8 @@ The continuation cannot jump back to its own label.
   writes the diamond directly as a captured table, and the next item
   translates a delimited fragment of the scoped flat syntax to checked
   captured tables.
-  [Source graphs and spelled trees](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Source/Thms.lean) ·
-  [A written source diamond](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomSourceDiamondRegression.lean)
+  [Source graphs and spelled trees](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/Categorical/Ranked/Atoms/Branching/Direct/Source/Thms.lean) ·
+  [A written source diamond](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomSourceDiamondRegression.lean)
 - A delimited fragment of the scoped flat graphs is translated to
   checked captured tables, so the source diamond can be a named graph.
   A checked captured table already has a flat image; this is the other
@@ -6469,9 +6469,9 @@ The continuation cannot jump back to its own label.
   primitives and the captures did not obstruct the example: the named
   syntax has primitives applied to variables, pairs and unit, and the
   captures are passed in the first packet.
-  [Rows of a flat graph and the translation](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Defs.lean) ·
-  [Jumps, local targets, the rank check and the readback](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Thms.lean) ·
-  [A named block-parameter diamond](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Rows of a flat graph and the translation](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Defs.lean) ·
+  [Jumps, local targets, the rank check and the readback](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Thms.lean) ·
+  [A named block-parameter diamond](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The translation of the delimited fragment preserves the native
   readback, for every witnessed flat graph in the fragment and not only
   on instances. At a fixed captured context, fixed ordered exits and a
@@ -6502,9 +6502,9 @@ The continuation cannot jump back to its own label.
   equality of terms. The flat term is not itself an entry of the ranked
   institution, so the ranked statements remain statements about the
   table.
-  [Row simulation and readback of the table](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Thms.lean) ·
-  [Proofs](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/FragmentReadback.lean) ·
-  [Instances on the named diamond](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Row simulation and readback of the table](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Thms.lean) ·
+  [Proofs](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/FragmentReadback.lean) ·
+  [Instances on the named diamond](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The same diamond is written in the existing predecessor-indexed φ
   syntax, and its results are obtained from that source. The φ graph has
   an entry and five blocks; `join` has the φ of the diamond, with one
@@ -6548,9 +6548,9 @@ The continuation cannot jump back to its own label.
   six, with a capture for each such register; the next item removes the
   extra captures by a normalization of the φ graph. The typed witness of
   the lowered graph is still supplied, and the fragment is not widened.
-  [Administrative moves](../../Silmaril/SSA/Isotope/LetCase/Administrative/Defs.lean) ·
-  [They keep the native meaning](../../Silmaril/SSA/Isotope/LetCase/Administrative/Thms.lean) ·
-  [The φ diamond](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Administrative moves](../../../Silmaril/SSA/Isotope/LetCase/Administrative/Defs.lean) ·
+  [They keep the native meaning](../../../Silmaril/SSA/Isotope/LetCase/Administrative/Thms.lean) ·
+  [The φ diamond](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - A φ graph in which blocks read registers that earlier blocks defined
   is normalized before the existing lowering, so that no capture is
   added. The existing data does not say what an edge has to carry: the
@@ -6588,9 +6588,9 @@ The continuation cannot jump back to its own label.
   elaborator; and the arrival certificate is stated again for the names
   of the normalized graph. The statement is about φ graphs as written,
   with no claim that every such graph has a table.
-  [Forwarding registers through φ rows](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Defs.lean) ·
-  [It keeps the run](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Thms.lean) ·
-  [The direct diamond](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Forwarding registers through φ rows](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Defs.lean) ·
+  [It keeps the run](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Thms.lean) ·
+  [The direct diamond](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The forwarding table is computed from the φ graph, its declared exits
   and its declared inputs, by the demand of each block on its edges and
   not from a support of the whole graph. The demand is read off the
@@ -6647,9 +6647,9 @@ The continuation cannot jump back to its own label.
   witness is supplied. Nothing is claimed for graphs with cycles beyond
   the validity of the table. The next item says when the inferred table
   is closed.
-  [Demand and the inferred table](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Demand/Defs.lean) ·
-  [The inferred table is valid](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Demand/Thms.lean) ·
-  [The direct diamond, inferred](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Demand and the inferred table](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Demand/Defs.lean) ·
+  [The inferred table is valid](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Demand/Thms.lean) ·
+  [The direct diamond, inferred](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The inferred table is closed under three checked conditions, and not
   under the existing scope check and a rank alone. The demand of a block
   leaves out every register the block defines, wherever the definition
@@ -6691,9 +6691,9 @@ The continuation cannot jump back to its own label.
   condition on claims is sufficient; it is not shown necessary, and it
   is not derived from the existing check for graphs in which every block
   is reached from the entry.
-  [Conditions](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Closure/Defs.lean) ·
-  [The inferred table is closed](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Closure/Thms.lean) ·
-  [Counterexamples and the diamond](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Conditions](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Closure/Defs.lean) ·
+  [The inferred table is closed](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Phi/Forward/Closure/Thms.lean) ·
+  [Counterexamples and the diamond](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The named elaboration succeeds under checks on the source, with no
   success assumed. For a named graph there are three: its operands are
   values or primitives applied to values, which is the fragment of the
@@ -6730,9 +6730,9 @@ The continuation cannot jump back to its own label.
   fragment. Since the elaborator learned to emit unannotated injections,
   its lowering elaborates, and only a check against an expected sum type
   can type it.
-  [Source checks](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Elaborates/Defs.lean) ·
-  [The elaboration succeeds](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Elaborates/Thms.lean) ·
-  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Source checks](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Elaborates/Defs.lean) ·
+  [The elaboration succeeds](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Elaborates/Thms.lean) ·
+  [Both diamonds](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - A typing certificate on the φ source, and the typed packet of an
   edge. The certificate is for φ graphs in the fragment of the
   elaboration. It declares a type for every register, the inputs among
@@ -6773,9 +6773,9 @@ The continuation cannot jump back to its own label.
   check at the computed types, so the typed elaboration returns them;
   that check is evaluated there. A wrong declared type fails the
   certificate.
-  [Certificate and packet types](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Defs.lean) ·
-  [The typed edge](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
-  [Both diamonds, typed](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Certificate and packet types](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Defs.lean) ·
+  [The typed edge](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
+  [Both diamonds, typed](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The versioned bodies of a certified φ graph are typed. The named typing
   of a region gives one type to every name and one to every label: a
   binder has the type of its operand, a pattern let binds the components
@@ -6810,9 +6810,9 @@ The continuation cannot jump back to its own label.
   a loop that binds its φ destination again, and a read at an initial
   version in a block; its conclusion held on each, and it is unchanged.
   One of these is in the regression.
-  [Named typing](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Defs.lean) ·
-  [The versioned bodies](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
-  [Both diamonds, versioned](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Named typing](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Defs.lean) ·
+  [The versioned bodies](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
+  [Both diamonds, versioned](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - A whole versioned block of a certified φ graph is typed, from its
   packet at the computed packet type. The block is the one the
   versioning produces. Its prefix takes the packet apart into the φ
@@ -6845,9 +6845,9 @@ The continuation cannot jump back to its own label.
   block is typed by the theorem; a graph in which one register is a
   capture, the φ destination of a block, a register of its record and a
   binder of its body is typed in the same way.
-  [Block typing](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Defs.lean) ·
-  [Whole blocks](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
-  [Diamonds and overlapping names](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Block typing](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Defs.lean) ·
+  [Whole blocks](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
+  [Diamonds and overlapping names](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The typed elaboration of a certified φ graph is proved, and the open
   statement is replaced by a theorem. The elaborated lowering of a
   certified graph passes the typing check at the computed packet types,
@@ -6883,9 +6883,9 @@ The continuation cannot jump back to its own label.
   this item the certificate is evaluated on the normalized graph; the
   next item shows that the normalization keeps it. The default
   elaborator is unchanged.
-  [From names to positions](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
-  [Proofs](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping.lean) ·
-  [Diamonds by proof](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [From names to positions](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
+  [Proofs](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping.lean) ·
+  [Diamonds by proof](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - The forwarding normalization keeps the typing certificate, for any
   table, with each copy at the declared type of its register. No
   condition is needed: not closedness, not the fragment, and no
@@ -6916,9 +6916,9 @@ The continuation cannot jump back to its own label.
   follows with no elaboration run or assumed. The packet types are still
   those computed on the normalized graph; nothing here relates them to
   types computed on the original graph, whose blocks receive no copies.
-  [Certificate preservation](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
-  [Proofs](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping.lean) ·
-  [Diamonds from source checks](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
+  [Certificate preservation](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping/Thms.lean) ·
+  [Proofs](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceTyping.lean) ·
+  [Diamonds from source checks](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Composition/LetCase/Handled/Institution/AtomNamedDiamondRegression.lean)
 - One semantic square goes from the original φ graph to its compiled
   program, from checks on the original graph only. On one side is the
   independent φ evaluator of the original graph, which reads every φ
@@ -6954,9 +6954,9 @@ The continuation cannot jump back to its own label.
   the atom regressions, whose arrows are about the table read back from
   the elaborated graph; the next item relates the readback of that table
   to the packed program, and says what is still missing.
-  [The source square](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemantics/Thms.lean) ·
-  [Proofs](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemantics.lean) ·
-  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean)
+  [The source square](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemantics/Thms.lean) ·
+  [Proofs](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemantics.lean) ·
+  [Both diamonds](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean)
 - The checked table reified from the elaborated graph is compared with
   the typed packed program of the same graph, and the comparison is
   composed with the source square. The common observable is a weak tree
@@ -6992,9 +6992,9 @@ The continuation cannot jump back to its own label.
   on the declarations of the previous item. This item gives the table a
   weak tree with the exits packed; its arrow at the ordered exits is the
   next item.
-  [Shape of the fragment](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Defs.lean) ·
-  [Readback and packed program](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceReadback/Thms.lean) ·
-  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean)
+  [Shape of the fragment](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Fragment/Defs.lean) ·
+  [Readback and packed program](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceReadback/Thms.lean) ·
+  [Both diamonds](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean)
 - The arrow of the checked table is related to the weak trees of the
   previous item, in the existing weak-tree Kleisli model. The native law
   of a checked table equates its arrow with the categorical denotation
@@ -7086,12 +7086,12 @@ The continuation cannot jump back to its own label.
   on classes. The direct branch obstruction still rules out a section
   on exact sentences. These are model-relative sentence quotients and
   give no completeness theorem for a rewrite system.
-  [Weak-tree arrow of a table](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/WeakTree/Thms.lean) ·
-  [From the φ source to the arrow](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceCategorical/Thms.lean) ·
-  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean) ·
-  [Exact image and native readback](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Readback/Thms.lean) ·
-  [Semantic quotient comparison](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Semantic/FiniteExit/Thms.lean) ·
-  [Ranked weak-tree institution regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/WeakTreeRegression.lean)
+  [Weak-tree arrow of a table](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/WeakTree/Thms.lean) ·
+  [From the φ source to the arrow](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceCategorical/Thms.lean) ·
+  [Both diamonds](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean) ·
+  [Exact image and native readback](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Readback/Thms.lean) ·
+  [Semantic quotient comparison](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Semantic/FiniteExit/Thms.lean) ·
+  [Ranked weak-tree institution regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/WeakTreeRegression.lean)
 - At fixed source syntax, value context, and exits, lifting all target
   denotation witnesses up to equality of transported arrows is equivalent
   to reflection of region typing. Once the source judgement is typable,
@@ -7102,8 +7102,8 @@ The continuation cannot jump back to its own label.
   Even for a split map, a target typing can choose an unused local
   parameter outside the image. Reflection recovers the judgement, and
   that particular local layout has no preimage.
-  [Witness lifting criterion](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Pullback/Witness/Lift/Thms.lean) ·
-  [Split and collapsing probes](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/TypeChange/Thms.lean)
+  [Witness lifting criterion](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Pullback/Witness/Lift/Thms.lean) ·
+  [Split and collapsing probes](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/TypeChange/Thms.lean)
 - In a distributive Freyd interpretation with central unit, binding a term
   and returning the newest variable satisfies let-η. The exact LetCase room
   also contains a Boolean operation algebra that rejects the closed unit
@@ -7115,10 +7115,10 @@ The continuation cannot jump back to its own label.
   that block in the two arms. It uses the transported-diagonal centrality
   condition from the case/continuation law, and the same equality holds
   for the actual SSA regions in the coherent expansion.
-  [Let-η obstruction](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Laws/Thms.lean) ·
-  [Branch/join satisfaction](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/BranchJoin/Thms.lean) ·
-  [Checked examples](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/Expansion/Thms.lean)
-- The existing [λSSA observational institution](../../Silmaril/Raw/SSA/Isotope/Institution/Observational/Calculi.lean#L160)
+  [Let-η obstruction](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/Laws/Thms.lean) ·
+  [Branch/join satisfaction](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Institution/Expansion/BranchJoin/Thms.lean) ·
+  [Checked examples](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Examples/Expansion/Thms.lean)
+- The existing [λSSA observational institution](../../../Silmaril/Raw/SSA/Isotope/Institution/Observational/Calculi.lean#L160)
   uses scoped operational sentences over discrete scope signatures.
   Soundness of the full exact equational presentation remains separate.
 
@@ -7236,7 +7236,7 @@ The root target `lake build --wfail Silmaril` builds all of them.
   formalisation, [imbrem/thesis](https://github.com/imbrem/thesis) at
   `69a8126f2d3eb6d32050e0bd9511251b33dbcea7` (CC0-1.0). `Silmaril/Raw/SSA/Thesis/`
   (71 modules) is a port of its λiter and λcase formalisation; the module map and the
-  licence are in [`NOTICES/imbrem-thesis`](../../NOTICES/imbrem-thesis/README.md).
+  licence are in [`NOTICES/imbrem-thesis`](../../../NOTICES/imbrem-thesis/README.md).
   The Elgot interfaces follow
   its Freyd–Elgot and monad-transformer chapters by content; the CFG flattening's
   structural block addresses are modelled on

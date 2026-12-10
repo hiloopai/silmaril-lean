@@ -7,7 +7,7 @@ Start with an obligation from [`ProofFrontEnd.prepare`](tla-proof-front-end.md).
    one backend obligation, the list of premises and the negated goal as
    `SE` trees. Backend validity is `Refutation.Unsat Resolution.Holds`.
    TLA+ supplies `valid_of_refutes` to prove the reduction for every data
-   interpretation. [TLA+ encoder and reduction](../../Silmaril/Logic/Temporal/TLA/Smt/Thms.lean)
+   interpretation. [TLA+ encoder and reduction](../../../Silmaril/Logic/Temporal/TLA/Smt/Thms.lean)
 2. **Certificate production.** Render `Problem.smtlib` with the existing
    S-expression writer and pass those bytes to an external proof-producing
    cvc5. Save its Alethe output. The solver and the renderer supply data to
@@ -17,8 +17,8 @@ Start with an obligation from [`ProofFrontEnd.prepare`](tla-proof-front-end.md).
    the backend obligation's own assertions. `Alethe.finish_unsat` yields
    backend validity, which `SoundReduction.certify` lifts to
    `obligation.Valid model`. The example quotes the translated lines so the
-   kernel can reduce replay directly. [Generic Alethe checker](../../Silmaril/ProofFormats/Alethe/Thms.lean)
-   · [Generic reduction API](verification-reductions.md)
+   kernel can reduce replay directly. [Generic Alethe checker](../../../Silmaril/ProofFormats/Alethe/Thms.lean)
+   · [Generic reduction API](../computability/verification-reductions.md)
 
 The integration seam is the UNSAT proof for the emitted `List SE`.
 A fixture can already combine `Alethe.finish_unsat` and `TLA.Smt.valid_of_refutes`
@@ -43,7 +43,7 @@ means equality of the two actual evaluated operands. The proof of
 `valid_of_refutes` shows that the encoded formulas preserve truth in that
 valuation. A derivation of the empty clause therefore closes the original
 Lean obligation under its actual hypotheses. The Alethe check is the
-repository's existing [propositional resolution checker](formal-rows.md#alethe-a-propositional-fragment-with-real-cvc5-proofs-silmarilproofformatsalethe).
+repository's existing [propositional resolution checker](../formal-rows.md#alethe-a-propositional-fragment-with-real-cvc5-proofs-silmarilproofformatsalethe).
 
 The Boolean abstraction gives the solver independent atoms. Equality symmetry,
 transitivity, numeral distinctness, arithmetic, sets, quantifiers, and
@@ -83,8 +83,8 @@ constant. `locallySound` proves every rule against `eval`; nothing is
 trusted or skipped, and any other rule or RARE rewrite name is refused.
 
 `finish_unsat` yields `Refutation.Unsat` over the declared SMT models, and `checker` packages it
-for `SoundReduction.certifyChecked`. [Backend](../../Silmaril/Logic/Consequence/Resolution/RigidEquality/Thms.lean)
-· [Alethe adapter](../../Silmaril/ProofFormats/Alethe/RigidEquality/Defs.lean)
+for `SoundReduction.certifyChecked`. [Backend](../../../Silmaril/Logic/Consequence/Resolution/RigidEquality/Thms.lean)
+· [Alethe adapter](../../../Silmaril/ProofFormats/Alethe/RigidEquality/Defs.lean)
 
 `TLA.Smt.RigidEquality.admit` accepts constant-level obligations from
 `ProofFrontEnd.prepare`. The encoder walks the lowered premises in order
@@ -112,7 +112,7 @@ refutation back to `Obligation.Valid`. Replay supports the propositional
 rules and the equality rules above. Longer equality chains can use
 successive binary steps. Uninterpreted function congruence, other RARE
 rewrites, subproofs and arithmetic rules remain outside the checker.
-[Encoder and soundness](../../Silmaril/Logic/Temporal/TLA/Smt/RigidEquality/Thms.lean)
+[Encoder and soundness](../../../Silmaril/Logic/Temporal/TLA/Smt/RigidEquality/Thms.lean)
 
 The parsed `Symmetry.Swap` obligation regenerates the same disequality
 reversal as `p4` using its emitted symbols. `Context.FromEither` exercises
@@ -122,9 +122,9 @@ inputs, read each trace against the emitted assertions, and kernel-check
 the proof lines on those assertions. Regression checks cover source
 renaming, removed hypotheses, and rejection of a reversed identity table
 even when the emitted SMT assertion trees coincide.
-[Examples](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
-· [Symmetry trace](../../tests/alethe/cvc5-1.4.2/tla-symmetry.alethe)
-· [Context trace](../../tests/alethe/cvc5-1.4.2/tla-context.alethe)
+[Examples](../../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
+· [Symmetry trace](../../../tests/alethe/cvc5-1.4.2/tla-symmetry.alethe)
+· [Context trace](../../../tests/alethe/cvc5-1.4.2/tla-context.alethe)
 
 `Transitivity.Chain` uses the module assumption `a = b` and the local
 hypothesis `b = c` to prove `a = c`. The example reads the unchanged pinned
@@ -143,9 +143,9 @@ term is expected, an unterminated string, wrong `equiv_pos2`, `refl` and
 resolution pivots and premises, and `trust`. With `--simplification=none`,
 cvc5 instead emits a scoped transitivity lemma with `anchor`, `subproof`,
 implication rules and reordering, which the reader still refuses.
-[Example](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
-· [Pinned SMT-LIB forms](../../tests/alethe/cvc5-1.4.2/tla-transitivity.smt2)
-· [Full cvc5 trace](../../tests/alethe/cvc5-1.4.2/tla-transitivity.alethe)
+[Example](../../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
+· [Pinned SMT-LIB forms](../../../tests/alethe/cvc5-1.4.2/tla-transitivity.smt2)
+· [Full cvc5 trace](../../../tests/alethe/cvc5-1.4.2/tla-transitivity.alethe)
 
 ## Theory erasure to LRAT
 
@@ -182,9 +182,9 @@ the erased CNF, so no certificate can refute it (`transitivity_no_certificate`).
 The obligation is still valid through the typed rigid-equality path
 (`RigidEquality.chain`). A satisfying assignment of the abstraction is not a
 theory countermodel.
-[Erasure](../../Silmaril/Logic/Consequence/Resolution/Erasure/Thms.lean)
-· [Example](../../Silmaril/ProofFormats/TLA/Erasure/Examples.lean)
-· [Fixtures and receipt](../../tests/erasure/cadical-2.1.3/receipt.json)
+[Erasure](../../../Silmaril/Logic/Consequence/Resolution/Erasure/Thms.lean)
+· [Example](../../../Silmaril/ProofFormats/TLA/Erasure/Examples.lean)
+· [Fixtures and receipt](../../../tests/erasure/cadical-2.1.3/receipt.json)
 
 ```sh
 lake build --wfail +Silmaril.ProofFormats.TLA.Erasure.Examples
@@ -243,9 +243,9 @@ handles a single `ASSUME … PROVE` theorem with plain hypotheses and does not r
 its proof; the next section reads one `BY ONLY` leaf. It is not the shared proof
 front end, so `USE` and proof steps are not checked here. The fragment has no multiplication, division,
 `Nat` domains, or Boolean equality.
-[Typed encoding](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Thms.lean)
-· [Source projection](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Source/Defs.lean)
-· [Example](../../Silmaril/ProofFormats/TLA/Integer/Examples.lean)
+[Typed encoding](../../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Thms.lean)
+· [Source projection](../../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Source/Defs.lean)
+· [Example](../../../Silmaril/ProofFormats/TLA/Integer/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.ProofFormats.TLA.Integer.Audits
@@ -354,9 +354,9 @@ definitions in scope. The scoping rules are shared (next section), and the same 
 also be resolved by `ProofFrontEnd` itself under the integer lowering profile
 ([below](#lowering-profiles-of-the-shared-front-end)). Certificates are supplied. The
 semantics is the tagged-value `Policy` interpretation, as above.
-[Leaf seam](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Leaf/Thms.lean)
-· [Leaf front end](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Source/Leaf/Defs.lean)
-· [Example](../../Silmaril/ProofFormats/TLA/Integer/Leaf/Examples.lean)
+[Leaf seam](../../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Leaf/Thms.lean)
+· [Leaf front end](../../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Source/Leaf/Defs.lean)
+· [Example](../../../Silmaril/ProofFormats/TLA/Integer/Leaf/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.ProofFormats.TLA.Integer.Leaf.Audits
@@ -364,7 +364,7 @@ lake build --wfail +Silmaril.ProofFormats.TLA.Integer.Leaf.Audits
 
 ## Shared leaf scoping
 
-[`LeafScope`](../../Silmaril/Logic/Temporal/TLA/LeafScope/Defs.lean) holds the
+[`LeafScope`](../../../Silmaril/Logic/Temporal/TLA/LeafScope/Defs.lean) holds the
 rules that decide which facts a leaf may use. It has no term language and reads
 no syntax beyond fact names. `ProofFrontEnd` and the integer `BY ONLY` adapter both
 use it, and a future backend can too:
@@ -376,7 +376,7 @@ use it, and a future backend can too:
 | A citation names exactly one fact | `lookupUnique`, `checkCitations` | hypothesis citations | `ByOnly.check` |
 | Domains survive `ONLY`; facts that must be cited need a citation; `USE`d facts and `PICK` bodies are dropped by `ONLY` | `Retention`, `usable` | `Scope.usable` (`select`) | `ByOnly.usable` (`usableFacts`) |
 
-[`Thms`](../../Silmaril/Logic/Temporal/TLA/LeafScope/Thms.lean) proves what
+[`Thms`](../../../Silmaril/Logic/Temporal/TLA/LeafScope/Thms.lean) proves what
 the rules guarantee. Selection never adds a premise (`usableFacts_sublist`,
 `mem_select`). Under `ONLY`, every kept fact is cited or is a declaration domain
 (`mem_usableFacts_only`, `mem_select_only`). `T!lab` names only the theorem's own
@@ -388,7 +388,7 @@ then `PICK` bodies, then domains) and its diagnostics are unchanged, and so is i
 reading of plain `BY` (citations plus `USE`d facts). Module assumptions are still
 not implicitly usable, unlike tlapm. Its example suite runs unchanged.
 
-[The two-client example](../../Silmaril/ProofFormats/TLA/LeafScope/Examples.lean)
+[The two-client example](../../../Silmaril/ProofFormats/TLA/LeafScope/Examples.lean)
 reads one module, `SharedScope`, in both profiles. It has no `EXTENDS` and only
 Boolean constants, and its leaf is `BY ONLY Keep!Held, Kind`:
 
@@ -447,7 +447,7 @@ its level. `ProofFrontEnd.prepareLeafWith profile source T` resolves the proof l
 parameters default to no `EXTENDS` and no `NEW`, and the full example suite and every
 downstream module build unchanged.
 
-**The integer client.** [`Smt.Integer.Profile`](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Profile/Defs.lean)
+**The integer client.** [`Smt.Integer.Profile`](../../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Profile/Defs.lean)
 supplies `profile`: the pinned `Naturals`/`Integers` import map, `IntegerSource.inputs` and
 `IntegerSource.lowerState`. The front end's output is compiled and quoted. The kernel then
 evaluates `toLeaf`, which:
@@ -463,7 +463,7 @@ From there, typing, encoding and the certificate binding are the leaf seam's:
 `ByOnly.obligation` holds only the usable facts, and a `Leaf.Certificate` is bound to exactly
 that obligation.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/Profile/Examples.lean) runs
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/Profile/Examples.lean) runs
 `ScopedGap` through the profile:
 
 - **Resolution.** The front end keeps the four citations and the domain formulas of `x`,
@@ -506,7 +506,7 @@ both share one private core (`prepareTheoremWith`).
 (`Retention.citation`), and `Citation.step level label` names only that step (`names_step`).
 The integer bridge's own projection still refuses step citations (`Citation.ofName`).
 
-[`Smt.Integer.Steps`](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Steps/Defs.lean) is the
+[`Smt.Integer.Steps`](../../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Steps/Defs.lean) is the
 backend representation: a `Tree` over a `Leaf.Statement`, made of `BY ONLY` leaves and
 labelled steps. `Tree.leaves` lists each leaf as a `Leaf.ByOnly` over its own scope. In a
 step's proof, that scope is the statement's context, with the step's formula as the goal.
@@ -519,7 +519,7 @@ adapter. It checks every leaf with the same `checkLeaf` as `toLeaf` (`BY ONLY` w
 citations resolved in that leaf's scope; selection equal to `LeafScope.usableFacts`) and
 returns the `Steps.Proof`.
 
-[The structured example](../../Silmaril/ProofFormats/TLA/Integer/Steps/Examples.lean) proves
+[The structured example](../../../Silmaril/ProofFormats/TLA/Integer/Steps/Examples.lean) proves
 `ScopedGap.Gap` with `<1>1. x + 1 <= y \/ flag BY ONLY Gap!Lower` and
 `<1> QED BY ONLY <1>1, Gap!Upper, Width, Small`:
 
@@ -585,7 +585,7 @@ the goal from its cited facts alone. The step still changes the goal of the rest
 to `F`, and the cut requires both proofs. A plain-`BY` client would see `F` through the same
 scope.
 
-[The `SUFFICES` example](../../Silmaril/ProofFormats/TLA/Integer/Suffices/Examples.lean)
+[The `SUFFICES` example](../../../Silmaril/ProofFormats/TLA/Integer/Suffices/Examples.lean)
 proves `ScopedGap.Gap` (goal `flag`) with:
 
 ```
@@ -670,7 +670,7 @@ in `Proof.Gen`). Plain `BY f₁, …, fₙ` there uses `F` without naming it, an
   admitted, the client's obligation has a subset of tlapm's facts. A certificate for it
   therefore proves the reference reading too.
 
-[The plain-`BY` example](../../Silmaril/ProofFormats/TLA/Integer/PlainSuffices/Examples.lean)
+[The plain-`BY` example](../../../Silmaril/ProofFormats/TLA/Integer/PlainSuffices/Examples.lean)
 proves `ScopedGap.Gap` with:
 
 ```
@@ -758,7 +758,7 @@ no `DEF`.
 - **Not touched.** `ByOnly`, the direct encoder, Alethe, `SoundReduction` and the exact
   checker. The `BY ONLY` reading of every existing example is unchanged.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/SequentSuffices/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/SequentSuffices/Examples.lean) proves
 `ScopedGap.Gap` with:
 
 ```
@@ -850,7 +850,7 @@ not lower.
 - **Not touched.** `ByOnly`, the direct encoder, Alethe, `SoundReduction` and the exact
   checker. The obligations of every existing example are unchanged.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/Case/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/Case/Examples.lean) proves
 `ScopedGap.Gap` with:
 
 ```
@@ -961,7 +961,7 @@ goal written `H => G`, with `H` decided.
 - **Not touched.** `ByOnly`, the direct encoder, Alethe, `SoundReduction`, the exact checker
   and its `HAVE` reading. The obligations of every existing example are unchanged.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/Have/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/Have/Examples.lean) proves
 `ScopedGap.Gap` with:
 
 ```
@@ -1039,7 +1039,7 @@ step's stronger cut.
   `Origin`, `Citation`, `FactRef` or `LeafPolicy`; unnamed `HAVE` and every other example keep
   their obligations.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/NamedHave/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/NamedHave/Examples.lean) proves
 `ScopedGap.Gap` under the default policy with:
 
 ```
@@ -1124,7 +1124,7 @@ and APIs stay as they were.
   `Leaf.Scoped.not_valid_of_assignment`) take the valuation from an integer and Boolean
   assignment, whose UFLIA model (`assignmentModel`) the kernel evaluates.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/ExactHave/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/ExactHave/Examples.lean) proves
 `ScopedGap.Gap` under `LeafPolicy.had`, read exactly, with:
 
 ```
@@ -1206,7 +1206,7 @@ where the reference uses `F` exactly when `<n>l` is cited or actively `USE`d.
   and that the policy names. Any other `USE`d fact (an assumption, a hypothesis, another step)
   is still refused (`Error.selection`), not admitted.
 
-[The examples](../../Silmaril/ProofFormats/TLA/Integer/NamedHave/Plain/Examples.lean) read the
+[The examples](../../../Silmaril/ProofFormats/TLA/Integer/NamedHave/Plain/Examples.lean) read the
 discriminating proof (`F = x + 1 <= y /\ ~flag`) with a plain continuation:
 
 ```
@@ -1250,7 +1250,7 @@ the unnamed one is visible and dropped by `ONLY`; the named one is used only whe
 actively `USE`d. No existing policy, tree, adapter rule or obligation changes. The composed
 policy is used with `Profile.toProofWith … (exactHave := true)`.
 
-[The examples](../../Silmaril/ProofFormats/TLA/Integer/MixedHave/Examples.lean) use
+[The examples](../../../Silmaril/ProofFormats/TLA/Integer/MixedHave/Examples.lean) use
 consecutive and nested cuts:
 
 ```
@@ -1362,7 +1362,7 @@ read.
   are read under every policy. Plain `BY` in the justification needs
   `LeafPolicy.namedSufficient`; compose it with `LeafPolicy.sufficient` to read both forms.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/NamedSuffices/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/NamedSuffices/Examples.lean) proves
 `ScopedGap.Gap` with:
 
 ```
@@ -1461,7 +1461,7 @@ step separately, not carried over from [named `SUFFICES F`](#named-suffices).
   `USE`; the front end treats it as a no-op, as for every step name. This is sound (no fact is
   added), but such a source is not rejected.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/NamedSequentSuffices/Examples.lean)
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/NamedSequentSuffices/Examples.lean)
 proves `ScopedGap.Gap` with:
 
 ```
@@ -1551,7 +1551,7 @@ assumptions, not carried over from [one assumption](#named-sequent-suffices).
 - **Unnamed step.** Read with component facts, each with its own front-end key
   ([below](#sequent-components)).
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/SequentAssumptions/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/SequentAssumptions/Examples.lean) proves
 `ScopedGap.Gap` with:
 
 ```
@@ -1647,7 +1647,7 @@ unchanged.
   reports one in the justification is refused (`Error.selection`), never reconciled. Plain `BY`
   on either side is read under `LeafPolicy.sequent`, as for one assumption.
 
-[The example](../../Silmaril/ProofFormats/TLA/Integer/SequentComponents/Examples.lean) proves
+[The example](../../../Silmaril/ProofFormats/TLA/Integer/SequentComponents/Examples.lean) proves
 `ScopedGap.Gap` with:
 
 ```
@@ -1737,7 +1737,7 @@ lake build --wfail +Silmaril.ProofFormats.TLA.Integer.Profile.Audits
 
 ## Example and trust boundary
 
-[`Examples.lean`](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean) parses
+[`Examples.lean`](../../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean) parses
 and lowers `Disjunction.FromEither`. Its two named module assumptions give
 `A = 0 \/ B = 0` and `A /= 0 \/ C = 0`, and its local hypothesis gives
 `B /= 0 \/ C = 0`. The solver refutes these three premises together with
@@ -1763,10 +1763,10 @@ the backend replay theorem and the reconstructed property.
 
 The Lean pin is `leanprover/lean4:nightly-2026-11-05`, commit
 `67dafde474fbaf278d6d7f822068549bf6e532fa`, and library dependencies use the
-root [Lake manifest](../../lake-manifest.json). cvc5 is the official
+root [Lake manifest](../../../lake-manifest.json). cvc5 is the official
 [1.4.2 Linux x86-64 static release](https://github.com/cvc5/cvc5/releases/tag/cvc5-1.4.2),
 build `282d5e0`. The archive and executable SHA-256 are pinned in the
-[existing cvc5 receipt](../../tests/alethe/cvc5-1.4.2/receipt.json).
+[existing cvc5 receipt](../../../tests/alethe/cvc5-1.4.2/receipt.json).
 Lean replay requires no solver installation.
 
 ```sh

@@ -38,7 +38,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-nested-
 python3 scripts/parquet-nested-point-from-ipc-oracle/check.py
 ```
 
-The [input pins](../../scripts/parquet-nested-point-from-ipc-oracle/fixtures.json)
+The [input pins](../../../scripts/parquet-nested-point-from-ipc-oracle/fixtures.json)
 cover nine genuine PyArrow 26.0.1 IPC streams and two labeled trailing-byte
 edits. Thrift 0.25.0 and PyArrow independently inspect three actual Lean
 Parquet files, including the unannotated nested footer, group and chunk

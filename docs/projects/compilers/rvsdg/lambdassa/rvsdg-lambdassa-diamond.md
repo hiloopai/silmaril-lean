@@ -8,7 +8,7 @@ with an `X` or label 3 with a `Y`. Each arm has its own instruction
 and jumps to label 4 with a `K`. The join computes `D ⊕ A` and goes
 to external label 6 or back to the header. Each block reads its own
 parameter.
-[Typed CFG and nested term](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/Defs.lean)
+[Typed CFG and nested term](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/Defs.lean)
 
 The nested RVSDG has a θ with a header γ. The header's exit arm
 forwards its exit. The body arm runs the classifier, an inner γ, and
@@ -30,7 +30,7 @@ join continuation. Codiagonal and pure uniformity then collapse
 the dispatcher into an iteration on just the header parameter.
 The categorical arrow satisfies structural `RegionDenotes`,
 and region typing coherence gives equality with `denoteRegion`.
-[Theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/Categorical/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/Categorical/Thms.lean)
 
 This result interprets implicit effects for the admitted five-block
 shape. The [numbered physical-token extension](rvsdg-lambdassa-diamond-explicit-runtime.md)
@@ -43,7 +43,7 @@ run next takes the header exit with payload `4` and state
 `[1,2,3,4,1]`. The right arm is undefined at the tokens in both
 successful runs and is skipped. Selecting it without the initial
 marker gives no finite observation.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSADiamond.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSADiamond.lean)
 
 ## Reproduce
 

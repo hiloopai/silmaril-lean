@@ -51,7 +51,7 @@ wrong data offsets, dictionary CRC and word extent, entry and byte
 caps, exact index stream and lookup, physical page count, both
 continuation boundaries, and footer accounting. Late dictionary,
 index and PLAIN failures exercise the completed-prefix contract.
-[Producer, source and IPC pins](../../scripts/parquet-recursive-two-list-dictionary-oracle/fixtures.json)
+[Producer, source and IPC pins](../../../scripts/parquet-recursive-two-list-dictionary-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Rows.ToIpc.Thms

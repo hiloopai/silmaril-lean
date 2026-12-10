@@ -1,6 +1,6 @@
 # Denotation of registered intrinsic Core Wasm
 
-The [game bridge](../../Silmaril/Wasm/Game/Intrinsic/Thms.lean) interprets intrinsic
+The [game bridge](../../../Silmaril/Wasm/Game/Intrinsic/Thms.lean) interprets intrinsic
 functions and modules without adding a Core execution relation. A `Registered`
 module fixes the actual `CModuleType` of an intrinsic module and gives a
 start-free `IsInstance` of its erasure, with the function-only scalar export
@@ -38,14 +38,14 @@ open instance game ── compose with Env; observe ──▶ set of Core behavi
   result/trap), pending calls, productive streams and divergence, not merely
   a closed observation comparison.
 
-The [module regression](../../Silmaril/Wasm/Game/Intrinsic/Examples.lean) reifies
+The [module regression](../../../Silmaril/Wasm/Game/Intrinsic/Examples.lean) reifies
 and instantiates one module with an imported callback and three exports: an
 ordinary return, a division-by-zero trap, and a call whose first import move
 is checked against the actual Core redex.
 
 ## Ultrastrict numeric suffix contexts
 
-The separate [numeric model](../../Silmaril/Wasm/Execution/Core/Intrinsic/Pure/Thms.lean)
+The separate [numeric model](../../../Silmaril/Wasm/Execution/Core/Intrinsic/Pure/Thms.lean)
 interprets the stock intrinsic integer `Code` as a total function from typed
 arguments to `Option (Values results)`. Declared integer locals start at zero;
 argument and local order is the Core order, and result order is reversed from
@@ -61,7 +61,7 @@ arguments. The denotation is defined independently of those tests. Equality
 implies equal observations by sequential evaluation; the empty suffix and
 injectivity of Core result readback give the converse at linked base terms.
 Other Core contexts, calls in bodies, mutation, allocation, references and
-recursion are not in this theorem. The [regression](../../Silmaril/Wasm/Execution/Core/Intrinsic/Pure/Examples.lean)
+recursion are not in this theorem. The [regression](../../../Silmaril/Wasm/Execution/Core/Intrinsic/Pure/Examples.lean)
 checks an ultrastrict (import-free) numeric module, subtraction order, division trap, and a
 nonempty suffix. It distinguishes the trapping and nontrapping programs while
 equating subtraction with the same code preceded by `nop`.
@@ -86,7 +86,7 @@ make check CHECK_TARGETS='+Silmaril.Wasm.Game.Intrinsic.Examples +Silmaril.Wasm.
 
 ## Named import requests and replies
 
-[`Requests.Tree`](../../Silmaril/Wasm/Game/Intrinsic/Requests/Defs.lean) is a
+[`Requests.Tree`](../../../Silmaril/Wasm/Game/Intrinsic/Requests/Defs.lean) is a
 well-founded request/reply computation, independent of the game observer. A request
 points at the actual raw import declaration and carries a typed argument list;
 the continuation receives an `Answer` for that import's signature. Matching
@@ -100,7 +100,7 @@ typed tree ── Completes (admissible replies) ──▶ visible import/reply/
 erased intrinsic entry ── stock Core instance game ────────▶ completed Entry.round
 ```
 
-[`Realizes.path_of_completes` and `completes_iff_entry_round`](../../Silmaril/Wasm/Game/Intrinsic/Requests/Thms.lean)
+[`Realizes.path_of_completes` and `completes_iff_entry_round`](../../../Silmaril/Wasm/Game/Intrinsic/Requests/Thms.lean)
 prove soundness for any profile with realization evidence, and exact completed
 single-entry traces under `profile oracle` for plays satisfying
 `PlayThrowsBelow n`. The proof retains the game path to its actual post-call
@@ -119,7 +119,7 @@ the stock divergence-observing game. A missing reply witnesses a Core
 stuttering trace at the callout, not a trap. These membership results do not
 exclude other behaviours at a nondeterministic profile.
 
-The [regression](../../Silmaril/Wasm/Game/Intrinsic/Requests/Examples.lean)
+The [regression](../../../Silmaril/Wasm/Game/Intrinsic/Requests/Examples.lean)
 reifies, validates and instantiates an export that asks `env.callback(7)`;
 an empty reply continues to `i32.const 42`, a trap reply propagates a trap,
 and a silent host diverges. The round proof does not choose a host. This is
@@ -135,7 +135,7 @@ make check CHECK_TARGETS='+Silmaril.Wasm.Game.Intrinsic.Requests.Examples'
 
 ### A guarded answered-import loop
 
-The [single-back-edge bridge](../../Silmaril/Wasm/Game/Intrinsic/Requests/Repeat/Thms.lean)
+The [single-back-edge bridge](../../../Silmaril/Wasm/Game/Intrinsic/Requests/Repeat/Thms.lean)
 checks a cyclic case the well-founded tree cannot express. After a typed
 successful reply, the stock host-free machine must reach *exactly* the same
 store and callout thread. `Repeat.periodic_core` exhibits one infinite Core
@@ -145,7 +145,7 @@ reply and uses `hostOf`; it does not turn missing replies into successful
 steps. `Repeat.game_prefix` separately constructs every answered-prefix
 length in the open game, retaining the next pending callout.
 
-The [intrinsic loop regression](../../Silmaril/Wasm/Game/Intrinsic/Requests/Repeat/Example.lean)
+The [intrinsic loop regression](../../../Silmaril/Wasm/Game/Intrinsic/Requests/Repeat/Example.lean)
 calls `env.tick(7) : i32` and uses `br_if 0` on the reply: `1` restarts the
 loop; `0` completes the export. The repeating case also observes divergence
 in the stock composed game, with initial store well-formedness and bounded

@@ -18,9 +18,9 @@ The signed-int member starts at byte 4 in both slabs. Compact size observations
 denote LP64 `size_t` values, which are unsigned long in the explorer target
 profile.
 [Cerberus pin](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a) ·
-[Cerberus layout port](../../../Silmaril/Raw/Cerberus/Mem/Layout.lean) ·
-[Layout definitions](../../../Silmaril/Compiler/C/Compact/Layout/Defs.lean) ·
-[Explorer target profile](../../../Silmaril/Compiler/Native/TargetCoherence/Defs.lean)
+[Cerberus layout port](../../../../Silmaril/Raw/Cerberus/Mem/Layout.lean) ·
+[Layout definitions](../../../../Silmaril/Compiler/C/Compact/Layout/Defs.lean) ·
+[Explorer target profile](../../../../Silmaril/Compiler/Native/TargetCoherence/Defs.lean)
 
 | Operation | Admitted input | Outside the prototype |
 | --- | --- | --- |
@@ -61,8 +61,8 @@ pointer identity, and separate one-past formation from load
 rejection. The laws quantify over entries, indices and observations. The closed model checks exercise negative steps, distinct IDs,
 one-past, unaligned inputs, mismatched types or tags, overflow and missing or
 uninitialized data.
-[Layout laws](../../../Silmaril/Compiler/C/Compact/Layout/Thms.lean) ·
-[Closed model checks](../../../examples/compiles-to/CompilesToExamples/CompactLayout/Model.lean)
+[Layout laws](../../../../Silmaril/Compiler/C/Compact/Layout/Thms.lean) ·
+[Closed model checks](../../../../examples/compiles-to/CompilesToExamples/CompactLayout/Model.lean)
 
 `Projection.StateRel` relates an entire layout state to a one-field view
 using the live object binding, tag and schema, member metadata, optional
@@ -83,7 +83,7 @@ static admission and both dynamic cast premises. The unsigned cast computes
 `n % 256`, which fits in the outer signed `int`. Compact evaluation,
 projected Scalar Flow, C2, and Core all return 37, 255, and 44 for seeds 37,
 −1, and 300 in the recorded bounded runs.
-[Worked C source](../../../examples/compiles-to/compact-layout-scalar/field-cast.c) ·
+[Worked C source](../../../../examples/compiles-to/compact-layout-scalar/field-cast.c) ·
 [Joint fixture and reproduction](layout-scalar.md)
 
 `LayoutScalar.run_agrees` uses `Flow.Step.Agrees.bind` to compose the
@@ -95,21 +95,21 @@ the typed result or stop and preserve `EntryRel` on success. Layout and
 Scalar stops carry separate tags. The generic theorem covers the compact
 Flow handoff, and `run_readonly` preserves the complete Layout state on
 success.
-[Adapter and entry relation](../../../Silmaril/Compiler/C/Compact/LayoutScalar/Defs.lean) ·
-[Agreement and preservation theorems](../../../Silmaril/Compiler/C/Compact/LayoutScalar/Thms.lean)
+[Adapter and entry relation](../../../../Silmaril/Compiler/C/Compact/LayoutScalar/Defs.lean) ·
+[Agreement and preservation theorems](../../../../Silmaril/Compiler/C/Compact/LayoutScalar/Thms.lean)
 
 ## Exact source and model checks
 
 | Input | Route | Result |
 | --- | --- | --- |
-| [`member.c`](../../../examples/compiles-to/compact-layout/member.c) | `FrontendAil` → fixture member projection → layout evaluation | `signed int 37` |
+| [`member.c`](../../../../examples/compiles-to/compact-layout/member.c) | `FrontendAil` → fixture member projection → layout evaluation | `signed int 37` |
 | Same member source | C2 execution via `FrontendAil` → `C2.prepare` / `C2.callFn` at fuel 80 with a seeded flat-memory entry | `37` |
 | Same member source | Actual explorer elaboration via `FrontendAil` → `ElabAil` with its constructed runtime | Kernel-checked equality with the quoted Core bindings |
 | Quoted member Core | Seeded Core execution of the procedure body with choice 0 and fuel 200 | `37`, 102 transitions |
-| [`sizeof.c`](../../../examples/compiles-to/compact-layout/sizeof.c) | Structural check via `FrontendAil` → exact returned `sizeof` node → `typeLayout` | 12 bytes, matching compact |
-| [`offsetof.c`](../../../examples/compiles-to/compact-layout/offsetof.c) | Structural check via `FrontendAil` → exact returned `offsetof` node → `memberOffsets` | 4 bytes, matching compact |
-| Same two query sources and [`offset.c`](../../../examples/compiles-to/compact-layout/offset.c) | Actual explorer elaboration via `FrontendAil` → `ElabAil` | Typed Ail obtained for all three sources. Explorer elaboration refuses each input before execution |
-| [`array-read.sexp`](../../../examples/compiles-to/compact-layout/array-read.sexp) and [`array-past.sexp`](../../../examples/compiles-to/compact-layout/array-past.sexp) | Standalone compact-model inputs with `arrayEntry` from `Model.lean` | Kernel checks return signed int −7 and form the one-past pointer at displacement 12. Loading that endpoint gives `outOfBounds` |
+| [`sizeof.c`](../../../../examples/compiles-to/compact-layout/sizeof.c) | Structural check via `FrontendAil` → exact returned `sizeof` node → `typeLayout` | 12 bytes, matching compact |
+| [`offsetof.c`](../../../../examples/compiles-to/compact-layout/offsetof.c) | Structural check via `FrontendAil` → exact returned `offsetof` node → `memberOffsets` | 4 bytes, matching compact |
+| Same two query sources and [`offset.c`](../../../../examples/compiles-to/compact-layout/offset.c) | Actual explorer elaboration via `FrontendAil` → `ElabAil` | Typed Ail obtained for all three sources. Explorer elaboration refuses each input before execution |
+| [`array-read.sexp`](../../../../examples/compiles-to/compact-layout/array-read.sexp) and [`array-past.sexp`](../../../../examples/compiles-to/compact-layout/array-past.sexp) | Standalone compact-model inputs with `arrayEntry` from `Model.lean` | Kernel checks return signed int −7 and form the one-past pointer at displacement 12. Loading that endpoint gives `outOfBounds` |
 
 The two array fixtures are model-only, with the compact S-expressions and
 `arrayEntry` as their sole inputs. The separate `offset.c` source stops at
@@ -122,7 +122,7 @@ expressions reach the elaborator's unsupported-expression diagnostic, and
 pointer addition reaches its direct scalar arithmetic operand guard.
 `elabRefusals` records these coverage limits in the Lean Ail-to-Core port.
 A C undefined behavior judgment is a separate semantic question.
-[Elaboration checks](../../../examples/compiles-to/CompilesToExamples/CompactLayout/Checks.lean)
+[Elaboration checks](../../../../examples/compiles-to/CompilesToExamples/CompactLayout/Checks.lean)
 
 The exact typed Ail supplies the function, the `value` member path, and the
 matched nominal struct tag, numbered 1 in this Ail. The fixture supplies
@@ -148,8 +148,8 @@ frontend check compares source-derived Ail with the quoted artifact. A
 separate check verifies the entry relation and the three execution
 observations.
 [Explorer LP64 runtime correction](https://github.com/hiloopai/silmaril-lean/pull/5526) ·
-[Seeded fixture and routes](../../../examples/compiles-to/CompilesToExamples/CompactLayout/Fixture.lean) ·
-[Exact artifact and route checks](../../../examples/compiles-to/CompilesToExamples/CompactLayout/Checks.lean)
+[Seeded fixture and routes](../../../../examples/compiles-to/CompilesToExamples/CompactLayout/Fixture.lean) ·
+[Exact artifact and route checks](../../../../examples/compiles-to/CompilesToExamples/CompactLayout/Checks.lean)
 
 ## Reproduction
 
@@ -180,4 +180,4 @@ The standalone Explorer manifest hashes the member source, typed Ail, Core,
 compact expression, and origin sidecar. The preview makes these artifacts
 selectable. The current manifest has an empty obligations list. The Lean
 checks and replay above verify the fixture.
-[Standalone Explorer manifest](../../../examples/compiles-to/compact-layout/explorer.json)
+[Standalone Explorer manifest](../../../../examples/compiles-to/compact-layout/explorer.json)

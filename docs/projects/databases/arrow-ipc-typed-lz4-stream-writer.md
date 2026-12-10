@@ -61,9 +61,9 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Valu
 python3 -I scripts/arrow-ipc-dictionary/typed_lz4_stream_writer.py /tmp/typed-lz4-writer/typed-lz4-stream-writer.arrows
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Writer/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_lz4_stream_writer.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Writer/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_stream_writer.py
 [schema]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs

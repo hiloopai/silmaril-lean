@@ -8,7 +8,7 @@ The equation numbers refer to printed pp. 20–21 of arXiv:1012.1802v3.
 
 ## Comparison
 
-An [`Embedding`](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Comparison/Defs.lean)
+An [`Embedding`](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Comparison/Defs.lean)
 is an injection from the old vertex numbers to the target vertex numbers
 with a sort equation for each address. It preserves each old row's actual
 label and ordered typed operand references, the ordered roots (including
@@ -79,7 +79,7 @@ demands, a valid seed partition, and the interpretation of the chosen
 nullary count primitive as defined zero. The rule permits partial
 initializer and feedback streams. A comparison supplies neither demand
 admission for arbitrary extra target rows nor any model contract.
-[Theorem header](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Comparison/Thms.lean)
+[Theorem header](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Comparison/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.EPEG.Saturation.Extension.Comparison.Thms PeggyEggTests

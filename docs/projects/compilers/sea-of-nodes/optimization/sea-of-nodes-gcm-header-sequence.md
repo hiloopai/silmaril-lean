@@ -68,7 +68,7 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.Corridor.Header.Seque
 [pdf]: https://web.archive.org/web/20140908214434id_/https://courses.cs.washington.edu/courses/cse501/06wi/reading/click-pldi95.pdf
 [pair]: sea-of-nodes-gcm-header-pair.md
 [corridor]: sea-of-nodes-gcm-corridor-placement.md
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Defs.lean
-[thms]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Thms.lean
-[example]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Example/Defs.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Regression.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Thms.lean
+[example]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Example/Defs.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Sequence/Regression.lean

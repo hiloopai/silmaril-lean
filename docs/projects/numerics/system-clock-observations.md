@@ -71,7 +71,7 @@ The checked signed widths include both boundaries. Encoding a normalized
 pair succeeds exactly when its denotation matches the input. Encoding a
 Parquet timestamp preserves the reading's exact epoch ticks on success,
 and rejects opaque clock sources. [Shared Unix representations](unix-representation.md) ·
-[Parquet INT96](parquet-int96.md) · [Parquet TIMESTAMP](parquet-timestamp-annotation.md)
+[Parquet INT96](../databases/parquet-int96.md) · [Parquet TIMESTAMP](../databases/parquet-timestamp-annotation.md)
 
 ## Regression coverage
 

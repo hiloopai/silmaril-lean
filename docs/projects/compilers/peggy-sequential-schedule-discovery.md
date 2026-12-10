@@ -8,7 +8,7 @@ provides a checked local graph and its typed input and output interfaces.
 The existing parentless unit-counter and graph-local parent/child
 discoverers can construct those certificates from local graphs. A
 nested-only instruction set supplies just Boolean negation.
-[Discovery definitions](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Defs.lean)
+[Discovery definitions](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Defs.lean)
 
 ## Search and checking
 
@@ -54,7 +54,7 @@ given the existing slice-definedness premises. Both use the leaf opcode
 laws, and nested leaves require each continuing activation's child first
 exit in the observation. These are the existing schedule theorems
 transported through checked discovery.
-[Public theorems](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
 
 The sibling regression submits the candidates in reverse order,
 recovers the two-stage handoff, and executes to `[13, 3, 3, 13]`. A
@@ -64,5 +64,5 @@ is rejected. The nested regression matches a local parent/child leaf
 to the original table with both rows and loop keys permuted and returns
 `[4]`. The proof covers accepted schedules. General discovery
 completeness and Figure 19 extraction remain outside this result.
-[Sibling regressions](../../tests/ssa/PeggyEgg.lean) ·
-[Nested regression](../../tests/ssa/PEGCanonicalWhile.lean)
+[Sibling regressions](../../../tests/ssa/PeggyEgg.lean) ·
+[Nested regression](../../../tests/ssa/PEGCanonicalWhile.lean)

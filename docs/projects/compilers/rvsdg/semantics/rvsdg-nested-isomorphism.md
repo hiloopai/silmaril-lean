@@ -13,7 +13,7 @@ local bijection preserves vertex signatures, opcodes, γ arm positions,
 the θ body position, and the origin address of every operand and result.
 Both vertex tables enforce topological scope through their endpoint types.
 The two tables and all paired child regions may use different numberings.
-[Definition](../../../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Defs.lean)
+[Definition](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Defs.lean)
 
 The proof compares type-tagged results at corresponding addresses by
 induction over earlier producers. An auxiliary table records whole-vertex
@@ -22,14 +22,14 @@ outputs. The full evaluator result requires all vertices to succeed.
 Child isomorphisms give equal evaluators for each γ arm and each activation
 of the θ body. `run_eq` therefore holds at every bound, and both graph
 and term finite-return observations agree on the full typed tuple.
-[Public theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Isomorphism/Thms.lean)
 
 The fixture swaps independent value and state operations at the root and
 inside a θ reached through γ. It checks bound exhaustion and a successful
 two-iteration return. The theorems compare finite-return observations.
 The [live marking development](rvsdg-nested-petri-isomorphism.md) uses
 the same vertex and child maps to transport individual Petri firings.
-[Fixture](../../../../tests/ssa/RVSDGNestedThetaIsomorphism.lean)
+[Fixture](../../../../../tests/ssa/RVSDGNestedThetaIsomorphism.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Thms

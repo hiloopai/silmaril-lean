@@ -227,9 +227,9 @@ original late length, index, CRC and footer errors. The independently
 assembled transition control swaps two intact frames with valid CRCs.
 The annotation controls use one STRING file and a converted-only edit.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-snappy-fallback-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-snappy-fallback-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Snappy.Checks
@@ -259,9 +259,9 @@ source returns the first PLAIN header as an indexed error before IPC
 limits. Additional edits exercise a late out-of-range index and CRC
 failure, and a producer STRING file exercises annotation refusal.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Dictionary/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Dictionary/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-snappy-dictionary-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Dictionary/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Dictionary/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-snappy-dictionary-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Snappy.Dictionary.Checks
@@ -294,9 +294,9 @@ levels, alter a late PLAIN length, or append a second complete Snappy
 block. Native V1, dictionary and STRING fixtures exercise the
 profile gates.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Plain/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Plain/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-snappy-v2-plain-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Plain/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Snappy/Plain/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-snappy-v2-plain-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Snappy.Plain.V2.Checks
@@ -330,9 +330,9 @@ framing by updating the original page and footer extents. A late stored-body
 edit exercises CRC precedence, and a zero-call limit exercises the original
 dictionary budget refusal. A producer STRING file exercises annotation refusal.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-dictionary-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-dictionary-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Dictionary.Checks
@@ -365,9 +365,9 @@ values. Genuine V2 and dictionary-only inputs exercise profile refusals.
 Assembled controls exercise a late CRC mismatch, a trailing GZIP member,
 and reentry by swapping two intact CRC-valid frames.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-fallback-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-fallback-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Fallback.Checks
@@ -402,9 +402,9 @@ Assembled controls exercise a late dictionary-branch CRC failure, a
 trailing member in a fallback page, reentry with intact CRC-valid frames,
 and CRC failures in two groups to check first-error order.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-dispatch-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-dispatch-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Dispatch.Checks
@@ -443,9 +443,9 @@ The Lean oracle also checks a zero GZIP call cap on original raw and
 compressed data pages. Genuine V1 and V2 fallback inputs exercise the
 strict version and encoding gates.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-v2-dictionary-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dictionary/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-v2-dictionary-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Dictionary.V2.Checks
@@ -484,9 +484,9 @@ dictionary reentry. The original compressed and raw PLAIN pages also
 exercise the GZIP call cap. Genuine V1 fallback and the V2 dictionary-only
 reader exercise the existing strict gates.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-v2-fallback-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Fallback/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-v2-fallback-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Fallback.V2.Checks
@@ -522,9 +522,9 @@ Assembled controls cover a late dictionary-branch CRC failure, a second
 GZIP member in a compressed PLAIN suffix, dictionary reentry with intact
 CRC-valid frames, and simultaneous CRC failures in different profiles.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-v2-dispatch-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-v2-dispatch-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Dispatch.V2.Checks
@@ -560,9 +560,9 @@ length, and a second member after a compressed PLAIN suffix. Genuine
 V1 and dictionary inputs exercise the strict gates, and the existing
 two-way dispatcher continues to refuse the dictionary-free source.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Plain/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Plain/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-v2-plain-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Plain/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Plain/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-v2-plain-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Plain.V2.Checks
@@ -602,9 +602,9 @@ failures and a fallback reentry with intact CRC-valid frames. Two corrupt
 groups check first-error order. A native PLAIN file exercises the
 existing two-way entry point's strict refusal.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/WithPlain/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/WithPlain/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-gzip-v2-three-way-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/WithPlain/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Gzip/Dispatch/V2/WithPlain/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-gzip-v2-three-way-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Gzip.Dispatch.V2.WithPlain.Checks
@@ -643,9 +643,9 @@ literal suffix as compressed. A zero window budget admits the original
 literal page and refuses the compressed page. Genuine V1 and dictionary
 sources exercise the strict gates.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Plain/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Plain/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-zstd-v2-plain-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Plain/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Plain/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-zstd-v2-plain-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Zstd.Plain.V2.Checks
@@ -682,9 +682,9 @@ dictionary-to-PLAIN inputs test strict refusal. Labeled mutations test a
 bad dictionary CRC, a bad raw-level CRC, an out-of-range literal index
 and a second complete Zstandard frame appended to a compressed suffix.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dictionary/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dictionary/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-zstd-v2-dictionary-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dictionary/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dictionary/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-zstd-v2-dictionary-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Zstd.Dictionary.V2.Checks
@@ -722,9 +722,9 @@ Labeled mutations also cover CRCs in the dictionary and either data
 phase, a late literal length, and an appended second Zstandard frame.
 Native V1 and dictionary-only inputs exercise profile refusal.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Fallback/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Fallback/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-zstd-v2-fallback-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Fallback/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Fallback/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-zstd-v2-fallback-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Zstd.Fallback.V2.Checks
@@ -761,9 +761,9 @@ CRC failures in two profiles, first failure with both corruptions, and
 an illegal dictionary revival. The native single-profile comparisons
 also match the strict readers' emitted IPC byte-for-byte.
 
-[Definitions](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dispatch/V2/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dispatch/V2/Thms.lean) ·
-[Fixture hashes](../../scripts/parquet-zstd-v2-dispatch-binary-view-oracle/fixtures.json)
+[Definitions](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dispatch/V2/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/ByteArrayFallback/Zstd/Dispatch/V2/Thms.lean) ·
+[Fixture hashes](../../../scripts/parquet-zstd-v2-dispatch-binary-view-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ByteArrayFallback.Zstd.Dispatch.V2.Checks

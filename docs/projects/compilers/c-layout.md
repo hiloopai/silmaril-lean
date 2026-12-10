@@ -57,7 +57,7 @@ passing, return values and the register discipline of Microsoft x64 are
 ## Checks
 
 Run the generated-fixture check and build the Lean agreement theorems from
-the repository root. [Compiler fixture and regeneration](../../examples/layout/README.md)
+the repository root. [Compiler fixture and regeneration](../../../examples/layout/README.md)
 
 ```sh
 examples/layout/gen-lean.sh --check

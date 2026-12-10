@@ -3,8 +3,8 @@
 Import `Silmaril.Languages.Python.Core.Module.Functions.Defs` for publication
 and invocation, and the matching `Thms` header for correspondence. The
 module uses the existing closure executor and its layout-indexed code table.
-[Definitions](../../Silmaril/Languages/Python/Core/Module/Functions/Defs.lean)
-· [Theorem header](../../Silmaril/Languages/Python/Core/Module/Functions/Thms.lean)
+[Definitions](../../../Silmaril/Languages/Python/Core/Module/Functions/Defs.lean)
+· [Theorem header](../../../Silmaril/Languages/Python/Core/Module/Functions/Thms.lean)
 
 ## Lowering interface
 

@@ -38,7 +38,7 @@ The CSV adapter calls that emitter through its existing entry point.
 - `emit_readback` establishes the original descriptor and every nullable
   signed tick at the same batch and slot.
 
-[Theorem header](../../Silmaril/Formats/Arrow/TimestampStream/Writer/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Arrow/TimestampStream/Writer/Thms.lean)
 
 ## Independent readback
 
@@ -51,9 +51,9 @@ and optional fields, empty batches, and schema-only streams. The Lean
 guards additionally check unsupported annotations, resource limits and
 indexed null and range refusal.
 
-[Readback oracle](../../scripts/arrow-timestamp-stream-writer-oracle/check.py) ·
-[Lean guards](../../Silmaril/Formats/Arrow/TimestampStream/Writer/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Readback oracle](../../../scripts/arrow-timestamp-stream-writer-oracle/check.py) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/TimestampStream/Writer/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.TimestampStream.Writer.Tests

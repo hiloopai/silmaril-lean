@@ -6,9 +6,9 @@ duplicate-free declarations: [#7944](pds-store.md)'s `query_machine_uniform` and
 pure normalization and proves that it bridges the gap for **every** valid query. The raw
 language is not restricted, and the reachability question is unchanged.
 
-[`Normalize.Defs`](../../Silmaril/Computability/Pds/Normalize/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Normalize/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Normalize/Examples.lean)
+[`Normalize.Defs`](../../../Silmaril/Computability/Pds/Normalize/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Normalize/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Normalize/Examples.lean)
 
 ## The specification
 
@@ -46,7 +46,7 @@ a sublist of `xs`, and each normalized obligation list is a sublist of the origi
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Normalize/Examples.lean): the example query has
+[`Examples`](../../../Silmaril/Computability/Pds/Normalize/Examples.lean): the example query has
 declarations `inr 0, inl 1, inr 0, inr 2, inl 1` and an obligation list `inr 0, inr 0, inr 2`.
 It is valid, and its declarations are not duplicate-free. After normalization:
 - the declarations are `inr 0, inl 1, inr 2`, and the obligations are `inr 0, inr 2`;

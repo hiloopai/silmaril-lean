@@ -49,7 +49,7 @@ An EOS check accounts for every IPC frame. Labeled byte mutations test
 the out-of-range definition, a continuation of an empty list, and a
 leading continuation in the second group. A zero IPC row cap checks
 source-first precedence in each case.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Fixture hashes and observations](../../scripts/parquet-list-required-container/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Fixture hashes and observations](../../../scripts/parquet-list-required-container/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.RequiredContainer.Examples

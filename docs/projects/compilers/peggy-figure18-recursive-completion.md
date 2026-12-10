@@ -6,7 +6,7 @@ tuple with the completion marker followed by its typed output store.
 The closed program observes the selected return value followed by the
 marker. The compiler uses the ordinary structured PEG graph builder
 and the Figure 11 semantics.
-[Compiler](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Recursive/Defs.lean)
+[Compiler](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Recursive/Defs.lean)
 
 ## Compositional proof
 
@@ -33,8 +33,8 @@ constructs an original successful execution and its realized output
 store. The branch case combines the selected arm's facts. The while case
 instantiates the existing scoped loop trace proof with the facts for the
 recursively compiled body.
-[Statement relation](../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Token/Recursive/Statement.lean) ·
-[Induction](../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Token/Recursive/Correctness.lean)
+[Statement relation](../../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Token/Recursive/Statement.lean) ·
+[Induction](../../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Token/Recursive/Correctness.lean)
 
 ## Admission and observations
 
@@ -48,7 +48,7 @@ and a true marker. A defined marker reconstructs a successful original
 return and determines the matching data value. Bottom represents
 absence of successful completion, with failure and divergence sharing
 that observation.
-[Theorems](../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Recursive/Thms.lean)
+[Theorems](../../../Silmaril/SSA/PEG/Simple/Structured/Completion/Token/Recursive/Thms.lean)
 
 The recursive entry point accepts the original source of the
 unconditional and conditional child fixtures. The regression also
@@ -57,4 +57,4 @@ by a zero-trip loop. In that case the data root is defined and the marker
 is bottom. The earlier shape APIs remain available for callers that use
 their designated child-pass witness interfaces. This result concerns the
 compiler's own tables and the finite-success fragment of Figure 18.
-[Regressions](../../tests/ssa/PEGSimple.lean)
+[Regressions](../../../tests/ssa/PEGSimple.lean)

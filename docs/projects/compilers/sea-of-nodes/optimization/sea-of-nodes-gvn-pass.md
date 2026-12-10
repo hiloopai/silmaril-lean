@@ -7,7 +7,7 @@ producer before that candidate. It brings the representative’s typed
 wire into the candidate’s operand scope, where elimination checks that
 it identifies the same representative. After deletion, the next scan
 uses the shorter table and its rewritten operand addresses.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/GVN/Pass/Defs.lean) ·
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Pass/Defs.lean) ·
 [Discovery](sea-of-nodes-gvn-discovery.md) ·
 [Elimination](sea-of-nodes-gvn-elimination.md)
 
@@ -34,7 +34,7 @@ uses the shorter table and its rewritten operand addresses.
   `normalize_normal` establishes the same property after recomputing
   keys in the resulting table.
 
-[Public theorems](../../../../Silmaril/SSA/SeaOfNodes/GVN/Pass/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Pass/Thms.lean)
 
 ## Regression and scope
 
@@ -46,7 +46,7 @@ match only after that redirection. One unit of fuel returns the
 intermediate table. Normalization makes two deletions, preserving the
 distinct reversed subtraction. With `x = 10` and `y = 3`, the two
 downstream operand orders still give `-3` and `3`.
-[Lean regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Pass/Regression.lean)
+[Lean regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Pass/Regression.lean)
 
 Normal form here is relative to the existing exact structural-key
 checker and the producer bindings in the supplied table. Initial

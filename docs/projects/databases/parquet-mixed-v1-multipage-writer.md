@@ -43,5 +43,5 @@ lake build --wfail +Silmaril.Formats.Parquet.MixedV1Writer.MultiPage.Checks
 python3.13 scripts/parquet-mixed-v1-multipage-oracle/check.py --out /tmp/parquet-mixed-v1-multipage
 ```
 
-[laws]: ../../Silmaril/Formats/Parquet/MixedV1Writer/MultiPage/Thms.lean
-[oracle]: ../../scripts/parquet-mixed-v1-multipage-oracle/check.py
+[laws]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/MultiPage/Thms.lean
+[oracle]: ../../../scripts/parquet-mixed-v1-multipage-oracle/check.py

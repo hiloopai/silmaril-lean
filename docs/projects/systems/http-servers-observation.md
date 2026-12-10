@@ -4,7 +4,7 @@ This page is a follow-up to [HTTP servers](http-servers.md) (the `Servers` regio
 seven topics to that framework. They use its core (`Silmaril.Servers.Core`: interfaces,
 request/response traces, models as trace sets, refinement as trace inclusion) and do not set
 up a competing one. Its runtime counterpart, testing the `dice` component under replayable
-host policies, is in [`tests/servers/policies`](../../tests/servers/policies/README.md).
+host policies, is in [`tests/servers/policies`](../../../tests/servers/policies/README.md).
 
 ## Summary and status
 

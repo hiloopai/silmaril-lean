@@ -20,7 +20,7 @@ bounds. The strict PLAIN, dictionary-only and single-column page-less
 entry points retain their admission rules. This profile's phase check
 uses INT32 data pages and shares the checked chunk and both decoders
 with the existing DATE paths.
-[Executable profile](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Defs.lean)
+[Executable profile](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Defs.lean)
 
 `checkSequence_wire` witnesses the two nonempty phases.
 `checkGroup_wire` attaches them to the retained chunk and its bounded
@@ -33,8 +33,8 @@ complete ordered DATE stream through exact EOS. The first-error laws
 carry the original page failure to its original group index, retain
 exactly the earlier complete event batches, and give the source failure
 precedence over writer limits.
-[Fallback theorem header](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Thms.lean)
-· [Dictionary theorem header](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Thms.lean)
+[Fallback theorem header](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Thms.lean)
+· [Dictionary theorem header](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Thms.lean)
 
 ## Independent checks
 
@@ -48,9 +48,9 @@ checks the footer and absolute frame offsets. The oracle interprets levels,
 dictionary references and signed PLAIN words and uses PyArrow to read the
 same exact Date32 descriptor, signed endpoints, nullable slots, batches
 and EOS from the Lean-emitted IPC.
-[TIMESTAMP producer precedent](../../scripts/parquet-timestamp-fallback-oracle/check.py)
+[TIMESTAMP producer precedent](../../../scripts/parquet-timestamp-fallback-oracle/check.py)
 · [Arrow 26.0.1 source](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90)
-· [Fixture fingerprints and observations](../../scripts/parquet-date-fallback-oracle/fixtures.json)
+· [Fixture fingerprints and observations](../../../scripts/parquet-date-fallback-oracle/fixtures.json)
 
 A Thrift edit truncates the final PLAIN word by one byte and adjusts
 the page and chunk extents. PyArrow independently observes the prior
@@ -59,7 +59,7 @@ the original late group, page, offset and scalar cause even with a
 zero output batch cap. Other controls cover PLAIN-first, dictionary
 reentry, dictionary-only, PLAIN-only, compression and the independent
 writer batch budget.
-[Oracle](../../scripts/parquet-date-fallback-oracle/check.py)
+[Oracle](../../../scripts/parquet-date-fallback-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Leaf.Fallback.Thms +Silmaril.Formats.Parquet.Date.Leaf.Fallback.Tests'

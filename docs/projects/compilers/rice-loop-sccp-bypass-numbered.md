@@ -6,7 +6,7 @@ The compiler numbers the existing quad blocks with their typed reaching
 versions. The same entry contract `TupleCovers facts input` supplies the
 connection to the original two-route source. The checker refuses when both
 feedback routes are marked.
-[Entry point](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Defs.lean) ·
+[Entry point](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Defs.lean) ·
 [Source bypass](rice-loop-sccp-bypass-dispatch.md)
 
 Existing θ is post-tested and requires a body activation before it can return.
@@ -17,8 +17,8 @@ Each θ body runs the retained feedback quads and then the next header, tagging
 the entire updated bank with the next header's test. `packet_run` checks that
 typed packet on the actual numbered body and `lower_exit` checks the
 first-header projection. The other feedback route is absent from the graph.
-[θ semantics](../../Silmaril/SSA/RVSDG/NestedTheta/Defs.lean) ·
-[Checked laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Thms.lean)
+[θ semantics](../../../Silmaril/SSA/RVSDG/NestedTheta/Defs.lean) ·
+[Checked laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Thms.lean)
 
 For a feedback limit `n`, the numbered run uses bound `n`, the original
 source uses `3 * n + 2` block visits, and the bypassed source uses
@@ -29,7 +29,7 @@ and `compile_noReturn_iff` preserve and reflect finite returns and their
 absence. `compile_cf_returns_iff` compares finite observations in both
 targets. The numbered emitter is generic over the pure quad model. The CF
 comparison uses the existing fixed-width model with a single word result.
-[CF comparison](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Comparison/Thms.lean) ·
+[CF comparison](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Comparison/Thms.lean) ·
 [Typed MLIR CF emitter](rice-loop-sccp-bypass-mlir.md)
 
 ## Run the example
@@ -56,7 +56,7 @@ Each observation lists the original result, numbered result and CF result.
 The packet lists the tag, continue bit, selector and reaching byte.
 The immediate exit reads `42` from the header despite the selected feedback
 body's write of `99`. The continuing fixture has no finite numbered return.
-[Regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Regression.lean)
+[Regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/Regression.lean)
 
 Rice §3.6, Figure 3.7 (printed p. 26), motivates the cyclic executable-edge
 analysis reused by this lowering. The construction covers the checked pure

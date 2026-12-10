@@ -85,7 +85,7 @@ unknown, wrong-family and wrong-owner tokens, and a failed positive resize.
 Use the repository's pinned Lean toolchain. From the repository root, run the
 checks and replay the resource and allocator modules with the kernel replay
 driver. `Allocator.Checks` also prints the public theorem axiom dependencies.
-[Toolchain](../../../lean-toolchain) · [Replay driver](../../../tools/compiler-explorer/Replay.lean)
+[Toolchain](../../../../lean-toolchain) · [Replay driver](../../../../tools/compiler-explorer/Replay.lean)
 
 ```bash
 set -euo pipefail

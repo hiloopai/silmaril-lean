@@ -7,7 +7,7 @@ the root at zero. The original footer must carry the modern
 files. The Arrow field retains its name and unit. It is required, with
 timezone `UTC` for adjusted ticks and no timezone annotation for local
 ticks. Every output is the original signed tick.
-[Definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Required/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Required/Defs.lean) ·
 [Parquet 2.14.0 TIMESTAMP](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#timestamp)
 
 Each selected chunk uses codec 7 and begins with one PLAIN dictionary,
@@ -51,7 +51,7 @@ preserves all signed ticks in page order. The first-error laws retain the
 original page and group locations and all earlier complete Events batches.
 IPC emits after source EOS. Its readback theorem preserves the required
 descriptor and group cuts.
-[Profile laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Required/Thms.lean)
+[Profile laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Required/Thms.lean)
 
 ## Reproduce the checks
 
@@ -72,10 +72,10 @@ competing late errors. Bound controls exercise cumulative and per-page
 limits. A genuine small fallback and its nonzero-null header edit are
 bundled for the native regression. The manifest pins the synthetic
 Parquet bytes under the repository's MIT license.
-[Oracle and mutations](../../scripts/parquet-timestamp-required-lz4-dictionary-v2-oracle/check.py) ·
-[Fixture SHA-256 hashes](../../scripts/parquet-timestamp-required-lz4-dictionary-v2-oracle/fixtures.json) ·
-[Runtime regression](../../tools/parquet-timestamp-required-lz4-dictionary-v2/ParquetTimestampRequiredLz4DictionaryV2Regression.lean) ·
-[Wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
+[Oracle and mutations](../../../scripts/parquet-timestamp-required-lz4-dictionary-v2-oracle/check.py) ·
+[Fixture SHA-256 hashes](../../../scripts/parquet-timestamp-required-lz4-dictionary-v2-oracle/fixtures.json) ·
+[Runtime regression](../../../tools/parquet-timestamp-required-lz4-dictionary-v2/ParquetTimestampRequiredLz4DictionaryV2Regression.lean) ·
+[Wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
 [liblz4 pin](https://github.com/lz4/lz4/tree/ebb370ca83af193212df4dcbadcc5d87bc0de2f0)
 
 ```sh

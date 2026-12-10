@@ -53,7 +53,7 @@ does **not** appear in the full source tree:
 | **Archive** `sqlite-amalgamation-3540100.zip` | — | SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9` |
 | Archive SHA3-256 (published on `sqlite.org/download.html`) | — | `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30` |
 
-Pins are in [corpus/sqlite/releases.toml](../../corpus/sqlite/releases.toml).
+Pins are in [corpus/sqlite/releases.toml](../../../corpus/sqlite/releases.toml).
 
 ### Full source archive
 
@@ -295,7 +295,7 @@ using `git ls-tree -r --long`. These are exact `stat` sizes and require no build
 | Layout | Hierarchical |
 | Shared pre-built | `+Silmaril.Machine.HDD.Thms` and `+Silmaril.Formats.ELF.HeaderSlice.Thms` only |
 
-Machine-readable timing data: [`scripts/hdd-bench/sqlite-one-leaf/timings.jsonl`](../../scripts/hdd-bench/sqlite-one-leaf/timings.jsonl) on branch `origin/codex/hdd-sqlite-one-leaf-bench` (PR #7428).
+Machine-readable timing data: [`scripts/hdd-bench/sqlite-one-leaf/timings.jsonl`](../../../scripts/hdd-bench/sqlite-one-leaf/timings.jsonl) on branch `origin/codex/hdd-sqlite-one-leaf-bench` (PR #7428).
 
 ### Tree topology — 32 KiB and 2 MiB baselines
 

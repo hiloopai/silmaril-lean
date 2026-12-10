@@ -4,7 +4,7 @@ Import `Silmaril.Logic.Milawa.Level11.Fertilize.Thms` for the typed validator
 and the standalone checked transition. The source is ACL2 8.7 at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Level 11 interfaces](milawa-level11.md) · [Level 1 checker](milawa-level1.md) ·
-[License](../../NOTICES/milawa/LICENSE.md)
+[License](../../../NOTICES/milawa/LICENSE.md)
 
 `Extras` represents the decoded `(target, replacement)` tuple.
 `shapeOk` checks both terms, the presence of one of the two exact

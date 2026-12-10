@@ -1,6 +1,6 @@
 # TLA semantic kernel
 
-Import [`Silmaril.Logic.Temporal.TLA.Kernel.Thms`](../../Silmaril/Logic/Temporal/TLA/Kernel/Thms.lean)
+Import [`Silmaril.Logic.Temporal.TLA.Kernel.Thms`](../../../Silmaril/Logic/Temporal/TLA/Kernel/Thms.lean)
 and use the namespace `Silmaril.Logic.Temporal.TLA.Kernel`. The kernel builds on
 [scoped General TLA](tla.md#scoped-general-tla). Its two fixed scalar carriers
 are Lean `Int` and `Bool`. An elaborator supplies a General TLA scope with
@@ -59,9 +59,9 @@ Pass the raw predicate to enumerate its action. To enumerate `[A]_f`, pass
 whole-state self-loops. Temporal behaviors and fairness are handled by the
 standalone TLA APIs.
 
-The [Lean examples](../../Silmaril/Logic/Temporal/TLA/Kernel/Examples.lean)
+The [Lean examples](../../../Silmaril/Logic/Temporal/TLA/Kernel/Examples.lean)
 construct predicates by hand. They check the full initial-state and raw
-step lists from the [pinned Quint oracle](../../tests/semantics/tla-quint/oracle.json)
+step lists from the [pinned Quint oracle](../../../tests/semantics/tla-quint/oracle.json)
 on 3 counter states and 4 bit-pair states. The raw counter has no successor
 at `2` in the finite graph, and the explicit full-state bracket admits
 `2 → 2`. BitPair exercises the existential Boolean choice and the
@@ -82,7 +82,7 @@ the legality of priming, and lower the bodies and aliases of `q_init` and
 valuations remains an explicit exploration parameter. Source-level tests
 can then feed the pinned exports through elaboration and compare the
 resulting graphs with the same oracle.
-[Export fixtures and provenance](../../tests/semantics/tla-quint/README.md)
+[Export fixtures and provenance](../../../tests/semantics/tla-quint/README.md)
 
 In these modules, `:=` resolves to the Apalache infix definition
 `__x := __e == __x = __e`. Elaborate the resolved operator as equality.

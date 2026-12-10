@@ -16,7 +16,7 @@ one factor and states the shape the next layer consumes.
 ## L0: lexical (`renderWatDocument?`)
 
 Generic, for any atom printer `f` (`Silmaril.Formats.SExpEncoding.Wat.Render`,
-[`Formats/SExp/WatRender`](../../Silmaril/Formats/SExp/WatRender/Thms.lean)):
+[`Formats/SExp/WatRender`](../../../Silmaril/Formats/SExp/WatRender/Thms.lean)):
 
 ```lean
 theorem sexpWatExec?_printDoc (f : Atom → String) (trees : List SExp)
@@ -32,8 +32,8 @@ theorem sexpWatExec?_printDoc (f : Atom → String) (trees : List SExp)
   `IsIdChar`s) and `lexGo_str` (a string of `PlainStrChar`s, no escapes).
 
 Canonical renderer (`Silmaril.Wasm.Binaryen.Toolkit`,
-[`WatRenderComplete`](../../Silmaril/Wasm/Binaryen/Toolkit/WatRenderComplete.lean),
-predicates in [`WatRenderPrintable`](../../Silmaril/Wasm/Binaryen/Toolkit/WatRenderPrintable.lean)):
+[`WatRenderComplete`](../../../Silmaril/Wasm/Binaryen/Toolkit/WatRenderComplete.lean),
+predicates in [`WatRenderPrintable`](../../../Silmaril/Wasm/Binaryen/Toolkit/WatRenderPrintable.lean)):
 
 ```lean
 theorem renderWatDocument?_complete (h : WatDocument tree) :
@@ -61,8 +61,8 @@ Any other S-expression WAT printer (for example the full Wax WAT renderer) can r
 ## L1: syntax (`moduleSyntax?`)
 
 `Silmaril.Wasm.Binaryen.Toolkit.Wat.Total`,
-[`WatSyntaxTotal/Thms`](../../Silmaril/Wasm/Binaryen/Toolkit/WatSyntaxTotal/Thms.lean), with the
-profile in [`WatSyntaxTotal/Defs`](../../Silmaril/Wasm/Binaryen/Toolkit/WatSyntaxTotal/Defs.lean)
+[`WatSyntaxTotal/Thms`](../../../Silmaril/Wasm/Binaryen/Toolkit/WatSyntaxTotal/Thms.lean), with the
+profile in [`WatSyntaxTotal/Defs`](../../../Silmaril/Wasm/Binaryen/Toolkit/WatSyntaxTotal/Defs.lean)
 stated on the abstract module:
 
 ```lean

@@ -6,7 +6,7 @@ the same retained route, typed MLIR CF and numbered RVSDG as
 `Backends.compile`. Both refusals are preserved. The shared checker consumes
 the equality proof erased by Lean, so the executable worklist path uses only
 the FIFO result.
-[Worklist compiler](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Worklist/Defs.lean) ·
+[Worklist compiler](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Worklist/Defs.lean) ·
 [Paired compiler contract](rice-loop-sccp-compile-backends.md)
 
 The existing carried-bank sparse solver's equations have one feedback
@@ -19,8 +19,8 @@ evaluates only enabled predecessor columns. Control watches the bank after
 entry is enabled, and result watches it after exit is enabled. Bank
 dependencies are conservative whole-bank comparisons. Changes notify
 absent jobs in FIFO order with duplicate suppression.
-[Shared FIFO](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/FIFO/Thms.lean) ·
-[Two-route equations and watches](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Worklist/Defs.lean)
+[Shared FIFO](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/FIFO/Thms.lean) ·
+[Two-route equations and watches](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Worklist/Defs.lean)
 
 `evaluate_eq` identifies each pop with its projection of the existing
 simultaneous equations. `solve_eq_simultaneous` proves equality of the
@@ -30,8 +30,8 @@ observation laws. Those laws still require successful compilation and
 `TupleCovers facts input`. At feedback limit `n`, the source uses
 `3 * n + 2` block visits, CF uses `2 * n + 3`, and θ uses bound `n`.
 These bounds count execution, independently of the worklist pop count.
-[Solver laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Worklist/Thms.lean) ·
-[Compiler equality](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Worklist/Thms.lean)
+[Solver laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Worklist/Thms.lean) ·
+[Compiler equality](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Worklist/Thms.lean)
 
 ## Run the example
 
@@ -61,7 +61,7 @@ successful compile-and-run calls return `.ok (false, some 7, some 7)`
 and `.ok (true, some 99, some 99)`, in retained-route, CF, numbered
 order. The last two calls return `.error .bothMarked` and
 `.error .neitherMarked`.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Worklist/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Worklist/Regression.lean)
 
 ## Source correspondence
 

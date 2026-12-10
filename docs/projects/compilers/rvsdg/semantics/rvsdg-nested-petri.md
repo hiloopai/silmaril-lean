@@ -17,7 +17,7 @@ local prefix. When the θ child completes and requests feedback, restart
 discards its marking and starts a fresh activation with the updated
 tuple. A stopped θ or completed γ publishes the outputs and disposes of
 its child. An independent later vertex can fire while a child is active.
-[Definitions](../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean)
 
 `finishes_toTerm` proves existence and correctness of finite completed
 firing sequences against `Term.Returns`, the independent unbounded finite
@@ -30,14 +30,14 @@ explicit entry, inner firing, restart and commit steps by induction on
 term execution and finite θ iterations. These proofs include interleaved
 legal traces. `finishes_iff` also relates the observations to
 `Graph.Returns` using the existing evaluator adequacy theorem.
-[Theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Thms.lean)
 
 The fixture exhibits an eight-step trace with θ inside a selected γ arm
 and an unrelated root firing between the two child iterations. It
 checks the fresh pending marking and the returned value/state tuple.
 All proofs concern finite completion. Progress from every partial marking,
 termination of every maximal run and divergence classification remain open.
-[Fixture](../../../../tests/ssa/RVSDGNestedPetri.lean)
+[Fixture](../../../../../tests/ssa/RVSDGNestedPetri.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.NestedTheta.Petri.Thms

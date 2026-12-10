@@ -6,7 +6,7 @@ generated from Andrew J. Wade’s `zf2.nql` at commit
 `metamath-turing-machines` project. The project’s MIT notice is retained with
 the fixture. The pinned input SHA-256 is
 `2b5cdcc71809ccfd8077a2f21e5dd78d4e32bffabe77468f15f76b80dea797ee`.
-The generated [literal table](../../data/busy-beaver/wade-zfc549/machine.tm)
+The generated [literal table](../../../data/busy-beaver/wade-zfc549/machine.tm)
 has 549 lines and 40,002 bytes, with SHA-256
 `7f00dd5803bbb329e2e3bac9b7a7bb1724fca7e7baf833a35d41f7040e2af0ff`.
 The fork’s checked-in `sample_out/zf2.tm` is the older 748-state table.
@@ -236,9 +236,9 @@ soundness and model theorems supply a target for that transport. The
 Metamath text checker supplies an example of executable checker soundness.
 Its existing set.mm common-fragment correspondence leaves the larger
 predicate/equality transport as separate work.
-[Scoped ZFC theorems](../../Silmaril/Logic/SetTheory/Thms.lean) ·
-[Metamath checker](../../Silmaril/Logic/Metamath/Verify/Thms.lean) ·
-[Common fragment](logic-arithmetic.md)
+[Scoped ZFC theorems](../../../Silmaril/Logic/SetTheory/Thms.lean) ·
+[Metamath checker](../../../Silmaril/Logic/Metamath/Verify/Thms.lean) ·
+[Common fragment](../logic/logic-arithmetic.md)
 
 The Lean results concern table identity, bounded execution, and the
 covered source checker. The full-table halting or nonhalting question

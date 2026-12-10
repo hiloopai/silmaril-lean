@@ -1,7 +1,7 @@
 # Native V1: actual nop-start preparation and certified finite trace
 
 Continuation of [no-start entry](wasm-v1-no-start-sos.md).
-Public API: [NopStart/Thms](../../Silmaril/Wasm/V1/SOS/NopStart/Thms.lean).
+Public API: [NopStart/Thms](../../../Silmaril/Wasm/V1/SOS/NopStart/Thms.lean).
 
 ## Fixed-module admission, not a general start runner
 

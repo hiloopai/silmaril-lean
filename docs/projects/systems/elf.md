@@ -5,7 +5,7 @@ header/part readers, lossless CST/physical-AST trees, the typed `Silmaril.Elf` m
 loader models, verified examples, and known boundaries.
 
 Two ELF module families coexist on `main` and share the base record types in
-[`Silmaril/Formats/ELF/Types.lean`](../../Silmaril/Formats/ELF/Types.lean) (`Header`,
+[`Silmaril/Formats/ELF/Types.lean`](../../../Silmaril/Formats/ELF/Types.lean) (`Header`,
 `ProgramHeader`, `SectionHeader`, `Symbol`, `Rela`):
 
 * **`Silmaril.Formats.ELF`** — total byte-array readers, a fixed-header slice profile, an
@@ -21,12 +21,12 @@ Two ELF module families coexist on `main` and share the base record types in
 
 | representation | module | role |
 |---|---|---|
-| `Formats.ELF.Bytes` (`Array (BitVec 8)`) | [`Formats/ELF/Types.lean`](../../Silmaril/Formats/ELF/Types.lean) | byte-array input to `Formats.ELF` readers and `LPS.ELFImage` |
-| `X86.Link.Blob` (`Nat` + length) | [`Elf/Link/Dyn/Elf/Defs.lean`](../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean) | whole-file value (`blobRead`, `blobOf`) for `Silmaril.Elf` |
-| `DynElf.Chunk`, `sparseRead`, `pageRead` | [`Elf/Link/Dyn/Elf/Defs.lean`](../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean), [`Elf/Link/Dyn/Pages/Defs.lean`](../../Silmaril/Elf/Link/Dyn/Pages/Defs.lean) | sparse byte ranges and 4 KiB page chunks (`chunks_of%`) so the kernel never forces a multi-MB literal |
-| `BinaryImage` (4 KiB chunk literals) | [`Formats/ELF/Cst/IsCst.lean`](../../Silmaril/Formats/ELF/Cst/IsCst.lean) | GMP-friendly ranged comparisons (`IsCST`) for `Formats.ELF.Cst.File` |
-| `KBytes`, `kread`, `window` | [`Elf/Staged/Reader/Defs.lean`](../../Silmaril/Elf/Staged/Reader/Defs.lean) | kernel-checked `include_bytes` chunks with explicit read windows (`PartIs`) |
-| `fastRead` (`ByteArray`) | [`Elf/Staged/Defs.lean`](../../Silmaril/Elf/Staged/Defs.lean) | native byte oracle for staged leaves (`Staged.Leaf`) |
+| `Formats.ELF.Bytes` (`Array (BitVec 8)`) | [`Formats/ELF/Types.lean`](../../../Silmaril/Formats/ELF/Types.lean) | byte-array input to `Formats.ELF` readers and `LPS.ELFImage` |
+| `X86.Link.Blob` (`Nat` + length) | [`Elf/Link/Dyn/Elf/Defs.lean`](../../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean) | whole-file value (`blobRead`, `blobOf`) for `Silmaril.Elf` |
+| `DynElf.Chunk`, `sparseRead`, `pageRead` | [`Elf/Link/Dyn/Elf/Defs.lean`](../../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean), [`Elf/Link/Dyn/Pages/Defs.lean`](../../../Silmaril/Elf/Link/Dyn/Pages/Defs.lean) | sparse byte ranges and 4 KiB page chunks (`chunks_of%`) so the kernel never forces a multi-MB literal |
+| `BinaryImage` (4 KiB chunk literals) | [`Formats/ELF/Cst/IsCst.lean`](../../../Silmaril/Formats/ELF/Cst/IsCst.lean) | GMP-friendly ranged comparisons (`IsCST`) for `Formats.ELF.Cst.File` |
+| `KBytes`, `kread`, `window` | [`Elf/Staged/Reader/Defs.lean`](../../../Silmaril/Elf/Staged/Reader/Defs.lean) | kernel-checked `include_bytes` chunks with explicit read windows (`PartIs`) |
+| `fastRead` (`ByteArray`) | [`Elf/Staged/Defs.lean`](../../../Silmaril/Elf/Staged/Defs.lean) | native byte oracle for staged leaves (`Staged.Leaf`) |
 
 ### 2. Header, part, and bounded parses vs CST and ASTs
 
@@ -34,15 +34,15 @@ Three different tree types carry "AST" or "CST" in their names. They serve disti
 
 | representation | module | what it holds | what it checks |
 |---|---|---|---|
-| **Raw readers** (`readHeader`, `readProgramHeaders`, `readSectionHeaders`, `slice`) | [`Formats/ELF/Reader.lean`](../../Silmaril/Formats/ELF/Reader.lean) | `Header`, `List ProgramHeader`, `List SectionHeader`, raw slices | ELF64/LE/v1 ident, `e_phentsize = 56`, `e_shentsize = 64`, `e_phnum < 0xffff`, `e_shnum < 0xff00`, table bounds in `bytes.size` |
-| **Fixed-header slice profile** (`HeaderSlice.decode`, `Valid`, `HeaderIs`) | [`Formats/ELF/HeaderSlice/Defs.lean`](../../Silmaril/Formats/ELF/HeaderSlice/Defs.lean), [`Thms.lean`](../../Silmaril/Formats/ELF/HeaderSlice/Thms.lean) | `Header` from fixed-position `SliceReader` observations (`EI_PAD` omitted) | ELF64/LE/v1 ident, `e_ehsize = 64`, `e_version = 1`, ordinary counts, `TableFits` for present tables, zero offsets for absent tables |
-| **Relocatable object** (`readObject`, `ObjectFile`) + **static linker** (`ELF.Link`) | [`Formats/ELF/Object.lean`](../../Silmaril/Formats/ELF/Object.lean), [`Formats/ELF/Link/Defs.lean`](../../Silmaril/Formats/ELF/Link/Defs.lean) | `ET_REL` header, named sections + bytes, one `SHT_SYMTAB`, `SHT_RELA` relocations | `e_type = 1`, `e_version = 1`, `e_entry = 0`, `e_phnum = 0`, `e_ehsize = 64`, null section 0, power-of-2 alignments, NUL-terminated names, single symtab, RELA-only (rejects `SHT_REL` and `SHT_RELR`) |
-| **Lossless physical AST** (`Formats.ELF.Ast.File`) | [`Formats/ELF/Ast/Types.lean`](../../Silmaril/Formats/ELF/Ast/Types.lean), [`Ast.lean`](../../Silmaril/Formats/ELF/Ast.lean) | contiguous list of physical `Block`s (header with `EI_PAD`, phdrs, shdrs, symbols, relas, raw payloads) | `WellFormed` checks contiguous offsets and scalar bit-widths; `Lossless` checks exact byte serialization. **Does not validate ELF semantics** (`Interprets` requires a separate `readObject` certificate) |
-| **Lossless shared CST** (`Formats.ELF.Cst.File`) | [`Formats/ELF/Cst/Types.lean`](../../Silmaril/Formats/ELF/Cst/Types.lean), [`Cst.lean`](../../Silmaril/Formats/ELF/Cst.lean), [`IsCst.lean`](../../Silmaril/Formats/ELF/Cst/IsCst.lean) | `header`, `sections`, `programHeaders`, and physical `blocks` referencing them; `erase` projects to `ObjectFile` | `IsCST` checks exact byte identity against a `BinaryImage`, contiguous offsets, and scalar widths. **Does not validate ELF semantics, string-table annotations, or loading rules** |
-| **LPS `ET_EXEC` loader** (`ELFImage.parse`, `Records`, `load`) | [`Process/LPS/ELFImage.lean`](../../Silmaril/Process/LPS/ELFImage.lean) | `Header`, `List ProgramHeader`, PHDR-owning `PT_LOAD`, and `LPS.Image` | strict fixed-address `ET_EXEC` policy (`x86Policy` / `riscvPolicy`): exact `e_machine`/flags, `e_type = 2`, `osABI ∈ {0, 3}`, no `PT_INTERP`, nonempty `PT_LOAD`s, `p_filesz ≤ p_memsz`, bounds, alignment and 4096-byte page congruence, pairwise-disjoint segments, readable `PT_LOAD` owning the PHDR table |
-| **Typed metadata AST** (`Silmaril.Elf.File`, `read`, `parse`, `Parses`) | [`Elf/Ast/Defs.lean`](../../Silmaril/Elf/Ast/Defs.lean), [`Elf/Parse/Defs.lean`](../../Silmaril/Elf/Parse/Defs.lean) | header, phdrs, typed section `Body`s (symbols, RELA/REL/RELR, dynamic, GNU/SysV hash, versions, notes, payload `Span`s) + loader view (`PT_DYNAMIC`, `PT_INTERP`, `DT_NEEDED`/`SONAME`/`RUNPATH`) | ELF64/LE/v1 ident, table entry sizes (`56`/`64`/`24`/`16`), NUL-terminated names in string tables, and all table reads in bounds. Any `e_machine` and object kind (`ET_REL`, `ET_EXEC`, `ET_DYN`); payloads stay as `Span`s |
-| **Staged & per-part parses** (`LayoutIs`, `BodyIs`, `LoaderIs`, `PartIs`) | [`Elf/Staged/Defs.lean`](../../Silmaril/Elf/Staged/Defs.lean), [`Elf/Staged/Reader/Defs.lean`](../../Silmaril/Elf/Staged/Reader/Defs.lean) | exact sub-readers of `Silmaril.Elf.read` over bounded windows or stages | same specification as `Parses` (`Staged.parses_iff`, `parses_assemble`); `PartIs` binds each read to explicit byte windows |
-| **Dynamic-loader readers** (`DynElf.Elf.dynInfo`, `lookupIn`, `relas`) | [`Elf/Link/Dyn/Elf/Defs.lean`](../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean) | loader-only `Phdr`, `DT_*` entries, GNU-hash symbol lookup, `DT_RELA`/`DT_JMPREL` | ELF64/LE, **`e_machine = EM_X86_64` (62) only**, `e_phentsize = 56`, `DT_GNU_HASH`-only lookup (fails on SysV-only hash or unversioned ref matching non-default version) |
+| **Raw readers** (`readHeader`, `readProgramHeaders`, `readSectionHeaders`, `slice`) | [`Formats/ELF/Reader.lean`](../../../Silmaril/Formats/ELF/Reader.lean) | `Header`, `List ProgramHeader`, `List SectionHeader`, raw slices | ELF64/LE/v1 ident, `e_phentsize = 56`, `e_shentsize = 64`, `e_phnum < 0xffff`, `e_shnum < 0xff00`, table bounds in `bytes.size` |
+| **Fixed-header slice profile** (`HeaderSlice.decode`, `Valid`, `HeaderIs`) | [`Formats/ELF/HeaderSlice/Defs.lean`](../../../Silmaril/Formats/ELF/HeaderSlice/Defs.lean), [`Thms.lean`](../../../Silmaril/Formats/ELF/HeaderSlice/Thms.lean) | `Header` from fixed-position `SliceReader` observations (`EI_PAD` omitted) | ELF64/LE/v1 ident, `e_ehsize = 64`, `e_version = 1`, ordinary counts, `TableFits` for present tables, zero offsets for absent tables |
+| **Relocatable object** (`readObject`, `ObjectFile`) + **static linker** (`ELF.Link`) | [`Formats/ELF/Object.lean`](../../../Silmaril/Formats/ELF/Object.lean), [`Formats/ELF/Link/Defs.lean`](../../../Silmaril/Formats/ELF/Link/Defs.lean) | `ET_REL` header, named sections + bytes, one `SHT_SYMTAB`, `SHT_RELA` relocations | `e_type = 1`, `e_version = 1`, `e_entry = 0`, `e_phnum = 0`, `e_ehsize = 64`, null section 0, power-of-2 alignments, NUL-terminated names, single symtab, RELA-only (rejects `SHT_REL` and `SHT_RELR`) |
+| **Lossless physical AST** (`Formats.ELF.Ast.File`) | [`Formats/ELF/Ast/Types.lean`](../../../Silmaril/Formats/ELF/Ast/Types.lean), [`Ast.lean`](../../../Silmaril/Formats/ELF/Ast.lean) | contiguous list of physical `Block`s (header with `EI_PAD`, phdrs, shdrs, symbols, relas, raw payloads) | `WellFormed` checks contiguous offsets and scalar bit-widths; `Lossless` checks exact byte serialization. **Does not validate ELF semantics** (`Interprets` requires a separate `readObject` certificate) |
+| **Lossless shared CST** (`Formats.ELF.Cst.File`) | [`Formats/ELF/Cst/Types.lean`](../../../Silmaril/Formats/ELF/Cst/Types.lean), [`Cst.lean`](../../../Silmaril/Formats/ELF/Cst.lean), [`IsCst.lean`](../../../Silmaril/Formats/ELF/Cst/IsCst.lean) | `header`, `sections`, `programHeaders`, and physical `blocks` referencing them; `erase` projects to `ObjectFile` | `IsCST` checks exact byte identity against a `BinaryImage`, contiguous offsets, and scalar widths. **Does not validate ELF semantics, string-table annotations, or loading rules** |
+| **LPS `ET_EXEC` loader** (`ELFImage.parse`, `Records`, `load`) | [`Process/LPS/ELFImage.lean`](../../../Silmaril/Process/LPS/ELFImage.lean) | `Header`, `List ProgramHeader`, PHDR-owning `PT_LOAD`, and `LPS.Image` | strict fixed-address `ET_EXEC` policy (`x86Policy` / `riscvPolicy`): exact `e_machine`/flags, `e_type = 2`, `osABI ∈ {0, 3}`, no `PT_INTERP`, nonempty `PT_LOAD`s, `p_filesz ≤ p_memsz`, bounds, alignment and 4096-byte page congruence, pairwise-disjoint segments, readable `PT_LOAD` owning the PHDR table |
+| **Typed metadata AST** (`Silmaril.Elf.File`, `read`, `parse`, `Parses`) | [`Elf/Ast/Defs.lean`](../../../Silmaril/Elf/Ast/Defs.lean), [`Elf/Parse/Defs.lean`](../../../Silmaril/Elf/Parse/Defs.lean) | header, phdrs, typed section `Body`s (symbols, RELA/REL/RELR, dynamic, GNU/SysV hash, versions, notes, payload `Span`s) + loader view (`PT_DYNAMIC`, `PT_INTERP`, `DT_NEEDED`/`SONAME`/`RUNPATH`) | ELF64/LE/v1 ident, table entry sizes (`56`/`64`/`24`/`16`), NUL-terminated names in string tables, and all table reads in bounds. Any `e_machine` and object kind (`ET_REL`, `ET_EXEC`, `ET_DYN`); payloads stay as `Span`s |
+| **Staged & per-part parses** (`LayoutIs`, `BodyIs`, `LoaderIs`, `PartIs`) | [`Elf/Staged/Defs.lean`](../../../Silmaril/Elf/Staged/Defs.lean), [`Elf/Staged/Reader/Defs.lean`](../../../Silmaril/Elf/Staged/Reader/Defs.lean) | exact sub-readers of `Silmaril.Elf.read` over bounded windows or stages | same specification as `Parses` (`Staged.parses_iff`, `parses_assemble`); `PartIs` binds each read to explicit byte windows |
+| **Dynamic-loader readers** (`DynElf.Elf.dynInfo`, `lookupIn`, `relas`) | [`Elf/Link/Dyn/Elf/Defs.lean`](../../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean) | loader-only `Phdr`, `DT_*` entries, GNU-hash symbol lookup, `DT_RELA`/`DT_JMPREL` | ELF64/LE, **`e_machine = EM_X86_64` (62) only**, `e_phentsize = 56`, `DT_GNU_HASH`-only lookup (fails on SysV-only hash or unversioned ref matching non-default version) |
 
 ### 3. Where the models differ
 
@@ -68,9 +68,9 @@ Three different tree types carry "AST" or "CST" in their names. They serve disti
 * **Project format adapters.** Three registered formats expose these parsers:
   `elf.elf64le` (`Formats.ELF.readObject`, `ET_REL` only; default `elf` format) and
   `elf.exec-x86` (`LPS.ELFImage.parse x86Policy`, `ET_EXEC` only) in
-  [`Project/Formats/Elf/Defs.lean`](../../Silmaril/Project/Formats/Elf/Defs.lean), plus
+  [`Project/Formats/Elf/Defs.lean`](../../../Silmaril/Project/Formats/Elf/Defs.lean), plus
   `elf.ast` (`Silmaril.Elf.parse`, all object kinds) in
-  [`Elf/Parse/Defs.lean`](../../Silmaril/Elf/Parse/Defs.lean).
+  [`Elf/Parse/Defs.lean`](../../../Silmaril/Elf/Parse/Defs.lean).
 
 For the full cross-layer audit from ELF bytes through both loader models (`LPS.ELFImage` and
 `Dyn.ExeLoaded`) to `Process.Memory` and ISA memory, see
@@ -78,7 +78,7 @@ For the full cross-layer audit from ELF bytes through both loader models (`LPS.E
 
 ## The ELF verification API (`Silmaril.Elf`)
 
-`import Silmaril.Elf.Defs` ([`Silmaril/Elf/Defs.lean`](../../Silmaril/Elf/Defs.lean)) gives one
+`import Silmaril.Elf.Defs` ([`Silmaril/Elf/Defs.lean`](../../../Silmaril/Elf/Defs.lean)) gives one
 namespace for what a proof needs to know about an ELF64 file, with no per-file indices: a
 statement names a function by lookup ("the definition `adler32_z` of this `libz.so.1`"), not by
 section, symbol, and program-header numbers.
@@ -87,18 +87,18 @@ section, symbol, and program-header numbers.
 
 | layer | module(s) | main names |
 |---|---|---|
-| bytes | [`Elf/Link/Dyn/Elf/Defs.lean`](../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean), [`Elf/Link/Dyn/Pages/Defs.lean`](../../Silmaril/Elf/Link/Dyn/Pages/Defs.lean) | `Rd`, `blobRead`, `Chunk`, `sparseRead`, `run_sparse`, `pageRead`, `chunks_of%` |
-| AST | [`Elf/Ast/Defs.lean`](../../Silmaril/Elf/Ast/Defs.lean) | `File`, `Section`, `Body`, `Span`, `Kind`, `File.kind` |
-| parse | [`Elf/Parse/Defs.lean`](../../Silmaril/Elf/Parse/Defs.lean) | `read`, `parse`, `Parses`, `format` |
-| semantics | [`Elf/Lookup/Defs.lean`](../../Silmaril/Elf/Lookup/Defs.lean) | `Ref`, `Ver`, `Def`, `Sel`, `File.lookupDef`, `File.select`, `File.relocs`, `DynConsistent` |
-| index | [`Elf/Index/Defs.lean`](../../Silmaril/Elf/Index/Defs.lean) | `Index`, `Index.build`, `Index.lookup` |
-| facts | [`Elf/Facts/Defs.lean`](../../Silmaril/Elf/Facts/Defs.lean) | `KindIs`, `SymbolAt`, `Lookup`, `Needed`, `Relocs`, `Placement`, `CodeAt`, `Binds` |
-| checker | [`Elf/Check/Defs.lean`](../../Silmaril/Elf/Check/Defs.lean) | `Check.file`, `Check.file_sound`, `Check.parses_of_pages` |
-| shapes | [`Elf/Shapes/Defs.lean`](../../Silmaril/Elf/Shapes/Defs.lean) | the `silmaril.shapes.elf.*` problems below |
-| loading models | [`Elf/Link/ElfBind/Defs.lean`](../../Silmaril/Elf/Link/ElfBind/Defs.lean), [`Elf/Link/Dyn/Loader/Defs.lean`](../../Silmaril/Elf/Link/Dyn/Loader/Defs.lean), [`Elf/Link/Dyn/Image/Thms.lean`](../../Silmaril/Elf/Link/Dyn/Image/Thms.lean) | `ElfBind.{Bound,CodeAt,Placement,RoLoaded}`, `Dyn.ExeLoaded` |
-| bridges | [`Elf/Bridge/Defs.lean`](../../Silmaril/Elf/Bridge/Defs.lean), [`Elf/BindEq/Thms.lean`](../../Silmaril/Elf/BindEq/Thms.lean) | API against loader readers, `ElfBind`, and `Formats.ELF` / `LPS.ELFImage` |
-| executables | [`Elf/Exe/Defs.lean`](../../Silmaril/Elf/Exe/Defs.lean) | `NoTextRelD`, `InterpIs`, `ExeFacts`, `roLoaded_of_exeLoaded` |
-| CLI executables | [`Elf/CliExe/Defs.lean`](../../Silmaril/Elf/CliExe/Defs.lean) | `silmaril.shapes.elf.cli_exe` over the CLI institution |
+| bytes | [`Elf/Link/Dyn/Elf/Defs.lean`](../../../Silmaril/Elf/Link/Dyn/Elf/Defs.lean), [`Elf/Link/Dyn/Pages/Defs.lean`](../../../Silmaril/Elf/Link/Dyn/Pages/Defs.lean) | `Rd`, `blobRead`, `Chunk`, `sparseRead`, `run_sparse`, `pageRead`, `chunks_of%` |
+| AST | [`Elf/Ast/Defs.lean`](../../../Silmaril/Elf/Ast/Defs.lean) | `File`, `Section`, `Body`, `Span`, `Kind`, `File.kind` |
+| parse | [`Elf/Parse/Defs.lean`](../../../Silmaril/Elf/Parse/Defs.lean) | `read`, `parse`, `Parses`, `format` |
+| semantics | [`Elf/Lookup/Defs.lean`](../../../Silmaril/Elf/Lookup/Defs.lean) | `Ref`, `Ver`, `Def`, `Sel`, `File.lookupDef`, `File.select`, `File.relocs`, `DynConsistent` |
+| index | [`Elf/Index/Defs.lean`](../../../Silmaril/Elf/Index/Defs.lean) | `Index`, `Index.build`, `Index.lookup` |
+| facts | [`Elf/Facts/Defs.lean`](../../../Silmaril/Elf/Facts/Defs.lean) | `KindIs`, `SymbolAt`, `Lookup`, `Needed`, `Relocs`, `Placement`, `CodeAt`, `Binds` |
+| checker | [`Elf/Check/Defs.lean`](../../../Silmaril/Elf/Check/Defs.lean) | `Check.file`, `Check.file_sound`, `Check.parses_of_pages` |
+| shapes | [`Elf/Shapes/Defs.lean`](../../../Silmaril/Elf/Shapes/Defs.lean) | the `silmaril.shapes.elf.*` problems below |
+| loading models | [`Elf/Link/ElfBind/Defs.lean`](../../../Silmaril/Elf/Link/ElfBind/Defs.lean), [`Elf/Link/Dyn/Loader/Defs.lean`](../../../Silmaril/Elf/Link/Dyn/Loader/Defs.lean), [`Elf/Link/Dyn/Image/Thms.lean`](../../../Silmaril/Elf/Link/Dyn/Image/Thms.lean) | `ElfBind.{Bound,CodeAt,Placement,RoLoaded}`, `Dyn.ExeLoaded` |
+| bridges | [`Elf/Bridge/Defs.lean`](../../../Silmaril/Elf/Bridge/Defs.lean), [`Elf/BindEq/Thms.lean`](../../../Silmaril/Elf/BindEq/Thms.lean) | API against loader readers, `ElfBind`, and `Formats.ELF` / `LPS.ELFImage` |
+| executables | [`Elf/Exe/Defs.lean`](../../../Silmaril/Elf/Exe/Defs.lean) | `NoTextRelD`, `InterpIs`, `ExeFacts`, `roLoaded_of_exeLoaded` |
+| CLI executables | [`Elf/CliExe/Defs.lean`](../../../Silmaril/Elf/CliExe/Defs.lean) | `silmaril.shapes.elf.cli_exe` over the CLI institution |
 
 The parse is the specification: `Parses F A` says that the reader `read`, run on the bytes `F`,
 returns the AST `A`. Every fact is an existential over the parse (`KindIs F k := ∃ A, Parses F A
@@ -110,7 +110,7 @@ versions, weak and hidden definitions.
 
 | name | statement | module |
 |---|---|---|
-| `silmaril.shapes.elf.parses` | `Parses X A`: the metadata of `X` is the AST `A` | [`Elf/Shapes/Defs.lean`](../../Silmaril/Elf/Shapes/Defs.lean) |
+| `silmaril.shapes.elf.parses` | `Parses X A`: the metadata of `X` is the AST `A` | [`Elf/Shapes/Defs.lean`](../../../Silmaril/Elf/Shapes/Defs.lean) |
 | `silmaril.shapes.elf.index` | `IndexIs X ix`: the lookup index of `X` is `ix` | `Shapes` |
 | `silmaril.shapes.elf.kind` | `KindIs X k`: `X` is an object of kind `k` | `Shapes` |
 | `silmaril.shapes.elf.symbol_at` | `SymbolAt X t i s`: entry `i` of table `t` is `s` | `Shapes` |
@@ -121,10 +121,10 @@ versions, weak and hidden definitions.
 | `silmaril.shapes.elf.code_at` | `CodeAt X v code`: `code` is mapped read-only executable at `v` | `Shapes` |
 | `silmaril.shapes.elf.binds` | `Binds X sel v code`: `sel` denotes the plain function at `v`, with code `code` | `Shapes` |
 | `silmaril.shapes.elf.entry_point` | `EntryIs X v`: the entry point of `X` is `v` | `Shapes` |
-| `silmaril.shapes.elf.cli_exe` | `CliExe exe k ld L M φ`: an executable of kind `k` with the API facts its loading model `ld` needs satisfies the CLI sentence `φ` under the model `M` | [`Elf/CliExe/Defs.lean`](../../Silmaril/Elf/CliExe/Defs.lean) |
+| `silmaril.shapes.elf.cli_exe` | `CliExe exe k ld L M φ`: an executable of kind `k` with the API facts its loading model `ld` needs satisfies the CLI sentence `φ` under the model `M` | [`Elf/CliExe/Defs.lean`](../../../Silmaril/Elf/CliExe/Defs.lean) |
 
 They sit beside the loader shapes `silmaril.shapes.elf.loads` and `silmaril.shapes.elf.entry`
-([`Silmaril/Project/Shapes/Elf/Defs.lean`](../../Silmaril/Project/Shapes/Elf/Defs.lean), the
+([`Silmaril/Project/Shapes/Elf/Defs.lean`](../../../Silmaril/Project/Shapes/Elf/Defs.lean), the
 LPS `ET_EXEC` loader), which they do not replace. A row over a registered file:
 
 ```lean
@@ -136,7 +136,7 @@ silmaril instance zlib.libz132.adler32_z := silmaril.shapes.elf.binds
 ### Staged and per-part parsing (`Silmaril.Elf.Staged`)
 
 `Parses F A` covers the whole file. For a multi-megabyte executable, `Silmaril.Elf.Staged`
-([`Defs.lean`](../../Silmaril/Elf/Staged/Defs.lean)) splits the **same specification** into
+([`Defs.lean`](../../../Silmaril/Elf/Staged/Defs.lean)) splits the **same specification** into
 facts that can be checked separately and recombined (`Staged.parses_iff`, `parses_assemble`):
 
 | stage | fact | reads |
@@ -145,9 +145,9 @@ facts that can be checked separately and recombined (`Staged.parses_iff`, `parse
 | 2 | `BodyIs F L sh b` | one section's body (`Parse.body`) |
 | 2' | `LoaderIs F L ld` | `PT_DYNAMIC`, `PT_INTERP`, the `DT_STRTAB` names |
 | 3 | `EntriesAt F p o w i es`, `TilesAt F ok o lens` | a window of a table; byte tiles of a span |
-| per-part | `PartIs F ws p v`, `ZerosAt F o n` | any single sub-reader restricted to explicit windows `ws`, or checked zero padding ([`Staged/Reader/Defs.lean`](../../Silmaril/Elf/Staged/Reader/Defs.lean)) |
+| per-part | `PartIs F ws p v`, `ZerosAt F o n` | any single sub-reader restricted to explicit windows `ws`, or checked zero padding ([`Staged/Reader/Defs.lean`](../../../Silmaril/Elf/Staged/Reader/Defs.lean)) |
 
-Each staged check is a named **leaf** ([`Silmaril/Elf/Staged/Leaf/Defs.lean`](../../Silmaril/Elf/Staged/Leaf/Defs.lean))
+Each staged check is a named **leaf** ([`Silmaril/Elf/Staged/Leaf/Defs.lean`](../../../Silmaril/Elf/Staged/Leaf/Defs.lean))
 with one Boolean checker over a byte source, a kernel run (`pageRead` on 4 KiB pages,
 `decide +kernel`), and a native run (`fastRead` on a `ByteArray`) concluding the same
 proposition. Instruction tile lists (`TilesAt F x86Ok o lens`) act as untrusted disassembly
@@ -160,31 +160,31 @@ for the per-part pinned corpus and explorer tabs.
 All examples below are checked on `main`:
 
 * **Tiny kernel parses (`Silmaril.Elf.Example`)** —
-  [`Silmaril/Elf/Example/Thms.lean`](../../Silmaril/Elf/Example/Thms.lean) runs `parse` directly
+  [`Silmaril/Elf/Example/Thms.lean`](../../../Silmaril/Elf/Example/Thms.lean) runs `parse` directly
   via `decide +kernel` on a 64-byte `ET_REL` (`relObj_kind`) and a 210-byte PIE
   (`tinyPie_kind`, `tinyPie_interp`, `tinyPie_kindIs`).
 * **Staged parse + grounded `main` (`Silmaril.Elf.Staged.Example`)** —
-  [`Silmaril/Elf/Staged/Example/Thms.lean`](../../Silmaril/Elf/Staged/Example/Thms.lean)
+  [`Silmaril/Elf/Staged/Example/Thms.lean`](../../../Silmaril/Elf/Staged/Example/Thms.lean)
   (generated by `benchmarks/elf-staged/gen-example.sh` from `examples/dyn/pinned/hello-gcc`)
   checks `layout`, `loader`, all 31 `body_i` leaves, assembles `Parses` with `parses_assemble`,
   and grounds `main` from symbol name (`main_entry`) and extent (`main_extent`) to x86
   instruction tiles (`main_code`).
 * **Per-part reader and refusal tests (`Silmaril.Elf.Staged.Reader.Examples`)** —
-  [`Silmaril/Elf/Staged/Reader/Examples.lean`](../../Silmaril/Elf/Staged/Reader/Examples.lean)
+  [`Silmaril/Elf/Staged/Reader/Examples.lean`](../../../Silmaril/Elf/Staged/Reader/Examples.lean)
   proves by `decide +kernel` on `KBytes` that narrower windows, wrong part windows, altered
   header fields, truncated files, bad magic, `e_phentsize = 32`, `ELFCLASS32`, and
   `ELFDATA2MSB` are refused, while arbitrary `e_machine` values are accepted and recorded.
-* **Pinned ELF corpus** — [`examples/elf/README.md`](../../examples/elf/README.md) pins 10
+* **Pinned ELF corpus** — [`examples/elf/README.md`](../../../examples/elf/README.md) pins 10
   binaries/libraries by SHA-256 (`examples/elf/pin.sh --check`), backed by generated modules
   under `Silmaril.Elf.Staged.Pinned.*`.
 * **Lossless CST check (`Formats.ELF.Cst.IsCst`)** —
-  [`Silmaril/Process/LPS/Examples/MuslChecksum/IsCst.lean`](../../Silmaril/Process/LPS/Examples/MuslChecksum/IsCst.lean)
+  [`Silmaril/Process/LPS/Examples/MuslChecksum/IsCst.lean`](../../../Silmaril/Process/LPS/Examples/MuslChecksum/IsCst.lean)
   checks a 16,256-byte static-musl executable in 4 kernel segments (`segment0`..`segment3`,
   `isCST`).
 * **Relocatable object & header-slice checks** —
-  [`Silmaril/Formats/ELF/Object.lean`](../../Silmaril/Formats/ELF/Object.lean) includes inline
+  [`Silmaril/Formats/ELF/Object.lean`](../../../Silmaril/Formats/ELF/Object.lean) includes inline
   `readName` termination checks and `readObject_invalidVersion`;
-  [`Silmaril/Formats/ELF/HeaderSlice/Thms.lean`](../../Silmaril/Formats/ELF/HeaderSlice/Thms.lean)
+  [`Silmaril/Formats/ELF/HeaderSlice/Thms.lean`](../../../Silmaril/Formats/ELF/HeaderSlice/Thms.lean)
   proves `decode_congr`, `check_eq_true_iff`, and `headerIs_unique`.
 * **Process release checks** — the freestanding `sha256-cli` image, the static-musl checksum
   image, and 49 small x86-64 probe images (rebuilt from assembly and checked against
@@ -244,4 +244,4 @@ examples/elf/pin.sh --check
 | [elf-process-memory-map.md](elf-process-memory-map.md) | Cross-layer audit from ELF bytes through `LPS.ELFImage` and `Dyn.ExeLoaded` to `Process.Memory` and ISA memory |
 | [dyn.md](dyn.md) | Dynamically linked x86-64 Linux process model (`Silmaril.Elf.Link.Dyn`), glibc contracts, GNU `sha256sum` |
 | [elf-c-bridge.md](elf-c-bridge.md) | C ABI program and section tables (`Silmaril.Elf.CAbi`) against the certified readers and the parse: agreement, preconditions, disagreements |
-| [sqlelf.md](sqlelf.md) | Parser-independent SQLELF row-shape schema (`Silmaril.Elf.Sqlelf.Defs`) |
+| [sqlelf.md](../sqlelf.md) | Parser-independent SQLELF row-shape schema (`Silmaril.Elf.Sqlelf.Defs`) |

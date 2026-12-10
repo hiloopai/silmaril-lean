@@ -45,7 +45,7 @@ original page ordinal and offset, including after an admitted prefix.
 original typed cause ahead of IPC admission. An error yields no IPC
 carrier. `convert_readback` relates the original checked groups to the
 native Arrow names, nested nullable rows and exact EOS.
-[Public theorem headers](../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/DictionaryV2/Thms.lean)
+[Public theorem headers](../../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/DictionaryV2/Thms.lean)
 
 ## Independent reproduction
 
@@ -68,7 +68,7 @@ a continuation at a V2 boundary, wrong row or null counts, an
 out-of-range index with valid CRC, and a PLAIN tag. The failure
 controls and the one-byte-short cumulative budget retain the first
 batch under a rejecting IPC row budget.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../scripts/parquet-list-snappy-dictionary-v2/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../../scripts/parquet-list-snappy-dictionary-v2/observations.txt)
 
 ```sh
 set -o pipefail

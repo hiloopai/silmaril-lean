@@ -19,8 +19,8 @@ author-hosted November 1993 camera-ready PDF, SHA-256
 | §§5.1–5.3 and Fig. 4, unchanged, bracket, angle, eventually and leads-to | `Action.unchanged`, `bracket`, `angle` and `Formula.eventually`, `eventuallyAngle`, `leadsTo`; `Formula.holds_eventually`, `holds_eventuallyAngle`, `holds_leadsTo` | Defined from the primitive connectives and action semantics. The characterization lemmas derive their indexed witness laws. A bracket can permit changes to components outside its observation. |
 | §§5.3–5.5, equations (17)–(18), fairness and program shape | `Formula.weakFair`, `strongFair`, `spec`; `holds_weakFair`, `holds_strongFair`, `strongFair_implies_weakFair` | The fairness definitions directly encode recurrence of changing steps or the respective disabledness clauses. Continuous-enablement and recurrent-enablement forms are derived. `spec` assembles the standard three conjuncts with arbitrary `Live`. A machine-closure criterion saying when fairness adds no safety constraints remains open here. |
 
-[Simple definitions](../../Silmaril/Logic/Temporal/TLA/Defs.lean)
-· [Simple theorems](../../Silmaril/Logic/Temporal/TLA/Thms.lean)
+[Simple definitions](../../../Silmaril/Logic/Temporal/TLA/Defs.lean)
+· [Simple theorems](../../../Silmaril/Logic/Temporal/TLA/Thms.lean)
 
 ### Figure 5 rules
 
@@ -63,10 +63,10 @@ use a target step that can change a hidden component at counter zero, where
 enabledness of the pulled-back action fails. The SF2 example also checks that
 positive even counter states enable a target step and odd states disable it.
 
-[Figure 5 statements](../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Thms.lean)
-· [STL and Lattice statements](../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Temporal/Thms.lean)
-· [Action and fairness examples](../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Examples.lean)
-· [STL and Lattice examples](../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Temporal/Examples.lean)
+[Figure 5 statements](../../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Thms.lean)
+· [STL and Lattice statements](../../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Temporal/Thms.lean)
+· [Action and fairness examples](../../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Examples.lean)
+· [STL and Lattice examples](../../../Silmaril/Logic/Temporal/TLA/Rules/Figure5/Temporal/Examples.lean)
 · [Pinned PDF, Figure 5](https://lamport.azurewebsites.net/pubs/lamport-actions.pdf#page=17)
 
 ```sh
@@ -86,9 +86,9 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.Rules.Figure5.Temporal.Examples
 | F1, introduction with a constant expression | `General.Formula.existsRigid_intro` | The premise uses `e ρ` as a single value for the whole run. The type of `e` permits outer rigid variables and excludes flexible-state inputs. The unresolved syntactic result is satisfaction of capture-avoiding `F(e/c)`, including rigid binders inside actions and predicates. |
 | F2, elimination with a fresh conclusion | `General.Formula.existsRigid_elim`, `Scope.Rename.weakenRigid`, using `Formula.sat_rename` | The conclusion again lives in the outer scope and reaches the extended premise by weakening. A named syntax would need the rigid free-name and weakening factorization theorem. |
 
-[General definitions](../../Silmaril/Logic/Temporal/TLA/General/Defs.lean)
-· [General theorems](../../Silmaril/Logic/Temporal/TLA/General/Thms.lean)
-· [Semantic rule statements](../../Silmaril/Logic/Temporal/TLA/Rules/Thms.lean)
+[General definitions](../../../Silmaril/Logic/Temporal/TLA/General/Defs.lean)
+· [General theorems](../../../Silmaril/Logic/Temporal/TLA/General/Thms.lean)
+· [Semantic rule statements](../../../Silmaril/Logic/Temporal/TLA/Rules/Thms.lean)
 
 Each input behavior is a retiming of its canonical reduction. The proof's
 clock counts changes before the last block and advances at every instant
@@ -98,8 +98,8 @@ with a common expansion have equal reductions.
 
 The checked examples reduce `0, 0, 1, 1, 2, 2, …` to `0, 1, 2, 2, …` and
 `0, 0, 1, 1, 0, 0, 1, 1, …` to `0, 1, 0, 1, …`.
-[Stutter reduction statements](../../Silmaril/Logic/Temporal/TLA/StutterReduction/Thms.lean)
-· [Checked examples](../../Silmaril/Logic/Temporal/TLA/StutterReduction/Examples.lean)
+[Stutter reduction statements](../../../Silmaril/Logic/Temporal/TLA/StutterReduction/Thms.lean)
+· [Checked examples](../../../Silmaril/Logic/Temporal/TLA/StutterReduction/Examples.lean)
 · [Pinned PDF, equations (48)–(49)](https://lamport.azurewebsites.net/pubs/lamport-actions.pdf#page=33)
 
 ```sh
@@ -132,7 +132,7 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.StutterReduction.Examples
   in §8.3.3 with Boolean values. A syntactic barring theorem must substitute only
   free occurrences, treating the successor variables in `ENABLED` as bound.
 
-[Rule examples](../../Silmaril/Logic/Temporal/TLA/Rules/Examples.lean)
+[Rule examples](../../../Silmaril/Logic/Temporal/TLA/Rules/Examples.lean)
 
 ## Next PRs
 

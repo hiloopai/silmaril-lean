@@ -50,9 +50,9 @@ positive restarts of a particular body. Global classification of non-return,
 effects, LLVM graph-region semantics and upstream SCF equivalence fall outside
 this proof scope.
 
-[Definitions](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Thms.lean) ·
-[Examples](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Examples.lean) ·
+[Definitions](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Thms.lean) ·
+[Examples](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Examples.lean) ·
 [RVSDG references](../overview.md)
 
 ## Checked numbered PEG loops
@@ -131,21 +131,21 @@ Both fixtures exercise both recovered binding orders. The target is the
 project-defined ordered CF interface, with general suffixes and traces
 outside this splice. [Splice theorems][mixed-cf-splice] · [Regression][mixed-fixture]
 
-[whole-theta]: ../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Theta/Thms.lean
-[peg-scoped]: ../../../../Silmaril/SSA/PEG/Bridge/Theta/Region/MLIR/Scoped/Thms.lean
+[whole-theta]: ../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Feedback/Theta/Thms.lean
+[peg-scoped]: ../../../../../Silmaril/SSA/PEG/Bridge/Theta/Region/MLIR/Scoped/Thms.lean
 [peg-theta]: https://github.com/hiloopai/silmaril-lean/pull/3993
 [peg-scf]: https://github.com/hiloopai/silmaril-lean/pull/4252
-[scoped-fixture]: ../../../../tests/ssa/PEGStructuredTheta.lean
+[scoped-fixture]: ../../../../../tests/ssa/PEGStructuredTheta.lean
 [mixed-theta]: https://github.com/hiloopai/silmaril-lean/pull/4109
 [mixed-prefix]: https://github.com/hiloopai/silmaril-lean/pull/4277
 
-[mixed-cf]: ../../../../Silmaril/SSA/RVSDG/MLIR/CF/MixedTheta/Thms.lean
+[mixed-cf]: ../../../../../Silmaril/SSA/RVSDG/MLIR/CF/MixedTheta/Thms.lean
 [mixed-cf-pr]: https://github.com/hiloopai/silmaril-lean/pull/4402
-[mixed-cf-splice]: ../../../../Silmaril/SSA/RVSDG/MLIR/CF/MixedTheta/Prefix/Thms.lean
-[cf-ordered]: ../../../../Silmaril/SSA/MLIR/CF/Ordered/Defs.lean
+[mixed-cf-splice]: ../../../../../Silmaril/SSA/RVSDG/MLIR/CF/MixedTheta/Prefix/Thms.lean
+[cf-ordered]: ../../../../../Silmaril/SSA/MLIR/CF/Ordered/Defs.lean
 [cf-ordered-pr]: https://github.com/hiloopai/silmaril-lean/pull/3734
-[native-scf]: ../../../../Silmaril/SSA/MLIR/SCF/While/Defs.lean
-[mixed-fixture]: ../../../../Silmaril/Proofs/SSA/RVSDG/MLIR/CF/MixedTheta/Regression.lean
+[native-scf]: ../../../../../Silmaril/SSA/MLIR/SCF/While/Defs.lean
+[mixed-fixture]: ../../../../../Silmaril/Proofs/SSA/RVSDG/MLIR/CF/MixedTheta/Regression.lean
 
 ## Verify
 

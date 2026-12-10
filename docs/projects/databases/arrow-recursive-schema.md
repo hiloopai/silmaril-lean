@@ -50,4 +50,4 @@ positions, and the cursor before the genuine following batch. It also covers
 an empty schema at both zero limits and 16 typed refusals, including one-short
 depth and total-field budgets, malformed nested vectors and offsets, and
 invalid List arities.
-[Fixture pins](../../scripts/arrow-recursive-schema-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-schema-oracle/fixtures.json)

@@ -56,6 +56,6 @@ lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.LoopHoist.Dominance.Emit
 [corridor-hoist]: sea-of-nodes/optimization/sea-of-nodes-gcm-corridor-loop-hoist.md
 [corridor-example]: sea-of-nodes/optimization/sea-of-nodes-gcm-corridor-loop-hoist.md
 [exit-sink]: sea-of-nodes/optimization/sea-of-nodes-gcm-loop-exit-sink.md
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Emitted/Defs.lean
-[example]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Emitted/Example/Defs.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Emitted/Regression.lean
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Emitted/Defs.lean
+[example]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Emitted/Example/Defs.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Emitted/Regression.lean

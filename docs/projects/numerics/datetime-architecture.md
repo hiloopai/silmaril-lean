@@ -14,20 +14,20 @@ which direction the relevant imports run, from client to dependency.
 
 | Owner | Existing API and observation | Datetime dependencies |
 | --- | --- | --- |
-| [`Numeric.Gregorian`](../../Silmaril/Numeric/Gregorian/Thms.lean) | `CivilDate.Valid`, `toEpochDay?`, `ofEpochDay` give exact proleptic Gregorian dates with signed epoch day zero on 1970-01-01. `ISODate` adds ordinal and week-date coordinates. `Month` gives a half-open civil day interval for a validated `CivilMonth`. | Gregorian extensions → Gregorian |
-| [`Numeric.Timestamp`](../../Silmaril/Numeric/Timestamp/Thms.lean) | `Ticks kind unit` pairs an unbounded signed count with `.localReading` or `.utcInstant` and seconds, milliseconds, microseconds, or nanoseconds. `denote` gives exact nanosecond counts. `rescale` checks the grid and `toInt64` separately checks the signed range. | No datetime imports |
-| [`Numeric.TimeZone`](../../Silmaril/Numeric/TimeZone/Thms.lean) and [`TimeZone.Named`](../../Silmaril/Numeric/TimeZone/Named/Thms.lean) | `Offset`, `CivilReading`, `Rules`, and `Schedule` give fixed offsets and half-open transition support on nominal Unix time. `Rules.candidates` enumerates all matching instant ticks and `resolve?` applies an explicit selection policy. `NamedZone` checks supplied whole-second rows and `LocalResolution` retains every candidate. | Named → TimeZone → Gregorian, Timestamp |
-| [`Numeric.UnixClock`](../../Silmaril/Numeric/UnixClock/Thms.lean) | `Convention` relates supported physical instants to nominal readings through `forward` and `fiber`. `Resolver` chooses a fiber member under a stated domain. `Schedule` handles signed leap adjustments and UTC labels, including a pinned IERS support interval. `worstError` observes the discrepancy between conventions at the same physical instant. | Gregorian, Timestamp |
-| [`Numeric.UnixProfiles`](../../Silmaril/Numeric/UnixProfiles/Thms.lean) and [`UnixProfiles.Integration`](../../Silmaril/Numeric/UnixProfiles/Integration/Thms.lean) | One-event Google, Java, and Linux profile models and comparison bounds. Integration supplies schedule and convention maps with sharp/smear agreement and discrepancy laws under their hypotheses. | Integration → UnixProfiles, UnixClock |
-| [`Numeric.UnixRepresentation`](../../Silmaril/Numeric/UnixRepresentation/Thms.lean) and [`Binary64`](../../Silmaril/Numeric/UnixRepresentation/Binary64/Thms.lean) | Exact, floor, and truncation policies for word/grid conversion, signed and unsigned word bounds, normalized `Timespec`, and civil-field projections. Binary64 gives exact finite denotation, nearest-even laws, nonfinite rejection, and half-ULP bounds on successful encodes. | Representation → Gregorian, Timestamp |
-| [`Numeric.UnixInterop`](../../Silmaril/Numeric/UnixInterop/Thms.lean) | `exactNanoseconds?` checks the real-to-tick grid, `readWall?` and `readCivil?` use the selected clock and zone, and `physicalCandidates` composes the zone relation with the clock fibers. The theorem header already combines clock and numeric representation error. | UnixInterop → UnixClock, TimeZone. Error laws also use UnixRepresentation. |
-| [`Formats.DateInterop`](../../Silmaril/Formats/DateInterop/Thms.lean) and [`Conversion`](../../Silmaril/Formats/DateInterop/Conversion/Thms.lean) | Arrow Date32 and Parquet DATE share the signed Int32 epoch-day projection. Arrow Date64 is a signed Int64 millisecond field with a whole-day requirement. `Date32.widen` is total, and `Date64.narrow?` checks a whole day and Int32 range. | Conversion → DateInterop → Gregorian, UnixRepresentation |
-| [`Formats.ColumnarTimestamp`](../../Silmaril/Formats/ColumnarTimestamp/Thms.lean) and [`Wire`](../../Silmaril/Formats/ColumnarTimestamp/Wire/Thms.lean) | Arrow and Parquet descriptors select a tick unit and kind. Absent or empty Arrow timezone selects a local reading, and a nonempty annotation selects nominal instant ticks while retaining the annotation. Parquet uses `isAdjustedToUTC`. Same-kind conversion preserves the denoted coordinate. `LocalDateTime` projects local ticks onto Gregorian fields. `Wire` binds metadata and payload slices separately from these scalar semantics. | Wire → ColumnarTimestamp → Gregorian, Timestamp |
-| [`Formats.ISO8601`](../../Silmaril/Formats/ISO8601/Thms.lean) | A restricted complete calendar datetime profile parses a known explicit offset and exact fractions through nanoseconds. `OffsetDateTime.utcTicks` projects to the nominal instant coordinate. `UTCText` renders the supported UTC profile. `Date` and `Month` own the separate complete-date and reduced month text profiles. | Gregorian, Timestamp, decimal helpers. Date and Month use their Gregorian subtopics. |
-| [`Formats.TZif`](../../Silmaril/Formats/TZif/Thms.lean) | A bounded v2/v3 reader for explicit 64-bit transition blocks with zero leap counts. `Block.toSchedule?` checks the requested supported interval and rejects unspecified local types (`-00`). The framed POSIX footer is opaque. | TimeZone, byte helpers |
-| [`Formats.Parquet.Date`](../../Silmaril/Formats/Parquet/Date/Thms.lean) | DATE annotation and checked INT32 row-group binding give ordered nullable slots, with Date32 and civil projections. | DateInterop and Parquet schema, scan, and snapshot headers |
-| [`Formats.Parquet.Timestamp`](../../Silmaril/Formats/Parquet/Timestamp/Thms.lean) | The checked INT64 leaf's `Descriptor` is `ColumnarTimestamp.Parquet.Metadata`. The modern annotation owns the kind when present. Converted-only millis/micros require explicit admission and denote nominal instant ticks. Leaf/events and IPC adapters own their row layout and file profiles. | ColumnarTimestamp.Wire and Parquet footer/leaf headers |
-| [`Formats.Parquet.Int96`](../../Silmaril/Formats/Parquet/Int96/Thms.lean) | Legacy payloads have a signed Julian day field and a bounded nanosecond-of-day field. `Payload.toTicks` takes a caller-supplied UTC or local proleptic `Policy`. The epoch-day shift is 2,440,588. Date rebasing is a distinct writer-profile decision. | Gregorian, Timestamp, byte helpers |
+| [`Numeric.Gregorian`](../../../Silmaril/Numeric/Gregorian/Thms.lean) | `CivilDate.Valid`, `toEpochDay?`, `ofEpochDay` give exact proleptic Gregorian dates with signed epoch day zero on 1970-01-01. `ISODate` adds ordinal and week-date coordinates. `Month` gives a half-open civil day interval for a validated `CivilMonth`. | Gregorian extensions → Gregorian |
+| [`Numeric.Timestamp`](../../../Silmaril/Numeric/Timestamp/Thms.lean) | `Ticks kind unit` pairs an unbounded signed count with `.localReading` or `.utcInstant` and seconds, milliseconds, microseconds, or nanoseconds. `denote` gives exact nanosecond counts. `rescale` checks the grid and `toInt64` separately checks the signed range. | No datetime imports |
+| [`Numeric.TimeZone`](../../../Silmaril/Numeric/TimeZone/Thms.lean) and [`TimeZone.Named`](../../../Silmaril/Numeric/TimeZone/Named/Thms.lean) | `Offset`, `CivilReading`, `Rules`, and `Schedule` give fixed offsets and half-open transition support on nominal Unix time. `Rules.candidates` enumerates all matching instant ticks and `resolve?` applies an explicit selection policy. `NamedZone` checks supplied whole-second rows and `LocalResolution` retains every candidate. | Named → TimeZone → Gregorian, Timestamp |
+| [`Numeric.UnixClock`](../../../Silmaril/Numeric/UnixClock/Thms.lean) | `Convention` relates supported physical instants to nominal readings through `forward` and `fiber`. `Resolver` chooses a fiber member under a stated domain. `Schedule` handles signed leap adjustments and UTC labels, including a pinned IERS support interval. `worstError` observes the discrepancy between conventions at the same physical instant. | Gregorian, Timestamp |
+| [`Numeric.UnixProfiles`](../../../Silmaril/Numeric/UnixProfiles/Thms.lean) and [`UnixProfiles.Integration`](../../../Silmaril/Numeric/UnixProfiles/Integration/Thms.lean) | One-event Google, Java, and Linux profile models and comparison bounds. Integration supplies schedule and convention maps with sharp/smear agreement and discrepancy laws under their hypotheses. | Integration → UnixProfiles, UnixClock |
+| [`Numeric.UnixRepresentation`](../../../Silmaril/Numeric/UnixRepresentation/Thms.lean) and [`Binary64`](../../../Silmaril/Numeric/UnixRepresentation/Binary64/Thms.lean) | Exact, floor, and truncation policies for word/grid conversion, signed and unsigned word bounds, normalized `Timespec`, and civil-field projections. Binary64 gives exact finite denotation, nearest-even laws, nonfinite rejection, and half-ULP bounds on successful encodes. | Representation → Gregorian, Timestamp |
+| [`Numeric.UnixInterop`](../../../Silmaril/Numeric/UnixInterop/Thms.lean) | `exactNanoseconds?` checks the real-to-tick grid, `readWall?` and `readCivil?` use the selected clock and zone, and `physicalCandidates` composes the zone relation with the clock fibers. The theorem header already combines clock and numeric representation error. | UnixInterop → UnixClock, TimeZone. Error laws also use UnixRepresentation. |
+| [`Formats.DateInterop`](../../../Silmaril/Formats/DateInterop/Thms.lean) and [`Conversion`](../../../Silmaril/Formats/DateInterop/Conversion/Thms.lean) | Arrow Date32 and Parquet DATE share the signed Int32 epoch-day projection. Arrow Date64 is a signed Int64 millisecond field with a whole-day requirement. `Date32.widen` is total, and `Date64.narrow?` checks a whole day and Int32 range. | Conversion → DateInterop → Gregorian, UnixRepresentation |
+| [`Formats.ColumnarTimestamp`](../../../Silmaril/Formats/ColumnarTimestamp/Thms.lean) and [`Wire`](../../../Silmaril/Formats/ColumnarTimestamp/Wire/Thms.lean) | Arrow and Parquet descriptors select a tick unit and kind. Absent or empty Arrow timezone selects a local reading, and a nonempty annotation selects nominal instant ticks while retaining the annotation. Parquet uses `isAdjustedToUTC`. Same-kind conversion preserves the denoted coordinate. `LocalDateTime` projects local ticks onto Gregorian fields. `Wire` binds metadata and payload slices separately from these scalar semantics. | Wire → ColumnarTimestamp → Gregorian, Timestamp |
+| [`Formats.ISO8601`](../../../Silmaril/Formats/ISO8601/Thms.lean) | A restricted complete calendar datetime profile parses a known explicit offset and exact fractions through nanoseconds. `OffsetDateTime.utcTicks` projects to the nominal instant coordinate. `UTCText` renders the supported UTC profile. `Date` and `Month` own the separate complete-date and reduced month text profiles. | Gregorian, Timestamp, decimal helpers. Date and Month use their Gregorian subtopics. |
+| [`Formats.TZif`](../../../Silmaril/Formats/TZif/Thms.lean) | A bounded v2/v3 reader for explicit 64-bit transition blocks with zero leap counts. `Block.toSchedule?` checks the requested supported interval and rejects unspecified local types (`-00`). The framed POSIX footer is opaque. | TimeZone, byte helpers |
+| [`Formats.Parquet.Date`](../../../Silmaril/Formats/Parquet/Date/Thms.lean) | DATE annotation and checked INT32 row-group binding give ordered nullable slots, with Date32 and civil projections. | DateInterop and Parquet schema, scan, and snapshot headers |
+| [`Formats.Parquet.Timestamp`](../../../Silmaril/Formats/Parquet/Timestamp/Thms.lean) | The checked INT64 leaf's `Descriptor` is `ColumnarTimestamp.Parquet.Metadata`. The modern annotation owns the kind when present. Converted-only millis/micros require explicit admission and denote nominal instant ticks. Leaf/events and IPC adapters own their row layout and file profiles. | ColumnarTimestamp.Wire and Parquet footer/leaf headers |
+| [`Formats.Parquet.Int96`](../../../Silmaril/Formats/Parquet/Int96/Thms.lean) | Legacy payloads have a signed Julian day field and a bounded nanosecond-of-day field. `Payload.toTicks` takes a caller-supplied UTC or local proleptic `Policy`. The epoch-day shift is 2,440,588. Date rebasing is a distinct writer-profile decision. | Gregorian, Timestamp, byte helpers |
 
 `Numeric` owns pure coordinate, calendar, zone-rule, clock, and representation
 semantics. `Formats` owns profile admission, wire and text representations,
@@ -37,7 +37,7 @@ science-specific time scales or accuracy models are needed, `Science` has a
 dependency on `Numeric` and `Prelude`. `Languages` can model language-facing
 APIs over `Numeric` and `Formats`. Integrations involving several regions
 belong with a consumer whose declared dependencies cover them.
-[Region dependencies](../../regions.toml) · [Module layout](../design.md)
+[Region dependencies](../../../regions.toml) · [Module layout](../../design.md)
 
 ### Institution boundary
 
@@ -56,7 +56,7 @@ when the reduct is surjective on objects.
 If only a one-way guarantee holds, express it as a refinement or as a proved
 bound on a defined observation. A scalar `Except` pipeline needs only the
 conversion laws below.
-[Institution API](../../Silmaril/Logic/Institution/Defs.lean) · [Rooms and corridors](../../Silmaril/Logic/Institution/Room.lean) · [Morphisms and comorphisms](../../Silmaril/Logic/Institution/Morphism.lean) · [Fixed-sort equational logic](../../Silmaril/Logic/Algebraic/ManySorted/Defs.lean)
+[Institution API](../../../Silmaril/Logic/Institution/Defs.lean) · [Rooms and corridors](../../../Silmaril/Logic/Institution/Room.lean) · [Morphisms and comorphisms](../../../Silmaril/Logic/Institution/Morphism.lean) · [Fixed-sort equational logic](../../../Silmaril/Logic/Algebraic/ManySorted/Defs.lean)
 
 `Numeric` and `Formats` lack a `Logic` dependency, and `Logic` lacks
 dependencies on both datetime-owning regions. A consumer with all required
@@ -64,11 +64,11 @@ dependencies, such as `Languages` for a language-facing profile, can define
 an instance there. Generic institution machinery can stay in `Logic` and be
 parameterized over semantics. The `LogicGraph` view can register a shipped
 institution or translation. Its entries are leaf records.
-[Region dependencies](../../regions.toml) · [Logic graph](logic-graph.md)
+[Region dependencies](../../../regions.toml) · [Logic graph](../logic-graph.md)
 
 ### Datetime signature inclusions
 
-[`Logic.Datetime`](../../Silmaril/Logic/Datetime/Thms.lean) supplies a room and
+[`Logic.Datetime`](../../../Silmaril/Logic/Datetime/Thms.lean) supplies a room and
 a sentence-family room for each signature. A signature records a zone-query
 capability and a set of installed keys. An inclusion preserves both enabled
 queries and the literal spellings of installed keys. Zone references distinguish
@@ -89,7 +89,7 @@ convention. Populate `localComplete` only where there is evidence that the
 supported fiber exhausts the chosen reference fiber. For a larger reference
 horizon, this requires ruling out matching instants outside the supplied
 interval, for example with a proved bound on candidate offsets.
-[Zone laws](../../Silmaril/Numeric/TimeZone/Thms.lean) · [Named-zone laws](../../Silmaril/Numeric/TimeZone/Named/Thms.lean)
+[Zone laws](../../../Silmaril/Numeric/TimeZone/Thms.lean) · [Named-zone laws](../../../Silmaril/Numeric/TimeZone/Named/Thms.lean)
 
 For a falsehoods bridge, express a complete gap by conjoining `.localComplete`
 and `.candidatesEq … ∅`. An empty observed fiber with unknown completeness
@@ -101,7 +101,7 @@ specified input domain. To transfer a claim between concrete profiles, prove
 that the source interpretation is the target's reduct on the retained
 observations and use `satisfaction` or `setSatisfaction`. Reflection of
 consequence for a restricted class of models also requires admissible expansions.
-[API definitions](../../Silmaril/Logic/Datetime/Defs.lean) · [Checked fixtures](../../Silmaril/Logic/Datetime/Tests.lean)
+[API definitions](../../../Silmaril/Logic/Datetime/Defs.lean) · [Checked fixtures](../../../Silmaril/Logic/Datetime/Tests.lean)
 
 ## Shared interoperability laws
 
@@ -113,7 +113,7 @@ consequence for a restricted class of models also requires admissible expansions
    coordinate in `UnixClock` is elapsed SI seconds from 1970-01-01 00:00:00 TAI.
    Use a selected clock convention to cross the physical/nominal boundary.
    Calendar epoch-day round trips require valid fields on the encoding side.
-   [Gregorian inverses](../../Silmaril/Numeric/Gregorian/Thms.lean) · [Clock coordinates](unix-clock.md#the-two-coordinates)
+   [Gregorian inverses](../../../Silmaril/Numeric/Gregorian/Thms.lean) · [Clock coordinates](unix-clock.md#the-two-coordinates)
 2. **Preserve semantic resolution until policy is supplied.** A full local
    reading is resolved against explicit rules. Its inverse is the entire
    supported candidate set, with membership equivalent to the forward
@@ -127,7 +127,7 @@ consequence for a restricted class of models also requires admissible expansions
    instants. `ResolvePolicy` orders nominal readings. If a source supplies
    both an offset and a zone, state how mismatches are reported and which
    evidence the profile uses to filter candidates.
-   [Zone candidate laws](../../Silmaril/Numeric/TimeZone/Thms.lean) · [Physical candidate law](../../Silmaril/Numeric/UnixInterop/Thms.lean)
+   [Zone candidate laws](../../../Silmaril/Numeric/TimeZone/Thms.lean) · [Physical candidate law](../../../Silmaril/Numeric/UnixInterop/Thms.lean)
 3. **Keep source precision and offset evidence.** A reduced-precision month
    denotes its civil interval; using its first day as a representative takes
    an explicit choice. Distinguish absent offsets, a known numeric offset,
@@ -151,7 +151,7 @@ consequence for a restricted class of models also requires admissible expansions
    gives no guarantee of success along that route. For Arrow ↔ Parquet,
    count and kind round-trip under the exact conversion laws. Preserve a
    discarded Arrow timezone annotation separately when the caller observes it.
-   [Timestamp laws](../../Silmaril/Numeric/Timestamp/Thms.lean) · [Columnar laws](../../Silmaril/Formats/ColumnarTimestamp/Thms.lean) · [Date64 narrowing](arrow-date64-narrow.md)
+   [Timestamp laws](../../../Silmaril/Numeric/Timestamp/Thms.lean) · [Columnar laws](../../../Silmaril/Formats/ColumnarTimestamp/Thms.lean) · [Date64 narrowing](../databases/arrow-date64-narrow.md)
 5. **Compose checked stages in evaluation order.** On success, both stage
    contracts must hold for the same intermediate value. The first reached
    failure propagates with its cause intact and blocks later stages. Reuse
@@ -160,7 +160,7 @@ consequence for a restricted class of models also requires admissible expansions
    nullable slot absence independently from a failing conversion. When a
    streaming API exposes a prefix, retain exactly the successful prefix and
    original row/group location prescribed by that API.
-   [Conversion error laws](../../Silmaril/Formats/ColumnarTimestamp/Thms.lean) · [Parquet timestamp events](parquet-timestamp-events.md)
+   [Conversion error laws](../../../Silmaril/Formats/ColumnarTimestamp/Thms.lean) · [Parquet timestamp events](../databases/parquet-timestamp-events.md)
 6. **State a metric and domain for every approximation.** A rounding rule has
    an exact mathematical reference, a scale for the error, and a bound on
    its supported inputs. Report precision failure and overflow in checked
@@ -193,7 +193,7 @@ consequence for a restricted class of models also requires admissible expansions
    an exact result under new context, prove agreement over the relevant
    inputs and, for inverse observations, over their candidate sets. Carry
    unsupported horizons, disagreement and extrapolation policy explicitly.
-   [Pinned IERS support](unix-clock.md#signed-leap-schedule-and-published-support) · [Bounded TZif profile](tzif.md#supported-intervals) · [Format edition pins](arrow-parquet-coverage.md#pinned-specifications)
+   [Pinned IERS support](unix-clock.md#signed-leap-schedule-and-published-support) · [Bounded TZif profile](tzif.md#supported-intervals) · [Format edition pins](../databases/arrow-parquet-coverage.md#pinned-specifications)
 
 ## Checked composition
 
@@ -207,7 +207,7 @@ loss for a coarser unit, one-nanosecond Int64 overflow, and an unresolved
 offset rejected by the parser before the precision check. This is a scalar
 boundary with a caller-supplied descriptor. Footer and page admission,
 leap-aware UTC and zone resolution are separate stages.
-[Lean example](../../Silmaril/Formats/Parquet/Timestamp/Examples.lean) · [Parquet descriptor and annotation admission](../../Silmaril/Formats/Parquet/Timestamp/Defs.lean)
+[Lean example](../../../Silmaril/Formats/Parquet/Timestamp/Examples.lean) · [Parquet descriptor and annotation admission](../../../Silmaril/Formats/Parquet/Timestamp/Defs.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Examples
@@ -216,7 +216,7 @@ lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Examples
 The datetime profile bridge extends this scalar composition to RFC 3339,
 CBOR tags 0 and 1, MessagePack, and ordinary-second HTTP and mail values.
 Its ISO week and ordinal adapters encode Parquet DATE epoch days.
-[Datetime and Parquet bridge](datetime-parquet-interop.md)
+[Datetime and Parquet bridge](../databases/datetime-parquet-interop.md)
 
 ## Bridges after the profile tracks land
 

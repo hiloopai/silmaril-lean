@@ -162,7 +162,7 @@ empty model categories; model existence requires a separate construction.
 ## Proofs and sources
 
 Longer STLC soundness and System F/Fω abstraction proofs live under
-[`Silmaril/Proofs/Calculi/LambdaCube`](../../Silmaril/Proofs/Calculi/LambdaCube).
+[`Silmaril/Proofs/Calculi/LambdaCube`](../../../Silmaril/Proofs/Calculi/LambdaCube).
 Their public `Defs` and `Thms` files keep definitions and theorem statements
 separate from these proofs. Supporting implementation modules retain additional
 proofs for incremental refinement.
@@ -170,7 +170,7 @@ proofs for incremental refinement.
 The bibliography records Reynolds (1983, 1984), Wadler (1989), Atkey (2012),
 Selinger (2008), the Cambridge denotational-semantics notes, and the
 institution/Hets sources, with artifact hashes in
-[`references.bib`](../../references.bib).
+[`references.bib`](../../../references.bib).
 
 `Reynolds.SetModel.false` derives a contradiction from twelve explicit
 fixed-universe semantic laws, including full function spaces; the denotation

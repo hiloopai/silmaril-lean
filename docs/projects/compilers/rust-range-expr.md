@@ -5,14 +5,14 @@ bare-decimal range fragment. A written endpoint is one grouped decimal leaf
 and produces the existing `Expr.natLit` with its original spelling and span.
 The result is a separate `RangeExpr` with optional endpoints and the written
 operator. The existing expression and file parsers and their lowering entry
-points keep their original `Expr` type. [Source entry](../../Silmaril/Languages/Rust/Frontend/Range.lean)
+points keep their original `Expr` type. [Source entry](../../../Silmaril/Languages/Rust/Frontend/Range.lean)
 
 `Grammar.parseRangeOperatorPrefix` uses the longest-declared compound prefix.
 It distinguishes `..` and `..=` and retains each punctuation leaf's span
 and the final leaf's spacing. The successful operator grammar requires joint
 nonfinal punctuation and prevents an exclusive match when a joint dot or
 equals extends it. An ellipsis fails at its whole span.
-[Operator contract](../../Silmaril/Languages/Rust/Grammar/Range/Defs.lean)
+[Operator contract](../../../Silmaril/Languages/Rust/Grammar/Range/Defs.lean)
 
 `Grammar.parseRangeExprPrefix` accepts both endpoints, either endpoint, or
 neither for `..`. It requires an upper endpoint for `..=`. The recognized
@@ -22,8 +22,8 @@ owns the meaning of any returned siblings. `parseRangeOperatorPrefix_iff`
 and `parseRangeExprPrefix_iff` prove the successful-prefix correspondence
 with independent relations, including exact endpoints, punctuation and
 suffix. The implementation inspects at most one leaf per endpoint and three
-leaves for the operator. [Theorems](../../Silmaril/Languages/Rust/Grammar/Range/Thms.lean)
-[Source and axiom checks](../../Silmaril/Languages/Rust/Frontend/RangeChecks.lean)
+leaves for the operator. [Theorems](../../../Silmaril/Languages/Rust/Grammar/Range/Thms.lean)
+[Source and axiom checks](../../../Silmaril/Languages/Rust/Frontend/RangeChecks.lean)
 
 ## Composition boundary
 

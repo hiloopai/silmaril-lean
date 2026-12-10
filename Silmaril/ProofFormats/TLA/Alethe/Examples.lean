@@ -43,7 +43,7 @@ THEOREM FromEither == ASSUME (B /= 0) \/ (C = 0) PROVE C = 0
 ====
 "#
 
-/-- Output of the pinned cvc5 run described in `docs/projects/tla-alethe.md`. -/
+/-- Output of the pinned cvc5 run described in `docs/projects/logic/tla-alethe.md`. -/
 public def certificate : String := r#"unsat
 (
 (assume a0 (! (or p0 p1) :named @p_1))

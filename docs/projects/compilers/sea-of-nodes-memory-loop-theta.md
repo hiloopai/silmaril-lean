@@ -8,9 +8,9 @@ returns the updated heap and tag one supplies that same heap to the next
 activation. The carrier has the original scalar arguments and one explicit
 heap state port. The exit reads the invariant stop word from the carrier,
 which equals the actual body word on every stop.
-[Source memory loop](sea-of-nodes-memory-loop.md) ·
-[Ordered memory lowering](sea-of-nodes-memory-rvsdg.md) ·
-[Target definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Theta/Defs.lean)
+[Source memory loop](../sea-of-nodes-memory-loop.md) ·
+[Ordered memory lowering](../sea-of-nodes-memory-rvsdg.md) ·
+[Target definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Theta/Defs.lean)
 
 The boundary follows IR ’95 §§2.5 and 3.1–3.2 and Figure 7. Start supplies
 the entry heap and the completed activation supplies the backedge heap.
@@ -29,8 +29,8 @@ The shared regression reduces the numbered graph at the two-activation
 bound and checks the three-activation observation through the exact
 correspondence theorem. A second fixture repeatedly loads and stores
 the same value, forcing another activation at every bound.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Theta/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Theta/Regression.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Theta/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Theta/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Loop.Theta.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Loop.Theta.Regression'

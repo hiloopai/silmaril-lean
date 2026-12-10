@@ -65,7 +65,7 @@ model. [ACL2 8.7 manual](https://www.cs.utexas.edu/users/moore/acl2/v8-7/combine
 
 ## Logic graph
 
-The [logic graph](logic-graph.md) registers the ordinary fragment institutions and their
+The [logic graph](../logic-graph.md) registers the ordinary fragment institutions and their
 morphisms. The ACL2 declarations in the table are relative to `Silmaril.Logic.ACL2`.
 
 | Declaration | Record | Type and direction |
@@ -94,7 +94,7 @@ record types cover the entries in the table. Native ACL2 admission and inclusion
 Build the public modules and check the authored definition and theorem books against their
 Lean derivations. The regression also tests arity, variable sharing, formal parameters,
 dependency names and rejection of read-time evaluation.
-[Authored source fixtures](../../tests/acl2/books/)
+[Authored source fixtures](../../../tests/acl2/books/)
 
 ```sh
 lake build --wfail +Silmaril.ProofFormats.ACL2.Defs \

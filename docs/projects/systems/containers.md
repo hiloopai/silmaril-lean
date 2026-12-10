@@ -4,7 +4,7 @@
 the [examples](containers-examples.md): runnable, and listed in the explorer's Containers tab.
 
 This page describes the `Containers` region (`Silmaril/Containers/…`, see
-[regions.toml](../../regions.toml)): what a container image is at several levels of detail, what a
+[regions.toml](../../../regions.toml)): what a container image is at several levels of detail, what a
 containerised process does to its environment, what a runtime adds, and which predicates on an
 image's contents make a specification hold. The goal is a framework in which Docker images, and
 later Kubernetes workloads, are verified against interface specifications **relative to an explicit
@@ -339,7 +339,7 @@ The obligations, in the order a proof meets them:
    clients.
 8. **Specification.** RESP over TCP as an interface of the server institution, with the key-value
    commands linearizable against a sequential map (`Servers.State` already has key-value state models
-   and Herlihy–Wing linearizability). The [Redis command model](redis.md) gives a first
+   and Herlihy–Wing linearizability). The [Redis command model](../databases/redis.md) gives a first
    atomic and concurrent specification with a RESP request parser. Persistence, replication
    and modules are out of scope at first.
 

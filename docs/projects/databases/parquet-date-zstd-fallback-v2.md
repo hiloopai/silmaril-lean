@@ -10,7 +10,7 @@ absolute offset on the first reentry into dictionary encoding.
 Row and expanded-byte totals include both phases. The expansion
 budget also includes the leading dictionary. Existing strict
 readers keep their admission.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Zstd/V2/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Zstd/V2/Defs.lean) ·
 [Selected DATE binding](parquet-date-selected-leaf.md)
 
 Both phases use the existing Zstandard V2 readers on their original
@@ -25,7 +25,7 @@ the phase evidence to footer counts and preserve ordered nullable
 slots in native Date32 IPC batches through EOS. An indexed
 source failure retains the complete earlier groups and precedes
 writer limits.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Zstd/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Zstd/V2/Thms.lean) ·
 [Dictionary-only V2 DATE](parquet-date-zstd-dictionary-v2.md) ·
 [PLAIN V2 DATE](parquet-date-zstd-v2.md)
 
@@ -46,8 +46,8 @@ from edited headers, CRC and frame mutations, and low budgets.
 The reentry mutations include a later unsupported header and
 check the earlier refusal and complete earlier group with a
 zero-batch writer limit.
-[Comparator](../../scripts/parquet-date-zstd-fallback-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-zstd-fallback-v2-oracle/fixtures.json) ·
+[Comparator](../../../scripts/parquet-date-zstd-fallback-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-zstd-fallback-v2-oracle/fixtures.json) ·
 [libzstd 1.5.7](https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99)
 
 ```sh

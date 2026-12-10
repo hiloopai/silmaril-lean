@@ -4,7 +4,7 @@ An abstract Lean model of the DASL *Tiles Protocol: Data Passing* specification:
 `addDataHandler`, `removeDataHandler`, `listen` and `sendData` operations exchanged between a tile
 and its host, over structured-cloned payloads. It builds on the Web Tiles foundation
 ([web-tiles.md](web-tiles.md)) and, for its examples, on the MASL DRISL representation
-([../dasl-masl.md](../dasl-masl.md)).
+([../dasl-masl.md](../../dasl-masl.md)).
 
 ## Source
 

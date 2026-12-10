@@ -16,8 +16,8 @@ For each function it inventories calls in `unnormalized-body` after ACL2
 `remove-guard-holders`, and inspects measures separately. This removes `:exec` branches
 from the comparison and sees macro-expanded calls and home-package symbol identities.
 The table lists the operations in this PR found by the sample.
-[Certified X86-RUN export](acl2-x86-run.md) ·
-[Audit input](../../tests/logic/acl2/audit-x86isa-integer-bits.lsp)
+[Certified X86-RUN export](../systems/acl2-x86-run.md) ·
+[Audit input](../../../tests/logic/acl2/audit-x86isa-integer-bits.lsp)
 
 | Sampled declaration in `X86ISA` | World property | Observed operators |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ The list APIs express the value semantics of these expansions.
 | `integerLength` | Nonintegers, zero and `-1` have length zero. On any other integer the result is one plus the length of its floor half. |
 
 Lean proves the listed equations for the unbounded implementations in the
-[theorem header](../../Silmaril/Logic/ACL2/Standard/IntegerBits/Thms.lean).
+[theorem header](../../../Silmaril/Logic/ACL2/Standard/IntegerBits/Thms.lean).
 These equations capture the signed digit recurrences and source arithmetic cases.
 Source translation and general native correspondence remain outside the proof.
 [`ZIP`](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L3853-L3861) ·
@@ -78,7 +78,7 @@ python3 -I tests/logic/acl2/check-integer-bits.py
 
 The Lean tests audit declarations in both public integer-bit modules and their
 transitive axiom dependencies against `propext`, `Classical.choice` and `Quot.sound`.
-The [snapshot](../../tests/logic/acl2/integer-bits-8.7.txt) records 45 observations,
+The [snapshot](../../../tests/logic/acl2/integer-bits-8.7.txt) records 45 observations,
 including mixed signs, shifts and indices beyond 128 bits, noninteger operands and
 macro arities. Its SHA-256 is
 `6ee22e5d0e72985978aa1028c535143eed6d4032101a7567a390eebec2e1f02c`.
@@ -89,7 +89,7 @@ checking set to `:none` to exercise logical completion.
 
 From the Silmaril root, with Git, SBCL and GNU Make, build pinned ACL2 for the native
 comparison. The call audit loads five certified dependency books with
-`X86ISA_EXEC=nil`. The [C1 inventory](acl2-x86isa.md#reproduce) gives the separate
+`X86ISA_EXEC=nil`. The [C1 inventory](../systems/acl2-x86isa.md#reproduce) gives the separate
 build and book audit for `machine/x86`.
 
 ```sh

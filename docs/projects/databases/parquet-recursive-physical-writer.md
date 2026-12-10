@@ -35,7 +35,7 @@ column order. `Readback.events` also recovers the original ordered
 declaration, logical group batches and EOS through the existing Events
 reader. The contract is conditional on successful emission under the
 supplied limits.
-[Proof API](../../Silmaril/Formats/Parquet/RecursiveSchema/Tree/Physical/Writer/Thms.lean)
+[Proof API](../../../Silmaril/Formats/Parquet/RecursiveSchema/Tree/Physical/Writer/Thms.lean)
 
 The schema planner retains the canonical nonempty-root and named,
 unique-sibling requirements. Every LIST uses a repeated group named
@@ -68,4 +68,4 @@ its original LIST child names and supplies a canonical declaration
 for the same rows. Its hidden byte windows are absent from the emitted
 Parquet pages. Separate controls exercise exact byte caps and typed
 resource errors.
-[Output pins](../../scripts/parquet-recursive-physical-writer-oracle/fixtures.json)
+[Output pins](../../../scripts/parquet-recursive-physical-writer-oracle/fixtures.json)

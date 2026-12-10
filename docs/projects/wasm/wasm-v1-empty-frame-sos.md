@@ -1,7 +1,7 @@
 # Native V1 SOS: empty-frame boundary
 
-This opt-in W1 increment uses [EmptyFrame/Thms](../../Silmaril/Wasm/V1/SOS/EmptyFrame/Thms.lean).
-It does not complete W1 or W2 of [the acceptance plan](python-sos-acceptance.md).
+This opt-in W1 increment uses [EmptyFrame/Thms](../../../Silmaril/Wasm/V1/SOS/EmptyFrame/Thms.lean).
+It does not complete W1 or W2 of [the acceptance plan](../compilers/python-sos-acceptance.md).
 
 ## Exact domain and observations
 

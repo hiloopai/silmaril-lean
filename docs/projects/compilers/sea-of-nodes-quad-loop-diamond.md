@@ -11,7 +11,7 @@ block before the latch. The checker requires all source block IDs to
 be distinct across entry, header, arms, merge, and latch and to cover
 the table. The merge columns stay in true/false order. A nonempty arm
 uses its last block as predecessor. A direct edge uses the header.
-[Checker and lowering](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Defs.lean)
+[Checker and lowering](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Defs.lean)
 
 The source follows Cliff Click's *From Quads to Graphs*, §2 and
 Figure 1 for ordered CFG blocks, §3 and Figure 4 for a conditional
@@ -31,8 +31,8 @@ A preheader prefix initializes the θ binder. A continuing latch passes
 the whole updated bank back to that binder in one operation. A stopping
 latch exposes the result register from the same updated bank.
 The target is existing numbered `RVSDG.NestedTheta.Graph`, with γ inside θ.
-[Quad join compiler](../../Silmaril/SSA/SeaOfNodes/Quads/Join/Finite/Thms.lean) ·
-[Native graph](../../Silmaril/SSA/RVSDG/NestedTheta/Defs.lean)
+[Quad join compiler](../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Finite/Thms.lean) ·
+[Native graph](../../../Silmaril/SSA/RVSDG/NestedTheta/Defs.lean)
 
 `Program.selected_predecessor` identifies the source ID selected by the
 γ tag. `Program.merge_run` proves that the selected occurrence supplies
@@ -45,7 +45,7 @@ minimum source fuel, with exhaustion below it. `Program.source_bounded_iff`
 characterizes every successful bounded source run by a native return
 whose exact visit count fits the budget. `Program.returns_iff` gives
 bidirectional finite returns for the original source table.
-[Proof interface](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Thms.lean)
+[Proof interface](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Thms.lean)
 
 The regression enters at block 4, runs true arm 5, feeds back through
 latch 1, and then runs false arm 0. The arms supply different numbered
@@ -63,8 +63,8 @@ giving a return of `22` at exactly fifteen source visits or three
 θ activations. Fourteen visits exhaust. A self-loop on arm block 5
 is rejected. The admitted profile is one pure diamond with linear
 arms, one merge, one tail test, and a full carried bank.
-[Equal-arm regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Regression.lean) ·
-[Unequal-arm regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/UnequalRegression.lean)
+[Equal-arm regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Regression.lean) ·
+[Unequal-arm regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/UnequalRegression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.UnequalRegression

@@ -45,7 +45,7 @@ and page caps, truncation, exact extents, a trailing byte and a second
 complete frame. Late index and content checksum errors retain the
 completed group and original page address through empty projection
 and precede native IPC output limits.
-[Producer, reference and fixture pins](../../scripts/parquet-recursive-dictionary-zstd-oracle/fixtures.json)
+[Producer, reference and fixture pins](../../../scripts/parquet-recursive-dictionary-zstd-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

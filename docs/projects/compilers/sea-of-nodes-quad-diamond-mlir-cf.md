@@ -21,7 +21,7 @@ words and predicates encoded as `i1`. The separate CF return label costs
 one visit because the latch's `cf.cond_br` has two successor edges.
 The source entry is the external CF entry. No checked edge can reach
 its labeled copy in the block table.
-[Emitter](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Defs.lean)
+[Emitter](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Defs.lean)
 
 `split_frame` identifies the actual taken target after evaluating the
 header quads. `predecessor_frame` gives the bank sent by the last block
@@ -33,7 +33,7 @@ original source run and the typed CF run at `n + 1`, including exhausted
 runs. `native_run` connects the existing numbered γ/θ graph at its
 activation budget by adding one to the sum of source visits. This
 entry point carries the full bank.
-[Proof interface](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Thms.lean)
+[Proof interface](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Thms.lean)
 
 Build the fixture with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF.Example.Defs`.
@@ -58,7 +58,7 @@ The trace visits arms `[5, 6]`, `[0]`, and `[5, 6]` with two
 feedback edges. The branch predicate is overwritten after feedback.
 The regression checks the actual emitted CF edges and their argument
 banks independently of the displayed source trace.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Regression.lean)
 
 ## Prune the carried header arguments
 
@@ -70,7 +70,7 @@ producer table to reconstruct the entire post-header bank. The two
 arms, common merge and latch keep their original block IDs and full
 argument banks. The checker retains any field needed to reconstruct
 that bank, including fields used later in an arm or by the latch.
-[Pruned emitter](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Defs.lean)
+[Pruned emitter](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Defs.lean)
 
 `entry_frame` and `latch_frame` identify the actual projected frames,
 and `site_frame` gives exact successor routing and arguments at every
@@ -78,7 +78,7 @@ original block. `lower_run` preserves return and exhaustion at source
 fuel `n` and CF fuel `n + 1`. `run_agrees` compares both CF emitters at
 any common fuel. The scope is the same checked pure diamond and one
 tested latch. The projection shrinks only the carried header bank.
-[Proof interface](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Thms.lean)
+[Proof interface](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF.Pruned.Example.Defs`.
@@ -107,7 +107,7 @@ overwrites. The stride reaches the longer arm and the counter reaches
 the latch, so proposing to drop either one fails the existing check.
 The regression checks both incoming merge packets and both projected
 feedback frames in the emitted CFG.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Regression.lean)
 
 ## Compare the two pruned targets
 
@@ -121,15 +121,15 @@ by encoding the RVSDG singleton result as a returned CF environment.
 `Comparison.returns_iff` transfers finite return witnesses at the
 targets' own budgets. `Comparison.diverges_iff` covers absence of a
 return at every finite budget.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Thms.lean)
 
 `Comparison.run_at_source_visits` supplies a concrete CF budget for a
 numbered RVSDG activation bound. It charges one source visit per original
 block on the selected trace, then the CF return visit. The fixture uses
 the original merge predecessors `[6, 0, 6]`, with two feedback edges.
 Three numbered θ activations and sixteen CF visits return the same word.
-[Checked RVSDG trace](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Thms.lean) ·
-[CF route and feedback](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Thms.lean)
+[Checked RVSDG trace](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Thms.lean) ·
+[CF route and feedback](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Thms.lean)
 
 Use the same fixture build command above. Paste this block into
 `ComparePrunedQuadDiamond.lean` and run
@@ -150,7 +150,7 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF
 
 The last line shows exhaustion at those two bounds. The regression also
 checks the partial observation `Part.some` of the encoded return.
-[Comparison regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Regression.lean)
+[Comparison regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Regression.lean)
 
 ## Check an equation between two pruned loops
 
@@ -162,9 +162,9 @@ sentence. This sentence fits the inner diamond. The native pure-loop
 institution's equation container uses a linear header producer table.
 The unpruned graph's finite returns are exactly the quad source runner's
 finite returns.
-[Nested runtime sentences](../../Silmaril/SSA/RVSDG/NestedTheta/Institution/RuntimeObservation/Defs.lean) ·
-[Native pure-loop equations](../../Silmaril/SSA/SeaOfNodes/Loop/Institution/Defs.lean) ·
-[Quad adequacy](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Thms.lean)
+[Nested runtime sentences](../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/RuntimeObservation/Defs.lean) ·
+[Native pure-loop equations](../../../Silmaril/SSA/SeaOfNodes/Loop/Institution/Defs.lean) ·
+[Quad adequacy](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Thms.lean)
 
 `Equation.rvsdg_satisfaction` compares the two sentences in the concrete
 word model. Independently, `Equation.cf_satisfaction` relates native
@@ -175,7 +175,7 @@ return from the comparison theorem. `Equation.cf_at_iff` gives the same
 equivalence at one native valuation. Both sides must share the typed
 entry bank and result width. Their checked block tables and masks may
 differ.
-[Equation API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Equation/Thms.lean)
+[Equation API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Equation/Thms.lean)
 
 The second program adds the carried stride in short arm block 0, first
 selected after feedback. Both follow merge predecessors `[6, 0, 6]`
@@ -183,7 +183,7 @@ and feed back the same first bank. The two final words, 22 and 24, refute
 the equation at this valuation. The smaller budgets below give bounded
 exhaustion. The equation uses partial observations, where absence requires
 failure to return at every finite budget.
-[Inequation regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Equation/Regression.lean)
+[Inequation regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Equation/Regression.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF.Pruned.Comparison.Equation.Example.Defs`.
@@ -214,7 +214,7 @@ preheader's external names. The numbered RVSDG construction changes the
 outer argument wires and retains the original θ body. The original
 local register definitions, labels, predecessor occurrences and checked
 carried mask supply both lowerings.
-[Typed entry API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Defs.lean)
+[Typed entry API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Defs.lean)
 
 `graph_run` and `cf_run` preserve each target's own budget at
 corresponding valuations. `graph_observe` and `cf_observe` give the same
@@ -224,14 +224,14 @@ native equation across the entire permuted entry interface. CF quantifies
 over all typed environments, using the existing encoding of words and
 `i1` predicates. The scope is the checked pure unequal-arm profile, with
 a common word result for equations.
-[Proof interface](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Thms.lean)
+[Proof interface](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Thms.lean)
 
 The fixture moves a true predicate before the last two words and
 exchanges the result and stride word positions. The correctly paired
 input takes merge predecessors `[6, 0, 6]` and returns 22 after two
 feedback edges. Supplying those two words in the wrong order still
 typechecks and returns 34 on both emitted targets.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Regression.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF.Pruned.Reindex.Example.Defs`.
@@ -263,14 +263,14 @@ equalities to the actual emitted CFG and numbered graph. Both views use
 the checked mask, local labels and predecessor occurrences. The
 `lowerCF_refl` and `graph_refl` laws recover the original targets under
 the identity permutation.
-[Composition API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Thms.lean)
+[Composition API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Thms.lean)
 
 The fixture moves the predicate and then applies two overlapping word
 swaps. The composed and successive emissions return 22 at three
 numbered θ activations and sixteen CF visits, with merge predecessors
 `[6, 0, 6]`. Reversing the swaps at the same typed valuation gives 86
 under the eight-bit arithmetic model.
-[Composition regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Regression.lean)
+[Composition regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Regression.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF.Pruned.Reindex.Composition.Example.Defs`.
@@ -302,7 +302,7 @@ programs at a final valuation. The corresponding native valuation is
 `cf_satisfaction_trans` laws lift this comparison to the existing
 native equation over all valuations. The CF law covers every typed
 environment of the final entry interface.
-[Public equation API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Equation/Thms.lean)
+[Public equation API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Equation/Thms.lean)
 
 The observations are partial values. Their equality includes the case
 where both sides have no finite return, and a finite return on only one
@@ -312,7 +312,7 @@ and `pull_roundtrip` to recover the original bank. The
 `graph_roundtrip` and `lowerCF_roundtrip` laws recover the original
 emitted graph and CFG by applying the inverse. These laws use the same
 checked pure unequal-arm profile, masks, and predecessor order.
-[Composition and inverse laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Thms.lean)
+[Composition and inverse laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Thms.lean)
 
 The runnable fixture reuses the short-arm inequation and the two mixed
 entry permutations above. The two programs take predecessors
@@ -320,7 +320,7 @@ entry permutations above. The two programs take predecessors
 program returns 22 and the variant returns 24 in both targets. The
 Lean regression checks inequality of their partial observations at that
 valuation.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Equation/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Reindex/Composition/Equation/Regression.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF.Pruned.Reindex.Composition.Equation.Example.Defs`.
@@ -359,8 +359,8 @@ CF at budgets `n` and `n + 1`. The projected RVSDG
 typed input. `Comparison.source_diverges_iff` and
 `Comparison.diverges_iff` transfer absence of a return at **every**
 finite budget through both emitted graphs.
-[Projected RVSDG theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Thms.lean) ·
-[Comparison theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Thms.lean)
+[Projected RVSDG theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Thms.lean) ·
+[Comparison theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/Comparison/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.MLIR.CF.Pruned.Example.Bypass`.
@@ -384,4 +384,4 @@ The second activation takes the bypass after feedback. Its CF edge
 from header 2 to merge 3 passes the newly written result 13. The
 fixture takes two feedback edges and removes one of seven carried
 header arguments.
-[Bypass regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/BypassRegression.lean)
+[Bypass regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Pruned/BypassRegression.lean)

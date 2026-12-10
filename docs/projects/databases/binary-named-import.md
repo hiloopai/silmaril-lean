@@ -17,8 +17,8 @@ replacement database. The returned database changes only the requested
 key. Equal exhausted observations give equal updates from the same
 database and destination. Rechunking does not affect the update when row
 order stays equal. Reordering the rows changes the stored sequence.
-[Named gate](../../Silmaril/Formats/Relational/NamedTable/Defs.lean) ·
-[Theorem header](../../Silmaril/Formats/Relational/NamedTable/Binary/Thms.lean)
+[Named gate](../../../Silmaril/Formats/Relational/NamedTable/Defs.lean) ·
+[Theorem header](../../../Silmaril/Formats/Relational/NamedTable/Binary/Thms.lean)
 
 An occupied name returns `nameConflict`. For a vacant name, a Parquet
 selection failure returns its original open cause, and a mismatch
@@ -42,8 +42,8 @@ reverse order. The controls exercise repeated insertion, occupied
 names with invalid inputs, exact name and nullability, unsupported
 Utf8View, open and close outcomes, a late Parquet length failure and
 missing IPC EOS. The late Parquet failure is at group 1, column 1,
-page 0, header byte 136. [Original fixture pins](../../scripts/binary-file-observation-oracle/sha256.json) ·
-[Reordered and Utf8View pins](../../scripts/binary-named-import-oracle/sha256.json)
+page 0, header byte 136. [Original fixture pins](../../../scripts/binary-file-observation-oracle/sha256.json) ·
+[Reordered and Utf8View pins](../../../scripts/binary-named-import-oracle/sha256.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Relational.NamedTable.Binary.Checks

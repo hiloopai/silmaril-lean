@@ -6,7 +6,7 @@ on data sorts and an opcode map at the resulting ordered operand and result
 profiles. It fixes the built-in Boolean and natural-number count sorts.
 Distinct source data sorts may have the same image. The fixed-sort API
 continues to use its existing signature and equation types.
-[Signatures and institution](../../Silmaril/SSA/Peggy/Institution/SortMap/Thms.lean)
+[Signatures and institution](../../../Silmaril/SSA/Peggy/Institution/SortMap/Thms.lean)
 
 ## Graphs and observations
 
@@ -19,8 +19,8 @@ roles are unchanged. Theorems give equivalence of edge and demand relations
 pointwise and equivalence of structural admission. The identity,
 composition and fixed-sort comparison theorems use heterogeneous
 equality to align the boundary lists.
-[Graph definitions](../../Silmaril/SSA/PEG/SortMap/Defs.lean) ·
-[Graph theorems](../../Silmaril/SSA/PEG/SortMap/Thms.lean)
+[Graph definitions](../../../Silmaril/SSA/PEG/SortMap/Defs.lean) ·
+[Graph theorems](../../../Silmaril/SSA/PEG/SortMap/Thms.lean)
 
 The model reduct pulls target carriers back along the sort function.
 `mapDataTupleEquiv` transports a parameter assignment in either direction
@@ -36,7 +36,7 @@ categories. `fixedComparison` is a comorphism out of the existing
 fixed-sort institution. On each signature it uses the same sentences
 and models. `map_fixed` and `reduct_fixed` identify the existing and new
 actions along identity-sort arrows.
-[Institution theorems](../../Silmaril/SSA/Peggy/Institution/SortMap/Thms.lean)
+[Institution theorems](../../../Silmaril/SSA/Peggy/Institution/SortMap/Thms.lean)
 
 The fixture identifies two distinct data sorts in a guarded recurrence.
 The mixed-profile step becomes addition at a repeated target sort.
@@ -44,7 +44,7 @@ Starting with the distinct input positions `2` and `9`, the ordered
 roots at iteration one yield `11` and `9`. The fixture also exercises
 the bundled satisfaction condition and refutes the equation that replaces
 the first root with its seed.
-[Fixture](../../tests/ssa/PeggySortMap.lean)
+[Fixture](../../../tests/ssa/PeggySortMap.lean)
 
 This extension uses the existing Figure 11 demand guard. It translates
 sorts and primitive symbols, with the source carriers determined by

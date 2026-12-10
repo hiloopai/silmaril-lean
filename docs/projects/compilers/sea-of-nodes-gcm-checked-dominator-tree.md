@@ -43,8 +43,8 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.Dominance.Tree.Thms
 ```
 
 [paper]: https://doi.org/10.1145/207110.207154
-[legality]: sea-of-nodes-gcm-legality.md
+[legality]: ../sea-of-nodes-gcm-legality.md
 [dominance]: sea-of-nodes-gcm-finite-dominance.md
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Tree/Defs.lean
-[theorems]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Tree/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Dominance/Tree/Regression.lean
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Tree/Defs.lean
+[theorems]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Tree/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Dominance/Tree/Regression.lean

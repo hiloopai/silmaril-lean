@@ -1,8 +1,8 @@
 # Python source syntax and function scope
 
-Use [Source.Syntax.Defs](../../Silmaril/Languages/Python/Source/Syntax/Defs.lean)
+Use [Source.Syntax.Defs](../../../Silmaril/Languages/Python/Source/Syntax/Defs.lean)
 for unresolved constructor data and
-[Source.Scope.Thms](../../Silmaril/Languages/Python/Source/Scope/Thms.lean)
+[Source.Scope.Thms](../../../Silmaril/Languages/Python/Source/Scope/Thms.lean)
 for executable analysis and its enclosing-binder law. The source fragment
 covers modules, classes, nested functions and lambdas with parameter kinds
 and defaults, assignment and deletion targets, declarations,
@@ -76,7 +76,7 @@ validation, compilation, and runtime name lookup have separate contracts.
 
 ## Closure layout
 
-The [closure layout checker](../../Silmaril/Languages/Python/Source/Closure/Thms.lean)
+The [closure layout checker](../../../Silmaril/Languages/Python/Source/Closure/Thms.lean)
 looks up a child's captures in a selected parent scope. An owned capture
 contains a bounded index into the parent's cells. A forwarded capture
 contains a bounded index into the parent's incoming captures. The slot
@@ -90,21 +90,21 @@ corresponding parent slot family. The regression analyzes three nested
 functions and checks their interleaved owned and forwarded slots. It
 also checks rejection when the selected scope lacks a required slot.
 
-The [source frame layout](../../Silmaril/Languages/Python/Source/Closure/Frame/Thms.lean)
+The [source frame layout](../../../Silmaril/Languages/Python/Source/Closure/Frame/Thms.lean)
 lists ordinary local names separately from owned cells and forwarded
 captures. The parameter checker emits distinct, bounded local-or-owned
 destinations. Mapping destination names back gives the original parameter
 order. The capture entries are also available as a vector indexed by the
 child's capture count.
 
-The [Core lowering](../../Silmaril/Languages/Python/Compile/Closure/Thms.lean)
+The [Core lowering](../../../Silmaril/Languages/Python/Compile/Closure/Thms.lean)
 assigns distinct slot families to ordinary locals, owned cells and forwarded
 captures. Parameter destinations keep declaration order. A nested closure
 selects the same parent cell identity at each capture index as the source
 layout. The regression constructs both versions of the Core closure and
 reads a parent's subsequent write through the child's capture.
 
-The [closure body compiler](../../Silmaril/Languages/Python/Compile/Closure/Body/Thms.lean)
+The [closure body compiler](../../../Silmaril/Languages/Python/Compile/Closure/Body/Thms.lean)
 accepts one top-level function containing nested function definitions,
 single-name assignments and nonlocal declarations, with a final value return
 in each function. Expressions cover integers, addition, multiplication, names and

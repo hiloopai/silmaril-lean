@@ -1,6 +1,6 @@
 # SQLite one-byte varint DASL join
 
-The [pinned ELF exporter](../../tools/sqlite-call-graph/README.md) emits
+The [pinned ELF exporter](../../../tools/sqlite-call-graph/README.md) emits
 `one-byte-varint.json`. Pass this file directly to `dasl-call-graph encode`.
 The exporter and codec agree on the v1 array schema, including the digest,
 model ID, scope ID and node order. The codec consumes the exported JSON directly.
@@ -14,7 +14,7 @@ The one finite site, `00000000000117ba`, belongs to
 | Model | `open9-retired-near-call-common-bias/v1` |
 | Scope | `sqlite-btree-parse-cell-no-payload-one-byte-first-return/v1` |
 
-The [Lean header](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/DaslJoin/Thms.lean)
+The [Lean header](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/DaslJoin/Thms.lean)
 joins the following evidence.
 
 - `region` supplies a downstream `Decompile.Region` with base and bytes. Its

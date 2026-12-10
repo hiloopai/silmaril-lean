@@ -26,7 +26,7 @@ general verification of BMC inlining, SSA, or emitted action semantics.
 
 ## Checked Raw prefix
 
-[`BmcLifetimeOrigins.lean`](../../tests/cerberus/BmcLifetimeOrigins.lean)
+[`BmcLifetimeOrigins.lean`](../../../tests/cerberus/BmcLifetimeOrigins.lean)
 decodes the exact source capture, uses `GlobalReader.Initializer.erase` for
 the initializer, and erases only type payloads in the retained reader and
 converter. The converter is supplemented with the pinned Raw implementation

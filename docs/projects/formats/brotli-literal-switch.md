@@ -58,8 +58,8 @@ type, remaining count, and bit positions. Separate controls cover
 I and L count caps, a cap after a successful L switch, an output
 guard that takes precedence over a literal cap, late truncation,
 native D switching, and a native static dictionary reference.
-[Fixture pins](../../scripts/brotli-literal-switch/fixtures.json)
-· [Replay](../../scripts/brotli-literal-switch/check.py)
+[Fixture pins](../../../scripts/brotli-literal-switch/fixtures.json)
+· [Replay](../../../scripts/brotli-literal-switch/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Execute.LiteralSwitch.Tests

@@ -5,8 +5,8 @@ Call `Frontend.parseExprWith .ranges` for a complete source expression or
 `Grammar.Parser.expressionPrefix .ranges` takes explicit fuel and leaves
 unconsumed siblings available to the caller. The two complete entries use
 the production byte-based budget and require EOF.
-[Source entry](../../Silmaril/Languages/Rust/Frontend/SelectedRange.lean)
-[Grouped entry](../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/SelectedRange.lean)
+[Source entry](../../../Silmaril/Languages/Rust/Frontend/SelectedRange.lean)
+[Grouped entry](../../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/SelectedRange.lean)
 
 The selected layer uses the existing production tight operand parser before
 looking for a range operator. Leading range punctuation can omit the lower
@@ -14,7 +14,7 @@ operand. Legacy tight operands include calls, methods, borrow and
 dereference. A range may be the right operand of plain assignment, and
 assignment associates to the right. Both selections share the existing
 assignment continuation.
-[Production parser](../../Silmaril/Languages/Rust/Grammar/Parser.lean)
+[Production parser](../../../Silmaril/Languages/Rust/Grammar/Parser.lean)
 
 The operator reuses #6502's longest match over #6462's grouped punctuation.
 `..` allows either endpoint to be absent. `..=` requires the upper
@@ -116,7 +116,7 @@ that the production qualifier parser realizes its callee derivation.
 `expressionPrefix_ranges_qualified_call_of_arguments` composes it with
 the already checked `SelectedCallArguments` relation and unchanged outer
 siblings when no range or assignment follows. `expressionPrefix_ranges_iff`
-covers the composed range endpoint. [Qualified call checks](../../Silmaril/Languages/Rust/Frontend/SelectedQualifiedCallChecks.lean)
+covers the composed range endpoint. [Qualified call checks](../../../Silmaril/Languages/Rust/Frontend/SelectedQualifiedCallChecks.lean)
 
 ## Plain method chains on a selected parenthesis
 
@@ -162,7 +162,7 @@ the budget threshold for a derivable chain at fixed argument fuel.
 one method with the explicit premise that the remaining siblings do
 not start a further plain method. The parenthesis-only theorem retains
 its existing premise and `expressionPrefix_ranges_iff` composes chains
-used as tight range endpoints. [Selected chain checks](../../Silmaril/Languages/Rust/Frontend/SelectedParenMethodChainChecks.lean)
+used as tight range endpoints. [Selected chain checks](../../../Silmaril/Languages/Rust/Frontend/SelectedParenMethodChainChecks.lean)
 
 ## Compatibility and proof scope
 
@@ -174,7 +174,7 @@ production lexer, token projections and grouping supply the same trees to
 both selections. `RangeEnabledExpr` is a separate result type. Existing
 lowerers accept legacy `Expr`, `Block` or `FnItem` values, so the selected
 range result cannot enter them.
-[Source checks](../../Silmaril/Languages/Rust/Frontend/SelectedRangeChecks.lean)
+[Source checks](../../../Silmaril/Languages/Rust/Frontend/SelectedRangeChecks.lean)
 
 The independent `SelectedExprPrefix` uses #6519's tighter spines and
 assignment-token relation, #6502's written operator and boundary relations,
@@ -195,8 +195,8 @@ through EOF. `expressionPrefix_ranges_call_of_arguments` composes it with
 the call and unchanged outer siblings. `selectedCallArguments_listFuel_iff`
 proves the exact list-budget threshold for a derivable list at fixed
 expression fuel.
-[Relations](../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/SelectedRange/Defs.lean)
-[Theorems](../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/SelectedRange/Thms.lean)
+[Relations](../../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/SelectedRange/Defs.lean)
+[Theorems](../../../Silmaril/Languages/Rust/Grammar/ExprPrecedence/SelectedRange/Thms.lean)
 
 Atom internals and grouped arguments are the #6519 production delegates.
 Methods with written type arguments on an outer spine remain outside its

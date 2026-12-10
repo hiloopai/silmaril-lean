@@ -17,7 +17,7 @@ first add, then adds `k` to that result. The checker reuses
 `AddPhi.rewrite?` to check that the Φ operands are explicit literals
 with different values and that `k` is a nonzero explicit literal. The
 native profile has one complete two-predecessor Region.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Defs.lean) ·
 [Direct literal checker](sea-of-nodes-diamond-add-phi.md)
 
 The runtime input plays the role of Simple's nonconstant argument
@@ -45,7 +45,7 @@ checker covers the nominated orientation with one literal RHS and one
 runtime argument capture. Extracting arbitrary post-join spines,
 rotating with a second Φ, and recursive Java peepholing and cleanup
 are outside this slice.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Thms.lean)
 
 ```lean
 module
@@ -77,7 +77,7 @@ example : (result false 0xffffffffffffffff, result true 0xffffffffffffffff) =
 The regression checks exact emitted operands and the residual suffix,
 wraparound, a reversed Region, changing runtime inputs, and the
 right-zero, equal-arm and nonliteral-right refusals.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Regression'

@@ -43,7 +43,7 @@ original rows while starting pages at repetitions one and two, including
 after a null leaf. A stale inner continuation retains its original typed
 chunk error. Other controls check the inherited slot cap and the semantic
 checks for missing words, signed width, counts and malformed traces.
-[Producer and fixture pins](../../scripts/parquet-recursive-two-list-rows-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-two-list-rows-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Rows.Thms

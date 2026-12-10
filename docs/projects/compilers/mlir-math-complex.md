@@ -4,8 +4,8 @@ The profile admits flag-free scalar `f64` and `complex<f64>` operations with
 already typed operands. Exact Math values use Mathlib's `ℝ`, and exact Complex
 values use `ℂ`. The evaluators use 64-bit encodings for Math and ordered pairs
 of encodings for Complex. The real component comes first.
-[Math definitions](../../Silmaril/SSA/MLIR/Math/Defs.lean) ·
-[Complex definitions](../../Silmaril/SSA/MLIR/Complex/Defs.lean)
+[Math definitions](../../../Silmaril/SSA/MLIR/Math/Defs.lean) ·
+[Complex definitions](../../../Silmaril/SSA/MLIR/Complex/Defs.lean)
 
 ## Denotation and policies
 
@@ -14,7 +14,7 @@ Each operation supplies a `Reference` with a domain and a value function that
 requires a proof of domain membership. It can also supply a local
 `executable`, a function on the encoded carriers. Both dialects expose
 computable `Op.executable` dispatch independently of their exact denotations.
-[Collection contract](../../Silmaril/SSA/MLIR/Math/Collection/Defs.lean)
+[Collection contract](../../../Silmaril/SSA/MLIR/Math/Collection/Defs.lean)
 
 `Operation.RealizesOn` concerns a backend result relation on a stated set of
 encoded inputs. It requires a related result for every admitted input and
@@ -32,14 +32,14 @@ zeros, infinities and NaN payloads. `Observation.exact` compares decoded
 results and therefore observes only distinctions the decoder retains.
 `create_realizes` uses that policy on the domain where both components decode.
 The separate bit laws for projections and conjugation quantify over every
-binary64 encoding. [Binary64 definitions](../../Silmaril/SSA/MLIR/Math/Binary64/Defs.lean) ·
-[Complex theorems](../../Silmaril/SSA/MLIR/Complex/Thms.lean)
+binary64 encoding. [Binary64 definitions](../../../Silmaril/SSA/MLIR/Math/Binary64/Defs.lean) ·
+[Complex theorems](../../../Silmaril/SSA/MLIR/Complex/Thms.lean)
 
 The `log` reference has domain `0 < x`. `log_one` gives the reference result
 at one, and `log_rejects_decoded_zero` excludes any result at a decoded zero for
 every output policy. Its local evaluator is absent. The exact reference for
 `absf` is real absolute value on all reals. Its idempotence and the encoded
-idempotence are checked independently. [Math theorems](../../Silmaril/SSA/MLIR/Math/Thms.lean)
+idempotence are checked independently. [Math theorems](../../../Silmaril/SSA/MLIR/Math/Thms.lean)
 
 This milestone covers operation denotations and local laws. MLIR parsing,
 attribute verification, `fastmath`, vector and tensor lifting, other floating
@@ -54,9 +54,9 @@ both bit reinterpretation round trips. `absf_fabs_bits` and `conj_neg_bits`
 identify the scalar bit operations with `Double.Ref.fabs` and `F64.neg` on
 every encoding. `complex_create_realizes` instantiates the exact component
 observation with the finite rational decoder `F64.toRat?` followed by the
-cast to `ℝ`. [Region map](../../regions.toml) ·
-[Adapter definitions](../../Silmaril/Wasm/SSA/MLIRMath/Defs.lean) ·
-[Adapter theorems](../../Silmaril/Wasm/SSA/MLIRMath/Thms.lean)
+cast to `ℝ`. [Region map](../../../regions.toml) ·
+[Adapter definitions](../../../Silmaril/Wasm/SSA/MLIRMath/Defs.lean) ·
+[Adapter theorems](../../../Silmaril/Wasm/SSA/MLIRMath/Thms.lean)
 
 `log_exact_iff` identifies the exact result graph of `Double.log` with the
 MLIR reference on decoded inputs. `log_one_exact` checks that result on the
@@ -68,9 +68,9 @@ transfers the corresponding Wasm value contract to `LogNode`, using
 evidence for the candidate. Signed zeros and nonfinite encodings fall outside
 the admitted logarithm domain. Libm flags and `errno`, and complex arithmetic
 accuracy, are outside the adapter's value observation.
-[Libm catalogue](../../Silmaril/Numeric/Libm/Catalogue/Defs.lean) ·
-[Elementary specs](../../Silmaril/Numeric/Libm/Elementary/Defs.lean) ·
-[Wasm exports](../../Silmaril/Numeric/Libm/Wasm/Defs.lean)
+[Libm catalogue](../../../Silmaril/Numeric/Libm/Catalogue/Defs.lean) ·
+[Elementary specs](../../../Silmaril/Numeric/Libm/Elementary/Defs.lean) ·
+[Wasm exports](../../../Silmaril/Numeric/Libm/Wasm/Defs.lean)
 
 `absf_build_exports` lifts the existing unary instruction checker to equality
 with the MLIR bit model. `fabs_fixture_checked` kernel-checks a 39-byte
@@ -81,8 +81,8 @@ NaN encodings. The adapter and its hand-encoded fixture are original Silmaril
 contributions under the repository's MIT license. The fixture uses encodings
 from the pinned WebAssembly specification. Its SHA-256 is
 `a9ce443286440e88df3d6e8df25a1592e55010e7320418f2e57473cf49436185`.
-[Fixture](../../Silmaril/Wasm/SSA/MLIRMath/Examples/Thms.lean) ·
-[Wasm pin](../../specs/wasm/core-3.0.json) · [Silmaril license](../../LICENSE)
+[Fixture](../../../Silmaril/Wasm/SSA/MLIRMath/Examples/Thms.lean) ·
+[Wasm pin](../../../specs/wasm/core-3.0.json) · [Silmaril license](../../../LICENSE)
 
 ## Upstream inventory
 

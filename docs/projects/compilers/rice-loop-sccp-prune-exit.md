@@ -38,8 +38,8 @@ at every block budget, including budgets that stop before the exit block.
 `denotePart_eq` relates the rewritten CFG's partial return to native
 evaluation.
 
-- [API and theorem statements](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/PruneExit/Thms.lean)
-- [Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/PruneExit/Regression.lean)
+- [API and theorem statements](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/PruneExit/Thms.lean)
+- [Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/PruneExit/Regression.lean)
 
 ## Example
 
@@ -72,7 +72,7 @@ target block scope. The source header reads captures first. The
 and the simultaneous feedback operands against native evaluation.
 The original scalar entry points specialize the same implementation
 to a singleton bank.
-[Emitter API](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Thms.lean)
+[Emitter API](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Thms.lean)
 
 `Loop.SCCP.PruneExit.Bank.rewrite` consumes the same `ExitOnly` rule
 and the existing simultaneous solver. The check applies only to
@@ -82,7 +82,7 @@ the direct branch. `arrives_frame` compares the exact successor frame
 at each covered arrival. `run_eq` compares actual target execution at
 every block budget. `denotePart_eq` relates the pruned CFG's partial
 result to the native loop.
-[Pruning API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/PruneExit/Thms.lean)
+[Pruning API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/PruneExit/Thms.lean)
 
 ```lean
 import Silmaril.SSA.SeaOfNodes.Loop.SCCP.PruneExit.Example.Bank.Defs

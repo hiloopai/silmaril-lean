@@ -31,7 +31,7 @@ checks an optional checksum, the exact payload extent and the existing
 strict `distance < Window_Size` rule. It rejects skippable frames,
 external dictionaries and trailing frames or bytes. The caps can
 exclude otherwise valid producer frames.
-[Typed ZSTD stream](arrow-ipc-typed-zstd-stream.md) · [Checked frame](zstd-huffman-frame.md)
+[Typed ZSTD stream](arrow-ipc-typed-zstd-stream.md) · [Checked frame](../formats/zstd-huffman-frame.md)
 
 Opening checks file and IPC caps, dictionary entries and physical bytes,
 and the record row and structural work budgets. Before materializing any
@@ -74,11 +74,11 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd_file.py
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Defs.lean
-[shared]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd_file.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Defs.lean
+[shared]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd_file.py
 [ipc]: https://arrow.apache.org/docs/format/Columnar.html#ipc-file-format
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs
 [schema]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs

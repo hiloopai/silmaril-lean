@@ -6,7 +6,7 @@ table with no deletion. `get` computes the query hash and selects the probe
 candidates from the occupied slots. Keys and values use the existing heap
 carriers. Tuple key fields must remain immutable for the lifetime of the
 table. The resolved interpreter continues to use its canonical key cache.
-[Definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Defs.lean) · [Canonical profile](starlark-lists.md#dictionary-membership-and-lookup-profiles)
+[Definitions](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Defs.lean) · [Canonical profile](starlark-lists.md#dictionary-membership-and-lookup-profiles)
 
 ## Hashing
 
@@ -27,7 +27,7 @@ including binary64 decoding. The fixtures compare 25 exact raw hash words
 with pinned Go, including signed int32 boundaries, a large negative integer,
 fractional and out-of-int64 floats, and two unequal deep tuple keys with the
 same hash.
-[Theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Checks.lean) · [Go oracle](../../scripts/starlark/go-dictionary/check.go)
+[Theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Checks.lean) · [Go oracle](../../../scripts/starlark/go-dictionary/check.go)
 
 ## Slots and observations
 
@@ -40,7 +40,7 @@ a hit or a miss with room. A hit names a live row and replacement keeps its
 key and hash. Iteration follows the reverse of occupied slot order, so
 writing through an equivalent key preserves its displayed key and position.
 A miss at capacity is a profile rejection. Go grows its table on that path.
-[Pinned slot insertion][insert] · [Pinned lookup][lookup] · [Ordered agreement](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Thms.lean)
+[Pinned slot insertion][insert] · [Pinned lookup][lookup] · [Ordered agreement](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Thms.lean)
 
 `looksUp_iff` proves exact raw lookup agreement with the independent hash
 and ordered probe premises. Both `contains` and `equalWith` use that
@@ -49,7 +49,7 @@ malformed model reads retain their errors. Outer dictionary equality checks
 size and walks the left insertion order, passing the remaining depth to the
 supplied value comparator. A deep key collision can produce a raw error
 before the cyclic value is reached. The paired fixtures exercise this case.
-[Pinned membership][membership] · [Pinned dictionary equality][equality] · [Lean fixtures](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Checks.lean)
+[Pinned membership][membership] · [Pinned dictionary equality][equality] · [Lean fixtures](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Checks.lean)
 
 ## Growth and overflow chains
 
@@ -73,7 +73,7 @@ slots form a permutation of the indexed home rows and gives the exact
 number of eight-slot blocks. The append theorems give the slot updates and
 `probe_slots_iff` connects the executable probe to independent ordered
 rules for hits, misses, and first reached comparison errors.
-[Growth definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Defs.lean) · [Growth theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Thms.lean)
+[Growth definitions](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Defs.lean) · [Growth theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Thms.lean)
 
 Go rehashes in linked insertion order, recomputing each stored key's hash.
 For every chronological prefix, `home_double` identifies the new home as
@@ -84,7 +84,7 @@ back into the primary bucket. An exhausted miss still transfers between
 widths because it already tested every matching hash and each test returned
 false. Errors reached before overload propagate, and lookups after growth
 follow the new slot order.
-[Pinned rehash][grow] · [Growth theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Thms.lean)
+[Pinned rehash][grow] · [Growth theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Thms.lean)
 
 `Replayable` records stable hashes and the comparisons required for
 successful replay. Each later key must miss every earlier key with the
@@ -95,7 +95,7 @@ lifts them to the wider mask. `rehash_run` proves that replay from an empty
 wider table returns the exact widened table with the original stored
 keys, values, and chronological order. `set_grow` connects this layout
 to the overloaded miss and its retry.
-[Growth theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Thms.lean)
+[Growth theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Thms.lean)
 
 The paired controls cover the second rehash, multiple overflow links, and
 the reordered same-hash candidates when a different hash moves to the other
@@ -104,7 +104,7 @@ float alias replacement. Oracle-only trace keys observe the actual probe
 order and hash recomputation. The depth controls exercise errors at both
 thresholds and verify that equality treats a reached lookup error as a miss
 before comparing a cyclic value after the second rehash.
-[Growth fixtures](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Checks.lean) · [Go fixture](../../scripts/starlark/go-dictionary/check.go)
+[Growth fixtures](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Growth/Checks.lean) · [Go fixture](../../../scripts/starlark/go-dictionary/check.go)
 
 The profiles assume an unfrozen table without active iterators and stable
 tuple key reads. The mathematical layout and replay proofs quantify over
@@ -120,7 +120,7 @@ ties the two views together. Every occupied slot belongs to the correct
 home, is within its allocated chain, and appears exactly once in the
 insertion list. Every linked address is occupied. The live count stays
 within the width's load threshold.
-[Definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Thms.lean)
+[Definitions](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Thms.lean)
 
 Delete hashes the key and scans the selected chain in ascending slot order,
 testing the full-hash candidates until the first match or comparison
@@ -133,7 +133,7 @@ including the unchanged table on a miss and the raw error on failure.
 `unlink_candidates` shows that every post-delete probe sees the old order
 with the cleared address removed. Membership and dictionary equality still
 observe a reached key-depth failure as a miss.
-[Pinned deletion][delete] · [Delete rules](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Operational/Defs.lean) · [Theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Thms.lean)
+[Pinned deletion][delete] · [Delete rules](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Operational/Defs.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Thms.lean)
 
 A later insert checks overload after its initial probe, using the live
 count. With room it fills the highest vacant slot anywhere in the selected
@@ -145,7 +145,7 @@ because surviving rows form a subsequence. `grow_replay` uses the
 width-parametric replay rules to reconstruct the exact widened table from
 an empty slot map, with survivor order and key identity preserved. The
 retry uses the survivor candidates in their rebuilt physical order.
-[Pinned insertion][insert] · [Pinned rehash][grow] · [Theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Thms.lean)
+[Pinned insertion][insert] · [Pinned rehash][grow] · [Theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Thms.lean)
 
 The paired controls cover primary and overflow holes, reuse of an empty
 retained link, alias reinsertion, and a second rehash with holes still
@@ -156,7 +156,7 @@ initialized table, as with `NewDict(0)`, and requires an unfrozen table
 without active iterators. Mutable key reads, process-dependent string
 hashing, callable keys, recursive Go-profile values, and canonical
 interpreter integration remain separate.
-[Pinned mutability guards][guards] · [Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Checks.lean) · [Go controls](../../scripts/starlark/go-dictionary/check.go)
+[Pinned mutability guards][guards] · [Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Deletion/Checks.lean) · [Go controls](../../../scripts/starlark/go-dictionary/check.go)
 
 ## Agreement with canonical dictionary operations
 
@@ -166,7 +166,7 @@ entry at the same insertion position. It preserves the original key and
 value, including a float's stored bits. The proof uses well-formed slots,
 stable replayable rows, and unique canonical codes. The resolved
 interpreter continues to use the canonical backend.
-[Abstraction definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Defs.lean) · [Canonical coverage](starlark-lists.md#dictionary-membership-and-lookup-profiles)
+[Abstraction definitions](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Defs.lean) · [Canonical coverage](starlark-lists.md#dictionary-membership-and-lookup-profiles)
 
 A coherent key profile validates each admitted key with both
 `State.keyOf` and the pinned hash. Equal codes imply equal stored hashes.
@@ -177,7 +177,7 @@ canonical code identifies the result regardless of slot order. All scalar
 keys satisfy these laws in any heap. The pinned scalar hash factors through
 the canonical code, including signed zero, equal integers and floats,
 NaNs, and infinities. Booleans retain their own code.
-[Abstraction theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Thms.lean)
+[Abstraction theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Thms.lean)
 
 `set_agrees` relates both branches of physical assignment to
 `putEntry`. A hit keeps the stored key and position. An insert appends
@@ -189,7 +189,7 @@ Scalar coherence holds before and after any such update. The paired
 controls cover same-hash integers, both rehashes, numeric values around
 2^53, and alias replacement through negative zero and a different NaN
 payload.
-[Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean) · [Pinned Go controls](../../scripts/starlark/go-dictionary/check.go)
+[Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean) · [Pinned Go controls](../../../scripts/starlark/go-dictionary/check.go)
 
 The physical rules still preserve the first reached error. In the
 separating control the canonical cache hits a ten-level tuple alias and
@@ -197,7 +197,7 @@ misses an unequal tuple with the same stored hash. Physical lookup reaches
 a depth error in both cases, and Go membership observes a miss. The
 bounded tuple profile below checks cache agreement and the depth
 condition before admitting a key.
-[Paired depth controls](../../scripts/starlark/go-dictionary/check.go) · [Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
+[Paired depth controls](../../../scripts/starlark/go-dictionary/check.go) · [Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
 
 The read theorem permits frozen cells. The successful-write theorem
 assumes a live unfrozen dictionary and no active iterator on its address.
@@ -220,7 +220,7 @@ relation. A frozen Go dictionary leaves its count alone while the
 canonical loop pushes the address. The shared guard still observes
 freeze. Go iterator lifetime and shared-store execution remain separate
 from this wrapper's mutation proofs.
-[Pinned mutability guards][guards] · [Pinned iterator entry][go-iterators] · [Guard theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Guards/Thms.lean)
+[Pinned mutability guards][guards] · [Pinned iterator entry][go-iterators] · [Guard theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Guards/Thms.lean)
 
 A zero-value Go dictionary has no allocated buckets and can represent a
 live empty canonical cell. After the guards pass, Go assignment allocates
@@ -256,7 +256,7 @@ operand and hash calls, and the Lean controls observe allocation effects
 retained on rejection. Canonical and standalone backends remain separate.
 The bounded tuple and seeded text profiles below also use the guard
 bridge. Callable keys remain separate.
-[Pinned RHS compilation][go-assignment] · [Pinned target compilation][go-assignment-target] · [Pinned subscript instruction][go-setindex] · [Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Guards/Checks.lean) · [Go controls](../../scripts/starlark/go-dictionary/check.go)
+[Pinned RHS compilation][go-assignment] · [Pinned target compilation][go-assignment-target] · [Pinned subscript instruction][go-setindex] · [Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Guards/Checks.lean) · [Go controls](../../../scripts/starlark/go-dictionary/check.go)
 
 ## Bounded tuple coherence
 
@@ -269,7 +269,7 @@ The budget is `min 10 (heap.size + 1)` and each reached node consumes
 one level. This allows nine tuple levels followed by a scalar when the
 heap supplies the reads. Empty tuples also consume one level. A cycle
 cannot finish the all-fields traversal within this budget.
-[Tuple definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Defs.lean) · [Pinned tuple comparison](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1200-L1211)
+[Tuple definitions](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Defs.lean) · [Pinned tuple comparison](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L1200-L1211)
 
 The proof recovers field boundaries from well-bracketed codes. It
 shows that Go's bounded comparison returns the code test for every
@@ -278,7 +278,7 @@ The tuple mixer consumes raw child words, including zero, and the table
 reserves zero only on the final word. There is no agreement claim for
 unadmitted comparisons. The ten-level separating control still reaches
 a raw Go depth error even when the canonical cache can decide.
-[Tuple theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean) · [Pinned tuple hash][tuple-hash] · [Separating control](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
+[Tuple theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean) · [Pinned tuple hash][tuple-hash] · [Separating control](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
 
 `StableReads` requires a nonshrinking heap and preservation of existing
 tuple fields and caches at their original addresses. Freeze flags may
@@ -289,13 +289,13 @@ The profile supports canonical lookup agreement and guarded insertion
 and replacement, including preservation of original key identity and
 iteration order. The guard proof uses the existing post-operand
 mutation rule. The two backends remain separate.
-[Heap and mutation theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean)
+[Heap and mutation theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean)
 
 Paired fixtures exercise the nine-level boundary, a signed-zero alias,
 an unequal same-hash tuple, Boolean separation, an empty child tuple,
 and guarded updates. Lean also checks rejection of stale caches, cycles,
 and dangling reads.
-[Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Checks.lean) · [Go controls](../../scripts/starlark/go-dictionary/check.go)
+[Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Checks.lean) · [Go controls](../../../scripts/starlark/go-dictionary/check.go)
 
 ## Seeded text coherence
 
@@ -307,7 +307,7 @@ rehash. Omitting the observation selects the existing scalar and tuple
 profile. Go's private `maphash.Seed` is process-local. The proof is
 parametric in its byte-to-word observation and makes no claim about the
 runtime algorithm or a portable seed representation.
-[Pinned string hashing][string-hash] · [Go maphash seed contract][maphash] · [Hash definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/TextHash/Defs.lean)
+[Pinned string hashing][string-hash] · [Go maphash seed contract][maphash] · [Hash definitions](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/TextHash/Defs.lean)
 
 The hash uses 32-bit FNV-1a below 12 bytes. At 12 bytes or more it
 XOR-folds the two halves of the observed word. Tuples mix the raw child
@@ -319,7 +319,7 @@ test. The Starlark spec allows UTF-8 or UTF-16 elements and leaves
 invalid sequences to the implementation. Pinned Go admits arbitrary
 string bytes and distinguishes `bytes` keys, even though they share
 the same hash function. This profile admits only valid UTF-8 strings.
-[Starlark string spec][string-spec] · [Pinned Go string comparison][go-string] · [Pinned Go bytes hashing][go-bytes] · [Encoding theorem](../../Silmaril/Languages/Starlark/Lists/GoDictionary/TextHash/Thms.lean)
+[Starlark string spec][string-spec] · [Pinned Go string comparison][go-string] · [Pinned Go bytes hashing][go-bytes] · [Encoding theorem](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/TextHash/Thms.lean)
 
 `profileWith` admits text as a leaf alongside scalars. The tuple budget
 and stable-read condition apply unchanged. The theorems give total
@@ -329,7 +329,7 @@ stored keys and iteration order. The assignment theorem starts after
 operand evaluation. A ten-level tuple with a text leaf can hash but
 still reach a depth error in physical lookup. Callable keys and
 interpreter backend integration remain separate.
-[Bridge theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean)
+[Bridge theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Thms.lean)
 
 The paired controls compare exact short raw hashes, including a real
 FNV-1a collision, multibyte text, and an embedded NUL. Pinned Go
@@ -339,7 +339,7 @@ public `maphash` seed checks byte/string consistency. Lean's long-path
 fold words, forced collision, and zero reservation use synthetic
 observations. The controls do not compare long raw hash words across
 Lean and Go.
-[Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Checks.lean) · [Pinned Go controls](../../scripts/starlark/go-dictionary/check.go)
+[Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Tuple/Checks.lean) · [Pinned Go controls](../../../scripts/starlark/go-dictionary/check.go)
 
 ## Checked evaluator reads
 
@@ -350,8 +350,8 @@ frontend and module resolver. It opts the right-hand side of the final
 top-level assignment into the same operation and runs earlier commands and
 both operands canonically. The source entry point uses an empty import
 catalog. Ordinary checked execution still selects the canonical evaluator.
-[Resolved entry and proofs](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Thms.lean) ·
-[Source entry and proof](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Thms.lean)
+[Resolved entry and proofs](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Thms.lean) ·
+[Source entry and proof](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Thms.lean)
 
 A read checks the receiver cell, then the canonical key error, in that
 order. It admits the reached query against the bounded seeded profile and
@@ -365,7 +365,7 @@ reached state. Operand effects, terminal assignment, and ordinary module
 publication use the existing rules. The refinement theorem compares the
 complete result and store to canonical execution, including reached
 runtime errors.
-[Snapshot and lookup theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Thms.lean)
+[Snapshot and lookup theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Thms.lean)
 
 The seed is a stable byte-to-word observation supplied by the caller.
 No initial physical table or external heap proof is required. The
@@ -385,8 +385,8 @@ the canonical unhashable-key error and explicitly excludes an
 out-of-budget tuple. Lean uses a synthetic observation for long strings,
 while the Go interpreter uses its private process seed. These controls
 compare the observable Starlark results.
-[Same-source Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Checks.lean) ·
-[Go fixture runner](../../scripts/starlark/go-dictionary/evaluator/check.go) ·
+[Same-source Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Checks.lean) ·
+[Go fixture runner](../../../scripts/starlark/go-dictionary/evaluator/check.go) ·
 [Pinned membership][membership]
 
 ## Checked evaluator writes
@@ -400,7 +400,7 @@ precedes these checks. Freeze wins over iteration. Guards and key
 validation errors retain the post-operand state. Excluded queries and
 rows have distinct profile results. The final augmented assignment
 remains outside this opt-in entry point.
-[Write entry and theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Write/Thms.lean)
+[Write entry and theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Write/Thms.lean)
 
 After admission the checked physical set returns the successor snapshot.
 The evaluator projects its ordered live rows back into the original
@@ -411,7 +411,7 @@ reached bindings, slots, and iterator stack, so references to the same
 dictionary and values retain their identity. The source theorem also
 covers publication and caller restoration. Its catalog form handles a
 previously frozen dictionary from a loaded module.
-[Source refinement](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Thms.lean)
+[Source refinement](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Thms.lean)
 
 The same source text exercises operand order and allocation, the first
 growth boundary, a short-hash collision, and typed observation of the
@@ -424,7 +424,7 @@ with explicit reached state since a terminal source assignment starts
 outside iteration. The pinned Go controls check observable errors and
 ordered entries. Lean supplies a synthetic observation of the long
 hash, and the theorem is parametric in the caller-supplied seed.
-[Same-source write controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/WriteChecks.lean) ·
+[Same-source write controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/WriteChecks.lean) ·
 [Pinned assignment and mutation][go-setindex]
 
 The scope is one terminal operation. Operand reads and mutations execute
@@ -446,7 +446,7 @@ canonically, including loads, expression statements, function bodies,
 compound commands, and augmented assignments. The selected commands
 evaluate their operands canonically. The terminal-only entry point
 remains available for its narrower selection policy.
-[Dispatch definitions](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Defs.lean)
+[Dispatch definitions](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Defs.lean)
 
 The entire run uses one explicit stable hash observation. Each selected
 operation rebuilds its snapshot from the live rows reached after its
@@ -460,7 +460,7 @@ on either kind of failure. Source refinement includes successful
 publication and runtime errors. Parsing and validation errors agree
 before execution. Profile rejection skips publication and restores the
 caller's frame with the reached heap.
-[Sequence theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Thms.lean)
+[Sequence theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Thms.lean)
 
 Four shared source cases exercise writes and reads through dictionary
 aliases, an unequal short-hash collision and replacement, seeded text
@@ -472,8 +472,8 @@ Pinned Go observes the same admitted source results. It continues past
 the callable-key membership that the opt-in profile excludes, so that
 case records the Go result and the exact Lean stopping point separately.
 The long-hash observation in Lean is synthetic.
-[Same-source controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Checks.lean) ·
-[Pinned Go runner](../../scripts/starlark/go-dictionary/evaluator/check.go)
+[Same-source controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Evaluator/Source/Sequence/Checks.lean) ·
+[Pinned Go runner](../../../scripts/starlark/go-dictionary/evaluator/check.go)
 
 ## Reproduction
 

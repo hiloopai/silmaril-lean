@@ -17,7 +17,7 @@ order. The machine executes a sole primitive, enters the selected γ
 arm, or exposes a tail application as the next activation. A step
 records one actual tail call. The syntax checks for this shape use
 classical equality on types and wires.
-[Transition definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Defs.lean)
+[Transition definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Defs.lean)
 
 `Diverges` is an infinite stream of steps. A return and an unsupported
 body have distinct outcomes, and both stop the machine. Unsupported
@@ -32,21 +32,21 @@ interpreter at every remaining call and θ budget. `trace_returns_iff`
 preserves and reflects the independent `Returns` judgment along any
 finite step prefix. A productive infinite trace excludes all finite
 `Returns` derivations by this correspondence.
-[Evaluator correspondence](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Thms.lean)
+[Evaluator correspondence](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Thms.lean)
 
 The observational theorem transports a given stream in either
 direction, matching its actual steps at the same indices and keeping
 callables and arguments related. The result for linked exports uses
 typed endpoint isomorphism, the recursive linker theorem, and the
 explicit relation on global allocation IDs.
-[Transport theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Tail/Thms.lean)
+[Transport theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Tail/Thms.lean)
 
 The regression links a self-recursive φ and an independent δ at two
 different ω numberings. One γ arm calls the same linked member and
 gives a constant stream with a checked self-transition. The other
 arm returns data 7 and state 11. A separate two-vertex call illustrates
 the unsupported outcome and returns in the full evaluator.
-[Regression](../../../../tests/ssa/RVSDGRecursiveTail.lean)
+[Regression](../../../../../tests/ssa/RVSDGRecursiveTail.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Isomorphism.Tail.Thms
@@ -67,7 +67,7 @@ Only the selected γ arm is visited, with fresh locals. A call target
 contains the new argument tuple, including any state, and begins its
 own body on the next transition. θ, non-tail applications and non-tail
 γ vertices remain unsupported.
-[Prefix definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Prefix/Defs.lean)
+[Prefix definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Prefix/Defs.lean)
 
 The separate `Executes` judgment derives local execution to a return
 or a tail call. The inspector agrees in both directions on these
@@ -77,7 +77,7 @@ one unit of the actual evaluator's call bound for the entire local
 prefix. `trace_returns_iff` relates the independent finite return
 judgment at either end of a finite path, including the full returned
 tuple. An unsupported outcome has no enabled transition.
-[Correspondence](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Prefix/Thms.lean)
+[Correspondence](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Tail/Prefix/Thms.lean)
 
 The linked renumbering theorem uses the existing typed isomorphism,
 recursive linker, and finite-return transport. It applies when no
@@ -89,7 +89,7 @@ unused primitive after a γ or a call, outside the recognized tail
 shape. Unconditional inspection transport for multiple-vertex bodies
 would need a recognizer and proof that handle such schedules.
 φ member slots stay fixed.
-[Linked productivity](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Tail/Prefix/Thms.lean)
+[Linked productivity](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Tail/Prefix/Thms.lean)
 
 For pointwise matching, the proof relates operands at the corresponding
 terminal vertices before either vertex runs. The row-store simulation
@@ -107,7 +107,7 @@ side. The supplied transition establishes support at its own source.
 stream at every index, requiring support at the receiving side's reachable
 entries. These premises concern the selected path, so an unselected arm
 can contain unsupported control.
-[Pointwise theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Tail/Prefix/Thms.lean)
+[Pointwise theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Tail/Prefix/Thms.lean)
 
 The linked recursive fixture increments a state wire before γ and
 uses a child-local primitive result as an argument of the recursive
@@ -118,7 +118,7 @@ fixture swaps the module's independent δ and φ vertices and also swaps
 the state update and an independent data copy in the φ member body.
 The matched linked streams carry exactly state `n` at index `n`. A non-tail call demonstrates the
 unsupported outcome and still returns in the full evaluator.
-[Prefix regression](../../../../tests/ssa/RVSDGRecursivePrimitivePrefix.lean)
+[Prefix regression](../../../../../tests/ssa/RVSDGRecursivePrimitivePrefix.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Isomorphism.Tail.Prefix.Thms
@@ -143,7 +143,7 @@ requires the source tail entry to be admitted, the source stack to
 consist of forwarding frames above the empty stack, and the segment
 to end at its first successive call. A returning activation unwinds
 those frames without encountering another call.
-[Segment definitions and theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/TailCall/Thms.lean)
+[Segment definitions and theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/Continuation/TailCall/Thms.lean)
 
 The stream proof locates every supplied tail activation at a strictly
 increasing index of one productive continuation execution. It also
@@ -158,7 +158,7 @@ boundaries at microsteps `14` and `28`, with the original callable,
 the exact state arguments `1` and `2`, and the saved γ and application
 frames. It checks the productive stream and the reverse boundary
 statement on that linked program.
-[Regression](../../../../tests/ssa/RVSDGRecursivePrimitivePrefix.lean)
+[Regression](../../../../../tests/ssa/RVSDGRecursivePrimitivePrefix.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.TailCall.Thms

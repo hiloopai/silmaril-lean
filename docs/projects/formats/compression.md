@@ -8,8 +8,8 @@ zlib 1.3.1's inflater as its first clients.
 
 ## The framework
 
-[`Formats/Compression/Defs.lean`](../../Silmaril/Formats/Compression/Defs.lean)
-and [`Thms.lean`](../../Silmaril/Formats/Compression/Thms.lean):
+[`Formats/Compression/Defs.lean`](../../../Silmaril/Formats/Compression/Defs.lean)
+and [`Thms.lean`](../../../Silmaril/Formats/Compression/Thms.lean):
 
 | Concept | Definition | Laws |
 | --- | --- | --- |
@@ -36,12 +36,12 @@ DEFLATE, zlib, gzip and the identity coding in those terms.
 
 | Topic | Decoder | Main results |
 | --- | --- | --- |
-| [Deflate](../../Silmaril/Formats/Compression/Deflate/Thms.lean) | `Deflate.decoder` (`deflateTake`): stored, fixed and dynamic Huffman blocks | consumes, append law, stored round trip, compressing round trip (`roundTripFixed`: greedy LZ77, one fixed-Huffman block), output bound `output_le`, zlib-produced vectors for each block type, two rejections |
-| [Zlib](../../Silmaril/Formats/Compression/Zlib/Thms.lean) | `Zlib.decoder = framing.wrap Deflate.decoder` | consumes, append law, Adler-32 trailer, stored and compressing (`encoderFixed`) round trips, output bound, CPython vectors, dictionaries |
-| [Gzip](../../Silmaril/Formats/Compression/Gzip/Thms.lean) | `Gzip.decoder = framing.wrap Deflate.decoder`; files are `decoder.members` | consumes, append law, CRC-32/ISIZE trailer, stored and compressing (`encoderFixed`) round trips, output bounds for members and whole files, multi-member files, GNU and CPython vectors |
-| [Checksum](../../Silmaril/Formats/Compression/Checksum/Thms.lean) | `Checksum.adler32`, `Checksum.crc32` | published check values; CRC-32 equals `crc32Spec`, the GF(2) polynomial definition of ISO 3309 / ITU-T V.42 (`crc32_eq_spec`, over the polynomial model `GF2Poly`), and detects every single-bit error |
-| [XxHash](../../Silmaril/Formats/Compression/XxHash/Thms.lean) | `Checksum.xxh32`, `Checksum.xxh64Low32` | streaming states compute `xxh32`/`xxh64`; published and seeded vectors |
-| [Inflate](../../Silmaril/Formats/Compression/Inflate/Thms.lean) | `Inflate.member version kind`, `Inflate.raw version`: zlib 1.3.1's resumable inflater as `Incremental` machines | sound, rejection-sound and complete, schedules agree, each call emits at most its output capacity, packed fixed tables agree with the canonical decoder |
+| [Deflate](../../../Silmaril/Formats/Compression/Deflate/Thms.lean) | `Deflate.decoder` (`deflateTake`): stored, fixed and dynamic Huffman blocks | consumes, append law, stored round trip, compressing round trip (`roundTripFixed`: greedy LZ77, one fixed-Huffman block), output bound `output_le`, zlib-produced vectors for each block type, two rejections |
+| [Zlib](../../../Silmaril/Formats/Compression/Zlib/Thms.lean) | `Zlib.decoder = framing.wrap Deflate.decoder` | consumes, append law, Adler-32 trailer, stored and compressing (`encoderFixed`) round trips, output bound, CPython vectors, dictionaries |
+| [Gzip](../../../Silmaril/Formats/Compression/Gzip/Thms.lean) | `Gzip.decoder = framing.wrap Deflate.decoder`; files are `decoder.members` | consumes, append law, CRC-32/ISIZE trailer, stored and compressing (`encoderFixed`) round trips, output bounds for members and whole files, multi-member files, GNU and CPython vectors |
+| [Checksum](../../../Silmaril/Formats/Compression/Checksum/Thms.lean) | `Checksum.adler32`, `Checksum.crc32` | published check values; CRC-32 equals `crc32Spec`, the GF(2) polynomial definition of ISO 3309 / ITU-T V.42 (`crc32_eq_spec`, over the polynomial model `GF2Poly`), and detects every single-bit error |
+| [XxHash](../../../Silmaril/Formats/Compression/XxHash/Thms.lean) | `Checksum.xxh32`, `Checksum.xxh64Low32` | streaming states compute `xxh32`/`xxh64`; published and seeded vectors |
+| [Inflate](../../../Silmaril/Formats/Compression/Inflate/Thms.lean) | `Inflate.member version kind`, `Inflate.raw version`: zlib 1.3.1's resumable inflater as `Incremental` machines | sound, rejection-sound and complete, schedules agree, each call emits at most its output capacity, packed fixed tables agree with the canonical decoder |
 
 Assumptions and scope:
 
@@ -66,7 +66,7 @@ Assumptions and scope:
 
 ## xxHash
 
-[`XxHash/Defs.lean`](../../Silmaril/Formats/Compression/XxHash/Defs.lean) defines
+[`XxHash/Defs.lean`](../../../Silmaril/Formats/Compression/XxHash/Defs.lean) defines
 XXH32 and XXH64 (`xxh32 seed bytes : UInt32`, `xxh64 seed bytes : UInt64`) from
 the [xxHash specification](https://github.com/Cyan4973/xxHash/blob/dev/doc/xxhash_spec.md),
 version 0.1.1, step by step. They are the content checksums of the LZ4 frame
@@ -86,7 +86,7 @@ specification.
 
 ## Building blocks
 
-[`Formats/Compression/Bwt`](../../Silmaril/Formats/Compression/Bwt/Thms.lean)
+[`Formats/Compression/Bwt`](../../../Silmaril/Formats/Compression/Bwt/Thms.lean)
 holds the reversible transforms that bzip2 applies before its Huffman stage, as
 total list functions: the Burrows–Wheeler transform (Burrows and Wheeler, SRC
 Research Report 124, 1994) over any linearly ordered alphabet, specified by

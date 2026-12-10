@@ -4,7 +4,7 @@ Import `Silmaril.Logic.Milawa.Level11.Mixed.Thms` for the cumulative typed
 checker and its soundness contract. `Level11.Envelope.Thms` exposes the
 outer and static source gates and the predecessor projection.
 The pin is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Level 11 wrapper][wrapper] · [Level 10 wrapper](milawa-levels-9-10-wrappers.md) · [Source notice](../../NOTICES/milawa/LICENSE.md)
+[Level 11 wrapper][wrapper] · [Level 10 wrapper](milawa-levels-9-10-wrappers.md) · [Source notice](../../../NOTICES/milawa/LICENSE.md)
 
 ## Outer check
 

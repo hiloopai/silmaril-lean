@@ -51,7 +51,7 @@ an earlier group's table and fails against its own. Twenty-five typed
 controls also exercise independent stored and decoded limits, CRC before decompression
 and the data anchor, codec work caps, trailing input, wrong extent,
 legacy tags and independent footer totals.
-[Producer, reference and fixture pins](../../scripts/parquet-recursive-list-path-dictionary-codecs-oracle/fixtures.json)
+[Producer, reference and fixture pins](../../../scripts/parquet-recursive-list-path-dictionary-codecs-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.ToIpc.Thms

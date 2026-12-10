@@ -44,4 +44,4 @@ python3 scripts/arrow-mixed-named-export-oracle/check.py --out /tmp/arrow-mixed-
 
 [import]: arrow-mixed-named-table.md
 [writer]: arrow-mixed-flat.md
-[oracle]: ../../scripts/arrow-mixed-named-export-oracle/check.py
+[oracle]: ../../../scripts/arrow-mixed-named-export-oracle/check.py

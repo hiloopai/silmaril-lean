@@ -1,6 +1,6 @@
 # Exact Rust token grouping correspondence
 
-[`group_result_iff`](../../Silmaril/Languages/Rust/Token/Group/Thms.lean)
+[`group_result_iff`](../../../Silmaril/Languages/Rust/Token/Group/Thms.lean)
 relates the existing raw-to-grouped API to `Grouping.Run`. It uses the full
 existing `RawStream` domain, not a subset of lexemes selected after grouping.
 The run starts without completed siblings or pending physical openers. Each
@@ -47,7 +47,7 @@ diagnostics. `Token.Checks` and `Frontend.AttributeChecks` cover upstream
 lexing and downstream attribute consumption; existing compound punctuation,
 preamble, numeric and string checks retain their contracts.
 
-Run `python3 docs/projects/rust-group-probe.py` with Rust **1.85.0** installed.
+Run `python3 docs/projects/compilers/rust-group-probe.py` with Rust **1.85.0** installed.
 The probe checks the release commit and Edition 2024, plus the original
 `proc-macro2 = 1.0.107` and `syn = 2.0.98` pins. Live stable `proc_macro`
 observations cover physical nesting, spellings, doc projection and the

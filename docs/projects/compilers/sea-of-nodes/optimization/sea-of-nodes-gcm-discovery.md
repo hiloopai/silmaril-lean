@@ -64,6 +64,6 @@ The archived PLDI PDF has SHA-256
 [paper]: https://doi.org/10.1145/207110.207154
 [pdf]: https://web.archive.org/web/20140908214434id_/https://courses.cs.washington.edu/courses/cse501/06wi/reading/click-pldi95.pdf
 [checker]: sea-of-nodes-gcm-legality.md
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/Discovery/Defs.lean
-[thms]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/Discovery/Thms.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Discovery/Regression.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/Discovery/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/Discovery/Thms.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Discovery/Regression.lean

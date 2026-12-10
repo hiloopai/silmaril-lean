@@ -39,7 +39,7 @@ columns. PyArrow and Lean recover the same logical rows in footer order.
 The labeled refusals cover null versus empty LIST, null versus present
 Struct, unequal length, a case combining earlier presence conflict and
 later length mismatch, and swapped physical metadata paths.
-[Producer and fixture pins](../../scripts/parquet-recursive-list-struct-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-list-struct-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Shared.Thms

@@ -18,12 +18,12 @@ Import `Defs` for the executable API or `Thms` for the laws. The kernel checks
 `decode?_encode` for every byte list, `decode?_eq_some_iff` for every string and
 byte list, and `accepts_iff` for the encoder image. The prefix laws
 `encode_zero_cons` and `decode?_one_append` specify the leading-zero behavior.
-[Defs](../../Silmaril/Formats/Base58/Defs.lean) · [Thms](../../Silmaril/Formats/Base58/Thms.lean)
+[Defs](../../../Silmaril/Formats/Base58/Defs.lean) · [Thms](../../../Silmaril/Formats/Base58/Thms.lean)
 
 `Examples` checks selected upstream vectors in both directions and exercises
 malformed input. The examples embed the data and run without reference downloads
 once the pinned Lean dependencies are available.
-[Examples](../../Silmaril/Formats/Base58/Examples.lean)
+[Examples](../../../Silmaril/Formats/Base58/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Base58.Examples
@@ -47,4 +47,4 @@ make check CHECK_TARGETS='+Silmaril.Formats.Base58.Examples'
   [Implementation](https://github.com/bitcoin/bitcoin/blob/110183746150428e6385880c79f8c5733b1361ba/src/base58.cpp)
   · [Vectors](https://github.com/bitcoin/bitcoin/blob/110183746150428e6385880c79f8c5733b1361ba/src/test/data/base58_encode_decode.json)
   · [License](https://github.com/bitcoin/bitcoin/blob/110183746150428e6385880c79f8c5733b1361ba/COPYING)
-  · [Local notice](../../NOTICES/bitcoin-core/LICENSE.md)
+  · [Local notice](../../../NOTICES/bitcoin-core/LICENSE.md)

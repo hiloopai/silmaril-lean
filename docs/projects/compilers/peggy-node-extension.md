@@ -1,6 +1,6 @@
 # Append-only E-PEG saturation
 
-The [transition interface](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Defs.lean)
+The [transition interface](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Defs.lean)
 extends the [finite saturation worklist](peggy-saturation.md) with one typed
 PEG row per step. It follows the IR growth direction of §4 and uses the
 guarded Figure 11 denotation for semantic preservation. The paper locators
@@ -27,7 +27,7 @@ reference to its original numeric address in the output. Replay consumes
 the supplied plan. Rule matching and selection of the next plan step are
 client operations.
 
-The [theorem header](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Thms.lean)
+The [theorem header](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Thms.lean)
 records the preservation guarantees.
 
 - `Row.node_old` identifies every embedded old row with its lifted original,

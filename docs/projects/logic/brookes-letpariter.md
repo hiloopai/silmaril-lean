@@ -59,6 +59,6 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetPar
 [primitives]: brookes-sc-concrete.md
 [iteration]: sc-brookes-iteration.md
 [divergence]: brookes-letpariter-divergence.md
-[regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Regression.lean
+[regression]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Regression.lean
 [ordered-freyd]: letpariter-ordered-freyd.md
-[audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Axioms.lean
+[audit]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Axioms.lean

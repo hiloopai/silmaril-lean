@@ -48,7 +48,7 @@ and `emitted_frame` cover resource guards, exact page and file layout,
 and complete checked boundaries. `emit_readback` gives same-file
 footer and per-group witnesses from the native reader and preserves
 the difference between a schema-only file and an actual empty group.
-[Public API and theorems](../../Silmaril/Formats/Parquet/ListFile/Writer/Thms.lean)
+[Public API and theorems](../../../Silmaril/Formats/Parquet/ListFile/Writer/Thms.lean)
 
 The native writer is opt-in. IPC-to-Parquet composition, additional
 nested shapes, compression and other page profiles are outside this
@@ -64,7 +64,7 @@ boundaries. Apache Thrift 0.25.0 checks the original footer schema,
 count fields, ordered frame extents, run bytes and signed word suffix.
 Lean examples also exercise typed refusals for a noncanonical child
 name and for group, row, slot, header, body, footer and file bounds.
-[Wire observations and byte hashes](../../scripts/parquet-list-writer/observations.txt) · [Pinned dependencies](parquet-column-index.md#pinned-independent-fixture)
+[Wire observations and byte hashes](../../../scripts/parquet-list-writer/observations.txt) · [Pinned dependencies](parquet-column-index.md#pinned-independent-fixture)
 
 ```sh
 set -o pipefail

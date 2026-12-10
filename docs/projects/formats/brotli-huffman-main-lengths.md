@@ -63,8 +63,8 @@ emit 256 copies of length 8. Each bit-bearing comparison also checks
 a one-bit-short cap. The Lean guards cover repeat transitions and
 malformed, truncated, and limited inputs, including a zero-bit
 singleton that exhausts its alphabet without filling Kraft space.
-[Manifest](../../scripts/brotli-huffman-main-lengths/fixtures.json)
-· [Replay](../../scripts/brotli-huffman-main-lengths/check.py)
+[Manifest](../../../scripts/brotli-huffman-main-lengths/fixtures.json)
+· [Replay](../../../scripts/brotli-huffman-main-lengths/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Huffman.MainLengths.Tests

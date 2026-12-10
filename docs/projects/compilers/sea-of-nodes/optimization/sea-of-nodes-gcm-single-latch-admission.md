@@ -48,5 +48,5 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.Corridor.Replay.Step.
 [coverage]: ../coverage.md#global-code-motionglobal-value-numbering
 [search]: sea-of-nodes-gcm-preheader-search.md
 [discovery]: sea-of-nodes-gcm-ranked-discovery.md
-[thms]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/SingleLatch/Thms.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/SingleLatch/Regression.lean
+[thms]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/SingleLatch/Thms.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/SingleLatch/Regression.lean

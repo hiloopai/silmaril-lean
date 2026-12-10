@@ -5,7 +5,7 @@
 slice with `ACL2::<<` and `X86ISA::X86REC-P1` on standard `Object`. The
 specialized run still satisfies the exported `X86-RUN-HALTED` formula.
 [Status slice](acl2-x86-status.md) ·
-[Lean interface](../../Silmaril/Logic/ACL2/X86Run/Status/RecordThms.lean)
+[Lean interface](../../../Silmaril/Logic/ACL2/X86Run/Status/RecordThms.lean)
 
 ## Source and proof
 
@@ -19,7 +19,7 @@ metadata. The order slice includes `<<`, `LEXORDER`, `ALPHORDER`,
 with live arities for primitive calls and the native statements of
 the four strict order laws. The record slice includes `X86REC-P1`, the
 field dispatchers and `TTY-BUFFERP`.
-[World artifact](../../corpus/acl2/x86-order/acl2-8.7.json) ·
+[World artifact](../../../corpus/acl2/x86-order/acl2-8.7.json) ·
 [Pinned order book][order] · [Pinned ACL2 system definitions][axioms] ·
 [Pinned record generator][record] · [Pinned field declarations][state] ·
 [Pinned TTY recognizer][tty]
@@ -35,7 +35,7 @@ trichotomy. The `ALPHORDER` proof covers the branches reached by
 `LEXORDER` on stock atoms. ACL2's `BAD-ATOM<=` is outside the standard
 carrier. The string lemmas cover the byte lists and natural offsets
 reached by the order, including a zero index as a non-NIL result.
-[Order interface](../../Silmaril/Logic/ACL2/Standard/ObjectOrder/Thms.lean)
+[Order interface](../../../Silmaril/Logic/ACL2/Standard/ObjectOrder/Thms.lean)
 
 `entriesP` checks the tail, the current value's field type, omission of
 default values and strict order between adjacent keys. The generator
@@ -53,8 +53,8 @@ rules and observations. The checker and review of the Lean definitions
 establish correspondence from those shapes to the Lean implementations.
 Lean checks the equations and proofs over `Object`, including the strict
 order laws derived independently of the exported ACL2 theorem formulas.
-[Source checker](../../tools/acl2-x86isa/check_object_order.py) ·
-[Lean regressions](../../Silmaril/Logic/ACL2/X86Run/Status/RecordTests.lean)
+[Source checker](../../../tools/acl2-x86isa/check_object_order.py) ·
+[Lean regressions](../../../Silmaril/Logic/ACL2/X86Run/Status/RecordTests.lean)
 
 ## Reproduce
 

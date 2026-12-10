@@ -9,8 +9,8 @@ and proves equality with that producer's opcode and ordered wire key.
 The guard and the return wire must also have corresponding typed sources.
 The view is supplied with these proofs. The theorems need correspondence
 only for the represented producers, their operands, and the two observations.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Activation/Defs.lean) ·
-[Loop evaluator](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Activation/Defs.lean) ·
+[Loop evaluator](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
 [Stable refinement](sea-of-nodes-gvn-cyclic-fixed-point.md)
 
 ## Per-activation agreement
@@ -36,7 +36,7 @@ The premises explicitly identify the typed view, stable partition,
 matching input positions, and, for an arbitrary activation, related old
 latches. The entry and step theorems establish and preserve the latch
 premise from the ordinary execution rules.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Activation/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Activation/Thms.lean)
 
 ## Return-wire substitution and availability
 
@@ -58,7 +58,7 @@ inside the header would require a typed earlier-prefix wire. More general
 control-flow substitutions would also require dominance at the actual use
 occurrence. This slice changes the return use and leaves producer removal
 and general internal use replacement outside the scope.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Activation/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Activation/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.GVN.Cyclic.Activation.Thms +Silmaril.Proofs.SSA.SeaOfNodes.GVN.Cyclic.Activation.Regression'

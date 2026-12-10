@@ -41,9 +41,9 @@ late CRC failures in all four routes, competing errors, the codec-0
 dictionary chunk limit, and embedded predecessor failures for CRC,
 page version, unsupported codec, source, and writer limits.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithUncompressed/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-mixed-codec-v2-uncompressed-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-mixed-codec-v2-uncompressed-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithUncompressed/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-mixed-codec-v2-uncompressed-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-mixed-codec-v2-uncompressed-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

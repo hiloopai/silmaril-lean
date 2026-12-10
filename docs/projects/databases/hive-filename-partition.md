@@ -58,10 +58,10 @@ and the complete original data lookup list. The existing bounded
 skip-open composition applies through
 `prepareOrderedInventoryWithFileParser_scanSkippingRejected_eq_reference`.
 
-[The oracle](../../scripts/hive-filename-path-oracle/Oracle.py) uses
+[The oracle](../../../scripts/hive-filename-path-oracle/Oracle.py) uses
 CPython 3.14.7, PyArrow 26.0.1 and NumPy 2.5.5 with the digest and wheel
 hashes in the [inventory replay instructions](hive-manifest-inventory.md#independent-fixture).
-It uses [pinned Parquet bytes](../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
+It uses [pinned Parquet bytes](../../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
 under explicit filename paths with different parents, a duplicate retained
 path, and caller-classified controls. Independent readback verifies both
 mode-specific cell lists and literal order. Lean checks indexed refusals,
@@ -107,16 +107,16 @@ reader in caller listing order. Its laws identify the exact typed virtual
 assignments and preserve repeated occurrences, projected batches and the
 first typed failure. Partition filtering suppresses rows and still observes
 each reached file's decoder outcome.
-[Parser](../../Silmaril/Formats/Hive/PartitionPath/Filename/Prefix/Defs.lean) ·
-[Scan laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/FilenamePrefix/Thms.lean)
+[Parser](../../../Silmaril/Formats/Hive/PartitionPath/Filename/Prefix/Defs.lean) ·
+[Scan laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/FilenamePrefix/Thms.lean)
 
 The filename-prefix oracle uses CPython 3.13.5 and PyArrow 26.0.1. It places
 the pinned Parquet bytes under an explicit filename listing, including bare
 leaves, abbreviated prefixes and a repeated literal path. PyArrow independently
 checks ordered virtual values, 73 full-scan projected rows and the successful
 group prefix before a later payload failure.
-[Oracle](../../scripts/hive-filename-prefix-oracle/check.py) ·
-[Wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle](../../../scripts/hive-filename-prefix-oracle/check.py) ·
+[Wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.FilenamePrefix.Checks
@@ -136,8 +136,8 @@ use the ordinary scan over the captured occurrence. The full projected trace
 agrees with the original scan, including ordered batches and the first
 terminal outcome. Preparation followed by running also preserves the
 original filename admission errors.
-[Definitions](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/FilenamePrefix/Prepared/Defs.lean) ·
-[Theorems](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/FilenamePrefix/Prepared/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/FilenamePrefix/Prepared/Defs.lean) ·
+[Theorems](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/FilenamePrefix/Prepared/Thms.lean)
 
 The oracle compares 105 additional projected rows across the warm scan in both
 encodings, the group cap and unknown fallbacks, and the first terminal failures.
@@ -155,7 +155,7 @@ python -I scripts/hive-filename-prefix-oracle/check.py
 
 ## Canonical filename serialization
 
-[`Filename.render`](../../Silmaril/Formats/Hive/PartitionPath/Filename/Render/Defs.lean)
+[`Filename.render`](../../../Silmaril/Formats/Hive/PartitionPath/Filename/Render/Defs.lean)
 takes the same byte cap, ordered keys, encoding, and options as the
 parser, plus ordered entries and a caller-supplied suffix. The suffix
 must be nonempty ASCII letters, digits, hyphens or dots, with `.` and
@@ -182,16 +182,16 @@ spelling supplied by the caller, including escape case. Canonical
 output applies to generated names. It does not rewrite an admitted
 existing literal filename.
 
-[The rendering oracle](../../scripts/hive-filename-render-oracle/Oracle.py)
+[The rendering oracle](../../../scripts/hive-filename-render-oracle/Oracle.py)
 reads the actual output of
-[`Generate.lean`](../../scripts/hive-filename-render-oracle/Generate.lean).
+[`Generate.lean`](../../../scripts/hive-filename-render-oracle/Generate.lean).
 It places the pinned Parquet payload under those names, then uses
 PyArrow FilenamePartitioning in URI and literal modes. It verifies
 escaped underscores, slash and percent, non-ASCII values, a zero-key
 filename and repeated explicit reads. The oracle also checks that
 PyArrow's own formatter leaves the underscore in a value raw.
 Use the same [image and wheel pins](hive-manifest-inventory.md#independent-fixture)
-and [Parquet fixture](../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
+and [Parquet fixture](../../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
 as the read-profile oracle.
 
 ```sh

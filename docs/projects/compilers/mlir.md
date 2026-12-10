@@ -3,7 +3,7 @@
 Import `Silmaril.SSA.MLIR.Thms` to construct a typed scalar block, lower it to
 LambdaSSA and LetIter, and reason about both targets' results. The source
 constructors and lowering names live in `Silmaril.MLIR.Arith`.
-[`MLIR/Thms.lean`](../../Silmaril/SSA/MLIR/Thms.lean)
+[`MLIR/Thms.lean`](../../../Silmaril/SSA/MLIR/Thms.lean)
 
 The same import provides `MLIR.FuncOf` and `MLIR.FuncModule` for packaging
 these or other typed bodies as named functions.
@@ -16,7 +16,7 @@ single-block body, binds the yielded value, and continues with `rest`.
 The body starts with a singleton context, and applications can nest. Positive
 widths, scalar signless constants, and unflagged modular addition and
 multiplication define this lowering profile.
-[`Arith/Defs.lean`](../../Silmaril/SSA/MLIR/Arith/Defs.lean)
+[`Arith/Defs.lean`](../../../Silmaril/SSA/MLIR/Arith/Defs.lean)
 
 ```lean
 import Silmaril.SSA.MLIR.Thms
@@ -54,9 +54,9 @@ program map on the inverse side of `Observational.iterSSAIso`. The
 singleton observations use the concrete arithmetic model at a typed input.
 The quotient ranges over the calculi's shared observational equivalence,
 which quantifies over primitive interpretations.
-[LambdaSSA](../../Silmaril/SSA/MLIR/Arith/Thms.lean) ·
-[LetIter](../../Silmaril/SSA/MLIR/Arith/LetIter/Thms.lean) ·
-[Isotope institutions](../../Silmaril/SSA/Isotope/Institution/Thms.lean)
+[LambdaSSA](../../../Silmaril/SSA/MLIR/Arith/Thms.lean) ·
+[LetIter](../../../Silmaril/SSA/MLIR/Arith/LetIter/Thms.lean) ·
+[Isotope institutions](../../../Silmaril/SSA/Isotope/Institution/Thms.lean)
 
 The `Examples.doubleMul_lambdaSSA` and `Examples.doubleMul_letIter`
 theorems check doubling `200 : BitVec 8` to `144`. The
@@ -66,8 +66,8 @@ the original input for `164`. The theorem `Examples.double_lowering`
 validates the source rewrite from `addi x x` to multiplication by two
 at every width. The smoke test also checks a closed block and nested
 isolated regions whose input and result widths differ.
-[Examples](../../Silmaril/SSA/MLIR/Arith/Examples/Thms.lean) ·
-[Smoke test](../../Silmaril/SSA/MLIR/Examples/Thms.lean)
+[Examples](../../../Silmaril/SSA/MLIR/Arith/Examples/Thms.lean) ·
+[Smoke test](../../../Silmaril/SSA/MLIR/Examples/Thms.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.MLIR.Examples.Thms +Silmaril.SSA.MLIR.Arith.Examples.Thms'
@@ -145,16 +145,16 @@ and typed CF passes only those values between blocks. A rank-one
 MemRef load needs a typed buffer reference and access to its cells.
 A store needs an ordered zero-result operation whose effect reaches
 later operations and the final heap observation.
-[Executable code](../../Silmaril/SSA/MLIR/Pure/Defs.lean) ·
-[Typed CF evaluator](../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean)
+[Executable code](../../../Silmaril/SSA/MLIR/Pure/Defs.lean) ·
+[Typed CF evaluator](../../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean)
 
 The equational signature can describe zero results. Its
 `Term.app` must select a result, and its block syntax is a tuple of
 pure expressions. The missing interface is shared typed sequential
 syntax that admits zero-result operations, with a state-threaded
 interpretation for buffer-reference operands.
-[Operation profiles](../../Silmaril/SSA/MLIR/Signature/Defs.lean) ·
-[Equational syntax](../../Silmaril/SSA/MLIR/Institution/Defs.lean)
+[Operation profiles](../../../Silmaril/SSA/MLIR/Signature/Defs.lean) ·
+[Equational syntax](../../../Silmaril/SSA/MLIR/Institution/Defs.lean)
 
 ## Sources
 

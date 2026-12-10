@@ -52,7 +52,7 @@ files as separate, byte-identical C files. The official amalgamation
 byte for byte. The release docs ZIP supplies the R*Tree and Geopoly manuals
 used for the interface descriptions below. [R*Tree source][rtree-source] ·
 [Geopoly source][geopoly-source] · [C generator][c-gen] ·
-[Header generator][h-gen] · [Corpus package](../../corpus/sqlite/package.toml) ·
+[Header generator][h-gen] · [Corpus package](../../../corpus/sqlite/package.toml) ·
 [R*Tree manual][rtree-doc] · [Geopoly manual][geopoly-doc]
 
 SQLite places the engine, these extension sources, the SQLite CLI and their
@@ -85,7 +85,7 @@ callbacks independently of whether the linked library implements them.
 [Windows makefile][windows-build] · [Split object rule][split-build] ·
 [Compilation guard][rtree-guard] · [Open-time registration][open-init] ·
 [R*Tree registration and flags][rtree-init] · [Geopoly numeric parser][geo-parse] ·
-[Compile options][options] · [Corpus build profiles](../../corpus/sqlite/build.sh)
+[Compile options][options] · [Corpus build profiles](../../../corpus/sqlite/build.sh)
 
 The split source also has a non-core loadable entry
 `sqlite3_rtree_init(db, pzErrMsg, pApi)`. A build of `rtree.c` with

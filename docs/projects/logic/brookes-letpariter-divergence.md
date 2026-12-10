@@ -132,10 +132,10 @@ The [axiom audit][audit] checks transitive dependencies of the bridge,
 machine theorems and regressions against `propext`, `Classical.choice`
 and `Quot.sound`.
 
-[bridge]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Thms.lean
+[bridge]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Thms.lean
 [finite]: brookes-letpariter.md
 [finite-interchange]: sc-brookes-iteration.md#closed-observations-and-interchange
-[machine]: ../../Silmaril/Semantics/Brookes/Divergence/Defs.lean
+[machine]: ../../../Silmaril/Semantics/Brookes/Divergence/Defs.lean
 [ordered-freyd]: letpariter-ordered-freyd.md
-[regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Regression.lean
-[audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Axioms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Regression.lean
+[audit]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Axioms.lean

@@ -7,17 +7,17 @@ instruction along a renaming runs it on the larger layout and leaves the added r
 untouched. Nothing here models memory, a decoder or a particular instruction set.
 
 Every module builds with `--wfail`. Nothing uses `sorry` or adds an axiom. The pinned audits in
-[`Examples.lean`](../../../Silmaril/Machine/RegisterLayout/Examples.lean) list at most `propext`,
+[`Examples.lean`](../../../../Silmaril/Machine/RegisterLayout/Examples.lean) list at most `propext`,
 `Classical.choice` and `Quot.sound`.
 
 ## Modules
 
 | Header | Contents |
 | --- | --- |
-| [`Machine/RegisterLayout`](../../../Silmaril/Machine/RegisterLayout/Defs.lean) | `RegisterSubset V m`, `Reg m`, `kind m r`; `Rename m m'`, `Rename.ofNames`, the category `Layout Name Kind`; `frame V f`, `cell`, `view` |
-| [`Machine/RegisterLayout/Fragment`](../../../Silmaril/Machine/RegisterLayout/Fragment/Defs.lean) | `FrameCat` and `frames : Layout ⥤ FrameCat`; `LayoutFrag`, `toFrag : LayoutFrag ⥤ Frag M`, `promote`; `LayoutCFrag`, `toCFrag : LayoutCFrag ⥤ CFrag M`, `forget` |
-| [`Machine/RegisterLayout/Footprint`](../../../Silmaril/Machine/RegisterLayout/Footprint/Defs.lean) | Footprints of a fixed schema, `Footprint S := Finset (Reg S)`; `Local V F`, `frame V F`, `widen V h`, `widens : Footprint S ⥤ FrameCat`, `ofList` |
-| [`Machine/RegisterLayout/Examples`](../../../Silmaril/Machine/RegisterLayout/Examples.lean) | One instruction on a two-register footprint, promoted into a five-register layout; an alias; axiom pins |
+| [`Machine/RegisterLayout`](../../../../Silmaril/Machine/RegisterLayout/Defs.lean) | `RegisterSubset V m`, `Reg m`, `kind m r`; `Rename m m'`, `Rename.ofNames`, the category `Layout Name Kind`; `frame V f`, `cell`, `view` |
+| [`Machine/RegisterLayout/Fragment`](../../../../Silmaril/Machine/RegisterLayout/Fragment/Defs.lean) | `FrameCat` and `frames : Layout ⥤ FrameCat`; `LayoutFrag`, `toFrag : LayoutFrag ⥤ Frag M`, `promote`; `LayoutCFrag`, `toCFrag : LayoutCFrag ⥤ CFrag M`, `forget` |
+| [`Machine/RegisterLayout/Footprint`](../../../../Silmaril/Machine/RegisterLayout/Footprint/Defs.lean) | Footprints of a fixed schema, `Footprint S := Finset (Reg S)`; `Local V F`, `frame V F`, `widen V h`, `widens : Footprint S ⥤ FrameCat`, `ofList` |
+| [`Machine/RegisterLayout/Examples`](../../../../Silmaril/Machine/RegisterLayout/Examples.lean) | One instruction on a two-register footprint, promoted into a five-register layout; an alias; axiom pins |
 
 Each header has a `Thms.lean` beside it. Proofs longer than a few lines are in
 `Silmaril/Proofs/Machine/RegisterLayout/`.
@@ -144,7 +144,7 @@ stay views. They are never extra schema names.
 
 ## End-to-end example
 
-[`Examples.lean`](../../../Silmaril/Machine/RegisterLayout/Examples.lean) uses toy names and
+[`Examples.lean`](../../../../Silmaril/Machine/RegisterLayout/Examples.lean) uses toy names and
 kinds. It models no instruction set.
 
 1. `inc` is `dst := src + 1` on the footprint `{src : word, dst : word}`.
@@ -180,7 +180,7 @@ kinds. It models no instruction set.
 
 ## Checking
 
-With dependencies restored (see [development](../../development.md)):
+With dependencies restored (see [development](../../../development.md)):
 
 ```sh
 lake build --wfail Silmaril.Machine.RegisterLayout.Thms \

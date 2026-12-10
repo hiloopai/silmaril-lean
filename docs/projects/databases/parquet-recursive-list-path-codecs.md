@@ -52,7 +52,7 @@ Zstandard frame, trailer and checksum failures, compression dictionary
 ID, and both header-inclusive totals. Late codec failures retain
 the original address and complete prior-group prefix, including four
 prior groups in the mixed-codec Zstandard control.
-[Producer, reference and byte pins](../../scripts/parquet-recursive-list-path-codecs-oracle/fixtures.json)
+[Producer, reference and byte pins](../../../scripts/parquet-recursive-list-path-codecs-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.ToIpc.Thms

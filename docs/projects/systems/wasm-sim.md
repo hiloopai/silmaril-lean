@@ -2,16 +2,16 @@
 
 **Emulators compiled to Wasm, not semantics of Wasm.** The programs on this page are x86-64
 simulators *written in* WebAssembly; the Wasm semantics they run on is the Core 3.0 model of
-[wasm-semantics.md](wasm-semantics.md). For interpreters and semantics *of* Wasm, see the
-[Wasm catalogue](wasm-catalog.md).
+[wasm-semantics.md](../wasm-semantics.md). For interpreters and semantics *of* Wasm, see the
+[Wasm catalogue](../wasm/wasm-catalog.md).
 
 An ISA simulator written in WebAssembly turns problems about an ISA (here x86-64) into
 problems about a Wasm module: if the simulator is **sound** for the ISA, a property proved of
 the simulator running a program is a property of the program on the ISA. This page describes
 the Lean side: one simulator interface, one reduction record, and the transfer theorems that
 connect them. The ABI of the simulators (locations, imports, exports, status codes) is in
-[wasm-sim-abi.md](wasm-sim-abi.md); the problem-level pipeline (DAGs of small Wasm problems) is in
-[wasm-sim-reduction.md](wasm-sim-reduction.md). Everything listed as proved is proved with the standard axioms.
+[wasm-sim-abi.md](../wasm-sim-abi.md); the problem-level pipeline (DAGs of small Wasm problems) is in
+[wasm-sim-reduction.md](../wasm-sim-reduction.md). Everything listed as proved is proved with the standard axioms.
 
 ## The canonical stack
 

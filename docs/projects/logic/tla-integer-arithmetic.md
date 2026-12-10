@@ -31,8 +31,8 @@ operand is nonzero. Figure 18.7 gives unary minus as subtraction from zero.
   level checking handle operand shape and levels, so these cases can
   lower and have checked fallback equations.
 
-[Tagged operations](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Defs.lean) ·
-[Tagged laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Thms.lean)
+[Tagged operations](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Defs.lean) ·
+[Tagged laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Thms.lean)
 
 ## Source interpretation
 
@@ -48,7 +48,7 @@ provenance. The signature assigns operand-dependent levels and the tagged
 interpretation supplies the math. `IntegerSource.lowerState` checks
 levels and lowers from that same signature registry. Use
 `IntegerSource.external policy` with the tagged data and Boolean policies.
-[Integer profile](../../Silmaril/Logic/Temporal/TLA/DataElab/IntegerSource/Defs.lean) ·
+[Integer profile](../../../Silmaril/Logic/Temporal/TLA/DataElab/IntegerSource/Defs.lean) ·
 [Pinned Naturals](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla) ·
 [Pinned Integers](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Integers.tla)
 
@@ -63,9 +63,9 @@ Lean and checks the resulting equations over arbitrary tagged policies
 and valuations. The guarded quotient theorem assumes that the two
 variable reads are tagged integers. A positive divisor returns the
 quotient and every other integer divisor returns the ELSE branch.
-[Source fixture](../../tests/semantics/tla-integer-source/IntegerArithmetic.tla) ·
-[Lean gate](../../tests/semantics/tla-integer-source/IntegerArithmetic.lean) ·
-[Hashes and runner](../../tests/semantics/tla-integer-source/check.py)
+[Source fixture](../../../tests/semantics/tla-integer-source/IntegerArithmetic.tla) ·
+[Lean gate](../../../tests/semantics/tla-integer-source/IntegerArithmetic.lean) ·
+[Hashes and runner](../../../tests/semantics/tla-integer-source/check.py)
 
 The fixture proves that `(-(2^3)) \div 3` gives `-3`, `(-8) % 3` gives
 `1`, and `(-1) \div 3` gives `-1`. By TLA+ precedence, the source

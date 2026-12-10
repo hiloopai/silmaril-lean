@@ -55,7 +55,7 @@ checksum corruption, and short or trailing PLAIN words. A late
 PLAIN failure in either version preserves the earlier group
 through empty projection and takes precedence over IPC writer
 limits.
-[Fixture pins](../../scripts/parquet-recursive-dictionary-fallback-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-dictionary-fallback-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

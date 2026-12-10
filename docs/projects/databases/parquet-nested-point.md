@@ -38,7 +38,7 @@ parent, a present parent with a null child, and a present child value.
   slot count.
 - `read_wire` composes both leaf witnesses for the same snapshot and
   group with the ordered assembly result.
-[Lean theorem header](../../Silmaril/Formats/Parquet/NestedPoint/Thms.lean)
+[Lean theorem header](../../../Silmaril/Formats/Parquet/NestedPoint/Thms.lean)
 
 This bounded slice covers a singleton page per leaf. Different sibling
 page boundaries, repeated fields, other physical pairs, compression,
@@ -54,7 +54,7 @@ to disagree about parent positions, remove a value state while keeping
 its scalar word, or produce level 3. A separate control changes the
 second chunk's codec tag to Snappy while preserving its page bytes.
 Lean also checks the footer shape, group index, and body-cap refusals.
-[Fixture and producer pins](parquet-nested-footer-leaf.md#independent-fixtures) · [Independent oracle](../../scripts/parquet-nested-point/Oracle.py) · [Observations](../../scripts/parquet-nested-point/observations.txt)
+[Fixture and producer pins](parquet-nested-footer-leaf.md#independent-fixtures) · [Independent oracle](../../../scripts/parquet-nested-point/Oracle.py) · [Observations](../../../scripts/parquet-nested-point/observations.txt)
 
 ```sh
 set -o pipefail

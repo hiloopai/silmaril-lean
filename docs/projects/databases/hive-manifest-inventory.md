@@ -1,6 +1,6 @@
 # Bounded Hive manifest inventories
 
-[`Manifest.prepareInventory`](../../Silmaril/Formats/Hive/Manifest/Inventory/Defs.lean)
+[`Manifest.prepareInventory`](../../../Silmaril/Formats/Hive/Manifest/Inventory/Defs.lean)
 takes an ordered list of relative paths, the physical schema, a typed
 partition schema, Hive path options and a checked converter. Successful
 admission produces the same typed file entries as
@@ -39,7 +39,7 @@ repeated occurrences.
 
 Every per-occurrence error uses the original zero-based position.
 Preparation returns the first failure or the complete manifest.
-[`prepareInventory_eq_reference`](../../Silmaril/Formats/Hive/Manifest/Inventory/Thms.lean)
+[`prepareInventory_eq_reference`](../../../Silmaril/Formats/Hive/Manifest/Inventory/Thms.lean)
 equates the one-pass walk with a traversal of the indexed prefix followed
 by a suffix check. It compares the full typed file list or error. The
 reference uses the same per-entry rules and a separate list traversal.
@@ -119,9 +119,9 @@ Lean checks limits, exact batches and the extra EOS pull.
 
 ## Independent fixture
 
-[Fixture generator](../../scripts/hive-inventory-oracle/Oracle.py) ·
-[Checked-in data files](../../tools/parquet-flat-scan/fixtures/hive-inventory) ·
-[Hashes for all six fixtures](../../scripts/hive-inventory-oracle/fixtures.sha256)
+[Fixture generator](../../../scripts/hive-inventory-oracle/Oracle.py) ·
+[Checked-in data files](../../../tools/parquet-flat-scan/fixtures/hive-inventory) ·
+[Hashes for all six fixtures](../../../scripts/hive-inventory-oracle/fixtures.sha256)
 
 This uses the [coverage inventory](arrow-parquet-coverage.md#pinned-specifications)
 producer pin for PyArrow 26.0.1. Three V1 PLAIN uncompressed Int32 files,

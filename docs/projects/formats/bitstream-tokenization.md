@@ -104,22 +104,22 @@ Both example roots import the corresponding public theorem headers. Long
 proofs are in the matching `Proofs` modules. Bounded examples are kernel
 checked; no extra axiom or evaluator trust exception is required.
 
-[thms]: ../../Silmaril/Formats/Tokenization/Bitstream/Thms.lean
-[bytes]: ../../Silmaril/Formats/Tokenization/Thms.lean
-[grammar]: ../../Silmaril/Formats/Grammar/Defs.lean
-[bit]: ../../Silmaril/Formats/Compression/Bits/Bit.lean
-[readers]: ../../Silmaril/Formats/Compression/Bits/Bitstream.lean
-[rep]: ../../Silmaril/Formats/Compression/Bits/BitstreamLemmas.lean
-[huffman]: ../../Silmaril/Formats/Compression/Deflate/Huffman.lean
-[deflate]: ../../Silmaril/Formats/Compression/Deflate/Decompress.lean
-[brotli]: ../../Silmaril/Formats/Compression/Brotli/Huffman/Description/Defs.lean
-[reverse]: ../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
-[zstd]: ../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Thms.lean
-[binary]: ../../Silmaril/Formats/Binary/Defs.lean
-[blc]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Thms.lean
-[blc-bridge]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Tokenization/Thms.lean
-[examples]: ../../Silmaril/Formats/Tokenization/Bitstream/Examples.lean
-[blc-examples]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Tokenization/Examples.lean
+[thms]: ../../../Silmaril/Formats/Tokenization/Bitstream/Thms.lean
+[bytes]: ../../../Silmaril/Formats/Tokenization/Thms.lean
+[grammar]: ../../../Silmaril/Formats/Grammar/Defs.lean
+[bit]: ../../../Silmaril/Formats/Compression/Bits/Bit.lean
+[readers]: ../../../Silmaril/Formats/Compression/Bits/Bitstream.lean
+[rep]: ../../../Silmaril/Formats/Compression/Bits/BitstreamLemmas.lean
+[huffman]: ../../../Silmaril/Formats/Compression/Deflate/Huffman.lean
+[deflate]: ../../../Silmaril/Formats/Compression/Deflate/Decompress.lean
+[brotli]: ../../../Silmaril/Formats/Compression/Brotli/Huffman/Description/Defs.lean
+[reverse]: ../../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
+[zstd]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Thms.lean
+[binary]: ../../../Silmaril/Formats/Binary/Defs.lean
+[blc]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Thms.lean
+[blc-bridge]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Tokenization/Thms.lean
+[examples]: ../../../Silmaril/Formats/Tokenization/Bitstream/Examples.lean
+[blc-examples]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Tokenization/Examples.lean
 [rfc1951]: https://www.rfc-editor.org/rfc/rfc1951#section-3.1.1
 [rfc7932]: https://www.rfc-editor.org/rfc/rfc7932
 [rfc8878]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1.2

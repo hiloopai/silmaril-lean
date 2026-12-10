@@ -98,6 +98,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.DeltaPage.Examples
 [length]: parquet-delta-length-byte-array.md
 [bytes]: parquet-delta-byte-array.md
 [flat]: parquet-flat-page.md#independent-page-fixtures
-[vectors]: ../../tests/formats/parquet-delta-page/pyarrow-26.0.1.tsv
-[oracle]: ../../scripts/parquet-delta-page/PyArrowOracle.py
-[lean]: ../../Silmaril/Formats/Parquet/DeltaPage/Examples.lean
+[vectors]: ../../../tests/formats/parquet-delta-page/pyarrow-26.0.1.tsv
+[oracle]: ../../../scripts/parquet-delta-page/PyArrowOracle.py
+[lean]: ../../../Silmaril/Formats/Parquet/DeltaPage/Examples.lean

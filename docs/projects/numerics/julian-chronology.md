@@ -5,8 +5,8 @@ by `Gregorian.CivilDate.toEpochDay?` and `ofEpochDay`. Day 0 is Gregorian
 1970-01-01, a Thursday, and each increment advances one civil day. Rata Die
 counts the same days with Gregorian 0001-01-01 (Monday) at 1. The exact shift is
 719163 days. The weekday function uses Monday = 1 through Sunday = 7 and its
-shift laws apply to signed offsets. [Day-index definitions](../../Silmaril/Numeric/DayIndex/Defs.lean)
-· [Day-index laws](../../Silmaril/Numeric/DayIndex/Thms.lean)
+shift laws apply to signed offsets. [Day-index definitions](../../../Silmaril/Numeric/DayIndex/Defs.lean)
+· [Day-index laws](../../../Silmaril/Numeric/DayIndex/Thms.lean)
 · [Gregorian model](gregorian-civil-date.md)
 
 On that scale, Julian 0001-01-01 is Rata Die −1, or day index −719164. Both
@@ -17,7 +17,7 @@ is a Julian 1900-02-29, which labels the same day as Gregorian 1900-03-13.
 The model applies its rules continuously through each historical adoption date.
 It describes civil-day labels. Historical cutover policies, subday time scales,
 Julian Day Numbers, and Julian ordinal or week-date labels are outside its
-scope. [Julian definitions](../../Silmaril/Numeric/Julian/Defs.lean)
+scope. [Julian definitions](../../../Silmaril/Numeric/Julian/Defs.lean)
 
 `Julian.CivilDate.toEpochDay?` checks a candidate label and `ofEpochDay`
 decodes every signed day. The decoder finds the year by floor division, then
@@ -28,7 +28,7 @@ next-month boundary including December. A four-year shift adds 1461 days,
 and a 28-year shift preserves the weekday. `toGregorian?` and `ofGregorian?`
 are inverse whenever a conversion succeeds and preserve the day index.
 Consumers with a signed day count can call `Julian.CivilDate.ofEpochDay`
-directly. [Julian laws](../../Silmaril/Numeric/Julian/Thms.lean)
+directly. [Julian laws](../../../Silmaril/Numeric/Julian/Thms.lean)
 
 ## Shared ISO week and ordinal dates
 
@@ -36,8 +36,8 @@ Wire profiles can import `Silmaril.Numeric.Gregorian.ISODate.Defs` from
 `main` today. Import `Silmaril.Numeric.Gregorian.ISODate.Thms` for the
 round-trip and week-count laws. Both types use the signed day index through
 `toEpochDay?` and `ofEpochDay`, and their year fields use astronomical
-numbering. [Definitions](../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
-· [Theorems](../../Silmaril/Numeric/Gregorian/ISODate/Thms.lean)
+numbering. [Definitions](../../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
+· [Theorems](../../../Silmaril/Numeric/Gregorian/ISODate/Thms.lean)
 
 - `Gregorian.WeekDate` has fields `year : Int`, `week : Nat` and
   `weekday : Nat`. An ISO week-year starts on the Monday of the week
@@ -53,7 +53,7 @@ numbering. [Definitions](../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
 `Gregorian.WeekDate.weekday_ofEpochDay`. The decoded week date's weekday is
 `(DayIndex.weekday day).toNat` for every signed day. Consumers starting from
 a day index can use the standalone arithmetic directly.
-[Weekday agreement](../../Silmaril/Numeric/DayIndex/ISOWeek/Thms.lean)
+[Weekday agreement](../../../Silmaril/Numeric/DayIndex/ISOWeek/Thms.lean)
 
 ## Sources
 
@@ -81,4 +81,4 @@ lake build --wfail +Silmaril.Numeric.DayIndex.Thms +Silmaril.Numeric.DayIndex.IS
 
 The checks cover both epochs, signed and large offset cases, year zero, century
 leap rules, invalid fields, and the two proleptic labels around October 1582.
-[Lean boundary checks](../../Silmaril/Numeric/Julian/Tests.lean)
+[Lean boundary checks](../../../Silmaril/Numeric/Julian/Tests.lean)

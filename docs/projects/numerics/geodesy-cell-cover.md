@@ -3,7 +3,7 @@
 `Silmaril.Science.Geodesy.CellCover.Thms` exposes a generic spatial cell model and
 conditional error bounds for replacing points with cell representatives. It uses
 Mathlib from the root Lake project's existing pins. S2, H3, and local hex grids
-can supply independent adapters. [Definitions](../../Silmaril/Science/Geodesy/CellCover/Defs.lean) · [Theorems](../../Silmaril/Science/Geodesy/CellCover/Thms.lean)
+can supply independent adapters. [Definitions](../../../Silmaril/Science/Geodesy/CellCover/Defs.lean) · [Theorems](../../../Silmaril/Science/Geodesy/CellCover/Thms.lean)
 
 ## Cell and cover contract
 
@@ -77,7 +77,7 @@ bounds need an explicit conversion when their metrics or units differ.
 The regression module uses two adjacent real intervals with disjoint ownership
 and two valid closed-cover choices at their shared boundary. It also exhibits a
 logical edge whose child footprint extends beyond its parent, and checks the
-radius, diameter and composed model-error bounds. [Regression module](../../Silmaril/Science/Geodesy/CellCover/Tests.lean)
+radius, diameter and composed model-error bounds. [Regression module](../../../Silmaril/Science/Geodesy/CellCover/Tests.lean)
 
 ```sh
 lake build --wfail +Silmaril.Science.Geodesy.CellCover.Thms +Silmaril.Science.Geodesy.CellCover.Tests

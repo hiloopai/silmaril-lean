@@ -24,7 +24,7 @@ An erasure by `Pure.Deletion.delete?` removes the candidate's route,
 so any following request for it reports `.stale`. Shifted addresses
 cannot silently retarget an erased nomination. A failure reports the
 first request index and reason and carries no graph.
-[Driver](../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Defs.lean)
+[Driver](../../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Defs.lean)
 
 `compose_agrees` and `run_agrees` preserve values on the composed
 partial map and route the complete packet. `run_packet_eq` states
@@ -32,7 +32,7 @@ equality of all its values for every typed input. `runFrom_append`
 relates replay of a concatenated request list to the checked prefix
 and the continuation on its current table. `runFrom_refuses_at`
 specifies the result of a failing request after an accepted prefix.
-[Driver theorems](../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Thms.lean)
+[Driver theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/SuffixReplay/Thms.lean)
 
 `Materialize.SuffixReplay.rewrite` runs that driver on the emitted
 post-join suffix, where the return wire is the complete packet.
@@ -41,7 +41,7 @@ predecessor order and Φ operand wires, as well as the original
 runtime capture. `materialize_then_rewrite_returns_iff` and
 `materialize_then_rewrite_no_return_iff` cover every typed input of
 the original two-Φ graph after successful materialization and replay.
-[Diamond theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Thms.lean)
+[Diamond theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Thms.lean)
 
 The example uses a zero in the **right** column of a reversed Region.
 Materialization puts the zero on the outer add's right. Replay applies
@@ -50,7 +50,7 @@ Repeating the deletion request fails at index 2. The regression also
 checks a repeated idealization request that follows an actual
 redirection to a different producer, and a refusal when a second
 packet field still reads the zero.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/SuffixReplay/Regression.lean)
 
 ```lean
 module

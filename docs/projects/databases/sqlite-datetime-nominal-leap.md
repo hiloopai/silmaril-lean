@@ -1,7 +1,7 @@
 # SQLite 3.54.1 nominal elapsed time and leap seconds
 
 The public Lean entry point is
-[`Silmaril.Formats.Sqlite.DateTime.NominalLeap.Thms`](../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Thms.lean).
+[`Silmaril.Formats.Sqlite.DateTime.NominalLeap.Thms`](../../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Thms.lean).
 It compares SQLite's exact nominal calendar with elapsed SI seconds on the TAI
 axis for ordinary UTC labels. Both endpoints use the same signed history.
 
@@ -38,7 +38,7 @@ projection.
 ## Versioned UTC coverage
 
 The historical checks use the existing
-[`LeapAdjustment.iersC72`](../../Silmaril/Numeric/LeapAdjustment/Defs.lean),
+[`LeapAdjustment.iersC72`](../../../Silmaril/Numeric/LeapAdjustment/Defs.lean),
 IERS `Leap_Second.dat` through Bulletin C 72 (2026-07-06), with SHA-256
 `6cb6f5d4b819f2e568e25db4b0b26d89dedf031fdffb18bc94d40f4e94e268d7`.
 It covers UTC days from 1972-01-01 inclusive to 2027-06-28 exclusive
@@ -99,7 +99,7 @@ lake build --wfail +Silmaril.Formats.Sqlite.DateTime.NominalLeap.Tests
 The Lean regressions check the December 2016 insertion, reverse
 orientation, the midnight crossing boundaries, the C 72 coverage limits, a
 synthetic deleted fractional label and a shortened UTC day, and cancellation
-of opposite signed adjustments. [Regression module](../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Tests.lean)
+of opposite signed adjustments. [Regression module](../../../Silmaril/Formats/Sqlite/DateTime/NominalLeap/Tests.lean)
 
 The following probe uses the pinned amalgamation already present in the
 repository. The expected second row is `1|1|1|86400` after the version and

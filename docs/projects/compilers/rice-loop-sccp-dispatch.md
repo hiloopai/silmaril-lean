@@ -7,7 +7,7 @@ the admitted side and evidence that the other side is unmarked. The
 correctness theorems apply to each concrete entry bank covered by
 `Diamond.SCCP.TupleCovers inputFacts entry`.
 [Two-backedge analysis](rice-loop-sccp-two-backedges.md) ·
-[Checker and source rewrite](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Defs.lean)
+[Checker and source rewrite](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Defs.lean)
 
 `SCCP.solve_dispatch_marked` extends a covered header arrival by one native
 feedback step to justify that the selected occurrence is marked. It applies
@@ -20,7 +20,7 @@ all block bodies and both jumps into the header. Since dispatch still
 costs one native block visit, `Checked.runFrom_eq` gives agreement at
 every common block budget. `Checked.returns_iff` preserves and reflects
 finite return values.
-[Checked laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Thms.lean)
+[Checked laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Thms.lean)
 
 ## Run the example
 
@@ -43,7 +43,7 @@ inner option is the result of running the emitted quad source. The
 looping fixture takes the selected feedback indefinitely, and the
 regression proves that it returns at no budget. An overdefined selector
 marks both routes in the returning fixture, so the checker declines it.
-[Regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Regression.lean)
+[Regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Regression.lean)
 
 Rice §3.6, Figure 3.7 (printed p. 26), derives cyclic reachability, and
 §3.7, Figure 3.8, gates transfer by executable control. This slice uses

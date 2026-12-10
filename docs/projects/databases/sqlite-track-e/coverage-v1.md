@@ -12,7 +12,7 @@ have different observation boundaries. [Diagram source and graph guide](architec
 | --- | --- |
 | Architecture figure | Fossil SHA3-256 `702a00612bfe17b8728e1e4cff7dd19a15d605095d78fb1994fd92f3b0b32015` for `pages/arch.in`. Its SHA-256 is `6b5084fd9c58a14b1284b66b8b239bf87057064985370fe8b269d4e34a0158a2`. The guide records the rendered SVG and HTML digests. [Source bytes][arch] |
 | SQLite 3.54.1 split source and test code | All implementation links below use mirror commit `57520227c95396ce39ba6ecaac8d475b78dd3964`, whose `manifest.uuid` is Fossil check-in `555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76`. [Commit][release] · [Fossil identity][uuid] |
-| SQLite 3.54.1 generated C API and amalgamation | `SQLITE_VERSION_NUMBER = 3054001`. Archive `sqlite-amalgamation-3540100.zip` has SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`. Vendored `sqlite3.h` has SHA-256 `d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c`. [A header and build inventory](../sqlite-track-a/header-inventory/README.md) · [Vendored hashes](../../../corpus/sqlite/upstream.sha256) |
+| SQLite 3.54.1 generated C API and amalgamation | `SQLITE_VERSION_NUMBER = 3054001`. Archive `sqlite-amalgamation-3540100.zip` has SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`. Vendored `sqlite3.h` has SHA-256 `d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c`. [A header and build inventory](../sqlite-track-a/header-inventory/README.md) · [Vendored hashes](../../../../corpus/sqlite/upstream.sha256) |
 | Rendered SQLite file-format documentation | `fileformat2.html` fetched 2026-11-26 had SHA-256 `905067afacc30583c9ee86778b532094cc1830c7ec7b5f019bcfd2eb9ded97a2`. The website URL is live. The format implementation references are pinned to the release above. [File format](https://www.sqlite.org/fileformat2.html) · [B-tree][btree] |
 | Rendered VM opcode reference | `opcode.html` fetched 2026-11-26 had SHA-256 `7f08cf2ddaca9e8df4dcbbca2d1ef72dce48069daa1e78866f02c527914e43df`. [Opcodes](https://www.sqlite.org/opcode.html) · [VDBE at the release pin][vdbe] |
 
@@ -42,7 +42,7 @@ recipe. [Source extraction](../sqlite-track-a/header-inventory/README.md)
 | OS Interface | `Silmaril.Machine.SQLite.VFS.Thms` | `VFS.open_success` identifies the live named handle, mode and file-map frame. `open_error_preserves` preserves the map on rejection. Re-exports the modeled read-only and read-write handler laws. [VFS ABI][api] · [Dispatch][os] |
 | Accessories | `Silmaril.Machine.SQLite.Accessories.All` | Re-exports Utilities and Test Code. |
 | Utilities | `Silmaril.Machine.SQLite.Utilities.Thms` | `Utilities.varint_roundtrip` recovers every `UInt64` from its emitted bytes at an admitted position and advances by the encoded width, between one and nine. The existing record and leaf codecs use `Varint.encode`. [SQLite varint][util] |
-| Test Code | `Silmaril.Machine.SQLite.TestCode.Thms` | `TestCode.Fixture.check_iff` checks equality against an independently supplied expected observation with decidable equality. Checked examples include a truncated varint and rejection of an eight-position reader on a nine-byte fixture. [Lean fixtures](../../../Silmaril/Machine/SQLite/Accessories/Checks.lean) · [Upstream test sources][tests] |
+| Test Code | `Silmaril.Machine.SQLite.TestCode.Thms` | `TestCode.Fixture.check_iff` checks equality against an independently supplied expected observation with decidable equality. Checked examples include a truncated varint and rejection of an eight-position reader on a nine-byte fixture. [Lean fixtures](../../../../Silmaril/Machine/SQLite/Accessories/Checks.lean) · [Upstream test sources][tests] |
 
 ## Behavioral coverage
 
@@ -80,7 +80,7 @@ miss. The compiler address supplies that same decoded table, with ordered
 rowids and actual selected cells paired to D3 rows by
 `CodeGenerator.EntryRepresents`. The broader compiler snapshot contract
 also covers hits with a present SQL NULL.
-[Leaf decoder](../../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean) ·
+[Leaf decoder](../../../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean) ·
 [Compiler guide](../sqlite-point-select.md)
 
 The VM runs once on the supplied table snapshot. Its reply agrees with each
@@ -89,8 +89,8 @@ retains both calls in order, with the actual backing and installed slot, one val
 full-page exchange on the cold read, and no additional exchange on the warm
 read. The representative rollback-journal insert has separate Pager
 observations and write-access premises.
-[Interface theorem](../../../Silmaril/Machine/SQLite/Interface/Thms.lean) ·
-[Backend theorem](../../../Silmaril/Machine/SQLite/BTree/Thms.lean) ·
+[Interface theorem](../../../../Silmaril/Machine/SQLite/Interface/Thms.lean) ·
+[Backend theorem](../../../../Silmaril/Machine/SQLite/BTree/Thms.lean) ·
 [D4 handoff](../sqlite-track-d/handoff-v1.md)
 
 [arch]: https://sqlite.org/docsrc/raw/702a00612bfe17b8728e1e4cff7dd19a15d605095d78fb1994fd92f3b0b32015

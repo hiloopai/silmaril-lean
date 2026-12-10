@@ -8,7 +8,7 @@ three kinds of results that should never be conflated:
    with another artefact, such as machine code. This is what the library can prove today.
 2. **Protocol properties that hold for any primitive**: framing, negotiation and state
    machines, stated over primitives as parameters
-   ([websocket-tls.md](websocket-tls.md)).
+   ([websocket-tls.md](../systems/websocket-tls.md)).
 3. **Computational security**: indistinguishability and unforgeability under reductions. The
    library has no framework for these, and **no module claims one**. Assumptions are named as
    `Silmaril.Crypto.Catalog.Assumption` data, never as axioms.

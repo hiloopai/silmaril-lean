@@ -109,9 +109,9 @@ for mod in Silmaril.Numeric.HistoricalLeapYear.Defs \
 done
 ```
 
-[defs]: ../../Silmaril/Numeric/HistoricalLeapYear/Defs.lean
-[thms]: ../../Silmaril/Numeric/HistoricalLeapYear/Thms.lean
-[tests]: ../../Silmaril/Numeric/HistoricalLeapYear/Tests.lean
+[defs]: ../../../Silmaril/Numeric/HistoricalLeapYear/Defs.lean
+[thms]: ../../../Silmaril/Numeric/HistoricalLeapYear/Thms.lean
+[tests]: ../../../Silmaril/Numeric/HistoricalLeapYear/Tests.lean
 [excel-1900]: https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year
 [excel-1900-md]: https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year?accept=text/markdown
 [excel-systems]: https://support.microsoft.com/en-us/office/date-systems-in-excel-e7fe7167-48a9-4b96-bb53-5612a800b487

@@ -1,6 +1,6 @@
 # Cerberus BMC: checked Core syntax adapter
 
-[`lower`](../../Silmaril/Cerberus/Bmc/CoreAdapter/Defs.lean) converts a finite, post-inlining/post-SSA `Core.Expr` into a [`CorePreexec.Body`](cerberus-bmc-core-preexec.md). `lowerPreexec` starts at the root and invokes the existing checked generator. The [Lean theorems](../../Silmaril/Cerberus/Bmc/CoreAdapter/Thms.lean) show that a successful conversion satisfies the declarative `Lowers` rules and that a returned pre-execution is the generator's output for such a body. They do not prove equivalence to the OCaml implementation or correctness of caller-supplied lowering facts.
+[`lower`](../../../Silmaril/Cerberus/Bmc/CoreAdapter/Defs.lean) converts a finite, post-inlining/post-SSA `Core.Expr` into a [`CorePreexec.Body`](cerberus-bmc-core-preexec.md). `lowerPreexec` starts at the root and invokes the existing checked generator. The [Lean theorems](../../../Silmaril/Cerberus/Bmc/CoreAdapter/Thms.lean) show that a successful conversion satisfies the declarative `Lowers` rules and that a returned pre-execution is the generator's output for such a body. They do not prove equivalence to the OCaml implementation or correctness of caller-supplied lowering facts.
 
 For the Boolean predicate subset, the [checked guard producer](cerberus-bmc-core-guard.md) can supply the condition callback from already evaluated symbol bindings. The separate [strict scoped-body entry point](cerberus-bmc-scoped-body.md) can also derive bindings for supported expression-body lets and rejects sequence patterns that bind a result.
 
@@ -19,7 +19,7 @@ The upstream pin is [`rems-project/cerberus@b3e11ea334e95359907d4abf9194f0e7fedc
 
 Every sequence computes its left drop guard by the restricted [`drop_cont_e` rules](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L1997-L2056): false at pure/action/parallel nodes, guarded OR at conditionals, OR at sequences. The upstream rules for `let_`/`bound` forward to the child, so erasing these wrappers preserves the recurrence. `dropCont_false` proves the resulting guard is false at every valuation, for any lowered subtree. There is no caller-supplied drop map.
 
-The [regression](../../tests/cerberus/BmcCoreAdapter.lean) sends an actual `Core.Expr` through `lowerPreexec` and the CAT adapter. It checks both predicate valuations against the same raw candidates, verifies syntax polarity and weak sequencing, and exercises rejection paths.
+The [regression](../../../tests/cerberus/BmcCoreAdapter.lean) sends an actual `Core.Expr` through `lowerPreexec` and the CAT adapter. It checks both predicate valuations against the same raw candidates, verifies syntax polarity and weak sequencing, and exercises rejection paths.
 
 ```sh
 lake build --no-cache --wfail +Silmaril.Cerberus.Bmc.CoreAdapter.Thms \

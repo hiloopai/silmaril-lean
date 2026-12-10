@@ -4,7 +4,7 @@ This development extends the checked delayed interaction and UB definitions
 from [Track A interaction and refinement](track-a-interaction.md). The
 institution headers live in Logic, which can import both the institution API
 and Semantics without a new region dependency.
-[Institution header](../../Silmaril/Logic/TrackA/Interaction/Thms.lean)
+[Institution header](../../../Silmaril/Logic/TrackA/Interaction/Thms.lean)
 
 ## Signatures and satisfaction
 
@@ -16,15 +16,15 @@ is bijective. This supplies a forward response map and preserves emptiness of
 the response type. Requests can still merge or leave some target requests
 unmapped. A regression shows that removing the bijectivity requirement permits
 a source request loop to acquire a stuck outcome after relabeling.
-[Signature and relabeling definitions](../../Silmaril/Semantics/TrackA/Interaction/Relabel/Defs.lean)
-[Regressions](../../Silmaril/Proofs/Logic/TrackA/Interaction/Regression.lean)
+[Signature and relabeling definitions](../../../Silmaril/Semantics/TrackA/Interaction/Relabel/Defs.lean)
+[Regressions](../../../Silmaril/Proofs/Logic/TrackA/Interaction/Regression.lean)
 
 The four `ClassicInstitution` values use the opposite of `TraceSignature` as
 their signature category. For an underlying map `f : S → T`, the model reduct
 goes from `S` to `T`, in the direction of execution relabeling. The sentence
 translation goes from `T` to `S` by inverse image. Model categories are
 discrete. Satisfaction means inclusion in the sentence's allowed set.
-[Institution definitions](../../Silmaril/Logic/TrackA/Interaction/Defs.lean)
+[Institution definitions](../../../Silmaril/Logic/TrackA/Interaction/Defs.lean)
 
 The satisfaction condition follows Goguen and Burstall (1992), *Institutions: Abstract Model Theory for Specification and Programming*, §2.1,
 Definition 1, printed pp. 101–102. The room functors use the category-of-models
@@ -48,8 +48,8 @@ preimage adjunction gives satisfaction. For the fourth, saturation adds a
 second left adjoint. The closed bound pulls back to a closed bound since the
 UB marker is fixed. The room functors check identity and composition for both
 translations, including repeated saturation on model reducts.
-[Relabeling theorems](../../Silmaril/Semantics/TrackA/Interaction/Relabel/Thms.lean)
-[Institution proofs](../../Silmaril/Proofs/Logic/TrackA/Interaction/Institution.lean)
+[Relabeling theorems](../../../Silmaril/Semantics/TrackA/Interaction/Relabel/Thms.lean)
+[Institution proofs](../../../Silmaril/Proofs/Logic/TrackA/Interaction/Institution.lean)
 
 ## Observation boundaries
 
@@ -69,7 +69,7 @@ UB on any run. These are whole-row semantics. An explicit bound pulls back
 along the classifier, and a closed catastrophic bound holds exactly when the
 explicit observations lie in it. Both projections commute with the indicated
 model reducts.
-[UB projection and satisfaction theorems](../../Silmaril/Logic/TrackA/Interaction/Thms.lean)
+[UB projection and satisfaction theorems](../../../Silmaril/Logic/TrackA/Interaction/Thms.lean)
 
 ## Iteration
 
@@ -93,9 +93,9 @@ by codiagonal. These results apply to the weak ITree source and lawful Elgot
 targets under those hypotheses. The delayed nondeterministic presentations
 and the trace and UB institutions supply no target Elgot laws or general
 handler-adequacy result.
-[Guarded iteration header](../../Silmaril/Semantics/TrackA/Interaction/Elgot/Thms.lean)
-[Elgot laws](../../Silmaril/Semantics/Elgot/Defs.lean)
-[Iteration-preserving fold](../../Silmaril/Semantics/ITreeInterpret/Defs.lean)
+[Guarded iteration header](../../../Silmaril/Semantics/TrackA/Interaction/Elgot/Thms.lean)
+[Elgot laws](../../../Silmaril/Semantics/Elgot/Defs.lean)
+[Iteration-preserving fold](../../../Silmaril/Semantics/ITreeInterpret/Defs.lean)
 
 ## Checks
 

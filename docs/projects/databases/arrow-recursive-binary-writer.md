@@ -52,4 +52,4 @@ EOS. It includes nullable and required nested Binary fields, hidden
 descendants, a physical zero-row batch, a schema-only carrier, a body at
 the exact byte cap, and typed resource and value refusals.
 
-[Fixture pins](../../scripts/arrow-recursive-binary-writer-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-binary-writer-oracle/fixtures.json)

@@ -50,7 +50,7 @@ The failure fixtures include an inner continuation in the second group
 and a page CRC failure in the third. In the file with both errors the
 incomplete second group and later group emit no batch. Empty projection
 keeps the exact prior group counts and the same addressed failure.
-[Producer and fixture pins](../../scripts/parquet-recursive-two-list-events-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-two-list-events-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Rows.Events.Thms

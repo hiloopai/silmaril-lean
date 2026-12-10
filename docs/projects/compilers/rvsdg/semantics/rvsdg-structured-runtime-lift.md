@@ -6,8 +6,8 @@ effectful primitive and keeps its value/control data and pure functions.
 the same numbered pure scope and runtime discipline. In the γ case it
 lifts the selected arm and then its continuation. `denoteGraph_lift`
 expresses the same property for a checked numbered graph.
-[Definitions](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Lift/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Lift/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Lift/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Lift/Thms.lean)
 
 For total state actions, the lift into `StateT σ Part` embeds the returned
 value together with the new state. `Theta.step_liftTotal` proves that

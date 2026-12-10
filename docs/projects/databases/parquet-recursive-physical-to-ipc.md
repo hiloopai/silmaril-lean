@@ -29,7 +29,7 @@ Parquet group in ordinal order. Those group results carry typed
 per-leaf reprojection, original level and value witnesses, and the
 original length and octet spans for BYTE_ARRAY. The theorem statements
 are conditional on the checks succeeding under the supplied limits.
-[Public theorem header](../../Silmaril/Formats/Parquet/RecursiveSchema/Tree/Physical/Rows/Events/ToIpc/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/RecursiveSchema/Tree/Physical/Rows/Events/ToIpc/Thms.lean)
 
 The reader validates all source leaves before the selected observations
 reach writer admission. The original open error or the first reached
@@ -57,4 +57,4 @@ validity, signed offsets, exact octets, primitive payloads, padding and
 EOS. The typed controls check a late addressed binary CRC and shared
 LIST disagreement under every view with exhausted target caps,
 a duplicate-path open error, and target batch and row caps.
-[Input pins](../../scripts/parquet-recursive-physical-events-oracle/fixtures.json) · [Output pins](../../scripts/parquet-recursive-physical-to-ipc-oracle/fixtures.json)
+[Input pins](../../../scripts/parquet-recursive-physical-events-oracle/fixtures.json) · [Output pins](../../../scripts/parquet-recursive-physical-to-ipc-oracle/fixtures.json)

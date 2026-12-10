@@ -1,20 +1,20 @@
 # System V AMD64: the ABI, C type classification and native contracts
 
 The x86-64 System V calling convention as executable data and as contracts, beyond the INTEGER
-boundary of `Silmaril.X86.SystemV` that the [translation-validation shapes](sysv-tv.md) use:
+boundary of `Silmaril.X86.SystemV` that the [translation-validation shapes](../sysv-tv.md) use:
 argument classification and call planning for C types, native layouts of the Cerberus type
 vocabulary, typed FFI contracts, and two real compiled functions with their contracts.
 
 It is the second wave of the C and translation-validation release, after the
-[Cerberus port](cerberus.md). Layout as there: thin headers over `Silmaril.Raw.*`, with the
+[Cerberus port](../compilers/cerberus.md). Layout as there: thin headers over `Silmaril.Raw.*`, with the
 Raw declarations keeping their `Silmaril.*` namespaces (`Silmaril.C.Api`, `Silmaril.Machine.*`).
 
 ## Module map
 
 | Module | What it holds |
 | --- | --- |
-| [`Silmaril.Machine.SystemV`](../../Silmaril/Machine/SystemV/Defs.lean) | `Realizes`, `Result`: a native implementation of a scalar C operation, over `Silmaril.C.Api` (signatures, scalar encodings, stack arguments, frames) |
-| [`Silmaril.Machine.SystemV.Abi`](../../Silmaril/Machine/SystemV/Abi/Defs.lean) | AMD64 LP64 argument classification (`Class`, `merge`), call planning (`CallPlan`), `va_list` (`VaList`), specified against the psABI (x86-psABIs/x86-64-ABI@e1ce0983) |
+| [`Silmaril.Machine.SystemV`](../../../Silmaril/Machine/SystemV/Defs.lean) | `Realizes`, `Result`: a native implementation of a scalar C operation, over `Silmaril.C.Api` (signatures, scalar encodings, stack arguments, frames) |
+| [`Silmaril.Machine.SystemV.Abi`](../../../Silmaril/Machine/SystemV/Abi/Defs.lean) | AMD64 LP64 argument classification (`Class`, `merge`), call planning (`CallPlan`), `va_list` (`VaList`), specified against the psABI (x86-psABIs/x86-64-ABI@e1ce0983) |
 | `….Abi.Ctypes`, `….Abi.Native`, `….Abi.DataLayout` | native layouts of the Cerberus C types (floating fields at their native sizes, not Cerberus's eight-byte shortcut); the richer native type vocabulary; agreement with `Silmaril.Data.Layout`'s psABI layout |
 | `….Abi.Representation`, `….Abi.Chunks` | concrete native object representations of typed C values (`NativeValues.TypedValue`), byte chunks |
 | `….Abi.Ffi`, `….Abi.Ffi.Bytes` | typed native FFI contracts over the integer machine state extended with vector, x87 and control state (observations only; an implementation proves its execution against them) |
@@ -23,7 +23,7 @@ Raw declarations keeping their `Silmaril.*` namespaces (`Silmaril.C.Api`, `Silma
 | `Silmaril.Machine.C.Api`, `Silmaril.Machine.CSupport` | the C API vocabulary (`Silmaril.C.Api.{Scalar,Signature,Arguments}`, `SysV.Entry/Return/Frame`) |
 | `Silmaril.Machine.X86.Decompile.{SemLift,Features,Lea32,Returns}` | the byte-summary checker and the feature machine used by checked decompilation, a LEA32 check, `ret` completion |
 | `Silmaril.Machine.X86.Spec.{Ensures,EnsuresSysV}` | headers re-exporting the public `Silmaril.X86.Spec.{Ensures,EnsuresSysV}` |
-| [`Silmaril.Data.Layout.Cerberus`](../../Silmaril/Data/Layout/Cerberus/Defs.lean) | declarations as Cerberus C types; where `Silmaril.Data.Layout`'s System V layout and Cerberus's concrete layout agree, and where they do not (`floatDisagreement`) |
+| [`Silmaril.Data.Layout.Cerberus`](../../../Silmaril/Data/Layout/Cerberus/Defs.lean) | declarations as Cerberus C types; where `Silmaril.Data.Layout`'s System V layout and Cerberus's concrete layout agree, and where they do not (`floatDisagreement`) |
 | `Silmaril.Semantics.CPort.Logic.Institution.Bridges.Contracts` | the bridge from these contracts to the institution layer |
 
 `Silmaril.C.Api` and the public `Silmaril.X86.SystemV.CApi` are two presentations of the same
@@ -61,7 +61,7 @@ lake build --wfail Silmaril.Machine.SystemV.Thms Silmaril.Machine.SystemV.Abi.Th
 
 Original Silmaril work over the psABI specification cited in `Silmaril.Machine.SystemV.Abi`
 (x86-psABIs/x86-64-ABI, commit e1ce098331da5dbd66e1ffc74162380bcc213236; specification text is
-cited, not bundled). The Cerberus types are the [Cerberus port](cerberus.md)'s.
+cited, not bundled). The Cerberus types are the [Cerberus port](../compilers/cerberus.md)'s.
 
-The [Lir bag linking contract](lir-sysv-bag-link.md) applies the INTEGER-register
+The [Lir bag linking contract](../compilers/lir-sysv-bag-link.md) applies the INTEGER-register
 execution profile to validated artifacts with independently placed providers.

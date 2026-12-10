@@ -14,8 +14,8 @@ archive SHA-256 is `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6a
 The extracted `sqlite3.h` SHA-256 is
 `d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c`.
 [Release archive](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) ·
-[Corpus pin](../../corpus/sqlite/package.toml) ·
-[Pinned header](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h)
+[Corpus pin](../../../corpus/sqlite/package.toml) ·
+[Pinned header](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h)
 
 - The pinned header documents `sqlite3_vfs.xOpen` at lines 1380–1460 and
   `sqlite3_file` and `sqlite3_io_methods` at lines 736–877. SQLite supplies
@@ -51,7 +51,7 @@ The extracted `sqlite3.h` SHA-256 is
   size. Each rejected mutation preserves the view. These are in-memory
   semantics. SQLite's pinned Unix `unixTruncate` can round to a configured
   chunk size, and `unixWrite` can perform multiple writes before failing.
-  [Pinned Unix methods](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L44297)
+  [Pinned Unix methods](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L44297)
 
 ## Laws and traces
 
@@ -61,7 +61,7 @@ and intermediate state agrees with one application of the handler. The sets
 `ReadOnlyProfile` and `ReadWriteProfile` impose separate handle, snapshot-read,
 and mutation laws on that interface. `ShortReadZeroFill` isolates the EOF
 suffix property. Typed routing and trace validity alone allow implementations
-that violate it. [Definitions](../../Silmaril/Machine/SqliteVfs/Defs.lean)
+that violate it. [Definitions](../../../Silmaril/Machine/SqliteVfs/Defs.lean)
 
 `Machine.SqliteVfs.Thms` proves that the two concrete backings satisfy their respective profiles.
 `backing_trace_bounds` preserves the minimum of capacity and the maximum
@@ -71,7 +71,7 @@ preserves the observed bytes. `zeroFill_of_readLaw` derives the EOF
 suffix law from the read law. `badShortRead` keeps read-only mutation rejection
 and routes the same operations, but fills the unread suffix with 255, which
 `bad_violates_zeroFill` and `bad_not_readOnlyProfile` rule out.
-[Theorems](../../Silmaril/Machine/SqliteVfs/Thms.lean)
+[Theorems](../../../Silmaril/Machine/SqliteVfs/Thms.lean)
 
 `Containers.SqliteVfs.Thms` uses the landed `Containers.Mach.MachineSem` and `Runtime.ofMachine` directly.
 `encode` emits a receive followed by a send per exchange. In `exec_iff`, a
@@ -84,7 +84,7 @@ interface. Connecting an actual server would require framing and decoding its
 observations and proving that its finite runs correspond to these events and
 handler transitions. Socket and wire codecs, OCI deployment, native VFS
 registration, and ELF refinement are outside this correspondence.
-[Container trace theorems](../../Silmaril/Containers/SqliteVfs/Thms.lean)
+[Container trace theorems](../../../Silmaril/Containers/SqliteVfs/Thms.lean)
 
 Control-flow evidence for one pinned x86-64 dispatch and the SC mutex/callback
 trace address different boundaries. They supply context for the model.

@@ -63,7 +63,7 @@ associated capture, proves its validation contract, normalizes both fields and
 checks a three-second conditional bound from a one-second edge-alignment
 allowance and a two-second capture allowance. A capture with missing association
 leaves time unavailable. Acquisition failure remains a transport error.
-[Checked fixture](../../Silmaril/Science/GNSS/Fix/Tests.lean)
+[Checked fixture](../../../Silmaril/Science/GNSS/Fix/Tests.lean)
 
 ## Platform adapters
 

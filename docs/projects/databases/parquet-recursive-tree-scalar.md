@@ -54,7 +54,7 @@ counts and null counts. A late shared-presence failure keeps both
 original leaf addresses. Full, reordered, subset and empty
 projections retain the unmodified earlier group, including when
 target IPC limits are exhausted.
-[Parquet and IPC pins](../../scripts/parquet-recursive-tree-scalar-oracle/fixtures.json)
+[Parquet and IPC pins](../../../scripts/parquet-recursive-tree-scalar-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.ToIpc.Thms

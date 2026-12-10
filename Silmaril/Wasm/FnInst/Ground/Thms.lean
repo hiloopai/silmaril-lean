@@ -26,7 +26,7 @@ small-step Wasm Core semantics:
 * rule lemmas (`good_dropGet`, `good_rseSet`, `good_rseTee`, `good_neutral`, `good_eqz3`,
   `good_fold`, `good_constDrop`), one `RunRef` computation each.
 
-What the bridge does not cover, and why (`docs/projects/logic-inst.md`, Grounding): left
+What the bridge does not cover, and why (`docs/projects/logic/logic-inst.md`, Grounding): left
 sides that write locals or read more than one local. `BaseSim` must hold in every frame,
 and its runtime pairs cannot mention the frame; a left step that writes a local must be
 matched by a right run reaching the same frame. `not_baseSim_twoSets` refutes the

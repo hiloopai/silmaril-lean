@@ -5,7 +5,7 @@ on an ordinary rowid table where the `rowid` name denotes its actual rowid. An
 invocation has a single named projection and either leaves parameter 1 unbound
 or attempts one signed 64-bit integer bind. Imports use
 `Silmaril.Semantics.SQLite.Relational` and declarations use
-`Silmaril.SQLite.Relational`. [Fragment theorems](../../../Silmaril/Semantics/SQLite/Relational/Fragment/Thms.lean)
+`Silmaril.SQLite.Relational`. [Fragment theorems](../../../../Silmaril/Semantics/SQLite/Relational/Fragment/Thms.lean)
 
 ## SQLite source
 
@@ -17,7 +17,7 @@ The architecture separates tokenization and parsing, preparation of VDBE
 bytecode, and bytecode execution. In the pinned source `sqlite3_prepare_v2`
 wraps preparation, `sqlite3_bind_int64` checks the parameter range and
 writes an integer, and `OP_SeekRowid` reaches a signed integer table
-lookup or takes its miss branch. [Architecture](https://sqlite.org/arch.html) · [Release archive](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) · [Source ID](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L470) · [Prepare](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L149388) · [Bind](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L95107) · [Seek](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L101908)
+lookup or takes its miss branch. [Architecture](https://sqlite.org/arch.html) · [Release archive](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) · [Source ID](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L470) · [Prepare](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L149388) · [Bind](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L95107) · [Seek](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L101908)
 
 ## Operations and observations
 
@@ -89,7 +89,7 @@ stop-or-continue judgment under both component contracts.
 using the first batch's actual poststate. The fragment embeddings restrict
 back to the admitted observations, and refinement lifts through both UB
 models with explicit collapse equal to the catastrophic semantics.
-[Executor API](../../../Silmaril/Semantics/SQLite/Relational/Executor/Thms.lean) · [Relational contracts](../relational.md)
+[Executor API](../../../../Silmaril/Semantics/SQLite/Relational/Executor/Thms.lean) · [Relational contracts](../relational.md)
 
 These are semantic contracts for a fixed read-only catalog and a typed
 point-read profile. Native tokenization, SQL-tail handling, schema reprepare,
@@ -126,7 +126,7 @@ This executor uses an in-memory snapshot. Its backing and cache observations
 are units and its exchange list is empty. The catalog and session fields
 are carried by the same D3 connection type. The proposed session and VFS
 adapter uses D3's generic executor with different backing, cache and exchange
-types. [Snapshot executor](../../../Silmaril/Semantics/SQLite/Relational/Executor/Catalog/Thms.lean)
+types. [Snapshot executor](../../../../Silmaril/Semantics/SQLite/Relational/Executor/Catalog/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Semantics.SQLite.Relational.Executor.Catalog.Checks

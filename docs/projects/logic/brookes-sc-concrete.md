@@ -109,10 +109,10 @@ modules in turn and run
 - `Silmaril.Logic.BrookesSC.Concrete.Observation.Thms`
 - `Silmaril.Proofs.Logic.BrookesSC.Concrete.Regression`
 
-[concrete]: ../../Silmaril/Logic/BrookesSC/Concrete/Thms.lean
+[concrete]: ../../../Silmaril/Logic/BrookesSC/Concrete/Thms.lean
 [signature]: brookes-sc-institution.md
 [core]: sc-brookes.md
-[observation]: ../../Silmaril/Logic/BrookesSC/Concrete/Observation/Thms.lean
-[parallel]: ../../Silmaril/Proofs/Semantics/Brookes/Regression.lean
-[regression]: ../../Silmaril/Proofs/Logic/BrookesSC/Concrete/Regression.lean
+[observation]: ../../../Silmaril/Logic/BrookesSC/Concrete/Observation/Thms.lean
+[parallel]: ../../../Silmaril/Proofs/Semantics/Brookes/Regression.lean
+[regression]: ../../../Silmaril/Proofs/Logic/BrookesSC/Concrete/Regression.lean
 [track-a]: https://github.com/hiloopai/silmaril-lean/blob/b93f7a72e2ad4a244ffd17bb5e94858a2c73fc3b/Silmaril/Semantics/TrackA/Concurrency/Defs.lean

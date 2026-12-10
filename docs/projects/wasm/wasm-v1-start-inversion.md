@@ -1,7 +1,7 @@
 # Native V1: exact successor inversion for the prepared nop-start
 
 Continuation of [the real nop-start trace](wasm-v1-nop-start-sos.md).
-Public API: [StartInversion/Thms](../../Silmaril/Wasm/V1/SOS/StartInversion/Thms.lean).
+Public API: [StartInversion/Thms](../../../Silmaril/Wasm/V1/SOS/StartInversion/Thms.lean).
 
 ## What changed in the claim
 

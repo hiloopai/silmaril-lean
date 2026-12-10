@@ -49,7 +49,7 @@ group, wire page ordinal, original absolute header offset and typed cause.
 The dictionary has wire ordinal zero. Events retain prior complete groups,
 and conversion returns the source error before the IPC writer runs.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/Thms.lean) ·
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/Thms.lean) ·
 [Stored page CRC contract](parquet-page-crc32.md) ·
 [Scalar page compression](parquet-scalar-page.md)
 
@@ -71,9 +71,9 @@ definition prefix, and a checksum-free V2 Snappy suffix size. They check
 the original indexed causes, the exact two-group event prefix, and source
 error precedence over sink admission.
 
-[Oracle](../../scripts/parquet-timestamp-snappy-dictionary-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-snappy-dictionary-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle](../../../scripts/parquet-timestamp-snappy-dictionary-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-snappy-dictionary-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.Dictionary.Snappy.Tests'
@@ -117,10 +117,10 @@ an out-of-range reference after a null with a recomputed CRC, and put a
 BIT_PACKED tag on an optional definition stream. The first two mutations
 are independently refused by PyArrow.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/LegacyV1/Thms.lean) ·
-[parquet-java producer](../../scripts/parquet-timestamp-snappy-legacy-dictionary-oracle/Write.java) ·
-[Comparator](../../scripts/parquet-timestamp-snappy-legacy-dictionary-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-snappy-legacy-dictionary-oracle/fixtures.json)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/LegacyV1/Thms.lean) ·
+[parquet-java producer](../../../scripts/parquet-timestamp-snappy-legacy-dictionary-oracle/Write.java) ·
+[Comparator](../../../scripts/parquet-timestamp-snappy-legacy-dictionary-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-snappy-legacy-dictionary-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Dictionary.Snappy.LegacyV1.Thms

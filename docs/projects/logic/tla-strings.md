@@ -28,8 +28,8 @@ its character values, and `SetData.strings r` is `Seq` of that set, so
 printed order: 98 distinct characters. The printed symbol list has no `!`, so
 `!` is outside it, as is every non-ASCII character. Another repertoire is
 another list. The laws below hold for every repertoire.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Strings/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Strings/Thms.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Strings/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Strings/Thms.lean)
 
 | Law | Statement |
 | --- | --- |
@@ -64,8 +64,8 @@ builtins as before, and `STRING` stays `unsupportedBuiltin` there.
 external `stringSet` at the builtin binding, and `Strings.external r`
 interprets it as `SetData.strings r`. A caller cannot redeclare `STRING`: the
 resolver reports a conflicting name, and SANY rejects it too.
-[Profile](../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Defs.lean) ·
-[Bridge](../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Thms.lean)
+[Profile](../../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Defs.lean) ·
+[Bridge](../../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Thms.lean)
 
 `Strings.Checked.literal r` admits a definition when its lowered body is a
 single string literal and every decoded character is in `r`. Otherwise it
@@ -90,8 +90,8 @@ rewritten, and no Sequences operator has a direct interpretation.
 `Seq`, `Append`, `Head`, `Tail` and `SelectSeq` stay withheld, so they report
 a missing primitive at their pinned IDs. The slices profile alone still
 reports `STRING` as unsupported, and every other profile is unchanged.
-[Profile](../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Defs.lean) ·
-[Equations](../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Thms.lean)
+[Profile](../../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Defs.lean) ·
+[Equations](../../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Thms.lean)
 
 The header restates the slices profile's `Len`, `\o` and `SubSeq` equations
 over this signature. It specializes them to decoded strings:
@@ -121,8 +121,8 @@ The rows marked as book model only are conclusions about the §16.1.10 tuple
 representation and the fixed tagged policies. They do not describe TLC.
 The astral row is a real difference: Lean decodes a literal to Unicode scalars,
 while TLC's `Len` counts the UTF-16 code units of the Java string.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Fixtures/StringSequencesSource.tla) ·
-[Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Tests.lean)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Fixtures/StringSequencesSource.tla) ·
+[Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/StringSequences/Tests.lean)
 
 ## Pinned SANY and TLC
 
@@ -171,9 +171,9 @@ differences in the table. It does the same for `StringSequencesSource`: TLC
 checks the 13 agreed definitions and `OutsideJoined`, refutes `AstralLen` and
 checks `Len("😀") = 2`, and rejects the five error rows with the messages listed
 in the script.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Fixtures/StringsSource.tla) ·
-[Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Tests.lean) ·
-[Oracle](../../scripts/tla-strings/check.py)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Fixtures/StringsSource.tla) ·
+[Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Strings/Tests.lean) ·
+[Oracle](../../../scripts/tla-strings/check.py)
 
 ## Integration contract and open work
 

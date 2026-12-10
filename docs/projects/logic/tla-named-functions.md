@@ -1,6 +1,6 @@
 # Bounded predecessor functions in TLA+
 
-Import [`DataElab.NamedFunctions.Thms`](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Thms.lean).
+Import [`DataElab.NamedFunctions.Thms`](../../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Thms.lean).
 A `Definition` supplies the value at zero and an ordered list of successor
 bodies. Each body either returns the preceding value or replaces an existing
 key of it with a supplied value. A list of length `n` declares exactly the
@@ -65,7 +65,7 @@ IN expression. The single index binder
 is in scope in the function body. The declared domain uses the preceding
 scope. The level checker infers the named value's level with self at constant
 level, then checks the body again with self at the inferred level.
-[Source checker](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Defs.lean)
+[Source checker](../../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Defs.lean)
 
 Ordinary collection lowering supplies the bound, function body and IN
 expression. The checker matches their expanded shape and verifies the exact
@@ -85,7 +85,7 @@ theorem. Both state inputs come from the source valuation at their resolved
 IDs. The theorem allows an arbitrary target valuation. The depth bound
 limits ordinary syntax expansion. The predecessor computation uses the
 checked decreasing index.
-[Source theorem API](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Thms.lean)
+[Source theorem API](../../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Thms.lean)
 
 The WriteThroughCache gate first resolves unit 12 against all three intact
 `EXTENDS` sources. It checks the `MemoryInterface` declaration origins and
@@ -102,7 +102,7 @@ definitions supply declaration evidence only. The certificate uses the original
 `vmem` LET and the original `wmem` and `memQ` variable sites. The small
 projection from #5394 also runs as a regression.
 [Operator selection](tla-module-resolution.md#selecting-a-root-operator) ·
-[Selection and origin checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean)
+[Selection and origin checks](../../../tests/semantics/tla-named-functions/WriteThroughCache.lean)
 
 ### QLen assumption
 
@@ -119,8 +119,8 @@ the admitted operators when lowering. For non-integer comparison
 operands the adapter uses the existing tagged policy with reversed operands.
 [Pinned Naturals declarations](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla#L15-L22) ·
 [Pinned integer comparison](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/Integers.java#L107-L121) ·
-[Tagged comparison](../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Defs.lean) ·
-[Source gate and obligation law](../../tests/semantics/tla-named-functions/WriteThroughCache.lean)
+[Tagged comparison](../../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Defs.lean) ·
+[Source gate and obligation law](../../../tests/semantics/tla-named-functions/WriteThroughCache.lean)
 
 `Assumptions.lower` selects an anonymous unit from a whole checked registry or
 an assumption selection and expands it with the existing data evaluator.
@@ -129,7 +129,7 @@ valuations at the supplied rigid assignment and external interpretation.
 Callers can include that proposition among their model premises. Named
 assumptions and INSTANCE substitution of assumptions remain outside this
 interface. The proof front end uses its own premise model.
-[Assumption API](../../Silmaril/Logic/Temporal/TLA/DataElab/Assumptions/Defs.lean) ·
+[Assumption API](../../../Silmaril/Logic/Temporal/TLA/DataElab/Assumptions/Defs.lean) ·
 [Proof obligations](tla-proof-front-end.md)
 
 ### Whole-module limits
@@ -154,7 +154,7 @@ The bracketed equation adds stuttering on `<<memInt, mem, ctl, buf>>`. With
 set-valued `Proc`, `Adr` and `Val` and Boolean interface results, the hidden
 behavior equation requires a witness with `IInit`, bracketed steps throughout,
 and a `memInt` trace matching up to stuttering.
-[Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
+[Memory replay and equations](../../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 ### WriteThroughCache Next and Spec
 
@@ -198,8 +198,8 @@ predecessor's flexible reads to the target. An INSTANCE actual that expands
 to a composite queue expression is rejected by this certificate.
 
 [Pinned Next and Spec](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L81-L87) ·
-[Lean shapes and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
-[Temporal source profile](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Predecessor/Defs.lean) ·
+[Lean shapes and equations](../../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
+[Temporal source profile](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Predecessor/Defs.lean) ·
 [Tail lowering](tla-sequences.md#original-tail-body)
 
 ### WriteThroughCache state predicates
@@ -226,7 +226,7 @@ and the exact enqueue payload for the safety proof.
 [Enqueue equations](tla-sequences.md#writethroughcache-enqueue-actions) ·
 [Pinned predicates](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L12-L21) ·
 [Pinned Seq body](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L20) ·
-[Lean shapes and equations](../../tests/semantics/tla-named-functions/CachePredicates.lean)
+[Lean shapes and equations](../../../tests/semantics/tla-named-functions/CachePredicates.lean)
 
 ### WriteThroughCache safety
 
@@ -259,8 +259,8 @@ infinite and the interface state and initial interface set are supplied by
 the model.
 
 [Pinned root theorem](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L88-L89) ·
-[Lean proof and axiom audit](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
-[Source gate](../../tests/semantics/tla-temporal-source/check.py)
+[Lean proof and axiom audit](../../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
+[Source gate](../../../tests/semantics/tla-temporal-source/check.py)
 
 ### WriteThroughCache refinement
 
@@ -296,12 +296,12 @@ from hash-checked inputs there. The general predecessor statement selector is
 a library API.
 
 [Pinned theorem](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L91-L92) ·
-[Lean proof and axiom audit](../../tests/semantics/tla-temporal-source/WriteThroughCacheRefinement.lean) ·
-[Statement selector](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Predecessor/Defs.lean)
+[Lean proof and axiom audit](../../../tests/semantics/tla-temporal-source/WriteThroughCacheRefinement.lean) ·
+[Statement selector](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Predecessor/Defs.lean)
 
 Other recursive bodies and top-level named functions remain open.
 [SelectSeq source adapter](tla-sequences.md#selectseq) ·
-[Pinned INSTANCE checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean) ·
+[Pinned INSTANCE checks](../../../tests/semantics/tla-named-functions/WriteThroughCache.lean) ·
 [Instance contract](tla-module-instantiation.md) ·
 [Pinned MemoryInterface](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/MemoryInterface.tla) ·
 [Pinned InternalMemory](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/InternalMemory.tla) ·
@@ -329,8 +329,8 @@ current-state reads. The original `QLen` assumption is retained in the graph
 and is unused in the endpoint equations.
 
 [Pinned MemQRd](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L69-L75) ·
-[Endpoint equations and scope regression](../../tests/semantics/tla-named-functions/MemQRd.lean) ·
-[Predecessor endpoint laws](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Thms.lean) ·
+[Endpoint equations and scope regression](../../../tests/semantics/tla-named-functions/MemQRd.lean) ·
+[Predecessor endpoint laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Thms.lean) ·
 [Tail source profile](tla-sequences.md)
 
 ## Checks
@@ -353,4 +353,4 @@ with Java and Ant, then compares verdicts for the same parsed operator
 application and substitution cases and the intact roots. It also compares the
 `SelectSeq` summary and selected levels in the accepted call fixtures,
 `Memory`, and `WriteThroughCache`.
-[Checked examples](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Examples.lean) · [Pinned-source check](../../tests/semantics/tla-named-functions/check.py)
+[Checked examples](../../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Examples.lean) · [Pinned-source check](../../../tests/semantics/tla-named-functions/check.py)

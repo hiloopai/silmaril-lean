@@ -98,6 +98,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.BitPackedLevels.Examples
 [reader]: https://github.com/apache/parquet-java/blob/402c3810c372d29603e181771acebfecc71bef61/parquet-column/src/main/java/org/apache/parquet/column/values/bitpacking/ByteBitPackingValuesReader.java#L73-L84
 [tag]: https://github.com/apache/parquet-java/blob/402c3810c372d29603e181771acebfecc71bef61/parquet-column/src/main/java/org/apache/parquet/column/Encoding.java#L147-L157
 [writer]: https://github.com/apache/parquet-java/blob/402c3810c372d29603e181771acebfecc71bef61/parquet-column/src/main/java/org/apache/parquet/column/values/bitpacking/ByteBitPackingValuesWriter.java#L35-L62
-[oracle]: ../../scripts/parquet-bit-packed-levels/BitPackedOracle.java
-[vectors]: ../../tests/formats/parquet-bit-packed-levels/parquet-java-1.16.0.tsv
-[examples]: ../../Silmaril/Formats/Parquet/BitPackedLevels/Examples.lean
+[oracle]: ../../../scripts/parquet-bit-packed-levels/BitPackedOracle.java
+[vectors]: ../../../tests/formats/parquet-bit-packed-levels/parquet-java-1.16.0.tsv
+[examples]: ../../../Silmaril/Formats/Parquet/BitPackedLevels/Examples.lean

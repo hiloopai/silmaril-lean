@@ -83,9 +83,9 @@ projection, raw step and prefix preservation, typed bridge, and regressions
 against `propext`, `Classical.choice`, and `Quot.sound`.
 
 [rounds]: brookes-letpariter-divergence.md
-[machine]: ../../Silmaril/Semantics/Brookes/Divergence/Composition/Defs.lean
-[machine-thms]: ../../Silmaril/Semantics/Brookes/Divergence/Composition/Thms.lean
-[typed]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Regression.lean
-[equation]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Equation.lean
-[audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Axioms.lean
+[machine]: ../../../Silmaril/Semantics/Brookes/Divergence/Composition/Defs.lean
+[machine-thms]: ../../../Silmaril/Semantics/Brookes/Divergence/Composition/Thms.lean
+[typed]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Regression.lean
+[equation]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Equation.lean
+[audit]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Composition/Axioms.lean

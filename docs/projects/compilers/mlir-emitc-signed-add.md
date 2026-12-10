@@ -26,7 +26,7 @@ sums on the admitted profile. Other typedefs, including a hypothetical
 `int32_t` yield `unsupportedABI` before evaluation. [WG14 N1570 (C11
 draft), §§6.2.6.2, 6.3.1.1 ¶2, 6.3.1.8 ¶1, 6.5 ¶5, 6.5.6 ¶4,
 6.7.9 ¶11 and 7.20.1.1 ¶1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf) ·
-[Lean definitions](../../Silmaril/SSA/MLIR/EmitC/Defs.lean)
+[Lean definitions](../../../Silmaril/SSA/MLIR/EmitC/Defs.lean)
 
 The typed operands and result are signless `i32` only. Other widths,
 signednesses, casts, pointer arithmetic, floats, memory, effects and
@@ -45,12 +45,12 @@ The target wraps even when the C sum is out of range, so the guarded
 correspondence gives a result only for defined source evaluations.
 [Arith addition at LLVM 22.1.0](https://github.com/llvm/llvm-project/blob/4434dabb69916856b824f68a64b029c67175e532/mlir/include/mlir/Dialect/Arith/IR/ArithOps.td#L228-L245) ·
 [Silmaril Arith semantics](mlir.md#checked-translations) ·
-[Lean theorems](../../Silmaril/SSA/MLIR/EmitC/Thms.lean)
+[Lean theorems](../../../Silmaril/SSA/MLIR/EmitC/Thms.lean)
 
 Examples reach both signed endpoints, reject overflow by one in both
 directions, show the target wrap at `INT32_MAX + 1`, and reject an
 unsupported ABI on otherwise representable operands.
-[Lean examples](../../Silmaril/SSA/MLIR/EmitC/Examples/Thms.lean)
+[Lean examples](../../../Silmaril/SSA/MLIR/EmitC/Examples/Thms.lean)
 
 The Lean implementation and proofs are original and reuse Silmaril's
 Arith API and Lean's bitvector lemmas. The LLVM sources are specification

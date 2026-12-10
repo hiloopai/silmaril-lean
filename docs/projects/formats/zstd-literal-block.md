@@ -77,11 +77,11 @@ python3 -I scripts/zstd-literal-oracle/check.py
 [blocks]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.2
 [literals]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.1.1
 [sequences]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1
-[defs]: ../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Thms.lean
-[frame]: ../../Silmaril/Formats/Compression/Zstd/Defs.lean
-[matrix]: arrow-parquet-coverage.md
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Thms.lean
+[frame]: ../../../Silmaril/Formats/Compression/Zstd/Defs.lean
+[matrix]: ../databases/arrow-parquet-coverage.md
 [parquet]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md#zstd
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
-[oracle]: ../../scripts/zstd-literal-oracle/check.py
-[tests]: ../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Tests.lean
+[oracle]: ../../../scripts/zstd-literal-oracle/check.py
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Tests.lean

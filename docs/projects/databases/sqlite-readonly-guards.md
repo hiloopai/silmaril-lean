@@ -1,9 +1,9 @@
 # Read-only query guards for SQLite 3.54.1
 
-[Definitions](../../Silmaril/Semantics/SQLite/ReadOnly/Defs.lean) ·
-[Fixed profile](../../Silmaril/Semantics/SQLite/ReadOnly/Fixed.lean) ·
-[Theorems](../../Silmaril/Semantics/SQLite/ReadOnly/Thms.lean) ·
-[Examples](../../Silmaril/Semantics/SQLite/ReadOnly/Checks.lean)
+[Definitions](../../../Silmaril/Semantics/SQLite/ReadOnly/Defs.lean) ·
+[Fixed profile](../../../Silmaril/Semantics/SQLite/ReadOnly/Fixed.lean) ·
+[Theorems](../../../Silmaril/Semantics/SQLite/ReadOnly/Thms.lean) ·
+[Examples](../../../Silmaril/Semantics/SQLite/ReadOnly/Checks.lean)
 
 `Silmaril.SQLite.ReadOnly.Fixed.success` restricts an existing evaluator to
 completed SELECT answers under a project policy. The theorems concern this
@@ -42,8 +42,8 @@ the same snapshot, query and result.
 
 ## Observation interface
 
-The [compatibility examples](../../Silmaril/Semantics/SQLite/ReadOnly/Checks.lean)
-use the existing [QueryRel](../../Silmaril/Semantics/Relational/Query/Defs.lean)
+The [compatibility examples](../../../Silmaril/Semantics/SQLite/ReadOnly/Checks.lean)
+use the existing [QueryRel](../../../Silmaril/Semantics/Relational/Query/Defs.lean)
 directly. For `run : QueryRel F (AST × Inputs) Full`, supply
 `view : Full → Option Answer`. Then `projectSuccess run view f (ast, inputs) r`
 is exactly `run.observe view f (ast, inputs) (some r)`. This keeps the full
@@ -83,7 +83,7 @@ source if parsing loses that information.
 Keep column labels in order, including duplicates. With no sufficient
 ordering contract, use a row multiset to preserve multiplicity and forget
 permutations. Compare lists only when the contract fixes the relevant order,
-including ties. The example uses [StreamResult and ResultRows](../../Silmaril/Semantics/Relational/Query/Result.lean)
+including ties. The example uses [StreamResult and ResultRows](../../../Silmaril/Semantics/Relational/Query/Result.lean)
 and requires no particular SELECT syntax or evaluator.
 
 Use `completed` only for runs whose `.done` means the entire operation
@@ -103,7 +103,7 @@ All SQLite links below refer to the paths in the official
 Its [security.html](https://www.sqlite.org/security.html) matches the live
 page checked for this profile, updated 2026-07-10 16:44:46Z, SHA-256
 `b9034bba326f3984cf9e8d018445d9b2551c2f19141e1ae807cb56d1da881ebd`.
-The fixture uses the [tracked amalgamation](../../corpus/sqlite/upstream.sha256)
+The fixture uses the [tracked amalgamation](../../../corpus/sqlite/upstream.sha256)
 with `SQLITE_THREADSAFE=1`, version number 3054001. A shell, another build
 or a different registration set needs its own checks.
 
@@ -146,7 +146,7 @@ Trusted-schema restrictions do not authorize direct calls.
 | [length/1](https://www.sqlite.org/lang_corefunc.html#length) | NULL propagates. Count blob bytes or well-formed UTF-8 code points up to the first NUL. Exclude numeric formatting and UTF-16. |
 | [ifnull/2](https://www.sqlite.org/lang_corefunc.html#ifnull) | Evaluate the second argument only when the first yields SQL NULL. Resolve calls in both argument subtrees before evaluation. |
 
-See the [pinned registrations](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L137684)
+See the [pinned registrations](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L137684)
 and [function_list](https://www.sqlite.org/pragma.html#pragma_function_list).
 Missing coverage yields no success. Deny all other signatures, including
 time, randomness, connection state, build introspection, file access and
@@ -174,7 +174,7 @@ lake build --wfail +Silmaril.Semantics.SQLite.ReadOnly.Checks
 tests/sqlite-readonly/check.sh
 ```
 
-The [native fixture](../../tests/sqlite-readonly/profile.c) checks settings,
+The [native fixture](../../../tests/sqlite-readonly/profile.c) checks settings,
 signatures, scalar samples, all three clean integrity results, the host
 parameter boundary, authorization and interruption on a tiny known database.
 These are finite observations. The fixture does not accept arbitrary SQL.

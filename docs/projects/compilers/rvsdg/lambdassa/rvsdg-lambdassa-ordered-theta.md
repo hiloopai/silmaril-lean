@@ -61,6 +61,6 @@ lake env leanchecker Silmaril.SSA.RVSDG.LambdaSSA.OrderedTheta.Thms
   `5194f35c8375fc1c2ffd88d62bdf1c19d961894d1cc518ad68b5bb673b4f4114`.
   [arXiv:2411.09347v1](https://arxiv.org/pdf/2411.09347v1)
 
-[syntax]: ../../../../Silmaril/SSA/RVSDG/LambdaSSA/OrderedTheta/Defs.lean
-[proofs]: ../../../../Silmaril/SSA/RVSDG/LambdaSSA/OrderedTheta/Thms.lean
-[fixture]: ../../../../tests/ssa/RVSDGLambdaSSAOrderedTheta.lean
+[syntax]: ../../../../../Silmaril/SSA/RVSDG/LambdaSSA/OrderedTheta/Defs.lean
+[proofs]: ../../../../../Silmaril/SSA/RVSDG/LambdaSSA/OrderedTheta/Thms.lean
+[fixture]: ../../../../../tests/ssa/RVSDGLambdaSSAOrderedTheta.lean

@@ -4,7 +4,7 @@ The slice models `stablehlo.constant` and `stablehlo.add` on static ranked
 tensors with integer elements. Extents are nonnegative. A rank-zero tensor
 has one element and a shape with a zero extent has no observable elements.
 It uses Silmaril's existing Tensor index domains and scalar Arith blocks.
-[Definitions](../../Silmaril/SSA/MLIR/StableHLO/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/MLIR/StableHLO/Defs.lean) ·
 [Tensor and Arith design](mlir-tensor-affine.md)
 
 ## Admitted operations and types
@@ -48,8 +48,8 @@ broadcasting, floating-point, complex and quantized elements, and SSA programs.
   demanded bits. The add correspondence assumes the two logical extractions
   have supplied scalar operands.
 
-[Theorem statements](../../Silmaril/SSA/MLIR/StableHLO/Thms.lean) ·
-[Examples](../../Silmaril/SSA/MLIR/StableHLO/Examples/Thms.lean)
+[Theorem statements](../../../Silmaril/SSA/MLIR/StableHLO/Thms.lean) ·
+[Examples](../../../Silmaril/SSA/MLIR/StableHLO/Examples/Thms.lean)
 
 The Lean code is original and reuses the Silmaril Tensor and Arith APIs. The
 upstream StableHLO tag `v1.13.0` resolves to commit

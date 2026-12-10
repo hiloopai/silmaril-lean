@@ -58,8 +58,8 @@ command and returns at the end of its literal bits. Every case checks
 exact caps and one-bit and one-byte short caps. Authored controls cover
 nonzero incoming history, zero-bit trees, truncation and typed profile
 errors.
-[Manifest](../../scripts/brotli-literal/fixtures.json)
-· [Replay](../../scripts/brotli-literal/check.py)
+[Manifest](../../../scripts/brotli-literal/fixtures.json)
+· [Replay](../../../scripts/brotli-literal/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Literal.Tests

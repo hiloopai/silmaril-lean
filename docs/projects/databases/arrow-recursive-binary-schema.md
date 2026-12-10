@@ -43,4 +43,4 @@ also checks schema-only and empty-declaration carriers, the exact
 cursor before a later RecordBatch, and typed refusals for unsupported
 layouts, metadata edits, and exhausted budgets.
 
-[Fixture pins](../../scripts/arrow-recursive-binary-schema-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-binary-schema-oracle/fixtures.json)

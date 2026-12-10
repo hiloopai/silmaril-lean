@@ -8,7 +8,7 @@ view, recomputes the stable classes, and checks the next rewrite and its
 restoration. The driver shares the existing cyclic iteration's result type
 and one-binding fuel accounting. `Iteration.run_eq_runWith` connects the
 direct-entry API to the same step-parameterized driver.
-[Driver](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Defs.lean) ·
+[Driver](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Defs.lean) ·
 [Checked preheader step](sea-of-nodes-gvn-cyclic-preheader.md)
 
 `run_entry` preserves the preheader and full entry Φ packet at every
@@ -21,7 +21,7 @@ shrinking step. `normalize_evalBackedges` preserves the original
 evaluator result for every typed input and backedge budget, including
 budget exhaustion. `normalize_returns` preserves and reflects finite
 returns.
-[Driver theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Thms.lean)
+[Driver theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Thms.lean)
 
 `normalize_stopped` says that a fresh call to
 `Builder.Preheader.optimize?` on the returned native graph returns
@@ -47,7 +47,7 @@ to the final header. The restored loop sends the complete packet
 backedge of budget. In a second case, distinct feedback sources keep
 the increments separate. The prepared graph builds and the native
 checker stops with zero deletions.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.Iteration.Preheader

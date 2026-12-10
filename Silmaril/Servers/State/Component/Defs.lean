@@ -8,7 +8,7 @@ public import Silmaril.Net.Http.Exchange.Defs
 /-!
 # State model (a): state inside the component
 
-See `docs/projects/http-servers.md` (section "State models"). The server's state lives in
+See `docs/projects/systems/http-servers.md` (section "State models"). The server's state lives in
 the component instance (its linear memory and globals), and nobody else changes it: the
 server is `Server.closed`, and its histories are linearizable with respect to its own
 handler (`closed_linearizable`). Two examples:

@@ -6,7 +6,7 @@ carried support for the guard and result. Pass the result to
 or to `OperandWatches.solve model input watches` for the final assignment.
 The support follows the ranked header producers transitively. Captures
 are fixed throughout a run.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/OperandWatches/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/OperandWatches/Defs.lean)
 
 A pop reuses the indexed Φ notifications and the one typed write comparison.
 While its mark stays enabled, a control or result watch wakes only if the changed destination
@@ -23,7 +23,7 @@ compares the entire assignment, including the edge marks, every carried
 fact and the result. The opt-in schedule can have different intermediate
 queues and visits. The reference and exact-trace indexed APIs keep their
 whole-bank wake behavior.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/OperandWatches/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/OperandWatches/Thms.lean)
 
 ## Run the example
 
@@ -47,7 +47,7 @@ readers. The other fixture has a transitive byte read in its guard.
 Activating exit queues the result behind a pending Φ with no carried
 write. The final report gives the drained queue, feedback and exit marks,
 both carried facts, and the result.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/OperandWatches/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/OperandWatches/Regression.lean)
 
 Click's *Combining Analyses, Combining Optimizations*, §3.5 (printed p. 25),
 requeues users of changed variables. This solver applies that rule to the

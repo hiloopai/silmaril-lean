@@ -7,11 +7,11 @@ action lowering and the proven models. A total, kernel-visible certificate
 check binds the compiled lowering's output to the resolved input it came from.
 A general theorem says that every certified output denotes the reference
 meaning of that input.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference.lean) ·
-[Clients and controls](../../Silmaril/Logic/Temporal/TLA/PassReference/Examples.lean) ·
-[SANY oracle](../../scripts/tla-pass-reference/check.py)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference.lean) ·
+[Clients and controls](../../../Silmaril/Logic/Temporal/TLA/PassReference/Examples.lean) ·
+[SANY oracle](../../../scripts/tla-pass-reference/check.py)
 
 ## What is checked
 
@@ -157,10 +157,10 @@ Import `Silmaril.Logic.Temporal.TLA.PassReference.Spec.Thms`. This extends the
 certificate from one action to the compiled temporal formula of a basic safety
 specification `Spec == Init /\ [][Next]_<<e₁, …, eₙ>>`, as
 `DataElab.Temporal.lowerFormula` produces it.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/Spec.lean) ·
-[Client and controls](../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Examples.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/Spec.lean) ·
+[Client and controls](../../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Examples.lean)
 
 ### What is checked
 
@@ -325,14 +325,14 @@ certificate's input and the compiled form. The kernel then:
 
 Import `Silmaril.Logic.Temporal.TLA.PassReference.Quint.Defs`. This connects
 the safety certificate to an exact pinned Quint export, rather than a
-hand-written module. [Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/Quint/Defs.lean) ·
-[Regression](../../tests/semantics/tla-quint/ServiceCycle.lean) ·
+hand-written module. [Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/Quint/Defs.lean) ·
+[Regression](../../../tests/semantics/tla-quint/ServiceCycle.lean) ·
 [Quint import](tla-quint-import.md#a-certified-compiled-safe)
 
 ### The limiting constructs, and the addition
 
 The easiest pinned export is
-[ServiceCycle.tla](../../tests/semantics/tla-quint/ServiceCycle.tla) (SHA-256
+[ServiceCycle.tla](../../../tests/semantics/tla-quint/ServiceCycle.tla) (SHA-256
 `96b16281…`, Quint 0.34.0, Apalache 0.62.4). Its `safe == atStart /\ []([step]_phase)`
 already has the certified shape. Every Quint export lies outside the earlier
 fragment for three reasons:
@@ -373,7 +373,7 @@ The registry (`Quint.libraries`) contains:
 - **Compiled.** The parser, `resolveWith .levelSyntax`, `lowerFormula` and the
   certificate check run on the exact bytes. `by_elab` quotes the certificate's
   input and the compiled form with the shared quoter
-  [`Spec/Quote.lean`](../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Quote.lean).
+  [`Spec/Quote.lean`](../../../Silmaril/Logic/Temporal/TLA/PassReference/Spec/Quote.lean).
 - **Kernel, binding.**
   - `safe_certified` decides `certifies`.
   - `safe_parts` reads `Init` = `atStart` (unit 3), `Next` = `step` (unit 4)
@@ -434,10 +434,10 @@ The registry (`Quint.libraries`) contains:
 
 Import `Silmaril.Logic.Temporal.TLA.PassReference.Fairness.Thms`. This extends
 the safety certificate to one fairness conjunct on the pinned export.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/Fairness/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/Fairness/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/Fairness.lean) ·
-[Regression](../../tests/semantics/tla-quint/ServiceCycle.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/Fairness/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/Fairness/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/Fairness.lean) ·
+[Regression](../../../tests/semantics/tla-quint/ServiceCycle.lean)
 
 ### The admitted shape
 
@@ -497,7 +497,7 @@ certified safety definition, and fairness under INSTANCE replay
 the exact pinned bytes:
 
 - **Compiled.** `weak` (unit 8) and `strong` (unit 9) get certificates. The
-  quoter is [`Fairness/Quote.lean`](../../Silmaril/Logic/Temporal/TLA/PassReference/Fairness/Quote.lean),
+  quoter is [`Fairness/Quote.lean`](../../../Silmaril/Logic/Temporal/TLA/PassReference/Fairness/Quote.lean),
   which reuses the safety quoters.
 - **Kernel, binding.**
   - `weak_certified` and `strong_certified` decide `certifies`.
@@ -572,10 +572,10 @@ extends the one-clause certificate to a finite conjunction of fairness
 clauses over a certified safety definition. The `Fairness` API above is
 unchanged, and every one-clause certificate is also a `FairClauses` certificate
 (`CertifiedFair.toFairClauses`).
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/FairClauses/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/FairClauses/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairClauses.lean) ·
-[Regression](../../tests/semantics/tla-quint/ServiceCycle.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/FairClauses/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/FairClauses/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairClauses.lean) ·
+[Regression](../../../tests/semantics/tla-quint/ServiceCycle.lean)
 
 ### Grouping, and the admitted shape
 
@@ -837,10 +837,10 @@ lowering and the Quint exporter stay outside the theorem, as above.
 Import `Silmaril.Logic.Temporal.TLA.PassReference.FairCall.Thms`. This extends
 the fairness-clause certificates to clauses whose action is a call `A(t)` of a
 unary definition. The `Spec`, `Fairness` and `FairClauses` APIs are unchanged.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/FairCall/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/FairCall/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairCall.lean) ·
-[Regression](../../tests/semantics/tla-quint/ServiceCycle.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/FairCall/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/FairCall/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairCall.lean) ·
+[Regression](../../../tests/semantics/tla-quint/ServiceCycle.lean)
 
 ### Audit: before this slice
 
@@ -1053,11 +1053,11 @@ first-order definition with `n ≥ 1` expression parameters, with state-level
 actuals. The `FairCall` API, its tests and the pinned Quint bytes are
 unchanged; a theorem shows that every unary certificate is also a certificate
 of the new path with the same reference formula.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/FairApply/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/FairApply/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairApply.lean) ·
-[Unary agreement proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairApply/Unary.lean) ·
-[Regression](../../tests/semantics/tla-quint/ServiceCycleApply.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/FairApply/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/FairApply/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairApply.lean) ·
+[Unary agreement proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/FairApply/Unary.lean) ·
+[Regression](../../../tests/semantics/tla-quint/ServiceCycleApply.lean)
 
 ### The compiled call
 
@@ -1205,10 +1205,10 @@ of [`FairApply`](#fairness-of-calls-with-several-arguments) unchanged. The
 `Spec` and fairness APIs and the pinned Quint bytes are unchanged; a theorem
 shows that every `Spec` certificate is also a certificate of the new path with
 the same reference formula.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecApply.lean) ·
-[Regression](../../tests/semantics/tla-quint/ServiceCycleSpecApply.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecApply.lean) ·
+[Regression](../../../tests/semantics/tla-quint/ServiceCycleSpecApply.lean)
 
 ### The compiled body
 
@@ -1336,11 +1336,11 @@ the selected definition. Named operands are checked and denoted as in
 `SpecApply`, and the reference formula is the unchanged `safety`. The
 `Spec`, `SpecApply` and fairness APIs and the pinned Quint bytes are
 unchanged.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecApply/Operands.lean) ·
-[Fixture](../../tests/semantics/tla-quint/CallSpec.tla) ·
-[Regression](../../tests/semantics/tla-quint/CallSpec.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/SpecApply/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecApply/Operands.lean) ·
+[Fixture](../../../tests/semantics/tla-quint/CallSpec.tla) ·
+[Regression](../../../tests/semantics/tla-quint/CallSpec.lean)
 
 ### The admitted shape
 
@@ -1475,11 +1475,11 @@ is a name `Safe` for another definition. Here it is written inline, with
 unchanged. `FairApply.Thms` gains two statements,
 `FairApplyInput.certifiesClause_toFormula` and `certifiesItems_toFormula`.
 They expose existing proofs.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecCallFair/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/PassReference/SpecCallFair/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecCallFair.lean) ·
-[Fixture](../../tests/semantics/tla-quint/CallSpecFair.tla) ·
-[Regression](../../tests/semantics/tla-quint/CallSpecFair.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/PassReference/SpecCallFair/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/PassReference/SpecCallFair/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/PassReference/SpecCallFair.lean) ·
+[Fixture](../../../tests/semantics/tla-quint/CallSpecFair.tla) ·
+[Regression](../../../tests/semantics/tla-quint/CallSpecFair.lean)
 
 ### The admitted shape
 
@@ -1621,9 +1621,9 @@ bullets == /\ Start(0, 0) /\ [][Step(0, 1)]_<<x, y>> /\ WF_<<x, y>>(Step(0, 1)) 
 
 **Genuine export.** The same entry point certifies `fair` and `strong` in
 the byte-for-byte Quint export
-[CallFair.tla](../../tests/semantics/tla-quint/CallFair.tla). Its
+[CallFair.tla](../../../tests/semantics/tla-quint/CallFair.tla). Its
 parenthesized layout parses to the admitted infix tree.
-[CallFair.lean](../../tests/semantics/tla-quint/CallFair.lean) relates the certified
+[CallFair.lean](../../../tests/semantics/tla-quint/CallFair.lean) relates the certified
 formulas to a typed reference system.
 [Details](tla-quint-import.md#a-genuine-export-with-parameterized-actions-and-fairness)
 

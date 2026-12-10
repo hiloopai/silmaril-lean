@@ -42,8 +42,8 @@ assignments, along with both description boundaries. It decodes
 35 selected native codewords in synthetic non-byte-aligned cursors
 with an unread sentinel suffix. The Lean guards additionally cover
 sparse ordinals, a wrapped one-bit-short error, and 15-bit assignments.
-[Manifest](../../scripts/brotli-huffman-main-table/fixtures.json)
-· [Replay](../../scripts/brotli-huffman-main-table/check.py)
+[Manifest](../../../scripts/brotli-huffman-main-table/fixtures.json)
+· [Replay](../../../scripts/brotli-huffman-main-table/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Huffman.MainTable.Tests

@@ -23,7 +23,7 @@ context, and result type. Each endpoint contains its own exact
 binders. `Sentence.map` relabels both endpoints and transports their
 instruction indices along the signature map. It preserves the
 identity and composition laws on the whole sentence.
-[Definitions](../../Silmaril/SSA/Isotope/LetParIter/Institution/Defs.lean)
+[Definitions](../../../Silmaril/SSA/Isotope/LetParIter/Institution/Defs.lean)
 
 ## Models and satisfaction
 
@@ -46,7 +46,7 @@ signature map and retains the underlying model operations.
 `Model.eval_reduct` compares the translated endpoint's evaluation
 with the original endpoint's evaluation in the reduct.
 Applying it to both endpoints gives the satisfaction condition.
-[Core theorems](../../Silmaril/SSA/Isotope/LetParIter/Institution/Thms.lean)
+[Core theorems](../../../Silmaril/SSA/Isotope/LetParIter/Institution/Thms.lean)
 
 ## Exact fragment comparisons
 
@@ -73,8 +73,8 @@ A comparison with the lower institution requires the widening
 evaluation square and any environment coverage and naturality
 laws for that institution. Comparison of chosen derivations
 and descent to quotients are separate questions.
-[Restriction definitions](../../Silmaril/SSA/Isotope/LetParIter/Institution/Restrictions/Defs.lean) ·
-[Restriction theorems](../../Silmaril/SSA/Isotope/LetParIter/Institution/Restrictions/Thms.lean)
+[Restriction definitions](../../../Silmaril/SSA/Isotope/LetParIter/Institution/Restrictions/Defs.lean) ·
+[Restriction theorems](../../../Silmaril/SSA/Isotope/LetParIter/Institution/Restrictions/Thms.lean)
 
 ## Regression
 
@@ -86,7 +86,7 @@ probe and fail with the undefined probe. The fixture also checks
 the shared evaluator on the stored translated endpoint.
 The fixture lives in the existing `Silmaril` library scope, so
 CI selects it through its source path and imports.
-[Checked fixture](../../Silmaril/Proofs/SSA/Isotope/LetParIter/Institution/Regression.lean)
+[Checked fixture](../../../Silmaril/Proofs/SSA/Isotope/LetParIter/Institution/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.Isotope.LetParIter.Institution.Regression

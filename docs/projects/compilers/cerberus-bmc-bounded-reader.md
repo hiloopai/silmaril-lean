@@ -1,6 +1,6 @@
 # Bounded replay for the writable global reader
 
-[Chain.check](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Defs.lean)
+[Chain.check](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Defs.lean)
 selects a nullary typed procedure with any admitted right spine of discarded,
 ordinary signed-int stores to one writable global. Let `k` count these stores.
 The suffix compares a load from that global with a literal, executes one of
@@ -10,7 +10,7 @@ CLI name, typechecking an arbitrary file and C startup are outside this API.
 
 ## Depth and registration
 
-The [capture](../../tools/cerberus-bmc/capture-typed-profile.sh#L413-L420)
+The [capture](../../../tools/cerberus-bmc/capture-typed-profile.sh#L413-L420)
 sets `D = 3`. At Cerberus [b3e11ea](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a)
 the [configuration][config] gives run depth D and Core call depth max(D,10).
 The [table][table] starts empty, counts active expansions per name, and
@@ -24,7 +24,7 @@ selected body without an implicit call. Siblings reuse the parent counts.
 | [PEcall][call] | Inline actuals before looking up depth and the library declaration. Count 9 permits one more expansion, 10 cuts. Push for the substituted body only, restore, then register. |
 | [Eccall][ccall] and [Eproc][proc] | Use D and max(D,10) respectively. Both are excluded. [PEimpl constants][impl] have their own expansion without this push and are excluded too. |
 
-[Depth](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Depth/Defs.lean)
+[Depth](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Depth/Defs.lean)
 represents this table by active names, distinguishing symbols from implementation
 names. The cutoff case rejects admission. The pin instead installs an error
 expansion, so rejection says nothing about SAT. The pure checker classifies
@@ -37,7 +37,7 @@ fuel and initializer execution fuel are independent of these counters.
 ## Checked implications
 
 1. Given a selected chain and successful terminal inspection,
-   [register_iff and registered](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Thms.lean)
+   [register_iff and registered](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Thms.lean)
    derive the exact run cutoff and both substitutions. They prove full-owner
    typed resolution, the singleton erased save, and the nearest-frame jump
    for any already evaluated singleton argument and fallback. The
@@ -46,18 +46,18 @@ fuel and initializer execution fuel are independent of these counters.
    branches. At suffix root `r`, run and save occur at `r ++ [0,1,0,1]`
    and `r ++ [1]`. Their virtual children are pure. Only the former carries
    the label count 1, including when a pure callee shares that key.
-2. [Calls.admit](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Calls/Defs.lean)
+2. [Calls.admit](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Calls/Defs.lean)
    checks the initializer’s conversion operand separately and scans every
    expanded reader visit, including both arms. Recursive calls use
    `Taint.Inline.expand` with the projected file, supplied runtime and
-   occurrence-based binder names. [covered, call_step and permissions](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Calls/Thms.lean)
+   occurrence-based binder names. [covered, call_step and permissions](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Calls/Thms.lean)
    give ordered per-visit batches, descent into the actual expansion, and
    matching `Occurrence.supplies` results at every recorded reader call.
    Use the log for the same owner and expressions. Path permissions do not
    authenticate an arbitrary replacement expression. The scan uses the
    action-cache schedule and records pure calls after their descendants.
    It does not reconstruct the pin’s interleaved fresh-ID allocation.
-3. [Replay.exact_replay](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Replay/Thms.lean)
+3. [Replay.exact_replay](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Replay/Thms.lean)
    takes structural checks on six cuts, successful cache derivation, evaluation
    and order resolution. It proves success of `Producer.walkDerivedCache`.
    For either checked condition b, all k prefix actions are active, followed

@@ -62,15 +62,15 @@ group zero at column ordinal zero.
 serialized Compact footer and the exact trailer. `emit_readback`
 gives the checked footer and indexed group witness with the original
 ordered slots. The error laws preserve assembly and indexed readback
-causes. [File writer laws](../../Silmaril/Formats/Parquet/PlainByteArrayV1Writer/File/Thms.lean)
+causes. [File writer laws](../../../Silmaril/Formats/Parquet/PlainByteArrayV1Writer/File/Thms.lean)
 
 PyArrow 26.0.1 reads four complete Lean-emitted files, including empty
 required and optional groups. CPython with Thrift 0.25.0 independently
 checks the physical leaf, data offset, chunk sizes, complete V1 header
 and exact level and scalar bytes. The fixtures include an embedded zero,
 non-UTF-8 bytes and a value with all 256 octets.
-[Comparator](../../scripts/parquet-plain-byte-array-file-writer-oracle/check.py) ·
-[File pins](../../scripts/parquet-plain-byte-array-file-writer-oracle/sha256.json)
+[Comparator](../../../scripts/parquet-plain-byte-array-file-writer-oracle/check.py) ·
+[File pins](../../../scripts/parquet-plain-byte-array-file-writer-oracle/sha256.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.PlainByteArrayV1Writer.File.Checks
@@ -101,7 +101,7 @@ original group. `emit_footer_groups` connects each footer entry to its
 exact chunk bytes and original row count, and gives the aggregate footer
 row count. `emit_checked` and `emit_group_extent` give contiguous page spans
 from the leading magic to the footer and the exact signed offsets.
-[Writer laws](../../Silmaril/Formats/Parquet/PlainByteArrayV1Writer/File/Groups/Thms.lean)
+[Writer laws](../../../Silmaril/Formats/Parquet/PlainByteArrayV1Writer/File/Groups/Thms.lean)
 
 PyArrow 26.0.1 reads five complete Lean-emitted files. The required
 and optional multi-group fixtures have interior empty groups and
@@ -109,17 +109,17 @@ preserve nulls, present empty values and opaque bytes. Thrift 0.25.0
 checks the physical schema and exact chunk and page extents in footer
 order, including the separate schema-only and explicit empty files.
 The singleton comparison pins byte equality with the existing writer.
-[Comparator](../../scripts/parquet-plain-byte-array-group-writer-oracle/check.py) ·
-[File pins](../../scripts/parquet-plain-byte-array-group-writer-oracle/sha256.json)
+[Comparator](../../../scripts/parquet-plain-byte-array-group-writer-oracle/check.py) ·
+[File pins](../../../scripts/parquet-plain-byte-array-group-writer-oracle/sha256.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.PlainByteArrayV1Writer.File.Groups.Checks
 python3.13 -B scripts/parquet-plain-byte-array-group-writer-oracle/check.py --out /tmp/parquet-byte-array-groups
 ```
 
-[plain]: ../../Silmaril/Formats/Parquet/Plain/ByteArray/Thms.lean
-[laws]: ../../Silmaril/Formats/Parquet/PlainByteArrayV1Writer/Thms.lean
+[plain]: ../../../Silmaril/Formats/Parquet/Plain/ByteArray/Thms.lean
+[laws]: ../../../Silmaril/Formats/Parquet/PlainByteArrayV1Writer/Thms.lean
 [encoding]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md
 [idl]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift
 [compact]: https://github.com/apache/thrift/blob/27e8a425ffb498e190df3a12e239326bf5ba9ed6/doc/specs/thrift-compact-protocol.md
-[oracle]: ../../scripts/parquet-plain-byte-array-v1-writer/check.py
+[oracle]: ../../../scripts/parquet-plain-byte-array-v1-writer/check.py

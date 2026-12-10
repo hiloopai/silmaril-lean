@@ -61,7 +61,7 @@ serializing, using the reader's update transition. Retired entries free
 active slots while decode and work charges accumulate. Successful output
 passes the public reader with the exact schema, bases, updates, original
 record indices, typed values and generation numbers through EOS. Extending
-the steps preserves the earlier typed trace. [Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Replacement/Writer/Thms.lean)
+the steps preserves the earlier typed trace. [Writer theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Replacement/Writer/Thms.lean)
 
 The independently checked `dictionary-stream-many-replacement.arrows`
 fixture has nonnegative IDs and a permuted base order. It replaces only ID 7,

@@ -74,8 +74,8 @@ literal, empty batches, and the exact EOS cutoff at zero projection width.
 
 ## Independent replay
 
-The [oracle](../../scripts/hive-paired-ingress-oracle/Oracle.py) copies the
-existing [pinned Parquet fixture](../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
+The [oracle](../../../scripts/hive-paired-ingress-oracle/Oracle.py) copies the
+existing [pinned Parquet fixture](../../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
 under four literal Hive declarations in a temporary directory. PyArrow
 verifies five partitioned rows per declaration, projected in declared
 partition order, plus exact footer group sizes `[3, 0, 2]`. It exercises

@@ -7,7 +7,7 @@ Int32 indices. It preserves field names, nullability and ordered flags.
 The [single-ID strict, append and replacement profiles](arrow-ipc-dictionary-stream.md)
 have separate entry points. The [dictionary list reader](arrow-ipc-dictionary-many-stream.md)
 accepts a configurable number of distinct IDs.
-[Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Defs.lean) ·
+[Reader](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Defs.lean) ·
 [Arrow IPC stream format](https://arrow.apache.org/docs/format/Columnar.html#ipc-streaming-format)
 
 Both full bases must arrive before any record or EOS, in either order.
@@ -31,14 +31,14 @@ The Lean wire theorem traces each base and record to contiguous original
 frames through exact EOS or the first failed position. The batch theorem
 identifies each original base by its schema ID and connects both ordered
 index columns to their corresponding reference expansions.
-[Theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Thms.lean)
+[Theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Thms.lean)
 
 Pinned PyArrow 26.0.1 produces a stream with distinct dictionaries, null cells
 and indices, non-ASCII values and an empty middle batch. PyArrow and the
 native reader observe the same columns in both base-frame orders. The native
 suite also exercises malformed frames and the existing single-ID readers.
-[Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Tests.lean)
+[Fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Tests.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Two.Axioms arrow_ipc_metadata_tests'
@@ -53,7 +53,7 @@ python -I scripts/arrow-ipc-dictionary/fixtures.py
 bases in schema order, plus each record's pair of nullable Int32 index
 columns. `Input.firstBase` chooses the first base frame. The choice leaves
 the schema and the physical record columns in caller field order.
-[Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Writer/Defs.lean)
+[Writer](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Writer/Defs.lean)
 
 Preflight checks distinct, representable dictionary IDs, equal column
 lengths, and field nullability. The bases share an entry cap and the records
@@ -67,8 +67,8 @@ reference-expanded values through EOS. Pinned PyArrow 26.0.1 validates
 the emitted bytes in both base orders, including unequal base lengths,
 nullable indices and entries, and an empty-base stream. The oracle also
 checks the signed schema and frame IDs on the wire.
-[Round-trip theorem](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Writer/Thms.lean) ·
-[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Round-trip theorem](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Writer/Thms.lean) ·
+[Readback oracle](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Two.Writer.Axioms arrow_ipc_metadata_tests'

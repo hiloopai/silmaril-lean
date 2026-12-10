@@ -35,7 +35,7 @@ describes the `-O2` Open9 varint prefix with its own model and scope. The
 mixed leaf fixture below describes the `-Og` X86.Ext image. The regression
 checks both the distinct wire tags and the wrong-provenance case. The buffer
 checker also rejects the real frame-using `-O0` `sqlite3Get4byte` body against
-a matching manifest. [Call graph codec](../../Silmaril/Formats/Dasl/CallGraph/Defs.lean) ·
+a matching manifest. [Call graph codec](../../../Silmaril/Formats/Dasl/CallGraph/Defs.lean) ·
 [#5507](https://github.com/hiloopai/silmaril-lean/pull/5507)
 
 `wireDecode?` recovers the proposal. `checkWire` also decides the
@@ -52,8 +52,8 @@ accumulator programs and buffer targets to the `get4` and `put4` recipes.
 It checks the appropriate signature, SysV ABI, closed import state and
 effect profile. The pure body uses the existing complete instruction decode
 and IR matcher. The buffer body uses equality with the exact returning recipe.
-[Generic interface](../../Silmaril/Formats/Dasl/TranslationRecord/Thms.lean) ·
-[ELF adapter](../../Silmaril/Elf/TranslationRecord/Thms.lean)
+[Generic interface](../../../Silmaril/Formats/Dasl/TranslationRecord/Thms.lean) ·
+[ELF adapter](../../../Silmaril/Elf/TranslationRecord/Thms.lean)
 
 A proof can apply the checked-wire theorem through the tactic.
 
@@ -88,7 +88,7 @@ The value-level replay uses `True` for model, binding and memory while proving
 the same scope coverage. It proves the accumulator's flag-independent value
 projection and the buffer recipe's endian data-path equality. The machine
 replay proves a first-return execution under its invocation premises.
-[Value-level replay](../../Silmaril/Elf/Corpus/SqliteTranslationRecord/Checks.lean)
+[Value-level replay](../../../Silmaril/Elf/Corpus/SqliteTranslationRecord/Checks.lean)
 
 ## Pinned mixed fixture
 

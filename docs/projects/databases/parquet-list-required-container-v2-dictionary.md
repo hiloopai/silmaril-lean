@@ -51,7 +51,7 @@ mismatches and a late continuation. The fallback control inserts a genuine
 PyArrow PLAIN page into the dictionary chunk. PyArrow reads the assembled
 rows while the strict profile returns the PLAIN frame's original error.
 All late controls retain the first batch with a zero IPC row cap.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../scripts/parquet-list-required-container-v2-dictionary/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../../scripts/parquet-list-required-container-v2-dictionary/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.RequiredContainer.V2.Snappy.Dictionary.Examples

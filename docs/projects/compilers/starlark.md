@@ -77,18 +77,18 @@ for the slice are [Integers][integers], [Name binding and variables][names],
 
 ## Lean entry points
 
-- [Defs](../../Silmaril/Languages/Starlark/Defs.lean) defines the AST,
+- [Defs](../../../Silmaril/Languages/Starlark/Defs.lean) defines the AST,
   values, lexical bindings, frames, control results and scalar primitives.
   `Expr` and `Stmt` are parameterized over reference and assignment names.
   `SourceStmt` uses identifiers and `ResolvedStmt` uses classified lexical
   bindings. Clients supply a normalized AST with valid identifier spellings.
-- [Resolution](../../Silmaril/Languages/Starlark/Resolve/Defs.lean) collects
+- [Resolution](../../../Silmaril/Languages/Starlark/Resolve/Defs.lean) collects
   assignments across a whole lexical block and resolves reads before execution,
   including reads in untaken branches. Locals shadow globals, which can shadow
   the predeclared names `None`, `True` and `False`. A declared slot can be
   uninitialized at run time. A name outside the declared scalar environment
   is rejected at resolution.
-- [Denotation](../../Silmaril/Languages/Starlark/Denotation/Defs.lean) composes
+- [Denotation](../../../Silmaril/Languages/Starlark/Denotation/Defs.lean) composes
   expression meanings `Frame → Result Value` and suite meanings
   `Frame → Result Completion`. `runModule` starts with empty globals and returns
   a global lookup on success. `runFunctionBody` enters a single function body
@@ -96,11 +96,11 @@ for the slice are [Integers][integers], [Name binding and variables][names],
   value, defaulting to `None` for a bare return or fallthrough. The caller
   supplies the function context. Function declarations and calls are absent
   from the AST.
-- [Operational rules](../../Silmaril/Languages/Starlark/Operational/Defs.lean)
+- [Operational rules](../../../Silmaril/Languages/Starlark/Operational/Defs.lean)
   define `Eval` and `Exec` without calling the denotation. They share the scalar
   operations and frame reads and writes. The rules determine evaluation order,
   branch selection, short-circuiting, early return and first-error propagation.
-  [Thms](../../Silmaril/Languages/Starlark/Thms.lean) proves that the two readings
+  [Thms](../../../Silmaril/Languages/Starlark/Thms.lean) proves that the two readings
   agree in both directions, for every resolved AST and input frame, including
   dynamic failures. The theorems concern the resolved semantics. Conformance
   of resolution and scalar primitives to the prose specification is checked by
@@ -126,7 +126,7 @@ repository toolchain.
 lake build --wfail +Silmaril.Languages.Starlark.Checks
 ```
 
-[Regression cases](../../Silmaril/Languages/Starlark/Checks.lean) include
+[Regression cases](../../../Silmaril/Languages/Starlark/Checks.lean) include
 large arithmetic, signed floor division and remainder, lazy control, local
 reassignment, reads before assignment, and precedence of errors.
 
@@ -168,8 +168,8 @@ or interactive computation around the terminal result. Core recursion
 rejection, finite iteration and any termination proof should state their
 assumptions on callable host values and loaders. A bounded executable
 interpreter should distinguish budget exhaustion from a language error and
-from a semantic claim of divergence. [Imp's partial-state denotation](../../Silmaril/Calculi/Imp/Denotation.lean)
-and the [interaction-tree handler interface](../../Silmaril/Semantics/ITreeInterpret/Defs.lean)
+from a semantic claim of divergence. [Imp's partial-state denotation](../../../Silmaril/Calculi/Imp/Denotation.lean)
+and the [interaction-tree handler interface](../../../Silmaril/Semantics/ITreeInterpret/Defs.lean)
 are existing models for these choices.
 
 Mutable objects need identities and a store. Binding slots and captured cells

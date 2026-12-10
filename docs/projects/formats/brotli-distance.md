@@ -62,8 +62,8 @@ The replay pins libbrotli **1.2.0** at
 `028fb5a23661f123017c060daa546b55cf4bde29`, PyArrow **26.0.1** at
 `9e5d6978e9acf372cc989aaaf94e863fe8582c90`, and Thrift **0.25.0** at
 `27e8a425ffb498e190df3a12e239326bf5ba9ed6`.
-[Fixtures](../../scripts/brotli-distance/fixtures.json)
-· [Replay](../../scripts/brotli-distance/check.py)
+[Fixtures](../../../scripts/brotli-distance/fixtures.json)
+· [Replay](../../../scripts/brotli-distance/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Distance.Tests

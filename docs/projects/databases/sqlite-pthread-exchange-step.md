@@ -1,7 +1,7 @@
 # The glibc exchange step and FIFO TSO publication
 
 The [pinned exchange](sqlite-pthread-unlock.md) is a four-byte locked RMW.
-[`step_and_publication`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MutexUnlock/Step/Thms.lean)
+[`step_and_publication`](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MutexUnlock/Step/Thms.lean)
 relates one loaded Atomic9 exchange to the central transition of a FIFO TSO
 weak step. Its hypotheses supply the actual fetch result, aligned RDI, zero
 RAX, read and write permission on the dword, and equality of the machine byte

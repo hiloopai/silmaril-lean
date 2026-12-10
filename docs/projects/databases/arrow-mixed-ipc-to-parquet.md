@@ -92,10 +92,10 @@ python3.13 scripts/arrow-mixed-ipc-to-parquet-oracle/check.py --out /tmp/arrow-m
 
 [reader]: arrow-mixed-named-table.md
 [writer]: parquet-mixed-v1-multi-writer.md
-[laws]: ../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/Thms.lean
-[oracle]: ../../scripts/arrow-mixed-ipc-to-parquet-oracle/check.py
-[combined]: ../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/Complete/Thms.lean
-[combined-oracle]: ../../scripts/arrow-mixed-parquet-schema-only-oracle/check.py
+[laws]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/Thms.lean
+[oracle]: ../../../scripts/arrow-mixed-ipc-to-parquet-oracle/check.py
+[combined]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/Complete/Thms.lean
+[combined-oracle]: ../../../scripts/arrow-mixed-parquet-schema-only-oracle/check.py
 [page-writer]: parquet-mixed-v1-multipage-writer.md
-[cut-laws]: ../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/Complete/PageCuts/Thms.lean
-[cut-oracle]: ../../scripts/parquet-mixed-ipc-page-cuts-oracle/check.py
+[cut-laws]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/Complete/PageCuts/Thms.lean
+[cut-oracle]: ../../../scripts/parquet-mixed-ipc-page-cuts-oracle/check.py

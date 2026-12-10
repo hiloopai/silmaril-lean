@@ -40,7 +40,7 @@ lake build --wfail +Silmaril.Formats.Parquet.MixedV1Writer.FromIpc.RoundTrip.Che
 python3.13 scripts/arrow-mixed-parquet-roundtrip-oracle/check.py --out /tmp/arrow-mixed-parquet-roundtrip
 ```
 
-[law]: ../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/RoundTrip/Thms.lean
+[law]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/RoundTrip/Thms.lean
 [forward]: arrow-mixed-ipc-to-parquet.md
 [reverse]: parquet-mixed-to-ipc.md
-[oracle]: ../../scripts/arrow-mixed-parquet-roundtrip-oracle/check.py
+[oracle]: ../../../scripts/arrow-mixed-parquet-roundtrip-oracle/check.py

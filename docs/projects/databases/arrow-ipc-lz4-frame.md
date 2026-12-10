@@ -29,7 +29,7 @@ block parsing, and the declared output cap limits literal and match expansion.
 Linked and multi-block frames, frame concatenation, skippable frames and
 external dictionaries remain outside this profile. [Frame decoder][frame] ·
 [LZ4 frame specification][lz4]
-The standalone multi-block decoder has its own [bounded frame contract](lz4-frame-independent-blocks.md).
+The standalone multi-block decoder has its own [bounded frame contract](../formats/lz4-frame-independent-blocks.md).
 
 `readBody_sound` proves bounded expansion and ordered descriptor recovery.
 `BodyWire.buffer_at` identifies the exact original body slice and its logical
@@ -68,11 +68,11 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Thm
 python3 -I tests/formats/arrow-ipc/lz4-frame/fixture.py --regenerate
 ```
 
-[adapter]: ../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Defs.lean
-[frame]: ../../Silmaril/Formats/Compression/Lz4Frame/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Thms.lean
-[fixture]: ../../tests/formats/arrow-ipc/lz4-frame/fixture.py
-[manifest]: ../../tests/formats/arrow-ipc/lz4-frame/manifest.json
+[adapter]: ../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Defs.lean
+[frame]: ../../../Silmaril/Formats/Compression/Lz4Frame/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Thms.lean
+[fixture]: ../../../tests/formats/arrow-ipc/lz4-frame/fixture.py
+[manifest]: ../../../tests/formats/arrow-ipc/lz4-frame/manifest.json
 [arrow]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/docs/source/format/Columnar.rst
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs
 [lz4]: https://github.com/lz4/lz4/blob/ebb370ca83af193212df4dcbadcc5d87bc0de2f0/doc/lz4_Frame_format.md

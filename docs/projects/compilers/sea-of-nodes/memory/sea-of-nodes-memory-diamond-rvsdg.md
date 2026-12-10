@@ -16,7 +16,7 @@ and the single heap into the selected child. Its result contains the
 selected word and heap. The suffix reads the word from that result, keeps
 the original scalar arguments in scope, and takes its live runtime from the
 same γ result.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/RVSDG/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/RVSDG/Defs.lean)
 
 Both children and the suffix use the same ordered lowering and
 `StateM (Heap cells)` leaf model. `Body.lowerAt` admits a typed scalar
@@ -32,13 +32,13 @@ selected child, then the suffix starting from that child's full output.
 and the entire final heap against the source finite execution relation.
 The lowering fixes the declared order of Loads and Stores on initialized
 word cells. The contract covers one If and one join.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/RVSDG/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/RVSDG/Thms.lean)
 
 The regression runs the numbered graph directly on the source fixture
 with each guard under both predecessor orders. It compares both outputs
 and inspects the untaken arm's cell under reversed order. A second suffix
 returns the saved word directly from the γ data port.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/RVSDG/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/RVSDG/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Diamond.RVSDG.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Diamond.RVSDG.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Memory.RVSDG.Regression'
@@ -63,7 +63,7 @@ entire final heap. `observe_iff_returns` reuses `Graph.lower_returns_iff`.
 `translated_satisfaction` gives the equation iff for both guards and
 every initial heap at that valuation.
 [Native equations](sea-of-nodes-memory-diamond.md#native-equations) ·
-[Comparison API](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Institution/ToRVSDG/Thms.lean)
+[Comparison API](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Institution/ToRVSDG/Thms.lean)
 
 `behavior_mapGraph` and `room_satisfaction_reindex` compare re-emission
 after a typed port map with pulling back the scalar valuation. The
@@ -79,8 +79,8 @@ when the two Region orders agree. With opposite orders, the same raw
 selector can choose different Boolean branches. The regression shows
 this distinction and checks an address swap and a store omission in
 the numbered evaluator.
-[Ordinary RVSDG room](../../../../Silmaril/SSA/RVSDG/Institution/Defs.lean) ·
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Institution/ToRVSDG/Regression.lean)
+[Ordinary RVSDG room](../../../../../Silmaril/SSA/RVSDG/Institution/Defs.lean) ·
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Institution/ToRVSDG/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Diamond.Institution.ToRVSDG.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Diamond.Institution.ToRVSDG.Regression'

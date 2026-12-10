@@ -4,9 +4,9 @@ The source theorems certify the logical cells at Lemon's FindActions boundary
 for both pinned SQLite profiles. The rows use native symbol order, and
 each cell retains the complete list of surviving actions in precedence
 order. The coverage theorem quantifies over **every state index and key**.
-[Pinned theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Actions/Thms.lean) ·
-[Generic checker](../../Silmaril/Formats/Lemon/Table/Construction/Actions/Defs.lean) ·
-[Soundness](../../Silmaril/Formats/Lemon/Table/Construction/Actions/Thms.lean)
+[Pinned theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Actions/Thms.lean) ·
+[Generic checker](../../../Silmaril/Formats/Lemon/Table/Construction/Actions/Defs.lean) ·
+[Soundness](../../../Silmaril/Formats/Lemon/Table/Construction/Actions/Thms.lean)
 
 | Profile | States | Symbol codes | State/key cells | Nonempty | Empty |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -60,5 +60,5 @@ Scoped CI regenerates the complete ordered rows from Lemon's public
 SHA-256-pinned FindActions export and checks both generated modules
 byte for byte. Lean independently checks the source candidates and
 ordered output. The full SQLite Lemon suite reuses its native exports.
-[Generator](../../tools/sqlite-lemon/automaton-certificate.py) ·
-[Pin receipt](../../tools/sqlite-lemon/pins.json)
+[Generator](../../../tools/sqlite-lemon/automaton-certificate.py) ·
+[Pin receipt](../../../tools/sqlite-lemon/pins.json)

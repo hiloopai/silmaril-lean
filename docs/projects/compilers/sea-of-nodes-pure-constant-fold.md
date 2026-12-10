@@ -20,13 +20,13 @@ as native execution and installs a nullary literal at its result slot.
 A later binding can immediately read that literal and fold in the same
 scan. The output signatures, downstream addresses, and return wire stay
 the same.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean)
 
 `fold_locals_eq` proves agreement of the full final typed producer store
 for every input tuple. `fold_eval_eq` reads the original return from that
 store. The proof uses the typed origin split's read theorem to extend
 agreement each time the scan adds a binding.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Thms.lean)
 
 ```lean
 module
@@ -51,7 +51,7 @@ direct argument read and a later read of an input-dependent producer.
 The pass covers explicit literals and literals produced by earlier folds
 in this pure word profile. Inferred constants, same-node subtraction,
 and removal of unused literal bindings are outside this slice.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.ConstantFold.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.SubZero.RightIdentityRegression'

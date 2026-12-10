@@ -1,7 +1,7 @@
 # Intrinsic folded Binaryen fragment
 
-The experiment uses Silmaril's actual [layer-D `BExpr`](../../Silmaril/Wasm/Binaryen/Syntax.lean)
-and [lowering](../../Silmaril/Wasm/Binaryen/Lower.lean), not a new model of the
+The experiment uses Silmaril's actual [layer-D `BExpr`](../../../Silmaril/Wasm/Binaryen/Syntax.lean)
+and [lowering](../../../Silmaril/Wasm/Binaryen/Lower.lean), not a new model of the
 upstream C++ implementation. Layer D uses de Bruijn branch indices; the existing
 named layer resolves to it. Upstream Binaryen version 133 uses named branch and
 call targets and stores operands as children:
@@ -16,7 +16,7 @@ Expr C result  ─── toCore ──→  Intrinsic.Body C (plain [] result.toL
    BExpr       ─── lower ───→              List Instr
 ```
 
-[`Expr`](../../Silmaril/Wasm/Binaryen/Intrinsic/Defs.lean) is an inductive tree
+[`Expr`](../../../Silmaril/Wasm/Binaryen/Intrinsic/Defs.lean) is an inductive tree
 indexed by the Core validation context and a zero-or-one result. It supports
 integer constants, `nop`, initialized `local.get`, `drop`, direct `call`,
 zero-input `block`/`loop`/`if` (one expression per region), and `br_if` to an
@@ -27,7 +27,7 @@ operands under it. The call consumes exactly `ts`. Neither path claims to
 cover stack-supplied children, local initialization/writes, multivalue, block
 parameters, indirect/tail calls, or stack-polymorphic bottom.
 
-[`Expr.lower_erase` and `Operands.lower_erase`](../../Silmaril/Wasm/Binaryen/Intrinsic/Thms.lean)
+[`Expr.lower_erase` and `Operands.lower_erase`](../../../Silmaril/Wasm/Binaryen/Intrinsic/Thms.lean)
 prove the square structurally. `Expr.sound` derives the existing `SeqOk` from
 `Intrinsic.Body.sound`. The result is forward only: flattening a folded `if`
 condition into sibling instructions and lifting back with `liftInstrs` gives
@@ -41,7 +41,7 @@ are not part of the theorem.
 `Expr.lower_in_slot` proves exact module equality with all the other
 declarations held fixed. A `FunctionSlot` is a syntactic slot, not a certificate
 that the supplied context matches the module's function type. The fixture
-separately checks whole-module validation. The [observer theorems](../../Silmaril/Wasm/Binaryen/Intrinsic/Observations/Thms.lean)
+separately checks whole-module validation. The [observer theorems](../../../Silmaril/Wasm/Binaryen/Intrinsic/Observations/Thms.lean)
 transfer the existing `moduleObs` (instantiation and export sessions, including
 trap and divergence) and `IOAccept.tagTraces` (export enter/exit and role-chosen
 import call/answer tags). Both are equal because the Core programs are equal,

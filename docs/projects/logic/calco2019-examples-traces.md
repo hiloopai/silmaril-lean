@@ -36,6 +36,6 @@ lake build --wfail +Silmaril.Papers.Calco2019.Examples.Printing
 ```
 
 [paper]: https://doi.org/10.4230/LIPIcs.CALCO.2019.13
-[paths]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/Paths/Thms.lean
-[monad]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/TraceMonad/Thms.lean
-[iteration]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/TraceIteration/Thms.lean
+[paths]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/Paths/Thms.lean
+[monad]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/TraceMonad/Thms.lean
+[iteration]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/TraceIteration/Thms.lean

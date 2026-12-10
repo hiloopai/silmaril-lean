@@ -52,7 +52,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/arrow-struct-in
 python3 scripts/arrow-struct-int32-oracle/check.py
 ```
 
-The [fixture pins](../../scripts/arrow-struct-int32-oracle/fixtures.json) cover
+The [fixture pins](../../../scripts/arrow-struct-int32-oracle/fixtures.json) cover
 nine genuine PyArrow IPC inputs and six labeled byte edits. CPython 3.13.5 and
 PyArrow 26.0.1 check the actual Lean IPC bytes, including three nodes, five
 descriptors, the three independently stored bitmaps, signed endpoints,

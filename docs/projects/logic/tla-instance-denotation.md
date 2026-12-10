@@ -16,7 +16,7 @@ and actual arguments. Use `CheckedExpr.eval` with a single valuation or
 `Collections.CheckedAction.eval` with rigid, source and target valuations.
 Both collection evaluators take `CollectionOperations`, including the tagged
 adapter. A source definition can call generated members from named and
-anonymous instances, including nested frames. [Replay API](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Defs.lean) ·
+anonymous instances, including nested frames. [Replay API](../../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Defs.lean) ·
 [Instance resolution and level checking](tla-module-instantiation.md) ·
 [Endpoint evaluation](tla-data-elab.md#checked-source-and-target-evaluation) ·
 [Collection profile](tla-data-elab.md#state-level-collection-expressions)
@@ -120,13 +120,13 @@ initialization, the three action branches and tuple stuttering, then projects
 `Proc`, `Adr`, `Val` and Boolean `Send` and `Reply` premises as the action
 equations, with arbitrary `InitMemInt`, fixed adapter policies and behaviors.
 [Pinned theorem statement](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/InternalMemory.tla#L42) ·
-[Lean theorem and axiom gate](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
+[Lean theorem and axiom gate](../../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 Parsed controls check same-spelled binders, a union that reads both the
 caller coordinate and a primed captured replacement, and rejection of
 universal hiding without its opt-in and of bare actions.
 [Pinned boundary](tla-named-functions.md#whole-module-limits) ·
-[Behavior and action equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
+[Behavior and action equations](../../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 ## Verification
 
@@ -148,7 +148,7 @@ arbitrary source and target Boolean valuations. The same nested fixture
 selects a state value and an action using a host prime. Further equations
 check implicit shared IDs and simultaneous swaps. Guards check argument levels
 at each segment, unsupported operator replacements, and the depth bound.
-[Core regressions](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
+[Core regressions](../../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
 
 A second parsed fixture reaches an ordinary definition through both a named
 instance and a LOCAL anonymous instance of a theorem-bearing module. The
@@ -167,8 +167,8 @@ binder `x`, both explicit and through implicit `c <- c`. A same-named binder
 around the call does not reach the home body. Over Booleans the results are
 false, where a capturing substitution would give true. The staged harness
 compares accepted levels and rejections with pinned SANY.
-[LET INSTANCE equations](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean) ·
-[Staged cases](../../tests/semantics/tla-let-instance/check.py)
+[LET INSTANCE equations](../../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean) ·
+[Staged cases](../../../tests/semantics/tla-let-instance/check.py)
 
 A nested operator-valued WITH fixture replaces an inherited operator with a
 LOCAL host definition and replaces a shared constant in the same WITH.
@@ -176,7 +176,7 @@ The kernel checks the endpoint equation for arbitrary Boolean valuations.
 The host operator reads the original constant, and the home body reads the
 replacement. A nested implicit forwarding preserves the captured operator
 across both frames. The theorem's axiom closure is audited.
-[Endpoint equation](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
+[Endpoint equation](../../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
 
 The collection fixture checks equations for a named call with a record actual,
 an anonymous call building a graph after a simultaneous swap, and two actions.
@@ -186,5 +186,5 @@ source and a substituted variable at the target. Negative cases check the
 state selector, a level ceiling at the WITH site, and a prime that crosses an
 enclosing `@` binding. The pinned corpus gate also replays the original
 `WriteThroughCache.Coherence` body in a projected module through a parsed
-host. [Collection regressions](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/CollectionExamples.lean) ·
+host. [Collection regressions](../../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/CollectionExamples.lean) ·
 [Corpus gate and scope](tla-data-elab.md#writethroughcache-corpus-gate)

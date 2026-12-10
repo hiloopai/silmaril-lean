@@ -1,6 +1,6 @@
 # Cerberus BMC: evaluate a scalar Core store value
 
-[`CoreStoreValue.evaluate`](../../Silmaril/Cerberus/Bmc/CoreStoreValue/Defs.lean) takes an actual polarized Core action, a Core program, and the concrete `Dynamics.Env` at that occurrence. It evaluates only the **value operand** of a normalized scalar store. The returned `Int` is the payload of a specified loaded integer, not a store result or a write to memory.
+[`CoreStoreValue.evaluate`](../../../Silmaril/Cerberus/Bmc/CoreStoreValue/Defs.lean) takes an actual polarized Core action, a Core program, and the concrete `Dynamics.Env` at that occurrence. It evaluates only the **value operand** of a normalized scalar store. The returned `Int` is the payload of a specified loaded integer, not a store result or a write to memory.
 
 | Checked input | Boundary |
 | --- | --- |
@@ -8,7 +8,7 @@
 | RHS annotated `.loaded .integer`, containing either a specified integer literal or a symbol | Only the base-type annotation is erased to `Unit`. The literal payload and symbol are unchanged. Unspecified literals, other values, conversions, arithmetic, constructors, and lets are rejected instead of interpreted. |
 | Concrete symbol binding | Core's `evalUpdate` uses `Env.lookup`, so symbol identity is `Sym.key` (digest and number), not printable description. For a symbol `s` the supplied environment must resolve `s` to `.loaded (.specified (.integer n))` to return `n`. Missing, unspecified, differently typed, or bare object values are rejected. |
 
-[`operand_iff`](../../Silmaril/Cerberus/Bmc/CoreStoreValue/Thms.lean) proves exact agreement with independent operand rules. `evaluate_iff` says that the bridge returns `n` iff the admitted value operand, after erasure, evaluates to the specified loaded integer `n` under Core `evalUpdate`, at **any positive depth**. The bridge calls that evaluator directly at depth one; it is not a second integer evaluator. The admitted literal erases to the same shape as `Elaboration.Constants.loadedInteger`. No arithmetic, conversion, pointer lookup, memory mutation, or evaluation of sequence results occurs.
+[`operand_iff`](../../../Silmaril/Cerberus/Bmc/CoreStoreValue/Thms.lean) proves exact agreement with independent operand rules. `evaluate_iff` says that the bridge returns `n` iff the admitted value operand, after erasure, evaluates to the specified loaded integer `n` under Core `evalUpdate`, at **any positive depth**. The bridge calls that evaluator directly at depth one; it is not a second integer evaluator. The admitted literal erases to the same shape as `Elaboration.Constants.loadedInteger`. No arithmetic, conversion, pointer lookup, memory mutation, or evaluation of sequence results occurs.
 
 ## Pinned counterpart and integration
 
@@ -18,7 +18,7 @@ For an action row from [`CoreActionMetadata.generate`](cerberus-bmc-core-action-
 
 ## At a generated vertex
 
-[`CoreStoreValue.Vertex`](../../Silmaril/Cerberus/Bmc/CoreStoreValue/Vertex/Defs.lean) is a separate module that additionally depends on `CoreActionMetadata` and `LoadedValues`. It makes the occurrence lookup above a vertex-level relation. `occurrence e g v` is the Core occurrence at the vertex's position in `occurrences [] e`. For a successful `CoreActionMetadata.generate`, [`occurrence_row`](../../Silmaril/Cerberus/Bmc/CoreStoreValue/Vertex/Thms.lean) proves from the existing `generate_exact` that this occurrence has the vertex's row path, its supplied ID, and the `Classifies` rule of its entry. `value` evaluates that occurrence's store operand with `evaluate`, in an environment supplied per path. `value_eq_some_iff` restates `evaluate_iff` at the vertex, and `value_form` shows that an evaluated vertex is a store entry. `write` wraps the result as `LoadedValues.Write.scalar (.specified n)`.
+[`CoreStoreValue.Vertex`](../../../Silmaril/Cerberus/Bmc/CoreStoreValue/Vertex/Defs.lean) is a separate module that additionally depends on `CoreActionMetadata` and `LoadedValues`. It makes the occurrence lookup above a vertex-level relation. `occurrence e g v` is the Core occurrence at the vertex's position in `occurrences [] e`. For a successful `CoreActionMetadata.generate`, [`occurrence_row`](../../../Silmaril/Cerberus/Bmc/CoreStoreValue/Vertex/Thms.lean) proves from the existing `generate_exact` that this occurrence has the vertex's row path, its supplied ID, and the `Classifies` rule of its entry. `value` evaluates that occurrence's store operand with `evaluate`, in an environment supplied per path. `value_eq_some_iff` restates `evaluate_iff` at the vertex, and `value_form` shows that an evaluated vertex is a store entry. `write` wraps the result as `LoadedValues.Write.scalar (.specified n)`.
 
 The tie to `BaseWitness.ValueFacts` goes through the existing [`LoadedValues.Snapshot.facts`](cerberus-bmc-loaded-values.md). `facts_of_value` shows that if a snapshot's write at `v` is `write … v` and `value … v = some k`, then:
 
@@ -36,7 +36,7 @@ Still assumed:
 
 Read-side fields (`readSpecified`, `integerRange`), widths and ranges, unspecified writes, arrays, memory behaviour, and SMT/native correspondence are outside this step. `write` is `none` at non-store vertices and at stores whose operand does not evaluate, so `LoadedValues.build` coverage still rejects such store vertices.
 
-The [regression](../../tests/cerberus/BmcCoreStoreValue.lean) checks negative literals, changing concrete symbol values with equal keys, rejection of missing and wrong-shaped values, and correspondence of evaluated payloads with the IDs from two actual Core store occurrences.
+The [regression](../../../tests/cerberus/BmcCoreStoreValue.lean) checks negative literals, changing concrete symbol values with equal keys, rejection of missing and wrong-shaped values, and correspondence of evaluated payloads with the IDs from two actual Core store occurrences.
 
 ```sh
 lake build --no-cache --wfail +Silmaril.Cerberus.Bmc.CoreStoreValue.Thms \

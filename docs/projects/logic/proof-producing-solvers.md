@@ -13,18 +13,18 @@ semantic completeness have separate interfaces.
   assumptions together with those axioms. For a room whose models already
   satisfy the axioms, use `Spec.institution` and move between that room and the
   ambient problem with `Spec.entails_iff` or `Spec.unsatisfiable_iff`.
-  [Presentations](../../Silmaril/Logic/Institution/Theory.lean) ·
-  [Semantic operations](../../Silmaril/Logic/Institution/Solving/Defs.lean) ·
-  [Restriction laws](../../Silmaril/Logic/Institution/Specification/Thms.lean)
+  [Presentations](../../../Silmaril/Logic/Institution/Theory.lean) ·
+  [Semantic operations](../../../Silmaril/Logic/Institution/Solving/Defs.lean) ·
+  [Restriction laws](../../../Silmaril/Logic/Institution/Specification/Thms.lean)
 - **With a calculus.** Given an institution's `Metatheory.LogicalSystem`,
   `L.DerivesOver P Γ φ` uses the axioms of `P` and the premises `Γ`.
   `L.derivesOver_sound` takes the calculus's soundness proof and yields
   `P.Entails Γ φ`. For a calculus indexed by presentations, use
   `L.onPresentations` and `onPresentations_sound`. The examples show a
   propositional model-class refutation and a HOL Light derivation over axioms.
-  [Derivability](../../Silmaril/Logic/Institution/Solving/Thms.lean) ·
-  [Lifted calculus](../../Silmaril/Logic/Institution/Specification/Logic/Thms.lean) ·
-  [Examples](../../Silmaril/Logic/Institution/Specification/Examples.lean)
+  [Derivability](../../../Silmaril/Logic/Institution/Solving/Thms.lean) ·
+  [Lifted calculus](../../../Silmaril/Logic/Institution/Specification/Logic/Thms.lean) ·
+  [Examples](../../../Silmaril/Logic/Institution/Specification/Examples.lean)
 - **At the evidence boundary.** For a room `R`, `R.Satisfiable Γ` and
   `R.Unsatisfiable Γ` are propositions. An `R.Certificate Γ` contains
   either `.sat` with an actual model and its satisfaction proof or `.unsat`
@@ -32,9 +32,9 @@ semantic completeness have separate interfaces.
   `Room.checkModel` and `Room.checkUnsat` turn an accepted `SoundChecker`
   check into the corresponding certificate. Rejection or an unanswered query
   gives `none` (unknown), with no semantic conclusion.
-  [Judgments and certificates](../../Silmaril/Logic/Inst/Satisfiability/Defs.lean) ·
-  [Checker contract](../../Silmaril/Logic/Checker/Defs.lean) ·
-  [Room adapters](../../Silmaril/Logic/Institution/Solving/Defs.lean)
+  [Judgments and certificates](../../../Silmaril/Logic/Inst/Satisfiability/Defs.lean) ·
+  [Checker contract](../../../Silmaril/Logic/Checker/Defs.lean) ·
+  [Room adapters](../../../Silmaril/Logic/Institution/Solving/Defs.lean)
 
 Acceptance proves the indexed judgment even when the evidence producer is
 incomplete or can time out. A decision procedure needs a conclusive answer
@@ -47,8 +47,8 @@ exactly when it halts. `Nonhalting.no_computable_sat_decider` and
 `HaltWitness` still refutes the singleton, and `refuteWithin_eventually`
 guarantees sufficient fuel for each UNSAT input. The two-successor example
 returns unknown at fuel one and a refutation at fuel two.
-[Theorems](../../Silmaril/Logic/Institution/Solving/Nonhalting/Thms.lean) ·
-[Example](../../Silmaril/Logic/Institution/Solving/Nonhalting/Examples.lean) ·
+[Theorems](../../../Silmaril/Logic/Institution/Solving/Nonhalting/Thms.lean) ·
+[Example](../../../Silmaril/Logic/Institution/Solving/Nonhalting/Examples.lean) ·
 [#5739](https://github.com/hiloopai/silmaril-lean/pull/5739)
 
 ## Theorem queries and external proof replay
@@ -61,8 +61,8 @@ after replay to prove entailment. It needs every countermodel to satisfy the
 chosen negation. The converse needs every model of the negation to falsify the
 conclusion. `Uflia.Convention.valid_iff_refutation` proves both directions
 for the built-in negation of ground UFLIA.
-[ATP laws](../../Silmaril/Logic/ATP/Thms.lean) ·
-[UFLIA specialization](../../Silmaril/Logic/Smt/Convention/Thms.lean) ·
+[ATP laws](../../../Silmaril/Logic/ATP/Thms.lean) ·
+[UFLIA specialization](../../../Silmaril/Logic/Smt/Convention/Thms.lean) ·
 [#5741](https://github.com/hiloopai/silmaril-lean/pull/5741)
 
 - **SAT/LRAT.** Compose `ATP.clausalReduction` with
@@ -74,14 +74,14 @@ for the built-in negation of ground UFLIA.
   proves that the positive unit entails itself by replaying a refutation
   of the positive and negative units together. An equivalence would also
   need reconstruction of source models.
-  [LRAT example](../../Silmaril/Logic/ATP/LRAT/Examples.lean)
+  [LRAT example](../../../Silmaril/Logic/ATP/LRAT/Examples.lean)
 - **UFLIA/Alethe.** Supply an assertion encoding and a `PreservesModels`
   proof to `Alethe.Convention.checker`. Each source model must induce a
   propositional valuation satisfying the emitted assertions. The checker
   replays the supported propositional Alethe rules against those assertions.
   Arithmetic comparisons and equalities can be opaque atoms. Theory-lemma
   replay and general SMT-LIB translation are outside this adapter's scope.
-  [Alethe example](../../Silmaril/ProofFormats/Alethe/Convention/Examples.lean)
+  [Alethe example](../../../Silmaril/ProofFormats/Alethe/Convention/Examples.lean)
 
 A future superposition backend can reuse typed FOL syntax, signed clauses
 universally closed over assignments, and indexed derivation lines. It would
@@ -141,8 +141,8 @@ need its own ordering, selection, substitution and sound inference rules.
   evidence. An aligned trail can use
   `DPLLT.valid_blockingClause_of_euf_collapsed` to turn the collapsed
   disequality into a theory-valid clause.
-  [EUF theorems](../../Silmaril/Logic/Smt/Euf/Thms.lean) ·
-  [Trail adapter](../../Silmaril/Logic/Smt/DPLLT/Euf/Thms.lean) ·
+  [EUF theorems](../../../Silmaril/Logic/Smt/Euf/Thms.lean) ·
+  [Trail adapter](../../../Silmaril/Logic/Smt/DPLLT/Euf/Thms.lean) ·
   [#5702](https://github.com/hiloopai/silmaril-lean/pull/5702) ·
   [#5736](https://github.com/hiloopai/silmaril-lean/pull/5736)
 
@@ -168,8 +168,8 @@ need its own ordering, selection, substitution and sound inference rules.
   `Branch.unsatisfiable_ofEntailment_iff`. The examples exercise all
   four quantifier rules and show why witness reuse is unsound. The API
   proves local rule soundness and leaves proof search to the caller.
-  [Rule headers](../../Silmaril/Logic/Tableau/FirstOrder/Thms.lean) ·
-  [Examples](../../Silmaril/Logic/Tableau/FirstOrder/Tests.lean) ·
+  [Rule headers](../../../Silmaril/Logic/Tableau/FirstOrder/Thms.lean) ·
+  [Examples](../../../Silmaril/Logic/Tableau/FirstOrder/Tests.lean) ·
   [#5752](https://github.com/hiloopai/silmaril-lean/pull/5752)
 - **Integer linear feasibility.** The separate `LinArith.Integer` path
   checks conjunctions of sparse non-strict integer inequalities.
@@ -181,13 +181,13 @@ need its own ordering, selection, substitution and sound inference rules.
   `halfIntegral_infeasible`. The checkers consume supplied certificates
   for feasibility and infeasibility. Search, optimization and proof
   completeness are outside their scope.
-  [Integer examples](../../Silmaril/Logic/LinArith/Integer/Examples.lean) ·
+  [Integer examples](../../../Silmaril/Logic/LinArith/Integer/Examples.lean) ·
   [#5708](https://github.com/hiloopai/silmaril-lean/pull/5708)
 
 ## Nelson–Oppen combination
 
 Import `Silmaril.Logic.Smt.NelsonOppen` for the checked combination API.
-[Canonical guide](../nelson-oppen.md) ·
+[Canonical guide](../../nelson-oppen.md) ·
 [Public umbrella #5796](https://github.com/hiloopai/silmaril-lean/pull/5796)
 
 For two tagged languages over the same sorts, `purify` separates a mixed
@@ -199,17 +199,17 @@ per arrangement, to a certificate for the original FOL room. Its soundness
 uses the supplied side checkers' soundness. For the full decision direction,
 `decideMixedSat` needs `CardinalAvailable` on common sortwise carriers and
 actual decisions for the augmented component queries.
-[Purification](../../Silmaril/Logic/Smt/NelsonOppen/Purification/Composition/Thms.lean) ·
-[Arrangements](../../Silmaril/Logic/Smt/NelsonOppen/Arrangement/Thms.lean) ·
-[Combination](../../Silmaril/Logic/Smt/NelsonOppen/Search/Thms.lean) ·
-[Mixed search](../../Silmaril/Logic/Smt/NelsonOppen/Search/Mixed/Thms.lean)
+[Purification](../../../Silmaril/Logic/Smt/NelsonOppen/Purification/Composition/Thms.lean) ·
+[Arrangements](../../../Silmaril/Logic/Smt/NelsonOppen/Arrangement/Thms.lean) ·
+[Combination](../../../Silmaril/Logic/Smt/NelsonOppen/Search/Thms.lean) ·
+[Mixed search](../../../Silmaril/Logic/Smt/NelsonOppen/Search/Mixed/Thms.lean)
 
 - **Classical single-sorted combination.** The stable-infiniteness path
   uses countable signatures and quantifier-free queries. It treats the
   selected sort as nonempty even for an empty shared context and normalizes
   both components to `Nat`. Use `Classic.Thms` and
   `Classic.classicalCombinedSat_iff_arrangements`.
-  [Stable infiniteness](../../Silmaril/Logic/Smt/NelsonOppen/StableInfinite/Thms.lean) ·
+  [Stable infiniteness](../../../Silmaril/Logic/Smt/NelsonOppen/StableInfinite/Thms.lean) ·
   [Landed classical corollary #5748](https://github.com/hiloopai/silmaril-lean/pull/5748) ·
   [Canonical #5760](https://github.com/hiloopai/silmaril-lean/pull/5760) ·
   [Retirement #5769](https://github.com/hiloopai/silmaril-lean/pull/5769)
@@ -222,7 +222,7 @@ actual decisions for the augmented component queries.
   on satisfiable augmented queries and requires the other side to realize
   the arrangement at or above that cardinality. These equivalences expose
   component obligations for a solver.
-  [Properties theorems](../../Silmaril/Logic/Smt/NelsonOppen/Properties/Thms.lean) ·
+  [Properties theorems](../../../Silmaril/Logic/Smt/NelsonOppen/Properties/Thms.lean) ·
   [#5759](https://github.com/hiloopai/silmaril-lean/pull/5759)
 
 The typed `UfliaBridge` encodes each ground Boolean assertion as equality
@@ -234,8 +234,8 @@ the prescribed Bool/Int interpretations and nonempty user carriers.
 validated by every standard built-in structure. An unrestricted FOL model
 can satisfy the translation of `[false]`. Use the standard-class
 equivalence to transfer SAT back.
-[Bridge theorems](../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Thms.lean) ·
-[Bridge examples](../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Examples.lean) ·
+[Bridge theorems](../../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Thms.lean) ·
+[Bridge examples](../../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Examples.lean) ·
 [#5743](https://github.com/hiloopai/silmaril-lean/pull/5743)
 
 For checked UNSAT of a typed problem, `UfliaBridge.refutationChecker` sends
@@ -245,7 +245,7 @@ an empty UF background and a `ValidBuiltinTheory` proof for the chosen
 built-in background. Acceptance certifies `Uflia.Problem.Unsat`. Rejection
 is inconclusive, and a decision procedure would need complete components
 and a SAT direction.
-[Typed refutation checker](../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Thms.lean) ·
+[Typed refutation checker](../../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Thms.lean) ·
 [#5781](https://github.com/hiloopai/silmaril-lean/pull/5781)
 
 ## Checked refutation of an original ground goal
@@ -268,9 +268,9 @@ Unit propagation reaches one live leaf. Its guarded projection sends `[0 = 0, f 
 to the theory checker. The proof restricts each arrangement to the earlier mixed fixture and
 weakens its local receipt to the full query. Withholding that receipt makes `Adapter.solve`
 return unknown for the same assertions.
-[Entailment and unknown](../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Examples.lean) ·
-[Projection regression](../../Silmaril/Proofs/Logic/Smt/DPLLT/Clausification/Adapter/Uflia.lean) ·
-[Guarded audit](../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Audits.lean) ·
+[Entailment and unknown](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Examples.lean) ·
+[Projection regression](../../../Silmaril/Proofs/Logic/Smt/DPLLT/Clausification/Adapter/Uflia.lean) ·
+[Guarded audit](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Audits.lean) ·
 [Single-atom regression #5822](https://github.com/hiloopai/silmaril-lean/pull/5822)
 
 The reference Boolean search assigns at most the number of original and auxiliary variables
@@ -284,7 +284,7 @@ A SAT receipt requires an original UFLIA model realizing every signed atom in th
 solver must cover each live leaf with a checked model or refutation. For SAT reconstruction via
 Nelson–Oppen, the component procedures also need compatible carriers and a combined model with
 the standard Bool and Int interpretations.
-[Arrangement bounds and SAT obligations](../nelson-oppen.md#arrangements-and-engines)
+[Arrangement bounds and SAT obligations](../../nelson-oppen.md#arrangements-and-engines)
 
 ## Run the checked examples
 
@@ -294,4 +294,4 @@ The strict build covers SAT/LRAT, ATP and Alethe, both tableaux, finite EUF, cla
 nonclausal DPLL(T), the Nelson–Oppen API, examples and audits including the typed UFLIA
 bridge, presentations and nonhalting, and integer linear certificates. The default
 `make check` includes these targets alongside the repository's other suites.
-[Exact target list](../../Makefile)
+[Exact target list](../../../Makefile)

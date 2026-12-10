@@ -33,7 +33,7 @@ Use an explicit ordinary refusal such as `.error e` with result type
 The boundary preserves it as an ordinary error trace. Supply the outer
 `none` only for deliberate UB. A trace returning that value contributes
 the UB marker and makes `UB.collapse` yield the catastrophic top.
-[Track A UB definitions](../../Silmaril/Semantics/TrackA/Interaction/UB/Defs.lean)
+[Track A UB definitions](../../../Silmaril/Semantics/TrackA/Interaction/UB/Defs.lean)
 
 The interpretation acts on the coalgebra before observation. It can select a
 continuation via a typed response or end an execution via refusal. The

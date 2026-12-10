@@ -1,7 +1,7 @@
 # Native V1: actual defined start calling an imported host
 
 Continuation of [direct imported starts](wasm-v1-host-start.md).
-API: [CallerStart/Thms](../../Silmaril/Wasm/V1/SOS/CallerStart/Thms.lean).
+API: [CallerStart/Thms](../../../Silmaril/Wasm/V1/SOS/CallerStart/Thms.lean).
 
 ## Real module, allocation and reached host store
 

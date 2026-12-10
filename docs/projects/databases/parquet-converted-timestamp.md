@@ -18,7 +18,7 @@ modern annotation.
 
 [Parquet TIMESTAMP compatibility](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#timestamp) ·
 [ConvertedType wire codes](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift) ·
-[Annotation laws](../../Silmaril/Formats/Parquet/Timestamp/Thms.lean)
+[Annotation laws](../../../Silmaril/Formats/Parquet/Timestamp/Thms.lean)
 
 ## Checked leaf, events and IPC
 
@@ -37,9 +37,9 @@ Successful output reads back to the exact selected descriptor and the
 reference group's ordered nullable ticks through EOS. INT96 and calendar
 rebasing have separate entry points.
 
-[Leaf laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Thms.lean) ·
-[Event laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/Thms.lean) ·
-[IPC laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Thms.lean)
+[Leaf laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Thms.lean) ·
+[Event laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/Thms.lean) ·
+[IPC laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Thms.lean)
 
 ## Pinned interoperability
 
@@ -56,9 +56,9 @@ include a conflicting dual annotation, a wrong modern union with a valid
 legacy code, a wrong selection, a group limit, and a corrupt last page
 with its earlier empty batch retained.
 
-[Oracle and fixture generation](../../scripts/parquet-converted-timestamp-oracle/check.py) ·
-[SHA-256 pins](../../scripts/parquet-converted-timestamp-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle and fixture generation](../../../scripts/parquet-converted-timestamp-oracle/check.py) ·
+[SHA-256 pins](../../../scripts/parquet-converted-timestamp-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.Events.ToIpc.Tests +Silmaril.Formats.Parquet.Timestamp.Leaf.Thms'

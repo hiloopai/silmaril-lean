@@ -5,12 +5,12 @@ The example is one `Loop.Graph` with a single `i8` latch and captured
 `start`, adds `step` while the latch is unsigned-less-than `limit`,
 and returns the final latch plus `start`. Arithmetic wraps modulo 256.
 All three lowerings accept this same graph and concrete primitive model.
-[Example graph](../../Silmaril/SSA/SeaOfNodes/Loop/Portable/Example/Defs.lean)
+[Example graph](../../../Silmaril/SSA/SeaOfNodes/Loop/Portable/Example/Defs.lean)
 
 ## Run the example
 
 Use the repository's pinned Lean toolchain and run this from the repository
-root. [Toolchain setup](../development.md)
+root. [Toolchain setup](../../development.md)
 
 ```sh
 lake build --wfail +Silmaril.SSA.SeaOfNodes.Loop.Portable.Example.Defs
@@ -57,8 +57,8 @@ uses successful actual θ runs to derive the observations in all three
 targets. For step zero with start 2 and limit 5, an invariant fixes the
 latch at 2. There is no finite λSSA evaluation at any exit label, and
 both target partial observations equal `Part.none`.
-[Public theorem](../../Silmaril/SSA/SeaOfNodes/Loop/Portable/Thms.lean) ·
-[Checked cases](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/Portable/Regression.lean)
+[Public theorem](../../../Silmaril/SSA/SeaOfNodes/Loop/Portable/Thms.lean) ·
+[Checked cases](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/Portable/Regression.lean)
 
 | Evaluator | Budget |
 | --- | --- |
@@ -72,8 +72,8 @@ A bounded `none` can mean budget exhaustion. Undefinedness in
 single-latch CF profile with word inputs, a word result, and the matched
 constants, flag-free arithmetic, and unsigned comparison. It compares
 return observations for these lowerings in their induced models.
-[Generic λSSA adequacy](../../Silmaril/SSA/SeaOfNodes/Loop/LambdaSSA/Generic/Thms.lean) ·
-[Numbered θ adequacy](../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean) ·
+[Generic λSSA adequacy](../../../Silmaril/SSA/SeaOfNodes/Loop/LambdaSSA/Generic/Thms.lean) ·
+[Numbered θ adequacy](../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean) ·
 [MLIR CF adequacy](sea-of-nodes-loop-mlir-cf.md)
 
 ```sh

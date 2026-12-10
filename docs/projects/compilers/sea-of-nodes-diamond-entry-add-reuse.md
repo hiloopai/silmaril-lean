@@ -10,7 +10,7 @@ actual predecessor occurrences. The check compares addresses after
 lifting the shared wire into each arm's full scope. A branch-local
 producer cannot serve as the entry nomination. `rewriteAt?` resolves
 a numbered nomination only in the shared table.
-[Checker and emitter](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Defs.lean)
+[Checker and emitter](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Defs.lean)
 
 The emitted graph forwards the entry result in a new first join
 column and keeps the original Φ operands in the second column. The
@@ -27,7 +27,7 @@ additional reads of the original Φ or the elided inner result.
 `rewrite?_returns_iff` compares the emitted program with the
 materialized intermediate. `materialize_then_reuse_returns_iff`
 compares it with the original two-Φ program for every typed input.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Thms.lean)
 
 Cliff Click's *Global Code Motion/Global Value Numbering*, PLDI ’95,
 §3.1 step 3, provides the exact-key replacement and removal precedent.
@@ -132,7 +132,7 @@ The regression additionally uses unequal arm scopes and checks a
 three-field outgoing packet. It refuses a same-shaped add available
 only on the second arm and a Φ that reads a different input on that
 occurrence.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Regression.lean)
 
 ## Discover a representative
 
@@ -155,8 +155,8 @@ adds supplies the new join column on both actual occurrences. The same
 fixture exercises wrapping arithmetic and refuses an arm-local-only
 match and a mismatched second occurrence. This scan covers one
 right-materialized join suffix and its shared entry table.
-[Discovery theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Discovery/Thms.lean) ·
-[Discovery regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Discovery/Regression.lean)
+[Discovery theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Discovery/Thms.lean) ·
+[Discovery regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Discovery/Regression.lean)
 
 ## Opt in to commutative add matching
 
@@ -180,8 +180,8 @@ reversed shared add in commutative mode and rejects a source mismatch
 on the second occurrence even when both inputs happen to read the same
 value. The extension covers word addition and the existing right-materialized
 suffix and has no dependency on a general key normalization or hash table.
-[Commutative theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Commutative/Thms.lean) ·
-[Commutative regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Commutative/Regression.lean)
+[Commutative theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Commutative/Thms.lean) ·
+[Commutative regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Commutative/Regression.lean)
 
 ## Compare producer value numbers
 
@@ -193,7 +193,7 @@ typed argument positions, exact word literals, and binary opcodes with
 ordered child numbers. The native evaluator builds them in producer
 order using the wrapping i64 literal, add, subtract and multiply
 signature. [PLDI ’95 paper pin](sea-of-nodes/optimization/sea-of-nodes-gvn-pass.md) ·
-[Word number evaluator and read law](../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Thms.lean)
+[Word number evaluator and read law](../../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Thms.lean)
 
 The representative's operands come from its existing typed GVN key and
 are numbered in the dominating shared table. Each actual Φ input is
@@ -205,14 +205,14 @@ accepted shared add in definition order supplies the forwarded result.
 Both complete packet and finite-return theorems use the existing
 emitter. The supported profile is finite, acyclic, and uses one
 right-materialized suffix.
-[Value-number reuse theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/ValueNumbers/Thms.lean)
+[Value-number reuse theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/ValueNumbers/Thms.lean)
 
 The regression reuses a shared add when two separate arm chains each
 compute `(y + z) * y` on a reversed Region, and verifies the forwarded
 addresses and wrapping results. Changing one nested input on the second
 occurrence blocks reuse, even when one input valuation makes the
 distinct expressions agree.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/ValueNumbers/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/ValueNumbers/Regression.lean)
 
 ## Compare interned IDs
 
@@ -236,14 +236,14 @@ theorem `cuts_agree` places the entry and both actual incoming operands
 in the same final table. `discoverAndRewrite?_eq_structural` proves the
 interned search emits exactly the structural search's result, so the
 existing packet and finite-return laws apply to the emitted graph.
-[Intern evaluator theorems](../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Intern/Thms.lean) ·
-[Diamond reuse theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Interned/Thms.lean)
+[Intern evaluator theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Intern/Thms.lean) ·
+[Diamond reuse theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Interned/Thms.lean)
 
 The regression checks the exact table after both arms, including a
 literal introduced by the first arm and an ID shared by three
 separately computed chains. Changing the second edge's nested child
 produces a distinct ID and blocks reuse.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Interned/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/EntryReuse/Interned/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Dispatch.Materialize.EntryReuse

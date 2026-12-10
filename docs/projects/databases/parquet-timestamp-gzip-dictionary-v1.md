@@ -45,10 +45,10 @@ two-fault file preserves the earlier indexed data error. The oracle also
 checks the V2 and PLAIN fallback refusals and the byte, row, entry and
 controller bounds.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Gzip/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-gzip-dictionary-v1-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-gzip-dictionary-v1-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Gzip/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-gzip-dictionary-v1-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-gzip-dictionary-v1-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Dictionary.Gzip.Thms

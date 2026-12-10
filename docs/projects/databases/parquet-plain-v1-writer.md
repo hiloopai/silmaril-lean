@@ -23,7 +23,7 @@ scalar decoder in the writer.
 slots under the declared bounds, and `emit_exact` identifies the parsed
 header, consumed prefix, body and total wire sizes. `emit_roundTrip` gives
 exact ordered slot recovery through `ScalarPage.decode` on emitted bytes.
-[Public theorems](../../Silmaril/Formats/Parquet/PlainV1Writer/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Parquet/PlainV1Writer/Thms.lean)
 
 The format pins are Parquet format 2.14.0 at
 `04d56f291ff963e98bc37ab8100e2fc133ff583c` and Apache Thrift 0.25.0 at
@@ -39,7 +39,7 @@ bytes. The two standalone empty pages are checked by Compact and the Lean
 scalar reader because the oracle does not ask PyArrow to materialize a
 zero-row data page. Reuse the PyArrow and NumPy wheel hashes and the exact
 Thrift source archive from the existing reader fixtures.
-[Wheel hashes](../../tests/formats/arrow-ipc/requirements.txt) ·
+[Wheel hashes](../../../tests/formats/arrow-ipc/requirements.txt) ·
 [Thrift archive hash and setup](parquet-flat-page.md#independent-page-fixtures)
 
 ```sh

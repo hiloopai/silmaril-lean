@@ -14,7 +14,7 @@ named cases and this implementation, not about every browser.
 | What | Pin |
 |---|---|
 | Standard | WHATWG HTML, commit snapshot [`64e7a72`](https://html.spec.whatwg.org/commit-snapshots/64e7a7220b68a4eb36b7506272b67b737f7b4de0/) (2026-12-07), §13.2 "Parsing HTML documents"; `references.bib` key `whatwg-html-64e7a72` records the page's SHA-256 |
-| Fixtures | html5lib tree-construction `.dat` files in web-platform-tests [`82a2575`](https://github.com/web-platform-tests/wpt/tree/82a2575035700f90c46bdb9cbea4db20a53ac150/html/syntax/parsing/resources) (they moved there from html5lib-tests in 2026); see [the harness](../../tests/parse/html-browser-conformance/README.md) |
+| Fixtures | html5lib tree-construction `.dat` files in web-platform-tests [`82a2575`](https://github.com/web-platform-tests/wpt/tree/82a2575035700f90c46bdb9cbea4db20a53ac150/html/syntax/parsing/resources) (they moved there from html5lib-tests in 2026); see [the harness](../../../tests/parse/html-browser-conformance/README.md) |
 
 ## Modules
 

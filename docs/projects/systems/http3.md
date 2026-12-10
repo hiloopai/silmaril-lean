@@ -127,7 +127,7 @@ Known gaps in the QUIC layer:
   `validResponse`, `validRegular` and `contentLengthMatches`. A change to those rules
   changes both versions.
 - **HTTP semantics.** Both directions use `Silmaril.Net.Http.Request` and `Response`.
-  Content codings (`Net/Http/ContentCoding`, [content-coding.md](content-coding.md)) are
+  Content codings (`Net/Http/ContentCoding`, [content-coding.md](../formats/content-coding.md)) are
   version-independent and apply to `Message.content` after the HTTP/3 stream layer.
   HTTP/3 has no transfer codings (§4.1).
 - **TLS, WebSockets and the crypto registry** belong to other tracks. Here TLS is an

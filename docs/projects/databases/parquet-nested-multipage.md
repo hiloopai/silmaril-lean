@@ -38,7 +38,7 @@ original column ordinal and frame header offset.
   identical parent masks and the exact ordered row pairing and count.
   `read_parentMismatch` proves the typed result when both walks
   succeed and the row-level masks differ.
-[Lean theorem header](../../Silmaril/Formats/Parquet/NestedPoint/Multi/Thms.lean)
+[Lean theorem header](../../../Silmaril/Formats/Parquet/NestedPoint/Multi/Thms.lean)
 
 The profile covers the named physical pair and V1 pages. Repeated
 fields, deeper structs, other encodings and codecs, and scanner routing
@@ -58,7 +58,7 @@ The last optional page supplies three file-derived controls. They
 shift one absent position while preserving the value count, advertise
 one fewer row slot, or request three INT64 values from two original
 words. Lean also checks the caps and singleton behavior.
-[Fixture](../../data/parquet-nested-multipage/unequal-cuts.parquet) · [Producer pins](parquet-column-index.md#pinned-independent-fixture) · [Oracle](../../scripts/parquet-nested-multipage/Oracle.py) · [Observed extents and hashes](../../scripts/parquet-nested-multipage/observations.txt)
+[Fixture](../../../data/parquet-nested-multipage/unequal-cuts.parquet) · [Producer pins](parquet-column-index.md#pinned-independent-fixture) · [Oracle](../../../scripts/parquet-nested-multipage/Oracle.py) · [Observed extents and hashes](../../../scripts/parquet-nested-multipage/observations.txt)
 
 ```sh
 set -o pipefail

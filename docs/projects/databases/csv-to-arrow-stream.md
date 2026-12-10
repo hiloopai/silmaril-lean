@@ -25,7 +25,7 @@ writer error laws preserve the original error values. These are component
 laws. The general whole-stream read/write theorem belongs to the stream
 writer. Complete-stream readback is also exercised by the scoped examples
 and an independent PyArrow reader.
-[Theorem header](../../Silmaril/Formats/Arrow/FromCsv/Stream/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Arrow/FromCsv/Stream/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.FromCsv.Stream.Thms +Silmaril.Formats.Arrow.FromCsv.Stream.Examples
@@ -41,4 +41,4 @@ versions. It checks the original CPython ASCII fixture, an input with a
 non-ASCII header and cells, a named table with repeated rows, a two-row
 zero-column batch, and an empty batch. The checks compare field positions,
 types, nullability, nullable cells, batch counts, and explicit row counts.
-[Wheel hashes](../../tests/formats/arrow-ipc/requirements.txt) · [ASCII fixture provenance](arrow-ipc-to-csv.md)
+[Wheel hashes](../../../tests/formats/arrow-ipc/requirements.txt) · [ASCII fixture provenance](arrow-ipc-to-csv.md)

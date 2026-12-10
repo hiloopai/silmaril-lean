@@ -10,13 +10,13 @@ Separating wire framing, command argument parsing, and typed execution keeps fra
 
 | Layer | Checked on `main` | Declarative grammar & parser | Exact equivalence theorem | Open scope |
 | --- | --- | --- | --- | --- |
-| **1. Wire framing** | [`Resp/Defs.lean`](../../../Silmaril/Servers/Redis/Resp/Defs.lean), [`Resp/Thms.lean`](../../../Silmaril/Servers/Redis/Resp/Thms.lean) (#5848, #5894) | `Resp.Frame wire argv`, `Resp.readFrame`, `Resp.parseFrame?`, `Resp.FramingError` (`.incomplete \| .invalid`) | `Resp.readFrame_iff`, `Resp.parseFrame_iff`, `Resp.readFrame_append` | Inline protocol, `*0` / `*-1` no-command frames, null bulk args, RESP3 wire tags, response encoders, streaming `Servers.Tcp` transport |
-| **2. Argv grammar** | [`Syntax/Defs.lean`](../../../Silmaril/Servers/Redis/Syntax/Defs.lean), [`Syntax/Thms.lean`](../../../Silmaril/Servers/Redis/Syntax/Thms.lean) (#5848) | `Syntax.Parses argv command`, `Syntax.parse : List Bytes → Except Syntax.Error Command` | `Syntax.parse_iff` (composed with Layer 1 via `Resp.parseRequest_iff`) | Remaining ~710 commands in [redis-c1 inventory](../redis-c1/README.md), `SET` flags (`NX`/`XX`/`GET`/`EX`/`PX`/`EXAT`/`PXAT`/`KEEPTTL`), counted `LPOP`, subcommands |
-| **3. Typed command AST** | [`Syntax/Defs.lean`](../../../Silmaril/Servers/Redis/Syntax/Defs.lean), [`Redis/Defs.lean`](../../../Silmaril/Servers/Redis/Defs.lean) (#5848) | `Command` (`get`, plain `set`, nonempty variadic `del`/`lpush`, count-free `lpop`) consumed by `step` | `error_preserves_store`, `run_legal`, `run_occurrences` | Integer commands (`INCR`/`DECR`), Sets, Hashes, Sorted Sets, expiry, `MULTI`/`EXEC`/`WATCH`, Lua |
+| **1. Wire framing** | [`Resp/Defs.lean`](../../../../Silmaril/Servers/Redis/Resp/Defs.lean), [`Resp/Thms.lean`](../../../../Silmaril/Servers/Redis/Resp/Thms.lean) (#5848, #5894) | `Resp.Frame wire argv`, `Resp.readFrame`, `Resp.parseFrame?`, `Resp.FramingError` (`.incomplete \| .invalid`) | `Resp.readFrame_iff`, `Resp.parseFrame_iff`, `Resp.readFrame_append` | Inline protocol, `*0` / `*-1` no-command frames, null bulk args, RESP3 wire tags, response encoders, streaming `Servers.Tcp` transport |
+| **2. Argv grammar** | [`Syntax/Defs.lean`](../../../../Silmaril/Servers/Redis/Syntax/Defs.lean), [`Syntax/Thms.lean`](../../../../Silmaril/Servers/Redis/Syntax/Thms.lean) (#5848) | `Syntax.Parses argv command`, `Syntax.parse : List Bytes → Except Syntax.Error Command` | `Syntax.parse_iff` (composed with Layer 1 via `Resp.parseRequest_iff`) | Remaining ~710 commands in [redis-c1 inventory](../../redis-c1/README.md), `SET` flags (`NX`/`XX`/`GET`/`EX`/`PX`/`EXAT`/`PXAT`/`KEEPTTL`), counted `LPOP`, subcommands |
+| **3. Typed command AST** | [`Syntax/Defs.lean`](../../../../Silmaril/Servers/Redis/Syntax/Defs.lean), [`Redis/Defs.lean`](../../../../Silmaril/Servers/Redis/Defs.lean) (#5848) | `Command` (`get`, plain `set`, nonempty variadic `del`/`lpush`, count-free `lpop`) consumed by `step` | `error_preserves_store`, `run_legal`, `run_occurrences` | Integer commands (`INCR`/`DECR`), Sets, Hashes, Sorted Sets, expiry, `MULTI`/`EXEC`/`WATCH`, Lua |
 
 ### Layer 1: Checked multibulk wire grammar (`Silmaril.Servers.Redis.Resp`, #5894)
 
-In [`Silmaril/Servers/Redis/Resp/Defs.lean`](../../../Silmaril/Servers/Redis/Resp/Defs.lean), bytes are modeled as `Bytes := List UInt8` (from `Syntax/Defs.lean`), supporting arbitrary binary payloads including empty byte strings, `0x00` (NUL), embedded CRLF (`[0x0d, 0x0a]`), and non-UTF-8 octets.
+In [`Silmaril/Servers/Redis/Resp/Defs.lean`](../../../../Silmaril/Servers/Redis/Resp/Defs.lean), bytes are modeled as `Bytes := List UInt8` (from `Syntax/Defs.lean`), supporting arbitrary binary payloads including empty byte strings, `0x00` (NUL), embedded CRLF (`[0x0d, 0x0a]`), and non-UTF-8 octets.
 
 **Checked grammar definitions (`Silmaril.Servers.Redis.Resp`):**
 
@@ -39,7 +39,7 @@ In [`Silmaril/Servers/Redis/Resp/Defs.lean`](../../../Silmaril/Servers/Redis/Res
   - `Resp.Error`: `.malformedFrame | .trailingBytes | .command (error : Syntax.Error)`.
   - `parseRequest (bytes : Bytes) : Except Resp.Error Command` — requires exactly one complete frame (`rest = []`), then applies `Syntax.parse`.
 
-**Checked theorems ([`Silmaril/Servers/Redis/Resp/Thms.lean`](../../../Silmaril/Servers/Redis/Resp/Thms.lean)):**
+**Checked theorems ([`Silmaril/Servers/Redis/Resp/Thms.lean`](../../../../Silmaril/Servers/Redis/Resp/Thms.lean)):**
 
 | Theorem | Exact statement |
 | --- | --- |
@@ -60,7 +60,7 @@ Pinned Redis OSS `8.12.0` (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`, [`src/net
 
 ### Layer 2: Checked argv grammar (`Silmaril.Servers.Redis.Syntax`, #5848)
 
-In [`Silmaril/Servers/Redis/Syntax/Defs.lean`](../../../Silmaril/Servers/Redis/Syntax/Defs.lean):
+In [`Silmaril/Servers/Redis/Syntax/Defs.lean`](../../../../Silmaril/Servers/Redis/Syntax/Defs.lean):
 
 - `CommandName`: `get | set | del | lpush | lpop`.
 - `Command`: `get (key)`, `set (key) (value)`, `del (key) (more : List Key)`, `lpush (key) (value) (more : List Bytes)`, `lpop (key)`.
@@ -69,13 +69,13 @@ In [`Silmaril/Servers/Redis/Syntax/Defs.lean`](../../../Silmaril/Servers/Redis/S
 - `Syntax.Error`: `.missingCommand | .unsupportedCommand | .wrongArity (name : CommandName)`.
 - `Syntax.parse : List Bytes → Except Syntax.Error Command`.
 
-**Checked theorem ([`Silmaril/Servers/Redis/Syntax/Thms.lean`](../../../Silmaril/Servers/Redis/Syntax/Thms.lean)):**
+**Checked theorem ([`Silmaril/Servers/Redis/Syntax/Thms.lean`](../../../../Silmaril/Servers/Redis/Syntax/Thms.lean)):**
 
 - `Syntax.parse_iff (argv : List Bytes) (command : Command) : parse argv = .ok command ↔ Parses argv command`.
 
-### Worked examples: checked wire and argv traces ([`Checks.lean`](../../../Silmaril/Servers/Redis/Checks.lean))
+### Worked examples: checked wire and argv traces ([`Checks.lean`](../../../../Silmaril/Servers/Redis/Checks.lean))
 
-Every row below is checked directly in [`Silmaril/Servers/Redis/Checks.lean`](../../../Silmaril/Servers/Redis/Checks.lean) using `key := [0, 255]` and `payload := [13, 10, 255, 0]`:
+Every row below is checked directly in [`Silmaril/Servers/Redis/Checks.lean`](../../../../Silmaril/Servers/Redis/Checks.lean) using `key := [0, 255]` and `payload := [13, 10, 255, 0]`:
 
 | Case | Wire / argv input | Checked Lean outcome |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Every row below is checked directly in [`Silmaril/Servers/Redis/Checks.lean`](..
 | Canonical decimals & caps | `$02\r\nab\r\n`, `*0\r\n`, `$-1\r\n`, `*+1\r\n`, `*2147483648\r\n`, `$536870913\r\n`, `$9223372036854775808\r\n`, `*1\rX` | All `.error .invalid` (and `.error .malformedFrame` via `parseRequest`); inclusive caps `*2147483647\r\n` and `$536870912\r\n` return `.error .incomplete` |
 | Command/arity errors | `*1\r\n$3\r\nGET\r\n`, `["LPOP", key, "2"]`, `["PING"]`, `[]` | `.error (.command (.wrongArity .get))`, `.error (.wrongArity .lpop)`, `.error .unsupportedCommand`, `.error .missingCommand` |
 
-**Open scope for Layer 2 (not yet modeled on `main`):** Keyword-option grammars for `SET` (`NX`/`XX`/`GET`/`EX`/`PX`/`EXAT`/`PXAT`/`KEEPTTL`), counted `LPOP key count`, two-word subcommands, and the remaining families cataloged in [docs/projects/redis-c1/coverage.toml](../redis-c1/coverage.toml) (where the grammar-as-data discipline of [`Silmaril.Cli.Args`](../../../Silmaril/Cli/Args/Defs.lean) remains a candidate pattern).
+**Open scope for Layer 2 (not yet modeled on `main`):** Keyword-option grammars for `SET` (`NX`/`XX`/`GET`/`EX`/`PX`/`EXAT`/`PXAT`/`KEEPTTL`), counted `LPOP key count`, two-word subcommands, and the remaining families cataloged in [docs/projects/redis-c1/coverage.toml](../../redis-c1/coverage.toml) (where the grammar-as-data discipline of [`Silmaril.Cli.Args`](../../../../Silmaril/Cli/Args/Defs.lean) remains a candidate pattern).
 
 ---
 
@@ -95,7 +95,7 @@ Every row below is checked directly in [`Silmaril/Servers/Redis/Checks.lean`](..
 
 ### Checked core model (`Silmaril.Servers.Redis`, #5848)
 
-In [`Silmaril/Servers/Redis/Defs.lean`](../../../Silmaril/Servers/Redis/Defs.lean), the checked model covers one logical database on a single server with atomic commands and no expiry or background mutations:
+In [`Silmaril/Servers/Redis/Defs.lean`](../../../../Silmaril/Servers/Redis/Defs.lean), the checked model covers one logical database on a single server with atomic commands and no expiry or background mutations:
 
 ```lean
 inductive Value where
@@ -120,11 +120,11 @@ inductive Reply where
 - **Nonempty list invariant by construction:** `Value.list head tail` always holds at least one element. Popping the last element (`LPOP` on `.list head []`) writes `none` to the key (`store.write key none`), enforcing **empty-container auto-deletion** structurally rather than as an external side condition. By contrast, `Value.string []` (an empty byte string) stays present in the store (`some (.string []) ≠ none`).
 - **Missing-key polymorphism:** An absent key (`store key = none`) returns `.null` on `GET` and `LPOP`, creates a new list on `LPUSH`, creates a string on `SET`, and adds `0` on `DEL`—never returning `.wrongType`.
 - **`WRONGTYPE` and store preservation:** `GET` on a list, and `LPUSH`/`LPOP` on a string, return `.error .wrongType` without modifying the store. `SET` overwrites any existing value, including a list. `deleteKeys` removes each present key once so repeated keys in `DEL k k ...` increment the returned count at most once.
-- **Checked theorem ([`Silmaril/Servers/Redis/Thms.lean`](../../../Silmaril/Servers/Redis/Thms.lean)):**
+- **Checked theorem ([`Silmaril/Servers/Redis/Thms.lean`](../../../../Silmaril/Servers/Redis/Thms.lean)):**
   - `error_preserves_store {store next : Store} {command : Command} {reason : ExecutionError} (h : step store command = (.error reason, next)) : next = store`.
 - **Abstract replies:** `Reply` has a single `.null` constructor and no RESP2/RESP3 wire encoder on `main` yet.
 
-**Checked execution traces ([`Checks.lean`](../../../Silmaril/Servers/Redis/Checks.lean)):**
+**Checked execution traces ([`Checks.lean`](../../../../Silmaril/Servers/Redis/Checks.lean)):**
 
 1. `[(0, .lpush key [] [payload]), (1, .get key), (2, .lpop key), (3, .lpop key), (4, .lpop key)]` from `Store.empty`:
    - `LPUSH` pushes `[]` then `payload` left-to-right (`payload` becomes head), replying `.integer 2`.
@@ -139,9 +139,9 @@ inductive Reply where
 
 ### Empirical Redis OSS `8.12.0` evidence & open data-model scope
 
-The following Redis data-model features are **not yet modeled in Lean on `main`**; empirical details come from pinned Redis OSS `8.12.0` (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`) and [docs/projects/redis-c1/README.md](../redis-c1/README.md):
+The following Redis data-model features are **not yet modeled in Lean on `main`**; empirical details come from pinned Redis OSS `8.12.0` (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`) and [docs/projects/redis-c1/README.md](../../redis-c1/README.md):
 
 - **Int64 decimal string commands (`INCR`, `DECR`, `INCRBY`, `DECRBY` — empirical evidence, open scope):** Redis has no separate integer key type tag (`TYPE` returns `string`). In pinned Redis `8.12.0` (`src/t_string.c:914` `incrDecrCommand`), Redis checks `OBJ_STRING`, parses a canonical signed 64-bit decimal integer (`[-2^63, 2^63 - 1]`), and rejects overflow against `LLONG_MIN`/`LLONG_MAX` with `-ERR increment or decrement would overflow` without mutating the key.
 - **Unordered & keyed collections (open scope):** Sets (`SMEMBERS`, `SPOP`, `SRANDMEMBER`), Hashes (`HSET`, `HGET`, `HDEL`, `HGETALL`), Sorted Sets (`ZADD`, `ZRANGE`, IEEE 754 scores), Streams, Bitmaps/Bitfields, HyperLogLog, Geospatial, in-tree Vector Sets (13 registrations), and the four bundled modules (225 standalone entries across RedisBloom, RediSearch, RedisJSON, RedisTimeSeries).
-- **Expiry metadata & clock ticks (open scope for core integration):** Key/hash-field/set-member expiry (`EXPIRE`, `PEXPIRE`, `EXPIREAT`, `PEXPIREAT`, `TTL`, `PTTL`, `PERSIST`, `SET ... EX/PX/EXAT/PXAT/KEEPTTL`) and lazy/active expiry transparency (a separate standalone millisecond-snapshot key-lifetime slice landed in #5946 [`Lifetime/Thms.lean`](../../../Silmaril/Servers/Redis/Lifetime/Thms.lean) without integration into `Resp`, `Syntax`, `Trace`, or concurrent histories).
+- **Expiry metadata & clock ticks (open scope for core integration):** Key/hash-field/set-member expiry (`EXPIRE`, `PEXPIRE`, `EXPIREAT`, `PEXPIREAT`, `TTL`, `PTTL`, `PERSIST`, `SET ... EX/PX/EXAT/PXAT/KEEPTTL`) and lazy/active expiry transparency (a separate standalone millisecond-snapshot key-lifetime slice landed in #5946 [`Lifetime/Thms.lean`](../../../../Silmaril/Servers/Redis/Lifetime/Thms.lean) without integration into `Resp`, `Syntax`, `Trace`, or concurrent histories).
 - **Concrete finite store & wire reply encoders (open scope):** Abstract `Store := Key → Option Value` admits arbitrary initial maps (while finite traces from `Store.empty` touch only finitely many keys); a concrete kernel-friendly `BytesMap` store projection and separate RESP2 vs RESP3 reply encoders (`$-1` / `*-1` vs `_\r\n`, flat arrays vs `%` maps / `~` sets) remain planned work.

@@ -53,8 +53,8 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values
 python3 -I scripts/arrow-ipc-dictionary/typed_lz4_delta_file.py
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Defs.lean
-[traversal]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Delta/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_lz4_delta_file.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Defs.lean
+[traversal]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Delta/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_delta_file.py

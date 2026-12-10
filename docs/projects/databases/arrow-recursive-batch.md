@@ -79,7 +79,7 @@ checks all original node words, buffer descriptors, physical regions, and
 logical List offsets. It also checks a following sliced empty batch and a
 genuine two-row batch at width zero. Four genuine IPC pins and 19 labeled
 edits cover 24 typed refusals and a bitmap-content control.
-[Fixture pins](../../scripts/arrow-recursive-batch-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-batch-oracle/fixtures.json)
 
 The placement oracle compares the same recursive declaration with raw node
 and buffer counts, including a List in a Struct, a Struct in a List and
@@ -92,8 +92,8 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/arrow-recursive
 python3 scripts/arrow-recursive-placement-oracle/check.py
 ```
 
-[Placement fixture pins](../../scripts/arrow-recursive-placement-oracle/fixtures.json) ·
-[Schema writer fixture pins](../../scripts/arrow-recursive-schema-writer-oracle/fixtures.json)
+[Placement fixture pins](../../../scripts/arrow-recursive-placement-oracle/fixtures.json) ·
+[Schema writer fixture pins](../../../scripts/arrow-recursive-schema-writer-oracle/fixtures.json)
 
 ## Mixed signed and Boolean batch reads
 
@@ -130,7 +130,7 @@ an explicit zero-row batch. Typed controls exercise Boolean descriptor
 extents, node length, null count, the slot limit, schema-only EOS and
 the original signed admission. The edited later null count leaves the
 original first frame intact.
-[Fixture pins](../../scripts/arrow-recursive-boolean-batch-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-boolean-batch-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows.Thms

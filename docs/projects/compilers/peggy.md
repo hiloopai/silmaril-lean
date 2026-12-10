@@ -33,10 +33,10 @@ SIMPLE pipeline, institution bridges, and open claims.
 
 | Header | Interface |
 | --- | --- |
-| [PEG.Defs](../../Silmaril/SSA/PEG/Defs.lean) | `InstructionSet` indexes primitives by ordered operand types and one result type. `Label` fixes the profiles of parameter, φ, θ, eval and pass nodes. A `Graph` numbers vertices independently of dependency order and uses typed references for operands and roots. The same reference can occur multiple times. A loop parent table distinguishes siblings at the same depth. |
-| [PEG.Builder](../../Silmaril/SSA/PEG/Builder.lean) | Construct a table directly with `Node.ofLabel`, or use `RawGraph.check` to check numeric references, operand and root arities, and declared result sorts. Raw labels already carry their instruction profiles and typed parameter slots. The checker permits forward references and feedback and examines every row, including unreachable ones. |
-| [PEG.Scope](../../Silmaril/SSA/PEG/Scope.lean) | Walks track dependency roles. `PaperWellFormed` models the three printed clauses in the ancestry order of a finite loop forest. `WellFormed` strengthens the third clause. These are certificate predicates on the whole graph. |
-| [PEG.Thms](../../Silmaril/SSA/PEG/Thms.lean) | Checked wiring round trip, preservation of operand slots and edge roles under relabelling, and preservation and reflection of structural admission under opcode maps, vertex/loop reindexing and output changes. Walk lemmas let a client prove reachability invariants with local edge facts or rule out cycles by a strict rank. |
+| [PEG.Defs](../../../Silmaril/SSA/PEG/Defs.lean) | `InstructionSet` indexes primitives by ordered operand types and one result type. `Label` fixes the profiles of parameter, φ, θ, eval and pass nodes. A `Graph` numbers vertices independently of dependency order and uses typed references for operands and roots. The same reference can occur multiple times. A loop parent table distinguishes siblings at the same depth. |
+| [PEG.Builder](../../../Silmaril/SSA/PEG/Builder.lean) | Construct a table directly with `Node.ofLabel`, or use `RawGraph.check` to check numeric references, operand and root arities, and declared result sorts. Raw labels already carry their instruction profiles and typed parameter slots. The checker permits forward references and feedback and examines every row, including unreachable ones. |
+| [PEG.Scope](../../../Silmaril/SSA/PEG/Scope.lean) | Walks track dependency roles. `PaperWellFormed` models the three printed clauses in the ancestry order of a finite loop forest. `WellFormed` strengthens the third clause. These are certificate predicates on the whole graph. |
+| [PEG.Thms](../../../Silmaril/SSA/PEG/Thms.lean) | Checked wiring round trip, preservation of operand slots and edge roles under relabelling, and preservation and reflection of structural admission under opcode maps, vertex/loop reindexing and output changes. Walk lemmas let a client prove reachability invariants with local edge facts or rule out cycles by a strict rank. |
 
 The graph indices bound all references and loop identities. Types and
 numbering are distinct from structure. Graph admission uses `WellFormed`
@@ -81,11 +81,11 @@ solutions at `(0, 0)`. This is a counterexample to Theorem 1 under the
 literal printed hypotheses, already for a two-element total order. The
 [guarded denotation](peg-semantics.md) proves that the stronger structural
 guard makes the evaluation demands well founded. [Definition 5.1 and Fig. 11](https://arxiv.org/pdf/1012.1802v3#page=23) ·
-[Lean fixture](../../tests/ssa/PEG.lean)
+[Lean fixture](../../../tests/ssa/PEG.lean)
 
 ## Checked loop-free reversion
 
-[Simple.Revert.Thms](../../Silmaril/SSA/PEG/Simple/Revert/Thms.lean) admits typed,
+[Simple.Revert.Thms](../../../Silmaril/SSA/PEG/Simple/Revert/Thms.lean) admits typed,
 single-result PEGs with zero loops. The manual certificate path calls
 `Certificate.check g rank plan` on a typed graph, optionally obtained with
 `RawGraph.check`. The rank must strictly decrease along every operand edge,
@@ -106,7 +106,7 @@ lets a dominating binding serve repeated wires and survive a branch join.
 The restriction rejects some valid loop-free graphs and placements, including
 cases that would need to duplicate a vertex across disjoint arms or justify
 moving it with stronger demand information.
-[Certificate and lowering](../../Silmaril/SSA/PEG/Simple/Revert/Defs.lean)
+[Certificate and lowering](../../../Silmaril/SSA/PEG/Simple/Revert/Defs.lean)
 
 ### Automatic scheduling
 
@@ -119,7 +119,7 @@ recursively schedules each selected operand with the locals available at
 the branch. A shared budget of one writer per vertex bounds generation.
 The existing certificate checker validates the generated plan, including
 the whole-table rank and unique writer sites.
-[`Automatic.Defs`](../../Silmaril/SSA/PEG/Simple/Revert/Automatic/Defs.lean)
+[`Automatic.Defs`](../../../Silmaril/SSA/PEG/Simple/Revert/Automatic/Defs.lean)
 
 `inferRank_ordered` proves that inference succeeds whenever a valid rank
 exists. `check_accepts_straightLine` proves that the graph-only entry point
@@ -130,7 +130,7 @@ in more than one scope. Scope placement is determined by rank order, so
 some graphs with legal manual schedules can also be rejected. The planner
 uses strict dependency discovery within each scope. Cross-arm demand
 analysis and the paper's full MustEval progress obligations remain open.
-[Acceptance theorem](../../Silmaril/SSA/PEG/Simple/Revert/Automatic/Thms.lean)
+[Acceptance theorem](../../../Silmaril/SSA/PEG/Simple/Revert/Automatic/Thms.lean)
 
 The output is the existing `Simple.Program P false params result` and runs
 using `Program.runLoopFree`, which realizes the existing `Exec` relation.
@@ -140,7 +140,7 @@ The model can return bottom for primitive calls. Purity comes from the
 value-only interpretation, and the checker justifies every scheduled
 computation on a successful path. The result observes the returned value.
 Failure correspondence, divergence and effects remain outside this theorem.
-[Correctness](../../Silmaril/SSA/PEG/Simple/Revert/Thms.lean)
+[Correctness](../../../Silmaril/SSA/PEG/Simple/Revert/Thms.lean)
 
 The relation to [#3316](https://github.com/hiloopai/silmaril-lean/pull/3316)
 is via the common Fig. 11 observation. Its `observeCFG_peg` proves the
@@ -162,7 +162,7 @@ chosen representative and its schedule.
 
 Run `make check CHECK_TARGETS='+Silmaril.SSA.PEG.Simple.Revert.Automatic.Thms PEGCoreTests'`
 for the scoped build and repository gates. The
-[fixture](../../tests/ssa/PEGRevert.lean) runs both φ choices, checks a
+[fixture](../../../tests/ssa/PEGRevert.lean) runs both φ choices, checks a
 bottom unselected arm and a dominating shared value, and exercises rejected
 speculation, scope, duplicate-binding and rank certificates. It also checks
 automatic admission and runs the synthesized syntax.
@@ -193,7 +193,7 @@ for the current priorities.
    so evaluation after relabelling must equal evaluation in the reduct.
    Prove identity, composition and
    `M ⊨ map f e ↔ reduct f M ⊨ e` using the
-   [institution builders](../../Silmaril/Logic/Inst/Builders/Core/Defs.lean).
+   [institution builders](../../../Silmaril/Logic/Inst/Builders/Core/Defs.lean).
    Typed program substitution for instruction lowerings needs its own
    interpretation and strictness laws.
 3. **SIMPLE and reversion**. Extend the loop-free Fig. 15/17 frontend and
@@ -254,8 +254,8 @@ The first two steps depend on the core. SIMPLE and the institution can proceed
 independently once the relevant semantic profile is proved. Merge replay can
 precede reversion. End-to-end optimization needs both, with matched
 observations. SSA may import Prelude, Semantics and Logic under
-[regions.toml](../../regions.toml). The
-[Formats e-graph snapshot](../guarded-egraph.md) is an architecture reference
+[regions.toml](../../../regions.toml). The
+[Formats e-graph snapshot](../../guarded-egraph.md) is an architecture reference
 from a different region. Sharing executable code with it would require
 an independently reviewed promotion of its format-independent core.
 

@@ -5,15 +5,15 @@ time-series coordinates, positive fixed-duration tick schedules, sparse vs expli
 series, Euclidean floor/bin discretization, and bounded-word overflow checks, built directly on
 the existing canonical libraries:
 
-- [`Silmaril.Data.TimeSeries.Datetime.Defs`](../../Silmaril/Data/TimeSeries/Datetime/Defs.lean)
-  and [`Thms`](../../Silmaril/Data/TimeSeries/Datetime/Thms.lean): exact epoch coordinates,
+- [`Silmaril.Data.TimeSeries.Datetime.Defs`](../../../Silmaril/Data/TimeSeries/Datetime/Defs.lean)
+  and [`Thms`](../../../Silmaril/Data/TimeSeries/Datetime/Thms.lean): exact epoch coordinates,
   uniform positive fixed-duration `TickSchedule`, floor/bin discretization, bounded-word
   overflow checks, and bridges to `Data.TimeSeries`.
-- [`Silmaril.Data.TimeSeries.Datetime.Interop.Defs`](../../Silmaril/Data/TimeSeries/Datetime/Interop/Defs.lean)
-  and [`Thms`](../../Silmaril/Data/TimeSeries/Datetime/Interop/Thms.lean): thin scalar bridge
+- [`Silmaril.Data.TimeSeries.Datetime.Interop.Defs`](../../../Silmaril/Data/TimeSeries/Datetime/Interop/Defs.lean)
+  and [`Thms`](../../../Silmaril/Data/TimeSeries/Datetime/Interop/Thms.lean): thin scalar bridge
   to `Formats.DatetimeInterop` (`Projection`, `encode`, `decode`) and agreement with
   `UnixClock.unixSeconds` and `UnixInterop.tickSeconds`.
-- [`Silmaril.Data.TimeSeries.Datetime.Examples`](../../Silmaril/Data/TimeSeries/Datetime/Examples.lean):
+- [`Silmaril.Data.TimeSeries.Datetime.Examples`](../../../Silmaril/Data/TimeSeries/Datetime/Examples.lean):
   checked examples covering negative epoch times, regular/sparse/irregular series, candidate
   curves, bounded-word overflow/underflow, DST folds, calendar months, and interop roundtrips.
 

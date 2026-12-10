@@ -75,9 +75,9 @@ satisfaction, or blocking/enumeration completeness.
 
 ## One input selecting one read
 
-[`Effectful.SelectedRead`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Thms.lean)
+[`Effectful.SelectedRead`](../../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Thms.lean)
 covers a direct `if input then load else pure` with no let prefix.
-[`Source.expr`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Defs.lean)
+[`Source.expr`](../../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Defs.lean)
 retains the annotations, polarity, location, payload, literal C type, symbolic
 pointer, memory order and pure alternative. `succeeds` proves that
 `CheckedMetadata.generate [s.input] 0 s.expr deps` returns a result for
@@ -86,9 +86,9 @@ every instance. `partition` proves the corresponding partition check.
 ### Local realization from a model
 
 For any successful Effectful lowering and satisfying tagged model,
-[`Effectful.selected_guard_realizes`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/Thms.lean)
+[`Effectful.selected_guard_realizes`](../../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/Thms.lean)
 takes `v := Selected.decodeTags plan.keys.length ρ`. The same model satisfies
-the fixed script at `v`. [`admit_realizes`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Thms.lean)
+the fixed script at `v`. [`admit_realizes`](../../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Thms.lean)
 constructs one local environment binding every generated key to its own
 decoded bit. For every program and all sufficient pure fuel, evaluating
 the erased projection there returns `boolean (plan.guard v)`.
@@ -125,7 +125,7 @@ The reverse direction uses `Selected.extend` on the encoded choices.
 **The true input is unsatisfiable.** `no_writer` proves this for all supplied
 location and value facts. The active read requires an active RF source of
 write kind, and the only vertex is itself a load. The
-[regressions](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Tests.lean)
+[regressions](../../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/SelectedRead/Tests.lean)
 exhibit a satisfying false-tag model even when a separately supplied Core
 environment takes the true arm. They also reject an integer tag that decodes
 to the fallback value false.

@@ -4,7 +4,7 @@
 hypothesis types for the world rewriters and the tactic skeleton compiler.
 The types use the [Level 1 typed syntax and context](milawa-level1.md).
 The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Canonical source notice](../../NOTICES/milawa/LICENSE.md)
+[Canonical source notice](../../../NOTICES/milawa/LICENSE.md)
 
 | Source predicate | Shared check | Exact typed fields checked |
 | --- | --- | --- |

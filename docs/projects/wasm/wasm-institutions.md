@@ -376,7 +376,7 @@ the library's Wasm Core semantics.
 
 ## Current institution API
 
-`Silmaril.Inst` (module `Silmaril.Logic.Inst`, see [logic-inst.md](logic-inst.md)) supplies the
+`Silmaril.Inst` (module `Silmaril.Logic.Inst`, see [logic-inst.md](../logic/logic-inst.md)) supplies the
 shared institution types, canonical satisfaction notation (`open scoped Silmaril.Inst`),
 comorphism composition and the typed `GraphSpec` builder. `Institution.ofObs`,
 `Comorphism.ofObs` and `Morphism.ofObs` expose observational semantics through that facade.

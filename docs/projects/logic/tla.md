@@ -1,15 +1,15 @@
 # Temporal Logic of Actions
 
-Import [`Silmaril.Logic.Temporal.TLA.Thms`](../../Silmaril/Logic/Temporal/TLA/Thms.lean)
+Import [`Silmaril.Logic.Temporal.TLA.Thms`](../../../Silmaril/Logic/Temporal/TLA/Thms.lean)
 for Simple TLA and
-[`Silmaril.Logic.Temporal.TLA.General.Thms`](../../Silmaril/Logic/Temporal/TLA/General/Thms.lean)
+[`Silmaril.Logic.Temporal.TLA.General.Thms`](../../../Silmaril/Logic/Temporal/TLA/General/Thms.lean)
 for scoped General TLA. Both standalone modules use Lean's state types and
 propositions. Import
-[`Silmaril.Logic.Temporal.TLA.General.Institution.Thms`](../../Silmaril/Logic/Temporal/TLA/General/Institution/Thms.lean)
+[`Silmaril.Logic.Temporal.TLA.General.Institution.Thms`](../../../Silmaril/Logic/Temporal/TLA/General/Institution/Thms.lean)
 for the room functor and satisfaction condition.
 
 For named TLA+ source trees, import
-[`Silmaril.Logic.Temporal.TLA.Surface.Defs`](../../Silmaril/Logic/Temporal/TLA/Surface/Defs.lean)
+[`Silmaril.Logic.Temporal.TLA.Surface.Defs`](../../../Silmaril/Logic/Temporal/TLA/Surface/Defs.lean)
 and use the namespace `Silmaril.Logic.Temporal.TLA.Surface`. See
 [TLA+ surface syntax](#tla-surface-syntax) for its grammar coverage. The
 [reference-to-Lean matrix](tla-semantic-coverage.md) tracks source passes,
@@ -25,7 +25,7 @@ definitions and theorems and lists the outstanding obligations. Import
 `Silmaril.Logic.Temporal.TLA.Rules.Thms` for semantic quantifier rules and
 auxiliary-state refinement.
 [Lamport reference audit](tla-lamport-audit.md)
-· [Rule statements](../../Silmaril/Logic/Temporal/TLA/Rules/Thms.lean)
+· [Rule statements](../../../Silmaril/Logic/Temporal/TLA/Rules/Thms.lean)
 · [Paper](https://lamport.azurewebsites.net/pubs/lamport-actions.pdf)
 · [Book](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf)
 
@@ -198,7 +198,7 @@ maps may identify names. `Scope.Rename.id_comp`, `comp_id` and
 gives equality of the morphisms carrying the evidence.
 
 The discrete-model presentation `General.Institution.plain Value` fills
-[`Silmaril.Inst.Plain`](../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
+[`Silmaril.Inst.Plain`](../../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
 with the standalone interfaces.
 
 | Fields | Standalone interface |
@@ -301,7 +301,7 @@ nested worker module, parameterized instantiation and record updates.
 Lean also checks focused examples for labels and selectors, operator
 arguments, LET with RECURSIVE, temporal binding, and nested SUFFICES.
 Lean checks the AST constructors and shape. SANY can process the TLA+
-source independently. [Surface examples](../../Silmaril/Logic/Temporal/TLA/Surface/Examples.lean)
+source independently. [Surface examples](../../../Silmaril/Logic/Temporal/TLA/Surface/Examples.lean)
 
 ~~~sh
 lake build --wfail +Silmaril.Logic.Temporal.TLA.Surface.Defs \
@@ -323,16 +323,16 @@ lake build --wfail +Silmaril.ProofFormats.TLA.SurfaceSExp.Thms \
 
 ## Checked examples and coverage
 
-[Simple examples](../../Silmaril/Logic/Temporal/TLA/Examples.lean) cover
+[Simple examples](../../../Silmaril/Logic/Temporal/TLA/Examples.lean) cover
 weakly fair latch progress, the distinction between WF and SF, a parity
 invariant, and a hidden initialization step.
-[General examples](../../Silmaril/Logic/Temporal/TLA/General/Examples.lean)
+[General examples](../../../Silmaril/Logic/Temporal/TLA/General/Examples.lean)
 hide an initialization step after widening the scope by a Nat clock,
 prove that the translated body has no synchronous witness, distinguish a
 flexible Boolean witness from a single rigid value, and test successor
 lifting and its failure under identification. A refinement example
 computes a Boolean latch observation from a Nat clock.
-[Institution examples](../../Silmaril/Logic/Temporal/TLA/General/Institution/Examples.lean)
+[Institution examples](../../../Silmaril/Logic/Temporal/TLA/General/Institution/Examples.lean)
 exercise a corridor that identifies two rigid names and adds an
 unobserved flexible flag. They check the reduct's coordinates and
 satisfaction of the translated `ENABLED` and flexible hiding formulas.

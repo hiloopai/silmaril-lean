@@ -56,7 +56,7 @@ retagged reentry, a missing indexed prefix, a stored PLAIN suffix CRC mismatch,
 an earlier indexed CRC mismatch competing with late reentry, and a wrong V2
 row count. The Lean controls also check missing PLAIN suffix, exact cumulative
 budget and existing entry-point refusal.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../scripts/parquet-list-snappy-dictionary-fallback-v2/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../../scripts/parquet-list-snappy-dictionary-fallback-v2/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.Multi.Snappy.DictionaryFallbackV2.Examples

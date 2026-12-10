@@ -12,7 +12,7 @@ division and a single equality comparison. Bare `global` and `pass`
 provide the corresponding scope and statement evidence. The plan supplies
 operations to the module runtime, which gives the initialized store and
 execution outcomes.
-[Definitions and translation laws](../../Silmaril/Languages/Python/Compile/ModuleEntry/Thms.lean)
+[Definitions and translation laws](../../../Silmaril/Languages/Python/Compile/ModuleEntry/Thms.lean)
 
 A list or tuple of signed integer literals can be indexed by a signed
 integer literal. The checker adjusts a negative index once by the
@@ -1410,7 +1410,7 @@ entry using the analyzed spelling of each name. Its correspondence law
 matches the exact completion, visible trace and residual namespace.
 The execution regression compares CPython and Lean on initialized reads,
 overwrites, assertion failure, an unbound read and arithmetic failure.
-[Runner contract](../../Silmaril/Languages/Python/Compile/ModuleEntry/Run/Thms.lean)
+[Runner contract](../../../Silmaril/Languages/Python/Compile/ModuleEntry/Run/Thms.lean)
 
 ```sh
 make check CHECK_TARGETS=+Silmaril.Languages.Python.Compile.ModuleEntry.Thms
@@ -1737,7 +1737,7 @@ in both legacy helper placements. The ordinary and empty-seeded profiles
 construct its dictionary and then reach the missing `___assertEqual`.
 Run the differential with
 `python3.13 -I scripts/check-python-declared-global-writes.py --upstream /path/to/pinned/rigorous`.
-[Function plan](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Thms.lean)
+[Function plan](../../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Thms.lean)
 
 ```sh
 make check CHECK_TARGETS=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Thms
@@ -3360,7 +3360,7 @@ propagates evaluation errors, and succeeds exactly when the result is
 false by the ordinary truth rule. This includes a name bound to a
 returned `None`. The seeded runner also handles this instruction for
 its existing [seeded operands](python-seeded-module-runner.md).
-[Module-call runner](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Thms.lean)
+[Module-call runner](../../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Thms.lean)
 
 ```sh
 make check CHECK_TARGETS=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms

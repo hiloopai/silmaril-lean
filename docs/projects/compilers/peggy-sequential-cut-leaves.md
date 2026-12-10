@@ -7,7 +7,7 @@ original typed PEG, an original demand rank, opcode roles, a list of
 candidate boundaries in any order, and an order-search budget. Each
 boundary supplies typed input cut references and ordered exported
 references in the original graph.
-[Entry point](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Cuts/Defs.lean)
+[Entry point](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Cuts/Defs.lean)
 
 ## Synthesis and admission
 
@@ -68,8 +68,8 @@ stage's original first exit and, for a nested stage, a finite child
 first exit at every continuing outer activation. The well-founded
 original valuation comes from the checked original rank. The result
 concerns successful finite execution.
-[Checker equation](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Cuts/Thms.lean) ·
-[Finite-return theorems](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
+[Checker equation](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Cuts/Thms.lean) ·
+[Finite-return theorems](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
 
 The sibling fixture derives both leaves from boundaries submitted in
 reverse order. The first loop's result supplies the second loop's
@@ -78,5 +78,5 @@ and repeated original roots return `[3, 13, 13, 3]`. A stale guard
 dependency fails coverage, while an insufficient order budget reports
 budget exhaustion on the valid graph. The nested fixture derives a
 leaf on a table with renumbered rows and loop keys and returns `[4]`.
-[Siblings](../../tests/ssa/PeggyEgg.lean) ·
-[Parent and child](../../tests/ssa/PEGCanonicalWhile.lean)
+[Siblings](../../../tests/ssa/PeggyEgg.lean) ·
+[Parent and child](../../../tests/ssa/PEGCanonicalWhile.lean)

@@ -7,8 +7,8 @@ specialization. The ordered producer tables use scalar constants, flag-free
 addition, subtraction and multiplication, and signed and unsigned less-than.
 The lowering reuses the scalar producer-name table. A comparison produces an
 `i1` consumed by `cf.cond_br`.
-[Source and lowering](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Defs.lean) ·
-[Scalar producer bridge](sea-of-nodes-mlir.md)
+[Source and lowering](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Defs.lean) ·
+[Scalar producer bridge](../sea-of-nodes-mlir.md)
 
 `lower` constructs an intrinsically typed `MLIR.CF.Cfg` with these blocks.
 
@@ -23,7 +23,7 @@ in the header's environment, while the source puts it after the captures.
 The typed name table resolves each reference in the target's order. Header
 producer values stay local to the header and cross a block boundary only
 as edge operands.
-[Existing CF scopes and evaluator](../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean)
+[Existing CF scopes and evaluator](../../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean)
 
 `lower_run` relates a budget of `b` source backedges to `b + 3` target
 blocks. The allowance covers entry, up to `b` continuing header activations,
@@ -34,8 +34,8 @@ the result with the native `Part` mapped to a singleton returned tuple,
 with the same domain. The basic CFG embedding's terminal outcomes are
 returns. `lower_diverges_iff` identifies divergence with an undefined
 source result.
-[Bridge theorems](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Thms.lean) ·
-[Partial CFG denotation](../../Silmaril/SSA/MLIR/CF/SwitchAssert/Denotation/Thms.lean)
+[Bridge theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Thms.lean) ·
+[Partial CFG denotation](../../../Silmaril/SSA/MLIR/CF/SwitchAssert/Denotation/Thms.lean)
 
 ```lean
 module
@@ -58,7 +58,7 @@ At seed 2, limit 5 and increment 1, the CFG returns 7 in five blocks.
 At seed 4 and limit 5 it exits immediately and returns 9. With increment 0
 and seed 2, the invariant keeps the latch at 3, so every finite budget is
 exhausted and the target's partial result is `Part.none`.
-[Checked example](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Regression.lean)
+[Checked example](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Regression.lean)
 
 The proof concerns the repository's typed pure CF fragment with fixed-width bit
 vectors, its executable CFG, and its partial semantics.
@@ -72,7 +72,7 @@ and use `Bank.Phi.readRows g` to inspect the two header arrivals of
 branch. The backedge index selects the header's true slot. They remain
 distinct occurrences even though both target the header. The false slot
 transfers the result to the separate exit block.
-[Readback API](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Thms.lean)
+[Readback API](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Thms.lean)
 
 `rows.view` transposes the typed operands into a `PhiView` table.
 `rows.edge_is_actual` proves that readback recovers the exact CF
@@ -84,7 +84,7 @@ The view covers the two incoming header edges of this emitter.
 The mixed-width fixture reads `(2 : i8, 11 : i16)` at the preheader
 and `(3 : i8, 19 : i16)` after one backedge. The next header test
 exits with `19`.
-[Checked fixture](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+[Checked fixture](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Regression
@@ -105,8 +105,8 @@ The exit block uses its own unit of fuel. `rows.run_backedges` gives
 the native backedge-budget form. In the mixed-width fixture, two
 blocks remain after the taken latch. Passing the entry packet there
 exhausts the budget instead of returning `19`.
-[Execution laws](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Execution/Thms.lean) ·
-[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+[Execution laws](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Execution/Thms.lean) ·
+[Runnable regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
 
 ### Comparing finite returns with numbered θ
 
@@ -124,8 +124,8 @@ The theorem has a CF block-fuel witness on one side and a numbered
 updates the byte counter and the halfword payload. CF returns
 `19` at fuel `4`, and θ returns `19` at bound `2`. Both
 executions exhaust their respective one-below budgets.
-[Finite-return bridge](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Theta/Thms.lean) ·
-[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+[Finite-return bridge](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Theta/Thms.lean) ·
+[Runnable regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
 
 ## Two-backedge quad loop
 
@@ -137,7 +137,7 @@ to reach header `1`, and each has a separate `PhiView` column.
 `rows.edge_is_actual` recovers the entire typed edge, preserving the
 ordered register widths. `rows.feedback_bank` relates each decoded
 column to its side's native post-assignment bank.
-[Two-backedge API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Thms.lean)
+[Two-backedge API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Thms.lean)
 
 `rows.run` evaluates the entry and selected feedback columns after the
 respective predecessor's producers. The emitted header, dispatch and
@@ -146,7 +146,7 @@ fuel. `rows.run_eq` proves equality with `(lower p).run` for every typed
 input and budget, including exhaustion. `rows.runFrom_dispatch` accounts
 for the two visits from dispatch to the next header and identifies the
 bank supplied by the selected column.
-[Execution laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Execution/Thms.lean)
+[Execution laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Execution/Thms.lean)
 
 `rows.returns_iff_numbered input value` compares the Φ runner with the
 existing `TwoBackedges.Numbered.lower p` on the same original program.
@@ -155,7 +155,7 @@ in the RVSDG model induced by the same word operations. A finite CF block
 budget returns the singleton word `value` if and only if some finite θ
 bound returns that word. The proof uses both lowerings' finite-return laws
 for the same native run.
-[Finite-return bridge](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Numbered/Thms.lean)
+[Finite-return bridge](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Numbered/Thms.lean)
 
 The fixture carries two predicate bits, an `i8` byte, and an `i16`
 halfword. The Φ runner and emitted CF return `19` and `33` along the two
@@ -175,15 +175,15 @@ to the selected feedback block and continues with its updated bank.
 denotation exactly when the original five-block runner returns it at some
 finite budget from the same bank. The native runner spends one visit at
 entry, one at the returning header and three per taken backedge.
-[Iteration API](../../Silmaril/Semantics/Elgot/Thms.lean) ·
-[Native adequacy](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Denotation/Thms.lean)
+[Iteration API](../../../Silmaril/Semantics/Elgot/Thms.lean) ·
+[Native adequacy](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Denotation/Thms.lean)
 
 For the mixed-width word model, `mem_denote_iff_readRows` identifies the
 runner produced by reading the actual emitted Φ columns.
 `mem_denote_iff_numbered` carries the same word and input bank to the
 original numbered RVSDG. These are finite-return laws with independent CF
 and θ bounds.
-[Φ and RVSDG adequacy](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Denotation/Thms.lean)
+[Φ and RVSDG adequacy](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Denotation/Thms.lean)
 
 `Program.denote_eq_none_iff` characterizes undefined denotation by
 exhaustion at every native budget. Both terminating fixture inputs have
@@ -192,7 +192,7 @@ their respective budgets. Replacing the feedback assignments by empty blocks
 makes each input bank recur unchanged with the continuation predicate true.
 An invariant of the typed transfer proves that these executions have
 undefined denotations.
-[Checked fixtures](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)
+[Checked fixtures](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)
 
 ### Partial denotation of the typed CFG
 
@@ -202,8 +202,8 @@ input fixed and iterates over the anonymous entry or a successor frame carrying
 its label and typed arguments. `mem_denote_iff_run` and
 `mem_denoteFrom_iff_runFrom` identify membership of the full typed result with
 a finite native return from the same entry or frame.
-[Definition](../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Denotation/Defs.lean) ·
-[Adequacy laws](../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Denotation/Thms.lean)
+[Definition](../../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Denotation/Defs.lean) ·
+[Adequacy laws](../../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Denotation/Thms.lean)
 
 The CFG provides a block for every label, and its evaluator always branches
 or returns. Each bounded `none` is exhaustion. Undefined denotation means
@@ -213,7 +213,7 @@ finite inventory. The fixture uses a natural-number family of loop labels
 and a differently typed return label. One input takes a backedge and returns
 both result fields after four visits, while changing the input bit makes the
 same CFG loop indefinitely.
-[Checked fixture](../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Execution/Denotation/Regression.lean)
+[Checked fixture](../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Execution/Denotation/Regression.lean)
 
 For TwoBackedges, the entry and site equations identify the emitter's transfers
 with the source blocks and their complete typed destination frames. A source
@@ -221,7 +221,7 @@ return passes its word to the synthetic CF return block, whose next transfer
 returns the singleton environment. `denote_lower_eq` equates the generic
 denotation of the emitted CFG with the native denotation mapped into that
 singleton environment.
-[Transfer and denotation bridge](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Denotation/Thms.lean)
+[Transfer and denotation bridge](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Denotation/Thms.lean)
 
 ### Comparing finite returns with coloured Petri firing
 
@@ -231,7 +231,7 @@ net of `TwoBackedges.Numbered.lower p`. A finite CF block budget returning
 graph's initial marking completes with the singleton packet containing
 `word`. The CF runner receives `encodeValues input` and the net receives the
 same typed input bank in the model induced by the same word operations.
-[Finite-return laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Petri/Thms.lean) ·
+[Finite-return laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Petri/Thms.lean) ·
 [Coloured firing semantics](rvsdg/semantics/rvsdg-nested-petri.md)
 
 `rows.returns_iff_linked_petri success input word` gives the same comparison
@@ -246,7 +246,7 @@ enumerator complete with `19` on true and `33` on false. The original net
 takes 12 firings on each tested trace. The linked net takes 15 on the
 specialized true route and 18 on the original false route. Both Φ runs
 return after six block visits.
-[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)
+[Runnable regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)
 
 ```sh
 lake build --wfail \
@@ -289,7 +289,7 @@ SILMARIL_REPLAY_MODULE=Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Thms \
   lake env lean tools/compiler-explorer/Replay.lean
 ```
 
-[rtl-word-ops]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/MLIR/CF/Thms.lean
-[signed-regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/MLIR/CF/Regression.lean
+[rtl-word-ops]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/MLIR/CF/Thms.lean
+[signed-regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/MLIR/CF/Regression.lean
 [cf-dispatch]: sea-of-nodes-guarded-feedback-rows-rtl.md#live-header-values-in-mlir-cf
 [arith-ops]: https://github.com/llvm/llvm-project/blob/4434dabb69916856b824f68a64b029c67175e532/mlir/include/mlir/Dialect/Arith/IR/ArithOps.td

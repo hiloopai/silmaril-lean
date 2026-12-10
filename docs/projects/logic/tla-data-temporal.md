@@ -16,7 +16,7 @@ matching collection interpretation. `lowerState`, `lowerAction` and
 `lowerFormula` also take `composition := true` to admit
 [action composition](#action-composition). `lowerGuarantee` selects a
 definition whose body is [`F -+-> G`](#guarantees).
-[Entry points](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean) ·
+[Entry points](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean) ·
 [Level checking](tla-expression-levels.md)
 
 Supply an `Interpretation` with DataElab operations, Boolean policy and
@@ -28,7 +28,7 @@ standalone Simple TLA formula. The rigid valuation is fixed throughout
 satisfaction. Each state is a total map from flexible declaration IDs to
 values in the chosen carrier. A primed data operand uses the target map
 and the same rigid valuation.
-[Denotations](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
+[Denotations](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
 [DataElab adapters](tla-data-elab.md) · [Standalone semantics](tla.md#typed-simple-tla)
 
 | Form | Lowering |
@@ -87,7 +87,7 @@ bound coordinate leaves a behavior stutter-equivalent to the input suffix.
 A hidden change can occur while the projection repeats a visible state.
 The product-state binder inherits the checked reduction law.
 [Lamport, *The Temporal Logic of Actions*, equations (48)–(49)](https://lamport.azurewebsites.net/pubs/lamport-actions.pdf#page=33) ·
-[Canonical reduction theorem](../../Silmaril/Logic/Temporal/TLA/StutterReduction/Thms.lean) ·
+[Canonical reduction theorem](../../../Silmaril/Logic/Temporal/TLA/StutterReduction/Thms.lean) ·
 [#3227](https://github.com/hiloopai/silmaril-lean/pull/3227)
 
 The parsed `Delayed` example has a hidden Boolean that starts false.
@@ -99,14 +99,14 @@ extension with exactly the input projection and rules out satisfaction on
 a permanently unchanged visible behavior. Further parsed checks compare
 a changing flexible witness to its rigid counterpart and exercise
 universal, nested and mixed binders.
-[Checked examples](../../tests/semantics/tla-temporal-source/Flexible.lean)
+[Checked examples](../../../tests/semantics/tla-temporal-source/Flexible.lean)
 
 The standalone semantics proves whole-state stutter invariance for every
 lowered formula. Source raw actions remain relations on two endpoints. Data
 predicates use the fixed interpretation's truth test and malformed-Boolean
 policy. Once composition reaches temporal level, its Boolean connectives
 combine propositions about behaviors.
-[Action and stuttering laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean) ·
+[Action and stuttering laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean) ·
 [Lamport, *Specifying Systems*, §16.2](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=330)
 
 The temporal syntax expands nullary module operators at their original
@@ -137,9 +137,9 @@ Its denotation is the core `Action.compose`. A pair `(s, t)` satisfies
 definition. `actionIn_compose` states it for any selected state space
 with a reader into flexible valuations. `Action.enabled_compose` unfolds
 `ENABLED (A \cdot B)`.
-[Core relation](../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
-[Denotation](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean) ·
+[Core relation](../../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
+[Denotation](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean) ·
 [Specifying Systems §16.2.3](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=330)
 
 The premises of this slice are:
@@ -179,8 +179,8 @@ the same term as `\cdot`. Controls cover the missing opt-in, selection as a
 state predicate or a bare formula, and constant operands. They also cover a
 temporal operand, a primed composition, `UNCHANGED` and `[]` of a composition,
 and INSTANCE replay. Every theorem passes a transitive axiom audit.
-[Lean fixture](../../tests/semantics/tla-temporal-source/ActionComposition.lean) ·
-[Sources and controls](../../tests/semantics/tla-temporal-source/composition)
+[Lean fixture](../../../tests/semantics/tla-temporal-source/ActionComposition.lean) ·
+[Sources and controls](../../../tests/semantics/tla-temporal-source/composition)
 
 Pinned SANY gives `\cdot` level 2 with operand ceilings 2 and weights 0. It
 matches all 11 fixture levels, including `CanChain` at 1 and `Spec` at 3.
@@ -205,9 +205,9 @@ python3 -I tests/semantics/tla-temporal-source/check.py --sany --tlc
 built-in `-+->`, spelled in ASCII or as `⇸`. It lowers each operand as
 `lowerFormula` would. `CheckedGuarantee.Sat` is the core `guarantees` of the
 two formulas' satisfaction over behaviors of `State V`.
-[Core definitions](../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
-[Entry point](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean)
+[Core definitions](../../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
+[Entry point](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean)
 
 | Reference | Definition |
 | --- | --- |
@@ -274,8 +274,8 @@ Controls cover `lowerFormula` on `Contract` and on the nested form, and
 They also cover an action-level operand on either side and INSTANCE replay
 through both entry points. All 36 core, entry-point and fixture declarations
 pass a transitive axiom audit.
-[Lean fixture](../../tests/semantics/tla-temporal-source/Guarantees.lean) ·
-[Sources and controls](../../tests/semantics/tla-temporal-source/guarantees)
+[Lean fixture](../../../tests/semantics/tla-temporal-source/Guarantees.lean) ·
+[Sources and controls](../../../tests/semantics/tla-temporal-source/guarantees)
 
 Pinned SANY gives `-+->` level 3, with operand ceilings 3 and weights 0, the
 same signature as `~>`. It matches all 10 fixture levels. For an
@@ -300,9 +300,9 @@ With `enabledReplay := true`, `lowerAction` and `lowerFormula` admit a direct
 `Predicate.enabledFrom binds p`. Without the flag, level replay still rejects
 ENABLED with `instanceImplicitBinding`, as before. The flag does not admit
 `\cdot`, `-+->`, `WF`/`SF`, `\AA` or ENABLED as an operator argument.
-[Denotation](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
-[Lowering](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean) ·
-[Level opt-in](../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Defs.lean)
+[Denotation](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
+[Lowering](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean) ·
+[Level opt-in](../../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Defs.lean)
 
 | Reference | Rule |
 | --- | --- |
@@ -326,8 +326,8 @@ home successor at `f s` is an image of `f`, and
 `Action.enabled_comap_iff_of_surjective` gives it for a surjective `f`.
 `Action.enabled_comap_diagonal` shows that the hypothesis cannot be dropped,
 using the diagonal `b ↦ (b, b)`.
-[Core definitions](../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Thms.lean)
+[Core definitions](../../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Thms.lean)
 
 The lowering follows the book's renaming. Inside the operand, each home
 variable of the current replay frame reads its own coordinate, so `p` is the
@@ -337,7 +337,7 @@ replacements at the source. The successor is a full valuation, covering the
 renamed `$q` and every host coordinate. `enabledFrom_iff` and
 `actionIn_enabledFrom` state the equation. The fixture exercises nullary home
 definitions only. Home operator parameters with primed actuals are not tested.
-[Laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
+[Laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
 
 The premises of this slice are:
 
@@ -376,8 +376,8 @@ at the inner ENABLED, and `I(z')!Peek` fails a level requirement. With the flag
 still set, replay of `\cdot`, `-+->`, `WF_x` and `\AA` is still rejected with
 `instanceImplicitBinding`. All 20 core, entry-point and fixture declarations
 pass a transitive axiom audit.
-[Lean fixture](../../tests/semantics/tla-temporal-source/EnabledReplay.lean) ·
-[Sources and controls](../../tests/semantics/tla-temporal-source/enabled)
+[Lean fixture](../../../tests/semantics/tla-temporal-source/EnabledReplay.lean) ·
+[Sources and controls](../../../tests/semantics/tla-temporal-source/enabled)
 
 Pinned SANY accepts the host and home modules, with levels 2 for `Split` and
 `Swap` and 1 for every ENABLED definition, replayed or not. It rejects
@@ -389,8 +389,8 @@ state. So pinned TLC binds the primed home variables as the book requires.
 Pinned TLAPS `1.6.0-pre` proves `Bound`, `NotPulled`, `Swapped`,
 `NotSwapPulled` and `NotGuarded` with `ExpandENABLED`. It does not prove the
 opposite values `WrongBound` and `WrongPulled`.
-[TLC probe](../../tests/semantics/tla-temporal-source/enabled/tlc) ·
-[TLAPS probe](../../tests/semantics/tla-temporal-source/enabled/tlaps)
+[TLC probe](../../../tests/semantics/tla-temporal-source/enabled/tlc) ·
+[TLAPS probe](../../../tests/semantics/tla-temporal-source/enabled/tlaps)
 
 ```sh
 python3 -I tests/semantics/tla-temporal-source/check.py --sany --tlc --tlapm
@@ -404,9 +404,9 @@ Without the flag, level replay still rejects WF with `instanceImplicitBinding`, 
 before, whether or not `enabledReplay` is set. The flag does not admit `SF`, which has
 its own opt-in ([SF under INSTANCE](#sf-under-instance)),
 `\cdot`, `-+->`, `\AA` or a direct ENABLED, and other selectors do not take it.
-[Denotation](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
-[Lowering](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean) ·
-[Level opt-in](../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Defs.lean)
+[Denotation](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Semantics.lean) ·
+[Lowering](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Defs.lean) ·
+[Level opt-in](../../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Defs.lean)
 
 | Reference | Rule |
 | --- | --- |
@@ -442,9 +442,9 @@ enabled` is `WF_f(A)` with its enabledness test supplied, and `weakFair A f` is
   `c ↦ (c, c)` and `⟨u' = (TRUE, FALSE)⟩_id`, the reference reading fails on every
   Boolean behavior and the pullback holds on every one.
 
-[Core definitions](../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/Temporal.lean)
+[Core definitions](../../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/Temporal.lean)
 
 The lowering lowers the action and subscript twice:
 
@@ -463,7 +463,7 @@ state-level replacements, distinct coordinates and one level. A replayed WF
 whose operand contains ENABLED is refused: without `enabledReplay` at the level
 check, and with it by the lowering, since the bound copy `q` would nest a
 replayed ENABLED.
-[Laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
+[Laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
 
 The fixture parses `FairHost.tla`, which instantiates `FairHome.tla` with the
 diagonal `I(a)` and the onto `J` of the ENABLED fixture. The home module defines
@@ -492,8 +492,8 @@ The controls cover each opt-in:
   `enabledReplay`.
 
 All 24 core, entry-point and fixture declarations pass a transitive axiom audit.
-[Lean fixture](../../tests/semantics/tla-temporal-source/FairnessReplay.lean) ·
-[Sources and controls](../../tests/semantics/tla-temporal-source/fairness)
+[Lean fixture](../../../tests/semantics/tla-temporal-source/FairnessReplay.lean) ·
+[Sources and controls](../../../tests/semantics/tla-temporal-source/fairness)
 
 Pinned SANY accepts both hosts, with level 2 for `Split` and level 3 for every WF,
 replayed or not.
@@ -514,8 +514,8 @@ show the §17.8 expansion of `I!Fair(a)`:
 `<>[]ENABLED(LAMBDA y_1, x_1 : x_1 = TRUE /\ y_1 = FALSE /\ ~(x_1 = a /\ y_1 = a))
 => []<><<I!Split(a)>>_<<a, a>>`. Each primed home variable gets its own bound
 successor, including inside the subscript, while the step disjunct is substituted.
-[TLC probe](../../tests/semantics/tla-temporal-source/fairness/tlc) ·
-[TLAPS probe](../../tests/semantics/tla-temporal-source/fairness/tlaps)
+[TLC probe](../../../tests/semantics/tla-temporal-source/fairness/tlc) ·
+[TLAPS probe](../../../tests/semantics/tla-temporal-source/fairness/tlaps)
 
 Not claimed:
 
@@ -567,9 +567,9 @@ and SF of the pullback differs only in the test (`strongFair_comap`, by `rfl`). 
 kind. `toFormulaIn_fairnessFrom_of_agree` is the bridge under the explicit agreement
 hypothesis, with `toFormulaIn_weakFairFrom_of_agree` and
 `toFormulaIn_strongFairFrom_of_agree` as its two cases.
-[Core definitions](../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
-[Bridge](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
+[Core definitions](../../../Silmaril/Logic/Temporal/TLA/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
+[Bridge](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
 
 The fixture parses `StrongHost.tla`, which instantiates `StrongHome.tla` with the
 diagonal `I(a)` and the onto `J`. The home module defines `Split == x' = TRUE /\ y' = FALSE`,
@@ -603,8 +603,8 @@ The controls:
   replayed SF operand stay rejected.
 
 All 39 core, entry-point and fixture declarations pass a transitive axiom audit.
-[Lean fixture](../../tests/semantics/tla-temporal-source/StrongFairnessReplay.lean) ·
-[Sources](../../tests/semantics/tla-temporal-source/fairness)
+[Lean fixture](../../../tests/semantics/tla-temporal-source/StrongFairnessReplay.lean) ·
+[Sources](../../../tests/semantics/tla-temporal-source/fairness)
 
 Pinned SANY accepts `StrongHost.tla`. `Split` and `Guarded` have level 2, and every SF
 and WF, replayed or not, has level 3.
@@ -628,8 +628,8 @@ Pinned TLAPS `1.6.0-pre` proves the following with `ExpandENABLED` and `PTL`:
 
 It leaves the opposite values unproved, including `I(z)!WeakGuarded => I(z)!StrongGuarded`.
 TLAPS does not type `z`, so these statements use `~(z = TRUE)`, not `z = FALSE`.
-[TLC probe](../../tests/semantics/tla-temporal-source/fairness/tlc) ·
-[TLAPS probe](../../tests/semantics/tla-temporal-source/fairness/tlaps)
+[TLC probe](../../../tests/semantics/tla-temporal-source/fairness/tlc) ·
+[TLAPS probe](../../../tests/semantics/tla-temporal-source/fairness/tlaps)
 
 Not claimed:
 
@@ -669,8 +669,8 @@ Core laws:
 - `Formula.forallFlex_exact` specializes `\AA` to extensions with exactly the visible projection.
   The converse fails, as the fixture shows.
 
-[Laws](../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
-[Bridge](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Thms.lean) ·
+[Bridge](../../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Thms.lean)
 
 The fixture parses `HidingHost.tla`, which instantiates `HidingHome.tla`. The home module defines
 `NoDelay == \AA h : (h = FALSE /\ [][h = TRUE /\ h' = FALSE]_x) => [](x = TRUE)`, together with
@@ -697,8 +697,8 @@ The controls:
 - A bare action body, `\AA h : h' = x`, fails the §17.2 non-action requirement.
 
 All 16 core, bridge and fixture declarations pass a transitive axiom audit.
-[Lean fixture](../../tests/semantics/tla-temporal-source/UniversalReplay.lean) ·
-[Sources](../../tests/semantics/tla-temporal-source/hiding)
+[Lean fixture](../../../tests/semantics/tla-temporal-source/UniversalReplay.lean) ·
+[Sources](../../../tests/semantics/tla-temporal-source/hiding)
 
 Pinned SANY accepts `HidingHost.tla` and `CapturedReading.tla`. `Bound`,
 `Distributed`, `NoDelay`, `Body` and `Captured` have level 3. It rejects
@@ -707,7 +707,7 @@ Pinned SANY accepts `HidingHost.tla` and `CapturedReading.tla`. `Bound`,
 [Expression levels](tla-expression-levels.md). Pinned TLC rejects the replayed `\AA`
 in `TlcHiding.tla` as a temporal formula it cannot handle, and the reported span is the home
 `\AA`. It does the same for a replayed `\EE`.
-[TLC probe](../../tests/semantics/tla-temporal-source/hiding/tlc)
+[TLC probe](../../../tests/semantics/tla-temporal-source/hiding/tlc)
 
 ```sh
 python3 -I tests/semantics/tla-temporal-source/check.py --sany --tlc
@@ -755,7 +755,7 @@ tick would decrease the remaining distance around the clock and idle steps
 would preserve it. Thus every hour recurs. `ClockSettles` lowers as a rigid
 existential, and Lean proves that `LSpec` rules it out. Selecting
 `PostCondition` reports the missing `CounterExample` interpretation.
-[Fixture proof and admission checks](../../tests/semantics/tla-temporal-source/LiveHourClock.lean)
+[Fixture proof and admission checks](../../../tests/semantics/tla-temporal-source/LiveHourClock.lean)
 
 ```sh
 lake build --wfail +Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Examples

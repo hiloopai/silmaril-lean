@@ -71,7 +71,7 @@ outcomes in both directions, including checked division traps, and
 has joinable, not unique, trap propagation steps. `Completion` uses
 `Except Nat (List Val)`: an uncaught Core exception is a non-trap completion
 carrying `.error`, not a successful `.ok` result. The intrinsic slice cannot
-construct exceptions. See [the normalization proofs](wasm-intrinsic-machine.md#finite-run-readback-and-the-typing-ub-policy).
+construct exceptions. See [the normalization proofs](../wasm/wasm-intrinsic-machine.md#finite-run-readback-and-the-typing-ub-policy).
 
 `DirectCall.opSem` instantiates `HasOpSem` for body entry after resolution. The
 existing `DirectCall.invokeOk_iff` and `DirectCall.invoke_behaviours` already
@@ -92,7 +92,7 @@ result. `behavioursOf` collects terminal results and infinite traces, not a
 synthetic UB outcome for missing observations. The single-threaded component
 presentation has a `callout` to be answered by the embedder, not a UB event.
 
-The [games](games.md) and [component suites](component-semantics.md) already
+The [games](games.md) and [component suites](../wasm/component-semantics.md) already
 offer labelled moves, silent transitions, waiting, divergence and distinct
 session/trace observations. In particular `Simple` and `Linked2` have concrete
 adequacy results under their own conditions; intrinsic wiring's

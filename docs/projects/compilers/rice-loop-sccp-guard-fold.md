@@ -7,7 +7,7 @@ entry column, feedback operands, and returned value retain their
 original wires in the corresponding scopes. The fixed native loop
 shape retains its two successor slots. The new predicate specializes
 the choice to one of them.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/GuardFold/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/GuardFold/Defs.lean) ·
 [Loop SCCP](rice-loop-sccp.md)
 
 `executable_eq` gives the fixed-point occurrence set from the guard.
@@ -15,7 +15,7 @@ False permits exit, true permits feedback, bottom contributes neither
 tail successor, and overdefined contributes both. `rewrite_error_iff`
 identifies the unseen and overdefined refusals. An early constant that
 widens across activations therefore gives no rewrite.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/GuardFold/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/GuardFold/Thms.lean)
 
 The proof reads the original guard from each reached latch. The
 original SCCP arrival and producer coverage theorems make this value
@@ -29,7 +29,7 @@ takes feedback and diverges, with `none` proved at every budget after
 specialization. An unseen flag leaves just entry marked and refuses.
 An unclassified flag and the counter whose guard changes across
 iterations also refuse.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/GuardFold/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/GuardFold/Regression.lean)
 
 ```lean
 module
@@ -55,7 +55,7 @@ facts in transformation. The pinned scan has SHA-256
 This slice covers one typed pure native loop under covered inputs.
 Physical edge removal, dead producers, and general CFG rewriting are
 separate developments.
-[Rice inventory](sea-of-nodes.md#rice-dissertation) ·
+[Rice inventory](../sea-of-nodes.md#rice-dissertation) ·
 [Pinned scan](https://repository.rice.edu/server/api/core/bitstreams/c5ea1ab7-e6c6-41e7-8e06-3cd5b80aeccd/content) ·
 [Diamond branch fold](rice-diamond-sccp-branch-fold.md)
 

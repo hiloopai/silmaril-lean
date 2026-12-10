@@ -33,5 +33,5 @@ lake build --wfail +Silmaril.Papers.Calco2019.Examples.CountableResumption
 ```
 
 [paper]: https://doi.org/10.4230/LIPIcs.CALCO.2019.13
-[layers]: ../../Silmaril/Semantics/Calco2019/Examples/CountableResumption/Thms.lean
-[instances]: ../../Silmaril/Semantics/Calco2019/Examples/CountableResumption/Coalgebras/Thms.lean
+[layers]: ../../../Silmaril/Semantics/Calco2019/Examples/CountableResumption/Thms.lean
+[instances]: ../../../Silmaril/Semantics/Calco2019/Examples/CountableResumption/Coalgebras/Thms.lean

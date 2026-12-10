@@ -59,7 +59,7 @@ in the declaration. It compares the checked Boolean page values
 and cursor states with independent wire inspection. Typed
 controls cover bounds, original late CRC and packed extent errors,
 unsupported RLE and compression, and signed profile admission.
-[Fixture pins](../../scripts/parquet-recursive-boolean-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-boolean-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Schema.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Chunk.Thms

@@ -9,9 +9,9 @@ The standard integer projection, positive-integer characterization of NIL
 admitted model satisfies the generated defining equation and exported
 `X86-RUN-HALTED` formula, and its run returns the input state on both status
 exits. Those results apply to all ACL2 objects, including counts outside the
-native guard. [Lean specialization](../../Silmaril/Logic/ACL2/X86Run/Standard/Thms.lean) ·
+native guard. [Lean specialization](../../../Silmaril/Logic/ACL2/X86Run/Standard/Thms.lean) ·
 [World export and translation](acl2-x86-run.md) ·
-[Standard object profile](acl2-standard-objects.md)
+[Standard object profile](../logic/acl2-standard-objects.md)
 
 ## Direct unresolved bindings
 
@@ -55,7 +55,7 @@ rank, both early exits with distinguishable fixture results, and the original
 generated sentence in the admitted model. It applies the standard
 `natRank_decrement_lt` lemma to the exported argument order `(-1, n)`.
 The axiom audit checks the public specialization and its transitive
-dependencies. [Lean regressions](../../Silmaril/Logic/ACL2/X86Run/Standard/Tests.lean)
+dependencies. [Lean regressions](../../../Silmaril/Logic/ACL2/X86Run/Standard/Tests.lean)
 
 Start `saved_acl2` with `ACL2_CUSTOMIZATION=NONE` to inspect the three rows.
 `NIL` in `stobjs-out` denotes an ordinary object result. [Pinned certified checkout](acl2-x86-run.md#reproduce)

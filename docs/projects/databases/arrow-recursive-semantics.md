@@ -57,4 +57,4 @@ PyArrow's logical nested values. Seven labeled edits cover six typed
 refusals and one padding control. Flipping only padding leaves the
 observation unchanged. Exposing a hidden required null fails at its
 original node and slot.
-[Fixture pins](../../scripts/arrow-recursive-semantics-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-semantics-oracle/fixtures.json)

@@ -8,18 +8,18 @@ applies a total pure opcode, then writes the destination. The sole
 observation is the value read by the return instruction.
 
 `Code.lower` emits an existing numbered RVSDG graph, using the pure
-opcodes and model from the [diamond development](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean).
+opcodes and model from the [diamond development](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean).
 The current-definition table starts with entry ports. At each assignment
 the compiler emits operand edges from the old table, then records the new
 producer's output for the destination. `rebind_same` and `rebind_other`
 specify those updates. `Code.lower_run` proves exact agreement of the
 returned value for every typed initial bank and total model.
-[Theorem header](../../../../Silmaril/SSA/SeaOfNodes/Quads/Thms.lean)
+[Theorem header](../../../../../Silmaril/SSA/SeaOfNodes/Quads/Thms.lean)
 
 The regression checks the producer indices for `x := x + y` after an
 intervening write to `y`, and for the later use of the new `x`. The source
 and graph evaluators both return 34 from the initial bank `(3, 5)`.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Regression.lean)
 
 This slice covers the ordered instruction semantics and local use-def
 lookup of §§2–3.1. Admission is intrinsic in the register and opcode

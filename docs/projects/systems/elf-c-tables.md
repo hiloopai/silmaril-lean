@@ -1,6 +1,6 @@
 # ELF C tables
 
-This slice models the ELF64 program and section table records from the C declarations in the Linux `elf(5)` reference. The public Lean modules are [Program/Defs.lean](../../Silmaril/Elf/CAbi/Program/Defs.lean), [Program/Thms.lean](../../Silmaril/Elf/CAbi/Program/Thms.lean), [Section/Defs.lean](../../Silmaril/Elf/CAbi/Section/Defs.lean), and [Section/Thms.lean](../../Silmaril/Elf/CAbi/Section/Thms.lean).
+This slice models the ELF64 program and section table records from the C declarations in the Linux `elf(5)` reference. The public Lean modules are [Program/Defs.lean](../../../Silmaril/Elf/CAbi/Program/Defs.lean), [Program/Thms.lean](../../../Silmaril/Elf/CAbi/Program/Thms.lean), [Section/Defs.lean](../../../Silmaril/Elf/CAbi/Section/Defs.lean), and [Section/Thms.lean](../../../Silmaril/Elf/CAbi/Section/Thms.lean).
 
 `Elf64_Phdr` has the ELF64 order `p_type`, `p_flags`, `p_offset`, `p_vaddr`, `p_paddr`, `p_filesz`, `p_memsz`, `p_align`. The 56-byte record keeps file offsets and virtual or physical addresses in separate fields. `Elf64_Shdr` has the 64-byte order `sh_name`, `sh_type`, `sh_flags`, `sh_addr`, `sh_offset`, `sh_size`, `sh_link`, `sh_info`, `sh_addralign`, `sh_entsize`. All fields are raw natural numbers after bounded little-endian decoding, so unknown tags and flag bits survive a parse.
 

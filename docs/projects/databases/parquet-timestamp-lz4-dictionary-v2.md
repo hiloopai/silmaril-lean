@@ -11,7 +11,7 @@ millisecond, microsecond or nanosecond unit and annotates adjusted ticks with
 `UTC`. Local ticks have an absent timezone. Admission reuses evidence for the
 exact snapshot, leaf and modern footer annotation, including for schema-only
 input. V1 and required leaves have their own entry points.
-[Reader definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Defs.lean) ·
+[Reader definitions](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Defs.lean) ·
 [V1 dictionary profile](parquet-timestamp-lz4-dictionary.md) ·
 [Parquet 2.14.0 page and encoding definitions](https://github.com/apache/parquet-format/tree/04d56f291ff963e98bc37ab8100e2fc133ff583c)
 
@@ -24,8 +24,8 @@ block when `is_compressed` is true or omitted. A false flag requires equal
 stored and expanded extents and passes the literal suffix to the value
 decoder. References use a width-prefixed Hybrid stream and checked
 chunk-local lookups. PLAIN uses one signed word per present slot.
-[Shared scalar preparation](../../Silmaril/Formats/Parquet/ScalarPage/Defs.lean) ·
-[Dictionary index laws](../../Silmaril/Formats/Parquet/DictionaryIndex/Thms.lean) ·
+[Shared scalar preparation](../../../Silmaril/Formats/Parquet/ScalarPage/Defs.lean) ·
+[Dictionary index laws](../../../Silmaril/Formats/Parquet/DictionaryIndex/Thms.lean) ·
 [LZ4_RAW wire definition](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md#lz4_raw)
 
 Before dictionary or data-body expansion the reader checks the exact stored
@@ -49,7 +49,7 @@ connect the retained leaf to the exact frames, mask, suffix and signed
 words. The reference case ties its index charges to the decoded suffix
 length and checked present count. `readGroup_wire`, `readBound_reference`
 and `convert_readback` preserve typed nullable observations and batch order.
-[Profile laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Thms.lean)
+[Profile laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V2/Thms.lean)
 
 ## Verification
 
@@ -74,9 +74,9 @@ admission and cross-version refusals, converted-only and required rejection,
 the earlier Events group and original IPC source errors. The fixture manifest
 pins synthetic bytes under the repository's MIT license. A genuine literal
 carrier and a header-count edit are bundled for the offline native regression.
-[Oracle and labeled edits](../../scripts/parquet-timestamp-lz4-dictionary-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-lz4-dictionary-v2-oracle/fixtures.json) ·
-[Wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
+[Oracle and labeled edits](../../../scripts/parquet-timestamp-lz4-dictionary-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-lz4-dictionary-v2-oracle/fixtures.json) ·
+[Wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
 [liblz4 pin](https://github.com/lz4/lz4/tree/ebb370ca83af193212df4dcbadcc5d87bc0de2f0)
 
 ```sh

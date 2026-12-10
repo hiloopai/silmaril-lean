@@ -62,4 +62,4 @@ through their existing entry points. Labeled edits isolate raw
 repetition, bad outer and wrapper shapes, and a conflicting
 ConvertedType. Genuine files cover unsupported annotation and
 nested repeated ancestry.
-[Fixture pins](../../scripts/parquet-recursive-list-schema-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-list-schema-oracle/fixtures.json)

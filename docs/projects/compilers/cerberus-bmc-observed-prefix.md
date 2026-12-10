@@ -1,9 +1,9 @@
 # One native pre-filter observation of the prefixed global reader
 
-[Raw packet and manifests](../../tests/cerberus/fixtures/prefix-v1) ·
-[Local overlay](../../tools/cerberus-bmc/prefix-v1.patch) ·
-[Lean replay test](../../tests/cerberus/BmcObservedPrefix.lean) ·
-[Theorem](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Thms.lean)
+[Raw packet and manifests](../../../tests/cerberus/fixtures/prefix-v1) ·
+[Local overlay](../../../tools/cerberus-bmc/prefix-v1.patch) ·
+[Lean replay test](../../../tests/cerberus/BmcObservedPrefix.lean) ·
+[Theorem](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Thms.lean)
 
 The first process of a clean release build of Cerberus
 [`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`][pin] supplied seven actions
@@ -32,7 +32,7 @@ in the supplied list. The separate action map has rewritten their polarities.
 
 ## What was run
 
-The [C fixture](../../tests/cerberus/fixtures/global-reader-branch.c) is unchanged.
+The [C fixture](../../../tests/cerberus/fixtures/global-reader-branch.c) is unchanged.
 At the [post-pass Core handoff][driver], before [typechecking][type], an opt-in
 local harness wraps the sole nullary reader in a strong sequence discarding
 unit. The bound positive Store uses signed int, the actual global symbol, a
@@ -40,13 +40,13 @@ specified loaded 18, NA order and synthetic location `prefix-18`. The prefix
 is constructed in Core. It is not attributed to C elaboration. The process
 typechecked the wrapped file, selected read_g and ran without sequentialisation.
 
-The [runner](../../tools/cerberus-bmc/capture-prefix.sh) gives the complete
+The [runner](../../../tools/cerberus-bmc/capture-prefix.sh) gives the complete
 patch order, flags, relative filenames, environment and timeout. Start from
 a local git mirror containing the pin. The runner extracts a fresh archive,
 builds locally, runs twice in separate directories and compares the five
 streams with each other and the committed bytes. It never modifies the mirror.
 The build used Debian 13.7 x86-64, GCC 14.2.0, opam 2.3.0 and the recorded
-[package versions](../../tests/cerberus/fixtures/prefix-v1/versions).
+[package versions](../../../tests/cerberus/fixtures/prefix-v1/versions).
 With system build tools, GMP development headers, pkg-config, Python 3,
 cmake and opam available, one way to prepare a fresh switch is
 
@@ -193,7 +193,7 @@ ordered IDs and po under the path-induced renaming, and the local activity
 mask (prefix active, comparison active, b, !b, result active).
 It never treats an aid as a rank or an effect UID.
 
-The [executable Lean test](../../tests/cerberus/BmcObservedPrefix.lean)
+The [executable Lean test](../../../tests/cerberus/BmcObservedPrefix.lean)
 decodes these particular bytes and constructs the certificate for both bits.
 The packet parsing, joins, SSA checks and negative controls are executable
 checks, outside the kernel proofs over decoded inputs. They reject
@@ -221,10 +221,10 @@ git diff --check
 [ssa]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L731-L1090
 [cut]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L5500-L5524
 [bounded]: cerberus-bmc-bounded-reader.md
-[replay]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Replay/Thms.lean
+[replay]: ../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Replay/Thms.lean
 
 [mk]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L5418-L5460
-[defs]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Projection/Defs.lean
-[project]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Projection/Thms.lean
-[filter]: ../../Silmaril/Cerberus/Bmc/Preexec/ActionMap/Thms.lean
-[reader]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Producer/Projection/Thms.lean
+[defs]: ../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Projection/Defs.lean
+[project]: ../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Projection/Thms.lean
+[filter]: ../../../Silmaril/Cerberus/Bmc/Preexec/ActionMap/Thms.lean
+[reader]: ../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Producer/Projection/Thms.lean

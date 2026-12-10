@@ -91,10 +91,10 @@ and submit these events in `saved_acl2`.
 
 ## x86isa closure boundary
 
-The follow-up [non-default relation adapters](acl2-x86isa-ordinal-relations.md)
+The follow-up [non-default relation adapters](../systems/acl2-x86isa-ordinal-relations.md)
 check selected measures from the GL and RTL books described below.
 
-The [x86isa inventory procedure](acl2-x86isa.md#reproduce), run for `machine/x86`
+The [x86isa inventory procedure](../systems/acl2-x86isa.md#reproduce), run for `machine/x86`
 with `X86ISA_EXEC=nil`, returned 1,030 certificate targets and 1,163 sources.
 The following are examples from a source scan of that build closure. The
 scan is at book level and does not identify every translated logical admission

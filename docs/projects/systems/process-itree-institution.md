@@ -35,16 +35,16 @@ This extends to a Kleisli functor when the interpretation preserves return and
 bind, and transports recursive definitions when it preserves iteration. The
 library's complete Elgot fold gives these laws under its universe and smallness
 hypotheses. An interpreter returning only the set of terminating results
-erases pending prefixes and divergence. [Weak trees and monad laws](../../Silmaril/Semantics/ITree/Thms.lean)
-· [Trace antisymmetry](../../Silmaril/Semantics/ITree/Trace/Thms.lean)
-· [Ordered Kleisli homs and composition](../../Silmaril/Semantics/ITree/Kleisli/Thms.lean)
-· [Handler fold and its hypotheses](../../Silmaril/Semantics/ITreeInterpret/Defs.lean)
-· [Initiality](../../Silmaril/Semantics/ITreeInterpret/Thms.lean)
+erases pending prefixes and divergence. [Weak trees and monad laws](../../../Silmaril/Semantics/ITree/Thms.lean)
+· [Trace antisymmetry](../../../Silmaril/Semantics/ITree/Trace/Thms.lean)
+· [Ordered Kleisli homs and composition](../../../Silmaril/Semantics/ITree/Kleisli/Thms.lean)
+· [Handler fold and its hypotheses](../../../Silmaril/Semantics/ITreeInterpret/Defs.lean)
+· [Initiality](../../../Silmaril/Semantics/ITreeInterpret/Thms.lean)
 
 The generic fold's monadic handler type moved from `Silmaril.Elgot.ITree.Handler`
 to `Silmaril.Elgot.ITree.Interpret.Handler`. The relational replay API uses
 `Silmaril.Elgot.ITree.Handler` for its state transition relation.
-[Relational replay](../../Silmaril/Semantics/ITree/Reindex/Defs.lean)
+[Relational replay](../../../Silmaril/Semantics/ITree/Reindex/Defs.lean)
 
 For execution, fix a store `W`, an environment context type `E`, and a
 public output alphabet `V`. A kernel relates `(e : E, w : W, q : Req)` to
@@ -121,8 +121,8 @@ the fixed thread tag and unwrapping the singleton result. This uses the
 singleton policy, or policies shown equivalent to it on the embedding.
 Allowing arbitrary idle, or projecting away blocked/unsupported endpoints,
 would weaken the claim. The separate machine-level singleton/SC transport
-lemmas offer a proof pattern. [Typed scheduler and step](../../Silmaril/Process/TypedSyscall/Defs.lean)
-· [Existing machine-level solo correspondence](../../Silmaril/Process/Mt/Thms.lean)
+lemmas offer a proof pattern. [Typed scheduler and step](../../../Silmaril/Process/TypedSyscall/Defs.lean)
+· [Existing machine-level solo correspondence](../../../Silmaril/Process/Mt/Thms.lean)
 
 Keep three views of a run available, with explicit projection functions.
 
@@ -157,11 +157,11 @@ for a fixed deterministic handler and policy. Its `ContinuousLog` and
 and suprema. For finite syscall words use lists and prefix closure directly.
 Plain finite lists with prefix order lack arbitrary joins, and incompatible
 logs from different runs must not be combined into a single log.
-[ITree traces](../../Silmaril/Semantics/ITree/Trace/Defs.lean)
-· [Visible prefix length](../../Silmaril/Semantics/ITree/VisiblePrefix/Defs.lean)
-· [LPS histories and outcomes](../../Silmaril/Process/LPS/Behaviour.lean)
-· [TraceModels definitions](../../Silmaril/Semantics/TraceModels/Defs.lean)
-· [Prefix and infinite-output lemmas](../../Silmaril/Semantics/TraceModels/Thms.lean)
+[ITree traces](../../../Silmaril/Semantics/ITree/Trace/Defs.lean)
+· [Visible prefix length](../../../Silmaril/Semantics/ITree/VisiblePrefix/Defs.lean)
+· [LPS histories and outcomes](../../../Silmaril/Process/LPS/Behaviour.lean)
+· [TraceModels definitions](../../../Silmaril/Semantics/TraceModels/Defs.lean)
+· [Prefix and infinite-output lemmas](../../../Silmaril/Semantics/TraceModels/Thms.lean)
 
 ## Institution for exact operational lowering
 
@@ -209,11 +209,11 @@ read/write/exit relation. Reuse the shape of the transport proof for LPS
 after supplying a typed adapter. The table above fits `Room`/`Corridor`
 or `Silmaril.Inst.Plain` with discrete models. The ordered flat LambdaSSA
 institution gives an existing weak-tree precedent for packaging a
-satisfaction square. [Typed syscall transport](../../Silmaril/Process/TypedSyscall/Thms.lean)
-· [Existing Linux filling](../../Silmaril/Process/TypedSyscall/Linux/Defs.lean)
-· [Institution interface](../../Silmaril/Logic/Institution/Defs.lean)
-· [Plain builder](../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
-· [Ordered flat institution](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Institution/Thms.lean)
+satisfaction square. [Typed syscall transport](../../../Silmaril/Process/TypedSyscall/Thms.lean)
+· [Existing Linux filling](../../../Silmaril/Process/TypedSyscall/Linux/Defs.lean)
+· [Institution interface](../../../Silmaril/Logic/Institution/Defs.lean)
+· [Plain builder](../../../Silmaril/Logic/Inst/Builders/Core/Defs.lean)
+· [Ordered flat institution](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Institution/Thms.lean)
 
 ### Worked lowering and its scope
 
@@ -246,9 +246,9 @@ file-gap guard and read the actual copied prefix. For an independent
 deterministic file handler, start with full available reads and accepted
 writes under that fixture's bounds. An independently specified high-level
 kernel still needs a simulation or equality proof against the LPS reduct.
-[Regular-file read and write arms](../../Silmaril/Process/LPS/Sys/ReadWrite.lean)
-· [Positioned arms and guards](../../Silmaril/Process/LPS/Sys/FsIo/ReadWrite.lean)
-· [LPS state and syscall effects](../../Silmaril/Process/LPS/State.lean)
+[Regular-file read and write arms](../../../Silmaril/Process/LPS/Sys/ReadWrite.lean)
+· [Positioned arms and guards](../../../Silmaril/Process/LPS/Sys/FsIo/ReadWrite.lean)
+· [LPS state and syscall effects](../../../Silmaril/Process/LPS/State.lean)
 
 For streams, start from preconnected handles. A deterministic scripted
 handler can consume the next bounded nonempty RX prefix, return EOF on FIN
@@ -261,9 +261,9 @@ Use socket `read` for the restricted receive semantics. A socket
 `recvfrom` or `recvmsg` arm in the existing model can report `unmodeled`.
 A wrapper exercising those syscalls needs new coverage or an independent
 adapter proof. Treat reset, timeout, and signal behaviour as profile clauses.
-[Socket arms](../../Silmaril/Process/LPS/Sys/Socket.lean)
-· [Socket read path](../../Silmaril/Process/LPS/Sys/ReadWrite.lean)
-· [Network stream and end tags](../../Silmaril/Process/LPS/Stream.lean)
+[Socket arms](../../../Silmaril/Process/LPS/Sys/Socket.lean)
+· [Socket read path](../../../Silmaril/Process/LPS/Sys/ReadWrite.lean)
+· [Network stream and end tags](../../../Silmaril/Process/LPS/Stream.lean)
 
 ### Limits of the construction
 
@@ -384,8 +384,8 @@ cannot establish their absence.
 - [ ] Prove the observation Galois connection and the query correlation
   counterexample. Discharge the explicit environment quantifiers for
   one file and one stream contract before claiming implementation
-  conformance. [Process model header](../../Silmaril/Process/Model/Defs.lean)
-  · [Region map](../../regions.toml)
+  conformance. [Process model header](../../../Silmaril/Process/Model/Defs.lean)
+  · [Region map](../../../regions.toml)
 
 Joseph A. Goguen and Rod M. Burstall, *Institutions: Abstract Model Theory
 for Specification and Programming* (1992), §2.1, Definition 1. PDF SHA-256

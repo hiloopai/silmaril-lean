@@ -8,7 +8,7 @@ after it. Dictionary-only accepts a nonempty run of RLE_DICTIONARY pages.
 Fallback requires a nonempty RLE_DICTIONARY prefix and a nonempty PLAIN
 suffix. An earlier phase failure keeps its original coordinate ahead of
 a subsequent unsupported header.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/V2/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/V2/Defs.lean) ·
 [Selected DATE binding](parquet-date-selected-leaf.md)
 
 The profiles use the original selected chunk, offsets, frame chain and
@@ -20,7 +20,7 @@ supplies the exact literal bytes. The data witnesses relate the checked
 mask to signed PLAIN values or to the exact Hybrid indices and their
 lookups. Typed body failures retain the existing Snappy cause and
 page coordinate.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/V2/Thms.lean) ·
 [Snappy PLAIN V2](parquet-date-snappy-plain-v2.md)
 
 The event trace retains every complete footer group before the first
@@ -44,8 +44,8 @@ mutations cover a damaged leading dictionary, an invalid reference
 with valid CRC, a damaged late PLAIN page and illegal phase transitions.
 The controls also check cumulative expansion and source precedence
 over a zero IPC batch budget.
-[Comparator](../../scripts/parquet-date-snappy-dictionary-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-snappy-dictionary-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-snappy-dictionary-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-snappy-dictionary-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Dictionary.Snappy.V2.Thms \

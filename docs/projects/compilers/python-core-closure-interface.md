@@ -5,7 +5,7 @@ The compiler-facing environment lives in
 integers and functions with a code-table key and ordered captured cell
 identities. A `CodeRef` records its expected frame layout. The compiler
 supplies the layout and the mapping from source bindings to bounded
-slots. [Lean definitions](../../Silmaril/Languages/Python/Core/Closure/Defs.lean)
+slots. [Lean definitions](../../../Silmaril/Languages/Python/Core/Closure/Defs.lean)
 
 ## Slots and captures
 
@@ -29,8 +29,8 @@ of existing cells during allocation and writes, ordered capture lookup and
 readback through an alias. An allocated unbound cell differs from an invalid
 address. Incoming unbound reads correspond to Python `NameError`. Unbound
 direct local and owned-cell reads correspond to `UnboundLocalError`.
-[Theorems](../../Silmaril/Languages/Python/Core/Closure/Thms.lean)
-· [Regression](../../tests/languages/python/closure-runtime/Regression.lean)
+[Theorems](../../../Silmaril/Languages/Python/Core/Closure/Thms.lean)
+· [Regression](../../../tests/languages/python/closure-runtime/Regression.lean)
 
 ## Fixed positional calls and saved-caller delivery
 
@@ -46,7 +46,7 @@ including captures that are still unbound. `Call.enter_read` proves that each
 argument is readable at its compiler-assigned local or owned-cell slot.
 `Call.enter_preserves_cell` covers every previously allocated caller cell,
 including any incoming capture, before callee execution begins.
-[Call definitions](../../Silmaril/Languages/Python/Core/Closure/Call/Defs.lean)
+[Call definitions](../../../Silmaril/Languages/Python/Core/Closure/Call/Defs.lean)
 
 A `Call.Saved` stores the caller's layout, frame and typed continuation.
 `Call.finish` hands a returned value or defined error to that continuation
@@ -55,8 +55,8 @@ exactly. The saved frame provides the direct locals and cell identities.
 The residual heap provides the latest values of shared cells. An empty stack
 emits a terminal result. Invalid cell addresses use `Failure`, outside the
 defined outcomes in `Result`.
-[Call theorems](../../Silmaril/Languages/Python/Core/Closure/Call/Thms.lean)
-· [Binding and delivery regression](../../tests/languages/python/closure-runtime/Call.lean)
+[Call theorems](../../../Silmaril/Languages/Python/Core/Closure/Call/Thms.lean)
+· [Binding and delivery regression](../../../tests/languages/python/closure-runtime/Call.lean)
 
 ## Checked code-table dispatch
 
@@ -72,8 +72,8 @@ dispatch through table membership, capture liveness and the ordered
 Missing code, mismatched layouts and dangling cells indicate invalid runtime
 references. An integer callee and a positional arity mismatch produce defined
 Python errors. The definition's body family is a parameter of dispatch.
-[Dispatch definitions](../../Silmaril/Languages/Python/Core/Closure/Dispatch/Defs.lean)
-· [Dispatch regression](../../tests/languages/python/closure-runtime/Dispatch.lean)
+[Dispatch definitions](../../../Silmaril/Languages/Python/Core/Closure/Dispatch/Defs.lean)
+· [Dispatch regression](../../../tests/languages/python/closure-runtime/Dispatch.lean)
 
 ## Fixed positional body execution
 
@@ -169,9 +169,9 @@ This syntax covers explicit returns and uncaught errors. Branches, loops,
 arithmetic operands, keyword and variadic arguments, defaults,
 exception handlers, cleanup, generators and host operations require
 additional runtime profiles.
-[Executor definitions](../../Silmaril/Languages/Python/Core/Closure/Executor/Defs.lean)
-· [Executor theorems](../../Silmaril/Languages/Python/Core/Closure/Executor/Thms.lean)
-· [Executor regression](../../tests/languages/python/closure-runtime/Executor.lean)
+[Executor definitions](../../../Silmaril/Languages/Python/Core/Closure/Executor/Defs.lean)
+· [Executor theorems](../../../Silmaril/Languages/Python/Core/Closure/Executor/Thms.lean)
+· [Executor regression](../../../tests/languages/python/closure-runtime/Executor.lean)
 
 The public baseline is the Python 3.12.13 language reference. The Data model
 HTML has SHA-256 `c300d0904a1a03abd7752308eacffbdf7364d95d45f8e52d60076f38a21f763e`.

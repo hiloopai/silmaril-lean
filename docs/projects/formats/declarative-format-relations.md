@@ -4,10 +4,10 @@ The shared substrate is a category over typed table carriers. An object is
 `FormatObject := (T, R)` with `R : Silmaril.Formats.Bytes → T → Prop`. A
 morphism from `(T, R)` to `(U, S)` is a function `f : T → U` together with
 `∀ b t, R b t → S b (f t)`. The category and the table-only projection are in
-[`FormatRelation.Defs`](../../Silmaril/Semantics/Relational/FormatRelation/Defs.lean).
+[`FormatRelation.Defs`](../../../Silmaril/Semantics/Relational/FormatRelation/Defs.lean).
 
 The identity fiber over a table type uses subtype morphisms whose underlying
-function is `id`. [`Fiber.homEquiv`](../../Silmaril/Semantics/Relational/FormatRelation/Thms.lean)
+function is `id`. [`Fiber.homEquiv`](../../../Silmaril/Semantics/Relational/FormatRelation/Thms.lean)
 identifies that fiber with pointwise relation inclusion. The relation type has
 the complete lattice inherited from functions into `Prop`. Its pointwise
 supremum is disjunction, its infimum is conjunction, and arbitrary joins and

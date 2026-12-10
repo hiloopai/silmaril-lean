@@ -19,7 +19,7 @@ entry it checks the original envelope and Message lengths against the
 footer before taking the body window. It then uses the DATE batch value
 decoder. Errors carry the zero-based block index and the stage. A bad
 value in one block leaves earlier or later selected reads independent.
-[Executable API](../../Silmaril/Formats/Arrow/DateFile/Defs.lean)
+[Executable API](../../../Silmaril/Formats/Arrow/DateFile/Defs.lean)
 
 `readIndex_exact` ties the footer and embedded Schema to the retained
 field. On selected success, `Index.readAt_exact` gives the original
@@ -27,7 +27,7 @@ padded metadata octets after the eight-byte envelope, the original
 body octets, and the same DATE observation from standalone
 `DateBatch.decode`. `readAt_absent_iff` and `readAt_error_iff` distinguish
 absence from the selected record's typed failure.
-[Theorem header](../../Silmaril/Formats/Arrow/DateFile/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Arrow/DateFile/Thms.lean)
 
 `Index.readAt_sequential` agrees with a successful traversal of the same
 checked footer entries in order. `Index.readAt_stream` requires successful
@@ -55,9 +55,9 @@ MILLISECOND. Lean rejects the mismatch at admission. Two derived
 controls change the last batch's framed metadata size and Message body
 length independently. The index admits both files and selected read
 rejects the differing length, preserving the neighboring observations.
-[Fixture manifest](../../scripts/arrow-date-file-oracle/fixtures.json)
-· [Independent producer and checker](../../scripts/arrow-date-file-oracle/check.py)
-· [Lean regressions](../../Silmaril/Formats/Arrow/DateFile/Tests.lean)
+[Fixture manifest](../../../scripts/arrow-date-file-oracle/fixtures.json)
+· [Independent producer and checker](../../../scripts/arrow-date-file-oracle/check.py)
+· [Lean regressions](../../../Silmaril/Formats/Arrow/DateFile/Tests.lean)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateFile.Thms +Silmaril.Formats.Arrow.DateFile.Tests +Silmaril.Formats.Arrow.DateStream.Tests +Silmaril.Formats.Arrow.MixedFlat.File.Examples +Silmaril.Formats.Arrow.TimestampBatch.Thms arrow_ipc_metadata_tests'

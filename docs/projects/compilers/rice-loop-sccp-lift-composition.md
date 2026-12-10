@@ -20,7 +20,7 @@ reconstructed from the old input. An intermediate slot unused by the first
 map can share a final slot with a used intermediate slot. In that case the
 old input determines both values. Simply pulling back the raw fill can
 make those intermediate values disagree.
-[Checked lift laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/LiftComposition/Thms.lean)
+[Checked lift laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/LiftComposition/Thms.lean)
 
 `LiftComposition.compare first second admitted` runs the existing guarded
 compiler at the intermediate signature, at the final signature using the
@@ -68,4 +68,4 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.ContextEmbedding.LiftC
 -- The first compiler call reports neitherMarked for the alternate program.
 ```
 
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/LiftComposition/Regression.lean)
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/LiftComposition/Regression.lean)

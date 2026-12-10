@@ -7,9 +7,9 @@ scanning a declared list for a key. This topic builds that machinery — the ope
 saturation machine will need too — and uses it in a real validator for one conjunct of
 [the encoded checker's](pds-encoded-checker.md) `valid`.
 
-[`Work.Defs`](../../Silmaril/Computability/Pds/Work/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Work/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Work/Examples.lean)
+[`Work.Defs`](../../../Silmaril/Computability/Pds/Work/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Work/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Work/Examples.lean)
 
 ## The operations
 

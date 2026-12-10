@@ -42,13 +42,13 @@ implementation evidence.
 
 The existing pinned uncompressed PyArrow IPC file fixtures provide the first
 independent byte evidence. Their hashes and regeneration contract are recorded
-in [`file-fixtures.json`](../../tests/formats/arrow-ipc/file-fixtures.json) and
-[`file_fixture.py`](../../tests/formats/arrow-ipc/file_fixture.py). A dedicated
+in [`file-fixtures.json`](../../../tests/formats/arrow-ipc/file-fixtures.json) and
+[`file_fixture.py`](../../../tests/formats/arrow-ipc/file_fixture.py). A dedicated
 PyArrow `feather.write_feather` fixture is tracked at
-[`flat-uncompressed.feather`](../../tests/formats/feather-v2/flat-uncompressed.feather)
-with its exact hash in [`manifest.json`](../../tests/formats/feather-v2/manifest.json)
+[`flat-uncompressed.feather`](../../../tests/formats/feather-v2/flat-uncompressed.feather)
+with its exact hash in [`manifest.json`](../../../tests/formats/feather-v2/manifest.json)
 and an independent generator and reader check in
-[`scripts/feather-v2-oracle/check.py`](../../scripts/feather-v2-oracle/check.py).
+[`scripts/feather-v2-oracle/check.py`](../../../scripts/feather-v2-oracle/check.py).
 The kernel proves `FileReader.readRows {} feather` equal to the exact
 expected ordered fields, batches and cells (`V2.feather_readRows`), and from
 it `Rel {} feather expected` by reader soundness (`V2.feather_rel`). A
@@ -57,7 +57,7 @@ mutated file is rejected.
 The uncompressed profile does not claim nested layouts,
 dictionary blocks, legacy framing, BUFFER/LZ4_FRAME, or BUFFER/ZSTD.
 
-[`Feather.V2.Lz4`](../../Silmaril/Formats/Feather/V2/Lz4/Defs.lean) is a
+[`Feather.V2.Lz4`](../../../Silmaril/Formats/Feather/V2/Lz4/Defs.lean) is a
 separate BUFFER/LZ4_FRAME point over the same `AbstractTable` carrier, also
 for flat signed `Int32` and `Utf8`. The uncompressed point and its
 `codecAllowed` policy are unchanged. Its `WholeWire` reuses the outer footer,
@@ -76,19 +76,19 @@ Schema, block and EOS witnesses. For each block it requires:
 
 The point excludes ZSTD, multi-block or linked frames, schema features and
 dictionaries. The checker `Lz4.readFile` is proved sound for `Rel`
-([`Lz4/Thms.lean`](../../Silmaril/Formats/Feather/V2/Lz4/Thms.lean)).
-[`Lz4/Shared.lean`](../../Silmaril/Formats/Feather/V2/Lz4/Shared.lean) exposes
+([`Lz4/Thms.lean`](../../../Silmaril/Formats/Feather/V2/Lz4/Thms.lean)).
+[`Lz4/Shared.lean`](../../../Silmaril/Formats/Feather/V2/Lz4/Shared.lean) exposes
 the point over the shared octet carrier, with its default row view.
 
 The pinned fixture
-[`flat-lz4.feather`](../../tests/formats/feather-v2/flat-lz4.feather) comes
+[`flat-lz4.feather`](../../../tests/formats/feather-v2/flat-lz4.feather) comes
 from PyArrow 26.0.1 `write_feather(..., version=2, compression="lz4")` and
 holds the uncompressed fixture's table. Its hash is in the manifest.
 `scripts/feather-v2-oracle/check.py` expands all five body buffers with
 `pyarrow.Codec("lz4")` and compares each with the in-memory column buffer. Two
 of the five frames hold a compressed LZ4 block; the other three hold stored
 blocks. No buffer uses `-1`.
-[`Lz4/Examples.lean`](../../Silmaril/Formats/Feather/V2/Lz4/Examples.lean)
+[`Lz4/Examples.lean`](../../../Silmaril/Formats/Feather/V2/Lz4/Examples.lean)
 proves `readFile {} feather = .ok expected` in the kernel, and from it
 `Rel {} feather expected`. It also proves that the checker rejects a
 corrupted frame magic in the referenced `text` data buffer with a typed codec
@@ -97,15 +97,15 @@ theorem it is not a theorem that the file lies outside `Rel`. A corrupted
 compressed token is a `#guard` test.
 
 The `-1` passthrough has its own fixture,
-[`flat-lz4-passthrough.feather`](../../tests/formats/feather-v2/flat-lz4-passthrough.feather).
+[`flat-lz4-passthrough.feather`](../../../tests/formats/feather-v2/flat-lz4-passthrough.feather).
 It was written by the upstream arrow-rs 60.2.0 IPC FileWriter
-([`arrow-rs-writer`](../../scripts/feather-v2-oracle/arrow-rs-writer)), which
+([`arrow-rs-writer`](../../../scripts/feather-v2-oracle/arrow-rs-writer)), which
 stores a buffer behind `-1` when its LZ4 frame would be larger. In its single
 record, descriptors 0–3 use `-1`, and descriptor 4, the 122-byte `text` data,
-is a compressed LZ4 frame. [`passthrough.py`](../../scripts/feather-v2-oracle/passthrough.py)
+is a compressed LZ4 frame. [`passthrough.py`](../../../scripts/feather-v2-oracle/passthrough.py)
 checks the file with PyArrow: PyArrow reopens it as the expected table, and
 each buffer matches the in-memory column buffer.
-[`Lz4/PassthroughExamples.lean`](../../Silmaril/Formats/Feather/V2/Lz4/PassthroughExamples.lean)
+[`Lz4/PassthroughExamples.lean`](../../../Silmaril/Formats/Feather/V2/Lz4/PassthroughExamples.lean)
 proves in the kernel:
 
 * `Lz4.Rel {} feather expected` with the exact table;
@@ -113,7 +113,7 @@ proves in the kernel:
 * in every record witness for that block, descriptors 0–3 take the
   passthrough branch and descriptor 4 the compressed branch.
 
-[`Feather.V2.Zstd`](../../Silmaril/Formats/Feather/V2/Zstd/Defs.lean) is the
+[`Feather.V2.Zstd`](../../../Silmaril/Formats/Feather/V2/Zstd/Defs.lean) is the
 BUFFER/ZSTD point over the same carrier, again for flat signed `Int32` and
 `Utf8`. It shares the outer witnesses. For each block it requires the existing
 `BodyCompression.BatchWire` over three byte strings: the file's own Schema
@@ -128,17 +128,17 @@ witness requires:
 
 The rows are the transpose of the columns. `Zstd.readFile` is proved sound for
 `Rel`, and
-[`Zstd/Shared.lean`](../../Silmaril/Formats/Feather/V2/Zstd/Shared.lean)
+[`Zstd/Shared.lean`](../../../Silmaril/Formats/Feather/V2/Zstd/Shared.lean)
 exposes the point over the shared octet carrier.
 
 The fixture
-[`flat-zstd.feather`](../../tests/formats/feather-v2/flat-zstd.feather) comes
+[`flat-zstd.feather`](../../../tests/formats/feather-v2/flat-zstd.feather) comes
 from PyArrow 26.0.1 `compression="zstd"` and holds the same table. The oracle
 script expands all five buffers with `pyarrow.Codec("zstd")`. Descriptor 3,
 the `text` offsets buffer, is a frame whose only block is compressed (type 2).
 The other four frames hold raw blocks, and no buffer uses `-1`. The kernel
 proves the record metadata reading and the compressed block header of
-descriptor 3 ([`Zstd/Examples.lean`](../../Silmaril/Formats/Feather/V2/Zstd/Examples.lean)).
+descriptor 3 ([`Zstd/Examples.lean`](../../../Silmaril/Formats/Feather/V2/Zstd/Examples.lean)).
 The kernel proves `Rel {} feather expected` with the exact ordered table
 (`Zstd.Examples.feather_rel`). It builds an explicit `WholeWire`, each part of
 which is a kernel-evaluated reader step with its soundness theorem; descriptor
@@ -155,7 +155,7 @@ descriptor 3 (`corruptSequence_rejected`, `corruptMagic_rejected`). These are
 checker results only. Without a completeness theorem they are not exclusions
 from `Rel`.
 
-[`Feather.V2.Mixed`](../../Silmaril/Formats/Feather/V2/Mixed/Defs.lean) is the
+[`Feather.V2.Mixed`](../../../Silmaril/Formats/Feather/V2/Mixed/Defs.lean) is the
 per-record codec policy. Arrow names the body compression in each RecordBatch
 message, so `Mixed.WholeWire limits input table codecs` lets block `i` satisfy
 the record witness of `codecs[i]`: uncompressed, LZ4_FRAME or ZSTD. The outer
@@ -166,12 +166,12 @@ This relation differs from `HomogeneousJoin`, the union of the three
 single-codec points. `Mixed/Thms.lean` proves `HomogeneousJoin ≤ Rel`, and
 proves that a mixed witness with one repeated codec is a witness of that
 single point. The fixture
-[`mixed-lz4-uncompressed.feather`](../../tests/formats/feather-v2/mixed-lz4-uncompressed.feather)
-is built by [`mixed.py`](../../scripts/feather-v2-oracle/mixed.py), because
+[`mixed-lz4-uncompressed.feather`](../../../tests/formats/feather-v2/mixed-lz4-uncompressed.feather)
+is built by [`mixed.py`](../../../scripts/feather-v2-oracle/mixed.py), because
 PyArrow chooses one codec per writer. The script splices whole PyArrow
 messages, rewrites only the footer Block structs, and checks that PyArrow
 reopens the file as the original table.
-[`Mixed/Examples.lean`](../../Silmaril/Formats/Feather/V2/Mixed/Examples.lean)
+[`Mixed/Examples.lean`](../../../Silmaril/Formats/Feather/V2/Mixed/Examples.lean)
 proves in the kernel that this file is in `Rel` with codecs
 `[lz4Frame, uncompressed]`, and that no table puts it in `HomogeneousJoin`:
 
@@ -191,25 +191,25 @@ positive relation. Broad codec allowlists and native reader acceptance are not
 valid completeness evidence.
 
 Feather V1 is represented by the distinct
-[`Silmaril.Formats.Feather.V1.Defs`](../../Silmaril/Formats/Feather/V1/Defs.lean)
+[`Silmaril.Formats.Feather.V1.Defs`](../../../Silmaril/Formats/Feather/V1/Defs.lean)
 dialect and an explicit evidence record for its legacy IDL, reference revision,
 and fixture hash. The current structural slice exposes a bounded `FEA1`
 framing judgment with a checked metadata span, positive metadata length,
 disjoint length trailer, and exact metadata bytes. The declarative relation
-[`Metadata.MetadataAt`](../../Silmaril/Formats/Feather/V1/Metadata/Defs.lean)
+[`Metadata.MetadataAt`](../../../Silmaril/Formats/Feather/V1/Metadata/Defs.lean)
 relates those bytes to the legacy `CTable`, `Column` and `PrimitiveArray` AST.
 It is composed from the FlatBuffers witnesses in
-[`FlatBuffers/Defs.lean`](../../Silmaril/Formats/Feather/V1/FlatBuffers/Defs.lean):
+[`FlatBuffers/Defs.lean`](../../../Silmaril/Formats/Feather/V1/FlatBuffers/Defs.lean):
 root and element `uoffset`s, tables with a signed-`soffset` vtable, field
 slots, non-negative signed scalars, strings, and the column vector in order.
 Both Column union slots must be absent, and only the admitted type and
 encoding codes and metadata version 2 are accepted. `readTableMetadata`
 succeeds exactly on this relation
-([`Metadata/Thms.lean`](../../Silmaril/Formats/Feather/V1/Metadata/Thms.lean)). Arrow 0.16.0's legacy FEA1 writer emits CTable
+([`Metadata/Thms.lean`](../../../Silmaril/Formats/Feather/V1/Metadata/Thms.lean)). Arrow 0.16.0's legacy FEA1 writer emits CTable
 metadata version 2. That metadata version is separate from the IPC Feather V2
 container.
 
-[`Feather.V1.Int32`](../../Silmaril/Formats/Feather/V1/Int32/Defs.lean) is the
+[`Feather.V1.Int32`](../../../Silmaril/Formats/Feather/V1/Int32/Defs.lean) is the
 first physical profile: null-free PLAIN `int32` columns in the writer's
 canonical layout. `Wire` is a compositional relation over the input bytes. It
 requires zero header padding and at least one column. Each column must be
@@ -221,14 +221,14 @@ words read from those ranges, and rows are their transpose. The checker
 `readPlainInt32` confirms each buffer's bound before it reads that column's
 values (earlier columns have already been read). Its
 soundness and completeness for `Wire` are proved in
-[`Int32/Thms.lean`](../../Silmaril/Formats/Feather/V1/Int32/Thms.lean). `Wire`
+[`Int32/Thms.lean`](../../../Silmaril/Formats/Feather/V1/Int32/Thms.lean). `Wire`
 binds the metadata through `MetadataAt`, not through a parser result. The PyArrow 26.0.1 fixture
-[`two-int32.feather`](../../tests/formats/feather-v1/two-int32.feather) has
+[`two-int32.feather`](../../../tests/formats/feather-v1/two-int32.feather) has
 kernel-checked rows `[[1, 3], [2, 4]]`, an explicit `MetadataAt` witness, and
 an explicit `Wire` built component by component. A sign-byte mutation reads as
 `-2147483647`. Typed rejections cover header padding, a `utf8` column, a
 misplaced buffer, a buffer overrunning the metadata, and corrupt metadata
-([guards](../../Silmaril/Formats/Feather/V1/Int32/Examples.lean)). The profile
+([guards](../../../Silmaril/Formats/Feather/V1/Int32/Examples.lean)). The profile
 rejects `utf8` and dictionary columns, validity bitmaps (nonzero null count),
 zero-column tables and non-canonical layouts. Arrow's own reader accepts some
 of those layouts.
@@ -290,7 +290,7 @@ transported `Rel`.
 
 ## Version lattice
 
-[`Feather.Lattice`](../../Silmaril/Formats/Feather/Lattice/Defs.lean) puts the V1
+[`Feather.Lattice`](../../../Silmaril/Formats/Feather/Lattice/Defs.lean) puts the V1
 and V2 points on one ordered table carrier, `V2.FlatTable`. That carrier is the
 existing V2 default row view; no rival carrier is introduced. The points are:
 
@@ -310,7 +310,7 @@ existing V2 default row view; no rival carrier is introduced. The points are:
 * `V2HomogeneousPoint`: the union of the three single-codec points;
 * `EitherPoint`: `V1Point ∨ V2Point`.
 
-[`Lattice/Thms.lean`](../../Silmaril/Formats/Feather/Lattice/Thms.lean) derives
+[`Lattice/Thms.lean`](../../../Silmaril/Formats/Feather/Lattice/Thms.lean) derives
 the leading magics from the wire judgments: `FEA1` from `LegacyFraming.header`,
 and `ARROW1` from the V2 footer-span check. It then proves:
 
@@ -318,7 +318,7 @@ and `ARROW1` from the V2 footer-span check. It then proves:
 * restricting `EitherPoint` to either magic gives that version's point;
 * `V2HomogeneousPoint ≤ V2Point`.
 
-[`Lattice/Shared.lean`](../../Silmaril/Formats/Feather/Lattice/Shared.lean)
+[`Lattice/Shared.lean`](../../../Silmaril/Formats/Feather/Lattice/Shared.lean)
 states the same points and laws as `FormatRelation` values over
 `Silmaril.Formats.Bytes`: `eitherRelation = v1Relation ⊔ v2Relation`,
 `eitherRelation ⊓ v1Magic = v1Relation`, `eitherRelation ⊓ v2Magic = v2Relation`,
@@ -326,7 +326,7 @@ mutual exclusion of the two version points, and
 `v2HomogeneousRelation ≤ v2Relation`.
 
 Kernel examples in
-[`Lattice/Examples.lean`](../../Silmaril/Formats/Feather/Lattice/Examples.lean)
+[`Lattice/Examples.lean`](../../../Silmaril/Formats/Feather/Lattice/Examples.lean)
 use both injections. The PyArrow V1 INT32 fixture, through the subprofile, the
 V1 nullable fixture and the PyArrow V2 LZ4 fixture all enter the union. The V1
 nullable fixture and the V2 LZ4 fixture relate to the same ordered table, a
@@ -350,7 +350,7 @@ facts of the IPC format (MetadataVersion V5); they are not the V1 CTable
 `version = 2`.
 ## Feather V1 nullable PLAIN profile
 
-[`Feather.V1.Plain`](../../Silmaril/Formats/Feather/V1/Plain/Defs.lean)
+[`Feather.V1.Plain`](../../../Silmaril/Formats/Feather/V1/Plain/Defs.lean)
 relates framed `FEA1` files to the shared `V2.FlatTable` carrier. Columns are
 PLAIN `int32` or `utf8`, with or without nulls, in the Arrow 0.16.0 writer
 layout:
@@ -367,17 +367,17 @@ layout:
 
 The metadata is bound through `Metadata.MetadataAt`. `readPlain` is proved
 sound. The PyArrow 26.0.1 `version=1` fixture
-[`nullable-int32-utf8.feather`](../../tests/formats/feather-v1/nullable-int32-utf8.feather)
+[`nullable-int32-utf8.feather`](../../../tests/formats/feather-v1/nullable-int32-utf8.feather)
 holds the same table as the V2 fixtures, and the kernel proves it reads as
-exactly that table ([`Plain/Examples.lean`](../../Silmaril/Formats/Feather/V1/Plain/Examples.lean)).
-[`scripts/feather-v1-oracle/nullable.py`](../../scripts/feather-v1-oracle/nullable.py)
+exactly that table ([`Plain/Examples.lean`](../../../Silmaril/Formats/Feather/V1/Plain/Examples.lean)).
+[`scripts/feather-v1-oracle/nullable.py`](../../../scripts/feather-v1-oracle/nullable.py)
 regenerates the file and checks that PyArrow reopens it. The profile does not
 constrain padding bytes. It does not admit dictionary encoding or other types,
 and it has no completeness theorem yet.
 
 ## Feather V1 CATEGORY profile
 
-[`Feather.V1.Category`](../../Silmaril/Formats/Feather/V1/Category/Defs.lean)
+[`Feather.V1.Category`](../../../Silmaril/Formats/Feather/V1/Category/Defs.lean)
 extends the nullable PLAIN profile with CATEGORY columns. It is pinned to the
 Arrow 0.16.0 `feather.fbs` (`union TypeMetadata`, `table CategoryMetadata
 { levels: PrimitiveArray; ordered: bool = false; }`) and to `feather.cc`. That
@@ -417,7 +417,7 @@ the elided-tag relation). This is uniqueness of the outputs. Two framings
 need not be equal as trees.
 
 The PyArrow 26.0.1 fixture
-[`category-utf8.feather`](../../tests/formats/feather-v1/category-utf8.feather)
+[`category-utf8.feather`](../../../tests/formats/feather-v1/category-utf8.feather)
 has a kernel-checked witness with exactly
 `kinds = [category ⟨utf8 levels at 40, length 3, 32 bytes⟩, ordered = false]`
 and the projected table. The metadata relation also reads the temporal union
@@ -428,7 +428,7 @@ malformed metadata. Tag 5 is rejected with a typed error, and `UnionWire` has
 no case for it. Both are statements about the checker.
 
 A second fixture,
-[`category-widths.feather`](../../tests/formats/feather-v1/category-widths.feather),
+[`category-widths.feather`](../../../tests/formats/feather-v1/category-widths.feather),
 has `INT8` and `INT64` index columns, the second one ordered. Its kernel
 witness fixes both index types and the exact kinds, including
 `ordered = true` (`Category/WidthsExamples.lean`). The V1 dialect now models
@@ -441,8 +441,8 @@ level types other than `utf8`, null levels, other placements, and timestamp,
 date and time columns. Their metadata is read, and `V1.Physical` relates them.
 
 The explicit `NONE` case has its own fixture,
-[`explicit-none.feather`](../../tests/formats/feather-v1/explicit-none.feather).
-[`explicit_none.py`](../../scripts/feather-v1-oracle/explicit_none.py) builds
+[`explicit-none.feather`](../../../tests/formats/feather-v1/explicit-none.feather).
+[`explicit_none.py`](../../../scripts/feather-v1-oracle/explicit_none.py) builds
 it with the reference `flatbuffers` Python builder and `ForceDefaults(True)`,
 reusing the column data of `two-int32.feather`. PyArrow 26.0.1 reopens it as
 the original table. The kernel proves it is in this relation with kinds
@@ -454,7 +454,7 @@ fixtures enter `EitherPoint` with their projected tables.
 
 ## Feather V1 fixed-width columns (physical layer)
 
-[`Feather.V1.Fixed`](../../Silmaril/Formats/Feather/V1/Fixed/Defs.lean) relates
+[`Feather.V1.Fixed`](../../../Silmaril/Formats/Feather/V1/Fixed/Defs.lean) relates
 framed `FEA1` files to their physical columns. It does not use a table
 carrier. It admits PLAIN columns of the `feather.fbs` types `INT8`–`INT64`
 (codes 1–4) and `UINT8`–`UINT64` (codes 5–8), which the V1 dialect now models.
@@ -481,12 +481,12 @@ the FlatBuffers default type code, so the type field may be elided.
   kept separate from it. Value bits of null slots are not constrained.
 
 The PyArrow fixture
-[`bool-float.feather`](../../tests/formats/feather-v1/bool-float.feather) has
+[`bool-float.feather`](../../../tests/formats/feather-v1/bool-float.feather) has
 a kernel-checked physical witness. It covers a nullable `BOOL`, and `FLOAT` and
 `DOUBLE` columns holding `-0.0`, NaNs with payloads and the infinities
-([`Fixed/BoolFloatExamples.lean`](../../Silmaril/Formats/Feather/V1/Fixed/BoolFloatExamples.lean)). `readFile` is proved sound. The
+([`Fixed/BoolFloatExamples.lean`](../../../Silmaril/Formats/Feather/V1/Fixed/BoolFloatExamples.lean)). `readFile` is proved sound. The
 kernel proves the PyArrow 26.0.1 fixture
-[`fixed-width.feather`](../../tests/formats/feather-v1/fixed-width.feather)
+[`fixed-width.feather`](../../../tests/formats/feather-v1/fixed-width.feather)
 yields exactly its seven columns, including each type's minimum and maximum,
 with nulls in place.
 
@@ -498,7 +498,7 @@ and the explicit `NONE` tag are not constrained or admitted here.
 
 ## Feather V1 variable-width columns (physical layer)
 
-[`V1/Binary/Defs.lean`](../../Silmaril/Formats/Feather/V1/Binary/Defs.lean)
+[`V1/Binary/Defs.lean`](../../../Silmaril/Formats/Feather/V1/Binary/Defs.lean)
 relates framed `FEA1` files whose columns are all PLAIN variable-width columns
 to physical columns of raw bytes, with no table carrier. The types are `UTF8`
 (11), `BINARY` (12), `LARGE_UTF8` (17) and `LARGE_BINARY` (18). Arrow 0.16.0's
@@ -529,13 +529,13 @@ They are read as non-negative 64-bit values, so column data may extend past
 
 The kernel proves that three PyArrow 26.0.1 fixtures yield exactly their
 columns
-([`Binary/Examples.lean`](../../Silmaril/Formats/Feather/V1/Binary/Examples.lean),
-[`Binary/LargeExamples.lean`](../../Silmaril/Formats/Feather/V1/Binary/LargeExamples.lean)):
+([`Binary/Examples.lean`](../../../Silmaril/Formats/Feather/V1/Binary/Examples.lean),
+[`Binary/LargeExamples.lean`](../../../Silmaril/Formats/Feather/V1/Binary/LargeExamples.lean)):
 
-* [`binary.feather`](../../tests/formats/feather-v1/binary.feather) and
-  [`large-binary.feather`](../../tests/formats/feather-v1/large-binary.feather)
+* [`binary.feather`](../../../tests/formats/feather-v1/binary.feather) and
+  [`large-binary.feather`](../../../tests/formats/feather-v1/large-binary.feather)
   hold `ff fe`, the empty value, a null, `61 00 62` and `c3 a9`;
-* [`large-utf8.feather`](../../tests/formats/feather-v1/large-utf8.feather)
+* [`large-utf8.feather`](../../../tests/formats/feather-v1/large-utf8.feather)
   holds `""`, a null, `"a\u0000b"`, `"é"` and `"xyz"`.
 
 `readFile` is proved sound. One-byte mutations of the 64-bit fixtures test
@@ -563,7 +563,7 @@ Not covered here:
 
 ## Feather V1 mixed physical columns
 
-[`V1/Physical/Defs.lean`](../../Silmaril/Formats/Feather/V1/Physical/Defs.lean)
+[`V1/Physical/Defs.lean`](../../../Silmaril/Formats/Feather/V1/Physical/Defs.lean)
 relates files that mix fixed-width, variable-width and CATEGORY columns to
 their physical columns. It adds no decoder. It reuses:
 
@@ -598,13 +598,13 @@ fixed-width and variable-width columns.
 
 The kernel proves two PyArrow 26.0.1 fixtures:
 
-* [`mixed.feather`](../../tests/formats/feather-v1/mixed.feather) has five
+* [`mixed.feather`](../../../tests/formats/feather-v1/mixed.feather) has five
   columns, `int16`, `bool`, `large_utf8`, `double` and `binary`, each with a
   null. Neither single-kind checker reads it.
-* [`mixed-category.feather`](../../tests/formats/feather-v1/mixed-category.feather)
+* [`mixed-category.feather`](../../../tests/formats/feather-v1/mixed-category.feather)
   has an `int64` column, a CATEGORY column with `int8` indices and levels
   `"lo"` and `"hi"`, and a `large_binary` column, each with a null
-  ([`Physical/CategoryExamples.lean`](../../Silmaril/Formats/Feather/V1/Physical/CategoryExamples.lean)).
+  ([`Physical/CategoryExamples.lean`](../../../Silmaril/Formats/Feather/V1/Physical/CategoryExamples.lean)).
   The CATEGORY, fixed-width and variable-width checkers each reject it.
 
 The layer also admits columns with temporal metadata. The metadata relation
@@ -619,10 +619,10 @@ are the raw stored integers. No conversion to instants, dates or times of day
 is claimed, and the unit and timezone are only recorded.
 
 The PyArrow 26.0.1 fixture
-[`temporal.feather`](../../tests/formats/feather-v1/temporal.feather) has
+[`temporal.feather`](../../../tests/formats/feather-v1/temporal.feather) has
 `timestamp[ns, tz=UTC]`, `timestamp[s]`, `date32`, `time32[ms]` and
 `large_utf8` columns, each with a null. The kernel proves its exact columns
-([`Physical/TemporalExamples.lean`](../../Silmaril/Formats/Feather/V1/Physical/TemporalExamples.lean)).
+([`Physical/TemporalExamples.lean`](../../../Silmaril/Formats/Feather/V1/Physical/TemporalExamples.lean)).
 They include the stored timezone `"UTC"` and the empty one, and the CATEGORY
 checker rejects this file at its first temporal column. PyArrow refuses
 `date64`, `time64` and `duration` in V1.
@@ -635,7 +635,7 @@ Not covered here:
 
 ## Feather V1 canonical writer padding
 
-[`V1/Canonical/Defs.lean`](../../Silmaril/Formats/Feather/V1/Canonical/Defs.lean)
+[`V1/Canonical/Defs.lean`](../../../Silmaril/Formats/Feather/V1/Canonical/Defs.lean)
 refines `Physical.Wire` with the padding the pinned writer emits. It does not
 tighten `Physical.Wire`. The Arrow 0.16.0 reader (`LoadValues`) slices buffers
 without reading their padding, so files with other padding bytes remain in
@@ -665,7 +665,7 @@ Results:
 
 * `physical_of_wire` shows that the refinement entails `Physical.Wire`.
 * The checker `Canonical.readFile` is proved sound.
-* The kernel accepts all thirteen pinned V1 fixtures ([`Canonical/Examples.lean`](../../Silmaril/Formats/Feather/V1/Canonical/Examples.lean)).
+* The kernel accepts all thirteen pinned V1 fixtures ([`Canonical/Examples.lean`](../../../Silmaril/Formats/Feather/V1/Canonical/Examples.lean)).
 * Two one-byte mutations of `mixed.feather` set a padding byte. One is after
   the validity bitmap of `n`, the other after the data of `b`. Both keep the
   same physical columns (`bitmapPad_physical`), and the canonical check
@@ -691,7 +691,7 @@ Status key:
 Three checkers have completeness theorems. V1 `readTableMetadata` and V1
 `readPlainInt32` have iff theorems. The uncompressed V2 point has
 `V2.readRows_complete`
-([`V2/Complete/Thms.lean`](../../Silmaril/Formats/Feather/V2/Complete/Thms.lean)):
+([`V2/Complete/Thms.lean`](../../../Silmaril/Formats/Feather/V2/Complete/Thms.lean)):
 `Rel limits input table` together with the aggregate row and cell budget
 `Body.checkBudget limits table.fields.length table.rowCount = .ok ()` implies
 `FileReader.readRows limits input = .ok ⟨table.fields, table.batches⟩`. The
@@ -1094,9 +1094,9 @@ to `Lz4.readFile` is not proved yet.
 [msgfbs]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Message.fbs
 [schemafbs]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs
 
-[V2 definitions](../../Silmaril/Formats/Feather/V2/Defs.lean) ·
-[V2 laws](../../Silmaril/Formats/Feather/V2/Thms.lean) ·
-[V2 guards](../../Silmaril/Formats/Feather/V2/Examples.lean) ·
-[V2 native fixture check](../../tools/feather-v2/Regression.lean) ·
-[Arrow IPC file reader](../../Silmaril/Formats/Arrow/FileReader/Defs.lean) ·
-[Arrow body wire relation](../../Silmaril/Formats/Arrow/Body/Defs.lean)
+[V2 definitions](../../../Silmaril/Formats/Feather/V2/Defs.lean) ·
+[V2 laws](../../../Silmaril/Formats/Feather/V2/Thms.lean) ·
+[V2 guards](../../../Silmaril/Formats/Feather/V2/Examples.lean) ·
+[V2 native fixture check](../../../tools/feather-v2/Regression.lean) ·
+[Arrow IPC file reader](../../../Silmaril/Formats/Arrow/FileReader/Defs.lean) ·
+[Arrow body wire relation](../../../Silmaril/Formats/Arrow/Body/Defs.lean)

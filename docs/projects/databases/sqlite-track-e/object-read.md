@@ -59,7 +59,7 @@ cold-exchange and resident slices, checks the warm acquisition and row
 result, and checks that another owner's slot stays vacant. An incorrect
 main-file address is rejected even with matching allocation provenance.
 The check module prints the public theorem axioms for comparison with
-[the repository policy](../../../policy.toml).
+[the repository policy](../../../../policy.toml).
 
 [btree]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/btreeInt.h#L345-L460
 [layout]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/pager.c#L4923-L4954

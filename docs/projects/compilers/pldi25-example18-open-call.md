@@ -5,7 +5,7 @@ frozen continuation sites. It yields positive single-slot runs to the pending
 source-only store and target cleanup, the forward `StateRel`, source
 well-formedness, and the exact source `ActivatedRetag` at the return from
 `g`. The optimized expression is the target.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Thms.lean)
 
 ## Frozen sources
 
@@ -68,7 +68,7 @@ borrow map unchanged. `DerefPS` produces the one-scalar place. The target
 writes 0 and the source writes 10. The final `LetPS` discards poison and
 reaches the call to `g`. These are the writes at lines 22–23, 43–45 and
 99–110 of the frozen example. The second source write of 0 is after `g`.
-[Activation theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Thms.lean)
+[Activation theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Thms.lean)
 
 The rule anchors are `tree_borrows/expr_semantics.v:458–463,489–491,498–504`
 (`DerefPS`, `LetPS`, `CopyBS`, `WriteBS`),
@@ -150,8 +150,8 @@ world and the related return values. Stable peer permits survive open and
 close. The fixed two-slot check starts from literal aliased entry, runs
 `h` to store 57, runs a recursive peer cycle writing 20, then reads back
 57, closes the child and resumes the parent.
-[Scoped theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Thms.lean)
-[Concrete pool check](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Scoped theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Thms.lean)
+[Concrete pool check](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The rule anchors are `tree_borrows/expr_semantics.v:85–86,460–488`,
 `tree_borrows/bor_semantics.v:965–977` and
@@ -191,7 +191,7 @@ decrease only when a target selection is omitted from the source
 schedule. The client replays #6525's two-slot interleaving through the
 universal match, with the same programs, including the empty `g`.
 The finite scopes still exclude retags inside the child.
-[Scoped adequacy theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Thms.lean)
+[Scoped adequacy theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Thms.lean)
 
 The pinned round condition is `simulation/fairness.v:202–207`. The
 scope rules are `tree_borrows/expr_semantics.v:460–488` and
@@ -231,8 +231,8 @@ at the checked post-close states. The ranked adapter still needs a
 phase for the nonempty child payload and transport of its admitted
 read sites into the resumed caller. The existing empty-scope phase
 requires the absence of a runtime child protector.
-[Protected scope theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Protected/Thms.lean)
-[Concrete pool check](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Protected scope theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Protected/Thms.lean)
+[Concrete pool check](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The pinned retag anchors are `tree_borrows/expr_semantics.v:529–533`,
 `tree_borrows/tree.v:141–151`, and `tree_borrows/bor_semantics.v:780–809,934–946`.

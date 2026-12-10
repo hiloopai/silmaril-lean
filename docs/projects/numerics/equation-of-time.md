@@ -69,7 +69,7 @@ common and leap years, and positive and negative seasonal values. The values
 were evaluated at 70 decimal digits and recorded to 18 significant digits.
 The standard-library Python check recomputes them with binary64 arithmetic.
 The Lean file checks exact values at `γ = 0` and `γ = π/2`, both year lengths,
-and the cut convention. [Reference cases](../../tests/science/equation-of-time/reference.csv)
+and the cut convention. [Reference cases](../../../tests/science/equation-of-time/reference.csv)
 
 ```sh
 source_pdf=$(mktemp)

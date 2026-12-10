@@ -27,7 +27,7 @@ is infeasible, the dispatcher removes its incoming branch occurrence.
 unreachable exit block. The branch-specific APIs remain available.
 [Backedge removal](rice-loop-sccp-prune-exit.md) ·
 [Exit-edge removal](rice-loop-sccp-prune-infeasible-exit.md) ·
-[API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Prune/Thms.lean)
+[API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Prune/Thms.lean)
 
 ## Example
 
@@ -49,7 +49,7 @@ The feedback path reads the old bank simultaneously and never returns.
 The outer `none` means refusal, while `some none` means the rewritten
 CFG exhausted that budget. The varying example is the earlier
 counter, which takes feedback before exiting.
-[Regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Prune/Regression.lean)
+[Regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Prune/Regression.lean)
 
 ## Rice source
 

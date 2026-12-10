@@ -6,7 +6,7 @@ Each entry and result has a final runtime port and data ports typed by
 live token. A γ passes it to the selected arm, and a θ sends the returned
 body token to the next activation or the exit. The code keeps the original
 numbering and represents the old token slots by unit after erasure.
-[Admission and erasure](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Defs.lean)
+[Admission and erasure](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Defs.lean)
 
 The prior checked-wire adequacy theorem covers total `StateM` primitives.
 For partial primitives this bridge uses the existing wire model's
@@ -33,13 +33,13 @@ nesting. Undefined primitive actions are atomic blocks. Divergence observes
 existence of a productive infinite run. Comparing infinite action traces,
 transporting diagnostics under renumbering, and arbitrary premonoidal models
 are separate extensions.
-[Wire observations](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Partial/Endpoints/Defs.lean) · [Agreement](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Partial/Endpoints/Thms.lean)
+[Wire observations](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Partial/Endpoints/Defs.lean) · [Agreement](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Partial/Endpoints/Thms.lean)
 
 The fixture assembles a numbered γ whose selected arm has a θ. It checks
 feedback from token 2 to 5 to 8. The returning variant produces payload 3
 and token 11. The blocked variant attempts payload 2 at token 8 and excludes
 divergence. The continuing variant has a productive restart stream. The
-bypass arm retains token 2. [Fixture](../../../../tests/ssa/RVSDGNestedThetaPartialWires.lean)
+bypass arm retains token 2. [Fixture](../../../../../tests/ssa/RVSDGNestedThetaPartialWires.lean)
 
 ## Reproduce
 

@@ -126,7 +126,7 @@ done
 
 [brookes]: sc-brookes.md
 [replay]: brookes-tree-sc.md
-[regression]: ../../Silmaril/Proofs/Semantics/Brookes/TreeSC/Closed/Regression.lean
+[regression]: ../../../Silmaril/Proofs/Semantics/Brookes/TreeSC/Closed/Regression.lean
 [c2]: https://github.com/hiloopai/silmaril-lean/blob/d5a1f0cd4e27a8e16f32ddaa1ad2b211471ba9bc/docs/projects/brookes-sc-concrete.md#c3-adapter-api
 [interaction]: https://github.com/hiloopai/silmaril-lean/pull/3543
 [concurrency]: https://github.com/hiloopai/silmaril-lean/pull/3539

@@ -103,6 +103,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.DictionaryIndex.Examples
 [scalar]: parquet-scalar-page.md#header-and-body-adapter
 [hybrid-profile]: parquet-hybrid.md
 [flat]: parquet-flat-page.md#independent-page-fixtures
-[vectors]: ../../tests/formats/parquet-dictionary-index/pyarrow-26.0.1.tsv
-[oracle]: ../../scripts/parquet-dictionary-index/PyArrowOracle.py
-[examples]: ../../Silmaril/Formats/Parquet/DictionaryIndex/Examples.lean
+[vectors]: ../../../tests/formats/parquet-dictionary-index/pyarrow-26.0.1.tsv
+[oracle]: ../../../scripts/parquet-dictionary-index/PyArrowOracle.py
+[examples]: ../../../Silmaril/Formats/Parquet/DictionaryIndex/Examples.lean

@@ -22,35 +22,35 @@ baseline](https://github.com/hiloopai/silmaril-lean/tree/404bcfb9c037ab5f6885d06
 
 ## Hard imports and optional bridges
 
-- `Grid` uses [Gregorian](../../Silmaril/Numeric/Gregorian/Defs.lean)
+- `Grid` uses [Gregorian](../../../Silmaril/Numeric/Gregorian/Defs.lean)
   for civil dates and epoch days. Prove epoch alignment, the bounded
   millisecond split and agreement with SQLite's Gregorian conversion on
   admitted fields. Establish spill as the first day of the month plus the
-  day index. [Typed ticks](../../Silmaril/Numeric/Timestamp/Defs.lean)
+  day index. [Typed ticks](../../../Silmaril/Numeric/Timestamp/Defs.lean)
   can expose nominal instant or local readings.
 - `Input` and `Number` need SQLite value-to-text coercion, byte/NUL and
   encoding semantics, decimal input and exact binary64 operation order.
-  Main's [IEEE operations](../../Silmaril/Numeric/Ieee754/Operations.lean)
+  Main's [IEEE operations](../../../Silmaril/Numeric/Ieee754/Operations.lean)
   supply binary64 arithmetic. The
-  [single-conversion laws](../../Silmaril/Numeric/UnixRepresentation/Binary64/Thms.lean)
+  [single-conversion laws](../../../Silmaril/Numeric/UnixRepresentation/Binary64/Thms.lean)
   apply where a compatibility proof establishes the same rounding. The
-  [ISO8601 text profile](../../Silmaril/Formats/ISO8601/Defs.lean)
+  [ISO8601 text profile](../../../Silmaril/Formats/ISO8601/Defs.lean)
   can supply an agreement theorem on its common grammar.
 - `Modifier`, `Format` and `Difference` need signed C quotient/remainder,
   bounded shifts, floor debt and cache laws, ISO week and signed padding
   agreement, and guarded timediff replay. Main's
-  [Gregorian ISO coordinates](../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
+  [Gregorian ISO coordinates](../../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
   supply the common ordinal and week projections. The
-  [POSIX formatter](../../Silmaril/Formats/PosixStrftime/Defs.lean)
+  [POSIX formatter](../../../Silmaril/Formats/PosixStrftime/Defs.lean)
   is an optional comparison on common directives and supported years.
 - `Zone` needs exact queries, equivalent-year mapping and the bounded
-  inverse. The main [zone scheduler](../../Silmaril/Numeric/TimeZone/Defs.lean),
-  [TZif database](../../Silmaril/Formats/TZif/Database/Defs.lean) and
-  [signed DST policies](../../Silmaril/Numeric/TimeZone/Policy/Defs.lean)
+  inverse. The main [zone scheduler](../../../Silmaril/Numeric/TimeZone/Defs.lean),
+  [TZif database](../../../Silmaril/Formats/TZif/Database/Defs.lean) and
+  [signed DST policies](../../../Silmaril/Numeric/TimeZone/Policy/Defs.lean)
   can supply bounded adapters or comparison laws. The signed-leap and
   physical clock models are optional projections. On the examined main,
   the file/record codec and relational executor have no datetime
-  dependency. The existing [storage bridge](../../Silmaril/Machine/SQLite/Relational/Bridge/Defs.lean)
+  dependency. The existing [storage bridge](../../../Silmaril/Machine/SQLite/Relational/Bridge/Defs.lean)
   can pass decoded SQL values to future scalar calls.
 
 The first slice needs the main SQL value carrier and Gregorian definitions.
@@ -112,5 +112,5 @@ For the bridge, the starting observation is **call + fixed context → typed SQL
 with trace as an optional projection. Guard cross-profile laws on a common domain. Signed
 leap, physical elapsed time and historical timezone guarantees have their own assumptions.
 The upstream native tests and the [fixed-context
-probe](../../tests/formats/sqlite-datetime/README.md) establish the reference observations
+probe](../../../tests/formats/sqlite-datetime/README.md) establish the reference observations
 for this proposal.

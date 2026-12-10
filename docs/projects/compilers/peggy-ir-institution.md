@@ -8,8 +8,8 @@ primitive symbols while retaining each ordered operand list and single result
 sort. The underlying IR signature functors are `rvsdgSignature` and
 `mlirSignature`. The bundled arrows are identity on their common indexing
 family. Bool and count retain the PEG carriers.
-[Definitions](../../Silmaril/SSA/Peggy/Bridge/IR/Defs.lean) ·
-[Bundled arrows](../../Silmaril/SSA/Peggy/Bridge/IR/Thms.lean)
+[Definitions](../../../Silmaril/SSA/Peggy/Bridge/IR/Defs.lean) ·
+[Bundled arrows](../../../Silmaril/SSA/Peggy/Bridge/IR/Thms.lean)
 
 ## Restrictions and exact observation
 
@@ -32,7 +32,7 @@ family. Bool and count retain the PEG carriers.
   the fixed sorts lie outside these model families.
   [Peggy institution](peggy-institution.md) ·
   [Ordered compilation](peg-ir-bridge.md) ·
-  [Regionless institutional bridge](rvsdg-mlir-regionless.md)
+  [Regionless institutional bridge](../rvsdg-mlir-regionless.md)
 
 `Canonical` bundles the model restrictions from the actual canonical RVSDG
 and MLIR room functors, reindexed along the respective signature functors.
@@ -41,7 +41,7 @@ induced models. Those comparisons use Mathlib's discrete model categories
 to match the room hom universe of the original IR institutions.
 `mathlibDiscreteComorphism` puts either main arrow or their composition in
 the same convention, retaining the signature and sentence maps and the model
-pullback on objects. [Canonical comparisons](../../Silmaril/SSA/Peggy/Bridge/IR/Canonical.lean)
+pullback on objects. [Canonical comparisons](../../../Silmaril/SSA/Peggy/Bridge/IR/Canonical.lean)
 
 ## Naturality
 
@@ -52,7 +52,7 @@ preserving source reference positions and the order of roots. The existing
 RVSDG–MLIR sentence law follows from the existing profile-map precomposition
 and postcomposition theorems. Model reducts commute with both canonical IR
 expansions and with the total-primitive PEG pullback.
-[Compiler and profile naturality](../../Silmaril/Proofs/SSA/Peggy/Bridge/IR/Naturality.lean)
+[Compiler and profile naturality](../../../Silmaril/Proofs/SSA/Peggy/Bridge/IR/Naturality.lean)
 
 The composed arrow is model-expansive on this source. A total-primitive
 Peggy interpretation gives a total function at each profile by extracting
@@ -80,4 +80,4 @@ roots. Two source literals give different results. A nonidentity signature
 arrow identifies the literals, and the resulting equation holds in the
 canonical regionless evaluator. The test applies the bundled satisfaction
 theorem and checks exact sentence naturality on both compilation stages.
-[Regression](../../tests/ssa/PeggyInstitution.lean)
+[Regression](../../../tests/ssa/PeggyInstitution.lean)

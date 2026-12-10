@@ -3,11 +3,11 @@
 Import `Silmaril.Logic.Temporal.TLA.AlphaRenaming.Thms`. This is the first
 slice of row 14 of the [semantic coverage ledger](tla-semantic-coverage.md#dependency-ordered-backlog):
 renaming a lexical `LET` binder preserves resolution and lowered satisfaction.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/AlphaRenaming.lean) ·
-[Fixture and controls](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Examples.lean) ·
-[SANY oracle](../../scripts/tla-alpha-renaming/check.py)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/AlphaRenaming.lean) ·
+[Fixture and controls](../../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Examples.lean) ·
+[SANY oracle](../../../scripts/tla-alpha-renaming/check.py)
 
 ```tla
 ---- MODULE LetPrime ----
@@ -138,11 +138,11 @@ Import `Silmaril.Logic.Temporal.TLA.AlphaRenaming.Hidden.Thms`. This is the
 second slice of row 14: a hidden flexible binder (`\EE` or `\AA`) in a home
 definition, replayed by a host whose WITH replacement is a host variable or
 constant. The replacement may be spelled like the binder.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/AlphaRenaming/Hidden.lean) ·
-[Fixture and controls](../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Examples.lean) ·
-[SANY oracle](../../scripts/tla-alpha-renaming/check_hidden.py)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/AlphaRenaming/Hidden.lean) ·
+[Fixture and controls](../../../Silmaril/Logic/Temporal/TLA/AlphaRenaming/Hidden/Examples.lean) ·
+[SANY oracle](../../../scripts/tla-alpha-renaming/check_hidden.py)
 
 ```tla
 ---- MODULE HiddenHome ----

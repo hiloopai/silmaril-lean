@@ -77,4 +77,4 @@ supplying a separate replay certificate. Positive-prefix progress,
 peer lease transport, view reassembly, and all-slot returns remain
 operations of `Tree.OperationsFor` and the cyclic scheduler.
 
-[Adapter theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Thms.lean) · [Finite CPS caller and frozen anchors](pldi25-example18-protector-cps.md)
+[Adapter theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Thms.lean) · [Finite CPS caller and frozen anchors](pldi25-example18-protector-cps.md)

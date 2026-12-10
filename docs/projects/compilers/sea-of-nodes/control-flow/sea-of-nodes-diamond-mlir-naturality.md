@@ -7,8 +7,8 @@ primitive profile. It lifts a relabelling through `Diamond.Opcode.pure` and
 fixes `Diamond.Opcode.dispatch`. The state alphabet is `PEmpty` throughout.
 Composition with #3162's scoped signature functor keeps every ordered
 operand, result, region parameter, and yield profile.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Defs.lean) ·
-[Public theorems](../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Defs.lean) ·
+[Public theorems](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/MLIR/Institution/Thms.lean)
 
 `rvsdg_lower_map` compares native relabelling followed by lowering with
 lowering followed by relabelling the numbered RVSDG graph. The proof recurses
@@ -26,8 +26,8 @@ source models to scoped models**. For each such source model,
 `satisfaction_induced` is #3215's pointwise law applied to a native
 institution sentence. Both natural transformations use the repository's
 sentence and model functors.
-[Institution variance](../../../../Silmaril/Logic/Institution/Morphism.lean) ·
-[Scoped RVSDG laws](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Thms.lean)
+[Institution variance](../../../../../Silmaril/Logic/Institution/Morphism.lean) ·
+[Scoped RVSDG laws](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Thms.lean)
 
 ## Model boundary
 
@@ -54,7 +54,7 @@ The regression composes identification of two typed arithmetic opcodes
 with a swap. It checks equality of the composite and sequential sentence
 translations, the reverse order of model reducts, and satisfaction after
 translation. It also checks both model boundary examples.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/MLIR/Institution/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/MLIR/Institution/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.MLIR.Institution.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.MLIR.Institution.Regression'

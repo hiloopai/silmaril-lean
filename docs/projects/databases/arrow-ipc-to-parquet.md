@@ -6,7 +6,7 @@ and separate IPC observation and Parquet writer limits. It runs the existing
 IPC reader through explicit EOS, checks the full field declaration, and uses
 `Arrow.ToCsv.typedRows` to recover the typed rows. The handoff to
 `FlatInt32Writer.FromCsv.convertRows` carries typed nullable cells in memory.
-[Entry point](../../Silmaril/Formats/Csv/ParquetIpc/FromIpc/Defs.lean) ·
+[Entry point](../../../Silmaril/Formats/Csv/ParquetIpc/FromIpc/Defs.lean) ·
 [IPC reader profile](arrow-ipc-stream.md) ·
 [Flat writer profile](parquet-flat-int32-writer.md)
 
@@ -25,7 +25,7 @@ its original payload. Schema and writer failures return their respective
 errors. `convert_readback` identifies the input observation, named update,
 output schema, row count, and every nullable slot. `convert_read_error`
 specifies the complete failed result.
-[Public laws](../../Silmaril/Formats/Csv/ParquetIpc/FromIpc/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Csv/ParquetIpc/FromIpc/Thms.lean)
 
 The two-column IPC fixtures come from PyArrow 26.0.1, with batch sizes
 `[2, 0, 1]` and `[0]`. The nonempty fixture includes null, zero, and both
@@ -33,9 +33,9 @@ signed endpoints. PyArrow locates byte 784 at the end of its final data
 batch. The Lean regressions cut at 783 for late body truncation and at 784
 for missing EOS. The oracle pins the exact input hashes and checks the
 emitted Parquet schema, row count, and cells independently.
-[Fixture and oracle](../../tests/formats/arrow-ipc-to-parquet/check.py) ·
-[Pinned wheel requirements](../../tests/formats/arrow-ipc/requirements.txt) ·
-[Lean checks](../../Silmaril/Formats/Csv/ParquetIpc/FromIpc/Checks.lean)
+[Fixture and oracle](../../../tests/formats/arrow-ipc-to-parquet/check.py) ·
+[Pinned wheel requirements](../../../tests/formats/arrow-ipc/requirements.txt) ·
+[Lean checks](../../../Silmaril/Formats/Csv/ParquetIpc/FromIpc/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.ParquetIpc.FromIpc.Checks

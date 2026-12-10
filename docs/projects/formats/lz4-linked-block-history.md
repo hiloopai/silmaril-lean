@@ -28,7 +28,7 @@ lake build --wfail +Silmaril.Formats.Compression.Lz4Raw.History.Thms parquet-fla
 ```
 
 The regression uses a prior stored byte and raw match bytes. The standalone
-`liblz4` oracle in [raw-block reproduction](../../scripts/lz4-raw-oracle/check.py)
+`liblz4` oracle in [raw-block reproduction](../../../scripts/lz4-raw-oracle/check.py)
 remains the independent encoder/decoder pin. The existing unedited Arrow
-PyArrow fixture is documented in [the independent-block profile](arrow-ipc-lz4-multi-stream.md)
+PyArrow fixture is documented in [the independent-block profile](../databases/arrow-ipc-lz4-multi-stream.md)
 and intentionally remains outside this raw-history prerequisite.

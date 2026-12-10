@@ -38,7 +38,7 @@ for each slot. It performs no projection or whole-tuple definedness
 check. The unbounded pass and simultaneous denotation are
 noncomputable specifications. The rank checker is executable and
 introduces no fuel bound on denotation.
-[Definitions](../../Silmaril/SSA/PEG/Semantics/Defs.lean)
+[Definitions](../../../Silmaril/SSA/PEG/Semantics/Defs.lean)
 
 ## Repaired Theorem 1
 
@@ -79,8 +79,8 @@ is unknown and can only occur after a component has already
 decreased. `Graph.demandWellFounded_of_check` proves soundness over
 all indices. Certificate synthesis and completeness of the rank class
 remain open.
-[Demand and certificates](../../Silmaril/SSA/PEG/Semantics/Demand.lean) ·
-[Theorem headers](../../Silmaril/SSA/PEG/Semantics/Thms.lean)
+[Demand and certificates](../../../Silmaril/SSA/PEG/Semantics/Demand.lean) ·
+[Theorem headers](../../../Silmaril/SSA/PEG/Semantics/Thms.lean)
 
 ## Interface for Peggy dialects
 
@@ -112,4 +112,4 @@ the printed-guard counterexample, arbitrary sampled counts, and a
 counting loop that returns at two. They also check eval with an
 undefined earlier sample or count, pass blocked by an earlier
 undefined predicate, a never-true predicate, and exact opcode
-transport. [Lean fixture](../../tests/ssa/PEG.lean)
+transport. [Lean fixture](../../../tests/ssa/PEG.lean)

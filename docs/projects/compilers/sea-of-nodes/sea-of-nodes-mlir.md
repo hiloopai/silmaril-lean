@@ -9,8 +9,8 @@ Their target counterparts are `arith.constant`, `arith.addi` and
 to its one binding. `lower_denote` proves equality of the selected source
 value and the target block result on every typed input, using the existing
 `Diamond.Dataflow.eval` and `Diamond.read`.
-[Definitions](../../../Silmaril/SSA/SeaOfNodes/MLIR/Defs.lean) ·
-[Theorem](../../../Silmaril/SSA/SeaOfNodes/MLIR/Thms.lean)
+[Definitions](../../../../Silmaril/SSA/SeaOfNodes/MLIR/Defs.lean) ·
+[Theorem](../../../../Silmaril/SSA/SeaOfNodes/MLIR/Thms.lean)
 
 ## Upstream interface boundary
 
@@ -72,7 +72,7 @@ A graph-region encoding, the diamond's If/Region/Phi execution, scheduling
 an unordered graph, effects, and verification of serialized MLIR remain
 outside its scope. The sharing regression checks the emitted binding
 structure and a mixed-width input with 8-bit wraparound.
-[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/MLIR/Regression.lean)
+[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/MLIR/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.SeaOfNodes.MLIR.Thms +Silmaril.Proofs.SSA.SeaOfNodes.MLIR.Regression

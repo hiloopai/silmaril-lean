@@ -6,7 +6,7 @@ The simulator track starts with a supplied finite left and right tape segment,
 padded with blanks. The simulator head and counter entry align at physical
 coordinate one, and the machine table takes the original logical simulator
 head and fixed window as parameters. `prepare_views` checks both projections
-of this preloaded tape. [`CountdownHandoff.Thms`](../../Silmaril/Computability/CappedSpace/CountdownHandoff/Thms.lean)
+of this preloaded tape. [`CountdownHandoff.Thms`](../../../Silmaril/Computability/CappedSpace/CountdownHandoff/Thms.lean)
 
 The native countdown runs to its return point and preserves the simulator
 symbol at every absolute coordinate. Exhaustion stops there. On a positive
@@ -16,7 +16,7 @@ the counter symbol at every absolute coordinate. Its simulator projection is
 the fixed-window successor, and the new control state records that handoff.
 The phase stops after the simulated instruction. The checked examples cover
 the cutoff decrement `15 → 14`, simulator moves in both directions, and zero
-fuel. [Examples](../../Silmaril/Computability/CappedSpace/CountdownHandoff/Examples.lean)
+fuel. [Examples](../../../Silmaril/Computability/CappedSpace/CountdownHandoff/Examples.lean)
 
 For preloaded simulator segments of lengths `L` and `R` and `k` counter bits,
 the packed tape and every head position in the round fit in a physical window

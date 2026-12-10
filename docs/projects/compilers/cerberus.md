@@ -53,18 +53,18 @@ the bodies.
 
 | Public module prefix | What it holds |
 | --- | --- |
-| [`Silmaril.Cerberus.Core`](../../Silmaril/Cerberus/Core/Defs.lean) | Core syntax, the LTS, startup, bounded runs, exploration, step and reachability lemmas, printers |
-| [`Silmaril.Cerberus.Memory`](../../Silmaril/Cerberus/Memory/Defs.lean), `Silmaril.Cerberus.Mem.*` | Abstract memory interface, concrete provenance memory, typed access, layouts, memory laws |
-| [`Silmaril.Cerberus.Frontend`](../../Silmaril/Cerberus/Frontend/Defs.lean) | C lexer and parser, Cabs-to-Ail desugaring, Ail typing, each with its reject diagnostics |
+| [`Silmaril.Cerberus.Core`](../../../Silmaril/Cerberus/Core/Defs.lean) | Core syntax, the LTS, startup, bounded runs, exploration, step and reachability lemmas, printers |
+| [`Silmaril.Cerberus.Memory`](../../../Silmaril/Cerberus/Memory/Defs.lean), `Silmaril.Cerberus.Mem.*` | Abstract memory interface, concrete provenance memory, typed access, layouts, memory laws |
+| [`Silmaril.Cerberus.Frontend`](../../../Silmaril/Cerberus/Frontend/Defs.lean) | C lexer and parser, Cabs-to-Ail desugaring, Ail typing, each with its reject diagnostics |
 | `Silmaril.Cerberus.{Cabs,Ail}` | Cabs, Ail and typed-Ail syntax, name maps, wire codecs, canonical renumbering, the `cerb-lean`/`ail-lean` drivers |
 | `Silmaril.Cerberus.{Ctype,Symbol,Map,Undefined,Implementation,Floating}` | C types and annotations, symbols and locations, Lem finite maps, the UB catalogue, implementation constants, the floating environment |
 | `Silmaril.Cerberus.{Codec,Encoding}` | Tagged S-expression codecs for Core documents, the checked `parseDocument`, layered-encoding laws |
 | `Silmaril.Cerberus.{Names,Schema,Consilience}` | The Cerberus-to-Lean name map and structural agreement with the pinned Lem schema |
-| [`Silmaril.Cerberus.Target`](../../Silmaril/Cerberus/Target/Defs.lean), [`GeneralizedTypes`](../../Silmaril/Cerberus/GeneralizedTypes/Defs.lean) | Explicit target configuration, enum environment, generalized-type interpretation |
-| [`Silmaril.Cerberus.NativeTypes`](../../Silmaril/Cerberus/NativeTypes/Defs.lean), [`NativeValues`](../../Silmaril/Cerberus/NativeValues/Defs.lean) | Native LP64 type vocabulary and typed concrete C values |
+| [`Silmaril.Cerberus.Target`](../../../Silmaril/Cerberus/Target/Defs.lean), [`GeneralizedTypes`](../../../Silmaril/Cerberus/GeneralizedTypes/Defs.lean) | Explicit target configuration, enum environment, generalized-type interpretation |
+| [`Silmaril.Cerberus.NativeTypes`](../../../Silmaril/Cerberus/NativeTypes/Defs.lean), [`NativeValues`](../../../Silmaril/Cerberus/NativeValues/Defs.lean) | Native LP64 type vocabulary and typed concrete C values |
 | `Silmaril.Cerberus.Elaboration.*` | Selected cases of typed-Ail-to-Core elaboration (`translation.lem`): constants, arithmetic, comparisons, casts, objects, statements, calls, globals |
-| [`Silmaril.Cerberus.Elab.Translate`](../../Silmaril/Cerberus/Elab/Translate/Defs.lean) | Whole-file elaboration entry point used by `core-elab` (currently rejects every input) |
-| [`Silmaril.Cerberus.Institution`](../../Silmaril/Cerberus/Institution/Defs.lean) | The institution over Core executions |
+| [`Silmaril.Cerberus.Elab.Translate`](../../../Silmaril/Cerberus/Elab/Translate/Defs.lean) | Whole-file elaboration entry point used by `core-elab` (currently rejects every input) |
+| [`Silmaril.Cerberus.Institution`](../../../Silmaril/Cerberus/Institution/Defs.lean) | The institution over Core executions |
 | `Silmaril.Cerberus.Spec` | `Spec.allowed`, the loose specification of observed behaviour, and the bounded checker `Spec.check` |
 | `Silmaril.Cerberus.Assertion` | Small semantic assertion fragments: pure integer (ACSL/CN), whole-cell resources, RefinedC-style integer refinements |
 | `Silmaril.Compiler.Core.{ElaborationSemantics,ElaborationCorrectness,ElaborationProcess,ElaborationTotal,CallReturn,CalleeReturn,ParameterCallReturn,ElaborationCallProcess}` | Correctness results for actual elaborator output on restricted sources |
@@ -218,7 +218,7 @@ refined incrementally, keeping theorem statements and assumptions.
 The Lean port is derived from the upstream Cerberus sources at
 [rems-project/cerberus@b3e11ea334e95359907d4abf9194f0e7fedc6c6a](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a).
 Cerberus is distributed under the BSD 2-Clause licence with exceptions; the notice
-is in [`NOTICES/Cerberus/`](../../NOTICES/Cerberus/). Raw files cite the upstream
+is in [`NOTICES/Cerberus/`](../../../NOTICES/Cerberus/). Raw files cite the upstream
 `.lem` and `.ml` files and line ranges they transcribe (for example
 `translation.lem:61-74` or `memory/concrete/impl_mem.ml`).
 
@@ -233,7 +233,7 @@ Upstream Cerberus is described in:
 
 ## Oracle fixtures and replays
 
-[`benchmarks/cerberus-elaboration/oracle`](../../benchmarks/cerberus-elaboration/oracle/README.md)
+[`benchmarks/cerberus-elaboration/oracle`](../../../benchmarks/cerberus-elaboration/oracle/README.md)
 holds genuine Cerberus output on 18 small C programs. Four replay tests run against it (`make
 cerberus-oracle`, part of `make check`): every Core document runs through the Core LTS to the
 observation of the `cerberus` CLI (`ci_cerberus_genuine_oracle`); the Lean elaborator on each

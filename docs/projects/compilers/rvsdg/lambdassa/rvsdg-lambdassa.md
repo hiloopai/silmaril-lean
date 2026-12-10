@@ -100,8 +100,8 @@ are pinned in the categorical milestone. The relevant passages are RVSDG
 §§4.1.1–4.1.2, 5.1.2 and 5.2.2 and λSSA §§3 and 5.3.
 [Scholarly source pins](../semantics/rvsdg-categorical.md#sources)
 
-[defs]: ../../../../Silmaril/SSA/RVSDG/LambdaSSA/Defs.lean
-[thms]: ../../../../Silmaril/SSA/RVSDG/LambdaSSA/Thms.lean
-[gamma]: ../../../../Silmaril/SSA/RVSDG/LambdaSSA/Gamma/Thms.lean
-[selector]: ../../../../Silmaril/SSA/RVSDG/LambdaSSA/Selector/Thms.lean
-[fixture]: ../../../../tests/ssa/RVSDGLambdaSSA.lean
+[defs]: ../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Thms.lean
+[gamma]: ../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Gamma/Thms.lean
+[selector]: ../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Selector/Thms.lean
+[fixture]: ../../../../../tests/ssa/RVSDGLambdaSSA.lean

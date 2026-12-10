@@ -5,11 +5,11 @@ fixed datetime core's `DateState` and `IJD`. SQLite 3.54.1 is pinned to Fossil
 `555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76` and Git
 `57520227c95396ce39ba6ecaac8d475b78dd3964`. Native probes verify the corpus
 amalgamation and header and check the runtime source ID.
-[Effects header](../../Silmaril/Formats/Sqlite/DateTime/Effects/Defs.lean) ·
+[Effects header](../../../Silmaril/Formats/Sqlite/DateTime/Effects/Defs.lean) ·
 [Source and coverage survey](sqlite-datetime.md) ·
 [Fossil check-in](https://sqlite.org/src/info/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76) ·
 [Git check-in](https://github.com/sqlite/sqlite/tree/57520227c95396ce39ba6ecaac8d475b78dd3964) ·
-[Corpus hashes](../../corpus/sqlite/upstream.sha256)
+[Corpus hashes](../../../corpus/sqlite/upstream.sha256)
 
 ## Backend interface
 
@@ -54,7 +54,7 @@ reply produces an event and participates in the normal result and cache
 rules. Traces include callbacks in invocation order. The model fixes the
 selected build, VFS method availability, purity, and fault configuration
 for a conversion, while leaving replies to the provider.
-[Interaction header](../../Silmaril/Formats/Sqlite/DateTime/Effects/Interaction/Defs.lean)
+[Interaction header](../../../Silmaril/Formats/Sqlite/DateTime/Effects/Interaction/Defs.lean)
 
 ## Localtime and UTC rules
 
@@ -100,7 +100,7 @@ laws identify the exact direct guard and whole-second query in the two
 models. The Vista profile retains its explicit row-selection assumption.
 [Fixed core and its observation profile](sqlite-datetime-core.md) ·
 [Windows DST profiles](sqlite-windows-dst.md) ·
-[Direct-input bridge](../../Silmaril/Formats/Sqlite/DateTime/Effects/WindowsDST/Thms.lean)
+[Direct-input bridge](../../../Silmaril/Formats/Sqlite/DateTime/Effects/WindowsDST/Thms.lean)
 
 ## Checked laws and native cases
 
@@ -113,8 +113,8 @@ purity and provenance no-ops, direct second bounds and the signed mapped
 year range, the four-probe and eight-callback caps, early failure, correction,
 convergence and last-probe behavior. The two-probe offset law requires the
 same nonzero additive iJD offset at the initial and corrected guesses.
-[Interaction laws](../../Silmaril/Formats/Sqlite/DateTime/Effects/Interaction/Thms.lean) ·
-[Effect laws](../../Silmaril/Formats/Sqlite/DateTime/Effects/Thms.lean)
+[Interaction laws](../../../Silmaril/Formats/Sqlite/DateTime/Effects/Interaction/Thms.lean) ·
+[Effect laws](../../../Silmaril/Formats/Sqlite/DateTime/Effects/Thms.lean)
 
 The pinned C runs are conformance checks for selected cases. They use GCC
 14.2.0-19 and glibc 2.41 on Linux x86-64 with `LC_ALL=C` and `TZ=UTC0`.
@@ -129,9 +129,9 @@ arguments using linker shims. Secure CRT dispatch, mutex placement,
 `SQLITE_UNTESTABLE`, and STAT4 behavior are modeled from source. Native
 Windows CRT behavior and the use of an assumed Vista registry fallback
 have no native evidence in these runs.
-[Baseline oracle](../../tests/formats/sqlite-datetime/README.md) ·
-[Additional C probe](../../tests/formats/sqlite-datetime-effects/native.c) ·
-[Lean regressions](../../Silmaril/Formats/Sqlite/DateTime/Effects/Tests.lean)
+[Baseline oracle](../../../tests/formats/sqlite-datetime/README.md) ·
+[Additional C probe](../../../tests/formats/sqlite-datetime-effects/native.c) ·
+[Lean regressions](../../../Silmaril/Formats/Sqlite/DateTime/Effects/Tests.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.DateTime.Effects.Thms \

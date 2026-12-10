@@ -33,7 +33,7 @@ eigenconstant, with a proof that a model can interpret it as a witness and reduc
 along the signature extension. Replay would verify term sorts and freshness.
 The repository's many-sorted institution allows empty carriers, so instantiation
 must account for whether a given sort has a term or witness.
-[First-order institution](../../Silmaril/Logic/Institution/Examples/FirstOrder.lean)
+[First-order institution](../../../Silmaril/Logic/Institution/Examples/FirstOrder.lean)
 
 The termination measure and completeness theorem here cover propositional tableaux.
 

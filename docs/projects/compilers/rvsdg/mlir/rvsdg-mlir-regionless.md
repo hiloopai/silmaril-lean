@@ -2,10 +2,10 @@
 
 The bridge in `Silmaril.SSA.RVSDG.MLIR.Regionless` uses the canonical equations
 and models of both institutions.
-[RVSDG](../../../../Silmaril/SSA/RVSDG/Institution/Thms.lean) ·
-[MLIR](../../../../Silmaril/SSA/MLIR/Institution/Thms.lean) ·
-[Bridge definitions](../../../../Silmaril/SSA/RVSDG/MLIR/Regionless/Defs.lean) ·
-[Bridge theorems](../../../../Silmaril/SSA/RVSDG/MLIR/Regionless/Thms.lean)
+[RVSDG](../../../../../Silmaril/SSA/RVSDG/Institution/Thms.lean) ·
+[MLIR](../../../../../Silmaril/SSA/MLIR/Institution/Thms.lean) ·
+[Bridge definitions](../../../../../Silmaril/SSA/RVSDG/MLIR/Regionless/Defs.lean) ·
+[Bridge theorems](../../../../../Silmaril/SSA/RVSDG/MLIR/Regionless/Thms.lean)
 
 ## Boundary and translation
 
@@ -48,7 +48,7 @@ matched profiles.
 ## Reproduce the checks
 
 Run the bounded check and the regression from the repository root with its
-pinned Lean toolchain. [Multi-result regression](../../../../tests/ssa/RVSDGRegionless.lean)
+pinned Lean toolchain. [Multi-result regression](../../../../../tests/ssa/RVSDGRegionless.lean)
 
 ```sh
 make check CHECK_TARGETS=+Silmaril.SSA.RVSDG.MLIR.Regionless.Thms

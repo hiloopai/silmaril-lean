@@ -5,7 +5,7 @@ compiler and the shared world predicates. The source pin is ACL2 8.7
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Earlier source contracts and digests](milawa-levels-9-10.md) ·
 [Typed world predicates](milawa-world.md) ·
-[Milawa license notice](../../NOTICES/milawa/LICENSE.md)
+[Milawa license notice](../../../NOTICES/milawa/LICENSE.md)
 
 ## Builder sufficiency
 

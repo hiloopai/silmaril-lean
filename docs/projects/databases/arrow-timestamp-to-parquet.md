@@ -43,7 +43,7 @@ and multiple projected fields are separate profiles.
 - `convert_readback` identifies the exact accepted IPC source and the
   certified Parquet leaf, declared counts, and ordered nullable slot lists.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Thms.lean)
 
 ## Independent readback
 
@@ -61,9 +61,9 @@ at Schema admission. A fifth control checks the original indexed error
 for an admitted stream with missing EOS. Lean guards cover exact signed
 readback, zero groups, consecutive empty groups, and resource limits.
 
-[Writer and readback oracle](../../scripts/arrow-timestamp-to-parquet-oracle/check.py) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Writer and readback oracle](../../../scripts/arrow-timestamp-to-parquet-oracle/check.py) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.FromIpc.Tests

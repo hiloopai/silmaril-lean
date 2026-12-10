@@ -8,8 +8,8 @@ original framed data contains a V1 PLAIN header, and dictionary-only
 planning when it does not. The selected planner checks every version and
 encoding in its prescribed order. The same checked chunk and dictionary
 supply the subsequent body reads.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V1/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V1/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V1/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V1/Thms.lean)
 
 For a group with its original checked frame list, the dispatch result agrees
 with the dedicated reader for that branch, for both signed nullable slots
@@ -38,8 +38,8 @@ PyArrow independently checks the Lean-emitted Date32 IPC.
 Labeled controls include damaged CRCs and inner members, a reentry header
 mutation, and two damaged groups where the earlier failure wins. Genuine
 PLAIN-only and V2 files exercise the profile boundary.
-[Comparator](../../scripts/parquet-date-gzip-dispatch-v1-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-gzip-dispatch-v1-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-gzip-dispatch-v1-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-gzip-dispatch-v1-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Gzip.Dispatch.V1.Thms \

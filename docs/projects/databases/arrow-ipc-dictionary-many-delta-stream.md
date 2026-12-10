@@ -8,7 +8,7 @@ for Schema and the full base for each declared ID, in any base arrival
 order. Once the bases are complete, a delta can append to its active ID
 before or between records. A post-base full DictionaryBatch is refused as
 a replacement. The [replacement profile](arrow-ipc-dictionary-many-replacement-stream.md)
-accepts explicitly advertised replacements. [Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Defs.lean)
+accepts explicitly advertised replacements. [Reader](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Defs.lean)
 
 The trace preserves the original bases in arrival order and the following
 append and record events in wire order. Each record retains its nullable
@@ -31,7 +31,7 @@ and its byte boundary. The reference replay proves that a record uses
 only preceding updates. Replay through later appends preserves its
 valid indices and expanded values. The runtime snapshot update also
 proves equality of every lookup at another ID.
-[Theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Thms.lean)
+[Theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Thms.lean)
 
 Pinned PyArrow 26.0.1 produces the original stream, with append frames for
 IDs 0 and 1 at different record boundaries and a third, stable dictionary.
@@ -40,9 +40,9 @@ dictionary snapshots. It labels the replay with permuted base frames and
 the mutation that tries a future index before ID 1's delta. The fixtures
 use nonnegative IDs for PyArrow interoperability. In the earlier writer
 probe PyArrow 26.0.1 refused ID `-1` even though the checked Lean reader
-accepted it. [Producer and replay](../../scripts/arrow-ipc-dictionary/fixtures.py) ·
-[Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Tests.lean)
+accepted it. [Producer and replay](../../../scripts/arrow-ipc-dictionary/fixtures.py) ·
+[Fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Tests.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Many.Delta.Axioms arrow_ipc_metadata_tests'
@@ -58,7 +58,7 @@ schema order, a checked permutation of their IDs for the base frames,
 and explicit append or record steps. It writes one full base per ID, then
 the steps in caller order. A record takes one equally sized nullable Int32
 index column per field and validates each index against its dictionary
-at that step. [Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Writer/Defs.lean)
+at that step. [Writer](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Writer/Defs.lean)
 
 Preflight reuses the strict list writer's base and record checks and the
 append reader's shared work charge. A delta debits global entries, wire
@@ -68,7 +68,7 @@ recovers the supplied bases and exact typed steps through the public
 reader. The round-trip theorem identifies each record's frame snapshot.
 The prefix law preserves every earlier typed batch when steps are added.
 Lookup at every other ID is invariant across an append boundary.
-[Theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Writer/Thms.lean)
+[Theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Writer/Thms.lean)
 
 The pinned PyArrow 26.0.1 oracle reads the emitted stream with nonnegative
 IDs 7, 42 and 9 and base order 9, 7, 42. IDs 7 and 42 append at separate record
@@ -76,8 +76,8 @@ boundaries. The oracle retains earlier batches through EOS and checks
 their original dictionaries, indices and expanded values. Native tests
 exercise exact limits, an empty append, and an index that becomes valid
 only at a later update.
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Writer/Tests.lean) ·
-[PyArrow oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Writer/Tests.lean) ·
+[PyArrow oracle](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Many.Delta.Writer.Axioms arrow_ipc_metadata_tests'

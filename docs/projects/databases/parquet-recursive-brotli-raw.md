@@ -51,7 +51,7 @@ group and its original coordinates through empty projection and ahead
 of IPC output limits. A zero-work run likewise preserves the raw V2
 prefix before it reaches a compressed suffix. A genuine codec-4
 pageless source exercises the strict footer refusal.
-[Fixture and libbrotli pins](../../scripts/parquet-recursive-brotli-raw-oracle/fixtures.json)
+[Fixture and libbrotli pins](../../../scripts/parquet-recursive-brotli-raw-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

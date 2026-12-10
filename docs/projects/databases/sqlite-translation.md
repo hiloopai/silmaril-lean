@@ -1,6 +1,6 @@
 # Finite x86-to-SQLite translation relations
 
-[Relation specification](../../Silmaril/X86/Concurrency/Sqlite/Defs.lean)
+[Relation specification](../../../Silmaril/X86/Concurrency/Sqlite/Defs.lean)
 
 A proposal is a set of pairs of implementation inputs and SQLite inputs.
 For each proposed pair, `Sound` asks that every admitted x86 run project to
@@ -11,7 +11,7 @@ pair. The public judgment validates each execution against the selected
 memory semantics and computes its footprint from its actions. A client may
 filter admitted executions with a predicate. The observation map only
 selects visible events and final state observations.
-The [regressions](../../Silmaril/X86/Concurrency/Sqlite/Checks.lean) reject empty
+The [regressions](../../../Silmaril/X86/Concurrency/Sqlite/Checks.lean) reject empty
 and partial footprints for an erased two-byte store under both SC and TSO.
 
 | Layer | Existing relation | Observation |

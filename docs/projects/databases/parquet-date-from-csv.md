@@ -9,7 +9,7 @@ corresponding inclusive signed day offsets are −719528 through 2932896.
 first required null with zero-based coordinates. An empty present value
 and dates outside the admitted language fail the cell parser.
 [Typed CSV grammar and date laws](date32-csv.md)
-· [Executable API](../../Silmaril/Formats/Parquet/Date/FromCsv/Defs.lean)
+· [Executable API](../../../Silmaril/Formats/Parquet/Date/FromCsv/Defs.lean)
 
 The bridge composes the existing checked CSV importer and annotated
 single-batch Parquet writer. The CSV limits cap input bytes before
@@ -34,7 +34,7 @@ Header-only CSV produces one explicit zero-row group. The law applies
 to successful conversions under the supplied limits.
 `convert_csvToIpc_error` fixes the earlier error before any Parquet
 writer or readback step.
-[Theorem header](../../Silmaril/Formats/Parquet/Date/FromCsv/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Date/FromCsv/Thms.lean)
 
 ## Independent checks
 
@@ -51,8 +51,8 @@ group. Seven pinned CSV refusals cover required null, header and width
 mismatch, invalid leap day, adjacent years and unterminated quoting.
 Native guards distinguish CSV byte and row caps, the intermediate IPC
 batch cap, Parquet file limit and checked readback footer limit.
-[Fixture hashes](../../scripts/parquet-date-from-csv-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-from-csv-oracle/check.py)
+[Fixture hashes](../../../scripts/parquet-date-from-csv-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-from-csv-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.FromCsv.Thms +Silmaril.Formats.Parquet.Date.FromCsv.Tests'

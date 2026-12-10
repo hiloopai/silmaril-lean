@@ -34,7 +34,7 @@ UTC or local interpretation, and exact signed nullable ticks through EOS.
 
 [Parquet format 2.14.0 DELTA_BINARY_PACKED rules](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md#delta-encoding-delta_binary_packed--5) ·
 [Pinned page headers](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift) ·
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Thms.lean)
 
 ## Independent evidence
 
@@ -55,9 +55,9 @@ complete earlier groups. Two additional native files provide PLAIN and
 GZIP refusals. Budget controls test frame count, stored and expanded bytes,
 and packed bytes.
 
-[Comparator](../../scripts/parquet-timestamp-delta-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-delta-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-delta-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-delta-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Delta.Thms

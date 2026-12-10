@@ -7,7 +7,7 @@ concrete bank before the original preheader runs. A covered bank enters
 the specialized fragment. An uncovered bank enters the original two-route
 fragment. The compiler retains the existing `.bothMarked` and
 `.neitherMarked` refusals when analysis admits no singleton.
-[Compiler and entry block](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/EntryGuard/Defs.lean)
+[Compiler and entry block](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/EntryGuard/Defs.lean)
 
 The guard uses existing typed constants, unsigned comparisons, `i1`
 arithmetic and `cf.cond_br`. For a constant fact, both unsigned comparisons
@@ -18,8 +18,8 @@ fragment. `entry_eval` identifies the actual successor with the
 require no extra arguments. Each arm sees the original external bank in
 its original slot order. Branches inside an arm keep their operands,
 widths and order, with their labels scoped to that arm.
-[Guard and observation laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/EntryGuard/Thms.lean) ·
-[Typed CF linker](../../Silmaril/SSA/MLIR/CF/EntryBranch/Thms.lean) ·
+[Guard and observation laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/EntryGuard/Thms.lean) ·
+[Typed CF linker](../../../Silmaril/SSA/MLIR/CF/EntryBranch/Thms.lean) ·
 [Host checked entry API](rice-loop-sccp-checked-entry.md)
 
 At feedback limit `n`, `compile_run` compares `3*n+2` source visits
@@ -59,5 +59,5 @@ selector and takes the original path. The regressions also test a
 different carried word, exhaustion on both paths, and both analysis
 refusals. The emitted object is a project-typed CF graph executed by the
 Lean CF runner.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/EntryGuard/Regression.lean) ·
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/MLIR/CF/EntryGuard/Regression.lean) ·
 [Rice and Wegman–Zadeck correspondence](rice-loop-sccp-two-route-worklist.md#source-correspondence)

@@ -47,7 +47,7 @@ Both page versions expose the original late malformed-block cause
 after a complete group, including under empty projection. IPC reports
 the same cause ahead of output limits. A genuine codec-7 pageless
 group exercises the strict footer refusal.
-[Fixture and liblz4 pins](../../scripts/parquet-recursive-lz4-raw-oracle/fixtures.json)
+[Fixture and liblz4 pins](../../../scripts/parquet-recursive-lz4-raw-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

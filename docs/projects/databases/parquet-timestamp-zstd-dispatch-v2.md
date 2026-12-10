@@ -53,10 +53,10 @@ version and codec boundaries. The Lean comparator checks 20 group
 classifications and their strict values, 22 typed refusals and 10
 complete earlier prefixes.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Zstd/Dispatch/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-zstd-dispatch-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-zstd-dispatch-v2-oracle/fixtures.json) ·
-[Zstandard frame profile](zstd-huffman-frame.md) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Zstd/Dispatch/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-zstd-dispatch-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-zstd-dispatch-v2-oracle/fixtures.json) ·
+[Zstandard frame profile](../formats/zstd-huffman-frame.md) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

@@ -6,9 +6,9 @@ file-relative, half-open `Silmaril.Formats.Span`s in the supplied tensor order.
 The models take the decoded header and its encoded length as premises. They
 operate on sizes and offsets only. Parsing, inspecting payload bytes,
 interpreting values, and running models are outside their scope.
-[SafeTensors definitions](../../Silmaril/Formats/SafeTensors/Defs.lean) ·
-[GGUF definitions](../../Silmaril/Formats/GGUF/Defs.lean) ·
-[Span](../../Silmaril/Formats/Binary/Defs.lean)
+[SafeTensors definitions](../../../Silmaril/Formats/SafeTensors/Defs.lean) ·
+[GGUF definitions](../../../Silmaril/Formats/GGUF/Defs.lean) ·
+[Span](../../../Silmaril/Formats/Binary/Defs.lean)
 
 ## SafeTensors
 
@@ -58,7 +58,7 @@ Specification artifact SHA-256s for the linked revisions:
 
 | Artifact | SHA-256 |
 | --- | --- |
-| SafeTensors `README.md` | `3804622a6a1be3e96d0307cd0aadcbb7fff30f4463fb5beffe378e39931a2cf5` |
+| SafeTensors `../README.md` | `3804622a6a1be3e96d0307cd0aadcbb7fff30f4463fb5beffe378e39931a2cf5` |
 | SafeTensors `tensor.rs` | `bcf1e75c73d150ca5e1a3756581619f4fb6c447d1da12462bb0bdb1f054ebf66` |
 | ggml `gguf.md` | `64caa0360e093f1ff66bfa67016d24879b8d23acaf11095c0410ab778a2cb2a9` |
 | ggml `ggml-common.h` | `0061131b615c5721fc88a78feeb22c1f8c450f1c2646a317d80796a653bf595c` |
@@ -71,8 +71,8 @@ The concrete extents use the same `List Nat` vocabulary as MLIR's
 encoding and a checked source span. Logical elements and axis labels belong
 to the consumer's tensor model. The `Formats` region's dependency list keeps
 these definitions independent of MLIR and of any graph or labeled axes model.
-[Static tensor definitions](../../Silmaril/SSA/MLIR/Tensor/Defs.lean) ·
-[Region dependencies](../../regions.toml)
+[Static tensor definitions](../../../Silmaril/SSA/MLIR/Tensor/Defs.lean) ·
+[Region dependencies](../../../regions.toml)
 
 Possible incremental extensions include a numeric NumPy `.npy` layout with
 explicit dtype, byte order, and C or Fortran order. Object arrays involve

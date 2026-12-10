@@ -122,20 +122,20 @@ lake env leanchecker Silmaril.Compiler.C.WordDiamond.Thms
 lake env leanchecker Silmaril.Compiler.C.WordDiamond.Example
 ```
 
-[source]: ../../../../tests/cfront/word-diamond/word_diamond.c
-[definitions]: ../../../../Silmaril/Compiler/C/WordDiamond/Defs.lean
-[example]: ../../../../Silmaril/Compiler/C/WordDiamond/Example.lean
-[thms]: ../../../../Silmaril/Compiler/C/WordDiamond/Thms.lean
-[compact]: ../../../../Silmaril/Compiler/C/Compact/Thms.lean
-[scalar]: ../../../../Silmaril/Compiler/C/Compact/Scalar/Defs.lean
-[flow]: ../../../../Silmaril/Compiler/C/Compact/Flow/Defs.lean
-[codec]: ../../../../Silmaril/Compiler/C/Compact/Codec.lean
-[template]: ../../../../Silmaril/Compiler/C/Compact/Template/Thms.lean
-[layout]: ../../../../Silmaril/Compiler/C/Compact/Layout/Thms.lean
-[layout-scalar]: ../../../../Silmaril/Compiler/C/Compact/LayoutScalar/Thms.lean
-[decoder]: ../../../../Silmaril/Compiler/Clang/Json/Defs.lean
-[adapter]: ../../../../tests/cfront/word-diamond/Extract.lean
-[host]: ../../../../tests/cfront/word-diamond/check.sh
+[source]: ../../../../../tests/cfront/word-diamond/word_diamond.c
+[definitions]: ../../../../../Silmaril/Compiler/C/WordDiamond/Defs.lean
+[example]: ../../../../../Silmaril/Compiler/C/WordDiamond/Example.lean
+[thms]: ../../../../../Silmaril/Compiler/C/WordDiamond/Thms.lean
+[compact]: ../../../../../Silmaril/Compiler/C/Compact/Thms.lean
+[scalar]: ../../../../../Silmaril/Compiler/C/Compact/Scalar/Defs.lean
+[flow]: ../../../../../Silmaril/Compiler/C/Compact/Flow/Defs.lean
+[codec]: ../../../../../Silmaril/Compiler/C/Compact/Codec.lean
+[template]: ../../../../../Silmaril/Compiler/C/Compact/Template/Thms.lean
+[layout]: ../../../../../Silmaril/Compiler/C/Compact/Layout/Thms.lean
+[layout-scalar]: ../../../../../Silmaril/Compiler/C/Compact/LayoutScalar/Thms.lean
+[decoder]: ../../../../../Silmaril/Compiler/Clang/Json/Defs.lean
+[adapter]: ../../../../../tests/cfront/word-diamond/Extract.lean
+[host]: ../../../../../tests/cfront/word-diamond/check.sh
 [c17]: https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf
 [sysv]: https://gitlab.com/x86-psABIs/x86-64-ABI
 [clang]: https://snapshot.debian.org/package/llvm-toolchain-19/1%3A19.1.7-3%2Bb1/

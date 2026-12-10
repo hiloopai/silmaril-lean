@@ -173,13 +173,13 @@ lake build --wfail +Silmaril.Semantics.Brookes.Word.EventSync.Thms \
   +Silmaril.Proofs.Semantics.Brookes.Word.EventSync.Regression
 ```
 
-[defs]: ../../Silmaril/Semantics/Brookes/Word/Defs.lean
-[thms]: ../../Silmaril/Semantics/Brookes/Word/Thms.lean
-[event-sync]: ../../Silmaril/Semantics/Brookes/Word/EventSync/Thms.lean
-[regression]: ../../Silmaril/Proofs/Semantics/Brookes/Word/Regression.lean
+[defs]: ../../../Silmaril/Semantics/Brookes/Word/Defs.lean
+[thms]: ../../../Silmaril/Semantics/Brookes/Word/Thms.lean
+[event-sync]: ../../../Silmaril/Semantics/Brookes/Word/EventSync/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Semantics/Brookes/Word/Regression.lean
 [core]: sc-brookes.md
 [tree]: brookes-tree-sc-closed.md
-[store-equiv]: ../../Silmaril/Semantics/Brookes/StoreEquiv/Thms.lean
+[store-equiv]: ../../../Silmaril/Semantics/Brookes/StoreEquiv/Thms.lean
 [iteration]: sc-brookes-iteration.md
 [lics]: https://www.cs.cmu.edu/~brookes/papers/lics93final.pdf
 [brookes-doi]: https://doi.org/10.1006/inco.1996.0056

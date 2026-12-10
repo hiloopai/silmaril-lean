@@ -15,9 +15,9 @@ scoped family, under separate same-endpoint D lifting and portability.
 
 ## Public API and fixed inputs
 
-- [`CallNative/Defs.lean`](../../Silmaril/Wasm/V1/SOS/CallNative/Defs.lean)
-- [`CallNative/Thms.lean`](../../Silmaril/Wasm/V1/SOS/CallNative/Thms.lean)
-- [`CallNative/Tests.lean`](../../Silmaril/Wasm/V1/SOS/CallNative/Tests.lean)
+- [`CallNative/Defs.lean`](../../../Silmaril/Wasm/V1/SOS/CallNative/Defs.lean)
+- [`CallNative/Thms.lean`](../../../Silmaril/Wasm/V1/SOS/CallNative/Thms.lean)
+- [`CallNative/Tests.lean`](../../../Silmaril/Wasm/V1/SOS/CallNative/Tests.lean)
 
 Reuse the actual `CallSequence.sourceModule n`, `prepared n`, all-n validity,
 imports, `prepare_exact`, bounds and actual Core admission/inversion. There is

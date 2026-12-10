@@ -8,7 +8,7 @@ entry facts in the new order, and `pull` reduces a concrete valuation back to
 the original order. `covers_iff` and `source_run` prove that coverage and
 native execution commute with that reduction, with the same native block
 budget in the latter.
-[Source API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Thms.lean)
+[Source API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Thms.lean)
 
 `solve_assignment` identifies the entire simultaneous least solution in
 the new order. It uses the existing abstract producer evaluator and the
@@ -17,7 +17,7 @@ The existing FIFO checker is exact on those marks, so `Guarded.admit_reindex`
 proves that admission on the renamed program and facts succeeds with
 the same retained feedback occurrence. Clients with an existing `Admitted`
 can use `Guarded.reindex` to reuse that evidence without rerunning the solver.
-[Admission](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Defs.lean)
+[Admission](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Defs.lean)
 
 The existing emitters generate a new typed CF graph and a new numbered
 γ/θ graph from the renamed quads and facts. `cf_guard` and `numbered_guard`
@@ -31,7 +31,7 @@ equations and termination sentences forward and reduces valuations backward.
 using the existing comparison. The square is scoped to artifacts with an
 admitted source and fixed opcode interpretation. Admission transport uses
 the final FIFO occurrence marks.
-[Guard and observation laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Thms.lean) ·
+[Guard and observation laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Thms.lean) ·
 [Fixed-entry comparison](rice-loop-sccp-guarded-observation.md)
 
 ## Run one emitted artifact pair at two entries
@@ -100,4 +100,4 @@ example : Backend.petri.Returns moved.emit (push order (entry true false)) (7 : 
 The two values in each pair are CF and numbered RVSDG. The regression
 also runs the renamed FIFO checker, checks that the guarded selector moves
 to the last slot and exercises equation and termination transport.
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Regression.lean)
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Regression.lean)

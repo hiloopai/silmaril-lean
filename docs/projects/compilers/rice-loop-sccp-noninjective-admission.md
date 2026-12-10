@@ -7,7 +7,7 @@ and numbered RVSDG and selects true feedback. The second compiler and the
 independent one-shot compiler both refuse with `neitherMarked`.
 `LiftComposition.compare` labels this as a second-call refusal. The
 earlier two-contraction example stopped at the first call.
-[Public checked statements](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Admission/Noninjective/Thms.lean) ·
+[Public checked statements](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Admission/Noninjective/Thms.lean) ·
 [Earlier refusal](rice-loop-sccp-admission-embedding.md)
 
 The preheader writes scratch to 1. The header multiplies scratch by a

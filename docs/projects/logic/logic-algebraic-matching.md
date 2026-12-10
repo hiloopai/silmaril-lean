@@ -1,6 +1,6 @@
 # Algebraic specification and matching logic
 
-Many-sorted, varying-sort, order-sorted and dependent-family equational logics, initial algebras and quotients, the finite-sorted compiler, equational λ-calculi, and matching logic (first-order, fixed-point, guarded and general fixed-point variants, sort maps) with the translations between them, as institutions registered in the [logic graph](logic-graph.md). The sections below are the guides of each development.
+Many-sorted, varying-sort, order-sorted and dependent-family equational logics, initial algebras and quotients, the finite-sorted compiler, equational λ-calculi, and matching logic (first-order, fixed-point, guarded and general fixed-point variants, sort maps) with the translations between them, as institutions registered in the [logic graph](../logic-graph.md). The sections below are the guides of each development.
 
 ## Many-sorted algebraic logic
 
@@ -183,11 +183,11 @@ They do not identify arbitrary theories by their names.
 
 | Interface | File |
 | --- | --- |
-| Signature functor, structural translations, model/hom functors | [Defs.lean](../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Defs.lean) |
-| Round trips, evaluation, satisfaction, signature naturality and reduct squares | [Thms.lean](../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Thms.lean) |
-| Both actual comorphisms, exact expansion and semantic equivalences | [Institution.lean](../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Institution.lean) |
-| Empty/false equation, noninjective symbol and actual model-arrow controls | [Examples.lean](../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Examples.lean) |
-| Exact theorem axiom guards | [Audits.lean](../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Audits.lean) |
+| Signature functor, structural translations, model/hom functors | [Defs.lean](../../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Defs.lean) |
+| Round trips, evaluation, satisfaction, signature naturality and reduct squares | [Thms.lean](../../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Thms.lean) |
+| Both actual comorphisms, exact expansion and semantic equivalences | [Institution.lean](../../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Institution.lean) |
+| Empty/false equation, noninjective symbol and actual model-arrow controls | [Examples.lean](../../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Examples.lean) |
+| Exact theorem axiom guards | [Audits.lean](../../../Silmaril/Logic/Algebraic/ManySorted/PublicEQ/Audits.lean) |
 
 This is new bridge work over the pinned public dependency and the existing
 private many-sorted API. It adds no paper-correspondence claim. Sort-changing
@@ -229,7 +229,7 @@ Y : set of Right = toRight(X)
 Here `seed` produces `Left` values. `toRight` takes `Left` values to `Right`
 values, and `toLeft` goes back. An operation applied to argument sets collects
 all outputs obtainable from those sets. The
-[Lean example](../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/Examples.lean)
+[Lean example](../../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/Examples.lean)
 represents this actual two-sort dependency:
 
 ```mermaid
@@ -246,7 +246,7 @@ by the existing matching model API; a subset of a carrier may still be empty.
 
 ## The indexed system
 
-[System](../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/Defs.lean) keeps each
+[System](../../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/Defs.lean) keeps each
 unknown in its original finite slot, called a **coordinate**:
 
 | Input | Meaning |
@@ -283,7 +283,7 @@ point with nested unary least fixed points. For equations `X = F(X,Y)` and
 2. Form `X* = μX. F(X,Y_X)`.
 3. Substitute `X*` into `Y_X` to obtain `Y*`.
 
-[System.compile_correct](../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/Thms.lean)
+[System.compile_correct](../../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/Thms.lean)
 proves that evaluating all compiled patterns gives the independently defined
 simultaneous least fixed point. Bodies use the existing positive set-variable
 syntax: operation application, conjunction/disjunction, object quantifiers and
@@ -317,11 +317,11 @@ of denotations, is a separate theorem. `fixedPattern_substituteSets` supplies
 the capture-avoiding substitution law used by the compiler proof. Neither
 result assumes an injective sort map.
 
-The [compiler controls](../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/SyntaxExamples.lean)
+The [compiler controls](../../../Silmaril/Logic/Matching/FixedPoint/Simultaneous/SyntaxExamples.lean)
 apply this equality to both original coordinates of a real `Bool`-to-`Unit`
 collapse, seeded and unseeded systems, an equal-sort block with two external
 coordinates, and an empty block. The
-[renaming controls](../../Silmaril/Logic/Matching/FixedPoint/SortNaturality/Examples.lean)
+[renaming controls](../../../Silmaril/Logic/Matching/FixedPoint/SortNaturality/Examples.lean)
 also distinguish actual variable syntax after sort collapse and exercise nested
 object and set binders.
 
@@ -512,9 +512,9 @@ coverage is recorded in the pinned paper's `notes.md`.
 
 | Claim | Declaration or module |
 | --- | --- |
-| Sort order, compiled operations, coherent models and homomorphisms | [`OrderSorted/Defs.lean`](../../Silmaril/Logic/Algebraic/OrderSorted/Defs.lean) |
-| Institution, reducts, EQ maps and model expansion | [`OrderSorted/Thms.lean`](../../Silmaril/Logic/Algebraic/OrderSorted/Thms.lean) |
-| Widening, relocation, empty carriers, false equations and axiom guards | [`OrderSorted/Examples.lean`](../../Silmaril/Logic/Algebraic/OrderSorted/Examples.lean) |
+| Sort order, compiled operations, coherent models and homomorphisms | [`OrderSorted/Defs.lean`](../../../Silmaril/Logic/Algebraic/OrderSorted/Defs.lean) |
+| Institution, reducts, EQ maps and model expansion | [`OrderSorted/Thms.lean`](../../../Silmaril/Logic/Algebraic/OrderSorted/Thms.lean) |
+| Widening, relocation, empty carriers, false equations and axiom guards | [`OrderSorted/Examples.lean`](../../../Silmaril/Logic/Algebraic/OrderSorted/Examples.lean) |
 | Exact primary-source files and per-item correspondence | `goguen-meseguer-1992-order-sorted-algebra` in `references.bib` |
 
 ```sh
@@ -660,12 +660,12 @@ example : ¬ Nonempty (IsInitial Initial.Examples.collapsed) :=
 
 | Contract | Source |
 | --- | --- |
-| Principal cores, normalized coercions, coherent model and evaluation homomorphism | [Free/Defs.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Free/Defs.lean) |
-| Full free universal property, homomorphism naturality and closed initiality | [Free/Thms.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Free/Thms.lean) |
-| Lifted coherent institution, theories and actual initiality constraint | [Initial/Defs.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Defs.lean) |
-| Empty-reduct uniqueness, arbitrary-theory characterization and exact equation embedding | [Initial/Thms.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Thms.lean) |
-| Coercion, empty-sort, noninjective-arrow and noninitial-model controls | [Initial/Examples.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Examples.lean) |
-| Exact axiom guards | [Initial/Audits.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Audits.lean) |
+| Principal cores, normalized coercions, coherent model and evaluation homomorphism | [Free/Defs.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Free/Defs.lean) |
+| Full free universal property, homomorphism naturality and closed initiality | [Free/Thms.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Free/Thms.lean) |
+| Lifted coherent institution, theories and actual initiality constraint | [Initial/Defs.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Defs.lean) |
+| Empty-reduct uniqueness, arbitrary-theory characterization and exact equation embedding | [Initial/Thms.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Thms.lean) |
+| Coercion, empty-sort, noninjective-arrow and noninitial-model controls | [Initial/Examples.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Examples.lean) |
+| Exact axiom guards | [Initial/Audits.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Initial/Audits.lean) |
 
 ## Provenance and validation
 
@@ -777,13 +777,13 @@ example (T : Initial.Theory) : IsInitial (Presented.quotientModel T) :=
 
 | Contract | Source |
 | --- | --- |
-| Saturated relation and quotient operations | [Defs.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Defs.lean) |
-| Actual coherent model and projection | [Models.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Models.lean) |
-| Coercion coherence | [Coherence.lean](../../Silmaril/Proofs/Logic/Algebraic/OrderSorted/Quotient/Coherence.lean) |
-| Evaluation soundness, theory satisfaction and descended fold | [Universal.lean](../../Silmaril/Proofs/Logic/Algebraic/OrderSorted/Quotient/Universal.lean) |
-| All-hom freeness, initiality, constraint and empty-presentation isomorphism | [Thms.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Thms.lean) |
-| Forced collapse, proper subsort, empty-lower vacuity and noninjective arrows | [Examples.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Examples.lean) |
-| 21 exact axiom-output guards | [Audits.lean](../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Audits.lean) |
+| Saturated relation and quotient operations | [Defs.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Defs.lean) |
+| Actual coherent model and projection | [Models.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Models.lean) |
+| Coercion coherence | [Coherence.lean](../../../Silmaril/Proofs/Logic/Algebraic/OrderSorted/Quotient/Coherence.lean) |
+| Evaluation soundness, theory satisfaction and descended fold | [Universal.lean](../../../Silmaril/Proofs/Logic/Algebraic/OrderSorted/Quotient/Universal.lean) |
+| All-hom freeness, initiality, constraint and empty-presentation isomorphism | [Thms.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Thms.lean) |
+| Forced collapse, proper subsort, empty-lower vacuity and noninjective arrows | [Examples.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Examples.lean) |
+| 21 exact axiom-output guards | [Audits.lean](../../../Silmaril/Logic/Algebraic/OrderSorted/Quotient/Audits.lean) |
 
 ## Provenance and limits
 
@@ -875,7 +875,7 @@ homomorphisms of compiled algebras; no global map on unused ambient values is
 part of the model category.
 
 The header is
-[`Representation/Institution/Thms.lean`](../../Silmaril/Logic/Algebraic/OrderSorted/Representation/Institution/Thms.lean).
+[`Representation/Institution/Thms.lean`](../../../Silmaril/Logic/Algebraic/OrderSorted/Representation/Institution/Thms.lean).
 Its `Examples` module checks the collapse and complete compile/reduct square;
 its `Audits` module enforces the standard three-axiom ceiling on sixteen selected
 endpoints. All sixteen ceilings, including the public borrowing results, and
@@ -931,7 +931,7 @@ relation transitive. Widening injectivity proves that no two distinct original
 values of the same sort become equal.
 
 The principal results in
-[`Representation/Thms.lean`](../../Silmaril/Logic/Algebraic/OrderSorted/Representation/Thms.lean)
+[`Representation/Thms.lean`](../../../Silmaril/Logic/Algebraic/OrderSorted/Representation/Thms.lean)
 are:
 
 - `embed_injective` and `embed_coerce`: each original carrier embeds faithfully,
@@ -1124,8 +1124,8 @@ operation-free signature.
 
 ## Declaration map and checks
 
-- [Definitions](../../Silmaril/Logic/Algebraic/Initial/Defs.lean): `termAlgebra`, `foldHom`, `initialConstraint`, and the explicit equation universe wrapper.
-- [Universal properties and comparison](../../Silmaril/Logic/Algebraic/Initial/Thms.lean): `freeHomEquiv`, `fold_natural`, `closed_isInitial`, `initialConstraint_sat_iff`, and `fromEquational`.
+- [Definitions](../../../Silmaril/Logic/Algebraic/Initial/Defs.lean): `termAlgebra`, `foldHom`, `initialConstraint`, and the explicit equation universe wrapper.
+- [Universal properties and comparison](../../../Silmaril/Logic/Algebraic/Initial/Thms.lean): `freeHomEquiv`, `fold_natural`, `closed_isInitial`, `initialConstraint_sat_iff`, and `fromEquational`.
 - Wasm client: `evaluate_unique`, `wrapping_example`, `exec_code`, and `executes`.
 - Controls and nine exact axiom guards: the populated term model, rejected collapsed model, false constructor equation, empty sorts and generators.
 
@@ -1272,11 +1272,11 @@ extension adjunction is claimed by this result.
 
 | Contract | Source |
 | --- | --- |
-| Complete-instance congruence, quotient operations and projection | [Quotient/Defs.lean](../../Silmaril/Logic/Algebraic/Initial/Quotient/Defs.lean) |
-| Evaluation, soundness, theory satisfaction and descended fold | [Universal.lean](../../Silmaril/Proofs/Logic/Algebraic/Initial/Quotient/Universal.lean) |
-| All-hom free property, initial model, compatibility and actual constraint | [Quotient/Thms.lean](../../Silmaril/Logic/Algebraic/Initial/Quotient/Thms.lean) |
-| Nonempty equations, empty-sort context and noninjective-arrow controls | [Examples.lean](../../Silmaril/Logic/Algebraic/Initial/Quotient/Examples.lean) |
-| Exact axiom guards | [Audits.lean](../../Silmaril/Logic/Algebraic/Initial/Quotient/Audits.lean) |
+| Complete-instance congruence, quotient operations and projection | [Quotient/Defs.lean](../../../Silmaril/Logic/Algebraic/Initial/Quotient/Defs.lean) |
+| Evaluation, soundness, theory satisfaction and descended fold | [Universal.lean](../../../Silmaril/Proofs/Logic/Algebraic/Initial/Quotient/Universal.lean) |
+| All-hom free property, initial model, compatibility and actual constraint | [Quotient/Thms.lean](../../../Silmaril/Logic/Algebraic/Initial/Quotient/Thms.lean) |
+| Nonempty equations, empty-sort context and noninjective-arrow controls | [Examples.lean](../../../Silmaril/Logic/Algebraic/Initial/Quotient/Examples.lean) |
+| Exact axiom guards | [Audits.lean](../../../Silmaril/Logic/Algebraic/Initial/Quotient/Audits.lean) |
 
 The private validation receipt
 records exact sources, commands, successful targeted checks and historical
@@ -1417,7 +1417,7 @@ A **ground term** is a finite expression made only from declared operations,
 with no variables. For example, a constant followed by two unary operations is
 a ground term. Evaluating it in an algebra produces a value at its result sort.
 
-[Initial.Generation](../../Silmaril/Logic/Algebraic/Initial/Generation/Thms.lean)
+[Initial.Generation](../../../Silmaril/Logic/Algebraic/Initial/Generation/Thms.lean)
 describes exactly which values can be obtained this way. Start with one subset
 of each carrier. `groundStep M` collects all results of operation applications
 whose arguments belong to those subsets at their own input sorts. A nullary
@@ -1464,7 +1464,7 @@ sort is `advance 0`, and its only generated argument is the seed value
 Equal carrier types therefore do not merge the different sorts or their
 generated subsets.
 
-The [authored controls](../../Silmaril/Logic/Algebraic/Initial/Generation/Examples.lean)
+The [authored controls](../../../Silmaril/Logic/Algebraic/Initial/Generation/Examples.lean)
 also include a mutual two-sort system with actual `Nat` and `Bool` carrier
 types, an unseeded cycle with empty generation, a genuinely empty algebra, and
 a zero-sort signature.
@@ -1479,7 +1479,7 @@ a zero-sort signature.
 - This is an algebraic semantic result. It does not compile infinite fixed-point
   families to finite native syntax. The finite many-sorted native compiler and
   literal compilation naturality are separate next steps.
-- The [audit module](../../Silmaril/Logic/Algebraic/Initial/Generation/Audits.lean)
+- The [audit module](../../../Silmaril/Logic/Algebraic/Initial/Generation/Audits.lean)
   prints transitive dependencies of selected generic theorems and controls, and
   rejects dependencies outside `propext`, `Classical.choice` and
   `Quot.sound`. It does not audit the whole library.
@@ -1636,12 +1636,12 @@ added to the native model.
 
 ## Interfaces and scope
 
-Import the public [theorem header](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Thms.lean).
-The [definitions](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Defs.lean)
+Import the public [theorem header](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Thms.lean).
+The [definitions](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Defs.lean)
 contain `Profile`, `body`, `system`, `generated`, `generationClause`, `compiled`
-and `actual`. The [proof module](../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/FiniteSorted.lean)
+and `actual`. The [proof module](../../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/FiniteSorted.lean)
 contains the operator identity, both fixed-point bounds and the satisfaction
-equivalences. The [examples](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Examples.lean)
+equivalences. The [examples](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Examples.lean)
 exercise original-coordinate selection, ambient collapse, unseeded generation,
 empty active carriers and zero sorts.
 
@@ -1652,7 +1652,7 @@ procedure for deciding their equational consequences. The finite core proves the
 actual constraint equivalence. Compilation of infinite original profiles remains
 separate work. The global packaging below builds on this finite core.
 
-The [ambient naturality header](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Naturality/Thms.lean)
+The [ambient naturality header](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Naturality/Thms.lean)
 adds literal syntax transport under a further ambient signature map `f`. It keeps
 the same original coordinates, constructor order, equations and signed ground
 witnesses. Mapping the complete compiled sentence set equals compiling with
@@ -1671,7 +1671,7 @@ Here a **theory-valued** output is a set of native fixed-point sentences,
 interpreted conjunctively: every clause must hold. A **room** collects the
 sentences, models and satisfaction relation for one signature.
 
-The [global theorem header](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Institution/Thms.lean)
+The [global theorem header](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Institution/Thms.lean)
 packages a source sentence as an original finite `Profile`, its equation set
 `E`, and a context map `σ` from that profile to the ambient signature. Source
 models are actual ambient equational algebras. Target models are the existing
@@ -1702,7 +1702,7 @@ the given assumptions.
 
 An **isomorphism** here is a pair of operation-preserving maps that compose to
 the identity in both directions. The
-[expansion header](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Expansion/Thms.lean)
+[expansion header](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Expansion/Thms.lean)
 uses the actual guarded expansion of each source algebra. Its decoded algebra
 is isomorphic to that source algebra, including when some carriers are empty.
 For each fixed ambient signature, `expandModels` also sends every actual source
@@ -1717,7 +1717,7 @@ active subtype with `Nat` is used. The same chosen expansion of an ambient
 algebra works for every source sentence true there, even when a set of
 assumptions mixes different original finite profiles, equations and contexts.
 
-The checked [global expansion examples](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Expansion/Examples.lean)
+The checked [global expansion examples](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Expansion/Examples.lean)
 use a positive free ground-term algebra for a seeded two-sort profile with no
 equations. They exercise the complete compiled theory, the actual decoded
 isomorphism in both directions, and naturality for a nonidentity evaluation
@@ -1750,7 +1750,7 @@ which requires every source model to equal a decoded target model. Expansion
 up to the actual algebra isomorphism supplies the stated semantic equivalences
 without that equality claim.
 
-The [audit module](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Audits.lean)
+The [audit module](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Audits.lean)
 checks 46 selected declarations and their proof dependencies. An **axiom guard**
 rejects assumptions outside the allowed `propext`, `Classical.choice` and
 `Quot.sound` set. This checks the selected theorem dependencies; it is separate
@@ -2239,11 +2239,11 @@ structure isomorphism; the API does not assert exact `ModelExpansive` equality.
 There is no recursive negation or greatest fixed point in the source grammar,
 and no finite-carrier or finite-iteration assumption.
 
-The [examples](../../Silmaril/Logic/Matching/GuardedLFP/Examples.lean) check the sortless
+The [examples](../../../Silmaril/Logic/Matching/GuardedLFP/Examples.lean) check the sortless
 nullary case, empty positive-arity tuples, strict inactive packing, a free set
 containing only padding, captured-target reachability, binary argument order
 and a signature map identifying two source sorts. The
-[axiom guards](../../Silmaril/Logic/Matching/GuardedLFP/Audits.lean) check 23 declarations
+[axiom guards](../../../Silmaril/Logic/Matching/GuardedLFP/Audits.lean) check 23 declarations
 against exact subsets of Lean's standard `propext`, `Classical.choice` and
 `Quot.sound` axioms.
 
@@ -2257,10 +2257,10 @@ bin/mor isar lint Silmaril/Proofs/Logic/Matching/GuardedLFP --deny
 bin/mor check
 ```
 
-The [public facade](../../Silmaril/Logic/Matching/GuardedLFP.lean) exposes the
-[translation](../../Silmaril/Logic/Matching/GuardedLFP/Translation.lean) and
-[institution map](../../Silmaril/Logic/Matching/GuardedLFP/Institution.lean). The
-[fixed-point proof](../../Silmaril/Proofs/Logic/Matching/GuardedLFP/FixedPoint.lean)
+The [public facade](../../../Silmaril/Logic/Matching/GuardedLFP.lean) exposes the
+[translation](../../../Silmaril/Logic/Matching/GuardedLFP/Translation.lean) and
+[institution map](../../../Silmaril/Logic/Matching/GuardedLFP/Institution.lean). The
+[fixed-point proof](../../../Silmaril/Proofs/Logic/Matching/GuardedLFP/FixedPoint.lean)
 contains the semantic correspondence. These are new proofs over existing source
 and native semantics; this slice copies no mathematical statements from a paper.
 
@@ -2373,10 +2373,10 @@ Import the intended interface with `import Silmaril.Logic.Matching.SortMaps`.
 
 | Claim | Source |
 | --- | --- |
-| Signatures, operation profiles, carrier reducts and native translations | [`Defs.lean`](../../Silmaril/Logic/Matching/SortMaps/Defs.lean) |
-| Binder transport, full native denotation laws and translation identity/composition | [`Semantics.lean`](../../Silmaril/Proofs/Logic/Matching/SortMaps/Semantics.lean) |
-| Varying-sort institutions, fixed-sort compatibility and first-order inclusion | [`Thms.lean`](../../Silmaril/Logic/Matching/SortMaps/Thms.lean) |
-| Sort identification, nested binders, empty sorts and recursive tuple controls | [`Examples.lean`](../../Silmaril/Logic/Matching/SortMaps/Examples.lean) |
+| Signatures, operation profiles, carrier reducts and native translations | [`Defs.lean`](../../../Silmaril/Logic/Matching/SortMaps/Defs.lean) |
+| Binder transport, full native denotation laws and translation identity/composition | [`Semantics.lean`](../../../Silmaril/Proofs/Logic/Matching/SortMaps/Semantics.lean) |
+| Varying-sort institutions, fixed-sort compatibility and first-order inclusion | [`Thms.lean`](../../../Silmaril/Logic/Matching/SortMaps/Thms.lean) |
+| Sort identification, nested binders, empty sorts and recursive tuple controls | [`Examples.lean`](../../../Silmaril/Logic/Matching/SortMaps/Examples.lean) |
 
 The branch starts at main `47cab6052127` and integrates main `566490984`. Validation uses targeted
 `LEAN_NUM_THREADS=2 bin/mor build --no-pool --mem-cap 16
@@ -2558,12 +2558,12 @@ this block, alongside the implementation checks.
 
 ## Source map and validation
 
-- [Definitions](../../Silmaril/Logic/Algebraic/Initial/Matching/Defs.lean)
-- [Actual algebra proof header](../../Silmaril/Logic/Algebraic/Initial/Matching/Algebra.lean)
-- [Model conversion](../../Silmaril/Logic/Algebraic/Initial/Matching/Models.lean)
-- [Native semantic theorem header](../../Silmaril/Logic/Algebraic/Initial/Matching/Thms.lean)
-- [Institution header](../../Silmaril/Logic/Algebraic/Initial/Matching/Institution.lean)
-- [Checked controls and axiom guards](../../Silmaril/Logic/Algebraic/Initial/Matching/Examples.lean)
+- [Definitions](../../../Silmaril/Logic/Algebraic/Initial/Matching/Defs.lean)
+- [Actual algebra proof header](../../../Silmaril/Logic/Algebraic/Initial/Matching/Algebra.lean)
+- [Model conversion](../../../Silmaril/Logic/Algebraic/Initial/Matching/Models.lean)
+- [Native semantic theorem header](../../../Silmaril/Logic/Algebraic/Initial/Matching/Thms.lean)
+- [Institution header](../../../Silmaril/Logic/Algebraic/Initial/Matching/Institution.lean)
+- [Checked controls and axiom guards](../../../Silmaril/Logic/Algebraic/Initial/Matching/Examples.lean)
 
 Run the targeted check with:
 
@@ -2741,12 +2741,12 @@ Expansion is pointwise: the theorem supplies an expansion for each algebra.
 The interface does not assert naturality of a chosen expansion under all
 signature maps, or literal equality of its decoded carriers.
 
-The [global controls](../../Silmaril/Logic/Algebraic/Initial/Matching/GlobalPresented/Examples.lean)
+The [global controls](../../../Silmaril/Logic/Algebraic/Initial/Matching/GlobalPresented/Examples.lean)
 check the actual target room on the equated two-constant quotient, reject the
 unrelated-symbol collision, and retain the empty active unary algebra with its
-original two-variable equation context. The [definitions](../../Silmaril/Logic/Algebraic/Initial/Matching/GlobalPresented/Defs.lean)
-and [public theorem header](../../Silmaril/Logic/Algebraic/Initial/Matching/GlobalPresented/Thms.lean)
-are separate from the [naturality and model proofs](../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/GlobalPresented.lean).
+original two-variable equation context. The [definitions](../../../Silmaril/Logic/Algebraic/Initial/Matching/GlobalPresented/Defs.lean)
+and [public theorem header](../../../Silmaril/Logic/Algebraic/Initial/Matching/GlobalPresented/Thms.lean)
+are separate from the [naturality and model proofs](../../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/GlobalPresented.lean).
 
 Its exact head `ab119fcfdf15755cfbb37c7c103ef6a33ab0e2b0` passed full
 including the warnings-as-errors Lean build, selected correctness checks and
@@ -2774,16 +2774,16 @@ padding.
 
 ## Source and validation
 
-- [Compiler definitions](../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Defs.lean)
-- [Public theorem header](../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Thms.lean)
-- [Proofs](../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/FinitePresented.lean)
-- [Equation, collision and empty-carrier examples](../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Examples.lean)
-- [Signed spectrum theorems](../../Silmaril/Logic/Algebraic/Initial/Matching/SignedSpectrum/Thms.lean)
+- [Compiler definitions](../../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Defs.lean)
+- [Public theorem header](../../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Thms.lean)
+- [Proofs](../../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/FinitePresented.lean)
+- [Equation, collision and empty-carrier examples](../../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Examples.lean)
+- [Signed spectrum theorems](../../../Silmaril/Logic/Algebraic/Initial/Matching/SignedSpectrum/Thms.lean)
 
 The merged compiler passed the warnings-as-errors Lean build in
 That run also passed the selected correctness and timing gates.
 
-[`FinitePresented/Audits`](../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Audits.lean)
+[`FinitePresented/Audits`](../../../Silmaril/Logic/Algebraic/Initial/Matching/FinitePresented/Audits.lean)
 prints axiom dependencies and enforces the ceiling
 `propext`, `Classical.choice`, `Quot.sound` for 63 explicitly named declarations,
 including selected examples. These guards passed in
@@ -3024,8 +3024,8 @@ The model arrows must also be read separately from the sentence translation:
 These choices are explicit in the
 FOL→Hoare room,
 FOL→separation room,
-[STLC rooms](../../Silmaril/Logic/STLCMatching/Institution.lean),
-[guarded FOL model](../../Silmaril/Logic/Matching/GuardedFOL/Defs.lean) and
+[STLC rooms](../../../Silmaril/Logic/STLCMatching/Institution.lean),
+[guarded FOL model](../../../Silmaril/Logic/Matching/GuardedFOL/Defs.lean) and
 hybrid target.
 A model-expansion theorem concerns objects; it does not assert that arbitrary
 source model arrows lift through the reduct.
@@ -3045,25 +3045,25 @@ Terminology used in the table:
 | PL→FOL (`CoHom`) | Public [`plToFol`](https://github.com/hiloopai/silmaril-lean/blob/fe6a59ea53b716d38370db747f322311a9034e99/Silmaril/Logic/Institution/Examples/Comorphisms.lean#L185) | On dependency pin; nullary-relation encoding, exact satisfaction, naturality and model-expansiveness. Implements the source PL→FOL relationship. |
 | EQ→FOL (`CoHom`) | Public [`eqToFol`](https://github.com/hiloopai/silmaril-lean/blob/fe6a59ea53b716d38370db747f322311a9034e99/Silmaril/Logic/Institution/Examples/Comorphisms.lean#L341) | On dependency pin; equations become universally closed FOL sentences; model-expansive. Extra edge outside the source picture. |
 | FOL→EQ (`Hom`) | Public [`folToEq`](https://github.com/hiloopai/silmaril-lean/blob/fe6a59ea53b716d38370db747f322311a9034e99/Silmaril/Logic/Institution/Examples/Comorphisms.lean#L401) | On dependency pin; signature functor forgets relations, while sentences translate EQ→FOL. Qualified realization of source FOL→Many-Sorted; does not encode arbitrary FOL formulas as equations. |
-| Fixed-sort equations→Horn (`CoHom`) | [`equationHornComorphism`](../../Silmaril/Logic/Algebraic/ManySorted/Horn.lean) | On pinned main via #1353; pure universally quantified equational Horn. Silmaril fixed-sort equations are distinct from public EQ. |
-| PL→pointed FO matching (`CoHom`) | [`propositionalToPointedMatching`](../../Silmaril/Logic/Matching/FirstOrder/Pointed/Propositional.lean) | On pinned main via #1355; arbitrary nullary set interpretations at a chosen point; model-expansive and registered in Hets. |
+| Fixed-sort equations→Horn (`CoHom`) | [`equationHornComorphism`](../../../Silmaril/Logic/Algebraic/ManySorted/Horn.lean) | On pinned main via #1353; pure universally quantified equational Horn. Silmaril fixed-sort equations are distinct from public EQ. |
+| PL→pointed FO matching (`CoHom`) | [`propositionalToPointedMatching`](../../../Silmaril/Logic/Matching/FirstOrder/Pointed/Propositional.lean) | On pinned main via #1355; arbitrary nullary set interpretations at a chosen point; model-expansive and registered in Hets. |
 | FO KORE→global FO matching (`CoHom`) | `loweringComorphism` | On pinned main via #1356; source AST has independent direct semantics and exact lowering; identity signature/model maps, model-expansive and registered in Hets. |
 | Fixed-sort EQ→thin rewriting (`CoHom`, qualified source arrow) | `fromEquational`, merged #1506 at `908be3d4d` | Actual equality sentences; every algebra, including empty carriers, has an exact discrete-preorder expansion. This source is Silmaril fixed-sort EQ, distinct from public sort-changing EQ. |
 | Inhabited rewriting→canonical reachability (`CoHom`, qualified source arrow) | `toCanonicalReachability`, merged #1506 | Arbitrary reachability sentences in a generated equality/preorder family; natural and model-expansive. Restriction from all rewriting models to the inhabited slice is proved **not** model-expansive. Two-DROP client. |
 | Hoare→canonical phased reachability←pulled-back unrestricted reachability (`CoHom` span, qualified source arrow) | `toCanonicalReachability`, `restrictReachability`, merged #1493 at `2f456e553` | Hoare leg is model-expansive; the restriction leg is proved **not** model-expansive. A no-result phase loop abstracts partial correctness and does not establish source divergence. Wasm localGet client. |
-| Full FOL→guarded native matching (`CoHom`, extra edge) | [`folToGuardedMatching`](../../Silmaril/Logic/Matching/GuardedFOL/Thms.lean), merged #1502 at `90e499f16` | Varying sorts and possibly empty carriers; active-domain markers and singleton function graphs constrain the target. Expansion decodes to a proved FOL isomorphism, giving SAT/UNSAT/consequence iff. No exact model-expansion theorem; target arrows are decoded public FOL homomorphisms. |
+| Full FOL→guarded native matching (`CoHom`, extra edge) | [`folToGuardedMatching`](../../../Silmaril/Logic/Matching/GuardedFOL/Thms.lean), merged #1502 at `90e499f16` | Varying sorts and possibly empty carriers; active-domain markers and singleton function graphs constrain the target. Expansion decodes to a proved FOL isomorphism, giving SAT/UNSAT/consequence iff. No exact model-expansion theorem; target arrows are decoded public FOL homomorphisms. |
 | Base separation→positive recursive separation (`CoHom`, source arrow) | `baseToRecursive`, merged #1514 at `71fcc812d` | Same resource models, independent positive μ semantics, natural model expansion and consequence equivalence. |
 | Recursive separation→canonical native matching (`CoHom`, qualified source arrow) | `toCanonicalMatching`, merged #1514 | All native target sentences over resource-generated models; denotation/satisfaction, naturality, model expansion and consequence equivalence. An unrestricted matching countermodel records the restriction. Native Wasm field-read/recursive-tail client. |
-| Public many-sorted EQ→discrete order-sorted (`CoHom`, source arrow) | [`fromEquational`](../../Silmaril/Logic/Algebraic/OrderSorted/Thms.lean), merged #1517 at `183eea4d3` | Arbitrary public signature maps, including sort collapse; exact model expansion includes empty carriers, with consequence iff. |
-| Order-sorted→compiled EQ (`Hom`, extra edge) | [`toEquational`](../../Silmaril/Logic/Algebraic/OrderSorted/Thms.lean), merged #1517 | Explicit coercion symbols; coherent models forget to actual EQ algebras, while compiled equations enter the order-sorted room. This is not the source reduction equivalence. Relocation arithmetic and coherence example. |
-| Positive FO(LFP)→guarded native matching (`CoHom`, qualified source arrow) | [`lfpToGuardedMatching`](../../Silmaril/Logic/Matching/GuardedLFP/Institution.lean), merged #1518 at `f84bf162b` | Arbitrary finite predicate arities, captured parameters, nested μ, empty source sorts and sort collapse. Actual native μ correspondence holds for every admitted tuple-graph model and raw set environment; SAT/UNSAT/consequence iff. Equality-only model arrows; expansion decodes up to isomorphism. Example and scope. |
-| Positive→signed Boolean FO(LFP) (`CoHom`, extra presentation edge) | [`fromPositive`](../../Silmaril/Logic/FirstOrderLFP/Boolean/Thms.lean), merged #1728, source checkpoint `d240ff4978` | Exact open positive inclusion, identity actual models/equality arrows and reducts; exact model expansion and consequence iff. Compiler agrees syntactically with the positive map. |
-| Public EQ with lifted sentence universe→freeness constraints (`CoHom`, extra edge) | [`fromEquational`](../../Silmaril/Logic/Algebraic/Initial/Thms.lean), merged #1520 at `1e23cc0c2` | Same public EQ models and homomorphisms; identity model expansion and consequence iff. Actual initiality is expressed by a proved universal-property constraint. Finite-context constructor algebras are free, and the closed algebra is initial even with empty sorts. Native i32 const/add execution client. |
-| Inhabited fixed-base STLC→canonical native matching (`CoHom`, qualified source arrow) | [`toMatching`](../../Silmaril/Logic/STLCMatching/Institution.lean), merged #1525 at `303a18a12` | Actual public STLC terms, equations and raw typing; typed S/K/I compilation preserves every open environment and yields singleton native denotations. Arbitrary operator maps over fixed base types, nonempty base carriers, full function spaces and equality-only model arrows; exact model expansion and SAT/UNSAT/consequence iff. All native target sentences use canonical models. Checked client and boundary counterexamples. |
-| Fixed-sort public EQ→unrestricted STLC (`CoHom`, qualified source arrow) | [`toSTLC`](../../Silmaril/Logic/Algebraic/Lambda/Institution.lean), merged #1528 at `0261429b8` | Actual public EQ terms, equations, algebras and all algebra homomorphisms, including empty carriers. Arbitrary operation maps over fixed base sorts; all native STLC sentences and unrestricted full-function set models with explicitly small equality arrows. Native open evaluation, exact model expansion and SAT/UNSAT/consequence iff. Full varying-sort signature maps and general algebra-hom lifting remain outside this map. Checked arithmetic client. |
+| Public many-sorted EQ→discrete order-sorted (`CoHom`, source arrow) | [`fromEquational`](../../../Silmaril/Logic/Algebraic/OrderSorted/Thms.lean), merged #1517 at `183eea4d3` | Arbitrary public signature maps, including sort collapse; exact model expansion includes empty carriers, with consequence iff. |
+| Order-sorted→compiled EQ (`Hom`, extra edge) | [`toEquational`](../../../Silmaril/Logic/Algebraic/OrderSorted/Thms.lean), merged #1517 | Explicit coercion symbols; coherent models forget to actual EQ algebras, while compiled equations enter the order-sorted room. This is not the source reduction equivalence. Relocation arithmetic and coherence example. |
+| Positive FO(LFP)→guarded native matching (`CoHom`, qualified source arrow) | [`lfpToGuardedMatching`](../../../Silmaril/Logic/Matching/GuardedLFP/Institution.lean), merged #1518 at `f84bf162b` | Arbitrary finite predicate arities, captured parameters, nested μ, empty source sorts and sort collapse. Actual native μ correspondence holds for every admitted tuple-graph model and raw set environment; SAT/UNSAT/consequence iff. Equality-only model arrows; expansion decodes up to isomorphism. Example and scope. |
+| Positive→signed Boolean FO(LFP) (`CoHom`, extra presentation edge) | [`fromPositive`](../../../Silmaril/Logic/FirstOrderLFP/Boolean/Thms.lean), merged #1728, source checkpoint `d240ff4978` | Exact open positive inclusion, identity actual models/equality arrows and reducts; exact model expansion and consequence iff. Compiler agrees syntactically with the positive map. |
+| Public EQ with lifted sentence universe→freeness constraints (`CoHom`, extra edge) | [`fromEquational`](../../../Silmaril/Logic/Algebraic/Initial/Thms.lean), merged #1520 at `1e23cc0c2` | Same public EQ models and homomorphisms; identity model expansion and consequence iff. Actual initiality is expressed by a proved universal-property constraint. Finite-context constructor algebras are free, and the closed algebra is initial even with empty sorts. Native i32 const/add execution client. |
+| Inhabited fixed-base STLC→canonical native matching (`CoHom`, qualified source arrow) | [`toMatching`](../../../Silmaril/Logic/STLCMatching/Institution.lean), merged #1525 at `303a18a12` | Actual public STLC terms, equations and raw typing; typed S/K/I compilation preserves every open environment and yields singleton native denotations. Arbitrary operator maps over fixed base types, nonempty base carriers, full function spaces and equality-only model arrows; exact model expansion and SAT/UNSAT/consequence iff. All native target sentences use canonical models. Checked client and boundary counterexamples. |
+| Fixed-sort public EQ→unrestricted STLC (`CoHom`, qualified source arrow) | [`toSTLC`](../../../Silmaril/Logic/Algebraic/Lambda/Institution.lean), merged #1528 at `0261429b8` | Actual public EQ terms, equations, algebras and all algebra homomorphisms, including empty carriers. Arbitrary operation maps over fixed base sorts; all native STLC sentences and unrestricted full-function set models with explicitly small equality arrows. Native open evaluation, exact model expansion and SAT/UNSAT/consequence iff. Full varying-sort signature maps and general algebra-hom lifting remain outside this map. Checked arithmetic client. |
 | Unrestricted fixed-base STLC→canonical native matching (`CoHom`, extra composed edge) | `toMatching`, same merged #1598 | Composes the restriction with the existing structural S/K/I compiler. Same exact expansion criterion and transport directions; no unrestricted target or equivalence claim. |
 | Fixed-sort public FOL→canonical owned-store separation (`CoHom`, qualified source arrow) | `toSeparation`, merged #1532 at `d415e4904` | Actual public formulas and all FOL structures/homs, including empty carriers. Arbitrary function/relation maps over fixed sorts; primitive cell/term/relation atoms and existing native separation semantics. Fresh-cell wand encoding has exact open finite-store correctness and closed emp-entailment equivalence, native reduct/model-arrow naturality and exact model expansion. All native base entailments use canonical store models; arbitrary native targets and Reynolds first-order heap-language semantics remain outside this map. Complete checked client and controls. |
-| Nonempty independent single-sort FOL→full admitted CL (`CoHom`, extra edge) | [`nonemptyComorphism`](../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), same merged #1643 | Separate source institution uses the full nonempty model subcategory, retaining all homomorphisms. Model expansion and theory SAT/UNSAT/consequence iff; this comparison claims no arbitrary many-sorted/full-CL equivalence, reverse computed-head/sequence compiler or functorial expansion selection. The separate merged Core-to-finite-list FOL comparison, #2004, translates every implemented Core constructor into a target constrained by actual finite-list freeness, with all ordinary FOL arrows and arbitrary-source-theory SAT/UNSAT/consequence iff. |
+| Nonempty independent single-sort FOL→full admitted CL (`CoHom`, extra edge) | [`nonemptyComorphism`](../../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), same merged #1643 | Separate source institution uses the full nonempty model subcategory, retaining all homomorphisms. Model expansion and theory SAT/UNSAT/consequence iff; this comparison claims no arbitrary many-sorted/full-CL equivalence, reverse computed-head/sequence compiler or functorial expansion selection. The separate merged Core-to-finite-list FOL comparison, #2004, translates every implemented Core constructor into a target constrained by actual finite-list freeness, with all ordinary FOL arrows and arbitrary-source-theory SAT/UNSAT/consequence iff. |
 
 The following diagram selects implemented relationships; the table and JSON
 retain the individual formal records.
@@ -3250,8 +3250,8 @@ qualifications remain. Private gap audit records the next slices.
 
 Merged #1977 supplies the actual global map
 `Silmaril.Logic.Algebraic.Initial.Matching.FiniteSortedCompiler.Institution.toMatching`.
-Its public [header](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Institution/Thms.lean)
-imports the [implementation](../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/FiniteSortedInstitution.lean).
+Its public [header](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Institution/Thms.lean)
+imports the [implementation](../../../Silmaril/Proofs/Logic/Algebraic/InitialMatching/FiniteSortedInstitution.lean).
 It is a separate scoped presentation of the Initial Algebra Semantics→Matching
 direction, so the archived twenty boxes and twenty-seven arrows stay unchanged.
 
@@ -3300,7 +3300,7 @@ This scoped registration inspects retained results; it runs no fresh Lean build
 and makes no whole-network review claim.
 
 9223520a6fe946c2e7e85da169a56e86648d2591 strengthens this existing map.
-The [expansion header](../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Expansion/Thms.lean)
+The [expansion header](../../../Silmaril/Logic/Algebraic/Initial/Matching/FiniteSorted/Expansion/Thms.lean)
 exposes expandModels, which expands every source algebra and all actual
 source homomorphisms at each ambient signature. expansionDecodeIso is a
 natural isomorphism from expansion followed by decoding to the identity.

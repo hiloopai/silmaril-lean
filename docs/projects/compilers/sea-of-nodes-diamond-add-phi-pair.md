@@ -25,7 +25,7 @@ earlier same-node doubling branch without Java node identity. Distinct
 Java Φ nodes with identical value columns fall outside this admission
 check. A zero in just one right occurrence is permitted because the
 right Φ is nonconstant.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Pair/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Pair/Defs.lean) ·
 [Constant materialization](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/Node.java#L243-L257) ·
 [Φ typing](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/PhiNode.java#L25-L35) ·
 [Source evaluator's predecessor lookup](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/GraphEvaluator.java#L113-L124)
@@ -38,7 +38,7 @@ is the fresh Φ's selected value under 64-bit modular addition.
 entries. Equal folded results are supported at this cut, before any
 later Φ simplification. Rotation, Java's recursive driver and effects
 are outside the scope.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Pair/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Pair/Thms.lean)
 
 ```lean
 module
@@ -74,7 +74,7 @@ example : (result false, result true) = (some 2, some 4) := rfl
 The regression also reads an arm-local literal, compares both Region
 orders, and rejects a nonliteral operand, a constant Φ column and
 identical columns.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Pair/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Pair/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.AddPhi.Pair.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Pair.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Regression'

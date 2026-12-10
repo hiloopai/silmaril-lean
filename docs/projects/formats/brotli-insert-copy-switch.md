@@ -64,8 +64,8 @@ the input bytes. Controls cut the type code, exhaust the bit cap in
 the type and count stages, and exhaust the output cap after a
 successful switch prefix. Lean guards also cover a truncated count,
 invalid ordinal, invalid state, and category isolation.
-[Fixture pins](../../scripts/brotli-insert-copy-switch/fixtures.json)
-· [Replay](../../scripts/brotli-insert-copy-switch/check.py)
+[Fixture pins](../../../scripts/brotli-insert-copy-switch/fixtures.json)
+· [Replay](../../../scripts/brotli-insert-copy-switch/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.BlockTypes.Switch.Tests +Silmaril.Formats.Compression.Brotli.Execute.InsertCopy.Thms +Silmaril.Formats.Compression.Brotli.Stream.Defs

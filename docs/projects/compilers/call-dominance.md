@@ -8,7 +8,7 @@ definition applies to recursive calls. `DominatorTree edge root parent`
 requires strict ancestry to agree with strict dominance. It entails an
 acyclic parent relation rooted on the reachable vertices, with no parent for
 the root or unreachable vertices. A component document's parent field
-describes component nesting. [Lean API](../../Silmaril/Semantics/CallDominance/Thms.lean)
+describes component nesting. [Lean API](../../../Silmaril/Semantics/CallDominance/Thms.lean)
 
 ## Entrances and open sites
 
@@ -36,7 +36,7 @@ must supply the projected edge relation, entrance inventory and coverage for
 that scope. To transfer the result to execution traces, the client also needs
 to relate their in-scope suffixes to rooted walks. The checked DASL graph
 identifies a particular graph and target policy for the two-window scope.
-[SQLite join](sqlite-varint-dasl-join.md)
+[SQLite join](../databases/sqlite-varint-dasl-join.md)
 
 ## Changing the edge relation
 
@@ -53,7 +53,7 @@ reachable vertices and bypass reflection at every reachable target.
 The checked cyclic example adds an open-site shortcut and loses dominance
 while preserving the entire reachable set. A second example adds an entrance
 with the call edges fixed.
-[Lean examples](../../Silmaril/Semantics/CallDominance/Examples.lean)
+[Lean examples](../../../Silmaril/Semantics/CallDominance/Examples.lean)
 
 ## Replay
 

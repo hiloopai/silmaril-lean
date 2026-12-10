@@ -9,7 +9,7 @@ SHA-256 `861fb183f8b642327f3231a823bc0d2df7ebff17b39cd10ab7a2cc3a2be4f6a3`.
 
 ## Body interface and observations
 
-[Theta.Defs](../../../../Silmaril/SSA/RVSDG/Theta/Defs.lean) gives the structural
+[Theta.Defs](../../../../../Silmaril/SSA/RVSDG/Theta/Defs.lean) gives the structural
 vertex identical input, output and body argument signatures. The body returns
 `.control 2 :: carried`. Port zero requests either exit (zero) or repeat (one).
 The remaining results become the enclosing outputs on exit or re-enter the
@@ -22,9 +22,9 @@ specifies finite return by one final stopping body execution and zero or
 more continuing ones. `Theta.Repeats` describes an infinite sequence of
 completed continuing iterations. Lean proves the two representation round
 trips, term/graph finite return equivalence, and exclusion of divergence
-when a graph returns. [Operational theorems](../../../../Silmaril/SSA/RVSDG/Theta/Thms.lean)
+when a graph returns. [Operational theorems](../../../../../Silmaril/SSA/RVSDG/Theta/Thms.lean)
 
-[Theta.Petri.Defs](../../../../Silmaril/SSA/RVSDG/Theta/Petri/Defs.lean) runs the
+[Theta.Petri.Defs](../../../../../Silmaril/SSA/RVSDG/Theta/Petri/Defs.lean) runs the
 existing coloured firing semantics inside an active iteration. A completed
 body can either return or re-enter based on its predicate. Re-entry
 discards the completed body's cells and installs a fresh pending marking
@@ -35,7 +35,7 @@ relates infinite iterations to infinitely many completed continuing Petri
 bodies. Each such body admits a finite segment ending with an actual
 restart step. These statements use completed iteration checkpoints.
 Classification of arbitrary infinite or maximal firing schedules is open.
-[Petri theorems](../../../../Silmaril/SSA/RVSDG/Theta/Petri/Thms.lean)
+[Petri theorems](../../../../../Silmaril/SSA/RVSDG/Theta/Petri/Thms.lean)
 
 For θ as an ordinary vertex, including in γ arms and other θ bodies,
 see the [compositional extension](rvsdg-nested-theta.md).
@@ -48,7 +48,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGTheta.le
 make check CHECK_TARGETS='+Silmaril.SSA.RVSDG.Theta.Thms +Silmaril.SSA.RVSDG.Theta.Petri.Thms'
 ```
 
-The [fixture](../../../../tests/ssa/RVSDGTheta.lean) threads a state colour through
+The [fixture](../../../../../tests/ssa/RVSDGTheta.lean) threads a state colour through
 two dependent body vertices. It checks a three-iteration return, a mandatory
 first iteration at the stopping bound, an always-continuing loop, and the
 restart rule installing a fresh marking.

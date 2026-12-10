@@ -68,5 +68,5 @@ and `ieee-1076-2019-std-logic-1164-body`. [Bibliography][bib]
 [vhdl-decl]: https://opensource.ieee.org/vasg/Packages/-/blob/16a012320947d378611cc7457f64ed76cb52bac4/ieee/std_logic_1164.vhdl
 [vhdl-body]: https://opensource.ieee.org/vasg/Packages/-/blob/16a012320947d378611cc7457f64ed76cb52bac4/ieee/std_logic_1164-body.vhdl
 [ghdl]: https://github.com/ghdl/ghdl/blob/ba3368ed3ff7235650169a5f3c98f391199b411c/libraries/ieee2008/std_logic_1164-body.vhdl
-[examples]: ../../Silmaril/Logic/DigitalSimulation/Examples.lean
-[bib]: ../../references.bib
+[examples]: ../../../Silmaril/Logic/DigitalSimulation/Examples.lean
+[bib]: ../../../references.bib

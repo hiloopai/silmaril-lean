@@ -36,8 +36,8 @@ descriptor, signed nullable slots, and first indexed group failure
 are preserved. The emitted IPC stream retains every complete batch,
 including consecutive empty batches, in footer order.
 
-[Footer witness and refusal laws](../../Silmaril/Formats/Parquet/Footer/PageLessTimestamp/Thms.lean) ·
-[Event and IPC laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedGroups/PageLess/Thms.lean) ·
+[Footer witness and refusal laws](../../../Silmaril/Formats/Parquet/Footer/PageLessTimestamp/Thms.lean) ·
+[Event and IPC laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedGroups/PageLess/Thms.lean) ·
 [Mixed TIMESTAMP profiles](parquet-timestamp-mixed-groups.md)
 
 ## Pinned interoperability
@@ -60,9 +60,9 @@ group, missing pages for positive counts, zero rows with nonzero
 column values, an incorrect empty column path, nonempty raw encoding
 stats, and an unclaimed byte before the footer.
 
-[Comparator](../../scripts/parquet-timestamp-page-less-oracle/check.py) ·
-[Pinned fixture hashes](../../scripts/parquet-timestamp-page-less-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-page-less-oracle/check.py) ·
+[Pinned fixture hashes](../../../scripts/parquet-timestamp-page-less-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.MixedGroups.PageLess.Tests'

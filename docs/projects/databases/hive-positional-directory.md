@@ -1,6 +1,6 @@
 # Bounded positional partition directories
 
-[`PartitionPath.Positional.parse`](../../Silmaril/Formats/Hive/PartitionPath/Positional/Defs.lean)
+[`PartitionPath.Positional.parse`](../../../Silmaril/Formats/Hive/PartitionPath/Positional/Defs.lean)
 takes a directory byte cap, an ordered list of partition keys, and a segment
 encoding. The function fits `Manifest.DirectoryParser`. Pass it to the
 [existing bounded or ordered inventory](hive-manifest-inventory.md#literal-directory-profile)
@@ -46,7 +46,7 @@ canonical marker to accept this text. The canonical directory is internal
 profile covers reading supplied paths and keeps existing URI and literal
 Hive defaults. It assumes an explicit key declaration and typed schema.
 
-[`parse_ok_iff`](../../Silmaril/Formats/Hive/PartitionPath/Positional/Thms.lean)
+[`parse_ok_iff`](../../../Silmaril/Formats/Hive/PartitionPath/Positional/Thms.lean)
 specifies exact arity, the byte cap, and the zip of keys with decoded values.
 `parse_keys_present` gives the full ordered key declaration and proves
 every value present. Existing `prepareInventoryWith_eq_reference`,
@@ -91,12 +91,12 @@ BYTE_ARRAY group fold. It preserves projected batches, including zero-row
 groups, and the first typed failure. A false or unknown partition predicate
 filters rows and still observes the reached file's decoder outcome. The
 manifest supplies immutable bytes at literal paths.
-[Parser](../../Silmaril/Formats/Hive/PartitionPath/Positional/Prefix/Defs.lean) ·
-[Scan laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Thms.lean)
+[Parser](../../../Silmaril/Formats/Hive/PartitionPath/Positional/Prefix/Defs.lean) ·
+[Scan laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Thms.lean)
 
-The [prefix oracle](../../scripts/hive-positional-prefix-oracle/check.py)
+The [prefix oracle](../../../scripts/hive-positional-prefix-oracle/check.py)
 uses the same pinned Parquet bytes as the exact-arity profile and the
-[PyArrow 26.0.1 wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[PyArrow 26.0.1 wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 with CPython 3.13.5. The full-scan controls compare ordered virtual assignments
 and 73 projected rows, including root files, repetitions, omitted positions, both encodings,
 and a selected payload error in the third group of a later file.
@@ -124,8 +124,8 @@ predicates keep the reader path, including any decoder error. Lean proves
 equality with the full prefix scan for the entire projected trace, including
 its schema, ordered rows and batches, and first terminal outcome. Preparing
 and running also preserves the full scan's admission failures.
-[Definitions](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Defs.lean) ·
-[Theorems](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Defs.lean) ·
+[Theorems](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Thms.lean)
 
 The oracle compares 45 additional projected rows across a certified
 scan, a scan above its certification cap, and a scan whose rejected file
@@ -133,7 +133,7 @@ fails in its third group. It pins the clean and corrupted bytes and
 uses PyArrow to read every reached group before applying the partition
 filter. The Lean comparator checks skip eligibility, literal paths,
 unknown and lookup failures, and the exact nested cause of the late error.
-[Oracle](../../scripts/hive-positional-prefix-oracle/check.py)
+[Oracle](../../../scripts/hive-positional-prefix-oracle/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Prepared.Checks
@@ -143,10 +143,10 @@ python -I scripts/hive-positional-prefix-oracle/check.py
 
 ## Replay
 
-[The oracle](../../scripts/hive-positional-path-oracle/Oracle.py)
+[The oracle](../../../scripts/hive-positional-path-oracle/Oracle.py)
 uses CPython 3.14.7, PyArrow 26.0.1 and NumPy 2.5.5 with the
 [inventory digest and wheel pins](hive-manifest-inventory.md#independent-fixture).
-It reads copies of the [pinned Parquet fixture](../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
+It reads copies of the [pinned Parquet fixture](../../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
 under positional paths in both modes. A reversed listing, duplicate
 escaped path, predicate, and control leaf yield the same retained
 occurrences, with mode-specific values. PyArrow independently verifies
@@ -160,7 +160,7 @@ lake build --wfail +Silmaril.Formats.Hive.PartitionPath.Positional.Checks
 
 ## Canonical bounded rendering
 
-[`Positional.render`](../../Silmaril/Formats/Hive/PartitionPath/Positional/Render/Defs.lean)
+[`Positional.render`](../../../Silmaril/Formats/Hive/PartitionPath/Positional/Render/Defs.lean)
 takes the same ordered keys, encoding and options as the parser. Entries
 must match the key sequence exactly and pass the shared key validation.
 URI mode uses the shared uppercase percent encoder. It keeps underscores,
@@ -192,7 +192,7 @@ ordered inventory accepts the rendered directories. Its existing
 including escape case and the leaf spelling.
 
 The optional second argument to the pinned oracle is the output of
-[`Generate.lean`](../../scripts/hive-positional-path-oracle/Generate.lean).
+[`Generate.lean`](../../../scripts/hive-positional-path-oracle/Generate.lean).
 PyArrow reads actual Parquet bytes under these Lean-generated URI, literal,
 alternate-marker and zero-key directories. It checks the exact virtual
 values and all five physical rows, including null, empty and non-UTF-8
@@ -248,7 +248,7 @@ python -I scripts/hive-positional-path-oracle/Oracle.py data/parquet-int32-byte-
 
 ## Atomic named-table import
 
-[`NamedTable.FromRenderedPositional.importScan`](../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/Defs.lean)
+[`NamedTable.FromRenderedPositional.importScan`](../../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/Defs.lean)
 feeds the bounded positional scan into the shared Arrow named-table
 import at the exact projected schema. It returns a new packed database
 only after EOS at a vacant name. The destination conflict has the
@@ -274,7 +274,7 @@ retained read failure after emitted groups.
 
 ## Typed UTF-8 CSV export
 
-[`NamedTable.FromRenderedPositional.ToCsv.convert`](../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/ToCsv/Defs.lean)
+[`NamedTable.FromRenderedPositional.ToCsv.convert`](../../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/ToCsv/Defs.lean)
 exports the installed name through the shared UTF-8 named-table writer.
 It returns the updated database, ordered typed CSV schema and bytes
 together after observed EOS and a successful byte-count check. The
@@ -316,7 +316,7 @@ python -I scripts/hive-positional-path-oracle/Oracle.py data/parquet-int32-byte-
 
 ## Restore the named table from typed CSV
 
-[`NamedTable.FromRenderedPositional.FromCsv.importCsv`](../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/FromCsv/Defs.lean)
+[`NamedTable.FromRenderedPositional.FromCsv.importCsv`](../../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/FromCsv/Defs.lean)
 takes an expected and a declared ordered String/Kind schema. The declared
 schema determines the exact UTF-8 header and canonical Int32 and octet
 codecs. The expected schema must agree exactly, including positional
@@ -353,7 +353,7 @@ lake env lean --run Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArra
 
 ### Opt-in row-budgeted restore
 
-[`FromCsv.Bounded.importCsv`](../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/FromCsv/Bounded/Defs.lean)
+[`FromCsv.Bounded.importCsv`](../../../Silmaril/Formats/Relational/NamedTable/FromRenderedPositional/FromCsv/Bounded/Defs.lean)
 uses the same String/Kind schemas, named insertion policy, wire byte cap,
 and canonical column codecs. It checks the row cap during decoding.
 Each accepted data row spends one unit, including zero-column markers.

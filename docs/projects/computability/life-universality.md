@@ -39,12 +39,12 @@ its proof modules.
 `make check` runs both commands, in its `check-runtime-rvsdg` group, when
 `Silmaril` or a `Silmaril.Automata.CA` or `Silmaril.Proofs.Automata.CA`
 module is in scope. A pull request therefore checks them through
-[`make scope`](../ci.md) whenever its diff reaches the Life import closure,
+[`make scope`](../../ci.md) whenever its diff reaches the Life import closure,
 including Lake configuration, manifest and toolchain changes. A change to
 `tests/automata/life-universality` selects the full scope. Main pushes and the
 nightly run check them in full. These builds reuse Lake's artifact cache.
 
-The [Life universality cold build](../../.github/workflows/life-universality.yml)
+The [Life universality cold build](../../../.github/workflows/life-universality.yml)
 runs nightly and by manual dispatch. It checks that the retained tag
 resolves to the manifest's LeanTheory SHA. In a fresh sparse checkout, it
 fetches that dependency, checks that it has no build outputs, builds the
@@ -75,7 +75,7 @@ gh workflow run life-universality.yml --ref <branch>
   Lake pins the commit SHA, and the tag keeps that SHA reachable even if the
   dependency branch is retired. [Retention tag](https://github.com/hiloopai/silmaril-lean/tree/lean-theory-life-72c23d1-silmaril.1)
   · [Pinned source port](https://github.com/hiloopai/silmaril-lean/tree/ec6d5e7f0b3f13ebffc75ded568db5cd22d6e82b)
-  · [Apache-2.0 notice](../../NOTICES/lean-theory/LICENSE)
+  · [Apache-2.0 notice](../../../NOTICES/lean-theory/LICENSE)
 - The sliding-block construction follows the line from Dean Hickerson's
   register and Paul Chapman's Life Universal Computer to the treatment of
   universal computation in Johnston and Greene's *Conway's Game of Life*.

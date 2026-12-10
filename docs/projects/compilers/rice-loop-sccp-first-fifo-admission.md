@@ -71,5 +71,5 @@ open Example (writeChecks summary outcomes invalidCases)
 -- The structural and intersection cases report aliasedWrite and incompatibleFacts.
 ```
 
-[Public API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Thms.lean) ·
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Regression.lean)
+[Public API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Thms.lean) ·
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Regression.lean)

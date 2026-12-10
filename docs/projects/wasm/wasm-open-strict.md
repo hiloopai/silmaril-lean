@@ -46,7 +46,7 @@ shift consumer type groups and function uses and replace imported function
 indices with provider definitions. Provider definitions precede consumer
 definitions; export order and type groups are retained without deduplication.
 
-[`StrictLink.link?_toCore`](../../Silmaril/Wasm/Sublanguages/Strict/Link/Thms.lean)
+[`StrictLink.link?_toCore`](../../../Silmaril/Wasm/Sublanguages/Strict/Link/Thms.lean)
 proves exact equality for every such pair and namespace, including failures:
 
 ```lean
@@ -63,7 +63,7 @@ bodies. The output feature check therefore does not remove any Core successes.
 linking result, not a theorem about execution, host effects, or Binaryen
 `wasm-merge`.
 
-The [regression](../../tests/wasm/profiles/OpenStrict.lean) supplies
+The [regression](../../../tests/wasm/profiles/OpenStrict.lean) supplies
 `env.read : [] → [i32]` and `env.next : [i32] → [i32]` from a provider with
 reversed function indices and an extra definition. It checks the relocated
 block type, both calls, the consumer definition's export, and a re-export of

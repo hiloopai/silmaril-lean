@@ -3,7 +3,7 @@
 Import `Silmaril.Formats.DateInterop.Defs` for adapters on already-decoded
 signed date payloads. They use `CivilDate` from the proleptic Gregorian model.
 The day count is signed and relative to 1970-01-01. The calendar uses astronomical
-year numbering, with year zero immediately before year 1. [Gregorian definitions](../../Silmaril/Numeric/Gregorian/Defs.lean)
+year numbering, with year zero immediately before year 1. [Gregorian definitions](../../../Silmaril/Numeric/Gregorian/Defs.lean)
 
 | API | Stored value | Admitted epoch days |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ For Date64, `toEpochDay?_eq_none_iff` characterizes the fractional-day
 rejection and `toEpochDay?_eq_some_iff` identifies the exact accepted count.
 The `ofCivil?_eq_some_iff` laws give the exact civil and payload inverse
 relations. Date32 and Parquet DATE share their executable conversions and
-proofs. [Theorem header](../../Silmaril/Formats/DateInterop/Thms.lean)
+proofs. [Theorem header](../../../Silmaril/Formats/DateInterop/Thms.lean)
 
 ## Independent fixtures
 
@@ -42,7 +42,7 @@ reads back an INT32 DATE Parquet file. It checks civil conversion directly
 where the Python date API admits it and observes raw signed buffers outside
 that range. The manifest pins the tool versions, Linux x86-64 wheel and three
 artifact hashes. Lean compares against the independently observed scalar
-payloads and civil fields. [Fixture manifest](../../scripts/date-interop-oracle/fixtures.json)
+payloads and civil fields. [Fixture manifest](../../../scripts/date-interop-oracle/fixtures.json)
 · [CPython 3.13.5 datetime](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_datetimemodule.c)
 · [PyArrow 26.0.1](https://pypi.org/project/pyarrow/26.0.1/)
 

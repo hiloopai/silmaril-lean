@@ -17,9 +17,9 @@ rule  = unary × unary × list target        target = unary × list unary
 edge  = state × unary × list state         state  = tag unary unary
 ```
 
-[`Grammar.Defs`](../../Silmaril/Computability/Pds/Grammar/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Grammar/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Grammar/Examples.lean)
+[`Grammar.Defs`](../../../Silmaril/Computability/Pds/Grammar/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Grammar/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Grammar/Examples.lean)
 
 ## What a compiled field is
 
@@ -145,7 +145,7 @@ topic does not validate, does not check well-formedness, and does not decide rea
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Grammar/Examples.lean) runs the real
+[`Examples`](../../../Silmaril/Computability/Pds/Grammar/Examples.lean) runs the real
 `Turing.TM2` step function in the kernel. A complete query — two declared states, a letter, a
 rule with a nested target and push word, an edge with an obligation state, a final state, the
 queried state and stack — is **39 tokens, 78 bits** of `Encode.encQuery`; the machine accepts

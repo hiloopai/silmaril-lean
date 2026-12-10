@@ -600,7 +600,7 @@ Earlier runs exposed disagreements that are now fixed:
 - WAX [checks a `match` as a branch ladder and recovers the typed scrutinee](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L10797-L10840).
   Its [second lowering](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-conversion/to_wasm.ml#L1969-L2004)
   uses that scrutinee as the source of each generated cast. In the
-  [null-first case](../../tests/wax-full/cases/gc/match_null_first.wax) the source is
+  [null-first case](../../../tests/wax-full/cases/gc/match_null_first.wax) the source is
   `anyref` even though the first test's fall-through is non-null. This changes the
   source-nullability bit in Wasm as well as the WAT. `Elab.Control.matchCastSources`
   carries the recovered cell on a singleton sequence around each later cast's
@@ -609,7 +609,7 @@ Earlier runs exposed disagreements that are now fixed:
   so lowering can use [each target in turn](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-conversion/to_wasm.ml#L236-L286).
   Explicit branches keep their own sources. `Elab.GC.checkMatchCasts` applies WAX's
   [cast compatibility rule](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wasm/validation.ml#L2875-L2880)
-  during elaboration so both WAT modes also reject [an incompatible target](../../tests/wax-full/cases/gc/reject_match_nullable_target.wax).
+  during elaboration so both WAT modes also reject [an incompatible target](../../../tests/wax-full/cases/gc/reject_match_nullable_target.wax).
 - For [`StructDesc`](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L9392-L9508),
   the descriptor determines the field types even when the result type is annotated.
   [`struct.new_desc`](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-conversion/to_wasm.ml#L1672-L1682)
@@ -617,8 +617,8 @@ Earlier runs exposed disagreements that are now fixed:
   `Elab.GC.construct?` uses `Calls.trailingOperand` so the descriptor can read a
   local initialized by a field and its own writes cannot initialize earlier reads.
   The `..` form (`StructDefaultDesc`) has no field operands and still checks that
-  every field has a default. See [the reordered fields](../../tests/wax-full/cases/custom-descriptors/descriptor-init.wax)
-  and [the rejected read](../../tests/wax-full/cases/custom-descriptors/descriptor-init-too-late.wax).
+  every field has a default. See [the reordered fields](../../../tests/wax-full/cases/custom-descriptors/descriptor-init.wax)
+  and [the rejected read](../../../tests/wax-full/cases/custom-descriptors/descriptor-init-too-late.wax).
 - In [the `T::bind` constructor](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6384-L6426),
   the last operand supplies the source continuation type. Its leading parameters give
   bound blocks their omitted result types. `Elab.Handlers.elabContConstruct` uses
@@ -627,15 +627,15 @@ Earlier runs exposed disagreements that are now fixed:
   succeeds and `T::bind(k, k := g)` fails during typing. The
   [dedicated `contBind` node](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L5902-L5916)
   already carries both type names and checks operands in order as written. See
-  [`Handlers.Tests`](../../Silmaril/Wasm/Wax/Full/Compile/Lower/Handlers/Tests.lean)
-  and the [nested bind case](../../tests/wax-full/cases/stack-switching/bind_init.wax).
+  [`Handlers.Tests`](../../../Silmaril/Wasm/Wax/Full/Compile/Lower/Handlers/Tests.lean)
+  and the [nested bind case](../../../tests/wax-full/cases/stack-switching/bind_init.wax).
 - The receiver of `resume`, `resume_throw`, `resume_throw_ref` or `switch` supplies
   the continuation type for checking the arguments. As in
   [upstream's method typing](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L6318-L6359),
   its local reads and writes follow the value arguments. `Elab.Handlers.elabContMethod`
   uses `Calls.trailingOperand`, which already handles `call_ref` callees and
   `call_indirect` indices. See `Pipeline.Tests` and the
-  [stack-switching cases](../../tests/wax-full/cases/stack-switching/family.toml).
+  [stack-switching cases](../../../tests/wax-full/cases/stack-switching/family.toml).
 - Statement-level `dispatch` and `match` share the enclosing stack and local scope.
   As in [upstream's statement typing](https://github.com/ocsigen/wax/blob/a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047/src/lib-wax/typing.ml#L10768-L10812),
   `Elab.Control.inlineBody` runs the lowered sequence with `seqWith` in the current scope.
@@ -643,12 +643,12 @@ Earlier runs exposed disagreements that are now fixed:
   default follow the generated blocks. Their `let` bindings, shadowing and initialization
   persist until the enclosing scope ends. Earlier arms and explicit nested blocks retain
   their own scopes. Operands are still elaborated in isolation. See `Pipeline.Tests` and
-  the [control cases](../../tests/wax-full/cases/control/family.toml).
+  the [control cases](../../../tests/wax-full/cases/control/family.toml).
 - Each comma-separated tuple item must produce exactly one value
   ([#10086](https://github.com/hiloopai/silmaril-lean/pull/10086)). For example,
   `return (dispatch 0 [ else 'a ] { 'a: {} }, 1);` fails during typing because the
   first item produces no value. Parentheses alone preserve an expression's result count.
-  [`TupleOperandTests`](../../Silmaril/Wasm/Wax/Full/Pipeline/TupleOperandTests.lean)
+  [`TupleOperandTests`](../../../Silmaril/Wasm/Wax/Full/Pipeline/TupleOperandTests.lean)
   covers void and multi-result items, including the shadowing cases that produced invalid WAT.
 - `Lower.Check`;
 - the custom-descriptors gate;

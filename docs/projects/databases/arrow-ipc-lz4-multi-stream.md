@@ -8,7 +8,7 @@ RecordBatch requires the `BUFFER/LZ4_FRAME` compression table. The reader
 uses the existing primitive layout checks and the shared Arrow Events
 collector. It separates schema opening errors from the first record
 refusal after opening, with the original record ordinal and byte offset.
-[Stream definitions](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Stream/Defs.lean)
+[Stream definitions](../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Stream/Defs.lean)
 
 The opt-in `readAllLinked` entry point reuses the same schema, record,
 descriptor and Events traversal while dispatching each compressed frame from
@@ -29,7 +29,7 @@ The strict decoder refuses linked blocks. `readAllLinked` admits
 dictionary-free linked frames and retains the same external-dictionary,
 skippable, concatenated-frame and trailing-byte refusals. One quota is debited
 across all buffers and records, with no per-frame reset.
-[Frame profile](lz4-frame-independent-blocks.md)
+[Frame profile](../formats/lz4-frame-independent-blocks.md)
 
 The existing one-block descriptor planner checks physical layout and
 preflights compressed and expanded bytes before any payload is unpacked.
@@ -57,8 +57,8 @@ with its exact logical bytes and measured frame denotation.
 `Record.event_agrees` preserves the ordered slots and row count.
 `readAll_exact` and `Prefix.bounds` connect the standard Events collector
 to the checked prefix, exact EOS or first refusal, and aggregate limits.
-[Body laws](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Thms.lean) ·
-[Stream laws](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Stream/Thms.lean)
+[Body laws](../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Thms.lean) ·
+[Stream laws](../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Stream/Thms.lean)
 
 This opt-in profile covers plain primitive streams. The ordinary reader
 keeps its compression refusal and the existing one-block adapters retain
@@ -87,10 +87,10 @@ independent-only refusals, exact and one-under stream quotas, and completed
 prefixes on the linked carrier and a separately labeled content-checksum
 mutation. The separate #7313 liblz4 oracle remains the evidence for an actual
 cross-block reference because a linked flag alone does not prove history use.
-[Oracle](../../scripts/arrow-ipc-lz4-multi-oracle/check.py) ·
-[Fixture hashes and per-record charges](../../scripts/arrow-ipc-lz4-multi-oracle/fixtures.json)
+[Oracle](../../../scripts/arrow-ipc-lz4-multi-oracle/check.py) ·
+[Fixture hashes and per-record charges](../../../scripts/arrow-ipc-lz4-multi-oracle/fixtures.json)
 
-Run with the [hash-pinned PyArrow wheel](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+Run with the [hash-pinned PyArrow wheel](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 and a C compiler for the pinned liblz4 source.
 
 ```sh
@@ -119,8 +119,8 @@ offers no padded savings, the writer emits signed i64 `-1` and the
 literal bytes. Descriptor lengths exclude zero padding, and empty
 descriptors can share the following offset. The one-block writer
 retains its own entry point.
-[Writer](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Writer/Defs.lean) ·
-[Independent frame writer](lz4-frame-independent-blocks.md#standalone-writer-with-run-compression)
+[Writer](../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Writer/Defs.lean) ·
+[Independent frame writer](../formats/lz4-frame-independent-blocks.md#standalone-writer-with-run-compression)
 
 The operation uses the counted reader's limit structure across the
 whole body. Before scanning contents, it checks descriptor count,
@@ -153,7 +153,7 @@ offsets and zero padding, while `Readback.decoded_wire` applies the
 public counted reader's original span and budget witness.
 `emitRecord_readback` additionally recovers the exact nodes, row count
 and ordered nullable typed columns from the emitted metadata and body.
-[Readback laws](../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Writer/Thms.lean)
+[Readback laws](../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Multi/Writer/Thms.lean)
 
 The native controls include two compressed descriptors sharing a
 block quota, a literal after an unsuccessful frame sizing, an empty
@@ -163,7 +163,7 @@ match block and a 1,027-byte stored block. Pinned liblz4 v1.10.0 verifies
 that sized payload, and PyArrow 26.0.1 reads the actual Lean carrier.
 The oracle checks the original descriptors, zero padding, other
 literal and empty buffers, signed endpoints, nulls and UTF-8.
-[Oracle](../../scripts/arrow-ipc-lz4-multi-writer-oracle/check.py)
+[Oracle](../../../scripts/arrow-ipc-lz4-multi-writer-oracle/check.py)
 
 ```sh
 roots='arrow_ipc_metadata_tests +Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Writer.Axioms'

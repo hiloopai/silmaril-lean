@@ -53,7 +53,7 @@ admission. Additional controls cover compressed and raw caps, bad
 stored CRC, CRC over the decoded body, malformed, short and trailing
 blocks, exact signed suffixes, page slots, footer extent, and an
 invalid continuation after closed V2.
-[Fixture pins](../../scripts/parquet-recursive-v1-snappy-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-v1-snappy-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

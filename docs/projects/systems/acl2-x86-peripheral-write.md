@@ -72,7 +72,7 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 [peripherals]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/x86.lisp#L159-L204
 [physical]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/physical-memory.lisp#L384-L582
 [mem]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/state.lisp#L572-L579
-[equations]: ../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralWrite/Thms.lean
-[record]: ../../Silmaril/Logic/ACL2/X86Run/Status/RecordUpdate/Thms.lean
-[source]: ../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralWrite/Source.lean
-[fixture]: ../../corpus/acl2/x86-peripheral-write/acl2-8.7.json
+[equations]: ../../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralWrite/Thms.lean
+[record]: ../../../Silmaril/Logic/ACL2/X86Run/Status/RecordUpdate/Thms.lean
+[source]: ../../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralWrite/Source.lean
+[fixture]: ../../../corpus/acl2/x86-peripheral-write/acl2-8.7.json

@@ -43,9 +43,9 @@ tag, a labeled V1 assembly, codec refusal, and original setup errors.
 The comparator checks thirty group decisions, fifteen typed refusal
 controls and thirteen complete prefixes.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Uncompressed/Dispatch/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-uncompressed-dispatch-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-uncompressed-dispatch-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Uncompressed/Dispatch/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-uncompressed-dispatch-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-uncompressed-dispatch-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

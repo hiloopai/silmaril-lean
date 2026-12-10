@@ -97,7 +97,7 @@ make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Int32ByteArrayGroup.DeltaLen
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-int32-delta-length-group/Axioms.lean
 ```
 
-[defs]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/DeltaLength/Defs.lean
-[thms]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/DeltaLength/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/DeltaLength/Tests.lean
-[oracle]: ../../scripts/parquet-int32-delta-length-group/Oracle.py
+[defs]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/DeltaLength/Defs.lean
+[thms]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/DeltaLength/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/DeltaLength/Tests.lean
+[oracle]: ../../../scripts/parquet-int32-delta-length-group/Oracle.py

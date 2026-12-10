@@ -45,9 +45,9 @@ a PLAIN start and a return to references. Body and header mutations test
 competing CRC faults, invalid reference width and unequal extents. The
 comparison checks eighteen typed refusals and twelve complete prefixes.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Uncompressed/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-uncompressed-fallback-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-uncompressed-fallback-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Uncompressed/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-uncompressed-fallback-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-uncompressed-fallback-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

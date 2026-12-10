@@ -27,7 +27,7 @@ required fields after successful wire, schema, and cell decoding. Export
 quotes all fields as usual, and import also accepts legal unquoted fields.
 The tags are the existing typed CSV convention layered over the wire grammar.
 [RFC 4180 §2](https://www.rfc-editor.org/rfc/rfc4180#section-2)
-· [Executable API](../../Silmaril/Formats/Csv/Typed/Codecs/Date32/Defs.lean)
+· [Executable API](../../../Silmaril/Formats/Csv/Typed/Codecs/Date32/Defs.lean)
 
 `admitted_iff_signed` and `print_eq_some_iff` characterize printable words
 and their unique spelling. `parse_eq_some_iff` and `parse_length` characterize
@@ -35,7 +35,7 @@ the accepted text and its width. `codec_parsePrint` and `codec_printParse` are
 the standard cell laws. `decode_encode` recovers the exact ordered table,
 including nulls, and `encode_of_decode` preserves the lexical rows on
 re-export. The latter permits normalization of CSV quoting or the final CRLF.
-[Theorem header](../../Silmaril/Formats/Csv/Typed/Codecs/Date32/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Csv/Typed/Codecs/Date32/Thms.lean)
 
 ## Verification
 
@@ -56,9 +56,9 @@ fixtures cover a non-leap century, trailing bytes, empty present text,
 expanded and signed years, a quoted comma inside the date, null in a
 required field, and an unterminated quote. Lean guards also cover signed
 Int32 extrema, header/width errors and malformed UTF-8.
-[Fixture hashes](../../scripts/date32-csv-oracle/fixtures.json)
-· [Oracle](../../scripts/date32-csv-oracle/check.py)
-· [Lean guards](../../Silmaril/Formats/Csv/Typed/Codecs/Date32/Tests.lean)
+[Fixture hashes](../../../scripts/date32-csv-oracle/fixtures.json)
+· [Oracle](../../../scripts/date32-csv-oracle/check.py)
+· [Lean guards](../../../Silmaril/Formats/Csv/Typed/Codecs/Date32/Tests.lean)
 
 ```sh
 targets='+Silmaril.Formats.Csv.Typed.Codecs.Date32.Thms +Silmaril.Formats.Csv.Typed.Codecs.Date32.Tests'
@@ -91,8 +91,8 @@ stream. It supports one Date32 column and one batch per call.
 `convert_readback` recovers the exact DAY descriptor and ordered nullable
 signed words in that batch. `convert_csv_error` preserves the existing
 typed decoder error after the byte cap passes.
-[Executable API](../../Silmaril/Formats/Arrow/DateStream/FromCsv/Defs.lean)
-· [Theorem header](../../Silmaril/Formats/Arrow/DateStream/FromCsv/Thms.lean)
+[Executable API](../../../Silmaril/Formats/Arrow/DateStream/FromCsv/Defs.lean)
+· [Theorem header](../../../Silmaril/Formats/Arrow/DateStream/FromCsv/Thms.lean)
 · [Native DATE writer profile](arrow-date32-writer.md)
 
 The independent readback oracle uses CPython 3.13.5 to produce CSV and
@@ -103,8 +103,8 @@ dates, leap and century dates, and the explicit header-only batch.
 CPython datetime verifies years 0001–9999. PyArrow date formatting supplies
 the year-zero spelling. The pinned refusals cover the adjacent years,
 invalid leap day, required null, and malformed quoting.
-[Fixture hashes](../../scripts/date32-from-csv-oracle/fixtures.json)
-· [Oracle](../../scripts/date32-from-csv-oracle/check.py)
+[Fixture hashes](../../../scripts/date32-from-csv-oracle/fixtures.json)
+· [Oracle](../../../scripts/date32-from-csv-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateStream.FromCsv.Thms +Silmaril.Formats.Arrow.DateStream.FromCsv.Tests'
@@ -126,7 +126,7 @@ A present Date32 day outside −719528 through 2932896 returns the existing
 typed cell print error. Nullable nulls and four-digit Gregorian spellings
 use the same `N` and `TYYYY-MM-DD` grammar as the importer. The header and
 cells must also be representable in the existing CSV wire profile.
-[Export definitions](../../Silmaril/Formats/Arrow/DateStream/ToCsv/Defs.lean)
+[Export definitions](../../../Silmaril/Formats/Arrow/DateStream/ToCsv/Defs.lean)
 
 `readColumn_eq_ok_iff` and `convert_eq_ok_iff` characterize the admitted
 IPC observation and canonical CSV output. Both round trips use the same
@@ -138,7 +138,7 @@ for a successful import of already canonical CSV. `ipc_roundtrip` requires
 both legs to succeed and preserves the exact checked descriptor and one
 ordered batch of nullable signed days. Its equality is on the checked IPC
 observation. IPC metadata and padding bytes may differ.
-[Theorem header](../../Silmaril/Formats/Arrow/DateStream/ToCsv/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Arrow/DateStream/ToCsv/Thms.lean)
 
 The oracle generates an optional Date32 IPC stream with both admitted
 endpoints, a pre-epoch date, null, a leap day and year zero, and a required
@@ -150,8 +150,8 @@ count and signed slots. Seven PyArrow refusal fixtures cover adjacent
 out-of-profile days, schema-only and multibatch input, Date64, and mismatched
 name and nullability. Native guards exercise the row cap and a canonical
 CSV expansion that exceeds the original byte cap.
-[Fixture hashes](../../scripts/date32-ipc-csv-oracle/fixtures.json)
-· [Oracle](../../scripts/date32-ipc-csv-oracle/check.py)
+[Fixture hashes](../../../scripts/date32-ipc-csv-oracle/fixtures.json)
+· [Oracle](../../../scripts/date32-ipc-csv-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateStream.ToCsv.Thms +Silmaril.Formats.Arrow.DateStream.ToCsv.Tests'
@@ -181,8 +181,8 @@ one explicit batch on successful reimport, under the writer's own limits.
 Schema-only input and a run of empty batches both export to header-only CSV
 and reimport as one zero-row batch. Use the single-batch `ToCsv.convert`
 contract above when the source batch shape is part of admission.
-[Executable API](../../Silmaril/Formats/Arrow/DateStream/ToCsv/RowObservational/Defs.lean)
-· [Theorem header](../../Silmaril/Formats/Arrow/DateStream/ToCsv/RowObservational/Thms.lean)
+[Executable API](../../../Silmaril/Formats/Arrow/DateStream/ToCsv/RowObservational/Defs.lean)
+· [Theorem header](../../../Silmaril/Formats/Arrow/DateStream/ToCsv/RowObservational/Thms.lean)
 
 Six pinned PyArrow streams cover alternate cuts over the same rows,
 independent changes to null position and date order, schema-only input
@@ -192,8 +192,8 @@ one-batch IPC. The controls distinguish the per-batch IPC row limit, the
 total CSV row cap and the canonical CSV byte cap. They also cover
 truncated EOS after complete batches and an out-of-profile day in a
 later batch.
-[Fixture hashes](../../scripts/date32-row-observational-csv-oracle/fixtures.json)
-· [Oracle](../../scripts/date32-row-observational-csv-oracle/check.py)
+[Fixture hashes](../../../scripts/date32-row-observational-csv-oracle/fixtures.json)
+· [Oracle](../../../scripts/date32-row-observational-csv-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateStream.ToCsv.RowObservational.Thms +Silmaril.Formats.Arrow.DateStream.ToCsv.RowObservational.Tests'

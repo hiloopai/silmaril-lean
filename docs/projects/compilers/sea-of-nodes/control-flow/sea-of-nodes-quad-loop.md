@@ -16,7 +16,7 @@ register map in the same traversal. The entry column names the initial input
 ports. The backedge column names the independently computed outgoing origins,
 including the current header argument for any register left untouched.
 `Program.lower` supplies those two columns to the existing
-[Loop.Graph](../../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean), which latches the
+[Loop.Graph](../../../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean), which latches the
 selected column as one tuple. The fixed input segment of the graph's header
 interface is in scope, and the translated activation reads the carried segment.
 
@@ -25,15 +25,15 @@ register bank for arbitrary typed inputs and total opcode models.
 `Program.lower_step` gives equality on the returned value or the full
 backedge bank. `Program.lower_returnsAfter_iff` preserves and reflects finite
 returns with the exact backedge count. The bounded evaluators also agree at
-every budget. [Definitions](../../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Thms.lean)
+every budget. [Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Thms.lean)
 
 The regression accumulates an untouched stride while decrementing a counter.
 It checks the producer inputs for both self-reads, the separate entry and
 backedge origins, and forwarding of the latched stride even when the
 original entry bank differs. Starting with total 10 and stride 7, count
 1 exits at 17 with zero backedges, and count 3 exits at 31 with two.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Regression.lean)
 
 This is the single-header, single-backedge instance of Cliff Click,
 *From Quads to Graphs: An Intermediate Representation’s Journey*, Rice

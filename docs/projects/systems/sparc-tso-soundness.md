@@ -95,5 +95,5 @@ All checked results use only `propext`, `Classical.choice` and `Quot.sound`.
 * **Axioms F and J for `δ`.** The paper treats the case where `α₁` is a read
   "by L". The same argument covers `α₁ = δ`.
 
-[defs]: ../../Silmaril/Semantics/SparcTso/Soundness/Defs.lean
-[thms]: ../../Silmaril/Semantics/SparcTso/Soundness/Thms.lean
+[defs]: ../../../Silmaril/Semantics/SparcTso/Soundness/Defs.lean
+[thms]: ../../../Silmaril/Semantics/SparcTso/Soundness/Thms.lean

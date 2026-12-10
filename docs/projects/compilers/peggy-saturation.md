@@ -21,7 +21,7 @@ specific pair of vertices and one of two reasons.
   compares the operand classes. Soundness uses the existing Figure 11
   equations for every legal read.
 
-[`run`](../../Silmaril/SSA/Peggy/EPEG/Saturation/Defs.lean) scans the
+[`run`](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Defs.lean) scans the
 current worklist for the first reason whose check succeeds and whose
 endpoints are in different classes. It merges those classes using
 `Classes.merge`, removes that list occurrence and repeats. It keeps
@@ -49,7 +49,7 @@ above the seed. `saturate_mono` proves monotonicity in the seed.
 check succeeds. The statements concern class membership. Representative
 labels can depend on the order of merges.
 
-[`run_denote_sound`](../../Silmaril/SSA/Peggy/EPEG/Saturation/Thms.lean)
+[`run_denote_sound`](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Thms.lean)
 uses the source's native Figure 11 solution. At every budget,
 including an exhausted one, the partition satisfies the all-index
 stream invariant if the seed did and the supplied guarded laws hold.
@@ -70,7 +70,7 @@ candidate's demand-rank and paired-root checks. Its remaining semantic
 premise is a proof that the inherited source streams solve the actual
 candidate's equations.
 
-[`Selection.rows_solve`](../../Silmaril/SSA/Peggy/EPEG/Selection/Thms.lean)
+[`Selection.rows_solve`](../../../Silmaril/SSA/Peggy/EPEG/Selection/Thms.lean)
 can discharge that premise for same-label rewiring. Each typed row
 witness binds the candidate node and its representative source node to
 one label. The finite `checkRows` compares every actual candidate
@@ -82,7 +82,7 @@ still applies to the candidate table itself. The more general selection
 API permits separately proved equations for candidates outside this
 structural profile.
 
-The [worked regression](../../tests/ssa/PeggyEgg.lean) saturates a ten-node
+The [worked regression](../../../tests/ssa/PeggyEgg.lean) saturates a ten-node
 counting PEG. It revisits initially blocked θ and eval obligations,
 compares all class pairs after reversing the list, and verifies an
 exhausted budget is sound with an unresolved merge. The selected graph

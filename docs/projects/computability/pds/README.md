@@ -1,6 +1,6 @@
 # Pushdown reachability solver
 
-[All projects](../README.md) · [Automata and computability](../topics/computability.md)
+[All projects](../../README.md) · [Automata and computability](../README.md)
 
 For the end-to-end result, start with the [raw solver](../pds-raw-solver.md). The stage
 descriptions below record what each step establishes in isolation. Later steps discharge some of

@@ -22,7 +22,7 @@ names (`mapName`) while preserving their full port profiles exactly
 (`preservesProfile`). Such morphisms compose and cover renamings,
 identifications (merging two names with the same profile), and inclusions into
 larger import tables.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Institution/Imports/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Institution/Imports/Defs.lean)
 
 ## Specializing the RVSDG satisfaction law
 
@@ -47,7 +47,7 @@ delegate directly to the core RVSDG institution along `Signature.Hom.opcodeMap`:
   `Signature.toRVSDG V S ⋙ (Institution.inst V S).I`, so the institution
   inherits the core room functor, model reducts, and satisfaction condition
   without re-proving graph evaluation.
-[Theorems](../../../../Silmaril/SSA/RVSDG/Institution/Imports/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/Institution/Imports/Thms.lean)
 
 ## Example: renaming, extension, and a state equation
 
@@ -71,7 +71,7 @@ interprets `advance` as `Nat.succ` and `advanceTwice` as `Nat.add · twice`:
   `0` yields state `2` on the left and state `3` on the right, refuting the
   reduct and, via `Equation.satisfaction`, refuting `Equation.map migrate equation`
   in `targetModel 3`.
-[Example](../../../../Silmaril/SSA/RVSDG/Institution/Imports/Examples.lean)
+[Example](../../../../../Silmaril/SSA/RVSDG/Institution/Imports/Examples.lean)
 
 ## Scope: step-action models vs. ABI and dynamic loading
 

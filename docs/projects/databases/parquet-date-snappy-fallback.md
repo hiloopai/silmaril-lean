@@ -19,7 +19,7 @@ starts at one after the leading dictionary, and the error retains its
 absolute header offset. Whole-chunk framing errors retain the shared
 framer's typed cause. The dictionary-only API uses its original
 RLE_DICTIONARY-only data planner.
-[Phase and error contracts](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Snappy/Thms.lean)
+[Phase and error contracts](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Snappy/Thms.lean)
 
 Per-chunk expanded size includes the dictionary and both data phases.
 The declared data slot counts add across both phases and must equal the
@@ -34,8 +34,8 @@ preserves the field name, nullability and every ordered nullable signed
 slot, with one batch per footer group through exact EOS. The first
 late failure forwards the original typed cause before writer limits and
 retains exactly the earlier complete batches in the event trace.
-[Executable profile](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Snappy/Defs.lean)
-· [Dictionary payload contracts](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/Thms.lean)
+[Executable profile](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Snappy/Defs.lean)
+· [Dictionary payload contracts](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/Thms.lean)
 
 ## Independent checks
 
@@ -49,9 +49,9 @@ negative days, nulls, repeats and signed endpoints. Apache Thrift
 and the oracle decodes masks, references and signed words independently.
 PyArrow reads the emitted Date32 IPC with exact batches. Lean also
 emits at the pinned inclusive expanded-chunk cap.
-[TIMESTAMP fixture precedent](../../scripts/parquet-timestamp-snappy-fallback-oracle/check.py)
+[TIMESTAMP fixture precedent](../../../scripts/parquet-timestamp-snappy-fallback-oracle/check.py)
 · [Pinned Arrow source](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90)
-· [Fixture fingerprints and observations](../../scripts/parquet-date-snappy-fallback-oracle/fixtures.json)
+· [Fixture fingerprints and observations](../../../scripts/parquet-date-snappy-fallback-oracle/fixtures.json)
 
 The malformed controls are separate from the genuine outputs.
 Stored-byte flips exercise CRC errors in a V1 PLAIN payload, the V2
@@ -61,7 +61,7 @@ of reverse-transition versus unsupported-tag priority, and a late
 cumulative row-count mismatch. Budget controls cover aggregate
 expansion and an individual PLAIN page. The pinned genuine
 dictionary-only source exercises the missing PLAIN suffix.
-[Oracle](../../scripts/parquet-date-snappy-fallback-oracle/check.py)
+[Oracle](../../../scripts/parquet-date-snappy-fallback-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Leaf.Fallback.Snappy.Thms +Silmaril.Formats.Parquet.Date.Leaf.Fallback.Snappy.Tests'

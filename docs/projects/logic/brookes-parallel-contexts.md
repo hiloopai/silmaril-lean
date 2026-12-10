@@ -64,6 +64,6 @@ separate problem.
 make check CHECK_TARGETS='+Silmaril.Semantics.Brookes.Divergence.Context.Thms +Silmaril.Proofs.Semantics.Brookes.Divergence.Context.Axioms'
 ```
 
-[defs]: ../../Silmaril/Semantics/Brookes/Divergence/Context/Defs.lean
-[thms]: ../../Silmaril/Semantics/Brookes/Divergence/Context/Thms.lean
-[witness]: ../../Silmaril/Proofs/Semantics/Brookes/Divergence/Context/Counterexample.lean
+[defs]: ../../../Silmaril/Semantics/Brookes/Divergence/Context/Defs.lean
+[thms]: ../../../Silmaril/Semantics/Brookes/Divergence/Context/Thms.lean
+[witness]: ../../../Silmaril/Proofs/Semantics/Brookes/Divergence/Context/Counterexample.lean

@@ -30,7 +30,7 @@ the ordered Parquet Events projection reads every output field and
 group, matches the complete footer row counts and recovers the same
 descriptors and signed nullable tick columns.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Ordered/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Ordered/Thms.lean) ·
 [Ordered IPC reader](parquet-timestamp-projection-ipc.md) ·
 [Single-field TIMESTAMP writer](arrow-timestamp-to-parquet.md) ·
 [Pinned Parquet encodings](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md) ·
@@ -54,9 +54,9 @@ original indexed IPC error under output caps. The seconds mutation
 also verifies that full source failure precedes destination unit
 validation.
 
-[Comparator](../../scripts/arrow-timestamp-ordered-to-parquet-oracle/check.py) ·
-[Fixture hashes](../../scripts/arrow-timestamp-ordered-to-parquet-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/arrow-timestamp-ordered-to-parquet-oracle/check.py) ·
+[Fixture hashes](../../../scripts/arrow-timestamp-ordered-to-parquet-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.FromIpc.Ordered.Thms
@@ -104,9 +104,9 @@ The profile covers modern millis, micros and nanos and keeps the input
 ticks at their original precision. Seconds, other timezone names, INT96
 and dictionary or DataPage V2 emission are outside this path.
 
-[Public GZIP laws](../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Ordered/Gzip/Thms.lean) ·
-[Oracle](../../scripts/arrow-timestamp-ordered-gzip-to-parquet-oracle/check.py) ·
-[Fixture hashes](../../scripts/arrow-timestamp-ordered-gzip-to-parquet-oracle/fixtures.json)
+[Public GZIP laws](../../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Ordered/Gzip/Thms.lean) ·
+[Oracle](../../../scripts/arrow-timestamp-ordered-gzip-to-parquet-oracle/check.py) ·
+[Fixture hashes](../../../scripts/arrow-timestamp-ordered-gzip-to-parquet-oracle/fixtures.json)
 
 With the hash-pinned wheels above installed under CPython 3.13.5:
 

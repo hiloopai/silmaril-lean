@@ -6,7 +6,7 @@ epoch day of the first day of the month and ends after its last day.
 Epoch day 0 is 1970-01-01. The interval is half-open and follows the
 same Gregorian month and leap rules for every year.
 [Gregorian model](gregorian-civil-date.md)
-· [Numeric API](../../Silmaril/Numeric/Gregorian/Month/Defs.lean)
+· [Numeric API](../../../Silmaril/Numeric/Gregorian/Month/Defs.lean)
 
 The text profile admits exactly `YYYY-MM` with four ASCII year digits
 from `0000` through `9999`, one hyphen, and a two-digit month from
@@ -25,8 +25,8 @@ length, `contains_iff` selects exactly the decoded month, and
 successor, including at year rollover. `parseMonth_eq_some_iff` proves
 both text round trips, `renderMonth_eq_some_iff` states the lexical
 domain, and `parseMonth_length` gives the accepted character count.
-[Calendar theorem header](../../Silmaril/Numeric/Gregorian/Month/Thms.lean)
-· [Text theorem header](../../Silmaril/Formats/ISO8601/Month/Thms.lean)
+[Calendar theorem header](../../../Silmaril/Numeric/Gregorian/Month/Thms.lean)
+· [Text theorem header](../../../Silmaril/Formats/ISO8601/Month/Thms.lean)
 
 ## Independent fixtures
 
@@ -49,8 +49,8 @@ Each vector checks the signed bounds, the first and last included days
 and their neighbors, adjacency, and the lexical result. Lean guards also reject
 invalid month numbers, expanded years, non-ASCII digits, wrong widths,
 and trailing text.
-[Fixture manifest](../../tests/formats/iso8601-month/fixtures.json)
-· [Oracle](../../tests/formats/iso8601-month/check-oracle.py)
+[Fixture manifest](../../../tests/formats/iso8601-month/fixtures.json)
+· [Oracle](../../../tests/formats/iso8601-month/check-oracle.py)
 · [Pinned CPython calendar.py](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Lib/calendar.py)
 
 ```sh

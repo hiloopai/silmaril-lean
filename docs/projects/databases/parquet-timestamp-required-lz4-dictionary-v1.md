@@ -7,7 +7,7 @@ is ordinal zero. The selected footer leaf must carry the modern
 retains the original name and millisecond, microsecond or nanosecond unit.
 Adjusted ticks have Arrow timezone `UTC`. Local ticks have no timezone
 annotation. All values are present, signed INT64 ticks.
-[Definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Required/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Required/Defs.lean) ·
 [Parquet 2.14.0 TIMESTAMP](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#timestamp)
 
 The original selected chunk must use codec 7, with PLAIN and RLE_DICTIONARY
@@ -54,8 +54,8 @@ preserves physical tick order and excludes missing output. The Events
 reference and first-error laws preserve completed groups and indexed
 failures, and `convert_readback` proves exact checked IPC readback of the
 required descriptor and group batches.
-[Profile laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Required/Thms.lean) ·
-[Dictionary expansion laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/Thms.lean)
+[Profile laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Required/Thms.lean) ·
+[Dictionary expansion laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/Thms.lean)
 
 ## Reproduce the checks
 
@@ -78,10 +78,10 @@ source error over IPC output admission are checked on a late failure.
 The fixture manifest pins the synthetic input bytes under the repository's
 MIT license. The offline native regression uses the bundled genuine
 fallback carrier and its out-of-range-index mutation.
-[Oracle](../../scripts/parquet-timestamp-required-lz4-dictionary-v1-oracle/check.py) ·
-[Fixture SHA-256 hashes](../../scripts/parquet-timestamp-required-lz4-dictionary-v1-oracle/fixtures.json) ·
-[Runtime regression](../../tools/parquet-timestamp-required-lz4-dictionary-v1/ParquetTimestampRequiredLz4DictionaryV1Regression.lean) ·
-[Wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
+[Oracle](../../../scripts/parquet-timestamp-required-lz4-dictionary-v1-oracle/check.py) ·
+[Fixture SHA-256 hashes](../../../scripts/parquet-timestamp-required-lz4-dictionary-v1-oracle/fixtures.json) ·
+[Runtime regression](../../../tools/parquet-timestamp-required-lz4-dictionary-v1/ParquetTimestampRequiredLz4DictionaryV1Regression.lean) ·
+[Wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
 [liblz4 pin](https://github.com/lz4/lz4/tree/ebb370ca83af193212df4dcbadcc5d87bc0de2f0)
 
 ```sh

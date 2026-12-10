@@ -7,7 +7,7 @@ dictionary-backed column, the shared checker frames the original chunk
 once. A PLAIN V2 data header selects the strict one-way fallback plan.
 Otherwise the checker uses the dictionary-only plan. The chosen reader
 consumes the retained frames and returns its result directly.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Snappy/Dispatch/V2/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Snappy/Dispatch/V2/Defs.lean) ·
 [Strict PLAIN V2](parquet-date-snappy-plain-v2.md) ·
 [Strict dictionary-backed V2](parquet-date-snappy-dictionary-v2.md)
 
@@ -20,7 +20,7 @@ flag-selected Snappy or literal suffixes. The first indexed source
 failure retains all earlier complete event groups and precedes writer
 limits. Date32 IPC preserves the original descriptor and each ordered
 batch of signed nullable slots through EOS.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Snappy/Dispatch/V2/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Snappy/Dispatch/V2/Thms.lean)
 
 ## Pinned comparison
 
@@ -37,8 +37,8 @@ coordinates and completed prefixes. They include CRC and reference
 mutations, a forged dictionary offset, reentry ahead of a later invalid
 header and a bad dictionary CRC, a framing cap before profile selection,
 and genuine V1 and GZIP refusals.
-[Comparator](../../scripts/parquet-date-snappy-dispatch-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-snappy-dispatch-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-snappy-dispatch-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-snappy-dispatch-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Snappy.Dispatch.V2.Thms \

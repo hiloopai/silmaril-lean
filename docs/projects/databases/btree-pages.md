@@ -2,7 +2,7 @@
 
 Import `Silmaril.Semantics.BTreePages.Thms` for the definitions and public
 theorems. The implementation uses the [abstract leaf-oriented B-tree](abstract-btree.md)
-and the [numbered-page calculus](page-completion.md). The integration was checked
+and the [numbered-page calculus](../systems/page-completion.md). The integration was checked
 with the exact dependency commits [`d064372d49d5e8920ad433f698835a0e90df812d` (PR #3520)](https://github.com/hiloopai/silmaril-lean/commit/d064372d49d5e8920ad433f698835a0e90df812d)
 and [`27c300bfd81aae4c8c3d01ba89d5b6ae957fd29e` (PR #3534)](https://github.com/hiloopai/silmaril-lean/commit/27c300bfd81aae4c8c3d01ba89d5b6ae957fd29e).
 
@@ -13,7 +13,7 @@ assigns a stable page ID to each position. Only paths that reach nodes through
 `atPath` contribute to `Footprint`, which is defined entirely from the abstract
 tree and layout. A leaf page carries its ordered bindings. A branch page carries
 inclusive upper dividers, the IDs of their children, and the rightmost child ID.
-[`Defs.lean`](../../Silmaril/Semantics/BTreePages/Defs.lean)
+[`Defs.lean`](../../../Silmaril/Semantics/BTreePages/Defs.lean)
 
 `WellFormed` combines abstract `Tree.Valid` with injectivity of the layout on
 reachable positions. This excludes both cycles and sharing between positions of
@@ -23,7 +23,7 @@ of ordinary memories. The slot at each reachable ID must be `.defined` with the
 payload computed by `pageAt`. Other slots may be absent, UNDEF, or defined.
 `represents_over` constructs a witness in the function-backed `Page.mapStore`
 over any supplied outside slots. Operational theorems apply to any `Page.Model`
-with a representative. [`Thms.lean`](../../Silmaril/Semantics/BTreePages/Thms.lean)
+with a representative. [`Thms.lean`](../../../Silmaril/Semantics/BTreePages/Thms.lean)
 
 ## Lookup and framing
 
@@ -64,7 +64,7 @@ Use the pinned Lean toolchain in the repository. `Checks.lean` constructs
 ordinary three-read runs for a divider hit, an interior child hit, a rightmost
 hit, and a miss. It also covers an unrelated UNDEF slot, an UNDEF read fault,
 a disjoint footprint change, and preservation of an overlapping leaf root.
-[`Checks.lean`](../../Silmaril/Semantics/BTreePages/Checks.lean)
+[`Checks.lean`](../../../Silmaril/Semantics/BTreePages/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Semantics.BTreePages.Thms +Silmaril.Semantics.BTreePages.Checks

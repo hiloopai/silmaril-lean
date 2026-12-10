@@ -10,7 +10,7 @@ UTF-8 name, nullable signed epoch-day slots, and batch boundaries are
 preserved.
 [Checked IPC reader](arrow-date-stream.md)
 · [Single-batch converter](arrow-date32-to-parquet.md)
-· [Executable API](../../Silmaril/Formats/Parquet/Date/FromIpc/Multi/Defs.lean)
+· [Executable API](../../../Silmaril/Formats/Parquet/Date/FromIpc/Multi/Defs.lean)
 
 The same Compact encoder serializes the group list for both writer
 profiles. It sums the group row counts for the footer's total and writes
@@ -45,7 +45,7 @@ EOS and the single checked output snapshot. `readback_at` gives the exact
 ordered nullable signed words for any admitted batch index.
 `convert_readError` and `convert_noBatches` fix the source-error precedence
 and the schema-only result.
-[Theorem header](../../Silmaril/Formats/Parquet/Date/FromIpc/Multi/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Date/FromIpc/Multi/Thms.lean)
 
 ## Independent verification
 
@@ -61,8 +61,8 @@ inputs and two truncated variants to check the original late source error,
 late group readback, schema-only refusal, an all-empty group cap, an
 aggregate row cap above each individual group size, and the exact whole-file
 cap versus a one-byte-short cap.
-[Fixture and tool hashes](../../scripts/date32-ipc-to-parquet-groups-oracle/fixtures.json)
-· [Independent oracle](../../scripts/date32-ipc-to-parquet-groups-oracle/check.py)
+[Fixture and tool hashes](../../../scripts/date32-ipc-to-parquet-groups-oracle/fixtures.json)
+· [Independent oracle](../../../scripts/date32-ipc-to-parquet-groups-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.FromIpc.Multi.Thms +Silmaril.Formats.Parquet.Date.FromIpc.Multi.Tests +Silmaril.Formats.Parquet.Date.FromIpc.Thms +Silmaril.Formats.Parquet.Date.FromIpc.Tests +Silmaril.Formats.Parquet.FlatInt32Writer.Thms +Silmaril.Formats.Parquet.FlatInt32Writer.Examples +Silmaril.Formats.Parquet.Date.Events.ToIpc.Tests parquet-flat-scan-regression parquet-page-regression arrow_ipc_metadata_tests'

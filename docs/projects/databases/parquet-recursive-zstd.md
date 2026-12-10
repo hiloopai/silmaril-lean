@@ -58,7 +58,7 @@ frame, and header-inclusive footer totals. The reached content
 checksum failure preserves the completed group and original
 coordinates through empty projection and ahead of IPC writer limits.
 A genuine codec-6 pageless group exercises the strict footer refusal.
-[Fixture and libzstd pins](../../scripts/parquet-recursive-zstd-oracle/fixtures.json)
+[Fixture and libzstd pins](../../../scripts/parquet-recursive-zstd-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

@@ -4,9 +4,9 @@
 every cell with `TableLeaf.row?`. Successful rows form the keyed
 `Vdbe.Table` read model. The caller mounts this one table at a designated
 database and root. Other database and root pairs yield no table.
-[Adapter](../../Silmaril/Machine/SqliteVfs/FileView/VdbeLeaf/Defs.lean) ·
-[Table-leaf reader](../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean) ·
-[VDBE](../../Silmaril/Formats/Sqlite/Vdbe/Defs.lean)
+[Adapter](../../../Silmaril/Machine/SqliteVfs/FileView/VdbeLeaf/Defs.lean) ·
+[Table-leaf reader](../../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean) ·
+[VDBE](../../../Silmaril/Formats/Sqlite/Vdbe/Defs.lean)
 
 `run?` returns `none` on a rejected leaf or row and performs no VDBE run
 in either case. The return is distinct from a successfully decoded leaf
@@ -23,7 +23,7 @@ one admitted physical read range, and an owned vacant slot. It returns the
 exact fill result and singleton VFS exchange. The same bytes give the same
 optional VM result as the source view for every choice of designation and
 VM input. Decode rejection remains possible after a successful page read.
-[Public theorems](../../Silmaril/Machine/SqliteVfs/FileView/VdbeLeaf/Thms.lean) ·
+[Public theorems](../../../Silmaril/Machine/SqliteVfs/FileView/VdbeLeaf/Thms.lean) ·
 [VFS table-leaf bridge](sqlite-vfs-table-leaf.md)
 
 The adapter covers one packed leaf and the landed two-integer-column row
@@ -40,4 +40,4 @@ The bounded evaluator checks verify the exact typed row and halt code for
 a successful scan on both views. A second fixture produces a structurally
 accepted leaf with a rejected row and checks that there is no VM result.
 The general theorems use ordinary imports and kernel-checked proofs.
-[Checks](../../Silmaril/Machine/SqliteVfs/FileView/VdbeLeaf/Checks.lean)
+[Checks](../../../Silmaril/Machine/SqliteVfs/FileView/VdbeLeaf/Checks.lean)

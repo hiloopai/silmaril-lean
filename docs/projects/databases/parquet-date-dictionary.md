@@ -22,8 +22,8 @@ CRC-bearing pages, legacy PLAIN_DICTIONARY tags and PLAIN data fallback.
 The strict PLAIN and one-column page-less entry points continue to use
 their existing admission profiles.
 [Parquet 2.14.0 encodings](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md)
-· [Dictionary framer](../../Silmaril/Formats/Parquet/DictionaryChunk/Defs.lean)
-· [DATE entry points](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Defs.lean)
+· [Dictionary framer](../../../Silmaril/Formats/Parquet/DictionaryChunk/Defs.lean)
+· [DATE entry points](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Defs.lean)
 
 `readGroup_exact` relates one group read to its original selected chunk,
 the original bounded frame chain, the signed PLAIN entries and the
@@ -34,7 +34,7 @@ per original group in footer order, and the ordered nullable signed days.
 The first-error laws preserve the exact earlier complete event batches
 and report the original footer index and cause. A source failure takes
 precedence over the IPC writer limits and yields no completed IPC bytes.
-[Public theorem header](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Thms.lean)
 
 ## Independent checks
 
@@ -48,7 +48,7 @@ uses PyArrow to read the emitted Date32 IPC. It observes the endpoints
 as signed day words, which also permits values outside the host calendar
 object range.
 [Arrow 26.0.1 source](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90)
-· [Fixture observations](../../scripts/parquet-date-dictionary-oracle/fixtures.json)
+· [Fixture observations](../../../scripts/parquet-date-dictionary-oracle/fixtures.json)
 
 A Thrift-located one-octet edit changes the first reference of the last
 group to absent index 3. PyArrow independently rejects the last group,
@@ -57,7 +57,7 @@ index, page index and original frame offset. Further controls cover
 PLAIN fallback, a missing dictionary, compression, CRC, entry budget and an adjacent
 unannotated ordinal. The strict PLAIN reader rejects both dictionary
 files.
-[Oracle](../../scripts/parquet-date-dictionary-oracle/check.py)
+[Oracle](../../../scripts/parquet-date-dictionary-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Leaf.Dictionary.Thms +Silmaril.Formats.Parquet.Date.Leaf.Dictionary.Tests'

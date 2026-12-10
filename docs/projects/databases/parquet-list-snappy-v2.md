@@ -44,7 +44,7 @@ Once framing succeeds, the earliest body or transition failure retains
 its zero-based page ordinal and absolute header offset. The first failed
 group retains the completed preceding groups. Source failure has
 precedence over IPC limits and yields no IPC carrier.
-[Public theorem headers](../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/Thms.lean)
+[Public theorem headers](../../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/Thms.lean)
 
 ## Independent reproduction
 
@@ -63,7 +63,7 @@ wrong in-range level split, a forbidden leading continuation after an
 open list, and incorrect page and footer counts. Every late refusal and
 the cumulative expansion control preserve the first batch even with an
 IPC row limit of zero.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../scripts/parquet-list-snappy-v2/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../../scripts/parquet-list-snappy-v2/observations.txt)
 
 ```sh
 set -o pipefail

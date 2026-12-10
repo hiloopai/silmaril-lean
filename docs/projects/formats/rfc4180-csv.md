@@ -44,7 +44,7 @@ presence of the final CRLF can vary between spellings of the same rows.
 - `encode_eq_none_iff` characterizes writer rejection by `WellFormed`.
 - `encode_sound` proves that every emitted file is grammatical for its input
   rows. `decode_encode` recovers those rows, including their arities and every
-  field byte. [Public theorem header](../../Silmaril/Formats/Csv/Thms.lean)
+  field byte. [Public theorem header](../../../Silmaril/Formats/Csv/Thms.lean)
 
 ## Fixtures and checks
 
@@ -57,7 +57,7 @@ space skipping. The writer uses `QUOTE_ALL` and CRLF. The oracle checks only
 shared behavior on these fixtures. For example, the Lean regressions separately
 check the profile's interpretation of a bare CRLF as a single empty field and
 its rejection of a bare LF separator. The fixture data is original to this
-repository. [Fixture manifest](../../tests/formats/csv/fixtures.json) · [Pinned CPython `_csv` source](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c)
+repository. [Fixture manifest](../../../tests/formats/csv/fixtures.json) · [Pinned CPython `_csv` source](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c)
 
 Run from the repository root with the pinned Lean toolchain and CPython 3.13.5.
 The Lean regression module is included in the existing Formats library glob.

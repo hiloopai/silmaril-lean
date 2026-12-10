@@ -19,7 +19,7 @@ seconds, present-empty timezone, numeric offsets and other labels. The
 intermediate file has one modern INT64 TIMESTAMP leaf with uncompressed PLAIN
 V1 pages. There is no time coordinate conversion.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/RoundTrip/Thms.lean) ·
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/RoundTrip/Thms.lean) ·
 [Arrow-to-Parquet profile](arrow-timestamp-to-parquet.md) ·
 [Parquet-to-Arrow profile](parquet-timestamp-to-ipc.md)
 
@@ -56,9 +56,9 @@ field and each batch's raw signed nullable slots with the source, and checks
 that reading consumes the entire stream through EOS. Five pinned refusal
 inputs exercise early schema rejection and the indexed missing-EOS error.
 
-[Oracle](../../scripts/arrow-timestamp-roundtrip-oracle/check.py) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Timestamp/RoundTrip/Tests.lean) ·
-[Pinned requirements](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle](../../../scripts/arrow-timestamp-roundtrip-oracle/check.py) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Timestamp/RoundTrip/Tests.lean) ·
+[Pinned requirements](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.RoundTrip.Tests'

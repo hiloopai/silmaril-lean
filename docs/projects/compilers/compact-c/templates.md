@@ -101,9 +101,9 @@ C++ deduction, overload resolution, preprocessing, source-origin tracking,
 casts, memory effects, block lifetime and a general C or Core refinement
 theorem are outside its scope.
 
-[template]: ../../../Silmaril/Compiler/C/Compact/Template/Defs.lean
-[Flow adapter]: ../../../Silmaril/Compiler/C/Compact/Flow/Thms.lean
-[theorems]: ../../../Silmaril/Compiler/C/Compact/Template/Thms.lean
-[doubling]: ../../../Silmaril/Compiler/C/Compact/Template/Examples.lean
-[fixture]: ../../../examples/compiles-to/compact-template/doubling.sexp
-[test]: ../../../tests/cerberus/CompactTemplate.lean
+[template]: ../../../../Silmaril/Compiler/C/Compact/Template/Defs.lean
+[Flow adapter]: ../../../../Silmaril/Compiler/C/Compact/Flow/Thms.lean
+[theorems]: ../../../../Silmaril/Compiler/C/Compact/Template/Thms.lean
+[doubling]: ../../../../Silmaril/Compiler/C/Compact/Template/Examples.lean
+[fixture]: ../../../../examples/compiles-to/compact-template/doubling.sexp
+[test]: ../../../../tests/cerberus/CompactTemplate.lean

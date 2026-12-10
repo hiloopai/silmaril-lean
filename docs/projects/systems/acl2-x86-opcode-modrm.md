@@ -60,7 +60,7 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 
 [wrappers]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/prefix-modrm-sib-decoding.lisp#L2178-L2209
 [arrays]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L13060-L13128
-[fixture]: ../../corpus/acl2/x86-opcode-modrm/acl2-8.7.json
-[closure]: ../../corpus/acl2/x86-dependencies/step-closure.json
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/OpcodeModrm/Thms.lean
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-opcode-modrm/acl2-8.7.json
+[closure]: ../../../corpus/acl2/x86-dependencies/step-closure.json
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/OpcodeModrm/Thms.lean
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

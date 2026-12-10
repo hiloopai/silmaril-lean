@@ -66,4 +66,4 @@ and classification of those independently read level words. The
 fixtures cover missing optional ancestors, all-required paths, signed
 endpoints, and typed annotation, repetition, codec, encoding, depth
 and out-of-range refusals.
-[Fixture pins](../../scripts/parquet-recursive-schema-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-schema-oracle/fixtures.json)

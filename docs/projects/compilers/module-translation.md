@@ -7,8 +7,8 @@ body's signature. A module supplies a body at each slot and offers a dependent
 lookup by name. Type names and state names have separate namespaces. Imports and
 definitions share a namespace, with uniqueness checked by
 `Interface.WellFormed`. This profile represents one declaration per symbol.
-[Definitions](../../Silmaril/Semantics/ModuleTranslation/Defs.lean) ·
-[Theorems](../../Silmaril/Semantics/ModuleTranslation/Thms.lean)
+[Definitions](../../../Silmaril/Semantics/ModuleTranslation/Defs.lean) ·
+[Theorems](../../../Silmaril/Semantics/ModuleTranslation/Thms.lean)
 
 ## Translation and its evidence
 
@@ -42,14 +42,14 @@ definitions share a namespace, with uniqueness checked by
   possible source undefined behaviour to possible target undefined behaviour.
   Target-to-source refinement, progress, divergence and ordered effect traces
   require the corresponding semantics and proofs.
-  [Operational simulation](../../Silmaril/Semantics/Operational/Policy/Thms.lean)
+  [Operational simulation](../../../Silmaril/Semantics/Operational/Policy/Thms.lean)
 
 The λRTL fixture uses an acyclic region's exit label and argument as the
 observation. Its execution adapter uses the checked λRTL/lexical λSSA agreement
 under `NoClobber`. The reflected row example checks a lowered definition at its
 renamed symbol and rejects a wrong ABI and a missing import.
-[Lean checks](../../Silmaril/SSA/LambdaRTL/ModuleTranslation/Checks.lean) ·
-[Agreement theorem](../../Silmaril/SSA/LambdaRTL/Thms.lean)
+[Lean checks](../../../Silmaril/SSA/LambdaRTL/ModuleTranslation/Checks.lean) ·
+[Agreement theorem](../../../Silmaril/SSA/LambdaRTL/Thms.lean)
 
 ## Tagged families and linking
 
@@ -84,8 +84,8 @@ and collective placement, then flattens under the selected witness. In
 recursive RVSDG and cyclic λRTL, feedback and plugging already have their own
 semantics.
 [FunctionBag kernel](https://github.com/hiloopai/silmaril-lean/pull/5652) ·
-[RVSDG partial linking](../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Thms.lean) ·
-[λRTL packet linking](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Thms.lean)
+[RVSDG partial linking](../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Thms.lean) ·
+[λRTL packet linking](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Thms.lean)
 
 ### When translation commutes with linking
 
@@ -118,16 +118,16 @@ Composition uses the same intermediate link relation in both squares.
 laws track which premises may be restricted and which conclusions widened.
 Composition of up-to claims requires the next translation to respect any
 equivalence used at the intermediate output.
-[Definitions](../../Silmaril/Semantics/ModuleTranslation/Link/Defs.lean) ·
-[Laws](../../Silmaril/Semantics/ModuleTranslation/Link/Thms.lean) ·
-[Projection check](../../Silmaril/Proofs/Semantics/ModuleTranslation/Link/Checks.lean)
+[Definitions](../../../Silmaril/Semantics/ModuleTranslation/Link/Defs.lean) ·
+[Laws](../../../Silmaril/Semantics/ModuleTranslation/Link/Thms.lean) ·
+[Projection check](../../../Silmaril/Proofs/Semantics/ModuleTranslation/Link/Checks.lean)
 
 `ofWitnesses_eq_linkSpec_rel` connects the two witness interfaces. For
 `LinkSpec`, select pairs of a witness and one of its admitted outputs, then
 project the output with `ofWitnesses`. Keep the original witness when applying
 `WitnessForth`. For links described on total object observations, `comap`
 pulls the link back along left, right, and result observations.
-[Relational linking laws](../../Silmaril/Semantics/Linking/Relational/Thms.lean)
+[Relational linking laws](../../../Silmaril/Semantics/Linking/Relational/Thms.lean)
 
 A link can be restricted by an input-pair guard. The guard lemmas require
 preservation for decomposition and forth, and reflection for lifting. For
@@ -180,10 +180,10 @@ duplicate strong definitions and fails both decomposition and forth.
 The pinned SQLite ET_REL bag offers an artifact-backed cut for an end-to-end
 adapter. The SQLite initialized-image witness records deployment and
 initialization evidence for a dynamic case.
-[ELF adapters](../../Silmaril/Elf/Link/Translation/Defs.lean) ·
-[Relocation checks](../../Silmaril/Proofs/Elf/Link/Translation/Checks.lean) ·
-[SQLite ET_REL bag](sqlite-datetime-bag.md) ·
-[SQLite initialized-image witness](../../tools/sqlite-initialized-image/README.md)
+[ELF adapters](../../../Silmaril/Elf/Link/Translation/Defs.lean) ·
+[Relocation checks](../../../Silmaril/Proofs/Elf/Link/Translation/Checks.lean) ·
+[SQLite ET_REL bag](../databases/sqlite-datetime-bag.md) ·
+[SQLite initialized-image witness](../../../tools/sqlite-initialized-image/README.md)
 
 ### C translation units
 
@@ -224,10 +224,10 @@ image construction, entry and startup, and the deployment when using dynamic
 binding. The native compiler driver provides candidate assembly and object
 bytes. Their provenance, the compiler and assembler's semantic guarantees, and
 the linked execution claim are separate proof obligations.
-[Typed Ail syntax](../../Silmaril/Cerberus/Ail/Syntax/Defs.lean) ·
-[Native frontend](../../Silmaril/Compiler/Native/Frontend/Defs.lean) ·
-[Native driver and assembly](../../Silmaril/Compiler/Native/Driver/Defs.lean) ·
-[Native correctness obligations](../../Silmaril/Compiler/Native/Correctness/Defs.lean)
+[Typed Ail syntax](../../../Silmaril/Cerberus/Ail/Syntax/Defs.lean) ·
+[Native frontend](../../../Silmaril/Compiler/Native/Frontend/Defs.lean) ·
+[Native driver and assembly](../../../Silmaril/Compiler/Native/Driver/Defs.lean) ·
+[Native correctness obligations](../../../Silmaril/Compiler/Native/Correctness/Defs.lean)
 
 ### Wasm core modules and components
 
@@ -236,7 +236,7 @@ supported profile, with named inputs in scope order and an explicit export
 policy. A component adapter can use typed component composition as its link
 relation and use core-module merge evidence where it links core modules within
 that composition.
-[Wasm tool contracts](wasm.md) · [Component semantics](component-semantics.md)
+[Wasm tool contracts](../wasm/wasm.md) · [Component semantics](../wasm/component-semantics.md)
 
 ## Cross-vocabulary translation on a fixed cut
 
@@ -260,10 +260,10 @@ recovers the existing body graph after `BodyFamily.reindex` along the profile ma
 On an unchanged interface, `Fiber.module_rel_diagonal` specializes the test to
 `Module.rel`. An institution comorphism also needs a signature functor and
 natural sentence and model transport satisfying the satisfaction condition.
-[Definitions](../../Silmaril/Semantics/ModuleTranslation/CrossVocabulary/Defs.lean) ·
-[Theorems](../../Silmaril/Semantics/ModuleTranslation/CrossVocabulary/Thms.lean) ·
-[MLIR signature maps](../../Silmaril/SSA/MLIR/Signature/Defs.lean) ·
-[Institution comorphisms](../../Silmaril/Logic/Institution/Morphism.lean)
+[Definitions](../../../Silmaril/Semantics/ModuleTranslation/CrossVocabulary/Defs.lean) ·
+[Theorems](../../../Silmaril/Semantics/ModuleTranslation/CrossVocabulary/Thms.lean) ·
+[MLIR signature maps](../../../Silmaril/SSA/MLIR/Signature/Defs.lean) ·
+[Institution comorphisms](../../../Silmaril/Logic/Institution/Morphism.lean)
 
 `BagShape` fixes the ordered owner/slot IDs, symbols, closed wires, import and
 export cut records, and type and state names. `Bag.rel` checks the actual
@@ -278,7 +278,7 @@ each port's cut and symbol. `Bag.ofFunctionBag` reads each body at its original
 member ID and passes full import and export rows to the typed port elaborators.
 Aliases retain distinct export slots. Residuals, effect coverage, validity, and
 placement evidence stay with the original bag and its witnesses.
-[Call-component cuts](../../Silmaril/Semantics/CallComponent/Defs.lean) ·
+[Call-component cuts](../../../Silmaril/Semantics/CallComponent/Defs.lean) ·
 [FunctionBag kernel](https://github.com/hiloopai/silmaril-lean/pull/5652)
 
 A composite of whole-bag relations supplies one actual middle bag and therefore
@@ -312,8 +312,8 @@ individually composable relations with incompatible middle profiles. The
 existing `Block.toLambdaSSA_hasType` supplies target typing.
 `Block.toLambdaSSA_eval_iff` separately gives the exact per-block return for
 every typed input. The bag graph theorem establishes syntactic membership.
-[Lean checks](../../Silmaril/SSA/MLIR/Arith/ModuleTranslation/Checks.lean) ·
-[Arithmetic typing and evaluation](../../Silmaril/SSA/MLIR/Arith/Thms.lean)
+[Lean checks](../../../Silmaril/SSA/MLIR/Arith/ModuleTranslation/Checks.lean) ·
+[Arithmetic typing and evaluation](../../../Silmaril/SSA/MLIR/Arith/Thms.lean)
 
 ## Coordination with the institutions and IR adapter audit
 
@@ -331,8 +331,8 @@ relations and interface evidence along its arrows. An equipment additionally nee
 compatible horizontal cells with the required restriction and extension
 structure. The fixed-fiber laws here establish only the reindexing of body
 families along index functions.
-[MLIR signature category](../../Silmaril/SSA/MLIR/Signature/Defs.lean) ·
-[SSA types](../../Silmaril/SSA/Isotope/Types/Defs.lean)
+[MLIR signature category](../../../Silmaril/SSA/MLIR/Signature/Defs.lean) ·
+[SSA types](../../../Silmaril/SSA/Isotope/Types/Defs.lean)
 
 | Existing representation | Evidence to align in the adapter audit |
 | --- | --- |
@@ -346,9 +346,9 @@ the variance of sentence and model transport. Agree on observations and
 contract satisfaction first, then prove the satisfaction condition and
 naturality for the selected morphism or comorphism. Reuse the existing
 `ClassicInstitution` or room functor and its map API.
-[Institution definitions](../../Silmaril/Logic/Institution/Defs.lean) ·
-[RTL translations](../../Silmaril/Machine/RTL/Thms.lean) ·
-[RVSDG modules](../../Silmaril/SSA/RVSDG/Interprocedural/Defs.lean) ·
+[Institution definitions](../../../Silmaril/Logic/Institution/Defs.lean) ·
+[RTL translations](../../../Silmaril/Machine/RTL/Thms.lean) ·
+[RVSDG modules](../../../Silmaril/SSA/RVSDG/Interprocedural/Defs.lean) ·
 [MLIR modules](mlir-function-modules.md)
 
 The datetime bag already checks the relocated `computeYMD` call through the
@@ -376,7 +376,7 @@ equality after restriction to `P`. These are inclusions in Mathlib's
 `SetRel` lattice. A join is sound exactly when each branch is sound, and
 a meet is complete exactly when each component is complete. Smaller
 relations preserve soundness and larger ones preserve completeness.
-[Lattice laws](../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
+[Lattice laws](../../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
 
 The top relation is always complete and is sound exactly when `P ≤ V`.
 The bottom relation is always sound and is complete exactly when
@@ -387,7 +387,7 @@ relations, nontriviality is equivalent to `P ⊓ V ≠ ⊥` because `V`
 is an available witness. For a restricted class, the witness must
 belong to that class. This property depends on the chosen interpretations,
 profile and checker class, including when `V` comes from a comorphism.
-[Extremal and nontriviality laws](../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
+[Extremal and nontriviality laws](../../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
 
 At a fixed signature, the body relations of the typed module translation
 carry this lattice pointwise. Inclusion is a 2-cell between parallel
@@ -399,15 +399,15 @@ and the observations produced by the first middle interpretation must be
 included in those consumed by the second, at that artifact and scenario.
 To include memory effects or ordered events in the guarantee, the
 interpretations and the middle comparison must carry those observations.
-[Typed module translation](../../Silmaril/Semantics/ModuleTranslation/Thms.lean) ·
-[Profiled composition](../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
+[Typed module translation](../../../Silmaril/Semantics/ModuleTranslation/Thms.lean) ·
+[Profiled composition](../../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
 
 When rules depend on a placement or resolution witness `w`, intersect the
 relations at `w` before projecting that witness away. The intersection
 of the separate projections can accept a pair using two different
 placements. A conversion is sufficient when it transports the checks and
 their semantic premises to a common witness.
-[Witness projection law](../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
+[Witness projection law](../../../Silmaril/Semantics/TranslationCeiling/Thms.lean)
 
 An institution comorphism transports sentences forward and reduces models
 backward. With fixed artifact-to-sentence and artifact-to-model
@@ -423,8 +423,8 @@ a logical guarantee. To obtain an operational guarantee, an adapter must
 prove that satisfaction by the interpreted reduct entails the chosen
 observation inclusion for each admitted run. The relational inclusions
 above and the institution comorphisms have their own composition laws.
-[Satisfaction ceilings](../../Silmaril/Logic/Inst/TranslationCeiling/Thms.lean) ·
-[Institution API](../../Silmaril/Logic/Inst/Core/Thms.lean)
+[Satisfaction ceilings](../../../Silmaril/Logic/Inst/TranslationCeiling/Thms.lean) ·
+[Institution API](../../../Silmaril/Logic/Inst/Core/Thms.lean)
 
 ### Relation sandwiches
 
@@ -438,7 +438,7 @@ and nonempty meets. Two consistent sandwiches have a common refinement
 exactly when each lower bound lies below the other's upper bound, in which
 case the ambient join is their least common refinement. A separate map
 collapses every inconsistent sandwich to one greatest element.
-[Bounds and laws](../../Silmaril/Semantics/RelationSandwich/Thms.lean)
+[Bounds and laws](../../../Silmaril/Semantics/RelationSandwich/Thms.lean)
 
 | Representation | Endpoints | Compatibility with `V` on profile `P` |
 | --- | --- | --- |
@@ -458,7 +458,7 @@ shares those memberships. Relative soundness and completeness under a side relat
 `H` use `P ⊓ H` in place of `P`. The positive and negative presentation uses
 `E = L` and `D = Uᶜ`, or the relative complement inside `P` on a profile.
 Consistency corresponds to disjointness, and refinement to inclusion in
-both evidence relations. [Evidence laws](../../Silmaril/Semantics/RelationSandwich/Evidence.lean)
+both evidence relations. [Evidence laws](../../../Silmaril/Semantics/RelationSandwich/Evidence.lean)
 
 Precision compares sandwiches of the same type `A → B`. The lower
 projection is monotone and the upper projection is antitone in ordinary
@@ -466,7 +466,7 @@ inclusion. The one-sided embeddings recover inclusion and reversed
 inclusion, respectively. Ordinary relations carry inclusion order.
 `exactEmbedding` preserves membership at both endpoints, and
 `exactly R ≤ exactly V` holds only when `R = V`.
-[Preorder category at fixed endpoints](../../Silmaril/Semantics/RelationSandwich/Category.lean)
+[Preorder category at fixed endpoints](../../../Silmaril/Semantics/RelationSandwich/Category.lean)
 
 Composition takes an `A → B` sandwich and a `B → C` sandwich. At each
 endpoint a single `b : B` witnesses both legs. Composition is monotone in
@@ -480,8 +480,8 @@ carrier the composite upper relation is empty, which loses the lower-only
 shape if the outer pair type is inhabited. The upper embedding preserves
 composition for all carriers. On `Bool` it sends `id` to `(⊥, id)`,
 which lacks the required diagonal pairs of the exact identity.
-[Composition laws](../../Silmaril/Semantics/RelationSandwich/Thms.lean) ·
-[Counterexamples](../../Silmaril/Semantics/RelationSandwich/Checks.lean)
+[Composition laws](../../../Silmaril/Semantics/RelationSandwich/Thms.lean) ·
+[Counterexamples](../../../Silmaril/Semantics/RelationSandwich/Checks.lean)
 
 The Boolean example marks an equal pair and a distinct pair while leaving
 another equal pair unknown. The positive evidence is sound for equality
@@ -492,8 +492,8 @@ bitvector denotation from #5719. The good pair is required and the stale
 pair is excluded. The resulting bounds strictly refine each one-sided
 bound. A third invalid proposal is still allowed, so the bounds are
 strictly below the exact denotation in precision.
-[Equivalence checks](../../Silmaril/Semantics/RelationSandwich/Checks.lean) ·
-[SQLite checks](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/SandwichChecks.lean)
+[Equivalence checks](../../../Silmaril/Semantics/RelationSandwich/Checks.lean) ·
+[SQLite checks](../../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/SandwichChecks.lean)
 
 ### Choosing an interpretation
 
@@ -501,12 +501,12 @@ strictly below the exact denotation in precision.
   admitted scenario, every finite source observation must have a matching
   target observation. The alphabet specifies which return values, state or
   trace events the comparison preserves.
-  [Observation relation](../../Silmaril/Semantics/TranslationCeiling/Defs.lean)
+  [Observation relation](../../../Silmaril/Semantics/TranslationCeiling/Defs.lean)
 - A **denotational** ceiling compares the interpreted values or computations.
   Fix the relation on denotations and the treatment of partiality and effects
   on both sides. The SQLite ceiling requires a successful target decode and
   equality of pure, total bitvector functions on every input.
-  [SQLite denotation](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Defs.lean)
+  [SQLite denotation](../../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Defs.lean)
 - An **executable model** supplies computed outputs or traces. An adequacy
   theorem connects those results to the chosen operational or denotational
   observations under its premises. For x86, `Returns.intro` turns a successful
@@ -514,8 +514,8 @@ strictly below the exact denotation in precision.
   returning step into a finite return witness. A finite test establishes a
   result for the tested input and budget. Fuel exhaustion describes that
   bounded execution attempt.
-  [Machine steps](../../Silmaril/X86/Ext/Machine.lean) ·
-  [Return witness](../../Silmaril/X86/Ext/SymExec.lean)
+  [Machine steps](../../../Silmaril/X86/Ext/Machine.lean) ·
+  [Return witness](../../../Silmaril/X86/Ext/SymExec.lean)
 
 ### SQLite rounding leaf
 
@@ -526,8 +526,8 @@ operate on the same source proposal and function object. A changed LEA
 displacement still decodes with the corresponding IR but fails the
 contract check. A stale IR fails the body check even when the contract
 check passes.
-[Syntactic relations](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Syntax.lean) ·
-[Existing checker](../../tools/sqlite-leaf-check/README.md)
+[Syntactic relations](../../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Syntax.lean) ·
+[Existing checker](../../../tools/sqlite-leaf-check/README.md)
 
 The same intersection of syntax checks is sound for both
 `denotationCeiling` and `returnCeiling`. The altered LEA can satisfy
@@ -536,7 +536,7 @@ machine, `denotation_inf_contract_le_returnCeiling` requires the checked
 contract as well. It combines executable decoding and bitvector
 normalization with the existing `function_returns` theorem under the
 admitted call premises.
-[Ceiling theorems](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Thms.lean)
+[Ceiling theorems](../../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Thms.lean)
 
 The source evaluates the bitvector expression on the low 32 bits of RDI.
 At a fixed load bias, each admitted call has executable body bytes at
@@ -553,8 +553,8 @@ joint checker. Top is unsound on this same profile. The stale IR predicts
 8 for that call, and the machine return is uniquely 16. The joint checker
 is incomplete on the profile because changing the contract identifier
 leaves the operational interpretation intact.
-[Ceiling theorem](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Thms.lean) ·
-[Replay](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Checks.lean)
+[Ceiling theorem](../../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Thms.lean) ·
+[Replay](../../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/Checks.lean)
 
 An external DASL tactic can supply a candidate body and contract over a
 resolved artifact and use the reflected predicates to check the pair.

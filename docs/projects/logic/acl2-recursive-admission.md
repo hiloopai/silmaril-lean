@@ -152,7 +152,7 @@ The stock ACL2 8.7 exporter reads the initial world's logical declarations for
 arities and unnormalized translated bodies, plus the measure, its domain and
 the well-founded relation. Both bodies must already be free of guard holders.
 Symbols are serialized with their resolved home packages, including
-`COMMON-LISP::NIL` in the quote. [Fixture](../../corpus/acl2/true-listp/acl2-8.7.sexp)
+`COMMON-LISP::NIL` in the quote. [Fixture](../../../corpus/acl2/true-listp/acl2-8.7.sexp)
 
 `Silmaril.ProofFormats.ACL2.TrueListp` reads the fixture with the existing Lisp
 reader. It checks the resolved names and arities and uses `Translated.lower`
@@ -198,7 +198,7 @@ names, arities and lexical slots. The exported definitions give the
 complement law for `ENDP` and `CONSP` on standard objects. That law justifies
 swapping the conditional branches in the recursive block. Lowering preserves
 the recursive call inside `CONS` and the unchanged second argument.
-[Fixture](../../corpus/acl2/binary-append/acl2-8.7.sexp) · [Pinned source][axioms]
+[Fixture](../../../corpus/acl2/binary-append/acl2-8.7.sexp) · [Pinned source][axioms]
 
 The supplied CDR certificate checks decrease of the exported `ACL2-COUNT X`
 measure under `O<`, using its natural-valued interpretation on standard objects.
@@ -210,7 +210,7 @@ The handwritten admission regression proves the conditional right identity
 `APPEND-TO-NIL` semantically by call induction. The BINARY-APPEND regression
 also rejects a changed helper body, recursive call arity and the nondecreasing
 `ACL2-COUNT Y` measure.
-[Lean regression](../../Silmaril/ProofFormats/ACL2/BinaryAppend/Tests.lean)
+[Lean regression](../../../Silmaril/ProofFormats/ACL2/BinaryAppend/Tests.lean)
 
 Translation, package resolution and world provenance come from the pinned
 image. Lean checks the exported terms, the supplied certificate and the
@@ -237,7 +237,7 @@ cases and conditional pair reconstruction, `ACL2::CAR-CDR-ELIM`. Standard
 cons reconstruction theorem. The restriction is stable under reduct along
 signature inclusions. The existing institution, calculus, books and graph
 entries retain their original semantics.
-[Structural profile](../../Silmaril/Logic/ACL2/Structural/Thms.lean)
+[Structural profile](../../../Silmaril/Logic/ACL2/Structural/Thms.lean)
 
 The typed proof certificate separates universally quantified global premises
 from terms assumed at one valuation. Specialization accepts a proof with no
@@ -259,8 +259,8 @@ theorem book exports the exact `APPEND-TO-NIL` as a structural π consequence
 with empty extra premises. The theorem proof is authored in Lean. The stock
 image supplies translation, symbol resolution and induction metadata.
 Replay of native theorem proofs and book certification is outside this case.
-[Projection](../../corpus/acl2/append-to-nil/acl2-8.7.sexp) ·
-[Theorem book](../../Silmaril/ProofFormats/ACL2/AppendToNil/Thms.lean)
+[Projection](../../../corpus/acl2/append-to-nil/acl2-8.7.sexp) ·
+[Theorem book](../../../Silmaril/ProofFormats/ACL2/AppendToNil/Thms.lean)
 
 The weak-profile regression constructs a finite-rank model of both admitted
 equations with an additional value classified by `CONSP` whose CAR and CDR
@@ -271,8 +271,8 @@ this input world can add it. The strong model restriction excludes this model
 through pair reconstruction. The proof and intake regressions exercise
 swapped branches, a wrong hypothesis, leaked local assumptions, a wrong CDR
 substitution and a changed target.
-[Countermodel](../../Silmaril/ProofFormats/ACL2/AppendToNil/Countermodel.lean) ·
-[Rejection tests](../../Silmaril/ProofFormats/ACL2/AppendToNil/Tests.lean)
+[Countermodel](../../../Silmaril/ProofFormats/ACL2/AppendToNil/Countermodel.lean) ·
+[Rejection tests](../../../Silmaril/ProofFormats/ACL2/AppendToNil/Tests.lean)
 
 The new projection has SHA-256
 `de7ebe2d8bf3d310d880353bf3e1116632e01abdcb65558c6c597ee146ab2ae2`.
@@ -286,7 +286,7 @@ lake build --wfail +Silmaril.ProofFormats.ACL2.AppendToNil.Tests \
 
 ## Next step for X86-RUN
 
-The [C3 X86-RUN slice](acl2-x86-run.md) documents the implemented export and
+The [C3 X86-RUN slice](../systems/acl2-x86-run.md) documents the implemented export and
 conditional admission against the pinned ACL2 world.
 
 1. Certify and include the pinned `machine/x86.lisp` and use the C1 world

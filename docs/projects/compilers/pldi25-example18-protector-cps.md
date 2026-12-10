@@ -60,4 +60,4 @@ The Example 18 boundary is
 `simulation/language.v:506–522` and `simulation/fairness.v:127–162,202–207`
 give selected-slot replacement and fair rounds.
 
-[Theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Thms.lean) · [Stack resource lemmas](pldi25-example18-protector-stack.md)
+[Theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Thms.lean) · [Stack resource lemmas](pldi25-example18-protector-stack.md)

@@ -10,9 +10,9 @@ one that returns to a continuation and leaves the caller's own traversal intact.
 This topic builds that operation and uses it in a genuinely repeated check on the full
 encoding: **every rule's source state is declared**.
 
-[`Table.Defs`](../../Silmaril/Computability/Pds/Table/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Table/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Table/Examples.lean)
+[`Table.Defs`](../../../Silmaril/Computability/Pds/Table/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Table/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Table/Examples.lean)
 
 ## The operation
 
@@ -112,7 +112,7 @@ unchanged.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Table/Examples.lean) runs the real `Turing.TM2`
+[`Examples`](../../../Silmaril/Computability/Pds/Table/Examples.lean) runs the real `Turing.TM2`
 step function in the kernel on `Encode.encQuery` encodings. A query with two rules — both
 sources declared — is **108 bits**; the machine accepts in exactly **1378** transitions, a
 1379th is unavailable, the input stack is empty and the output stack is the whole encoding

@@ -11,8 +11,8 @@ the exact formula memberships and primitive arities, then checks every
 child with the active Level 7 dispatcher. Its contract gives a checked
 Level 1 witness in the original context. The source is ACL2 8.7 at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[ACL2 8.7 Milawa source][acl2] · [Level 6 theorems](../../Silmaril/Logic/Milawa/Level6/Thms.lean) ·
-[Level 7 local theorems](../../Silmaril/Logic/Milawa/ClauseRules/Level7/Thms.lean)
+[ACL2 8.7 Milawa source][acl2] · [Level 6 theorems](../../../Silmaril/Logic/Milawa/Level6/Thms.lean) ·
+[Level 7 local theorems](../../../Silmaril/Logic/Milawa/ClauseRules/Level7/Thms.lean)
 
 ## Dispatcher and guard correspondence
 
@@ -119,7 +119,7 @@ kernel-checked decreasing work-list weight. The full wrapper uses
 the exact source formula lists in `Level6.Context.Defs`. The kernel
 proof connects that wrapper guard to `SourceContext`, then obtains
 the factor basis from those tables.
-[Context definition](../../Silmaril/Logic/Milawa/Level6/Context/Defs.lean) ·
+[Context definition](../../../Silmaril/Logic/Milawa/Level6/Context/Defs.lean) ·
 [Source axioms][axioms] · [Source equality builders][pequal]
 
 The splitter reconstructs each recursive frontier in the same context.
@@ -174,7 +174,7 @@ branches, and the executable gate checks the inherited tables once.
 `SourceContext.toLevel6` projects it. A typed list of arity pairs
 supplies the map shape and retains the source's first binding lookup.
 [Level 7 obligations][l7] · [Obligation registration][obligations] ·
-[Derived builder registration][defderiv] · [Level 7 context](../../Silmaril/Logic/Milawa/ClauseRules/Level7/Context/Thms.lean)
+[Derived builder registration][defderiv] · [Level 7 context](../../../Silmaril/Logic/Milawa/ClauseRules/Level7/Context/Thms.lean)
 
 `checkTree` and `checkForest` are the proof and list arms of the
 same recursion. A parent's local step inspects its ordered child
@@ -185,7 +185,7 @@ check to the context predicate, tree result and exact returned
 claim. The auxiliary tree and forest derivation theorems take the
 context predicate explicitly. `checked_witness` gives existence
 of a checked Level 1 appeal in the supplied context.
-[Auxiliary source recursion][l7-aux] · [Typed wrapper and proof contract](../../Silmaril/Logic/Milawa/ClauseRules/Level7/Thms.lean)
+[Auxiliary source recursion][l7-aux] · [Typed wrapper and proof contract](../../../Silmaril/Logic/Milawa/ClauseRules/Level7/Thms.lean)
 
 ## Concrete inherited API
 

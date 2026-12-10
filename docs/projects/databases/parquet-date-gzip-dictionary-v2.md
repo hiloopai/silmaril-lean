@@ -8,8 +8,8 @@ pages. Planning locates the first unsupported original frame, so a PLAIN
 transition and any subsequent dictionary reentry fail at the first PLAIN
 page's ordinal and header offset. V2 data parameters come from the original
 header and the layout of the selected leaf.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V2/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V2/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V2/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V2/Thms.lean)
 
 The dictionary uses the existing whole-body GZIP member check and exact
 signed PLAIN INT32 decode. Shared V2 preparation accounts for the original
@@ -39,8 +39,8 @@ also reads back the emitted Date32 IPC. The negative cases include a genuine
 late fallback, a header mutation introducing reentry after that first PLAIN
 page, an independently rewritten out-of-range index with a valid stored
 CRC, and an assembled second GZIP suffix member.
-[Comparator](../../scripts/parquet-date-gzip-dictionary-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-gzip-dictionary-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-gzip-dictionary-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-gzip-dictionary-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Dictionary.Gzip.V2.Thms \

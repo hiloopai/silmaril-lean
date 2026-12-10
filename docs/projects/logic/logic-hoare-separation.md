@@ -1,6 +1,6 @@
 # Hoare, separation and hybrid logics
 
-First-order Hoare logic (with a native Wasm addition example), separation logic (first-order, parameterized heaps and lists, its matching-logic reading, Wasm examples), term rewriting with its reachability reading, hybrid and polyadic modal logic with constrained matching, and model restriction for the simply typed λ-calculus, as institutions registered in the [logic graph](logic-graph.md). Developments that import Wasm live under Silmaril/Wasm/Logic. The sections below are the guides of each development.
+First-order Hoare logic (with a native Wasm addition example), separation logic (first-order, parameterized heaps and lists, its matching-logic reading, Wasm examples), term rewriting with its reachability reading, hybrid and polyadic modal logic with constrained matching, and model restriction for the simply typed λ-calculus, as institutions registered in the [logic graph](../logic-graph.md). Developments that import Wasm live under Silmaril/Wasm/Logic. The sections below are the guides of each development.
 
 ## A regular-command Hoare institution and a qualified reachability bridge
 
@@ -346,13 +346,13 @@ the target preconditions and postconditions.
 
 | Declaration / responsibility | Source |
 | --- | --- |
-| Stores, primitive observations, actual havoc, native model, compiler and skip triple | [Defs.lean](../../Silmaril/Logic/Hoare/FirstOrder/Defs.lean) |
-| Open, closed and sentence correctness interfaces | [Thms.lean](../../Silmaril/Logic/Hoare/FirstOrder/Thms.lean) |
-| Fixed-sort signatures, arbitrary symbol maps and native signature functor | [Signatures.lean](../../Silmaril/Logic/Hoare/FirstOrder/Signatures.lean) |
-| Exact native reduct and compilation naturality interfaces | [Models.lean](../../Silmaril/Logic/Hoare/FirstOrder/Models.lean) |
-| Actual source/canonical institutions, comorphism, expansion and semantic iff results | [Institution.lean](../../Silmaril/Logic/Hoare/FirstOrder/Institution.lean) |
-| Empty, false, open, unrelated-store, symbol-collapse, relation, model-arrow and native-boundary controls | [Examples.lean](../../Silmaril/Logic/Hoare/FirstOrder/Examples.lean) |
-| Exact theorem axiom allowlists | [Audits.lean](../../Silmaril/Logic/Hoare/FirstOrder/Audits.lean) |
+| Stores, primitive observations, actual havoc, native model, compiler and skip triple | [Defs.lean](../../../Silmaril/Logic/Hoare/FirstOrder/Defs.lean) |
+| Open, closed and sentence correctness interfaces | [Thms.lean](../../../Silmaril/Logic/Hoare/FirstOrder/Thms.lean) |
+| Fixed-sort signatures, arbitrary symbol maps and native signature functor | [Signatures.lean](../../../Silmaril/Logic/Hoare/FirstOrder/Signatures.lean) |
+| Exact native reduct and compilation naturality interfaces | [Models.lean](../../../Silmaril/Logic/Hoare/FirstOrder/Models.lean) |
+| Actual source/canonical institutions, comorphism, expansion and semantic iff results | [Institution.lean](../../../Silmaril/Logic/Hoare/FirstOrder/Institution.lean) |
+| Empty, false, open, unrelated-store, symbol-collapse, relation, model-arrow and native-boundary controls | [Examples.lean](../../../Silmaril/Logic/Hoare/FirstOrder/Examples.lean) |
+| Exact theorem axiom allowlists | [Audits.lean](../../../Silmaril/Logic/Hoare/FirstOrder/Audits.lean) |
 
 The longer proofs live under `Silmaril/Proofs/Logic/Hoare/FirstOrder/`; intended
 clients use the public headers. Public FOL syntax, term evaluation, structures,
@@ -498,13 +498,13 @@ This resource-only API has parameter-free, propositional recursion. Object
 quantifiers, simultaneous recursion and greatest fixed points are not provided
 by that API.
 
-The separate [`Parameterized` API](../../Silmaril/Logic/Separation/Parameterized/Defs.lean)
+The separate [`Parameterized` API](../../../Silmaril/Logic/Separation/Parameterized/Defs.lean)
 adds value arguments and object quantifiers over one arbitrary value sort (a
 kind of value). A recursive predicate now receives both a value tuple (an ordered
 collection of values) and a resource. Its least
 fixed point is the smallest set of those pairs closed under the body; ambient
 value parameters stay fixed while the recursive argument tuple and resource vary.
-The [linked-list predicate](../../Silmaril/Logic/Separation/Parameterized/Lists/Defs.lean)
+The [linked-list predicate](../../../Silmaril/Logic/Separation/Parameterized/Lists/Defs.lean)
 uses this to pass the next pointer into its recursive call:
 
 ```text
@@ -624,11 +624,11 @@ mathematical claims.
 
 | Claim | Declaration or module |
 | --- | --- |
-| Resource laws, split/wand and independent positive semantics | [`Separation/Defs.lean`](../../Silmaril/Logic/Separation/Defs.lean) |
-| Institutions, signature translations and base inclusion | [`Separation/Thms.lean`](../../Silmaril/Logic/Separation/Thms.lean) |
-| Spatial laws, unfolding and fixed-point induction | [`Separation/Laws.lean`](../../Silmaril/Logic/Separation/Laws.lean) |
-| Matching compiler and restricted target | [`Matching/Defs.lean`](../../Silmaril/Logic/Separation/Matching/Defs.lean), [`Matching/Thms.lean`](../../Silmaril/Logic/Separation/Matching/Thms.lean) |
-| Denotation and satisfaction proofs | [`Proofs/Logic/Separation/Matching.lean`](../../Silmaril/Proofs/Logic/Separation/Matching.lean) |
+| Resource laws, split/wand and independent positive semantics | [`Separation/Defs.lean`](../../../Silmaril/Logic/Separation/Defs.lean) |
+| Institutions, signature translations and base inclusion | [`Separation/Thms.lean`](../../../Silmaril/Logic/Separation/Thms.lean) |
+| Spatial laws, unfolding and fixed-point induction | [`Separation/Laws.lean`](../../../Silmaril/Logic/Separation/Laws.lean) |
+| Matching compiler and restricted target | [`Matching/Defs.lean`](../../../Silmaril/Logic/Separation/Matching/Defs.lean), [`Matching/Thms.lean`](../../../Silmaril/Logic/Separation/Matching/Thms.lean) |
+| Denotation and satisfaction proofs | [`Proofs/Logic/Separation/Matching.lean`](../../../Silmaril/Proofs/Logic/Separation/Matching.lean) |
 | Native heap instance and finite-cell predicate | `Wasm/Defs.lean` |
 | Finite construction and field-read client | `Wasm/Thms.lean` |
 | Ownership examples, countermodels and axiom guards | `Examples.lean` |
@@ -749,19 +749,19 @@ and recursive separation institutions are unchanged.
 
 ## Checked API and controls
 
-* [Definitions](../../Silmaril/Logic/Separation/FirstOrder/Defs.lean): independent
+* [Definitions](../../../Silmaril/Logic/Separation/FirstOrder/Defs.lean): independent
   resource, primitive atoms, exact store and structural compiler.
-* [Model arrows](../../Silmaril/Logic/Separation/FirstOrder/Models.lean): every actual
+* [Model arrows](../../../Silmaril/Logic/Separation/FirstOrder/Models.lean): every actual
   FOL hom maps stores, preserves their domains and realizes a native hom.
-* [Store proof](../../Silmaril/Proofs/Logic/Separation/FirstOrder/Stores.lean): exact
+* [Store proof](../../../Silmaril/Proofs/Logic/Separation/FirstOrder/Stores.lean): exact
   domain, decoding uniqueness and two-way fresh-cell/assignment correspondence.
-* [Compiler proof](../../Silmaril/Proofs/Logic/Separation/FirstOrder/Basic.lean): open
+* [Compiler proof](../../../Silmaril/Proofs/Logic/Separation/FirstOrder/Basic.lean): open
   correctness and closed emp-entailment correctness.
-* [Naturality](../../Silmaril/Logic/Separation/FirstOrder/Signatures.lean) and
-  [institution](../../Silmaril/Logic/Separation/FirstOrder/Institution.lean): actual
+* [Naturality](../../../Silmaril/Logic/Separation/FirstOrder/Signatures.lean) and
+  [institution](../../../Silmaril/Logic/Separation/FirstOrder/Institution.lean): actual
   symbol maps, native reducts and model arrows, CoHom and borrowing results.
-* [Examples](../../Silmaril/Logic/Separation/FirstOrder/Examples.lean) and
-  [symbol identification](../../Silmaril/Logic/Separation/FirstOrder/Symbols.lean):
+* [Examples](../../../Silmaril/Logic/Separation/FirstOrder/Examples.lean) and
+  [symbol identification](../../../Silmaril/Logic/Separation/FirstOrder/Symbols.lean):
   Bool/Unit/Empty, duplicated slots, two distinct cells, same-slot impossibility,
   explicit unequal-value counterstore, Bool→Unit hom and unrestricted target.
   A symbol map identifies two unary functions and two unary relations, and
@@ -769,7 +769,7 @@ and recursive separation institutions are unchanged.
 
 ## Complete checked client
 
-The following is the complete [Client.lean](../../Silmaril/Logic/Separation/FirstOrder/Client.lean),
+The following is the complete [Client.lean](../../../Silmaril/Logic/Separation/FirstOrder/Client.lean),
 compiled with the library. Each example is an ordinary Lean theorem.
 
 ```lean
@@ -826,7 +826,7 @@ that paper's heap-language semantics. Existing object-quantifier paper coverage
 exclusions remain unchanged.
 
 Targeted guarded `bin/mor build --no-pool` checks the facade, examples, complete
-client and [14 exact axiom guards](../../Silmaril/Logic/Separation/FirstOrder/Audits.lean).
+client and [14 exact axiom guards](../../../Silmaril/Logic/Separation/FirstOrder/Audits.lean).
 Dependencies are at most Lean's standard `propext`, `Classical.choice` and
 `Quot.sound`; no project axioms, `sorry` or `native_decide` are used. Repository
 `mor check` checks placement and catalogues separately. No full Lean build,
@@ -1489,11 +1489,11 @@ package olean-version guard warnings are separate from compiler diagnostics.
 
 | Claim | Definition or proof |
 | --- | --- |
-| Raw signature, operation constraints, native translation and same-carrier expansion | [`Matching/Defs.lean`](../../Silmaril/Logic/HybridPolyadic/Matching/Defs.lean) |
-| Exact denotation law for every world and variable assignment | [`Matching/Semantics.lean`](../../Silmaril/Proofs/Logic/HybridPolyadic/Matching/Semantics.lean) |
-| Translation commutes with signature maps | [`Matching/Syntax.lean`](../../Silmaril/Proofs/Logic/HybridPolyadic/Matching/Syntax.lean) |
-| Actual raw model arrows, institution, natural comorphism and SAT/UNSAT/consequence | [`Matching/Thms.lean`](../../Silmaril/Logic/HybridPolyadic/Matching/Thms.lean) |
-| Named/polyadic/binder examples, rejected raw models, quantified counterexample and axiom guards | [`Matching/Examples.lean`](../../Silmaril/Logic/HybridPolyadic/Matching/Examples.lean) |
+| Raw signature, operation constraints, native translation and same-carrier expansion | [`Matching/Defs.lean`](../../../Silmaril/Logic/HybridPolyadic/Matching/Defs.lean) |
+| Exact denotation law for every world and variable assignment | [`Matching/Semantics.lean`](../../../Silmaril/Proofs/Logic/HybridPolyadic/Matching/Semantics.lean) |
+| Translation commutes with signature maps | [`Matching/Syntax.lean`](../../../Silmaril/Proofs/Logic/HybridPolyadic/Matching/Syntax.lean) |
+| Actual raw model arrows, institution, natural comorphism and SAT/UNSAT/consequence | [`Matching/Thms.lean`](../../../Silmaril/Logic/HybridPolyadic/Matching/Thms.lean) |
+| Named/polyadic/binder examples, rejected raw models, quantified counterexample and axiom guards | [`Matching/Examples.lean`](../../../Silmaril/Logic/HybridPolyadic/Matching/Examples.lean) |
 
 
 ## From unrestricted STLC models to inhabited STLC
@@ -1588,10 +1588,10 @@ example : (STLCMatching.targetRoom source).Sat
 
 | Result | Source |
 | --- | --- |
-| Model reduct, natural corridor and actual comorphisms | [Defs.lean](../../Silmaril/Logic/STLCRestriction/Defs.lean) |
-| Satisfaction, exact expansion image and semantic transport | [Thms.lean](../../Silmaril/Logic/STLCRestriction/Thms.lean) |
-| Noninjective operator maps, typing/equations and empty controls | [Examples.lean](../../Silmaril/Logic/STLCRestriction/Examples.lean) |
-| Exact theorem axiom allowlists | [Audits.lean](../../Silmaril/Logic/STLCRestriction/Audits.lean) |
+| Model reduct, natural corridor and actual comorphisms | [Defs.lean](../../../Silmaril/Logic/STLCRestriction/Defs.lean) |
+| Satisfaction, exact expansion image and semantic transport | [Thms.lean](../../../Silmaril/Logic/STLCRestriction/Thms.lean) |
+| Noninjective operator maps, typing/equations and empty controls | [Examples.lean](../../../Silmaril/Logic/STLCRestriction/Examples.lean) |
+| Exact theorem axiom allowlists | [Audits.lean](../../../Silmaril/Logic/STLCRestriction/Audits.lean) |
 
 The source is `Algebraic.Lambda.lambdaInst B`; the target is
 `STLCMatching.sourceInst B`. The composed endpoint is

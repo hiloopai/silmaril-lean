@@ -4,8 +4,8 @@ The module Core runs an already lowered, straight-line module body against an
 explicit global namespace. Import
 `Silmaril.Languages.Python.Core.Module.Defs` for the executable interface and
 `Silmaril.Languages.Python.Core.Module.Thms` for its correspondence proofs.
-[Definitions](../../Silmaril/Languages/Python/Core/Module/Defs.lean)
-· [Theorem header](../../Silmaril/Languages/Python/Core/Module/Thms.lean)
+[Definitions](../../../Silmaril/Languages/Python/Core/Module/Defs.lean)
+· [Theorem header](../../../Silmaril/Languages/Python/Core/Module/Thms.lean)
 
 ## Lowering interface
 
@@ -74,5 +74,5 @@ python3 -I tests/languages/python/module-entry/check_module_entry.py
 
 The oracle compares completion classes and selected bindings for the public
 fixtures with an explicit namespace and assertions enabled.
-[Lean fixtures](../../tests/languages/python/module-entry/Regression.lean)
-· [CPython replay](../../tests/languages/python/module-entry/check_module_entry.py)
+[Lean fixtures](../../../tests/languages/python/module-entry/Regression.lean)
+· [CPython replay](../../../tests/languages/python/module-entry/check_module_entry.py)

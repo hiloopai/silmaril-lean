@@ -102,5 +102,5 @@ lake build --wfail +Silmaril.Calculi.BusyBeaver.BinaryLambda.PaperExamples.Thms
 [tromp-web]: https://github.com/tromp/tromp.github.io/blob/b82c1b811dc56f5482afebc24d19a9b968136bfc/cl/Binary_lambda_calculus.html
 [counting-abs]: https://arxiv.org/abs/1401.0379v1
 [counting-pdf]: https://arxiv.org/pdf/1401.0379v1
-[defs]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/PaperExamples/Defs.lean
-[thms]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/PaperExamples/Thms.lean
+[defs]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/PaperExamples/Defs.lean
+[thms]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/PaperExamples/Thms.lean

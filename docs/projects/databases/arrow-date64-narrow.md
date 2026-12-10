@@ -8,7 +8,7 @@ existing proleptic Gregorian model. The result is also a Parquet DATE
 payload, whose physical type is signed INT32 days.
 [Arrow 26.0.1 Schema.fbs](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs)
 · [Parquet 2.14.0 DATE](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#date)
-· [Scalar laws](../../Silmaril/Formats/DateInterop/Conversion/Thms.lean)
+· [Scalar laws](../../../Silmaril/Formats/DateInterop/Conversion/Thms.lean)
 
 `Arrow.DateStream.Narrow.read` first admits the complete stream through
 the existing single-field, little-endian V5 DATE reader, then requires
@@ -19,7 +19,7 @@ be mapped back to the original nested Gregorian observation with
 `civilBatches`.
 [IPC profile](arrow-date-stream.md)
 · [Pinned IPC specification](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst)
-· [Executable API](../../Silmaril/Formats/Arrow/DateStream/Narrow/Defs.lean)
+· [Executable API](../../../Silmaril/Formats/Arrow/DateStream/Narrow/Defs.lean)
 
 Reader errors take precedence over all post-admission errors. A present
 Date64 word with a fractional day therefore retains its existing indexed
@@ -37,7 +37,7 @@ the civil-date path. The stream laws `read_ok_iff` and
 `read_outOfRange_iff` characterize the exact nested slots and the first
 range failure after representable prefixes. `read_of_reader_error` and
 `read_ne_invalidCivil` cover stage precedence and civil validity.
-[Stream theorem header](../../Silmaril/Formats/Arrow/DateStream/Narrow/Thms.lean)
+[Stream theorem header](../../../Silmaril/Formats/Arrow/DateStream/Narrow/Thms.lean)
 
 ## Verification
 
@@ -49,8 +49,8 @@ a UTF-8 label, nulls, an empty batch, the adjacent rejected days,
 a late negative remainder, competing range and remainder errors, and
 an admitted Date32 stream. The fractional examples use raw Date64
 millisecond words to exercise the typed rejection.
-[Fixture hashes](../../scripts/arrow-date64-narrow-oracle/fixtures.json)
-· [Oracle](../../scripts/arrow-date64-narrow-oracle/check.py)
+[Fixture hashes](../../../scripts/arrow-date64-narrow-oracle/fixtures.json)
+· [Oracle](../../../scripts/arrow-date64-narrow-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.DateInterop.Conversion.Thms +Silmaril.Formats.Arrow.DateStream.Narrow.Thms +Silmaril.Formats.Arrow.DateStream.Narrow.Tests +Silmaril.Formats.Arrow.DateStream.Tests +Silmaril.Formats.DateInterop.Tests'

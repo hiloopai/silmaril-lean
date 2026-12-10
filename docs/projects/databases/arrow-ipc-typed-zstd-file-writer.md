@@ -59,9 +59,9 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd_file_writer.py /tmp/typed-zstd
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Writer/Defs.lean
-[assembly]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Writer/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd_file_writer.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Writer/Defs.lean
+[assembly]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Writer/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd_file_writer.py
 [ipc]: https://arrow.apache.org/docs/format/Columnar.html#ipc-file-format

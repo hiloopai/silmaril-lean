@@ -42,7 +42,7 @@ cached page after `sqlite3PagerWrite` succeeds.
    extend that interface for this profile. The two handles may have equal
    generations because their file identities differ.
 
-[Definitions](../../Silmaril/Machine/SqliteVfs/TrackA/Write/Defs.lean)
+[Definitions](../../../Silmaril/Machine/SqliteVfs/TrackA/Write/Defs.lean)
 
 ## Public Pager stages
 
@@ -92,7 +92,7 @@ the delete request can be issued.
   from every observation of this finite presentation. An ordinary VFS error
   is a returned value at that boundary.
 
-[Theorem header](../../Silmaril/Machine/SqliteVfs/TrackA/Write/Thms.lean)
+[Theorem header](../../../Silmaril/Machine/SqliteVfs/TrackA/Write/Thms.lean)
 
 ## Abstraction limits
 

@@ -37,17 +37,17 @@ strict profile laws characterize acceptance as equality with `Profile.encode`
 and prove that decoding an encoded byte list recovers that list. Run the
 kernel-checked examples with
 `lake build --wfail +Silmaril.Formats.Base64.Examples`.
-[Profile laws](../../Silmaril/Formats/Base64/Thms.lean) · [RFC 4648 §10](https://www.rfc-editor.org/rfc/rfc4648#section-10)
+[Profile laws](../../../Silmaril/Formats/Base64/Thms.lean) · [RFC 4648 §10](https://www.rfc-editor.org/rfc/rfc4648#section-10)
 
 [Canonical multibase](multibase.md) adds checked prefix dispatch over these codecs.
-[Encoded byte literals](../encoded-byte-literals.md) apply these profiles at Lean elaboration time.
+[Encoded byte literals](../../encoded-byte-literals.md) apply these profiles at Lean elaboration time.
 
 ## Planned codec increments
 
 - Use the existing `Base32` implementation for standard and extended-hex
   profiles. Specify case and padding per profile and reuse the round-trip and
   exactness laws. The CID path already supplies a lowercase unpadded alphabet.
-  [Base32](../../Silmaril/Encoding/Base32.lean) · [CID profile](../../Silmaril/Formats/Cbor/Drisl/Cid/Defs.lean) · [RFC 4648 §§6–7](https://www.rfc-editor.org/rfc/rfc4648#section-6)
+  [Base32](../../../Silmaril/Encoding/Base32.lean) · [CID profile](../../../Silmaril/Formats/Cbor/Drisl/Cid/Defs.lean) · [RFC 4648 §§6–7](https://www.rfc-editor.org/rfc/rfc4648#section-6)
 - Add raw Bitcoin Base58 with the Bitcoin alphabet and one leading `1` per
   leading zero byte. Use strict alphabet validation and test leading zeros
   and empty input. Base58Check is a separate format.

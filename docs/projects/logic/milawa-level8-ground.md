@@ -7,7 +7,7 @@ dependency identified in the Level 8 draft at
 `9572aa05b17920772258084b4b809f1dfbf4367b`. [Level 8 draft][draft] ·
 [GROUND recognizer][recognizer] · [Evaluator][evaluator] ·
 [Evaluator builder][builder] · [Trace compiler][compiler] ·
-[Upstream notice](../../NOTICES/milawa/LICENSE.md)
+[Upstream notice](../../../NOTICES/milawa/LICENSE.md)
 
 ## Evaluator and context
 

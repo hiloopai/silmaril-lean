@@ -32,7 +32,7 @@ so it lives here, independent of the rest of the QUIC model.
 
 Values are unbounded `Nat`s; `maxValue = 2^62 - 1` is the largest encodable one and `Valid v` is
 `v ≤ maxValue`. Only RFC 9000 §16 is modelled here; the rest of QUIC is in `Silmaril.Net.Quic`'s
-other topics (see `docs/projects/http3.md` for what is modelled and what is assumed).
+other topics (see `docs/projects/systems/http3.md` for what is modelled and what is assumed).
 -/
 
 namespace Silmaril.Net.Quic.VarInt

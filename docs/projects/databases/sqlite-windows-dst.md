@@ -6,7 +6,7 @@ milliseconds, with 86,400 nominal seconds per day. Eastern standard time is
 UTC−05:00 and daylight time is UTC−04:00. Every cutoff is inclusive on the new
 offset. Spring advances at 07:00 UTC (02:00 standard time), and autumn rolls
 back at 06:00 UTC (02:00 daylight time).
-[Definitions](../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Defs.lean)
 
 ## Historical reference and Windows evidence
 
@@ -127,7 +127,7 @@ and SQL error observations, implement the mapped-year branch, and cover the
 SQL `utc` modifier separately. The current `none` denotes either branch
 exclusion or backend failure. The `Direct` guard distinguishes the two.
 [Proposed SQLite host-reply interface](sqlite-datetime-seam.md#context-and-effects) ·
-[SQLite evaluator boundary](../../Silmaril/Machine/SQLite/DateTime/Institution/Defs.lean)
+[SQLite evaluator boundary](../../../Silmaril/Machine/SQLite/DateTime/Institution/Defs.lean)
 
 ## Proof and regression scope
 
@@ -144,8 +144,8 @@ exclusion or backend failure. The `Direct` guard distinguishes the two.
   millisecond before and at both ends of the 2006 windows, the 2005 enactment,
   the 2007 effective date and both season cuts, the older exceptions, both direct
   endpoints and adjacent excluded milliseconds, and backend failure.
-  [Theorem header](../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Thms.lean) ·
-  [Kernel fixtures](../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Tests.lean)
+  [Theorem header](../../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Thms.lean) ·
+  [Kernel fixtures](../../../Silmaril/Formats/Sqlite/DateTime/WindowsDST/Tests.lean)
 
 The 136 New York transition seconds and post-cut offsets in the direct
 interval were also compared with `zdump` on `northamerica` compiled from IANA

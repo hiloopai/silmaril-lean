@@ -39,7 +39,7 @@ at group 1, column 1, page 2, header byte 760 with either actual tag 3 or
 a truncated delta-length payload. A cap of 35 fails at open. A cap of 36
 yields the exact 12-row prefix before either original error.
 
-[The empty-middle fixture](../../data/parquet-int32-delta-length-file/delta-length-empty-middle-v2.parquet)
+[The empty-middle fixture](../../../data/parquet-int32-delta-length-file/delta-length-empty-middle-v2.parquet)
 uses PyArrow 26.0.1 and Thrift 0.25.0. The oracle adds explicit zero-row
 V2 frames to the producer's empty chunks, using the zero-count
 delta-length stream from the pinned V2 all-null page. PyArrow reads the

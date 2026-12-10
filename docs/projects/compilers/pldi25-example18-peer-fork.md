@@ -17,7 +17,7 @@ exact frozen transition to the checked `Scheduled.Head` rules.
 through replacement and ordered append, converting each child through
 the existing `asThread` value classification. `empty_step_iff` recovers
 the fixed-slot `Concurrent.PoolStep` over `Scheduled.Step`.
-[Step and simulation statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Thms.lean)
+[Step and simulation statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Thms.lean)
 
 ## Checked handoff
 
@@ -52,7 +52,7 @@ InitCall still pending at slot 0 and another peer at slot 2. The
 parent keeps block 2 and the child gets block 4. Both runs select the
 appended slot 3 immediately and observe its store of 40 on block 4
 and the unchanged root and old alias tree on block 1.
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 ## Dynamic scheduler boundary
 

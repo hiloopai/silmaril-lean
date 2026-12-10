@@ -51,11 +51,11 @@ record metadata, body bytes, fields, batches, per-batch rows, total rows,
 and total cells. Empty and schema-only profiles exercise the exact zero
 row and body limits.
 
-[Existence theorems](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Seconds/Existence/Thms.lean) ·
-[Tight sink comparator](../../scripts/seconds-roundtrip-existence-oracle/check.py)
+[Existence theorems](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Seconds/Existence/Thms.lean) ·
+[Tight sink comparator](../../../scripts/seconds-roundtrip-existence-oracle/check.py)
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Seconds/Thms.lean) ·
-[Default converter](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Defs.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Seconds/Thms.lean) ·
+[Default converter](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Defs.lean)
 
 ## Pinned interoperability
 
@@ -76,9 +76,9 @@ sources, required and nullable fields, and UTC and local interpretations.
 The independent Arrow reader recovers the original second count lists
 for all four.
 
-[Comparator](../../scripts/parquet-millis-to-arrow-seconds-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-millis-to-arrow-seconds-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-millis-to-arrow-seconds-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-millis-to-arrow-seconds-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.Events.ToIpc.Seconds.Tests'

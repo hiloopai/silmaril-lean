@@ -5,7 +5,7 @@ extensional model. A `Box Axis Coord` has ordered, inclusive endpoints on each
 axis of a linearly ordered coordinate domain. Use `Fin n` for n dimensions.
 The geometry also works over other axis types, including an empty axis type.
 SQLite tables in the pinned source have one to five coordinate pairs.
-[Lean API](../../Silmaril/Machine/SQLite/Spatial/RTree/Thms.lean) ·
+[Lean API](../../../Silmaril/Machine/SQLite/Spatial/RTree/Thms.lean) ·
 [SQLite dimension limit](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/rtree.c#L135-L136)
 
 ## Geometry and SQL endpoint predicates
@@ -33,7 +33,7 @@ on the same coordinate values. A `Store` is a finite map keyed by identity
 (`Int64` for SQLite). `Store.query` gives membership in the result set of
 identities. Query windows and points keep their comparison-domain values
 independently of the row's storage format.
-[Definitions](../../Silmaril/Machine/SQLite/Spatial/RTree/Defs.lean)
+[Definitions](../../../Silmaril/Machine/SQLite/Spatial/RTree/Defs.lean)
 
 ## Pinned SQLite profiles
 
@@ -106,7 +106,7 @@ row 1 with both endpoints at 16777217 into a one-axis `rtree` table. SQLite
 returns row 1, although the exact box is disjoint. A contained-within query
 for `[16777217, 16777217]` misses row 1, although it contains the exact box.
 Both results are checked on a singleton store in Lean.
-[Regression cases](../../Silmaril/Machine/SQLite/Spatial/RTree/Tests.lean)
+[Regression cases](../../../Silmaril/Machine/SQLite/Spatial/RTree/Tests.lean)
 
 `Box.EndpointError` assumes the following bounds separately on each axis,
 with `L` and `U` the outward lower- and upper-endpoint error budgets.

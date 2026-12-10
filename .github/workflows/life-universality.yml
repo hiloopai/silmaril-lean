@@ -2,7 +2,7 @@ name: Life universality cold build
 
 # Pull requests build the Life proof warm and run its audit through `make check` (ci-lean.yml).
 # This workflow rebuilds it from source with Lake's artifact cache disabled, nightly and by hand.
-# A pull request that changes the manifest checks only the retained source pin (docs/projects/life-universality.md).
+# A pull request that changes the manifest checks only the retained source pin (docs/projects/computability/life-universality.md).
 on:
   pull_request:
     paths:

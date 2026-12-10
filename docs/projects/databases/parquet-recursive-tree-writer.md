@@ -58,7 +58,7 @@ level spans, exact words, per-column anchors and sizes, and the
 contiguous payload and footer boundary. Typed controls exercise
 malformed declarations and rows and group, column, row, slot
 and byte limits.
-[Producer and output pins](../../scripts/parquet-recursive-tree-writer-oracle/fixtures.json)
+[Producer and output pins](../../../scripts/parquet-recursive-tree-writer-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Writer.Thms

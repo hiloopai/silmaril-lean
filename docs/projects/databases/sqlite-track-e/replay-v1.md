@@ -13,8 +13,8 @@ for this increment is `nightly-2026-11-05` at
 `67dafde474fbaf278d6d7f822068549bf6e532fa`. Mathlib and CSLib are pinned at
 `569134c2fc750d92baa85d50cd925a7e20a93dd2`. Install the Covalence scoper
 from the repository's CI action for the scoped make command.
-[Toolchain](../../../lean-toolchain) · [Lake manifest](../../../lake-manifest.json) ·
-[Scoper binary pin](../../../.github/actions/lake-cache-tool/action.yml)
+[Toolchain](../../../../lean-toolchain) · [Lake manifest](../../../../lake-manifest.json) ·
+[Scoper binary pin](../../../../.github/actions/lake-cache-tool/action.yml)
 
 Run from the repository root with Bash. The aggregate consumer has just
 one import, `Silmaril.Machine.SQLite.Architecture.All`. The other check
@@ -50,7 +50,7 @@ The following replays the diagram headers, aggregate, public components,
 proofs and fixtures in the build above. Each process replays one olean's
 declarations in the kernel against its imported oleans. The list selects the
 separate implementation proof modules explicitly.
-[Replay driver](../../../tools/compiler-explorer/Replay.lean)
+[Replay driver](../../../../tools/compiler-explorer/Replay.lean)
 
 ```bash
 paths=(
@@ -70,8 +70,8 @@ rg --files -g '*.lean' "${paths[@]}" | sort |
 The architecture consumer prints all new public theorem dependencies and
 representative dependency theorem audits. Check the reported axioms against
 `policy.toml`. The source gate applies separately to declarations and uses of
-the forbidden decision tactic. [Axiom policy](../../../policy.toml) ·
-[Audit declarations](../../../Silmaril/Machine/SQLite/Architecture/Checks.lean)
+the forbidden decision tactic. [Axiom policy](../../../../policy.toml) ·
+[Audit declarations](../../../../Silmaril/Machine/SQLite/Architecture/Checks.lean)
 
 ```bash
 audit=$(mktemp)
@@ -104,8 +104,8 @@ Each row records the merge on main, the head checked by hosted CI, and the
 successful Lean, CI result, and time-budget jobs for that head. Check the
 workflow run's `headSha` with `gh run view RUN --json headSha,event,conclusion`.
 The budget job enforces the scoped limit outside Lean module compilation.
-[CI workflow](../../../.github/workflows/ci.yml) ·
-[Budget policy](../../../scripts/check-ci-time.py)
+[CI workflow](../../../../.github/workflows/ci.yml) ·
+[Budget policy](../../../../scripts/check-ci-time.py)
 
 | Increment | Merge SHA | Exact PR head | Hosted jobs at that head |
 | --- | --- | --- | --- |

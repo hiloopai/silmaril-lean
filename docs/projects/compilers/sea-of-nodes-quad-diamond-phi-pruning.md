@@ -8,7 +8,7 @@ strict reduction only if the header producers and every outgoing wire
 can be renamed into the smaller input bank.
 [Checked profile and source pin](sea-of-nodes-quad-loop-diamond.md) ·
 [Reused quad pruning](sea-of-nodes-quad-loop-phi-pruning.md) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Defs.lean)
 
 The check makes every post-header value available, including the split
 condition, uses on either arm, and values needed by the merge, latch
@@ -28,7 +28,7 @@ selected occurrences at every activation bound, and
 bank. `Checked.run_agrees` preserves all native budgets and exhaustion.
 The source budget and bidirectional finite-return theorems then reuse
 the checked unequal-arm correspondence.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Thms.lean)
 
 The shared fixture removes the old predicate, reducing the actual θ
 argument count from six to five. The header writes a fresh split
@@ -37,7 +37,7 @@ checker rejects dropping `x`, which the header reads, or `saved`, which
 the longer arm reads. The pruned trace still selects merge predecessors
 `[6, 0, 6]` and returns `22` after three θ activations or fifteen source
 visits. Fourteen source visits exhaust.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Prune/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.Loop.Tail.Diamond.Prune.Regression

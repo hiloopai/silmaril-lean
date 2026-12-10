@@ -121,15 +121,15 @@ make check CHECK_TARGETS='+Silmaril.Logic.ATP.Superposition.Example.Thms'
 
 [#5741]: https://github.com/hiloopai/silmaril-lean/pull/5741
 [ATP conventions]: atp-conventions.md
-[Bridge definitions]: ../../Silmaril/Logic/ATP/Superposition/Defs.lean
-[Bridge theorems]: ../../Silmaril/Logic/ATP/Superposition/Thms.lean
-[Example definitions]: ../../Silmaril/Logic/ATP/Superposition/Example/Defs.lean
-[Example theorems]: ../../Silmaril/Logic/ATP/Superposition/Example/Thms.lean
-[Typed FOL]: ../../Silmaril/Logic/Institution/Examples/FirstOrder.lean
-[Unsorted frontend]: ../../Silmaril/Logic/Institution/Examples/Unsorted/SExp/Defs.lean
-[Sorted term substitution]: ../../Silmaril/Logic/Egg/Core/Explanation.lean
-[Sorted formula substitution]: ../../Silmaril/Logic/Tableau/FirstOrder/Thms.lean
-[Indexed lines]: ../../Silmaril/Logic/Consequence/Derivation/Defs.lean
+[Bridge definitions]: ../../../Silmaril/Logic/ATP/Superposition/Defs.lean
+[Bridge theorems]: ../../../Silmaril/Logic/ATP/Superposition/Thms.lean
+[Example definitions]: ../../../Silmaril/Logic/ATP/Superposition/Example/Defs.lean
+[Example theorems]: ../../../Silmaril/Logic/ATP/Superposition/Example/Thms.lean
+[Typed FOL]: ../../../Silmaril/Logic/Institution/Examples/FirstOrder.lean
+[Unsorted frontend]: ../../../Silmaril/Logic/Institution/Examples/Unsorted/SExp/Defs.lean
+[Sorted term substitution]: ../../../Silmaril/Logic/Egg/Core/Explanation.lean
+[Sorted formula substitution]: ../../../Silmaril/Logic/Tableau/FirstOrder/Thms.lean
+[Indexed lines]: ../../../Silmaril/Logic/Consequence/Derivation/Defs.lean
 [TPTP language guide]: https://tptp.org/UserDocs/TPTPLanguage/TPTPLanguage.shtml#AnnotatedFormulae
 [TPTP grammar]: https://bnf.tptp.org/
 [Bachmair–Ganzinger, §3]: https://doi.org/10.1093/logcom/4.3.217

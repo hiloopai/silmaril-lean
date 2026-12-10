@@ -63,4 +63,4 @@ offset error before a later terminal error, a truncated body, missing
 and short EOS, trailing data, exhausted batch fuel, and the original
 opening error.
 
-[Fixture pins](../../scripts/arrow-recursive-binary-stream-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-binary-stream-oracle/fixtures.json)

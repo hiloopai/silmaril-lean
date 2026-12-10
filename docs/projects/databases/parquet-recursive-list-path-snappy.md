@@ -55,7 +55,7 @@ trailing Snappy input, exact signed and decoded extents, stored and
 decoded byte caps, boundaries and both footer sizes. Late V1 and V2
 CRC and codec failures retain the first complete group and original
 page address through empty projection and exhausted IPC limits.
-[Producer and fixture pins](../../scripts/parquet-recursive-list-path-snappy-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-list-path-snappy-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.ToIpc.Thms

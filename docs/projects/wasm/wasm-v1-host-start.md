@@ -1,7 +1,7 @@
 # Native V1: actual imported host starts
 
 Continuation of [trap starts](wasm-v1-trap-start.md). Opt-in API:
-[HostStart/Thms](../../Silmaril/Wasm/V1/SOS/HostStart/Thms.lean).
+[HostStart/Thms](../../../Silmaril/Wasm/V1/SOS/HostStart/Thms.lean).
 
 ## Native validation, imports and preparation
 

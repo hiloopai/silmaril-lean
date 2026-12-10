@@ -5,7 +5,7 @@
 schema of `(header field, kind)` pairs and one `CellCodec` per kind. Each codec
 prints and parses the text bytes of present values. A Scan cell is an `Option`
 of the value type associated with its column kind. The schema and codecs are
-supplied out of band. [CSV wire profile](rfc4180-csv.md)
+supplied out of band. [CSV wire profile](../formats/rfc4180-csv.md)
 
 ## Header, width and nullable text
 
@@ -45,7 +45,7 @@ are outside this profile.
   preserves the lexical observation, including each header and tagged cell.
   Field quoting and the final CRLF follow the canonical writer.
 - `exportRows_zeroColumns` gives exactly one physical header plus one marker per
-  typed row for width zero, independently of the cell codecs. [Public theorems](../../Silmaril/Formats/Csv/Typed/Thms.lean)
+  typed row for width zero, independently of the cell codecs. [Public theorems](../../../Silmaril/Formats/Csv/Typed/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.Typed.Thms +Silmaril.Formats.Csv.Typed.Tests

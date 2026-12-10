@@ -6,7 +6,7 @@ acceptance and ordered same-context witnesses. Import
 INDUCT, FERTILIZE, substitution and elimination environments from the
 local wrapper. Both paths consume already-lowered Level 1 children.
 The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Shared Level 1 checker](milawa-level1.md) · [Source tree][source] · [License](../../NOTICES/milawa/LICENSE.md)
+[Shared Level 1 checker](milawa-level1.md) · [Source tree][source] · [License](../../../NOTICES/milawa/LICENSE.md)
 
 ## Source guard and checked compiler
 

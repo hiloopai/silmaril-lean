@@ -14,20 +14,20 @@ The parse oracle uses [starlark-go][go] at
   lines. The byte entry point rejects ill-formed UTF-8 and highlights the first
   byte of the bad sequence. Positions use zero-based byte offsets and one-based
   lines and Unicode scalar columns in the original input. A tab occupies one
-  source column. [Lexer](../../Silmaril/Languages/Starlark/Frontend/Lexer/Defs.lean)
+  source column. [Lexer](../../../Silmaril/Languages/Starlark/Frontend/Lexer/Defs.lean)
 - `Frontend.parseModuleUtf8` and `Frontend.parseModule` retain top-level
   statement spans. `ParsedModule.toSourceStmt` sequences the existing scalar
   AST in source order, with `pass` for an empty module. `Starlark.runModule`
   resolves and denotes that AST in the closed scalar environment. The module
   example evaluates `out = -1` through arithmetic, a conditional, and an untaken
-  error branch. [Lean checks](../../Silmaril/Languages/Starlark/Frontend/Checks.lean)
+  error branch. [Lean checks](../../../Silmaril/Languages/Starlark/Frontend/Checks.lean)
 - `Frontend.parseFunctionUtf8` and `Frontend.parseFunction` accept a file
   containing one `def` with required positional name parameters and a
   multiline suite. They return its name, ordered parameters, function span,
   and located direct body statements. `ParsedFunction.toSourceStmt` lowers
   branches and returns to the existing scalar body AST. Pass that AST and
   already bound globals and parameters to `Starlark.runFunctionBody`.
-  [Parser](../../Silmaril/Languages/Starlark/Frontend/Defs.lean)
+  [Parser](../../../Silmaril/Languages/Starlark/Frontend/Defs.lean)
 
 ```starlark
 def pick(flag):
@@ -47,7 +47,7 @@ explicit line joining. A smaller multiline function with two open levels at
 EOF has a kernel-checked text-to-denotation example. The existing soundness
 proofs still begin at the resolved scalar AST, and static and dynamic failures
 retain their existing types. Parser soundness and completeness remain open.
-[Lean checks](../../Silmaril/Languages/Starlark/Frontend/Checks.lean)
+[Lean checks](../../../Silmaril/Languages/Starlark/Frontend/Checks.lean)
 
 ## Opt-in identifier policy
 
@@ -63,7 +63,7 @@ the same spelling policy. The original entry points (including
 `isAsciiIdentifier`) retain the legacy policy. This setting is independent of
 resolver options such as `set`.
 
-[The refinement theorems](../../Silmaril/Languages/Starlark/Frontend/IdentifierProfile/Thms.lean)
+[The refinement theorems](../../../Silmaril/Languages/Starlark/Frontend/IdentifierProfile/Thms.lean)
 state that successful legacy lexing, file parsing, and normalization retain their
 exact results and spans, and that both policies have the same run result on such
 normalized input. A previously refused spelling can expose a later diagnostic.
@@ -95,7 +95,7 @@ a stock selector). Other receivers report `missingAttribute` for an unbound
 selector. A receiver fault or lookup fault retains the reached state and
 precedes all call arguments and spread expansion. The syntax opt-in does not
 itself provision hosts or add spelling suggestions, non-ASCII selectors or
-field stores. [Refinement and reached-state proofs](../../Silmaril/Languages/Starlark/Frontend/Module/PostfixFields/Thms.lean)
+field stores. [Refinement and reached-state proofs](../../../Silmaril/Languages/Starlark/Frontend/Module/PostfixFields/Thms.lean)
 check the exact shared results and the unbound-call frontier.
 
 With the identifier and postfix opt-ins, the original `bytes.star` parses
@@ -123,7 +123,7 @@ disabled (the default), module and suite compilers still return
 `unsupportedFieldStore` with the original site once both operands resolve.
 Enabling it emits a real store with that site. It does not enable field-store
 intake, adopt a host capability, or change another module's profile.
-[Resolution theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/FieldAssignment/Thms.lean)
+[Resolution theorems](../../../Silmaril/Languages/Starlark/Modules/Resolve/FieldAssignment/Thms.lean)
 state the operand sequence and disabled rejection.
 
 As in pinned Go, the statement evaluates the RHS once, then the receiver
@@ -133,7 +133,7 @@ using a receiver snapshot. Successful dispatch replaces or adds one field at
 the same address, so an alias sees the stored value itself. A rejected write
 leaves the reached heap alone, not rolling back either operand's effects.
 The staged implementation retires its private bindings without rolling back
-heap changes or print/report events. See the [execution and storage theorems](../../Silmaril/Languages/Starlark/Functions/FieldAssignment/Thms.lean).
+heap changes or print/report events. See the [execution and storage theorems](../../../Silmaril/Languages/Starlark/Functions/FieldAssignment/Thms.lean).
 
 On unchanged separator-aware `function.star.01`, default intake still stops
 at `85:6`. Field-store intake alone still stops at unbound `hasfields` in
@@ -180,7 +180,7 @@ arguments have typed faults with the pinned Go message. The existing
 publication walk freezes these objects and follows their field references.
 The historical `moduleObj` value constructor is shared as a reference;
 modules keep their own cell tag and behavior. See the
-[allocation and read theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/HostObject/Thms.lean).
+[allocation and read theorems](../../../Silmaril/Languages/Starlark/Functions/Builtins/HostObject/Thms.lean).
 
 ### Checked writes to the test provider
 
@@ -225,7 +225,7 @@ indentation levels, but never replaces source columns or byte offsets.
 Blank and comment-only lines do not touch the stack. Mid-line, delimited,
 and explicitly continued whitespace retain the existing treatment. A
 mismatching dedent is detected before scanning the first token on that line.
-[Theorems](../../Silmaril/Languages/Starlark/Frontend/Indentation/Thms.lean)
+[Theorems](../../../Silmaril/Languages/Starlark/Frontend/Indentation/Thms.lean)
 check the width rule and retain exact successful space-only lexer, parser,
 module and finite-graph results (including source spans and runtime state).
 This setting does not widen other lexical or grammar rules.
@@ -270,7 +270,7 @@ definition execution evaluates and saves defaults before publishing the
 closure. Calls use saved values only for omitted arguments, after explicit
 positional and keyword binding. The opt-in adds no new runtime default class
 or arbitrary-expression evaluation. The
-[checked refinement](../../Silmaril/Languages/Starlark/Frontend/Module/QuotedDefaults/Thms.lean)
+[checked refinement](../../../Silmaril/Languages/Starlark/Frontend/Module/QuotedDefaults/Thms.lean)
 retains accepted normalized files, exact run results and prepared catalogs;
 it also checks literal lowering and exact closure creation for ordered quoted
 constants with no state effects from evaluating the constants themselves.
@@ -308,7 +308,7 @@ compares false; the signed zeros compare true. Otherwise equality or raw
 adjacency under wrapping `UInt64` addition suffices. Thus each sign's last
 finite encoding neighbors its infinity. This is not a monotone bit-distance
 across signs. The operation leaves all state reached by call operands intact.
-[Checked outcomes](../../Silmaril/Languages/Starlark/Functions/Builtins/FloatEq/Observation/Thms.lean)
+[Checked outcomes](../../../Silmaril/Languages/Starlark/Functions/Builtins/FloatEq/Observation/Thms.lean)
 and the error-text projection concern this capability, not stack traces or
 failures during general argument evaluation and expansion.
 
@@ -342,7 +342,7 @@ prefix and body. Calling it directly from Go has no enclosing stack. Lean
 does not synthesize frames or predict a reporter's presentation. Binary,
 function and cyclic-container representations outside the existing checked
 renderer still fault rather than silently approximating the Go report.
-See the [report outcome contract](../../Silmaril/Languages/Starlark/Functions/Builtins/Report/Thms.lean).
+See the [report outcome contract](../../../Silmaril/Languages/Starlark/Functions/Builtins/Report/Thms.lean).
 
 ### Explicit zero-argument `catch`
 
@@ -384,7 +384,7 @@ projects it to `unknown binary op: bytes + string` or
 `unknown binary op: string + bytes`, without inspecting payloads or source
 locations. Generic scalar type faults, mixed augmentation, item assignment
 and binding faults remain unprojected; there is no fallback to Lean `repr`.
-See [mixed-addition preservation](../../Silmaril/Languages/Starlark/Functions/BytesTextAdd/Thms.lean).
+See [mixed-addition preservation](../../../Silmaril/Languages/Starlark/Functions/BytesTextAdd/Thms.lean).
 
 For `//`, a reached numeric zero divisor projects to `floored division by
 zero`, the exact message shared by the four int/float operand pairings in
@@ -393,7 +393,7 @@ This includes positive and negative floating zero. An earlier operand,
 operand-type, or integer-to-float overflow fault is not converted into a
 zero-divisor fault. Short-circuited operations do not reach the check. This
 projection does not cover `/` or `%`; arithmetic and bounds are unchanged.
-The [floor-division contracts](../../Silmaril/Languages/Starlark/Functions/FloorDivisionZero/Thms.lean)
+The [floor-division contracts](../../../Silmaril/Languages/Starlark/Functions/FloorDivisionZero/Thms.lean)
 identify the exact reached state under denotation, direct execution and
 staging. A failing assignment leaves its destination unchanged while
 retaining reached operand effects.
@@ -401,7 +401,7 @@ retaining reached operand effects.
 Implementation limits, unavailable reporter, recursive-call refusal and
 unsupported inputs are propagated as faults. Delivered diagnostics are
 bounded by the existing 65,536-byte output cap and may be raw ordinary
-strings; no stack traceback is included. See the [catch outcome contract](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/Thms.lean).
+strings; no stack traceback is included. See the [catch outcome contract](../../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/Thms.lean).
 
 ### Explicit checked `matches`
 
@@ -427,7 +427,7 @@ classes, counts, flags, and other escapes/anchors are outside this fragment.
 The pattern must be valid UTF-8; the subject cursor converts each malformed
 byte to a separate U+FFFD, as Go regexp input does. NUL is an ordinary rune.
 
-The reusable [linear regexp checker](../../Silmaril/Semantics/Accept/LinearRegex/Thms.lean)
+The reusable [linear regexp checker](../../../Silmaril/Semantics/Accept/LinearRegex/Thms.lean)
 proves that its suffix table decides the word-splitting language, not a
 backtracking search. Each piece adds one pass through the subject. The host
 checks at most 256 pattern bytes and then (after compilation) 4,096 subject
@@ -436,7 +436,7 @@ be malformed outside the admitted fragment), and model limits are separate
 typed faults. This is not an implementation of every Go parser diagnostic:
 UTF-8 validation covers the whole pattern first, invalid syntax is classified
 rather than rendered, and `catch` does not promise to deliver these new faults
-as Go text. See the [checked call contract](../../Silmaril/Languages/Starlark/Functions/Builtins/Matches/Thms.lean).
+as Go text. See the [checked call contract](../../../Silmaril/Languages/Starlark/Functions/Builtins/Matches/Thms.lean).
 
 ### Explicit recursive `_freeze`
 
@@ -448,7 +448,7 @@ value is required. Success returns that same value and identity, not a
 copy of its object graph. An immediate immutable value has no outgoing heap
 edge. A bound mutable method has its receiver as a root.
 
-The existing [heap freeze reachability](../../Silmaril/Languages/Starlark/Lists/Freeze/Defs.lean)
+The existing [heap freeze reachability](../../../Silmaril/Languages/Starlark/Lists/Freeze/Defs.lean)
 handles the one root with a finite marked set. Marking an address removes it
 from the unvisited set before its outgoing edges become eligible, so aliases
 and cycles through mutable containers keep their original addresses. Tuple
@@ -465,7 +465,7 @@ The heap limit (128 cells) and field limit (1,024 fields) conservatively
 bound the current saturation engine for an explicit heap root. These
 checks include unrelated cells/fields, leave the reached heap untouched on
 refusal, and do not apply to immediate immutable roots or publication. The
-checked [call contract](../../Silmaril/Languages/Starlark/Functions/Builtins/Freeze/Thms.lean)
+checked [call contract](../../../Silmaril/Languages/Starlark/Functions/Builtins/Freeze/Thms.lean)
 preserves non-heap state, all key observations, addresses and contents. It
 sets only the prescribed frozen flags. A subsequent edit uses the existing
 operation's ordering; e.g. frozen dict insertion precedes key hashing and
@@ -493,7 +493,7 @@ quote rules and the existing render bounds. Member objects remain mutable
 until the ordinary publication or explicit freeze rules reach them; module
 objects add their members as graph edges and are not explicit-freeze
 barriers. Neither the finite load graph nor its export table changes.
-[Construction, ordered fields and lookup](../../Silmaril/Languages/Starlark/Functions/Builtins/ModuleObject/Thms.lean)
+[Construction, ordered fields and lookup](../../../Silmaril/Languages/Starlark/Functions/Builtins/ModuleObject/Thms.lean)
 are checked independently of the frontend.
 
 ### Pinned assertion host audit
@@ -572,7 +572,7 @@ expression statements, and `if` and `elif` tests can use the same application
 chain. The adapter reuses the logical-line, parameter, and suite parsers.
 It emits a normalized declaration for each `def` and a
 normalized `.call` expression for each application. A top-level `pass`
-produces no command. [Module adapter](../../Silmaril/Languages/Starlark/Frontend/Module/Defs.lean)
+produces no command. [Module adapter](../../../Silmaril/Languages/Starlark/Frontend/Module/Defs.lean)
 
 The default profile is unchanged. To admit the stock `set` binding, pass
 `(profile := { set := true })` to `Frontend.Module.runUtf8` (or to
@@ -597,7 +597,7 @@ result distinguishes a spanned frontend diagnostic, a normalized validation
 error, and a runtime result with the existing residual state and publication
 rules. Parsed commands retain half-open source spans. Backend errors retain
 their native payloads because the normalized evaluator has no token-level
-provenance. [Module checks](../../Silmaril/Languages/Starlark/Frontend/Module/Checks.lean)
+provenance. [Module checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Checks.lean)
 
 The module body uses the same admitted scalar statement forms as the standalone
 function parser. Its expressions, defaults, and call operands use integer
@@ -638,7 +638,7 @@ evaluates each default once in declaration order and installs the
 closure after all defaults succeed. Omission uses the saved value,
 and an explicit actual overrides it. The first default error keeps
 the reached state and prevents closure installation and publication.
-[Definition evaluation theorem](../../Silmaril/Languages/Starlark/Functions/Lowering/Denotation/Thms.lean)
+[Definition evaluation theorem](../../../Silmaril/Languages/Starlark/Functions/Lowering/Denotation/Thms.lean)
 
 The three-file fixtures import a callable into a wrapper header and
 load the wrapper from a consumer. Lean checks allocation order,
@@ -652,7 +652,7 @@ Computed callees, nested or conditional call defaults, named actuals,
 and spreads in default calls remain outside this slice. The checked
 wrapper trace for lexical defaults and the standalone scalar parser
 retain their existing scope.
-[Default-call checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/DefaultCallChecks.lean)
+[Default-call checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/DefaultCallChecks.lean)
 
 ### Comprehension-bearing defaults
 
@@ -688,7 +688,7 @@ later binder. Go reuses that binder's old value and reaches the following
 default. The loader control checks file-local access and saved identity in
 Lean and Go. Nested definition syntax and the standalone scalar function
 parser retain their existing scope.
-[Core functions][functions-spec] · [Definition scope](starlark-functions.md#comprehensions-in-parameter-defaults) · [Source theorem](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Same-source controls](../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean)
+[Core functions][functions-spec] · [Definition scope](starlark-functions.md#comprehensions-in-parameter-defaults) · [Source theorem](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Same-source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean)
 
 ### Bare-star keyword-only formals
 
@@ -719,7 +719,7 @@ formals and an empty saved-default table. Shared cases supply its
 keywords out of declaration order, omit one, and supply it
 positionally. Both headers have CRLF span fixtures. The standalone
 scalar function parser retains its header grammar.
-[Keyword-only checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/KeywordOnlyChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions)
+[Keyword-only checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/KeywordOnlyChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions)
 
 ### Named positional collectors
 
@@ -745,7 +745,7 @@ no collector tuple in the residual heap. Go compares observable outcomes.
 The standalone scalar function header retains its prior grammar.
 The source checks exercise the existing loader and
 binder on concrete text fixtures.
-[Collector checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/PositionalCollectorChecks.lean) · [Checked wrapper scope](starlark-modules.md#composing-checked-imports)
+[Collector checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/PositionalCollectorChecks.lean) · [Checked wrapper scope](starlark-modules.md#composing-checked-imports)
 
 ### Terminal keyword collectors
 
@@ -775,7 +775,7 @@ These fixtures use the general resolved loader and its operational
 correspondence. The specialized published-wrapper trace retains its
 positional-collector scope. The standalone header parser and the admitted
 default expressions retain their existing scope.
-[Keyword collector checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/KeywordCollectorChecks.lean) · [Loader correspondence](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean)
+[Keyword collector checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/KeywordCollectorChecks.lean) · [Loader correspondence](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean)
 
 ### Call arguments
 
@@ -816,7 +816,7 @@ validation. Duplicate keys within a dictionary fail during display evaluation,
 while a collision between an explicit named argument and a `**` key reaches
 the binder and fails there. The Go controls exercise all three stages and
 check the corresponding error messages.
-[Module checks](../../Silmaril/Languages/Starlark/Frontend/Module/Checks.lean)
+[Module checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Checks.lean)
 
 `Frontend.Module.initializes_iff_run` applies the existing module agreement
 theorem to the normalized commands. `lowerNamedArguments_names` proves that
@@ -831,7 +831,7 @@ assignments, nested call shape, and callee and operand spans for concrete
 UTF-8 inputs. Executable Lean checks cover publication, error precedence, a
 named/expanded binding collision, and the single allocation from evaluating
 `list(xs)` as a spread operand. A general parser or
-source-to-normalized adequacy theorem remains open. [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+source-to-normalized adequacy theorem remains open. [Theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 The checked text-loader route covers a three-module example whose published
 wrapper forwards its own `*rest` and `**kw` through a captured import. Lean
@@ -852,7 +852,7 @@ caller. Pinned Go uses the same literal files to check the observed
 errors, load requests and frozen result identity. The checked graph
 claim uses its existing operand grammar. The additional error controls
 run through the general normalized loader.
-[Live spread loader checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/LiveSpreadChecks.lean) · [Prepared loader correspondence](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean)
+[Live spread loader checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/LiveSpreadChecks.lean) · [Prepared loader correspondence](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean)
 
 ### Function-body `for` suites
 
@@ -973,7 +973,7 @@ The iterable can use recursive comprehension placement. A loop body can
 also use a [bounded inline control suite](#inline-control-suites). Module-level
 loops, slice targets, and attribute stores remain outside this profile.
 The standalone scalar parser keeps its existing scope.
-[Loop agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Normalized binder](starlark-functions.md#loop-target-patterns) · [Lean controls](../../Silmaril/Languages/Starlark/Frontend/Module/ForChecks.lean) · [Go guard and write controls](../../scripts/starlark/frontend/loops.go) · [Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#for-statements) · [Pinned Go target grammar](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/syntax/parse.go#L282-L301) · [Pinned Go unpack instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L508-L533)
+[Loop agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Normalized binder](starlark-functions.md#loop-target-patterns) · [Lean controls](../../../Silmaril/Languages/Starlark/Frontend/Module/ForChecks.lean) · [Go guard and write controls](../../../scripts/starlark/frontend/loops.go) · [Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#for-statements) · [Pinned Go target grammar](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/syntax/parse.go#L282-L301) · [Pinned Go unpack instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L508-L533)
 
 #### Mixed subscript targets
 
@@ -998,7 +998,7 @@ active iteration that Lean and Go reject. It also accepts module-level
 loops and slice target syntax. Lean rejects those forms at intake, and
 default pinned Go rejects them at resolution. Frozen imports use the
 Starlark loader profile.
-[Exact agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Cursor theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Pinned assignments][assignment-spec] · [Controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+[Exact agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Cursor theorems](../../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Pinned assignments][assignment-spec] · [Controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
 
 ### Postfix applications
 
@@ -1033,7 +1033,7 @@ callee evaluation followed by the operands from its returned state.
 and bypasses operands. These properties apply at each link in a chain.
 A successfully evaluated noncallable value reaches the dispatch check
 after operand evaluation and expansion.
-[Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+[Theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 The UTF-8 fixtures exercise four applications, a conditional callee with a
 skipped branch, and a failure in the second application. Lean checks that the
@@ -1047,7 +1047,7 @@ Parenthesized scalar expressions, grouped subscripts, and admitted bound
 methods can serve as callees. The normalized checker and evaluator handle
 callable values, binding, runtime errors, and the existing restriction on
 recursive closure invocation.
-[Computed call checks](../../Silmaril/Languages/Starlark/Frontend/Module/ComputedCallChecks.lean)
+[Computed call checks](../../../Silmaril/Languages/Starlark/Frontend/Module/ComputedCallChecks.lean)
 
 ### Bound list append
 
@@ -1079,7 +1079,7 @@ the independent selection rules and the exact reached outcome.
 `invokes_iff_invoke` and `appends_iff_appendAt` connect the ordinary call
 dispatcher to the live-cell and mutation rules. The existing module theorem
 composes these results with full publication and restoration.
-[Frontend theorem](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Call and value limits](starlark-builtins.md#bound-list-append) · [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/BoundMethodChecks.lean)
+[Frontend theorem](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Call and value limits](starlark-builtins.md#bound-list-append) · [Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/BoundMethodChecks.lean)
 
 The source slice follows the existing recursive expression placements.
 The standalone scalar grammar, attribute targets and new default-expression
@@ -1101,7 +1101,7 @@ preserves the effects of the receiver and each reached argument, including
 when arguments or mutation guards reject. The same-source controls cover
 a changed receiver before the snapshot, an iterated source with a distinct
 receiver, and bound exports whose receiver becomes frozen at publication.
-[Iterable policies and exact rules](starlark-builtins.md#bound-list-extend-and-clear) · [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/BoundMethodChecks.lean)
+[Iterable policies and exact rules](starlark-builtins.md#bound-list-extend-and-clear) · [Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/BoundMethodChecks.lean)
 
 ### Bound list pop
 
@@ -1226,7 +1226,7 @@ ordered scan reads each yielded string's bytes and restores the incoming
 iterator stack. Raw separators and raw elements participate in the same
 concatenation. A result within the byte ceiling is stored as ordinary
 UTF-8 text or as a raw string according to the complete output bytes.
-[Iterator order, result size, and reference differences](starlark-builtins.md#bound-string-join) · [Exact-byte source controls](../../Silmaril/Languages/Starlark/Frontend/Module/RawStringJoinChecks.lean)
+[Iterator order, result size, and reference differences](starlark-builtins.md#bound-string-join) · [Exact-byte source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/RawStringJoinChecks.lean)
 
 ### Stock repr and str
 
@@ -1246,7 +1246,7 @@ at each occurrence; a list or dictionary on its active ancestor path
 faults, including through another container kind. Percent
 `%s`/`%r` and brace default/`!s`/`!r` use the same aggregate plans, checking
 quote-input and output size only after the full field scan succeeds.
-[Dispatch, bounds and proof](starlark-builtins.md#stock-repr-and-str) · [Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringRenderChecks.lean)
+[Dispatch, bounds and proof](starlark-builtins.md#stock-repr-and-str) · [Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/StringRenderChecks.lean)
 
 ### Opt-in callable rendering
 
@@ -1283,9 +1283,9 @@ plain-store profile), the only changed rows on either loader route are for
 by rendering the imported `freeze` builtin as `<built-in function freeze>`.
 The default-off rows are unchanged. This does not complete `misc.star`.
 
-[Dispatch agreement](../../Silmaril/Languages/Starlark/Functions/Expressions/Thms.lean) ·
-[State preservation](../../Silmaril/Languages/Starlark/Functions/Builtins/CallableRender/Thms.lean) ·
-[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/CallableRenderChecks.lean)
+[Dispatch agreement](../../../Silmaril/Languages/Starlark/Functions/Expressions/Thms.lean) ·
+[State preservation](../../../Silmaril/Languages/Starlark/Functions/Builtins/CallableRender/Thms.lean) ·
+[Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/CallableRenderChecks.lean)
 
 ### Opt-in frozen-list indexed-write diagnostic
 
@@ -1312,9 +1312,9 @@ and the Go dictionary's distinct frozen-before-key-hash refusal do not get
 new caught messages here. Go catches these other evaluation faults; the
 bounded Lean adapter deliberately propagates them unchanged.
 
-[Guard and execution theorems](../../Silmaril/Languages/Starlark/Functions/FrozenListIndex/Thms.lean) ·
-[Catch projection](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/Thms.lean) ·
-[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/FrozenListIndexChecks.lean)
+[Guard and execution theorems](../../../Silmaril/Languages/Starlark/Functions/FrozenListIndex/Thms.lean) ·
+[Catch projection](../../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/Thms.lean) ·
+[Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/FrozenListIndexChecks.lean)
 
 ### Opt-in caught re-entry diagnostic
 
@@ -1340,8 +1340,8 @@ reached effects. Go's first function chunk has recursion off; the eighth
 explicitly enables it and completes in Go, but a forced-off Go control rejects
 `b`. The ordinary Lean loader still does not enable recursion.
 
-[Projection and agreement theorems](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/RecursiveCall/Thms.lean) ·
-[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/RecursiveCallCatchChecks.lean)
+[Projection and agreement theorems](../../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/RecursiveCall/Thms.lean) ·
+[Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/RecursiveCallCatchChecks.lean)
 
 ### Opt-in bounded recursive activation
 
@@ -1383,9 +1383,9 @@ from 2/5 to 4/5 and stops at the final runaway assertion with the distinct
 Lean limit. Go completes both chunks. This is not whole-file coverage or
 stack-overflow parity.
 
-[Activation and execution agreement](../../Silmaril/Languages/Starlark/Functions/RecursiveActivation/Thms.lean) ·
-[Loader agreement](../../Silmaril/Languages/Starlark/Modules/Loader/Thms.lean) ·
-[Source checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/RecursiveActivationChecks.lean)
+[Activation and execution agreement](../../../Silmaril/Languages/Starlark/Functions/RecursiveActivation/Thms.lean) ·
+[Loader agreement](../../../Silmaril/Languages/Starlark/Modules/Loader/Thms.lean) ·
+[Source checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/RecursiveActivationChecks.lean)
 
 ### Call-frame accounting for a future explicit evaluator
 
@@ -1426,8 +1426,8 @@ then, `function.star.08` still completes under the bounded activation profile,
 and `recursion.star.01` still stops at that profile's distinct limit after
 4/5 commands. No stock execution changes here.
 
-[Accounting and binding-boundary theorems](../../Silmaril/Languages/Starlark/Functions/CallDepth/Thms.lean) ·
-[Executable boundary checks](../../Silmaril/Languages/Starlark/Functions/CallDepth/Checks.lean)
+[Accounting and binding-boundary theorems](../../../Silmaril/Languages/Starlark/Functions/CallDepth/Thms.lean) ·
+[Executable boundary checks](../../../Silmaril/Languages/Starlark/Functions/CallDepth/Checks.lean)
 
 ### Opt-in explicit linked call assignment
 
@@ -1461,8 +1461,8 @@ profile, extend the supported stock profile, or implement Go's runaway or
 catch behavior. The next driver increment needs a continuation for a call
 inside a user body, without calling the ordinary recursive evaluator there.
 
-[Byte-entry agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Thms.lean) ·
-[Source and suspension checks](../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Checks.lean)
+[Byte-entry agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Thms.lean) ·
+[Source and suspension checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Continuation/Checks.lean)
 
 ### Opt-in bound string-search identity
 
@@ -1486,10 +1486,10 @@ chunk reaches 49 of 50 commands. The set constructor produces ten distinct
 members. Without the separate cardinality option below, the final stock
 assertion stops at `len(set)`.
 
-[Selection and call preparation](../../Silmaril/Languages/Starlark/Functions/BoundSearchIdentity/Thms.lean) ·
-[Set constructor agreement](../../Silmaril/Languages/Starlark/Lists/GoSet/Runtime/Thms.lean) ·
-[Membership agreement](../../Silmaril/Languages/Starlark/Lists/GoSet/Snapshot/Thms.lean) ·
-[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/BoundSearchIdentityChecks.lean)
+[Selection and call preparation](../../../Silmaril/Languages/Starlark/Functions/BoundSearchIdentity/Thms.lean) ·
+[Set constructor agreement](../../../Silmaril/Languages/Starlark/Lists/GoSet/Runtime/Thms.lean) ·
+[Membership agreement](../../../Silmaril/Languages/Starlark/Lists/GoSet/Snapshot/Thms.lean) ·
+[Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/BoundSearchIdentityChecks.lean)
 
 ### Opt-in live set cardinality
 
@@ -1509,8 +1509,8 @@ With both options and the earlier field/host profiles enabled, the real
 final assertion of the first separated `function.star` chunk passes and
 the chunk publishes. This is not whole-file completion.
 
-[Cardinality and invocation agreement](../../Silmaril/Languages/Starlark/Functions/Builtins/SetCardinality/Thms.lean) ·
-[Source and invalid-reference controls](../../Silmaril/Languages/Starlark/Frontend/Module/SetCardinalityChecks.lean)
+[Cardinality and invocation agreement](../../../Silmaril/Languages/Starlark/Functions/Builtins/SetCardinality/Thms.lean) ·
+[Source and invalid-reference controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SetCardinalityChecks.lean)
 
 ### Bound string format
 
@@ -1524,7 +1524,7 @@ share the scalar float spelling.
 Formatting preserves reached argument effects on faults and allocates
 no language heap cell. The frontend still requires supported source
 literals and method operands.
-[Field syntax, render limits, and reference differences](starlark-builtins.md#bound-string-format) · [Same-source controls](../../Silmaril/Languages/Starlark/Frontend/Module/StringFormatChecks.lean)
+[Field syntax, render limits, and reference differences](starlark-builtins.md#bound-string-format) · [Same-source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/StringFormatChecks.lean)
 
 ### Bound string isspace
 
@@ -1566,7 +1566,7 @@ string, including invalid standalone UTF-8 bytes from a multibyte receiver.
 Function loops, comprehensions, unpacking and positional spreading read
 the same byte cursor. Each acquisition starts at the first byte.
 Checked [`join`](#bound-string-join) can reassemble the fragments. Further byte-aware operators remain open.
-[Runtime rules and limits](starlark-builtins.md#bound-string-elems) · [Shared UTF-8 source](../../Silmaril/Languages/Starlark/Frontend/Module/StringElemsCursorChecks.lean)
+[Runtime rules and limits](starlark-builtins.md#bound-string-elems) · [Shared UTF-8 source](../../../Silmaril/Languages/Starlark/Frontend/Module/StringElemsCursorChecks.lean)
 
 ### Bound dictionary get and clear
 
@@ -1583,7 +1583,7 @@ evaluation and dispatch. The loader controls compare publication through
 a bound method and subsequent reads or guarded clear. The dictionary
 profile follows pinned Go for `get` on a frozen or actively iterated
 table, where the pinned spec differs.
-[Lookup, guard and profile details](starlark-builtins.md#bound-dictionary-get-and-clear) · [Same-source controls](../../Silmaril/Languages/Starlark/Frontend/Module/DictionaryMethodChecks.lean)
+[Lookup, guard and profile details](starlark-builtins.md#bound-dictionary-get-and-clear) · [Same-source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/DictionaryMethodChecks.lean)
 
 ### Bound dictionary snapshots
 
@@ -1662,7 +1662,7 @@ failure, and an undefined callee is rejected during resolution. The kernel
 checks the normalized return tree and the application, callee, and operand
 spans retained on the declaration. The standalone `parseFunctionUtf8` entry
 point keeps the scalar body profile.
-[Return call checks](../../Silmaril/Languages/Starlark/Frontend/Module/ReturnCallChecks.lean)
+[Return call checks](../../../Silmaril/Languages/Starlark/Frontend/Module/ReturnCallChecks.lean)
 
 ### Call-valued name assignments
 
@@ -1684,7 +1684,7 @@ value and suppresses the later assignments. Lean checks the residual heap.
 A Go-only mutation control observes the effect of the first assignment's
 operand and confirms that the next RHS is skipped. The assignment targets
 in this profile are bare names.
-[Assignment call checks](../../Silmaril/Languages/Starlark/Frontend/Module/AssignmentCallChecks.lean) · [Go effect controls](../../scripts/starlark/frontend/spreads.go)
+[Assignment call checks](../../../Silmaril/Languages/Starlark/Frontend/Module/AssignmentCallChecks.lean) · [Go effect controls](../../../scripts/starlark/frontend/spreads.go)
 
 ### Standalone pattern assignments
 
@@ -1714,7 +1714,7 @@ stack before frame restoration. The pinned Go function oracle uses
 mutation and an escaped reader to observe once-only effects and local
 state after failure. The standalone scalar parser and attribute or
 subscript target leaves remain outside this text route.
-[Agreement theorem](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared fixtures and Lean state checks](../../Silmaril/Languages/Starlark/Frontend/Module/PatternAssignmentChecks.lean) · [Pinned assignments](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#assignments) · [Go assignment target compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1247-L1293)
+[Agreement theorem](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared fixtures and Lean state checks](../../../Silmaril/Languages/Starlark/Frontend/Module/PatternAssignmentChecks.lean) · [Pinned assignments](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#assignments) · [Go assignment target compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1247-L1293)
 
 ### Caught sequence-assignment diagnostics
 
@@ -1732,8 +1732,8 @@ now delivers the caught loop-target arity error, continues with `x.append(4)`,
 and publishes `f` and the frozen `[1, 2, 3, 4]` list. The deliberately failing
 sequence-assignment chunks still fail. This is not completion of `assign.star`.
 [Pinned Go UNPACK](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L508-L533) ·
-[Target and catch agreement](../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/SequenceAssignment/Thms.lean) ·
-[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/SequenceAssignmentDiagnosticChecks.lean)
+[Target and catch agreement](../../../Silmaril/Languages/Starlark/Functions/Builtins/Catch/SequenceAssignment/Thms.lean) ·
+[Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SequenceAssignmentDiagnosticChecks.lean)
 
 ### Module-level pattern assignments
 
@@ -1773,7 +1773,7 @@ retained allocations and the absence of consumer publication on failure.
 The agreement assumes successful RHS lowering and resolution in the
 collected block. Attribute and subscript leaves remain outside this text
 route.
-[Agreement theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Loader agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean) · [Module pattern fixtures](../../Silmaril/Languages/Starlark/Frontend/Module/GlobalPatternChecks.lean)
+[Agreement theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Loader agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean) · [Module pattern fixtures](../../../Silmaril/Languages/Starlark/Frontend/Module/GlobalPatternChecks.lean)
 
 ### Subscript reads
 
@@ -1805,7 +1805,7 @@ Same-source controls cover the range difference and the shared byte results
 and first-error cases.
 Module parameter defaults with subscript expressions and host indexing
 protocols remain outside this grammar.
-[Exact agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go index dispatch](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L681-L710)
+[Exact agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go index dispatch](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L681-L710)
 
 ### Slice reads
 
@@ -1844,7 +1844,7 @@ integers for the existing list, tuple and range profiles. Both sides preserve
 byte fragments in string results. Source tests cover the retained width
 boundary, raw reslicing, original operand effects and allocations. A slice
 itself cannot be used as an assignment target.
-[Exact agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Core slice semantics](starlark-functions.md#list-and-tuple-slice-reads) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go slice compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1340-L1358) · [Pinned Go validation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1266-L1323)
+[Exact agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Core slice semantics](starlark-functions.md#list-and-tuple-slice-reads) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go slice compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1340-L1358) · [Pinned Go validation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1266-L1323)
 
 ### Simple indexed stores in function suites
 
@@ -1876,7 +1876,7 @@ reached contents. They also cover frozen imports, active list and
 dictionary iterators, and guard release after loop failure. The
 agreement assumes successful operand elaboration. Mixed patterns and
 attribute or slice targets remain separate.
-[Store agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Normalized semantics](starlark-functions.md#simple-subscript-assignment) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go write order](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1247-L1276) · [Pinned Go write checks](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L719-L744)
+[Store agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Normalized semantics](starlark-functions.md#simple-subscript-assignment) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go write order](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1247-L1276) · [Pinned Go write checks](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L719-L744)
 
 ### Indexed augmentation in function suites
 
@@ -1916,7 +1916,7 @@ The immutable cases share their count and size policy with ordinary
 sequence expressions. Pinned Go uses a wider result-size limit and
 converts list indices through `AsInt32`. Lean uses exact list indices.
 The staged comprehension path keeps its integer addition rule.
-[UTF-8 agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Core operation and write-back](starlark-functions.md#indexed-augmented-subscript-assignment) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1095-L1167)
+[UTF-8 agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Core operation and write-back](starlark-functions.md#indexed-augmented-subscript-assignment) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go compilation](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1095-L1167)
 
 ### Module-level indexed stores
 
@@ -1945,7 +1945,7 @@ intake. Pinned Go accepts indexed mutation by default. For a name that is
 already bound, Go rejects augmentation by default and permits rebinding
 with `GlobalReassign`. An otherwise unbound `n += rhs` can resolve in
 default Go and then fails on the uninitialized global read.
-[Agreement and declaration preservation](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned core name binding](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#name-binding-and-variables) · [Pinned Go target resolution](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L607-L641)
+[Agreement and declaration preservation](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned core name binding](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#name-binding-and-variables) · [Pinned Go target resolution](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L607-L641)
 
 ### Lexical-name augmentation in function suites
 
@@ -1968,7 +1968,7 @@ of a loop guard on failure.
 The operand family and pinned-Go carrier differences are the same as for
 indexed augmentation. The recursive comprehension path uses the same
 operator dispatcher. Module-level name augmentation remains excluded.
-[UTF-8 agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Core lexical rule](starlark-functions.md#lexical-name-augmentation) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+[UTF-8 agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Core lexical rule](starlark-functions.md#lexical-name-augmentation) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
 
 ### Call expression statements
 
@@ -1990,7 +1990,7 @@ following semicolon-separated statement. Lean checks that the first
 allocation survives while the later allocation and writes are skipped.
 Go-only mutation controls observe ordering and suppression directly.
 The standalone scalar parser retains its call-free grammar.
-[Call statement checks](../../Silmaril/Languages/Starlark/Frontend/Module/CallStatementChecks.lean) · [Go effect controls](../../scripts/starlark/frontend/spreads.go)
+[Call statement checks](../../../Silmaril/Languages/Starlark/Frontend/Module/CallStatementChecks.lean) · [Go effect controls](../../../scripts/starlark/frontend/spreads.go)
 
 ### Calls in short-circuit expressions
 
@@ -2015,7 +2015,7 @@ grouped expressions, and a logical spread operand. Lean checks retained
 allocation order, skipped operands, and first-error masking. Go-only
 mutation traces confirm order and that later operands are skipped.
 Lexical resolution still visits the skipped operand.
-[Logical call checks](../../Silmaril/Languages/Starlark/Frontend/Module/LogicalCallChecks.lean) · [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+[Logical call checks](../../../Silmaril/Languages/Starlark/Frontend/Module/LogicalCallChecks.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 ### Calls in conditional expressions
 
@@ -2040,7 +2040,7 @@ and errors in either selected arm. Lean checks that the condition's
 allocation precedes the chosen arm's allocation, and that a reached error
 retains its prefix while skipping the other arm and later writes. Go-only
 mutation controls observe the same ordering and suppression.
-[Conditional call checks](../../Silmaril/Languages/Starlark/Frontend/Module/ConditionalCallChecks.lean) · [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+[Conditional call checks](../../../Silmaril/Languages/Starlark/Frontend/Module/ConditionalCallChecks.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 ### Calls in statement branch tests
 
@@ -2067,7 +2067,7 @@ line and column spans on the same CRLF source. Shared fixtures check
 parameter shadowing, success in each suite, nested branches, and failure in
 a reached test. Lean checks the allocation order and suppressed writes.
 Go-only mutation controls record test and suite order and skipped effects.
-[Branch checks](../../Silmaril/Languages/Starlark/Frontend/Module/BranchCallChecks.lean) · [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+[Branch checks](../../../Silmaril/Languages/Starlark/Frontend/Module/BranchCallChecks.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 ### Comparison, membership and negation
 
@@ -2112,7 +2112,7 @@ lengths, incomparable fields, and mutations visible through a nested list
 alias. The normalized binary64 controls cover NaNs through both carriers.
 [Sequence ordering rules and limits](starlark-lists.md#list-and-tuple-ordering)
 
-[Agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Value profiles](starlark-lists.md#list-and-tuple-equality-and-membership) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go precedence](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/syntax/parse.go#L644-L692)
+[Agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Value profiles](starlark-lists.md#list-and-tuple-equality-and-membership) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go precedence](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/syntax/parse.go#L644-L692)
 
 ### Integer and binary64 arithmetic expressions
 
@@ -2137,7 +2137,7 @@ the normalized trees for these groupings. Literal signs retain their
 constant lowering. The standalone scalar parser shares these operator levels.
 Module defaults retain their existing grammar for calls and also share the
 expanded scalar expressions.
-[Frontend controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Go precedence](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/syntax/parse.go#L628-L698)
+[Frontend controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Go precedence](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/syntax/parse.go#L628-L698)
 
 `scalarOp_agrees` connects ordered operand lowering and lexical resolution
 to the native operational and denotational results. The shared operator
@@ -2148,7 +2148,7 @@ results are exact, including beyond machine width. Floor division rounds
 toward negative infinity and a nonzero remainder has the divisor's sign.
 The same sources check signed operands, large integers and competing errors
 against pinned Go.
-[Elaboration and agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Scalar arithmetic](../../Silmaril/Languages/Starlark/Defs.lean) · [Go integer division and remainder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/int.go#L305-L347)
+[Elaboration and agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Scalar arithmetic](../../../Silmaril/Languages/Starlark/Defs.lean) · [Go integer division and remainder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/int.go#L305-L347)
 
 Complement and bitwise `&`, `^`, `|` operate on arbitrarily wide two's-complement
 integers. The Lean bit lemmas specify the result at every position, including
@@ -2161,7 +2161,7 @@ counts of 512 or more, even for a zero operand. Right shifts accept counts
 through `2^31 - 1`. These are count bounds. Integer values and results have
 arbitrary width. The checked evaluator records a type error for a noninteger
 count. Go gives a count-specific diagnostic when the left operand is an integer.
-[Core arithmetic spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#arithmetic-operations) · [Go count and resource checks](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1097-L1114) · [Signed bit lemmas](../../Silmaril/Languages/Starlark/IntegerBits/Thms.lean) · [Shift formulas](../../Silmaril/Languages/Starlark/Thms.lean)
+[Core arithmetic spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#arithmetic-operations) · [Go count and resource checks](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1097-L1114) · [Signed bit lemmas](../../../Silmaril/Languages/Starlark/IntegerBits/Thms.lean) · [Shift formulas](../../../Silmaril/Languages/Starlark/Thms.lean)
 
 A decimal float literal may use a leading or trailing point and an optional
 signed `e` or `E` exponent. The lexer constructs an exact rational from its
@@ -2197,7 +2197,7 @@ uses a canonical encoding for binary arithmetic and Go's NaN sign and payload
 can differ. [String `%`](#string-percent-formatting) has its own operand
 dispatch. Set carriers of bitwise tokens remain open. The dictionary pair has a separate dispatch for `|` and `|=`. Indexed
 and name augmentation also retain in-place list extension for `+=`.
-[Core spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#arithmetic-operations) · [Pinned Go operators](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L748-L1025) · [Pinned Go remainder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L534-L552) · [Numeric proofs](../../Silmaril/Languages/Starlark/Binary64/Arithmetic/Thms.lean) · [Binary64 value profile](starlark-builtins.md#resolved-binary64-values)
+[Core spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#arithmetic-operations) · [Pinned Go operators](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L748-L1025) · [Pinned Go remainder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L534-L552) · [Numeric proofs](../../../Silmaril/Languages/Starlark/Binary64/Arithmetic/Thms.lean) · [Binary64 value profile](starlark-builtins.md#resolved-binary64-values)
 
 ### String percent formatting
 
@@ -2214,7 +2214,7 @@ pinned Go, including finite `%F`, normalized `%e`/`%E`, and shortest
 as `%g`. A reached flag, width or precision byte is an unknown
 conversion, not an option. Ordinary numeric modulo uses its existing
 rules. String `%=` is outside this slice.
-[Admitted conversions, priority and proof](starlark-builtins.md#string-percent-formatting) · [Same-source controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFormatChecks.lean) · [Scientific controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatScientificChecks.lean) · [General controls](../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatGeneralChecks.lean)
+[Admitted conversions, priority and proof](starlark-builtins.md#string-percent-formatting) · [Same-source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/PercentFormatChecks.lean) · [Scientific controls](../../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatScientificChecks.lean) · [General controls](../../../Silmaril/Languages/Starlark/Frontend/Module/PercentFloatGeneralChecks.lean)
 
 ### Sequence concatenation and repetition
 
@@ -2267,8 +2267,8 @@ effects are retained. Staged RHS lowering preserves the reached heap and
 restores the caller's frame. Indexed and field bytes augmentation and mixed
 arithmetic remain unsupported. Ordinary [bytes repetition](starlark-lists.md#direct-bytes-repetition)
 uses its own checked rule for bytes and an exact integer in either order.
-[Lexical augmentation](../../Silmaril/Languages/Starlark/Functions/NamedBinaryAugment/Thms.lean) · [Octet judgment](../../Silmaril/Languages/Starlark/Lists/BinaryConcat/Thms.lean) · [Execution and staging](../../Silmaril/Languages/Starlark/Functions/BinaryConcat/Thms.lean)
-[Exact expression agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Sequence lemmas](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go dispatch](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L770-L901) · [Pinned Go size and count policy](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1143-L1194)
+[Lexical augmentation](../../../Silmaril/Languages/Starlark/Functions/NamedBinaryAugment/Thms.lean) · [Octet judgment](../../../Silmaril/Languages/Starlark/Lists/BinaryConcat/Thms.lean) · [Execution and staging](../../../Silmaril/Languages/Starlark/Functions/BinaryConcat/Thms.lean)
+[Exact expression agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Sequence lemmas](../../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean) · [Pinned Go dispatch](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L770-L901) · [Pinned Go size and count policy](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1143-L1194)
 
 ### Calls in list displays
 
@@ -2296,7 +2296,7 @@ separators, and a reached binding error. Lean inspects the allocation
 prefix. Go-only mutation traces check element order and skipped effects.
 The standalone scalar parser stays call-free. Header displays are admitted
 when they contain a [comprehension](#comprehension-bearing-defaults).
-[List display checks](../../Silmaril/Languages/Starlark/Frontend/Module/ListDisplayChecks.lean) · [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+[List display checks](../../../Silmaril/Languages/Starlark/Frontend/Module/ListDisplayChecks.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 ### Calls in tuple displays
 
@@ -2325,7 +2325,7 @@ Go's enclosing parenthesis node for nonempty tuples and advances the
 empty tuple's closing-token position to its half-open end.
 Standalone scalar parsing and root collection displays in parameter
 defaults retain their prior scope.
-[Tuple display checks](../../Silmaril/Languages/Starlark/Frontend/Module/TupleDisplayChecks.lean) · [Theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
+[Tuple display checks](../../../Silmaril/Languages/Starlark/Frontend/Module/TupleDisplayChecks.lean) · [Theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean)
 
 ### Dictionary displays with expression keys
 
@@ -2353,7 +2353,7 @@ The pinned spec rejects duplicates. Go updates its private display
 dictionary before reporting a duplicate, while Lean keeps the first
 accepted row. Python's shared display syntax uses last-value semantics
 for duplicate keys.
-[Pinned spec][dict-display-spec] · [Core rules](starlark-functions.md#collection-displays-and-subscript-reads) · [Agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/DictionaryDisplayChecks.lean)
+[Pinned spec][dict-display-spec] · [Core rules](starlark-functions.md#collection-displays-and-subscript-reads) · [Agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/DictionaryDisplayChecks.lean)
 
 ### List and dictionary comprehensions
 
@@ -2432,7 +2432,7 @@ reports an uninitialized local. Pinned Go uses the earlier value and
 completes. The core spec places all generator binders in the same lexical
 block except for the first iterable.
 
-[Pinned spec][comp-spec] · [Pinned Go resolution][go-comp-resolve] · [Checked rules](starlark-functions.md#list-comprehension-assignment) · [Source proof](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Controls](../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean)
+[Pinned spec][comp-spec] · [Pinned Go resolution][go-comp-resolve] · [Checked rules](starlark-functions.md#list-comprehension-assignment) · [Source proof](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Controls](../../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean)
 
 ### Expression statements and stores containing comprehensions
 
@@ -2457,7 +2457,7 @@ Lean and Go reject list assignment during active iteration. CPython
 performs the same assignment and the alias sees the change. Lean also
 checks the retained private heap and restores the caller's iterator
 context. The fresh-local comprehension policy still applies.
-[Pinned assignments][assignment-spec] · [Pinned mutation rules][mutation-spec] · [Runtime theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Expression and pattern controls](../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean) · [Indexed controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+[Pinned assignments][assignment-spec] · [Pinned mutation rules][mutation-spec] · [Runtime theorems](../../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Expression and pattern controls](../../../Silmaril/Languages/Starlark/Frontend/Module/ComprehensionChecks.lean) · [Indexed controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
 
 ### Mixed name and subscript destructuring
 
@@ -2490,7 +2490,7 @@ store to a list under active iteration and keep the earlier child update.
 CPython completes that assignment. The frozen-import control uses the
 Starlark loader and retains an earlier store before rejection.
 
-[Pinned assignments][assignment-spec] · [Go leaf and sequence compilation][go-assignment-leaves] · [Source theorem](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Runtime rules](starlark-functions.md#mixed-name-and-subscript-targets) · [Controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+[Pinned assignments][assignment-spec] · [Go leaf and sequence compilation][go-assignment-leaves] · [Source theorem](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Runtime rules](starlark-functions.md#mixed-name-and-subscript-targets) · [Controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
 
 ### Immutable bytes as a plain subscript target
 
@@ -2506,7 +2506,7 @@ branch never converts its index. The existing explicit `catch` host projects
 only the new typed fault here. Reads, mutation of other receivers, and
 augmented stores keep their previous rules.
 
-[Exact direct and staged outcomes](../../Silmaril/Languages/Starlark/Functions/BytesAssignment/Thms.lean)
+[Exact direct and staged outcomes](../../../Silmaril/Languages/Starlark/Functions/BytesAssignment/Thms.lean)
 
 ### List-display named defaults
 
@@ -2526,7 +2526,7 @@ supplies the free names, elements run once in order, and the closure saves
 the list reference. Omitted arguments reuse that reference; an explicit
 argument does not replace it. A reached element error skips the rest of the
 display, later defaults, and closure installation while retaining earlier
-effects. [Direct and staged contracts](../../Silmaril/Languages/Starlark/Frontend/Module/ListDefaults/Thms.lean)
+effects. [Direct and staged contracts](../../../Silmaril/Languages/Starlark/Frontend/Module/ListDefaults/Thms.lean)
 
 The pinned Go evaluator harness runs `function.star` as separate chunks.
 In unchanged chunk 2, both Lean loader routes retire all seven commands,
@@ -2543,7 +2543,7 @@ or undo reached effects. Only explicit `catch` projects that fault as
 `append: cannot append to frozen list`. Uncaught calls remain errors;
 other frozen mutations, active iteration, invalid call shapes and missing
 methods do not gain a projection. See the
-[reached-state and staging contracts](../../Silmaril/Languages/Starlark/Functions/FrozenListAppend/Thms.lean).
+[reached-state and staging contracts](../../../Silmaril/Languages/Starlark/Functions/FrozenListAppend/Thms.lean).
 
 ### Bare tuple values in assignments and returns
 
@@ -2563,7 +2563,7 @@ placement (such as a comprehension or lambda) uses the existing checked
 direct and scratch-lowered routes. Call arguments, lambda bodies, parameter
 defaults, dict keys, and bare expression statements keep their previous
 grammar. A final comma is still rejected in these bare value forms.
-[Denotational and staging contracts](../../Silmaril/Languages/Starlark/Frontend/Module/BareTupleValues/Thms.lean)
+[Denotational and staging contracts](../../../Silmaril/Languages/Starlark/Frontend/Module/BareTupleValues/Thms.lean)
 
 The pinned `function.star` evaluator chunk 3 completes unchanged in both
 loader routes (ten commands, zero reports). Bare tuple values also admit
@@ -2603,7 +2603,7 @@ its binders. [Ordinary `for` statements](#mixed-subscript-targets) share
 the store plan and use the surrounding function's lexical layout.
 Receiver and index expressions containing comprehensions remain outside
 both target profiles. Attribute stores have their own receiver contract.
-[Pinned comprehensions][comp-spec] · [Pinned assignments][assignment-spec] · [Pinned Go resolution][go-comp-resolve] · [Go generator compilation][go-comp-loop] · [Go field receiver contract][go-field-store] · [Execution theorems](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+[Pinned comprehensions][comp-spec] · [Pinned assignments][assignment-spec] · [Pinned Go resolution][go-comp-resolve] · [Go generator compilation][go-comp-loop] · [Go field receiver contract][go-field-store] · [Execution theorems](../../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
 
 ### Augmented stores containing comprehensions
 
@@ -2633,7 +2633,7 @@ observe source behavior. Exact heap agreement is between Lean's independent
 operational rules and its denotation.
 
 Module names retain the existing rebinding policy.
-[Pinned augmentation][augmented-spec] · [Pinned mutation rules][mutation-spec] · [Pinned repetition][repetition-spec] · [Go tuple repetition][go-tuple-repeat] · [Exact outcomes](../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+[Pinned augmentation][augmented-spec] · [Pinned mutation rules][mutation-spec] · [Pinned repetition][repetition-spec] · [Go tuple repetition][go-tuple-repeat] · [Exact outcomes](../../../Silmaril/Languages/Starlark/Functions/Comprehensions/Expression/Thms.lean) · [Controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
 
 ### Leading loads and UTF-8 graphs
 
@@ -2673,7 +2673,7 @@ treats label spellings as opaque strings. Filesystem access and path resolution
 belong to the caller. The single-module `Frontend.Module.runUtf8` uses an empty
 catalog. Use `Frontend.Module.Loader.loadUtf8` to prepare a graph and start a
 cold load, or `Prepared.load` to reuse the matching loader session.
-[UTF-8 loader](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Defs.lean)
+[UTF-8 loader](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Defs.lean)
 
 The same return lowering supports a nullary importer wrapper such as
 `def relay():` with the indented body `return imported(11)`, after a leading
@@ -2684,7 +2684,7 @@ wrapper's return value. When the wrapper calls `imported()`, the missing
 argument preempts a later module assignment. As in the normalized examples,
 load and return evaluation use the existing resolved loader. The text
 fixture exercises the normalized wrapper shape from #4613.
-[Importer controls](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Checks.lean) · [Checked wrapper profile](https://github.com/hiloopai/silmaril-lean/pull/4613)
+[Importer controls](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Checks.lean) · [Checked wrapper profile](https://github.com/hiloopai/silmaril-lean/pull/4613)
 
 
 For module 0, the producer text is
@@ -2710,13 +2710,13 @@ exercise both cases. They also run a late load with a missing export and
 observe the preceding assignment. The frontend rejects late loads as outside
 this leading-load profile. Nested loads, empty import lists, and private export
 names have separate diagnostics or validation errors.
-[Loader checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Checks.lean)
+[Loader checks](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Checks.lean)
 
 `Frontend.Module.Loader.runs_iff_load` reuses the existing agreement theorem
 after preparation, on the normalized manifest and shared declaration table.
 The two-module examples exercise specific source texts. General text adequacy
 and a correspondence between Go's partial globals and the Lean session remain
-open. [Loader theorem](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean)
+open. [Loader theorem](../../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean)
 
 ## Logical lines and layout
 
@@ -2790,11 +2790,11 @@ carrier. Non-plain load operands remain outside this profile. The triple
 scanner uses the existing source-derived lexer budget, not a fixed limit on
 lines or decoded bytes.
 
-[`OctalRuns`, `Escapes`, and `Decodes`](../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Thms.lean)
+[`OctalRuns`, `Escapes`, and `Decodes`](../../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Thms.lean)
 characterize maximal consumption, exact decoded text, or the first reached
-body fault. [`lowersDecodedString` and `rejectsDecodedString`](../../Silmaril/Languages/Starlark/Frontend/Module/Quoted/Thms.lean)
+body fault. [`lowersDecodedString` and `rejectsDecodedString`](../../../Silmaril/Languages/Starlark/Frontend/Module/Quoted/Thms.lean)
 connect that result and source span to the existing string operand lowerer.
-[`TripleScans`](../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Triple/Thms.lean)
+[`TripleScans`](../../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Triple/Thms.lean)
 selects the close or reached untermination over the original source cursor.
 `lowersTripleString`, `tripleString_scanFault`, and `tripleString_decodeFault`
 compose that scan with decoding and lowering, retaining original byte,
@@ -2824,9 +2824,9 @@ reported from the prefix and win over malformed escapes; errors in a closed
 body start at the opening quote (after the prefix) and end at the original
 closing delimiter's end. `load` still requires plain string tokens.
 
-[`DecodesBytes`](../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Bytes/Thms.lean)
+[`DecodesBytes`](../../../Silmaril/Languages/Starlark/Frontend/Lexer/Quoted/Bytes/Thms.lean)
 relates a normalized body to the exact payload or first reached fault.
-[`lowersDecodedBytes`, `rejectsDecodedBytes`, and `resolvedBytes_exact`](../../Silmaril/Languages/Starlark/Frontend/Module/Bytes/Thms.lean)
+[`lowersDecodedBytes`, `rejectsDecodedBytes`, and `resolvedBytes_exact`](../../../Silmaril/Languages/Starlark/Frontend/Module/Bytes/Thms.lean)
 connect those results to the token span, module operand, and state-preserving
 binary atom. The carrier supports [direct equality, `type`, and byte-count `len`](starlark-builtins.md#distinct-bytes-observations),
 [read-only subscripts and slices](starlark-functions.md#binary-subscript-reads),
@@ -2860,9 +2860,9 @@ state. The standalone scalar parser is unchanged. The module parser also
 accepts the [bounded inline definition suite](#inline-definition-suites) below;
 a child can also return an [ordinary lambda expression](#lambda-expressions).
 No Go option or new stock builtin is enabled.
-[Frontend theorems](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) ·
+[Frontend theorems](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) ·
 [Lexical definition and capture rules](starlark-modules.md#nested-function-captures) ·
-[Same-source fixtures](../../Silmaril/Languages/Starlark/Frontend/Module/NestedDefinitionChecks.lean)
+[Same-source fixtures](../../../Silmaril/Languages/Starlark/Frontend/Module/NestedDefinitionChecks.lean)
 
 To compare the UTF-8 fixtures, run the oracle from a clean checkout of
 `go.starlark.net` at `4f4267fb140d1e8b91c9bce55cee2f809e8840dd`:
@@ -2891,7 +2891,7 @@ belong to the enclosing parser. Empty segments, compound statements in the
 sequence and standalone scalar inline functions stay outside this profile.
 The same logical-line boundary is also used for [control suites](#inline-control-suites).
 
-[`InlineSuite.parses_iff`](../../Silmaril/Languages/Starlark/Frontend/InlineSuite/Thms.lean)
+[`InlineSuite.parses_iff`](../../../Silmaril/Languages/Starlark/Frontend/InlineSuite/Thms.lean)
 relates the entire located statement list and reached token cursor (or first
 diagnostic) to independent logical-line rules. The same `lowerCommand` and
 `lowerBodyStmt` rules consume this list as for an indented body.
@@ -3191,7 +3191,7 @@ callee and four operand groups running once in order. Operand effects survive
 reached spread and binding errors. A failed computed callee retains its own
 effect and prevents outer operand effects. Go-only controls also check the
 rejection of named operands after `*` and `*` after `**`.
-[Shared spread checks](../../Silmaril/Languages/Starlark/Frontend/Module/SpreadChecks.lean) · [Go effect controls](../../scripts/starlark/frontend/spreads.go)
+[Shared spread checks](../../../Silmaril/Languages/Starlark/Frontend/Module/SpreadChecks.lean) · [Go effect controls](../../../scripts/starlark/frontend/spreads.go)
 
 The pinned Go scanner accepts significant tabs. The fixtures observe one tab
 or a space plus a tab aligned with eight spaces, and two tabs aligned with
@@ -3201,7 +3201,7 @@ Lean frontend rejects significant tabs under the core rule. Go also admits
 scalar target, duplicate parameter names, top-level `if`, and top-level
 `return`, with validation handled separately from syntax. The Lean frontend
 reports those errors at its source boundary.
-[Go scanner][go-scan] · [Oracle driver](../../scripts/starlark/frontend/run.sh)
+[Go scanner][go-scan] · [Oracle driver](../../../scripts/starlark/frontend/run.sh)
 
 ## Next parser boundary
 

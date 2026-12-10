@@ -17,7 +17,7 @@ nanosecond denotation stays exact. Calendar rebasing, timezone lookup and
 public IPC writing are separate profiles.
 
 [INT96 word and Gregorian laws](parquet-int96.md) ·
-[Exact tick narrowing](timestamp.md) ·
+[Exact tick narrowing](../numerics/timestamp.md) ·
 [Mixed selected-leaf source](parquet-int96-mixed-file.md) ·
 [Typed modern TIMESTAMP events](parquet-timestamp-events.md)
 
@@ -43,7 +43,7 @@ group contributes one batch, including a successfully framed zero-row group.
   `readAll_reference` and `readAll_first_error` establish the ordered trace
   and exact batch prefix on failure.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Int96/Mixed/File/Events/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int96/Mixed/File/Events/Thms.lean)
 
 ## Independent fixtures and readback
 
@@ -64,10 +64,10 @@ timezone, and every ordered nullable signed payload to its Parquet read.
 The six readbacks cover both interpretations, mixed V1 nanos, mixed V2
 micros with batch sizes `[24, 0, 24, 24]`, and the required V1 endpoints.
 
-[Oracle and SHA-256 pins](../../scripts/parquet-int96-arrow-events/check-fixtures.py) ·
-[Test-only IPC emitter](../../scripts/parquet-int96-arrow-events/Emit.lean) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Int96/Mixed/File/Events/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle and SHA-256 pins](../../../scripts/parquet-int96-arrow-events/check-fixtures.py) ·
+[Test-only IPC emitter](../../../scripts/parquet-int96-arrow-events/Emit.lean) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Int96/Mixed/File/Events/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Int96.Mixed.File.Events.Tests +Silmaril.Formats.Arrow.TimestampStream.FromCsv.Defs

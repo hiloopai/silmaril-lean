@@ -64,4 +64,4 @@ function bodies for closing an arbitrary related call.
 `simulation/fairness_adequacy.v:679–692` give the broader fairness
 boundary.
 
-[Theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/ProtectedBridge/Thms.lean) · [Finite-tree adequacy](pldi25-example18-fork-tree.md) · [Protected callee and call framing](pldi25-example18-open-call.md)
+[Theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/ProtectedBridge/Thms.lean) · [Finite-tree adequacy](pldi25-example18-fork-tree.md) · [Protected callee and call framing](pldi25-example18-open-call.md)

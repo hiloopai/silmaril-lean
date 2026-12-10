@@ -7,7 +7,7 @@ public import Silmaril.Wasm.Component.Reference.LinkedGInf.Defs
 /-!
 # What a legal reference injection needs from the reference owner: definitions
 
-The concrete reference injections of the reference owner (`docs/projects/component-semantics.md`)
+The concrete reference injections of the reference owner (`docs/projects/wasm/component-semantics.md`)
 are `Linked2.refSessEquivFull_iff_denD`, which relates the reference machine's
 `Linked2.RefSessEquivFull` to `l.toComp.denD (impSemD (profile o))`, and
 `LinkedG.compSession_inj_full`. This module states the legal counterpart and the **exact**

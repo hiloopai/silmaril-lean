@@ -4,7 +4,7 @@ This slice binds the two status reads in the existing standard-object
 `X86-RUN` model. It uses the certified logical `machine/x86` world of ACL2
 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`, tree
 `66d80ea68f664b931f8982b607fe2305f3cec0e4`, with `X86ISA_EXEC=nil`.
-[World artifact](../../corpus/acl2/x86-status/acl2-8.7.json) ·
+[World artifact](../../../corpus/acl2/x86-status/acl2-8.7.json) ·
 [Standard X86-RUN model](acl2-x86-run-standard.md) · [Pinned state source][state]
 
 | Export | Logical path | Foundational stobj implementation |
@@ -44,8 +44,8 @@ keys, defaults and slots. Lean checks the generated module, the representation
 lemmas, and the specialization of the original admitted body and halted
 statement. ACL2 certification, world export, and the Python translation
 establish source provenance. Lean checks the conditional model and proofs.
-[Checker](../../tools/acl2-x86isa/check_status_accessors.py) ·
-[Lean interface](../../Silmaril/Logic/ACL2/X86Run/Status/Thms.lean)
+[Checker](../../../tools/acl2-x86isa/check_status_accessors.py) ·
+[Lean interface](../../../Silmaril/Logic/ACL2/X86Run/Status/Thms.lean)
 
 The remaining parameters are the non-NIL predicates for `X86ISA::X86REC-P1`
 (the typed, ordered entry-list recognizer) and `ACL2::<<` (the strict key

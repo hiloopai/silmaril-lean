@@ -1,6 +1,6 @@
 # Wasm tool benchmarks
 
-[Reproduce the measurement](#reproduce) · [Per-fixture results](../benchmarks/wasm-v133-2026-10-25.json) · [Wasm guide](wasm.md)
+[Reproduce the measurement](#reproduce) · [Per-fixture results](../../benchmarks/wasm-v133-2026-10-25.json) · [Wasm guide](wasm.md)
 
 These measurements compare native executables with Binaryen **version_133** on
 original upstream module inputs. They measure accepted input, independently

@@ -3,7 +3,7 @@
 Normal modal logic K, the modal μ-calculus (with vectorial and finite-vector fixed points and
 substitution), propositional dynamic logic, CTL, reachability logic over matching-logic fixed
 points, and Wasm step observations as a modal logic. Each logic is an institution (`inst`) with
-the comorphisms between them registered in the [logic graph](logic-graph.md)
+the comorphisms between them registered in the [logic graph](../logic-graph.md)
 (`Silmaril/LogicGraph`). The sections below are the guides of each development.
 
 ## Normal modal K
@@ -42,7 +42,7 @@ propositional institution. It includes a signature functor, sentence translation
 point-valuation model functor, satisfaction proof and renaming naturality. Its
 conjunction/disjunction encodings use classical logic.
 
-The checked example in [Examples.lean](../../Silmaril/Logic/Modal/Examples.lean) uses:
+The checked example in [Examples.lean](../../../Silmaril/Logic/Modal/Examples.lean) uses:
 
 ```mermaid
 flowchart LR
@@ -64,7 +64,7 @@ The deadlocked state demonstrates the intended vacuous truth of box.
 This is semantic K. A Hilbert derivation system, completeness, and full
 T/S4/S5 institutions are future additions. The shared institution comorphism is
 available for Hets integration; no unproved diagram edge is presented as a
-formal map. The [actual Wasm step observation adapter](modal-wasm-step-observations.md)
+formal map. The [actual Wasm step observation adapter](../modal-wasm-step-observations.md)
 provides a direct operational interpretation and a two-DROP client. Strict remote
 Lean validation passed for both. SSA execution remains a follow-up, and this
 adapter does not assert a compiler theorem.
@@ -124,7 +124,7 @@ flowchart LR
   Dead["Unlabelled deadlock"]
 ```
 
-The checked [examples](../../Silmaril/Logic/ModalMu/Examples.lean) prove:
+The checked [examples](../../../Silmaril/Logic/ModalMu/Examples.lean) prove:
 
 - Entry reaches Exit; both fail `forever` because Exit has no next step.
 - The two-state cycle satisfies `forever` but never reaches a state labelled target.
@@ -185,19 +185,19 @@ of satisfiability, absence of a satisfying model and semantic consequence.
 
 ## Implemented translations
 
-The [CTL guide](ctl.md) describes `CTL.ctlToMu`, an institution comorphism with
+The [CTL guide](../ctl.md) describes `CTL.ctlToMu`, an institution comorphism with
 exact denotation and model expansion. **CTL** (computation tree logic) quantifies
 over paths through a branching graph. Its `Formula.toMu` compiler translates
 its finite-until and infinite-path operators to actual modal μ formulas.
 
 In the other direction, `Matching.FixedPoint.modalToMatching` translates modal
-μ formulas into [positive fixed-point matching patterns](fixed-point-matching.md).
+μ formulas into [positive fixed-point matching patterns](../fixed-point-matching.md).
 It preserves their denotations in pointed matching models and has exact model
 expansion. A pattern denotes a set of values; its distinguished point plays the
 role of the chosen graph state. This is the pointed presentation, distinct from
 requiring a sentence to hold globally at all points.
 
-The [LTL occurrence tableau](ltl-tableau.md) now compiles full **LTL** (linear
+The [LTL occurrence tableau](../ltl-tableau.md) now compiles full **LTL** (linear
 temporal logic, describing a single time sequence) to scalar modal μ syntax.
 `Silmaril.Logic.Temporal.LTL.Tableau.ltlFormula_correct` says the result holds at a
 graph state exactly when
@@ -207,9 +207,9 @@ has no infinite path, so it rejects these existential-path formulas. This is
 not an institution comorphism from individual trace models to branching graphs;
 a general CTL* translation remains separate work.
 
-The [finite simultaneous fixed-point compiler](modal-mu-finite-vector.md)
+The [finite simultaneous fixed-point compiler](../modal-mu-finite-vector.md)
 eliminates finite uniform systems of least or greatest equations into scalar
-syntax. [Variable substitution](../../Silmaril/Logic/ModalMu/Substitution/Defs.lean) replaces free
+syntax. [Variable substitution](../../../Silmaril/Logic/ModalMu/Substitution/Defs.lean) replaces free
 fixed-point variables with capture avoidance; it is separate from renaming
 atom and action names.
 
@@ -287,7 +287,7 @@ both displayed μ binders by ν gives the greatest-block construction.
 `bekic_lfp` and `bekic_gfp` prove these generic product-lattice identities using
 actual leastness/greatestness and parameter monotonicity.
 
-The [source and compiler definitions](../../Silmaril/Logic/ModalMu/Vector/Defs.lean)
+The [source and compiler definitions](../../../Silmaril/Logic/ModalMu/Vector/Defs.lean)
 use the actual pair-powerset operator in `System.operator`, and
 `System.denote greatest M ρ` selects its genuine fixed point (`false`=least,
 `true`=greatest). `secondParam` swaps only X/Y indices before binding Y;
@@ -295,7 +295,7 @@ use the actual pair-powerset operator in `System.operator`, and
 `secondScalar` instantiates the Y-solution at the first scalar solution.
 Both outputs use existing `ModalMu.Formula` syntax.
 
-The [public theorem header](../../Silmaril/Logic/ModalMu/Vector/Thms.lean) exposes
+The [public theorem header](../../../Silmaril/Logic/ModalMu/Vector/Thms.lean) exposes
 `System.compile_correct`: the pair of scalar denotations equals the independent
 simultaneous solution for every model and every captured outer valuation.
 `firstScalar_map` and `secondScalar_map` are syntactic naturality equalities for
@@ -305,7 +305,7 @@ reindexing has its own source and compiled **semantic** equalities,
 `denote_renameOuter` and `compile_renameOuter`; a syntactic outer-variable
 commutation theorem is not asserted.
 
-The separate [positive substitution API](../../Silmaril/Logic/ModalMu/Substitution/Thms.lean)
+The separate [positive substitution API](../../../Silmaril/Logic/ModalMu/Substitution/Thms.lean)
 performs simultaneous formula insertion. It does not substitute an image again.
 Under either fresh μ/ν binder, it preserves variable 0 and shifts all old images.
 `Formula.denote_substitute` is an open-environment equality, and
@@ -313,7 +313,7 @@ Under either fresh μ/ν binder, it preserves variable 0 and shifts all old imag
 uses the existing positive free-variable grammar, so monotonicity does not rely
 on an external positivity assumption.
 
-The [controls](../../Silmaril/Logic/ModalMu/Vector/Examples.lean) check mutually
+The [controls](../../../Silmaril/Logic/ModalMu/Vector/Examples.lean) check mutually
 recursive X=P∪Y/Y=X with an arbitrary captured set P (μ gives P/P, ν gives the
 full/full pair); noncapture beneath both a μ and a ν; and the coupled modal
 system X=p∨◇Y/Y=◇X on a two-state toggle, where the least coordinate solutions
@@ -323,7 +323,7 @@ successors. The semantic system controls evaluate actual compiled scalar outputs
 well as the independent source solution; the nested capture control is an
 exact syntax equality.
 
-The [audit target](../../Silmaril/Logic/ModalMu/Vector/Audits.lean) passed a targeted
+The [audit target](../../../Silmaril/Logic/ModalMu/Vector/Audits.lean) passed a targeted
 incremental `--wfail` build with 18 exact axiom guards and zero compiler errors
 or warnings. The outputs use only Lean's standard logical axioms. Full PR CI
 then passed at `bfacc6f1bee95d7caada3b278ace15114ecb6c37`
@@ -418,7 +418,7 @@ axioms used, with no added axioms, `sorry` or `native_decide`.
 Only uniform blocks are compiled; mixed-priority simultaneous blocks remain
 pending. Existing scalar nested μ/ν formulas may occur inside the bodies. No
 output-size or runtime bound is proved. The compiler now supports the separate
-[Büchi formula construction on the original graph](buchi-base-formula.md), which
+[Büchi formula construction on the original graph](../buchi-base-formula.md), which
 uses it for an inner μ block and an outer ν block. Constructing automata from LTL
 or CTL*, and a full CTL* translation and institution arrow, remain pending.
 
@@ -450,7 +450,7 @@ together: tests can contain modal formulas, including further tests and stars.
 
 ## A checked example
 
-The [example module](../../Silmaril/Logic/PDL/Examples.lean) has this three-state model:
+The [example module](../../../Silmaril/Logic/PDL/Examples.lean) has this three-state model:
 
 ```mermaid
 flowchart LR
@@ -540,12 +540,12 @@ new `X`. The proof covers open continuations and nested tests/stars.
 
 | Claim | Source evidence |
 | --- | --- |
-| Actual relational meanings; star is reflexive-transitive closure | [Defs](../../Silmaril/Logic/PDL/Defs.lean), `Program.Rel` |
-| Star iff some finite length; relational/diamond/box unfolding | [semantic proofs](../../Silmaril/Proofs/Logic/PDL/Semantics.lean), `star_finite`, `star_unfold`, `diamond_star_unfold`, `box_star_unfold` |
-| Institution renaming law | [Thms](../../Silmaril/Logic/PDL/Thms.lean), `institution` and mutual map/satisfaction proofs |
-| Continuation and formula equivalence | [translation proofs](../../Silmaril/Proofs/Logic/PDL/MuTranslation.lean), `Program.toMu_correct`, `Formula.toMu_correct` |
-| Capture avoidance | [variable proofs](../../Silmaril/Proofs/Logic/ModalMu/Variables.lean), `denote_renameVars`, `denote_shift`, `denote_closedAt` |
-| Actual natural comorphisms and model expansion | [K proofs](../../Silmaril/Proofs/Logic/PDL/K.lean), [μ naturality](../../Silmaril/Proofs/Logic/PDL/MuNaturality.lean) |
+| Actual relational meanings; star is reflexive-transitive closure | [Defs](../../../Silmaril/Logic/PDL/Defs.lean), `Program.Rel` |
+| Star iff some finite length; relational/diamond/box unfolding | [semantic proofs](../../../Silmaril/Proofs/Logic/PDL/Semantics.lean), `star_finite`, `star_unfold`, `diamond_star_unfold`, `box_star_unfold` |
+| Institution renaming law | [Thms](../../../Silmaril/Logic/PDL/Thms.lean), `institution` and mutual map/satisfaction proofs |
+| Continuation and formula equivalence | [translation proofs](../../../Silmaril/Proofs/Logic/PDL/MuTranslation.lean), `Program.toMu_correct`, `Formula.toMu_correct` |
+| Capture avoidance | [variable proofs](../../../Silmaril/Proofs/Logic/ModalMu/Variables.lean), `denote_renameVars`, `denote_shift`, `denote_closedAt` |
+| Actual natural comorphisms and model expansion | [K proofs](../../../Silmaril/Proofs/Logic/PDL/K.lean), [μ naturality](../../../Silmaril/Proofs/Logic/PDL/MuNaturality.lean) |
 
 Selected source correspondence is pinned privately under
 `kozen-parikh-1981-pdl` in `references.bib`, printed
@@ -692,13 +692,13 @@ is claimed.
 
 | Claim | Definition or proof |
 | --- | --- |
-| Direct formulas, finite until, infinite paths and deadlock-aware operators | [`CTL/Defs.lean`](../../Silmaril/Logic/CTL/Defs.lean) |
-| Explicit finite-prefix and infinite-path laws | [`CTL/Semantics.lean`](../../Silmaril/Proofs/Logic/CTL/Semantics.lean) |
-| Least/greatest fixed-point equivalences | [`CTL/FixedPoint.lean`](../../Silmaril/Proofs/Logic/CTL/FixedPoint.lean) |
-| AF/AU maximal-path theorems, continuation construction, terminal and serial laws | [`CTL/Derived.lean`](../../Silmaril/Proofs/Logic/CTL/Derived.lean) |
-| Institution and actual K translation | [`CTL/Thms.lean`](../../Silmaril/Logic/CTL/Thms.lean) |
-| Capture-safe modal μ translation and model expansion | [`CTL/Mu/Defs.lean`](../../Silmaril/Logic/CTL/Mu/Defs.lean), [`CTL/Mu.lean`](../../Silmaril/Proofs/Logic/CTL/Mu.lean) |
-| Finite, cyclic, deadlocked, infinite and nested examples; axiom guards | [`CTL/Examples.lean`](../../Silmaril/Logic/CTL/Examples.lean) |
+| Direct formulas, finite until, infinite paths and deadlock-aware operators | [`CTL/Defs.lean`](../../../Silmaril/Logic/CTL/Defs.lean) |
+| Explicit finite-prefix and infinite-path laws | [`CTL/Semantics.lean`](../../../Silmaril/Proofs/Logic/CTL/Semantics.lean) |
+| Least/greatest fixed-point equivalences | [`CTL/FixedPoint.lean`](../../../Silmaril/Proofs/Logic/CTL/FixedPoint.lean) |
+| AF/AU maximal-path theorems, continuation construction, terminal and serial laws | [`CTL/Derived.lean`](../../../Silmaril/Proofs/Logic/CTL/Derived.lean) |
+| Institution and actual K translation | [`CTL/Thms.lean`](../../../Silmaril/Logic/CTL/Thms.lean) |
+| Capture-safe modal μ translation and model expansion | [`CTL/Mu/Defs.lean`](../../../Silmaril/Logic/CTL/Mu/Defs.lean), [`CTL/Mu.lean`](../../../Silmaril/Proofs/Logic/CTL/Mu.lean) |
+| Finite, cyclic, deadlocked, infinite and nested examples; axiom guards | [`CTL/Examples.lean`](../../../Silmaril/Logic/CTL/Examples.lean) |
 
 The targeted warnings-as-errors build passed, including six guards checking
 that selected results use only `propext`, `Classical.choice` and `Quot.sound`.
@@ -800,7 +800,7 @@ This is a relational matching presentation. Ordinary deterministic configuration
 algebras are included by singleton-valued old operations; no new deterministic
 algebra model class is silently identified with all matching models. The step
 relation is stored as a designated operation. The separate
-[operational rule-system interface](reachability-rule-system.md) constructs an
+[operational rule-system interface](../reachability-rule-system.md) constructs an
 induced relation from native matching-pattern rules and proves its connection
 to this semantic interface. It does not certify an arbitrary rule engine.
 
@@ -862,8 +862,8 @@ checked target adapter; it is not a new Wasm execution semantics.
 The generic Hoare→reachability and rewriting→reachability institution bridges,
 conditional-rule semantics, relative completeness and fairness remain separate
 developments. Source proof systems now have separate guides: the
-[restricted guarded derivation interface](reachability-guarded-derivation.md)
-and the [full eight-rule A/C calculus](reachability-derivation-calculus.md).
+[restricted guarded derivation interface](../reachability-guarded-derivation.md)
+and the [full eight-rule A/C calculus](../reachability-derivation-calculus.md).
 Their soundness results apply to their explicit derivation constructors and
 hypotheses. This semantic interface supplies the institution map to fixed-point
 matching; it does not itself validate arbitrary reachability proof certificates.
@@ -872,12 +872,12 @@ matching; it does not itself validate arbitrary reachability proof certificates.
 
 | Claim | Declaration or module |
 | --- | --- |
-| Shared variables, three direct modes and recursive compilation | [`Defs.lean`](../../Silmaril/Logic/Reachability/Defs.lean): `Sentence.Satisfies`, `Mode.Holds`, `encode` |
-| Finite-terminal obstruction and compiler correctness | [`Semantics.lean`](../../Silmaril/Proofs/Logic/Reachability/Semantics.lean): `allPartial_iff_no_bad`, `encode_correct` |
-| Signature reducts, naturality, model expansion and consequence | [`Thms.lean`](../../Silmaril/Logic/Reachability/Thms.lean): `Sentence.satisfaction`, `toMatching`, `entails_iff` |
-| Realizing arbitrary nonempty transition systems | [`Relational.lean`](../../Silmaril/Logic/Reachability/Relational.lean): `relationalModel`, `atomRule_iff` |
+| Shared variables, three direct modes and recursive compilation | [`Defs.lean`](../../../Silmaril/Logic/Reachability/Defs.lean): `Sentence.Satisfies`, `Mode.Holds`, `encode` |
+| Finite-terminal obstruction and compiler correctness | [`Semantics.lean`](../../../Silmaril/Proofs/Logic/Reachability/Semantics.lean): `allPartial_iff_no_bad`, `encode_correct` |
+| Signature reducts, naturality, model expansion and consequence | [`Thms.lean`](../../../Silmaril/Logic/Reachability/Thms.lean): `Sentence.satisfaction`, `toMatching`, `entails_iff` |
+| Realizing arbitrary nonempty transition systems | [`Relational.lean`](../../../Silmaril/Logic/Reachability/Relational.lean): `relationalModel`, `atomRule_iff` |
 | Chain, cycle, branching, deadlock, infinite-carrier and variable controls | `Examples.lean` |
-| Two pinned Wasm steps and their compiled matching sentence | [`Wasm.lean`](../../Silmaril/Wasm/Logic/Reachability.lean): `two_steps`, `compiled_valid` |
+| Two pinned Wasm steps and their compiled matching sentence | [`Wasm.lean`](../../../Silmaril/Wasm/Logic/Reachability.lean): `two_steps`, `compiled_valid` |
 
 The current semantic sources were reviewed against this complete page and the
 passed at `89ac0342aa1a1f4fa526435150d88d40e93a3ef1` before

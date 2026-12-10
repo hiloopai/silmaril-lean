@@ -6,8 +6,8 @@ with the discrete category of models. For a signature map `f : A ⟶ B`, the
 sentence translation maps both states and the label forwards. The model
 reduct is predicate precomposition. Thus `M (mapEdge f e) ↔ reduct f M e`,
 the satisfaction condition checked by the existing atomic institution.
-[Institution framework](../../Silmaril/Logic/Institution/Basic.lean) ·
-[Operational signatures](../../Silmaril/Logic/Operational/Defs.lean)
+[Institution framework](../../../Silmaril/Logic/Institution/Basic.lean) ·
+[Operational signatures](../../../Silmaril/Logic/Operational/Defs.lean)
 
 ## Categories of transitions and machine shapes
 
@@ -17,8 +17,8 @@ a shape and a relation. A system arrow supplies a shape arrow and proves that
 every source step maps to a target step. These arrows compose by chaining the
 preservation proofs. `System.Hom.runs` preserves finite labelled runs in
 execution order using CSLib's `LTS.MTr`. The same LTS works with the repository's
-operational execution API. [Run theorem](../../Silmaril/Logic/Operational/Thms.lean) ·
-[Execution and enumeration](../../Silmaril/Semantics/Operational/Execution.lean)
+operational execution API. [Run theorem](../../../Silmaril/Logic/Operational/Thms.lean) ·
+[Execution and enumeration](../../../Silmaril/Semantics/Operational/Execution.lean)
 
 | Shape | Configuration and map |
 | --- | --- |
@@ -30,14 +30,14 @@ operational execution API. [Run theorem](../../Silmaril/Logic/Operational/Thms.l
 Each shape functor composes with the operational institution. A shape map can
 change observations or identify states. Moving an actual execution requires
 the forward simulation proof. Reflection, termination, and demonic correctness
-have separate obligations. [Machine shapes and laws](../../Silmaril/Logic/Operational/Machines/Thms.lean)
+have separate obligations. [Machine shapes and laws](../../../Silmaril/Logic/Operational/Machines/Thms.lean)
 
 The earlier finite-machine institution covers registered finite machine
 documents and their properties. The Cambridge Optimising Compilers transition
 institution uses steps as models of program theories over injective register
 renamings. The institutions here use predicates on steps as models and make
-individual permitted transitions the sentences. [Finite machines](automata.md) ·
-[Cambridge transition institution](../../Silmaril/Courses/Cambridge/OptimisingCompilers/Institutions/Transitions.lean)
+individual permitted transitions the sentences. [Finite machines](../computability/automata.md) ·
+[Cambridge transition institution](../../../Silmaril/Courses/Cambridge/OptimisingCompilers/Institutions/Transitions.lean)
 
 ## Checked model connections
 
@@ -46,12 +46,12 @@ individual permitted transitions the sentences. [Finite machines](automata.md) �
   Its control carrier retains the complete source state, including permissions
   and extension fields. The going and stop equivalences recover the existing
   relation on live sources. A stop goes to an explicit stopped configuration
-  with no outgoing step. [x86 adapter](../../Silmaril/X86/OperationalInstitution/Thms.lean)
+  with no outgoing step. [x86 adapter](../../../Silmaril/X86/OperationalInstitution/Thms.lean)
 - **WebAssembly Core.** Conversion in both directions preserves the complete
   store, frame, and administrative terms. The adapter reads the existing
   `Core.Step P host` relation verbatim. Its single label is unit, with
   the numeric profile and host relation kept as parameters. The regression
-  exercises the Core `nop` rule. [Wasm adapter](../../Silmaril/Wasm/Institution/Operational/Thms.lean)
+  exercises the Core `nop` rule. [Wasm adapter](../../../Silmaril/Wasm/Institution/Operational/Thms.lean)
 - **RISC-V.** The public tree has the register-only basic model, the extended
   RV64 machine and its process connection, and the LPS machine. The LPS
   adapter uses `stepAccesses` for a fixed segment list, retaining the complete
@@ -62,15 +62,15 @@ individual permitted transitions the sentences. [Finite machines](automata.md) �
   permission to load. An extended-machine adapter would need a terminal
   encoding for the outcomes of `MState.step`, including instruction and address
   payloads. A process-level LPS adapter would need changing segments and
-  syscall transitions. [Basic RV64](../../Silmaril/Machine/RiscV/Basic/Defs.lean) ·
-  [Extended machine](../../Silmaril/Machine/RiscV/Ext/Machine/Defs.lean) ·
-  [LPS machine](../../Silmaril/RiscV/LPS/Machine.lean) ·
-  [LPS adapter](../../Silmaril/RiscV/OperationalInstitution/LPS/Thms.lean)
+  syscall transitions. [Basic RV64](../../../Silmaril/Machine/RiscV/Basic/Defs.lean) ·
+  [Extended machine](../../../Silmaril/Machine/RiscV/Ext/Machine/Defs.lean) ·
+  [LPS machine](../../../Silmaril/RiscV/LPS/Machine.lean) ·
+  [LPS adapter](../../../Silmaril/RiscV/OperationalInstitution/LPS/Thms.lean)
 - **Further connections.** Component linking, kernel-evaluator bridges, other
   ISAs, and architecture-specific operational refinements can supply their own
   shape and step-preservation proofs. The repository's program-level operational
   API records initial states, observations, and UB, which gives a separate seam
-  for richer behavioural claims. [Program-level operational API](../../Silmaril/Semantics/Operational/Program/Defs.lean)
+  for richer behavioural claims. [Program-level operational API](../../../Silmaril/Semantics/Operational/Program/Defs.lean)
 
 ## Cambridge L1 and L2
 
@@ -82,13 +82,13 @@ with the course's `Step`, which is call-by-value in L2. The labels carry no
 event payload. All configurations are admitted as states, including untyped
 and stuck configurations. Converting the model back to a CSLib LTS recovers
 the original system, so labelled finite runs keep the same endpoints and one
-unit label per step. [Course adapters](../../Silmaril/Courses/Cambridge/OperationalInstitution.lean)
+unit label per step. [Course adapters](../../../Silmaril/Courses/Cambridge/OperationalInstitution.lean)
 
 A signature map translates the two endpoints and the label. The reduct tests
 the translated edge in the course's LTS. For example, a map that pairs each L1
 expression with a fixed store pulls back exactly the reductions that leave
 that store unchanged. A simulation between actual systems would also require
-step preservation. [Reduct and LTS correspondence](../../Silmaril/Courses/Cambridge/OperationalInstitution/Basic.lean)
+step preservation. [Reduct and LTS correspondence](../../../Silmaril/Courses/Cambridge/OperationalInstitution/Basic.lean)
 
 The accompanying `OpSem` view reports a finite return exactly when zero or
 more course steps reach a value. The return includes the value expression
@@ -96,8 +96,8 @@ and its final store, including lambda expressions in L2. Stuck nonvalues
 have no return and the view supplies no trap outcomes. The step institution
 has individual edge sentences. Return, reachability and terminality are read
 from the semantics, and this adapter supplies no sentences for those
-properties, divergence, or typing. [L1 return correspondence](../../Silmaril/Courses/Cambridge/L1/OperationalInstitution.lean) ·
-[L2 return correspondence](../../Silmaril/Courses/Cambridge/L2/OperationalInstitution.lean)
+properties, divergence, or typing. [L1 return correspondence](../../../Silmaril/Courses/Cambridge/L1/OperationalInstitution.lean) ·
+[L2 return correspondence](../../../Silmaril/Courses/Cambridge/L2/OperationalInstitution.lean)
 
 `ofLTS` packages a CSLib transition system, and `valueSemantics` accepts a
 course-specific value predicate for unit-labelled systems. The L1 denotational
@@ -106,8 +106,8 @@ atoms, with the read-only model as a reduct of the effectful model.
 The Cambridge step specification format names complete configurations by
 bounded catalogue slots and translates conjunctions of step claims into
 this institution with a checked satisfaction condition.
-[Step specification format](../courses/cambridge-step-specification.md) · [Shared entry points](../../Silmaril/Courses/Cambridge/OperationalInstitution/Basic.lean) ·
-[L1 denotations](../courses/cambridge-denotational.md#effectful-l1)
+[Step specification format](../../courses/cambridge-step-specification.md) · [Shared entry points](../../../Silmaril/Courses/Cambridge/OperationalInstitution/Basic.lean) ·
+[L1 denotations](../../courses/cambridge-denotational.md#effectful-l1)
 
 ## Cambridge L3
 
@@ -117,7 +117,7 @@ L3 values. Locations are concrete natural numbers. Every fresh location gives
 its own permitted allocation edge, and the model keeps the inserted binding
 in the target store. `sat_iff` identifies satisfaction with the direct rules,
 and `steps_iff_reachable` identifies finite CSLib reachability with `L3.Steps`.
-[L3 adapter](../../Silmaril/Courses/Cambridge/L3/OperationalInstitution.lean)
+[L3 adapter](../../../Silmaril/Courses/Cambridge/L3/OperationalInstitution.lean)
 
 The sentence logic consists of atomic positive edge claims `(s, (), t)` with
 one unit label per step. A return is a separate `OpSem.May` observation. It
@@ -125,7 +125,7 @@ witnesses a finite run to an `L3.IsValue` expression and reports that expression
 with the full final store. Concrete fresh names remain visible, even when two
 runs return the same expression. The view supplies no trap outcomes. Must
 observations, divergence, and equivalence up to location renaming require
-separate proof obligations. [Finite return correspondence](../../Silmaril/Courses/Cambridge/L3/OperationalInstitution.lean)
+separate proof obligations. [Finite return correspondence](../../../Silmaril/Courses/Cambridge/L3/OperationalInstitution.lean)
 
 ## Checks
 
@@ -146,8 +146,8 @@ and a missing location. It also checks an L2 run that dereferences the
 argument before beta reduction and returns the value with the final store.
 The L3 examples rule out allocating at an occupied location and check two
 runs of `!(ref 42)` that reach the same integer with distinct final stores.
-[L1 and L2 examples](../../Silmaril/Courses/Cambridge/OperationalInstitution/Examples.lean) ·
-[L3 examples](../../Silmaril/Courses/Cambridge/OperationalInstitution/L3Examples.lean)
+[L1 and L2 examples](../../../Silmaril/Courses/Cambridge/OperationalInstitution/Examples.lean) ·
+[L3 examples](../../../Silmaril/Courses/Cambridge/OperationalInstitution/L3Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Courses.Cambridge.OperationalInstitution'
@@ -161,7 +161,7 @@ These are concrete width cases. The shared register observation projects
 x86 RAX and RV64 a0 independently. The tagged x86/Wasm test proves that a
 finite run in the tagged aggregate keeps its initial origin in every label
 and its endpoint. The individual x86 and Wasm relations remain parameters of
-that aggregate. [RV64 and tag regression](../../tests/semantics/rv64-operational/Regression.lean)
+that aggregate. [RV64 and tag regression](../../../tests/semantics/rv64-operational/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.RiscV.OperationalInstitution.LPS.Thms'

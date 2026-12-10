@@ -23,7 +23,7 @@ available. `readAll_first_error` retains exactly the batches preceding
 the first failed indexed group and copies its original typed column
 error into the terminal event. The IPC side uses the existing
 `observeIpc_reader_error` law for its own indexed failure.
-[Theorem header](../../Silmaril/Formats/Relational/BinaryObservation/ParquetFile/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Relational/BinaryObservation/ParquetFile/Thms.lean)
 
 ## Independent fixture
 
@@ -41,7 +41,7 @@ reports group 1, column 1, page 0, original header offset 136, and
 `integerOverflow`. Additional Lean controls cover the missing selected
 field, mismatched Parquet layout, mismatched IPC field name and nullability,
 and a missing IPC EOS at the boundary after record batch 2.
-[Fixture hashes](../../scripts/binary-file-observation-oracle/sha256.json)
+[Fixture hashes](../../../scripts/binary-file-observation-oracle/sha256.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Relational.BinaryObservation.ParquetFile.Checks

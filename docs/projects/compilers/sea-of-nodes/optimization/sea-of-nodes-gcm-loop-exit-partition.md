@@ -62,8 +62,8 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.ExitSink.Partition.Th
 [coverage]: ../coverage.md#global-code-motionglobal-value-numbering
 [late]: sea-of-nodes-gcm-late-placement.md
 [suffix]: sea-of-nodes-gcm-loop-exit-suffix.md
-[swap]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Thms.lean
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Defs.lean
-[thms]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Thms.lean
-[example]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Example/Defs.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Regression.lean
+[swap]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Thms.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Thms.lean
+[example]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Example/Defs.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/ExitSink/Partition/Regression.lean

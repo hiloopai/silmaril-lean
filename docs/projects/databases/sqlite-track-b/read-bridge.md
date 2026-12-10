@@ -21,8 +21,8 @@ memory, and emits no edits. `leaf_lookup` relates its result to Track A's
 `lookupValue` using signed key conversion, the table's existing get law,
 and the VM's projection of column one, counting from zero. The direct
 `lookupLeaf` agrees with both `seekLeaf` and `runLeaf`, including decode
-rejection. [Bridge definitions](../../../Silmaril/Machine/SQLite/TrackB/Read/Defs.lean) ·
-[Public theorems](../../../Silmaril/Machine/SQLite/TrackB/Read/Thms.lean)
+rejection. [Bridge definitions](../../../../Silmaril/Machine/SQLite/TrackB/Read/Defs.lean) ·
+[Public theorems](../../../../Silmaril/Machine/SQLite/TrackB/Read/Thms.lean)
 
 ## Direct Pager seam
 
@@ -77,7 +77,7 @@ snapshot premises as the direct theorem. The cold and warm typed Pager
 returns project the same generic Page run on the installed bytes. At the
 VFS boundary the cold path exposes the complete read and the warm path
 has no exchanges. The combined trace validates the actual read-only file
-transition. [Typed bridge theorems](../../../Silmaril/Machine/SQLite/TrackB/Read/Interaction/Thms.lean) ·
+transition. [Typed bridge theorems](../../../../Silmaril/Machine/SQLite/TrackB/Read/Interaction/Thms.lean) ·
 [Track A typed adapter](../sqlite-track-a/read-interaction.md)
 
 ## Dependency revisions and checks
@@ -98,8 +98,8 @@ The typed checks prove a short read from the read-only handler produces
 an ordinary acquisition error in both observations. The handled Pager
 returns the exchange in its payload and the VFS observation exposes it
 as a visible request/reply pair.
-[Direct checks](../../../Silmaril/Machine/SQLite/TrackB/Read/Checks.lean) ·
-[Typed checks](../../../Silmaril/Machine/SQLite/TrackB/Read/Interaction/Checks.lean)
+[Direct checks](../../../../Silmaril/Machine/SQLite/TrackB/Read/Checks.lean) ·
+[Typed checks](../../../../Silmaril/Machine/SQLite/TrackB/Read/Interaction/Checks.lean)
 
 ```sh
 targets='+Silmaril.Semantics.BTreePages.Checks

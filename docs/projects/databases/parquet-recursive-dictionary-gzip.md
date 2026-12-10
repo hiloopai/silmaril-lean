@@ -53,7 +53,7 @@ the raw V2 index and PLAIN pages and the exhaustion of compressed
 pages. Late index and GZIP trailer failures retain the completed
 group and original address through empty projection and take
 precedence over native IPC output limits.
-[PyArrow, zlib and fixture pins](../../scripts/parquet-recursive-dictionary-gzip-oracle/fixtures.json)
+[PyArrow, zlib and fixture pins](../../../scripts/parquet-recursive-dictionary-gzip-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

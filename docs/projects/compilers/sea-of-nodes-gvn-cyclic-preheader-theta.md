@@ -7,9 +7,9 @@ through that same emitter directly. Both programs use the original typed
 input and result interface. `emit_entry` equates the numbered preheader
 and θ entry node labels and their complete ordered input addresses. This
 includes the captures and every entry Φ operand.
-[Emission API](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Theta/Thms.lean) ·
+[Emission API](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Theta/Thms.lean) ·
 [Native normalization](sea-of-nodes-gvn-cyclic-preheader-iteration.md) ·
-[Numbered θ lowering](../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean)
+[Numbered θ lowering](../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean)
 
 `emit_returns_iff` relates executions of the two emitted graphs at the
 same input. Each graph has its own finite witness in the existing
@@ -17,7 +17,7 @@ numbered evaluator. `emit_observe` equates their partial denotations,
 including absence of any finite return. A bounded run can exhaust its
 budget before a return. The partial observation quantifies over all
 finite executions.
-[Numbered evaluator and finite-return bridge](../../Silmaril/SSA/RVSDG/NestedTheta/Thms.lean)
+[Numbered evaluator and finite-return bridge](../../../Silmaril/SSA/RVSDG/NestedTheta/Thms.lean)
 
 ```lean
 module
@@ -47,7 +47,7 @@ With original inputs `(true, false, 3, 4)`, the original numbered graph
 returns 99 at bound 2 and the normalized graph returns 99 at bound 3.
 With inputs `(true, true, 3, 4)`, the predicate stays true on
 every backedge and both partial observations are absent.
-[Checked fixture and numbered runs](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
+[Checked fixture and numbered runs](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.Iteration.Preheader
@@ -68,4 +68,4 @@ word-only input and carried banks. The fixture uses predicate lanes,
 which the generic θ emitter admits directly.
 [Pinned Click PLDI ’95 PDF and citation](sea-of-nodes-gvn-cyclic-pass.md#sources) ·
 [Rice thesis](https://hdl.handle.net/1911/16807) ·
-[Typed MLIR CF bank](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Defs.lean)
+[Typed MLIR CF bank](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Defs.lean)

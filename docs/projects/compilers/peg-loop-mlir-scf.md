@@ -5,7 +5,7 @@ The compiler reads the guard and update schedules already used by the
 numbered RVSDG θ bridge. Each scheduled producer becomes one native
 `MLIR.Pure.Code.letOp` binding with typed operands in scope. The source
 slot list fixes the order of initial, carried, condition, and result
-operands. [Lowering definitions](../../Silmaril/SSA/PEG/Bridge/Theta/Region/MLIR/Defs.lean)
+operands. [Lowering definitions](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/MLIR/Defs.lean)
 
 The before region computes the continuation guard and forwards the old
 packet. On true, the after region evaluates the update in that old scope
@@ -45,13 +45,13 @@ has a separate zero-loop boundary.
   `firstExit_of_run` recovers the shared first pass and the defined prefixes
   for every eval root.
 - `cf_returns_iff_observe` reuses the existing SCF-to-CF finite return theorem
-  for the emitted CFG. [Bridge theorems](../../Silmaril/SSA/PEG/Bridge/Theta/Region/MLIR/Thms.lean)
+  for the emitted CFG. [Bridge theorems](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/MLIR/Thms.lean)
 
 The three-slot regression checks the emitted before and after bindings and
 the CF backedge. Starting at `(2, 10, 1)`, both evaluators return
 `(0, 11, 12)` after two updates that read old slots simultaneously. At
 `(0, 10, 1)` they return the input immediately, skipping the update that
-would decrement zero. [Regression](../../tests/ssa/PEGStructuredTheta.lean)
+would decrement zero. [Regression](../../../tests/ssa/PEGStructuredTheta.lean)
 
 The result concerns finite successful execution of the checked pure,
 total, parentless single-loop fragment with this scalar profile.

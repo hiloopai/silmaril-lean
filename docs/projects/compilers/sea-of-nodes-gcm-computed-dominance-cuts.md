@@ -38,7 +38,7 @@ lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.Dominance.Placement.Corr
 
 [paper]: https://doi.org/10.1145/207110.207154
 [dominance]: sea-of-nodes-gcm-finite-dominance.md
-[legality]: sea-of-nodes-gcm-legality.md
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Placement/Defs.lean
-[theorems]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Placement/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Dominance/Placement/Regression.lean
+[legality]: ../sea-of-nodes-gcm-legality.md
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Placement/Defs.lean
+[theorems]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Placement/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Dominance/Placement/Regression.lean

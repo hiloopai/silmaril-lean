@@ -6,8 +6,8 @@ can relate that value to the original half-open slice. The parser's `Push`
 sees only a located token or an explicit EOF. The existing symbol transducer
 and acceptor composition covers whole-word queries with a flush. This
 interface covers demand-driven calls with errors, effects and an early stop.
-[Contracts](../../Silmaril/Semantics/Tokens/Driver/Defs.lean) ·
-[Stream transducers](../../Silmaril/Semantics/Tokens/Defs.lean)
+[Contracts](../../../Silmaril/Semantics/Tokens/Driver/Defs.lean) ·
+[Stream transducers](../../../Silmaril/Semantics/Tokens/Defs.lean)
 
 - `committed` is the start of the unused suffix, including any buffered
   lookahead. `inspected` is the read or buffer frontier. The offsets are
@@ -38,7 +38,7 @@ preserves the stop, ordered call batches and represented final states.
 rank. `Runs.accepted` factors acceptance into a successful tokenization
 through physical end and a token-parser derivation for those same tokens.
 The contracts allow nondeterminism and make no completeness claim for all
-logical tokenizations. [Composition theorems](../../Silmaril/Semantics/Tokens/Driver/Thms.lean)
+logical tokenizations. [Composition theorems](../../../Silmaril/Semantics/Tokens/Driver/Thms.lean)
 
 `Runtime.TokenSource.push` adapts the existing `SourceLoop.BoundedPush`.
 `acceptedSequence` recovers Lemon's existing `SourceLoop.Sequence` with
@@ -47,8 +47,8 @@ a functional Lemon engine and separate scanner contract. It checks a resumed
 source, token and EOF grants, an accepting reduction, and a syntax stop
 with buffered lookahead and an unused suffix. The grammar theorem for
 pinned SQLite still requires its syntax hooks, table agreement and bounds.
-[Adapter](../../Silmaril/Formats/Lemon/Runtime/TokenSource/Thms.lean) ·
-[Fixture](../../Silmaril/Formats/Lemon/Runtime/TokenSource/Tests.lean) ·
+[Adapter](../../../Silmaril/Formats/Lemon/Runtime/TokenSource/Thms.lean) ·
+[Fixture](../../../Silmaril/Formats/Lemon/Runtime/TokenSource/Tests.lean) ·
 [Pinned grammar theorem](sqlite-lemon-grammar-source.md)
 
 SQLite's transaction proof in `Formats/Sqlite/Sql` starts from explicit
@@ -58,7 +58,7 @@ limits or interrupt. Its setup, cleanup, keyword lookahead and SQL tail
 need a separate driver proof. The initial SQLite target is correctness
 modulo independently specified local actions. SQLite tokenizer accuracy and validation of a concrete SQLite native
 artifact remain follow-up work.
-[Transaction proof](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean) ·
+[Transaction proof](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean) ·
 [SQLite action contracts](sqlite-lemon-validation.md) ·
 [Pinned SQL driver](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/src/tokenize.c#L600)
 
@@ -73,8 +73,8 @@ supplies actual returns, public observations and ordered import receipts.
 `Runner.Satisfies` requires a finite return for each admitted invocation
 and checks every admitted return. Each bag can use the existing function
 inventory for named roots and import bindings.
-[Typed call boundaries](../../Silmaril/Semantics/FunctionBag/Operations/Defs.lean) ·
-[Function inventories](../../Silmaril/Semantics/FunctionBag/Defs.lean)
+[Typed call boundaries](../../../Silmaril/Semantics/FunctionBag/Operations/Defs.lean) ·
+[Function inventories](../../../Silmaril/Semantics/FunctionBag/Defs.lean)
 
 At the source and parser exports, `Driver.signature` types the reply to
 `next` as `PullResult`, and types the reply to `push` as `PushResult`.
@@ -88,8 +88,8 @@ adapts either an action contract or the public projection of its installed
 runner to the existing lifecycle. `Actions.Receipt` keeps the typed
 request, reply, world transition and observations for
 `Runner.RespectsImports` to validate before projection.
-[Driver operations](../../Silmaril/Semantics/Tokens/Driver/Operations/Defs.lean) ·
-[Lemon actions](../../Silmaril/Formats/Lemon/Runtime/Actions/Defs.lean)
+[Driver operations](../../../Silmaril/Semantics/Tokens/Driver/Operations/Defs.lean) ·
+[Lemon actions](../../../Silmaril/Formats/Lemon/Runtime/Actions/Defs.lean)
 
 The high-level bag interface and its validated Lir transfer are described in
 [Driver bags](sqlite-lemon-driver-bags.md).
@@ -103,7 +103,7 @@ The native adapter binds two actual entries to one relocated artifact and
 uses the same handoff and observation contract. An installed driver entry
 requires a body-level proof of the sequencing and its exits.
 [Integration guide](lemon-token-pipeline.md) ·
-[SysV bag linking](lir-sysv-bag-link.md)
+[SysV bag linking](../compilers/lir-sysv-bag-link.md)
 
 ```sh
 lake build --wfail +Silmaril.Semantics.Tokens.Driver.Thms \

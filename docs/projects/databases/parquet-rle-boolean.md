@@ -85,8 +85,8 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-r
 
 [spec]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md#L149-L169
 [writer]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/cpp/src/parquet/encoder.cc#L1739-L1759
-[thms]: ../../Silmaril/Formats/Parquet/RleBoolean/Thms.lean
-[page-thms]: ../../Silmaril/Formats/Parquet/RleBooleanPage/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/RleBoolean/Tests.lean
-[oracle]: ../../scripts/parquet-rle-boolean/Oracle.py
+[thms]: ../../../Silmaril/Formats/Parquet/RleBoolean/Thms.lean
+[page-thms]: ../../../Silmaril/Formats/Parquet/RleBooleanPage/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/RleBoolean/Tests.lean
+[oracle]: ../../../scripts/parquet-rle-boolean/Oracle.py
 [pins]: parquet-flat-page.md#independent-page-fixtures

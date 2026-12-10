@@ -18,7 +18,7 @@ graphs. The primitive machine must preserve the relation. This
 assumption matters because a primitive can inspect numeric IDs or
 closure representations. The allocation premise relates the IDs that
 the actual linker gives corresponding δ vertices.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Defs.lean)
 
 The proof runs each numbered table with its real local computations.
 An auxiliary table records success or exhaustion separately for each
@@ -27,7 +27,7 @@ on earlier producers relates corresponding outputs. A completed
 table then yields related ordered results. The initializer and body
 proofs use this argument at each child region. The invocation proof
 also inducts on call depth and on the remaining iterations of θ.
-[Public theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Isomorphism/Thms.lean)
 
 `linkGraph_related` and `linkTerm_related` preserve and reflect
 successful linking in the λ/δ linker. When matching graphs contain φ,
@@ -69,7 +69,7 @@ exhaustion and carried-state return across two body activations.
 A separate client imports the provider's exported wrapper, captures it
 and calls it from its own export. This path exhausts at depth two and
 returns data 42 and state 51 at depth three in both numberings.
-[Fixture](../../../../tests/ssa/RVSDGRuntimeIsomorphism.lean)
+[Fixture](../../../../../tests/ssa/RVSDGRuntimeIsomorphism.lean)
 
 The recursive fixture rotates two δ vertices and a two-member φ at ω
 and exchanges two independent nodes in each member body. One member
@@ -79,7 +79,7 @@ between returning and calling the other member. The captured global
 moves from unit 17, vertex 0 to unit 39, vertex 1. Both calls exhaust at
 depth three and return data 42 and state 0 at depth four. The fixture
 also transports an independent finite `Returns` derivation.
-[Recursive fixture](../../../../tests/ssa/RVSDGRecursiveIsomorphism.lean)
+[Recursive fixture](../../../../../tests/ssa/RVSDGRecursiveIsomorphism.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Isomorphism.Thms

@@ -49,7 +49,7 @@ Mutations cover stored CRC failures in a raw suffix, a raw level span and
 a Snappy suffix. A separate invalid Snappy suffix with a valid computed
 CRC exercises the decompressor. Count and flag controls preserve the
 preceding group and run under a zero IPC row cap.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../scripts/parquet-list-required-container-v2-snappy/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../../scripts/parquet-list-required-container-v2-snappy/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.RequiredContainer.V2.Snappy.Examples

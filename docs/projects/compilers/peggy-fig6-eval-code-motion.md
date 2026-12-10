@@ -11,7 +11,7 @@ The versioned PDF has SHA-256
 
 ## Checked rewrite
 
-The [matcher](../../Silmaril/SSA/Peggy/Worked/EvalScale/Defs.lean) checks a
+The [matcher](../../../Silmaril/SSA/Peggy/Worked/EvalScale/Defs.lean) checks a
 specified binary count operator with the designated nullary factor row on
 the left and an actual eval row on the right. The nullary row fixes the
 factor at every index. The dialect contract `Law` supplies its defined

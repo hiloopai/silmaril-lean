@@ -9,7 +9,7 @@ next class key consists of the old class and the ordered pair of
 feedback keys. Operand order inside each structural key is retained.
 The pass materializes each round's labels and feedback keys in finite
 tables before it compares or refines them.
-[Discovery definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Defs.lean) ·
+[Discovery definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Defs.lean) ·
 [Native two-feedback checker](sea-of-nodes-gvn-cyclic-feedback-families.md)
 
 The old class in the key prevents merges. Every unstable round splits
@@ -20,7 +20,7 @@ class count. The final partition is stable under the same feedback
 key computation and refines the initial entry classes.
 `normalize_fixed` states stability as equality of the same-class
 relation after another round.
-[Refinement theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Thms.lean)
+[Refinement theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Thms.lean)
 
 For a finer partition and any coarsening, `feedbackKeys_coarsen`
 replaces each typed argument leaf of the finer key with the key at
@@ -91,7 +91,7 @@ slot order. It passes the stability check and refines every executable
 round, while the discovered partition keeps the two mutually inductive
 pairs together. The finer keys of the first pair differ, and substitution
 into the discovered seed recovers both ordered coarse feedback keys.
-[Executable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
+[Executable regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.TwoBackedges.Family

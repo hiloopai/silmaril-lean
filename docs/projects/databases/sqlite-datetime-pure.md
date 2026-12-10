@@ -1,6 +1,6 @@
 # SQLite 3.54.1 pure datetime
 
-The executable API is [Pure/Defs.lean](../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean).
+The executable API is [Pure/Defs.lean](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean).
 It takes the existing SQLite storage values and uses the fixed datetime core's civil
 parser, calendar arithmetic and cache transitions.
 [Core](sqlite-datetime-core.md) · [Coverage baseline](sqlite-datetime.md) ·
@@ -78,11 +78,11 @@ direct build flags and default connection floating-point digit setting.
 
 | Release behavior | Lean implementation | Checks |
 | --- | --- | --- |
-| Initial civil, numeric, NULL and byte inputs | [Input](../../Silmaril/Formats/Sqlite/DateTime/Pure/Input.lean), [Number](../../Silmaril/Formats/Sqlite/DateTime/Pure/Number.lean) | Bound int64 endpoints and binary64 cut neighbors, decimal exponent sweep, malformed text, UTF-16LE/BE, invalid UTF, NUL and BLOBs. Independent decimal and REAL-to-text comparisons exercise both conversion directions. |
-| Ordered deterministic modifiers and raw state | [Modifier](../../Silmaril/Formats/Sqlite/DateTime/Pure/Modifier.lean) | All six units, calendar and clock offsets, named boundaries, weekday signs, raw numeric modes and placement, cache and floor chains, large in-range int64 shifts that cancel. |
-| Outputs, directives and limits | [Format](../../Silmaril/Formats/Sqlite/DateTime/Pure/Format.lean) | All 27 directives including percent, unknown and dangling directives, format coercion, ISO year edges, scratch reservation, UTF-8 output lengths and the 30-byte minimum connection limit. |
-| Directional difference | [Difference](../../Silmaril/Formats/Sqlite/DateTime/Pure/Difference.lean) | Full span in both directions, millisecond replay, leap and day spill, and a two-retreat case where February 31 still falls after the March target. |
-| Pure admission and Effects requests | [Defs](../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean), [Tests](../../Silmaril/Formats/Sqlite/DateTime/Pure/Tests.lean) | Both prepare failures, bound-value limits before scalar dispatch, NULL format short-circuit, ordered `timediff` input reads and provenance-preserving delegation. |
+| Initial civil, numeric, NULL and byte inputs | [Input](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Input.lean), [Number](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Number.lean) | Bound int64 endpoints and binary64 cut neighbors, decimal exponent sweep, malformed text, UTF-16LE/BE, invalid UTF, NUL and BLOBs. Independent decimal and REAL-to-text comparisons exercise both conversion directions. |
+| Ordered deterministic modifiers and raw state | [Modifier](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Modifier.lean) | All six units, calendar and clock offsets, named boundaries, weekday signs, raw numeric modes and placement, cache and floor chains, large in-range int64 shifts that cancel. |
+| Outputs, directives and limits | [Format](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Format.lean) | All 27 directives including percent, unknown and dangling directives, format coercion, ISO year edges, scratch reservation, UTF-8 output lengths and the 30-byte minimum connection limit. |
+| Directional difference | [Difference](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Difference.lean) | Full span in both directions, millisecond replay, leap and day spill, and a two-retreat case where February 31 still falls after the March target. |
+| Pure admission and Effects requests | [Defs](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean), [Tests](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Tests.lean) | Both prepare failures, bound-value limits before scalar dispatch, NULL format short-circuit, ordered `timediff` input reads and provenance-preserving delegation. |
 
 At either iJD edge, a boundary modifier can encounter a live iJD that makes
 `computeYMD` reset the state. All three `start of` modifiers then install midnight
@@ -119,7 +119,7 @@ and write ASCII `'0'` plus each signed remainder. For example, a cached
 [Pinned localtime carry](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L646-L674) ·
 [Pinned direct renderer](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L1297-L1309)
 
-The [checked laws](../../Silmaril/Formats/Sqlite/DateTime/Pure/Thms.lean) establish
+The [checked laws](../../../Silmaril/Formats/Sqlite/DateTime/Pure/Thms.lean) establish
 the final iJD bounds, linear month coordinates with preserved day, composition of
 integer iJD shifts and their raw/floor flags, Unix epoch flooring, and exact replay
 of the signed residual from a chosen calendar anchor. Calendar-anchor selection and

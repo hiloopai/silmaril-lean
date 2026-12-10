@@ -5,7 +5,7 @@ This promotion brings the reviewed process-model slice from source commit
 includes the syscall table and translated-arm checks, the x86-64 and RV64 LPS
 models, ELF CST/`IsCST` facts, musl launch models, the recorded probe
 families, and the two SHA-256 programs proved end to end
-([sha256sum.md](sha256sum.md)).  The selected closure contains 638 Lean
+([sha256sum.md](../sha256sum.md)).  The selected closure contains 638 Lean
 modules (`module_count` in `.process-promotion.json`).
 
 [ELF, loader, process image and machine memory](elf-process-memory-map.md) maps the

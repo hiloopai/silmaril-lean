@@ -8,7 +8,7 @@ singleton TLB entry equation and satisfaction of the exported
 `X86-RUN-HALTED` formula with that step arbitrary.
 [Environment slice](acl2-x86-environment.md) ·
 [Record recognizer](acl2-x86-object-order.md) ·
-[Lean interface](../../Silmaril/Logic/ACL2/X86Run/Status/TlbThms.lean)
+[Lean interface](../../../Silmaril/Logic/ACL2/X86Run/Status/TlbThms.lean)
 
 ## Certified source and arithmetic
 
@@ -21,7 +21,7 @@ the termination formulas for `TLBP` and
 key accessor through its fix, `PART-SELECT-WIDTH-LOW`, `LOGHEAD`,
 `LOGTAIL`, integer wrappers, and translated `FLOOR` and `MOD`.
 Source file hashes are part of the export.
-[World artifact](../../corpus/acl2/x86-tlb/acl2-8.7.json) ·
+[World artifact](../../../corpus/acl2/x86-tlb/acl2-8.7.json) ·
 [Pinned TLB][tlb] · [Pinned bit selection][bits] ·
 [Pinned IHS integer helpers][ihs] · [Pinned ACL2 arithmetic][axioms]
 
@@ -31,8 +31,8 @@ The native export replays the proof of the translated statement
 The proof uses the generated key-fix theorem. The checker matches that
 theorem and the replayed statement against the translated bodies and
 emits the key width, page width, bit offset and width, maximum mode and
-terminator. [Native proof replay](../../tools/acl2-x86isa/tlb-samples.lisp) ·
-[Source checker](../../tools/acl2-x86isa/check_tlb.py)
+terminator. [Native proof replay](../../../tools/acl2-x86isa/tlb-samples.lisp) ·
+[Source checker](../../../tools/acl2-x86isa/check_tlb.py)
 
 Lean proves that the subtraction recurrence for nonnegative quotient
 computes natural division. For `FLOOR`, it follows the branches on the
@@ -43,7 +43,7 @@ equalities for an integer dividend and a natural divisor, including
 the logical zero-divisor results of zero and the input dividend,
 respectively. These theorems justify using fast division and
 remainder in the predicate. Lean also proves that the 46-bit key fix
-leaves a valid key unchanged. [Quotient and remainder interface](../../Silmaril/Logic/ACL2/Standard/Quotient/Thms.lean)
+leaves a valid key unchanged. [Quotient and remainder interface](../../../Silmaril/Logic/ACL2/Standard/Quotient/Thms.lean)
 
 `TLBP` is total over `Object`. A TLB is a cons spine ending at the
 keyword `:TLB`, with each entry a cons of a 46-bit unsigned key and a
@@ -80,7 +80,7 @@ key and page boundaries, invalid mode bits, wrong packages, and
 malformed entries and tails. The record samples exercise both fields
 together and compare native state recognition and both status reads.
 The existing environment suite separately checks its rejected cases.
-[Lean regressions](../../Silmaril/Logic/ACL2/X86Run/Status/TlbTests.lean)
+[Lean regressions](../../../Silmaril/Logic/ACL2/X86Run/Status/TlbTests.lean)
 
 | Artifact | SHA-256 |
 | --- | --- |

@@ -6,7 +6,7 @@ and one result width. `SourceSentence` admits the existing native loop
 equations and termination assertions at that boundary. Its two sides
 can have different producer tables. `translate` realizes the producer
 symbols and lowers each loop to an actual typed CFG.
-[Native loop sentences](sea-of-nodes-loop-institution.md) ·
+[Native loop sentences](../sea-of-nodes-loop-institution.md) ·
 [CFG lowering](sea-of-nodes-loop-mlir-cf.md)
 
 A `Signature` supplies a typed opcode map into the concrete
@@ -16,7 +16,7 @@ each ordered operand and result sort. The source room has one matched
 model per signature, obtained by primitive reduct from the concrete
 bit-vector model. The target room uses the one corresponding executable
 CFG evaluator and the existing partial CFG observation.
-[Room definitions](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Institution/Defs.lean) ·
+[Room definitions](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Institution/Defs.lean) ·
 [Lowering PR](https://github.com/hiloopai/silmaril-lean/pull/3356)
 
 `encodeInput` and `sourceInputs` round-trip in both directions.
@@ -44,14 +44,14 @@ maps. `translate_map` proves that renaming before realization gives the
 same CFG sentence. These are the laws used in `compare_natural` and the
 scoped `comorphism` into the fixed target room. Its model component
 selects the matched source reduct of the sole target model.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Institution/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Institution/Thms.lean)
 
 The checked fixture returns 1 on one graph and proves undefinedness on
 two graphs with different exit wires. The two divergent graphs satisfy
 their equation, while the exiting graph and a divergent graph falsify
 theirs. A nonidentity typed renaming swaps two local names for zero and
 the translated equation is unchanged.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Institution/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Institution/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Institution.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Institution.Regression'
@@ -81,7 +81,7 @@ observation. Replacing either side of a partial equation, or the CFG in
 a universal termination assertion, therefore preserves and reflects
 its truth. No termination premise is required. A single exhausted fuel
 budget establishes no divergence claim.
-[Bridge theorems](../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/Institution/Thms.lean)
+[Bridge theorems](../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/Institution/Thms.lean)
 
 The scheduler moves total scalar lets in this profile. Its operation
 and packet types cannot express memory loads or stores, ordering
@@ -94,4 +94,4 @@ The generated preheader has seven lets, compared with two in the
 original lowering. With inputs `(2, 10, 1)`, the generated CFG exhausts
 fuel four and returns `9` at fuel five. With `(2, 10, 0)`, the latch
 stays at `3` and the same generated CFG is undefined.
-[Replay regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/Institution/Regression.lean)
+[Replay regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Replay/Step/Layout/Institution/Regression.lean)

@@ -12,7 +12,7 @@ observation and IPC budgets.
 [DATE binding and pinned Parquet spec](parquet-date-binding.md)
 · [DATE events](parquet-date-events.md)
 · [Date32 writer and pinned Arrow spec](arrow-date32-writer.md)
-· [Executable API](../../Silmaril/Formats/Parquet/Date/Events/ToIpc/Defs.lean)
+· [Executable API](../../../Silmaril/Formats/Parquet/Date/Events/ToIpc/Defs.lean)
 
 Source open, read and close failures keep their original typed cause. A group
 error keeps the original zero-based index and underlying scanner error.
@@ -27,7 +27,7 @@ scale.
 source trace with its exact schema and ordered nullable batches.
 `convert_openError` and `convert_readError` give the precise failure result,
 including the same late cause when earlier batches were complete.
-[Theorem header](../../Silmaril/Formats/Parquet/Date/Events/ToIpc/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Date/Events/ToIpc/Thms.lean)
 
 ## Verification
 
@@ -45,8 +45,8 @@ rejects the second. Lean checks the retained prefix and confirms that conversion
 returns only the original indexed error, even with a zero output batch budget.
 Native synthetic traces cover an empty middle batch, a schema-only stream,
 a null in a required field, and early close.
-[Hashes](../../scripts/parquet-date-to-ipc-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-to-ipc-oracle/check.py)
+[Hashes](../../../scripts/parquet-date-to-ipc-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-to-ipc-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Events.ToIpc.Thms +Silmaril.Formats.Parquet.Date.Events.ToIpc.Tests +Silmaril.Formats.Parquet.Date.Events.Thms +Silmaril.Formats.Parquet.Date.Events.Tests +Silmaril.Formats.Arrow.DateStream.Writer.Tests parquet-flat-scan-regression arrow_ipc_metadata_tests'

@@ -6,7 +6,7 @@
 `Sentence.halts` and `Sentence.nonhalts` as existence and its negation in each model's witness
 domain. A machine adapter determines which interpretation is operational. Failure at one fuel
 bound leaves unbounded halting open. Problem maps send sentences forward and restrict the
-witness family and acceptance predicate in the reverse direction. [Definitions](../../Silmaril/Logic/Halting/Defs.lean) · [Satisfaction lemmas](../../Silmaril/Logic/Halting/Thms.lean)
+witness family and acceptance predicate in the reverse direction. [Definitions](../../../Silmaril/Logic/Halting/Defs.lean) · [Satisfaction lemmas](../../../Silmaril/Logic/Halting/Thms.lean)
 
 `Theory.Provable` asserts existence of a proof of the translated object-language sentence.
 `Theory.RepresentsWitnesses` specifies a proof-producing map for accepted finite runs.
@@ -15,14 +15,14 @@ for its axioms, its designated model satisfies those axioms, and both translated
 the intended meaning in that model. Together with the witness map, these facts give
 `Theory.provable_halts_iff` for the positive sentence. A theorem of negative halting implies
 operational nonhalting under the soundness premises. The interface supplies no converse for
-negative halting. [Theory definitions](../../Silmaril/Logic/Halting/Theory/Defs.lean) · [Theory lemmas](../../Silmaril/Logic/Halting/Theory/Thms.lean)
+negative halting. [Theory definitions](../../../Silmaril/Logic/Halting/Theory/Defs.lean) · [Theory lemmas](../../../Silmaril/Logic/Halting/Theory/Thms.lean)
 
 `Theory.Connectives` adds target conjunction and disjunction with satisfaction laws and proof
 introductions. For positive translations, `provable_haltsAnd_iff` and `provable_haltsOr_iff`
 characterize the compound theoremhood by the corresponding operational conjunction or
 disjunction under the same soundness and witness hypotheses. The disjunctive reflection returns
 truth of a branch in the designated computation. An independently encoded machine composition
-would need its own connection to these target formulas. [Connective theorems](../../Silmaril/Logic/Halting/Theory/Connectives/Thms.lean)
+would need its own connection to these target formulas. [Connective theorems](../../../Silmaril/Logic/Halting/Theory/Connectives/Thms.lean)
 
 ### Encoded conjunction and disjunction
 
@@ -31,7 +31,7 @@ is a map of target derivations. An internal implication theorem gives such a map
 ponens. The outward AND bridge and conjunction elimination give proofs of both branches. Two
 branch proofs, conjunction introduction, and the inward bridge give a proof of encoded AND.
 Either branch proof gives encoded OR using disjunction introduction and the inward bridge.
-[Bridge definitions](../../Silmaril/Logic/Halting/Theory/Connectives/Encoding/Defs.lean)
+[Bridge definitions](../../../Silmaril/Logic/Halting/Theory/Connectives/Encoding/Defs.lean)
 
 The outward OR bridge and soundness at a representing model give operational halting of some
 branch. Reflection to a proved branch requires the local disjunction property at the translated
@@ -39,7 +39,7 @@ pair. With both bridge directions, this property is equivalent to reflection for
 Classical logic proves `a ∨ ¬a`. The two valuations of a free atom refute theoremhood of the
 individual branches. For positive halting translations,
 finite-witness proof production for the two branches can establish the local property by
-turning the operational branch truth into a proof. [Bridge theorems](../../Silmaril/Logic/Halting/Theory/Connectives/Encoding/Thms.lean)
+turning the operational branch truth into a proof. [Bridge theorems](../../../Silmaril/Logic/Halting/Theory/Connectives/Encoding/Thms.lean)
 
 ## Hets-associated institutions
 
@@ -47,7 +47,7 @@ Each supported adapter targets the registered Lean institution at the indicated 
 propositional fact leaf retains the actual accepted witness. Natural deduction combines these
 facts, and room corridors transport the proof certificates into the image fragment of the target
 syntax. Each adapter supplies a soundness theorem, a designated model satisfying the translated
-axioms, and a proof-producing witness map. [Adapters](../../Silmaril/Logic/Halting/Hets/Thms.lean) · [Lean node registrations](../../Silmaril/LogicGraph/Nodes/Logic/Defs.lean)
+axioms, and a proof-producing witness map. [Adapters](../../../Silmaril/Logic/Halting/Hets/Thms.lean) · [Lean node registrations](../../../Silmaril/LogicGraph/Nodes/Logic/Defs.lean)
 
 | Pinned Hets name | Registered Lean institution | Supported fragment |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ The CASL equational registration `Examples.EQ.inst` has equations as sentences a
 negation connective. It has no certified two-polarity adapter here. Full CASL, general Common
 Logic and Modal proof calculi, and native Hets prover certificates are outside this profile.
 Every other name in the pinned Hets inventory lacks a checked halting sentence and certificate
-adapter here. The pinned inventory alone supplies names and edge metadata. [Pinned Hets inventory](../../silmaril/logic-graph/hets.toml)
+adapter here. The pinned inventory alone supplies names and edge metadata. [Pinned Hets inventory](../../../silmaril/logic-graph/hets.toml)
 
 ## ZFC proof search
 
@@ -69,7 +69,7 @@ The beaver scans the natural-number codes in order, looking for a derivation of 
 repository's scoped ZFC calculus. `ProofCoding` takes a decoder into genuine closed derivation
 trees and requires coverage of every such tree. `halts_iff_inconsistent` proves that some finite
 fuel succeeds exactly when bottom is derivable. This is an external theorem about the scan and
-ZFC derivations. [Search and coding](../../Silmaril/Logic/Halting/ZFC/Defs.lean) · [Scoped ZFC](../../Silmaril/Logic/SetTheory/Inductive/ZFC.lean)
+ZFC derivations. [Search and coding](../../../Silmaril/Logic/Halting/ZFC/Defs.lean) · [Scoped ZFC](../../../Silmaril/Logic/SetTheory/Inductive/ZFC.lean)
 
 `Arithmetization.internalEquivalence` constructs a ZFC derivation of the equivalence between the
 closed search sentence and the existential proof predicate for bottom. Its hypotheses are open
@@ -78,24 +78,24 @@ The proof uses existential introduction and elimination on the candidate code. F
 sentence, a ZFC derivation of nonhalting would yield a derivation of the internal consistency
 sentence. The applicable instance of Löb's rule, at bottom for this same proof predicate, would
 then yield a derivation of bottom. This gives conditional negative nonprovability under syntactic
-consistency and the Löb hypothesis. [Internal derivation and nonprovability](../../Silmaril/Logic/Halting/ZFC/Thms.lean) · [Second incompleteness](https://plato.stanford.edu/entries/goedel-incompleteness/#SecIncThe)
+consistency and the Löb hypothesis. [Internal derivation and nonprovability](../../../Silmaril/Logic/Halting/ZFC/Thms.lean) · [Second incompleteness](https://plato.stanford.edu/entries/goedel-incompleteness/#SecIncThe)
 
 For the positive sentence, `StandardInterpretation` relates each code formula to its meaning in
 the existing `ZFSet` model with von Neumann numerals. The resulting adequacy theorem and the
 existing ZFC soundness theorem at that model send a hypothetical halting proof to a real successful
 scan. Syntactic consistency then excludes that proof. This uses soundness for the designated
-sentence as a sufficient alternative to global Σ₁ soundness. [Standard-model theorems](../../Silmaril/Logic/Halting/ZFC/Thms.lean) · [Von Neumann numerals](../../Silmaril/Logic/SetTheory/Nat.lean)
+sentence as a sufficient alternative to global Σ₁ soundness. [Standard-model theorems](../../../Silmaril/Logic/Halting/ZFC/Thms.lean) · [Von Neumann numerals](../../../Silmaril/Logic/SetTheory/Nat.lean)
 
 The scoped corollaries reuse the existing metatheoretic consistency result for exactly this
 scoped derivation family, relative to Lean's `ZFSet` model. The negative corollary still requires
 Löb's rule, and the positive corollary still requires standard accuracy of the code formulas.
-[Scoped corollaries](../../Silmaril/Logic/Halting/ZFC/Scoped/Thms.lean) · [Existing consistency theorem](../../Silmaril/Logic/SetTheory/Thms.lean)
+[Scoped corollaries](../../../Silmaril/Logic/Halting/ZFC/Scoped/Thms.lean) · [Existing consistency theorem](../../../Silmaril/Logic/SetTheory/Thms.lean)
 
 `NumericalCertificates.proofOfAcceptedCode` supplies the complementary proof direction when a
 numeral formula has a ZFC existence proof and the concrete scheduling and acceptance checks
 have ZFC proofs at that numeral. Existential introduction packages these local proofs into a
 closed halting derivation. The certificate assumptions concern syntactic proofs and are separate
-from `StandardInterpretation`, which concerns model truth. [Numerical certificates](../../Silmaril/Logic/Halting/ZFC/Thms.lean)
+from `StandardInterpretation`, which concerns model truth. [Numerical certificates](../../../Silmaril/Logic/Halting/ZFC/Thms.lean)
 
 ### Native finite proof certificates
 
@@ -104,12 +104,12 @@ It checks all constructors of the native classical derivation type, all nine nam
 schemas and the scoped choice schema. The axiom leaves check the native distinctness
 and freshness side conditions and lower names through a finite partial assignment.
 Quantifier rules use native weakening and capture-avoiding instantiation.
-[Certificate format and checker](../../Silmaril/Logic/Halting/ZFC/Certificates/Defs.lean)
+[Certificate format and checker](../../../Silmaril/Logic/Halting/ZFC/Certificates/Defs.lean)
 
 `check_complete` recovers every native derivation object exactly from some certificate.
 `exists_checkRefutation_iff` says that an accepted closed certificate of bottom exists
 exactly when the scoped theory derives bottom.
-[Certificate theorems and scan adapter](../../Silmaril/Logic/Halting/ZFC/Certificates/Thms.lean)
+[Certificate theorems and scan adapter](../../../Silmaril/Logic/Halting/ZFC/Certificates/Thms.lean)
 
 ### Natural codes and the abstract refutation scan
 
@@ -120,34 +120,34 @@ starting at one in each syntactic category and multi-field payloads paired to th
 Variable indices must fit their scope and assignment list lengths must match the name count.
 In recursive syntax, paired child codes lie below their enclosing tagged code, which
 makes the outer input code a sufficient recursion bound.
-[Natural code format](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Defs.lean) · [Round-trip theorems](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Thms.lean)
+[Natural code format](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Defs.lean) · [Round-trip theorems](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Thms.lean)
 
 `Godel.coding` supplies the concrete decoder to the existing natural-number scan.
 Lean proves `(computation Godel.coding).Halts () ↔ Provable .bot` without premises.
 The decoder and per-candidate check run as Lean functions. Mathlib `Primrec` results
 cover tag and payload extraction, numerical indices with a varying scope, and
 list-form assignment decoding and length checking at a fixed scope.
-[Scan and halting theorem](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Thms.lean) · [Primitive recursive operations](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Thms.lean)
+[Scan and halting theorem](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Thms.lean) · [Primitive recursive operations](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Thms.lean)
 
 The numeric formula validator computes the least acceptable scope from the raw code.
 Its Boolean test is primitive recursive uniformly in the scope and agrees with
 `decodeFormula` on all inputs, including malformed codes. The numeric hypothesis
 and equality reflexivity tests are primitive recursive and match the corresponding
 native rules on encoded contexts and goals. Reflexivity also checks the raw term index.
-[Formula validation](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Formula/Thms.lean) · [Leaf rules](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Leaf/Thms.lean)
+[Formula validation](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Formula/Thms.lean) · [Leaf rules](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Leaf/Thms.lean)
 
 Raw-code substitution, renaming, weakening and instantiation are primitive recursive.
 Because the native language has only variable terms, a finite list of variable images
 represents simultaneous substitution. Under a binder, the numeric operation fixes index
 zero and shifts the images. The agreement theorems cover every code accepted by the
 native formula decoder and establish scoping preservation for bounded images.
-[Numeric substitution and weakening](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Substitution/Thms.lean)
+[Numeric substitution and weakening](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Substitution/Thms.lean)
 
 The numeric rule functions compute the local conclusion checks and premise codes for
 `allI`, `allE`, `exI`, `exE` and `eqSub` on encoded native inputs. For `allE` and `eqSub`,
 the exact acceptance equations combine the numeric conclusion test with the native
 premise checks.
-[Binding-rule premises](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/BindingRules/Thms.lean)
+[Binding-rule premises](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/BindingRules/Thms.lean)
 
 The numeric axiom validator covers all nine ZF schemas and choice. Named analysis checks
 the grammar and name bounds, records every syntactic occurrence including binders, and
@@ -157,7 +157,7 @@ length and bounds of every present index. Choice uses raw substitution into the 
 choice body. The leaf acceptance theorem holds for every raw goal and axiom payload,
 including malformed encodings. Named analysis, schema dispatch, assignment decoding,
 the choice computation and the complete leaf test have Mathlib `Primrec` proofs.
-[Named analysis](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Named/Thms.lean) · [Axiom validation](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Axiom/Thms.lean)
+[Named analysis](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Named/Thms.lean) · [Axiom validation](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Axiom/Thms.lean)
 
 ### Computability of the exact check
 
@@ -170,13 +170,13 @@ followed by the native checker for every raw code and every native context and g
 covers malformed syntax, out-of-scope indices, failed distinctness and freshness conditions,
 and shadowed names. At the closed goal bottom it gives `coding_check_primrec` and
 `coding_check_computable : Computable (fun code : Nat => Godel.coding.check code)`.
-[Numeric checker](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Checker/Defs.lean) · [Agreement and computability](../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Checker/Thms.lean)
+[Numeric checker](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Checker/Defs.lean) · [Agreement and computability](../../../Silmaril/Logic/Halting/ZFC/Certificates/Godel/Effective/Checker/Thms.lean)
 
 `refutationSearch` minimizes the exact closed refutation check. Its domain is native
 refutability. `partrec_refutationSearch` proves it partial recursive without premises, and
 `exists_blankStart_iff_refutable` uses #6097 to prove that some typed blank-start table
 halts exactly when native scoped ZFC derives bottom.
-[Minimization and table theorems](../../Silmaril/Computability/BusyBeaver/ZFC/Thms.lean) · [Uniform Partrec reduction](../../Silmaril/Computability/BusyBeaver/Uniform/Thms.lean) · [PR #6097](https://github.com/hiloopai/silmaril-lean/pull/6097)
+[Minimization and table theorems](../../../Silmaril/Computability/BusyBeaver/ZFC/Thms.lean) · [Uniform Partrec reduction](../../../Silmaril/Computability/BusyBeaver/Uniform/Thms.lean) · [PR #6097](https://github.com/hiloopai/silmaril-lean/pull/6097)
 
 Explicit codes for the arithmetic, the `32 * payload + tag` framing, zero tests and
 minimization have proved evaluation lemmas. `strongRec` gives course-of-values recursion
@@ -210,7 +210,7 @@ inputs. `SchemaCode.axiomLeaf` is therefore a closed `AxiomLeafCode`.
 `refutationTable` is the concrete table compiled by #6146, with
 `refutationTable_halts : refutationTable.Halts ↔ Provable .bot`. Neither definition uses
 choice.
-[Explicit codes](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Named analysis code](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Named/Thms.lean) · [Leaf codes](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Leaf/Thms.lean) · [Closed search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Schema/Thms.lean) · [Search code and table](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
+[Explicit codes](../../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Thms.lean) · [Scope code](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Scope/Thms.lean) · [Tree recursion](../../../Silmaril/Computability/BusyBeaver/Partrec/Explicit/Tree/Thms.lean) · [Substitution code](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Subst/Thms.lean) · [Rule codes](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Rules/Thms.lean) · [Checker code](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Checker/Thms.lean) · [Named analysis code](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Named/Thms.lean) · [Leaf codes](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Leaf/Thms.lean) · [Closed search code and table](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Schema/Thms.lean) · [Search code and table](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Thms.lean)
 
 `refutationTable_not_halts` follows from the Lean consistency proof of scoped ZFC in `ZFSet`.
 `refutationTable_runs` states the same fact as a finite trace property: every blank-start
@@ -221,7 +221,7 @@ to the table. The provability facts stated through `Arithmetization` remain cond
 `not_provable_nonhaltingSentence` take an `Arithmetization` with a standard interpretation, or the Löb rule, as a hypothesis. No
 `Arithmetization` is constructed. The halting-room theory, institution and Hets adapters do
 not cover this ZFC scan.
-[Provability facts](../../Silmaril/Computability/BusyBeaver/ZFC/Code/Provability/Thms.lean)
+[Provability facts](../../../Silmaril/Computability/BusyBeaver/ZFC/Code/Provability/Thms.lean)
 
 ### Native halting sentences for tables
 
@@ -230,14 +230,14 @@ in three layers:
 
 - **Bounded traces.** `Trace.reach R F k` unfolds `k` steps of an arbitrary local transition
   formula `R` and is sound and complete in every membership structure.
-  [Bounded traces](../../Silmaril/Logic/SetTheory/Trace/Thms.lean)
+  [Bounded traces](../../../Silmaril/Logic/SetTheory/Trace/Thms.lean)
 - **Membership formulas.** Pure membership formulas define `ZFSet.omega` (`isOmegaAt`), the
   numerals (`isNatAt`), Kuratowski pairs (`isPairAt`) and graph entries (`isEntryAt`)
-  exactly in `ZFSet`. [ω and pairs](../../Silmaril/Logic/SetTheory/Coding/Thms.lean)
+  exactly in `ZFSet`. [ω and pairs](../../../Silmaril/Logic/SetTheory/Coding/Thms.lean)
 - **Finite trace sentence.** `Trace.Graph.graphTrace I R F` quantifies `k ∈ ω` and a graph
   indexed by `0, …, k` inside the sentence. `holds_graphTrace` proves that it holds in
   `ZFSet` exactly when some finite run exists.
-  [Graph traces](../../Silmaril/Logic/SetTheory/Trace/Graph/Thms.lean)
+  [Graph traces](../../../Silmaril/Logic/SetTheory/Trace/Graph/Thms.lean)
 
 `Native.haltingSentence p` instantiates `graphTrace` for any `TableCode p`.
 
@@ -251,7 +251,7 @@ in three layers:
 - **Exactness.** `eval_stepFormula` relates valid encoded configurations exactly as `p.step`
   does. Every configuration reached from the blank start is valid (`valid_runFrom`).
 - **Main theorem.** `holds_haltingSentence p` states that the sentence is true in `ZFSet` iff
-  `p.Halts`. [Native halting sentence](../../Silmaril/Computability/BusyBeaver/ZFC/Native/Thms.lean)
+  `p.Halts`. [Native halting sentence](../../../Silmaril/Computability/BusyBeaver/ZFC/Native/Thms.lean)
 
 For the compiled refutation table, the provability results run in one direction only:
 
@@ -300,4 +300,4 @@ These results differ in what they provide:
 
 Internal arithmetization still needs concrete open formulas with the local ZFC proofs,
 the standard-model interpretation, and the derivability conditions and diagonalization
-for the Löb argument. [Scoped interfaces](../../Silmaril/Logic/Halting/ZFC/Defs.lean)
+for the Löb argument. [Scoped interfaces](../../../Silmaril/Logic/Halting/ZFC/Defs.lean)

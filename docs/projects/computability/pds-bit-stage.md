@@ -5,9 +5,9 @@ four-token alphabet and listed what came next: a way to **sequence** stages, and
 reading the **bits** a `UniformHaltingClock.Program` is actually started on. This topic
 delivers both, and proves the bit stage produces the same decoder outcome as the token one.
 
-[`Stage.Defs`](../../Silmaril/Computability/Pds/Stage/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Stage/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Stage/Examples.lean)
+[`Stage.Defs`](../../../Silmaril/Computability/Pds/Stage/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Stage/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Stage/Examples.lean)
 
 ## Sequencing, for any machine
 
@@ -75,7 +75,7 @@ final `true` sentinel, its round trip, and a finite-stack wrapper that strips it
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Stage/Examples.lean) runs the real
+[`Examples`](../../../Silmaril/Computability/Pds/Stage/Examples.lean) runs the real
 `Turing.TM2` step function in the kernel, from the `initList` configuration: the bits of
 `u u s` accept in exactly **six** transitions with **two** ticks and an empty input stack,
 and a seventh transition is unavailable; `u s l` stops at the terminator leaving the bits of

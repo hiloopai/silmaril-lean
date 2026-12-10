@@ -5,7 +5,7 @@ values, including bottom. A client supplies the matched rows as `HasNode`
 evidence and the guards listed below. For actual denotations,
 `Graph.denote_solves` supplies the equations used by the rules. No matcher
 is needed to state or prove a rule.
-[Rule API](../../Silmaril/SSA/PEG/Rules/Thms.lean) · [Guarded semantics](peg-semantics.md)
+[Rule API](../../../Silmaril/SSA/PEG/Rules/Thms.lean) · [Guarded semantics](peg-semantics.md)
 
 ## Definition 5.2
 
@@ -50,7 +50,7 @@ strength-reduction and arithmetic laws need separate model contracts for
 machine overflow and partial operations. The fixture checks an invariant
 eval over a varying theta, cyclic self-feedback, the Figure 8 pass equality,
 and counterexamples to removing the definedness premises of equal-arm phi
-and invariant eval. [Lean fixture](../../tests/ssa/PEGRules.lean)
+and invariant eval. [Lean fixture](../../../tests/ssa/PEGRules.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.PEG.Rules.Thms PEGRulesTests PEGCoreTests

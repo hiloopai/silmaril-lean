@@ -41,6 +41,6 @@ make check CHECK_TARGETS='+Silmaril.Semantics.ConcurrentTrace.Parallel.Thms +Sil
 ```
 
 [finite]: concurrent-traces.md
-[defs]: ../../Silmaril/Semantics/ConcurrentTrace/Parallel/Defs.lean
-[thms]: ../../Silmaril/Semantics/ConcurrentTrace/Parallel/Thms.lean
-[regression]: ../../Silmaril/Proofs/Semantics/ConcurrentTrace/Parallel/Regression.lean
+[defs]: ../../../Silmaril/Semantics/ConcurrentTrace/Parallel/Defs.lean
+[thms]: ../../../Silmaril/Semantics/ConcurrentTrace/Parallel/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Semantics/ConcurrentTrace/Parallel/Regression.lean

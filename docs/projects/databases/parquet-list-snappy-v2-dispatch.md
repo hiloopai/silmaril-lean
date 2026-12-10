@@ -52,7 +52,7 @@ fallback page to test reentry. A combined mutation confirms that an earlier
 indexed CRC failure takes precedence over late reentry. The Lean guards
 cover the cumulative cap across all three profiles, writer refusal,
 V1 refusal and the existing profile selectors.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Fixture hashes and observations](../../scripts/parquet-list-snappy-v2-dispatch/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Fixture hashes and observations](../../../scripts/parquet-list-snappy-v2-dispatch/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.Multi.Snappy.DispatchV2.Examples

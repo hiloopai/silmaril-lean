@@ -7,7 +7,7 @@ The Python elaborator produces a `Python.Core.Body`. The Starlark elaborator
 produces a `Starlark.SourceStmt` and passes it to function-body resolution in
 the empty global and parameter context. Each language keeps its own syntax,
 arithmetic rules and control semantics.
-[Shared syntax and observations](../../Silmaril/Languages/PythonStarlark/ClosedReturn/Defs.lean)
+[Shared syntax and observations](../../../Silmaril/Languages/PythonStarlark/ClosedReturn/Defs.lean)
 
 ## Observation contract
 
@@ -20,7 +20,7 @@ integer return and the defined error for a zero divisor in floor division.
 Initial rejection, reachable profile UB and divergence have distinct
 tags. Other Starlark errors and returns and a Python trap retain separate
 observations. The contract omits internal steps, exception messages and
-stack traces. [Agreement theorems](../../Silmaril/Languages/PythonStarlark/ClosedReturn/Thms.lean)
+stack traces. [Agreement theorems](../../../Silmaril/Languages/PythonStarlark/ClosedReturn/Thms.lean)
 
 All shared integer bodies are admitted in the Python arithmetic profile
 and resolve in Starlark. Python's decreasing transition budget rules out
@@ -47,7 +47,7 @@ Boolean operands of these arithmetic operators. A bare Boolean return,
 user-defined numeric dispatch, source parsing and name resolution in
 nonempty contexts require further models. The regression also swaps two
 Starlark operands capable of different failures to exercise which failure
-is observed first. [Lean regressions](../../tests/languages/python-starlark/ClosedReturn.lean)
+is observed first. [Lean regressions](../../../tests/languages/python-starlark/ClosedReturn.lean)
 
 The Python baseline is the 3.12.13 Language Reference and Standard Library
 Reference. The Standard Types HTML has SHA-256

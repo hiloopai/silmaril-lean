@@ -17,8 +17,8 @@ typed request over private state and a shared import world. Its behavior depends
 on a supplied environment of import relations. For Lemon, the abstract behavior
 can use the lifecycle and control relations in `Grammar`. The reduction, error,
 discard, and other action contracts describe the local calls and their resources.
-[Driver definitions](../../Silmaril/Machine/DriverBag/Defs.lean) ·
-[Lemon lifecycle](../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
+[Driver definitions](../../../Silmaril/Machine/DriverBag/Defs.lean) ·
+[Lemon lifecycle](../../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
 [SQLite action contracts](sqlite-lemon-validation.md#sqlite-action-contracts)
 
 `ProgramBag` binds an exported request and private state to a `Program` term.
@@ -29,8 +29,8 @@ its next call or return early. The finite term makes that choice explicit and
 lets `Program.Runs` concatenate effect batches and thread the actual world
 between calls. Term continuations are Lean functions. A future lowering must
 choose a representable fragment or validate particular Lir bodies.
-[Track A signatures](../../Silmaril/Semantics/TrackA/Interaction/Defs.lean) ·
-[RVSDG action scripts](../../Silmaril/SSA/RVSDG/ActionScript/Defs.lean)
+[Track A signatures](../../../Silmaril/Semantics/TrackA/Interaction/Defs.lean) ·
+[RVSDG action scripts](../../../Silmaril/SSA/RVSDG/ActionScript/Defs.lean)
 
 `Program.Safe` requires each reached import's precondition and checks the
 continuation for every result, effect batch and post-world allowed by that import.
@@ -44,7 +44,7 @@ An error or stop indicated by a typed reply can be an ordinary completed call.
 transfers correctness to a refining bag with the same typed results and ordered
 observations. Both judgments apply at represented entries. Each deployment must
 establish the entry representation for the callers it admits.
-[Transfer theorems](../../Silmaril/Machine/DriverBag/Thms.lean)
+[Transfer theorems](../../../Silmaril/Machine/DriverBag/Thms.lean)
 
 The regression gives the abstract driver its own two-path relation. A check of
 a positive token can stop immediately or pass its post-world to an EOF import,
@@ -53,7 +53,7 @@ contract constrains the response, event order and final world. The negative prov
 allows the early return and also allows a check reply whose EOF continuation
 cannot progress. Lean proves that this provider admits a finite driver return
 and fails `Program.Total`.
-[Regression](../../Silmaril/Machine/DriverBag/Checks.lean)
+[Regression](../../../Silmaril/Machine/DriverBag/Checks.lean)
 
 ## Typed action linking and selective inlining
 
@@ -64,7 +64,7 @@ action. The group map assigns a stable identity to each typed request. A plan
 refers to groups at that fixed provider installation. All occurrences of a
 selected group use the typed body for their request, including occurrences
 behind reply-dependent continuations.
-[Linking and selection definitions](../../Silmaril/Machine/DriverBag/Inlining/Certified/Defs.lean)
+[Linking and selection definitions](../../../Silmaril/Machine/DriverBag/Inlining/Certified/Defs.lean)
 
 Certification checks every typed request of a selected group against its
 linked interpretation. It requires agreement on all complete returns,
@@ -78,7 +78,7 @@ entry. The private return state and all represented world components, including
 frames and ownership, are carried through that equivalence. Frame validity and
 ownership obligations themselves come from the linked provider's contracts.
 `Inlines.refines` connects the result to `Contract.Correct.of_refines`.
-[Preservation theorems](../../Silmaril/Machine/DriverBag/Inlining/Certified/Thms.lean)
+[Preservation theorems](../../../Silmaril/Machine/DriverBag/Inlining/Certified/Thms.lean)
 
 `ActionProvider.Plan` is a lattice ordered by inclusion of selected groups.
 A selection must consist of certified groups and be closed under the
@@ -107,7 +107,7 @@ shared counter and caller-owned frame. The blocked finish case still admits
 the early return, while progress fails. The regression also excludes a
 provider body that would drop a visible event and checks that selecting the
 finish requires selecting the scan.
-[Inlining regression](../../Silmaril/Machine/DriverBag/Inlining/Certified/Checks.lean)
+[Inlining regression](../../../Silmaril/Machine/DriverBag/Inlining/Certified/Checks.lean)
 
 ## Handoff to Lir and assembly
 
@@ -122,9 +122,9 @@ actual target and preserve the arguments and replies used by control, in order.
 `LirValidation.sound` transfers the client guarantee to `Lir.Bag.MethodContract`.
 `MethodContract.onlyReturns` then gives normal completion in the underlying
 deterministic Lir semantics.
-[Driver correspondence](../../Silmaril/Machine/DriverBag/Lir/Defs.lean) ·
-[Lir transfer theorem](../../Silmaril/Machine/DriverBag/Lir/Thms.lean) ·
-[Lir bag theorems](../../Silmaril/Machine/CBackend/Lir/Bag/Thms.lean)
+[Driver correspondence](../../../Silmaril/Machine/DriverBag/Lir/Defs.lean) ·
+[Lir transfer theorem](../../../Silmaril/Machine/DriverBag/Lir/Thms.lean) ·
+[Lir bag theorems](../../../Silmaril/Machine/CBackend/Lir/Bag/Thms.lean)
 
 For SQLite, future work must instantiate the abstract driver against the
 tokenizer protocol and parser lifecycle, define concrete high-level control

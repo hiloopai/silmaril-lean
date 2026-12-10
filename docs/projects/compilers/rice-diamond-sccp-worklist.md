@@ -5,7 +5,7 @@ the native typed diamond. The initial queue contains branch and producers.
 An empty executable set already gives Φ its initial bottom value.
 [Rice dissertation §3.5](https://hdl.handle.net/1911/16807) ·
 [Simultaneous equations](rice-diamond-sccp.md) ·
-[Worklist definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/SCCP/Worklist/Defs.lean)
+[Worklist definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/SCCP/Worklist/Defs.lean)
 
 The producers job computes the unconditional ranked slice once from the
 entry facts, using the same evaluation and lookup functions as
@@ -25,7 +25,7 @@ monotonicity to keep every intermediate assignment below the simultaneous
 least fixed point. When the queue drains, all equations hold. Leastness then
 gives `solve_eq_simultaneous`, an equality of the full typed fact assignments.
 The simultaneous solver's soundness theorems apply through this equality.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/SCCP/Worklist/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/SCCP/Worklist/Thms.lean)
 
 The example has a producer for the predicate and Region order false, then
 true. Each report shows visited jobs, the two Region flags, and the returned
@@ -55,7 +55,7 @@ The producer slice uses its existing dependency order. The worklist
 schedules the three diamond equations at their defined granularity.
 General CFGs, cyclic producer scheduling, scheduling cost in a general
 graph, and graph rewrites are separate developments.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/SCCP/Worklist/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/SCCP/Worklist/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Proofs.SSA.SeaOfNodes.Diamond.SCCP.Worklist.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.SCCP.Regression'

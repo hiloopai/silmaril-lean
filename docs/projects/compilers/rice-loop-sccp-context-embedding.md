@@ -8,7 +8,7 @@ coordinate at the zero-based position `i`, including the end of the bank.
 maps injectively to a port of the same sort. `reduct_get` identifies the
 value pulled back at each old port, and `reduct_trans` composes the
 pullbacks in reverse order.
-[Typed maps](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Defs.lean) ·
+[Typed maps](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Defs.lean) ·
 [One-slot weakening](rice-loop-sccp-guarded-weakening.md)
 
 `path.compile program` transports the admission evidence, runs the original
@@ -18,7 +18,7 @@ on the pulled-back valuation. The old and new artifacts have independent
 witnesses for each exact finite return. `compile_noReturn_iff` compares
 absence of finite observation. For Petri the witness is a finite completed
 trace of the linked net.
-[Replay and observation laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Thms.lean)
+[Replay and observation laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Thms.lean)
 
 `compile_staged` compares the partial observations of two successive
 successful compilations and one compilation along the composite.
@@ -74,4 +74,4 @@ The mixed-sort fixture inserts an `i16` after `again` and a Bool after
 bounds. The regression checks that varying either fresh value preserves the
 covered and fallback observations. It also checks the exact fallback return
 for all three backend observers, including linked Petri.
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Regression.lean)
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Regression.lean)

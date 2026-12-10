@@ -49,8 +49,8 @@ rejection. A standalone description written by the unmodified native
 encoder covers the complex singleton. It ends at bit 36 and maps symbol
 3 to a zero-bit code. The Lean guards also exercise malformed tables and
 truncation inside a field.
-[Fixture manifest](../../scripts/brotli-huffman-code-lengths/fixtures.json)
-· [Replay](../../scripts/brotli-huffman-code-lengths/check.py)
+[Fixture manifest](../../../scripts/brotli-huffman-code-lengths/fixtures.json)
+· [Replay](../../../scripts/brotli-huffman-code-lengths/check.py)
 · [Native reference](https://github.com/google/brotli/tree/028fb5a23661f123017c060daa546b55cf4bde29)
 
 ```sh

@@ -1,6 +1,6 @@
 # Extended calendar date/time text
 
-The [coverage matrix](arrow-parquet-coverage.md) pins ISO 8601-1:2019 with
+The [coverage matrix](../databases/arrow-parquet-coverage.md) pins ISO 8601-1:2019 with
 Amd 1:2022 and ISO 8601-2:2019 for extensions. This profile starts with the
 extended calendar datetime from [RFC 3339 §§5.6–5.7][rfc3339], with the limits
 below. [ISO 8601-1][iso1] · [Amd 1:2022][amd] · [ISO 8601-2][iso2]
@@ -112,5 +112,5 @@ make check CHECK_TARGETS="$(make -s scope BASE=origin/main)"
 [gregorian]: https://github.com/hiloopai/silmaril-lean/pull/4220
 [arrow]: https://github.com/apache/arrow-testing/blob/5a26d35785ff8761e56d79eebff971f6f737e18c/data/arrow-ipc-stream/integration/1.0.0-littleendian/generated_datetime.json.gz
 [arrow-license]: https://github.com/apache/arrow-testing/blob/5a26d35785ff8761e56d79eebff971f6f737e18c/LICENSE.txt
-[thms]: ../../Silmaril/Formats/ISO8601/Thms.lean
-[tests]: ../../Silmaril/Formats/ISO8601/Tests.lean
+[thms]: ../../../Silmaril/Formats/ISO8601/Thms.lean
+[tests]: ../../../Silmaril/Formats/ISO8601/Tests.lean

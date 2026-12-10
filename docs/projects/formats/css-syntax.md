@@ -13,7 +13,7 @@ at-rule grammar or rendering behaviour.
 | `w3c-css-syntax-3-20261001` | CSS Syntax Module Level 3, W3C Candidate Recommendation Draft, 1 October 2026, <https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/> | SHA-256 `8dc3adcc2b4e8fd8fa73c0be85cec67f006874ab42010cdf4528af4aa83f2878` (published HTML, retrieved 2026-12-07) |
 | `whatwg-encoding-7d2e3e0` | WHATWG Encoding Standard, `encodings.json` label table and the UTF-8 decoder, <https://github.com/whatwg/encoding> | commit `7d2e3e08e11f57ba1b080390b490d53648c6f69c`; `encodings.json` SHA-256 `078212b3697f60b81225b6671bd9da2604497abff0aa8e96e4d46605c02ac9e7` |
 
-Both are in [references.bib](../../references.bib). Section numbers in the Lean
+Both are in [references.bib](../../../references.bib). Section numbers in the Lean
 sources and below refer to the pinned CSS snapshot. The Editor's Draft retrieved
 on the same day has the same text for every algorithm cited here.
 

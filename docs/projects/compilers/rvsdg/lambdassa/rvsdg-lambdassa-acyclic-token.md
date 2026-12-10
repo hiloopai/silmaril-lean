@@ -8,7 +8,7 @@ supplies that child's returned token to the continuation. Sequencing
 uses that same rule recursively. The last body continuation is the
 join instruction. Its token accompanies either the next θ activation
 or the decoded typed exit. The direct header exit uses pure routing.
-[Numbered compiler and admission](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Defs.lean)
+[Numbered compiler and admission](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Defs.lean)
 
 `elaborate` produces the numbered graph and a syntax-directed
 `Related` witness indexed by the actual flat LambdaSSA region.
@@ -33,7 +33,7 @@ at each decoded label, with its own payload type and the exact token.
 `Related.region_undefined_iff` compares `Part.none` on the two sides.
 The proof covers the generated single-loop shape with implicit
 `StateT σ Part` computations on the source side.
-[Boundary theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Thms.lean)
+[Boundary theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Thms.lean)
 
 The asymmetric fixture takes the nested left arm and feeds back after
 the join reads the accumulated token. The restarted header selects the
@@ -41,7 +41,7 @@ other outer arm and returns through the join with payload `(1, 14)`
 and token `[1,2,3,4,6,1,2,5,6]`. Another input selects an undefined
 inner instruction and has no finite observation. The direct header exit
 also checks that it skips the body.
-[Lean fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicToken.lean)
+[Lean fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicToken.lean)
 
 ## Reproduce
 

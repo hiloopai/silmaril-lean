@@ -13,7 +13,7 @@ defaults to MILLISECOND. The normalization laws characterize accepted codes and
 reject other codes. An omitted schema endianness defaults to Little. A declared
 Big endian is preserved in the metadata result, and the existing body reader
 still applies its little-endian admission policy. [Arrow 26.0.1 Schema.fbs](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs)
-· [Normalization laws](../../Silmaril/Formats/Arrow/Metadata/Thms.lean)
+· [Normalization laws](../../../Silmaril/Formats/Arrow/Metadata/Thms.lean)
 
 `Arrow.readMessage` and the existing `Arrow.FieldType` remain the
 Int32/Utf8 reader and writer API. Both read paths use the same common metadata
@@ -39,7 +39,7 @@ Two pinned single-column streams use the parsed Schema date unit,
 endianness and nullability to select and call `DateValues.decodeBatch`.
 Both match PyArrow's ordered nullable civil dates. The hosted Lean test
 includes the two-field Schema and the Date32 schema-to-batch fixture.
-[Fixture manifest](../../scripts/arrow-date-schema-oracle/fixtures.json)
+[Fixture manifest](../../../scripts/arrow-date-schema-oracle/fixtures.json)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateBatch.Defs +Silmaril.Formats.Arrow.Metadata.Thms +Silmaril.Formats.Arrow.Metadata.Tests +Silmaril.Formats.Arrow.Writer.Thms +Silmaril.Formats.Arrow.StreamWriter.Thms arrow_ipc_metadata_tests'

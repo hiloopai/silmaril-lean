@@ -1,6 +1,6 @@
 # Contextual PEG rewrites and ordered output validation
 
-[`Optimizer.Contextual.Thms`](../../Silmaril/SSA/Peggy/Optimizer/Contextual/Thms.lean)
+[`Optimizer.Contextual.Thms`](../../../Silmaril/SSA/Peggy/Optimizer/Contextual/Thms.lean)
 checks internal rewrites in ranked, loop-free PEGs with a fixed ordered
 parameter and result interface. It preserves the Figure 11 observation
 as a tuple of partial values. The
@@ -58,7 +58,7 @@ metric over the enumerated, replay-checked candidates. Storage
 compaction, dynamic execution costs, and unbounded termination or
 optimality remain separate obligations.
 
-The [regression](../../tests/ssa/PeggyEgg.lean) has four ordered outputs.
+The [regression](../../../tests/ssa/PeggyEgg.lean) has four ordered outputs.
 The compression pattern matches none of the roots. One match has
 two incoming uses from an add and another match sits in an undefined,
 unselected φ arm. Rewriting the shared row keeps both operand addresses

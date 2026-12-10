@@ -93,6 +93,6 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-d
 [snapshot]: parquet-snapshot.md
 [plain]: parquet-flat-arrow.md
 [pins]: parquet-flat-page.md#independent-page-fixtures
-[thms]: ../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Dictionary/Thms.lean
-[oracle]: ../../scripts/parquet-dictionary-snapshot/Oracle.py
-[checks]: ../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Dictionary/Checks.lean
+[thms]: ../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Dictionary/Thms.lean
+[oracle]: ../../../scripts/parquet-dictionary-snapshot/Oracle.py
+[checks]: ../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Dictionary/Checks.lean

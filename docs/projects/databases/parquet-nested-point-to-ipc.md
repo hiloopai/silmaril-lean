@@ -41,7 +41,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-nested-
 python3 scripts/parquet-nested-point-ipc-oracle/check.py
 ```
 
-The [SHA-256 pins](../../scripts/parquet-nested-point-ipc-oracle/fixtures.json)
+The [SHA-256 pins](../../../scripts/parquet-nested-point-ipc-oracle/fixtures.json)
 cover four genuine PyArrow 26.0.1 Parquet inputs, a labeled late definition-level
 edit, and a labeled assembly with a constructed explicit empty V1 group and
 the original nonempty chunks. CPython 3.13.5 and Thrift 0.25.0 independently

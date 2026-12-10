@@ -7,7 +7,7 @@ carried ports. A body yields a two-way selector followed by the updated
 tuple. A coproduct-preserving functor maps the value arrow into the
 computation category. The routed body maps stop (tag zero) to the left
 summand and continue (tag one) to the right, carrying the updated tuple
-unchanged along either leg. [Definitions](../../../../Silmaril/SSA/RVSDG/Theta/Categorical/Defs.lean)
+unchanged along either leg. [Definitions](../../../../../Silmaril/SSA/RVSDG/Theta/Categorical/Defs.lean)
 
 `Iteration.iterate` closes the right summand. `Graph.denote_unfold` gives
 the Elgot fixpoint equation and accounts for the mandatory first body
@@ -16,7 +16,7 @@ to identify the graph and inductive denotations. The construction takes
 place in the repository's existing Elgot categories and applies to strong
 Elgot Freyd models through their coproduct-preserving value functors.
 The captured loop context is the carried tuple, so this rule needs no
-context external to the loop. [Theorems](../../../../Silmaril/SSA/RVSDG/Theta/Categorical/Thms.lean)
+context external to the loop. [Theorems](../../../../../Silmaril/SSA/RVSDG/Theta/Categorical/Thms.lean)
 
 ## Verification boundary
 
@@ -30,7 +30,7 @@ infinitely many completed continuing body steps. This leaves arbitrary
 Petri firing schedules, θ inside arbitrary vertices, and ordered runtime
 effects to separate extensions. The fixture checks a finite multi-step
 return, one mandatory execution at the stopping bound, and divergence.
-[Fixture](../../../../tests/ssa/RVSDGThetaCategorical.lean)
+[Fixture](../../../../../tests/ssa/RVSDGThetaCategorical.lean)
 
 ## Reproduce
 

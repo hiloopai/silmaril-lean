@@ -1,7 +1,7 @@
 # Packed node sequences
 
 A concrete, flat representation of the annotated trees of
-[`Silmaril.Formats.AnnotatedTree`](../../Silmaril/Formats/AnnotatedTree/Defs.lean),
+[`Silmaril.Formats.AnnotatedTree`](../../../Silmaril/Formats/AnnotatedTree/Defs.lean),
 following the storage idea of Araq's *"S-expressions, the nimrod way"*
 (<https://nim-lang.org/araq/sexpressions.html>): store a whole tree as one
 linear sequence of cells in pre-order, and give every interior node a **span**
@@ -25,7 +25,7 @@ Import `Silmaril.Formats.AnnotatedTree.Packed.Thms` and open
 
 ## Definitions
 
-[`Packed/Defs.lean`](../../Silmaril/Formats/AnnotatedTree/Packed/Defs.lean):
+[`Packed/Defs.lean`](../../../Silmaril/Formats/AnnotatedTree/Packed/Defs.lean):
 
 | Definition | Role |
 | --- | --- |
@@ -43,8 +43,8 @@ span is **rejected**, not silently clamped.
 
 ## Coherence theorems
 
-[`Packed/Thms.lean`](../../Silmaril/Formats/AnnotatedTree/Packed/Thms.lean), proved
-in [`Proofs`](../../Silmaril/Proofs/Formats/AnnotatedTree/Packed/Basic.lean):
+[`Packed/Thms.lean`](../../../Silmaril/Formats/AnnotatedTree/Packed/Thms.lean), proved
+in [`Proofs`](../../../Silmaril/Proofs/Formats/AnnotatedTree/Packed/Basic.lean):
 
 * `flatten_length_eq_size`: a node's span is its subtree's cell count.
 * `flatten_take_size` / `flatten_drop_size`: the span is the offset to the next
@@ -70,11 +70,11 @@ Because the decoder rejects (rather than clamps) an oversized span, `flatten` is
 bijection precisely onto the decodable single-root sequences
 (`decode_eq_some_iff`), and `[Cell.node 7 9]` decodes to `none` while the
 canonical `[Cell.node 7 1]` decodes to the childless node
-([`Examples.lean`](../../Silmaril/Formats/AnnotatedTree/Packed/Examples.lean)).
+([`Examples.lean`](../../../Silmaril/Formats/AnnotatedTree/Packed/Examples.lean)).
 
 ## Concrete S-expression adapters
 
-[`Silmaril.Formats.SExp.Concrete`](../../Silmaril/Formats/SExp/Concrete/Thms.lean)
+[`Silmaril.Formats.SExp.Concrete`](../../../Silmaril/Formats/SExp/Concrete/Thms.lean)
 connects the library's S-expression types to this lane and instantiates the
 tagged form with repository **source spans**:
 

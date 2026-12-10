@@ -62,13 +62,13 @@ node tools/compiler-explorer/tests/compact_browser.mjs \
 
 ## Entry points
 
-- Import [`Silmaril.Compiler.C.Compact.Toolkit.Defs`](../../../Silmaril/Compiler/C/Compact/Toolkit/Defs.lean)
+- Import [`Silmaril.Compiler.C.Compact.Toolkit.Defs`](../../../../Silmaril/Compiler/C/Compact/Toolkit/Defs.lean)
   for the public codecs and runtime interfaces. Each dialect keeps its own
   syntax and wire tag; the original signed-int bytes and imports are unchanged.
 - Start with the [capability and proof matrix](capabilities.md), then read
   [scalars](scalars.md), [layout and pointers](layout.md),
   [the joint field cast](layout-scalar.md), or [kinded templates](templates.md).
-  The [signed-int explorer guide](../compiler-explorer.md#compact-signed-int-view)
+  The [signed-int explorer guide](../../compiler-explorer.md#compact-signed-int-view)
   documents the original wire, source origins and size study.
 - The [architecture](architecture.md) explains the Flow/C0/C2/Core boundary and
   why recognition, elaboration and execution are different claims.

@@ -75,11 +75,11 @@ python3 -I scripts/zstd-literal-oracle/check_rle.py
 [bits]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1.2
 [modes]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1
 [codes]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1.1
-[reader]: ../../Silmaril/Formats/Compression/Zstd/ReverseBits/Defs.lean
-[reader-thms]: ../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
-[defs]: ../../Silmaril/Formats/Compression/Zstd/RleSequences/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/RleSequences/Thms.lean
+[reader]: ../../../Silmaril/Formats/Compression/Zstd/ReverseBits/Defs.lean
+[reader-thms]: ../../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/RleSequences/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/RleSequences/Thms.lean
 [execution]: zstd-sequence-execution.md
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
-[oracle]: ../../scripts/zstd-literal-oracle/check_rle.py
-[tests]: ../../Silmaril/Formats/Compression/Zstd/RleSequences/Tests.lean
+[oracle]: ../../../scripts/zstd-literal-oracle/check_rle.py
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/RleSequences/Tests.lean

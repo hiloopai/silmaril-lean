@@ -14,7 +14,7 @@ the update and appends each affected job if it is absent from the queue.
 Φ can re-enqueue itself when its new bank changes enabled feedback. The
 job reads the whole feedback column from the old bank through the shared
 abstract evaluator before replacing any field.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Defs.lean)
 
 The queue potential is four times the remaining rank budget plus the
 queue length. The invariant `state ≤ transfer state` makes every update
@@ -27,7 +27,7 @@ assignments below the simultaneous solution. When the queue empties,
 `solve_eq_simultaneous` gives equality of the marks, every typed bank fact,
 and the result fact. The native arrival and return coverage theorems
 apply through this equality.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Thms.lean)
 
 `report` shows the visited jobs, backedge and exit marks, and the latch
 and result facts. The increment-one example first latches zero and then
@@ -62,7 +62,7 @@ scheduling, general CFGs, the dissertation’s complexity bound, and graph
 rewrites are separate obligations.
 [Rice dissertation](https://hdl.handle.net/1911/16807) ·
 [Diamond scheduler](rice-diamond-sccp-worklist.md) ·
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Proofs.SSA.SeaOfNodes.Loop.SCCP.Worklist.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Loop.SCCP.Regression'

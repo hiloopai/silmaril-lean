@@ -64,5 +64,5 @@ agrees with that layout. The labeled controls check invalid first
 continuation, continuation after an empty List, mismatched slot and
 row counts, extent and word errors, CRC corruption and independent
 limits. A genuine indexed file checks the index refusal.
-[Fixture pins](../../scripts/parquet-recursive-repeated-chunk-oracle/fixtures.json) ·
+[Fixture pins](../../../scripts/parquet-recursive-repeated-chunk-oracle/fixtures.json) ·
 [Authored continuation and native variants](parquet-list-continuation.md#native-and-authored-fixtures)

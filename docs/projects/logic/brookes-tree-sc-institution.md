@@ -93,7 +93,7 @@ done
 
 [tree]: brookes-tree-sc-closed.md
 [c2]: brookes-sc-concrete.md
-[regression]: ../../Silmaril/Proofs/Logic/BrookesSC/TreeSC/Regression.lean
+[regression]: ../../../Silmaril/Proofs/Logic/BrookesSC/TreeSC/Regression.lean
 [brookes]: https://doi.org/10.1006/inco.1996.0056
 [dklp]: https://arxiv.org/abs/2501.15104v3
 [institution]: https://doi.org/10.1145/147508.147524

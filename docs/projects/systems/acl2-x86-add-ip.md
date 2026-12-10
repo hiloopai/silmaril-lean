@@ -74,6 +74,6 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 [canonical]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/application-level-memory.lisp#L120
 [signed]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L16670-L16716
 [expt]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L9073-L9085
-[fixture]: ../../corpus/acl2/x86-add-ip/acl2-8.7.json
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/AddIp/Thms.lean
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-add-ip/acl2-8.7.json
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/AddIp/Thms.lean
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

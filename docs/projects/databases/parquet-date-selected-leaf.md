@@ -20,8 +20,8 @@ pages with the existing framing, levels, count and default CRC checks.
 Payload decoding is limited to the selected chunks. The strict one-column reader and the
 separate single-column page-less compatibility API keep their existing
 admission rules.
-[Binding and group reader](../../Silmaril/Formats/Parquet/Date/Leaf/Defs.lean)
-· [Selection and wire laws](../../Silmaril/Formats/Parquet/Date/Leaf/Thms.lean)
+[Binding and group reader](../../../Silmaril/Formats/Parquet/Date/Leaf/Defs.lean)
+· [Selection and wire laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Thms.lean)
 · [Page-less profile](parquet-date-pageless.md)
 
 `Date.Leaf.Events.readAll` enumerates the original footer order. Its
@@ -32,7 +32,7 @@ Successful readback recovers the exact field name and nullability, one
 batch per original group, and the ordered signed nullable slots. Input
 snapshot, page and scan limits are separate from the writer's output
 limits. The output is a single-field Date32 stream.
-[Event and IPC laws](../../Silmaril/Formats/Parquet/Date/Leaf/Events/Thms.lean)
+[Event and IPC laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Events/Thms.lean)
 
 ## Independent checks
 
@@ -47,8 +47,8 @@ neighbor page leaves the selected output unchanged. Refusal controls cover
 an unannotated ordinal, wrong physical type, absent ordinal, overlap, late
 selected-page encoding failure, and an IPC batch cap.
 [Pinned PyArrow and IPC source](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90)
-· [Fixture fingerprints and observations](../../scripts/parquet-date-selected-leaf-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-selected-leaf-oracle/check.py)
+· [Fixture fingerprints and observations](../../../scripts/parquet-date-selected-leaf-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-selected-leaf-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Leaf.Thms +Silmaril.Formats.Parquet.Date.Leaf.Events.Thms +Silmaril.Formats.Parquet.Date.Leaf.Events.Tests'

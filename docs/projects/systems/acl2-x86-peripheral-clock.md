@@ -79,6 +79,6 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 [tty]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/x86.lisp#L124-L156
 [state]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/state.lisp
 [flags]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/structures.lisp#L520-L547
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralClock/Thms.lean
-[fixture]: ../../corpus/acl2/x86-peripheral-clock/acl2-8.7.json
-[closure]: ../../corpus/acl2/x86-dependencies/step-closure.json
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/Status/PeripheralClock/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-peripheral-clock/acl2-8.7.json
+[closure]: ../../../corpus/acl2/x86-dependencies/step-closure.json

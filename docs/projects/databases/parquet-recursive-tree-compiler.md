@@ -55,7 +55,7 @@ Hybrid, CRC and signed-word inspection checks the original V1 and
 V2 pages through the leaf adapter. Other genuine fixtures check a
 leading Struct and a typed DOUBLE refusal. The branching fixture
 checks the depth limit and the legacy nested-LIST refusal.
-[Producer and fixture pins](../../scripts/parquet-recursive-tree-compiler-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-tree-compiler-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Tree.ListPath.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Thms

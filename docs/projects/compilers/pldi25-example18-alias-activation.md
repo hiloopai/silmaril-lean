@@ -18,8 +18,8 @@ protector identities and tree order are retained. The executable checks
 run the entry retag and write at a signed offset with a live strong
 protector on a lazy Disabled cousin. That cousin is retained, and the
 new protected writer becomes Active.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Aliases/Thms.lean)
-[Executable checks](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Aliases/Checks.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Aliases/Thms.lean)
+[Executable checks](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Aliases/Checks.lean)
 
 ## Frozen access and caller premises
 

@@ -48,6 +48,6 @@ seed 10, and returns `[13, 3, 3, 13]`. Reducing either fuel bound
 exhausts that stage. Swapping the same-type handoff ports is rejected
 because the original operand provenance disagrees with the swap.
 
-[Checker and emitter](../../Silmaril/SSA/PEG/Simple/Revert/While/Siblings/Defs.lean) ·
-[Finite correspondence](../../Silmaril/SSA/PEG/Simple/Revert/While/Siblings/Thms.lean) ·
-[Regression](../../tests/ssa/PeggyEgg.lean)
+[Checker and emitter](../../../Silmaril/SSA/PEG/Simple/Revert/While/Siblings/Defs.lean) ·
+[Finite correspondence](../../../Silmaril/SSA/PEG/Simple/Revert/While/Siblings/Thms.lean) ·
+[Regression](../../../tests/ssa/PeggyEgg.lean)

@@ -1,6 +1,6 @@
 # The obligation-set dynamic program
 
-[`Saturation.leadSets`](../../Silmaril/Computability/Pds/Saturation/Defs.lean) computes the
+[`Saturation.leadSets`](../../../Silmaril/Computability/Pds/Saturation/Defs.lean) computes the
 obligation sets a word leads to by recursing on the word and taking `List.sections` over an
 edge's targets. That **materializes a recursive Cartesian product**: the same obligation set
 reached by different choices appears once per choice, the intermediate lists carry
@@ -11,9 +11,9 @@ runtime could be bounded.
 
 This topic replaces it.
 
-[`Obligation.Defs`](../../Silmaril/Computability/Pds/Obligation/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Obligation/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Obligation/Examples.lean)
+[`Obligation.Defs`](../../../Silmaril/Computability/Pds/Obligation/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Obligation/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Obligation/Examples.lean)
 
 ## The three changes
 
@@ -152,7 +152,7 @@ enumeration mechanically checked absent from the executable path's dependencies.
 
 ## Examples
 
-[`Examples`](../../Silmaril/Computability/Pds/Obligation/Examples.lean) is a computed
+[`Examples`](../../../Silmaril/Computability/Pds/Obligation/Examples.lean) is a computed
 regression on a three-state automaton with edges `a --x--> {b}`, `a --x--> {b, b}` and
 `a --x--> {b, c}`, and `b`, `c` leading to the empty obligation set. Checked by `decide`:
 

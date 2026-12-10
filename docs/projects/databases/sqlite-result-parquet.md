@@ -70,8 +70,8 @@ python3.13 -I tests/formats/sqlite-result-parquet/oracle.py
 [sqlite-result]: sqlite-ordered-result-interop.md
 [writer]: parquet-mixed-v1-multi-writer.md
 [reader]: parquet-int32-byte-array-file.md
-[theorems]: ../../Silmaril/Formats/Sqlite/ResultInterop/Parquet/Thms.lean
-[oracle]: ../../tests/formats/sqlite-result-parquet/oracle.py
+[theorems]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Parquet/Thms.lean
+[oracle]: ../../../tests/formats/sqlite-result-parquet/oracle.py
 [sqlite]: https://github.com/sqlite/sqlite/tree/f3d536d37825302e31ed0eddd811c689f38f85a3
 [cpython]: https://github.com/python/cpython/tree/6cb20a219a860eaf687b2d968b41c480c7461909
 [pyarrow]: https://github.com/apache/arrow/tree/dff77c5d4dced6be5209a6299b7cebe6131125e3

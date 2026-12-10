@@ -156,7 +156,7 @@ translation, recognition of relation selectors from world records, and
 termination proofs for the rest of the definitions. This change supplies
 adapters for the two relations used in the examples above.
 
-[default]: acl2-ordinal-admission.md
+[default]: ../logic/acl2-ordinal-admission.md
 [inventory]: acl2-x86isa.md#dependency-inventory
 [nat-list]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/std/basic/two-nats-measure.lisp#L128-L286
 [acl2-count]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L2355-L2382

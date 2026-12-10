@@ -56,9 +56,9 @@ Without the pass-class join, only the original wiring is generated. It
 selects pass 8 at cost 8 and emits the same tuple. The earlier nonempty
 combined receipt regression still exercises both rewrite tags.
 
-[Definitions](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Multi/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Multi/Thms.lean) ·
-[Regression](../../tests/ssa/PeggySimpleValidation.lean)
+[Definitions](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Multi/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Multi/Thms.lean) ·
+[Regression](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Multi.Thms PeggySimpleValidationTests

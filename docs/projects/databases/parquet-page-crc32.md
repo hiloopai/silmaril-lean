@@ -85,10 +85,10 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.Page.Checksum.Examples
 ```
 
 [spec]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L840-L857
-[header]: ../../Silmaril/Formats/Parquet/Page/Header/Defs.lean
-[crc]: ../../Silmaril/Formats/Compression/Checksum/Thms.lean
+[header]: ../../../Silmaril/Formats/Parquet/Page/Header/Defs.lean
+[crc]: ../../../Silmaril/Formats/Compression/Checksum/Thms.lean
 [arrow]: https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90
 [recipe]: parquet-flat-page.md#independent-page-fixtures
-[oracle]: ../../scripts/parquet-page-crc32/PyArrowOracle.py
-[vectors]: ../../tests/formats/parquet-page-crc32/pyarrow-26.0.1.tsv
-[examples]: ../../Silmaril/Formats/Parquet/Page/Checksum/Examples.lean
+[oracle]: ../../../scripts/parquet-page-crc32/PyArrowOracle.py
+[vectors]: ../../../tests/formats/parquet-page-crc32/pyarrow-26.0.1.tsv
+[examples]: ../../../Silmaril/Formats/Parquet/Page/Checksum/Examples.lean

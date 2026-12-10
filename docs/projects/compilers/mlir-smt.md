@@ -6,7 +6,7 @@ binds one result. The top-level interface observes one selected SSA value.
 A quantifier has one nested block, at least one typed block argument and one
 `smt.yield` operand of type `!smt.bool`. Its result is a Boolean SSA value and can
 be used anywhere the slice takes a Boolean operand.
-[Definitions](../../Silmaril/SSA/MLIR/SMT/Defs.lean)
+[Definitions](../../../Silmaril/SSA/MLIR/SMT/Defs.lean)
 
 ## Scopes and translation
 
@@ -26,8 +26,8 @@ be used anywhere the slice takes a Boolean operand.
   binding into its continuation uses `Term.instantiate`, which lifts
   substitutions under binders and shifts free references to avoid capture.
 
-[Quantified SMT definitions](../../Silmaril/Logic/Smt/Uflia/Quantified/Defs.lean) ·
-[Substitution](../../Silmaril/Logic/Smt/Uflia/Quantified/Substitution/Thms.lean)
+[Quantified SMT definitions](../../../Silmaril/Logic/Smt/Uflia/Quantified/Defs.lean) ·
+[Substitution](../../../Silmaril/Logic/Smt/Uflia/Quantified/Substitution/Thms.lean)
 
 `Block.eval_toSmt` proves agreement of direct, sequential SSA evaluation and
 evaluation of the translated term for **every** typed input environment.
@@ -36,7 +36,7 @@ Boolean results. Both semantics quantify over the full standard domains
 `Bool` and `Int`. They assign classical truth values to quantifiers. This
 milestone includes no executable quantifier evaluator, finite approximation,
 solver calls, solver answer validation, or SMT-LIB export.
-[Theorem header](../../Silmaril/SSA/MLIR/SMT/Thms.lean)
+[Theorem header](../../../Silmaril/SSA/MLIR/SMT/Thms.lean)
 
 `Examples.captured_not_holds` checks that a binding made outside two
 quantifiers still refers to the original input, for either Boolean input.
@@ -46,7 +46,7 @@ value would make the example true. `Examples.successor_holds` checks
 Its inner body uses the outer bound value and an earlier SSA constant.
 `Examples.wrong_sort_unavailable` checks that the sole integer in scope
 cannot supply a Boolean operand.
-[Checked examples](../../Silmaril/SSA/MLIR/SMT/Examples/Thms.lean)
+[Checked examples](../../../Silmaril/SSA/MLIR/SMT/Examples/Thms.lean)
 
 `Examples.chainedEquality_holds_iff` characterizes the translation of a
 three-input Int equality, including when just the final operand differs.
@@ -54,7 +54,7 @@ three-input Int equality, including when just the final operand differs.
 inside a quantifier. The body captures `n` and the earlier SSA result `n + 1`,
 and checks that `n + 1 ≤ x`, `n < x`, `x ≥ n + 1` and `x > n` agree for every
 `x : Int`.
-[Comparison examples](../../Silmaril/SSA/MLIR/SMT/Examples/Thms.lean)
+[Comparison examples](../../../Silmaril/SSA/MLIR/SMT/Examples/Thms.lean)
 
 ## Upstream coverage
 
@@ -106,7 +106,7 @@ under its MIT license. The implementation uses the existing Silmaril quantified
 SMT API and its substitution theorems. The upstream documentation, TableGen,
 verifier, exporter and tests serve as specification references. The cited LLVM
 sources are under Apache-2.0 with LLVM exceptions. The contribution includes no
-upstream code or fixtures. [Silmaril license](../../LICENSE) · [LLVM license][license]
+upstream code or fixtures. [Silmaril license](../../../LICENSE) · [LLVM license][license]
 
 ## Verification
 

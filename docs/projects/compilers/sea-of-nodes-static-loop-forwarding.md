@@ -9,7 +9,7 @@ A write to the very same port makes the pass reject. The existing
 straight-line checker verifies that the nominated Store has the Load's
 original address port and reindexes the scalar uses. The loop wrapper
 checks the rewritten body still contains a Load and a Store.
-[Static definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Defs.lean) ·
+[Static definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Defs.lean) ·
 [Loop forwarding](sea-of-nodes-memory-loop-forwarding.md) ·
 [Disjoint Store scan](sea-of-nodes-disjoint-load-forwarding.md)
 
@@ -21,7 +21,7 @@ and the existing `Certificate.check` decides it at a given valuation.
 at every admissible valuation. The preservation theorems cover the
 activation's word and full heap, the feedback or exit transition, exact
 backedge counts, and finite returns for every initial heap.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Thms.lean)
 
 The fixture uses the same static graph at two valuations. One completes
 two backedges with separate scratch and logging cells. The other exits
@@ -30,7 +30,7 @@ logging Store follows the Load. A third valuation aliases scratch with
 the intervening head Store, violates the facts, and exhibits different
 body words. The scope is same-activation forwarding for typed address
 arguments in the ordered, initialized word-cell profile.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Regression.lean)
 
 The address obligations concern the Store dependencies from IR ’95 §2.5
 and use the source loop latch of §§3.1–3.2. Simple chapter 10 describes
@@ -46,15 +46,15 @@ preceding Stores by decreasing one-based Store version. It returns the
 first graph and facts accepted by `Static.rewrite`, or `none` if every
 pair fails. `rewrite_eq_some_iff` states the first-success order.
 `facts.Valid input` still requires actual cell inequality at the input.
-[Search definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Search/Defs.lean) ·
-[Search theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Search/Thms.lean)
+[Search definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Search/Defs.lean) ·
+[Search theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Static/Search/Thms.lean)
 
 One fixture picks the newer of two scratch writes across a tail write,
 with scratch and tail required to name distinct cells. A later Load also
 has an accepted pair. A loop whose only Load would be removed has no
 admitted pair. The feedback fixture exercises a full-heap return at zero
 and two backedges through the search API.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Regression.lean)
 
 This is a search for the local Load-after-Store fold in Simple chapter 10,
 using IR ’95 §2.5's explicit memory dependencies. Store numbering starts

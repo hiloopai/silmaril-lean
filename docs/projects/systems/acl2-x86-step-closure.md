@@ -135,8 +135,8 @@ this snapshot with the live specialization, so it detects a later
 change to the 24-entry frontier. The snapshot can still be replayed
 independently of that comparison.
 
-[graph]: ../../corpus/acl2/x86-dependencies/step-closure.json
-[reader]: ../../tools/acl2-x86isa/closure-dependencies.lisp
-[checker]: ../../tools/acl2-x86isa/check_closure_dependencies.py
+[graph]: ../../../corpus/acl2/x86-dependencies/step-closure.json
+[reader]: ../../../tools/acl2-x86isa/closure-dependencies.lisp
+[checker]: ../../../tools/acl2-x86isa/check_closure_dependencies.py
 [cpuid]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/cpuid.lisp#L131
 [undef]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/register-readers-and-writers.lisp#L1494

@@ -58,6 +58,6 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.Corridor.Thms
 [late]: sea-of-nodes-gcm-late-placement.md
 [synthesis]: ../../sea-of-nodes-gcm-synthesized-dominator-tree.md
 [forest]: ../../sea-of-nodes-gcm-loop-forest.md
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/Corridor/Defs.lean
-[theorems]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/Corridor/Thms.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Corridor/Regression.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/Corridor/Defs.lean
+[theorems]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/Corridor/Thms.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Corridor/Regression.lean

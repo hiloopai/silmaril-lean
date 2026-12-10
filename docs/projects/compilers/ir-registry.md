@@ -47,10 +47,10 @@ landed Arith subset. The two pure MLIR institutions are bundled as
 `ssa.mlir.regionless` and `ssa.mlir.isolated` for the logic graph. The Arith
 link uses the existing `Silmaril.MLIR.Institution.Arith.translate_denote`
 theorem at the arithmetic signature and bitvector model. The sequential LLVM evaluator
-has no recorded institution link. [Arith correspondence theorem](../../Silmaril/SSA/MLIR/Institution/Arith/Thms.lean#L19) ·
+has no recorded institution link. [Arith correspondence theorem](../../../Silmaril/SSA/MLIR/Institution/Arith/Thms.lean#L19) ·
 [LLVM model](mlir-llvm-scalar.md) ·
 [Pure institutions](mlir-institutions.md) ·
-[Registrations](../../Silmaril/LogicGraph/Nodes/SSA/MLIR/Defs.lean)
+[Registrations](../../../Silmaril/LogicGraph/Nodes/SSA/MLIR/Defs.lean)
 
 Both CFG subsets belong to `mlir.cf` and use the `typed_ssa_cfg` syntax kind.
 The Basic profile fixes the captured input widths, latch width, result width,
@@ -60,7 +60,7 @@ reflects satisfaction for admitted source sentences. For SwitchAssert,
 `Cfg.mem_denotePart_iff` relates defined outcomes to finite runs.
 [Basic profile and institution](sea-of-nodes-loop-mlir-institution.md) ·
 [SwitchAssert semantics](mlir-cf-switch-assert.md#partial-denotation) ·
-[CF registrations](../../Silmaril/LogicGraph/Nodes/SSA/MLIR/CF/Defs.lean)
+[CF registrations](../../../Silmaril/LogicGraph/Nodes/SSA/MLIR/CF/Defs.lean)
 
 ## Export and checks
 

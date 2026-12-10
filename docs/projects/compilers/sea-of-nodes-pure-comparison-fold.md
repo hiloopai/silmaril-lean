@@ -18,13 +18,13 @@ requires both actual word reads to resolve to known literals in the
 rewritten prefix and computes the replacement with the same model used
 by evaluation. Arithmetic in this profile delegates to the original
 word model.
-[Comparison definitions](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean) ·
+[Comparison definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean) ·
 [Arithmetic fold](sea-of-nodes-pure-constant-fold.md)
 
 `fold_sigs` preserves each output signature. `fold_locals_eq` preserves
 the value in every word and predicate producer slot, and `fold_eval_eq`
 preserves the native return for every typed input.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean)
 
 The regression folds signed maximum plus one to signed minimum,
 compares that word with zero in both operand orders, checks equality
@@ -32,7 +32,7 @@ and the inclusive ordering boundary, and retains a comparison with
 a program argument. The slice covers only these two-literal
 comparison cases. Simple's same-node idealization, Phi rewrites, and
 constant-type inference are outside this profile.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.ConstantFold.Comparison.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.Comparison.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.SubZero.RightIdentityRegression'

@@ -82,7 +82,7 @@ lake build --wfail +Silmaril.Formats.Xarray.Defs +Silmaril.Formats.Xarray.Thms +
 [coordinates]: https://docs.xarray.dev/en/stable/user-guide/data-structures.html#coordinates
 [indexes]: https://docs.xarray.dev/en/stable/generated/xarray.Dataset.drop_indexes.html
 [tree]: https://docs.xarray.dev/en/stable/user-guide/hierarchical-data.html#alignment-and-coordinate-inheritance
-[mlir]: ../../Silmaril/SSA/MLIR/Tensor/Defs.lean
-[defs]: ../../Silmaril/Formats/Xarray/Defs.lean
-[thms]: ../../Silmaril/Formats/Xarray/Thms.lean
-[tests]: ../../Silmaril/Formats/Xarray/Tests.lean
+[mlir]: ../../../Silmaril/SSA/MLIR/Tensor/Defs.lean
+[defs]: ../../../Silmaril/Formats/Xarray/Defs.lean
+[thms]: ../../../Silmaril/Formats/Xarray/Thms.lean
+[tests]: ../../../Silmaril/Formats/Xarray/Tests.lean

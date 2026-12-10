@@ -46,7 +46,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/arrow-mixed-tim
 python3 scripts/arrow-mixed-timestamp-csv-oracle/check.py
 ```
 
-The [SHA-256 pins](../../scripts/arrow-mixed-timestamp-csv-oracle/fixtures.json)
+The [SHA-256 pins](../../../scripts/arrow-mixed-timestamp-csv-oracle/fixtures.json)
 cover three independent CPython 3.13.5 CSV files, four genuine PyArrow 26.0.1
 IPC streams, and a labeled trailing-byte mutation. Python's standard CSV
 reader checks actual Lean CSV, and PyArrow checks actual Lean IPC and Parquet

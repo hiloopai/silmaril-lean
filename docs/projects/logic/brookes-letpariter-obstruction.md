@@ -92,16 +92,16 @@ from [#5745][5745], merged at `25e0ed7bea58772827114fea0d16f586994b30a8`.
 The Lean, Mathlib and CSLib pins come from the root manifests.
 [Toolchain][toolchain] · [Dependency manifest][manifest]
 
-[equations]: ../../Silmaril/SSA/Isotope/LetParIter/Equations/Defs.lean
-[lower]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Lowering/Defs.lean
-[boundary]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Obstruction/Thms.lean
-[sc]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Defs.lean
-[pure]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Obstruction/Pure.lean
-[regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Obstruction/Regression.lean
-[native]: ../../Silmaril/Raw/SSA/Isotope/LetIter/ProofRelevant/LocallyNameless/TypedEquiv.lean
+[equations]: ../../../Silmaril/SSA/Isotope/LetParIter/Equations/Defs.lean
+[lower]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Lowering/Defs.lean
+[boundary]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Obstruction/Thms.lean
+[sc]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Defs.lean
+[pure]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Obstruction/Pure.lean
+[regression]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Obstruction/Regression.lean
+[native]: ../../../Silmaril/Raw/SSA/Isotope/LetIter/ProofRelevant/LocallyNameless/TypedEquiv.lean
 [inventory]: brookes-letpariter-generators.md
 [contexts]: brookes-parallel-contexts.md
 [5727]: https://github.com/hiloopai/silmaril-lean/pull/5727
 [5745]: https://github.com/hiloopai/silmaril-lean/pull/5745
-[toolchain]: ../../lean-toolchain
-[manifest]: ../../lake-manifest.json
+[toolchain]: ../../../lean-toolchain
+[manifest]: ../../../lake-manifest.json

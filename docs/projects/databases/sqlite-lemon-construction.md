@@ -1,6 +1,6 @@
 # Checked SQLite Lemon LR(0) construction
 
-[The pinned theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Construction/Thms.lean)
+[The pinned theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Construction/Thms.lean)
 certify the reachable LR(0) graph of the grammars read from the public SQLite
 source. They use the [source grammar equalities](sqlite-lemon-source.md) for
 revision `1e4e45df2465b56feeccc75f413be502768f95a9`. Rule indices address
@@ -12,7 +12,7 @@ source occurrence ID.
 | Default | 412 | 867 | 8,151 | 3,947 |
 | Extended | 414 | 879 | 8,435 | 4,003 |
 
-The [generic checker](../../Silmaril/Formats/Lemon/Table/Construction/Witness/Defs.lean)
+The [generic checker](../../../Silmaril/Formats/Lemon/Table/Construction/Witness/Defs.lean)
 checks the initial kernel against all start productions. It checks each LHS
 index against the complete list of source rules with that LHS. Within a state,
 each expansion cites an already available item with the required nonterminal
@@ -23,7 +23,7 @@ nonempty target kernel. A compound terminal occupies one source slot and
 advances as a unit. The state array covers every index, has unique canonical
 kernels, and gives each state other than the initial state a predecessor of
 strictly smaller depth.
-[Generic soundness theorem](../../Silmaril/Formats/Lemon/Table/Construction/Witness/Thms.lean)
+[Generic soundness theorem](../../../Silmaril/Formats/Lemon/Table/Construction/Witness/Thms.lean)
 
 ## Replay and regeneration
 
@@ -40,9 +40,9 @@ groups and compares them with the complete native item dump. It takes kernels
 and edges from the native export, numbers states by kernel order, and produces
 the witness modules byte for byte. The full SQLite Lemon suite reuses its
 native exports for this check.
-[Pin receipt](../../tools/sqlite-lemon/pins.json) ·
-[Generator](../../tools/sqlite-lemon/automaton-certificate.py) ·
-[Native probe](../../tools/sqlite-lemon/logical-export.inc)
+[Pin receipt](../../../tools/sqlite-lemon/pins.json) ·
+[Generator](../../../tools/sqlite-lemon/automaton-certificate.py) ·
+[Native probe](../../../tools/sqlite-lemon/logical-export.inc)
 
 ## Downstream proof boundary
 

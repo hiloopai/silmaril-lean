@@ -1,7 +1,7 @@
 # Native V1 SOS: structured explicit return with ordered operands
 
 Continuation of [frame-trap propagation](wasm-v1-frame-trap-sos.md), with a
-separate opt-in [FrameReturn theorem header](../../Silmaril/Wasm/V1/SOS/FrameReturn/Thms.lean).
+separate opt-in [FrameReturn theorem header](../../../Silmaril/Wasm/V1/SOS/FrameReturn/Thms.lean).
 No earlier API, shared runtime, host, ToCore or default export is changed.
 
 ## Exact structured admission

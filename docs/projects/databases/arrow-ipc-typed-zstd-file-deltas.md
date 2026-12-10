@@ -56,11 +56,11 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd_delta_file.py
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Defs.lean
-[updates]: ../../Silmaril/Formats/Arrow/Dictionary/File/Many/Delta/Defs.lean
-[reservation]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd_delta_file.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Defs.lean
+[updates]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Many/Delta/Defs.lean
+[reservation]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd_delta_file.py
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs
 [schema]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs

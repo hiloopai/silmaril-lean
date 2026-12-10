@@ -9,9 +9,9 @@ Esparza and Maler (*Reachability Analysis of Pushdown Automata: Application to
 Model-Checking*, CONCUR 1997, LNCS 1243, 135–150), in the alternating form used by Cachat
 (*Symbolic Strategy Synthesis for Games on Pushdown Graphs*, ICALP 2002).
 
-[`Saturation.Defs`](../../Silmaril/Computability/Pds/Saturation/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Saturation/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Saturation/Examples.lean)
+[`Saturation.Defs`](../../../Silmaril/Computability/Pds/Saturation/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Saturation/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Saturation/Examples.lean)
 
 This topic builds the automaton, its semantics, an executable saturation round with its
 termination and size bounds, **both** correctness directions, and the executable decision

@@ -23,7 +23,7 @@ source cause, including the first failed group's nested selected-column,
 page and header offset when present. The independent source trace
 still contains the complete earlier batches. The preparation result
 is all-or-error and carries typed data for a consumer.
-[Theorem header](../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Prepare/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Prepare/Thms.lean)
 
 ## Independent verification
 
@@ -35,7 +35,7 @@ selection from a file with an unselected corrupt chunk, the framed
 fixture with signed endpoints, and a schema-only file. It compares
 each prepared descriptor, row count and paired nullable slot
 against PyArrow's selected columns in the original group order.
-[Fixture pins](../../scripts/parquet-mixed-preparation-oracle/sha256.json)
+[Fixture pins](../../../scripts/parquet-mixed-preparation-oracle/sha256.json)
 
 Eight typed controls cover byte-cap precedence, selection before the
 footer row cap, the row cap before selected decoding, and the first

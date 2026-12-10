@@ -5,7 +5,7 @@ and its replacement value. The read and write projections retain their values,
 order and repetitions. For one address, `Trace.ConsecutiveReads` selects two
 reads with no intervening read at that address. Its gap can contain writes and
 accesses at other addresses. `lastWrite` selects the final write to the address
-in the gap, if present. [Definitions](../../Silmaril/Semantics/ReadWrite/Observations/Defs.lean)
+in the gap, if present. [Definitions](../../../Silmaril/Semantics/ReadWrite/Observations/Defs.lean)
 
 | Rule for consecutive reads | Required value of the later read |
 | --- | --- |
@@ -22,7 +22,7 @@ to equality across write-free gaps. A changed read that matches the last write
 can satisfy that rule and fail unconditional equality. A stale read that
 repeats the earlier value after a different write can satisfy unconditional
 equality and the permissive rule while failing last-write compatibility.
-[Implication and partition laws](../../Silmaril/Semantics/ReadWrite/Observations/Thms.lean)
+[Implication and partition laws](../../../Silmaril/Semantics/ReadWrite/Observations/Thms.lean)
 
 Replay implies equality across write-free gaps when successful writes preserve
 reads at other addresses. Last-write compatibility also uses
@@ -33,7 +33,7 @@ write exists and assigns a value different from the earlier read. Writing the
 earlier value therefore preserves the observation, including when an earlier
 write in the same gap assigned a different value. The repeated-read rules
 inspect only pairs, so replay also checks every first read, access permissions
-and bounds independently. [Replay laws](../../Silmaril/Semantics/ReadWrite/Observations/Thms.lean)
+and bounds independently. [Replay laws](../../../Silmaril/Semantics/ReadWrite/Observations/Thms.lean)
 
 ## Removing accesses
 
@@ -51,7 +51,7 @@ write to their address already match the initial state by locality. Disjoint
 read and write addresses suffice. A same-value write or restoration before a
 read can also preserve replay of the projection. Equal repeated observations
 alone cannot ensure this, since a write before the first read can supply a
-different value or initialize backing. [Projection and replay laws](../../Silmaril/Semantics/ReadWrite/Observations/Thms.lean)
+different value or initialize backing. [Projection and replay laws](../../../Silmaril/Semantics/ReadWrite/Observations/Thms.lean)
 
 ## Process memory and page arrays
 
@@ -64,13 +64,13 @@ order, and can fill missing backing. Its `WritesWithin` frame preserves the
 entire mapping and all backing bytes outside the assignment addresses.
 Writing a byte in a write-only mapping leaves reads there forbidden.
 Each event touches one byte and uses the ordinary checked memory operations.
-[Memory API](../../Silmaril/Process/Memory/Trace/Projections/Thms.lean) · [Memory checks](../../Silmaril/Process/Memory/Trace/Projections/Checks.lean)
+[Memory API](../../../Silmaril/Process/Memory/Trace/Projections/Thms.lean) · [Memory checks](../../../Silmaril/Process/Memory/Trace/Projections/Checks.lean)
 
 Total and optionally initialized page arrays both satisfy the locality and
 read-after-write laws. The latter can initialize an allocated page by writing
 it. The examples cover same-value writes, changed observations, restoration,
 stale reads, and an out-of-bounds read.
-[Page array API](../../Silmaril/Semantics/Page/Array/Observations/Thms.lean) · [Page array checks](../../Silmaril/Semantics/Page/Array/Observations/Checks.lean)
+[Page array API](../../../Silmaril/Semantics/Page/Array/Observations/Thms.lean) · [Page array checks](../../../Silmaril/Semantics/Page/Array/Observations/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Process.Memory.Trace.Projections.Checks \
@@ -114,4 +114,4 @@ replay or used to check equality of repeated read values.
 preserves failure or success with the same result and final state.
 `Program.mapLog_interpret` lets a projection run at each operation instead of
 after collecting the valued trace.
-[API](../../Silmaril/Semantics/ReadWrite/Writer/State/Thms.lean) · [Process and page checks](../../Silmaril/Process/Memory/TraceWriter/Integration/Checks.lean)
+[API](../../../Silmaril/Semantics/ReadWrite/Writer/State/Thms.lean) · [Process and page checks](../../../Silmaril/Process/Memory/TraceWriter/Integration/Checks.lean)

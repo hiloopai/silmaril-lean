@@ -5,7 +5,7 @@ source fork at the same physical index. `Fork.Family.adequacy` lifts
 finite safety and return matching to the resulting growing pools,
 under source safety over every actual finite source execution.
 The runtime remains `Fork.Step` and the traces remain `Fork.Finite.Steps`.
-[Statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Thms.lean)
+[Statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Thms.lean)
 [One-fork finite simulation](pldi25-example18-finite-fork.md)
 
 ## Certificates and append
@@ -63,7 +63,7 @@ The first child writes at slot 3 before the other parent forks.
 The second child lands at slot 4 in either order. Both traces preserve
 the root and old alias tree on block 1, and their extensions match both
 child returns under actual source safety.
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The existing `Fork.Fair.match_rounds` uses the at-most-one-pending
 relation. Its hypotheses include actual reachable source safety and

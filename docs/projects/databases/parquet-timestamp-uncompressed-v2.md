@@ -48,9 +48,9 @@ assembly and emits identical IPC for the native checksum-free V2 file.
 The Lean comparator checks eleven typed refusals and seven complete
 earlier prefixes.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Uncompressed/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-uncompressed-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-uncompressed-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Uncompressed/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-uncompressed-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-uncompressed-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

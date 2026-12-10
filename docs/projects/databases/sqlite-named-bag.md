@@ -170,19 +170,19 @@ instruction boundaries, and the committed Lean windows. Negative checks
 exercise operand, target-entry and compiler-profile substitutions.
 [Diagnostic host replay][predicates] · [Linked-call replay][linked-replay] · [Retained replay][call]
 
-[api]: ../../Silmaril/Semantics/FunctionBag/Spec/Typed/Defs.lean
-[kernel]: function-bags.md
+[api]: ../../../Silmaril/Semantics/FunctionBag/Spec/Typed/Defs.lean
+[kernel]: ../compilers/function-bags.md
 [source-api]: sqlite-source-specs.md#named-functionbag-api
-[example]: ../../examples/sqlite-named-bag/SqliteNamedBag.lean
-[predicates]: ../../tools/sqlite-diagnostic-predicates/README.md
+[example]: ../../../examples/sqlite-named-bag/SqliteNamedBag.lean
+[predicates]: ../../../tools/sqlite-diagnostic-predicates/README.md
 [timeout]: sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang
-[rows]: ../../tools/sqlite-diagnostic-predicates/records.json
-[fixture]: ../../tools/sqlite-pure-fixture/README.md
-[pins]: ../../tools/sqlite-diagnostic-predicates/source.json
+[rows]: ../../../tools/sqlite-diagnostic-predicates/records.json
+[fixture]: ../../../tools/sqlite-pure-fixture/README.md
+[pins]: ../../../tools/sqlite-diagnostic-predicates/source.json
 [call]: sqlite-datetime-bag.md
-[getter]: ../../tools/sqlite-getters-batch-e/README.md
-[getter-rows]: ../../tools/sqlite-getters-batch-e/records.json
-[ordered]: ../../tools/sqlite-getters-batch-d/README.md
-[linked-records]: ../../examples/sqlite-named-bag/linked-call.json
-[linked-defs]: ../../Silmaril/Elf/Corpus/SqliteLinkedFatalCall/Defs.lean
-[linked-replay]: ../../examples/sqlite-named-bag/replay-linked-call.py
+[getter]: ../../../tools/sqlite-getters-batch-e/README.md
+[getter-rows]: ../../../tools/sqlite-getters-batch-e/records.json
+[ordered]: ../../../tools/sqlite-getters-batch-d/README.md
+[linked-records]: ../../../examples/sqlite-named-bag/linked-call.json
+[linked-defs]: ../../../Silmaril/Elf/Corpus/SqliteLinkedFatalCall/Defs.lean
+[linked-replay]: ../../../examples/sqlite-named-bag/replay-linked-call.py

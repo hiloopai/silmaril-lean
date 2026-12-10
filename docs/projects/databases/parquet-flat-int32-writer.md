@@ -27,7 +27,7 @@ body slice recovers the original nullable slots in order. File-level
 `FlatScan` composition is a follow-up to the scanner integration. Table,
 CSV, Arrow adapters, multiple groups, other physical types, codecs and
 encodings are separate.
-[Theorem header](../../Silmaril/Formats/Parquet/FlatInt32Writer/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/FlatInt32Writer/Thms.lean)
 
 The independent oracle reads the unmodified emitted files using the pinned
 Apache Thrift Compact reader and PyArrow 26.0.1. It checks exact footer
@@ -35,7 +35,7 @@ consumption, declared column ranges, V1 headers and sizes, schema order,
 nullability and observed values. The fixtures include an all-null column,
 signed endpoints, a non-ASCII field name, a zero-row group, and a 15-column
 schema that exercises long Compact list headers.
-[Wheel hashes](../../tests/formats/arrow-ipc/requirements.txt) ·
+[Wheel hashes](../../../tests/formats/arrow-ipc/requirements.txt) ·
 [Thrift archive hash and setup](parquet-flat-page.md#independent-page-fixtures)
 
 ```sh

@@ -58,7 +58,7 @@ checks legacy framing refusal. Eight labeled edits cover late semantic,
 layout and framing failures, missing EOS, trailing bytes, and schema
 open failure. Limit controls check the exact batch boundary and the
 precedence of a reached malformed envelope.
-[Fixture pins](../../scripts/arrow-recursive-stream-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-stream-oracle/fixtures.json)
 
 ## Mixed signed and Boolean streams
 
@@ -89,7 +89,7 @@ batch coordinates and logical observations, including an explicit
 zero-row batch and schema-only EOS. Additional controls check missing
 EOS, trailing bytes, batch budget, and the signed admission. The
 scope is mixed stream reads and their Events.
-[Fixture pins](../../scripts/arrow-recursive-boolean-stream-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-boolean-stream-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events.Thms

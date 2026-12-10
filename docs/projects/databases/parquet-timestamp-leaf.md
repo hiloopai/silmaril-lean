@@ -78,4 +78,4 @@ python3 -m venv /tmp/parquet-timestamp-leaf
 [TIMESTAMP semantics]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#timestamp
 [Standalone TIMESTAMP annotation]: parquet-timestamp-annotation.md
 [Standalone TIMESTAMP pages]: parquet-timestamp-page.md
-[Pinned Python wheel requirements]: ../../tests/formats/columnar-timestamp-wire/requirements.txt
+[Pinned Python wheel requirements]: ../../../tests/formats/columnar-timestamp-wire/requirements.txt

@@ -38,7 +38,7 @@ macro expression tails and continuations, and any additional expression syntax
 are outside the selected profile. Those exclusions are not claims of Rust
 invalidity.
 
-Run `python3 docs/projects/rust-local-blocks-probe.py` against the #6113
+Run `python3 docs/projects/compilers/rust-local-blocks-probe.py` against the #6113
 `rustc` 1.85.0 pin, Edition 2024, and compare with the pinned [Rust Reference
 statement grammar](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/statements.md).
 The root-parse and pre-analysis checks use `RUSTC_BOOTSTRAP=1` only for `-Z`;

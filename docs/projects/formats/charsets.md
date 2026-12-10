@@ -17,8 +17,8 @@ provided as separate profiles.
 | `whatwg-encoding-7d2e3e0` | WHATWG Encoding Standard `index-windows-1252.txt`, `index-jis0208.txt`, Shift_JIS decoder §13.3.1 | commit `7d2e3e08e11f57ba1b080390b490d53648c6f69c` |
 | `utr16-8` | Unicode Technical Report #16 UTF-EBCDIC, version 8 (Tables 1–4) | SHA-256 `6470689b1f2d7ba372dc18c5b4c6b48d328badf66cfd07a3af9d1d4100ffac21` |
 
-All are in [references.bib](../../references.bib); licenses and attributions are in
-[NOTICES/legacy-charsets](../../NOTICES/legacy-charsets/README.md). The Unicode Consortium keeps the
+All are in [references.bib](../../../references.bib); licenses and attributions are in
+[NOTICES/legacy-charsets](../../../NOTICES/legacy-charsets/README.md). The Unicode Consortium keeps the
 `MAPPINGS` directory for historical and archival purposes and points implementers to ICU and
 WHATWG; the tables here are the published ones, not a statement of any platform's practice. The
 ISO/IEC 8859 and JIS X 0208 standards themselves were not consulted.
@@ -53,7 +53,7 @@ column of `JIS0208.TXT` and its single bytes are JIS X 0201; `CP932.TXT` and WHA
 | `Charsets.ShiftJis` | `Profile` (`jisX0208`, `windows31j`, `whatwg`), `pointer?`, strict `decoder p`, `decode`, `codeword`. |
 
 `Charsets.TextDecoder` connects the catalog to the decoder foundation
-([text-decoders](../formats/text-decoders.md)) through generic constructors, not per-page
+([text-decoders](../../formats/text-decoders.md)) through generic constructors, not per-page
 definitions:
 
 | Constructor | Object |

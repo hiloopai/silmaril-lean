@@ -7,8 +7,8 @@ getter symbol. Keep the original object or receipt when validating ABI,
 relocations, symbol identity or executable mapping. A `LeafBundle.Body sig`
 is a typed translation proposal, and its receipt's `Slice.functionObject`
 supplies the concrete object for register validation.
-[Body definitions](../../Silmaril/X86/Body/Defs.lean) ·
-[LeafBundle definitions](../../Silmaril/Elf/LeafBundle/Defs.lean)
+[Body definitions](../../../Silmaril/X86/Body/Defs.lean) ·
+[LeafBundle definitions](../../../Silmaril/Elf/LeafBundle/Defs.lean)
 
 | Comparison | Evidence |
 | --- | --- |
@@ -27,7 +27,7 @@ evidence for an execution claim. An assembler can emit bytes and a decoded
 view independently, then test the emitted bytes through this existing
 decoder. To run the canonical validator, supply a `FunctionObject` with its
 normal validation metadata.
-[Ext listings](../../Silmaril/X86/Decompile/Region.lean)
+[Ext listings](../../../Silmaril/X86/Decompile/Region.lean)
 
 ## Two orders at fixed types
 
@@ -41,8 +41,8 @@ is the equivalence closure of their union (`Setoid.sup_eq_eqvGen`).
 `sup_sound` combines sound equivalences into a sound join below the kernel
 of the same interpretation. The raw union can miss a pair related through
 a common intermediate body.
-[Setoid API](../../Silmaril/X86/Body/Thms.lean) ·
-[Checked union counterexample](../../Silmaril/Semantics/RelationSandwich/Checks.lean)
+[Setoid API](../../../Silmaril/X86/Body/Thms.lean) ·
+[Checked union counterexample](../../../Silmaril/Semantics/RelationSandwich/Checks.lean)
 
 The contract lattice is `Input → Set Obs`. At each input the meet
 intersects allowed outcomes and the join takes their union. Fewer allowed
@@ -63,8 +63,8 @@ and intermediate inclusion to `TranslationCeiling.observation_comp_le`.
 `RelationSandwich` can store positive checker evidence as a lower bound;
 a rejection needs independent semantic evidence to justify exclusion by
 an upper bound.
-[Translation ceiling composition](../../Silmaril/Semantics/TranslationCeiling/Thms.lean) ·
-[Relation sandwiches](module-translation.md#relation-sandwiches)
+[Translation ceiling composition](../../../Silmaril/Semantics/TranslationCeiling/Thms.lean) ·
+[Relation sandwiches](../compilers/module-translation.md#relation-sandwiches)
 
 ## Applying a checker to a machine call
 
@@ -106,8 +106,8 @@ getter theorems use their own Open9 paths, field-read widths and backed
 input domains. Use their per-body trace certificates for those
 observations. The ELF inventory replay establishes artifact provenance
 for the checked-in timeout slices.
-[Body checks](../../Silmaril/Elf/Body/Checks.lean) ·
-[Canonical receipt replay](sqlite-canonical-pure.md#pinned-timeout-replay)
+[Body checks](../../../Silmaril/Elf/Body/Checks.lean) ·
+[Canonical receipt replay](../databases/sqlite-canonical-pure.md#pinned-timeout-replay)
 
 ```sh
 lake build --wfail +Silmaril.Elf.Body.Checks

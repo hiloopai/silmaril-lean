@@ -1,14 +1,14 @@
 # ELF64 C ABI records
 
 This scope supplies byte-level records for the fixed C declarations used by ELF64. The public
-modules are [Defs.lean](../../Silmaril/Elf/CAbi/Records/Defs.lean),
-[Thms.lean](../../Silmaril/Elf/CAbi/Records/Thms.lean),
-[Dynamic/Defs.lean](../../Silmaril/Elf/CAbi/Records/Dynamic/Defs.lean),
-[Dynamic/Thms.lean](../../Silmaril/Elf/CAbi/Records/Dynamic/Thms.lean) and the bridge to the
-existing loader reader, [Loader/Defs.lean](../../Silmaril/Elf/CAbi/Records/Loader/Defs.lean)
-and [Loader/Thms.lean](../../Silmaril/Elf/CAbi/Records/Loader/Thms.lean). The constants are in
-[Constants.lean](../../Silmaril/Elf/CAbi/Records/Constants.lean) and the executable examples
-in [Examples.lean](../../Silmaril/Elf/CAbi/Records/Examples.lean).
+modules are [Defs.lean](../../../Silmaril/Elf/CAbi/Records/Defs.lean),
+[Thms.lean](../../../Silmaril/Elf/CAbi/Records/Thms.lean),
+[Dynamic/Defs.lean](../../../Silmaril/Elf/CAbi/Records/Dynamic/Defs.lean),
+[Dynamic/Thms.lean](../../../Silmaril/Elf/CAbi/Records/Dynamic/Thms.lean) and the bridge to the
+existing loader reader, [Loader/Defs.lean](../../../Silmaril/Elf/CAbi/Records/Loader/Defs.lean)
+and [Loader/Thms.lean](../../../Silmaril/Elf/CAbi/Records/Loader/Thms.lean). The constants are in
+[Constants.lean](../../../Silmaril/Elf/CAbi/Records/Constants.lean) and the executable examples
+in [Examples.lean](../../../Silmaril/Elf/CAbi/Records/Examples.lean).
 
 ## Wire model
 
@@ -94,7 +94,7 @@ here infers an alignment from an object's class.
 
 ## Constants
 
-[Constants.lean](../../Silmaril/Elf/CAbi/Records/Constants.lean) covers every record-associated
+[Constants.lean](../../../Silmaril/Elf/CAbi/Records/Constants.lean) covers every record-associated
 constant that elf(5) names for these records:
 
 - `STB_*`, `STT_*`, `STV_*`, `SHN_*`, `STN_UNDEF` and `PN_XNUM`.

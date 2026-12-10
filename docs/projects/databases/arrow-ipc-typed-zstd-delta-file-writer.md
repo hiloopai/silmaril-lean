@@ -54,10 +54,10 @@ mkdir -p /tmp/typed-zstd-delta-file
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd_delta_file_writer.py /tmp/typed-zstd-delta-file
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Writer/Defs.lean
-[planner]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Delta/Writer/Defs.lean
-[assembly]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Writer/Thms.lean
-[reader-thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd_delta_file_writer.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Writer/Defs.lean
+[planner]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Delta/Writer/Defs.lean
+[assembly]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Compressed/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Writer/Thms.lean
+[reader-thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd_delta_file_writer.py

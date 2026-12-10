@@ -123,4 +123,4 @@ verification. It builds the fixture's dependencies with warnings as
 errors and runs the Lean checks. The gate rejects any theorem axiom outside
 `propext`, `Classical.choice` and `Quot.sound`. `make check` runs it for
 library builds and scoped TLA builds.
-[Driver](../../tests/semantics/tla-acp-source-acceptance/check.py) · [Lean fixture](../../tests/semantics/tla-acp-source-acceptance/ACP_SB.lean)
+[Driver](../../../tests/semantics/tla-acp-source-acceptance/check.py) · [Lean fixture](../../../tests/semantics/tla-acp-source-acceptance/ACP_SB.lean)

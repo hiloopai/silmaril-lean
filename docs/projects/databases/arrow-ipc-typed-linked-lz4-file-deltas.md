@@ -56,7 +56,7 @@ footer orders and checks the final dictionaries, original indices and rows.
 Each altered frame has one block. A separate pinned liblz4 v1.10.0 oracle
 exercises real prior-block history from a stored block and current overlap.
 [Producer][producer] · [Control and new pin][control] ·
-[Linked history oracle](lz4-linked-frame.md)
+[Linked history oracle](../formats/lz4-linked-frame.md)
 
 The native suite checks both modes, reverses same-ID append slots via the
 relocation, and exercises exact and one-under limits on the mixed-mode
@@ -76,7 +76,7 @@ make arrow-ipc-metadata-check
 lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Linked.Delta.Thms
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Linked/Delta/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Linked/Delta/Thms.lean
-[producer]: ../../scripts/arrow-ipc-dictionary/typed_lz4_delta_file.py
-[control]: ../../scripts/arrow-ipc-dictionary/typed_lz4_linked_delta_file_control.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Linked/Delta/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Linked/Delta/Thms.lean
+[producer]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_delta_file.py
+[control]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_linked_delta_file_control.py

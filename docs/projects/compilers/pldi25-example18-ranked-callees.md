@@ -7,7 +7,7 @@ and let rules from the suffix. It returns the next callee pair or the exact
 resumed continuations with related results. Each match reestablishes the
 caller frame, retains all private heaplet values, and preserves the public
 write permissions. A zero-step source match strictly decreases the rank.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Thms.lean)
 
 ## Program relation and private frame
 
@@ -62,7 +62,7 @@ through the activation. The returned Active state and retained ownership
 after `g` supply #6271's two-step source load and #6262's universal match
 of the literal suffix. The suffix uses the observation relation at two
 integer zeros.
-[Composition theorem](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Example/Thms.lean)
+[Composition theorem](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Example/Thms.lean)
 [#6277](https://github.com/hiloopai/silmaril-lean/pull/6277)
 [#6271](https://github.com/hiloopai/silmaril-lean/pull/6271)
 [#6262](https://github.com/hiloopai/silmaril-lean/pull/6262)

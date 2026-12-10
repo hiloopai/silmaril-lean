@@ -93,7 +93,7 @@ runs are far smaller — see below.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
+[`Examples`](../../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
 step function in the kernel on `Encode.encQuery` encodings. The 120-bit query every pass accepts
 now takes **8666** transitions (an 8667th is unavailable), with the encoding intact on the input
 stack; the six membership rejections are unchanged — 792, 4496, 5575, 5925, 5931, and 48 and 144

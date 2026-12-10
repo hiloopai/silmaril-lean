@@ -7,23 +7,23 @@ selected ET_REL section, the section bytes are executable at the supplied base,
 and the SysV return slot is ready. It proves four fallthrough retirements,
 one near return with an eight-byte stack read, RAX equal to 0 or 1, and unchanged
 memory. There are no record, buffer, host or floating-point accesses in this body.
-[Theorem](../../Silmaril/Elf/Corpus/SqliteJulianDay/Thms.lean) ·
-[SQLite helper](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L26239)
+[Theorem](../../../Silmaril/Elf/Corpus/SqliteJulianDay/Thms.lean) ·
+[SQLite helper](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L26239)
 
 ## Existing specifications and their domains
 
 | Lean definition or theorem | Domain and SQLite source correspondence |
 | --- | --- |
-| `Formats.Sqlite.DateTime.IJD`, `validIJD`, `validIJD_iff` | `IJD := Int` counts nominal milliseconds from Julian day zero at noon. `validIJD` is total on `Int` and tests the inclusive interval `[0, 464269060799999]`. The ABI proof covers the signed int64 subset including all rejected inputs. C `validJulianDay` is called by `computeYMD` and `isDate`. [Defs](../../Silmaril/Formats/Sqlite/DateTime/Defs.lean) · [Thms](../../Silmaril/Formats/Sqlite/DateTime/Thms.lean) |
-| `splitIJD`, `midnight`, `applyTimezoneOffset`, `DateState.computeJD`, `computeYMD`, `computeHMS`, `finish` | The grid laws prove exact integer split, reconstruction and offset arithmetic. Civil conversion and finish model reachable fixed-input states and preserve saved civil/seconds caches. C uses `DateTime`, bounded Gregorian input fields, and binary64 for parts of forward and inverse conversion. Fixed-core checks and native comparisons are recorded separately. [Core contract](sqlite-datetime-core.md) · [C conversion](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L26018) |
-| `Numeric.Gregorian.daysInMonth`, `CivilDate.Valid`, `CivilDate.toEpochDay?`, `CivilDate.ofEpochDay` | The shared proleptic-Gregorian layer has an exact signed epoch day and valid civil dates. `daysOfMonth` has a plausible direct correspondence on months 1–12. SQLite's internal `computeFloor` has a wider source guard that permits month zero, so its caller needs its own domain. [Gregorian](../../Silmaril/Numeric/Gregorian/Thms.lean) · [C month helper](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L26065) |
+| `Formats.Sqlite.DateTime.IJD`, `validIJD`, `validIJD_iff` | `IJD := Int` counts nominal milliseconds from Julian day zero at noon. `validIJD` is total on `Int` and tests the inclusive interval `[0, 464269060799999]`. The ABI proof covers the signed int64 subset including all rejected inputs. C `validJulianDay` is called by `computeYMD` and `isDate`. [Defs](../../../Silmaril/Formats/Sqlite/DateTime/Defs.lean) · [Thms](../../../Silmaril/Formats/Sqlite/DateTime/Thms.lean) |
+| `splitIJD`, `midnight`, `applyTimezoneOffset`, `DateState.computeJD`, `computeYMD`, `computeHMS`, `finish` | The grid laws prove exact integer split, reconstruction and offset arithmetic. Civil conversion and finish model reachable fixed-input states and preserve saved civil/seconds caches. C uses `DateTime`, bounded Gregorian input fields, and binary64 for parts of forward and inverse conversion. Fixed-core checks and native comparisons are recorded separately. [Core contract](sqlite-datetime-core.md) · [C conversion](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L26018) |
+| `Numeric.Gregorian.daysInMonth`, `CivilDate.Valid`, `CivilDate.toEpochDay?`, `CivilDate.ofEpochDay` | The shared proleptic-Gregorian layer has an exact signed epoch day and valid civil dates. `daysOfMonth` has a plausible direct correspondence on months 1–12. SQLite's internal `computeFloor` has a wider source guard that permits month zero, so its caller needs its own domain. [Gregorian](../../../Silmaril/Numeric/Gregorian/Thms.lean) · [C month helper](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L26065) |
 | `DateTime.parseFixedText`, `evalFixed` | The fixed evaluator covers the stated UTF-8 civil TEXT/BLOB profile without modifiers, numeric admission or machine context. It distinguishes a typed value, SQL error and unsupported case. The branch work stages numeric admission, ordered modifiers and output, and supplies separate clock and zone replies. Its proofs and native comparisons have their own scope. [Fixed SQL profile](sqlite-datetime-core.md) · [Pure stages](https://github.com/hiloopai/silmaril-lean/pull/5598) · [Effect contracts](https://github.com/hiloopai/silmaril-lean/pull/5591) · [Ordered SQL composition](https://github.com/hiloopai/silmaril-lean/pull/5606) · [Observation adapter](https://github.com/hiloopai/silmaril-lean/pull/5620) |
 | `DateTime.NominalLeap.Label.Nominal`, `Endpoint`, `nominalElapsed`, `physicalElapsed`, `elapsed_discrepancy` | Uses normalized ordinary Gregorian UTC labels in years 0000–9999. Physical comparison needs a common signed leap history with each endpoint covered and present. The signed crossing sum relates elapsed SI seconds to nominal seconds. The C iJD helper has no history or physical time port. [Nominal leap laws and C 72 coverage](sqlite-datetime-nominal-leap.md) |
-| `Numeric.Timestamp.Ticks`, `denote`, `rescale`, `toInt64` | Typed tick coordinates distinguish local readings and UTC instants. Rescaling checks exact grid alignment and int64 conversion checks range. The SQLite coordinate adds the profile-specific epoch and admission interval, so the assembly contract uses `DateTime.validIJD`. [Timestamp API](../../Silmaril/Numeric/Timestamp/Thms.lean) · [Datetime architecture](datetime-architecture.md) |
+| `Numeric.Timestamp.Ticks`, `denote`, `rescale`, `toInt64` | Typed tick coordinates distinguish local readings and UTC instants. Rescaling checks exact grid alignment and int64 conversion checks range. The SQLite coordinate adds the profile-specific epoch and admission interval, so the assembly contract uses `DateTime.validIJD`. [Timestamp API](../../../Silmaril/Numeric/Timestamp/Thms.lean) · [Datetime architecture](../numerics/datetime-architecture.md) |
 
 ## Artifact and replay
 
-The input is the [unmodified corpus amalgamation](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c)
+The input is the [unmodified corpus amalgamation](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c)
 from [SQLite 3.54.1, Fossil `555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76`](https://sqlite.org/src/info/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76).
 Use Debian trixie amd64, GCC 14.2.0-19, GNU binutils 2.44 and glibc
 2.41-12+deb13u4. The driver builds with `LC_ALL=C`, `SOURCE_DATE_EPOCH=1762128000`,
@@ -64,7 +64,7 @@ lake build --wfail +Silmaril.Elf.Corpus.SqliteJulianDay.Thms sqlite-pure-propose
 python3 -B tools/sqlite-pure-leaf/julian-day.py /tmp/sqlite-julian-day
 ```
 
-The [driver](../../tools/sqlite-pure-leaf/julian-day.py) checks both full
+The [driver](../../../tools/sqlite-pure-leaf/julian-day.py) checks both full
 object digests, selects the symbol and relocation target using ELF metadata,
 extracts the bytes and calls the untrusted candidate producer. Lean checks the
 extracted body and proposed operations against the checked-in values and
@@ -73,7 +73,7 @@ replays the certificate and simulation with LeanChecker. The shared
 proof uses the unsigned comparison because the nonnegative maximum is below
 `2^63` and every negative signed input has an unsigned representation at
 least `2^63`. [Reusable checker](sqlite-pure-translation.md) ·
-[Proof](../../Silmaril/Proofs/Elf/Corpus/SqliteJulianDay.lean)
+[Proof](../../../Silmaril/Proofs/Elf/Corpus/SqliteJulianDay.lean)
 
 Compiler provenance and the full-file extraction witness are host-side checks.
 The kernel theorem takes `Bound` as a premise, using `Formats.ELF.readObject`
@@ -81,7 +81,7 @@ and the formal section selector. It also takes the executable mapping and
 return-slot premises. Source identity and the C signature are pinned by the
 source/build evidence. C semantics, compiler correctness, ELF loading and
 the inlined release bodies are outside the kernel theorem.
-[Binding definition](../../Silmaril/Elf/Corpus/SqliteJulianDay/Defs.lean)
+[Binding definition](../../../Silmaril/Elf/Corpus/SqliteJulianDay/Defs.lean)
 
 ## Component inventory and bag ports
 
@@ -112,9 +112,9 @@ paths are outside this build. The dynamic `time` import seen in the whole
 object is insufficient to identify a datetime edge. The clock and zone edges
 above come from source and relocations in the named functions.
 [Datetime source and coverage](sqlite-datetime.md) ·
-[Corpus build receipt](../../corpus/elf/sqlite/x86_64/receipt.json)
+[Corpus build receipt](../../../corpus/elf/sqlite/x86_64/receipt.json)
 
-The [pinned default GCC `-O0` library](../../corpus/variants/sqlite/3.54.1/default/x86_64/O0/unstripped/receipt.json)
+The [pinned default GCC `-O0` library](../../../corpus/variants/sqlite/3.54.1/default/x86_64/O0/unstripped/receipt.json)
 also retains `validJulianDay` at `[0x114d5,0x11502)`. That body spills
 the argument through a stack slot and branches with `js` and `jg`. The
 sectioned `-O2` build isolates the same source helper as a register-only cut.

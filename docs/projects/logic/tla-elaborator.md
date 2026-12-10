@@ -1,6 +1,6 @@
 # Scalar and temporal TLA+ surface elaboration
 
-Import [`Silmaril.Logic.Temporal.TLA.Elaborator.Thms`](../../Silmaril/Logic/Temporal/TLA/Elaborator/Thms.lean).
+Import [`Silmaril.Logic.Temporal.TLA.Elaborator.Thms`](../../../Silmaril/Logic/Temporal/TLA/Elaborator/Thms.lean).
 `Elaborator.elaborate` takes a `Surface.Module`, an explicit list of available
 standard-module identities, and a `Signature` giving the sort of every
 `VARIABLE`. It returns a checked module or a `Diagnostic`. On a checked
@@ -18,7 +18,7 @@ module, select a nullary operator by its case-sensitive name.
   outer rigid environment. Literal-set witnesses extend that environment
   locally and are shared by both endpoints of an action.
 
-[Surface AST](../../Silmaril/Logic/Temporal/TLA/Surface/Defs.lean) · [Semantic kernel](tla-semantic-kernel.md)
+[Surface AST](../../../Silmaril/Logic/Temporal/TLA/Surface/Defs.lean) · [Semantic kernel](tla-semantic-kernel.md)
 
 ## Checked fragment
 
@@ -72,13 +72,13 @@ every call are checked as follows.
 
 Errors inside a call's body are wrapped in `inDefinition F`. Each call
 elaborates the body again, so the work grows with nested calls as with
-inlining. [Examples](../../Silmaril/Logic/Temporal/TLA/Elaborator/Examples.lean)
+inlining. [Examples](../../../Silmaril/Logic/Temporal/TLA/Elaborator/Examples.lean)
 check calls with constant and state actuals, a primed parameter, a capture
 control and each refusal by kernel reduction.
 
 ### Parameter sorts
 
-[`SortConstraints`](../../Silmaril/Logic/Temporal/TLA/SortConstraints/Defs.lean)
+[`SortConstraints`](../../../Silmaril/Logic/Temporal/TLA/SortConstraints/Defs.lean)
 is a typing abstraction that does not depend on the elaborator. `n` parameters
 take sorts from a finite list, under constraints `fixed i s` (parameter `i` has
 sort `s`) and `same i j` (parameters `i` and `j` have the same sort).
@@ -89,11 +89,11 @@ sort `s`) and `same i j` (parameters `i` and `j` have the same sort).
   changes. It then picks, for each parameter, the first sort of `all` left in its
   domain, and checks that choice against the constraints. Free parameters
   therefore get `Int`, the first sort.
-- **Proofs** ([Thms](../../Silmaril/Logic/Temporal/TLA/SortConstraints/Thms.lean)):
+- **Proofs** ([Thms](../../../Silmaril/Logic/Temporal/TLA/SortConstraints/Thms.lean)):
   - `solve_sound`: a returned assignment is in `admissible`;
   - `solve_complete`: if `admissible` is nonempty, `solve` returns an assignment;
   - `solve_isSome_iff` and `decideAdmissible` combine the two.
-- **Audit:** [Examples](../../Silmaril/Logic/Temporal/TLA/SortConstraints/Examples.lean)
+- **Audit:** [Examples](../../../Silmaril/Logic/Temporal/TLA/SortConstraints/Examples.lean)
   checks small cases by kernel reduction, compares them with enumeration, and runs
   a transitive axiom audit (only `propext`, `Classical.choice`, `Quot.sound`).
 
@@ -129,7 +129,7 @@ follow calls.
 #### Verified scalar inference
 
 Scalar positions go through a verified core,
-[`SortInference`](../../Silmaril/Logic/Temporal/TLA/SortInference/Defs.lean),
+[`SortInference`](../../../Silmaril/Logic/Temporal/TLA/SortInference/Defs.lean),
 which does not depend on the elaborator either. Its expressions are generic in
 the sort type: `param i`, `known s` (a literal, rigid typed identifier, variable
 or nullary scalar definition), `stop` (a position that cannot be sorted),
@@ -141,7 +141,7 @@ and `after first rest` (`rest`, where `first` must also be sorted).
 - **Generator:** `generate e` walks `e` once, left to right, and emits `fixed`
   and `same` constraints, with a term for `e`'s sort. It stops on a clash of
   known sorts or at a `stop`.
-- **Proofs** ([Thms](../../Silmaril/Logic/Temporal/TLA/SortInference/Thms.lean)),
+- **Proofs** ([Thms](../../../Silmaril/Logic/Temporal/TLA/SortInference/Thms.lean)),
   for every assignment whose length covers `e`'s parameters (`e.Scoped`):
   - `constraints_preserve`: if `e` has sort `s`, every constraint holds and the
     returned term denotes `s`;
@@ -154,7 +154,7 @@ and `after first rest` (`rest`, where `first` must also be sorted).
     exactly the enumerated assignments under which `e` has a sort; so
     `solveExpr_sound` and `solveExpr_complete` follow from the solver's laws;
   - `hasSort_unique`: a sort is unique.
-- **Audit:** [Examples](../../Silmaril/Logic/Temporal/TLA/SortInference/Examples.lean)
+- **Audit:** [Examples](../../../Silmaril/Logic/Temporal/TLA/SortInference/Examples.lean)
   checks, by kernel reduction and by the laws above, parameters shared through
   nested `IF`/`=`/`/\` (exactly one of 32 assignments sorts the expression), a
   conflicting candidate refuted by preservation for every assignment, both stop
@@ -232,7 +232,7 @@ while preserving the observation. Fairness is introduced only by explicit WF
 and SF clauses. The semantic characterizations expose observation equality in
 bracket steps, eventual continuous visible enablement for WF, and recurrent
 visible enablement for SF. [TLA definitions](tla.md) ·
-[Elaborator theorems](../../Silmaril/Logic/Temporal/TLA/Elaborator/Thms.lean)
+[Elaborator theorems](../../../Silmaril/Logic/Temporal/TLA/Elaborator/Thms.lean)
 
 The temporal fragment ends at these constructors and aliases. Bare brackets,
 angle actions, `[]` over another form, `<>`, temporal disjunction, negation,
@@ -260,12 +260,12 @@ when imported, and their operators have no denotations in this fragment.
 The pinned libraries have distinct public names in this profile. User-defined
 libraries and standalone `EXTENDS Naturals` are outside this resolver.
 
-[Apalache definition](https://github.com/apalache-mc/apalache/blob/7954daf7563a69cce9d0b89c8542e40bf46f7c6e/src/tla/Apalache.tla) · [Distribution checksum and fixture provenance](../../tests/semantics/tla-quint/README.md)
+[Apalache definition](https://github.com/apalache-mc/apalache/blob/7954daf7563a69cce9d0b89c8542e40bf46f7c6e/src/tla/Apalache.tla) · [Distribution checksum and fixture provenance](../../../tests/semantics/tla-quint/README.md)
 
 ## Parser integration and checks
 
-Use the unmodified [BoundedCounter](../../tests/semantics/tla-quint/BoundedCounter.tla)
-and [BitPair](../../tests/semantics/tla-quint/BitPair.tla) exports. Pass the
+Use the unmodified [BoundedCounter](../../../tests/semantics/tla-quint/BoundedCounter.tla)
+and [BitPair](../../../tests/semantics/tla-quint/BitPair.tla) exports. Pass the
 parser's `Surface.Module` directly to the bridge and supply the following
 arguments, after resolving the standard libraries as described above.
 
@@ -295,7 +295,7 @@ def elaborateQuint
   return (← checked.statePredicate "q_init", ← checked.stepPredicate "q_step")
 ```
 
-Use the state domains and ordering from [oracle.json](../../tests/semantics/tla-quint/oracle.json)
+Use the state domains and ordering from [oracle.json](../../../tests/semantics/tla-quint/oracle.json)
 with `Kernel.Bounded.initials` and `Kernel.Bounded.transitions`. The kernel
 adequacy theorems `mem_initials` and `mem_transitions` relate these computed
 lists to the General TLA denotations on the supplied domain. The Lean examples
@@ -310,7 +310,7 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.Elaborator.Thms \
   +Silmaril.Logic.Temporal.TLA.Elaborator.Examples
 ```
 
-[Lean regressions](../../Silmaril/Logic/Temporal/TLA/Elaborator/Examples.lean)
+[Lean regressions](../../../Silmaril/Logic/Temporal/TLA/Elaborator/Examples.lean)
 cover scalar AST-to-denotation behavior and rejection cases. The
 [source import guide](tla-quint-import.md) covers the native parser path on
 intact Quint export files and a checked temporal example. General TLA+

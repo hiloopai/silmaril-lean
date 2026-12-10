@@ -1,7 +1,7 @@
 //! Layer 5, consequence systems: `consequence_system` records (Lean:
 //! `Silmaril.Project.Registry.Consequence.Defs`), their tables, and the view that relates the
 //! standard consequence problems (`silmaril.shapes.consequence.*`) to the systems they are
-//! about (docs/projects/consequence-systems.md).
+//! about (docs/projects/logic/consequence-systems.md).
 //!
 //! A system is a relation `S : Ax → C → Prop` (`Γ ⊢ φ`). Lean checks the types (operands of a
 //! construction must have definitionally equal context and conclusion types) and generates

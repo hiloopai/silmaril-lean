@@ -2,7 +2,7 @@
 
 This is the design for typed Prolly maps and sets, a mutable Prolly arena, filesystem
 tree snapshots and Git objects, all over one content-addressed store. It builds on
-[BlobArena](blob-arena.md) and the checked [Git filesystem profile](../git-filesystem.md).
+[BlobArena](blob-arena.md) and the checked [Git filesystem profile](../../git-filesystem.md).
 
 Status of each part:
 
@@ -206,7 +206,7 @@ Three layouts exist. They are not interchangeable.
 | Layout | Leaf and branch | Chunk rule | Where |
 | --- | --- | --- | --- |
 | Legacy | `{"$type": "vc.cov.prolly.leaf", "entries": [[key, value]]}` and `{"$type": "vc.cov.prolly.branch", "children": [[first_key, count, link]]}` | BLAKE3 of level and key, target 64, bounds 2 and 1024, fixed in code | [Covalence](https://github.com/hiloopai/covalence/blob/5890a5fba9f76a850705abe40048f50f0b2541cf/crates/cas/prolly/src/node.rs) |
-| Lean model | `["leaf", [[key, value]]]` and `["branch", level, [[max_key, link]]]` | Width 32, width-only, in the filesystem profile | [Prolly over DASL](../atproto-dasl-prolly.md) |
+| Lean model | `["leaf", [[key, value]]]` and `["branch", level, [[max_key, link]]]` | Width 32, width-only, in the filesystem profile | [Prolly over DASL](../../atproto-dasl-prolly.md) |
 | V2 (proposed) | `{"l": [[key, value]]}` and `{"b": [[first_key, count, link]]}` | Named by the profile | here |
 
 **Legacy is a frozen profile.** It is in production. The Lake cache builds a map per
@@ -427,7 +427,7 @@ pub trait Fetch { fn fetch(&mut self, request: &Request, sink: &mut dyn Sink) ->
   Covalence's `Kv` has no compare-and-swap ([Kv](https://github.com/hiloopai/covalence/blob/5890a5fba9f76a850705abe40048f50f0b2541cf/crates/kv/trait/src/lib.rs)),
   so atomic reference updates need a backend that provides one.
 - **Collisions.** Two different objects under one OID conflict. The existing
-  [collision policies](../git-oid-collision.md) apply unchanged.
+  [collision policies](../../git-oid-collision.md) apply unchanged.
 
 ## Workloads and gates
 

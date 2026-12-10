@@ -68,9 +68,9 @@ python3 -I scripts/zstd-sequence-frame-oracle/check.py
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1
 [window]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.4
-[defs]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Sequences/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Sequences/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Sequences/Tests.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Sequences/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Sequences/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Sequences/Tests.lean
 [block]: zstd-compressed-block.md
-[oracle]: ../../scripts/zstd-sequence-frame-oracle/check.py
+[oracle]: ../../../scripts/zstd-sequence-frame-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

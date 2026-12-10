@@ -5,7 +5,7 @@ one runtime port at each region boundary and each vertex. The runtime is
 last. A γ selector is first, followed by the data payload and the same
 runtime. The opcode family has separate pure and effectful primitives.
 Both can use value or finite-selector ports in their data signatures.
-[Definitions](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Defs.lean)
 
 `Checked` admits arbitrary well-typed data wires to arguments or earlier
 outputs. The same source may feed multiple users, and unused data can be
@@ -36,14 +36,14 @@ The graph interpretation uses the numbering-preserving linearization.
 for total deterministic primitives in `StateM`. Its proof relates the
 monad state to the unique live wire at every prefix and observes the full
 result tuple, including the returned runtime.
-[Theorems](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Thms.lean)
 
 The fixture copies a previously computed value into both γ payload
 positions, selects among a pure projection and two effects, and reads an
 argument and a pre-γ result again in the suffix. The three arms leave
 runtime traces `14`, `124`, and `134`. The two effectful arms return the
 same value, so observing only the returned data would miss the difference.
-[Fixture](../../../../tests/ssa/RVSDGStructuredRuntime.lean)
+[Fixture](../../../../../tests/ssa/RVSDGStructuredRuntime.lean)
 
 ## Scope
 

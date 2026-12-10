@@ -10,7 +10,7 @@ certificate entry. The check of `Fin cells` inputs supplies the
 disequality used to prove that the write preserves the observed cell.
 [Joined forwarding](sea-of-nodes-memory-diamond-forwarding.md) ·
 [Straight-line disjoint forwarding](sea-of-nodes-disjoint-load-forwarding.md) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Disjoint/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Disjoint/Defs.lean)
 
 The arm exit check reuses the straight-line forwarder's stored-word
 invariant and uses the current heap after all arm writes. Both Region
@@ -19,7 +19,7 @@ suffix. The joined rewriter removes the first Load and redirects its
 users to the latched word. `rewrite_returns_iff` proves preservation and
 reflection on the returned word and entire final heap for either guard,
 at the checked input and any initial heap.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Disjoint/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Disjoint/Thms.lean)
 
 The regression gives the two branches different Store versions,
 forwarded words, and disjoint writer arguments. It tests both slot orders
@@ -27,7 +27,7 @@ and either guard. It also makes the false arm's writer alias the observed
 cell while the true arm's check still succeeds, and tests rejection when
 the false arm lacks the writer fact. The scope is the initial suffix Load
 of a memory diamond over initialized word cells.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Disjoint/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Disjoint/Regression.lean)
 
 The source correspondence combines IR ’95's incoming Region occurrences
 and whole-memory value with Simple chapter 10's folding of a Load on each

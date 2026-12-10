@@ -4,9 +4,9 @@ Reusable program fragments for the two-counter machines of
 [`CounterMachine.Two`](counter-machine.md), with exact contracts, and their composition
 into the divisibility branch a Gödel-encoded counter needs.
 
-[`Macros.Defs`](../../Silmaril/Computability/CounterMachine/Two/Macros/Defs.lean) ·
-[`Macros.Thms`](../../Silmaril/Computability/CounterMachine/Two/Macros/Thms.lean) ·
-[`Macros.Examples`](../../Silmaril/Computability/CounterMachine/Two/Macros/Examples.lean)
+[`Macros.Defs`](../../../Silmaril/Computability/CounterMachine/Two/Macros/Defs.lean) ·
+[`Macros.Thms`](../../../Silmaril/Computability/CounterMachine/Two/Macros/Thms.lean) ·
+[`Macros.Examples`](../../../Silmaril/Computability/CounterMachine/Two/Macros/Examples.lean)
 
 ## Layouts and contracts
 
@@ -68,7 +68,7 @@ its first phase alone is the drain macro. `divModMachine n` divides by `n + 1`.
 `branchMachine n` is the divisibility branch for `n + 1`. Each carries the corresponding
 layout (`mulLayout`, `divModLayout`, `branchLayout`), so the general contracts apply to
 it, and each is executable:
-[`Examples`](../../Silmaril/Computability/CounterMachine/Two/Macros/Examples.lean)
+[`Examples`](../../../Silmaril/Computability/CounterMachine/Two/Macros/Examples.lean)
 compares real runs against the proved cost formulas and configurations — `mulCost 3 4 0`
 is 42 instructions and `(4, 0) ↦ (12, 0)`; `divModCost 3 14` is 19 and `14` splits as
 `4 * 3 + 2` with the quotient in counter `b` and the remainder in the halting state;

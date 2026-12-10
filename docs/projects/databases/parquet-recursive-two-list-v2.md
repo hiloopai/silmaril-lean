@@ -54,7 +54,7 @@ repetition depth, row, null and slot counts, section and suffix extents,
 CRC, footer totals and offset, page cap and body cap. Late row, null, CRC
 and suffix failures retain the complete first group through empty
 projection and take precedence over an exhausted IPC budget.
-[Producer, source and IPC pins](../../scripts/parquet-recursive-two-list-v2-oracle/fixtures.json)
+[Producer, source and IPC pins](../../../scripts/parquet-recursive-two-list-v2-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Rows.ToIpc.Thms

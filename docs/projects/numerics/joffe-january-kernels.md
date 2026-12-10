@@ -12,7 +12,7 @@ The signed Gregorian March and cycle bridge landed at
 `d420355b1c311187bd37100342bd693c25ca3247`.
 [Inventory #5568](https://github.com/hiloopai/silmaril-lean/pull/5568) ·
 [Bridge #5563](https://github.com/hiloopai/silmaril-lean/pull/5563) ·
-[Lean statements](../../Silmaril/Numeric/Gregorian/JoffeJanuary/Thms.lean)
+[Lean statements](../../../Silmaril/Numeric/Gregorian/JoffeJanuary/Thms.lean)
 
 ## Exact theorem domains
 

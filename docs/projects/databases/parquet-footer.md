@@ -52,7 +52,7 @@ Compact follows Apache Thrift v0.25.0 at
 protocol document has SHA-256
 `3bb6c620c2fb9404a3b31073281f97a52b99d207d6817c9fddfef4996758824b`.
 [File layout][layout] · [Pinned IDL][idl] · [Compact protocol][compact] ·
-[Binary protocol extensions][extensions] · [Compact value readers](thrift-compact.md)
+[Binary protocol extensions][extensions] · [Compact value readers](../formats/thrift-compact.md)
 
 ## Verified claims
 
@@ -69,15 +69,15 @@ All names below are in `Silmaril.Formats.Parquet.Footer`.
 Typed projection and semantic validation are exercised by regressions. The
 claims above concern framing, exact consumption and interval arithmetic.
 Page decoding, a writer, encryption, and Arrow events remain outside this slice.
-[Theorem header](../../Silmaril/Formats/Parquet/Footer/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Formats/Parquet/Footer/Contracts.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Footer/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Formats/Parquet/Footer/Contracts.lean)
 
 ## Fixture manifest and reproduction
 
 | Input | Provenance |
 | --- | --- |
-| `alltypes_plain.parquet` | Apache Parquet testing `data/alltypes_plain.parquet` at `0e00127a431f83388d38eebb22cf644d06e86a15`. Exact SHA-256 `12a618d20a59ee0967fef45e7ec1ff6d451e724838edc1bbeac780ca15e8fcc4`. Apache-2.0. Producer `impala version 1.3.0-INTERNAL (build 8a48ddb1eff84592b3fc06bc6f51ec120e1fffc9)` from `created_by`. The corpus does not record the generation command. The footer records `UNCOMPRESSED` and `RLE`, `PLAIN_DICTIONARY`, `PLAIN`. [Upstream fixture][fixture] · [Upstream license][license] · [Local fixture](../../tools/parquet-footer/fixtures/alltypes_plain.parquet) |
-| Small synthetic vectors | Explicit byte lists and mutations in the regression module. These cover framing, exact consumption, bounded skipping and malformed or unsupported metadata. [Vectors and native checks](../../tools/parquet-footer/ParquetFooterRegression.lean) |
+| `alltypes_plain.parquet` | Apache Parquet testing `data/alltypes_plain.parquet` at `0e00127a431f83388d38eebb22cf644d06e86a15`. Exact SHA-256 `12a618d20a59ee0967fef45e7ec1ff6d451e724838edc1bbeac780ca15e8fcc4`. Apache-2.0. Producer `impala version 1.3.0-INTERNAL (build 8a48ddb1eff84592b3fc06bc6f51ec120e1fffc9)` from `created_by`. The corpus does not record the generation command. The footer records `UNCOMPRESSED` and `RLE`, `PLAIN_DICTIONARY`, `PLAIN`. [Upstream fixture][fixture] · [Upstream license][license] · [Local fixture](../../../tools/parquet-footer/fixtures/alltypes_plain.parquet) |
+| Small synthetic vectors | Explicit byte lists and mutations in the regression module. These cover framing, exact consumption, bounded skipping and malformed or unsupported metadata. [Vectors and native checks](../../../tools/parquet-footer/ParquetFooterRegression.lean) |
 
 The pinned fixture is 1,851 bytes, with a 730-byte footer at offset 1,113.
 The native suite checks file version 1, eight rows, one row group, eleven

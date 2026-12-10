@@ -7,11 +7,11 @@ it is zero), or halt. This is Minsky's program machine restricted to
 the two counter operations (Marvin L. Minsky, *Computation: Finite and Infinite
 Machines*, Prentice-Hall, 1967, Chapter 11).
 
-[`CounterMachine.Defs`](../../Silmaril/Computability/CounterMachine/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/CounterMachine/Thms.lean) ·
-[`Two.Defs`](../../Silmaril/Computability/CounterMachine/Two/Defs.lean) ·
-[`Two.Thms`](../../Silmaril/Computability/CounterMachine/Two/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/CounterMachine/Examples.lean)
+[`CounterMachine.Defs`](../../../Silmaril/Computability/CounterMachine/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/CounterMachine/Thms.lean) ·
+[`Two.Defs`](../../../Silmaril/Computability/CounterMachine/Two/Defs.lean) ·
+[`Two.Thms`](../../../Silmaril/Computability/CounterMachine/Two/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/CounterMachine/Examples.lean)
 
 ## Why a new model
 
@@ -44,7 +44,7 @@ namespace: `runFor` (bounded, returning unused fuel), `iterate` (the configurati
 `haltWithinFrom`, `haltTimeFrom` and their input-level forms (`run`, `FirstHalt`,
 `haltWithin`, `haltTime`) are these at `m.step`.
 
-Proved in [`Thms`](../../Silmaril/Computability/CounterMachine/Thms.lean):
+Proved in [`Thms`](../../../Silmaril/Computability/CounterMachine/Thms.lean):
 
 - The run algebra: `iterate_add`, `iterate_succ_last`, `iterate_none_of_le`,
   `iterate_eq_none_of_lt` (past its first halt a run stays undefined),
@@ -71,13 +71,13 @@ Proved in [`Thms`](../../Silmaril/Computability/CounterMachine/Thms.lean):
 
 ## Two counters
 
-[`Two.Defs`](../../Silmaril/Computability/CounterMachine/Two/Defs.lean) is the `k = 2`
+[`Two.Defs`](../../../Silmaril/Computability/CounterMachine/Two/Defs.lean) is the `k = 2`
 specialization written the way Minsky's two-register machines usually are: instructions
 `incA`, `incB`, `decAOrJump`, `decBOrJump`, `halt`, and a configuration whose counters
 are the plain fields `a` and `b`. That presentation has decidable equality and is
 convenient to compute with and to prove about.
 
-[`Two.Thms`](../../Silmaril/Computability/CounterMachine/Two/Thms.lean) proves it is the
+[`Two.Thms`](../../../Silmaril/Computability/CounterMachine/Two/Thms.lean) proves it is the
 `k = 2` case of the general model and nothing else:
 
 - `Machine.toGeneral` / `Config.toGeneral` embed it (counter `0` is `a`, counter `1` is
@@ -98,7 +98,7 @@ convenient to compute with and to prove about.
 
 ## Examples
 
-[`Examples`](../../Silmaril/Computability/CounterMachine/Examples.lean) carries four
+[`Examples`](../../../Silmaril/Computability/CounterMachine/Examples.lean) carries four
 machines with their behaviour proved or checked:
 
 - `clear` zeroes a counter: `clear_firstHalt` gives the exact first-halt time `a + 2` on

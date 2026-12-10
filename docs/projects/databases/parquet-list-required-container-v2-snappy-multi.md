@@ -48,7 +48,7 @@ use repaired CRCs for malformed level and Snappy suffix cases. Other
 assembled controls change the original counts, set a false flag on a
 compressed suffix, or insert a late page-start continuation. The source
 controls retain the first group even with a zero IPC row cap.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../scripts/parquet-list-required-container-v2-snappy-multi/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../../scripts/parquet-list-required-container-v2-snappy-multi/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.RequiredContainer.V2.Snappy.Multi.Examples

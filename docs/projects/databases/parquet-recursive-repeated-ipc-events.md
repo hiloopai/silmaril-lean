@@ -51,5 +51,5 @@ list sizes, the authored mid-row split and explicit groups of
 3, 0 and 2 rows. The two late disagreement edits retain the
 complete first group and their original coordinates after zero-width
 projection. They also take precedence over zero IPC writer limits.
-[Source pins](../../scripts/parquet-recursive-repeated-rows-oracle/fixtures.json) ·
-[Emitted IPC pins](../../scripts/parquet-recursive-repeated-ipc-events-oracle/fixtures.json)
+[Source pins](../../../scripts/parquet-recursive-repeated-rows-oracle/fixtures.json) ·
+[Emitted IPC pins](../../../scripts/parquet-recursive-repeated-ipc-events-oracle/fixtures.json)

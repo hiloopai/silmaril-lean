@@ -45,8 +45,8 @@ positions, the complete following cursor, the two multi-type table
 alphabet sizes, and the one-bit-short rejection. Lean guards also
 cover the maximum variable-length type count, the 24-bit extra
 field, truncated reads and malformed nested table descriptions.
-[Fixture manifest](../../scripts/brotli-block-controls/fixtures.json)
-· [Oracle](../../scripts/brotli-block-controls/check.py)
+[Fixture manifest](../../../scripts/brotli-block-controls/fixtures.json)
+· [Oracle](../../../scripts/brotli-block-controls/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.BlockTypes.Tests

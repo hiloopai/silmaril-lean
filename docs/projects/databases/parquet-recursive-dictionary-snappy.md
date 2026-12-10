@@ -55,7 +55,7 @@ in the decoded total and a short stored total. Late index failures
 in both versions occur after successful Snappy decoding and retain
 the earlier group through empty projection and ahead of IPC output
 limits.
-[Fixture pins](../../scripts/parquet-recursive-dictionary-snappy-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-dictionary-snappy-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

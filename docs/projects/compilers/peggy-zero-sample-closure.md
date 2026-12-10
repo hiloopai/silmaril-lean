@@ -1,6 +1,6 @@
 # Checked zero-sample reuse and finite site closure
 
-The [deduplication pass](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Defs.lean)
+The [deduplication pass](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Defs.lean)
 runs §5.3's zero-sample-through-θ analysis at a supplied list of numeric
 site addresses. It keeps the [fresh-append analysis](peggy-node-extension.md)
 available as a separate transition.
@@ -79,7 +79,7 @@ uses direct preservation of completed sites. Monotonicity under another
 comparison or reuse policy and closure over newly exposed sites remain
 open.
 
-[Theorem header](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Thms.lean)
+[Theorem header](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.EPEG.Saturation.Extension.Dedup.Thms PeggyEggTests

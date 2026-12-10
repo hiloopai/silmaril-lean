@@ -44,7 +44,7 @@ Struct-presence mismatch and a continuation below the original
 wrapper threshold retain the preceding complete group in Events
 and IPC, including under empty projection and exhausted target
 budgets.
-[Parquet and IPC pins](../../scripts/parquet-recursive-tree-leading-struct-oracle/fixtures.json)
+[Parquet and IPC pins](../../../scripts/parquet-recursive-tree-leading-struct-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.ToIpc.Thms

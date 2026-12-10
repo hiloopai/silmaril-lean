@@ -59,8 +59,8 @@ preserve the shared write and the spawn and wake participants. [Regression][test
 make check CHECK_TARGETS='+Silmaril.Machine.MulticoreVM.Synchronized.Legacy.Thms +Silmaril.Machine.MulticoreVM.Synchronized.Physical.Thms +Silmaril.Proofs.Machine.MulticoreVM.Synchronized.Regression +Silmaril.Proofs.Machine.MulticoreVM.Scheduler.ThreadSyncWitness +Silmaril.Proofs.Machine.MulticoreVM.Placed.Regression +Silmaril.Proofs.Machine.MulticoreVM.ThreadSync.Regression +Silmaril.Proofs.Machine.MulticoreVM.Regression +Silmaril.Proofs.Semantics.ConcurrentTrace.Regression'
 ```
 
-[vm]: ../../Silmaril/Machine/MulticoreVM/Synchronized/Defs.lean
+[vm]: ../../../Silmaril/Machine/MulticoreVM/Synchronized/Defs.lean
 [thread-sync]: multicore-vm-thread-sync.md
-[legacy]: ../../Silmaril/Machine/MulticoreVM/Synchronized/Legacy/Thms.lean
-[physical]: ../../Silmaril/Machine/MulticoreVM/Synchronized/Physical/Thms.lean
-[tests]: ../../Silmaril/Proofs/Machine/MulticoreVM/Synchronized/Regression.lean
+[legacy]: ../../../Silmaril/Machine/MulticoreVM/Synchronized/Legacy/Thms.lean
+[physical]: ../../../Silmaril/Machine/MulticoreVM/Synchronized/Physical/Thms.lean
+[tests]: ../../../Silmaril/Proofs/Machine/MulticoreVM/Synchronized/Regression.lean

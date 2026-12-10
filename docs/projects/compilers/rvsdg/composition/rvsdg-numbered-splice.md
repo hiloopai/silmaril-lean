@@ -9,7 +9,7 @@ preserves older references and sets the live token to its own runtime
 output. A γ arm or θ body begins in its original local scope, with its
 original internal wiring. The splice constructs a single-live-token
 admission witness for the resulting numbered graph.
-[Checked construction](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Splice/Defs.lean)
+[Checked construction](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Splice/Defs.lean)
 
 The generic denotation proof uses the existing open term denotation and
 lawful monadic bind with the existing θ iteration. Reading relocated
@@ -17,7 +17,7 @@ wires agrees with reading the originals in their original scope. The
 numbered graph consequently observes the two components in order,
 passing the entire returned tuple across the cut. The proof specializes
 to both directions of the unbounded finite execution relation in the
-partial model. [Generic equations](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Splice/Thms.lean)
+partial model. [Generic equations](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Splice/Thms.lean)
 
 The flat LambdaSSA application takes a conditional θ producer with two
 exits of the consumer's input type, followed by the existing acyclic-body
@@ -25,7 +25,7 @@ loop. It uses the existing carrier conversion to decode either producer
 exit and form the consumer's entry, carrying the token through unchanged.
 Appending the checked terms yields four outer vertices: classifier, γ,
 carrier conversion, and the consumer θ. The producer θ is still inside
-the selected γ arm. [Numbered lowering](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Defs.lean)
+the selected γ arm. [Numbered lowering](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Defs.lean)
 
 A source-free joint decomposition supplies the two checked local terms,
 their existing numbered graph views and wiring witnesses, and an equality
@@ -37,14 +37,14 @@ final token, and on absence of a finite return. The SSA observation leaves
 blocking and divergence indistinguishable. Discovering a cut and
 reconstructing component terms from an arbitrary raw joint graph remain
 outside this witness-based interface.
-[Agreement and recovery](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Thms.lean)
+[Agreement and recovery](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Thms.lean)
 
 The regression checks the numbered origins at both cut edges and at the
 final return. Both loops take feedback. The consumer reads the token
 accumulated by the gate and producer and returns payload `(3, 11)` at the
 second exit, with the full expected token. An undefined producer yields
 no finite observation of the joined graph.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
 
 ## Reproduce
 

@@ -62,4 +62,4 @@ byte, explicit empty batches, positive counts at width zero, and a
 schema-only control. Fifteen typed refusals cover shape, requiredness,
 field and depth bounds, and resource caps. The signed List offset boundary
 is checked directly without allocating a large array.
-[Fixture pins](../../scripts/arrow-recursive-batch-writer-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-batch-writer-oracle/fixtures.json)

@@ -19,9 +19,9 @@ with separate same-endpoint D lifting, not raw store equality or arbitrary Wasm.
 
 Public API:
 
-- [`CallSequence/Defs.lean`](../../Silmaril/Wasm/V1/SOS/CallSequence/Defs.lean)
-- [`CallSequence/Thms.lean`](../../Silmaril/Wasm/V1/SOS/CallSequence/Thms.lean)
-- [`CallSequence/Tests.lean`](../../Silmaril/Wasm/V1/SOS/CallSequence/Tests.lean)
+- [`CallSequence/Defs.lean`](../../../Silmaril/Wasm/V1/SOS/CallSequence/Defs.lean)
+- [`CallSequence/Thms.lean`](../../../Silmaril/Wasm/V1/SOS/CallSequence/Thms.lean)
+- [`CallSequence/Tests.lean`](../../../Silmaril/Wasm/V1/SOS/CallSequence/Tests.lean)
 
 The body varies, not the carrier/input/profile: import0 is the original void
 `env.start` host, start1 is allocated as the sole defined function, `Unit`, the

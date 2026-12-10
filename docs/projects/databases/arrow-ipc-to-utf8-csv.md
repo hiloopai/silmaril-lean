@@ -25,8 +25,8 @@ the stream writer's checked-reader law. Successful emission recovers the
 exact declared fields and nullable cells in order under the same limits,
 plus the explicit record-batch row count even when there are no columns.
 The reverse bridge emits the decoded table in one batch.
-[Forward theorems](../../Silmaril/Formats/Arrow/ToCsv/Utf8/Thms.lean) ·
-[Reverse theorems](../../Silmaril/Formats/Arrow/FromCsv/Stream/Thms.lean)
+[Forward theorems](../../../Silmaril/Formats/Arrow/ToCsv/Utf8/Thms.lean) ·
+[Reverse theorems](../../../Silmaril/Formats/Arrow/FromCsv/Stream/Thms.lean)
 
 The scoped examples check a multi-batch stream, late truncation, trailing
 bytes, schema and name conflicts, a CSV wire encoding error, and a positive
@@ -34,7 +34,7 @@ row count at zero columns. The independent oracle reads the existing pinned
 PyArrow fixture with batch sizes `[4, 0, 1, 1]`, generates canonical UTF-8
 CSV with CPython's `csv.writer`, and compares exact bytes. PyArrow also reads
 the re-emitted IPC and checks all six rows in order.
-[Fixture provenance](../../tests/formats/arrow-ipc/fixture.json)
+[Fixture provenance](../../../tests/formats/arrow-ipc/fixture.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.ToCsv.Utf8.Examples +Silmaril.Formats.Arrow.FromCsv.Stream.Examples
@@ -68,8 +68,8 @@ are flattened in source order by Scan materialization. The independent
 oracle uses PyArrow 26.0.1 and CPython 3.13 to compare three IPC/CSV
 round trips, including duplicate names, an empty middle batch, schema-only
 input, and zero-width rows.
-[Direct bridge laws](../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/Thms.lean) ·
-[Comparator](../../scripts/arrow-mixed-scan-csv-oracle/check.py)
+[Direct bridge laws](../../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/Thms.lean) ·
+[Comparator](../../../scripts/arrow-mixed-scan-csv-oracle/check.py)
 
 ### Checked single-batch native export
 
@@ -87,8 +87,8 @@ nullable cells. `encoded_readback` applies the same law to a table
 exported by the typed CSV encoder when native output succeeds. The
 independent comparator reads the four actual Lean streams in PyArrow,
 including both header-only forms and positive-row zero width.
-[Reverse bridge laws](../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/ToIpc/Thms.lean) ·
-[Comparator](../../scripts/typed-csv-to-mixed-ipc-oracle/check.py)
+[Reverse bridge laws](../../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/ToIpc/Thms.lean) ·
+[Comparator](../../../scripts/typed-csv-to-mixed-ipc-oracle/check.py)
 
 ### Native IPC round trip through typed CSV
 
@@ -102,8 +102,8 @@ partition.
 The pinned PyArrow input has batch sizes `[2, 0, 2]`. CPython compares
 the exported CSV to the input rows, and PyArrow checks the actual Lean
 output has the same descriptors and cells in a single four-row batch.
-[Round-trip laws](../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/RoundTrip/Thms.lean) ·
-[Comparator](../../scripts/mixed-ipc-csv-row-roundtrip-oracle/check.py)
+[Round-trip laws](../../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/RoundTrip/Thms.lean) ·
+[Comparator](../../../scripts/mixed-ipc-csv-row-roundtrip-oracle/check.py)
 
 ### Named tables with mixed IPC descriptors
 
@@ -137,8 +137,8 @@ including repeated field names with a literal apostrophe and tab, quoted
 CRLF in text, present empty strings and nulls. The existing default CSV
 cases retain their byte pins. Failure controls check the named lookup and
 schema gates, exact byte bounds, row-cap precedence and writer limits.
-[Named bridge laws](../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/NamedTable/Thms.lean) ·
-[PyArrow and CPython comparator](../../scripts/typed-mixed-csv-named-table-oracle/check.py)
+[Named bridge laws](../../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/NamedTable/Thms.lean) ·
+[PyArrow and CPython comparator](../../../scripts/typed-mixed-csv-named-table-oracle/check.py)
 
 ## Opaque Binary and BinaryView
 
@@ -162,8 +162,8 @@ succeed under their individual CSV and IPC limits.
 The pinned PyArrow and CPython comparator covers both layouts with
 null, present empty bytes, embedded zero and all 256 octet values.
 It also checks schema-only input, a required field, and independently
-written CSV inputs. [Round-trip laws](../../Silmaril/Formats/Csv/Typed/Utf8/OpaqueIpc/Thms.lean) ·
-[Comparator](../../scripts/typed-csv-opaque-ipc-oracle/check.py)
+written CSV inputs. [Round-trip laws](../../../Silmaril/Formats/Csv/Typed/Utf8/OpaqueIpc/Thms.lean) ·
+[Comparator](../../../scripts/typed-csv-opaque-ipc-oracle/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.Typed.Utf8.OpaqueIpc.Checks

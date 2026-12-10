@@ -11,7 +11,7 @@ and SVG is not given any rendering or DOM semantics.
 | --- | --- | --- |
 | `w3c-xml-10-5e-20081126` | Extensible Markup Language (XML) 1.0 (Fifth Edition), W3C Recommendation 26 November 2008, <https://www.w3.org/TR/2008/REC-xml-20081126/> | SHA-256 `f58a4b9e1e5b8bac13fb55c4e5c7c8c5e2c176aa45ee68e2f1ab2498511927ec` |
 | `w3c-xml-names-10-3e-20091208` | Namespaces in XML 1.0 (Third Edition), W3C Recommendation 8 December 2009, <https://www.w3.org/TR/2009/REC-xml-names-20091208/> | SHA-256 `b4a649e5fdab9852d68eca21442481599164949bcdee5549f2ec7e38fb3cd3a8` |
-| `w3c-svg-2-20261006` | Scalable Vector Graphics (SVG) 2, W3C Candidate Recommendation 6 October 2026, <https://www.w3.org/TR/2026/CR-SVG2-20261006/> | SHA-256 `14b38cf7…` (index), `0d8ecc8a…` (`eltindex.html`, Appendix F), `66fbee96…` (`struct.html`); full digests in [references.bib](../../references.bib) |
+| `w3c-svg-2-20261006` | Scalable Vector Graphics (SVG) 2, W3C Candidate Recommendation 6 October 2026, <https://www.w3.org/TR/2026/CR-SVG2-20261006/> | SHA-256 `14b38cf7…` (index), `0d8ecc8a…` (`eltindex.html`, Appendix F), `66fbee96…` (`struct.html`); full digests in [references.bib](../../../references.bib) |
 
 All three were retrieved on 2026-12-07. Production numbers `[n]` in the Lean
 sources refer to XML 1.0. `SVG elementNames` is Appendix F of the SVG 2 snapshot
@@ -41,7 +41,7 @@ accepted inputs. The adapter does not import HTML.
 
 ## Structural XML events
 
-[Xml.Sax](../../Silmaril/Formats/Xml/Sax/Defs.lean) represents a fragment as
+[Xml.Sax](../../../Silmaril/Formats/Xml/Sax/Defs.lean) represents a fragment as
 an ordered list of start, stop and leaf events. Starts carry the namespace
 declarations and attributes in AST order. Stops repeat both the qualified
 and expanded names. Text, CDATA, comments and processing instructions retain
@@ -57,14 +57,14 @@ constructs a tree. `read` and `readFragment` check first, then reconstruct.
 These structural checks trust the payloads. They do not validate spelling,
 namespace bindings, attribute uniqueness, metadata or XML characters.
 
-The [equivalences](../../Silmaril/Formats/Xml/Sax/Thms.lean) prove both
+The [equivalences](../../../Silmaril/Formats/Xml/Sax/Thms.lean) prove both
 inverses for all forests and for documents with only comments and processing
 instructions in the prolog and epilog. The stream predicates are defined by
 the stack check independently of emission and reconstruction. Splitting text
 changes the syntax tree as well as the event list. The laws concern ASTs and
 events, with no claim about preserving source bytes or retrieving a DTD.
 
-Check the proofs and [examples](../../Silmaril/Formats/Xml/Sax/Examples.lean)
+Check the proofs and [examples](../../../Silmaril/Formats/Xml/Sax/Examples.lean)
 with `lake build --wfail +Silmaril.Formats.Xml.Sax.Examples`.
 
 ## XML carriers, codecs and PERs

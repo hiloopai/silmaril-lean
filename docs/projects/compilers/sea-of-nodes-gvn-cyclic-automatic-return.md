@@ -5,8 +5,8 @@ the existing typed quad transfer for the actual header. The policy
 applies when that origin is precisely the original carried argument.
 A header assignment can leave a new producer in the returned register,
 in which case the policy leaves the program unchanged.
-[Return selection](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Defs.lean) ·
-[Native header transfer](../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Defs.lean)
+[Return selection](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Defs.lean) ·
+[Native header transfer](../../../Silmaril/SSA/SeaOfNodes/Quads/CFG/Defs.lean)
 
 Among the slots in the normalized structural class of the carried
 return, `best` chooses the least original register index whose
@@ -16,7 +16,7 @@ different key is ineligible. The original carried slot is always
 eligible. A singleton or an already canonical return stays unchanged.
 `optimize` submits any selected change to the existing family checker
 and rewrites only the return operand.
-[Selection and preservation laws](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Thms.lean) ·
+[Selection and preservation laws](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Discovery/Return/Thms.lean) ·
 [Family certificate](sea-of-nodes-gvn-cyclic-feedback-families.md)
 
 `class_nontrivial_of_stable_pair` uses structural coarseness to show
@@ -55,7 +55,7 @@ route returns `7` and the false route returns the wrapping word for
 a singleton, so the policy keeps its original wire. The regressions
 also cover an already canonical result, a header-produced result, and
 an earlier same-class slot overwritten with a different exit key.
-[Native regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
+[Native regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Family/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.TwoBackedges.Family

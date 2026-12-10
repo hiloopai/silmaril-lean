@@ -27,7 +27,7 @@ completions, deterministic restart steps, and an infinite path of positive
 restarts when a reached activation can neither stop nor report a child
 endpoint. Satisfaction observes existence of productive divergence and
 leaves the comparison of infinite traces outside this interface.
-[Definitions](../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Partial/Defs.lean) · [Classification](../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Partial/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Partial/Defs.lean) · [Classification](../../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Partial/Thms.lean)
 
 Migrations preserve ordered ports, symbols' pure or effectful status, and graph
 numbering. At each entry and exit signature an effect opcode map must be
@@ -39,14 +39,14 @@ The translated graph has exactly the relabelled abnormal observations of the
 source in the reduct, including the same attempted inputs and store. This
 transport and return preservation yield satisfaction iff, with the sentence
 and reduct identity and composition laws in `Sign ⥤ Room`.
-[Institution](../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Partial/Thms.lean)
+[Institution](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Partial/Thms.lean)
 
 The fixture migrates two distinct effectful opcodes. Both equation sides select
 a γ arm containing θ and produce no finite return. One blocks at the migrated
 primitive after its first feedback, at input 1 and store 5. The other has an
 explicit infinite sequence of successful restarts. The equation fails, and
 the bypass arm returns its tuple with store 4 unchanged.
-[Fixture](../../../../tests/ssa/RVSDGNestedThetaPartialInstitution.lean)
+[Fixture](../../../../../tests/ssa/RVSDGNestedThetaPartialInstitution.lean)
 
 ## Reproduce
 

@@ -5,7 +5,7 @@ for one earlier representative in the typed, pure acyclic
 `Diamond.Dataflow` table. It uses the existing structural-key checker
 for the lookup in Click PLDI ’95 §3.1. The search checks the prefix
 in table order, so the first matching producer wins.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/GVN/Discovery/Defs.lean) ·
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Discovery/Defs.lean) ·
 [Structural keys and representative checking](sea-of-nodes-gvn.md)
 
 ## Search domain and contract
@@ -29,8 +29,8 @@ supplied table, where the checker can read the operation and operands.
   positions to the checker’s absolute producer addresses, which
   include the initial scope.
 
-[Public theorems](../../../../Silmaril/SSA/SeaOfNodes/GVN/Discovery/Thms.lean) ·
-[Representative value theorem](../../../../Silmaril/SSA/SeaOfNodes/GVN/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Discovery/Thms.lean) ·
+[Representative value theorem](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Thms.lean)
 
 ## Regression and scope
 
@@ -39,7 +39,7 @@ integer result. Two earlier subtractions have the requested key and
 the first is returned. A search for the reversed subtraction fails
 after testing its sole same-sort predecessor. At inputs `10` and `3`,
 the two operand orders produce `7` and `-7`.
-[Lean regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Discovery/Regression.lean)
+[Lean regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Discovery/Regression.lean)
 
 The checker uses the exact typed structural keys of the supplied table.
 The result covers exhaustive search for one candidate. Rewriting a

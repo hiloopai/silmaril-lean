@@ -1,8 +1,8 @@
 # Pinned SQLite Lemon source certificate
 
-[Public theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Thms.lean) ·
+[Public theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Thms.lean) ·
 [Upstream parse.y](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/src/parse.y) ·
-[Artifact hashes](../../tools/sqlite-lemon/pins.json)
+[Artifact hashes](../../../tools/sqlite-lemon/pins.json)
 
 `Pinned.default_source` and `Pinned.extended_source` identify the entire
 `Table.Grammar` returned by reading and elaborating the pinned source chunks.

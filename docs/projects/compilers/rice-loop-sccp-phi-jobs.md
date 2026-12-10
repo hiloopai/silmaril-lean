@@ -22,7 +22,7 @@ allows publishing different destinations prepared from a common
 snapshot in either order. Re-evaluating after a publication is a
 different worklist visit and may read a new assignment. Neither
 operation changes the native loop's simultaneous latch semantics.
-[API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Thms.lean)
+[API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Thms.lean)
 
 ## Example
 
@@ -42,7 +42,7 @@ job is absent, and an already pending word job stays unique.
 The cross-field example reports `(constant true, constant 0)` for
 a frozen snapshot and `(constant true, constant 1)` when the second
 equation is re-evaluated after writing the first.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Phi/Regression.lean)
 
 ## Rice source and scope
 

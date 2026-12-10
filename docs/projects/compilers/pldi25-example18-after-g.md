@@ -5,7 +5,7 @@ an Active frame, and the caller preservation evidence across `g`.
 `Example18.after_g_to_suffix` reaches the literal suffix redexes from these
 expressions. `Example18.post_g_suffix_of_resume` applies the universal
 suffix match at the resumed target expression.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/AfterG/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/AfterG/Thms.lean)
 [#6263](https://github.com/hiloopai/silmaril-lean/pull/6263)
 [#6262](https://github.com/hiloopai/silmaril-lean/pull/6262)
 

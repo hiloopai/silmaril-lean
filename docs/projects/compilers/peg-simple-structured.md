@@ -19,14 +19,14 @@ same entry context and share one φ guard. A loop reserves one θ per
 carried slot, compiles its guard and body over those slots, and connects
 the body’s results to the θ feedback operands. All exit slots use eval
 with one shared pass on the negated guard. The surrounding statement
-receives the complete exit context. [Compiler](../../Silmaril/SSA/PEG/Simple/Structured/Defs.lean)
+receives the complete exit context. [Compiler](../../../Silmaril/SSA/PEG/Simple/Structured/Defs.lean)
 
 The numbered graph uses each pass row’s own address as its loop ID.
 Distinct pass rows hence have distinct IDs. The forest entry at an inner
 pass points to its immediate enclosing pass. The parent address strictly
 precedes the child address. The current encoding reserves one coordinate
 per vertex, with unused coordinates at rows other than pass; this avoids
-a separate renumbering of loop IDs. [Admission proofs](../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Guard.lean)
+a separate renumbering of loop IDs. [Admission proofs](../../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Guard.lean)
 
 The compiler emits a checked lexicographic rank. At each address in
 increasing order it compares the side of the corresponding vertex cut,
@@ -54,7 +54,7 @@ inside the feedback loop. The interval ancestry proof turns that
 containment into a nonempty walk in the actual forest. Together with
 forest well-formedness and the feedback-cycle clause, this gives the
 `wellFormed` field for Peggy’s `Dialect.OpenGraph` and its equations.
-[Public theorems](../../Silmaril/SSA/PEG/Simple/Structured/Thms.lean) ·
+[Public theorems](../../../Silmaril/SSA/PEG/Simple/Structured/Thms.lean) ·
 [Rank checker and Figure 11 semantics](peg-semantics.md)
 
 ## Preservation and observations
@@ -69,8 +69,8 @@ body executes an inner loop. Continuing source guards give defined false
 exit samples. The stopping guard produces the first true sample at the
 exact source trip count. Every earlier store in that trace supplies the
 defined eval samples. The top-level frame is empty, so the observed
-successful return holds at every initial index. [Loop proof](../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Loop.lean) ·
-[Statement induction](../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Correctness.lean)
+successful return holds at every initial index. [Loop proof](../../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Loop.lean) ·
+[Statement induction](../../../Silmaril/Proofs/SSA/PEG/Simple/Structured/Correctness.lean)
 
 The theorem concerns successful returns. The source calculus retains
 separate finite failure and divergence observations, while the Figure
@@ -83,7 +83,7 @@ generated parent table. A concrete nested cycle traverses the inner eval’s
 index edge and its pass sample. The structural theorem yields the outer
 loop as the enclosing feedback witness. The fixture also checks existence
 and uniqueness of the nested graph’s Figure 11 solution through structural
-admission. [Tests](../../tests/ssa/PEGSimple.lean)
+admission. [Tests](../../../tests/ssa/PEGSimple.lean)
 
 ## Replay
 

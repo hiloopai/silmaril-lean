@@ -50,9 +50,9 @@ lake build --wfail +Silmaril.Numeric.Calendar.TabularIslamic.Thms +Silmaril.Nume
 scripts/check-layout.sh
 ```
 
-[defs]: ../../Silmaril/Numeric/Calendar/TabularIslamic/Defs.lean
-[thms]: ../../Silmaril/Numeric/Calendar/TabularIslamic/Thms.lean
-[tests]: ../../Silmaril/Numeric/Calendar/TabularIslamic/Tests.lean
+[defs]: ../../../Silmaril/Numeric/Calendar/TabularIslamic/Defs.lean
+[thms]: ../../../Silmaril/Numeric/Calendar/TabularIslamic/Thms.lean
+[tests]: ../../../Silmaril/Numeric/Calendar/TabularIslamic/Tests.lean
 [day-index]: julian-chronology.md
 [variants]: https://webspace.science.uu.nl/~gent0113/islam/islam_tabcal_variants.htm
 [fourmilab]: https://www.fourmilab.ch/documents/calendar/#islamic
@@ -65,9 +65,9 @@ scripts/check-layout.sh
 [mishnah]: https://www.mishnah.org/learn/rosh-hashanah/2/7/
 [hko]: https://www.hko.gov.hk/en/gts/time/calendar/text/files/T2025e.txt
 [hko-zh]: https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T2025c.txt
-[record-adapter]: ../../Silmaril/Machine/CalendarRecord/Thms.lean
-[hko-exemplar]: ../../Silmaril/Machine/CalendarRecord/HKO2025.lean
-[hko-checks]: ../../Silmaril/Machine/CalendarRecord/Checks.lean
+[record-adapter]: ../../../Silmaril/Machine/CalendarRecord/Thms.lean
+[hko-exemplar]: ../../../Silmaril/Machine/CalendarRecord/HKO2025.lean
+[hko-checks]: ../../../Silmaril/Machine/CalendarRecord/Checks.lean
 [prc]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=E107EA4DE9725EDF819F33C60A44B296
 [drik]: https://www.drikpanchang.com/panchang/day-panchang.html?date=27/02/2025&geoname-id=1261481
 [isac]: https://isac.uchicago.edu/publications/babylonian-chronology-626-bc-ad-45

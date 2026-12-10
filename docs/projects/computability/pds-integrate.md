@@ -15,9 +15,9 @@ That is [the encoded checker's](pds-encoded-checker.md) root-scope conjunct, dec
 real encoding by the real decoder, with no second decoder and no Lean function called from
 outside the machine.
 
-[`Integrate.Defs`](../../Silmaril/Computability/Pds/Integrate/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Integrate/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Integrate/Examples.lean)
+[`Integrate.Defs`](../../../Silmaril/Computability/Pds/Integrate/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Integrate/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Integrate/Examples.lean)
 
 ## How it is wired: tee two sites, then replay
 

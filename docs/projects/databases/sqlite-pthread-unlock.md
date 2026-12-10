@@ -16,7 +16,7 @@ instruction at `0xa1ba2`, within that entry's 270-byte extent, has bytes
 `MemEvent.atomic9Accesses` gives one locked RMW across four bytes. In
 particular its write footprint includes `rdi + 1`. A singleton footprint
 at `rdi` cannot cover this instruction, even when the upper bytes happen to
-keep their previous values. [Theorems](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MutexUnlock/Thms.lean)
+keep their previous values. [Theorems](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MutexUnlock/Thms.lean)
 
 The [modeled one-byte release](sqlite-confined-release.md) is therefore too
 narrow for an access-preserving identification of this instruction. A

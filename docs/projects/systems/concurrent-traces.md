@@ -86,10 +86,10 @@ lake build --wfail +Silmaril.Semantics.ConcurrentTrace.EventSync.Thms \
   +Silmaril.Proofs.Semantics.ConcurrentTrace.EventSync.Regression
 ```
 
-[defs]: ../../Silmaril/Semantics/ConcurrentTrace/Defs.lean
-[thms]: ../../Silmaril/Semantics/ConcurrentTrace/Thms.lean
-[event-sync]: ../../Silmaril/Semantics/ConcurrentTrace/EventSync/Thms.lean
+[defs]: ../../../Silmaril/Semantics/ConcurrentTrace/Defs.lean
+[thms]: ../../../Silmaril/Semantics/ConcurrentTrace/Thms.lean
+[event-sync]: ../../../Silmaril/Semantics/ConcurrentTrace/EventSync/Thms.lean
 [ideals]: concurrent-trace-ideals.md
-[brookes]: brookes-concurrent-words.md
+[brookes]: ../logic/brookes-concurrent-words.md
 [doi]: https://doi.org/10.1007/BFb0079468
 [pdf]: https://www.mat.univie.ac.at/~slc/books/cartfoa.pdf

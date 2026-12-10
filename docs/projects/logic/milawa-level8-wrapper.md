@@ -6,7 +6,7 @@ the extras tuple `(defs core)`. `Wrapper.proofp` checks that
 envelope, the context, the supplied definitions, the core appeal
 shape, and exact claim equality before calling the supplied
 cumulative auxiliary checker. `proofp_iff` states the typed guard
-for those checks. [Source wrapper][wrapper] · [Typed definitions](../../Silmaril/Logic/Milawa/Level8/Wrapper/Defs.lean)
+for those checks. [Source wrapper][wrapper] · [Typed definitions](../../../Silmaril/Logic/Milawa/Level8/Wrapper/Defs.lean)
 
 ## Wrapper and local conditions
 
@@ -50,7 +50,7 @@ and `checkContext_toLevel7` proves the Boolean projection.
 `proofp_level7` projects acceptance of the same core and claim when
 the envelope uses `CoreChecks.level7`. Level 8-only steps use the
 new local branch interfaces. [Obligation registration][dispatch] · [Axiom][delta-axiom] ·
-[NOT theorem][delta-theorem] · [Projection theorems](../../Silmaril/Logic/Milawa/Level8/Wrapper/Thms.lean)
+[NOT theorem][delta-theorem] · [Projection theorems](../../../Silmaril/Logic/Milawa/Level8/Wrapper/Thms.lean)
 
 The one-node theorem `step_derives` takes an ordered child-claim
 vector and its same-context derivations. It calls the concrete

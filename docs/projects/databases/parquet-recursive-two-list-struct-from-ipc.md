@@ -42,7 +42,7 @@ cover malformed envelopes and records, exact EOS, absent names,
 unsupported declarations and independent source and target budgets.
 Late failures and declaration refusals retain the original trace under
 exhausted target limits.
-[Fixture pins](../../scripts/parquet-recursive-two-list-struct-from-ipc-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-two-list-struct-from-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.FromIpc.Thms

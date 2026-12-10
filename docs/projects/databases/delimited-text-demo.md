@@ -4,7 +4,7 @@
 time. Its state holds only the record being read, and both buffers have
 configured bounds. It depends only on Lean core and `Silmaril.Prelude.KLBytes`.
 It is separate from the RFC 4180 wire profile in `Silmaril.Formats.Csv`
-([rfc4180-csv.md](rfc4180-csv.md)) and does not change it.
+([rfc4180-csv.md](../formats/rfc4180-csv.md)) and does not change it.
 
 | Import | Entry points |
 | --- | --- |

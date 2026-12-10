@@ -24,8 +24,8 @@ including the simultaneous feedback payload. On covered inputs,
 shows that both CFGs exhaust every budget. `no_finite_return` excludes a
 finite native return, and `denotePart_eq` and `denotePart_eq_none` identify
 the partial observations. `rewrite_eq_none_iff` describes refusal.
-[Public API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/PruneInfeasibleExit/Thms.lean) ·
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/PruneInfeasibleExit/Regression.lean)
+[Public API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/PruneInfeasibleExit/Thms.lean) ·
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/PruneInfeasibleExit/Regression.lean)
 
 ## Example
 

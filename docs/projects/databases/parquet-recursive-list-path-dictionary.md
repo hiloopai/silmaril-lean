@@ -56,7 +56,7 @@ offsets, dictionary CRC and entry count, the physical page cap, exact
 index consumption, both mixed-version boundary directions and separate
 footer totals. Late dictionary and data errors are checked under both
 projections, including exhausted IPC budgets.
-[Fixture and producer pins](../../scripts/parquet-recursive-list-path-dictionary-oracle/fixtures.json)
+[Fixture and producer pins](../../../scripts/parquet-recursive-list-path-dictionary-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.ToIpc.Thms

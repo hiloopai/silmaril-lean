@@ -7,7 +7,7 @@ graph and its initial marking. `Admitted.emitted` identifies both
 artifacts with the existing compiler results. Concrete inputs enter the
 actual guard, so callers can use covered and uncovered banks with the
 same artifact pair.
-[Admission and observers](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Guarded/Institution/Defs.lean) ·
+[Admission and observers](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Guarded/Institution/Defs.lean) ·
 [Guarded CF](rice-loop-sccp-emitted-entry-guard.md) ·
 [Guarded numbered RVSDG](rice-loop-sccp-numbered-entry-guard.md) ·
 [Coloured completion](rice-loop-sccp-guarded-petri.md)
@@ -31,7 +31,7 @@ sentences range over successfully admitted programs at fixed register
 and result widths. A cross-signature comparison would need transport of
 the quad programs, typed entry facts, singleton admission evidence and
 emitted guards, coherent with reduction of the entry valuation.
-[Public comparison laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Guarded/Institution/Thms.lean)
+[Public comparison laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Guarded/Institution/Thms.lean)
 
 ## Run the same emitted pair at both entries
 
@@ -81,4 +81,4 @@ the returning loop and an admitted nonreturning loop both exhaust at CF
 bound 1 and θ bound 0. The translated equation between them fails at
 the same typed entry in all three rooms, and the nonreturning loop's
 termination sentence also fails.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Guarded/Institution/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Guarded/Institution/Regression.lean)

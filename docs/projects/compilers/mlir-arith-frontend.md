@@ -1,6 +1,6 @@
 # Checked admission for decoded scalar Arith
 
-[`Program.elaborate`](../../Silmaril/SSA/MLIR/Frontend/Arith/Defs.lean) takes
+[`Program.elaborate`](../../../Silmaril/SSA/MLIR/Frontend/Arith/Defs.lean) takes
 one decoded block with named inputs and a declared result width. It returns
 `Except Diagnostic Admitted`. An admitted program carries the named, ordered
 input signature, the positive result width, and an intrinsic
@@ -25,10 +25,10 @@ intrinsic reference's index selects the requested name and width in the local
 scope. The elaborator uses this resolver for arithmetic operands, region
 arguments, and returned or yielded values.
 
-The [`triple` fixture](../../Silmaril/SSA/MLIR/Frontend/Arith/Examples/Defs.lean)
+The [`triple` fixture](../../../Silmaril/SSA/MLIR/Frontend/Arith/Examples/Defs.lean)
 binds `two = 2 : i8`, computes `doubled = x * two`, then returns
 `doubled + x`. With inputs `flag = 1 : i1` and `x = 100 : i8`, the admitted
-block denotes `44 : i8`. The [checked examples](../../Silmaril/SSA/MLIR/Frontend/Arith/Examples/Thms.lean)
+block denotes `44 : i8`. The [checked examples](../../../Silmaril/SSA/MLIR/Frontend/Arith/Examples/Thms.lean)
 identify the exact block produced by admission and apply the existing
 LambdaSSA and LetIter evaluation theorems to that block. They also check
 admission of an isolated region and the distinct rejection cases.

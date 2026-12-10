@@ -36,9 +36,9 @@ run with every finite number of repetitions and rules out the infinite
 repetition. A forest with no roots has empty observations. Refinement is
 inclusion from implementation to specification, and observational equivalence
 is mutual inclusion. A leading tau preserves both kinds of observation.
-[Definitions](../../Silmaril/Semantics/TrackA/Interaction/Defs.lean)
-[Theorems](../../Silmaril/Semantics/TrackA/Interaction/Thms.lean)
-[Regression](../../Silmaril/Proofs/Semantics/TrackA/Interaction/Regression.lean)
+[Definitions](../../../Silmaril/Semantics/TrackA/Interaction/Defs.lean)
+[Theorems](../../../Silmaril/Semantics/TrackA/Interaction/Thms.lean)
+[Regression](../../../Silmaril/Proofs/Semantics/TrackA/Interaction/Regression.lean)
 
 `Guarded.GITree` is a first-order coalgebra indexed by a protocol world.
 Each world has its own signature, and each reply determines the
@@ -47,7 +47,7 @@ exchange. `Guarded.Forest.step_vis` checks its visible-step equation.
 The related GITree papers develop a guarded-recursive domain for higher-order
 computations and extend its reifiers to take the evaluation continuation.
 Those constructions and their program logics remain follow-ups.
-[Guarded header](../../Silmaril/Semantics/TrackA/Interaction/Guarded/Thms.lean)
+[Guarded header](../../../Silmaril/Semantics/TrackA/Interaction/Guarded/Thms.lean)
 [Guarded domain source](#guarded-domain-source)
 [Context-dependent reification source](#context-dependent-reification-source)
 
@@ -58,8 +58,8 @@ The result type `A : Type v` has an independent universe. The weak source
 model has already erased finite tau structure. The adapter uses its
 destructor to preserve return and visible layers and map weak divergence
 to a silent self-loop.
-[Weak adapter definitions](../../Silmaril/Semantics/TrackA/Interaction/WeakITree/Defs.lean)
-[Weak adapter theorems](../../Silmaril/Semantics/TrackA/Interaction/WeakITree/Thms.lean)
+[Weak adapter definitions](../../../Silmaril/Semantics/TrackA/Interaction/WeakITree/Defs.lean)
+[Weak adapter theorems](../../../Silmaril/Semantics/TrackA/Interaction/WeakITree/Thms.lean)
 
 `Coalgebra.handle` performs one total stateful request handler atomically
 and hides the exchange behind tau. `Coalgebra.iterate` restarts from a
@@ -68,8 +68,8 @@ equation and silent feedback self-loops. The existing weak ITree library
 provides complete-Elgot iteration and an interpretation interface under its
 stated hypotheses. The delayed and choice models here have no finality,
 weak bisimulation, handler adequacy, or general Elgot-law theorem.
-[Existing iteration](../../Silmaril/Semantics/ITree/Thms.lean)
-[Existing interpretation](../../Silmaril/Semantics/ITreeInterpret/Thms.lean)
+[Existing iteration](../../../Silmaril/Semantics/ITree/Thms.lean)
+[Existing interpretation](../../../Silmaril/Semantics/ITreeInterpret/Thms.lean)
 
 ## Undefined behavior at a trace boundary
 
@@ -82,8 +82,8 @@ stuckness, deadlock, divergence, and infinite exchange traces. This closure
 applies to the whole row of a trace transformer. Prefix-preserving
 catastrophe is a different contract, already exemplified by the container
 behavior model.
-[UB definitions](../../Silmaril/Semantics/TrackA/Interaction/UB/Defs.lean)
-[Container closure](../../Silmaril/Containers/Behaviour/Defs.lean)
+[UB definitions](../../../Silmaril/Semantics/TrackA/Interaction/UB/Defs.lean)
+[Container closure](../../../Silmaril/Containers/Behaviour/Defs.lean)
 
 The catastrophic complete lattice is the fixed-point order of saturation.
 Collapse is left adjoint to the inclusion of saturated sets and preserves
@@ -103,7 +103,7 @@ isomorphism. A trace transformer has one nonempty set of ordinary outputs
 or UB per input trace. Sequential composition is monotone, associative,
 and unital. A composite row is UB exactly when its first row is UB or a
 reachable trace selects a continuation row with UB.
-[UB theorems](../../Silmaril/Semantics/TrackA/Interaction/UB/Thms.lean)
+[UB theorems](../../../Silmaril/Semantics/TrackA/Interaction/UB/Thms.lean)
 
 ## Integration boundary
 
@@ -115,8 +115,8 @@ completed exchanges here, including which open requests count as blocked,
 requires a separate theorem. The proposed institution can use
 `Signature.Hom` and the refinement order directly and must supply its own
 signature-change semantics and satisfaction condition.
-[SQLite VFS](../../Silmaril/Machine/SqliteVfs/Defs.lean)
-[Container VFS adapter](../../Silmaril/Containers/SqliteVfs/Defs.lean)
+[SQLite VFS](../../../Silmaril/Machine/SqliteVfs/Defs.lean)
+[Container VFS adapter](../../../Silmaril/Containers/SqliteVfs/Defs.lean)
 
 ## Scholarly sources
 

@@ -6,7 +6,7 @@
 applies at that producer. A successful edit returns its rule and typed
 routing. `.ok none` represents a comparator result with no edit.
 `.error` gives the reason a nominated rewrite was refused.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Defs.lean) ·
 [Source ID contract](sea-of-nodes-pure-left-spine.md)
 
 The pinned Simple revision is `f0a6c6757a795b8e186de0076836a87acef59fa7`.
@@ -44,7 +44,7 @@ before the source's recursive peephole.
 `step_agrees` proves that every original read agrees along the
 returned routing. `step_eval_eq` preserves the return for all inputs
 under native 64-bit modular semantics.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Thms.lean)
 
 ```lean
 module
@@ -74,7 +74,7 @@ refusal, and constant-chain refusal when only the analyzed prefix knows
 one constant.
 The off-spine fixture distinguishes true, false, and missing signed
 evidence. Swapping `0 + x` yields `x + 0` for a subsequent idealization step.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.ConstantFold.AddIdealize.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.AddIdealize.Regression'

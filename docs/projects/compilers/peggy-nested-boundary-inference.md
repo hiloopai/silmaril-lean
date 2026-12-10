@@ -6,7 +6,7 @@ the opcode roles, an original demand rank, and the schedule search
 budget. It reuses checked cut synthesis and the existing unit-counter
 and parent/child leaf recognizers. This is a bounded placement step
 toward [§7.2–7.5](https://arxiv.org/pdf/1012.1802v3#page=41).
-[Graph-only entry](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Regions/Defs.lean)
+[Graph-only entry](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Regions/Defs.lean)
 
 ## Region boundaries
 
@@ -55,8 +55,8 @@ observations. A nested stage requires a defined child first exit at
 each continuing outer activation. Defined primitive slices and finite
 child exits are separate premises. The theorem concerns finite
 successful returns.
-[Checker equation](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Regions/Thms.lean) ·
-[Finite-return theorems](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
+[Checker equation](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Regions/Thms.lean) ·
+[Finite-return theorems](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
 
 The anchor-free fixture runs the parent/child loop with child lengths
 two and one and returns `[4]`. It repeats that check with both row and
@@ -66,4 +66,4 @@ unit-counter sibling's trip count, and the schedule returns
 `[5, 4, 5]`. Replacing that dependency with a child eval yields an
 explicit frame-local rejection on a graph that still passes its rank
 check.
-[Regressions](../../tests/ssa/PEGCanonicalWhile.lean)
+[Regressions](../../../tests/ssa/PEGCanonicalWhile.lean)

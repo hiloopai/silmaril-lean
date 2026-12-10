@@ -56,7 +56,7 @@ sizes, and admission limits. Genuine files exercise the refusals for
 indexes, Brotli and dictionary encoding. The late word and CRC edits
 leave the earlier group readable and make the ordered file read return
 the original page error.
-[Producer and fixture pins](../../scripts/parquet-recursive-list-path-v1-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-list-path-v1-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.Thms

@@ -9,86 +9,88 @@
 
 ## Instruction sets and processes
 
-Start with [Linux process semantics](../process.md) for x86-64 and RISC-V, or the
+Start with [Linux process semantics](process.md) for x86-64 and RISC-V, or the
 [BPF guide](../bpf/README.md) for filter semantics. Related models include
-[ACL2 x86isa](../acl2-x86isa.md) and [Maurer machines](../../maurer-machines.md).
-The Sail guides cover [source typing](../sail/sail-source.md), [records](../sail/sail-records.md),
-[kinds](../sail/sail-2017-kinds.md) and [effects](../sail/sail-2017-effects.md).
+[ACL2 x86isa](acl2-x86isa.md) and [Maurer machines](../../maurer-machines.md).
+The Sail guides cover [source typing](sail/sail-source.md), [records](sail/sail-records.md),
+[kinds](sail/sail-2017-kinds.md) and [effects](sail/sail-2017-effects.md).
 
-- **[Compositional ISA](../compositional-isa/README.md)** — ISA-neutral register fragments and
+- **[Compositional ISA](compositional-isa/README.md)** — ISA-neutral register fragments and
   typed register layouts, with compositional simulations, instruction promotion from typed
   footprints, and register-only x86-64 and RV64I examples.
-- **x86-64 machines and processes** · [x86 machines](../../x86.md) · [x86 processes](../x86.md)
+- **x86-64 machines and processes** · [x86 machines](../../x86.md) · [x86 processes](x86.md)
   — User-mode machines (`Ext` to `Str9`, `Sse9`, `Atomic9`), function contracts, segment VCs,
   block certificates, a separation logic, the loose specification and x86 institution, static
   linking, memory models, the ELF ladder proofs, and the process slice.
-- **[Dynamically linked processes](../dyn.md)** — An x86-64 process linked against glibc 2.39
+- **[Dynamically linked processes](dyn.md)** — An x86-64 process linked against glibc 2.39
   with library functions as atomic contract steps, the C runtime, block certificates, library
   modules, the program API with standard executables and their tactics, and hello world, `cat`
   and an adder for gcc and clang.
-- **[x86-64 emulators in Wasm](../wasm-sim.md)** · [ABI](../wasm-sim-abi.md) ·
+- **[x86-64 emulators in Wasm](wasm-sim.md)** · [ABI](../wasm-sim-abi.md) ·
   [reduction](../wasm-sim-reduction.md) — x86-64 simulators written in WebAssembly (`x86-g.wat`,
   `x86-m.wat`, tested against the host CPU), the `Sim` region's simulations and transfer
   theorems, the certified G translator from an x86-64 register fragment to Wasm methods with its
   instantiated module, System V wrapper and dispatch loops, the first proofs about the shipped
   simulator code, and the `wasm-sim` harness that reduces x86 problems to Wasm problems.
-- **[Effects of x86 code](../effects.md)** — CFG certificates of x86-64 functions decided over
+- **[Effects of x86 code](effects.md)** — CFG certificates of x86-64 functions decided over
   their bytes, call graphs, the most general process around an image, and effects read off the
   reachable nodes (system-call sets, `no_spawn`, imports).
 
+See also [SQLELF row shapes](../sqlelf.md) and [SHA-256 process demonstrations](../sha256sum.md).
+
 ## Memory and calling conventions
 
-- **[ELF files](../elf.md)** · [staged API](../elf-staged-api.md) · [reader](../elf-reader.md) ·
-  [process map](../elf-process-memory-map.md) — ELF64 little-endian architecture map:
+- **[ELF files](elf.md)** · [staged API](elf-staged-api.md) · [reader](elf-reader.md) ·
+  [process map](elf-process-memory-map.md) — ELF64 little-endian architecture map:
   `Formats.ELF` bounded readers, header slice, `ET_REL` object/linker, and lossless `Ast`/`Cst`
   trees alongside the `Silmaril.Elf` metadata AST, staged/per-part kernel checkers, ld.so symbol
   lookup, facts, problem shapes, and loading models.
-- **[Calling conventions](../abi.md)** — Calling conventions as institution comorphisms (System
+- **[Calling conventions](abi.md)** — Calling conventions as institution comorphisms (System
   V AMD64, Microsoft x64), cross-ABI thunks and link compatibility, and x86 function contracts
   as System V and FFI certificates.
-- **[System V AMD64 ABI](../systemv-abi.md)** — Argument classification and call planning for C
+- **[System V AMD64 ABI](systemv-abi.md)** — Argument classification and call planning for C
   types, native layouts of the Cerberus types, typed FFI contracts, real compiled examples.
-- **[Data layouts](../data.md)** — C struct layouts under LP64/ILP32 data models, byte lenses
+- **[Data layouts](data.md)** — C struct layouts under LP64/ILP32 data models, byte lenses
   with frame lemmas, bit specifications, glibc malloc structures checked against DWARF;
   separation-logic cells, lists, bitmaps and boundary tags.
-- **[C library contracts and allocators](../alloc.md)** ·
+- **[C library contracts and allocators](alloc.md)** ·
   [classifying libc specs](../../libc-classification.md) — The contract institution of C library
   signatures (allocator chain, stdio, tensor), the allocator signature hierarchy and its
   POSIX-safe contract over ELF shared objects, a concrete loading model with named import
   contracts, and the problem shapes.
-- **[glibc's allocator](../ptmalloc.md)** — A layered model of glibc's ptmalloc (algorithm, byte
+- **[glibc's allocator](ptmalloc.md)** — A layered model of glibc's ptmalloc (algorithm, byte
   representation, x86 block simulations, per-version pins) and the unconditional end-to-end
   theorems for the tcache paths of glibc 2.39's `malloc` and `free`.
 
 ## Concurrency
 
-See [SPARC TSO](../sparc-tso-pomsets.md) for a memory model and
+See [SPARC TSO](sparc-tso-pomsets.md) for a memory model and
 [multithreaded validation](../../mt-validation.md) for experiments.
 
-- **[Finite concurrent traces](../concurrent-traces.md)** — Swap congruence, trace monoid,
+- **[Finite concurrent traces](concurrent-traces.md)** — Swap congruence, trace monoid,
   saturated word languages, renamings and synchronization observations.
-- **[Multicore VM](../multicore-vm.md)** — Current-thread transitions, exact finite schedule
+- **[Multicore VM](multicore-vm.md)** — Current-thread transitions, exact finite schedule
   correspondence, and an executable register machine with spawn.
 
 ## Network protocols and services
 
-- **[HTTP](../http.md)** — RFC 9110 semantics and RFC 9112 HTTP/1.1 parsing and framing; RFC
+- **[HTTP](http.md)** — RFC 9110 semantics and RFC 9112 HTTP/1.1 parsing and framing; RFC
   9113 HTTP/2 frames, settings, flow control, stream states and field validity; RFC 7541 HPACK;
   the roadmap to full HTTP (HTTP/3, caching, cross-version and security properties).
-- **[HTTP/3 and QUIC](../http3.md)** — QUIC stream layer (RFC 9000: varints, frames, stream
+- **[HTTP/3 and QUIC](http3.md)** — QUIC stream layer (RFC 9000: varints, frames, stream
   states, flow control, reassembly, an abstract stream service with a reference instance);
   HTTP/3 frames, streams and messages (RFC 9114); QPACK (RFC 9204); capsules and datagrams (RFC
   9297); extended CONNECT (RFC 9220); WebTransport over HTTP/3 (draft -17).
-- **[WebSockets, upgrades and TLS on the wire](../websocket-tls.md)** — RFC 6455 framing,
+- **[WebSockets, upgrades and TLS on the wire](websocket-tls.md)** — RFC 6455 framing,
   fragmentation, closing handshake and the opening handshake over HTTP/1.1; HTTP Upgrade and RFC
   2817; CONNECT and extended CONNECT (RFC 8441/9220); connection setups under an active
   attacker; the TLS record header, ALPN and registry identifiers mapped to algorithms.
-- **[UDP](../udp.md)** — Socket-level UDP over an explicit packet network (loss, duplication,
+- **[UDP](udp.md)** — Socket-level UDP over an explicit packet network (loss, duplication,
   reordering, off-path injection as environment choices) with exact trace characterizations and
   port isolation; the UDP institution (satisfaction condition, reliability sentences proved to
   fail); QUIC DATAGRAM frames and HTTP/3 datagrams over UDP, conditional on a parameterized
   packet-protection integrity hypothesis.
-- **[HTTP servers](../http-servers.md)** — One framework for HTTP servers on any platform: the
+- **[HTTP servers](http-servers.md)** — One framework for HTTP servers on any platform: the
   server institution over request/response traces (overlapping requests, connections) with
   atomic, linearizable (shown equal to Herlihy–Wing), sequentially consistent, per-connection
   and in-order readings, refinement as trace inclusion, linearizability translated along
@@ -107,7 +109,7 @@ See [SPARC TSO](../sparc-tso-pomsets.md) for a memory model and
   with interim and close-delimited responses, socket events read off the Linux process model
   (also by timing), and hello compared end to end between a component and a Linux server loop
   run under the process model's socket semantics.
-- **[Containers](../containers.md)** — Container images as verification targets:
+- **[Containers](containers.md)** — Container images as verification targets:
   content-addressed stores with integrity and binding kept apart, flat and layered images and
   shapes, environment events and restricted profiles (vsock-only, TCP-only, UDP-only, network,
   network and Unix sockets), behaviours with safety, partial and total correctness, divergence,

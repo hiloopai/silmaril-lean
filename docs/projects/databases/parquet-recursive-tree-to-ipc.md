@@ -49,7 +49,7 @@ The late shared-presence and leaf CRC controls keep the original
 selected prefix even with exhausted target budgets. Clean sources
 exercise typed target caps for schema depth, batch count, row
 count, slots and body bytes.
-[Source pins](../../scripts/parquet-recursive-tree-events-oracle/fixtures.json) · [IPC pins](../../scripts/parquet-recursive-tree-to-ipc-oracle/fixtures.json)
+[Source pins](../../../scripts/parquet-recursive-tree-events-oracle/fixtures.json) · [IPC pins](../../../scripts/parquet-recursive-tree-to-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.ToIpc.Thms

@@ -20,7 +20,7 @@ the singleton packet to the original source word, and
 `compile_no_completion_iff` relates absence of finite completion to
 absence of finite source return. These laws quantify over reachable finite
 completions from the initial marking of the fixed pure two-route profile.
-[Public completion laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Petri/Thms.lean)
+[Public completion laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Petri/Thms.lean)
 
 ## Check both root packets on one net
 
@@ -59,4 +59,4 @@ tested schedule completes with `[99]` after 20 firings on the covered input
 and `[7]` after 16 on the uncovered input. It also checks that a guarded
 graph completes with `[7]` on an input for which its unselected
 specialization has no finite completion.
-[Checked firing traces](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Petri/Regression.lean)
+[Checked firing traces](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Petri/Regression.lean)

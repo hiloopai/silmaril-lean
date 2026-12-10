@@ -8,7 +8,7 @@ readable zero-row group. The file retains the field's UTF-8 name, required
 or optional declaration, and signed nullable epoch-day words. Its only
 column has one uncompressed PLAIN V1 data page.
 [DATE stream admission](arrow-date-stream.md)
-· [Executable API](../../Silmaril/Formats/Parquet/Date/FromIpc/Defs.lean)
+· [Executable API](../../../Silmaril/Formats/Parquet/Date/FromIpc/Defs.lean)
 
 The footer uses physical INT32, modern LogicalType DATE and matching
 legacy ConvertedType DATE (code 6). The modern field is SchemaElement
@@ -35,7 +35,7 @@ annotation, count and ordered nullable dates. `Matches.exactWords` recovers
 the exact signed Int32 slots from that observation. `convert_readError`,
 `convert_wrongUnit` and `convert_batchCount` fix the error results independently
 of output limits.
-[Public theorem header](../../Silmaril/Formats/Parquet/Date/FromIpc/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/Date/FromIpc/Thms.lean)
 
 ## Independent checks
 
@@ -48,8 +48,8 @@ Thrift 0.25.0 checks both raw DATE annotations, the actual V1 page header,
 the level bytes, and the exact packed INT32 words. The oracle also pins
 schema-only, two-batch, missing-EOS, Date64, fractional Date64, two-field and
 required-null controls and checks their exact Lean errors.
-[Fixture and wheel hashes](../../scripts/arrow-date32-to-parquet-oracle/fixtures.json)
-· [Producer and oracle](../../scripts/arrow-date32-to-parquet-oracle/check.py)
+[Fixture and wheel hashes](../../../scripts/arrow-date32-to-parquet-oracle/fixtures.json)
+· [Producer and oracle](../../../scripts/arrow-date32-to-parquet-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.FromIpc.Thms +Silmaril.Formats.Parquet.Date.FromIpc.Tests +Silmaril.Formats.Parquet.FlatInt32Writer.Thms +Silmaril.Formats.Parquet.FlatInt32Writer.Examples +Silmaril.Formats.Parquet.Date.Events.Tests +Silmaril.Formats.Parquet.Date.Events.ToIpc.Tests +Silmaril.Formats.Arrow.DateStream.Tests parquet-flat-scan-regression parquet-page-regression arrow_ipc_metadata_tests'

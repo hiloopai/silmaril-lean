@@ -6,7 +6,7 @@ pools. `reserved_adequacy` starts at the supplied Reserved caller
 and a running peer. It proves target safety, matches returns at
 either slot, and transfers fair divergence. `match_fair_rounds`
 also records the exact correspondence of the physical rounds.
-[Physical Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Physical/Thms.lean)
+[Physical Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Physical/Thms.lean)
 
 ## Interface with #6249
 
@@ -26,8 +26,8 @@ framed completion restores the relation. When both slots have a
 value, the original finish rule yields the observation with an
 empty source run. The pool-level observation can also depend on
 the final physical states.
-[Adapter definitions](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Defs.lean)
-[Adapter theorems](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Thms.lean)
+[Adapter definitions](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Defs.lean)
+[Adapter theorems](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Thms.lean)
 [#6249](https://github.com/hiloopai/silmaril-lean/pull/6249)
 
 ## Actual selected steps
@@ -40,7 +40,7 @@ its syntax rank, and the strict decrease of the total rank on an empty
 source match gives a strict decrease at the selected index. At a target
 return the source slot is already a value. This discharges the
 source-only completion case for these pools.
-[Instance and return invariant](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Physical/Simulation/Thms.lean)
+[Instance and return invariant](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Adapter/Physical/Simulation/Thms.lean)
 [Reciprocal interference](pldi25-example18-reciprocal-peer.md)
 
 ## Schedule and observation guarantees

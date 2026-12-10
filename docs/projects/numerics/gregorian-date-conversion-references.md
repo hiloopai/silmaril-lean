@@ -70,8 +70,8 @@ month lengths. The decoded epoch-day error is zero for the mathematical pair on
 all integers and for the fixed-width pair across the entire Boost interval.
 Re-encoding with the core checks both decoded dates before subtraction, so
 missing or invalid dates yield `none`.
-[Definitions](../../Silmaril/Numeric/Gregorian/DateConversionReferences/Defs.lean) ·
-[Theorem header](../../Silmaril/Numeric/Gregorian/DateConversionReferences/Thms.lean)
+[Definitions](../../../Silmaril/Numeric/Gregorian/DateConversionReferences/Defs.lean) ·
+[Theorem header](../../../Silmaril/Numeric/Gregorian/DateConversionReferences/Thms.lean)
 
 The checked entry points return `none` for invalid dates or inputs outside the
 stated source profiles. Boost's model uses 16-bit unsigned shorts, signed
@@ -82,7 +82,7 @@ unsigned long. The proved month and adjusted-year bounds give
 `0 ≤ 153*m + 2 ≤ 1685` and `6199 ≤ y ≤ 14799`, so the promoted signed
 arithmetic fits. The decoder's unsigned products and output field casts
 preserve their values on the guard.
-[Fixed-width proofs](../../Silmaril/Proofs/Numeric/Gregorian/DateConversionReferences/FixedWidth.lean)
+[Fixed-width proofs](../../../Silmaril/Proofs/Numeric/Gregorian/DateConversionReferences/FixedWidth.lean)
 
 The Neri–Schneider model uses 32-bit unsigned arithmetic and a 64-bit
 reciprocal product. It models conversion of a negative year or epoch day
@@ -91,7 +91,7 @@ interpretation at the result. The encoder bound protects `1461 * Y`, while
 the decoder bound protects `4 * N + 3`. The reciprocal proof checks both the
 quotient in the high word and the residual used from the low word. The
 profiles use the supplement's advertised bounds per direction.
-[Fixed-width proofs](../../Silmaril/Proofs/Numeric/Gregorian/DateConversionReferences/FixedWidth.lean)
+[Fixed-width proofs](../../../Silmaril/Proofs/Numeric/Gregorian/DateConversionReferences/FixedWidth.lean)
 
 ## Cross-family comparison with Joffe's decoders
 
@@ -102,9 +102,9 @@ encoder to both dates before subtraction. Each wide comparison quantifies over
 both profiles (`arm` and `other`). Guards and reference decoders read word
 inputs with `toInt`. To compare a 32-bit source input with the wide decoder,
 the theorems pass `BitVec.ofInt 64 day.toInt` and prove it preserves the signed day.
-[Comparison theorems](../../Silmaril/Numeric/Gregorian/DateConversionComparison/Thms.lean) ·
-[Wide profiles](../../Silmaril/Numeric/BenJoffeFastDate64/README.md) ·
-[Article 1 and 2 profiles](../../Silmaril/Numeric/Gregorian/Joffe/Thms.lean)
+[Comparison theorems](../../../Silmaril/Numeric/Gregorian/DateConversionComparison/Thms.lean) ·
+[Wide profiles](../../../Silmaril/Numeric/BenJoffeFastDate64/README.md) ·
+[Article 1 and 2 profiles](../../../Silmaril/Numeric/Gregorian/Joffe/Thms.lean)
 
 | Decoder comparison | Exact common domain, inclusive |
 |---|---|
@@ -134,7 +134,7 @@ upper adjacent input, unsigned wrap yields a different valid date. Article
 wrapped outputs are outside the zero-error claims. The regressions exercise
 the guard endpoints, the signed Int32 extremes, and the distinct
 Neri–Schneider decode and encode cutoffs.
-[Comparison regressions](../../Silmaril/Numeric/Gregorian/DateConversionComparison/Tests.lean)
+[Comparison regressions](../../../Silmaril/Numeric/Gregorian/DateConversionComparison/Tests.lean)
 
 ## Pinned LLVM signed remainder regression
 
@@ -148,7 +148,7 @@ the core gives −0001-12-31. At −719528 it produces raw year 0, month 0, day
 epoch-day error value. The theorem covers the remainder expression. The
 date-field examples exercise the pinned arithmetic at specific inputs.
 [LLVM remainder and month assertion](https://github.com/llvm/llvm-project/blob/be5ecb9efdb72b90dd713d4bb91c6a0c9322f4ca/libc/src/time/time_utils.cpp#L146-L181) ·
-[Tests](../../Silmaril/Numeric/Gregorian/DateConversionReferences/Tests.lean)
+[Tests](../../../Silmaril/Numeric/Gregorian/DateConversionReferences/Tests.lean)
 
 ## Check
 

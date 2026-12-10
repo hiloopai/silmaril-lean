@@ -5,7 +5,7 @@
 The typed nomination fixes the two add bindings and the runtime
 capture. Each literal row supplies both operands at the same original
 predecessor occurrence. Callers pass the diamond and capture port.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Defs.lean)
 
 In Simple chapter 8 at `f0a6c6757a795b8e186de0076836a87acef59fa7`,
 an original Φ with equal constant arms materializes before the outer
@@ -38,7 +38,7 @@ program. `rewrite_returns_iff` gives finite-return equivalence for
 every typed input across all three constructors. The native emitters
 retain the original Region order and predicate. The scope is one
 nominated spine and the immediate right-zero follow-up.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Thms.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Thms.lean) ·
 [Distinct-sum emitter](sea-of-nodes-diamond-add-phi-rotate-pair.md) ·
 [Equal-sum emitter](sea-of-nodes-diamond-add-phi-rotate-pair-collapse.md)
 
@@ -78,7 +78,7 @@ example : (run 3 10, run 3 8, run 1 6) = (.ok 9, .ok 7, .ok 5) := rfl
 
 The regression checks the three emitted constructors, repeated Φs,
 reversed occurrence order, wraparound, and the two failure reasons.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Dispatch.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Dispatch.Regression'

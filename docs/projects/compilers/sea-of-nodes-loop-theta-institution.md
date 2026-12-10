@@ -6,8 +6,8 @@ single-loop lowering. It uses the same value sorts, including the Boolean
 predicate sort, and the same empty `PEmpty` state alphabet. The opcode map
 relabels ordinary pure leaves and the header table stored by the exit-readback
 opcode. Routing and every port, wire, and vertex number are preserved.
-[Source loop institution](sea-of-nodes-loop-institution.md) ·
-[Numbered lowering](../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean)
+[Source loop institution](../sea-of-nodes-loop-institution.md) ·
+[Numbered lowering](../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean)
 
 `RuntimeObservation` uses the existing typed RVSDG signature, runtime models
 and reducts, with the numbered nested graph's `Partial.observe` as its
@@ -15,7 +15,7 @@ observation. A partial equation compares the complete returned tuples at
 every input. Two divergences agree. A termination sentence requires the
 observation's domain at every input. Both sentence forms reindex by the
 existing nested-graph opcode map.
-[Target room](../../Silmaril/SSA/RVSDG/NestedTheta/Institution/RuntimeObservation/Thms.lean)
+[Target room](../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/RuntimeObservation/Thms.lean)
 
 `lowerTheta_observe` identifies the target observation with the native
 partial value mapped into a singleton return tuple. The mapping preserves
@@ -51,7 +51,7 @@ at 4 forever. The invariant excludes every finite return, so the relabelled
 observation is `Part.none` and the universal termination sentence fails. The
 equation comparing the two loops fails before relabelling and holds after
 both sides use the identity update.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/Theta/Institution/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/Theta/Institution/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.Theta.Institution.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.Theta.Institution.Regression'

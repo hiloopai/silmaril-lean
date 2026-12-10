@@ -4,7 +4,7 @@
 `PointerCell` and private view by running the frozen one-scalar `new_place`
 on both sides. `init_allocate_retag` composes call opening, local allocation
 and initialization, and the checked retag through the literal call to `f`.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Allocation/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Allocation/Thms.lean)
 [Entry retag](pldi25-example18-entry-retag.md)
 
 ## Frozen sources
@@ -63,7 +63,7 @@ admitted calls and paired activation, and reaches the literal post-`g`
 suffix. The suffix matches every target step through publication, call
 exit and the final empty result. The entry and call portions provide
 selected-thread runs.
-[Lean statement](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Complete/Thms.lean)
+[Lean statement](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Complete/Thms.lean)
 [Ranked callees](pldi25-example18-ranked-callees.md)
 [Post-g suffix](pldi25-example18-after-g.md)
 
@@ -85,7 +85,7 @@ InitCall expressions. It derives a deterministic twelve-step `Prefix` on
 both sides and constructs the `PhaseScheduler.Model` and its Reserved
 frame from the allocator and retag results. The write policy is transported
 from the initial heaps to that handoff.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Thms.lean)
 
 The combined runtime uses the same evaluation contexts and no-fork pool
 steps. Its three additions to `Activation.Step` are InitCall (step 1),
@@ -118,7 +118,7 @@ their original arguments, anonymous lets, results, and the local memory
 operations. The program relation supplies a body in this syntax for each
 successful call dispatch. Every evaluation focus in this syntax belongs to the
 Activation fragment.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Safety/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Safety/Thms.lean)
 
 The proof appends each reachable post-entry schedule to the twelve entry
 steps and uses initial safety to obtain a combined successor. It then

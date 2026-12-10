@@ -6,7 +6,7 @@ fixed-width words at each coordinate. A caller can supply the dictionary
 already used by an existing admission. An arrow is a sort-preserving
 permutation of ports. Each institution fixes the primitive interpretation,
 result width, and the pure five-block profile with two feedback occurrences.
-[Signature and generated artifact types](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Institution/Defs.lean)
+[Signature and generated artifact types](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Institution/Defs.lean)
 
 `mapAdmitted` transports the source and entry facts forward using the
 existing singleton-admission theorem. `mapAdmitted_id` and `mapAdmitted_comp`
@@ -35,7 +35,7 @@ observation. At a fixed signature, `artifactsCorridor` forgets provenance
 and recovers the existing artifact comparison by `emit_artifacts`.
 Cross-signature transport is defined on generated artifacts with admitted
 provenance. Petri definedness is existence of a finite completed trace.
-[Institution, comparison and observation laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Institution/Thms.lean)
+[Institution, comparison and observation laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Institution/Thms.lean)
 
 ## Run staged and composite transport
 
@@ -65,4 +65,4 @@ example : direct = staged :=
 
 The checked regression also exercises finite Petri returns and the
 staged-versus-composite satisfaction law for both sentence forms.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Institution/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Reindex/Guarded/Institution/Regression.lean)

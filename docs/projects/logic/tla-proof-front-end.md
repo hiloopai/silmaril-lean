@@ -7,8 +7,8 @@ Each obligation has a goal, its preceding module assumptions, its own
 `ASSUME … PROVE` hypotheses, and the scoped `FormulaProof`. `proofSteps`
 lists the outermost assertions before QED. Each assertion has its own
 `proof`. `sourceProof` records the flat proof leaf or the leaf after QED.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Defs.lean) ·
-[Soundness statement](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Thms.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Defs.lean) ·
+[Soundness statement](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Thms.lean)
 
 ## Scope and denotation
 
@@ -1319,9 +1319,9 @@ THEOREM T == Spec => []Inv      \* Spec == /\ Init /\ [][Next]_v /\ …
 ```
 
 It does not change `prepare` or the constant-level profile above.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalInvariant/Defs.lean) ·
-[Rule](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalInvariant/Thms.lean) ·
-[Inline extraction checks](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalInvariant/Examples.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalInvariant/Defs.lean) ·
+[Rule](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalInvariant/Thms.lean) ·
+[Inline extraction checks](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalInvariant/Examples.lean)
 
 - **Executable parsing and extraction.** `extract source name` is a pure
   function on the parsed module. It returns a `Plan`: the theorem and `Spec`
@@ -1391,9 +1391,9 @@ and the premise is the cited host fact. Given `Fact`, `Inv` holds outright,
 and TLAPS proves `<1>1` by `BY ONLY Fact`. So the fixture shows how a source
 leaf is discharged through the replayed import, not that the theorem needs
 the import.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalCitations/Defs.lean) ·
-[Rule](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalCitations/Thms.lean) ·
-[Fixture and controls](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalCitations/Examples.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalCitations/Defs.lean) ·
+[Rule](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalCitations/Thms.lean) ·
+[Fixture and controls](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/TemporalCitations/Examples.lean)
 
 - **Executable reading. These steps prove nothing.**
   - `readLeaf` reads the step's own source proof and records it as a `Source`:
@@ -1502,9 +1502,9 @@ replayed citation as plain first-order data, which the kernel rechecks by
 evaluation. A fixture theorem can then use the certificate itself. Before,
 `TemporalCitations` stated its fixture theorem for every private `Citation`
 with a quoted view.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/CitationCertificates/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/CitationCertificates/Thms.lean) ·
-[Fixture and controls](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/CitationCertificates/Examples.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/CitationCertificates/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/CitationCertificates/Thms.lean) ·
+[Fixture and controls](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/CitationCertificates/Examples.lean)
 
 - **Data.**
   - `Derivation` proves a goal from a list of expanded formulas. Its rules are
@@ -1773,7 +1773,7 @@ reject an unnamed step, an undeclared name, a `VARIABLE` condition, a
 repeated step name, a forward citation and a citation of a step of a closed
 block.
 The same module proves an example of separately supplied Lean evidence.
-[Regressions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Examples.lean)
+[Regressions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Examples.lean)
 
 SANY v1.7.4 resolves explicit numeric citations across levels to earlier
 enclosing assertions. It accepts reusing a completed parent assertion and

@@ -56,7 +56,7 @@ the theorem contract.
 
 ## Independent grammar and denotation
 
-[`Snappy.Wire`](../../Silmaril/Formats/Compression/Snappy/Wire/Defs.lean)
+[`Snappy.Wire`](../../../Silmaril/Formats/Compression/Snappy/Wire/Defs.lean)
 states the raw block format of the pinned `format_description.txt`
 (SHA-256 `66e33c4190e7be39477864d58ad7b581ca0e65e9aca4e97e91db45256ee9a203`)
 without mentioning the reader or any resource limit:
@@ -76,7 +76,7 @@ without mentioning the reader or any resource limit:
 The reader's output budget and its rejection of the framed-stream identifier
 are operational policy, kept outside these definitions.
 
-[`Snappy.Wire.Thms`](../../Silmaril/Formats/Compression/Snappy/Wire/Thms.lean)
+[`Snappy.Wire.Thms`](../../../Silmaril/Formats/Compression/Snappy/Wire/Thms.lean)
 proves soundness:
 
 - `parseMember_wire`: every block the reader parses with no unread suffix
@@ -86,7 +86,7 @@ proves soundness:
 
 Completeness is not yet stated.
 
-[`Snappy.Wire.Examples`](../../Silmaril/Formats/Compression/Snappy/Wire/Examples.lean)
+[`Snappy.Wire.Examples`](../../../Silmaril/Formats/Compression/Snappy/Wire/Examples.lean)
 kernel-checks `Decodes` for the pinned writer's `repeat-70` block (an
 overlapping 2-byte-offset copy) and `binary-80` block.
 
@@ -135,6 +135,6 @@ python3 -I scripts/snappy-oracle/check.py
 [parquet]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md#snappy
 [snappy-wire]: https://github.com/google/snappy/blob/6af9287fbdb913f0794d0148c6aa43b58e63c8e3/format_description.txt
 [license]: https://github.com/google/snappy/blob/6af9287fbdb913f0794d0148c6aa43b58e63c8e3/COPYING
-[thms]: ../../Silmaril/Formats/Compression/Snappy/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Snappy/Tests.lean
-[oracle]: ../../scripts/snappy-oracle/check.py
+[thms]: ../../../Silmaril/Formats/Compression/Snappy/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Snappy/Tests.lean
+[oracle]: ../../../scripts/snappy-oracle/check.py

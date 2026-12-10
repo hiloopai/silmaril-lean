@@ -46,8 +46,8 @@ still yields a label candidate, then fails the exact check. A separate
 executable fixture exercises an asymmetric binary choice and a multi-call
 arm.
 
-[API](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Serial/Recognize/Thms.lean) ·
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSASerialCuts.lean)
+[API](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Serial/Recognize/Thms.lean) ·
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSASerialCuts.lean)
 
 ## Reproduce
 

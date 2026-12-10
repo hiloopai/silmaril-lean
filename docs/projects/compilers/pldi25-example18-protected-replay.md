@@ -66,4 +66,4 @@ closure boundary. The existing fairness boundary is
 `simulation/fairness.v:127–162,202–207` and
 `simulation/fairness_adequacy.v:679–692`.
 
-[Theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/ProtectedBridge/Thms.lean) · [Physical fork bridge](pldi25-example18-protected-fork-bridge.md) · [Growing-tree client and adequacy](pldi25-example18-fork-tree.md)
+[Theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/ProtectedBridge/Thms.lean) · [Physical fork bridge](pldi25-example18-protected-fork-bridge.md) · [Growing-tree client and adequacy](pldi25-example18-fork-tree.md)

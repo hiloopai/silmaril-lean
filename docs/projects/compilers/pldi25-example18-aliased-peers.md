@@ -9,7 +9,7 @@ and the existing related straight-line callee tables. The existing
 footprints with one-byte permits for each listed place. Actual
 allocation freshness separates the local pointer cell from every
 peer footprint.
-[InitCall statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Aliases/Init/Thms.lean)
+[InitCall statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Aliases/Init/Thms.lean)
 [Aliased one-slot entry](pldi25-example18-aliased-entry.md)
 
 ## Shared state and selected steps
@@ -32,7 +32,7 @@ The same preservation applies between the steps of activation. The
 peer's store or discard is matched at the original index, and every
 other slot retains its thread. The peer language and frame update
 are those of the finite-footprint proof.
-[Aliased step statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Aliases/Thms.lean)
+[Aliased step statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Aliases/Thms.lean)
 [Finite-footprint peers](pldi25-example18-finite-pools.md)
 
 ## Projection and observations
@@ -53,7 +53,7 @@ of fair divergence. `match_fair_rounds` preserves active-slot
 coverage even in a round that crosses the handoff. The slot-zero
 observation includes the published byte and erased call token.
 Peer returns observe their empty result.
-[Projection and replay statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Adapter/Thms.lean)
+[Projection and replay statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Adapter/Thms.lean)
 
 The concrete check starts with a root and an old lazy Disabled
 descendant on block 1, with two running peers on separate
@@ -62,7 +62,7 @@ two selections to dispatch and return from `f`, then one selection
 of slot one to write 20 to block 2. The write occurs before the
 first copy of activation. The check also matches that schedule
 through the aliased adapter under the source-safety premise.
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The result covers the stable-entry alias class and the existing
 related straight-line result, store, and administrative-let callee

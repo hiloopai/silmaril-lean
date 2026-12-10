@@ -40,7 +40,7 @@ ancestry and CRC with both normal and exhausted writer budgets where
 applicable. Seven writer controls cover the batch, row, depth, slot
 and body limits. Strict readback also checks appended and truncated
 terminal markers.
-[IPC fixture pins](../../scripts/parquet-recursive-two-list-struct-to-ipc-oracle/fixtures.json)
+[IPC fixture pins](../../../scripts/parquet-recursive-two-list-struct-to-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.ToIpc.Thms
@@ -65,7 +65,7 @@ physical zero-row groups. An authored late Struct-presence mismatch
 retains both original coordinates and the complete selected prefix
 under exhausted IPC limits. The same oracle checks the IPC import
 direction and preserves the required-profile pins.
-[Optional IPC bridge fixture pins](../../scripts/parquet-recursive-two-list-struct-optional-element-ipc-oracle/fixtures.json)
+[Optional IPC bridge fixture pins](../../../scripts/parquet-recursive-two-list-struct-optional-element-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.FromIpc.Thms

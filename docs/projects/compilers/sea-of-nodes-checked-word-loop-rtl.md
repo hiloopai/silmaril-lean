@@ -84,12 +84,12 @@ lake env leanchecker Silmaril.Proofs.Machine.SeaOfNodes.Loop.RTL.Correctness
 lake env leanchecker Silmaril.Machine.SeaOfNodes.Loop.RTL.Checked.Thms
 ```
 
-[source]: ../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean
-[defs]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Checked/Defs.lean
-[thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Checked/Thms.lean
+[source]: ../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean
+[defs]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Checked/Defs.lean
+[thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Checked/Thms.lean
 [countdown]: sea-of-nodes-loop-rtl.md
-[machine]: ../../Silmaril/Raw/Machine/RTL/SSA.lean
-[regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Checked/Regression.lean
-[phi-thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Checked/Phi/Thms.lean
+[machine]: ../../../Silmaril/Raw/Machine/RTL/SSA.lean
+[regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Checked/Regression.lean
+[phi-thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Checked/Phi/Thms.lean
 [generic-phi]: sea-of-nodes/control-flow/sea-of-nodes-loop-lambdassa-generic.md
-[phi-regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Checked/Phi/Regression.lean
+[phi-regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Checked/Phi/Regression.lean

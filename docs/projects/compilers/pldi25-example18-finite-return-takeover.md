@@ -23,4 +23,4 @@ the caller's anonymous `returned` let and remains separate from this theorem.
 The frozen artifact is pinned by SHA-256
 `13f8d9320f228e29eb41cfb72166bf5a8ba542f2b92da330d76d324e794a7b9b`.
 See [#7444](https://github.com/hiloopai/silmaril-lean/pull/7444) and the
-[guarded proof](../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Composite/WriteCopy/Example/Guarded.lean).
+[guarded proof](../../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Composite/WriteCopy/Example/Guarded.lean).

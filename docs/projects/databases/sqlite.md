@@ -22,14 +22,14 @@ component skeleton.
 | Query-institution satisfaction over checked SQLite snapshots | `Silmaril.Logic.RelationalQuery.SQLite.Thms` | [Query institutions](relational-query-institutions.md) |
 | Upstream architecture figure and all four bounded component groups (Core, Compiler, Backend, Accessories) | `Silmaril.Machine.SQLite.Architecture.All` | [Architecture](sqlite-track-e/architecture.md) · [Track E coverage](sqlite-track-e/coverage-v1.md) · [Point-read compiler](sqlite-point-select.md) · [Backend](sqlite-backend-components.md) |
 | Database file header, varints, raw and decoded records, table leaves, checked write profile | `Silmaril.Formats.Sqlite.File.Thms`, `Record.Thms`, `Varint.Thms`, `TableLeaf.Thms` | [File and record readers](sqlite-file-format.md) · [3.54.1 coverage](sqlite-coverage-3-54-1.md) |
-| `PRAGMA quick_check` / `integrity_check` models (leaves, interior, overflow, ownership, trees, integrated) | `Silmaril.Formats.Sqlite.Integrity.Check.Thms`, `Integrated.Thms` | [Integrity slice](../../Silmaril/Formats/Sqlite/Integrity/README.md) |
-| Standalone WAL format/recovery, `ATTACH`/`DETACH`, crash-atomic commit, POSIX rollback locking | `Silmaril.Formats.Sqlite.{Wal,Attach,Commit,Locking}.Thms` | [WAL](../../Silmaril/Formats/Sqlite/Wal/README.md) · [Attach](../../Silmaril/Formats/Sqlite/Attach/README.md) · [Commit](../../Silmaril/Formats/Sqlite/Commit/README.md) · [Locking](../../Silmaril/Formats/Sqlite/Locking/README.md) |
+| `PRAGMA quick_check` / `integrity_check` models (leaves, interior, overflow, ownership, trees, integrated) | `Silmaril.Formats.Sqlite.Integrity.Check.Thms`, `Integrated.Thms` | [Integrity slice](../../../Silmaril/Formats/Sqlite/Integrity/README.md) |
+| Standalone WAL format/recovery, `ATTACH`/`DETACH`, crash-atomic commit, POSIX rollback locking | `Silmaril.Formats.Sqlite.{Wal,Attach,Commit,Locking}.Thms` | [WAL](../../../Silmaril/Formats/Sqlite/Wal/README.md) · [Attach](../../../Silmaril/Formats/Sqlite/Attach/README.md) · [Commit](../../../Silmaril/Formats/Sqlite/Commit/README.md) · [Locking](../../../Silmaril/Formats/Sqlite/Locking/README.md) |
 | Typed tables over numbered page arrays with read/write trace framing | `Silmaril.Formats.Sqlite.PageDatabase.Thms` | [Page database](sqlite-page-database.md) |
 | Upstream SQLite Lemon grammar, LR(0)/FIRST/lookahead/action tables, push parser, transaction syntax | `Silmaril.Formats.Sqlite.Grammar.Lemon.Defs`, `Sql.Transactions.Lemon.Defs` | [SQLite Lemon parser](sqlite-lemon.md) |
 | Abstract read-only and read-write VFS contracts and container traces | `Silmaril.Machine.SqliteVfs.Thms`, `Silmaril.Containers.SqliteVfs.Thms` | [Abstract VFS](sqlite-vfs.md) |
 | Read-only virtual tables (`xBestIndex`, cursor lifecycle, omit/ordering hints) | `Silmaril.Formats.Sqlite.VirtualTable.Thms`, `Backed.Thms` | [Virtual tables](sqlite-virtual-tables.md) |
 | Ordered result interchange with Arrow IPC, Parquet, CSV/TSV | `Silmaril.Formats.Sqlite.ResultInterop.Thms` | [Ordered results](sqlite-ordered-result-interop.md) |
-| Extensions: date/time, Geopoly, R-Tree, Z-order | `Silmaril.Formats.Sqlite.{DateTime,Geopoly,Zorder}.Thms`, `Silmaril.Machine.SQLite.Spatial.RTree.Thms` | [DateTime](sqlite-datetime.md) · [Geopoly](../formats/sqlite-geopoly.md) · [Spatial](sqlite-spatial.md) · [R-Tree](sqlite-rtree.md) · [Z-order](sqlite-zorder.md) |
+| Extensions: date/time, Geopoly, R-Tree, Z-order | `Silmaril.Formats.Sqlite.{DateTime,Geopoly,Zorder}.Thms`, `Silmaril.Machine.SQLite.Spatial.RTree.Thms` | [DateTime](sqlite-datetime.md) · [Geopoly](../../formats/sqlite-geopoly.md) · [Spatial](sqlite-spatial.md) · [R-Tree](sqlite-rtree.md) · [Z-order](sqlite-zorder.md) |
 | Fixed-table Lean shell CLI (`create`, `schema`, `query`) | `Silmaril.Formats.Sqlite.Shell.Defs`, `Silmaril.Cli.Spec.LeanSqliteShell.Thms` | [SQLite shell](sqlite-shell.md) |
 
 ## Checked examples
@@ -42,8 +42,8 @@ The excerpts below are taken from checked modules in the repository. Run the
 `Silmaril.Semantics.SQLite.Relational.Value.Thms` defines `SqlValue`,
 `StorageClass`, `Value P`, and `ValueObject`. `Affinity.Thms` models SQLite's
 declared-type affinity rules and STRICT vs ordinary column writes
-([Value examples](../../Silmaril/Semantics/SQLite/Relational/Value/Examples.lean),
-[Affinity examples](../../Silmaril/Semantics/SQLite/Relational/Affinity/Examples.lean)):
+([Value examples](../../../Silmaril/Semantics/SQLite/Relational/Value/Examples.lean),
+[Affinity examples](../../../Silmaril/Semantics/SQLite/Relational/Affinity/Examples.lean)):
 
 ```lean
 import Silmaril.Semantics.SQLite.Relational.Value.Thms
@@ -77,8 +77,8 @@ lake build --wfail +Silmaril.Semantics.SQLite.Relational.Value.Examples \
 checked tables (`TableSchema`, `TableRow`, `CheckedTable`, `PackedDatabase`,
 `Snapshot`). `Silmaril.Logic.RelationalQuery.SQLite.Thms` lifts an admitted
 rowid point read (`PointRead`) into `DatabaseQuery.eval`
-([Catalog examples](../../Silmaril/Semantics/SQLite/Relational/Catalog/SqlValueExamples.lean),
-[Query checks](../../Silmaril/Logic/RelationalQuery/SQLite/Checks.lean)):
+([Catalog examples](../../../Silmaril/Semantics/SQLite/Relational/Catalog/SqlValueExamples.lean),
+[Query checks](../../../Silmaril/Logic/RelationalQuery/SQLite/Checks.lean)):
 
 ```lean
 import Silmaril.Logic.RelationalQuery.SQLite.Thms
@@ -112,7 +112,7 @@ private def table : CheckedTable ValueModel.sqlValue semantics schema :=
   ⟨[row 7 .null, row 9 (.integer 0)], by decide⟩
 ```
 
-In [`Silmaril/Logic/RelationalQuery/SQLite/Checks.lean`](../../Silmaril/Logic/RelationalQuery/SQLite/Checks.lean),
+In [`Silmaril/Logic/RelationalQuery/SQLite/Checks.lean`](../../../Silmaril/Logic/RelationalQuery/SQLite/Checks.lean),
 wrapping `table` in a `Connection` and a `PointRead` lets `DatabaseQuery.eval`
 distinguish a present `NULL` cell (rowid `7`), an absent row (rowid `8`), and a
 present integer cell (rowid `9`), and `PointRead.sat_iff_denote` equates
@@ -132,11 +132,11 @@ lake build --wfail +Silmaril.Semantics.SQLite.Relational.Checks \
   and `Bridge.execute_cold_warm` (showing that an admitted cold-then-warm
   same-leaf pair produces the exact `CatalogExecutor.execute` result on
   `Bridge.forgetStorage db` alongside a valid completed VFS exchange). See the
-  consumer proofs in [`Silmaril/Machine/SQLite/Relational/Checks.lean`](../../Silmaril/Machine/SQLite/Relational/Checks.lean).
+  consumer proofs in [`Silmaril/Machine/SQLite/Relational/Checks.lean`](../../../Silmaril/Machine/SQLite/Relational/Checks.lean).
 - **Numbered-page tables**: `Silmaril.Formats.Sqlite.PageDatabase.Thms` pairs a
   relational positional schema with a B-tree over a fixed-size `Page.UndefArray`
   and proves `Database.replays_frame` (writes outside a database's footprint
-  preserve its representation). See [`Silmaril/Formats/Sqlite/PageDatabase/Checks.lean`](../../Silmaril/Formats/Sqlite/PageDatabase/Checks.lean).
+  preserve its representation). See [`Silmaril/Formats/Sqlite/PageDatabase/Checks.lean`](../../../Silmaril/Formats/Sqlite/PageDatabase/Checks.lean).
 
 ```sh
 lake build --wfail +Silmaril.Machine.SQLite.Relational.Checks \
@@ -171,18 +171,18 @@ checking the tables below.
 
 | Carrier | Module | Key differences |
 | --- | --- | --- |
-| `Silmaril.SQLite.Relational.SqlValue`, `StorageClass`, `Value P`, `ValueObject` | [`Semantics/SQLite/Relational/Value/Defs.lean`](../../Silmaril/Semantics/SQLite/Relational/Value/Defs.lean) | Non-NaN `Real` (NaN maps to `.null` via `ofRealBits`), encoding-tagged `Text` (`utf8`/`utf16le`/`utf16be` + raw `ByteArray`, keeping embedded NULs and ill-formed code units), optional `UInt8` subtype and opaque tagged pointer `P` in `Value P`. Used by Tracks D1–D4, `Logic.RelationalQuery.SQLite`, `Formats.Sqlite.ResultInterop`, and (`StorageClass` only) `Silmaril.Elf.Sqlelf`. |
-| `Silmaril.Formats.Sqlite.Value` | [`Formats/Sqlite/Defs.lean`](../../Silmaril/Formats/Sqlite/Defs.lean) | Raw `UInt64` bits for `real` (NaN representable), decoded Lean `String` for `text` (no encoding tag), `Bytes` for `blob`. Used by decoded records (`Record`), `TableLeaf`, `Vdbe`, and `Machine.SQLite.VirtualMachine`. Bridged to `SqlValue` via `Bridge.transferCell` (which rejects NaN as a typed error and re-encodes `String` as UTF-8). |
-| `Silmaril.Formats.Sqlite.Record.RawValue` | [`Formats/Sqlite/Record/Raw/Defs.lean`](../../Silmaril/Formats/Sqlite/Record/Raw/Defs.lean) | Pre-Unicode serial-type projection: keeps exact raw bytes for `text` and `blob` separately so malformed UTF-8/UTF-16 text can be distinguished from BLOBs before `RawValue.toValue?` decodes text. |
-| `Int64`-only virtual-table cells | [`Formats/Sqlite/VirtualTable/Defs.lean`](../../Silmaril/Formats/Sqlite/VirtualTable/Defs.lean) | Signed 64-bit integers only at the column and rowid boundary; independent of both `SqlValue` and `Formats.Sqlite.Value`. |
+| `Silmaril.SQLite.Relational.SqlValue`, `StorageClass`, `Value P`, `ValueObject` | [`Semantics/SQLite/Relational/Value/Defs.lean`](../../../Silmaril/Semantics/SQLite/Relational/Value/Defs.lean) | Non-NaN `Real` (NaN maps to `.null` via `ofRealBits`), encoding-tagged `Text` (`utf8`/`utf16le`/`utf16be` + raw `ByteArray`, keeping embedded NULs and ill-formed code units), optional `UInt8` subtype and opaque tagged pointer `P` in `Value P`. Used by Tracks D1–D4, `Logic.RelationalQuery.SQLite`, `Formats.Sqlite.ResultInterop`, and (`StorageClass` only) `Silmaril.Elf.Sqlelf`. |
+| `Silmaril.Formats.Sqlite.Value` | [`Formats/Sqlite/Defs.lean`](../../../Silmaril/Formats/Sqlite/Defs.lean) | Raw `UInt64` bits for `real` (NaN representable), decoded Lean `String` for `text` (no encoding tag), `Bytes` for `blob`. Used by decoded records (`Record`), `TableLeaf`, `Vdbe`, and `Machine.SQLite.VirtualMachine`. Bridged to `SqlValue` via `Bridge.transferCell` (which rejects NaN as a typed error and re-encodes `String` as UTF-8). |
+| `Silmaril.Formats.Sqlite.Record.RawValue` | [`Formats/Sqlite/Record/Raw/Defs.lean`](../../../Silmaril/Formats/Sqlite/Record/Raw/Defs.lean) | Pre-Unicode serial-type projection: keeps exact raw bytes for `text` and `blob` separately so malformed UTF-8/UTF-16 text can be distinguished from BLOBs before `RawValue.toValue?` decodes text. |
+| `Int64`-only virtual-table cells | [`Formats/Sqlite/VirtualTable/Defs.lean`](../../../Silmaril/Formats/Sqlite/VirtualTable/Defs.lean) | Signed 64-bit integers only at the column and rowid boundary; independent of both `SqlValue` and `Formats.Sqlite.Value`. |
 
 ### Parsers and SQL ASTs
 
 | Layer | Modules | Fragment and upstream pin |
 | --- | --- | --- |
-| Full upstream Lemon grammar & push parser | [`Formats/Sqlite/Grammar/Lemon/`](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Defs.lean), [`Formats/Sqlite/Sql/Transactions/Lemon/`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean), [`Machine/SQLite/Parser/Lemon/`](../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean) | Upstream `src/parse.y` (pinned to SQLite commit `1e4e45df2465b56feeccc75f413be502768f95a9`, **independent** of the 3.54.1 amalgamation), checked LR(0)/FIRST/lookahead/action tables, packed runtime tables, fixed-depth push parser, transaction syntax algebra, and x86-64 SysV runtime layout. |
+| Full upstream Lemon grammar & push parser | [`Formats/Sqlite/Grammar/Lemon/`](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Defs.lean), [`Formats/Sqlite/Sql/Transactions/Lemon/`](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean), [`Machine/SQLite/Parser/Lemon/`](../../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean) | Upstream `src/parse.y` (pinned to SQLite commit `1e4e45df2465b56feeccc75f413be502768f95a9`, **independent** of the 3.54.1 amalgamation), checked LR(0)/FIRST/lookahead/action tables, packed runtime tables, fixed-depth push parser, transaction syntax algebra, and x86-64 SysV runtime layout. |
 | Point-read SQL compiler | `Silmaril.Machine.SQLite.{Tokenizer,Parser,CodeGenerator,CommandProcessor}` | Narrow ASCII fragment `SELECT column FROM table WHERE rowid = ?1 [;]` (unquoted case-folded identifiers), lowered to a 6-instruction `VirtualMachine.pointProgram` and connected to Track D3/D4. |
-| Fixed-table shell parser | [`Formats/Sqlite/Shell/Defs.lean`](../../Silmaril/Formats/Sqlite/Shell/Defs.lean) | `SELECT (* \| col \| col, col) FROM sample [WHERE id = <i64>] [ORDER BY id [ASC\|DESC]] [LIMIT n [OFFSET n]] [;]` driving the `sqlite_lean` executable. |
+| Fixed-table shell parser | [`Formats/Sqlite/Shell/Defs.lean`](../../../Silmaril/Formats/Sqlite/Shell/Defs.lean) | `SELECT (* \| col \| col, col) FROM sample [WHERE id = <i64>] [ORDER BY id [ASC\|DESC]] [LIMIT n [OFFSET n]] [;]` driving the `sqlite_lean` executable. |
 | Text-free relational AST | `Silmaril.Semantics.SQLite.Relational.{Statement,Fragment}.Defs` | Typed normalized request (`Statement`, `Invocation`) consumed directly by Track D3 `CatalogExecutor` with no SQL text parsing. |
 
 ### Storage, file format, integrity, VFS, and machine layers
@@ -204,7 +204,7 @@ checking the tables below.
 
 ## SQLELF integration opportunity
 
-[`Silmaril.Elf.Sqlelf.Defs`](../../Silmaril/Elf/Sqlelf/Defs.lean) ([guide](sqlelf.md))
+[`Silmaril.Elf.Sqlelf.Defs`](../../../Silmaril/Elf/Sqlelf/Defs.lean) ([guide](../sqlelf.md))
 records the twelve tables registered by upstream SQLELF (`elf_sections`,
 `elf_symbols`, `elf_instructions`, DWARF tables, etc.) over an abstract ELF
 source `E`, keeping rows as duplicate-preserving lists. It already imports

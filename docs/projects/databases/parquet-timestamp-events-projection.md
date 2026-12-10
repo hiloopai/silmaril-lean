@@ -47,8 +47,8 @@ selected reads succeed across the footer, and at least one omitted
 position fails. Shared Snapshot admission applies before these
 projection laws.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Projection/Thms.lean) ·
-[Existing FlatProjection policy](../../Silmaril/Formats/Parquet/FlatProjection/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Projection/Thms.lean) ·
+[Existing FlatProjection policy](../../../Silmaril/Formats/Parquet/FlatProjection/Defs.lean) ·
 [AllCodecs profiles and limits](parquet-timestamp-all-dictionary-v1.md)
 
 ## Independent evidence
@@ -72,9 +72,9 @@ projection retains the error and prefix, while omitting the failed
 column at read time yields every group through EOS. The comparator
 also checks invalid ordinals and field and group-row caps.
 
-[Comparator](../../scripts/parquet-timestamp-events-projection-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-events-projection-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-events-projection-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-events-projection-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Projection.Thms

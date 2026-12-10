@@ -26,7 +26,7 @@ specializations use the same callee window, the same 21-instruction path,
 the same symbolic execution and the same entry and memory-effect contracts.
 The fixed-address corpus interface and its call-trace theorem use the same
 private helper. The regular checks build the corpus proof and standalone
-example. [Corpus interface](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Thms.lean) ·
+example. [Corpus interface](../../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Thms.lean) ·
 [Entry and effects](sqlite-varint-elf.md)
 
 The matrix replay checks the digest before importing the **complete** file.
@@ -42,7 +42,7 @@ all of the matrix path's decodes again and checks that the call reaches the
 reader. Supplying the corpus immediate at the matrix addresses fails the
 direct-call check. Bias is common to both addresses, so the shared execution
 proof transports this direct transfer to each supplied placement.
-[Matrix file checks and theorem](../../tools/sqlite-matrix-varint/MatrixReplay.lean)
+[Matrix file checks and theorem](../../../tools/sqlite-matrix-varint/MatrixReplay.lean)
 
 `Matrix.matrixFirstReturn` assumes a modeled `RoLoaded` image, valid placement
 at the chosen bias and the admitted ABI/buffer state. The proof keeps the same

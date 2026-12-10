@@ -12,13 +12,13 @@ and builds on core Lean plus `Silmaril.Encoding.Relation`.
 
 | Topic | Definitions | Main results |
 | --- | --- | --- |
-| [Digits](../../Silmaril/Formats/ASN1/Digits/Thms.lean) | `digitsBE`/`ofDigitsBE`, base-256 `beBytes`/`beNat`, base-128 `base128`/`readBase128`, `Base128Octets` (X.690 §8.1.2.4.2, §8.19.2) | the minimal spellings are unique and the readers are sound and complete (`base128Octets_iff`, `readBase128_eq_some`, `beBytes_beNat`) |
-| [Value](../../Silmaril/Formats/ASN1/Value/Defs.lean) | `TagClass`, `Tag`, the length-erased TLV tree `Value` | |
-| [Der](../../Silmaril/Formats/ASN1/Der/Thms.lean) | `IdentifierOctets`, `LengthOctets`, `DerList`, `derRel` (X.690 §8.1, §10.1); `encode`, `decode`, `Value.wf` | `derRel_iff` (the relation is the graph of `encode` on well-formed values), `decode_sound`, `decode_complete`, `derRel_functional`, `derRel_deterministic`, `encode_injective` |
-| [Codec](../../Silmaril/Formats/ASN1/Codec/Thms.lean) | `Codec σ α` (data: `WF`, `enc`, `dec`), `Codec.Lawful`, `Codec.rel`; combinators `prim`, `cons`, `explicit`, `nil`, `field`, `optField`, `optLast`, `defaulted`, `seqOf`, `setOf`, `orElse`, `any`, `iso`, `refine`, `derCodec` | lawful codecs have functional, deterministic relations with sound and complete decoders; every combinator preserves lawfulness (`lawful_*`); `derCodec_rel_eq`: the DER relation of a schema is `derRel` composed with the schema relation |
-| [Universal](../../Silmaril/Formats/ASN1/Universal/Thms.lean) | BOOLEAN, INTEGER (`Int`, and `natural` for 0..MAX), BIT STRING, OCTET STRING, NULL, OBJECT IDENTIFIER, UTF8String, PrintableString, IA5String; `sequence`, `sequenceOf`, `setOf` | all lawful; `intOfContent?_intContent`, `intContent_of_intOfContent?` (minimal two's complement) |
-| [Time](../../Silmaril/Formats/ASN1/Time/Thms.lean) | `DateTime`, UTCTime and GeneralizedTime contents, the `Time` CHOICE, `rfc5280Time` | all lawful |
-| [Vectors](../../Silmaril/Formats/ASN1/Vectors.lean) | known-answer checks by `decide +kernel` | |
+| [Digits](../../../Silmaril/Formats/ASN1/Digits/Thms.lean) | `digitsBE`/`ofDigitsBE`, base-256 `beBytes`/`beNat`, base-128 `base128`/`readBase128`, `Base128Octets` (X.690 §8.1.2.4.2, §8.19.2) | the minimal spellings are unique and the readers are sound and complete (`base128Octets_iff`, `readBase128_eq_some`, `beBytes_beNat`) |
+| [Value](../../../Silmaril/Formats/ASN1/Value/Defs.lean) | `TagClass`, `Tag`, the length-erased TLV tree `Value` | |
+| [Der](../../../Silmaril/Formats/ASN1/Der/Thms.lean) | `IdentifierOctets`, `LengthOctets`, `DerList`, `derRel` (X.690 §8.1, §10.1); `encode`, `decode`, `Value.wf` | `derRel_iff` (the relation is the graph of `encode` on well-formed values), `decode_sound`, `decode_complete`, `derRel_functional`, `derRel_deterministic`, `encode_injective` |
+| [Codec](../../../Silmaril/Formats/ASN1/Codec/Thms.lean) | `Codec σ α` (data: `WF`, `enc`, `dec`), `Codec.Lawful`, `Codec.rel`; combinators `prim`, `cons`, `explicit`, `nil`, `field`, `optField`, `optLast`, `defaulted`, `seqOf`, `setOf`, `orElse`, `any`, `iso`, `refine`, `derCodec` | lawful codecs have functional, deterministic relations with sound and complete decoders; every combinator preserves lawfulness (`lawful_*`); `derCodec_rel_eq`: the DER relation of a schema is `derRel` composed with the schema relation |
+| [Universal](../../../Silmaril/Formats/ASN1/Universal/Thms.lean) | BOOLEAN, INTEGER (`Int`, and `natural` for 0..MAX), BIT STRING, OCTET STRING, NULL, OBJECT IDENTIFIER, UTF8String, PrintableString, IA5String; `sequence`, `sequenceOf`, `setOf` | all lawful; `intOfContent?_intContent`, `intContent_of_intOfContent?` (minimal two's complement) |
+| [Time](../../../Silmaril/Formats/ASN1/Time/Thms.lean) | `DateTime`, UTCTime and GeneralizedTime contents, the `Time` CHOICE, `rfc5280Time` | all lawful |
+| [Vectors](../../../Silmaril/Formats/ASN1/Vectors.lean) | known-answer checks by `decide +kernel` | |
 
 Proofs longer than a few lines are in `Silmaril/Proofs/Formats/ASN1/`.
 

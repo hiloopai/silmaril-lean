@@ -49,5 +49,5 @@ python3.13 scripts/parquet-mixed-v1-writer-oracle/check.py --out /tmp/parquet-mi
 
 [int-page]: parquet-plain-v1-writer.md
 [byte-page]: parquet-plain-byte-array-v1-writer.md
-[laws]: ../../Silmaril/Formats/Parquet/MixedV1Writer/Thms.lean
-[oracle]: ../../scripts/parquet-mixed-v1-writer-oracle/check.py
+[laws]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/Thms.lean
+[oracle]: ../../../scripts/parquet-mixed-v1-writer-oracle/check.py

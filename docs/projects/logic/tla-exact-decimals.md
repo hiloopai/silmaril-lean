@@ -30,8 +30,8 @@ values. `Value.real_intCast` proves integer conservativity:
 reals, and `asReal_integer` returns the cast integer. Booleans and sets
 decode to `none`. `SetData.reals` is the image of `ℝ`, and
 `integer_mem_reals` gives `Int ⊆ Real`.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Thms.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Thms.lean)
 
 `Decimal.value whole digits : ℚ` is
 `(whole * 10ⁿ + digits) / 10ⁿ` with `n` the number of fractional digits, and
@@ -69,8 +69,8 @@ evaluates to `Value.decimal whole digits` under any tagged policy and
 valuation. The hook depends only on the attested identity, so a local
 operator named `/` does not change decimal meaning. Other lowering profiles
 reject decimal literals as before.
-[Profile](../../Silmaril/Logic/Temporal/TLA/DataElab/RealSource/Defs.lean) ·
-[Profile laws](../../Silmaril/Logic/Temporal/TLA/DataElab/RealSource/Thms.lean) ·
+[Profile](../../../Silmaril/Logic/Temporal/TLA/DataElab/RealSource/Defs.lean) ·
+[Profile laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/RealSource/Thms.lean) ·
 [Pinned Reals](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Reals.tla)
 
 ## Ordered-field operations
@@ -80,9 +80,9 @@ decode both operands with `asReal` and compute in `ℝ`. An integral result is
 again the tagged integer, because `Value.real` normalizes it. The operand pair
 can be two integers, two non-integral reals or one of each. `realLt` is
 `realLe` together with inequality, following Fig. 18.6.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/Data/Tagged/Reals.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/Data/Tagged/Reals.lean)
 
 | Law | Statement |
 | --- | --- |
@@ -111,7 +111,7 @@ Integers identity: on arguments that are each a tagged integer or outside
 integer profile's, except for `^` at a nonzero base and a negative exponent
 (next section).
 `IntegerSource` is unchanged.
-[Profile proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/DataElab/RealSource.lean)
+[Profile proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/DataElab/RealSource.lean)
 
 ## Integer powers of reals
 
@@ -148,8 +148,8 @@ every nonzero real `a` and integer `b`. At `b = -n` this is `1 / a ^ n`, since
 `0 ^ 0`, is outside the domain. These are consequences of the consistent
 algebraic fragment, not agreement with the printed predicate, which fixes
 nothing.
-[Predicate](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Power/Defs.lean) ·
-[Audit theorems](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Power/Thms.lean) ·
+[Predicate](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Power/Defs.lean) ·
+[Audit theorems](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Power/Thms.lean) ·
 [Fig. 18.5b](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=365)
 
 ### Interpreted slice
@@ -255,9 +255,9 @@ The equalities `Infinity = "Infinity"` or `Infinity = {}` are `FALSE` in this
 profile. The reference leaves them open, so these are choices of the profile.
 The fixture does not parse string literals, because the real profile lowers the
 core fragment only. The string case is the theorem `string_ne_infinity`.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Infinity/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Infinity/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/Data/Tagged/Reals/Infinity.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Infinity/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Reals/Infinity/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/Data/Tagged/Reals/Infinity.lean)
 
 ### Extended order
 
@@ -296,8 +296,8 @@ since the reference decides it only when `v` is `MinusInfinity`.
 The third gate resolves the pinned and projected registries, checks the
 `Infinity` identity and the routing of the four order members, the resolver
 uses, and constant level for all 27 definitions.
-[Source fixture](../../tests/semantics/tla-real-source/RealInfinity.tla) ·
-[Lean gate](../../tests/semantics/tla-real-source/RealInfinity.lean)
+[Source fixture](../../../tests/semantics/tla-real-source/RealInfinity.tla) ·
+[Lean gate](../../../tests/semantics/tla-real-source/RealInfinity.lean)
 
 | Source | Checked result |
 | --- | --- |
@@ -334,9 +334,9 @@ imports and export counts. It also checks the fixture's resolved uses of `/`,
 `Real`, `Int`, `\div` and `Infinity`. All 15 fixture definitions have
 constant level. The kernel checks equations on the lowered terms for every
 tagged policy and valuation.
-[Source fixture](../../tests/semantics/tla-real-source/ExactDecimals.tla) ·
-[Lean gate](../../tests/semantics/tla-real-source/ExactDecimals.lean) ·
-[Hashes and runner](../../tests/semantics/tla-real-source/check.py)
+[Source fixture](../../../tests/semantics/tla-real-source/ExactDecimals.tla) ·
+[Lean gate](../../../tests/semantics/tla-real-source/ExactDecimals.lean) ·
+[Hashes and runner](../../../tests/semantics/tla-real-source/check.py)
 
 | Source | Checked result |
 | --- | --- |
@@ -358,8 +358,8 @@ real primitives. The other four keep the integer primitive, and the full-source
 unit IDs have no interpretation. It checks resolved uses of `+`, `-`, `-.`, `*`,
 `<`, `>`, `\leq`, `\geq`, `^` and `..` in both registries. All 49 definitions
 have constant level.
-[Source fixture](../../tests/semantics/tla-real-source/RealArithmetic.tla) ·
-[Lean gate](../../tests/semantics/tla-real-source/RealArithmetic.lean)
+[Source fixture](../../../tests/semantics/tla-real-source/RealArithmetic.tla) ·
+[Lean gate](../../../tests/semantics/tla-real-source/RealArithmetic.lean)
 
 | Source | Checked result |
 | --- | --- |
@@ -394,7 +394,7 @@ With `--sany`, the pinned JavaCC parser accepts both fixtures and SANY gives
 every listed definition constant level.
 
 With `--tlc`, the gate runs the pinned TLC on three interval probes in
-[`tlc/`](../../tests/semantics/tla-real-source/tlc). The verdicts and the
+[`tlc/`](../../../tests/semantics/tla-real-source/tlc). The verdicts and the
 differences from the real profile are:
 
 | Probe | Pinned TLC | Real profile |

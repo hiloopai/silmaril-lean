@@ -56,8 +56,8 @@ and threads only its own output, counts, ring and cursors. The native
 trace is used for comparing bytes, offsets, distances and ring states.
 A valid native dictionary stream exercises the typed unsupported
 handoff before any output is committed for that command.
-[Fixture pins](../../scripts/brotli-execute/fixtures.json)
-· [Replay](../../scripts/brotli-execute/check.py)
+[Fixture pins](../../../scripts/brotli-execute/fixtures.json)
+· [Replay](../../../scripts/brotli-execute/check.py)
 
 The fixture driver accepts standard framing for these compressed
 streams and empty metadata introduced by the encoder's flush.

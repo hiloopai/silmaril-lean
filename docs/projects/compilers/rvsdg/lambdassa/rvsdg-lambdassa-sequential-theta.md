@@ -7,7 +7,7 @@ payload type, and their branches both enter the second header. All
 first-loop feedback remains in the first range. The second loop has no
 edge back to the first, and its two external labels retain their
 original, potentially different payload types.
-[Flat syntax and typing](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Defs.lean)
+[Flat syntax and typing](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Defs.lean)
 
 The flat dispatcher follows the repository's chosen `Region.denote`.
 Its local labels are a dependent sum partitioned into the two block
@@ -16,7 +16,7 @@ single-loop CFG, and codiagonal separates internal feedback from the
 one-way handoff. The resulting equation is a monadic bind of the actual
 denotations of the two CFGs. It holds for the repository's lawful Elgot
 monads with `RegionCoherent`.
-[Flat denotation theorem](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Thms.lean)
+[Flat denotation theorem](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Thms.lean)
 
 The forward fibre contains a numbered graph with two θ vertices
 and a typed link. Each θ reuses the admitted single-loop body,
@@ -25,7 +25,7 @@ and forwards the exact token. Its guard rejects a carrier still tagged
 as feedback, which a returned first loop cannot produce. On its
 domain the link performs only data routing and leaves the token intact.
 The result is checked by the existing single-live-token discipline.
-[Graph and forward relation](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Defs.lean)
+[Graph and forward relation](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Defs.lean)
 
 Every relation witness preserves and reflects the actual second-loop
 exit label, its typed payload, the final token, and the absence of a
@@ -34,7 +34,7 @@ the two individual numbered-loop observation theorems. The second θ
 is in the continuation of the first observation, so a first loop
 without a finite return cannot supply its input. The observation
 theorem describes finite returns and `Part.none`.
-[Boundary theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Thms.lean)
+[Boundary theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Thms.lean)
 
 The fixture takes a feedback edge in each loop. The second body reads
 the length of the accumulated token and eventually returns `(3, 10)`
@@ -42,7 +42,7 @@ at its second exit with token `[1,2,3,1,2,3,4,5,6,4,5,6]`. With
 input zero, every completed first-loop activation requests feedback
 with zero. An induction on finite runs excludes a first return and
 therefore excludes the handoff.
-[Lean fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
+[Lean fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
 
 The source witness fixes the block layout and shared handoff payload.
 The scope excludes general CFG conversion and reverse translation.

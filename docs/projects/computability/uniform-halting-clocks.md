@@ -5,8 +5,8 @@ word on its input stack. Binary uses `Nat.bits` in least-significant-first
 order. Unary uses one `true` per successor. Both use the empty word for zero.
 At `2^k` the measured lengths are `k + 1` and `2^k`, respectively. All bounds use
 the length of the selected encoding and cover every natural-number input.
-[Definitions](../../Silmaril/Computability/UniformHaltingClock/Defs.lean) ·
-[Size theorems](../../Silmaril/Computability/UniformHaltingClock/Thms.lean)
+[Definitions](../../../Silmaril/Computability/UniformHaltingClock/Defs.lean) ·
+[Size theorems](../../../Silmaril/Computability/UniformHaltingClock/Thms.lean)
 
 A witness uses one fixed program from the pinned Mathlib TM2 model and supplies
 finiteness for every stack alphabet. Time counts TM2 label transitions, including
@@ -24,7 +24,7 @@ specified encoding. The decider-to-recognizer direction is unconditional for
 this model. The checked `acceptOnly` transformation redirects each rejecting
 halt to a self-loop and preserves each accepting first halt at exactly the
 same transition count.
-[Theorem statements](../../Silmaril/Computability/UniformHaltingClock/Thms.lean)
+[Theorem statements](../../../Silmaril/Computability/UniformHaltingClock/Thms.lean)
 
 For the forward direction, `ClockedSimulation` certifies one fixed target
 program for a particular source and clock. The first phase on each input
@@ -38,15 +38,15 @@ The library proves the TM2 transformation and supplies concrete compilers for
 both clock kinds. The statements concern canonical Nat inputs. Corresponding
 word-language class results would also need to account for noncanonical words
 and the cost comparison with the chosen standard machine model.
-[Closure contract](../../Silmaril/Computability/UniformHaltingClock/Defs.lean) ·
-[Forward proof](../../Silmaril/Proofs/Computability/UniformHaltingClock/Equivalence.lean)
+[Closure contract](../../../Silmaril/Computability/UniformHaltingClock/Defs.lean) ·
+[Forward proof](../../../Silmaril/Proofs/Computability/UniformHaltingClock/Equivalence.lean)
 
 The example recognizes inputs with even encoded length. Its source halts on
 members at exactly `size + 1` and loops on odd lengths. The clock constructor
 builds the tally in `size + 1` transitions. A second scan consumes it in another
 `size + 1` transitions and returns the parity, for both encodings. The scanner
 can use the tally itself because its source depends only on input length.
-[Checked example](../../Silmaril/Computability/UniformHaltingClock/Examples.lean)
+[Checked example](../../../Silmaril/Computability/UniformHaltingClock/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Computability.UniformHaltingClock.Thms \
@@ -61,7 +61,7 @@ label transition. The simulator reads the fuel, pops one tick and executes the
 source statement in the same TM2 transition. A source halt on the last tick
 keeps its Boolean answer. An empty tally at a live label halts with timeout in
 one transition. An already terminal source needs zero transitions.
-[Construction](../../Silmaril/Computability/UniformHaltingClock/FuelSimulation/Defs.lean)
+[Construction](../../../Silmaril/Computability/UniformHaltingClock/FuelSimulation/Defs.lean)
 
 `Initialized` specifies the handoff. The prepared configuration has the source
 label and stack contents, the source control state with the simulator flag set,
@@ -72,12 +72,12 @@ source's Boolean result. For a timeout it proves the source is still live after
 `fuel` transitions. For either canonical Nat encoding, `run_input` also proves
 that the compiled program's Boolean flag agrees with the measured-family
 bounded test, which returns true for either kind of source halt.
-[Contracts and theorems](../../Silmaril/Computability/UniformHaltingClock/FuelSimulation/Thms.lean)
+[Contracts and theorems](../../../Silmaril/Computability/UniformHaltingClock/FuelSimulation/Thms.lean)
 
 The simulator's transition bound starts at the prepared configuration. The
 checked examples cover accepting and rejecting halts on the last tick, a short
 deadline, and both live and terminal configurations at zero fuel.
-[Checked examples](../../Silmaril/Computability/UniformHaltingClock/FuelSimulation/Examples.lean)
+[Checked examples](../../../Silmaril/Computability/UniformHaltingClock/FuelSimulation/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Computability.UniformHaltingClock.FuelSimulation.Examples
@@ -91,8 +91,8 @@ symbols back. `linear_prepares` proves the handoff has exactly `size + 1` ticks,
 the original input order and source control, the original contents of every
 other source stack, and empty scratch. It takes exactly `2 * (size + 1)` TM2
 transitions, including the two boundary transitions on empty input.
-[Initializer](../../Silmaril/Computability/UniformHaltingClock/Initialization/Defs.lean) ·
-[Handoff and composition](../../Silmaril/Computability/UniformHaltingClock/Initialization/Thms.lean)
+[Initializer](../../../Silmaril/Computability/UniformHaltingClock/Initialization/Defs.lean) ·
+[Handoff and composition](../../../Silmaril/Computability/UniformHaltingClock/Initialization/Thms.lean)
 
 `Setup.clockedSimulation` composes an initializer satisfying `Setup.Prepares`
 with the fuel-fed simulator. Lifting preserves the simulator's step count, so
@@ -102,7 +102,7 @@ most `overhead.budget (size + fuel)` for every size, with `fuel` given by the
 chosen clock. `compileLinear` uses the overhead `2 * (size + fuel + 1)` to
 certify the fixed `size + 1` deadline for arbitrary fixed source code and
 either input encoding.
-[Checked examples](../../Silmaril/Computability/UniformHaltingClock/Initialization/Examples.lean)
+[Checked examples](../../../Silmaril/Computability/UniformHaltingClock/Initialization/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Computability.UniformHaltingClock.Initialization.Examples
@@ -117,7 +117,7 @@ Each multiplication copies and restores the base once per current-power token.
 The fixed coefficient is a sequence of pushes in a TM2 statement. Preparation
 then restores the raw word in order, clears scratch, and transfers control to
 the simulator. The other source stacks and source control are preserved.
-[Construction](../../Silmaril/Computability/UniformHaltingClock/PolynomialTally/Defs.lean)
+[Construction](../../../Silmaril/Computability/UniformHaltingClock/PolynomialTally/Defs.lean)
 
 The preparation bound is `(6*k + 12) * (size + fuel + 1)` TM2 transitions.
 `PolynomialTally.compiler` uses the verified handoff and the simulator's
@@ -127,8 +127,8 @@ hypotheses for either canonical encoding. `polynomial_majorant` also covers
 deadlines given by arbitrary `Polynomial Nat` evaluations, including the zero
 polynomial and size zero. These theorems use fixed finite TM2 and the repository's
 transition count.
-[Theorems](../../Silmaril/Computability/UniformHaltingClock/PolynomialTally/Thms.lean) ·
-[Checked examples](../../Silmaril/Computability/UniformHaltingClock/PolynomialTally/Examples.lean)
+[Theorems](../../../Silmaril/Computability/UniformHaltingClock/PolynomialTally/Thms.lean) ·
+[Checked examples](../../../Silmaril/Computability/UniformHaltingClock/PolynomialTally/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Computability.UniformHaltingClock.PolynomialTally.Examples
@@ -143,7 +143,7 @@ It transfers exactly `2^p` tokens to the fuel stack, restores the raw word in
 order, and clears scratch. Sequencing the two routines adds their checked
 transition counts. In the concrete TM2 lift, both routines preserve source
 control and all other source stacks.
-[Construction and compiler](../../Silmaril/Computability/UniformHaltingClock/ExponentialTally/Thms.lean)
+[Construction and compiler](../../../Silmaril/Computability/UniformHaltingClock/ExponentialTally/Thms.lean)
 
 At tally size `a`, one round takes exactly `3*a + 3` TM2 transitions. Summing the
 round costs gives `3*(2^p - 1) + 3*p`. The doubling routine's exact total adds
@@ -152,7 +152,7 @@ countdown and transferring the tally. Since `p ≤ 2^p`, the total preparation
 and simulation cost is bounded by `(6*k + 20) * (size + 2^p + 1)` transitions.
 The resulting exponential clock equivalence applies to canonical binary and
 unary Nat inputs in fixed finite TM2.
-[Geometric-series proof](../../Silmaril/Proofs/Computability/UniformHaltingClock/ExponentialTally/Doubling.lean)
+[Geometric-series proof](../../../Silmaril/Proofs/Computability/UniformHaltingClock/ExponentialTally/Doubling.lean)
 
 ```sh
 lake build --wfail +Silmaril.Computability.UniformHaltingClock.ExponentialTally.Examples

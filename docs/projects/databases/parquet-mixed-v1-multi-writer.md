@@ -51,6 +51,6 @@ python3.13 scripts/parquet-mixed-v1-multi-writer-oracle/check.py --out /tmp/parq
 ```
 
 [single]: parquet-mixed-v1-writer.md
-[reader]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Thms.lean
-[theorems]: ../../Silmaril/Formats/Parquet/MixedV1Writer/Multi/Thms.lean
-[oracle]: ../../scripts/parquet-mixed-v1-multi-writer-oracle/check.py
+[reader]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Thms.lean
+[theorems]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/Multi/Thms.lean
+[oracle]: ../../../scripts/parquet-mixed-v1-multi-writer-oracle/check.py

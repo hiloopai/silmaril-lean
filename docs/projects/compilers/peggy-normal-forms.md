@@ -18,7 +18,7 @@ discussion assumes termination on all inputs.
 
 ## Proof and preorder interpretation
 
-The [generic interface](../../Silmaril/SSA/Peggy/EPEG/Saturation/NormalForms/Thms.lean)
+The [generic interface](../../../Silmaril/SSA/Peggy/EPEG/Saturation/NormalForms/Thms.lean)
 uses a labelled transition family, an explicit preorder relation, and
 separate inflationarity and simulation hypotheses for each analysis.
 `delayed_step` formalizes (4.3) and is used by the E-PEG comparison API.

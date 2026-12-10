@@ -9,7 +9,7 @@ In Lean, `x ≤ y` means `y ≤ x` in the dissertation’s order, the
 optimistic initial element is `⊥`, and a least fixed point here is the
 greatest fixed point there. Initialization expresses the analysis’s
 provisional optimistic assumption.
-[Source mapping](sea-of-nodes.md#rice-dissertation) ·
+[Source mapping](../sea-of-nodes.md#rice-dissertation) ·
 [Rice record](https://hdl.handle.net/1911/16807)
 
 `HeightBound` gives a natural-number rank, a uniform upper bound `b`,
@@ -21,7 +21,7 @@ over partial orders with bottom. The chain is
 ascending, and an equality between consecutive iterates persists. A
 further strict step at index `b` would therefore force `b + 1`
 strict rank increases from a nonnegative initial rank.
-[Solver definitions](../../Silmaril/Semantics/Dataflow/FiniteHeight/Defs.lean)
+[Solver definitions](../../../Silmaril/Semantics/Dataflow/FiniteHeight/Defs.lean)
 
 `solve_fixed` says that the computed assignment satisfies the equations.
 `solve_isLeast` proves leastness, and `solve_le_of_prefixed` bounds the
@@ -31,8 +31,8 @@ solution by every assignment `x` with `f x ≤ x`. On a complete lattice
 For domains with decidable equality, the existing `iterateUntilStable`
 returns the same answer with `b + 1` units of fuel, including the
 stability check after the last possible strict step.
-[Public theorems](../../Silmaril/Semantics/Dataflow/FiniteHeight/Thms.lean) ·
-[Existing iteration](../../Silmaril/Semantics/Dataflow/Iteration.lean)
+[Public theorems](../../../Silmaril/Semantics/Dataflow/FiniteHeight/Thms.lean) ·
+[Existing iteration](../../../Silmaril/Semantics/Dataflow/Iteration.lean)
 
 The two-variable example has `x' = max 1 y` and `y' = x` over
 `Fin 3 × Fin 3`. Each round reads both old coordinates. The run goes from

@@ -39,7 +39,7 @@ index. Conversion returns that source error before IPC writer admission.
 Successful native IPC readback recovers the exact descriptor and ordered
 nullable counts.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/Thms.lean) ·
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/Thms.lean) ·
 [Snappy dictionary-only profile](parquet-timestamp-snappy-dictionary.md) ·
 [Uncompressed fallback profile](parquet-timestamp-fallback.md)
 
@@ -60,9 +60,9 @@ Late controls cover a dictionary CRC, V1 PLAIN CRC, V2 raw definition
 prefix CRC, and a checksum-free V2 PLAIN Snappy size error. They compare
 the entire earlier group and the original indexed failure.
 
-[Oracle](../../scripts/parquet-timestamp-snappy-fallback-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-snappy-fallback-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle](../../../scripts/parquet-timestamp-snappy-fallback-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-snappy-fallback-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.Fallback.Snappy.Tests'
@@ -106,10 +106,10 @@ dictionary or PLAIN payload, remove either phase, or return to tag 2
 after the first PLAIN page. A damaged unselected leaf leaves the other
 leaf's complete IPC output intact.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/LegacyV1/Thms.lean) ·
-[parquet-java producer](../../scripts/parquet-timestamp-snappy-legacy-fallback-oracle/Write.java) ·
-[Comparator](../../scripts/parquet-timestamp-snappy-legacy-fallback-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-snappy-legacy-fallback-oracle/fixtures.json)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/LegacyV1/Thms.lean) ·
+[parquet-java producer](../../../scripts/parquet-timestamp-snappy-legacy-fallback-oracle/Write.java) ·
+[Comparator](../../../scripts/parquet-timestamp-snappy-legacy-fallback-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-snappy-legacy-fallback-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Fallback.Snappy.LegacyV1.Thms

@@ -15,7 +15,7 @@ with calls such as `I(a)!J(b)!Op(c)`. Arity is checked separately at each
 segment. Each named INSTANCE reserves a bare namespace name. LOCAL members
 are usable in their host module and excluded from its exports.
 
-[Instance API](../../Silmaril/Logic/Temporal/TLA/Resolution/Instances/Defs.lean) ·
+[Instance API](../../../Silmaril/Logic/Temporal/TLA/Resolution/Instances/Defs.lean) ·
 [Module resolution](tla-module-resolution.md) · [Expression levels](tla-expression-levels.md)
 
 ## Substitutions and level checks
@@ -87,7 +87,7 @@ WITH lambdas, qualified operator arguments and general higher-order level
 constraints remain outside this slice.
 
 [Pinned SANY operator constraints](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/InstanceNode.java#L199) ·
-[Parsed differential](../../tests/semantics/tla-named-functions/check.py)
+[Parsed differential](../../../tests/semantics/tla-named-functions/check.py)
 
 ### Theorem and assumption scope
 
@@ -152,7 +152,7 @@ The requirement is independent of the selected member's result level.
 `I(TRUE)!Out` remains a valid constant-level expression, and a state-level
 actual remains admissible where the retained requirements allow it.
 
-[SANY pin used by the parser harness](../../tests/semantics/tla-parser/check.py)
+[SANY pin used by the parser harness](../../../tests/semantics/tla-parser/check.py)
 
 ### Nullary LET INSTANCE
 
@@ -175,8 +175,8 @@ Two differences from pinned SANY are deliberate. A parameterized
 accepts. A LET instance that redeclares an enclosing LET namespace reports
 `conflictingName`, where SANY warns about the duplicate members and accepts it.
 The core and level profiles report `unsupported instantiation`.
-[Regressions](../../Silmaril/Logic/Temporal/TLA/Resolution/Instances/Examples.lean) ·
-[Pinned SANY comparison](../../tests/semantics/tla-let-instance/check.py)
+[Regressions](../../../Silmaril/Logic/Temporal/TLA/Resolution/Instances/Examples.lean) ·
+[Pinned SANY comparison](../../../tests/semantics/tla-let-instance/check.py)
 
 ## Evaluator handoff
 
@@ -240,4 +240,4 @@ replacement identity, per-segment arity, direct and deferred ceilings, and
 unchanged home summaries. The nested fixture was also accepted by the
 pinned SANY frontend with matching levels for its three selected definitions.
 
-[Instance regressions](../../Silmaril/Logic/Temporal/TLA/Resolution/Instances/Examples.lean)
+[Instance regressions](../../../Silmaril/Logic/Temporal/TLA/Resolution/Instances/Examples.lean)

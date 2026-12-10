@@ -43,7 +43,7 @@ batch to its original frame. `convert_exact_eos` identifies the source
 terminal envelope at the exact end of the carrier. `convert_writer_error`
 requires the same complete source admission. The laws are conditional on
 admission under the supplied source and sink limits.
-[Public theorem header](../../Silmaril/Formats/Parquet/RecursiveSchema/Tree/Physical/Writer/FromIpc/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/RecursiveSchema/Tree/Physical/Writer/FromIpc/Thms.lean)
 
 ## Verification
 
@@ -66,7 +66,7 @@ repetition and definition levels, PLAIN length words, binary octets and
 page CRCs. The typed controls cover late offset and body errors, strict EOS,
 unsupported compression, target schema and resource limits, and signed
 and mixed predecessor refusals.
-[Oracle](../../scripts/arrow-recursive-binary-to-parquet-oracle/check.py) · [Fixture hashes](../../scripts/arrow-recursive-binary-to-parquet-oracle/fixtures.json)
+[Oracle](../../../scripts/arrow-recursive-binary-to-parquet-oracle/check.py) · [Fixture hashes](../../../scripts/arrow-recursive-binary-to-parquet-oracle/fixtures.json)
 
 The scaling regression runs one-column Binary inputs of 1,024 through 8,192
 rows and a 512-group input with empty groups between two populated groups.

@@ -51,7 +51,7 @@ preceding page. A second control corrupts two page starts and checks that
 the earlier one is reported. A separate level mutation attempts to
 continue an empty list within a page. The controls set a zero IPC row cap and
 require the original earlier batch and typed source error.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../scripts/parquet-list-required-container-v2-multi/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../../scripts/parquet-list-required-container-v2-multi/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.RequiredContainer.V2.Multi.Examples

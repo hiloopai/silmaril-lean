@@ -15,7 +15,7 @@ original nomination through each accepted edit's typed routing. A routed
 output is looked up by exact typed address in the rewritten table. All
 edits committed so far are included in the returned rewrite, even if a
 later step refuses. The rule trace lists the accepted edits in order.
-[Definition](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Replay/Defs.lean) ·
+[Definition](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Replay/Defs.lean) ·
 [Single-step precedence](sea-of-nodes-pure-add-idealize.md)
 
 | Stop | Meaning |
@@ -40,7 +40,7 @@ the same modular word model, and `run_rules_le` bounds the trace length
 by the supplied fuel. This is bounded single-nomination replay. Java's
 recursive treatment of fresh intermediate nodes, allocation order,
 use-driven cleanup and Φ behavior are outside the theorem.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Replay/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Replay/Thms.lean)
 
 ```lean
 module
@@ -70,7 +70,7 @@ The regression checks the exact rewritten multiplication operands and
 shifted return address, the wrapping result, the fuel stop after one
 swap, and the distinction between missing signed IDs and a false
 comparison.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Replay/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/AddIdealize/Replay/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.ConstantFold.AddIdealize.Replay.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.AddIdealize.Replay.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.AddIdealize.Regression'

@@ -15,8 +15,8 @@ of type `A`. Its body has one additional bound slot of type `A` and returns
 supplies another `A`. A parallel computation can appear in the seed or in
 the body, and either branch of a parallel computation can itself iterate.
 
-[Syntax and embedding](../../Silmaril/SSA/Isotope/LetParIter/Defs.lean) ·
-[Typed examples](../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/Terms.lean)
+[Syntax and embedding](../../../Silmaril/SSA/Isotope/LetParIter/Defs.lean) ·
+[Typed examples](../../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/Terms.lean)
 
 ## Equations
 
@@ -62,8 +62,8 @@ import. Full interchange for
 two effectful continuations, effectful case distribution, and commuting
 parallel with feedback have no generating equations.
 
-[Equational constructors](../../Silmaril/SSA/Isotope/LetParIter/Equations/Defs.lean) ·
-[Raw uniformity under alignment](../../Silmaril/SSA/Isotope/LetParIter/Uniformity/Thms.lean)
+[Equational constructors](../../../Silmaril/SSA/Isotope/LetParIter/Equations/Defs.lean) ·
+[Raw uniformity under alignment](../../../Silmaril/SSA/Isotope/LetParIter/Uniformity/Thms.lean)
 
 ## Interpreting programs
 
@@ -86,9 +86,9 @@ A separate example refutes full bind interchange. This writer is a check on
 the generic assumptions. An operational shared-state interpretation supplies
 its own pairing and proves the record's fields for its chosen observations.
 
-[Pairing record](../../Silmaril/Semantics/Elgot/Parallel/Defs.lean) ·
-[Soundness](../../Silmaril/SSA/Isotope/LetParIter/Thms.lean) ·
-[Model regression](../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/PairingModel.lean)
+[Pairing record](../../../Silmaril/Semantics/Elgot/Parallel/Defs.lean) ·
+[Soundness](../../../Silmaril/SSA/Isotope/LetParIter/Thms.lean) ·
+[Model regression](../../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/PairingModel.lean)
 
 ## Concrete finite-success dialects
 
@@ -122,9 +122,9 @@ all may-outcomes of finite successful runs, with no bound on the size of an
 outcome set. It identifies runs by their returned value and records no
 multiplicity, scheduling, fairness, or must-termination information.
 
-[Dialect API](../../Silmaril/SSA/Isotope/LetParIter/Models/Thms.lean) ·
-[Pairing and preservation laws](../../Silmaril/Semantics/ElgotMonads/Parallel/Thms.lean) ·
-[Elgot laws](../../Silmaril/Semantics/ElgotMonads/Thms.lean)
+[Dialect API](../../../Silmaril/SSA/Isotope/LetParIter/Models/Thms.lean) ·
+[Pairing and preservation laws](../../../Silmaril/Semantics/ElgotMonads/Parallel/Thms.lean) ·
+[Elgot laws](../../../Silmaril/Semantics/ElgotMonads/Thms.lean)
 
 ## Tier inclusions
 
@@ -145,8 +145,8 @@ give the adjacent squares. `LetParIter.embed_seqIter` gives the composite
 rectangle. The widening from LetParCase and the composite widening from LetPar
 also preserve exact typing and their common monadic denotation.
 
-[LetParCase squares](../../Silmaril/SSA/Isotope/LetParCase/Thms.lean) ·
-[LetParIter squares](../../Silmaril/SSA/Isotope/LetParIter/Thms.lean)
+[LetParCase squares](../../../Silmaril/SSA/Isotope/LetParCase/Thms.lean) ·
+[LetParIter squares](../../../Silmaril/SSA/Isotope/LetParIter/Thms.lean)
 
 ## Native compatibility and reflection
 
@@ -180,7 +180,7 @@ reflection target is native `TypedEquiv.Related` at exact endpoints. The
 lower tiers' raw, independently typed equations and the iteration tier's
 aligned proof-relevant equations are different judgments.
 
-[Word separation test](../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/PairingModel.lean)
+[Word separation test](../../../Silmaril/Proofs/SSA/Isotope/LetParIter/Regression/PairingModel.lean)
 
 The `Silmaril` library includes both LetParIter regression modules. The
 lower-tier regressions and their axiom reports run with the maintained

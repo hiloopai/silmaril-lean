@@ -27,7 +27,7 @@ decoder and its strict match-distance rule. This profile admits one
 supported frame and bounds the window at 8 MiB and commands per block
 at 43,690 by default. The output budget is the declared expanded
 body or suffix length under the existing page cap. A literal V2
-suffix consumes only its literal extent. [Checked Zstandard frame profile](zstd-huffman-frame.md)
+suffix consumes only its literal extent. [Checked Zstandard frame profile](../formats/zstd-huffman-frame.md)
 
 The PLAIN branch uses the original signed little-endian words. The
 delta branch reconstructs signed INT64 modulo 2^64. The split branch
@@ -53,7 +53,7 @@ modern INT64 TIMESTAMP data with checked spans.
 
 [Parquet 2.14.0 encoding rules](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md) ·
 [Pinned Thrift IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift) ·
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarDispatch/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarDispatch/Thms.lean)
 
 ## Independent evidence
 
@@ -87,11 +87,11 @@ magic, null-count and codec budgets, retaining the complete earlier
 groups. Brotli supplies the unsupported-codec control in the original
 comparator.
 
-[Comparator](../../scripts/parquet-timestamp-scalar-dispatch-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-scalar-dispatch-oracle/fixtures.json) ·
-[Compressed comparator](../../scripts/parquet-timestamp-scalar-codecs-oracle/check.py) ·
-[Compressed fixture hashes](../../scripts/parquet-timestamp-scalar-codecs-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-scalar-dispatch-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-scalar-dispatch-oracle/fixtures.json) ·
+[Compressed comparator](../../../scripts/parquet-timestamp-scalar-codecs-oracle/check.py) ·
+[Compressed fixture hashes](../../../scripts/parquet-timestamp-scalar-codecs-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.ScalarDispatch.Thms \

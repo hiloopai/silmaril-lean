@@ -64,6 +64,6 @@ lake env leanchecker --fresh Silmaril.Formats.Parquet.DeltaBinaryPacked.Writer.T
 python -I scripts/parquet-int64-delta-writer/check.py
 ```
 
-[defs]: ../../Silmaril/Formats/Parquet/DeltaBinaryPacked/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Parquet/DeltaBinaryPacked/Writer/Thms.lean
-[oracle]: ../../scripts/parquet-int64-delta-writer/check.py
+[defs]: ../../../Silmaril/Formats/Parquet/DeltaBinaryPacked/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Parquet/DeltaBinaryPacked/Writer/Thms.lean
+[oracle]: ../../../scripts/parquet-int64-delta-writer/check.py

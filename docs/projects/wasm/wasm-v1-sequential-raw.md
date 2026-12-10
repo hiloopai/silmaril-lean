@@ -10,9 +10,9 @@ dependency, region or default export changes are needed.
 
 Public definitions and statements:
 
-- [`SequentialRaw/Defs.lean`](../../Silmaril/Wasm/V1/SOS/SequentialRaw/Defs.lean)
-- [`SequentialRaw/Thms.lean`](../../Silmaril/Wasm/V1/SOS/SequentialRaw/Thms.lean)
-- [`SequentialRaw/Tests.lean`](../../Silmaril/Wasm/V1/SOS/SequentialRaw/Tests.lean)
+- [`SequentialRaw/Defs.lean`](../../../Silmaril/Wasm/V1/SOS/SequentialRaw/Defs.lean)
+- [`SequentialRaw/Thms.lean`](../../../Silmaril/Wasm/V1/SOS/SequentialRaw/Thms.lean)
+- [`SequentialRaw/Tests.lean`](../../../Silmaril/Wasm/V1/SOS/SequentialRaw/Tests.lean)
 
 ## The actual boundary: an empty second reply does not erase the first
 

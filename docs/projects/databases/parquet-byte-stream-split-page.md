@@ -97,6 +97,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.ByteStreamSplitPage.Examples
 [scalar]: parquet-scalar-page.md#header-and-body-adapter
 [split]: parquet-byte-stream-split.md
 [flat]: parquet-flat-page.md#independent-page-fixtures
-[vectors]: ../../tests/formats/parquet-byte-stream-split-page/pyarrow-26.0.1.tsv
-[oracle]: ../../scripts/parquet-byte-stream-split-page/PyArrowOracle.py
-[lean]: ../../Silmaril/Formats/Parquet/ByteStreamSplitPage/Examples.lean
+[vectors]: ../../../tests/formats/parquet-byte-stream-split-page/pyarrow-26.0.1.tsv
+[oracle]: ../../../scripts/parquet-byte-stream-split-page/PyArrowOracle.py
+[lean]: ../../../Silmaril/Formats/Parquet/ByteStreamSplitPage/Examples.lean

@@ -73,8 +73,8 @@ successful runs and byte spans. Deterministic agreement needs preservation of
 the relevant decisions, including misses that could become new candidates.
 [Pinned Rust BPE][rank] · [Pinned ordinary encoder][ordinary-encode]
 
-[reader]: ../../../Silmaril/Formats/Tokenization/Tiktoken/Defs.lean
-[base64]: ../../../Silmaril/Encoding/Base64.lean
+[reader]: ../../../../Silmaril/Formats/Tokenization/Tiktoken/Defs.lean
+[base64]: ../../../../Silmaril/Encoding/Base64.lean
 [fixtures]: tiktoken-vocabulary.md
 [rfc]: https://www.rfc-editor.org/rfc/rfc4648#section-3
 [loader]: https://github.com/openai/tiktoken/blob/97e49cbadd500b5cc9dbb51a486f0b42e6701bee/tiktoken/load.py#L148-L172

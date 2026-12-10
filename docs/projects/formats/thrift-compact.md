@@ -3,7 +3,7 @@
 The wire reference is Apache Thrift's *Thrift Compact protocol encoding*, pinned to
 v0.23.0 at commit `e4b684f5ff4f9c3a42cd7ec0a667c3d9bd7f6ac1`. The specification
 file's SHA-256 is `a8b78a102c618215dd006dd484f38bc99f5e723bb86ab96615792c5407789bd5`.
-See `apache-thrift-compact-v023` in [references.bib](../../references.bib) and the
+See `apache-thrift-compact-v023` in [references.bib](../../../references.bib) and the
 [pinned specification][spec].
 
 ## Wire rules
@@ -63,7 +63,7 @@ offset on success. They can run on a bounded metadata region supplied as
 
 ## Declarative struct wire
 
-[`Wire/Defs`](../../Silmaril/Formats/ThriftCompact/Wire/Defs.lean) states struct
+[`Wire/Defs`](../../../Silmaril/Formats/ThriftCompact/Wire/Defs.lean) states struct
 bytes relationally over `VarintWire`. `FieldsWire mode previous bytes fields`
 says that `bytes` is one field sequence through STOP. `fields` lists its `Value`
 tree in wire order: inline booleans, `i16`/`i32`/`i64`, binary and nested
@@ -71,13 +71,13 @@ structs. Field headers may be short or long form. Doubles, UUIDs, `i8` and
 collections are outside this grammar. `Fits limits fields` states the
 traversal limits.
 
-[`Wire/Thms`](../../Silmaril/Formats/ThriftCompact/Wire/Thms.lean) proves
+[`Wire/Thms`](../../../Silmaril/Formats/ThriftCompact/Wire/Thms.lean) proves
 `readStruct_wire`: within the limits, `Traversal.readStruct` consumes exactly
 those bytes. It returns one span per field, and each span holds that field's
 payload. The theorem is soundness only, because the reader also accepts values
 outside the grammar.
 
-[`Wire/Converse`](../../Silmaril/Formats/ThriftCompact/Wire/Converse/Defs.lean)
+[`Wire/Converse`](../../../Silmaril/Formats/ThriftCompact/Wire/Converse/Defs.lean)
 adds the converse on the grammar.
 
 - **Condition.** `ReachesUnsupported mode previous bytes` says that the field
@@ -109,7 +109,7 @@ Python writer independently emits the same bytes for that sequence. Lean's
 fixture adds `a5` after STOP to check the first unread offset. Malformed
 fixtures check truncation, terminal overflow, excess continuation,
 nonminimal varints, bad types and booleans, invalid UTF-8, and length guards.
-[Lean fixtures](../../Silmaril/Formats/ThriftCompact/Examples.lean) ·
+[Lean fixtures](../../../Silmaril/Formats/ThriftCompact/Examples.lean) ·
 [Pinned Python implementation][python]
 
 ```sh

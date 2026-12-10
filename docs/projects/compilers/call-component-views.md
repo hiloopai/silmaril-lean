@@ -10,7 +10,7 @@ The adapter requires unique node identifiers and unique `(caller, site)` keys.
 A finite site with an empty list admits no targets. An open site with an
 empty list admits every target.
 The client supplies the graph identifier and its corresponding typed graph.
-[Definitions](../../Silmaril/Semantics/CallComponent/Defs.lean)
+[Definitions](../../../Silmaril/Semantics/CallComponent/Defs.lean)
 
 ## Site records and induced views
 
@@ -42,7 +42,7 @@ preserves open site obligations independently of observed events.
 `invariant_along_calls` composes local and crossing preservation along finite
 traces of call steps, so the argument applies to recursive components. Any
 other kinds of execution steps need their own preservation proofs.
-[Theorems](../../Silmaril/Semantics/CallComponent/Thms.lean)
+[Theorems](../../../Silmaril/Semantics/CallComponent/Thms.lean)
 
 ## Structural certificates
 
@@ -68,7 +68,7 @@ other kinds of execution steps need their own preservation proofs.
   fully covered multi-entry view can add a fresh synthetic root with edges
   to every entry and use the existing rooted dominance API. The component
   checker gives parent IDs the role of presentation metadata.
-  [Rooted graph API](../../Silmaril/Automata/Graph/Thms.lean)
+  [Rooted graph API](../../../Silmaril/Automata/Graph/Thms.lean)
   [Rooted call-graph dominance](call-dominance.md)
 
 ## DASL value format
@@ -89,7 +89,7 @@ DASL value. Byte decoding, content addressing and parent-tree validation
 belong to the caller or a separate adapter. A graph ID or the base document's
 digest identifies data. Executable call coverage still needs evidence tying
 the modeled events to the graph.
-[Codec and checker theorems](../../Silmaril/Formats/Dasl/CallComponent/Thms.lean)
+[Codec and checker theorems](../../../Silmaril/Formats/Dasl/CallComponent/Thms.lean)
 
 ## Replay
 
@@ -98,7 +98,7 @@ rejection of missing exact and open ports, an open call to an unlisted
 external target, an incorrect graph reference, and topology certificates for
 recursive, acyclic, reversed and incomplete cases. The replay driver checks
 the eight named modules against their loaded imports.
-[Lean examples](../../Silmaril/Formats/Dasl/CallComponent/Examples.lean)
+[Lean examples](../../../Silmaril/Formats/Dasl/CallComponent/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Dasl.CallComponent.Examples'

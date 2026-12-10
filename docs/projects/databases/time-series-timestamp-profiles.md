@@ -65,10 +65,10 @@ checked logical decoder without modifying the underlying wire codecs.
 
 ## Modules, proofs, and checks
 
-* Definitions: [`Silmaril/Formats/TimeSeriesTimestamp/Defs.lean`](../../Silmaril/Formats/TimeSeriesTimestamp/Defs.lean)
-* Theorem header: [`Silmaril/Formats/TimeSeriesTimestamp/Thms.lean`](../../Silmaril/Formats/TimeSeriesTimestamp/Thms.lean)
-* Proofs: [`Silmaril/Proofs/Formats/TimeSeriesTimestamp/Contracts.lean`](../../Silmaril/Proofs/Formats/TimeSeriesTimestamp/Contracts.lean)
-* Concrete examples: [`Silmaril/Formats/TimeSeriesTimestamp/Examples.lean`](../../Silmaril/Formats/TimeSeriesTimestamp/Examples.lean)
+* Definitions: [`Silmaril/Formats/TimeSeriesTimestamp/Defs.lean`](../../../Silmaril/Formats/TimeSeriesTimestamp/Defs.lean)
+* Theorem header: [`Silmaril/Formats/TimeSeriesTimestamp/Thms.lean`](../../../Silmaril/Formats/TimeSeriesTimestamp/Thms.lean)
+* Proofs: [`Silmaril/Proofs/Formats/TimeSeriesTimestamp/Contracts.lean`](../../../Silmaril/Proofs/Formats/TimeSeriesTimestamp/Contracts.lean)
+* Concrete examples: [`Silmaril/Formats/TimeSeriesTimestamp/Examples.lean`](../../../Silmaril/Formats/TimeSeriesTimestamp/Examples.lean)
 
 `Examples.lean` proves a concrete shared-instant correspondence across all five
 representations (Parquet `millis`, Arrow / Feather V2 `microsecond` with

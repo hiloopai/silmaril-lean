@@ -16,7 +16,7 @@ continue to expand to null. A loaded empty base can receive an append, and
 an empty append consumes an ordinal. A later non-delta DictionaryBatch
 for the same ID is a typed replacement refusal. The [replacement-capable
 reader](arrow-ipc-dictionary-replacement-stream.md) has its own entry point.
-[Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Defs.lean) ·
+[Reader](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Defs.lean) ·
 [Arrow Message IDL](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Message.fbs)
 
 The stream cap covers the whole carrier. The entry cap applies to the base
@@ -40,7 +40,7 @@ lookup with list-based expansion. `read_wire` certifies the contiguous
 completed prefix and its next terminal position. `TraceWire.summary`
 relates each record to its reference dictionary at that point and proves
 the failure ordinal, cumulative entry bound and work bound.
-[Theorem headers](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Thms.lean)
+[Theorem headers](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Thms.lean)
 
 The pinned PyArrow **26.0.1** stream emits two mid-stream deltas and reads
 back five records, including an empty record and indices that select old,
@@ -50,8 +50,8 @@ dictionary message when the dictionary is unchanged. The native tests use
 labeled wire mutations for append to an empty base and an empty append, and
 cover wrong IDs, invalid layout and strings, budget precedence, failed
 ordinals, and the strict and ordinary readers.
-[Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Tests.lean)
+[Fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Tests.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Axioms arrow_ipc_metadata_tests'
@@ -70,7 +70,7 @@ indices address only its current dictionary. The writer rejects a record
 that uses an entry before the supplying append. Before encoding, it checks
 wire bytes, metadata and body sizes, dictionary entries and append work,
 and the separate delta, record and row caps.
-[Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Defs.lean)
+[Writer](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Defs.lean)
 
 `emit_roundtrip` recovers the exact declaration, initial dictionary and
 ordered events through the public append-only reader, including the
@@ -79,15 +79,15 @@ writes that share a base and steps, `emit_prefix` proves that extending the
 steps preserves every earlier event and batch. The strict reader opens a
 base-only output and reports its usual refusal at the first delta in an
 interleaved output.
-[Round-trip and prefix laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Thms.lean) ·
-[Axiom audit](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Axioms.lean)
+[Round-trip and prefix laws](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Thms.lean) ·
+[Axiom audit](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Axioms.lean)
 
 Pinned PyArrow 26.0.1 reads the emitted interleaved streams, including an
 empty base followed by an empty append and then a nonempty append. The
 oracle checks message order and flags, then retains the earlier batches
 through EOS to check their original dictionaries, indices and values.
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Tests.lean) ·
-[Independent reader and hashes](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Tests.lean) ·
+[Independent reader and hashes](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Axioms +Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Writer.Axioms arrow_ipc_metadata_tests'

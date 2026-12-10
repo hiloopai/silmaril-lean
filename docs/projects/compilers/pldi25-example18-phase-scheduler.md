@@ -8,8 +8,8 @@ it proves target pool safety, matches each observed target return, and
 transfers target fair divergence to the source. At return both values are
 empty, the written byte is public, the logical call token is erased from
 the `StateRel` index, and the runtime call is absent on both sides.
-[Phase step and local simulation](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Simulation/Thms.lean)
-[Scheduler theorem](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Thms.lean)
+[Phase step and local simulation](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Simulation/Thms.lean)
+[Scheduler theorem](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Thms.lean)
 
 ## Premises and phase changes
 
@@ -23,7 +23,7 @@ It admits straight-line bodies with related results, permitted scalar
 writes, and administrative lets. Permitted public writes use allocations
 distinct from the activated byte's allocation. The observation relation
 must relate the two integer zeros.
-[Phase and premise definitions](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Defs.lean)
+[Phase and premise definitions](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Defs.lean)
 [Ranked callee proof](pldi25-example18-ranked-callees.md)
 
 - During `f`, the callee step preserves the Reserved frame and the

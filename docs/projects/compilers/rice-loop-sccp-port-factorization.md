@@ -21,8 +21,8 @@ width. The map can identify read-only captures and leave target slots unused.
   target reduces to the requested input, and `liftChecked_none_iff`
   characterizes refusal.
 
-[Port and compilation API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Factorization/Thms.lean) ·
-[Checked lift and image laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Factorization/Ports/Thms.lean)
+[Port and compilation API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Factorization/Thms.lean) ·
+[Checked lift and image laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Factorization/Ports/Thms.lean)
 
 Call `Factorization.compileStaged map admitted` to check the compact
 bank and replay the embedding, or `Identification.compile map admitted` to
@@ -71,4 +71,4 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.ContextEmbedding.Facto
 
 The refused lift sets the two identified old inputs to 7 and 8. The
 regression proves there is no final valuation with that reduct.
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Factorization/Regression.lean)
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Factorization/Regression.lean)

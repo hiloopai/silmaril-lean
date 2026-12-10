@@ -121,7 +121,7 @@ query asks about — are **not** stated here and are not consequences of anythin
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
+[`Examples`](../../../Silmaril/Computability/Pds/Clause/Examples.lean) runs the real `Turing.TM2`
 step function in the kernel. In every example the machine's verdict **is** `Checker.valid` of
 the decoded query.
 

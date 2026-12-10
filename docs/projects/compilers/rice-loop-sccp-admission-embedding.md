@@ -42,7 +42,7 @@ intermediate ports lies outside this theorem.
   stages and independently for the composite. Its two final artifacts are
   exactly the one-shot result. Any refusal is reported at the first call.
 
-[Public theorem statements](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Admission/Thms.lean)
+[Public theorem statements](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Admission/Thms.lean)
 
 ## Run the audit and the embedded case
 
@@ -74,4 +74,4 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.ContextEmbedding.Compo
 The embedding fixture inserts an unused interior `i16` between the
 predicate slots. The artifact runs use the separately established native,
 CF and numbered execution bounds.
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Admission/Regression.lean)
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Admission/Regression.lean)

@@ -96,6 +96,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.DeltaFixedPage.Examples
 [delta]: parquet-delta-byte-array.md
 [arrow]: https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90
 [recipe]: parquet-flat-page.md#independent-page-fixtures
-[oracle]: ../../scripts/parquet-delta-fixed-page/PyArrowOracle.py
-[fixtures]: ../../tests/formats/parquet-delta-fixed-page/pyarrow-26.0.1.tsv
-[examples]: ../../Silmaril/Formats/Parquet/DeltaFixedPage/Examples.lean
+[oracle]: ../../../scripts/parquet-delta-fixed-page/PyArrowOracle.py
+[fixtures]: ../../../tests/formats/parquet-delta-fixed-page/pyarrow-26.0.1.tsv
+[examples]: ../../../Silmaril/Formats/Parquet/DeltaFixedPage/Examples.lean

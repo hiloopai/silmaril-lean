@@ -34,7 +34,7 @@ failure, logical projection keeps the wider error. A physical projection still
 agrees on all previously completed groups and determines its own suffix,
 which can reach EOS when the fault is in an omitted column.
 
-[Public laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/FlatProjection/Events/Thms.lean) ·
 [Timestamp routes](parquet-timestamp-all-dictionary-v1.md) ·
 [Pinned Parquet Thrift IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift)
 
@@ -57,9 +57,9 @@ bytes. PyArrow refuses the selected chunk. Lean reports the indexed original
 projection position. A narrower physical selection reaches EOS, while logical
 projection of the failed trace retains the original error.
 
-[Comparator](../../scripts/parquet-timestamp-heterogeneous-events-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-heterogeneous-events-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-heterogeneous-events-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-heterogeneous-events-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.FlatProjection.Events.Thms

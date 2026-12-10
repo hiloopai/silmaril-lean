@@ -12,9 +12,9 @@ raw-store equality, or agreement for arbitrary Wasm.**
 
 ## Domain and API
 
-- [`NativeDivergence/Defs.lean`](../../Silmaril/Wasm/V1/SOS/NativeDivergence/Defs.lean)
-- [`NativeDivergence/Thms.lean`](../../Silmaril/Wasm/V1/SOS/NativeDivergence/Thms.lean)
-- [`NativeDivergence/Tests.lean`](../../Silmaril/Wasm/V1/SOS/NativeDivergence/Tests.lean)
+- [`NativeDivergence/Defs.lean`](../../../Silmaril/Wasm/V1/SOS/NativeDivergence/Defs.lean)
+- [`NativeDivergence/Thms.lean`](../../../Silmaril/Wasm/V1/SOS/NativeDivergence/Thms.lean)
+- [`NativeDivergence/Tests.lean`](../../../Silmaril/Wasm/V1/SOS/NativeDivergence/Tests.lean)
 
 The actual module remains `CallSequence.sourceModule n`: imported void host0,
 defined void start1 with `replicate n call0`, Unit carrier, original one-host

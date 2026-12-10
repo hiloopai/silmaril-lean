@@ -92,6 +92,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.DeltaByteArray.Examples
 [delta]: parquet-delta-binary-packed.md
 [length]: parquet-delta-length-byte-array.md
 [plain]: parquet-plain.md#independent-fixtures
-[vectors]: ../../tests/formats/parquet-delta-byte-array/parquet-java-1.16.0.tsv
-[oracle]: ../../scripts/parquet-delta-byte-array/DeltaByteArrayOracle.java
-[lean]: ../../Silmaril/Formats/Parquet/DeltaByteArray/Examples.lean
+[vectors]: ../../../tests/formats/parquet-delta-byte-array/parquet-java-1.16.0.tsv
+[oracle]: ../../../scripts/parquet-delta-byte-array/DeltaByteArrayOracle.java
+[lean]: ../../../Silmaril/Formats/Parquet/DeltaByteArray/Examples.lean

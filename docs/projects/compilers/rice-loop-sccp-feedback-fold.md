@@ -6,14 +6,14 @@ abstract backedge column at the original graph’s simultaneous solution.
 The backedge must be marked, and the operand fact must be constant.
 An unmarked backedge or a bottom operand gives `.unseen`. An overdefined
 operand on a marked backedge gives `.overdefined`.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Defs.lean) ·
 [Return fold and literal encoder](rice-loop-sccp-return-fold.md)
 
 The rewrite appends one native nullary producer and writes its origin into
 one slot of the backedge column. Entry still supplies the original entry
 column. The guard, return wire, and other feedback wires use their original
 origins in the extended scope. Only the selected write is new.
-[Typed graph construction and proof](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Structure.lean)
+[Typed graph construction and proof](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Structure.lean)
 
 `step_eq` applies at every activation reached by a covered input in the
 original graph. The original SCCP arrival theorem covers the old latch.
@@ -22,7 +22,7 @@ read from that latch. Writing the inferred value into the selected slot
 therefore preserves the whole next tuple. Induction on the backedge
 budget gives `evalBackedges_eq`, and the native finite-return relation
 gives `returns_iff` and `noFiniteReturn_iff`.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Thms.lean)
 
 In the example, entry provides zero and feedback computes one from the
 captured start value. The joined latch becomes overdefined, while its
@@ -32,7 +32,7 @@ return at budget zero. With a true flag the rewritten graph has no
 finite return, and the regression proves that its observation is
 `none` for every exact budget parameter. The changing or disabled
 feedback cases use the existing increment-one counter.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/FeedbackFold/Regression.lean)
 
 ```lean
 module

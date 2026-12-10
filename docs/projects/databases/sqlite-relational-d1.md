@@ -4,8 +4,8 @@ Import `Silmaril.Semantics.SQLite.Relational.Value.Thms` for storage values and
 C API observations, and `Silmaril.Semantics.SQLite.Relational.Affinity.Thms` for
 column declarations and write affinity. Both use `Silmaril.SQLite.Relational`.
 The column boundary consumes `SqlValue`, which can serve as a cell carrier for
-the Track C relational interfaces. [Value API](../../Silmaril/Semantics/SQLite/Relational/Value/Thms.lean) ·
-[Affinity API](../../Silmaril/Semantics/SQLite/Relational/Affinity/Thms.lean) ·
+the Track C relational interfaces. [Value API](../../../Silmaril/Semantics/SQLite/Relational/Value/Thms.lean) ·
+[Affinity API](../../../Silmaril/Semantics/SQLite/Relational/Affinity/Thms.lean) ·
 [Track C](relational.md)
 
 ## Upstream baseline
@@ -27,11 +27,11 @@ The pinned amalgamation `sqlite3.c` SHA-256 is
 The source cuts are `sqlite3AffinityType` and STRICT declaration handling,
 `sqlite3AtoF`, `applyAffinity`, `OP_TypeCheck`, `OP_MakeRecord`, `OP_RealAffinity`,
 and the `sqlite3_value_*` functions. [Release archive](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) ·
-[Corpus pins](../../corpus/sqlite/upstream.sha256) ·
-[Declaration rules](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L128492) ·
-[Number recognition](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L37713) ·
-[VDBE affinity](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L96630) ·
-[STRICT write check](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99714)
+[Corpus pins](../../../corpus/sqlite/upstream.sha256) ·
+[Declaration rules](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L128492) ·
+[Number recognition](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L37713) ·
+[VDBE affinity](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L96630) ·
+[STRICT write check](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99714)
 
 ## Value observations
 
@@ -47,8 +47,8 @@ and the `sqlite3_value_*` functions. [Release archive](https://sqlite.org/2026/s
 signed zero, and TEXT equality distinguishes both encoding tags and bytes. SQL
 numeric equality, collation, Unicode normalization, transcoding, malformed-text
 handling by native APIs, and on-disk serial types are outside this model.
-[Value definitions](../../Silmaril/Semantics/SQLite/Relational/Value/Defs.lean) ·
-[SQLite double input](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L86278)
+[Value definitions](../../../Silmaril/Semantics/SQLite/Relational/Value/Defs.lean) ·
+[SQLite double input](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L86278)
 
 `Value P` carries a storage value with an optional `UInt8` subtype, or a tagged
 pointer with opaque payload `P`. Payloads stand for non-null pointer identities.
@@ -67,15 +67,15 @@ and when SQL expression evaluation propagates or discards subtypes.
 [Passing pointers](https://sqlite.org/bindptr.html) ·
 [Subtype API](https://sqlite.org/c3ref/result_subtype.html) ·
 [Value duplication](https://sqlite.org/c3ref/value_dup.html) ·
-[Native duplication](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L93593)
+[Native duplication](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L93593)
 
 `Value.toSql` retracts the embedding `Value.ofSql`. It commutes with mapping
 pointer payloads, forgetting pointers and successful duplication.
 `Value.forgetPointers` retracts embedding from `Value Empty` by mapping
 `Empty.elim`. The loss witnesses identify a pointer and an ordinary NULL under
 pointer erasure, and tagged and untagged NULLs under SQL projection.
-[Projection laws](../../Silmaril/Semantics/SQLite/Relational/Value/Thms.lean) ·
-[Checked examples](../../Silmaril/Semantics/SQLite/Relational/Value/Examples.lean)
+[Projection laws](../../../Silmaril/Semantics/SQLite/Relational/Value/Thms.lean) ·
+[Checked examples](../../../Silmaril/Semantics/SQLite/Relational/Value/Examples.lean)
 
 ## Column-write boundary
 
@@ -110,9 +110,9 @@ and integer text outside the signed 64-bit range. The UTF-8 profile does not
 model a database-wide encoding or conversions to it. SQL literals, CAST,
 comparison affinity, row constraints, file representation and allocation
 errors are outside this boundary. The statements and examples are about the
-Lean model and establish no native equivalence. [Affinity definitions](../../Silmaril/Semantics/SQLite/Relational/Affinity/Defs.lean) ·
-[Checked boundary cases](../../Silmaril/Semantics/SQLite/Relational/Affinity/Examples.lean) ·
-[SQLite REAL readback](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L98482)
+Lean model and establish no native equivalence. [Affinity definitions](../../../Silmaril/Semantics/SQLite/Relational/Affinity/Defs.lean) ·
+[Checked boundary cases](../../../Silmaril/Semantics/SQLite/Relational/Affinity/Examples.lean) ·
+[SQLite REAL readback](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L98482)
 
 ## Checks
 

@@ -10,8 +10,8 @@ alphabet. The RVSDG graph syntax already has γ and typed control ports.
 The map on signatures lifts native opcodes at their exact profiles and
 fixes the synthetic `dispatch` opcode. The functor laws are
 `mapSignature_id` and `mapSignature_comp`.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Thms.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Thms.lean) ·
 [Native diamond institution](sea-of-nodes/control-flow/sea-of-nodes-diamond-institution.md) ·
 [γ lowering (#3135)](https://github.com/hiloopai/silmaril-lean/pull/3135)
 
@@ -39,7 +39,7 @@ primitives that always selects the false arm, making an equation true
 whose native evaluations differ. It also swaps two native opcodes,
 checks both γ arms with the false predecessor first in the Region, and
 exercises the bundled institution maps.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Regression.lean)
 
 ## Reverse model map
 
@@ -54,7 +54,7 @@ both input captures in order. Both captures can be selected by a generated
 diamond because the source Region can list its predecessors in either
 order. All source inputs and primitive operations retain their typed
 profiles.
-[Admission and extraction](../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Admissible/Defs.lean)
+[Admission and extraction](../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Admissible/Defs.lean)
 
 `extract` reads the target data carriers and the singleton interpretations
 of the lifted primitives. `admissible_reduct` proves closure under the
@@ -64,7 +64,7 @@ these models. `comparison` packages these laws as an `Inst.CoHom` into
 `targetInst`, which uses the native category to index the lifted RVSDG
 rooms. Each room retains all existing RVSDG equations at that signature
 and restricts model objects by the local law.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Admissible/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/ToRVSDG/Admissible/Thms.lean)
 
 `induce_extract` recovers the entire underlying RVSDG model. The primitive
 case reads its only result, dispatch is fixed by the law, and the state

@@ -6,7 +6,7 @@ Load's memory producer is that Store and both address operands are the same
 argument port. The scanner tracks the latest Store. Any intervening Store
 publishes a new version and replaces that tracked producer, even for a
 write to the same address. Intervening Loads preserve the version.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Defs.lean) ·
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Defs.lean) ·
 [Source memory edges](sea-of-nodes-memory.md)
 
 On acceptance, the rewrite removes the selected Load and substitutes the
@@ -15,7 +15,7 @@ scalar origins are reindexed, and all Stores remain in their original order.
 The Lean theorem preserves and reflects the operational observation of both
 the returned word and exact final heap. Its proof uses the source theorem
 relating explicit memory snapshots to the current-heap denotation.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Thms.lean)
 
 This corresponds to Simple chapter 10's rule for a Load whose memory input
 is directly a matching Store. IR ’95 §2.5 and Figure 6 give the memory
@@ -29,7 +29,7 @@ forwarding past other Stores require additional proofs.
 The regression forwards through an intervening Load and redirects later
 Store and Return operands. It rejects a candidate for the first Store when
 a same-address overwrite produced the selected Load's version, then accepts
-the actual producer. [Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Forwarding/Regression.lean)
+the actual producer. [Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Forwarding/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Forwarding.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Forwarding.Regression'

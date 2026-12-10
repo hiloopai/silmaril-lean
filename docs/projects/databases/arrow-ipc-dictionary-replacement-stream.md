@@ -7,7 +7,7 @@ an empty feature vector or the singleton `DICTIONARY_REPLACEMENT` feature.
 The reader also accepts the absent vector emitted by the pinned PyArrow
 producer. The strict and delta-only readers retain their own admission and
 refusal rules.
-[Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Defs.lean) ·
+[Reader](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Defs.lean) ·
 [Arrow Schema IDL](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs)
 
 In the Arrow stream format, a non-delta DictionaryBatch replaces an existing
@@ -47,7 +47,7 @@ from only the earlier events. `read_wire` ties the ordered prefix, dictionary
 bodies, indices, and terminal position to the original carrier.
 `TraceWire.summary` establishes the reference interpretation, failure
 ordinal, and cumulative decoded-entry and work bounds.
-[Theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Thms.lean)
+[Theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Thms.lean)
 
 PyArrow **26.0.1** writes and independently reads the pinned stream with two
 replacements and an intervening delta. The same valid index observes
@@ -56,8 +56,8 @@ PyArrow's file writer refuses replacement. The feature-flag case is a
 labeled Schema mutation. Native tests exercise invalid IDs, layout and
 late indices, exact EOS, budget precedence, and refusal by both prior
 dictionary readers.
-[Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Tests.lean)
+[Fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Tests.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Axioms +Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Axioms +Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Axioms arrow_ipc_metadata_tests'
@@ -75,7 +75,7 @@ uses `isDelta = false` and starts the next generation. A record can address
 only the active dictionary at its frame. The writer advertises
 `DICTIONARY_REPLACEMENT` when the steps contain a replacement. Append-only
 inputs retain the original stream encoding.
-[Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Defs.lean)
+[Writer](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Defs.lean)
 
 The writer checks wire and frame sizes, active entries, cumulative decoded
 entries and dictionary work before encoding. An empty replacement still
@@ -84,8 +84,8 @@ the output. `emit_roundtrip` gives the exact typed events and `emit_prefix`
 proves that a successful extension preserves earlier events and batches.
 The native controls also check the file reader's refusal of a full update
 in a delta slot.
-[Round-trip and prefix laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Thms.lean) ·
-[Axiom audit](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Axioms.lean)
+[Round-trip and prefix laws](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Thms.lean) ·
+[Axiom audit](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Axioms.lean)
 
 Pinned PyArrow 26.0.1 reads the emitted stream with a shrinking replacement,
 an append and an empty replacement. The oracle retains the earlier batches
@@ -93,8 +93,8 @@ through EOS and checks each original dictionary and its typed values. A
 deterministic mutation places an index from the base in the first record
 after the shrinking replacement. PyArrow's full batch validation rejects
 that index, and the saved earlier batch retains its original values.
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Tests.lean) ·
-[Independent reader and hashes](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Tests.lean) ·
+[Independent reader and hashes](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Axioms +Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Writer.Axioms arrow_ipc_metadata_tests'

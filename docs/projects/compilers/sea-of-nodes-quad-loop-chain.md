@@ -7,7 +7,7 @@ to the discovered header and whose false arm returns. The checked path
 stores the original IDs and proofs of the source terminators. It requires
 every block in the table to appear once in the entry and activation order.
 The one-block activation has a header that is also the latch.
-[Checker and lowering](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Defs.lean) ·
+[Checker and lowering](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Defs.lean) ·
 [Three-block profile](sea-of-nodes-quad-tail-loop.md)
 
 The ordered blocks follow Cliff Click's *From Quads to Graphs*, §2 and
@@ -26,8 +26,8 @@ the native feedback column in the pending header argument order. Entry
 and feedback point to different source predecessors even when the header
 doubles as latch. Pure producers run in source order in one native
 `Loop.Graph` activation.
-[Proof interface](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Thms.lean) ·
-[Native loop](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)
+[Proof interface](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Thms.lean) ·
+[Native loop](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)
 
 For an activation of `L` blocks and native backedge budget `b`,
 `Program.lower_budget` proves agreement at source fuel `1 + L * (b + 1)`
@@ -44,7 +44,7 @@ internal cycle, a jump on the exit arm, and feedback to the wrong block.
 One- and two-block activations also exercise the earlier two- and
 three-block profiles. The admitted scope is one pure chain with one
 tested backedge and a full carried bank.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Chain/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.Loop.Tail.Chain.Regression

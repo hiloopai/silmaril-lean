@@ -8,7 +8,7 @@ space. The trip count is `(upper - lower + (step - 1)) / step`, with natural sub
 `rank_lt_tripCount` shows that exactly the ranks below this count produce indices
 `lower + rank * step < upper`. These indices are at least the lower bound and are distinct.
 `upper_le_exitIndex` locates the value `lower + tripCount * step` at or beyond the upper
-bound, and `tripCount_eq_zero` characterizes the empty range. [Lean statements](../../Silmaril/SSA/MLIR/SCF/Parallel/Thms.lean)
+bound, and `tripCount_eq_zero` characterizes the empty range. [Lean statements](../../../Silmaril/SSA/MLIR/SCF/Parallel/Thms.lean)
 
 The pinned upstream `scf.parallel` predicates use positive steps, half-open bounds, signed
 comparison by default and optional unsigned comparison. Upstream also requires
@@ -28,7 +28,7 @@ upstream `scf.parallel` requires a separate refinement theorem.
   a typed initial value and a total binary combiner. The combiner's output has the same type
   as its two inputs, corresponding to the value of `scf.reduce.return`. `GroupedReduction`
   gives finitely many slots with separate carriers and combiners. Within a group, the slots
-  share the trip enumeration and tree. [Typed interface](../../Silmaril/SSA/MLIR/SCF/Parallel/Defs.lean)
+  share the trip enumeration and tree. [Typed interface](../../../Silmaril/SSA/MLIR/SCF/Parallel/Defs.lean)
 - An enumeration permutes the increasing list of finite trip ordinals. Theorems show that
   every trip appears and no trip appears twice. A tree has the initial value as its first
   leaf, followed by one contribution for each trip in the chosen order. All binary
@@ -39,12 +39,12 @@ upstream `scf.parallel` requires a separate refinement theorem.
   as well, `Reduction.returns_iff_eq_denote` gives exactly one result in
   `Reduction.Returns`. That relation ranges over the admitted orders and shapes. Using the
   initial value exactly once avoids an identity law. The grouped version requires the two laws
-  at each slot. [Lean statements](../../Silmaril/SSA/MLIR/SCF/Parallel/Thms.lean)
+  at each slot. [Lean statements](../../../Silmaril/SSA/MLIR/SCF/Parallel/Thms.lean)
 - With zero trips, every admissible tree and the reference fold return the initial value
   for any combiner. The checked order-sensitive case uses bounds `[1, 5)` and step `3`.
   With initial value `99` and the associative combiner that returns its right input, the
   increasing order returns `4` and the reversed order returns `1`. The Lean examples also
-  compute a group with `Nat` and `Bool` slots on a reversed, right-associated tree. [Lean examples](../../Silmaril/SSA/MLIR/SCF/Parallel/Examples.lean)
+  compute a group with `Nat` and `Bool` slots on a reversed, right-associated tree. [Lean examples](../../../Silmaril/SSA/MLIR/SCF/Parallel/Examples.lean)
 
 The model observes result values. Operational workers, shared effects, scheduling, the upstream
 data-race rule and multidimensional spaces remain outside this slice. A LetIter boundary could

@@ -9,7 +9,7 @@ this database fixes all columns to Date32. A different selected kind
 means different declared nullability, and a stored null in a required
 column fails before page emission.
 [Named import and carrier](date32-named-import.md)
-· [Export definitions](../../Silmaril/Formats/Relational/NamedTable/Date32/Export/Defs.lean)
+· [Export definitions](../../../Silmaril/Formats/Relational/NamedTable/Date32/Export/Defs.lean)
 
 Admission checks the name lookup, ordinal, field name, Date32 kind and
 total row cap in that order. A successful selection reads that position
@@ -31,7 +31,7 @@ requires successful selection and native writer admission.
 field and annotation, one group, and every signed nullable slot in the
 selected column. `convert_selectError` and `convert_writeError` preserve
 the original stage and cause.
-[Theorem header](../../Silmaril/Formats/Relational/NamedTable/Date32/Export/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Relational/NamedTable/Date32/Export/Thms.lean)
 
 ## Independent checks
 
@@ -45,8 +45,8 @@ and ordered signed slots. Apache Thrift 0.25.0 checks raw annotations
 and the exact PLAIN V1 page header and body. Native guards exercise
 missing keys, invalid ordinals, field/kind mismatches, required null,
 and the separate table row, file byte and checked readback budgets.
-[Fixture hashes](../../scripts/named-date32-parquet-oracle/fixtures.json)
-· [Oracle](../../scripts/named-date32-parquet-oracle/check.py)
+[Fixture hashes](../../../scripts/named-date32-parquet-oracle/fixtures.json)
+· [Oracle](../../../scripts/named-date32-parquet-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Relational.NamedTable.Date32.Export.Thms +Silmaril.Formats.Relational.NamedTable.Date32.Export.Tests'

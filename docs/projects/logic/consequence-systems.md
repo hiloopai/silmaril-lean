@@ -10,7 +10,7 @@ adds a status or a tag.
 This page is the presentation and roadmap of the consequence-system work; the core API
 (`System`, `WSystem`, `Sound`, `Complete`, `pullback`, `Translation`, consistency notions) is
 described in [consequence.md](consequence.md), and checkers and SZS protocols in
-[consequence-protocols.md](consequence-protocols.md).
+[consequence-protocols.md](../wasm/consequence-protocols.md).
 
 | Piece | Where |
 | --- | --- |
@@ -331,7 +331,7 @@ node tools/silmaril-project/tests/explore/systems.mjs SITE_DIR [SHOTS_DIR]
 | --- | --- | --- |
 | Core | `Silmaril/Logic/Consequence/{Defs,Thms,Translation,Ax,Semantic}` ([consequence.md](consequence.md)) | on main |
 | Structural derivations | `Silmaril/Logic/Consequence/Structural/…`, `Gentzen`, closures under structural rules | on main; Gentzen examples registered here |
-| Checkers and SZS protocols | [consequence-protocols.md](consequence-protocols.md) | on main |
+| Checkers and SZS protocols | [consequence-protocols.md](../wasm/consequence-protocols.md) | on main |
 | Registry and explorer | this page: `consequence_system`, `silmaril.shapes.consequence.*`, tables, the Systems page, fixtures | this page |
 
 Fixtures register what the other tracks prove, with their theorems as answers: Gentzen

@@ -1,7 +1,7 @@
 # Hive partition directory paths
 
 Import
-[`Silmaril.Formats.Hive.PartitionPath.Defs`](../../Silmaril/Formats/Hive/PartitionPath/Defs.lean)
+[`Silmaril.Formats.Hive.PartitionPath.Defs`](../../../Silmaril/Formats/Hive/PartitionPath/Defs.lean)
 for the executable API. It consumes a relative directory string and returns an
 ordered list of decoded keys with text or null values. Pass the directory
 relative to the dataset root before calling the parser. The caller handles
@@ -33,7 +33,7 @@ producer differences within the admitted profile.
 
 ## Proofs
 
-[`PartitionPath.Thms`](../../Silmaril/Formats/Hive/PartitionPath/Thms.lean)
+[`PartitionPath.Thms`](../../../Silmaril/Formats/Hive/PartitionPath/Thms.lean)
 exports `Percent.unescape_escape` for byte round-trip, `Percent.escape_safe`
 for ASCII and delimiter exclusion, and `Percent.decode_encode` for UTF-8
 component round-trip. For a successful path parse, `parse_lookup` establishes
@@ -55,7 +55,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/formats/hiv
 
 `Checks` runs closed policy regressions and prints the public theorems' axiom
 dependencies. The standalone Lean regression reads
-[`fixtures.json`](../../tests/formats/hive-partition/fixtures.json)
+[`fixtures.json`](../../../tests/formats/hive-partition/fixtures.json)
 (SHA-256 `59333475020684ae6d7cab9321cf089ad0f72394d6353ca88e688c3de3f1d5ae`).
 It parses the PyArrow and Hive paths and tests rendering and reparsing the
 PyArrow entries.
@@ -82,7 +82,7 @@ standalone checks and require no changes to the root build configuration.
 
 ## Opt-in literal Hive file paths
 
-[`Manifest.Literal.prepareFile`](../../Silmaril/Formats/Hive/Manifest/Literal/Defs.lean)
+[`Manifest.Literal.prepareFile`](../../../Silmaril/Formats/Hive/Manifest/Literal/Defs.lean)
 supports the overlapping strict relative-path profile of PyArrow 26.0.1
 `HivePartitioning(segment_encoding="none")`. It checks a caller-supplied UTF-8
 byte limit on the complete declared file path before lexical or binding
@@ -113,13 +113,13 @@ printing the marker too. Spark 4.1.0 source checks the raw spelling before
 casting string values and then uses its own unescape routine. That source
 evidence does not establish Spark parser equivalence.
 [PyArrow source](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/cpp/src/arrow/dataset/partition.cc#L689-L765) ·
-[Hive producer fixture](../../tests/formats/hive-partition/fixtures.json) ·
+[Hive producer fixture](../../../tests/formats/hive-partition/fixtures.json) ·
 [Spark source](https://github.com/apache/spark/blob/e221b56be7b6d9e48e107fc4d1cf0c15f02700f8/sql/core/src/main/scala/org/apache/spark/sql/execution/datasources/PartitioningUtils.scala#L544-L549)
 
-[The literal-mode oracle](../../scripts/hive-literal-path-oracle/Oracle.py)
+[The literal-mode oracle](../../../scripts/hive-literal-path-oracle/Oracle.py)
 uses CPython 3.14.7, PyArrow 26.0.1 and NumPy 2.5.5 with the digest and
 wheel hashes in the [inventory replay](hive-manifest-inventory.md#independent-fixture).
-It places copies of the pinned [paired Parquet fixture](../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
+It places copies of the pinned [paired Parquet fixture](../../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet)
 under distinct literal names and reads each under both PyArrow modes. It also
 checks actual formatter output for null, literal sentinel text, and an
 escaped spelling.

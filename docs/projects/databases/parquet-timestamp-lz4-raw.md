@@ -97,8 +97,8 @@ retain the page ordinal and absolute header offset. Framing refusals such
 as a negative advertised size retain the original typed framing cause and
 group ordinal through the shared page walker.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Thms.lean) ·
-[Checked chunk laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Thms.lean) ·
+[Checked chunk laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Thms.lean) ·
 [Parquet 2.14.0 LZ4_RAW](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md#lz4_raw) ·
 [Page header IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift) ·
 [Timestamp semantics](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#timestamp)
@@ -129,9 +129,9 @@ the decoder. Supplying the original frame extents directly still decodes the
 physical slots. On all eight modern files the new selector-plus-decoder
 route agrees with the checked group reader, alongside the Events comparison.
 
-[Lean controls](../../scripts/parquet-timestamp-lz4-raw-oracle/Check.lean) ·
-[Fixture hashes](../../scripts/parquet-timestamp-lz4-raw-oracle/fixtures.json) ·
-[PyArrow/Thrift wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
+[Lean controls](../../../scripts/parquet-timestamp-lz4-raw-oracle/Check.lean) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-lz4-raw-oracle/fixtures.json) ·
+[PyArrow/Thrift wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
 [liblz4 pin](https://github.com/lz4/lz4/tree/ebb370ca83af193212df4dcbadcc5d87bc0de2f0)
 
 ```sh

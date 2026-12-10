@@ -50,7 +50,7 @@ A framing error retains its original structural cause at the chunk boundary.
   collection over footer ordinals, including the complete prefix and
   unchanged first failure.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Int96/Dictionary/File/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int96/Dictionary/File/Thms.lean)
 
 ## Fixtures
 
@@ -71,9 +71,9 @@ footer intervals, or swap two footer groups while leaving their page
 bytes in place. The guards also check selection and limits, and reject
 a PLAIN-only file.
 
-[Fixture generator and SHA-256 pins](../../scripts/parquet-int96-dictionary-file/check-fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Int96/Dictionary/File/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Fixture generator and SHA-256 pins](../../../scripts/parquet-int96-dictionary-file/check-fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Int96/Dictionary/File/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Int96.Dictionary.File.Tests

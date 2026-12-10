@@ -55,7 +55,7 @@ cmp .lake/sqlite-leaf-dasl/coverage.json .lake/sqlite-leaf-dasl-replayed/coverag
 ## Bindings and scope
 
 The independent host reader checks the exact pins from
-[`profile.json`](../../tools/sqlite-leaf-bundle/profile.json), reads each
+[`profile.json`](../../../tools/sqlite-leaf-bundle/profile.json), reads each
 artifact's static symbol table and checks symbol identity, extent, file
 mapping, executable flags and relocation restrictions. A changed file is
 rejected even if the admitted code slices are unchanged. The generated Lean

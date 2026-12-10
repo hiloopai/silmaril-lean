@@ -16,8 +16,8 @@ by the [add-chain rewrite](sea-of-nodes-pure-add-constant-chain.md).
 including facts propagated from earlier bindings. An addition of a
 runtime wire and a distinct zero literal is left to the existing
 right-identity pass.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Doubling/Defs.lean) ·
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Doubling/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Doubling/Defs.lean) ·
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Doubling/Thms.lean)
 
 `step_agrees` preserves the value of every original producer and
 argument under the returned typed routing. `step_eval_eq` preserves
@@ -48,7 +48,7 @@ the existing right-identity pass can erase the addition feeding the
 new multiplication. This is one local rewrite in the word profile.
 General spine rotation, ordering by node ID, and Phi push-through remain
 open in the source checklist.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Doubling/Regression.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Doubling/Regression.lean) ·
 [Chapter 8 coverage](sea-of-nodes-pure-sub-self.md#chapter-8-rule-coverage)
 
 ```sh

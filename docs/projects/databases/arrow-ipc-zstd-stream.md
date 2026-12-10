@@ -62,6 +62,6 @@ prefix, and exact and exceeded aggregate limits. [Oracle][oracle]
 | Independent multiblock | `504fdaa83c0cffb58259dd34be1653ee49df3ca0a7add7ba59c52645cef49656` |
 
 [arrow]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Message.fbs
-[defs]: ../../Silmaril/Formats/Arrow/BodyCompression/Stream/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/BodyCompression/Stream/Thms.lean
-[oracle]: ../../scripts/arrow-ipc-zstd/check_stream.py
+[defs]: ../../../Silmaril/Formats/Arrow/BodyCompression/Stream/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/BodyCompression/Stream/Thms.lean
+[oracle]: ../../../scripts/arrow-ipc-zstd/check_stream.py

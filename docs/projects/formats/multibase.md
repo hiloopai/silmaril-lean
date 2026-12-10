@@ -76,7 +76,7 @@ with alphabets derived from the RFC 4648 digit tables. The uppercase Base32
 and all Base64 variants use the corresponding canonical profile APIs.
 The registry's code points are unique, and a supported lookup recovers exactly
 the profile assigned to that code point.
-[Checked contracts](../../Silmaril/Formats/Multibase/Thms.lean) · [Raw Bitcoin Base58](base58.md)
+[Checked contracts](../../../Silmaril/Formats/Multibase/Thms.lean) · [Raw Bitcoin Base58](base58.md)
 
 The kernel-checked examples exercise all 15 supported profiles, leading zeros,
 empty payloads, bad case, alphabet, padding and unused bits, and both known

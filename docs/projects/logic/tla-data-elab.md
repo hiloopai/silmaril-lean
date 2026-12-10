@@ -8,8 +8,8 @@ through the root's final scope when selecting an entry by name. Use
 `checked.eval ops booleans external valuation` for its value in one
 state. Use `booleans.holds` on that value when a caller needs a proposition.
 
-[Lowering API](../../Silmaril/Logic/Temporal/TLA/DataElab/Defs.lean) ·
-[Denotation](../../Silmaril/Logic/Temporal/TLA/DataElab/Semantics.lean) ·
+[Lowering API](../../../Silmaril/Logic/Temporal/TLA/DataElab/Defs.lean) ·
+[Denotation](../../../Silmaril/Logic/Temporal/TLA/DataElab/Semantics.lean) ·
 [Module resolution](tla-module-resolution.md) · [Mathematical data model](tla-data.md)
 
 ## Scope and substitution
@@ -63,8 +63,8 @@ argument whose level signature gives that slot zero weight. An action argument
 discarded by an expanded source operator leaves no such read. The checked
 core subset excludes temporal values, action brackets, ENABLED, UNCHANGED,
 INSTANCE, and proof interpretation.
-[Endpoint API](../../Silmaril/Logic/Temporal/TLA/DataElab/Endpoints/Defs.lean) ·
-[Endpoint laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Endpoints/Thms.lean) ·
+[Endpoint API](../../../Silmaril/Logic/Temporal/TLA/DataElab/Endpoints/Defs.lean) ·
+[Endpoint laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Endpoints/Thms.lean) ·
 [Level checking](tla-expression-levels.md) ·
 [Lamport, *Specifying Systems*, §§16.2 and 17.2](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf)
 
@@ -94,8 +94,8 @@ INSTANCE, and proof interpretation.
   when present, or `choice.noWitness` otherwise. A non-Boolean guard invokes
   `invalid .caseGuards` with the guard values in source order. Guards, results
   and OTHER use the ordinary endpoint rules for prime.
-  [CASE equations](../../Silmaril/Logic/Temporal/TLA/DataElab/Case/Thms.lean) ·
-  [Native parsed regressions](../../tests/semantics/tla-sequence-source/Case.lean)
+  [CASE equations](../../../Silmaril/Logic/Temporal/TLA/DataElab/Case/Thms.lean) ·
+  [Native parsed regressions](../../../tests/semantics/tla-sequence-source/Case.lean)
 - `ExternalSignature` lists admitted declaration IDs and expression arities.
   A used signature-only operator or positive-arity CONSTANT operator must
   match both the resolved signature and the admission table. A nullary
@@ -162,8 +162,8 @@ checks as explicit prime, including the lexical `@` restriction.
 The pinned ACP_SB fixture checks the `Init` and `TypeInv` graph schemas
 and proves `TypeInv` preservation across every `progN` transition.
 [ACP_SB fixture](tla-acp-sb-source-acceptance.md) ·
-[Collection entry point](../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Defs.lean) ·
-[Tagged adapter](../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Tagged.lean)
+[Collection entry point](../../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Defs.lean) ·
+[Tagged adapter](../../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Tagged.lean)
 
 ## Grouped and tuple binders
 
@@ -196,7 +196,7 @@ Named function definitions (including recursive definitions) and temporal
 binder lowering remain outside this entry.
 [Reference §§16.1.1–2](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=311) ·
 [Reference §§16.1.6–9](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=317) ·
-[Tagged binder laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/Binders/Thms.lean)
+[Tagged binder laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/Binders/Thms.lean)
 
 ### WriteThroughCache corpus gate
 
@@ -216,8 +216,8 @@ documentation records the assumption and instance edges that still block
 whole-module intake. Other collection clauses still need additional primitives.
 [Named predecessor source profile](tla-named-functions.md#source-profile)
 [Pinned module](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla) ·
-[Corpus gate](../../tests/semantics/tla-collection-binders/WriteThroughCache.lean) ·
-[Parser hashes](../../tests/semantics/tla-parser/check.py)
+[Corpus gate](../../../tests/semantics/tla-collection-binders/WriteThroughCache.lean) ·
+[Parser hashes](../../../tests/semantics/tla-parser/check.py)
 
 ## Graph access and ordered EXCEPT
 
@@ -253,7 +253,7 @@ Explicit primes in a selector or RHS shift only their operands. A prime
 whose expanded operand reads `@` from an enclosing EXCEPT reports
 `primeCrossesOldValue` at the prime site, including through a substituted
 actual. Retained nested primes also report a lowering diagnostic.
-[Collection action API](../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Defs.lean)
+[Collection action API](../../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Defs.lean)
 
 For checked first-order module calls, use the collection selectors in
 `DataElab.Instances`. Source limits include `STRING`, decimal literals,
@@ -270,7 +270,7 @@ Import `Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Thms`. Fix one
 `Value.integer (Int.ofNat n)`. Predicate truth is `Value.isTrue`. The core
 Boolean rules determine the result for Boolean inputs and absorbing values.
 The configured `invalidBoolean` supplies the other results.
-[Tagged evaluator API](../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Defs.lean)
+[Tagged evaluator API](../../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Defs.lean)
 
 `Policy.mem_enum` gives the enumeration law. `Policy.mem_sep_set`,
 `Policy.mem_image_set`, and `Policy.set_eq_iff` give characteristic laws on
@@ -278,7 +278,7 @@ recognized set values. An unrecognized bound has no members at the tagged
 value level. A bounded existential is false, a bounded universal is vacuous,
 and bounded CHOOSE uses the no-witness policy in that case. Separation and
 image instead return `invalidSet` for their operation and bound.
-[Adapter laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Thms.lean) ·
+[Adapter laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Thms.lean) ·
 [Tagged value model](tla-tagged-values.md)
 
 Supply a computable table `BindingId → Option Tagged.NumericPrimitive` mapping
@@ -328,14 +328,14 @@ primed through LET, source and target reads, and witness scope on both sides
 of a prime. The parser, resolver, and level checker run during elaboration.
 A general source adequacy theorem is outside the fixture's scope.
 
-[In-memory regression](../../Silmaril/Logic/Temporal/TLA/DataElab/Examples.lean)
+[In-memory regression](../../../Silmaril/Logic/Temporal/TLA/DataElab/Examples.lean)
 
 The tagged regression checks the resolved and lowered shapes for a clock
 interval test and update value, an admitted nullary constant, and a parsed
 operator whose ID is also in the external table. Lean checks the interval and
 arithmetic equations for the corresponding terms, plus the policies on
 unrecognized set bounds and a zero modulus divisor.
-[Tagged regressions](../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Examples.lean)
+[Tagged regressions](../../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Examples.lean)
 
 The collection regressions stage the terms produced by parsing, resolution,
 level checking and lowering. The kernel checks the scopes and equations for
@@ -349,4 +349,4 @@ forms with their original operand sites. Binder examples check flat and nested
 tuple keys, empty products, grouped images, tuple arity, CHOOSE with and without
 a witness, and the wrong-shape projection rule for functions and images. Guards
 check cross-group scope, duplicate binder names, and a primed bound's level.
-[Collection regressions](../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Examples.lean)
+[Collection regressions](../../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Examples.lean)

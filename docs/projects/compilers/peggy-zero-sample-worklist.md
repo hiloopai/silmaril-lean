@@ -61,9 +61,9 @@ reuse policy under the existing injective comparison. The result does
 not imply order independence, eventual closure with any particular
 budget, unbounded saturation termination, or extraction cost optimality.
 
-[Executable definitions](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Worklist/Defs.lean) ·
-[Theorem header](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Worklist/Thms.lean) ·
-[Regressions](../../tests/ssa/PeggyEgg.lean)
+[Executable definitions](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Worklist/Defs.lean) ·
+[Theorem header](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Dedup/Worklist/Thms.lean) ·
+[Regressions](../../../tests/ssa/PeggyEgg.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.EPEG.Saturation.Extension.Dedup.Worklist.Thms PeggyEggTests

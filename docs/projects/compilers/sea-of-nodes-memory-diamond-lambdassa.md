@@ -49,8 +49,8 @@ At a native entry valuation, `entryModel` makes one room model for each
 Boolean guard. It fills the bound environment with the encoded guard and
 typed inputs. The ambient state is the entire initialized heap. Each
 return records its initial heap, packed word, and final heap.
-[Native equations](sea-of-nodes-memory-diamond.md#native-equations) ·
-[Observational room](../../Silmaril/SSA/Isotope/Institution/Observational/Thms.lean)
+[Native equations](../sea-of-nodes-memory-diamond.md#native-equations) ·
+[Observational room](../../../Silmaril/SSA/Isotope/Institution/Observational/Thms.lean)
 
 `ret_mem_returns` uses `returns_iff` to identify the exact native return
 behind each encoded observation. `behavior_eq_range` characterizes all
@@ -59,14 +59,14 @@ the generated graphs have no faults or divergence there.
 `translated_satisfaction` equates native satisfaction with satisfaction
 in the existing room at both encoded guards, with every initial heap
 already observable in each model.
-[Public API](../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/LambdaSSA/Institution/Thms.lean)
+[Public API](../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/LambdaSSA/Institution/Thms.lean)
 
 `behavior_mapGraph` and `room_satisfaction_reindex` compare re-emission after
 a typed entry-port map with pulling back the encoded model. The result
 relates behavior sets across the affected scopes, using the same cell count.
 The existing institution has a discrete scope category. The comparison
 covers the emitted CFGs and induced typed-entry models at each scope.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/LambdaSSA/Institution/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/LambdaSSA/Institution/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Diamond.LambdaSSA.Institution.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Diamond.LambdaSSA.Institution.Regression'

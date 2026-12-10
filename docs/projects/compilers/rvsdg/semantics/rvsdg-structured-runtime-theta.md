@@ -6,7 +6,7 @@ two-way selector, the next carried values, and the current runtime in
 that order. The selector is read after the body has finished. Stop
 injects the values into the left summand of the Kleisli coproduct.
 Continue injects them into the right summand. `close` applies the
-computation category's Elgot iteration. [Definitions](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Defs.lean)
+computation category's Elgot iteration. [Definitions](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Defs.lean)
 
 `close_of` identifies that categorical iteration with the underlying
 lawful type monad's iteration. The ordered state specialization first
@@ -24,9 +24,9 @@ of completed continuing body calls. The latter equivalence uses body
 totality. In the generic categorical interpretation a body can itself
 be partial, so the deterministic adequacy theorem has the stated total
 body scope. A diverging loop produces no final state in the `Part`
-observation. [Theorems](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Thms.lean)
+observation. [Theorems](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Structured/Theta/Thms.lean)
 
-The [fixture](../../../../tests/ssa/RVSDGStructuredRuntimeTheta.lean) checks that
+The [fixture](../../../../../tests/ssa/RVSDGStructuredRuntimeTheta.lean) checks that
 the decision to restart can depend on the updated runtime. It observes
 the value and runtime after three executions, the mandatory execution
 when entering at the stopping bound, and an always-continuing body.

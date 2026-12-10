@@ -4,8 +4,8 @@ An ordered manifest supplies decoded Hive partition entries and already
 available physical rows. `prepare` checks the partition schema and decodes
 every entry. `materialize` appends the typed partition cells to each physical
 row. The result uses the existing nullable table and schema from
-`Silmaril.Relational.Scan`. [Definitions](../../Silmaril/Formats/Hive/TypedPartitions/Defs.lean) ·
-[Shared scan API](../../Silmaril/Semantics/Relational/Scan/Defs.lean) ·
+`Silmaril.Relational.Scan`. [Definitions](../../../Silmaril/Formats/Hive/TypedPartitions/Defs.lean) ·
+[Shared scan API](../../../Silmaril/Semantics/Relational/Scan/Defs.lean) ·
 [Hive directory paths](hive-partition-path.md)
 
 ## Policies
@@ -42,7 +42,7 @@ It does not compare text with a null marker again.
 The scan equality is over successfully prepared manifests containing physical
 rows. File discovery, reads and their errors are outside the model. Skipping
 a file before opening it would require a separate result and error contract.
-[Theorem header](../../Silmaril/Formats/Hive/TypedPartitions/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Hive/TypedPartitions/Thms.lean)
 
 ## Checks
 
@@ -55,4 +55,4 @@ The checks exercise empty manifests and partitions, zero-column rows,
 duplicate rows, ordered and reordered columns, true/false/unknown selection,
 missing and duplicate keys, physical collisions, null versus empty text, and
 typed conversion errors. They also print the axiom dependencies of the public
-theorems. [Regression checks](../../Silmaril/Formats/Hive/TypedPartitions/Checks.lean)
+theorems. [Regression checks](../../../Silmaril/Formats/Hive/TypedPartitions/Checks.lean)

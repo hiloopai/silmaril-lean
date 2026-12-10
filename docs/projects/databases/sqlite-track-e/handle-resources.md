@@ -88,8 +88,8 @@ SQL parsing and error diagnostics.
 
 Use the repository-pinned Lean toolchain. The checks include 23 public
 theorem axiom reports, to compare with the repository policy.
-[Toolchain](../../../lean-toolchain) · [Axiom policy](../../../policy.toml) ·
-[Replay driver](../../../tools/compiler-explorer/Replay.lean)
+[Toolchain](../../../../lean-toolchain) · [Axiom policy](../../../../policy.toml) ·
+[Replay driver](../../../../tools/compiler-explorer/Replay.lean)
 
 ```bash
 set -euo pipefail

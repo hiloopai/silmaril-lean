@@ -1,9 +1,9 @@
 # SQLite 3.54.1: one checked effect boundary
 
 `sqlite3_mutex_leave` is the first slice, not a SQLite VM implementation. The
-[VM contract](../../Silmaril/Machine/SqliteMutex/Thms.lean) says that null
+[VM contract](../../../Silmaril/Machine/SqliteMutex/Thms.lean) says that null
 returns silently, and that a live mutex owned by the caller generates exactly
-one typed `leave` request for that handle. The [ELF proof](../../Silmaril/Elf/Corpus/SqliteMutex/Thms.lean)
+one typed `leave` request for that handle. The [ELF proof](../../../Silmaril/Elf/Corpus/SqliteMutex/Thms.lean)
 transfers that contract to a three-instruction cut of the pinned library's
 `X86.Ext.Wire.step` execution. The nonnull cut ends **at the target of the
 indirect jump**, before the first handler instruction. It observes neither a
@@ -11,7 +11,7 @@ pthread unlock nor the handler's return; an `xMutexLeave` reply would be `Unit`.
 
 ## Source and interface audit
 
-Line numbers refer to the [pinned `sqlite3.c`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c),
+Line numbers refer to the [pinned `sqlite3.c`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c),
 not a floating upstream main. Public docs: [release](https://sqlite.org/releaselog/3_54_1.html),
 [amalgamation](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip),
 [threading modes](https://sqlite.org/threadsafe.html), and the AMD64 psABI
@@ -42,13 +42,13 @@ and other architectures are unaudited by the proof.
 - Archive SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`;
   SHA3-256 `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30`.
   The downloaded archive's `sqlite3.c`, `sqlite3.h`, `shell.c` match the
-  tracked files byte-for-byte; [source manifest](../../corpus/sqlite/upstream.sha256).
+  tracked files byte-for-byte; [source manifest](../../../corpus/sqlite/upstream.sha256).
   Source ID is `2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76`.
 - The original source rebuilt byte-for-byte on x86-64 Debian using the
-  [receipt](../../corpus/elf/sqlite/x86_64/receipt.json) commands. ELF library
+  [receipt](../../../corpus/elf/sqlite/x86_64/receipt.json) commands. ELF library
   SHA-256 `fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`;
   shell `26c71865aa7f7ce686f47e8b3c306b98b3d7fb3b181a759f388bb01284c1b870`.
-  The [function map](../../corpus/sqlite/funcmap/x86_64/libsqlite3.so.json)
+  The [function map](../../../corpus/sqlite/funcmap/x86_64/libsqlite3.so.json)
   supplies the source locator (decl 30718); Lean reuses the generated
   `Libsqlite3So` parse, `.dynsym` entry 77 and kernel-byte mapping, not DWARF
   or `objdump` as proof oracles. `symbol_identity` checks name/type/extent;
@@ -114,7 +114,7 @@ For a rebuild, download the archive above, verify its hash before unpacking
 under `/build/sqlite`, compare its source files to the tracked sources, then
 run the receipt's four commands in the extracted directory with
 `SOURCE_DATE_EPOCH=1762128000 LC_ALL=C TZ=UTC` and `umask 022`. Compare with
-`cmp` or `SHA256SUMS`. See the [corpus build guide](../../corpus/README.md) if
+`cmp` or `SHA256SUMS`. See the [corpus build guide](../../../corpus/README.md) if
 the host compiler/linker differ. For the native comparison, the probe installs
 a counting adapter around the *real* default leave handler, checks the null
 call and a live owned mutex, and links the actual pinned bytes, not a shim of

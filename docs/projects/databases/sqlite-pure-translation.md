@@ -5,9 +5,9 @@ program. The Lean checker independently decodes the object and checks each
 instruction against the candidate. The accumulator and register checkers share
 an instruction simulation that proves a first-return trace of `X86.Ext.step`
 and the exact ABI state at return.
-[IR and checker](../../Silmaril/X86/PureLeaf/Defs.lean) ·
-[Runtime contract](../../Silmaril/X86/PureLeaf/Contract/Defs.lean) ·
-[Theorems](../../Silmaril/X86/PureLeaf/Thms.lean)
+[IR and checker](../../../Silmaril/X86/PureLeaf/Defs.lean) ·
+[Runtime contract](../../../Silmaril/X86/PureLeaf/Contract/Defs.lean) ·
+[Theorems](../../../Silmaril/X86/PureLeaf/Thms.lean)
 
 ## Function-object contract
 
@@ -68,8 +68,8 @@ from each IR operation. The producer walks decoded instructions in the
 opposite direction and supplies only a candidate. The checker theorem
 depends on acceptance and the runtime premises. Accumulator mode also
 requires the first assignment before masking and restricts writes to EAX.
-[Producer](../../tools/sqlite-pure-leaf/SqlitePurePropose.lean) ·
-[Rejection tests](../../tools/sqlite-pure-leaf/Checks.lean)
+[Producer](../../../tools/sqlite-pure-leaf/SqlitePurePropose.lean) ·
+[Rejection tests](../../../tools/sqlite-pure-leaf/Checks.lean)
 
 ### Register mode
 
@@ -141,7 +141,7 @@ bytes via `decide +kernel`, and replays the reusable proof and the generated
 fixture declarations using the existing LeanChecker driver. Use `--out` to
 retain the function objects and Lean proofs. Clang uses the #5506 matrix
 artifact and its reproduction instructions.
-[#5506 replay guide](../../tools/sqlite-leaf-check/README.md)
+[#5506 replay guide](../../../tools/sqlite-leaf-check/README.md)
 
 | Function | Bytes | GCC file offset / VA | Clang file offset / VA |
 | --- | --- | ---: | ---: |
@@ -160,7 +160,7 @@ their symbol records and the file-backed executable PT_LOAD with
 checks. For the three shared fixtures, #5506 separately proves ELF placement
 and relocation facts. The additional function has the pinned host slice and
 the same conditional Lean execution certificate.
-[Fixture script](../../tools/sqlite-pure-leaf/check.py) ·
+[Fixture script](../../../tools/sqlite-pure-leaf/check.py) ·
 [#5506](https://github.com/hiloopai/silmaril-lean/pull/5506)
 
 The calls and buffer memory accesses from the preceding SQLite work have
@@ -177,7 +177,7 @@ The matched `-O2` fixture covers SQLite 3.50.4 and 3.54.1 with
 i32 contract returns `SQLITE_RANGE` (25) for `ms < -1` and `SQLITE_OK` (0)
 otherwise. The proof reads low RSI as the second SysV integer argument
 and quantifies over all incoming register values and flags.
-[Timeout contract](../../tools/sqlite-pure-leaf/Timeout.lean)
+[Timeout contract](../../../tools/sqlite-pure-leaf/Timeout.lean)
 
 | Compiler | Body | 3.50.4 entry VA | 3.54.1 entry VA |
 | --- | --- | ---: | ---: |
@@ -190,7 +190,7 @@ and the distinct scratch-register effects. The projected theorems give
 the same timeout result and unchanged memory for all four objects.
 The pins record each full ELF and body digest, symbol-table index, virtual
 address, file offset, size and macro dump digest from the matched builds.
-[Timeout pins](../../tools/sqlite-pure-leaf/timeout-pins.json) ·
+[Timeout pins](../../../tools/sqlite-pure-leaf/timeout-pins.json) ·
 [#5510 build and symbol fixture](https://github.com/hiloopai/silmaril-lean/tree/eb2bdd32721c2aa9e96e0245ab3a934c438da2ed/tools/sqlite-pure-fixture)
 
 Run the #5510 fixture on its pinned Debian x86-64 toolchain, then pass
@@ -253,8 +253,8 @@ stack-slot read by RET. As in straight-line mode, `EntryMapped` supplies
 executable placement and initial RIP, and `CallReady` supplies the readable
 SysV return slot. The projected i32 value theorem retains those trace and
 frame guarantees.
-[CFG definitions](../../Silmaril/X86/PureLeaf/CFG/Defs.lean) ·
-[Soundness theorem](../../Silmaril/X86/PureLeaf/CFG/Thms.lean)
+[CFG definitions](../../../Silmaril/X86/PureLeaf/CFG/Defs.lean) ·
+[Soundness theorem](../../../Silmaril/X86/PureLeaf/CFG/Thms.lean)
 
 The actual target is SQLite 3.54.1's local Clang
 `sqliteErrorFromPosixError` specialization for `SQLITE_IOERR_LOCK`.
@@ -266,8 +266,8 @@ at `[0x20830, 0x20864)` (symbol 566). The JE at body offset 44 goes back to
 the RET at offset 28. Both entries project the same result over **all**
 EDI bit patterns, including negative i32 values. Errnos 4, 11, 13, 16, 37
 and 110 return 5, errno 1 returns 3, and all others return 3850.
-[Source specialization context](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L42715) ·
-[Value proof](../../tools/sqlite-pure-leaf/PosixError.lean)
+[Source specialization context](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L42715) ·
+[Value proof](../../../tools/sqlite-pure-leaf/PosixError.lean)
 
 The same `--matrix` and `--census` command above replays these objects as
 well as the straight-line objects. **Artifact binding** is the host-side

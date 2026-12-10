@@ -13,11 +13,11 @@ For what is currently checked, use the [capability matrix](capabilities.md).
 | **Scalars and casts** | `Silmaril.Compiler.C.Compact.Scalar.{Defs,Thms,Codec}` with proofs in `Silmaril.Proofs.Compiler.C.CompactScalar`. `Scalar.semantics : Flow.Semantics Scalar.Decl Scalar.ErasedExpr Scalar.State Scalar.Value Scalar.Stop` evaluates erased terms. `Scalar.ErasedExpr.admit` checks scope and the expected result type. | Cover integer casts with initialized entries, fuel and the chosen conversion profile. Check concrete Core binary64 parameter operations and named `char[]` initialization and decay. |
 | **Kinded holes** | `Silmaril.Compiler.C.Compact.Template.{Defs,Thms,Codec}` with proofs in `Silmaril.Proofs.Compiler.C.CompactTemplate`. `Program.instantiate : Program → Filling → Except String (Flow.Body Unit Compact.Expr)` checks the signed-int dialect. | Check expression and statement IDs, slot prefixes and one fill per ID. Use local semantic premises for pairwise agreement. The doubling theorem additionally requires a valid entry, value bounds and fallthrough with the extended store. |
 
-The pinned [Core floating model](../../../Silmaril/Cerberus/Floating/Defs.lean)
+The pinned [Core floating model](../../../../Silmaril/Cerberus/Floating/Defs.lean)
 uses binary64 for all real C types, with nearest-even rounding and gradual
 underflow. The separate C3 interpreter's binary32 operations are not evidence
 of binary32 behavior in Core. The selected
-[`Functions.elaborate`](../../../Silmaril/Cerberus/Elaboration/Functions/Defs.lean)
+[`Functions.elaborate`](../../../../Silmaril/Cerberus/Elaboration/Functions/Defs.lean)
 path does not accept floating literals, explicit floating casts, floating
 returns from defined functions, or anonymous string objects. Keep those as
 explicit refusals on that path. A named array check should specify its bytes,

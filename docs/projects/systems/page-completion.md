@@ -5,7 +5,7 @@ namespace. `Store Id Content Memory` supplies lookup and a point update with law
 for the selected page and every other page. `MapMemory` and `mapStore` give a
 concrete model over functions. `Program` provides `pure`, `bind`, `choose`,
 `read`, `write`, `allocate`, `deallocate` and an explicit divergent branch.
-[`Defs.lean`](../../Silmaril/Semantics/Page/Defs.lean)
+[`Defs.lean`](../../../Silmaril/Semantics/Page/Defs.lean)
 
 `Id`, `Content` and `Memory` are independent types. A client can share a `Model`
 among several roots or structures, represent several ID spaces in `Id`, and
@@ -32,7 +32,7 @@ input. Binary choice and fresh-ID choice are demonic. This calculus covers
 sequential page effects with an explicit divergence outcome. General recursive
 loops, small-step timing, concurrency, persistence, and any particular page
 format are outside this model.
-[`Thms.lean`](../../Silmaril/Semantics/Page/Thms.lean)
+[`Thms.lean`](../../../Silmaril/Semantics/Page/Thms.lean)
 
 ## Completions and observations
 
@@ -85,7 +85,7 @@ untouched UNDEF page, and asks for that bit to match the final completed value.
 Each continuation can pick a matching image when started on its own. A single
 initial image cannot match both prefix branches. This distinction needs no page
 reads and is visible through the completed final image.
-[`Examples/Thms.lean`](../../Silmaril/Semantics/Page/Examples/Thms.lean)
+[`Examples/Thms.lean`](../../../Silmaril/Semantics/Page/Examples/Thms.lean)
 
 ## Verification
 

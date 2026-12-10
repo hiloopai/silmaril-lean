@@ -12,7 +12,7 @@ is `TYYYY-MM-DD` for valid proleptic Gregorian dates in astronomical years
 null is `N`. The writer quotes all fields and writes CRLF.
 [Event source](parquet-date-events.md)
 · [Typed CSV profile](date32-csv.md)
-· [Exporter](../../Silmaril/Formats/Parquet/Date/ToCsv/Defs.lean)
+· [Exporter](../../../Silmaril/Formats/Parquet/Date/ToCsv/Defs.lean)
 
 `Parquet.Date.RoundTrip.ViaCsv.convert` passes the canonical CSV to
 the checked CSV-to-Parquet DATE bridge. The source Parquet read limits,
@@ -25,7 +25,7 @@ DATE annotations. A zero-group file or any admitted sequence containing
 only empty groups passes through header-only CSV and returns an explicit
 zero-row group.
 [CSV-to-Parquet contract](parquet-date-from-csv.md)
-· [Composition](../../Silmaril/Formats/Parquet/Date/RoundTrip/ViaCsv/Defs.lean)
+· [Composition](../../../Silmaril/Formats/Parquet/Date/RoundTrip/ViaCsv/Defs.lean)
 
 The export laws characterize checked row admission, the canonical CSV
 and both CSV caps. Under a shared declaration, two successful exports
@@ -36,8 +36,8 @@ group. With two successful cycles, equality of the output row
 observations is equivalent to equality of the inputs' row observations.
 The comparison forgets source group cuts, empty-group positions,
 physical annotation variants, and wire bytes.
-[Export laws](../../Silmaril/Formats/Parquet/Date/ToCsv/Thms.lean)
-· [Round-trip laws](../../Silmaril/Formats/Parquet/Date/RoundTrip/ViaCsv/Thms.lean)
+[Export laws](../../../Silmaril/Formats/Parquet/Date/ToCsv/Thms.lean)
+· [Round-trip laws](../../../Silmaril/Formats/Parquet/Date/RoundTrip/ViaCsv/Thms.lean)
 
 ## Independent checks
 
@@ -54,8 +54,8 @@ DATE annotations, and PLAIN V1 page bytes. CPython 3.13.5 independently
 checks canonical CSV bytes and lexical rows. The controls also cover the
 independent CSV row limits, a later out-of-profile date, and a Thrift
 encoding edit producing an indexed late group failure.
-[Fixture hashes](../../scripts/parquet-date-csv-roundtrip-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-csv-roundtrip-oracle/check.py)
+[Fixture hashes](../../../scripts/parquet-date-csv-roundtrip-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-csv-roundtrip-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.ToCsv.Thms +Silmaril.Formats.Parquet.Date.RoundTrip.ViaCsv.Thms +Silmaril.Formats.Parquet.Date.RoundTrip.ViaCsv.Tests'

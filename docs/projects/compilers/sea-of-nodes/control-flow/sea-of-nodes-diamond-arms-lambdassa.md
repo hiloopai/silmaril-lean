@@ -30,7 +30,7 @@ two arms, and both branch outcomes in both predecessor orders.
 The simultaneous-Phi regression uses two different data sorts and
 rejects both mixed-column tuples under either predecessor order.
 The profile is one pure acyclic diamond with statically scoped wires.
-[Simultaneous-Phi regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/Arms/LambdaSSA/SimultaneousRegression.lean)
+[Simultaneous-Phi regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/Arms/LambdaSSA/SimultaneousRegression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.Arms.LambdaSSA.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.Arms.LambdaSSA.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.Arms.LambdaSSA.SimultaneousRegression'

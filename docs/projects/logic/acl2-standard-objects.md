@@ -4,8 +4,8 @@ Import `Silmaril.Logic.ACL2.Standard.Objects.Thms` for `Object`, `objectPrimitiv
 `objectModel`. The existing single-sort `Term` and `Signature` supply the finite contexts and
 arity-checked calls. `objectModel` takes the denotation of each declared call from its caller.
 The `Objects.CdrSize` module separately supplies `objectCdrSize` for the recursive certificate
-interface using the stock `acl2-count`. [Core interpretation](../../Silmaril/Logic/ACL2/Defs.lean) ·
-[Recursive certificate](../../Silmaril/Logic/ACL2/Recursive/Certificate.lean)
+interface using the stock `acl2-count`. [Core interpretation](../../../Silmaril/Logic/ACL2/Defs.lean) ·
+[Recursive certificate](../../../Silmaril/Logic/ACL2/Recursive/Certificate.lean)
 
 ## Symbol identity and construction
 
@@ -64,7 +64,7 @@ modules and their transitive proof dependencies against `propext`, `Classical.ch
 `Quot.sound`. The separate native sample compares 33 labeled observations. It uses
 `:set-guard-checking :none` to evaluate logical completion cases in stock ACL2. Lean receives
 resolved package identities for the sample. [Guard checking manual](https://www.cs.utexas.edu/users/moore/acl2/v8-7/combined-manual/index.html?topic=ACL2____SET-GUARD-CHECKING) ·
-[Native sample and runner](../../tests/logic/acl2/)
+[Native sample and runner](../../../tests/logic/acl2/)
 
 This profile covers pure object operations. Package resolution and interning, new translated
 term syntax, ACL2(r), runtime state, event admission, and general native correspondence remain

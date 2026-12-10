@@ -168,25 +168,25 @@ bash examples/sqlite-source-spec/check.sh
 make check CHECK_TARGETS='+Silmaril.Compiler.C.PureSpec.Sqlite.Thms +Silmaril.Semantics.FunctionBag.Spec.Thms +Silmaril.Elf.Corpus.SqliteJulianDay.Bag.Call.Thms'
 ```
 
-[generated]: ../../Silmaril/Compiler/C/PureSpec/Sqlite/Generated.lean
-[contract]: ../../Silmaril/Compiler/C/PureSpec/Defs.lean
-[checked]: ../../Silmaril/Compiler/C/PureSpec/Sqlite/Thms.lean
-[flow]: ../../Silmaril/Compiler/C/PureSpec/Thms.lean
-[manifest]: ../../examples/sqlite-source-spec/source.json
-[generator]: ../../examples/sqlite-source-spec/generate.py
-[source]: ../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c
-[facade]: ../../Silmaril/Semantics/FunctionBag/Spec/Defs.lean
-[facade-thms]: ../../Silmaril/Semantics/FunctionBag/Spec/Thms.lean
-[examples]: ../../examples/sqlite-source-spec/SqliteSourceSpec/Checks.lean
-[bag]: function-bags.md
+[generated]: ../../../Silmaril/Compiler/C/PureSpec/Sqlite/Generated.lean
+[contract]: ../../../Silmaril/Compiler/C/PureSpec/Defs.lean
+[checked]: ../../../Silmaril/Compiler/C/PureSpec/Sqlite/Thms.lean
+[flow]: ../../../Silmaril/Compiler/C/PureSpec/Thms.lean
+[manifest]: ../../../examples/sqlite-source-spec/source.json
+[generator]: ../../../examples/sqlite-source-spec/generate.py
+[source]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c
+[facade]: ../../../Silmaril/Semantics/FunctionBag/Spec/Defs.lean
+[facade-thms]: ../../../Silmaril/Semantics/FunctionBag/Spec/Thms.lean
+[examples]: ../../../examples/sqlite-source-spec/SqliteSourceSpec/Checks.lean
+[bag]: ../compilers/function-bags.md
 [retained]: sqlite-datetime-bag.md
 [object]: sqlite-datetime-assembly.md#artifact-and-replay
 [c-rung]: https://github.com/hiloopai/silmaril-lean/pull/5718
 [bundle]: https://github.com/hiloopai/silmaril-lean/pull/5734
 [dasl]: https://github.com/hiloopai/silmaril-lean/pull/5801
-[timeout-generated]: ../../Silmaril/Compiler/C/PureSpec/Sqlite/Timeout/Generated.lean
-[timeout-thms]: ../../Silmaril/Compiler/C/PureSpec/Sqlite/Timeout/Thms.lean
-[timeout-pins]: ../../examples/sqlite-source-spec/timeout-source.json
-[timeout-example]: ../../examples/sqlite-source-spec/SqliteSourceSpec/Timeout.lean
+[timeout-generated]: ../../../Silmaril/Compiler/C/PureSpec/Sqlite/Timeout/Generated.lean
+[timeout-thms]: ../../../Silmaril/Compiler/C/PureSpec/Sqlite/Timeout/Thms.lean
+[timeout-pins]: ../../../examples/sqlite-source-spec/timeout-source.json
+[timeout-example]: ../../../examples/sqlite-source-spec/SqliteSourceSpec/Timeout.lean
 [canonical]: sqlite-canonical-pure.md#pinned-timeout-replay
 [timeout-matrix]: sqlite-pure-translation.md#signed-timeout

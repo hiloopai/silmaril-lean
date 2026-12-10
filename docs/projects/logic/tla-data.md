@@ -1,7 +1,7 @@
 # Mathematical sets and choice for TLA+
 
-Import [`Silmaril.Logic.Temporal.TLA.Data.Thms`](../../Silmaril/Logic/Temporal/TLA/Data/Thms.lean)
-for generic laws and [`Silmaril.Logic.Temporal.TLA.Data.ZFSet.Defs`](../../Silmaril/Logic/Temporal/TLA/Data/ZFSet/Defs.lean)
+Import [`Silmaril.Logic.Temporal.TLA.Data.Thms`](../../../Silmaril/Logic/Temporal/TLA/Data/Thms.lean)
+for generic laws and [`Silmaril.Logic.Temporal.TLA.Data.ZFSet.Defs`](../../../Silmaril/Logic/Temporal/TLA/Data/ZFSet/Defs.lean)
 for the concrete `zfSetModel`. Both use the namespace
 `Silmaril.Logic.Temporal.TLA.Data`.
 
@@ -82,8 +82,8 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.Data.Thms \
 scripts/check-layout.sh
 ```
 
-The [examples](../../Silmaril/Logic/Temporal/TLA/Data/Examples.lean) use the
+The [examples](../../../Silmaril/Logic/Temporal/TLA/Data/Examples.lean) use the
 concrete model to check extensional enumeration, set identities, infinite
 bounds, empty quantifiers, witnessed choice, and the common and independently
 selectable defaults. The realization uses the standard Lean axioms allowed
-by [repository policy](../../policy.toml).
+by [repository policy](../../../policy.toml).

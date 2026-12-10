@@ -50,9 +50,9 @@ A one-step receipt passes as exhausted and is rejected if labelled fixed.
 The minimum is confined to the supplied admitted pool. The adapter
 covers these two matchers and the existing emitter fragment.
 
-[Definitions](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Combined/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Combined/Thms.lean) ·
-[Regression](../../tests/ssa/PeggySimpleValidation.lean)
+[Definitions](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Combined/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Combined/Thms.lean) ·
+[Regression](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Combined.Thms PeggySimpleValidationTests

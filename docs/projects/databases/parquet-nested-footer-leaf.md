@@ -6,7 +6,7 @@ unannotated struct containing exactly two direct physical leaves. Either
 leaf can be required or optional. Physical ordinals 0 and 1 correspond
 to original schema ordinals 2 and 3. The returned path consists of the
 struct name and leaf name, in that order. The root name is omitted.
-[Public API](../../Silmaril/Formats/Parquet/Footer/NestedLeaf/Defs.lean) · [Pinned depth-first schema](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L518-L554) · [Pinned column path and group order](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L905-L917)
+[Public API](../../../Silmaril/Formats/Parquet/Footer/NestedLeaf/Defs.lean) · [Pinned depth-first schema](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L518-L554) · [Pinned column path and group order](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L905-L917)
 
 The existing footer validator internally checks the depth-first leaf
 paths and types against every row group's column list. This accessor
@@ -24,7 +24,7 @@ including flat roots, required or repeated parent groups, repeated
 leaves, and converted or logical annotations on the parent. The cap
 and ordinal failures are typed. Leaf logical annotations remain opaque.
 The existing flat selector and scanner entry points keep their contracts.
-[Proof header](../../Silmaril/Formats/Parquet/Footer/NestedLeaf/Thms.lean)
+[Proof header](../../../Silmaril/Formats/Parquet/Footer/NestedLeaf/Thms.lean)
 
 ## Independent fixtures
 
@@ -36,7 +36,7 @@ footer, physical chunk paths, original schema ordinals, and item spans.
 A byte mutation adds a legacy LIST annotation to the parent while
 retaining the same represented schema. Lean checks that refusal along
 with the required parent, flat input, wrong ordinals, and footer cap.
-[Producer pins](parquet-column-index.md#pinned-independent-fixture) · [Fixture hashes and wire observations](../../scripts/parquet-nested-footer/observations.txt) · [Lean controls](../../Silmaril/Formats/Parquet/Footer/NestedLeaf/Examples.lean)
+[Producer pins](parquet-column-index.md#pinned-independent-fixture) · [Fixture hashes and wire observations](../../../scripts/parquet-nested-footer/observations.txt) · [Lean controls](../../../Silmaril/Formats/Parquet/Footer/NestedLeaf/Examples.lean)
 
 ```sh
 set -o pipefail

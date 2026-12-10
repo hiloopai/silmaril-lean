@@ -9,7 +9,7 @@ cover function annotations and purity of top-level value definitions.
 
 ## Contract
 
-Import [`Silmaril.SSA.Sail.Structured.Effects.Thms`](../../../Silmaril/SSA/Sail/Structured/Effects/Thms.lean).
+Import [`Silmaril.SSA.Sail.Structured.Effects.Thms`](../../../../Silmaril/SSA/Sail/Structured/Effects/Thms.lean).
 The namespace is `Silmaril.Sail.Structured.Effects2017`.
 
 * `Closed.Has` interprets `pure`, finite sets and binary union by membership.
@@ -53,8 +53,8 @@ is outside this API. It does not turn an absent annotation into explicit
   [tracks a different alphabet](https://github.com/rems-project/sail/blob/e9e7eb3180b84176272905fc5afa00f7efdd901d/src/lib/effects.ml#L54-L71).
 
 The profile uses Lean's finite list inclusion. Repository
-[region effect bounds](../../../Silmaril/Semantics/Region/Effects/Defs.lean)
-and [monadic observers](../../../Silmaril/Semantics/Effects/Defs.lean)
+[region effect bounds](../../../../Silmaril/Semantics/Region/Effects/Defs.lean)
+and [monadic observers](../../../../Silmaril/Semantics/Effects/Defs.lean)
 require an operational interpretation. No result here certifies the
 supplied summary against executions. Effect variables, polymorphism,
 parsing, handlers, patterns, records and typed undefined values remain

@@ -1,6 +1,6 @@
 # Common Logic and structured institutions
 
-Common Logic (ISO/IEC 24707): the core, its first-order, many-sorted and finite-list readings, CLIF source presentations and their families; first-order logic over finite lists; and the structured-institution constructions they use (colimits, freeness, liberality, theory reflection). The institutions and their comorphisms are registered in the [logic graph](logic-graph.md). The sections below are the guides of each development.
+Common Logic (ISO/IEC 24707): the core, its first-order, many-sorted and finite-list readings, CLIF source presentations and their families; first-order logic over finite lists; and the structured-institution constructions they use (colimits, freeness, liberality, theory reflection). The institutions and their comorphisms are registered in the [logic graph](../logic-graph.md). The sections below are the guides of each development.
 
 ## Common Logic typed sentence core
 
@@ -145,12 +145,12 @@ not extend the admitted Core to the remaining ISO language features above.
 
 ## Implementation and review evidence
 
-The [core definitions](../../Silmaril/Logic/CommonLogic/Core/Defs.lean) contain the
-syntax, model category and institution. The [theorem header](../../Silmaril/Logic/CommonLogic/Core/Thms.lean)
-exposes consequence and existence results. The [fragment definitions](../../Silmaril/Logic/CommonLogic/Core/FirstOrder/Defs.lean)
-and [fragment theorems](../../Silmaril/Logic/CommonLogic/Core/FirstOrder/Thms.lean)
-give the model-induced FOL connection; the [example definitions](../../Silmaril/Logic/CommonLogic/Core/Examples/Defs.lean)
-and [example theorems](../../Silmaril/Logic/CommonLogic/Core/Examples/Thms.lean)
+The [core definitions](../../../Silmaril/Logic/CommonLogic/Core/Defs.lean) contain the
+syntax, model category and institution. The [theorem header](../../../Silmaril/Logic/CommonLogic/Core/Thms.lean)
+exposes consequence and existence results. The [fragment definitions](../../../Silmaril/Logic/CommonLogic/Core/FirstOrder/Defs.lean)
+and [fragment theorems](../../../Silmaril/Logic/CommonLogic/Core/FirstOrder/Thms.lean)
+give the model-induced FOL connection; the [example definitions](../../../Silmaril/Logic/CommonLogic/Core/Examples/Defs.lean)
+and [example theorems](../../../Silmaril/Logic/CommonLogic/Core/Examples/Thms.lean)
 give the concrete witnesses above.
 
 The whole-page review receipt
@@ -255,14 +255,14 @@ interpretations can always be represented.
 
 | Contract | Interface |
 | --- | --- |
-| Signature maps preserve identities and composition | [Defs](../../Silmaril/Logic/CommonLogic/FirstOrder/Defs.lean), `publicSignatures`, `signatures` |
-| Open syntax commutes with signature maps | [Thms](../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `term_map`, `formula_map`, `sentence_map` |
-| Every actual CL arrow decodes; reduct squares commute as entire functors | [Defs](../../Silmaril/Logic/CommonLogic/FirstOrder/Defs.lean), `decodeHom`, `models`; [Thms](../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `models_natural` |
-| Open meaning under every individual/sequence assignment agrees | [Thms](../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `term_eval`, `formula_holds`, `sentence_holds` |
-| These data form actual `Inst.CoHom` values | [Thms](../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `comorphism`, `nonemptyComorphism` |
-| An inhabited public structure is exactly a decoded CL structure | [Expansion](../../Silmaril/Logic/CommonLogic/FirstOrder/Expansion/Thms.lean), `decode_expand`, `exists_expansion_iff` |
-| Nonempty source models form full subcategories, stable under reduct | [Defs](../../Silmaril/Logic/CommonLogic/FirstOrder/Defs.lean), `NonemptyModel`, `nonemptyInstitution` |
-| Nonempty source comparison is model-expansive, with borrowing and SAT/UNSAT equivalences | [Expansion](../../Silmaril/Logic/CommonLogic/FirstOrder/Expansion/Thms.lean), `nonempty_modelExpansive`, `nonempty_entails_iff`, `nonempty_satisfiable_iff`, `nonempty_unsatisfiable_iff` |
+| Signature maps preserve identities and composition | [Defs](../../../Silmaril/Logic/CommonLogic/FirstOrder/Defs.lean), `publicSignatures`, `signatures` |
+| Open syntax commutes with signature maps | [Thms](../../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `term_map`, `formula_map`, `sentence_map` |
+| Every actual CL arrow decodes; reduct squares commute as entire functors | [Defs](../../../Silmaril/Logic/CommonLogic/FirstOrder/Defs.lean), `decodeHom`, `models`; [Thms](../../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `models_natural` |
+| Open meaning under every individual/sequence assignment agrees | [Thms](../../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `term_eval`, `formula_holds`, `sentence_holds` |
+| These data form actual `Inst.CoHom` values | [Thms](../../../Silmaril/Logic/CommonLogic/FirstOrder/Thms.lean), `comorphism`, `nonemptyComorphism` |
+| An inhabited public structure is exactly a decoded CL structure | [Expansion](../../../Silmaril/Logic/CommonLogic/FirstOrder/Expansion/Thms.lean), `decode_expand`, `exists_expansion_iff` |
+| Nonempty source models form full subcategories, stable under reduct | [Defs](../../../Silmaril/Logic/CommonLogic/FirstOrder/Defs.lean), `NonemptyModel`, `nonemptyInstitution` |
+| Nonempty source comparison is model-expansive, with borrowing and SAT/UNSAT equivalences | [Expansion](../../../Silmaril/Logic/CommonLogic/FirstOrder/Expansion/Thms.lean), `nonempty_modelExpansive`, `nonempty_entails_iff`, `nonempty_satisfiable_iff`, `nonempty_unsatisfiable_iff` |
 
 The expansion uses `D ⊕ Heads` as its reference universe, embeds the individual
 carrier `D` in the left summand, and places symbol names in the right summand.
@@ -323,7 +323,7 @@ gives arbitrary-source-theory SAT, UNSAT and consequence equivalences. Neither
 construction claims coverage of the full ISO Common Logic language.
 
 This construction differs from the older
-[named-head view](../../Silmaril/Logic/CommonLogic/Core/FirstOrder/Thms.lean), which
+[named-head view](../../../Silmaril/Logic/CommonLogic/Core/FirstOrder/Thms.lean), which
 only established meaning in a model-induced FOL structure. The independent
 head encoding here provides genuine varying-signature institution data and
 arbitrary nonempty actual public source model expansions.
@@ -459,28 +459,28 @@ one target sort and checks the actual decoder equality, comorphism square and
 satisfaction transport; both decoded carriers coincide and are inhabited.
 
 The implementation is in
-[`Defs`](../../Silmaril/Logic/CommonLogic/ManySorted/Defs.lean),
-[`Thms`](../../Silmaril/Logic/CommonLogic/ManySorted/Thms.lean), and
-[`Examples`](../../Silmaril/Logic/CommonLogic/ManySorted/Examples.lean).
+[`Defs`](../../../Silmaril/Logic/CommonLogic/ManySorted/Defs.lean),
+[`Thms`](../../../Silmaril/Logic/CommonLogic/ManySorted/Thms.lean), and
+[`Examples`](../../../Silmaril/Logic/CommonLogic/ManySorted/Examples.lean).
 The tagged expansion and recovery results are in
-[`Expansion/Defs`](../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Defs.lean),
-[`Expansion/Thms`](../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Thms.lean), and
-[`Expansion/Examples`](../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Examples.lean).
+[`Expansion/Defs`](../../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Defs.lean),
+[`Expansion/Thms`](../../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Thms.lean), and
+[`Expansion/Examples`](../../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Examples.lean).
 The global bundle and sort-collapse controls are in
-[`Institution/Defs`](../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Defs.lean),
-[`Institution/Thms`](../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Thms.lean), and
-[`Institution/Examples`](../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Examples.lean).
+[`Institution/Defs`](../../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Defs.lean),
+[`Institution/Thms`](../../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Thms.lean), and
+[`Institution/Examples`](../../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Examples.lean).
 
-[`Audits`](../../Silmaril/Logic/CommonLogic/ManySorted/Audits.lean) prints axiom
+[`Audits`](../../../Silmaril/Logic/CommonLogic/ManySorted/Audits.lean) prints axiom
 dependencies for selected base translation declarations and checks that they use only Lean's
 standard three: `propext` identifies equivalent propositions, `Classical.choice`
 chooses a value from an inhabited type, and `Quot.sound` identifies equivalent
 representatives in a quotient.
 
 Additional guards in
-[`Expansion/Audits`](../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Audits.lean)
+[`Expansion/Audits`](../../../Silmaril/Logic/CommonLogic/ManySorted/Expansion/Audits.lean)
 and
-[`Institution/Audits`](../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Audits.lean)
+[`Institution/Audits`](../../../Silmaril/Logic/CommonLogic/ManySorted/Institution/Audits.lean)
 print axiom dependencies and enforce the same ceiling for 50 and 29 explicitly
 named declarations, respectively, including selected examples. These guards
 They do not constitute a whole-library or structural-assumption audit.
@@ -632,11 +632,11 @@ The Examples module contains:
 
 | Source | Content |
 | --- | --- |
-| [Model definitions](../../Silmaril/Logic/CommonLogic/FiniteListFOL/Defs.lean) | Ordinary symbols, model constraints, decoding, expansion and reducts |
-| [Model API](../../Silmaril/Logic/CommonLogic/FiniteListFOL/Thms.lean) | Evaluation, model arrows, naturality and target institution |
-| [Translation definitions](../../Silmaril/Logic/CommonLogic/FiniteListFOL/Translation/Defs.lean) | Terms, formulas, sentences and target satisfiability |
-| [Translation API](../../Silmaril/Logic/CommonLogic/FiniteListFOL/Translation/Thms.lean) | Satisfaction, comorphism and theory transport |
-| [Examples](../../Silmaril/Logic/CommonLogic/FiniteListFOL/Examples.lean) | Concrete models, truth/falsity and arrow controls |
+| [Model definitions](../../../Silmaril/Logic/CommonLogic/FiniteListFOL/Defs.lean) | Ordinary symbols, model constraints, decoding, expansion and reducts |
+| [Model API](../../../Silmaril/Logic/CommonLogic/FiniteListFOL/Thms.lean) | Evaluation, model arrows, naturality and target institution |
+| [Translation definitions](../../../Silmaril/Logic/CommonLogic/FiniteListFOL/Translation/Defs.lean) | Terms, formulas, sentences and target satisfiability |
+| [Translation API](../../../Silmaril/Logic/CommonLogic/FiniteListFOL/Translation/Thms.lean) | Satisfaction, comorphism and theory transport |
+| [Examples](../../../Silmaril/Logic/CommonLogic/FiniteListFOL/Examples.lean) | Concrete models, truth/falsity and arrow controls |
 
 Long proofs live in the corresponding `Silmaril/Proofs/Logic/CommonLogic/` modules.
 ## Current validation
@@ -921,12 +921,12 @@ accepted-text equations remain unchanged under all presentation arrows.
 ## Evidence and boundaries
 
 The Lean entry point is
-[`Source/Presentations/Examples.lean`](../../Silmaril/Logic/CommonLogic/Source/Presentations/Examples.lean).
+[`Source/Presentations/Examples.lean`](../../../Silmaril/Logic/CommonLogic/Source/Presentations/Examples.lean).
 It covers actual symbol identification with a fresh declaration, exact retained
 bytes, two independently satisfiable but jointly inconsistent local packages,
 the existing complete full-grammar authored text, mixed binder shadowing and a
 spelling-collision counterexample. Exact axiom guards are in
-[`Source/Presentations/Audits.lean`](../../Silmaril/Logic/CommonLogic/Source/Presentations/Audits.lean).
+[`Source/Presentations/Audits.lean`](../../../Silmaril/Logic/CommonLogic/Source/Presentations/Audits.lean).
 Validation receipts are recorded with the private provenance for this change.
 
 No Core constructors or public FOL sentences are removed. This work does not
@@ -991,10 +991,10 @@ equivalence; the identity and composition laws assemble the institution.
 
 The API and authored examples are:
 
-- [Defs](../../Silmaril/Logic/FirstOrder/FiniteLists/Defs.lean): signatures,
+- [Defs](../../../Silmaril/Logic/FirstOrder/FiniteLists/Defs.lean): signatures,
   models retaining every first-order sentence, list reducts, evaluation equivalence
   and native models.
-- [Thms](../../Silmaril/Logic/FirstOrder/FiniteLists/Thms.lean): evaluation naturality
+- [Thms](../../../Silmaril/Logic/FirstOrder/FiniteLists/Thms.lean): evaluation naturality
   and identity/composition laws; longer proofs live under
   `Silmaril/Proofs/Logic/FirstOrder/`.
 - Examples: a native
@@ -1125,11 +1125,11 @@ The extended results have separate hypotheses:
 
 | Claim | Source |
 | --- | --- |
-| Diagram signatures, tagged sentences, model limits and reduct cone | [`Structured/Defs.lean`](../../Silmaril/Logic/Institution/Structured/Defs.lean) |
-| Reduct equations, nodewise truth and institution laws | [`Structured/Thms.lean`](../../Silmaril/Logic/Institution/Structured/Thms.lean) |
-| Theory reflection and colimits | [`Theories/Adjunction.lean`](../../Silmaril/Logic/Institution/Structured/Theories/Adjunction.lean), [`Colimits.lean`](../../Silmaril/Logic/Institution/Structured/Theories/Colimits.lean) |
-| Conditional liberality transfer | [`Theories/Liberality.lean`](../../Silmaril/Logic/Institution/Structured/Theories/Liberality.lean) |
-| Freeness constraints | [`Constraints/Defs.lean`](../../Silmaril/Logic/Institution/Structured/Constraints/Defs.lean), [`Structured.lean`](../../Silmaril/Logic/Institution/Structured/Constraints/Structured.lean) |
+| Diagram signatures, tagged sentences, model limits and reduct cone | [`Structured/Defs.lean`](../../../Silmaril/Logic/Institution/Structured/Defs.lean) |
+| Reduct equations, nodewise truth and institution laws | [`Structured/Thms.lean`](../../../Silmaril/Logic/Institution/Structured/Thms.lean) |
+| Theory reflection and colimits | [`Theories/Adjunction.lean`](../../../Silmaril/Logic/Institution/Structured/Theories/Adjunction.lean), [`Colimits.lean`](../../../Silmaril/Logic/Institution/Structured/Theories/Colimits.lean) |
+| Conditional liberality transfer | [`Theories/Liberality.lean`](../../../Silmaril/Logic/Institution/Structured/Theories/Liberality.lean) |
+| Freeness constraints | [`Constraints/Defs.lean`](../../../Silmaril/Logic/Institution/Structured/Constraints/Defs.lean), [`Structured.lean`](../../../Silmaril/Logic/Institution/Structured/Constraints/Structured.lean) |
 
 The source and numbered correspondence are recorded in the
 `duran-meseguer-1999-structured-theories-institutions` in `references.bib`.
@@ -1288,17 +1288,17 @@ type, with the explicit `counitIso` component.
 
 | Result or boundary | Declaration source |
 | --- | --- |
-| Varying-shape map data | [Pi definitions](../../Silmaril/Logic/Institution/Pi/Defs.lean): `Diagram`, `Diagram.CoHom`, `CoDiagram`; a map contains both a shape functor and a value natural transformation. |
-| Empty initial diagram | [DiagramInitial](../../Silmaril/Logic/Institution/Structured/DiagramInitial.lean): `empty`, `emptyTo`, `emptyIsInitial`; no object or colimit assumption on `C`. |
-| Lemma 3.5 | [DiagramCoproducts](../../Silmaril/Logic/Institution/Structured/DiagramCoproducts.lean): `coproduct`, `coproductDesc`, `coproductIsColimit`, `hasCoproducts`; no value-category coproduct assumption. |
-| Theorem 3.1 and shape changes | [DiagramKan](../../Silmaril/Logic/Institution/Structured/DiagramKan.lean): `lanDiagram`, `lanDesc`, `lanDesc_unique`, `hasLeftKanExtension_of_cocomplete`; Mathlib supplies `Functor.lanAdjunction`. |
-| Lemma 3.4 | [DiagramPushouts](../../Silmaril/Logic/Institution/Structured/DiagramPushouts.lean): `pushoutShape`, `leftValue`, `rightValue`, `commonValue`, `pushoutDesc_unique`, `pushoutIsColimit`; values require `HasColimitsOfSize.{u,u} C`. |
-| Theorem 3.3 | [DiagramColimits](../../Silmaril/Logic/Institution/Structured/DiagramColimits.lean): `hasColimits`, using initial objects, pushouts, coproducts and Mathlib's coequalizer/colimit constructors. |
-| Definitions 4.1–4.7 | [Structured definitions](../../Silmaril/Logic/Institution/Structured/Defs.lean): `Signature`, `Sentence`, `Models`, `Sat`, `reduct`; [theorems](../../Silmaril/Logic/Institution/Structured/Thms.lean): `satisfaction`, `institution`, `classicInstitution`. |
-| Proposition 4.8 | [Theory definitions](../../Silmaril/Logic/Institution/Structured/Theories/Defs.lean): `nodeConsequences`, `unionTheory`; [adjunction](../../Silmaril/Logic/Institution/Structured/Theories/Adjunction.lean): `theoryHomEquiv`, `theoryAdjunction`, `counitIso`, `J_fullyFaithful`. |
-| Theorems 4.9–4.12 | [Theory colimits](../../Silmaril/Logic/Institution/Structured/Theories/Colimits.lean): `signature_hasColimits`, `spec_hasColimitsOfShape`, `spec_forget_preservesColimitsOfShape`, `structured_hasColimits_of_signatures`, `structured_forget_preservesColimits`, `structured_hasColimits_of_theories`; the last assumes colimits of original `Spec`, without signature cocompleteness. |
-| Theorem 4.13 hypotheses and comparison | [Models](../../Silmaril/Logic/Institution/Structured/Theories/Models.lean): `Models`, `modelFunctor`, `Liberal`, `Exact`; [comparison](../../Silmaril/Logic/Institution/Structured/Theories/ModelComparison.lean): `theoryModelConeIsLimit`, `modelComparisonIso_inv_naturality`; [liberality](../../Silmaril/Logic/Institution/Structured/Theories/Liberality.lean): `structured_reduct_conjugate`, `structured_liberal`. |
-| Definitions 4.14–4.15 and final §4.3 colimits | [Freeness](../../Silmaril/Logic/Institution/Structured/Constraints/Defs.lean): `FreeAt`, `freeAt_iff_counit_isIso`; [constraint institution](../../Silmaril/Logic/Institution/Structured/Constraints/Institution.lean); [structured variants](../../Silmaril/Logic/Institution/Structured/Constraints/Structured.lean): `localInstitution`, `globalInstitution`, `local_global_models`, `local_theories_hasColimits`, `global_theories_hasColimits`. See the freeness guide for the special cases. |
+| Varying-shape map data | [Pi definitions](../../../Silmaril/Logic/Institution/Pi/Defs.lean): `Diagram`, `Diagram.CoHom`, `CoDiagram`; a map contains both a shape functor and a value natural transformation. |
+| Empty initial diagram | [DiagramInitial](../../../Silmaril/Logic/Institution/Structured/DiagramInitial.lean): `empty`, `emptyTo`, `emptyIsInitial`; no object or colimit assumption on `C`. |
+| Lemma 3.5 | [DiagramCoproducts](../../../Silmaril/Logic/Institution/Structured/DiagramCoproducts.lean): `coproduct`, `coproductDesc`, `coproductIsColimit`, `hasCoproducts`; no value-category coproduct assumption. |
+| Theorem 3.1 and shape changes | [DiagramKan](../../../Silmaril/Logic/Institution/Structured/DiagramKan.lean): `lanDiagram`, `lanDesc`, `lanDesc_unique`, `hasLeftKanExtension_of_cocomplete`; Mathlib supplies `Functor.lanAdjunction`. |
+| Lemma 3.4 | [DiagramPushouts](../../../Silmaril/Logic/Institution/Structured/DiagramPushouts.lean): `pushoutShape`, `leftValue`, `rightValue`, `commonValue`, `pushoutDesc_unique`, `pushoutIsColimit`; values require `HasColimitsOfSize.{u,u} C`. |
+| Theorem 3.3 | [DiagramColimits](../../../Silmaril/Logic/Institution/Structured/DiagramColimits.lean): `hasColimits`, using initial objects, pushouts, coproducts and Mathlib's coequalizer/colimit constructors. |
+| Definitions 4.1–4.7 | [Structured definitions](../../../Silmaril/Logic/Institution/Structured/Defs.lean): `Signature`, `Sentence`, `Models`, `Sat`, `reduct`; [theorems](../../../Silmaril/Logic/Institution/Structured/Thms.lean): `satisfaction`, `institution`, `classicInstitution`. |
+| Proposition 4.8 | [Theory definitions](../../../Silmaril/Logic/Institution/Structured/Theories/Defs.lean): `nodeConsequences`, `unionTheory`; [adjunction](../../../Silmaril/Logic/Institution/Structured/Theories/Adjunction.lean): `theoryHomEquiv`, `theoryAdjunction`, `counitIso`, `J_fullyFaithful`. |
+| Theorems 4.9–4.12 | [Theory colimits](../../../Silmaril/Logic/Institution/Structured/Theories/Colimits.lean): `signature_hasColimits`, `spec_hasColimitsOfShape`, `spec_forget_preservesColimitsOfShape`, `structured_hasColimits_of_signatures`, `structured_forget_preservesColimits`, `structured_hasColimits_of_theories`; the last assumes colimits of original `Spec`, without signature cocompleteness. |
+| Theorem 4.13 hypotheses and comparison | [Models](../../../Silmaril/Logic/Institution/Structured/Theories/Models.lean): `Models`, `modelFunctor`, `Liberal`, `Exact`; [comparison](../../../Silmaril/Logic/Institution/Structured/Theories/ModelComparison.lean): `theoryModelConeIsLimit`, `modelComparisonIso_inv_naturality`; [liberality](../../../Silmaril/Logic/Institution/Structured/Theories/Liberality.lean): `structured_reduct_conjugate`, `structured_liberal`. |
+| Definitions 4.14–4.15 and final §4.3 colimits | [Freeness](../../../Silmaril/Logic/Institution/Structured/Constraints/Defs.lean): `FreeAt`, `freeAt_iff_counit_isIso`; [constraint institution](../../../Silmaril/Logic/Institution/Structured/Constraints/Institution.lean); [structured variants](../../../Silmaril/Logic/Institution/Structured/Constraints/Structured.lean): `localInstitution`, `globalInstitution`, `local_global_models`, `local_theories_hasColimits`, `global_theories_hasColimits`. See the freeness guide for the special cases. |
 
 The source review checks these constructions, theorem hypotheses and paper-order
 exports. It does not report a new Lean build or a transitive axiom audit. To
@@ -1387,15 +1387,15 @@ sentence and model universes; its sentence universe is `max u v s`.
 
 | Source item | Declaration source |
 | --- | --- |
-| Universal free-extension property | [Defs](../../Silmaril/Logic/Institution/Structured/Constraints/Defs.lean): `FreeAt`, `freeAt_iff_counit_isIso`, `freeAt_iff_initial`. |
-| 4.14 constraint data and satisfaction | [Institution](../../Silmaril/Logic/Institution/Structured/Constraints/Institution.lean): `Constraint`, `Sat`, `sat_iff_counit_isIso`. |
+| Universal free-extension property | [Defs](../../../Silmaril/Logic/Institution/Structured/Constraints/Defs.lean): `FreeAt`, `freeAt_iff_counit_isIso`, `freeAt_iff_initial`. |
+| 4.14 constraint data and satisfaction | [Institution](../../../Silmaril/Logic/Institution/Structured/Constraints/Institution.lean): `Constraint`, `Sat`, `sat_iff_counit_isIso`. |
 | Parameterized-module special case | Examples: `edgeConstraint`, `edgeConstraint_sat_iff`; the chosen edge is in the diagram of node consequences. |
-| Initial-model special case | [Initial](../../Silmaril/Logic/Institution/Structured/Constraints/Initial.lean): `initialTheoryModels_isTerminal`, `initialTheoryModelHomUnique`, `emptyTheory_isInitial`, `initialSignatureConstraint_sat_iff`. |
-| Translation and actual constraint institution | [Institution](../../Silmaril/Logic/Institution/Structured/Constraints/Institution.lean): `translate`, `satisfaction`, `room`, `corridor`, `institution`. |
-| 4.15 local and global structured constraints | [Structured](../../Silmaril/Logic/Institution/Structured/Constraints/Structured.lean): `localInstitution`, `globalInstitution`, both sentence equivalences, `local_global_models`, `local_global_reduct`, `local_theories_hasColimits`, `global_theories_hasColimits`. |
+| Initial-model special case | [Initial](../../../Silmaril/Logic/Institution/Structured/Constraints/Initial.lean): `initialTheoryModels_isTerminal`, `initialTheoryModelHomUnique`, `emptyTheory_isInitial`, `initialSignatureConstraint_sat_iff`. |
+| Translation and actual constraint institution | [Institution](../../../Silmaril/Logic/Institution/Structured/Constraints/Institution.lean): `translate`, `satisfaction`, `room`, `corridor`, `institution`. |
+| 4.15 local and global structured constraints | [Structured](../../../Silmaril/Logic/Institution/Structured/Constraints/Structured.lean): `localInstitution`, `globalInstitution`, both sentence equivalences, `local_global_models`, `local_global_reduct`, `local_theories_hasColimits`, `global_theories_hasColimits`. |
 | Populated and rejected cases | Examples: `populated_identity_constraint`, `not_freeAt_constant_bool`. |
-| Concrete list adjunction and its boundary | [ListAlgebras](../../Silmaril/Logic/Institution/Structured/Constraints/Applications/ListAlgebras.lean): `Algebra`, `foldHom`, `homEquiv`, `adjunction`, `counit_carrier`, `freeAt_free`, `not_freeAt_collapsed`. |
-| Semantic-model and exactness inputs | [Models](../../Silmaril/Logic/Institution/Structured/Theories/Models.lean): `Models`, `reduct`, `Liberal`, `Exact`; models form the full subcategory satisfying the original axiom set. |
+| Concrete list adjunction and its boundary | [ListAlgebras](../../../Silmaril/Logic/Institution/Structured/Constraints/Applications/ListAlgebras.lean): `Algebra`, `foldHom`, `homEquiv`, `adjunction`, `counit_carrier`, `freeAt_free`, `not_freeAt_collapsed`. |
+| Semantic-model and exactness inputs | [Models](../../../Silmaril/Logic/Institution/Structured/Theories/Models.lean): `Models`, `reduct`, `Liberal`, `Exact`; models form the full subcategory satisfying the original axiom set. |
 
 The examples include a satisfied identity constraint on a populated theory with
 nonempty axioms. A proved negative example reduces two isolated objects to one:
@@ -1547,13 +1547,13 @@ The declaration table uses namespace
 `Silmaril.Logic.Institution.Structured` (with `SemanticModels` where shown).
 The source modules are:
 
-- [Models.lean](../../Silmaril/Logic/Institution/Structured/Theories/Models.lean):
+- [Models.lean](../../../Silmaril/Logic/Institution/Structured/Theories/Models.lean):
   original axiom satisfaction, reducts, closure invariance, `Liberal` and `Exact`.
-- [ModelComparison.lean](../../Silmaril/Logic/Institution/Structured/Theories/ModelComparison.lean):
+- [ModelComparison.lean](../../../Silmaril/Logic/Institution/Structured/Theories/ModelComparison.lean):
   both model limits, their comparison, and naturality. The first limit
   `theoryModelConeIsLimit` needs neither exactness nor theory colimits; the
   second limit and comparison need both.
-- [Liberality.lean](../../Silmaril/Logic/Institution/Structured/Theories/Liberality.lean):
+- [Liberality.lean](../../../Silmaril/Logic/Institution/Structured/Theories/Liberality.lean):
   the conjugation equality and adjoint transport.
 - Examples.lean:
   the populated one-model and two-node examples.

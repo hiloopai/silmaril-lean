@@ -6,7 +6,7 @@ handoff folds the two first-loop labels, which both carry the second
 header's payload type, and introduces its singleton value context. The
 second loop keeps both typed external exits. The categorical result
 uses the repository's actual `denoteRegion`.
-[Lowering and factorization](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Thms.lean)
+[Lowering and factorization](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Thms.lean)
 
 The proof sends the internal labels to a value coproduct of the two
 phase label contexts. Each typed relocation uses an equality transport
@@ -17,7 +17,7 @@ lemma groups feedback local to each phase using naturality, pure
 uniformity and codiagonal. Its first and second step arrows and its
 handoff may be arbitrary computation arrows. Only the phase injections
 used for uniformity must be pure.
-[Phase factorization](../../../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Phase.lean)
+[Phase factorization](../../../../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Phase.lean)
 
 The CFG theorem uses the same strong Elgot Freyd structure and central
 unit hypothesis as the single-loop theorem. Each generated block reads
@@ -28,7 +28,7 @@ with the unique unit map, and its image is central. The block arrows
 and both loop computations can be noncentral. All their sequencing
 uses composition in source order. The proof uses no interchange of
 computations.
-[Flat dispatcher proof](../../../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Dispatch.lean)
+[Flat dispatcher proof](../../../../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Dispatch.lean)
 
 A supplied reverse decomposition determines the same categorical
 composite for the recovered flat source. In the induced
@@ -38,12 +38,12 @@ the label. The existing explicit graph theorem then compares that
 result to the graph observation, including the final token and
 `Part.none`. Physical token ports belong to this specialization. The
 abstract category sequences computations with implicit effects.
-[Reverse and state theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Wires/Thms.lean)
+[Reverse and state theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Categorical/Wires/Thms.lean)
 
 The checked fixture specializes the recovered graph to partial state
 and compares feedback in both loops and the case with no first-loop
 return. It also retains the malformed handoff rejection.
-[Lean fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
+[Lean fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
 
 ## Reproduce
 

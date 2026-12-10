@@ -7,7 +7,7 @@ and all three tags internally. `Outcome.compatible_of_covers` supplies
 compatibility from an existing `TupleCovers facts input` proof for any outcome.
 When the result is specialized, coverage is required. Both original fallbacks
 accept every typed input, even when it disagrees with the entry facts.
-[Public theorem](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Observation/Thms.lean) ·
+[Public theorem](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Observation/Thms.lean) ·
 [Compiler and outcome contract](rice-loop-sccp-total-backends.md)
 
 Pass a feedback limit `n` to `outcome.budgets n`. The returned record uses
@@ -16,7 +16,7 @@ fuel is `3 * n + 2` and θ fuel is `n`. CF block fuel is `2 * n + 3` for
 specialization and `3 * n + 3` for either fallback. Use `runSource`,
 `outcome.runCF` and `outcome.runNumbered` to read the single result word
 from these executions.
-[Budget and runner definitions](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Observation/Defs.lean)
+[Budget and runner definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Observation/Defs.lean)
 
 The proof's `bounded` field compares all three runs at those respective
 budgets, including exhaustion. Its `returns_iff` field compares finite
@@ -62,5 +62,5 @@ although the concrete header continues and the entry fact says it stops.
 The refutation regression also uses a false selector with a true-route
 specialization. In that case the raw target returns `99` and the source
 returns `7`, so the compatibility hypothesis is material.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Observation/Regression.lean) ·
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Observation/Regression.lean) ·
 [Rice and Wegman–Zadeck correspondence](rice-loop-sccp-two-route-worklist.md#source-correspondence)

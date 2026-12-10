@@ -44,7 +44,7 @@ validity, LIST offsets and signed-word buffers. Twenty typed controls
 exercise malformed opening and later records, EOS truncation and
 trailing bytes, source limits, wrong target shapes and writer budgets.
 Later source failures are checked with both ordinary and exhausted target
-budgets. [Producer and original and emitted byte pins](../../scripts/parquet-recursive-list-path-from-ipc-oracle/fixtures.json)
+budgets. [Producer and original and emitted byte pins](../../../scripts/parquet-recursive-list-path-from-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Writer.FromIpc.Thms

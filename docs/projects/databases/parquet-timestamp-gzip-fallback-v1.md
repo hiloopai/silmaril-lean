@@ -40,9 +40,9 @@ precedence. A separate two-fault payload control verifies that the first
 data decoding error wins after successful planning.
 
 [Dictionary-only GZIP profile](parquet-timestamp-gzip-dictionary-v1.md) ·
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Gzip/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-gzip-fallback-v1-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-gzip-fallback-v1-oracle/fixtures.json)
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Gzip/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-gzip-fallback-v1-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-gzip-fallback-v1-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Fallback.Gzip.Thms

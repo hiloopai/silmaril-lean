@@ -7,7 +7,7 @@ its ordinary algebras and algebra homomorphisms. The signature functor sends
 sort `s` to `PEG.Ty.data s` and each operation to one primitive at the same
 ordered operand and result profile. Distinguished PEG Boolean and iteration
 count sorts keep their built-in meanings.
-[Equational institution](../../Silmaril/Logic/Algebraic/ManySorted/Defs.lean) · [Bridge API](../../Silmaril/SSA/Peggy/Bridge/Equational/Thms.lean)
+[Equational institution](../../../Silmaril/Logic/Algebraic/ManySorted/Defs.lean) · [Bridge API](../../../Silmaril/SSA/Peggy/Bridge/Equational/Thms.lean)
 
 ## Syntax and observations
 
@@ -66,4 +66,4 @@ lake env leanchecker tests.ssa.PeggyEquational
 The regression uses a mixed-sort operation with a flag and two ordered
 number operands, a nullary operation, a repeated variable and a symbol
 identification.
-[Lean fixture](../../tests/ssa/PeggyEquational.lean)
+[Lean fixture](../../../tests/ssa/PeggyEquational.lean)

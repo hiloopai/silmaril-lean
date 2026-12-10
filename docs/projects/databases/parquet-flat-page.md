@@ -115,6 +115,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.FlatPage.Examples
 [arrow-wheel]: https://pypi.org/project/pyarrow/26.0.1/#files
 [numpy-wheel]: https://pypi.org/project/numpy/2.4.3/#files
 [thrift]: https://codeload.github.com/apache/thrift/tar.gz/27e8a425ffb498e190df3a12e239326bf5ba9ed6
-[oracle]: ../../scripts/parquet-flat-page/PyArrowOracle.py
-[vectors]: ../../tests/formats/parquet-flat-page/pyarrow-26.0.1.tsv
-[lean]: ../../Silmaril/Formats/Parquet/FlatPage/Examples.lean
+[oracle]: ../../../scripts/parquet-flat-page/PyArrowOracle.py
+[vectors]: ../../../tests/formats/parquet-flat-page/pyarrow-26.0.1.tsv
+[lean]: ../../../Silmaril/Formats/Parquet/FlatPage/Examples.lean

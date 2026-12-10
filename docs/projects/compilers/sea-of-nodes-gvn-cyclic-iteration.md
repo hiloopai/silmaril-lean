@@ -5,7 +5,7 @@ current typed `Loop.Graph`. Each success removes one header producer.
 The next call rebuilds the view from the shortened table, including its
 shifted origins and actual Phi columns. When a step returns `none`, the
 driver returns its current loop and the count of successful deletions.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Defs.lean) ·
 [Native view builder](sea-of-nodes-gvn-cyclic-builder.md) ·
 [One-step search](sea-of-nodes-gvn-cyclic-pass.md)
 
@@ -29,7 +29,7 @@ driver returns its current loop and the count of successful deletions.
   in that view's enumeration. A refused view build is also a stop
   condition. Calling the builder on the final loop distinguishes them.
 
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Thms.lean)
 
 ## Regression and scope
 
@@ -41,7 +41,7 @@ to four. A fresh build finds the second redirect and shrinks it to
 three. The final loop remains buildable and returns 4 after two
 backedges. One backedge of budget still yields `none`. A separate test
 keeps the original loop when a Phi entry reads a preheader producer.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
 
 The result is relative to the existing direct-argument-entry builder
 and the search's direct deletions and single-use redirect/delete

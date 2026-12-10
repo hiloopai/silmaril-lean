@@ -7,8 +7,8 @@ at the exact typed entry operands, and selects the first carried lane
 with the same ID as the capture position. Predicates use their own
 capture positions. The temporary input bank contains the concrete
 original latch tuple followed by the original inputs.
-[Adapter](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Defs.lean) ·
-[Intern evaluator](../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Intern/Thms.lean)
+[Adapter](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Defs.lean) ·
+[Intern evaluator](../../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Intern/Thms.lean)
 
 `equal_lane_ids` proves that two word IDs in that one preheader table
 denote equal initial latch values for every typed input.
@@ -19,7 +19,7 @@ classes to Φ and header vertices. It still compares the entry
 position and the relabeled feedback operand in occurrence order.
 `normalized_phi_occurrences` exposes both required equalities for
 same-class Φ vertices.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Thms.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Thms.lean) ·
 [Existing builder](sea-of-nodes-gvn-cyclic-builder.md)
 
 `Builder.build_of_direct_entry` proves that the existing builder
@@ -31,7 +31,7 @@ guard, exit and all feedback reads decode in the completed table.
 `prepare_builds` supplies the direct-entry premise for any native
 graph in this profile, including the graph returned after a checked
 deletion and restoration.
-[Builder admission theorem](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Thms.lean)
+[Builder admission theorem](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Thms.lean)
 
 ## Native rewrite
 
@@ -61,7 +61,7 @@ every deletion the enumerated proposals can produce at the computed
 partition. This says nothing about edits outside those proposals.
 `restore?` still checks arbitrary supplied edited graphs for capture
 reads.
-[Restoration theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Thms.lean)
+[Restoration theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Thms.lean)
 
 A successful result keeps the original preheader and entry column and
 removes exactly one header binding. `optimize_activation` preserves
@@ -83,7 +83,7 @@ two checked deletions restore. With mismatched feedback, the loop still
 builds and the same 16 proposals yield zero checked deletions. The
 universal restoration theorem rules out a first rejected restoration
 followed by a later successful one in this scan.
-[Native regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Regression.lean)
+[Native regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Builder/Preheader/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.Builder.Preheader

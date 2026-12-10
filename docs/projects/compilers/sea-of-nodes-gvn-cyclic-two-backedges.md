@@ -7,7 +7,7 @@ the native `Quads.Loop.Tail.TwoBackedges.Program` with one preheader, one
 header, and two distinct feedback blocks entering that header.
 [Coverage ledger](sea-of-nodes/coverage.md) ·
 [Single-backedge driver](sea-of-nodes-gvn-cyclic-preheader-iteration.md) ·
-[Native two-feedback program](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Defs.lean)
+[Native two-feedback program](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Defs.lean)
 
 Nominate a pair of carried word slots and a replacement word slot for
 the return. The checker assigns structural keys to exact typed argument
@@ -22,9 +22,9 @@ bank. Predicate operations cannot supply operand values to a word
 producer in the admitted signature. The checker ignores predicate
 values and checks both occurrences, including one that could be
 unreachable on a particular input.
-[Checker](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Defs.lean) ·
-[Word keys](../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Defs.lean) ·
-[Native opcode profile](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean)
+[Checker](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Defs.lean) ·
+[Word keys](../../../Silmaril/SSA/SeaOfNodes/GVN/WordNumber/Defs.lean) ·
+[Native opcode profile](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean)
 
 `arrives_eq` proves the nominated pair equal at every actual header
 arrival. If `rewrite?` returns a program, that program changes only the
@@ -33,7 +33,7 @@ feedback occurrence with its full bank, or the returned word.
 `rewrite_run_eq` lifts that invariant to the native CFG's block-budget
 execution on the original input bank. Existential finite returns and
 absence at every finite budget follow.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Thms.lean)
 
 ```lean
 module
@@ -65,7 +65,7 @@ Reversing a subtraction on only the false occurrence refuses the edit
 even though the preheader, true occurrence, and conditional exit match.
 Forcing that rejected redirect would change the false-route return
 from `9` to the word encoding `-3`.
-[Executable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Regression.lean)
+[Executable regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/TwoBackedges/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.TwoBackedges

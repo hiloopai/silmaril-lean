@@ -49,7 +49,7 @@ mkdir -p /tmp/typed-zstd-replacement-streams
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd_replacement_stream_writer.py /tmp/typed-zstd-replacement-streams
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Writer/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd_replacement_stream_writer.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Writer/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd_replacement_stream_writer.py

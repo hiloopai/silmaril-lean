@@ -4,7 +4,7 @@ This slice fixes shape `[64]` and element type `i32`. Expressions have one
 available tile argument. Inputs to splats are already evaluated `i32` bit
 patterns. A range is `[start, start + 64)` with `0 ≤ start < 2^31 - 64`, so
 both endpoints fit in signed `i32` and the length is a power of two.
-[Definitions](../../Silmaril/SSA/MLIR/Triton/Defs.lean)
+[Definitions](../../../Silmaril/SSA/MLIR/Triton/Defs.lean)
 
 | Layer | Operation | Admitted interpretation |
 | --- | --- | --- |
@@ -44,8 +44,8 @@ whole-expression equality, including conversions nested around any admitted
 expression. `Expr.extract_denote_eq_erase` gives equality for every in-bounds
 `Tensor.extract`. The examples check that lane 3, register 1 changes from
 45 to 17 on `arange(10, 74)` while logical coordinate 7 still observes 17.
-[Theorems](../../Silmaril/SSA/MLIR/Triton/Thms.lean) ·
-[Lean examples](../../Silmaril/SSA/MLIR/Triton/Examples.lean)
+[Theorems](../../../Silmaril/SSA/MLIR/Triton/Thms.lean) ·
+[Lean examples](../../../Silmaril/SSA/MLIR/Triton/Examples.lean)
 
 Layout erasure is a logical interpretation across the frontend/IR layers.
 Physical lowering would require a model of how a target implements each slot

@@ -6,7 +6,7 @@ control for the fixed physical window. Each instruction rewrites the scanned
 symbol unchanged and moves one cell toward the target. The proof counts the
 exact number of native moves, keeps every head position within the prepared
 union of the two tracks, and preserves both symbols at every absolute cell.
-[`CountdownDriver.Thms`](../../Silmaril/Computability/CappedSpace/CountdownDriver/Thms.lean)
+[`CountdownDriver.Thms`](../../../Silmaril/Computability/CappedSpace/CountdownDriver/Thms.lean)
 
 From the moved head produced by a guarded simulator handoff, the outward leg
 reaches the original counter entry. The return leg uses the saved simulator
@@ -14,7 +14,7 @@ index as its control target and restores the exact relative tape and head.
 The same seek theorem applies if the caller supplies a changed tape at the
 counter entry. The example executes a native simulator step followed by both
 seek legs and checks the counter digit and simulator mark at their shared
-physical cell. [Examples](../../Silmaril/Computability/CappedSpace/CountdownDriver/Examples.lean)
+physical cell. [Examples](../../../Silmaril/Computability/CappedSpace/CountdownDriver/Examples.lean)
 
 The binary-word reference loop checks the cap and observes a halt before
 requiring a decrement. A live transition with zero remaining fuel rejects,

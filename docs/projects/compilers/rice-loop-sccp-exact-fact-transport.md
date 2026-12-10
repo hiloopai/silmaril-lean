@@ -26,7 +26,7 @@ covered valuation lets us probe each coordinate by varying it alone.
 Boolean and positive-width word carriers have at least two values, so
 each constant can be distinguished from an overdefined fact. This
 recovers equality of the actual fact tuples.
-[Public laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FactTransport/Thms.lean) ·
+[Public laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FactTransport/Thms.lean) ·
 [Earlier coverage comparison](rice-loop-sccp-port-composition.md)
 
 ## From first admission to the final compiler
@@ -86,4 +86,4 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.ContextEmbedding.LiftC
 -- Intermediate, staged, and direct CF and numbered artifacts return 99 and 14 respectively.
 ```
 
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FactTransport/Regression.lean)
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FactTransport/Regression.lean)

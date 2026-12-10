@@ -20,9 +20,9 @@ same fixed family, with independent same-endpoint D lifting.
 
 Public API:
 
-- [`CallDivergence/Defs.lean`](../../Silmaril/Wasm/V1/SOS/CallDivergence/Defs.lean)
-- [`CallDivergence/Thms.lean`](../../Silmaril/Wasm/V1/SOS/CallDivergence/Thms.lean)
-- [`CallDivergence/Tests.lean`](../../Silmaril/Wasm/V1/SOS/CallDivergence/Tests.lean)
+- [`CallDivergence/Defs.lean`](../../../Silmaril/Wasm/V1/SOS/CallDivergence/Defs.lean)
+- [`CallDivergence/Thms.lean`](../../../Silmaril/Wasm/V1/SOS/CallDivergence/Thms.lean)
+- [`CallDivergence/Tests.lean`](../../../Silmaril/Wasm/V1/SOS/CallDivergence/Tests.lean)
 
 ## Exact reached-point policy
 

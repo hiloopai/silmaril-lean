@@ -22,7 +22,7 @@ commit, or locking modules. For the current top-level map across all SQLite
 layers, see [the SQLite entrypoint](sqlite.md).
 
 Related pages: [Track E coverage](sqlite-track-e/coverage-v1.md) (API, VM and
-architecture), the [integrity slice](../../Silmaril/Formats/Sqlite/Integrity/README.md)
+architecture), the [integrity slice](../../../Silmaril/Formats/Sqlite/Integrity/README.md)
 (stock `quick_check`/`integrity_check` line by line), [file and record
 readers](sqlite-file-format.md), [abstract VFS](sqlite-vfs.md), and the
 [D1](sqlite-relational-d1.md) and [D2](sqlite-relational-d2.md) relational
@@ -32,7 +32,7 @@ models. This page links to them rather than repeating them.
 
 | Authority | Exact identity |
 | --- | --- |
-| Source | Amalgamation `sqlite-amalgamation-3540100.zip`, SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9` ([releases.toml](../../corpus/sqlite/releases.toml)). It is vendored at `corpus/sqlite/upstream/sqlite-amalgamation-3540100/`, with `sqlite3.c` SHA-256 `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52` ([upstream.sha256](../../corpus/sqlite/upstream.sha256)). `SQLITE_SOURCE_ID` is `2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76` (`sqlite3.h:151`). |
+| Source | Amalgamation `sqlite-amalgamation-3540100.zip`, SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9` ([releases.toml](../../../corpus/sqlite/releases.toml)). It is vendored at `corpus/sqlite/upstream/sqlite-amalgamation-3540100/`, with `sqlite3.c` SHA-256 `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52` ([upstream.sha256](../../../corpus/sqlite/upstream.sha256)). `SQLITE_SOURCE_ID` is `2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76` (`sqlite3.h:151`). |
 | Documentation | `https://sqlite.org/2026/sqlite-doc-3540100.zip`, 11961740 bytes, SHA3-256 `6ea5c0eff56c7fb305ca85e820070eacd96da44ae9edfb04d4c82d909540297b`. That value matches the one published on `sqlite.org/download.html`. Measured SHA-256: `e9f634ac28a4c7b48f5c389e4b08c039654ec1487512092b330ccfcfdc0816e0`. The archive is not vendored. |
 
 SHA-256 of each cited page in that archive (`fileformat2.html` is byte-identical

@@ -92,7 +92,7 @@ scripts/check-layout.sh
 ```
 
 The regression runs the recorded official and Iroh oracle fields from
-[`Vectors.lean`](../../Silmaril/Formats/Iroh/Vectors.lean) through the concrete
+[`Vectors.lean`](../../../Silmaril/Formats/Iroh/Vectors.lean) through the concrete
 kernel (not its format-only fixture callbacks). It also checks a new short
 multi-chunk final group: for `byte[i] = i mod 251` and length 17,409, create a
 `PreOrderMemOutboard` with chunk log 4, encode chunk range `16..` with

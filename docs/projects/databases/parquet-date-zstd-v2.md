@@ -6,7 +6,7 @@ Data Page V2 and reuses the checked chunk planner and Zstandard scalar
 decoder. The original chunk span, page order and footer slot counts
 are checked before decoding bodies. Stored and expanded bounds apply
 independently. The V1, GZIP and default APIs keep their existing admission.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/V2/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/V2/Defs.lean) ·
 [Selected V1 DATE](parquet-date-zstd-v1.md)
 
 The decoder checks any stored Parquet CRC on the entire original payload
@@ -18,7 +18,7 @@ extents, the selected decoding relation and the exact signed nullable
 slots. It also relates the decoded slot and present counts to the V2
 header. Required fields have no levels or nulls. This profile shares the
 decoder's strict `distance < Window_Size` condition.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/V2/Thms.lean) ·
 [Flat INT32 Zstandard](parquet-flat-zstd.md) ·
 [Parquet page header IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L662-L719)
 
@@ -44,8 +44,8 @@ counts, corruption of the original checksummed levels, and bad
 Zstandard magic with a recomputed stored CRC. Low-cap controls pin
 the stored-cap, CRC and expansion ordering. Genuine V1 and dictionary
 files exercise the V2 profile refusals.
-[Comparator](../../scripts/parquet-date-zstd-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-zstd-v2-oracle/fixtures.json) ·
+[Comparator](../../../scripts/parquet-date-zstd-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-zstd-v2-oracle/fixtures.json) ·
 [libzstd 1.5.7](https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99)
 
 ```sh

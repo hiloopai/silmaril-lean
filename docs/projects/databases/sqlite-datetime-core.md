@@ -37,7 +37,7 @@ purity checks, platform timezone lookups, and connection errors such as
 allocation and length-limit failures. `julianday`, `unixepoch`, `strftime`
 and `timediff` evaluation are future consumers of the same boundary. Context
 and platform oracles can be defined in separate modules. The abstract
-[`Machine.SQLite.DateTime.Institution`](../../Silmaril/Machine/SQLite/DateTime/Institution/Defs.lean)
+[`Machine.SQLite.DateTime.Institution`](../../../Silmaril/Machine/SQLite/DateTime/Institution/Defs.lean)
 can use an adapter that maps its seven function names to `Function` and
 observes the `.value` and `.sqlError` cases.
 

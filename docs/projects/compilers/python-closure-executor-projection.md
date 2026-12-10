@@ -4,7 +4,7 @@ The [store and dispatch projection](python-closure-finite-projection.md)
 relates finite storage operations, checked code lookup, positional
 binding and saved-caller delivery to their Core counterparts. The
 executor projection assembles these equations at the actual
-[Core step boundary](../../Silmaril/Languages/Python/Core/Closure/Executor/Thms.lean).
+[Core step boundary](../../../Silmaril/Languages/Python/Core/Closure/Executor/Thms.lean).
 The fixed code table is the view of finite rows. Machine states retain
 the original typed frames, bodies, continuations, stacks and result
 payloads. Each state carries a finite heap, with its exact frontier and
@@ -25,8 +25,8 @@ states expose their existing `Result` and faults remain in the
 machine's fault state and event. The fixtures exercise a callee write
 that persists through success and exception propagation, exact saved
 frame restoration and a missing-code fault.
-[Projection theorems](../../Silmaril/Languages/Python/Core/Closure/Finite/Executor/Thms.lean)
-· [Fixtures](../../Silmaril/Languages/Python/Core/Closure/Finite/Executor/Examples.lean)
+[Projection theorems](../../../Silmaril/Languages/Python/Core/Closure/Finite/Executor/Thms.lean)
+· [Fixtures](../../../Silmaril/Languages/Python/Core/Closure/Finite/Executor/Examples.lean)
 
 The scope is the fixed positional closure executor. Its code-table
 and initial heap hypotheses are the existence of the finite witnesses

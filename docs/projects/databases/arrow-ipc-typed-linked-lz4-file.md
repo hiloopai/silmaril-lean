@@ -44,7 +44,7 @@ lake build --wfail +Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Link
 lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Linked.Thms
 ```
 
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Linked/Thms.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_lz4_file.py
-[control]: ../../scripts/arrow-ipc-dictionary/typed_lz4_linked_file_control.py
-[history]: lz4-linked-frame.md
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Linked/Thms.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_file.py
+[control]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_linked_file_control.py
+[history]: ../formats/lz4-linked-frame.md

@@ -16,7 +16,7 @@ be infinite, as in the reference module. `Graph.IsBag` states `IsABag`, and
 the multiplicity on bags and zero for an absent member of any graph. A bag's
 domain is exactly its set of keys with a positive count, so bags with equal
 counts are equal (`Graph.IsBag.ext`).
-[Tagged definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Defs.lean) · [Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Thms.lean)
+[Tagged definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Defs.lean) · [Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Thms.lean)
 
 | Operator | Denotation and checked laws |
 | --- | --- |
@@ -101,7 +101,7 @@ Boolean adapters and `Bags.external policy invalid`.
 get no primitive interpretation. The lowering expands each use of the
 `LET B` in `(-)` with fresh witness slots. The `\sqsubseteq` body lowers to a
 conjunction of `\subseteq` and a bounded universal quantifier.
-[Source selector](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Defs.lean)
+[Source selector](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Defs.lean)
 
 ## Verification
 
@@ -159,7 +159,7 @@ models:
   `BagUnion({[e \in {1} |-> 0], UnionA})` is `UnionA`, as in the pinned body.
 - TLC rejects `BagUnion(TRUE)` (not a finite enumerable set) and cannot
   enumerate `{SetToBag({n}) : n \in Nat}`.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/BagsSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Tests.lean) · [Pins and oracle](../../scripts/tla-bags/check.py) · [Fixture license](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/standard/LICENSE.md)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/BagsSource.tla) · [Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Tests.lean) · [Pins and oracle](../../../scripts/tla-bags/check.py) · [Fixture license](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/standard/LICENSE.md)
 
 ## `BagOfAll`
 
@@ -178,7 +178,7 @@ Its domain is `g.domain.image F`, and at each key `e` it stores
 `(g.fiberCopies F e).partialCount g.domain`, where `Graph.fiberCopies F g e`
 is `[d \in BagToSet(B) |-> IF F(d) = e THEN B[d] ELSE 0]`. `F(d) = e` is
 value equality, as the tagged `=` decides it.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Defs.lean) · [Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Thms.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Defs.lean) · [Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Thms.lean)
 
 - `count_bagOfAll` is the pushforward law, for every graph and every `F`:
   the count of `e` is `∑ᶠ d ∈ F ⁻¹' {e}, g.count d`. A noninjective `F` adds
@@ -240,7 +240,7 @@ apply. `check` does not admit a `BagOfAll` call inside a larger expression,
 such as `CopiesIn(1, BagOfAll(F, B))`: that is a call of `CopiesIn`. The
 opt-in `compose` below admits it. This is not general recursive elaboration
 and not a higher-order primitive signature.
-[Checked call](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Defs.lean) · [Call laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Thms.lean)
+[Checked call](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Defs.lean) · [Call laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Thms.lean)
 
 ### Verification
 
@@ -278,7 +278,7 @@ differences, which the Lean interpretation does not model:
 - TLC rejects `BagIn(1, Merge)` over Boolean keys, since it cannot compare an
   integer with a Boolean. The Lean count of `1` is `0`.
 - TLC rejects a non-function operand and `SetToBag(Nat)`.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/BagOfAllSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAllTests.lean) · [Pins and oracle](../../scripts/tla-bags/check.py) · [Pinned TLC override](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/Bags.java) · [Book §18.3](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=360)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/BagOfAllSource.tla) · [Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAllTests.lean) · [Pins and oracle](../../../scripts/tla-bags/check.py) · [Pinned TLC override](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/Bags.java) · [Book §18.3](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=360)
 
 ### Composition
 
@@ -366,7 +366,7 @@ example `CopiesIn(1, BagOfAll(F, B))`, `BagCardinality(BagOfAll(F, B))`,
   `Composite.evalSelected_of_assignHoles` step through `evalSelected`. These
   hold for every accepted expression. The `Graph.bagOfAll` laws then describe
   each hole.
-[Composition](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Compose/Defs.lean) · [Composition laws](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Compose/Thms.lean) · [Selected-branch proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Compose.lean)
+[Composition](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Compose/Defs.lean) · [Composition laws](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Compose/Thms.lean) · [Selected-branch proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/DataElab/Bags/BagOfAll/Compose.lean)
 
 With `B == [n \in {1, 2, 3} |-> n]`, `d == 0`, `e == 7`, a fixture-level
 `Sum(f) == 99` and `Count(G(_), S) == BagCardinality(BagOfAll(G, S))`, the
@@ -415,7 +415,7 @@ and `IfNested = 2`, where TLC skips the untaken branch. TLC rejects the three
 operands outside the guarded domain. It also rejects `IfUndefined`,
 `IfConditionUndefined` and `IfNonBoolean`, the fixture's three cases where
 `evalSelected` gives `none`, each with its expected message.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/BagOfAllComposeSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAllComposeTests.lean) · [Pins and oracle](../../scripts/tla-bags/check.py)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/BagOfAllComposeSource.tla) · [Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/BagOfAllComposeTests.lean) · [Pins and oracle](../../../scripts/tla-bags/check.py)
 
 ## `SubBag`
 
@@ -475,7 +475,7 @@ The book's definition, kept in the module as a comment, is
 `Graph.subBagsOn g t` is the set of bags `h` with `DOMAIN h ⊆ t` and
 `h.count x ≤ g.count x` at every `x`, and `Graph.subBags g` is
 `g.subBagsOn g.domain`, the book's set.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Defs.lean) · [Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Thms.lean) · [Proofs](../../Silmaril/Proofs/Logic/Temporal/TLA/Data/Tagged/SubBag.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Defs.lean) · [Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Bags/Thms.lean) · [Proofs](../../../Silmaril/Proofs/Logic/Temporal/TLA/Data/Tagged/SubBag.lean)
 
 - `mem_subBags`, for every graph: a value is a member exactly when it is a bag
   whose counts are bounded by `B`'s. A key absent from `B` has count `0`, so no
@@ -533,7 +533,7 @@ structurally equal to a transcription of the body above, which
 `SolvesSubBagRecursion` and the definitions state, and checks that two
 one-token mutations of the transcription (`0..B[x]` for `1..B[x]`, and `{}` for
 `{<< >>}`) fail that comparison.
-[Source selector](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Defs.lean)
+[Source selector](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Defs.lean)
 
 ### Verification
 
@@ -566,7 +566,7 @@ pinned recursion here. It also checks four differences, which the Lean
 interpretation does not model: TLC stops at `DOMAIN TRUE`, at `RSB[B]` for a
 zero multiplicity (the domain of `RSB` is `{<< >>}`), at its `SetToBag`
 override on `Nat`, and at `r \geq s` on Boolean multiplicities.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/SubBagSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/SubBagTests.lean) · [Pins and oracle](../../scripts/tla-bags/check.py) · [Book §18.3](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=360)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/Fixtures/SubBagSource.tla) · [Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/Bags/SubBagTests.lean) · [Pins and oracle](../../../scripts/tla-bags/check.py) · [Book §18.3](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=360)
 
 ## Remaining Bags work
 

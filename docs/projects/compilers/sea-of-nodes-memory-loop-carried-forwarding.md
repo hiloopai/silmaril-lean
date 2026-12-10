@@ -18,8 +18,8 @@ that the captured cell and each listed writer’s concrete cell be
 unequal. `rewriteChecked` checks those inequalities at the invocation.
 The first Load sees version zero, and all remaining effects keep their
 table order.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Defs.lean) ·
-[Disjoint certificate](../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Defs.lean) ·
+[Disjoint certificate](../../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Thms.lean)
 
 The target’s entry table performs one Load and exports it with the
 initial heap. The target body is the original typed suffix
@@ -32,7 +32,7 @@ entry. `rewriteWith_stored_reads` ties the actual Store word to the
 captured cell after the suffix. On every input satisfying the certificate,
 the exact-backedge and finite-return theorems preserve the returned word
 and entire final heap.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Thms.lean)
 
 The same-wire fixture logs the entry value and changing carried words,
 including an exit at zero backedges. The separate-wire fixture tests
@@ -43,7 +43,7 @@ The certified suffix fixture adds a fifth Store that writes the guard
 word to a distinct logging cell while the fourth Store supplies feedback.
 The checker rejects an uncovered writer and an invocation where the
 logging port aliases the captured cell.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Regression.lean)
 
 ## Discover the latest Store
 
@@ -53,20 +53,20 @@ Store with that exact port and collects every newer Store’s original
 writer port in the same order. A newer writer outside the typed argument
 profile blocks discovery. The existing suffix checker validates the
 selection before returning the graph and its certificate.
-[Search definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Search/Defs.lean)
+[Search definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Search/Defs.lean)
 
 `discover_latest` identifies the actual Store occurrence and the complete
 suffix. It proves port distinctness. `discoverChecked` checks concrete
 cell inequality separately for each invocation. The exact-backedge and
 finite-return theorems reuse the certified suffix proof under those
 inequalities.
-[Search theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Search/Thms.lean)
+[Search theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Search/Thms.lean)
 
 The discovery fixture selects Store 3 over Store 1 and keeps Store 4’s
 logging effect. It completes two backedges with the whole heap checked.
 The same graph rejects an invocation where log aliases head. A second
 graph has only a Store to another port and yields no candidate.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Carried/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Loop.Forwarding.Carried.Search.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Loop.Forwarding.Carried.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Loop.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Forwarding.Disjoint.Regression'

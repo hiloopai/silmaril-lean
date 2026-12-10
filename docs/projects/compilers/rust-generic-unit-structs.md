@@ -32,7 +32,7 @@ untouched suffix. It delegates parameter/predicate syntax and is not a
 Rust compiler correspondence theorem. Hand-written AST fixtures and nested
 module checks are in `Frontend/GenericStructChecks.lean`.
 
-Run `python3 docs/projects/rust-tuple-struct-probe.py` with Rust 1.85.0 and
+Run `python3 docs/projects/compilers/rust-tuple-struct-probe.py` with Rust 1.85.0 and
 cached exact Cargo dependencies. It probes root parse, `-Zno-analysis`, and
 stable metadata separately, and checks live token and `syn` shapes. Const
 parameters, where-only and combined headers (including trailing commas),

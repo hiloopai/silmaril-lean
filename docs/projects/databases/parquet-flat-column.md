@@ -116,8 +116,8 @@ make check CHECK_TARGETS='+Silmaril.Formats.Parquet.MixedBooleanFloat.Tests +Sil
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-mixed-boolean-float/Axioms.lean
 ```
 
-[defs]: ../../Silmaril/Formats/Parquet/FlatColumn/Defs.lean
-[column-thms]: ../../Silmaril/Formats/Parquet/FlatColumn/Thms.lean
-[mixed-thms]: ../../Silmaril/Formats/Parquet/MixedBooleanFloat/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/MixedBooleanFloat/Tests.lean
-[oracle]: ../../scripts/parquet-mixed-boolean-float/Oracle.py
+[defs]: ../../../Silmaril/Formats/Parquet/FlatColumn/Defs.lean
+[column-thms]: ../../../Silmaril/Formats/Parquet/FlatColumn/Thms.lean
+[mixed-thms]: ../../../Silmaril/Formats/Parquet/MixedBooleanFloat/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/MixedBooleanFloat/Tests.lean
+[oracle]: ../../../scripts/parquet-mixed-boolean-float/Oracle.py

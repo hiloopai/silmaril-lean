@@ -53,11 +53,11 @@ in the two-codec domain. The earlier converter's source-open,
 writer, GZIP and Zstandard failures compare exactly after lifting
 their typed errors.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithSnappy/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithSnappy/Thms.lean) ·
 [Two-codec profile](parquet-timestamp-mixed-codec-v2.md) ·
 [Snappy V2 dispatch](parquet-timestamp-snappy-dispatch-v2.md) ·
-[Comparator](../../scripts/parquet-timestamp-mixed-codec-v2-snappy-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-mixed-codec-v2-snappy-oracle/fixtures.json) ·
+[Comparator](../../../scripts/parquet-timestamp-mixed-codec-v2-snappy-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-mixed-codec-v2-snappy-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

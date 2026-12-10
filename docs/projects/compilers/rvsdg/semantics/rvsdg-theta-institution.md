@@ -5,7 +5,7 @@ The sides share a carried port signature and have independent numbered
 primitive/γ bodies. For every input, satisfaction compares all returned
 tuples and whether each graph admits infinitely many completed continuing
 iterations. Iteration counts and internal body observations are outside the
-equation's observation. [Definitions](../../../../Silmaril/SSA/RVSDG/Theta/Institution/Defs.lean)
+equation's observation. [Definitions](../../../../../Silmaril/SSA/RVSDG/Theta/Institution/Defs.lean)
 
 Signatures, indexed opcode maps, total deterministic models and their
 reducts come from the [acyclic RVSDG dialect institution](rvsdg-institution.md).
@@ -14,13 +14,13 @@ feedback. One body step agrees after relabelling and reduction, including
 both the continue tag and the updated tuple. Consequently the same finite
 return derivations and infinite restart sequences witness the two loop
 observations. These equivalences give the satisfaction condition in the
-repository's `Sign ⥤ Room` interface. [Theorems](../../../../Silmaril/SSA/RVSDG/Theta/Institution/Thms.lean)
+repository's `Sign ⥤ Room` interface. [Theorems](../../../../../Silmaril/SSA/RVSDG/Theta/Institution/Thms.lean)
 
 The checked example migrates two indexed body opcodes to a single target
 opcode. The translated equation and its reduct hold, and on input zero the
 translated loop returns three after three body executions. In a source
 model where one opcode stops and the other continues indefinitely, the
-source equation fails. [Fixture](../../../../tests/ssa/RVSDGThetaInstitution.lean)
+source equation fails. [Fixture](../../../../../tests/ssa/RVSDGThetaInstitution.lean)
 
 The institution concerns one enclosing tail-controlled θ per side, with
 acyclic bodies and discrete model categories. Equality in the categorical

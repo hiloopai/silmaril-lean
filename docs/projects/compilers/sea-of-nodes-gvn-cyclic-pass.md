@@ -4,7 +4,7 @@
 `Loop.Graph`. It computes the stable partition with `FixedPoint.normalize`
 and tries typed proposals without a caller-supplied candidate. A success
 is a loop with one fewer header producer.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Pass/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Pass/Defs.lean) ·
 [Stable partition](sea-of-nodes-gvn-cyclic-fixed-point.md) ·
 [Certified view](sea-of-nodes-gvn-cyclic-activation.md)
 
@@ -43,7 +43,7 @@ header even if some producers are absent from the view.
   scan covers every typed producer of its supplied header, as shown by
   `firstDeletion?_eq_none_iff`.
 
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Pass/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Pass/Thms.lean)
 
 ## Regression and scope
 
@@ -53,7 +53,7 @@ backedges. In a variant, both equivalent increment producers are live on
 the feedback column. The same local redirect is accepted and the
 whole search returns `none`. The feedback uses prevent both increments
 from being dropped.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
 
 The result is one shrinking step. Repeating the search with cyclic
 redirects needs a fresh certified view of the new loop. Its producer

@@ -78,7 +78,7 @@ make check CHECK_TARGETS=+"$root".Checks
 The fixtures exercise aliasing, mode mismatch, missing grants, owner and
 open-lifetime isolation, dirty residents, a cold/warm row hit, and a
 short read that leaves the target vacant. They print the adapter theorem
-dependencies for comparison with the [axiom policy](../../../policy.toml).
+dependencies for comparison with the [axiom policy](../../../../policy.toml).
 
 [registry]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/os.c#L352-L447
 [vfs-open]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/os.c#L215-L233

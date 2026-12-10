@@ -4,13 +4,13 @@
 [the encoded checker](pds-encoded-checker.md) charge the checker in a list-cell model and
 state, repeatedly, the same missing piece: **nothing relates a charge to an actual machine**.
 This topic starts that bridge with a real one — a `Turing.FinTM2`, the model
-[`UniformHaltingClock.Program`](../../Silmaril/Computability/UniformHaltingClock/Defs.lean)
+[`UniformHaltingClock.Program`](../../../Silmaril/Computability/UniformHaltingClock/Defs.lean)
 is built on and the one `Complexity.EXPTIME` ultimately quantifies over — implementing the
 decoder's first stage and proved against it.
 
-[`Machine.Defs`](../../Silmaril/Computability/Pds/Machine/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Machine/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Machine/Examples.lean)
+[`Machine.Defs`](../../../Silmaril/Computability/Pds/Machine/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Machine/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Machine/Examples.lean)
 
 ## The machine
 
@@ -106,7 +106,7 @@ stage.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Machine/Examples.lean) runs the actual
+[`Examples`](../../../Silmaril/Computability/Pds/Machine/Examples.lean) runs the actual
 `Turing.TM2` step function in the kernel: `u u s` halts after exactly **three** transitions
 with `Tok.s` in the state, **two** ticks on the output stack and an empty input stack, and a
 fourth transition is unavailable; `u s l r` stops at the terminator and leaves `l r` on the

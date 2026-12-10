@@ -2,12 +2,12 @@
 
 The bundle checks a named, finite inventory of SQLite 3.54.1 functions. It uses
 the signature-indexed bodies, named interface, and pointwise module relation
-from [typed module translation](module-translation.md). The source module
+from [typed module translation](../compilers/module-translation.md). The source module
 holds the observed slice at each slot. The target module holds a typed IR body
 at each translated slot. Missing and unsupported rows stay visible in the
 inventory, and all builds share the same declaration order, signature, ABI,
 and frame. The closed-leaf profile requires an empty import list. The
-[function-bag linker](function-bags.md) handles interprocedural wiring and
+[function-bag linker](../compilers/function-bags.md) handles interprocedural wiring and
 open ports. These leaves use the typed module interface and have no such wires.
 
 | Logical ID | SQLite symbol | Signature and frame |
@@ -29,7 +29,7 @@ The `-O0` bodies have stack frames and remain in the manifest with their
 extents and blockers. In `-Og`, the CFG for `sqlite3_setlk_timeout` has a
 conditional branch with two distinct return sites. The `-O2` and ET_REL
 versions use CMOV. The `-Og` threadsafe body exercises the straight-line
-register checker. [Exact artifact pins](../../tools/sqlite-leaf-bundle/profile.json)
+register checker. [Exact artifact pins](../../../tools/sqlite-leaf-bundle/profile.json)
 
 ## Producer and replay
 
@@ -112,8 +112,8 @@ byte length. A downstream DASL adapter can consume this projection, supply
 the independent slice, and invoke the typed row checker. The host reader
 establishes file binding for the general pipeline. The Lean proposition is
 relative to the supplied inventory. The GCC `-Og` get fixture also reuses
-the existing kernel-checked ELF layout receipt. [Checker API](../../Silmaril/Elf/LeafBundle/Thms.lean) ·
-[Operational and negative tests](../../tools/sqlite-leaf-bundle/SqliteLeafBundleChecks.lean)
+the existing kernel-checked ELF layout receipt. [Checker API](../../../Silmaril/Elf/LeafBundle/Thms.lean) ·
+[Operational and negative tests](../../../tools/sqlite-leaf-bundle/SqliteLeafBundleChecks.lean)
 
 ## First-return contracts
 

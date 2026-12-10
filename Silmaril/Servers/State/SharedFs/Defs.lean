@@ -7,7 +7,7 @@ public import Silmaril.Servers.State.OwnedFs.Defs
 /-!
 # State model (c): WASI over a file system that others may change
 
-See `docs/projects/http-servers.md` (section "State models"). The servers of
+See `docs/projects/systems/http-servers.md` (section "State models"). The servers of
 `Silmaril.Servers.State.OwnedFs`, but the files are shared: between handler runs, the
 environment `E : Fs → Fs → Prop` may change them (another process, an operator, a deploy).
 The handler runs stay atomic with respect to the environment: a run reads and writes the files

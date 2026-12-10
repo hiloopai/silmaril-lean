@@ -205,25 +205,25 @@ The witness file also prints transitive axiom dependencies for the new
 definitions, exported laws and checked examples. The allowed set is
 `propext`, `Classical.choice` and `Quot.sound`. [Policy][policy]
 
-[defs]: ../../Silmaril/X86/MemoryModel/Interchange/Defs.lean
-[laws]: ../../Silmaril/X86/MemoryModel/Interchange/Thms.lean
-[checks]: ../../tests/x86/memory-model/Interchange.lean
-[tso]: ../../Silmaril/X86/MemoryModel/Tso/Defs.lean
-[axiomatic]: ../../Silmaril/X86/MemoryModel/Axiomatic/Defs.lean
-[lattice-defs]: ../../Silmaril/X86/MemoryModel/Lattice/Defs.lean
-[lattice]: ../../Silmaril/X86/MemoryModel/Lattice/Thms.lean
-[litmus]: ../../Silmaril/X86/MemoryModel/Litmus/Models/Defs.lean
-[litmus-laws]: ../../Silmaril/X86/MemoryModel/Litmus/Models/Thms.lean
-[opax]: ../../Silmaril/X86/MemoryModel/OpAx/Thms.lean
-[cir]: ../../Silmaril/X86/Concurrency/Cir/Defs.lean
-[cir-laws]: ../../Silmaril/X86/Concurrency/Cir/Thms.lean
-[cir-seq]: ../../Silmaril/X86/Concurrency/Cir/Seq/Thms.lean
-[process]: ../../Silmaril/Process/Mt/Defs.lean
-[byte-view]: ../../Silmaril/Process/Mt/Tso/ByteView/Thms.lean
-[track-a]: track-a-concurrency.md
+[defs]: ../../../Silmaril/X86/MemoryModel/Interchange/Defs.lean
+[laws]: ../../../Silmaril/X86/MemoryModel/Interchange/Thms.lean
+[checks]: ../../../tests/x86/memory-model/Interchange.lean
+[tso]: ../../../Silmaril/X86/MemoryModel/Tso/Defs.lean
+[axiomatic]: ../../../Silmaril/X86/MemoryModel/Axiomatic/Defs.lean
+[lattice-defs]: ../../../Silmaril/X86/MemoryModel/Lattice/Defs.lean
+[lattice]: ../../../Silmaril/X86/MemoryModel/Lattice/Thms.lean
+[litmus]: ../../../Silmaril/X86/MemoryModel/Litmus/Models/Defs.lean
+[litmus-laws]: ../../../Silmaril/X86/MemoryModel/Litmus/Models/Thms.lean
+[opax]: ../../../Silmaril/X86/MemoryModel/OpAx/Thms.lean
+[cir]: ../../../Silmaril/X86/Concurrency/Cir/Defs.lean
+[cir-laws]: ../../../Silmaril/X86/Concurrency/Cir/Thms.lean
+[cir-seq]: ../../../Silmaril/X86/Concurrency/Cir/Seq/Thms.lean
+[process]: ../../../Silmaril/Process/Mt/Defs.lean
+[byte-view]: ../../../Silmaril/Process/Mt/Tso/ByteView/Thms.lean
+[track-a]: ../databases/track-a-concurrency.md
 [freyd]: letpariter-ordered-freyd.md
 [freyd-trace]: letpariter-ordered-freyd.md#trace-model-and-evidence
 [iteration]: sc-brookes-iteration.md
 [sc-interpretation]: brookes-letpariter.md
 [evaluator]: letpariter.md
-[policy]: ../../policy.toml
+[policy]: ../../../policy.toml

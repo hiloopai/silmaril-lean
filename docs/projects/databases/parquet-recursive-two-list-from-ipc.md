@@ -50,7 +50,7 @@ edits exercise malformed later records, missing and truncated EOS,
 trailing input, and another EOS. Seventeen typed checks cover the
 original prefix and exact source error, source batch limits and
 precedence over target limits, and the checked writer's refusals.
-[Producer, input and output pins](../../scripts/parquet-recursive-two-list-from-ipc-oracle/fixtures.json)
+[Producer, input and output pins](../../../scripts/parquet-recursive-two-list-from-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Writer.FromIpc.Thms

@@ -2,7 +2,7 @@
 
 `Silmaril.Data.Layout.Relations` relates finite by-value declarations at a typed
 module boundary. It is a component for clients such as the SQLite formalization.
-It imports the shared [C object layout](data.md) machinery and uses the [typed
+It imports the shared [C object layout](../systems/data.md) machinery and uses the [typed
 bag API](module-translation.md) from [#5746][bag-pr]. Related work includes the
 source-linked C word fixture [#5718][word-pr] and the checked SQLite state and
 dispatch examples [#5723][state-pr].
@@ -146,5 +146,5 @@ scripts/c-declaration-relations/check.sh
 [word-pr]: https://github.com/hiloopai/silmaril-lean/pull/5718
 [state-pr]: https://github.com/hiloopai/silmaril-lean/pull/5723
 [psabi]: https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/e1ce098331da5dbd66e1ffc74162380bcc213236/x86-64-ABI/low-level-sys-info.tex#L112
-[c-fixture]: ../../scripts/c-declaration-relations/packet.c
+[c-fixture]: ../../../scripts/c-declaration-relations/packet.c
 [clang]: https://snapshot.debian.org/package/llvm-toolchain-19/1%3A19.1.7-3/#clang-19_1:3a:19.1.7-3:2b:b1

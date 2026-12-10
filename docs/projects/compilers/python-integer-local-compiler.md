@@ -1,6 +1,6 @@
 # Python source to an integer local frame
 
-The [integer-local compiler](../../Silmaril/Languages/Python/Compile/Locals/Thms.lean)
+The [integer-local compiler](../../../Silmaril/Languages/Python/Compile/Locals/Thms.lean)
 accepts one undecorated parameterless function with scalar assignments,
 terminal `if` statements and value returns. Every branch ends in a return.
 Expressions use integer literals, local reads, addition, integer floor

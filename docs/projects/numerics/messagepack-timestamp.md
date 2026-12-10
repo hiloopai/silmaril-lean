@@ -1,6 +1,6 @@
 # MessagePack timestamp extension
 
-[`Defs.lean`](../../Silmaril/Formats/MessagePack/Defs.lean) defines a codec for one complete
+[`Defs.lean`](../../../Silmaril/Formats/MessagePack/Defs.lean) defines a codec for one complete
 MessagePack extension of type −1. `Timestamp` carries a signed 64-bit second and a
 nanosecond offset in `[0, 10⁹)`. This is the full timestamp96 domain.
 
@@ -31,12 +31,12 @@ the epoch. The wire has no leap-second representation, time-scale tag, zone or c
 or lexical precision. The payload width indicates field capacity.
 
 - `Timestamp.epochNanoseconds` gives the exact integer offset `seconds * 10⁹ + nanoseconds`.
-  A bridge to [`Numeric.Timestamp`](../../Silmaril/Numeric/Timestamp/Defs.lean) can put this in
+  A bridge to [`Numeric.Timestamp`](../../../Silmaril/Numeric/Timestamp/Defs.lean) can put this in
   `Ticks .utcInstant .nanosecond` under the same Unix interpretation. In the reverse direction,
   take the exact nanosecond denotation of Unix ticks, split it using Euclidean quotient and
   remainder by `10⁹`, and pass the parts to `Timestamp.ofParts?` for the signed-second range check.
 - A bridge to modern Parquet `INT64 TIMESTAMP` can use
-  [`ColumnarTimestamp.Parquet.Metadata`](../../Silmaril/Formats/ColumnarTimestamp/Defs.lean)
+  [`ColumnarTimestamp.Parquet.Metadata`](../../../Silmaril/Formats/ColumnarTimestamp/Defs.lean)
   with `isAdjustedToUTC = true`. The destination unit must be supplied explicitly. Use the
   existing exact conversion to reject precision loss and signed-64 overflow. A local Parquet
   reading requires an independently supplied interpretation before it can become a Unix instant.
@@ -46,7 +46,7 @@ APIs are outside this codec's scope.
 
 ## Proofs and regression
 
-[`Thms.lean`](../../Silmaril/Formats/MessagePack/Thms.lean) exposes the laws for the wire codec.
+[`Thms.lean`](../../../Silmaril/Formats/MessagePack/Thms.lean) exposes the laws for the wire codec.
 
 - `decode_encode value` proves `decode (encode value) = .ok value` on the full normalized domain.
 - `canonicalWidth_spec value` proves that the selected width represents the value and minimizes
@@ -55,7 +55,7 @@ APIs are outside this codec's scope.
 - `encode_length_le_of_decode h` proves that the canonical encoding is at least as short as every
   byte sequence that decodes successfully to the same timestamp, including alternate framing.
 
-The [native regression](../../tools/messagepack-timestamp/MessagePackTimestampRegression.lean)
+The [native regression](../../../tools/messagepack-timestamp/MessagePackTimestampRegression.lean)
 uses literal vectors derived from the pinned specification's width and framing rules. To reproduce
 the bytes, write the unsigned second as four big-endian octets for timestamp32. For timestamp64
 write `nanoseconds * 2³⁴ + seconds` as eight big-endian octets. For timestamp96 write the

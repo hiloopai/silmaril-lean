@@ -49,7 +49,7 @@ readback through EOS preserves the selected field name, nullability,
 unit, UTC or local interpretation, and each original group's ordered
 signed nullable ticks.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarAndDictionary/WithV1/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarAndDictionary/WithV1/Thms.lean) ·
 [Original scalar/dictionary profile](parquet-timestamp-scalar-dictionary.md) ·
 [Pinned Parquet page encoding rules](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md) ·
 [Pinned Thrift IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift)
@@ -74,9 +74,9 @@ PyArrow independently reads the mixed-version control, and Lean reports
 the first contrary header. All six refusals check the original typed
 cause and complete earlier group prefix ahead of a zero IPC batch cap.
 
-[Comparator](../../scripts/parquet-timestamp-dictionary-v1-groups-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-dictionary-v1-groups-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-dictionary-v1-groups-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-dictionary-v1-groups-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.ScalarAndDictionary.WithV1.Thms

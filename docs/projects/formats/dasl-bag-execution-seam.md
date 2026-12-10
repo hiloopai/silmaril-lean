@@ -5,12 +5,12 @@ concrete BDASL BLAKE3 wire stores (`casOfBdasl` over `BdaslFixture.lean`) —
 directly to the repository's existing ELF, x86-64, IR, and
 `Semantics.FunctionBag` execution proofs.
 
-- **Definitions:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Defs.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Defs.lean)
-- **Theorems:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Thms.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Thms.lean)
-- **Proofs:** [`Silmaril/Proofs/Elf/Corpus/SqliteDaslBag/Seam.lean`](../../Silmaril/Proofs/Elf/Corpus/SqliteDaslBag/Seam.lean)
-- **Single-source-of-truth BDASL BLAKE3 fixture:** [`Silmaril/Elf/Corpus/SqliteDaslBag/BdaslFixture.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/BdaslFixture.lean)
-- **Positive replays & fail-closed negative checks:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Checks.lean`](../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Checks.lean)
-- **External BDASL BLAKE3 authenticator & CI test:** [`scripts/check-dasl-function-bag.py`](../../scripts/check-dasl-function-bag.py) · [`scripts/test_dasl_function_bag.py`](../../scripts/test_dasl_function_bag.py)
+- **Definitions:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Defs.lean`](../../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Defs.lean)
+- **Theorems:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Thms.lean`](../../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Thms.lean)
+- **Proofs:** [`Silmaril/Proofs/Elf/Corpus/SqliteDaslBag/Seam.lean`](../../../Silmaril/Proofs/Elf/Corpus/SqliteDaslBag/Seam.lean)
+- **Single-source-of-truth BDASL BLAKE3 fixture:** [`Silmaril/Elf/Corpus/SqliteDaslBag/BdaslFixture.lean`](../../../Silmaril/Elf/Corpus/SqliteDaslBag/BdaslFixture.lean)
+- **Positive replays & fail-closed negative checks:** [`Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Checks.lean`](../../../Silmaril/Elf/Corpus/SqliteDaslBag/Seam/Checks.lean)
+- **External BDASL BLAKE3 authenticator & CI test:** [`scripts/check-dasl-function-bag.py`](../../../scripts/check-dasl-function-bag.py) · [`scripts/test_dasl_function_bag.py`](../../../scripts/test_dasl_function_bag.py)
 
 ## Architecture: abstract-name CAS in Lean + external BDASL BLAKE3 check
 

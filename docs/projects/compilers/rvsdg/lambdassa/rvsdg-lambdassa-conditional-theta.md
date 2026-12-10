@@ -6,14 +6,14 @@ branches directly to one of the two actual external labels with payload
 type `E` or `D`. The outer right choice enters the existing acyclic-body
 loop at its typed header with payload type `L`. Header, body and join
 form the existing flat block table. Feedback stays inside that table and
-the classifier is executed once at entry. [Typed source](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Defs.lean)
+the classifier is executed once at entry. [Typed source](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Defs.lean)
 
 The forward fibre uses the existing classifier, forward γ and admitted θ
 emitters. The classifier produces a selector and the existing loop carrier.
 The bypass γ arm forwards the completed carrier. The other arm runs the
 existing checked θ term on the active carrier. The γ continuation reads
 both the result payload and the live token from the selected arm.
-[Forward lowering](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Defs.lean)
+[Forward lowering](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Defs.lean)
 
 The reverse fibre requires a supplied parse of the actual numbered decoder.
 The parse sees a classifier followed by a binary γ with an empty bypass arm
@@ -22,14 +22,14 @@ recovers the typed blocks from the recorded labels. A full wiring certificate
 checks the edges, including the classifier-to-γ input and γ-to-return result.
 The reverse compiler then constructs the typed flat CFG from the decoded
 instructions. This interface assumes a supplied parse and wiring witness.
-[Reverse recovery](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Reverse/Thms.lean)
+[Reverse recovery](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Reverse/Thms.lean)
 
 The reusable entry lemma compares two actual `Region.denote` calls with the
 same local dispatcher. The typed entry sends either an external result or
 an input to the loop's header. Block actions use only their local payload,
 so the dispatcher is independent of the retained entry environment. The
 comparison uses the repository's coherent monadic Elgot interface.
-[Entry factorization](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Thms.lean)
+[Entry factorization](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Thms.lean)
 
 For every forward or reverse witness in coherent `StateT σ Part` models, the
 explicit graph and actual SSA region agree on finite returned label, typed
@@ -38,7 +38,7 @@ The checked-wire bridge transports the same
 result to the erased ordered graph. The SSA observation here is a partial
 return. Block and productive-divergence diagnostics have a graph-side
 meaning and remain outside the SSA comparison.
-[Observation laws](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Thms.lean) · [Checked-wire bridge](../semantics/rvsdg-nested-partial-wires.md)
+[Observation laws](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Conditional/Thms.lean) · [Checked-wire bridge](../semantics/rvsdg-nested-partial-wires.md)
 
 The regression adds two to the token in the gate before the loop header
 doubles it. The loop feeds back once and its body reads the changed token.
@@ -47,7 +47,7 @@ token `27`. A direct bypass returns at the first label with token `3`.
 An undefined gate has no finite return. The stale-value variant keeps its
 checked token wiring and the same labels but reads the old classifier
 carrier instead of the γ result. The reverse witness rejects it.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSAConditionalTheta.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSAConditionalTheta.lean)
 
 ## Reproduce
 

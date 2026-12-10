@@ -14,7 +14,7 @@ select the left arm, carrying an `M` into it. The outer right injection
 selects the right arm with its possibly different entry type `Y`. This
 shares the existing typed carrier and connector operations. The source
 entry implements the two cases with actual LambdaSSA case and branch
-syntax. [Flat fork definitions](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Fork/Defs.lean)
+syntax. [Flat fork definitions](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Fork/Defs.lean)
 
 The numbered target has a classifier, a binary γ, and one shared θ
 at its outer level. The classifier gives γ a `Fin 2` selector, the
@@ -32,7 +32,7 @@ each loop.
 with a `LoopDiamond.Related` witness. `Related.typing` and
 `Related.checked` provide the actual source typing and graph admission.
 The constructors are indexed by the generated syntax and numbered wiring.
-[Translation API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/LoopDiamond/Defs.lean)
+[Translation API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/LoopDiamond/Defs.lean)
 
 ## Semantics
 
@@ -51,7 +51,7 @@ infinite iteration.
 The theorem covers the generated diamond family. Unrestricted reducible
 CFG structuring and loop bodies containing additional θ are separate
 developments.
-[Observation theorems](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/LoopDiamond/Thms.lean)
+[Observation theorems](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/LoopDiamond/Thms.lean)
 
 The regression checks the actual producer addresses at the join. Both
 arms take feedback, with different payload types and noncommuting state
@@ -61,7 +61,7 @@ The right arm hands token 78 to the continuation, which exits at label 1
 with payload `(3, 78)` and token 96. A second right-arm input takes
 feedback indefinitely, by an invariant on every finite run derivation
 that rules out a return. No fuel bound is used.
-[Lean regression](../../tests/ssa/RVSDGLambdaSSALoopDiamond.lean)
+[Lean regression](../../../tests/ssa/RVSDGLambdaSSALoopDiamond.lean)
 
 ## Recover the flat CFG from the graph
 
@@ -93,7 +93,7 @@ The recovered relation witness transports the existing observation
 theorems to the actual `Region.denote` of the recovered CFG. The fixture
 checks both typed exits and their tokens, and absence of a finite return
 from the repeatedly restarting arm.
-[Reverse API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/LoopDiamond/Reverse/Thms.lean)
+[Reverse API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/LoopDiamond/Reverse/Thms.lean)
 
 ## Reproduce
 

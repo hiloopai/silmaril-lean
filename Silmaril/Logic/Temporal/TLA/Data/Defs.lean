@@ -5,7 +5,7 @@ module
 
 All values in a model share one carrier and equality is Lean equality.
 Set formation takes an existing set as a bound, except for finite enumeration.
-The choice policy is fixed by the model. See `docs/projects/tla-data.md`.
+The choice policy is fixed by the model. See `docs/projects/logic/tla-data.md`.
 -/
 
 @[expose] public section

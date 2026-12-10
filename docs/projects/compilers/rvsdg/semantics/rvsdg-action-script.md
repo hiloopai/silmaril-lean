@@ -6,12 +6,12 @@ monadic shape evaluator, and proves exact agreement between lowered graph
 execution and direct script interpretation, including fault short-circuiting in
 `Except`.
 
-- [RVSDG definitions](../../../../Silmaril/SSA/RVSDG/Defs.lean)
-- [ActionScript definitions](../../../../Silmaril/SSA/RVSDG/ActionScript/Defs.lean)
-- [ActionScript theorems](../../../../Silmaril/SSA/RVSDG/ActionScript/Thms.lean)
-- [Agreement proof](../../../../Silmaril/Proofs/SSA/RVSDG/ActionScript/Agreement.lean)
-- [Rust checked-byte fixture](../../../../Silmaril/Languages/Rust/ActionScript/Defs.lean)
-- [Regression tests](../../../../tests/ssa/RVSDGActionScript.lean)
+- [RVSDG definitions](../../../../../Silmaril/SSA/RVSDG/Defs.lean)
+- [ActionScript definitions](../../../../../Silmaril/SSA/RVSDG/ActionScript/Defs.lean)
+- [ActionScript theorems](../../../../../Silmaril/SSA/RVSDG/ActionScript/Thms.lean)
+- [Agreement proof](../../../../../Silmaril/Proofs/SSA/RVSDG/ActionScript/Agreement.lean)
+- [Rust checked-byte fixture](../../../../../Silmaril/Languages/Rust/ActionScript/Defs.lean)
+- [Regression tests](../../../../../tests/ssa/RVSDGActionScript.lean)
 
 ## Script-to-numbered-RVSDG lowering
 

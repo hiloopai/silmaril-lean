@@ -7,7 +7,7 @@ explicit DAY value. DAY is encoded as zero, and the Date table's vtable
 marks its slot present. An omitted DateUnit would default to MILLISECOND.
 [Schema.fbs at Arrow 26.0.1](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs)
 · [IPC stream framing](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst#ipc-streaming-format)
-· [Executable API](../../Silmaril/Formats/Arrow/DateStream/Writer/Defs.lean)
+· [Executable API](../../../Silmaril/Formats/Arrow/DateStream/Writer/Defs.lean)
 
 The Schema reuses the shared field and vector assemblers. Each record
 reuses the checked physical Int32 encoding for validity bits, signed
@@ -31,7 +31,7 @@ used for the preflight. `emit_readback` proves recovery of the exact
 field and ordered nullable civil batches, including empties.
 `observation_words` recovers the original signed words from that
 observation.
-[Theorem header](../../Silmaril/Formats/Arrow/DateStream/Writer/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Arrow/DateStream/Writer/Thms.lean)
 
 ## Independent oracle
 
@@ -49,8 +49,8 @@ year zero, a leap day, bitmap boundaries, optional nulls, a required
 field, an empty middle batch, a schema-only stream and a zero-row record.
 Lean guards also check missing budgets and a late null in a required
 field.
-[Fixture hashes](../../scripts/arrow-date32-writer-oracle/fixtures.json)
-· [Oracle](../../scripts/arrow-date32-writer-oracle/check.py)
+[Fixture hashes](../../../scripts/arrow-date32-writer-oracle/fixtures.json)
+· [Oracle](../../../scripts/arrow-date32-writer-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateStream.Writer.Thms +Silmaril.Formats.Arrow.DateStream.Writer.Tests +Silmaril.Formats.Arrow.DateStream.Tests +Silmaril.Formats.Arrow.FileWriter.Axioms arrow_ipc_metadata_tests'

@@ -23,7 +23,7 @@ null. Null and empty list events close any prior open list, so neither
 can be continued. `feed_wire` and `feed_append` prove that the finished
 state re-emits the exact original event sequence and that cutting that
 sequence between pages leaves the state result unchanged.
-[State and page contracts](../../Silmaril/Formats/Parquet/ListPage/Thms.lean)
+[State and page contracts](../../../Silmaril/Formats/Parquet/ListPage/Thms.lean)
 
 `Multi.readGroup_wire` ties the frame sequence to the original
 immutable snapshot, group and physical chunk. It accounts for the
@@ -38,7 +38,7 @@ Frame-local errors retain the zero-based page ordinal and absolute
 header offset. Earlier framing failures retain the original typed
 framing cause. The Arrow trace retains the original group ordinal
 and earlier successful batches.
-[Group and event contracts](../../Silmaril/Formats/Parquet/ListFile/Multi/Thms.lean)
+[Group and event contracts](../../../Silmaril/Formats/Parquet/ListFile/Multi/Thms.lean)
 
 The original `ListFile` entry points still require a singleton frame.
 The new entry points stay within the canonical LIST shape and abstract
@@ -65,7 +65,7 @@ cover continuation on the first frame, after an empty list and with an
 OffsetIndex, mismatched slot and row totals, configured caps, and the
 original singleton refusal. A corrupt late group in the prior fixture
 retains the first complete Arrow batch.
-[Fixture hashes and exact byte positions](../../scripts/parquet-list-continuation/observations.txt) · [Pinned producer dependencies](parquet-column-index.md#pinned-independent-fixture)
+[Fixture hashes and exact byte positions](../../../scripts/parquet-list-continuation/observations.txt) · [Pinned producer dependencies](parquet-column-index.md#pinned-independent-fixture)
 
 ```sh
 set -o pipefail

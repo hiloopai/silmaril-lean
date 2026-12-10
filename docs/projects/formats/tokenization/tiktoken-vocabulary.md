@@ -116,13 +116,13 @@ lake build --wfail +Silmaril.Formats.Tokenization.Vocabulary.Tiktoken.Examples
 ```
 
 [tag]: https://github.com/openai/tiktoken/tree/0.12.0
-[fixtures]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Defs.lean
-[index]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Index.lean
-[ordinary]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Ordinary/Defs.lean
-[special]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Special/Defs.lean
-[consumer]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Ordinary/Examples.lean
-[bridge]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Thms.lean
-[examples]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Examples.lean
+[fixtures]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Defs.lean
+[index]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Index.lean
+[ordinary]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Ordinary/Defs.lean
+[special]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Special/Defs.lean
+[consumer]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Cl100k/Ordinary/Examples.lean
+[bridge]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Thms.lean
+[examples]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Tiktoken/Examples.lean
 [certificates]: https://github.com/hiloopai/silmaril-lean/pull/6887
 [multipart]: https://github.com/hiloopai/silmaril-lean/pull/6899
 [emitter]: https://github.com/hiloopai/silmaril-lean/pull/6907

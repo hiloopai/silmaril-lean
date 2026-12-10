@@ -22,7 +22,7 @@ record body. `Index.observe` reads in footer order and retains the prefix
 before the first failed record. Theorems connect the selected record and
 each ID's loaded base to their original descriptors and bytes, relate
 indexed reads to the sequential prefix, and identify the first failed
-record's footer descriptor. [Public theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Many/Thms.lean)
+record's footer descriptor. [Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Many/Thms.lean)
 
 Unknown and duplicate bases report the dictionary footer ordinal and
 absolute frame offset. A missing base reports the first missing schema ID.
@@ -62,7 +62,7 @@ work and padded dictionary body bytes, and checks shape and signed
 indices before serialization. Successful output opens through the
 public reader with the exact bases and typed records at every ordinal.
 The theorem also connects independent lookup to the complete sequential
-observation. [Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Many/Writer/Thms.lean)
+observation. [Writer theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Many/Writer/Thms.lean)
 
 The pinned PyArrow oracle reads a 3,330-byte writer fixture with four
 nonnegative IDs, an empty dictionary, nullable indices, one required

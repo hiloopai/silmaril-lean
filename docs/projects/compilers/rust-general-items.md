@@ -69,7 +69,7 @@ nodes outside the projection domain without loss.
 attributes, and legacy/selected items interleaved at file and module scope.
 It also checks recursive legacy projection, isolated projection failures,
 suffix, child EOF, exhaustion and committed errors. Run
-`python3 docs/projects/rust-associated-items-probe.py` for the #6113 pinned
+`python3 docs/projects/compilers/rust-associated-items-probe.py` for the #6113 pinned
 Rust 1.85.0 Edition 2024, stable `proc_macro`, `syn` 2.0.98 and `proc-macro2`
 1.0.107 comparison. The exact mixed file passes root parse; it intentionally
 declares an absent out-of-line `q`, causing E0583 in no-analysis/metadata.
@@ -321,7 +321,7 @@ annotations. A prefix parse returns the original following sibling trees.
 Content inside each delimiter pair is consumed in full, and an error at the
 end of a group points to the start of its closing delimiter. Impl self types
 require outer path shapes. Cell and Borrow lowering adapters retain their
-existing type shapes. [Source and span checks](../../Silmaril/Languages/Rust/Frontend/CompoundTypeChecks.lean)
+existing type shapes. [Source and span checks](../../../Silmaril/Languages/Rust/Frontend/CompoundTypeChecks.lean)
 
 ### Rust 1.85.0 parse evidence
 
@@ -371,7 +371,7 @@ segment with its joint `::` and written arguments. Nested types retain their
 existing AST ranges. `Grammar.parseQualifiedPathPrefix` takes an explicit
 type or expression context and returns the original following siblings, such
 as an expression's call group. `Grammar.parsePathPrefix` takes an unqualified
-path. [Exact AST, sibling and diagnostic fixtures](../../Silmaril/Languages/Rust/Frontend/QualifiedPathChecks.lean)
+path. [Exact AST, sibling and diagnostic fixtures](../../../Silmaril/Languages/Rust/Frontend/QualifiedPathChecks.lean)
 
 The legacy `File` still admits free functions, whose signatures and bodies use
 this shared syntax. General item fields and associated function signatures and

@@ -1,6 +1,6 @@
 # Raw bit lists as numbers: the representation bridge to `EXPTIME`
 
-[`Complexity.EXPTIME encoding L`](../../Silmaril/Computability/Complexity/Defs.lean) is
+[`Complexity.EXPTIME encoding L`](../../../Silmaril/Computability/Complexity/Defs.lean) is
 `HasTimeDecider .exponential encoding L`, a statement about a language of **natural numbers**.
 A `UniformHaltingClock.Program` is started on `Turing.initList` of `encoding.word n`, and for
 `.binary` that word is `Nat.bits n`. `Nat.bits` is least significant bit first and is not onto
@@ -8,11 +8,11 @@ A `UniformHaltingClock.Program` is started on `Turing.initList` of `encoding.wor
 against arbitrary raw bit lists. This topic connects the two with an actual finite-stack
 wrapper and proves the whole adapter, including its transition overhead.
 
-[`Represent.Defs`](../../Silmaril/Computability/Pds/Represent/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Represent/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Represent/Examples.lean) ·
-[`RawClass.Defs`](../../Silmaril/Computability/Pds/RawClass/Defs.lean) ·
-[`RawClass.Thms`](../../Silmaril/Computability/Pds/RawClass/Thms.lean)
+[`Represent.Defs`](../../../Silmaril/Computability/Pds/Represent/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Represent/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Represent/Examples.lean) ·
+[`RawClass.Defs`](../../../Silmaril/Computability/Pds/RawClass/Defs.lean) ·
+[`RawClass.Thms`](../../../Silmaril/Computability/Pds/RawClass/Thms.lean)
 
 ## The representation
 
@@ -118,7 +118,7 @@ statements. They say nothing about PDS reachability.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Represent/Examples.lean) evaluates the coding
+[`Examples`](../../../Silmaril/Computability/Pds/Represent/Examples.lean) evaluates the coding
 (`encodeBits [false, true] = 6`, with trailing `false` bits kept distinct, and `decodeBits 0 = none`).
 It also runs the wrapped unary reader with the real `TM2.step` in the kernel:
 

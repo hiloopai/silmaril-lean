@@ -35,7 +35,7 @@ IPC decoding and Parquet row-group assembly are separate producers.
 resulting CSV recovers the ordered source rows when the cell codecs obey
 parse-after-print. `convertParquet_eq_denote` identifies the Parquet path with
 its full-read denotation. The open, read, schema mismatch, and encoding
-contracts specify the exact failure results. [Theorem header](../../Silmaril/Formats/Csv/EventStream/Thms.lean)
+contracts specify the exact failure results. [Theorem header](../../../Silmaril/Formats/Csv/EventStream/Thms.lean)
 
 ```sh
 targets='+Silmaril.Formats.Csv.EventStream.Examples +Silmaril.Formats.Csv.NamedTable.Utf8.Examples +Silmaril.Formats.Parquet.Reader.Examples'

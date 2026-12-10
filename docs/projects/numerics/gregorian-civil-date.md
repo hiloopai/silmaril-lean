@@ -18,7 +18,7 @@ valid date.
 The model reuses `Std.Time` for leap years, month lengths and cumulative month
 starts. It uses Euclidean division to identify the 400-year era of a signed day
 and the library's finite bisection to locate the year and month inside it. The
-[theorem header](../../Silmaril/Numeric/Gregorian/Thms.lean) proves the leap and
+[theorem header](../../../Silmaril/Numeric/Gregorian/Thms.lean) proves the leap and
 month rules, validation and rejection, the epoch anchor, the 365- or 366-day
 spacing between January starts, and the 146097-day period per 400 years. It
 proves both round trips on the full domain of valid civil dates and signed

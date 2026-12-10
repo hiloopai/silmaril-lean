@@ -5,7 +5,7 @@ intact. Every pass in it **reads**. Saturation does not read — it *accumulates
 accumulates is exponentially large in the input. This topic is the store that holds it, as a real
 `Turing.FinTM2`, with a verified lookup, a verified append-if-absent, a loop that runs the append
 once per candidate, and a simulation theorem against
-[`Saturation`](../../Silmaril/Computability/Pds/Saturation/Defs.lean)'s set model.
+[`Saturation`](../../../Silmaril/Computability/Pds/Saturation/Defs.lean)'s set model.
 
 ## The representation
 
@@ -99,7 +99,7 @@ cost model pays for is the one the machine performs.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Store/Examples.lean) runs the real `Turing.TM2`
+[`Examples`](../../../Silmaril/Computability/Pds/Store/Examples.lean) runs the real `Turing.TM2`
 step function in the kernel on the records a round **actually derives** —
 `satCandidates states sys A₀` for a two-rule system, encoded with `encEdge`:
 
@@ -2288,7 +2288,7 @@ None of 1–3 is built, and nothing claims them.
 
 The generation step covers rules with one target and a one-letter replacement word. The two
 missing generalizations are exactly the two recursions of the existing algorithm, and both have
-their size invariants already proved in [the obligation DP](../../Silmaril/Computability/Pds/Obligation/Thms.lean):
+their size invariants already proved in [the obligation DP](../../../Silmaril/Computability/Pds/Obligation/Thms.lean):
 
 1. **Several targets** are the fold above, their operands come from the layer, a whole state's
    entry is one machine run, and a whole **one-letter layer** is one machine run

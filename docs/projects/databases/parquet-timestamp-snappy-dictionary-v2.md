@@ -48,9 +48,9 @@ of unchanged PyArrow chunks. The V1 assembly reads in PyArrow and
 through the broader Snappy dictionary API. The strict adapter checks
 eleven typed refusals and five complete prefixes.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-snappy-dictionary-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-snappy-dictionary-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-snappy-dictionary-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-snappy-dictionary-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

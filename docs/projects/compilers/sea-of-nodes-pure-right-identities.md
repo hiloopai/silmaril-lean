@@ -19,9 +19,9 @@ is zero for addition and subtraction and one for multiplication.
 The existing typed erasure deletes that binding, reroutes its uses to
 the left operand, and reindexes the remaining uses and return.
 `SubZero.rewrite?` selects subtraction through the same wrapper.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Defs.lean) ·
 [Subtraction case](sea-of-nodes-pure-sub-zero.md) ·
-[Typed erasure](sea-of-nodes-gvn-elimination.md)
+[Typed erasure](../sea-of-nodes-gvn-elimination.md)
 
 - `rightIdentity_exact_rhs` proves the exact ordered operand and literal
   checks on acceptance.
@@ -39,8 +39,8 @@ whose exact right-hand literal is zero. The scope is nominated right
 identities in the pure word fragment. Candidate discovery, inferred
 constants, operand commutation, and removal of unused literals are left
 to separate passes.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Thms.lean) ·
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/SubZero/RightIdentityRegression.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Thms.lean) ·
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/SubZero/RightIdentityRegression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.SubZero.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.SubZero.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.SubZero.RightIdentityRegression'

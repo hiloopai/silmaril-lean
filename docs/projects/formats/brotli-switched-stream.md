@@ -59,8 +59,8 @@ a truncated count in the second block and a capped command after
 a complete switch. The replay compares both public decoders on
 six no-switch predecessor streams and checks the existing dictionary
 control and native literal/distance switching rejections.
-[Fixture pins](../../scripts/brotli-switched-stream/fixtures.json)
-· [Replay](../../scripts/brotli-switched-stream/check.py)
+[Fixture pins](../../../scripts/brotli-switched-stream/fixtures.json)
+· [Replay](../../../scripts/brotli-switched-stream/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Stream.InsertCopy.Tests +Silmaril.Formats.Compression.Brotli.Stream.Tests

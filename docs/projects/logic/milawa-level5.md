@@ -141,4 +141,4 @@ formula definitions. [Milawa license and attribution][license]
 [trace-ok]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/eqtrace-okp.lisp#L47-L111
 [contradictions]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/contradictionp.lisp#L41-L69
 [obligations]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/defderiv/context.lisp#L922-L1000
-[license]: ../../NOTICES/milawa/LICENSE.md
+[license]: ../../../NOTICES/milawa/LICENSE.md

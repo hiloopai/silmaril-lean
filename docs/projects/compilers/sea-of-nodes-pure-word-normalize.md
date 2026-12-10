@@ -6,8 +6,8 @@ table. It tries a right identity first. If that scan fails, it tries
 one GVN deletion and applies the verified routing to the return wire.
 Every new step uses the current shortened table.
 [Right identities and pinned Simple sources](sea-of-nodes-pure-right-identity-pass.md) ·
-[Exact-key GVN and Click PLDI ’95 §3.1](sea-of-nodes-gvn-pass.md) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/WordNormalize/Defs.lean)
+[Exact-key GVN and Click PLDI ’95 §3.1](../sea-of-nodes-gvn-pass.md) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/WordNormalize/Defs.lean)
 
 ```lean
 module
@@ -28,7 +28,7 @@ Call `(optimize program).lower` to emit the existing typed RVSDG
 representation. `WordNormalize.normalize_lower_run_eq` proves that
 the emitted graph returns the same singleton tuple on every typed
 input in the modular word model.
-[Proof API](../../Silmaril/SSA/SeaOfNodes/Pure/WordNormalize/Thms.lean)
+[Proof API](../../../Silmaril/SSA/SeaOfNodes/Pure/WordNormalize/Thms.lean)
 
 `step_size` proves that either successful rewrite deletes exactly one
 binding. `normalize_count` accounts for each deletion and bounds them
@@ -47,7 +47,7 @@ inputs 0 and 1. In the other direction, an exact-key replacement
 retains the opcode and literal payload of the replaced producer,
 so turning a nonliteral right operand into a literal is unavailable
 to this GVN matcher.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/WordNormalize/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/WordNormalize/Regression.lean)
 
 The fixed point is relative to the two supported matchers and the
 chosen order. The table is pure and acyclic. Constant inference,

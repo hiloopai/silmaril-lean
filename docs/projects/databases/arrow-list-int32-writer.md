@@ -32,7 +32,7 @@ two field names, every ordered batch and every child count. The
 canonical writer works in memory and is opt-in. Existing writers
 keep their current profiles. Composition with the Parquet LIST
 event source is a separate change.
-[Reader contract](arrow-list-int32-stream.md) · [Writer API and proofs](../../Silmaril/Formats/Arrow/ListInt32/Stream/Writer/Thms.lean)
+[Reader contract](arrow-list-int32-stream.md) · [Writer API and proofs](../../../Silmaril/Formats/Arrow/ListInt32/Stream/Writer/Thms.lean)
 
 `offsetWords_at` identifies each offset with its input prefix.
 `offsetWords_signed` connects every offset to the signed wire
@@ -55,7 +55,7 @@ empty lists, nullable children, both signed INT32 endpoints, a
 zero-row batch, and an all-null batch. Lean examples also check
 empty field names and typed refusals for signed offset and body
 overflow and each configured budget.
-[Output hashes and wire observations](../../scripts/arrow-list-int32-writer/observations.txt) · [PyArrow wheel pin](parquet-column-index.md#pinned-independent-fixture)
+[Output hashes and wire observations](../../../scripts/arrow-list-int32-writer/observations.txt) · [PyArrow wheel pin](parquet-column-index.md#pinned-independent-fixture)
 
 ```sh
 set -o pipefail

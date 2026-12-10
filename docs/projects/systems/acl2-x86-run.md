@@ -8,9 +8,9 @@ statement of `X86ISA::X86-RUN-HALTED` to the certified logical
 fresh SBCL ACL2 process, checks the completed root certificate, and rejects
 skipped-proof, axiom and trust-tag annotations and the native syscall support
 marker. [Pinned machine source][x86] · [C1 inventory](acl2-x86isa.md) ·
-[Recursive admission API](acl2-recursive-admission.md)
+[Recursive admission API](../logic/acl2-recursive-admission.md)
 
-The [world artifact](../../corpus/acl2/x86-run/acl2-8.7.json) retains the
+The [world artifact](../../../corpus/acl2/x86-run/acl2-8.7.json) retains the
 `unnormalized-body` world property, its logical projection from ACL2's
 `remove-guard-holders`, guard, stobj signatures, symbol class, recursive clique,
 justification, measure, measure domain and well-founded relation, induction
@@ -24,19 +24,19 @@ indices. The world records `ACL2-COUNT` on `ACL2::N`, domain `O-P`, relation
 `O<`, and four induction cases. The last case records the recursive call
 when `FAULT`, `MS` and `ZP` all return NIL. [ACL2's reconstructed termination theorem][termination]
 
-The [checker](../../tools/acl2-x86isa/check_x86_run.py) pins the exact bytes,
+The [checker](../../../tools/acl2-x86isa/check_x86_run.py) pins the exact bytes,
 resolves applications by package, name and arity, and substitutes translated
 lambda applications by their explicit formals. The outer lambda's quoted
 function name drops out because its `__FUNCTION__` formal is unused. The
 checker translates the logical body into `Recursive.Body` and the halted
 formula into `Sentence`, compares
-both with the [generated Lean module](../../Silmaril/Logic/ACL2/X86Run/Source.lean),
+both with the [generated Lean module](../../../Silmaril/Logic/ACL2/X86Run/Source.lean),
 and asks Lean to type-check the generated source. The existing ACL2 syntax
 represents quoted NIL and T directly. A reserved nullary symbol represents
 the quoted integer -1 in the old signature and its interpretation is bound
 by an explicit arithmetic premise.
 
-The [Lean header](../../Silmaril/Logic/ACL2/X86Run/Thms.lean) uses an arbitrary
+The [Lean header](../../../Silmaril/Logic/ACL2/X86Run/Thms.lean) uses an arbitrary
 old `Model` over the named operations and `CountLaws` over its value carrier.
 The laws give the positive-integer consequence of a NIL `ACL2::ZP` result,
 identify the quoted -1, and relate `ACL2::BINARY-+` to integer addition. Lean

@@ -6,7 +6,7 @@ groups. It needs no Sail source AST.
 
 ## Register maps
 
-Import [TypedRegister.Thms](../../Silmaril/Machine/TypedRegister/Thms.lean).
+Import [TypedRegister.Thms](../../../Silmaril/Machine/TypedRegister/Thms.lean).
 The following declarations live in `Silmaril.Machine.TypedRegister`.
 
 * `Descriptor Id Code` pairs a name with a code. The domain of `Context.code` is
@@ -32,7 +32,7 @@ For a decidable subset, `Context.project_inclusion` does the same for
 
 ## Command selection and execution
 
-Import [MemInterface.Supported.Thms](../../Silmaril/Machine/MemInterface/Supported/Thms.lean).
+Import [MemInterface.Supported.Thms](../../../Silmaril/Machine/MemInterface/Supported/Thms.lean).
 Under `Silmaril.Machine.MemInterface`, `I.select P` has commands `{c // P c}`
 and replies `I.Reply c.val`. `I.inclusion P` forgets the proof. Given
 `h : ∀ c, P c → Q c`, `I.widen h` changes only the proof. Both are
@@ -53,15 +53,15 @@ then M.step (π s) c = (f.replyMap c r, π t).
 
 `Supported.run_translate` lifts this obligation to equality of the returned
 value and projected final state of the whole tree. `run_restrict` specializes
-it to the pulled-back handler. A [byte-memory oracle](../../Silmaril/Machine/MemInterface/V2/Sail/Defs.lean)
+it to the pulled-back handler. A [byte-memory oracle](../../../Silmaril/Machine/MemInterface/V2/Sail/Defs.lean)
 `MemStep cfg σ` fits a step model by swapping the command and state arguments.
-The [SC/TSO bridge](../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Thms.lean)
+The [SC/TSO bridge](../../../Silmaril/Machine/MemInterface/V2/X86/Bridge/Thms.lean)
 instead compares relations by a one-way implication. Applying a signature
 predicate there does not establish progress or supply a total handler.
 
 ## Footprints
 
-[TypedRegister.Access.Thms](../../Silmaril/Machine/TypedRegister/Access/Thms.lean)
+[TypedRegister.Access.Thms](../../../Silmaril/Machine/TypedRegister/Access/Thms.lean)
 constructs the step map for supported whole-cell reads and writes.
 `run_inclusion` compares execution on the selected bank with execution on
 the full bank followed by projection.
@@ -71,14 +71,14 @@ branch. `execute_frame` preserves cells outside `W`. For a fixed tree,
 `execute_agree` proves that states agreeing on `R` yield equal results and
 still agree there. These are upper bounds, with no inference of minimality.
 
-In the [example](../../Silmaril/Machine/TypedRegister/Access/Examples.lean),
+In the [example](../../../Silmaril/Machine/TypedRegister/Access/Examples.lean),
 copy writes RBX and returns unit. Arithmetic writes RAX and returns a word
-computed with the [pure Sail bitvector dialect](../../Silmaril/SSA/Sail/Defs.lean).
+computed with the [pure Sail bitvector dialect](../../../Silmaril/SSA/Sail/Defs.lean).
 Both signatures embed into their union. Despite disjoint destinations,
 `order_matters` exhibits a read/write conflict. Reordering also requires
 accounting for reply-dependent control, aliases, memory and other observable
 effects when present. For disjoint *whole* footprints of framed pure updates,
-see [RegisterLayout.Footprint.lift_comm_of_disjoint](../../Silmaril/Machine/RegisterLayout/Footprint/Thms.lean).
+see [RegisterLayout.Footprint.lift_comm_of_disjoint](../../../Silmaril/Machine/RegisterLayout/Footprint/Thms.lean).
 
 ## Sail reference and limits
 

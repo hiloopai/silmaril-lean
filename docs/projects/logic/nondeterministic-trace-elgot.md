@@ -72,8 +72,8 @@ lake build --wfail +Silmaril.Semantics.NondeterministicTrace.Thms \
 make check CHECK_TARGETS='+Silmaril.Semantics.NondeterministicTrace.Thms +Silmaril.Proofs.Semantics.NondeterministicTrace.Regression'
 ```
 
-[api]: ../../Silmaril/Semantics/NondeterministicTrace/Thms.lean
-[transformers]: ../../Silmaril/Semantics/ElgotMonads/Thms.lean
-[calco]: ../../Silmaril/Semantics/Calco2019/CompleteElgot/Thms.lean
-[hangs]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/HangTraces/Laws/Thms.lean
-[regression]: ../../Silmaril/Proofs/Semantics/NondeterministicTrace/Regression.lean
+[api]: ../../../Silmaril/Semantics/NondeterministicTrace/Thms.lean
+[transformers]: ../../../Silmaril/Semantics/ElgotMonads/Thms.lean
+[calco]: ../../../Silmaril/Semantics/Calco2019/CompleteElgot/Thms.lean
+[hangs]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/HangTraces/Laws/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Semantics/NondeterministicTrace/Regression.lean

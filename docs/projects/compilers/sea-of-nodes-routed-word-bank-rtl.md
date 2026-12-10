@@ -48,9 +48,9 @@ lake env leanchecker Silmaril.Proofs.Machine.SeaOfNodes.Loop.RTL.Routing.Column
 lake env leanchecker Silmaril.Proofs.Machine.SeaOfNodes.Loop.RTL.Routing.Execution
 ```
 
-[source]: ../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean
-[emitter]: ../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Defs.lean
-[defs]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Defs.lean
-[thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Thms.lean
-[machine]: ../../Silmaril/Raw/Machine/RTL/SSA.lean
-[regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Regression.lean
+[source]: ../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean
+[emitter]: ../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Defs.lean
+[defs]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Defs.lean
+[thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Thms.lean
+[machine]: ../../../Silmaril/Raw/Machine/RTL/SSA.lean
+[regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Regression.lean

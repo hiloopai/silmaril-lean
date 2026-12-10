@@ -302,7 +302,7 @@ is #9486's `OrderedATProto`; this layer does not check it.
   manifest.
 * The `$type` tension that #9462 reports (`ing.dasl.masl#masl`) is not resolved.
 * **Bridge: #9537, merged.** `Silmaril.Formats.Dasl.MaslSchema` (see
-  [the MASL notes](../dasl-masl.md#the-masl-json-schemas)) relates #9462's `Masl.validate` and
+  [the MASL notes](../../dasl-masl.md#the-masl-json-schemas)) relates #9462's `Masl.validate` and
   `Masl.tileManifest` to `bundle` and `tile` with `authoringChecks`. The two agree up to named
   side conditions (`bundle_authoring_iff`, `tile_authoring_iff`). The bridge imports only
   `JsonSchema.MaslBundle` and `Dasl.Masl` and restates neither semantics.

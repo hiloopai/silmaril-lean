@@ -7,7 +7,7 @@ and the existing CRC-free uncompressed PLAIN V1/V2 reader. The flat leaf can be
 required or optional. The binding and reader limits index the certificate,
 so a query cannot substitute another source, selected leaf or page budget.
 
-[Preparation and query API](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Pruning/Defs.lean) ·
+[Preparation and query API](../../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Pruning/Defs.lean) ·
 [Signed profile](parquet-column-index-signed.md) ·
 [OffsetIndex](parquet-offset-index.md)
 
@@ -44,12 +44,12 @@ bridge uses these retained intervals with independently cut output columns
 after a successful complete group read. Its scope and remaining
 selective-decode obligations are in the [mixed profile](parquet-mixed-row-window.md).
 
-[Page correspondence law](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Thms.lean) ·
-[Query equivalence](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Pruning/Thms.lean)
+[Page correspondence law](../../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Thms.lean) ·
+[Query equivalence](../../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Pruning/Thms.lean)
 
 ## Reproduction
 
-Use [PyArrow 26.0.1 and Thrift 0.25.0](../../tests/formats/columnar-timestamp-wire/requirements.txt).
+Use [PyArrow 26.0.1 and Thrift 0.25.0](../../../tests/formats/columnar-timestamp-wire/requirements.txt).
 
 ```sh
 lake build --wfail arrow_ipc_metadata_tests +Silmaril.Formats.Parquet.ColumnIndex.Signed.Pruning.Axioms
@@ -67,5 +67,5 @@ and index limits, and a late data failure. The PyArrow/Thrift oracle
 independently checks the original windows, PyArrow's filtered rows and the
 absent and false index controls. Existing fixture bytes are reused.
 
-[Native controls](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Pruning/Tests.lean) ·
-[Independent oracle](../../scripts/parquet-column-index-signed/Pruning.py)
+[Native controls](../../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Pruning/Tests.lean) ·
+[Independent oracle](../../../scripts/parquet-column-index-signed/Pruning.py)

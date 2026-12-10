@@ -51,11 +51,11 @@ competing failures, and reentry. A labeled V1 assembly exercises the
 strict version boundary. Independent source and chunk caps exercise
 setup before classification or output.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Snappy/Dispatch/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Snappy/Dispatch/V2/Thms.lean) ·
 [Strict dictionary V2](parquet-timestamp-snappy-dictionary-v2.md) ·
 [Strict fallback V2](parquet-timestamp-snappy-fallback-v2.md) ·
-[Comparator](../../scripts/parquet-timestamp-snappy-dispatch-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-snappy-dispatch-v2-oracle/fixtures.json) ·
+[Comparator](../../../scripts/parquet-timestamp-snappy-dispatch-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-snappy-dispatch-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

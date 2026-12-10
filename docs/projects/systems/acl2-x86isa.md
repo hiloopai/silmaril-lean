@@ -35,7 +35,7 @@ catalogue listing alone does not establish that an instruction is implemented.
 
 ## Dependency inventory
 
-The [inventory tool](../../tools/acl2-x86isa/inventory.py) uses upstream
+The [inventory tool](../../../tools/acl2-x86isa/inventory.py) uses upstream
 `cert.pl --makefile-only --smakefile` for Make dependencies. It records the
 tool's explicit dependency map, source and other files, and reported feature
 sets with paths relative to `books/`. Counts include each root. “Other books” means outside

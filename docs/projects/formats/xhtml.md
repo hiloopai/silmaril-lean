@@ -21,7 +21,7 @@ remain separate consumer profiles and are connected at the Parse boundary.
 
 ## Normative sources
 
-* `w3c-xhtml-10-2e-20180327` in [`references.bib`](../../references.bib),
+* `w3c-xhtml-10-2e-20180327` in [`references.bib`](../../../references.bib),
   §4, retrieved 2026-12-08. The retrieved HTML SHA-256 is
   `42468bf357babdcbb440538bff0ebf05386e25eed7bc56cd6f2976df88450c6d`.
 * [WHATWG HTML syntax](https://html.spec.whatwg.org/multipage/syntax.html),

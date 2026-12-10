@@ -56,9 +56,9 @@ The pool is supplied for each reconstructed table. The adapter leaves
 enumeration, global profitability and general saturation termination
 outside the result.
 
-[Definitions](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Thms.lean) ·
-[Regression](../../tests/ssa/PeggySimpleValidation.lean)
+[Definitions](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Thms.lean) ·
+[Regression](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Thms PeggySimpleValidationTests

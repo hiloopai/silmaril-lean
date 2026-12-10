@@ -15,8 +15,8 @@ expression theorems with no proof.
 A theorem statement receives a level at its body site and does not introduce a
 binding or evidence of a theorem.
 
-[Level interface](../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Defs.lean) ·
-[Binding paths](tla-module-resolution.md) · [Pinned HourClock fixture](../../tests/semantics/tla-parser/check.py)
+[Level interface](../../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Defs.lean) ·
+[Binding paths](tla-module-resolution.md) · [Pinned HourClock fixture](../../../tests/semantics/tla-parser/check.py)
 
 ## Levels and signatures
 
@@ -49,7 +49,7 @@ An anonymous module assumption uses the pinned SANY level-zero rule. An
 assumption may be false. The level pass classifies its expression, and data
 lowering can expose its truth as an explicit obligation on the interpretation.
 [Pinned SANY `AssumeNode.levelCheck`](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/AssumeNode.java#L87-L107) ·
-[Assumption lowering](../../Silmaril/Logic/Temporal/TLA/DataElab/Assumptions/Defs.lean)
+[Assumption lowering](../../../Silmaril/Logic/Temporal/TLA/DataElab/Assumptions/Defs.lean)
 
 Named built-ins have explicit positional signatures. Their ceilings and
 weights follow the pinned SANY table, with the additional structural checks
@@ -172,4 +172,4 @@ for `HCnxt`, and temporal for `HC` and the theorem statement.
 The [intact ACP_SB regression](tla-acp-sb-resolution.md) checks every unit and
 the levels of all 38 operators.
 
-[Lean regressions](../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Examples.lean)
+[Lean regressions](../../../Silmaril/Logic/Temporal/TLA/Resolution/Levels/Examples.lean)

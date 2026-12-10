@@ -6,8 +6,8 @@ separate lists for module globals and builtin bindings. Global reads
 search the module first, including a present `None` value. A module write
 preserves the builtin list. Lexically resolved local operands use bounded
 slots in a separate frame. An unbound local raises `UnboundLocalError`.
-[Definitions](../../Silmaril/Languages/Python/Core/Module/SeededCall/Defs.lean)
-· [Theorem header](../../Silmaril/Languages/Python/Core/Module/SeededCall/Thms.lean)
+[Definitions](../../../Silmaril/Languages/Python/Core/Module/SeededCall/Defs.lean)
+· [Theorem header](../../../Silmaril/Languages/Python/Core/Module/SeededCall/Thms.lean)
 
 ## Callable and exception contract
 
@@ -101,7 +101,7 @@ also check the local-slot boundary, a shadowed builtin, aliased calls,
 different operands, the distinct assertion diagnostics, and unsupported
 calls. This is scoped runtime evidence for a seeded call. It does not
 extend the source corpus coverage count.
-[Regression](../../tests/languages/python/module-seeded-call/Regression.lean)
+[Regression](../../../tests/languages/python/module-seeded-call/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Languages.Python.Core.Module.SeededCall.Thms'

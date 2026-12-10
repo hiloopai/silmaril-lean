@@ -7,8 +7,8 @@ of one Loop Region. It reuses `Diamond.Signature` and the typed RVSDG
 a typed source on the backedge. Pure operands refer to arguments or earlier
 producers in the same activation. The ordering certificate ensures that
 a producer cycle must traverse a Phi backedge.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Defs.lean) ·
-[Loop model](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Defs.lean) ·
+[Loop model](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)
 
 ## Checked contract
 
@@ -28,7 +28,7 @@ a producer cycle must traverse a Phi backedge.
   the same-class relation by another round. The labels themselves can
   change because each new label is the first vertex with the same key.
 
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Thms.lean)
 
 ## Regression and semantic boundary
 
@@ -40,7 +40,7 @@ the corresponding Phis. The checker rejects the seed and first round
 and accepts the second, retaining the pair of structurally congruent
 cycles. A reversed subtraction starts in the same opcode class and
 splits on ordered occurrences in round one.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Regression.lean)
 
 The result certifies structural agreement. To turn it into a semantic
 claim about a rewrite requires a typed correspondence to executions of
@@ -81,4 +81,4 @@ Cliff Click, *Global Code Motion/Global Value Numbering*, PLDI ’95,
 GVN slice. This round compares input classes in place of producer
 addresses and retains argument addresses.
 [Proceedings](https://doi.org/10.1145/207110.207154) ·
-[Acyclic GVN](sea-of-nodes-gvn-pass.md)
+[Acyclic GVN](../sea-of-nodes-gvn-pass.md)

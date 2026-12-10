@@ -59,8 +59,8 @@ history and the output independently. The replay checks late truncation,
 a wrong MLEN, final fill and trailing input, all three cumulative caps,
 and native switching and dictionary controls. The Lean guards also
 check authored metadata, standard-window and alignment edge cases.
-[Fixture pins](../../scripts/brotli-stream/fixtures.json)
-· [Replay](../../scripts/brotli-stream/check.py)
+[Fixture pins](../../../scripts/brotli-stream/fixtures.json)
+· [Replay](../../../scripts/brotli-stream/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Stream.Tests +Silmaril.Formats.Compression.Brotli.Tests +Silmaril.Formats.Compression.Brotli.Execute.Tests

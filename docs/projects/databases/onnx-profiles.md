@@ -1,11 +1,11 @@
 # ONNX operator profiles and equations
 
-[The ONNX format modules](../../Silmaril/Formats/ONNX/Defs.lean) describe inert
+[The ONNX format modules](../../../Silmaril/Formats/ONNX/Defs.lean) describe inert
 top-level graphs and check naming, single assignment, and resolution in node
 order. They record the IR version and domain imports and retain optional port
 positions. An initializer descriptor records its logical tensor type and shape.
 
-[Operator profiles](../../Silmaril/Languages/ONNX/Profiles/Defs.lean) pin one IR
+[Operator profiles](../../../Silmaril/Languages/ONNX/Profiles/Defs.lean) pin one IR
 version (at least 4) and one positive opset version per imported domain. Domain
 names use exact string equality, with the empty string denoting the default
 domain. Catalog rows admit an operator at an exact domain opset and concrete
@@ -26,9 +26,9 @@ and elaboration from graphs to expressions to future work.
 
 ## Expressions, interpretations, and maps
 
-[The institution API](../../Silmaril/Languages/ONNX/Institution/Defs.lean) uses
-Silmaril's [fixed-sort equational institution](../../Silmaril/Logic/Algebraic/ManySorted/Defs.lean)
-via [a signature constructor in SSA](../../Silmaril/SSA/ONNX/Defs.lean).
+[The institution API](../../../Silmaril/Languages/ONNX/Institution/Defs.lean) uses
+Silmaril's [fixed-sort equational institution](../../../Silmaril/Logic/Algebraic/ManySorted/Defs.lean)
+via [a signature constructor in SSA](../../../Silmaril/SSA/ONNX/Defs.lean).
 Sorts are concrete tensor descriptors. An application uses an admitted
 symbol with terms at exactly its ordered input sorts and has the symbol's
 single result sort. A variable refers to a position in a finite sorted
@@ -51,7 +51,7 @@ variable positions and their sorts fixed. Expressions and sentences move
 forward from `p` to `q`. Interpretations move backward from `q` to `p` by
 precomposing the target's operator lookup with `f` and retaining its carriers.
 
-[Theorems](../../Silmaril/Languages/ONNX/Institution/Thms.lean) prove evaluation
+[Theorems](../../../Silmaril/Languages/ONNX/Institution/Thms.lean) prove evaluation
 commutes with this translation and that `q`'s interpretation satisfies the
 translated sentence exactly when its reduct satisfies the source sentence.
 Translation and reduct obey identity and composition, with reduct composing
@@ -60,7 +60,7 @@ its reduct agrees with an independently given source interpretation requires
 a separate proof. Official ONNX version conversion and general ONNX execution
 are outside this API.
 
-[The checked example](../../Silmaril/Languages/ONNX/Institution/Examples.lean)
+[The checked example](../../../Silmaril/Languages/ONNX/Institution/Examples.lean)
 starts with a structurally valid two-node graph over an illustrative
 `example.org::Flip` (IR 7, custom opset 1, default opset 13). The recorded imports
 are in a different order from the profile's. Its corresponding hand-written equation

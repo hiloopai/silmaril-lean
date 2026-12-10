@@ -15,7 +15,7 @@ Project record CIDs use CIDv1 with DRISL and BLAKE3-256, the binary prefix
 `01 71 1e 20` and lowercase base32 text starting `bafyr4i`. The byte
 transport names the same digest with raw codec `55` and text starting
 `bafkr4i`. Snapshot construction introduces no wall-clock timestamps.
-See the [golden vectors](../schemas/silmaril-cas-golden-vectors.v1.json) and
+See the [golden vectors](../../schemas/silmaril-cas-golden-vectors.v1.json) and
 the [pinned Covalence implementation](https://github.com/hiloopai/covalence/tree/050232b6f64c9e209cfa759955ecc5231692435e).
 
 A `StorageRef` is one of the following maps. The default threshold is 8 MiB.
@@ -234,7 +234,7 @@ against its `StorageRef`, and the one-source rule. For a snapshot it also
 requires `site.tree` to equal `projection.explorer_tree` and
 `site.blobs["/project.sqlite"]` to equal `projection.sqlite`. The fields
 `explorer_tree` and `site` appear together. The
-[golden vectors](../schemas/silmaril-cas-golden-vectors.v1.json)
+[golden vectors](../../schemas/silmaril-cas-golden-vectors.v1.json)
 `project_ok_site` and `project_ok_site_xorb` hold a raw mount and Xorb
 mounts with a policy.
 

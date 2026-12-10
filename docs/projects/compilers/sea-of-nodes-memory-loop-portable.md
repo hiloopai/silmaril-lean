@@ -63,7 +63,7 @@ and the invariant stop port. Model reduct pulls back that valuation
 and keeps the cell count. `Equation.satisfaction` gives the law for
 these maps. At a model, an equation compares the partial returned word
 and entire final heap at every initial heap.
-[Native API](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Institution/Thms.lean)
+[Native API](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Institution/Thms.lean)
 
 `lambda_observation_iff` characterizes every finite execution of the
 emitted, typed λSSA region. Its exit is zero, its payload is the packed
@@ -80,14 +80,14 @@ model reducts. `lambda_no_return_iff` and `theta_no_return_iff` identify
 absence of finite observations at an individual initial heap. The
 comparison uses finite returns and the canonical initialized-cell
 memory interpretation.
-[Backend API](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Institution/Lowering/Thms.lean) ·
-[RVSDG partial observation API](../../Silmaril/SSA/RVSDG/NestedTheta/Partial/Thms.lean)
+[Backend API](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Institution/Lowering/Thms.lean) ·
+[RVSDG partial observation API](../../../Silmaril/SSA/RVSDG/NestedTheta/Partial/Thms.lean)
 
 The equation regression compares two loops that load zero and return
 zero after different stores. It checks the output heaps on both targets,
 swaps the two address ports, and checks a fixed-backedge input with
 empty finite observations.
-[Equation regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Institution/Lowering/Regression.lean)
+[Equation regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Institution/Lowering/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Loop.Institution.Lowering.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Loop.Institution.Lowering.Regression'

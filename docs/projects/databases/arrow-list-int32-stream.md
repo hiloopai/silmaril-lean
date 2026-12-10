@@ -43,7 +43,7 @@ slots to the original buffers. `record_ranges` proves exact original
 metadata and body sub-slices. `read_wire` traces the schema and every
 batch through exact EOS. `batches_length_le` includes empty records in
 the batch budget.
-[Public API and theorems](../../Silmaril/Formats/Arrow/ListInt32/Stream/Thms.lean)
+[Public API and theorems](../../../Silmaril/Formats/Arrow/ListInt32/Stream/Thms.lean)
 
 The default flat reader retains its previous profile. Other nested
 types, Arrow IPC files, LIST serialization, and composition with the
@@ -61,7 +61,7 @@ bitmaps, offsets, child words, frame extents and EOS. Lean checks the
 exact observations and refuses malformed offsets, validity counts,
 descriptors, wrong child width, truncated frames, missing or trailing
 EOS and exhausted budgets.
-[Fixture and mutation observations](../../scripts/arrow-list-int32-stream/observations.txt) · [PyArrow wheel pin](parquet-column-index.md#pinned-independent-fixture)
+[Fixture and mutation observations](../../../scripts/arrow-list-int32-stream/observations.txt) · [PyArrow wheel pin](parquet-column-index.md#pinned-independent-fixture)
 
 ```sh
 set -o pipefail

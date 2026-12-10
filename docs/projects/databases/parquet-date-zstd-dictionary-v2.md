@@ -8,7 +8,7 @@ RLE_DICTIONARY Data Page V2 frames. The header plan rejects other
 page versions and encodings at their original page offset. Stored and
 expanded chunk bounds are checked independently. Existing strict
 PLAIN and default readers keep their admission.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Zstd/V2/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Zstd/V2/Defs.lean) ·
 [Selected DATE binding](parquet-date-selected-leaf.md)
 
 For each frame the reader verifies any present Parquet CRC on the
@@ -21,7 +21,7 @@ one bounded Zstandard frame. The shared width-prefixed Hybrid reader
 consumes the exact reference stream and checks every index against
 the original dictionary. The ordered nullable slots agree with the
 V2 counts and the footer row count.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Zstd/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Zstd/V2/Thms.lean) ·
 [Selected PLAIN V2 DATE](parquet-date-zstd-v2.md) ·
 [Flat INT32 Zstandard](parquet-flat-zstd.md)
 
@@ -46,8 +46,8 @@ edited headers, bad stored CRCs, invalid Zstandard magic and trailing
 input with repaired CRC, a corrupted reference with repaired CRC,
 and lower caps. The late controls preserve the earlier group with
 the writer limited to zero batches.
-[Comparator](../../scripts/parquet-date-zstd-dictionary-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-zstd-dictionary-v2-oracle/fixtures.json) ·
+[Comparator](../../../scripts/parquet-date-zstd-dictionary-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-zstd-dictionary-v2-oracle/fixtures.json) ·
 [libzstd 1.5.7](https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99)
 
 ```sh

@@ -110,6 +110,6 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-d
 [dictionary]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md#dictionary-encoding-plain_dictionary--2-and-rle_dictionary--8
 [framing]: parquet-page-framing.md
 [indices]: parquet-dictionary-index.md
-[thms]: ../../Silmaril/Formats/Parquet/DictionaryChunk/Thms.lean
-[oracle]: ../../scripts/parquet-dictionary-chunk/Oracle.py
+[thms]: ../../../Silmaril/Formats/Parquet/DictionaryChunk/Thms.lean
+[oracle]: ../../../scripts/parquet-dictionary-chunk/Oracle.py
 [flat]: parquet-flat-page.md#independent-page-fixtures

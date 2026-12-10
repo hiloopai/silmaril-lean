@@ -65,4 +65,4 @@ python3 -m venv /tmp/arrow-timestamp-batch
 
 [Arrow Schema IDL]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Schema.fbs
 [Arrow IPC layout]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst
-[wire fixture requirements]: ../../tests/formats/columnar-timestamp-wire/requirements.txt
+[wire fixture requirements]: ../../../tests/formats/columnar-timestamp-wire/requirements.txt

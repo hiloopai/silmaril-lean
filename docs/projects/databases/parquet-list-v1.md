@@ -39,7 +39,7 @@ sequence, including list starts and element order.
 `decodeBody_wire` ties those events to the original ordered level slots
 and exact PLAIN values and accounts for every input byte.
 `decodeV1_wire` also binds the header tags, sizes, slot count, and codec.
-[Lean contract](../../Silmaril/Formats/Parquet/ListPage/Thms.lean)
+[Lean contract](../../../Silmaril/Formats/Parquet/ListPage/Thms.lean)
 
 This slice expects one page of complete rows and closes its final list
 at the page boundary. It carries no row state across pages. A page body
@@ -62,7 +62,7 @@ Lean exercises the decoder on the actual frame from the checked
 snapshot. Corruption controls include leading and post-empty
 continuations, a repeated empty marker, a wrong header slot count, a
 wrong expected row count, and invalid scalar extent.
-[Fixture](../../data/parquet-list-v1/nullable-int32.parquet) · [Producer pins](parquet-column-index.md#pinned-independent-fixture) · [Oracle](../../scripts/parquet-list-v1/Oracle.py) · [Observations](../../scripts/parquet-list-v1/observations.txt)
+[Fixture](../../../data/parquet-list-v1/nullable-int32.parquet) · [Producer pins](parquet-column-index.md#pinned-independent-fixture) · [Oracle](../../../scripts/parquet-list-v1/Oracle.py) · [Observations](../../../scripts/parquet-list-v1/observations.txt)
 
 ```sh
 set -o pipefail

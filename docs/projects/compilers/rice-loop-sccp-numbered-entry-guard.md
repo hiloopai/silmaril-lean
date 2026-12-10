@@ -8,7 +8,7 @@ by two existing unsigned comparisons. Overdefined slots impose no test
 and a bottom slot rejects. Each constant check uses γ to continue only
 on success. The selector produces control index 1 for coverage and 0
 otherwise.
-[Emitter](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Defs.lean)
+[Emitter](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Defs.lean)
 
 The final γ consumes that index and the complete original bank in slot
 order. Its children are the existing original and specialized numbered
@@ -16,7 +16,7 @@ graphs, with their own producer tables and θ bodies. `selector_run`
 identifies the selector's actual result with the certified `TupleCovers`
 decision. `attach_run` identifies execution with a run of the selected
 child alone on exactly the same input and θ bound.
-[Selection and observation laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Thms.lean)
+[Selection and observation laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Thms.lean)
 
 Neither the selector nor γ itself consumes a θ activation. For θ bound
 `n`, `compile_run` compares the result with the original source at
@@ -60,6 +60,6 @@ The compiled graph performs that selection itself. The regressions
 also inspect the final γ in the numbered table, check a mismatched word,
 exercise the existing admission refusals and run the original child on
 an input for which the other child would keep looping.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Regression.lean) ·
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Numbered/EntryGuard/Regression.lean) ·
 [Typed CF entry guard](rice-loop-sccp-emitted-entry-guard.md) ·
 [Rice and Wegman–Zadeck correspondence](rice-loop-sccp-two-route-worklist.md#source-correspondence)

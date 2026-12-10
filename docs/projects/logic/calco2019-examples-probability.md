@@ -83,7 +83,7 @@ lake build --wfail +Silmaril.Papers.Calco2019.Examples.Probability
 ```
 
 [paper]: https://doi.org/10.4230/LIPIcs.CALCO.2019.13
-[prob-defs]: ../../Silmaril/Semantics/Calco2019/Examples/Probability/Defs.lean
-[kleisli]: ../../Silmaril/Semantics/Calco2019/Examples/Probability/Kleisli/Thms.lean
-[prob-thms]: ../../Silmaril/Semantics/Calco2019/Examples/Probability/Thms.lean
-[subdist]: ../../Silmaril/Semantics/Calco2019/Examples/Probability/Subdistribution/Thms.lean
+[prob-defs]: ../../../Silmaril/Semantics/Calco2019/Examples/Probability/Defs.lean
+[kleisli]: ../../../Silmaril/Semantics/Calco2019/Examples/Probability/Kleisli/Thms.lean
+[prob-thms]: ../../../Silmaril/Semantics/Calco2019/Examples/Probability/Thms.lean
+[subdist]: ../../../Silmaril/Semantics/Calco2019/Examples/Probability/Subdistribution/Thms.lean

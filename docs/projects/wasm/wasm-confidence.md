@@ -1,7 +1,7 @@
 # Confidence that silmaril-lean's Wasm semantics match the Wasm specification
 
-This guide describes the [WAST corpus](wasm-wast.md) and the bridge obligations it exercises.
-The [corpus report](../../examples/wasm-wast/report.json) identifies the pins and command
+This guide describes the [WAST corpus](../wasm-wast.md) and the bridge obligations it exercises.
+The [corpus report](../../../examples/wasm-wast/report.json) identifies the pins and command
 counts. The [SpecTec bridge matrix](wasm-spec-bridge.md#bridge-matrix) and
 [component evidence ledger](component-tests.md) give the scope of related results.
 
@@ -201,7 +201,7 @@ and the binaries themselves (both sides read wasm-tools' output for the text).
 Implemented as `.github/workflows/ci-wast-oracle.yml`, the `wast-oracle` job of `CI` (no Lean
 build): on pull requests touching `tools/wasm-wast/**`, `examples/wasm-wast/**`, the pins files
 or `.github/**`, on `workflow_dispatch`, and nightly (`nightly.yml`). Its steps, cost and the
-wrong-expectation regression are in [wasm-wast.md](wasm-wast.md#the-ci-oracle-job):
+wrong-expectation regression are in [wasm-wast.md](../wasm-wast.md#the-ci-oracle-job):
 
 ```sh
 tools/wasm-tools/tests/fetch-pins.sh wasm-tools spec   # spec archive and wasm-tools, SHA-256 checked

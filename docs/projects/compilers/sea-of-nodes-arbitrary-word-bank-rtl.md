@@ -157,16 +157,16 @@ lake env leanchecker Silmaril.Proofs.Machine.SeaOfNodes.Loop.RTL.Routing.Frame
 lake env leanchecker Silmaril.Proofs.Machine.SeaOfNodes.Loop.RTL.Routing.Execution
 ```
 
-[source]: ../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean
-[defs]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Defs.lean
+[source]: ../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean
+[defs]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Defs.lean
 [fixed]: sea-of-nodes-routed-word-bank-rtl.md
-[thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Thms.lean
-[machine]: ../../Silmaril/Raw/Machine/RTL/SSA.lean
-[regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/ArityRegression.lean
-[emitter]: ../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Defs.lean
-[computed]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/ComputedRegression.lean
-[row]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/RowRegression.lean
+[thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Thms.lean
+[machine]: ../../../Silmaril/Raw/Machine/RTL/SSA.lean
+[regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/ArityRegression.lean
+[emitter]: ../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Defs.lean
+[computed]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/ComputedRegression.lean
+[row]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/RowRegression.lean
 [row-baseline]: https://github.com/hiloopai/silmaril-lean/pull/3608
 [generic-phi]: sea-of-nodes/control-flow/sea-of-nodes-loop-lambdassa-generic.md
-[phi-thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Phi/Thms.lean
-[phi-regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Phi/Regression.lean
+[phi-thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Phi/Thms.lean
+[phi-regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Phi/Regression.lean

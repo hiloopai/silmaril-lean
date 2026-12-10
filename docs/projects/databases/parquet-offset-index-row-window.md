@@ -38,7 +38,7 @@ contracts.
 - `planChecked_present` supplies the same-file `OffsetIndex.Evidence`
   for the result. `planChecked_absent_iff` and `planChecked_error_iff`
   specify what the caller observes at either boundary.
-[Lean theorem header](../../Silmaril/Formats/Parquet/OffsetIndex/Window/Thms.lean)
+[Lean theorem header](../../../Silmaril/Formats/Parquet/OffsetIndex/Window/Thms.lean)
 
 The reusable physical column binder retains the original
 `Page.readChunk limits source chunk = .ok frames` equation. The index
@@ -68,7 +68,7 @@ The V2 Snappy fixture hash is
 `4433b34caef2f7c53c1b6cd0a94c5f6e3b748c4b830df633b96b40855e46f401`.
 The V1 no-index fixture hash is
 `7b1053e77957f849fd6c72fbfb9e8260037ae20dfa2d0d550b3b97f7014ba915`.
-[Producer and dependency pins](parquet-offset-index.md#independent-files) · [Independent observations](../../scripts/parquet-offset-index-row-window/observations.txt) · [Lean fixtures](../../Silmaril/Formats/Parquet/OffsetIndex/Window/Examples.lean)
+[Producer and dependency pins](parquet-offset-index.md#independent-files) · [Independent observations](../../../scripts/parquet-offset-index-row-window/observations.txt) · [Lean fixtures](../../../Silmaril/Formats/Parquet/OffsetIndex/Window/Examples.lean)
 
 From the repository root with the pinned packages on `PYTHONPATH`, run
 

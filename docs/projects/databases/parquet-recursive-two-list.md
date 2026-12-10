@@ -57,7 +57,7 @@ Typed controls cover stale and unreached ancestors, out-of-range
 levels, trailing level or scalar data, CRC, footer totals, limits and
 out-of-profile codecs and indexes. The old one-LIST entry point
 continues to refuse this nested shape.
-[Producer and fixture pins](../../scripts/parquet-recursive-two-list-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-two-list-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Chunk.Thms

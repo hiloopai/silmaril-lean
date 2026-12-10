@@ -25,8 +25,8 @@ multipart, bucket configuration, and cross-key guarantees.
 
 Sources accessed 2026-11-30.
 
-[Definitions](../../Silmaril/Servers/ObjectStore/Defs.lean) and
-[safety theorems](../../Silmaril/Servers/ObjectStore/Thms.lean) use the existing
+[Definitions](../../../Silmaril/Servers/ObjectStore/Defs.lean) and
+[safety theorems](../../../Silmaril/Servers/ObjectStore/Thms.lean) use the existing
 `Silmaril.Servers.State.Hist` and `Server.Refines` interface.
 
 ## Redis byte KV bridge
@@ -35,7 +35,7 @@ The adapter starts with an empty Redis store and an absent object. It admits GET
 and singleton DEL at a fixed byte key. It preserves call and return order, occurrence IDs and
 the exact GET bytes, including the distinction between an empty payload and absence. SET's OK
 and both singleton DEL counts map to the object acknowledgement. The execution proof also
-relates Redis's final store to the final register contents. [Adapter definitions](../../Silmaril/Servers/Redis/ObjectStore/Defs.lean)
+relates Redis's final store to the final register contents. [Adapter definitions](../../../Silmaril/Servers/Redis/ObjectStore/Defs.lean)
 
 `strong_of_concurrent` transfers a completed Redis execution with an exact event correspondence
 to the strong object's histories. Redis's order witness enforces real time and same-client
@@ -44,7 +44,7 @@ invocation order. The object history records real time and has no client identit
 two replicas, a completed PUT of the byte `255` followed by a GET of absence is reachable
 when the GET uses the untouched replica. The same history is excluded by the strong register
 and by the Redis adapter. This comparison covers finite histories in these models. Pending
-Redis calls, replication progress and provider contracts are outside the bridge. [Theorem statements](../../Silmaril/Servers/Redis/ObjectStore/Thms.lean)
+Redis calls, replication progress and provider contracts are outside the bridge. [Theorem statements](../../../Silmaril/Servers/Redis/ObjectStore/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Servers.Redis.ObjectStore.Checks +Silmaril.Servers.Redis.Checks +Silmaril.Servers.ObjectStore.Progress.Thms
@@ -52,7 +52,7 @@ lake build --wfail +Silmaril.Servers.Redis.ObjectStore.Checks +Silmaril.Servers.
 
 ## Replica progress
 
-The [progress theorems](../../Silmaril/Servers/ObjectStore/Progress/Thms.lean) use a finite set of
+The [progress theorems](../../../Silmaril/Servers/ObjectStore/Progress/Thms.lean) use a finite set of
 replicas, one authoritative mutation order by execution, and refreshes that sample the current
 value. Convergence requires mutation quiescence and a refresh per replica after the cutoff. A read
 executed before convergence can still return afterward with its earlier result.

@@ -28,7 +28,7 @@ Parquet scan with the same flattened nullable slots. The stream and file
 entry points share the typed conversion and its readback proof through
 `FromIpc.convertWithReader`. The file proof specializes that result using
 `FileReader.readRows_indexed`.
-[Theorem header](../../Silmaril/Formats/Csv/ParquetIpc/FromFile/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Csv/ParquetIpc/FromFile/Thms.lean)
 
 The pinned CPython 3.13.5 and PyArrow 26.0.1 fixture pair covers a two-column
 file with batch lengths `[2, 0, 3]`, signed endpoints, and nulls, and a
@@ -36,7 +36,7 @@ schema-only file. A length-field edit in the last record checks late failure.
 PyArrow independently reads both emitted Parquet files and the good prefix
 of the damaged input. Lean also checks exact ordered schema, preservation
 of an existing name, and conflict precedence.
-[Fixture hashes](../../scripts/arrow-file-to-parquet-oracle/pins.json)
+[Fixture hashes](../../../scripts/arrow-file-to-parquet-oracle/pins.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.ParquetIpc.FromFile.Checks +Silmaril.Formats.Csv.ParquetIpc.FromIpc.Checks

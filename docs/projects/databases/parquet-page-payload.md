@@ -110,6 +110,6 @@ python3 -m venv /tmp/parquet-payload-oracle
 [rfc1951]: https://www.rfc-editor.org/rfc/rfc1951
 [arrow]: https://github.com/apache/arrow/releases/tag/apache-arrow-26.0.1
 [thrift]: https://github.com/apache/thrift/tree/27e8a425ffb498e190df3a12e239326bf5ba9ed6
-[thms]: ../../Silmaril/Formats/Parquet/Payload/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/Payload/Tests.lean
-[oracle]: ../../scripts/parquet-payload-oracle/check.py
+[thms]: ../../../Silmaril/Formats/Parquet/Payload/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/Payload/Tests.lean
+[oracle]: ../../../scripts/parquet-payload-oracle/check.py

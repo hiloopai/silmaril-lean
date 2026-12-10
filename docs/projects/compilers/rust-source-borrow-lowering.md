@@ -83,11 +83,11 @@ The adapter separates three distinct layers so source validation, model
 admission, and dynamic borrow faults are never conflated:
 
 1. **Syntax-derived plan (`Lowers` / `lower`).**
-   [`Lowers`](../../Silmaril/Languages/Rust/BorrowLowering/Defs.lean) is a
+   [`Lowers`](../../../Silmaril/Languages/Rust/BorrowLowering/Defs.lean) is a
    syntax-directed relation on `(items, block, plan)` whose rules carry
    executable side conditions (`checkCellBinder`, `checkReferenceBinder`,
    `resolvePlace`, `scalar`).
-   [`lower`](../../Silmaril/Languages/Rust/BorrowLowering/Lower.lean) runs the
+   [`lower`](../../../Silmaril/Languages/Rust/BorrowLowering/Lower.lean) runs the
    same checks in one pass and returns either a source `Error` or a
    `{ plan // Lowers items block plan }` certificate. A derived `Plan` is
    well-formed in this syntax fragment, but may still be rejected by a model's
@@ -98,7 +98,7 @@ admission, and dynamic borrow faults are never conflated:
      strictly below the running `nextTag` counter (`0` for root, `1..` for
      planned retags). `toStacked` projects a derived plan and pairs the
      projected actions with a proof of `StackedBorrows.AdmittedTrace` via
-     [`stacked_project_admitted`](../../Silmaril/Languages/Rust/BorrowLowering/Thms.lean).
+     [`stacked_project_admitted`](../../../Silmaril/Languages/Rust/BorrowLowering/Thms.lean).
    - **Tree Borrows** defines `TreeBorrows.AdmittedTrace` dynamically as
      fault-free native replay (`∃ final observations, s.run actions = .ok (final, observations)`).
      `Plan.checkTree` runs `plan.replayTree` once and returns either the
@@ -113,7 +113,7 @@ admission, and dynamic borrow faults are never conflated:
      stops at the first fault and preserves the prefix of observations emitted
      before that fault.
    - In **Tree Borrows**, admission and fault-free execution coincide
-     ([`tree_admitted_iff`](../../Silmaril/Languages/Rust/BorrowLowering/Thms.lean)).
+     ([`tree_admitted_iff`](../../../Silmaril/Languages/Rust/BorrowLowering/Thms.lean)).
      A failing replay returns the model's `TreeBorrows.Fault` (for example,
      `permissionDenied [1, 2] .disabled`) and discards prefix observations.
 
@@ -130,7 +130,7 @@ admission, and dynamic borrow faults are never conflated:
   faults (`StackedBorrows.Fault`, `TreeBorrows.Fault`) back to source spans.
 - **Scope evidence.** `Context` tracks unique local bindings (`cell` vs.
   `reference tag`) and a monotonic `nextTag : Nat` starting at `1`.
-  [`Admission.lean`](../../Silmaril/Proofs/Languages/Rust/BorrowLowering/Admission.lean)
+  [`Admission.lean`](../../../Silmaril/Proofs/Languages/Rust/BorrowLowering/Admission.lean)
   proves that `Scoped ctx` (`0 < ctx.nextTag` and every bound reference's last
   tag index `< ctx.nextTag`) holds for `Context.initial`, is preserved by
   `Context.bindReference`, and implies `StackedBorrows.admittedFrom ctx.nextTag stacked = true`
@@ -236,7 +236,7 @@ done
 ```
 
 The 28 `#guard` checks in
-[`Checks.lean`](../../Silmaril/Languages/Rust/BorrowLowering/Checks.lean) cover
+[`Checks.lean`](../../../Silmaril/Languages/Rust/BorrowLowering/Checks.lean) cover
 the original `Fixtures.borrowWriteRead` AST and its exact expression spans,
 Stacked's read rejection and successful write-only prefix, root cell reads and
 writes with `: u8`, both nested-write orders (including Stacked static

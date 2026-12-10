@@ -16,8 +16,8 @@ before the scan visits the next binding. Distinct sources use the
 ordinary ordered two-literal check. The existing `fold_locals_eq`
 and `fold_eval_eq` theorems prove that every typed producer value and
 the return agree for all inputs.
-[Shared arithmetic rules](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean) ·
-[Comparison theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean)
+[Shared arithmetic rules](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean) ·
+[Comparison theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean)
 
 The regression proves the exact table after one scan. Subtracting an
 input-dependent word from itself exposes zero to an addition, which
@@ -27,7 +27,7 @@ The shared runtime producer still wraps signed maximum plus one to
 signed minimum. The scan covers replacements by literals in existing
 slots. Simple's `x + x` to `x * 2` idealization requires a typed
 literal-two source and an operand rewrite.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/SubSelfRegression.lean) ·
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/SubSelfRegression.lean) ·
 [AddNode.idealize](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/AddNode.java#L41-L43)
 
 ```sh

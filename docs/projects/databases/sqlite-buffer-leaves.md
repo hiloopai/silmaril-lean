@@ -3,7 +3,7 @@
 The checker proves a big-endian four-byte load and store over Silmaril's
 sequential `X86.Ext` machine. It checks either a whole function through near RET
 or a region that falls through after the two data-path instructions. The compiler and disassembler are outside the proof. [Machine
-contract](../../Silmaril/X86/BufferLeaf/Defs.lean) · [ELF checker](../../Silmaril/Elf/BufferLeaf/Thms.lean)
+contract](../../../Silmaril/X86/BufferLeaf/Defs.lean) · [ELF checker](../../../Silmaril/Elf/BufferLeaf/Thms.lean)
 
 | SQLite 3.54.1 ELF | SHA-256 | Result |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ with the compiler's built-in substitutions enabled. [Matrix generator][matrix ge
   equality preserves the remaining registers, flags and FS base, apart from
   the stated RIP and RSP changes. The data trace excludes the fetch-window
   probes internal to `Ext.fetch`. The checked instruction prefixes suffice
-  for decoding regardless of the bytes beyond the body. [Machine proof](../../Silmaril/Proofs/X86/BufferLeaf/Sound.lean)
+  for decoding regardless of the bytes beyond the body. [Machine proof](../../../Silmaril/Proofs/X86/BufferLeaf/Sound.lean)
 
 The reused proof runs the decoded MOV and BSWAP step lemmas on the exact
 instruction slices and adds the checked RET step for a returning object.
@@ -63,7 +63,7 @@ modeled RELA and JMPREL writes miss the read-only segments. The Clang replay
 checks the same relocation scope. `Layout.bindObject` takes an admissible load
 bias and an `ElfBind.RoLoaded` mapping. The existing
 `Exe.roLoaded_of_exeLoaded` theorem can supply that mapping from the modeled
-loader and the relocation fact. [Loader bridge](../../Silmaril/Elf/Exe/Thms.lean) [Corpus proofs](../../Silmaril/Elf/Corpus/SqliteBufferLeaves/Thms.lean)
+loader and the relocation fact. [Loader bridge](../../../Silmaril/Elf/Exe/Thms.lean) [Corpus proofs](../../../Silmaril/Elf/Corpus/SqliteBufferLeaves/Thms.lean)
 
 ## Replay and use
 
@@ -83,8 +83,8 @@ The replay stores build files under
 the `-O2` symbol absence with `readelf`, and builds the Lean corpus proofs,
 negative cases, and transitive axiom audit with `--wfail`. The negative cases
 include a mutated BSWAP byte, a shifted entry, a wrong rule, and the real GCC
-`-O0` function. [Replay script](../../examples/sqlite-buffer-leaves/replay.sh) ·
-[Clang proof](../../examples/sqlite-buffer-leaves/ClangReplay.lean)
+`-O0` function. [Replay script](../../../examples/sqlite-buffer-leaves/replay.sh) ·
+[Clang proof](../../../examples/sqlite-buffer-leaves/ClangReplay.lean)
 
 Downstream code uses `Silmaril.X86.BufferLeaf.Object`. It contains the final
 bytes, their entry offset relative to the supplied code anchor, and a RET or
@@ -106,13 +106,13 @@ operands. Upstream code that applies a relocation can supply the resulting
 bytes with a binding proof. ELF replay builds the object with `Function.toObject`
 and checks the independent `Layout` evidence. `Elf.BufferLeaf.check_sound`
 combines those checks for the end-to-end fixture, and `Verified.execute`
-connects the fixture to the runtime mapping. [Object checks](../../Silmaril/X86/BufferLeaf/Checks.lean)
+connects the fixture to the runtime mapping. [Object checks](../../../Silmaril/X86/BufferLeaf/Checks.lean)
 
 The optional IR describes the four-byte data path with byte loads, little-endian
 loads and stores, shifts, OR and BSWAP. Add `exact IR.recipe_sound rule` to
 certify the selected recipe's data result, or `exact IR.shiftOrGet_sound` for
 the normalized load/shift/OR form. These are symbolic bit-vector equalities.
 The ELF and machine checks still discharge layout, permission, control-flow
-and frame obligations. Dispatch uses the typed `Rule` and the exact encodings for the declared boundary. [IR proofs](../../Silmaril/X86/BufferLeaf/IR/Thms.lean)
+and frame obligations. Dispatch uses the typed `Rule` and the exact encodings for the declared boundary. [IR proofs](../../../Silmaril/X86/BufferLeaf/IR/Thms.lean)
 
 [matrix generator]: https://github.com/hiloopai/silmaril-lean/tree/a29561a4a16ee37a98e569412a4b8ede52e47793/reports/sqlite/elf-comparison

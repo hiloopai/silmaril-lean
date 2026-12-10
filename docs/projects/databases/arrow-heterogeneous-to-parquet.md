@@ -34,7 +34,7 @@ original IPC through EOS and the exact ordered Parquet Events
 observation. Within the input cap, any original IPC error takes
 precedence over writer validation.
 
-[Public laws](../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/WithTimestamp/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/WithTimestamp/Thms.lean) ·
 [Mixed IPC profile](parquet-timestamp-heterogeneous-ipc.md) ·
 [Single-type ordered writer](arrow-timestamp-ordered-to-parquet.md) ·
 [Pinned Parquet Thrift IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift)
@@ -55,9 +55,9 @@ unsupported unit inputs, invalid names and shapes, and writer budgets.
 Two labeled trailing-byte mutations preserve the original indexed IPC
 error ahead of writer limits or unsupported seconds.
 
-[Comparator](../../scripts/arrow-heterogeneous-to-parquet-oracle/check.py) ·
-[Fixture hashes](../../scripts/arrow-heterogeneous-to-parquet-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/arrow-heterogeneous-to-parquet-oracle/check.py) ·
+[Fixture hashes](../../../scripts/arrow-heterogeneous-to-parquet-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.MixedV1Writer.FromIpc.WithTimestamp.Thms

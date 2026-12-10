@@ -62,7 +62,7 @@ The public theorem header gives `column_count`, `rows_length`, and
 one column. The other two prove the row count of assembly, including zero
 columns, and both dimensions of a successful scan against the row-group
 metadata. These count guarantees apply to any callback.
-[Theorem header](../../Silmaril/Formats/Parquet/FlatScan/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/FlatScan/Thms.lean)
 
 ## Independent fixtures
 
@@ -78,7 +78,7 @@ with those windows and supplies the corresponding oracle slots. The test
 also runs the scalar adapter on both files and compares every decoded row
 with the oracle, in order. Rejection cases cover malformed metadata, unsupported page
 kinds and encodings, CRC rejection, count mismatches, and the zero-column
-case. [PyArrow release pin][arrow] · [Fixture regression](../../tools/parquet-flat-scan/ParquetFlatScanRegression.lean)
+case. [PyArrow release pin][arrow] · [Fixture regression](../../../tools/parquet-flat-scan/ParquetFlatScanRegression.lean)
 
 | Fixture | SHA-256 |
 | --- | --- |

@@ -8,7 +8,7 @@ value, and the Parquet payload carries only the coordinate at the selected
 unit. Save the source separately whenever spelling, offset or source precision
 must survive storage. The laws concern nominal coordinates and leave physical
 time, leap adjustments and time-scale alignment outside this profile.
-[Datetime contract](datetime-architecture.md) · [Bridge definitions](../../Silmaril/Formats/DatetimeInterop/Defs.lean)
+[Datetime contract](../numerics/datetime-architecture.md) · [Bridge definitions](../../../Silmaril/Formats/DatetimeInterop/Defs.lean)
 
 ## Admitted source values
 
@@ -19,7 +19,7 @@ time, leap adjustments and time-scale alignment outside this profile.
 | MessagePack | Use the exact sum of signed seconds times a billion and the normalized nonnegative nanosecond field. MessagePack framing and width policy are handled by its timestamp codec. |
 | HTTP-date and mail | Reuse the profile's checked ordinary-second projection. Resolve any obsolete HTTP form under the caller's HTTP profile first and keep the original syntax separately when needed. Mail requires an explicit second, retains its parsed zone, and treats `-0000` as UTC fields with an unknown local offset. |
 
-[RFC 3339 §§4.3, 5.6–7](https://www.rfc-editor.org/rfc/rfc3339.html#section-4.3) · [CBOR temporal tags](cbor-temporal-tags.md) · [MessagePack timestamps](messagepack-timestamp.md) · [HTTP and mail dates](http-mail-dates.md)
+[RFC 3339 §§4.3, 5.6–7](https://www.rfc-editor.org/rfc/rfc3339.html#section-4.3) · [CBOR temporal tags](../formats/cbor-temporal-tags.md) · [MessagePack timestamps](../numerics/messagepack-timestamp.md) · [HTTP and mail dates](../numerics/http-mail-dates.md)
 
 Use `Cbor.Temporal.decodeRFC3339` for one complete definite-length CBOR item.
 Tag 0 uses strict UTF-8, the Atom spelling guard and the whole-input
@@ -27,7 +27,7 @@ Tag 0 uses strict UTF-8, the Atom spelling guard and the whole-input
 caller can validate with its own leap policy. The ordinary-second Parquet
 projection rejects every such label. Wire/parser errors, subnanosecond
 projection errors, target alignment errors and range errors occur at their
-respective stages. [CBOR decoder](../../Silmaril/Formats/Cbor/Temporal/Defs.lean)
+respective stages. [CBOR decoder](../../../Silmaril/Formats/Cbor/Temporal/Defs.lean)
 
 ## TIMESTAMP and DATE
 
@@ -36,13 +36,13 @@ millis, micros or nanos. The selected grid is checked before the INT64 range.
 The exact representability theorem requires divisibility by the unit's number
 of nanoseconds and a quotient between the inclusive signed endpoints.
 Successful encoding followed by decoding recovers the original nanosecond
-coordinate. [TIMESTAMP laws](../../Silmaril/Formats/DatetimeInterop/Thms.lean)
+coordinate. [TIMESTAMP laws](../../../Silmaril/Formats/DatetimeInterop/Thms.lean)
 
 Parquet DATE uses a signed INT32 epoch day. Week and ordinal adapters check the
 Gregorian epoch day before narrowing to INT32. Their success laws identify the
 decoded epoch day with the source's checked projection. For example,
 ISO week date `2015-W53-7`, ordinal date `2016-003` and Gregorian date
-`2016-01-03` all give epoch day 16803. [DATE laws](../../Silmaril/Formats/DateInterop/Thms.lean) · [ISO extended date text](../../Silmaril/Formats/ISO8601/Date/Defs.lean)
+`2016-01-03` all give epoch day 16803. [DATE laws](../../../Silmaril/Formats/DateInterop/Thms.lean) · [ISO extended date text](../../../Silmaril/Formats/ISO8601/Date/Defs.lean)
 
 ```sh
 make datetime-interop-check
@@ -50,4 +50,4 @@ make datetime-interop-check
 
 The executable check composes the wire and text codecs with the scalar
 adapters. Parquet footer/page admission, file writing and legacy INT96 are
-outside this bridge. [Integration fixtures](../../tests/formats/DatetimeInterop.lean)
+outside this bridge. [Integration fixtures](../../../tests/formats/DatetimeInterop.lean)

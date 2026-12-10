@@ -7,9 +7,9 @@ construction that embeds a separately written stage into a larger machine with a
 simulation, and a real `Turing.FinTM2` with **control flow** — a counted loop over a work
 stack, reading a length-prefixed field of [the encoded grammar](pds-encoded-checker.md).
 
-[`ListStage.Defs`](../../Silmaril/Computability/Pds/ListStage/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/ListStage/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/ListStage/Examples.lean)
+[`ListStage.Defs`](../../../Silmaril/Computability/Pds/ListStage/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/ListStage/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/ListStage/Examples.lean)
 
 ## Label lifting, with a run simulation
 
@@ -88,7 +88,7 @@ malformed elements, zero-length fields and trailing suffixes alike.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/ListStage/Examples.lean) runs the real
+[`Examples`](../../../Silmaril/Computability/Pds/ListStage/Examples.lean) runs the real
 `Turing.TM2` step function in the kernel. The field `[1, 0]` — twelve bits, and literally
 `tokensBits (encListWith encNat [1, 0])` — accepts in exactly **fifteen** transitions with
 `framed [1, 0]` on the output stack, both other stacks empty, and a sixteenth transition

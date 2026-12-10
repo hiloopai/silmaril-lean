@@ -28,7 +28,7 @@ window size and defaults of 8 MiB window and 43,690 commands per block.
 The frame content checksum is verified when present. The checked
 reference and PLAIN-only readers each retain their own admission
 contracts. [PLAIN V2 profile](parquet-timestamp-zstd-v2.md) ·
-[Shared Zstandard frame limits](zstd-huffman-frame.md)
+[Shared Zstandard frame limits](../formats/zstd-huffman-frame.md)
 
 Native Arrow V5 IPC reads back through EOS with the selected name,
 nullability, original tick unit, UTC or local interpretation and one
@@ -55,9 +55,9 @@ out-of-range references. A genuine producer fallback is refused at
 its first original PLAIN data header. A competing-fault fixture
 checks the earlier failed group and the preceding completed prefix.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Zstd/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-zstd-dictionary-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-zstd-dictionary-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Zstd/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-zstd-dictionary-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-zstd-dictionary-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

@@ -5,7 +5,7 @@ signature map. In the induced target model, satisfaction of a transported
 concrete call is equivalent to the corresponding RTL.SSA oracle return and
 to the λSSA evaluation at exit zero. Both comparisons include the unchanged
 ambient state. The machine lemmas are in
-[the public theorem header](../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Thms.lean).
+[the public theorem header](../../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Thms.lean).
 
 The inputs pinned at task start were the checked diamond at
 `ff0ee8b58d619189060403198e631cd0a25931a9` and typed module translation at
@@ -30,7 +30,7 @@ the standalone scalar arithmetic dialect. The target has standalone sorts for
 all positive widths in addition to the scoped ports. These standalone sorts are
 outside the image of the diamond's sort map, and the two copies of an i64 port
 remain tagged. The target reduct along the composite is the original checked
-scoped model. [Concrete definitions](../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Defs.lean)
+scoped model. [Concrete definitions](../../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Defs.lean)
 
 The observation sentence contains an equation between typed result tuples and
 an initial and final ambient state. Satisfaction checks the equation on every
@@ -43,8 +43,8 @@ law is `M ⊨ map f φ ↔ reduct f M ⊨ φ`. The concrete machine lemmas use t
 two return agreement theorems of PR #5685 in this orientation. The fixture
 evaluates a transported diamond on both predecessor edges, including an edge
 returning the arithmetic result, and rejects a changed state.
-[Return institution](../../../../Silmaril/SSA/MLIR/Institution/Return/Thms.lean)
-· [Fixture](../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Checks.lean)
+[Return institution](../../../../../Silmaril/SSA/MLIR/Institution/Return/Thms.lean)
+· [Fixture](../../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Checks.lean)
 
 ## Body families
 
@@ -66,7 +66,7 @@ arrow gives the local order on lifts, and horizontal composition is monotone.
 Reindexing preserves the tagged binary coproduct in each fixed-index fiber,
 where constructors and the mediator are computed pointwise. This property is
 about alternative bodies at one index. Module linking still requires its own
-resolution and placement evidence. [Total category](../../../../Silmaril/Semantics/ModuleTranslation/Total/Thms.lean)
+resolution and placement evidence. [Total category](../../../../../Silmaril/Semantics/ModuleTranslation/Total/Thms.lean)
 
 ## Boundary
 
@@ -87,7 +87,7 @@ the original entry variables and the scoped expression for the Phi operand at
 the selected predecessor. Path construction keeps the existing producer table
 and uses the RVSDG-to-MLIR lowering to resolve its wires. The word instance has
 two 64-bit inputs, wrapping addition and subtraction, and total comparisons.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Symbolic/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Symbolic/Defs.lean)
 
 For every graph in this profile, total interpretation, typed valuation, and
 initial state, `Symbolic.sound` puts a concretized path observation in the
@@ -100,7 +100,7 @@ calls, memory effects, and other machine or trace observations are outside the
 fragment. The theorem gives a lower bound by path witnesses. It asserts neither
 coverage by a supplied set of certificates nor an upper approximation to all
 executions.
-[Soundness API](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Symbolic/Thms.lean)
+[Soundness API](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Symbolic/Thms.lean)
 
 `Symbolic.soundOn_transport` uses the existing `SetRel` and `SoundOn` API. Its
 premise gives concrete observation inclusion for each related artifact pair in
@@ -115,7 +115,7 @@ ambient state. The true-edge witness reaches satisfaction of the transported
 MLIR call sentence. This certificate is checked against the supplied in-memory
 graph and valuation. Applying it to executable bytes requires separate
 artifact, placement, and ABI correspondence.
-[Fixture](../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Checks.lean)
+[Fixture](../../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Checks.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.Symbolic.Thms +Silmaril.Machine.SeaOfNodes.Diamond.RTL.MLIR.Institution.Checks'

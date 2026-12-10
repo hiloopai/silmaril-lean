@@ -47,7 +47,7 @@ decoding continue through their existing readers.
   framing witness on that snapshot, and the shape proof.
 - `validate_absent_iff` specifies reference absence and `readFile_ok_iff`
   connects file validation to the immutable checked Snapshot.
-[Public theorem header](../../Silmaril/Formats/Parquet/ColumnIndex/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/ColumnIndex/Thms.lean)
 
 ## Pinned independent fixture
 
@@ -68,7 +68,7 @@ vectors, negative and inconsistent null counts, duplicate fields,
 missing or corrupt paired references, span overlaps, and truncated or
 surplus input. The Thrift oracle independently verifies several
 metadata mutations from the pinned file and records their hashes.
-[Fixture](../../data/parquet-column-index/column-index.parquet) · [Independent oracle](../../scripts/parquet-column-index/Oracle.py) · [Observed bytes and hashes](../../scripts/parquet-column-index/observations.txt) · [Lean controls](../../Silmaril/Formats/Parquet/ColumnIndex/Examples.lean)
+[Fixture](../../../data/parquet-column-index/column-index.parquet) · [Independent oracle](../../../scripts/parquet-column-index/Oracle.py) · [Observed bytes and hashes](../../../scripts/parquet-column-index/observations.txt) · [Lean controls](../../../Silmaril/Formats/Parquet/ColumnIndex/Examples.lean)
 
 Run from the repository root with the pinned Python dependencies on
 `PYTHONPATH`. [Dependency pins](parquet-flat-page.md#independent-page-fixtures)

@@ -39,7 +39,7 @@ narrowing are separate profiles.
 - `readAll_sound` describes the complete groups in footer order or the
   completed prefix and original failed group read.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Int96/Mixed/File/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int96/Mixed/File/Thms.lean)
 
 ## Independent fixtures
 
@@ -60,9 +60,9 @@ reorder the first two footer groups while keeping their original page
 bytes. The guards exercise selection, independent indexed reads, file and
 chunk limits, and both explicit interpretations.
 
-[Fixture generator and SHA-256 pins](../../scripts/parquet-int96-mixed-file/check-fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Int96/Mixed/File/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Fixture generator and SHA-256 pins](../../../scripts/parquet-int96-mixed-file/check-fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Int96/Mixed/File/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Int96.Mixed.File.Tests

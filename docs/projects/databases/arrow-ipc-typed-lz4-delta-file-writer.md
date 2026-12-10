@@ -52,8 +52,8 @@ mkdir -p /tmp/typed-lz4-delta-files
 python3 -I scripts/arrow-ipc-dictionary/typed_lz4_delta_file_writer.py /tmp/typed-lz4-delta-files
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Writer/Thms.lean
-[reader]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Thms.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_lz4_delta_file_writer.py
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Writer/Tests.lean
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Writer/Thms.lean
+[reader]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Thms.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_delta_file_writer.py
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Lz4/Delta/Writer/Tests.lean

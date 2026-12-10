@@ -51,10 +51,10 @@ lake build --wfail +Silmaril.Formats.Sqlite.ResultInterop.Checks +Silmaril.Forma
 [sqlite-types]: https://sqlite.org/datatype3.html
 [mixed]: arrow-mixed-named-table.md
 [interchange]: mixed-named-interchange.md
-[defs]: ../../Silmaril/Formats/Sqlite/ResultInterop/Defs.lean
-[thms]: ../../Silmaril/Formats/Sqlite/ResultInterop/Thms.lean
-[tests]: ../../Silmaril/Formats/Sqlite/ResultInterop/Tests.lean
-[fixture]: ../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet
+[defs]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Defs.lean
+[thms]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Thms.lean
+[tests]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Tests.lean
+[fixture]: ../../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet
 [csv]: sqlite-result-csv.md
 [parquet]: sqlite-result-parquet.md
 [text]: sqlite-result-text.md

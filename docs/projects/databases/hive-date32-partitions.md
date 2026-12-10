@@ -1,6 +1,6 @@
 # Hive ISO DATE partitions
 
-[`Hive.Date32`](../../Silmaril/Formats/Hive/Date32/Defs.lean) is an opt-in
+[`Hive.Date32`](../../../Silmaril/Formats/Hive/Date32/Defs.lean) is an opt-in
 scan profile for a supplied manifest with one named DATE partition key and
 one physical nullable, unannotated INT32 Parquet leaf. The virtual column
 follows the physical leaf. Its values are nullable signed days since
@@ -32,7 +32,7 @@ predicate. A selected payload receives the existing bounded group and file
 checks. Completed batches retain their literal manifest path, original
 occurrence index, footer ordinal and row order. A reached failure preserves
 the completed prefix and ends the scan before subsequent occurrences.
-See [the public canonical conversion, nullable binding and first-error laws](../../Silmaril/Formats/Hive/Date32/Thms.lean).
+See [the public canonical conversion, nullable binding and first-error laws](../../../Silmaril/Formats/Hive/Date32/Thms.lean).
 
 ## Independent comparison
 
@@ -68,7 +68,7 @@ docker run --rm --network host --platform linux/amd64 \
 
 ## Canonical outbound paths
 
-[`Date32.renderDirectory`](../../Silmaril/Formats/Hive/Date32/Render/Defs.lean)
+[`Date32.renderDirectory`](../../../Silmaril/Formats/Hive/Date32/Render/Defs.lean)
 takes one declared key, explicit Hive URI options, and a nullable signed
 epoch day. It emits one relative `key=value` segment. The shared DATE
 printer accepts days from −719528 through 2932896 inclusive and emits
@@ -82,7 +82,7 @@ with `nullMarkerCollision`. With the literal marker `2000%2D02%2D29`,
 null instead renders as `day=2000%252D02%252D29`. An out-of-range
 present day fails before Hive key and marker validation.
 
-[`decodeDirectory_renderDirectory`](../../Silmaril/Formats/Hive/Date32/Render/Thms.lean)
+[`decodeDirectory_renderDirectory`](../../../Silmaril/Formats/Hive/Date32/Render/Thms.lean)
 recovers the same nullable epoch day under the same key and options.
 The present-cell encoder also satisfies the existing write plan's left
 inverse, so it can be passed to native manifest emission and restored
@@ -115,7 +115,7 @@ docker run --rm --network host --platform linux/amd64 \
 
 ## Checked named-table manifest round trip
 
-[`Date32.emitManifest` and `Date32.restoreManifest`](../../Silmaril/Formats/Hive/Date32/Manifest/Defs.lean)
+[`Date32.emitManifest` and `Date32.restoreManifest`](../../../Silmaril/Formats/Hive/Date32/Manifest/Defs.lean)
 fix the writer and reader to this DATE codec and the existing bounded
 row-group INT32 profile. The named source has the physical leaf first
 and the single nullable DATE partition column second. On successful
@@ -131,7 +131,7 @@ original row index and key before cut or file admission, yielding no
 manifest value. Restore visits supplied occurrences in order, including
 duplicate paths. A reached path or DATE binding error retains its
 original literal path, occurrence index and typed cause, before opening
-the payload for that occurrence. See the [public manifest laws](../../Silmaril/Formats/Hive/Date32/Manifest/Thms.lean).
+the payload for that occurrence. See the [public manifest laws](../../../Silmaril/Formats/Hive/Date32/Manifest/Thms.lean).
 
 The outbound fixture driver above uses these manifest entry points to
 emit and restore the same nine native files. The additional controls
@@ -141,7 +141,7 @@ manifest, and late path and DATE failures with unreadable payloads.
 
 ## Selected manifest restore
 
-[`Date32.restoreSelected`](../../Silmaril/Formats/Hive/Date32/Manifest/Defs.lean)
+[`Date32.restoreSelected`](../../../Silmaril/Formats/Hive/Date32/Manifest/Defs.lean)
 takes a predicate on the singleton nullable DATE partition row. After
 checking the declared schema and row-group width, it visits the literal
 manifest occurrences in their supplied order. For each reached occurrence,
@@ -153,7 +153,7 @@ manifest dimensions, Parquet schema and footer validation, and group
 decoding. A true result uses the existing checked native file reader.
 
 Following a successful full restore, the
-[public laws](../../Silmaril/Formats/Hive/Date32/Manifest/Thms.lean)
+[public laws](../../../Silmaril/Formats/Hive/Date32/Manifest/Thms.lean)
 give exact equality to stable filtering of those rows, including repeated
 file occurrences. A reached binding failure preserves the original path,
 index and typed cause. After a prefix has completed, the first
@@ -177,7 +177,7 @@ Use the pinned outbound command above with
 
 ## Paired read with DATE and UTF-8 partition keys
 
-[`Hive.Date32.Utf8`](../../Silmaril/Formats/Hive/Date32/Utf8/Defs.lean)
+[`Hive.Date32.Utf8`](../../../Silmaril/Formats/Hive/Date32/Utf8/Defs.lean)
 is an opt-in read profile with two distinct caller-named partition keys.
 The caller chooses DATE-first or text-first order. Each path can spell
 its assignments in either order. Missing keys are errors and explicit
@@ -196,7 +196,7 @@ admission retains exact lookup keys and repeated path occurrences. The
 strict reader uses the existing checked paired opener and its payload
 error semantics. Projections can repeat or reorder positions, and
 zero-column projections preserve row counts. See the
-[ordered binding and native scan laws](../../Silmaril/Formats/Hive/Date32/Utf8/Thms.lean).
+[ordered binding and native scan laws](../../../Silmaril/Formats/Hive/Date32/Utf8/Thms.lean).
 
 The independent PyArrow comparator uses the pinned
 [paired Parquet fixture](parquet-int32-byte-array-file.md). It reads
@@ -214,7 +214,7 @@ Use the pinned PyArrow command above with
 
 ## Canonical DATE and UTF-8 directories
 
-[`Date32.Utf8.renderDirectory`](../../Silmaril/Formats/Hive/Date32/Utf8/Render/Defs.lean)
+[`Date32.Utf8.renderDirectory`](../../../Silmaril/Formats/Hive/Date32/Utf8/Render/Defs.lean)
 takes the same two typed virtual cells and URI options as the paired
 read profile. The shared write-plan encoder visits the declared fields
 in order. It prints present DATE values as canonical ISO dates and
@@ -223,7 +223,7 @@ After key and option validation, the URI renderer rejects the first
 present value equal to the decoded null marker and percent-escapes the
 components. An empty UTF-8 value emits an empty assignment.
 
-The [public laws](../../Silmaril/Formats/Hive/Date32/Utf8/Render/Thms.lean)
+The [public laws](../../../Silmaril/Formats/Hive/Date32/Utf8/Render/Thms.lean)
 recover the ordered entries and the exact typed row. A file declaration
 whose checked parent is the rendered directory binds the same nullable
 DATE and UTF-8 cells under the same options, preserving the supplied
@@ -246,7 +246,7 @@ Use the pinned PyArrow command above with
 
 ## Paired native manifest emission
 
-[The manifest writer](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Defs.lean)
+[The manifest writer](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Defs.lean)
 takes a checked packed named table at the exact ordered schema. Its
 physical columns are one nullable INT32 followed by one nullable opaque
 BYTE_ARRAY. The two declared DATE and UTF-8 fields follow the physical
@@ -257,13 +257,13 @@ preserved within the bucket. An empty source yields an empty manifest.
 
 The cut policy caps rows and groups per file and divides each nonempty
 bucket into consecutive full groups followed by a possible shorter
-group. [`MixedV1Writer.Multi`](../../Silmaril/Formats/Parquet/MixedV1Writer/Multi/Defs.lean)
+group. [`MixedV1Writer.Multi`](../../../Silmaril/Formats/Parquet/MixedV1Writer/Multi/Defs.lean)
 applies its existing page, group, file-byte and total-row checks.
 The pure emitter returns the whole manifest only after paired ingress
 reopens the emitted bytes at their literal keys, reaches EOS, and
 matches each group boundary and the exact typed rows from the route
 plan. The manifest and the readback are materialized for this check.
-The [public laws](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Thms.lean)
+The [public laws](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Thms.lean)
 relate emission to the independent first-directory route and the
 ordered original rows within each bucket.
 
@@ -281,7 +281,7 @@ Use the pinned PyArrow command above with
 
 ## Skip-open selection and projection of paired manifests
 
-[`readSelected`](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Pruning/Defs.lean)
+[`readSelected`](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Pruning/Defs.lean)
 uses the same literal resolver and paired reader as certified emission.
 It admits all typed file declarations before evaluating the predicate
 or opening bytes. It then opens only occurrences for which the
@@ -290,7 +290,7 @@ payload unopened. Retained file occurrences and groups stay in their
 original order. Any well-typed projection may reorder, repeat or
 omit positions, including projecting zero columns.
 
-A [successful strict read through EOS](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Pruning/Thms.lean)
+A [successful strict read through EOS](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/Pruning/Thms.lean)
 certifies that the rejected files would exhaust too. In that case,
 the selected read agrees with stable typed post-filtering and
 projection on ordered rows and EOS. For writer output, this becomes
@@ -318,7 +318,7 @@ Use the pinned PyArrow command above with
 
 ## Atomic named-table import of selected rows
 
-[`FromHiveDateUtf8.importSelected`](../../Silmaril/Formats/Relational/NamedTable/FromHiveDateUtf8/Defs.lean)
+[`FromHiveDateUtf8.importSelected`](../../../Silmaril/Formats/Relational/NamedTable/FromHiveDateUtf8/Defs.lean)
 installs an in-memory typed table at a vacant name only after the
 selected scan reaches EOS. The existing named-table importer gives
 name conflicts precedence in the result. Admission errors carry their
@@ -326,7 +326,7 @@ typed declaration cause, and reached read errors carry the original file
 and group cause. A failed or closed trace returns an error without an
 updated database.
 
-The [public laws](../../Silmaril/Formats/Relational/NamedTable/FromHiveDateUtf8/Thms.lean)
+The [public laws](../../../Silmaril/Formats/Relational/NamedTable/FromHiveDateUtf8/Thms.lean)
 preserve every other table and give the exact projected schema and
 ordered rows, including repeated positions and one empty row per
 selected record for zero columns. For certified writer output the
@@ -348,7 +348,7 @@ Use the pinned PyArrow command above with
 
 ## Selected opaque payload to native BinaryView IPC
 
-[`ToIpc.convert`](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToIpc/Defs.lean)
+[`ToIpc.convert`](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToIpc/Defs.lean)
 projects the physical nullable BYTE_ARRAY leaf of the paired scan to one
 nullable Arrow BinaryView field under its declared name. The Parquet read
 still checks both physical leaves of each reached group under the existing
@@ -363,7 +363,7 @@ batches and invokes the existing BinaryView writer after source EOS.
 The writer applies its configured IPC and BinaryView limits. File
 paths and group ordinals stay in the source semantics.
 
-The [readback law](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToIpc/Thms.lean)
+The [readback law](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToIpc/Thms.lean)
 recovers the exact field and nullable octets through IPC EOS, with one
 record per retained group in order, including zero-row groups. A
 descriptor-only stream represents a selection with no groups. A
@@ -381,10 +381,10 @@ SHA-256 of each generated IPC stream.
 
 ## Selected virtual keys to native Date32 and UTF-8 IPC
 
-[`ToTypedIpc.convert`](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToTypedIpc/Defs.lean)
+[`ToTypedIpc.convert`](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToTypedIpc/Defs.lean)
 exports the two virtual keys as a nullable Arrow Date32 field and a
 nullable plain UTF-8 string field in declaration order. It uses the
-shared [Date32 and UTF-8 stream profile](../../Silmaril/Formats/Arrow/DateUtf8Stream/Defs.lean).
+shared [Date32 and UTF-8 stream profile](../../../Silmaril/Formats/Arrow/DateUtf8Stream/Defs.lean).
 The schema uses the native DATE DAY tag and the plain UTF-8 tag. Records
 reuse the existing signed four-byte and UTF-8 offset buffers. The DATE
 slots remain signed epoch days, and the UTF-8 slots decode to strings
@@ -398,7 +398,7 @@ The sink uses the existing Arrow IPC frame, row and cell limits. This entry
 point exports exactly the virtual pair. The separate opaque BinaryView
 entry point handles its own physical projection.
 
-The [readback law](../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToTypedIpc/Thms.lean)
+The [readback law](../../../Silmaril/Formats/Hive/Date32/Utf8/ManifestWriter/ToTypedIpc/Thms.lean)
 matches the complete typed schema and every batch through IPC EOS.
 It preserves manifest occurrence and group order, including repeats
 and explicit zero-row batches. An empty selection emits a schema and

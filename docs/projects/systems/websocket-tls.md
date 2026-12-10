@@ -4,7 +4,7 @@ This page covers the part of the HTTP formalization ([http.md](http.md)) that ch
 connection carries. That includes direct TLS (`https`), HTTP Upgrade and its historical TLS
 form, CONNECT tunnels, extended CONNECT, and the WebSocket protocol. It also covers the
 registry map from TLS and HTTP identifiers to cryptographic algorithms. The cryptography itself
-(audit and roadmap) is in [crypto.md](crypto.md).
+(audit and roadmap) is in [crypto.md](../formats/crypto.md).
 
 The statuses mean the same as in [http.md](http.md):
 
@@ -94,7 +94,7 @@ No module here uses `sorry`, `native_decide` or `axiom`.
 | 7301 §3.2 | ALPN: the server selects a protocol both sides offered; `h2c` never in TLS | **Proved**: `selectAlpn_sound` |
 | 9113 §9.2, App. A | HTTP/2 over TLS: TLS ≥ 1.2, TLS 1.2 suites off the block list | **Proved**: `h2_tls13_ok`, `h2_rsa_blocked` |
 | 8446 §B.4, §4.2.3, §4.2.7 | Suite, group and signature code points mapped to algorithms | **Proved**: the suite map is injective (`ofCode_code`); TLS 1.3 suites are AEAD + HKDF (`tls13_aead`); SHA-1 signatures are excluded in TLS 1.3 (`sha1_not_tls13`) |
-| 8446 §4 | Handshake messages, extensions, key schedule, record protection | Planned ([crypto.md](crypto.md), milestones C4–C6) |
+| 8446 §4 | Handshake messages, extensions, key schedule, record protection | Planned ([crypto.md](../formats/crypto.md), milestones C4–C6) |
 | 8446 App. E | Handshake and record security | **Assumed**: `CipherSuite.assumptions` lists the hypotheses of Dowling et al. (2021) as data. Nothing is proved about them |
 
 ## Security assumptions, stated once
@@ -184,6 +184,6 @@ lake build --wfail Silmaril.Net.WebSocket.Frame.Thms Silmaril.Net.WebSocket.Mess
 4. **The TLS 1.3 state machine** (RFC 8446 Appendix A) as a finite machine, with decided
    properties: no application data before Finished, and Finished checked before any
    application data.
-5. **Cryptography**: the milestones C1–C6 of [crypto.md](crypto.md). The protocol modules above
+5. **Cryptography**: the milestones C1–C6 of [crypto.md](../formats/crypto.md). The protocol modules above
    take the primitives as parameters, so they need no change when the primitives are
    implemented.

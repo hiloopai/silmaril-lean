@@ -57,7 +57,7 @@ splitting, changes to an existing SQLite image, journaling, recovery,
 durability and concurrent access require separate models. The logical
 and encoder foundations are by Jad-Elkhaleq Ghalayini and are distributed
 under this repository's MIT license. [SQLite file format](https://sqlite.org/fileformat2.html) ·
-[Pinned native oracle](../../corpus/sqlite/package.toml)
+[Pinned native oracle](../../../corpus/sqlite/package.toml)
 
 ```sh
 make check CHECK_TARGETS='sqlite_lean sqlite_image_lean'

@@ -43,7 +43,7 @@ The late continuation and CRC controls retain exact original addresses
 and completed Events prefixes of `[3]` and `[3, 4]` under both
 projections. A zero IPC budget refuses a valid source at the writer
 and preserves the original source error on each corrupted input.
-[Producer, source and output pins](../../scripts/parquet-recursive-two-list-to-ipc-oracle/fixtures.json)
+[Producer, source and output pins](../../../scripts/parquet-recursive-two-list-to-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Rows.ToIpc.Thms

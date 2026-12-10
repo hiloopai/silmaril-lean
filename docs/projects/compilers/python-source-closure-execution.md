@@ -1,6 +1,6 @@
 # Executing fixed positional Python closures from source
 
-The [source runner](../../Silmaril/Languages/Python/Compile/Closure/Run/Thms.lean)
+The [source runner](../../../Silmaril/Languages/Python/Compile/Closure/Run/Thms.lean)
 links the analyzed source to the Core closure executor. Each value is an
 integer literal or a name read. A nested function definition stores a
 closure with the linked code reference and ordered captures. A positional
@@ -51,8 +51,8 @@ checks. The seeded factory runner uses its same-run descriptor
 ledger and the same positional and receipt rules for returned lambdas.
 The controls check that repeated calls share forwarded cells where
 expected and allocate distinct owned cells even with equal arguments.
-[Lowering and return theorems](../../Silmaril/Languages/Python/Compile/Closure/Run/Thms.lean)
-[Entry and capture theorems](../../Silmaril/Languages/Python/Compile/Closure/Call/Thms.lean)
+[Lowering and return theorems](../../../Silmaril/Languages/Python/Compile/Closure/Run/Thms.lean)
+[Entry and capture theorems](../../../Silmaril/Languages/Python/Compile/Closure/Call/Thms.lean)
 
 A terminal call to a lambda expression can also return the child's result.
 The same linked child reference supplies the callee descriptor from the
@@ -63,7 +63,7 @@ keeps the incoming heap and prevents child entry. The seeded factory
 selector follows the lexical reference within its existing two-wrapper
 bound, with at most one positional operand at that internal call.
 The outer module call settles one receipt for the returned descriptor.
-[Entry, argument failure and forwarding theorems](../../Silmaril/Languages/Python/Compile/Closure/Run/Thms.lean)
+[Entry, argument failure and forwarding theorems](../../../Silmaril/Languages/Python/Compile/Closure/Run/Thms.lean)
 
 The saved positional default binder takes one value per trailing optional
 slot. Let `n` be the total positional count and `d` the saved count. It
@@ -75,7 +75,7 @@ arity errors before the write. The caller supplies the defaults belonging
 to the selected function after evaluating the explicit operands. Source
 checking, declaration-time evaluation, and function publication are
 separate parts of that composition.
-[Binder and theorems](../../Silmaril/Languages/Python/Core/Closure/Call/PositionalDefaults/Thms.lean)
+[Binder and theorems](../../../Silmaril/Languages/Python/Core/Closure/Call/PositionalDefaults/Thms.lean)
 [CPython 3.13.5 positional binding](https://github.com/python/cpython/blob/v3.13.5/Python/ceval.c#L1587-L1622)
 
 `lambda_defaults.py` and `lambda_stararg.py` each use fixed defaulted

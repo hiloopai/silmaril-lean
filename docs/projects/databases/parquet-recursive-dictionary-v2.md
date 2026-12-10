@@ -53,7 +53,7 @@ check a V1 continuation after V2 and a V2 page starting inside
 a live V1 row. A late malformed index stream retains the earlier
 group and its addressed failure through empty projection and
 precedes native IPC output limits.
-[V2 fixture pins](../../scripts/parquet-recursive-dictionary-v2-oracle/fixtures.json)
+[V2 fixture pins](../../../scripts/parquet-recursive-dictionary-v2-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

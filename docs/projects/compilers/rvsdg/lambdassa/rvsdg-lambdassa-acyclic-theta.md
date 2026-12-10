@@ -12,7 +12,7 @@ The body compiler's original external join becomes local label 1. The
 relocation preserves the type of every edge and the only edge back to
 the header comes from the join's feedback case. The external labels
 carry the two exit payload types independently.
-[Typed CFG](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Defs.lean)
+[Typed CFG](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Defs.lean)
 
 The numbered RVSDG term has one θ. Its header γ selects either the
 direct exit or the compiled acyclic body, including any of its nested
@@ -20,7 +20,7 @@ direct exit or the compiled acyclic body, including any of its nested
 feedback tag. The θ carrier represents the two exit payload types and
 the active header payload by a sum. The direct header exit only repacks
 its payload.
-[Numbered θ lowering](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Lowering/Defs.lean)
+[Numbered θ lowering](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Lowering/Defs.lean)
 
 The proof uses the repo's strong Elgot Freyd semantics with the
 central-unit and region-typing coherence hypotheses of the
@@ -33,7 +33,7 @@ The existing codiagonal and pure-uniformity result groups the flat
 dispatcher and restricts its feedback to the header payload. Primitives
 are sequenced using composition and may be noncentral. The theorem is
 for this single-loop shape with a generated acyclic body.
-[Denotation equality](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Categorical/Thms.lean)
+[Denotation equality](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Categorical/Thms.lean)
 
 The fixture checks an asymmetric seven-block CFG. Starting at `2` takes
 the nested choice, produces the join payload `(2, 41)`, and feeds back
@@ -42,7 +42,7 @@ join with `(1, 102)`. Starting at `0` takes the separate header exit
 with `7`. The fixture uses the numbered term's deterministic evaluator
 for these finite runs and checks the model-polymorphic equality at the
 same typed CFG.
-[Lean fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicTheta.lean)
+[Lean fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicTheta.lean)
 
 ## Reproduce
 

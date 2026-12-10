@@ -204,15 +204,15 @@ make check CHECK_TARGETS='+Silmaril.Machine.MulticoreVM.Institution.Thms +Silmar
 make check CHECK_TARGETS='+Silmaril.Machine.MulticoreVM.Institution.Schedulers.Thms +Silmaril.Proofs.Machine.MulticoreVM.Institution.Schedulers.Regression'
 ```
 
-[defs]: ../../Silmaril/Machine/MulticoreVM/Institution/Defs.lean
-[thms]: ../../Silmaril/Machine/MulticoreVM/Institution/Thms.lean
-[examples]: ../../Silmaril/Proofs/Machine/MulticoreVM/Institution/Regression.lean
+[defs]: ../../../Silmaril/Machine/MulticoreVM/Institution/Defs.lean
+[thms]: ../../../Silmaril/Machine/MulticoreVM/Institution/Thms.lean
+[examples]: ../../../Silmaril/Proofs/Machine/MulticoreVM/Institution/Regression.lean
 [traces]: concurrent-traces.md
 [vm]: multicore-vm.md
 [gb]: https://doi.org/10.1145/147508.147524
-[projection]: ../../Silmaril/Machine/MulticoreVM/Institution/Projection/Thms.lean
-[projection-tests]: ../../Silmaril/Proofs/Machine/MulticoreVM/Institution/ProjectionRegression.lean
-[placed]: ../../Silmaril/Machine/MulticoreVM/Institution/Placed/Thms.lean
-[schedulers]: ../../Silmaril/Machine/MulticoreVM/Institution/Schedulers/Thms.lean
+[projection]: ../../../Silmaril/Machine/MulticoreVM/Institution/Projection/Thms.lean
+[projection-tests]: ../../../Silmaril/Proofs/Machine/MulticoreVM/Institution/ProjectionRegression.lean
+[placed]: ../../../Silmaril/Machine/MulticoreVM/Institution/Placed/Thms.lean
+[schedulers]: ../../../Silmaril/Machine/MulticoreVM/Institution/Schedulers/Thms.lean
 [critical]: multicore-vm.md#flat-critical-regions
-[scheduler-tests]: ../../Silmaril/Proofs/Machine/MulticoreVM/Institution/Schedulers/Regression.lean
+[scheduler-tests]: ../../../Silmaril/Proofs/Machine/MulticoreVM/Institution/Schedulers/Regression.lean

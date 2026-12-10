@@ -17,8 +17,8 @@ input still refuses an empty or already satisfiable request. Successful
 output has the same ordered names, kinds and nullability, and encodes the
 selected nullable cells in one canonical RecordBatch.
 
-[Take API](../../Silmaril/Formats/Arrow/RowTake/Defs.lean) ·
-[Shared flat row packing](../../Silmaril/Formats/Arrow/Writer/Rows/Defs.lean) ·
+[Take API](../../../Silmaril/Formats/Arrow/RowTake/Defs.lean) ·
+[Shared flat row packing](../../../Silmaril/Formats/Arrow/Writer/Rows/Defs.lean) ·
 [Existing row slice](arrow-row-slice.md)
 
 The input byte and request count caps run before decoding. The input reader
@@ -38,11 +38,11 @@ successful emission to exact public-reader recovery of the declared schema
 and these selected rows through EOS. Input, request, and writer refusals
 have separate outcomes.
 
-[Theorems](../../Silmaril/Formats/Arrow/RowTake/Thms.lean)
+[Theorems](../../../Silmaril/Formats/Arrow/RowTake/Thms.lean)
 
 ## Reproduction
 
-Use the existing [hash-pinned PyArrow 26.0.1 environment](../../tests/formats/arrow-ipc/requirements.txt).
+Use the existing [hash-pinned PyArrow 26.0.1 environment](../../../tests/formats/arrow-ipc/requirements.txt).
 
 ```sh
 lake build --wfail arrow_ipc_metadata_tests +Silmaril.Formats.Arrow.RowTake.Axioms
@@ -59,5 +59,5 @@ and one-under limits. The PyArrow oracle compares actual Lean output against
 `Table.take` on the same pinned source for the repeated request and for the
 empty request, and verifies the schema, result batch count, output hashes and EOS.
 
-[Native controls](../../Silmaril/Formats/Arrow/RowTake/Tests.lean) ·
-[Independent oracle](../../scripts/arrow-row-take-oracle/check.py)
+[Native controls](../../../Silmaril/Formats/Arrow/RowTake/Tests.lean) ·
+[Independent oracle](../../../scripts/arrow-row-take-oracle/check.py)

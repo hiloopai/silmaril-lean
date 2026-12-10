@@ -1,8 +1,8 @@
 # Choosing a Wasm entry point
 
-Start with [`Silmaril.Wasm.Profiles.Syntax.Thms`](../../Silmaril/Wasm/Profiles/Syntax/Thms.lean)
+Start with [`Silmaril.Wasm.Profiles.Syntax.Thms`](../../../Silmaril/Wasm/Profiles/Syntax/Thms.lean)
 for a function or module. Add
-[`Silmaril.Wasm.Profiles.Syntax.Components.Thms`](../../Silmaril/Wasm/Profiles/Syntax/Components/Thms.lean)
+[`Silmaril.Wasm.Profiles.Syntax.Components.Thms`](../../../Silmaril/Wasm/Profiles/Syntax/Components/Thms.lean)
 for components. These use the same `Family` interface: `Untyped` is raw syntax,
 `Checked index` attaches the actual typing judgment, and `Intrinsic.Typed index`
 selects a representation whose erasure is sound. `SomeTyped` retains the index;
@@ -10,12 +10,12 @@ selects a representation whose erasure is sound. `SomeTyped` retains the index;
 that happen to behave alike. Lifting all checked ASTs is a separate theorem.
 
 For Core execution, import
-[`Silmaril.Wasm.Execution.Core.Entry.Program.Thms`](../../Silmaril/Wasm/Execution/Core/Entry/Program/Thms.lean).
+[`Silmaril.Wasm.Execution.Core.Entry.Program.Thms`](../../../Silmaril/Wasm/Execution/Core/Entry/Program/Thms.lean).
 Use `HasOpSem.May` and `HasOpSem.UBReachable` for program observations, and
 `OpSem.Diverges` for infinite runs from a state. These are unfuelled. Use a
 bounded runner only when executing or measuring a witness. Missing entry,
 trap, reachable UB, and divergence are distinct; a checked module has not
-necessarily been instantiated or linked. See the [operational guide](opsem-programs.md).
+necessarily been instantiated or linked. See the [operational guide](../logic/opsem-programs.md).
 
 ## Core and Lime coverage
 
@@ -36,7 +36,7 @@ or erase the payloads through the scope-indexed program and then erase the
 wiring. Either route produces the same native Lime component AST; the witness
 proves `ValidComponentLime1` at the original named interface. The body-validity
 conjunct comes from the native module witnesses, not from a second run of
-`checkLime1?`. The [wired adder regression](../../tests/wasm/profiles/ComponentSyntax.lean)
+`checkLime1?`. The [wired adder regression](../../../tests/wasm/profiles/ComponentSyntax.lean)
 checks both paths, the `add` exposure and its Core syntax image, plus an
 interface-resolving payload with an invalid body and rejection of nested wiring
 by the scoped reifier. The flat grammar has Core declarations, instances,
@@ -46,7 +46,7 @@ lift arbitrary checked components or compile arbitrary Lime bodies.
 [The sublanguage API](wasm-sublanguages.md) embeds native syntax into Core and
 checks which feature sets admit its image. It does not select a semantic policy.
 For valid native Lime payloads with function-only ports,
-[`resolveLimeFunctionPorts`](../../Silmaril/Wasm/Component/Reference/Validation/FunctionPorts/Thms.lean)
+[`resolveLimeFunctionPorts`](../../../Silmaril/Wasm/Component/Reference/Validation/FunctionPorts/Thms.lean)
 proves that `lime1ModuleType` and `core3ModuleType?` of `toCore` agree after
 translating the function signatures. This preserves names and declaration order,
 including reexports. Export names are unique by validation; import keys may
@@ -62,8 +62,8 @@ mapped final store. Static port agreement alone supplies neither part.
 
 ## A scoped terminal institution
 
-[`DirectLiftTerminal.institution`](../../Silmaril/Wasm/Institution/DirectLiftTerminal/Thms.lean)
-uses the repository's [rooms and corridors](../../Silmaril/Logic/Institution/Room.lean).
+[`DirectLiftTerminal.institution`](../../../Silmaril/Wasm/Institution/DirectLiftTerminal/Thms.lean)
+uses the repository's [rooms and corridors](../../../Silmaril/Logic/Institution/Room.lean).
 Fix a numeric policy and one typed scalar export interface. Its two signatures
 are the Core and component views of that **same** interface, with one arrow
 from Core to component. A sentence tests a reachable terminal outcome and mapped
@@ -75,11 +75,11 @@ from [#1422](https://github.com/hiloopai/silmaril-lean/pull/1422). `Fin 2`'s arr
 diagram supplies identity and composition; there is no reverse model-expansion
 claim. The model categories are discrete, and the law is about terminal
 reachability, not traces, divergence, repeated calls, or arbitrary ABI changes.
-This is separate from the [SpecTec institution](../../Silmaril/Wasm/SpecTec/Institution/Thms.lean)
+This is separate from the [SpecTec institution](../../../Silmaril/Wasm/SpecTec/Institution/Thms.lean)
 and makes no native Lime runtime claim. No fuel is introduced.
 
 `ComponentModel.operationalReaches_iff` expresses the same terminal observation
-using the [Core operational adapter](operational-institutions.md). A certified
+using the [Core operational adapter](../logic/operational-institutions.md). A certified
 direct-wire call reports an ABI outcome and store exactly when a finite
 unit-labelled run from its encoded Core reduct ends in a configuration with
 matching terminal code, ABI report and store. The Core run uses `Det.noHost`

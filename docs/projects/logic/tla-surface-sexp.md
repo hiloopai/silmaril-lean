@@ -1,8 +1,8 @@
 # TLA+ Surface S-expression schema v1
 
 The wire format represents the named [TLA+ Surface AST](tla.md#tla-surface-syntax).
-Import [Defs](../../Silmaril/ProofFormats/TLA/SurfaceSExp/Defs.lean) for the
-codec or [Thms](../../Silmaril/ProofFormats/TLA/SurfaceSExp/Thms.lean) for
+Import [Defs](../../../Silmaril/ProofFormats/TLA/SurfaceSExp/Defs.lean) for the
+codec or [Thms](../../../Silmaril/ProofFormats/TLA/SurfaceSExp/Thms.lean) for
 its laws. Both modules use the namespace `Silmaril.ProofFormats.TLA.SurfaceSExp`.
 
 ## Envelope and field types
@@ -26,7 +26,7 @@ positions. Changing them requires a new version.
 | `List<T>` | `(list T ...)`, in order. The empty list field is `(list)`. |
 | `Option<T>` | `(none)` or `(some T)`. |
 
-Version 1 uses the verified [DottedSExp syntax](../../Silmaril/Formats/SExp/Dotted/Defs.lean).
+Version 1 uses the verified [DottedSExp syntax](../../../Silmaril/Formats/SExp/Dotted/Defs.lean).
 Use UTF-8 for bytes. To emit canonical text, use bare symbols for the tags,
 version, Booleans and numbers. Write strings in double quotes, escaping
 backslash as `\\`, quote as `\"`, newline as `\n`, carriage return as `\r`,

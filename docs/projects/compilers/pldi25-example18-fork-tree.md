@@ -11,7 +11,7 @@ certified fork. A `ScopedPrefix` nests named copy lets and store
 continuations. A store takes a related literal pair or a variable
 from the lexical scope. Every accessed place belongs to the
 pending slot's current footprint.
-[Theorem statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/Thms.lean)
+[Theorem statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/Thms.lean)
 
 ## Birth, framing and rank
 
@@ -109,7 +109,7 @@ fresh descendants at slots 5 and 6 on one finite replay. It checks both
 loop steps at those endpoints and all three source returns again on the
 matched fair run. The infinite suffix selects the loop on the seven-slot
 pool under the same reachable source-safety premise.
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The certified grammar uses finite let/copy and store continuations
 over one-byte places, with literal or bound store operands. Store

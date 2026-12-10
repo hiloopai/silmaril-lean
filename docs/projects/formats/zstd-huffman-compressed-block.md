@@ -49,6 +49,6 @@ command and output caps. Small Lean regressions also exercise
 sequence-table Repeat and rejection at the strict window boundary.
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878.html#section-3.1.1.2.4
-[proof]: ../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Huffman/Thms.lean
+[proof]: ../../../Silmaril/Formats/Compression/Zstd/CompressedBlock/Huffman/Thms.lean
 [window]: zstd-sequence-frame.md#window-boundary
-[fixture]: ../../scripts/zstd-huffman-literal-state-oracle/fixture.json
+[fixture]: ../../../scripts/zstd-huffman-literal-state-oracle/fixture.json

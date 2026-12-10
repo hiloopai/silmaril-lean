@@ -4,7 +4,7 @@ Import `Silmaril.Formats.PackedDateTime.Defs` for the executable profiles and
 `Silmaril.Formats.PackedDateTime.Thms` for their laws. Both are Silmaril
 profiles over the proleptic Gregorian calendar with astronomical year
 numbering. Year 0 is 1 BCE and year −1 is 2 BCE.
-[Gregorian model](../../Silmaril/Numeric/Gregorian/Defs.lean)
+[Gregorian model](../../../Silmaril/Numeric/Gregorian/Defs.lean)
 
 ## Compact `yymmddhhMM` local text
 
@@ -67,7 +67,7 @@ than `-10102`, while the first date precedes the second in chronological
 order. File admission and physical page encoding belong to the existing
 Parquet modules. A compact reading's civil date is available via `.date`.
 Using that projection for DATE discards its hour and minute.
-[Scalar bridge](arrow-parquet-date.md) · [Parquet DATE reader](parquet-date-binding.md)
+[Scalar bridge](../databases/arrow-parquet-date.md) · [Parquet DATE reader](../databases/parquet-date-binding.md)
 
 ## Proofs and checks
 
@@ -76,8 +76,8 @@ same pivot, every accepted packed integer/civil date pair and every successful
 packed/Parquet DATE pair. The theorem header also states the rendering domain,
 the civil encoding domain, the tight numeric bounds and where scalar Parquet
 interop succeeds.
-[Theorems](../../Silmaril/Formats/PackedDateTime/Thms.lean) ·
-[Executable vectors](../../Silmaril/Formats/PackedDateTime/Tests.lean)
+[Theorems](../../../Silmaril/Formats/PackedDateTime/Thms.lean) ·
+[Executable vectors](../../../Silmaril/Formats/PackedDateTime/Tests.lean)
 
 | External behavior | Pinned source | SHA-256 of source bytes |
 | --- | --- | --- |

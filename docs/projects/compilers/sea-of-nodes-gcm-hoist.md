@@ -64,10 +64,10 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.Hoist.Thms
 lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.Hoist.Regression
 ```
 
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/Hoist/Defs.lean
-[thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/Hoist/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Hoist/Regression.lean
-[checker]: sea-of-nodes-gcm-legality.md
-[discovery]: sea-of-nodes-gcm-discovery.md
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Hoist/Defs.lean
+[thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Hoist/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Hoist/Regression.lean
+[checker]: ../sea-of-nodes-gcm-legality.md
+[discovery]: ../sea-of-nodes-gcm-discovery.md
 [paper]: https://doi.org/10.1145/207110.207154
 [pdf]: https://web.archive.org/web/20140908214434id_/https://courses.cs.washington.edu/courses/cse501/06wi/reading/click-pldi95.pdf

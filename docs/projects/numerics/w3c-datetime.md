@@ -27,7 +27,7 @@ either sign. The numeric offset is added to UTC to obtain the local
 reading. The Note gives no special meaning to `-00:00`, so all three
 zero-offset spellings observe the same offset and retain their distinct
 source characters. The supported fragment is exactly the table above.
-[Codec and admission](../../Silmaril/Formats/W3CDateTime/Defs.lean)
+[Codec and admission](../../../Silmaril/Formats/W3CDateTime/Defs.lean)
 
 ## Choices for adopting specifications
 
@@ -39,7 +39,7 @@ width. `Admits` states the source grammar and semantic checks independently
 of the scanner. The parsing and rendering equivalences establish both
 round trips. Rendering preserves source precision, trailing fractional
 zeros and offset spelling.
-[Public laws](../../Silmaril/Formats/W3CDateTime/Thms.lean)
+[Public laws](../../../Silmaril/Formats/W3CDateTime/Thms.lean)
 
 `ComparisonPolicy` is a separate application choice. `samePrecision`
 requires equal granularity and fractional width. `byExtent` permits
@@ -51,7 +51,7 @@ exact points on that axis. For example, February 2000 overlaps the year
 date. An exact point at the exclusive end of a minute follows it. A
 date-only value has no offset and compares with other civil spans only.
 The Note delegates these choices to adopters.
-[Checked policy examples](../../Silmaril/Formats/W3CDateTime/Tests.lean)
+[Checked policy examples](../../../Silmaril/Formats/W3CDateTime/Tests.lean)
 
 ## Interoperability
 
@@ -66,7 +66,7 @@ seconds, milliseconds, microseconds or nanoseconds. A fraction such as
 forgets offset spelling and fractional digit count. The source value
 remains available for lossless rendering. Existing tick conversions
 also provide the separate signed payload range check.
-[Public laws](../../Silmaril/Formats/W3CDateTime/Thms.lean) · [Datetime contract](datetime-architecture.md)
+[Public laws](../../../Silmaril/Formats/W3CDateTime/Thms.lean) · [Datetime contract](datetime-architecture.md)
 
 Month text agrees with the existing ISO month decoder. Complete text
 accepted by both codecs yields the same nominal UTC ticks as the existing

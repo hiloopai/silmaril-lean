@@ -5,7 +5,7 @@ unit-counter opcode roles, a demand rank, and a schedule search budget.
 It infers the cut and export references, then uses the checked leaf
 and schedule pipeline from #4882. This is a conservative placement
 heuristic for [§7.2–7.5](https://arxiv.org/pdf/1012.1802v3#page=41).
-[Graph-only entry](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Siblings/Defs.lean)
+[Graph-only entry](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Siblings/Defs.lean)
 
 ## Inferring the boundaries
 
@@ -55,8 +55,8 @@ return. The converse `Found.exec_iff_observations` requires those defined
 first exits and observations and totality of the four checked
 unit-counter slices on defined input stores. The checked original
 demand rank supplies well-founded evaluation in both directions.
-[Checker equation](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Siblings/Thms.lean) ·
-[Finite-return theorems](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
+[Checker equation](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Siblings/Thms.lean) ·
+[Finite-return theorems](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Automatic/Thms.lean)
 
 The sibling fixture recovers the first loop's limit-producing export
 and forwards a function parameter needed by the second loop. It runs
@@ -64,4 +64,4 @@ from the graph alone and returns `[13, 3, 3, 13]`. Swapping the loop IDs
 and changing the ordered roots returns `[3, 13, 13, 3]`. A well-typed,
 ranked dependency on the live sibling θ is rejected separately from
 schedule budget exhaustion.
-[Regressions](../../tests/ssa/PeggyEgg.lean)
+[Regressions](../../../tests/ssa/PeggyEgg.lean)

@@ -61,8 +61,8 @@ header result and residual cursor at the native payload offset. Every
 case checks exact acceptance and one-bit, one-entry and one-tree short
 caps. Authored guards cover truncated interior fields, an unused map
 tree, and an out-of-alphabet distance symbol.
-[Manifest](../../scripts/brotli-compressed-header/fixtures.json)
-· [Replay](../../scripts/brotli-compressed-header/check.py)
+[Manifest](../../../scripts/brotli-compressed-header/fixtures.json)
+· [Replay](../../../scripts/brotli-compressed-header/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.CompressedHeader.Tests

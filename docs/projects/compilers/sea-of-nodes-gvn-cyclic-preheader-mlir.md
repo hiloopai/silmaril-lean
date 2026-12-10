@@ -9,8 +9,8 @@ singleton word exit. Admission checks both producer tables for
 wrapping `i64` constants, addition and multiplication. It returns
 `none` for subtraction. Predicate captures and carried lanes are
 encoded as `i1`.
-[Native adapter](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/MLIR/Defs.lean) ·
-[Mixed-bank CF lowering](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Mixed/Defs.lean)
+[Native adapter](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/MLIR/Defs.lean) ·
+[Mixed-bank CF lowering](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Mixed/Defs.lean)
 
 `inputEnv` encodes the original captures in their original order.
 The entry edge passes the complete ordered entry Φ packet, and the
@@ -20,8 +20,8 @@ actual typed entry blocks, including the preheader instructions and
 entry edge operands. The lowering's header simulation reads the
 original predicate and sends every ordered feedback value on the true
 edge or the result word on the false edge.
-[CF lowering laws](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Mixed/Thms.lean) ·
-[Public emission laws](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/MLIR/Thms.lean)
+[CF lowering laws](../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Mixed/Thms.lean) ·
+[Public emission laws](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/MLIR/Thms.lean)
 
 `emit_normalized_run_eq` compares both admitted CFGs at every block
 budget. The source-to-CF simulation uses `b + 3` CF blocks for `b`
@@ -59,7 +59,7 @@ edge passes `(true, 7, 7, 7)` and the original and normalized CFG runs
 independently return `99` at bounds 4 and 5. With captures
 `(true, true, 3, 4)`, neither artifact has a finite return. A native
 preheader containing subtraction is refused by this adapter.
-[Fixture and checks](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
+[Fixture and checks](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.Iteration.Preheader

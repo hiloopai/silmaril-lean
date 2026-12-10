@@ -19,7 +19,7 @@ nodes that sample the two θ streams at that pass.
 table for three specified instructions. `compile` constructs the numbered
 RVSDG θ from that witness. Recognition of other table numberings and
 recognition of general PEG loop bodies are separate extensions.
-[Definitions](../../Silmaril/SSA/PEG/Bridge/Theta/Defs.lean)
+[Definitions](../../../Silmaril/SSA/PEG/Bridge/Theta/Defs.lean)
 
 ## Sequencing and polarity
 
@@ -30,7 +30,7 @@ unchanged tuple. A false PEG test produces tag one. That γ child executes
 the two update vertices in order, with both vertices reading the original
 child arguments. The body returns the same tag followed by the γ outputs.
 RVSDG exits on zero and feeds back the next tuple on one.
-[Existing RVSDG θ interface](rvsdg-theta.md)
+[Existing RVSDG θ interface](../rvsdg-theta.md)
 
 For first exit `k`, the RVSDG θ has `k` continuing activations followed by
 the mandatory stopping activation. Its output is the input to that final
@@ -38,7 +38,7 @@ activation, which is also the PEG state at index `k`. An initially true test
 executes the body once and returns the initial tuple. `Loop.body_run`
 evaluates the actual numbered body. `Loop.returns_iff_firstExit` proves
 both directions using the existing `Theta.Iterate` rules.
-[Theorems](../../Silmaril/SSA/PEG/Bridge/Theta/Thms.lean)
+[Theorems](../../../Silmaril/SSA/PEG/Bridge/Theta/Thms.lean)
 
 ## Guarded Figure 11 observation
 
@@ -55,8 +55,8 @@ interpretations. The resulting predicate has a defined prefix, so
 independently uses the Figure 11 monotonization condition for every
 earlier sample of its carried stream. This gives the ordered observation
 at the same count from every ambient index.
-[Guarded PEG semantics](../../Silmaril/SSA/PEG/Semantics/Thms.lean) ·
-[Source proof](../../Silmaril/Proofs/SSA/PEG/Bridge/Theta/PEG.lean)
+[Guarded PEG semantics](../../../Silmaril/SSA/PEG/Semantics/Thms.lean) ·
+[Source proof](../../../Silmaril/Proofs/SSA/PEG/Bridge/Theta/PEG.lean)
 
 `returns_iff_observe` equates a finite RVSDG return with the PEG's fully
 defined ordered roots. `denotePart_eq_some_iff_observe` composes with the
@@ -65,7 +65,7 @@ These theorems cover finite returns with total primitives. The fixture
 also checks absence of a finite return for a constantly false predicate.
 Bottom-producing or effectful primitives, general loop extraction, and
 a cross-semantics divergence theorem remain separate obligations.
-[Existing partial-value adequacy](rvsdg-theta-categorical.md)
+[Existing partial-value adequacy](../rvsdg-theta-categorical.md)
 
 ## Checks
 
@@ -84,4 +84,4 @@ done
 The regression reduces the compiled numbered body at counter/accumulator
 states `(0, 5)`, `(1, 6)` and `(2, 8)`, checks the first pass count and both
 eval roots at that exit, and checks immediate exit from `(2, 99)`.
-[Regression](../../tests/ssa/PEGStructuredTheta.lean)
+[Regression](../../../tests/ssa/PEGStructuredTheta.lean)

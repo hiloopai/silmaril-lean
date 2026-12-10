@@ -8,7 +8,7 @@ prefix. The checker decides whether those sources match the actual use
 and the available wire. On acceptance the edit changes exactly that
 tuple position. The rewritten table uses the original signatures,
 producer order, and output addresses.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/HeaderUse/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/HeaderUse/Defs.lean) ·
 [Activation invariant](sea-of-nodes-gvn-cyclic-activation.md)
 
 ## Availability and preservation
@@ -35,7 +35,7 @@ producer order, and output addresses.
 The simulation relates the actual original and rewritten loops at a
 common latch tuple. It uses the original view's invariant and equal step
 outcomes, so the caller supplies one certified view of the original graph.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/HeaderUse/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/HeaderUse/Thms.lean)
 
 ## Regression and scope
 
@@ -46,7 +46,7 @@ in the rewritten loop. Producer 3 is in the same stable class as
 producer 0 and is bound after the guard. The checker rejects it for
 every supplied prefix wire. It also rejects a claimed original source
 whose address differs from that of the actual operand.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/HeaderUse/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/HeaderUse/Regression.lean)
 
 This API handles one header operand per call. It uses a supplied prefix
 wire and leaves representative search and feedback-column edits

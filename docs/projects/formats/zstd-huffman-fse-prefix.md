@@ -55,11 +55,11 @@ python3 -I scripts/zstd-huffman-fse-prefix-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-4.2.1.2
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FsePrefix/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FsePrefix/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FsePrefix/Tests.lean
-[ncount]: ../../Silmaril/Formats/Compression/Zstd/FseTable/NCount/Thms.lean
-[reverse]: ../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FsePrefix/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FsePrefix/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FsePrefix/Tests.lean
+[ncount]: ../../../Silmaril/Formats/Compression/Zstd/FseTable/NCount/Thms.lean
+[reverse]: ../../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
 [weights]: zstd-huffman-weights.md
-[oracle]: ../../scripts/zstd-huffman-fse-prefix-oracle/check.py
+[oracle]: ../../../scripts/zstd-huffman-fse-prefix-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

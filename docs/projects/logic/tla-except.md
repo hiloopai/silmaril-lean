@@ -1,6 +1,6 @@
 # Mathematical TLA+ EXCEPT paths
 
-Import [`Data.Tagged.Except.Thms`](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Except/Thms.lean)
+Import [`Data.Tagged.Except.Thms`](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Except/Thms.lean)
 for mathematical paths and clauses over the
 [tagged function values](tla-functions.md). The evaluation input is a root
 value, ordered value keys and a replacement of type `Value → Value`.
@@ -66,7 +66,7 @@ inputs is a chosen extension, distinct from TLC's error behavior.
 | `domain_updatePath_function`, `lookupPath_update_sibling` | Replacing a child preserves the parent's exact domain and every path starting at a different key. The same laws apply at an inner parent through the recursive equation. |
 | `Value.updateClauses policy root clauses`, `updateClauses_cons`, `updateClauses_append` | Left fold on the incoming root with the clause's own path and replacement. Evaluating two lists in sequence agrees with evaluating their concatenation. |
 
-The [Lean examples](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Except/Examples.lean)
+The [Lean examples](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Except/Examples.lean)
 check the duplicate nested update, an untouched record field, a missing
 inner key and the mathematical non-function policy. These are
 denotations for already resolved paths and RHS closures. Source

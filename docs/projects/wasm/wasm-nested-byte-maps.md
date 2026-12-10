@@ -1,7 +1,7 @@
 # Validating nested Wasm instruction/body-byte maps
 
 `Wasm.Region.ByteMap.Nested` validates candidate maps throughout structured
-function bodies. It extends the [root byte-map checker](region-adapters.md)
+function bodies. It extends the [root byte-map checker](../compilers/region-adapters.md)
 without replacing the existing Wasm CFG extractor or operational semantics.
 The candidate supplies byte spans and a source-ancestry spine; acceptance yields
 a `ValidatedByteMap` and the original Core binary grammar certificate for the

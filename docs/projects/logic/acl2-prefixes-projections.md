@@ -3,7 +3,7 @@
 Import `Silmaril.Logic.ACL2.Standard.FixedWidth.Thms` for the fixed-width
 projection laws and the source equations for the four unary logical functions
 in package `X86ISA`. The equations hold for every standard ACL2 `Object`.
-[Lean theorem header](../../Silmaril/Logic/ACL2/Standard/FixedWidth/Thms.lean) ·
+[Lean theorem header](../../../Silmaril/Logic/ACL2/Standard/FixedWidth/Thms.lean) ·
 [Pinned PREFIXES bitstruct](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/structures.lisp#L85-L96)
 
 | Translated ACL2 name | Logical body |
@@ -39,8 +39,8 @@ collected using `set-guard-checking :none`. Coverage includes signed and
 oversized integers, field boundaries, and noninteger objects. This library
 provides object-level equations. Step bindings and byte decoding are outside
 its scope.
-[Fixture](../../corpus/acl2/prefixes-projections/acl2-8.7.json) ·
-[Generated Lean](../../Silmaril/Logic/ACL2/Standard/FixedWidth/Source.lean)
+[Fixture](../../../corpus/acl2/prefixes-projections/acl2-8.7.json) ·
+[Generated Lean](../../../Silmaril/Logic/ACL2/Standard/FixedWidth/Source.lean)
 
 From the repository root, set `acl2_checkout` to the absolute path of a clean checkout of the
 pinned ACL2 commit. Build `saved_acl2` with `make LISP=sbcl`, following the

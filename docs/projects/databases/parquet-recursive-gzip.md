@@ -53,7 +53,7 @@ strict footer refusal. The late trailer failure preserves the completed
 group and exact terminal through empty projection and ahead of output
 limits. A zero-call V2 projection also preserves the raw group prefix
 before the next compressed page exhausts its call budget.
-[Fixture pins](../../scripts/parquet-recursive-gzip-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-gzip-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

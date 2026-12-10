@@ -56,10 +56,10 @@ python3 -I scripts/zstd-huffman-direct-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-4.2.1
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Huffman/Weights/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Huffman/Weights/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Huffman/Weights/Tests.lean
-[direct]: ../../Silmaril/Formats/Compression/Zstd/Huffman/DirectWeights/Defs.lean
-[table]: ../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Thms.lean
-[oracle]: ../../scripts/zstd-huffman-weights-oracle/check.py
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/Weights/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/Weights/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/Weights/Tests.lean
+[direct]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/DirectWeights/Defs.lean
+[table]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Thms.lean
+[oracle]: ../../../scripts/zstd-huffman-weights-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

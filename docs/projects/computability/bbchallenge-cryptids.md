@@ -20,11 +20,11 @@ MediaWiki served both fixed revisions as wikitext through its API.
 ## Reading and running the literals
 
 The declarations are under `Silmaril.Computability.BusyBeaver.Cryptids`.
-[Defs](../../Silmaril/Computability/BusyBeaver/Cryptids/Defs.lean) has the
-wiki's short codes. [Published.Defs](../../Silmaril/Computability/BusyBeaver/Cryptids/Published/Defs.lean)
-reads larger literals from [data/busy-beaver/cryptids](../../data/busy-beaver/cryptids).
-[Other.Defs](../../Silmaril/Computability/BusyBeaver/Cryptids/Other/Defs.lean) and
-[BinaryLambda.Cryptids.Defs](../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Cryptids/Defs.lean)
+[Defs](../../../Silmaril/Computability/BusyBeaver/Cryptids/Defs.lean) has the
+wiki's short codes. [Published.Defs](../../../Silmaril/Computability/BusyBeaver/Cryptids/Published/Defs.lean)
+reads larger literals from [data/busy-beaver/cryptids](../../../data/busy-beaver/cryptids).
+[Other.Defs](../../../Silmaril/Computability/BusyBeaver/Cryptids/Other/Defs.lean) and
+[BinaryLambda.Cryptids.Defs](../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Cryptids/Defs.lean)
 hold the other-model literals. The coverage tables are in wiki order.
 “Wiki” identifies an inline literal in the pinned revision. “Published” points
 to a bundled table with upstream and normalized hashes below. “External”
@@ -324,7 +324,7 @@ and DeepMind artifacts (including the Brocard branch) use Apache-2.0.
 Morse's per-machine metadata was checked against the source's trimmed
 one-line hashes and beep indices. The original file hashes above include
 end-of-file whitespace.
-[Notices](../../data/busy-beaver/cryptids)
+[Notices](../../../data/busy-beaver/cryptids)
 
 ## Checked equivalences and limits
 
@@ -416,7 +416,7 @@ lake build --wfail +Silmaril.Computability.BusyBeaver.Cryptids.Examples \
 sha256sum data/busy-beaver/cryptids/*.tm data/busy-beaver/cryptids/hydra9-variants.txt
 ```
 
-The [regression module](../../Silmaril/Computability/BusyBeaver/Cryptids/Examples.lean)
+The [regression module](../../../Silmaril/Computability/BusyBeaver/Cryptids/Examples.lean)
 checks short notation dimensions, indexed and named round trips, malformed
 indexed inputs, the Hydra attachment, and finite source-interpreter
 checkpoints for ZF192 and Collatz17. It prints the new theorems' transitive

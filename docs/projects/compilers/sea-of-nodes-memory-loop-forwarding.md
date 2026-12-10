@@ -8,8 +8,8 @@ original address inputs are invariant through the loop. The scan starts
 at the body entry with no saved Store operand, and the heap Φ supplies
 the current heap at each activation.
 [Straight-line disjoint forwarding](sea-of-nodes-disjoint-load-forwarding.md) ·
-[Native memory loop](sea-of-nodes-memory-loop.md) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Defs.lean)
+[Native memory loop](../sea-of-nodes-memory-loop.md) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Defs.lean)
 
 `rewrite_body_denote` preserves the word used by the tail test and the
 entire heap at every possible activation entry. `rewrite_step` preserves
@@ -20,7 +20,7 @@ explicit-edge returns, and `rewrite_denote` equates the partial folds.
 All statements use the checked address inputs and quantify over the
 initial heap. Native admission requires the optimized table to contain
 at least one Load and one Store.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Forwarding/Thms.lean)
 
 The fixture copies an old head word to a scratch cell before shifting
 the head and tail. A later Load from scratch supplies the tail test and a
@@ -28,7 +28,7 @@ logging Store whose result appears in the feedback or exit heap. The
 regressions check zero and two backedges and reject forwarding when the
 scratch cell aliases the intervening head Store. A separate case checks
 the loop's admission rule when forwarding would remove the sole Load.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Forwarding/Regression.lean)
 
 The scope combines IR ’95's whole-memory Store edges and loop latch
 with Simple chapter 10's local Load-after-Store folding. The loop

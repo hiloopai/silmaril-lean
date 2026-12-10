@@ -78,8 +78,8 @@ a rejected check returns unknown. The adapter only supplies refutation
 receipts. The theory oracle can be passed directly to the clausal search.
 It also fits a caller that projects its search trail onto the original
 theory atom table before consulting a `TheoryOracle`.
-[Oracle adapter](../../Silmaril/Logic/Smt/DPLLT/Calculus/Uflia/Thms.lean) ·
-[Typed checker](../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Thms.lean)
+[Oracle adapter](../../../Silmaril/Logic/Smt/DPLLT/Calculus/Uflia/Thms.lean) ·
+[Typed checker](../../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Thms.lean)
 
 The unit CNF asserting `f (0 + 0) < f 0` has one live theory query. The
 regression proves that `Search.solve` returns UNSAT by checking the local
@@ -90,7 +90,7 @@ acceptance without running that enumeration. A reduced `false` unit CNF
 exercises the executable checker with two Boolean variables and at most
 16 matrices. The executable tests also cover absent evidence and a missing
 component certificate.
-[Regression](../../Silmaril/Logic/Smt/DPLLT/Calculus/Uflia/Tests.lean)
+[Regression](../../../Silmaril/Logic/Smt/DPLLT/Calculus/Uflia/Tests.lean)
 
 Run the checked rule and executable outcome fixtures with
 

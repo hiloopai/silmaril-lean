@@ -5,7 +5,7 @@ arguments and one scalar `llvm.return`. Arguments and bindings use widths from
 1 through 2²³. The typed references inherited from the arithmetic slice resolve
 to arguments or earlier definitions, carry their widths, and require both
 operands and the result of each binary operation to have the same width.
-[`Defs.lean`](../../Silmaril/SSA/MLIR/LLVM/Defs.lean) ·
+[`Defs.lean`](../../../Silmaril/SSA/MLIR/LLVM/Defs.lean) ·
 [MLIR LLVM dialect](https://mlir.llvm.org/docs/Dialects/LLVM/) ·
 [LLVM integer types](https://llvm.org/docs/LangRef.html#integer-type)
 
@@ -50,7 +50,7 @@ correctness theorem.
 uses the existing arithmetic slice’s LambdaSSA and LetIter encodings and typing
 theorems. It declines subtraction and division, which are both executable in
 the LLVM model. All results below use the same positional concrete environment.
-[`Thms.lean`](../../Silmaril/SSA/MLIR/LLVM/Thms.lean) · [Arithmetic slice](mlir.md)
+[`Thms.lean`](../../../Silmaril/SSA/MLIR/LLVM/Thms.lean) · [Arithmetic slice](mlir.md)
 
 - `Block.eval_eq_of_toArith` proves that any successful translation returns
   the same bits as the source block, for every concrete environment.
@@ -67,7 +67,7 @@ the LLVM model. All results below use the same positional concrete environment.
 The original Lean code uses the existing Silmaril arithmetic APIs. The regression
 module checks wrapping semantics, unsigned division, UB in an unused binding,
 rejection before any execution, and a mixed-width example through LetIter.
-[`Examples/Thms.lean`](../../Silmaril/SSA/MLIR/LLVM/Examples/Thms.lean)
+[`Examples/Thms.lean`](../../../Silmaril/SSA/MLIR/LLVM/Examples/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.MLIR.LLVM.Examples.Thms

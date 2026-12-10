@@ -64,7 +64,7 @@ models, and their satisfaction proofs. The named model uses
 `Iana2025b.newYork2025`, the 2025 excerpt also used by the core time-zone
 tests. The independent oracle checks that the exported key, endpoints,
 initial offset and both transition rows agree with the pinned wheel.
-[Exported excerpt](../../Silmaril/Numeric/TimeZone/Named/Iana2025b/Defs.lean) ·
+[Exported excerpt](../../../Silmaril/Numeric/TimeZone/Named/Iana2025b/Defs.lean) ·
 [IANA source reproduction](time-zone-rules.md#iana-examples)
 
 `uniqueAtFold` says that the only observed preimage of 2025-11-02 01:30:00
@@ -75,13 +75,13 @@ at the installed key `America/New_York` is 05:30 nominal UTC.
 horizon `[2025-01-01, 2026-01-01)`. Instants count nanoseconds from
 1970-01-01 00:00:00 nominal UTC. Wall readings count nanoseconds from
 1970-01-01 00:00:00 local time on uniform days.
-[Room statements](../../Silmaril/Project/Room/Datetime/Thms.lean)
+[Room statements](../../../Silmaril/Project/Room/Datetime/Thms.lean)
 
 `fixed_complete` proves the full singleton inverse of a fixed offset.
 Scheduled rules certify matches within their support and leave broader
 local completeness unspecified. Alias lookup, TZif footer expansion in
 Lean, extrapolation and physical time are outside the room profiles.
-[Adapter definitions](../../Silmaril/Project/Room/Datetime/Defs.lean)
+[Adapter definitions](../../../Silmaril/Project/Room/Datetime/Defs.lean)
 
 ### Infinite Undo examples
 
@@ -89,7 +89,7 @@ Lean, extrapolation and physical time are outside the room profiles.
   at the same installed zone key. `uniqueAtFold`, `fixedOffset_satisfies`,
   `newYork_refutes` and `newYork_fold` check the November case above.
   [Infinite Undo sequel](https://infiniteundo.com/post/25509354022/more-falsehoods-programmers-believe-about-time)
-  · [Room theorems](../../Silmaril/Project/Room/Datetime/Thms.lean)
+  · [Room theorems](../../../Silmaril/Project/Room/Datetime/Thms.lean)
 - **F01(a).** `midnightSpacing` uses the datetime set institution to require
   86,400 nominal seconds between every observed pair of preimages of a
   selected local midnight and the next day's midnight.
@@ -98,7 +98,7 @@ Lean, extrapolation and physical time are outside the room profiles.
   on March 9 and 10, 2025. Their unique observed preimages are 05:00 and
   04:00 nominal UTC respectively, 82,800 nominal seconds apart.
   [Infinite Undo first post](https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time)
-  · [Room theorems](../../Silmaril/Project/Room/Datetime/Thms.lean)
+  · [Room theorems](../../../Silmaril/Project/Room/Datetime/Thms.lean)
 
 The spacing family holds vacuously when either observed fiber is empty.
 The two singleton observations in `newYork_springMidnight_candidates`

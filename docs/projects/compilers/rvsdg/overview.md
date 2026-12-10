@@ -15,7 +15,7 @@ The versioned PDF has SHA-256
 
 ## Representations and theorems
 
-[Defs](../../../Silmaril/SSA/RVSDG/Defs.lean) defines two representations over
+[Defs](../../../../Silmaril/SSA/RVSDG/Defs.lean) defines two representations over
 a shared typed port vocabulary.
 
 - `Term` is inductive let syntax. A let defines an ordered tuple of outputs and
@@ -32,7 +32,7 @@ a shared typed port vocabulary.
   Each arm has fresh local scope and receives outside data through its arguments.
   A whole region starts with the empty prefix of local node signatures.
 
-[Thms](../../../Silmaril/SSA/RVSDG/Thms.lean) states
+[Thms](../../../../Silmaril/SSA/RVSDG/Thms.lean) states
 `Term.toTerm_toGraph` and `Graph.toGraph_toTerm`. They are inverse translations
 at a fixed numbering in every region of the hierarchy. The output signatures,
 wire addresses, result order and branch order are preserved exactly. The vertex
@@ -59,7 +59,7 @@ the last binding generates the result origins, including returned state.
 Agreement on the live entry ports preserves the result at every θ fuel bound
 and every finite return, including the exact final token. The API uses the
 existing typed graph decoder and is independent of the LambdaSSA recognizers.
-[API](../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Thms.lean)
+[API](../../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Thms.lean)
 
 Each child has its own liveness problem. This interface retains all γ and
 θ operands, even when a child ignores a supplied port. The checked regression
@@ -67,7 +67,7 @@ changes an unwired argument and preserves payload `4` and final token `50`
 after a selected effectful γ arm and two θ iterations. It checks that γ's
 token remains live when its data result is
 dead, and that its unused child operand is retained at the parent.
-[Regression](../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Regression.lean)
+[Regression](../../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Regression.lean)
 
 ### Demand through γ captures
 
@@ -76,7 +76,7 @@ requested result positions and every returned state port. At a γ binding, the
 sweep passes the demand on the binding's outputs to every arm, maps the live
 child inputs through the typed capture wires, and joins their origins with the
 selector. Primitive transfers keep every operand. The demand analysis uses the
-same backwards transfer as `Graph.liveness`. [API](../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Demand/Thms.lean)
+same backwards transfer as `Graph.liveness`. [API](../../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Demand/Thms.lean)
 
 In the total-primitive model, agreement on the resulting entry origins
 preserves demanded results and exact returned state. At each fuel bound both
@@ -85,7 +85,7 @@ preserved even at empty data demand. The checked fixture passes captures into
 a γ arm containing an effectful θ. It drops an unused capture and a capture
 used only by an undemanded result. The selector, initial token, and loop flag
 stay live, including when the selected loop has no finite return.
-[Regression](../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Demand/Regression.lean)
+[Regression](../../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Demand/Regression.lean)
 
 ### Demand around θ feedback
 
@@ -96,7 +96,7 @@ through the body's actual result wires and collects the live input origins.
 The Kleene chain starts empty and stabilizes in at most the number of carried
 ports. `Term.feedbackLive_isLeast` identifies the resulting least fixed point.
 The θ binding maps those positions back through its own typed input wires.
-[Theorems](../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Demand/Thms.lean)
+[Theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Demand/Thms.lean)
 
 The total-primitive proof establishes the same live agreement after every
 restart. It preserves the demanded payload, exact returned state and presence
@@ -105,7 +105,7 @@ effectful regression checks a carried value that remains dead and a separate
 input that becomes live only after feedback. It checks payload `12` and token
 `5` on the returning path and an infinite sequence of completed body
 activations on the non-returning path.
-[Feedback regression](../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Demand/FeedbackRegression.lean)
+[Feedback regression](../../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Demand/FeedbackRegression.lean)
 
 ### Demand with partial primitives
 
@@ -119,13 +119,13 @@ indexed opcode, typed operands, and state at attempt. Saved continuation
 frames are outside this endpoint model. Productive divergence uses actual
 completed restarts, including inside a selected child. Linked calls and
 elimination of dead bindings are outside this analysis.
-[API](../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Demand/Partial/Thms.lean)
+[API](../../../../Silmaril/SSA/RVSDG/NestedTheta/Liveness/Demand/Partial/Thms.lean)
 
 The regression selects a θ inside γ. A probe with unused data output blocks on
 its second attempt with operand `7` and token `5`. The unrelated carried value
 is dead. With operand `8` the graph returns counter `2` and token `8`, and a
 later starting counter produces infinitely many completed restarts.
-[Regression](../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Demand/Partial/Regression.lean)
+[Regression](../../../../Silmaril/Proofs/SSA/RVSDG/NestedTheta/Liveness/Demand/Partial/Regression.lean)
 
 ## Reproduce the checks
 
@@ -145,7 +145,7 @@ lake build --wfail +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Liveness.Demand.Partia
 make check CHECK_TARGETS=+Silmaril.SSA.RVSDG.Isomorphism.Petri.Thms
 ```
 
-The [fixture](../../../tests/ssa/RVSDG.lean) constructs a graph directly as tables.
+The [fixture](../../../../tests/ssa/RVSDG.lean) constructs a graph directly as tables.
 A state wire sequences a write, a three-way γ, and a read. The test checks
 all three state histories, including the pass-through branch, and reads a
 single value output through two result ports. It also checks an independently
@@ -155,7 +155,7 @@ and use `#print axioms` on the five public theorems.
 
 ## Coloured firing semantics
 
-[Petri.Defs](../../../Silmaril/SSA/RVSDG/Petri/Defs.lean) uses typed argument and
+[Petri.Defs](../../../../Silmaril/SSA/RVSDG/Petri/Defs.lean) uses typed argument and
 output places, with one colour at each marked data port. A read leaves its token
 in place. Each use of an origin reads the same colour, including repeated
 reads by the same transition. Output tuples are published together. Each
@@ -175,7 +175,7 @@ and all its result colours to be present, even for a region with unused nodes.
 
 `Step` relates one firing, including a firing beneath a waiting γ.
 `Finishes m g input output` uses finite reflexive transitive closure from the
-initial marking. [Petri.Thms](../../../Silmaril/SSA/RVSDG/Petri/Thms.lean) proves
+initial marking. [Petri.Thms](../../../../Silmaril/SSA/RVSDG/Petri/Thms.lean) proves
 `finishes_iff`: every completed legal schedule returns `g.run m input`, and
 some finite schedule reaches that result. Soundness maintains a proof
 interpretation of the residual marking across **each** firing. Completeness
@@ -185,7 +185,7 @@ more firings. These statements cover finite completed executions and
 terminality of completed markings. Progress of arbitrary partial runs,
 termination of every maximal run, and fairness are open.
 
-The [firing fixture](../../../tests/ssa/RVSDGPetri.lean) checks a complete schedule
+The [firing fixture](../../../../tests/ssa/RVSDGPetri.lean) checks a complete schedule
 that fires a later unused primitive first and interleaves another primitive
 between two steps of a selected γ arm. The consumer reads the chosen arm's
 state after commit and reads an independent value twice. The checked result
@@ -196,7 +196,7 @@ input is absent before γ commits. The axiom audit uses `#print axioms` on
 
 ## Invariance under graph isomorphism
 
-[Isomorphism.Defs](../../../Silmaril/SSA/RVSDG/Isomorphism/Defs.lean) defines
+[Isomorphism.Defs](../../../../Silmaril/SSA/RVSDG/Isomorphism/Defs.lean) defines
 `Graph.Isomorphic` by a vertex bijection in every paired region. The witness
 fixes the ordered argument and result signatures and the port positions.
 It preserves each vertex's input and output signatures, node shape and opcode.
@@ -209,11 +209,11 @@ reads already established colours along its incoming edges. Matched vertices
 agree by induction on the left graph's numbering and by recursive agreement
 of the selected arms. The right graph may use a different topological
 numbering. The proof compares the inputs and outputs of corresponding
-vertices, then reads the matched result wires. The [Petri bridge](../../../Silmaril/SSA/RVSDG/Isomorphism/Petri/Thms.lean)
+vertices, then reads the matched result wires. The [Petri bridge](../../../../Silmaril/SSA/RVSDG/Isomorphism/Petri/Thms.lean)
 gives the same set of completed-run observations.
-[Operational theorem](../../../Silmaril/SSA/RVSDG/Isomorphism/Thms.lean)
+[Operational theorem](../../../../Silmaril/SSA/RVSDG/Isomorphism/Thms.lean)
 
-The [isomorphism fixture](../../../tests/ssa/RVSDGIsomorphism.lean) swaps an
+The [isomorphism fixture](../../../../tests/ssa/RVSDGIsomorphism.lean) swaps an
 independent value vertex and state vertex at the root and inside both γ
 arms, preserving consumer and boundary wiring. It also checks that
 redirecting a result to a different argument violates isomorphism.

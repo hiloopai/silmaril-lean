@@ -1,6 +1,6 @@
 # Checked Hive Int32 name alignment
 
-[`Manifest.alignedInt32SnapshotOpener`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/AlignedInt32/Defs.lean)
+[`Manifest.alignedInt32SnapshotOpener`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/AlignedInt32/Defs.lean)
 opts into one caller-supplied target data schema across an ordered Hive
 manifest. Each target position declares whether its field may be absent.
 The adapter uses the existing checked snapshot and flat uncompressed PLAIN
@@ -9,7 +9,7 @@ resolves target positions by name at open, and remaps rows after decoding
 each group. All present physical fields are decoded. Group counts, physical
 row counts and the original wire interpretation stay in force.
 
-[`Manifest.flatInt32SnapshotOpener`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Defs.lean)
+[`Manifest.flatInt32SnapshotOpener`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Defs.lean)
 is the strict API and still requires exact ordered physical field names.
 
 ## Name and absence policy
@@ -53,13 +53,13 @@ happens after the physical read and alignment.
   gives every selected row from completed batches and the exact first
   error. It applies the partition predicate and logical projection in
   row order.
-  [Theorem header](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/AlignedInt32/Thms.lean)
+  [Theorem header](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/AlignedInt32/Thms.lean)
 
 ## PyArrow fixture
 
-[Oracle](../../scripts/hive-int32-alignment-oracle/Oracle.py) ·
-[Hashes](../../scripts/hive-int32-alignment-oracle/fixtures.sha256) ·
-[Checked-in files](../../tools/parquet-flat-scan/fixtures/hive-int32-alignment)
+[Oracle](../../../scripts/hive-int32-alignment-oracle/Oracle.py) ·
+[Hashes](../../../scripts/hive-int32-alignment-oracle/fixtures.sha256) ·
+[Checked-in files](../../../tools/parquet-flat-scan/fixtures/hive-int32-alignment)
 
 The [pinned PyArrow 26.0.1](arrow-parquet-coverage.md#pinned-specifications)
 oracle writes two files with two groups each. The first has only `id`.

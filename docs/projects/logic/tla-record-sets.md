@@ -15,9 +15,9 @@ of field names. [Specifying Systems §16.1.8, pp. 305–306](https://lamport.azu
 | `Value.checkRecordSetFields`, `Value.recordSet` | Validate ordered field operands and produce the tagged set or the result of a fixed invalid-input policy. |
 | `Value.checkRecordSetFields_encoded`, `Value.recordSet_valid`, `Value.recordSet_invalid`, `Value.recordSet_nil` | Equations for tagged set operands, successful validation, a reported error, and a valid empty schema. |
 
-[Definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/RecordSet/Defs.lean) ·
-[Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/RecordSet/Thms.lean) ·
-[Checked examples](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/RecordSet/Examples.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/RecordSet/Defs.lean) ·
+[Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/RecordSet/Thms.lean) ·
+[Checked examples](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/RecordSet/Examples.lean)
 
 The mathematical construction forms a function set on the finite key domain
 with range bounded by the union of the supplied set payloads. Separation

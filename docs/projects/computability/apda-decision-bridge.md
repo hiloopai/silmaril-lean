@@ -11,9 +11,9 @@ this topic compiles that query's target set into a target automaton, discharges 
 hypothesis the solver needs, and states an `iff` between a computation and
 `Alternating.Machine.AcceptsWith`.
 
-[`Bridge.Defs`](../../Silmaril/Computability/Pds/Bridge/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Bridge/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Bridge/Examples.lean)
+[`Bridge.Defs`](../../../Silmaril/Computability/Pds/Bridge/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Bridge/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Bridge/Examples.lean)
 
 ## Why the solver had to be relativized first
 
@@ -31,7 +31,7 @@ built from finite data denotes that set globally, so the global form of
 [the solver's](apds-saturation.md) correctness cannot be applied.
 
 The solver is therefore relativized, in
-[`Saturation.Thms`](../../Silmaril/Computability/Pds/Saturation/Thms.lean): the `_dom`
+[`Saturation.Thms`](../../../Silmaril/Computability/Pds/Saturation/Thms.lean): the `_dom`
 variants of soundness, completeness and the decision procedure ask the denotation
 hypotheses only at the roots the construction can look at, named by a predicate `Dom` on
 states. The relativization is **free** here, because `Dom` is instantiated as *membership in
@@ -122,7 +122,7 @@ form can actually be run.
 
 ## Examples
 
-[`Examples`](../../Silmaril/Computability/Pds/Bridge/Examples.lean) decides two pop-one
+[`Examples`](../../../Silmaril/Computability/Pds/Bridge/Examples.lean) decides two pop-one
 machines over a one-symbol stack alphabet:
 
 - `both` branches universally at `start` into two branches that each read the word and may

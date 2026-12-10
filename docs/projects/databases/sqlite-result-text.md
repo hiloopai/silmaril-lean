@@ -112,7 +112,7 @@ export and import. The TSV oracle reuses the original Parquet oracle's NUL-beari
 [TSV oracle and fixture hashes][projection-oracle] · [Parquet oracle][projection-parquet-oracle]
 
 Run the oracles in the pinned CPython environment with the
-[hash-pinned PyArrow wheel](../../tests/formats/columnar-timestamp-wire/requirements.txt).
+[hash-pinned PyArrow wheel](../../../tests/formats/columnar-timestamp-wire/requirements.txt).
 
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks sqlite-projection-parquet-regression
@@ -158,7 +158,7 @@ endpoints, NULL, empty text, literal tags, duplicate rows, UTF-8, comma,
 doubled quotes and embedded CRLF. The independent NUL-bearing SQLite
 query supplies the refusal control. Native controls also cover a
 header-only CSV and error precedence after a later out-of-range value.
-[CSV oracle and fixture hashes](../../scripts/sqlite-projection-csv-oracle/check.py)
+[CSV oracle and fixture hashes](../../../scripts/sqlite-projection-csv-oracle/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks sqlite-projection-parquet-regression
@@ -191,19 +191,19 @@ SILMARIL_REPLAY_MODULE=Silmaril.Proofs.Formats.Sqlite.ResultInterop.Utf8.Csv \
 python3.13 -I tests/formats/sqlite-result-text/oracle.py
 ```
 
-[defs]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Defs.lean
-[thms]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Thms.lean
+[defs]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Defs.lean
+[thms]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Thms.lean
 [csv-wire]: utf8-csv.md
-[csv-thm]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Thms.lean
-[oracle]: ../../tests/formats/sqlite-result-text/oracle.py
+[csv-thm]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Thms.lean
+[oracle]: ../../../tests/formats/sqlite-result-text/oracle.py
 [sqlite]: https://github.com/sqlite/sqlite/tree/f3d536d37825302e31ed0eddd811c689f38f85a3
 [cpython]: https://github.com/python/cpython/tree/6cb20a219a860eaf687b2d968b41c480c7461909
 [pyarrow]: https://github.com/apache/arrow/tree/dff77c5d4dced6be5209a6299b7cebe6131125e3
 [parquet]: sqlite-result-text-parquet.md
 [projection]: sqlite-projection-parquet.md
-[projection-thm]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean
-[tsv-thm]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Projection/Thms.lean
-[projection-oracle]: ../../scripts/sqlite-projection-tsv-oracle/check.py
-[projection-parquet-oracle]: ../../tests/formats/sqlite-projection-parquet/oracle.py
+[projection-thm]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean
+[tsv-thm]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Projection/Thms.lean
+[projection-oracle]: ../../../scripts/sqlite-projection-tsv-oracle/check.py
+[projection-parquet-oracle]: ../../../tests/formats/sqlite-projection-parquet/oracle.py
 
-[tsv-defs]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Projection/Defs.lean
+[tsv-defs]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Csv/Projection/Defs.lean

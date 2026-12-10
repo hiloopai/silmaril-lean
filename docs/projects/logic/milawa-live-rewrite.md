@@ -5,7 +5,7 @@ compiler. The source is ACL2 8.7 at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`. The correspondence is at the
 level of decoded Milawa terms, rules and records.
 [World predicates](milawa-world.md) · [Ordered compiler](milawa-levels-9-10-typed-compiler.md) ·
-[Milawa notice](../../NOTICES/milawa/LICENSE.md) · [Additional ancestor-order notice](../../NOTICES/milawa/ACL2-ancestor-order.md)
+[Milawa notice](../../../NOTICES/milawa/LICENSE.md) · [Additional ancestor-order notice](../../../NOTICES/milawa/ACL2-ancestor-order.md)
 
 ## Selection and backchaining
 

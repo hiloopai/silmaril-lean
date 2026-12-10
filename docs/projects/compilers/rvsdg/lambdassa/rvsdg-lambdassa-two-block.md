@@ -6,7 +6,7 @@ instruction `A → A ⊕ B`. Its case sends the left payload to external label
 2 and the right payload to local body label 1. The body has parameter type
 `B`, applies one instruction `B → A`, and sends that result back to the
 header. Neither block reads the saved entry argument. The `Blocks` record
-fixes both instruction type maps. [Syntax](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/Defs.lean)
+fixes both instruction type maps. [Syntax](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/Defs.lean)
 
 The RVSDG is a typed numbered nested graph with a θ carrying one `A`
 port. Its body runs the header instruction and sends the typed sum and
@@ -18,7 +18,7 @@ pure `A` value, which supplies a total result on a mismatched selector
 and sum. The admitted wiring gets both from the same header result, so
 those fallback cases are unreachable and perform no effect. The model
 uses the ordinary ordered runtime computation and the nested Kleisli
-fold. [Model](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/Model/Defs.lean)
+fold. [Model](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/Model/Defs.lean)
 
 The two syntax forms and their relation fix the numbered wiring, the
 label targets and the two shared typed instructions. `lower` and `raise`
@@ -29,7 +29,7 @@ Elgot's codiagonal law groups the header-to-body transition, and pure
 uniformity identifies the two label encodings. Only the grouped feedback
 edge is closed by the RVSDG θ. Coherence identifies the structural witness
 with the chosen LambdaSSA region denotation. The equality preserves the
-external label and payload together with the final state in StateT. [Theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/Thms.lean)
+external label and payload together with the final state in StateT. [Theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/Thms.lean)
 
 The `StateT Nat Part` fixture uses naturals at the header and pairs of
 naturals at the body. Both instructions change state and use the current
@@ -37,7 +37,7 @@ state in their result. The sequence of states is 0, 1, 4, 9, 32, 65. The
 last header exits with payload 86 and final state 65. The comparison
 covers the stated two-block CFG with one exit and the fixed corresponding
 γ/θ graph. Broader CFG lowering remains separate.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSATwoBlock.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSATwoBlock.lean)
 
 ## Explicit runtime wires
 
@@ -48,7 +48,7 @@ exit arm carries the token through a pure operation. The body arm uses
 it to invoke the second instruction. The θ decision sends the returned
 token with the payload to feedback or to the exit. The constructed
 `graphChecked` witness enforces this wiring, including after graph
-numbering. [Elaboration](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/ExplicitRuntime/Defs.lean)
+numbering. [Elaboration](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/ExplicitRuntime/Defs.lean)
 
 Erasure retains the numbered positions with unit slots at the former
 token ports. At the exit, removing the unit slot gives the ordered
@@ -59,8 +59,8 @@ execution and the coherent LambdaSSA `Region.denote` have the same
 finite observations for every admitted translation witness. A second
 fixture entry starts at state 32 and exits in one header activation
 with token 65, detecting any execution of the body effect on that
-path. [Agreement](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/ExplicitRuntime/Thms.lean)
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSATwoBlock.lean)
+path. [Agreement](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/ExplicitRuntime/Thms.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSATwoBlock.lean)
 
 ## Reproduce
 

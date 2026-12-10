@@ -4,7 +4,7 @@ The counter subroutine uses the native `BusyBeaver.Machine.step` relation. The
 caller supplies a tape with a lower marker at coordinate zero, `k` little-endian
 binary digits, and an upper marker at coordinate `k + 1`. The tape is blank
 outside the markers. The entry head is at coordinate one, on the upper marker
-when `k = 0`. [`BinaryCountdown.Thms`](../../Silmaril/Computability/CappedSpace/BinaryCountdown/Thms.lean)
+when `k = 0`. [`BinaryCountdown.Thms`](../../../Silmaril/Computability/CappedSpace/BinaryCountdown/Thms.lean)
 
 The five-state machine scans right to discharge the borrow and returns to
 coordinate one via the lower marker. A positive input returns its predecessor
@@ -19,7 +19,7 @@ For a configuration cutoff `count`, the CappedSpace transition fuel is
 window thus has `log₂(count - 1) + 3` cells. The executable tape example uses
 the width-two fixed-window configuration count for two states and two symbols,
 and checks that the native subroutine takes the encoded fuel from 15 to 14.
-[Examples](../../Silmaril/Computability/CappedSpace/BinaryCountdown/Examples.lean)
+[Examples](../../../Silmaril/Computability/CappedSpace/BinaryCountdown/Examples.lean)
 
 The work-cell result covers this subroutine on a preloaded tape. Integrating
 it requires a machine that lays out the cutoff, stores the simulated tape and

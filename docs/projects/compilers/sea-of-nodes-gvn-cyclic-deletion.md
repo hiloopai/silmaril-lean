@@ -8,7 +8,7 @@ ordered operand tuple and builds a new tuple with shifted typed origins.
 At the end it separately routes the guard, every position of the
 backedge Phi column, and the exit wire. Any failed route rejects
 the deletion. The entry column still reads the original preheader.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Defs.lean) ·
 [Checked header substitution](sea-of-nodes-gvn-cyclic-header-use.md)
 
 ## Preservation
@@ -30,7 +30,7 @@ The deletion requires only the local use check and the typed pure
 table. A preceding class-based substitution uses its own activation
 invariant to justify redirecting the use. The proof composes the two
 contracts in that order.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Thms.lean)
 
 ## Regression and scope
 
@@ -43,7 +43,7 @@ execution takes two backedges and returns 4. Independent variants keep
 the candidate live only at the second feedback position or only at the
 exit. Both reject deletion. A separate fixture also rejects a producer
 used only by the guard.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
 
 The checker takes one supplied candidate. A use by any surviving
 producer counts as live, even when that producer has no uses of its
@@ -67,7 +67,7 @@ elimination slice. The archived UW PDF has SHA-256
 `9b2fae161f346d545a85af481ce7f8b1e5921e77a4fa17ee373780249206aa23`.
 [Proceedings](https://doi.org/10.1145/207110.207154) ·
 [Archived PDF](https://web.archive.org/web/20140908214434id_/https://courses.cs.washington.edu/courses/cse501/06wi/reading/click-pldi95.pdf) ·
-[Acyclic elimination](sea-of-nodes-gvn-elimination.md)
+[Acyclic elimination](../sea-of-nodes-gvn-elimination.md)
 
 Cliff Click and Michael Paleczny, *A Simple Graph-Based Intermediate
 Representation*, IR ’95, §§2.3 and 3.1–3.2, attaches Phi inputs to
@@ -76,4 +76,4 @@ complete selected feedback column as a header observation. The
 existing loop evaluator still reads that column from one header
 snapshot before publishing the updated latches.
 [Proceedings](https://doi.org/10.1145/202530.202534) ·
-[Loop evaluator](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)
+[Loop evaluator](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)

@@ -7,8 +7,8 @@ function may read as i32 values. The validator returns `.ok ir` or a
 `Silmaril.Elf.LeafBundle.Canonical.validateReceipt` with the artifact,
 logical row and existing `RowReceipt`. The receipt adapter requires a
 final linked ELF with the register-only, return-slot profile.
-[Machine API](../../Silmaril/X86/PureLeaf/Canonical/Thms.lean) ·
-[Receipt API](../../Silmaril/Elf/LeafBundle/Canonical/Thms.lean)
+[Machine API](../../../Silmaril/X86/PureLeaf/Canonical/Thms.lean) ·
+[Receipt API](../../../Silmaril/Elf/LeafBundle/Canonical/Thms.lean)
 
 ```lean
 module
@@ -28,7 +28,7 @@ Write the specification as `Inputs → BitVec 32` and prove
 binary. The domain can constrain the ABI values relevant to the spec.
 `Inputs` indexes the six SysV integer register positions, and the
 `args` list controls which low words validation can use at entry.
-[Worked example and rejections](../../Silmaril/Elf/LeafBundle/Canonical/Checks.lean)
+[Worked example and rejections](../../../Silmaril/Elf/LeafBundle/Canonical/Checks.lean)
 
 ## What the checker establishes
 
@@ -94,8 +94,8 @@ and initializes EDX with `mov edx,0`. The Clang body zeroes ECX using
 operands and compute the same canonical expression. The regression
 checks that their decoded streams differ, checks both against the
 same expression and applies one `timeout_agrees` proof.
-[Source](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L190249) ·
-[Existing timeout pins](../../tools/sqlite-pure-leaf/timeout-pins.json)
+[Source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L190249) ·
+[Existing timeout pins](../../../tools/sqlite-pure-leaf/timeout-pins.json)
 
 ```sh
 python3 -IB tools/sqlite-canonical-pure/replay.py
@@ -123,19 +123,19 @@ RDX supply `ms` and `flags`. The caller supplies an initialized C
 `db` value. The ledger records a single GCC and Clang receipt pair
 with both proof references.
 [Generated source contract](sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang) ·
-[Ledger](../../tools/sqlite-replay-ledger/README.md#cross-build-inspection)
+[Ledger](../../../tools/sqlite-replay-ledger/README.md#cross-build-inspection)
 
 The strict ledger's second milestone covers 68 linked names and 379 exact
 entries. The two diagnostic predicates use separate ELF validations with
 one downstream result proof per predicate, bringing distinct-stream reuse
 to seven pairs. The guarded getter entries retain compiler-specific read
 traces and paired result theorems on the shared snapshot domain.
-[Second milestone](../../tools/sqlite-replay-ledger/README.md#second-milestone)
+[Second milestone](../../../tools/sqlite-replay-ledger/README.md#second-milestone)
 
 The host reader and SHA-256 checks supply file provenance. The theorem
 assumes the supplied receipt, its executable mapping in machine memory,
 the admitted stack slot and the declared ABI input interpretation.
 The timeout result proof uses the stated source profile as its spec.
 The trust boundary follows the existing pinned-artifact replays.
-[ELF inventory reader](../../tools/sqlite-leaf-bundle/elf.py) ·
+[ELF inventory reader](../../../tools/sqlite-leaf-bundle/elf.py) ·
 [Pinned ELF wrapper precedent #6037](https://github.com/hiloopai/silmaril-lean/pull/6037)

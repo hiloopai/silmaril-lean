@@ -15,10 +15,10 @@ which is `Encode.decTarget` — an **actual production** of
 [the encoded grammar](pds-encoded-checker.md) — by sequencing a compiled number field with
 the list-field machine, reused as a black box.
 
-[`Schema.Defs`](../../Silmaril/Computability/Pds/Schema/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Schema/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Schema/Examples.lean) ·
-[`ListStage.Thms`](../../Silmaril/Computability/Pds/ListStage/Thms.lean)
+[`Schema.Defs`](../../../Silmaril/Computability/Pds/Schema/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Schema/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Schema/Examples.lean) ·
+[`ListStage.Thms`](../../../Silmaril/Computability/Pds/ListStage/Thms.lean)
 
 ## Observation equivalence for the field machine
 
@@ -123,7 +123,7 @@ framed push ++ (sep :: replicate location tick) = framed (location :: push)
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Schema/Examples.lean) runs the composite
+[`Examples`](../../../Silmaril/Computability/Pds/Schema/Examples.lean) runs the composite
 machine in the kernel. The target `⟨1, [2, 0]⟩` is eighteen bits that are literally
 `tokensBits (encTarget ⟨1, [2, 0]⟩)` — checked by `decide` — and accepts in exactly **21**
 transitions with `framed (1 :: [2, 0])` on the output stack, the other stacks empty, a 22nd

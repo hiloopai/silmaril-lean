@@ -32,7 +32,7 @@ identifies the original prefix and first indexed failure. The
 nullable slot equality and native frame witness connect both
 validity bitmaps, normalized parent offsets, and child order to
 the original Parquet rows.
-[Public theorem contracts](../../Silmaril/Formats/Parquet/ListFile/Multi/ToIpc/Thms.lean)
+[Public theorem contracts](../../../Silmaril/Formats/Parquet/ListFile/Multi/ToIpc/Thms.lean)
 
 ## Pinned comparison
 
@@ -60,7 +60,7 @@ continuation error, and yields no IPC bytes even under a writer
 budget that would independently fail. The oracle pins the source
 and destination byte hashes, exact input frames, ordered nullable
 readback, child totals, and exact EOS windows.
-[Oracle and wire observations](../../scripts/parquet-list-to-ipc/observations.txt) · [Pinned producer dependencies](parquet-column-index.md#pinned-independent-fixture)
+[Oracle and wire observations](../../../scripts/parquet-list-to-ipc/observations.txt) · [Pinned producer dependencies](parquet-column-index.md#pinned-independent-fixture)
 
 ```sh
 set -o pipefail

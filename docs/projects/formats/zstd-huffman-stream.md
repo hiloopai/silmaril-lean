@@ -58,10 +58,10 @@ python3 -I scripts/zstd-huffman-stream-oracle/check.py
 [codes]: https://www.rfc-editor.org/rfc/rfc8878#section-4.2.1.3
 [stream]: https://www.rfc-editor.org/rfc/rfc8878#section-4.2.2
 [erratum]: https://www.rfc-editor.org/errata/eid8195
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Tests.lean
-[reverse]: ../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/SingleStream/Tests.lean
+[reverse]: ../../../Silmaril/Formats/Compression/Zstd/ReverseBits/Thms.lean
 [weights]: zstd-huffman-direct.md
-[oracle]: ../../scripts/zstd-huffman-stream-oracle/check.py
+[oracle]: ../../../scripts/zstd-huffman-stream-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

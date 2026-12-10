@@ -3,7 +3,7 @@
 Import `Silmaril.Logic.Milawa.Level11.Elim.Thms` for the typed guards and
 checked backward compilers for `ELIM-FIRST` and `ELIM-ALL`. The source
 is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Level 11 contracts](milawa-level11.md) · [License](../../NOTICES/milawa/LICENSE.md)
+[Level 11 contracts](milawa-level11.md) · [License](../../../NOTICES/milawa/LICENSE.md)
 
 ## Selection and ordered goals
 

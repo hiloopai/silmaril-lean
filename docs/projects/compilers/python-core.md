@@ -28,7 +28,7 @@ therefore no reachable UB or finite outcome. The labelled machine uses the
 same profile guard. Its arithmetic steps are silent, and the one exit
 label carries the return value or exception. The generic finite outcome for
 either exit is `Outcome.returned` with an `Except Exception Int` payload.
-[Definitions](../../Silmaril/Languages/Python/Core/Defs.lean)
+[Definitions](../../../Silmaril/Languages/Python/Core/Defs.lean)
 
 The inductive `Step`, the one-redex selector and the structural
 `Expr.eval` are separate definitions. The proofs establish exact agreement
@@ -37,7 +37,7 @@ progress, terminal observations, and a decreasing count of remaining work.
 For admitted bodies the model has one finite outcome, one visible exit
 trace and no divergence. The bounded runner reports exhaustion when it
 needs another transition. The initial state's budget suffices for the exact
-outcome. [Theorems](../../Silmaril/Languages/Python/Core/Thms.lean)
+outcome. [Theorems](../../../Silmaril/Languages/Python/Core/Thms.lean)
 
 ## Elaboration boundary
 

@@ -4,15 +4,15 @@
 broadcasting, a broadcast constraint, and a pure extent reduction for a small
 fragment of the MLIR Shape dialect. It reuses `Tensor.Shape` for concrete
 extents and `Tensor.Tensor` for the elements of a rank-one extent tensor.
-[Definitions](../../Silmaril/SSA/MLIR/Shape/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/MLIR/Shape/Thms.lean) ·
-[Extent operation definitions](../../Silmaril/SSA/MLIR/Shape/Extents/Defs.lean) ·
-[Extent operation theorems](../../Silmaril/SSA/MLIR/Shape/Extents/Thms.lean) ·
-[Variadic definitions](../../Silmaril/SSA/MLIR/Shape/Variadic/Defs.lean) ·
-[Variadic theorems](../../Silmaril/SSA/MLIR/Shape/Variadic/Thms.lean) ·
-[Reduction theorems](../../Silmaril/SSA/MLIR/Shape/Reduce/Thms.lean) ·
-[Reduction lowering](../../Silmaril/SSA/MLIR/Shape/Reduce/SCF/Thms.lean) ·
-[Static tensor definitions](../../Silmaril/SSA/MLIR/Tensor/Defs.lean)
+[Definitions](../../../Silmaril/SSA/MLIR/Shape/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/MLIR/Shape/Thms.lean) ·
+[Extent operation definitions](../../../Silmaril/SSA/MLIR/Shape/Extents/Defs.lean) ·
+[Extent operation theorems](../../../Silmaril/SSA/MLIR/Shape/Extents/Thms.lean) ·
+[Variadic definitions](../../../Silmaril/SSA/MLIR/Shape/Variadic/Defs.lean) ·
+[Variadic theorems](../../../Silmaril/SSA/MLIR/Shape/Variadic/Thms.lean) ·
+[Reduction theorems](../../../Silmaril/SSA/MLIR/Shape/Reduce/Thms.lean) ·
+[Reduction lowering](../../../Silmaril/SSA/MLIR/Shape/Reduce/SCF/Thms.lean) ·
+[Static tensor definitions](../../../Silmaril/SSA/MLIR/Tensor/Defs.lean)
 
 ## Values and admission
 
@@ -47,7 +47,7 @@ the compile-time admission relation. `rank_ofStatic`, `getExtent?_ofStatic`
 and `numElements?_ofStatic` identify the recovered rank, selected extent and
 product of extents. `toExtentTensor?_ofStatic` and `extentTensor_coordinate`
 identify the conversion and its contents at each in-bounds coordinate.
-[Theorems](../../Silmaril/SSA/MLIR/Shape/Thms.lean)
+[Theorems](../../../Silmaril/SSA/MLIR/Shape/Thms.lean)
 
 `fromExtents?_ofStatic` recovers a concrete shape from its nonnegative SSA
 index operands in order. `fromExtents?_negative` proves rejection at any
@@ -63,7 +63,7 @@ undefined behavior. They distinguish a rank-zero tensor, whose element
 count is one, from a tensor with a zero extent, whose element count is zero.
 Constructor examples cover empty inputs, zero extents, ordered coordinates,
 and rejection of a negative index as outside the admitted fragment.
-[Checked examples](../../Silmaril/SSA/MLIR/Shape/Examples/Thms.lean)
+[Checked examples](../../../Silmaril/SSA/MLIR/Shape/Examples/Thms.lean)
 
 ## Checked extent construction and queries
 
@@ -87,7 +87,7 @@ same extent on either side. The shape and extent-tensor round trips show that
 splitting at the original left rank recovers the original operands and that
 concatenating a successful split reconstructs the input. The examples cover
 rank zero, zero extents, signed endpoints, and out-of-range indices.
-[Checked extent theorems](../../Silmaril/SSA/MLIR/Shape/Extents/Thms.lean)
+[Checked extent theorems](../../../Silmaril/SSA/MLIR/Shape/Extents/Thms.lean)
 
 The `!shape.size` operand forms, dynamic or unranked shaped values for `dim`,
 mixed shape and extent-tensor forms, declared result-type checks, and poison
@@ -210,7 +210,7 @@ list paired with its indices. `ReduceBody.denote_eq_foldl_of_step` transports th
 result to a separately specified pure step. `ReduceBody.run?_of_rank_zero`
 returns the initial tuple. The checked two-slot example uses a captured
 increment and an order-sensitive trace. Its count includes zero extents, and
-reversing the extents changes the trace. [Checked reduction examples](../../Silmaril/SSA/MLIR/Shape/Reduce/Examples/Thms.lean)
+reversing the extents changes the trace. [Checked reduction examples](../../../Silmaril/SSA/MLIR/Shape/Reduce/Examples/Thms.lean)
 
 The checked fragment covers concrete extent tensors with total deterministic
 body primitives. The `!shape.shape` form, including its `!shape.size` argument,
@@ -229,7 +229,7 @@ captures. Each iteration looks up the extent in an immutable array of the
 encoded concrete extents, then executes the copied body. Typed renaming sends
 the original axis, extent, carry, and capture references to their new slots.
 The Shape yield becomes an SCF yield, and the continuation returns the final
-carry. [Lowering definitions](../../Silmaril/SSA/MLIR/Shape/Reduce/SCF/Defs.lean)
+carry. [Lowering definitions](../../../Silmaril/SSA/MLIR/Shape/Reduce/SCF/Defs.lean)
 
 The array lookup is a primitive of the extended pure scalar model. Its optional
 lookup returns an encoded extent exactly below rank. The evaluator uses zero
@@ -246,8 +246,8 @@ at fuel `2 * rank + 3`. The existing rank-zero and order-sensitive fixtures
 execute the lowered SCF program too. This is a concrete table specialization
 in the Lean SCF model. The pinned conversion instead extracts from the extent
 tensor inside the loop. Native MLIR lowering and execution remain outside
-this proof. [Lowering theorems](../../Silmaril/SSA/MLIR/Shape/Reduce/SCF/Thms.lean) ·
-[Checked examples](../../Silmaril/SSA/MLIR/Shape/Reduce/Examples/Thms.lean) ·
+this proof. [Lowering theorems](../../../Silmaril/SSA/MLIR/Shape/Reduce/SCF/Thms.lean) ·
+[Checked examples](../../../Silmaril/SSA/MLIR/Shape/Reduce/Examples/Thms.lean) ·
 [Pinned conversion](https://github.com/llvm/llvm-project/blob/cc45e189bc99870d26d50c5e3a3d215068e74880/mlir/lib/Conversion/ShapeToStandard/ShapeToStandard.cpp#L403-L452)
 
 ## Upstream operation coverage
@@ -312,7 +312,7 @@ API. The cited LLVM TableGen and C++ files carry the SPDX identifier
 | [Shape invalid.mlir](https://github.com/llvm/llvm-project/blob/cc45e189bc99870d26d50c5e3a3d215068e74880/mlir/test/Dialect/Shape/invalid.mlir) | `9f9e9a834b415eb7d3f5aa5861d291c45a62354b4e2da7fa43bb6dee6d2843a2` |
 | [LLVM MLIR LICENSE.TXT](https://github.com/llvm/llvm-project/blob/cc45e189bc99870d26d50c5e3a3d215068e74880/mlir/LICENSE.TXT) | `94b301bb652ae351f5941655bf533f1a136300ad1396be7452c8a04ff2c91374` |
 
-[Silmaril license](../../LICENSE)
+[Silmaril license](../../../LICENSE)
 
 ```sh
 lake build --wfail +Silmaril.SSA.MLIR.Shape.Examples.Thms +Silmaril.SSA.MLIR.Shape.Reduce.Examples.Thms

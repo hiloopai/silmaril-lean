@@ -6,8 +6,8 @@ opcode family over a fixed data-sort alphabet and the distinguished Boolean
 predicate sort. A signature morphism maps an opcode at its exact ordered
 input sorts and single result sort. Relabelling preserves producer numbers,
 wires, the Region predecessor order, and the Phi operands.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/Defs.lean) ·
-[Room interface](../../../../Silmaril/Logic/Institution/Room.lean)
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/Defs.lean) ·
+[Room interface](../../../../../Silmaril/Logic/Institution/Room.lean)
 
 A sentence equates two diamonds with the same ordered input and result types.
 A model gives total interpretations to the primitives. Model categories are
@@ -17,7 +17,7 @@ interprets each source opcode by its image. For `h : P ⟶ Q`, the native
 dataflow induction gives `denote_mapGraph` and then
 `(e.map h).Holds m ↔ e.Holds (reduct h m)`. Identity and composition for
 sentence maps and contravariant reducts give the institution's functor laws.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Institution/Thms.lean)
 
 ## Example
 
@@ -82,7 +82,7 @@ The regression also identifies both opcodes with `inc`. An equation that
 fails in the original model then holds after translation, and the
 satisfaction theorem proves the corresponding claim in the reduct. It
 also checks the bundled institution's sentence map and model reduct.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/Institution/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/Institution/Regression.lean)
 
 The profile has one pure, total, acyclic diamond and one returned Phi.
 For a later bridge naturality theorem at `Type`, lift a source map to RVSDG
@@ -91,7 +91,7 @@ by mapping `Diamond.Opcode.pure` through its opcode image and fixing
 lowering and its induced model, then use the scoped `signatureFunctor`,
 `lower_map` and `model_reduct` from #3162 for the corresponding MLIR squares.
 [Source diamond](https://github.com/hiloopai/silmaril-lean/pull/3135) ·
-[Scoped signature functor](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Thms.lean) ·
+[Scoped signature functor](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Thms.lean) ·
 [Scoped diamond comparison](sea-of-nodes-diamond-mlir.md)
 
 ```sh

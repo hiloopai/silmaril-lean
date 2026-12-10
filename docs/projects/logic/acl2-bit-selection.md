@@ -5,7 +5,7 @@ correspondence theorems on the standard ACL2 `Object` carrier.
 `Object.partSelectLowHigh_source` equates the generic implementation and the
 lowering of the translated logical body of
 `BITOPS::PART-SELECT-LOW-HIGH$INLINE` for all payloads and bounds.
-[Theorem header](../../Silmaril/Logic/ACL2/Standard/BitSelection/Thms.lean) ·
+[Theorem header](../../../Silmaril/Logic/ACL2/Standard/BitSelection/Thms.lean) ·
 [Standard objects](acl2-standard-objects.md)
 
 The translated body calls `PART-SELECT-WIDTH-LOW$INLINE` with width
@@ -37,8 +37,8 @@ Lean proves the equations for the lowered bodies and checks the 31 native
 observations against the generic functions. The projection and Python lowering
 are part of the source trust boundary. Coverage is local to those seven bodies
 and the stated arithmetic interpretations.
-[Fixture](../../corpus/acl2/bit-selection/acl2-8.7.json) ·
-[Generated Lean](../../Silmaril/Logic/ACL2/Standard/BitSelection/Source.lean) ·
+[Fixture](../../../corpus/acl2/bit-selection/acl2-8.7.json) ·
+[Generated Lean](../../../Silmaril/Logic/ACL2/Standard/BitSelection/Source.lean) ·
 [ACL2 FLOOR](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L7134-L7169) ·
 [ACL2 MOD](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L7266-L7270)
 

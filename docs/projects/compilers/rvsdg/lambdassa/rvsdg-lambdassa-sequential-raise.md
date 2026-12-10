@@ -7,7 +7,7 @@ reader reuses the single-loop label vocabulary and rejects a link
 inside a child. The two single-loop parses agree on the intermediate
 payload type. The second parse keeps the two potentially different
 external exit types.
-[Source-free witness](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Reverse/Defs.lean)
+[Source-free witness](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Reverse/Defs.lean)
 
 The wiring certificate checks the numbered inputs and outputs of the
 whole wrapper and its children. In particular the second θ reads its
@@ -26,7 +26,7 @@ with its typed payload and exact final token, against actual
 observation after exit encoding, including absence of a finite return.
 These results use the forward relation and its existing sequential
 factorization.
-[Boundary theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Reverse/Thms.lean)
+[Boundary theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Wires/Reverse/Thms.lean)
 
 The regression assembles the numbered wrapper and both θ children by
 hand. It checks the recovered CFG, returns `(3, 10)` after feedback in
@@ -35,7 +35,7 @@ where the first loop never reaches the handoff. A second graph changes
 only the token input of θ₂ to bypass the link. Its typed label
 projection is identical, but an address comparison proves there can
 be no decomposition with that wiring.
-[Lean fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
+[Lean fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
 
 The interface requires a supplied parse and exact numbered wiring for
 the generated two-loop family. Automatic recognition and general CFG

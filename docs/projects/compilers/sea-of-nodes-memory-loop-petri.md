@@ -6,7 +6,7 @@ memory θ. Its places hold typed argument and output colours, and its
 heap colour is the whole `Fin cells → BitVec 64` state value. The model
 uses that type directly, with no enumeration of heap values or translation
 to an ordinary uncoloured place/transition net.
-[Firing model](../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean) ·
+[Firing model](../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean) ·
 [Memory θ](sea-of-nodes-memory-loop-theta.md)
 
 The θ owns one active child. Restart discards the completed child marking
@@ -20,7 +20,7 @@ Every reachable activation marking has a done prefix, and each firing
 extends the prefix by one. Completion checks that all vertices are done
 before θ can exit or restart. These are the guarantees for the logical
 heap chain and for the ordered effects in each completed activation.
-[Ordering certificate and statements](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Petri/Thms.lean)
+[Ordering certificate and statements](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/Petri/Thms.lean)
 
 `Graph.lowerTheta_finishes_iff` extends the pure loop's finite-completion
 comparison. It identifies source returns with genuine finite firing
@@ -30,8 +30,8 @@ boundary with its tag and heap. The fixture covers the effectful
 zero-backedge case, two backedges, and the distinct heap observed by the
 second activation. The statement concerns finite completion. Fairness
 and maximal schedules are outside its scope.
-[Pure loop completion](../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Petri/Regression.lean)
+[Pure loop completion](../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/Petri/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Loop.Petri.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Loop.Petri.Regression'

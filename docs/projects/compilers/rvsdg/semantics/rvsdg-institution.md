@@ -12,7 +12,7 @@ argument and result signature. The two vertex tables have independent
 internal signatures. Translation relabels primitives, including those in
 nested γ arms, and retains the ports, wires, child regions, and vertex
 numbering of both graphs. It uses their exact numbered linearizations.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Institution/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Institution/Defs.lean)
 
 A model interprets values and state snapshots as types and opcodes as total
 deterministic functions. Model categories are discrete. The reduct keeps the
@@ -21,7 +21,7 @@ satisfies an equation when the two graphs return the same tuple for every
 input, including agreement on state snapshots in the result signature.
 `mapGraph_run` proves evaluation commutes with reduct. `corridor` uses that
 theorem for the satisfaction condition, and `inst` checks the identity and
-composition laws in the repository's `Sign ⥤ Room` interface. [Theorems](../../../../Silmaril/SSA/RVSDG/Institution/Thms.lean)
+composition laws in the repository's `Sign ⥤ Room` interface. [Theorems](../../../../../Silmaril/SSA/RVSDG/Institution/Thms.lean)
 
 `Equation.holds_iff_denote` identifies satisfaction with equality of the
 categorical graph arrows in the Cartesian category of types. It uses the
@@ -37,7 +37,7 @@ three γ arms. It holds in the target and its reduct. In a source model where
 the two opcodes advance the snapshot by different amounts, selecting the
 differing arm refutes the equation. This example exercises equation
 translation under γ and the model restriction implicit in satisfaction under
-change of signature. [Checked fixture](../../../../tests/ssa/RVSDGInstitution.lean)
+change of signature. [Checked fixture](../../../../../tests/ssa/RVSDGInstitution.lean)
 
 ## Scope
 

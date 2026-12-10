@@ -80,11 +80,11 @@ frontier partition and arity, the defining equation, and preservation of
 the prior interpretation. Their combined axiom dependencies are `propext`,
 `Classical.choice` and `Quot.sound`.
 
-[lean-source]: ../../Silmaril/Logic/ACL2/X86Step/Source.lean
-[checker]: ../../tools/acl2-x86isa/check_step.py
-[notice]: ../../NOTICES/ACL2-x86isa
-[lowering]: ../../Silmaril/Logic/ACL2/Translated/Defs.lean
-[theorems]: ../../Silmaril/Logic/ACL2/X86Step/Thms.lean
-[tests]: ../../Silmaril/Logic/ACL2/X86Step/Tests.lean
-[mutation]: ../../tests/acl2/check_x86_step.py
-[frontier]: ../../Silmaril/Logic/ACL2/X86Step/Source.lean#L55
+[lean-source]: ../../../Silmaril/Logic/ACL2/X86Step/Source.lean
+[checker]: ../../../tools/acl2-x86isa/check_step.py
+[notice]: ../../../NOTICES/ACL2-x86isa
+[lowering]: ../../../Silmaril/Logic/ACL2/Translated/Defs.lean
+[theorems]: ../../../Silmaril/Logic/ACL2/X86Step/Thms.lean
+[tests]: ../../../Silmaril/Logic/ACL2/X86Step/Tests.lean
+[mutation]: ../../../tests/acl2/check_x86_step.py
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Step/Source.lean#L55

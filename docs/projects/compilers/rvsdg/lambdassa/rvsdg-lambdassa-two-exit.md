@@ -7,7 +7,7 @@ instruction `B → D ⊕ A` and can exit at external label 3 with a `D`
 or branch back to the header. Both blocks use only their own argument.
 The region's external label context is `[C, D]`. The syntax-directed
 `Related` witnesses and both dependent fibres fix the two typed
-instructions and these branch destinations. [Syntax](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/Defs.lean)
+instructions and these branch destinations. [Syntax](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/Defs.lean)
 
 The ordered RVSDG uses one binary γ inside θ. The header computes the
 selector and its payload from the same tagged result. Zero selects the
@@ -16,7 +16,7 @@ or returns feedback. The θ interface shares a carrier type
 `(C ⊕ D) ⊕ A` at entry, feedback and return. The initial and restarted
 header values occupy the right summand. The left summand packages the
 two completed exits. In the admitted wiring, γ always receives a
-selector matching its payload. [Model](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/Model/Defs.lean)
+selector matching its payload. [Model](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/Model/Defs.lean)
 
 Codiagonal groups the two local CFG labels into one θ activation. Pure
 uniformity transports the iteration along the typed boundary maps.
@@ -25,7 +25,7 @@ completed summand. The boundary decoder recovers the selected
 LambdaSSA label and payload there. `Related.chosenDenote_eq` proves
 equality with the actual `Region.denote` in every coherent shared
 Kleisli Elgot model, including its effects. This proof covers the
-stated two-block forms. [Theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/Thms.lean)
+stated two-block forms. [Theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/Thms.lean)
 
 The ordered `StateT Nat Part` fixture observes a scalar at the first
 exit. A second input goes through one feedback edge before observing a
@@ -33,7 +33,7 @@ pair at the second exit. The header and body both change state, and the
 fixture checks the final state at each label. The
 [single-exit development](rvsdg-lambdassa-two-block.md) records the
 pinned sources for the same γ, θ and LambdaSSA CFG constructions.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSATwoExit.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSATwoExit.lean)
 
 ## Explicit runtime wires
 
@@ -42,7 +42,7 @@ The header produces the token passed to the selected γ arm. The pure
 header-exit arm forwards that token, and the body arm returns its updated
 token. θ delivers the selected arm's token on either feedback or return.
 The admitted syntax has no other live token source.
-[Elaboration](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/ExplicitRuntime/Defs.lean)
+[Elaboration](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/ExplicitRuntime/Defs.lean)
 
 `PrimitiveAgreement` requires the partial model to lift total
 `StateM` instructions with their final state intact. Before decoding,
@@ -51,8 +51,8 @@ and final state. After decoding, finite returns agree with the
 coherent LambdaSSA `Region.denote` at either label, pairing its own
 payload type with the final token. The fixture checks a direct header
 exit with token 5 and a body exit after feedback with token 32.
-[Theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/ExplicitRuntime/Thms.lean)
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSATwoExit.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/ExplicitRuntime/Thms.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSATwoExit.lean)
 
 ## Partial instructions
 
@@ -61,7 +61,7 @@ token and runs the ordered `StateT σ Part` primitive. Every successful
 primitive observation contains all output data and the returned token.
 The finite relation requires success at each selected primitive and
 uses the returned token for each feedback activation.
-[Primitive agreement](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Partial/Thms.lean)
+[Primitive agreement](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Partial/Thms.lean)
 
 The two-exit comparison needs only the shared partial instruction
 interpretation and region coherence. It preserves and reflects finite
@@ -70,8 +70,8 @@ and the final token. The fixture makes the body instruction undefined at
 token 7. Selecting the body at that token yields no finite return.
 Selecting the header exit returns 7 with token 7. This is a statement
 about finite observations.
-[Theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/ExplicitRuntime/Partial/Thms.lean)
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSATwoExit.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/TwoBlock/TwoExit/ExplicitRuntime/Partial/Thms.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSATwoExit.lean)
 
 ## Reproduce
 

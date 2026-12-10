@@ -1,12 +1,12 @@
 # Entering a lowered Python closure
 
-The [call adapter](../../Silmaril/Languages/Python/Compile/Closure/Call/Defs.lean)
+The [call adapter](../../../Silmaril/Languages/Python/Compile/Closure/Call/Defs.lean)
 takes an analyzed parent and child layout, the caller's frame and typed
 continuation, and the evaluated positional argument values. The checked
 child layout provides each target parameter destination and capture
 operand. The adapter uses the Core closure and call entry operations.
 
-The [correspondence laws](../../Silmaril/Languages/Python/Compile/Closure/Call/Thms.lean)
+The [correspondence laws](../../../Silmaril/Languages/Python/Compile/Closure/Call/Thms.lean)
 give successful entry when the argument count matches the source
 declaration and every selected parent cell is allocated. At each declared
 position, the argument reads back from the bounded destination bearing

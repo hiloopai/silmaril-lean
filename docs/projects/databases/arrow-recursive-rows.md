@@ -52,4 +52,4 @@ batch. Eight labeled edits include a bitmap padding control and a late
 null-count error in a second populated batch. The unchanged earlier batch
 produces the original rows and the later batch retains its typed source
 failure.
-[Fixture pins](../../scripts/arrow-recursive-rows-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-rows-oracle/fixtures.json)

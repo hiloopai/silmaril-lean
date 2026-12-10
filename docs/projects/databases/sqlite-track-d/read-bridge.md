@@ -3,7 +3,7 @@
 Import `Silmaril.Machine.SQLite.Relational.Bridge.Thms`. Declarations are in
 `Silmaril.SQLite.Relational.Bridge`. The bridge lives in Machine because it
 uses both the Machine read adapter and the Semantics statement executor.
-[Definitions](../../../Silmaril/Machine/SQLite/Relational/Bridge/Defs.lean) · [Public theorems](../../../Silmaril/Machine/SQLite/Relational/Bridge/Thms.lean)
+[Definitions](../../../../Silmaril/Machine/SQLite/Relational/Bridge/Defs.lean) · [Public theorems](../../../../Silmaril/Machine/SQLite/Relational/Bridge/Thms.lean)
 
 ## Pinned inputs
 
@@ -29,7 +29,7 @@ file-system interface. The pinned integer `OP_SeekRowid` calls
 `sqlite3BtreeTableMoveto`. The Pager's main-file branch in `readDbPage`
 reads a full page at `(pgno - 1) * pageSize` through `sqlite3OsRead`, which
 calls the file's `xRead` method.
-[Architecture](https://sqlite.org/arch.html) · [Release archive](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) · [Seek source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L101908) · [Pager source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034) · [VFS source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L27753)
+[Architecture](https://sqlite.org/arch.html) · [Release archive](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) · [Seek source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L101908) · [Pager source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034) · [VFS source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L27753)
 
 ## Track A observations
 
@@ -40,7 +40,7 @@ and ordered history through both calls, and `pagerTwice_readOnly_cold_warm`
 for an admitted read-only repeat on the same leaf.
 `Silmaril.Machine.SQLite.TrackA.Read.Interaction.Thms` provides
 `vfsTree_corresponds`, which relates the staged read to its open VFS tree.
-[Adapter theorems](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Thms.lean) · [VFS tree theorem](../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Thms.lean)
+[Adapter theorems](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Thms.lean) · [VFS tree theorem](../../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Thms.lean)
 
 `Adapter.Observes` means membership in the open tree's observations of a
 finite sequence of typed VFS request/reply pairs ending in
@@ -53,7 +53,7 @@ the supplied backing handler's actual replies. The claim leaves other
 observations of the open tree unconstrained. These Track A theorems describe the Lean read
 interfaces. The catalog-executor equality comes from D4 under the hypotheses
 below, and native refinement is outside scope.
-[Observation definition](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean)
+[Observation definition](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean)
 
 ## Correspondence
 
@@ -112,7 +112,7 @@ catalog-only execution agrees on the found and absent results and retains
 the session while erasing the exchange history. A separate example proves
 that connections with distinct file bytes and size exchanges map to the
 same catalog connection and give the same successful lookup.
-[Checked examples and axiom audit](../../../Silmaril/Machine/SQLite/Relational/Bridge/Checks.lean)
+[Checked examples and axiom audit](../../../../Silmaril/Machine/SQLite/Relational/Bridge/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Machine.SQLite.Relational.Bridge.Checks \

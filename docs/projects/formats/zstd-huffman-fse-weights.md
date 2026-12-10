@@ -71,11 +71,11 @@ python3 -I scripts/zstd-huffman-fse-weights-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-4.2.1.2
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FseWeights/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FseWeights/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Huffman/FseWeights/Tests.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FseWeights/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FseWeights/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/FseWeights/Tests.lean
 [prefix]: zstd-huffman-fse-prefix.md
 [weights]: zstd-huffman-weights.md
-[oracle]: ../../scripts/zstd-huffman-fse-weights-oracle/check.py
+[oracle]: ../../../scripts/zstd-huffman-fse-weights-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
 [native]: https://github.com/facebook/zstd/blob/f8745da6ff1ad1e7bab384bd1f9d742439278e99/lib/common/fse_decompress.c#L219-L233

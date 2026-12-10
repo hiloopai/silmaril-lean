@@ -57,9 +57,9 @@ python3 -I scripts/zstd-repeat-table-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1
-[defs]: ../../Silmaril/Formats/Compression/Zstd/SequenceTables/Repeat/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/SequenceTables/Repeat/Thms.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/SequenceTables/Repeat/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/SequenceTables/Repeat/Thms.lean
 [stateless]: zstd-sequence-tables.md
-[tests]: ../../Silmaril/Formats/Compression/Zstd/SequenceTables/Repeat/Tests.lean
-[oracle]: ../../scripts/zstd-repeat-table-oracle/check.py
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/SequenceTables/Repeat/Tests.lean
+[oracle]: ../../../scripts/zstd-repeat-table-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

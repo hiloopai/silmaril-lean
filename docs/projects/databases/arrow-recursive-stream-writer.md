@@ -49,7 +49,7 @@ child positions, explicit empty and schema-only cases, and positive row
 counts at width zero. Seven typed refusals include batch-count precedence,
 two different late ordinals in the same source sequence, and a late
 required-null refusal.
-[Fixture pins](../../scripts/arrow-recursive-stream-writer-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-stream-writer-oracle/fixtures.json)
 
 ## Mixed Boolean and signed leaves
 
@@ -86,7 +86,7 @@ streams cover five batches, including an explicit zero-row batch and
 schema-only EOS. Seven controls cover batch, body and slot limits,
 an invalid Boolean declaration and indexed row-count, required-null
 and wrong-kind refusals.
-[Fixture pins](../../scripts/arrow-recursive-boolean-stream-writer-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-boolean-stream-writer-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Arrow.RecursiveSchema.Stream.Writer.Thms

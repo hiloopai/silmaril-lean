@@ -40,7 +40,7 @@ outcome and every batch row count, including at width zero. The projection
 uses the declared physical selection. Changing that declaration can skip
 an omitted physical fault and reach EOS.
 
-[Public laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Thms.lean) ·
 [Typed Hive binding](hive-typed-partitions.md) ·
 [Physical projection](parquet-timestamp-heterogeneous-events.md)
 
@@ -71,8 +71,8 @@ until exhaustion or the first failure. `ParquetScan.assembleTR_eq` proves
 exact equality to the reference assembler, including explicit zero-row batches.
 Varying bytes only at dropped paths leaves the trace exactly equal.
 
-[Discovery API](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Defs.lean) ·
-[Discovery laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Thms.lean) ·
+[Discovery API](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Defs.lean) ·
+[Discovery laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Thms.lean) ·
 [Inventory admission](hive-manifest-inventory.md)
 
 ## Positional directory prefixes
@@ -94,15 +94,15 @@ terminal outcome, even when projecting away the failing selected column
 or selecting zero columns. The exact trace law compares per-file projection
 with projecting the reference ordered file scans. A direct-read law relates
 each opened file to the selected Parquet Arrow events at its literal key.
-[Definitions](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/PositionalPrefix/Defs.lean) ·
-[Theorems](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/PositionalPrefix/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/PositionalPrefix/Defs.lean) ·
+[Theorems](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/PositionalPrefix/Thms.lean)
 
 The pinned PyArrow oracle compares URI and literal `DirectoryPartitioning`
 over Unicode paths, an omitted nullable field, and repeated occurrences.
 It checks reordered and repeated projected fields, batch counts, and a
 late TIMESTAMP failure at the original listing ordinal. The fixture also
 exercises width-zero projection after the same failure.
-[Fixture hashes](../../scripts/hive-heterogeneous-parquet-events-oracle/positional-fixtures.json)
+[Fixture hashes](../../../scripts/hive-heterogeneous-parquet-events-oracle/positional-fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.PositionalPrefix.Checks
@@ -129,8 +129,8 @@ equals the projection of the reference ordered selected scans, including
 repeated output columns, exact batches, and the first terminal outcome.
 Logical projection preserves a selected reader error even when the
 projection omits the failing column.
-[Definitions](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/FilenamePrefix/Defs.lean) ·
-[Theorems](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/FilenamePrefix/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/FilenamePrefix/Defs.lean) ·
+[Theorems](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/FilenamePrefix/Thms.lean)
 
 The PyArrow oracle compares URI and literal `FilenamePartitioning` with
 escaped and raw Unicode values, a missing nullable UTF8 tail, and repeated
@@ -138,7 +138,7 @@ paths and columns. The corrupted TIMESTAMP variant fails in its second
 group at the abbreviated filename's original listing ordinal. Both
 the reordered projection and the zero-width projection preserve that
 failure and the completed batch counts.
-[Fixture hashes](../../scripts/hive-heterogeneous-parquet-events-oracle/filename-fixtures.json)
+[Fixture hashes](../../../scripts/hive-heterogeneous-parquet-events-oracle/filename-fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.FilenamePrefix.Checks
@@ -175,8 +175,8 @@ The independent fixture compares the prepared query with the full selected
 scan and PyArrow. It exercises reordered and repeated fields, repeated literal
 paths, clean EOF, an unknown decision, the certification cap, and a late
 TIMESTAMP decode failure in an explicitly rejected file.
-[Prepared API](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Prepared/Defs.lean) ·
-[Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Prepared/Thms.lean)
+[Prepared API](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Prepared/Defs.lean) ·
+[Observation laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Prepared/Thms.lean)
 
 ## Independent comparison
 
@@ -200,9 +200,9 @@ The discovery regression inserts controls and an unrelated suffix into the
 supplied listing. Reaching the same late failure retains the identical batch
 prefix and reports its original listing ordinal.
 
-[Comparator](../../scripts/hive-heterogeneous-parquet-events-oracle/check.py) ·
-[Fixture hashes](../../scripts/hive-heterogeneous-parquet-events-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/hive-heterogeneous-parquet-events-oracle/check.py) ·
+[Fixture hashes](../../../scripts/hive-heterogeneous-parquet-events-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Thms
@@ -217,7 +217,7 @@ python3 -m venv /tmp/hive-heterogeneous-parquet-events
 
 ## Native discovery stress test
 
-The opt-in [native regression](../../tests/formats/HiveParquetDiscoveryStress.lean)
+The opt-in [native regression](../../../tests/formats/HiveParquetDiscoveryStress.lean)
 builds one schema-only Parquet file with zero row groups. It checks admission
 and then scans 300,000 occurrences of the same literal path at the entry bound.
 The two mixed controls each supply 300,008 declarations, interleaving dropped

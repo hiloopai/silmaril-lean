@@ -4,7 +4,7 @@ module
 
 The data produced by the tokenizer and parser of CSS Syntax Module Level 3
 (W3C Candidate Recommendation Draft, 1 October 2026; pinned in
-[docs/projects/css-syntax.md](../../../../docs/projects/css-syntax.md)).
+[docs/projects/formats/css-syntax.md](../../../../docs/projects/formats/css-syntax.md)).
 Section numbers below refer to that snapshot.
 
 * `Token` is the token vocabulary of §4. The conceptual `<EOF-token>` is the end

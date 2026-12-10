@@ -15,9 +15,9 @@ floating-point representations and operations in Silmaril.
   wrap during lexing or parsing.
 - **Out of scope here:** full TestFloat/x86 hardware validation logs live in
   [`docs/Ieee754Std.md`](../Ieee754Std.md); libm ULP-bound specifications live in
-  [`docs/projects/libm.md`](../projects/libm.md); civil-date and duration arithmetic live in
-  [`docs/projects/datetime-architecture.md`](../projects/datetime-architecture.md) and
-  [`docs/projects/durations.md`](../projects/durations.md).
+  [`docs/projects/numerics/libm.md`](../projects/numerics/libm.md); civil-date and duration arithmetic live in
+  [`docs/projects/numerics/datetime-architecture.md`](../projects/numerics/datetime-architecture.md) and
+  [`docs/projects/numerics/durations.md`](../projects/numerics/durations.md).
 - **Provenance:** Kernel-proved theorems on `main` are distinguished explicitly from executable
   TestFloat/bridge differential checks (`Std.Bridge`, `Std.BridgeTests`) and from open gaps in
   Section 6.
@@ -61,7 +61,7 @@ floating-point representations and operations in Silmaril.
 | Lightweight value-only binary32/64 interchange bits & binary64 decimal repr | `Ieee754.{F32,F64,RoundingMode}`, `Ieee754.Decimal.{shortest,repr}` | `Silmaril.Numeric.Ieee754.Operations`, `Silmaril.Numeric.Ieee754.DecimalRepr`, `DecimalShortest` | Lossless raw bit wrappers (`F32`/`F64`); no flags or NaN payload propagation (canonical positive qNaN). For **binary64 only**, distinguishes two separate proofs: (1) significant-digit minimality (1–17 trimmed digits) of `shortest` over positive `Decimal.Number`s in `roundingInterval bits`, proved only for positive finite `bits` (`0 < bits.toNat ≤ 0x7fefffffffffffff` — not `±0`, negative encodings, `±inf`, NaN, binary32, or `repr` character length); (2) bit-for-bit `parseBinary64 ∘ repr` round-trip for every non-NaN binary64 `UInt64`, canonicalizing NaNs to `0x7ff8000000000000` (see Section 4.3). |
 | Architecture FPU profiles (x86 SSE / RISC-V / AArch64, DAZ/FTZ) | `Numeric.Float.Profile` / `Ops` / `Instances` | `Silmaril.Numeric.Float.Profile`, `Silmaril.Numeric.Ieee754.Std.ProfileBridge` | Models input/output subnormal flushing, per-instruction FMA/minMax/intOverflow rules. Linked to `Std` via `ProfileBridge` (see scope limits in Section 4.4). |
 | Low-precision GPU/ML scalars (FP16, BF16, FP8, FP4) & bitcasts | `Numeric.Scalar`, `FloatFormat`, `ArithmeticFormat` | `Silmaril.Numeric.Scalar`, `Silmaril.Numeric.ScalarInt` | Separates storage format from computation precision and `bitcast` from numeric `cast?`; FP4 has no NaN so NaN-producing ops return `none`. |
-| Elementary transcendental functions (`sin`, `cos`, `exp`, …) | `Numeric.Libm` specification lattice | `Silmaril.Numeric.Libm.Lattice.Thms` | Special cases, ULP error bounds, and correct-rounding specs over IEEE 754 + Mathlib `ℝ` (see [`docs/projects/libm.md`](../projects/libm.md)). |
+| Elementary transcendental functions (`sin`, `cos`, `exp`, …) | `Numeric.Libm` specification lattice | `Silmaril.Numeric.Libm.Lattice.Thms` | Special cases, ULP error bounds, and correct-rounding specs over IEEE 754 + Mathlib `ℝ` (see [`docs/projects/numerics/libm.md`](../projects/numerics/libm.md)). |
 
 ## 4. Canonical relationships, invariants, and laws
 

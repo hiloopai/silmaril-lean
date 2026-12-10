@@ -37,7 +37,7 @@ uses `Collatz.acceleratedStep_eq_iterate` to account for the skipped even
 update and uses arbitrarily long silent execution prefixes for an orbit
 that avoids 1. `least_counterexample_count` proves that a least positive
 counterexample `b` gives exactly `b * (b - 1) / 2` beeps in the whole run.
-These theorems establish the reduction. [Ordinary Collatz API](../../Silmaril/Computability/Collatz/Thms.lean)
+These theorems establish the reduction. [Ordinary Collatz API](../../../Silmaril/Computability/Collatz/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Computability.BusyBeaver.Collatz17.Thms

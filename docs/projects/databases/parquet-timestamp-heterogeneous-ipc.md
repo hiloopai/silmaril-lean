@@ -33,9 +33,9 @@ Successful conversion gives the complete source Events observation through
 this wire relation. The bridge preserves checked source admission and read
 errors before writer validation.
 
-[Bridge laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/ToIpc/Thms.lean) ·
-[Reader laws](../../Silmaril/Formats/Arrow/MixedFlat/Timestamp/Thms.lean) ·
-[Writer laws](../../Silmaril/Formats/Arrow/MixedFlat/Timestamp/Writer/Thms.lean) ·
+[Bridge laws](../../../Silmaril/Formats/Parquet/FlatProjection/Events/ToIpc/Thms.lean) ·
+[Reader laws](../../../Silmaril/Formats/Arrow/MixedFlat/Timestamp/Thms.lean) ·
+[Writer laws](../../../Silmaril/Formats/Arrow/MixedFlat/Timestamp/Writer/Thms.lean) ·
 [Parquet projection](parquet-timestamp-heterogeneous-events.md)
 
 ## Independent comparison
@@ -56,9 +56,9 @@ exercise the reader's typed metadata and EOS refusals. The labeled late
 Zstandard source failure retains its original cause even under zero writer
 field, batch and row budgets. Selecting only healthy columns emits all groups.
 
-[Comparator](../../scripts/parquet-timestamp-heterogeneous-ipc-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-heterogeneous-ipc-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-heterogeneous-ipc-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-heterogeneous-ipc-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.FlatProjection.Events.ToIpc.Thms

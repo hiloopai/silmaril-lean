@@ -47,7 +47,7 @@ existing order and error rules.
   original callback result follows that same frame list in wire order.
   The plan clips those entries and the rows slice the flattened full
   callback results.
-[Lean theorem header](../../Silmaril/Formats/Parquet/FlatColumn/Window/Thms.lean)
+[Lean theorem header](../../../Silmaril/Formats/Parquet/FlatColumn/Window/Thms.lean)
 
 ## Independent fixture and error controls
 
@@ -66,7 +66,7 @@ same frame header and PyArrow rejects that row group. The Lean examples
 check the identical typed error for the full, earlier partial, and empty
 windows, and repeat the empty case with both the late corruption and an
 invalid index. Reader and index cap controls exercise the same precedence.
-[Producer and dependency pins](parquet-offset-index.md#independent-files) · [Fixture and mutation hashes](../../scripts/parquet-flat-column-window/observations.txt) · [Lean examples](../../Silmaril/Formats/Parquet/FlatColumn/Window/Examples.lean)
+[Producer and dependency pins](parquet-offset-index.md#independent-files) · [Fixture and mutation hashes](../../../scripts/parquet-flat-column-window/observations.txt) · [Lean examples](../../../Silmaril/Formats/Parquet/FlatColumn/Window/Examples.lean)
 
 Run from the repository root with the pinned Python dependencies on
 `PYTHONPATH`.

@@ -1,10 +1,10 @@
 # Native SQLite spatial conformance
 
-The [fixture](../../tools/sqlite-spatial-native/check.py) compiles the SQLite
+The [fixture](../../../tools/sqlite-spatial-native/check.py) compiles the SQLite
 3.54.1 release amalgamation into a fresh native shared library for each
 profile. It opens an in-memory database in each library through SQLite's C
 API. The SQL observations are checked against the [fixture
-expectations](../../tools/sqlite-spatial-native/cases.py) before a JSON report
+expectations](../../../tools/sqlite-spatial-native/cases.py) before a JSON report
 is printed. Compilation, identity, SQL, and expectation failures exit
 nonzero.
 
@@ -213,8 +213,8 @@ assignment][bounds]
 [rhs]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/rtree.c#L1988-L2006
 [omit]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/rtree.c#L2130-L2160
 [rtree-pr]: https://github.com/hiloopai/silmaril-lean/pull/5610
-[rtree-thms]: ../../Silmaril/Machine/SQLite/Spatial/RTree/Thms.lean
-[rtree-tests]: ../../Silmaril/Machine/SQLite/Spatial/RTree/Tests.lean
+[rtree-thms]: ../../../Silmaril/Machine/SQLite/Spatial/RTree/Thms.lean
+[rtree-tests]: ../../../Silmaril/Machine/SQLite/Spatial/RTree/Tests.lean
 [geopoly-doc]: https://sqlite.org/geopoly.html#the_geopoly_overlap_p1_p2_function
 [overlap-codes]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/geopoly.c#L1183-L1211
 [segments]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/geopoly.c#L910-L969

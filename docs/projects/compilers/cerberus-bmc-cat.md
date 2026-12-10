@@ -1,7 +1,7 @@
 # Cerberus BMC CAT (C1)
 
 This is an executable **AST-level** model over `Fin n`, not a standalone C
-checker. [`Env`](../../Silmaril/Cerberus/Bmc/Cat/Defs.lean) supplies raw event
+checker. [`Env`](../../../Silmaril/Cerberus/Bmc/Cat/Defs.lean) supplies raw event
 classifications, oriented primitive relations, guard bits (`active`), and an
 extraction mask (`visible`). It imports neither the C execution graph nor an
 SMT encoder. A later bridge must justify those inputs, including `rf` oriented
@@ -40,7 +40,7 @@ Boolean evaluation to Lean propositions, not to OCaml or Z3 executions.
 | `CatParser.constraint_expr`, `GenericModel.mk_constraint`, `MemoryModelCommon.mk_decl` | Ordinary empty, irreflexive and acyclic checks apply to active endpoints. Acyclicity tests nonempty cycles; upstream instead asserts edges increase a fresh integer clock (even for reused labels). | `SimpleExpr.check_iff`, `CheckKind.test_iff`, `Matrix.acyclic_iff`. No proof about the OCaml clock encoding or satisfiability. |
 | `CatParser.undefined_expr`, `output`, `GenericModel.extract_execution` | Separately report `undefined_unless empty <ordinary-name>` and diagnostic `output` as pairs. UB uses the relation name (not the parsed `as` label). `raceFree` tests whether all reported UB relations are empty. | `Env.observe_iff` characterizes pair membership. Upstream extracts active events, filters kills/memops unless `g_display_memops_and_kills` (false at the pin), and removes pairs touching `initial_tid`. The caller supplies the latter two filters through `visible`; it does not affect ordinary checks. No Z3 model extraction, pair ordering or whole-program correspondence. |
 | `CatParser.set`, `simple_expr`, `expr`, `instruction`, `load_file` | Typed AST, not a text parser. Only lets take outer `+` or `*`; constraints take simple expressions. No set-valued lets, generic UB constraints, or CAT `flag` instruction. | Whitespace, name spelling, precedence and left/right association are not enforced in the AST. Constructed ASTs can represent trees beyond the concrete grammar. Reports are in supplied order, not the loader's reverse accumulation order. |
-| `runtime/bmc/rc11.cat` | [`RC11.program`](../../Silmaril/Cerberus/Bmc/Cat/RC11/Defs.lean) includes `coh`, `atomic1`, `atomic2`, `acyclic psc as sc`, `sb_rf`, `undefined_unless empty race as racy`, both outputs, and `let __bmc_hb = hb`. | Checked by compiling the pinned parser in isolation and comparing its parsed AST and loader-prepared bindings to the Lean transcription by definitional equality. This is a fixture check, not parser correctness. |
+| `runtime/bmc/rc11.cat` | [`RC11.program`](../../../Silmaril/Cerberus/Bmc/Cat/RC11/Defs.lean) includes `coh`, `atomic1`, `atomic2`, `acyclic psc as sc`, `sb_rf`, `undefined_unless empty race as racy`, both outputs, and `let __bmc_hb = hb`. | Checked by compiling the pinned parser in isolation and comparing its parsed AST and loader-prepared bindings to the Lean transcription by definitional equality. This is a fixture check, not parser correctness. |
 
 [Latest active write for ordered one-slot executions](cerberus-bmc-ordered-slot.md) uses the existing local RC11 checks and the base witness checker. This is a semantic consequence of local acceptance with explicit order and footprint premises, not a new CAT transcription or an upstream parity result.
 
@@ -77,14 +77,14 @@ lake build --wfail +Silmaril.Cerberus.Bmc.Cat.Thms +tests.cerberus.BmcCat
 scripts/check-layout.sh
 ```
 
-Public theorem headers: [`Cat/Thms.lean`](../../Silmaril/Cerberus/Bmc/Cat/Thms.lean)
-and [`Cat/Closure/Thms.lean`](../../Silmaril/Cerberus/Bmc/Cat/Closure/Thms.lean).
+Public theorem headers: [`Cat/Thms.lean`](../../../Silmaril/Cerberus/Bmc/Cat/Thms.lean)
+and [`Cat/Closure/Thms.lean`](../../../Silmaril/Cerberus/Bmc/Cat/Closure/Thms.lean).
 The executable entry is `Program.run RC11.program env`; `Program.evalBindings`
 can also expose the intermediate matrices for downstream uses. The
 [CAT-to-SMT seam](cerberus-bmc-cat-smt.md) compiles the ordinary checks against
 this finite environment; it does not construct the environment from C.
 
-[`Cat/GuardedRecurrence/Thms.lean`](../../Silmaril/Cerberus/Bmc/Cat/GuardedRecurrence/Thms.lean)
+[`Cat/GuardedRecurrence/Thms.lean`](../../../Silmaril/Cerberus/Bmc/Cat/GuardedRecurrence/Thms.lean)
 relates guarded left-step equations to this positive closure. For a fixed
 active target, it needs equations at the active sources and a checked strict
 rank on active step edges. Recursive calls advance the source rank; inactive

@@ -218,7 +218,7 @@ For Wasm (Lean names relative to `Silmaril.Wasm.Game.Accept` and `Silmaril.Wasi.
   `recordsWith_of_run`); `bytesSystemUntyped` is the untyped environment, which admits
   spurious runs (the deprecated `refBytesSystem` is this untyped system). A real
   `accept(list<u8>)` binary decodes in the kernel and accepts `"hi!"` by a `#guard`ed run
-  (`Ref/Examples.lean`, `Ref/Typed/Examples.lean`). Caveats: `docs/projects/component-caveats.md`.
+  (`Ref/Examples.lean`, `Ref/Typed/Examples.lean`). Caveats: `docs/projects/wasm/component-caveats.md`.
 * **`list<u8>` is a lowering and semantics gap, not a parser gap.**
   * Every component parser reads `list<u8>`: `Binary.parse`, `Codec.decode` and the reference
     semantics' `Conformance.decodeRef`.

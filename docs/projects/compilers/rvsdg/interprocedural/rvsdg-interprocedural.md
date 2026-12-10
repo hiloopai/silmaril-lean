@@ -9,7 +9,7 @@ has SHA-256 `861fb183f8b642327f3231a823bc0d2df7ebff17b39cd10ab7a2cc3a2be4f6a3`.
 The type vocabulary extends value sorts with callable signatures and
 global identities. State and control keep their existing typed ports.
 The translation-unit graph uses the established scope and origin rules.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Defs.lean)
 
 - **λ and apply.** A λ has one function output and a body in the compositional
   θ fragment. Its context variables pair its ordered inputs with the prefix
@@ -41,8 +41,8 @@ other's recursion arguments and call through those arguments. The φ
 captures a δ output. An ordinary λ captures a φ output and the global,
 and the ω exports both members, the ordinary λ and the global. Symbolic
 values check positional closure binding alongside the typed graph checks.
-[Scoping theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Thms.lean) ·
-[Fixture](../../../../tests/ssa/RVSDGInterprocedural.lean)
+[Scoping theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Thms.lean) ·
+[Fixture](../../../../../tests/ssa/RVSDGInterprocedural.lean)
 
 ## Inductive presentation and graph correspondence
 
@@ -61,10 +61,10 @@ and the φ table in member order. The converse collects the bindings into
 those tables. Lean proves both round trips for each of the four forms,
 at the given numbering. Capture wires, φ member positions, and module
 result wires are preserved exactly. These are syntactic equalities.
-[Definitions](../../../../Silmaril/SSA/RVSDG/Interprocedural/Terms/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/RVSDG/Interprocedural/Terms/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Terms/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/RVSDG/Interprocedural/Terms/Thms.lean)
 
-The [term fixture](../../../../tests/ssa/RVSDGInterproceduralTerms.lean) authors
+The [term fixture](../../../../../tests/ssa/RVSDGInterproceduralTerms.lean) authors
 a translation unit as inductive bindings, checks its numbered graph table,
 round-trips both presentations, and checks the translated endpoints for
 the mutual recursion arguments and exports.

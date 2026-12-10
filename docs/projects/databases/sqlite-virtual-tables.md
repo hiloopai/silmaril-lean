@@ -11,12 +11,12 @@ results in its integer storage class and supply evaluated registers as
 The contract follows the [SQLite virtual-table guide](https://sqlite.org/vtab.html),
 the [module callback table](https://sqlite.org/c3ref/module.html), and
 [planner inputs and outputs](https://sqlite.org/c3ref/index_info.html).
-The source baseline is [SQLite 3.54.1](../../corpus/sqlite/package.toml), source ID
+The source baseline is [SQLite 3.54.1](../../../corpus/sqlite/package.toml), source ID
 `2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76`.
-The repository pins [the amalgamation input hashes](../../corpus/sqlite/upstream.sha256).
-See the [pinned header](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h#L7739),
-[planner validation](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L174140),
-and [VDBE cursor dispatch](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L104947).
+The repository pins [the amalgamation input hashes](../../../corpus/sqlite/upstream.sha256).
+See the [pinned header](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h#L7739),
+[planner validation](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L174140),
+and [VDBE cursor dispatch](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L104947).
 
 ## Contract
 

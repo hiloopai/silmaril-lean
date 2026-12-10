@@ -13,11 +13,11 @@ Each stage separates **Checked on `main`** and **Open scope / Planned**.
 **Status:** **Partially landed on `main`** (#5848, #5852, #5861, #5894, #5910).
 
 - **Checked on `main`:**
-  - **C1 reference inventory (#5852):** Pinned Redis OSS `8.12.0` GA (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`), 715 discoverable entries across 5 profiles (+ 3 source-only entries), and 6-batch ledger in [`docs/projects/redis-c1/`](../redis-c1/README.md).
+  - **C1 reference inventory (#5852):** Pinned Redis OSS `8.12.0` GA (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`), 715 discoverable entries across 5 profiles (+ 3 source-only entries), and 6-batch ledger in [`docs/projects/redis-c1/`](../../redis-c1/README.md).
   - **Core semantics & data model (#5848):** Binary-safe `Store := Key → Option Value` with `Value.string` and nonempty `Value.list`, atomic `step`/`atomic`, `GET`, plain `SET`, variadic `DEL`/`LPUSH`, count-free `LPOP`, `error_preserves_store`, `run_legal`, `run_occurrences`, `run_append`, `Outcomes` (`QueryRel`) complete lattice, `stringKV`/`lists` fragments (with checked strict-inclusion mixed witness), and abstract single-key byte `Kv` embedding (`Kv.step_agrees`, `Kv.run_agrees`).
   - **Checked argv grammar & multibulk wire grammar (#5848, #5894):** `Syntax.parse_iff` (ASCII case-folded command name, binary args) and `Resp.{readFrame_iff, readFrame_append, parseFrame_iff, parseRequest_iff}` (positive multibulk frames, canonical nonnegative decimals, `INT_MAX` / 512 MiB caps, `.incomplete` vs `.invalid`).
   - **Histories, SC, blocks, server room, and serial game (#5910):** `concurrent_le_sc`, `sc_without_real_time`, `blockAtomic_le_interleaved`, `interleaved_not_blockAtomic`, `machine_run_iff`, `model_logTrace_iff`, `retBeforeCall_iff`, `concurrent_state_linearizable`, `sc_state_serializable`, `state_linearizable_without_client_order`, `room_sat_lin`, and `Game.{lts_denotes_strategy, completed_run_iff, toTrace_logPlay, run_play_model, concurrent_play}`.
-  - **Scheduling-trace VM (#5861, merged at `854ef5e91617ced09d10318c054e193c635c4803`, green PR CI `46388148332`):** `Trace.schedule?`, `Trace.run`, `Trace.run_sound`, `Trace.run_choice_count`, `Trace.run_complete`, and runnable [`tools/redis-trace/Demo.lean`](../../../tools/redis-trace/Demo.lean).
+  - **Scheduling-trace VM (#5861, merged at `854ef5e91617ced09d10318c054e193c635c4803`, green PR CI `46388148332`):** `Trace.schedule?`, `Trace.run`, `Trace.run_sound`, `Trace.run_choice_count`, `Trace.run_complete`, and runnable [`tools/redis-trace/Demo.lean`](../../../../tools/redis-trace/Demo.lean).
 - **Remaining Stage 0 open scope:**
   - Additional core-integrated baseline commands (`EXISTS`, `TYPE`, `INCR`, `DECR`, `INCRBY`, `MGET`, `MSET`; note `PING`/`ECHO` exist in the separate `Session` slice #5919) and `SET` flags (`NX`/`XX`/`GET`).
   - RESP2 response wire encoders and concrete finite store (`BytesMap`) projection.
@@ -64,21 +64,21 @@ Each stage separates **Checked on `main`** and **Open scope / Planned**.
 
 ### Stage 5: Differential conformance testing and container/ELF boundary
 
-**Status:** **Planned / Open scope** (the C1 live discovery probes in [`docs/projects/redis-c1/`](../redis-c1/README.md) and the #5894 multibulk image smoke check are **empirical evidence**, not proved implementation conformance).
+**Status:** **Planned / Open scope** (the C1 live discovery probes in [`docs/projects/redis-c1/`](../../redis-c1/README.md) and the #5894 multibulk image smoke check are **empirical evidence**, not proved implementation conformance).
 
 - **Open scope:**
   - Reproducible differential conformance harness running extracted Lean models against pinned `redis-server` `8.12.0` (clearly labeled *Tested*, never conflated with *Proved*).
-  - Container artifact/loader obligations from [docs/projects/containers.md#real-images-loading-redis](../containers.md#real-images-loading-redis), preserving the thread-creation boundary (`bioInit` → parallel x86-64 machine required).
+  - Container artifact/loader obligations from [docs/projects/systems/containers.md#real-images-loading-redis](../../systems/containers.md#real-images-loading-redis), preserving the thread-creation boundary (`bioInit` → parallel x86-64 machine required).
 
 ---
 
 ## 2. First-party sources and scholarly references
 
-No papers or upstream source files are bundled in this repository (per [`AGENTS.md`](../../../AGENTS.md) and [`docs/design.md`](../../design.md#citations-and-claims)). Empirical claims were verified against the public first-party sources below (accessed 2026-11-30):
+No papers or upstream source files are bundled in this repository (per [`AGENTS.md`](../../../../AGENTS.md) and [`docs/design.md`](../../../design.md#citations-and-claims)). Empirical claims were verified against the public first-party sources below (accessed 2026-11-30):
 
 ### First-party Redis sources
 
-- **Redis OSS `8.12.0` GA (pinned tag & commit):** `redis/redis` tag `8.12.0`, commit `215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2` (<https://github.com/redis/redis/tree/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2>); full machine-readable image, docs, and bundled-module pins in [`docs/projects/redis-c1/reference.json`](../redis-c1/reference.json):
+- **Redis OSS `8.12.0` GA (pinned tag & commit):** `redis/redis` tag `8.12.0`, commit `215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2` (<https://github.com/redis/redis/tree/215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2>); full machine-readable image, docs, and bundled-module pins in [`docs/projects/redis-c1/reference.json`](../../redis-c1/reference.json):
   - `src/networking.c:3250` (`processInlineBuffer`) and `src/networking.c:3398-3618` (`processMultibulkBuffer`): wire-level dispatch and multibulk request reader (delimiter skip behavior and nonpositive count handling).
   - `src/util.c:477-552` (`string2ll`): canonical decimal conversion syntax.
   - `src/config.c:4385`: default 512 MiB bulk-length cap (`proto-max-bulk-len`).
@@ -114,7 +114,7 @@ No papers or upstream source files are bundled in this repository (per [`AGENTS.
 - **Alpern & Schneider (1985):** B. Alpern and F. B. Schneider, *Defining Liveness*, Inf. Process. Lett. 21(4), 181–185, 1985, doi:[10.1016/0020-0190(85)90056-0](https://doi.org/10.1016/0020-0190(85)90056-0).
 - **Vogels (2009):** W. Vogels, *Eventually Consistent*, Commun. ACM 52(1), 40–44, 2009, doi:[10.1145/1435417.1435432](https://doi.org/10.1145/1435417.1435432).
 - **Bailis & Ghodsi (2013):** P. Bailis and A. Ghodsi, *Eventual Consistency Today: Limitations, Extensions, and Beyond*, Commun. ACM 56(5), 55–63, 2013, doi:[10.1145/2447976.2447992](https://doi.org/10.1145/2447976.2447992).
-- **Goguen & Burstall (1992):** J. A. Goguen and R. M. Burstall, *Institutions: Abstract Model Theory for Specification and Programming*, J. ACM 39(1), 95–146, 1992, doi:[10.1145/147508.147524](https://doi.org/10.1145/147508.147524) (`goguen-burstall-1992` in [`references.bib`](../../../references.bib)).
+- **Goguen & Burstall (1992):** J. A. Goguen and R. M. Burstall, *Institutions: Abstract Model Theory for Specification and Programming*, J. ACM 39(1), 95–146, 1992, doi:[10.1145/147508.147524](https://doi.org/10.1145/147508.147524) (`goguen-burstall-1992` in [`references.bib`](../../../../references.bib)).
 
 ---
 
@@ -124,9 +124,9 @@ No papers or upstream source files are bundled in this repository (per [`AGENTS.
   - [x] Documented exact `Servers` region placement (`Silmaril/Servers/Redis/`), module paths, and target `lake build --wfail` commands in [README.md](README.md).
   - [x] Replaced **Proposed** multibulk/argv/store/reply shapes in [protocol-and-data.md](protocol-and-data.md) with verified `Defs.lean`/`Thms.lean`/`Checks.lean` declarations and documented pinned Redis `8.12.0` differences.
   - [x] Documented the checked `Outcomes` (`QueryRel`) lattice, feature-fragment and `Kv` embeddings, and `History.Valid` well-formedness constraints in [semantics-and-vm.md](semantics-and-vm.md).
-  - [x] Listed Redis in the project index (#5848), now under [Databases and analytics](../topics/databases.md#redis).
+  - [x] Listed Redis in the project index (#5848), now under [Databases and analytics](../README.md#redis).
 - [x] **C1 reference coverage inventory (#5852) reconciled:**
-  - [x] Cross-linked [`docs/projects/redis-c1/README.md`](../redis-c1/README.md), `reference.json`, `inventory.json`, and `coverage.toml` with the pinned Redis `8.12.0` GA commit (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`).
+  - [x] Cross-linked [`docs/projects/redis-c1/README.md`](../../redis-c1/README.md), `reference.json`, `inventory.json`, and `coverage.toml` with the pinned Redis `8.12.0` GA commit (`215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2`).
 - [x] **History, SC, blocks, server room, and game bridges (#5910) reconciled:**
   - [x] Added worked SC vs real-time (`sc_without_real_time`) and block vs interleaving (`interleaved_not_blockAtomic`) examples in [concurrency-and-storage.md](concurrency-and-storage.md).
   - [x] Documented landed `Institution` (`Servers.room`, `State.Hist`, `state_linearizable_without_client_order`) and `Game` (`Games.Strategy`, `completed_run_iff`, `concurrent_play`) bridges with explicit observation distinctions in [repo-bridges.md](repo-bridges.md).

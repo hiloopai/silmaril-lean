@@ -1,6 +1,6 @@
 # Flat Arrow IPC row filter
 
-[RowFilter.Defs](../../Silmaril/Formats/Arrow/RowFilter/Defs.lean) applies a
+[RowFilter.Defs](../../../Silmaril/Formats/Arrow/RowFilter/Defs.lean) applies a
 predicate to ordered Arrow batch events with nullable signed Int32 and Utf8
 cells. A comparison takes a finite column ordinal with a proof of its declared
 type. Int32 uses signed strict less-than. Utf8 uses exact string equality,
@@ -8,7 +8,7 @@ including the empty string. Both yield unknown on null. A null test yields a
 definite Boolean, and a constant can supply true, false or unknown. The filter
 keeps only true rows and preserves their order and multiplicity.
 
-[RowFilter.Thms](../../Silmaril/Formats/Arrow/RowFilter/Thms.lean) proves that
+[RowFilter.Thms](../../../Silmaril/Formats/Arrow/RowFilter/Thms.lean) proves that
 collecting the filtered events gives exactly `Scan.select` on the original
 ordered table, with the original schema and terminal outcome. The batch law
 identifies the filtered rows at each original ordinal, including input batches
@@ -19,7 +19,7 @@ downstream projected batch at the same ordinal, even at width zero.
 
 ## IPC profile
 
-[RowFilter.Ipc.filter](../../Silmaril/Formats/Arrow/RowFilter/Ipc.lean) is a
+[RowFilter.Ipc.filter](../../../Silmaril/Formats/Arrow/RowFilter/Ipc.lean) is a
 pure in-memory IPC stream conversion. It fully validates the bounded,
 uncompressed little-endian V5 flat Int32/Utf8 input through exact modern EOS,
 then binds the predicate against the decoded field list and filters its typed

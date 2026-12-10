@@ -8,7 +8,7 @@ its typed setup, header or decode error. Other IDs return `unsupportedCodec`
 with the original ID before the group payload is read. The codec-specific
 limits apply to the selected route. The snapshot and native Date32 IPC
 have their own limits.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/Defs.lean)
 
 Both routes cover strict PLAIN-only, dictionary-only and dictionary-to-PLAIN
 V2 groups. Successful reads retain the original selected frame chain, stored
@@ -20,7 +20,7 @@ signed nullable day offsets. The selected DATE Snappy readers cover
 dictionary-backed profiles. The two-codec entry point reports Snappy as
 `unsupportedCodec 1`. The Zstandard route uses the existing bounded dictionary-free
 frame decoder and its strict `distance < Window_Size` condition.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/Thms.lean) ·
 [GZIP V2](parquet-date-gzip-plain-dispatch-v2.md) ·
 [Zstandard V2](parquet-date-zstd-dispatch-v2.md)
 
@@ -40,8 +40,8 @@ unsupported codec IDs, a GZIP body retagged as Zstandard, stored checksum
 failures on each supported codec and the earliest failure when both are
 damaged. The controls check the exact source coordinate and completed
 prefix while the IPC batch budget is zero.
-[Comparator](../../scripts/parquet-date-mixed-codec-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-mixed-codec-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-mixed-codec-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-mixed-codec-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.MixedCodec.V2.Thms \

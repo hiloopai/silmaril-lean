@@ -14,10 +14,10 @@ operation. [DEFPKG](https://www.cs.utexas.edu/users/moore/acl2/v8-7/combined-man
 
 | API | Supported operations |
 | --- | --- |
-| [`PackageEnv`](../../Silmaril/Logic/ACL2/Packages/Defs.lean) | Admit evaluated lists of canonical imports using `defpkg`, select a known package, and resolve `SymbolRef` to `Name`. Equivalent redeclarations compare import sets and leave the snapshot unchanged. Rejected imports include unknown homes, aliases supplied as home names, conflicting symbol names and the reserved `ACL2-PKG-WITNESS`. |
-| [`PackageReader`](../../Silmaril/ProofFormats/ACL2/Packages/Defs.lean) | Resolve the existing Common Lisp reader's symbol, keyword and qualified atoms. `readSetup` processes `in-package` and `defpkg` forms in order, resolving each form before applying it. Import syntax is literal `NIL` or a quoted proper list of symbols. `read` reads a single datum without executing it, preserves escaped symbol spelling and treats apostrophe as `COMMON-LISP::QUOTE`. Empty lists and the resolved `COMMON-LISP::NIL` have the same representation. |
-| [`admitPackageBook`](../../Silmaril/ProofFormats/ACL2/Packages/Defs.lean) | Read a leading `in-package` in the ACL2 package, then a single bare `defun` in the selected user package. The logical caller supplies the prior `World`. The result carries the fresh `Name`, arity, typed body, and an `Event` whose extension updates the existing world. `PackageReader.admitDefinition` accepts a single bare `defun` with the current package already selected. |
-| [`admitSource`](../../Silmaril/ProofFormats/ACL2/Defs.lean) | The existing ACL2-package source matcher still compares forms and include paths against a supplied checked book. Both paths use the same reader grammar and checked logical event types. |
+| [`PackageEnv`](../../../Silmaril/Logic/ACL2/Packages/Defs.lean) | Admit evaluated lists of canonical imports using `defpkg`, select a known package, and resolve `SymbolRef` to `Name`. Equivalent redeclarations compare import sets and leave the snapshot unchanged. Rejected imports include unknown homes, aliases supplied as home names, conflicting symbol names and the reserved `ACL2-PKG-WITNESS`. |
+| [`PackageReader`](../../../Silmaril/ProofFormats/ACL2/Packages/Defs.lean) | Resolve the existing Common Lisp reader's symbol, keyword and qualified atoms. `readSetup` processes `in-package` and `defpkg` forms in order, resolving each form before applying it. Import syntax is literal `NIL` or a quoted proper list of symbols. `read` reads a single datum without executing it, preserves escaped symbol spelling and treats apostrophe as `COMMON-LISP::QUOTE`. Empty lists and the resolved `COMMON-LISP::NIL` have the same representation. |
+| [`admitPackageBook`](../../../Silmaril/ProofFormats/ACL2/Packages/Defs.lean) | Read a leading `in-package` in the ACL2 package, then a single bare `defun` in the selected user package. The logical caller supplies the prior `World`. The result carries the fresh `Name`, arity, typed body, and an `Event` whose extension updates the existing world. `PackageReader.admitDefinition` accepts a single bare `defun` with the current package already selected. |
+| [`admitSource`](../../../Silmaril/ProofFormats/ACL2/Defs.lean) | The existing ACL2-package source matcher still compares forms and include paths against a supplied checked book. Both paths use the same reader grammar and checked logical event types. |
 
 The bootstrap table lists the supported `COMMON-LISP` symbols explicitly and
 uses the same home identities for their imports into `ACL2`. It also covers
@@ -46,7 +46,7 @@ name and term check.
 
 ## Regression and native replay
 
-The [fixtures](../../tests/acl2/packages/) define `SILMARIL-C2-HOME::|takeFirst|`
+The [fixtures](../../../tests/acl2/packages/) define `SILMARIL-C2-HOME::|takeFirst|`
 and import it into `SILMARIL-C2-USE`. The consumer book calls the imported
 symbol unqualified. Lean checks the resulting call's arity, canonical name
 and formal binding and composes the two checked events. It also rejects a
@@ -55,8 +55,8 @@ The native replay certifies the same books source-only, then includes the
 consumer in a fresh ACL2 process and checks the two translated
 `unnormalized-body` properties, symbol identities and evaluation on
 `(cons t nil)`. ACL2's translator rejects the two invalid calls in a separate
-process. [Pinned fixture inputs](../../tests/acl2/packages/SHA256SUMS) ·
-[Native observations](../../tests/acl2/packages/observe.lsp)
+process. [Pinned fixture inputs](../../../tests/acl2/packages/SHA256SUMS) ·
+[Native observations](../../../tests/acl2/packages/observe.lsp)
 
 ```sh
 make acl2-package-source-check
@@ -95,4 +95,4 @@ certification and the differential sample are observations of this fixture.
   and recursion have their own inputs and checking obligations.
   [ACL2 readtable](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/acl2.lisp#L2026) ·
   [Checked packaged recursion](acl2-package-recursion.md) ·
-  [x86isa closure inventory](acl2-x86isa.md)
+  [x86isa closure inventory](../systems/acl2-x86isa.md)

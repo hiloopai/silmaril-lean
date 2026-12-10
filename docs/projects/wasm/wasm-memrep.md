@@ -9,12 +9,12 @@ Core and the component engine can run over either of two memory representations.
   (`Memory.load`, `Memory.store`, …) through `toBytes`.
 * **`ByteArray`** uses the specification directly.
 * **`KMem`** is a well-formed `KBytes` tree from `Prelude.Bytes`.
-  * Loads and bulk reads use the [checked span operations](../../Silmaril/Prelude/Span/KBytes/Defs.lean).
+  * Loads and bulk reads use the [checked span operations](../../../Silmaril/Prelude/Span/KBytes/Defs.lean).
   * Stores and bulk writes are the path-copying `KBytes.write` from `Prelude.Bytes.Write`,
     which rewrites only the touched leaves.
   * Fresh memory and extensions use canonical trees of zero bytes with leaves of up to
     4 KiB. The successful growth proof uses `KMem.extend_eq`.
-  * The read proofs reuse [`readSpanLE?_eq` and `sliceSpan?_spec`](../../Silmaril/Prelude/Span/KBytes/Thms.lean).
+  * The read proofs reuse [`readSpanLE?_eq` and `sliceSpan?_spec`](../../../Silmaril/Prelude/Span/KBytes/Thms.lean).
     The digit lemmas `decodeLE_eq` and `encodeLE_toList` relate the little-endian
     encodings to Core.
   * The KernelEval benchmarks (#133, `KPath`) measured this representation and its writes in
@@ -23,12 +23,12 @@ Core and the component engine can run over either of two memory representations.
 ## Bulk reads
 
 The `KMem.readBytes m offset count` and `KMem.load m offset count` APIs are unchanged.
-Internally, both take a natural [`Span`](../../Silmaril/Prelude/Span/Defs.lean)
+Internally, both take a natural [`Span`](../../../Silmaril/Prelude/Span/Defs.lean)
 `⟨offset, count⟩`. `sliceSpan?` replaces the local bounds check and slice.
 Only the selected tree is converted to a `ByteArray`. `readSpanLE?` delegates
 to `readLE` for scalar loads. `KMem.readBytes_eq` and `KMem.load_eq` still
 prove equality with Core for the entire result, including failure. The
-[kernel examples](../../Silmaril/Wasm/Execution/MemRep/Examples.lean) cross
+[kernel examples](../../../Silmaril/Wasm/Execution/MemRep/Examples.lean) cross
 two 4 KiB leaves and the boundary between a 1 MiB tree and its two-byte
 extension. They also check zero-length reads, a one-byte overrun and write bounds.
 
@@ -47,7 +47,7 @@ lake build --wfail +Silmaril.Wasm.Execution.MemRep.Examples
 
 ## Reading Wasm memory through the shared machine model
 
-Import [`Silmaril.Wasm.Execution.MemRep.Machine.Thms`](../../Silmaril/Wasm/Execution/MemRep/Machine/Thms.lean)
+Import [`Silmaril.Wasm.Execution.MemRep.Machine.Thms`](../../../Silmaril/Wasm/Execution/MemRep/Machine/Thms.lean)
 to reason about a linear memory as a deterministic `Silmaril.Machine.Memory`.
 `MemRep.toMachine m` supplies `Machine.Memory.ofReader` with one-byte reads.
 Creating the view does not flatten the memory. The evaluator continues to use its
@@ -58,21 +58,21 @@ For any `[MemRep R] [LawfulMemRep R]` these laws hold.
 | Law | Observation |
 |---|---|
 | `MemRep.readByte?_toMachine` | Each address returns the corresponding byte of `toBytes` or `none`. |
-| `MemRep.exactSupport_toMachine` | The view has [exact support](../../Silmaril/Machine/Memory/Footprint/Defs.lean) on the half-open interval `[0, size m)`. |
+| `MemRep.exactSupport_toMachine` | The view has [exact support](../../../Silmaril/Machine/Memory/Footprint/Defs.lean) on the half-open interval `[0, size m)`. |
 | `MemRep.toMachine_eq_iff` | Two lawful representations have equal views exactly when their byte arrays are equal. Tree shape may differ. |
 | `MemRep.readBytes_eq_machine` | The ordered bytes and failure agree with the guarded machine `readBytes?`. |
 | `MemRep.load_eq_machine` | The bit vector and failure agree with the guarded machine `readPacked?` followed by `PackedNat.toBitVec`. |
 
 The guard is `s.Fits (MemRep.size m)`, meaning `s.start + s.length ≤ MemRep.size m`
 in natural numbers. An empty Wasm read at the end succeeds. Beyond the end it fails,
-even though the [machine reader](../../Silmaril/Machine/Memory/Agrees/Thms.lean)
+even though the [machine reader](../../../Silmaril/Machine/Memory/Agrees/Thms.lean)
 returns an empty list or packed zero at any address for width zero.
 Exact support alone does not enforce this rule. It also grants no permission to
 grow memory, and says nothing about hosts or resource availability.
 
 `KMem.toMachine_eq_ofReader` identifies the view with `Machine.Memory.ofReader m.t.get?`.
 It requires only the well-formed length caches already carried by `KMem`. The
-[kernel checks](../../Silmaril/Wasm/Execution/MemRep/Machine/Examples.lean)
+[kernel checks](../../../Silmaril/Wasm/Execution/MemRep/Machine/Examples.lean)
 compare a flat array and a rope with unused high digits, check a little-endian
 load across a 4 KiB boundary, and exercise the width-zero distinction.
 

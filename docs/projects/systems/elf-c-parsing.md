@@ -6,35 +6,35 @@ the 64-byte ELF64 main file header (`Elf64_Ehdr`).
 
 The public Lean entry points are
 
-* [`Silmaril.Elf.CAbi.Parsing.Defs`](../../Silmaril/Elf/CAbi/Parsing/Defs.lean)
+* [`Silmaril.Elf.CAbi.Parsing.Defs`](../../../Silmaril/Elf/CAbi/Parsing/Defs.lean)
   for the `Decoder` core, total/scalar/refinement/composition combinators, and
   multi-source adapters.
-* [`Silmaril.Elf.CAbi.Parsing.Thms`](../../Silmaril/Elf/CAbi/Parsing/Thms.lean)
+* [`Silmaril.Elf.CAbi.Parsing.Thms`](../../../Silmaril/Elf/CAbi/Parsing/Thms.lean)
   for exact-width, prefix, totality, refinement, composition, and
   memory-consumption laws.
-* [`Silmaril.Elf.CAbi.Parsing.Tests`](../../Silmaril/Elf/CAbi/Parsing/Tests.lean)
+* [`Silmaril.Elf.CAbi.Parsing.Tests`](../../../Silmaril/Elf/CAbi/Parsing/Tests.lean)
   for kernel-reduced core reader examples.
-* [`Silmaril.Elf.CAbi.Adapters.Defs`](../../Silmaril/Elf/CAbi/Adapters/Defs.lean)
+* [`Silmaril.Elf.CAbi.Adapters.Defs`](../../../Silmaril/Elf/CAbi/Adapters/Defs.lean)
   for the concrete ELF64 C ABI record adapters (`elf64Sym`, `elf64Rel`,
   `elf64Rela`, `elf64Nhdr`) and the separate generic symbol profile
   (`GenericSymbolProfile`, `elf64SymGeneric`).
-* [`Silmaril.Elf.CAbi.Adapters.Thms`](../../Silmaril/Elf/CAbi/Adapters/Thms.lean)
+* [`Silmaril.Elf.CAbi.Adapters.Thms`](../../../Silmaril/Elf/CAbi/Adapters/Thms.lean)
   for proved totality of the raw record decoders and agreement with
   `Silmaril.Elf.CAbi.Records`.
-* [`Silmaril.Elf.CAbi.Adapters.Tests`](../../Silmaril/Elf/CAbi/Adapters/Tests.lean)
+* [`Silmaril.Elf.CAbi.Adapters.Tests`](../../../Silmaril/Elf/CAbi/Adapters/Tests.lean)
   for exact, prefix/suffix, `Process.Memory`, and malformed-profile record examples.
-* [`Silmaril.Elf.CAbi.Adapters.Header.Defs`](../../Silmaril/Elf/CAbi/Adapters/Header/Defs.lean)
+* [`Silmaril.Elf.CAbi.Adapters.Header.Defs`](../../../Silmaril/Elf/CAbi/Adapters/Header/Defs.lean)
   for the 64-byte ELF64 file header raw decoder (`elf64Ehdr`), the reusable
   `validateX86_64` projection, compatible Linux/GNU machine profiles
   (`LinuxGnuMachineProfile`, `StrictX86_64Profile`), and refined decoders
   (`elf64EhdrX86_64`, `elf64EhdrLinuxGnu`).
-* [`Silmaril.Elf.CAbi.Adapters.Header.Thms`](../../Silmaril/Elf/CAbi/Adapters/Header/Thms.lean)
+* [`Silmaril.Elf.CAbi.Adapters.Header.Thms`](../../../Silmaril/Elf/CAbi/Adapters/Header/Thms.lean)
   for totality, profile compatibility, exact-vs-prefix contrast, and proved
   agreement with `Silmaril.Elf.CAbi.Header.parseLE` and `parseStrict`.
-* [`Silmaril.Elf.CAbi.Adapters.Header.Tests`](../../Silmaril/Elf/CAbi/Adapters/Header/Tests.lean)
+* [`Silmaril.Elf.CAbi.Adapters.Header.Tests`](../../../Silmaril/Elf/CAbi/Adapters/Header/Tests.lean)
   for exact, prefix/suffix, `Process.Memory` (64 bytes consumed), malformed
   strict vs. raw-readable, and error-precedence header examples.
-* [`Silmaril.Elf.CAbi.Adapters`](../../Silmaril/Elf/CAbi/Adapters.lean)
+* [`Silmaril.Elf.CAbi.Adapters`](../../../Silmaril/Elf/CAbi/Adapters.lean)
   as the single combined entry point re-exporting both the record adapters and
   the file header adapters.
 
@@ -124,7 +124,7 @@ size is exactly the decoder width.
 
 ## Concrete ELF64 C ABI record adapters
 
-[`Silmaril.Elf.CAbi.Adapters.Defs`](../../Silmaril/Elf/CAbi/Adapters/Defs.lean)
+[`Silmaril.Elf.CAbi.Adapters.Defs`](../../../Silmaril/Elf/CAbi/Adapters/Defs.lean)
 connects all four shipped fixed-width records from
 `Silmaril.Elf.CAbi.Records`:
 
@@ -161,7 +161,7 @@ bits) and are rejected with `Error.invalid` only by `elf64SymGeneric`.
 
 ## ELF64 main file header adapters (`Elf64_Ehdr`)
 
-[`Silmaril.Elf.CAbi.Adapters.Header.Defs`](../../Silmaril/Elf/CAbi/Adapters/Header/Defs.lean)
+[`Silmaril.Elf.CAbi.Adapters.Header.Defs`](../../../Silmaril/Elf/CAbi/Adapters/Header/Defs.lean)
 connects the 64-byte ELF64 file header in `Silmaril.Elf.CAbi.Header` to the
 fixed-width `Decoder` framework without modifying `Silmaril/Elf/CAbi/Header/*`.
 
@@ -198,7 +198,7 @@ Profile checks are layered separately on top of `elf64Ehdr`, reusing
 
 `Header.parseLE` and `Header.parseStrict` check `64 ≤ bytes.size` and ignore
 trailing bytes, so they have **prefix-like** semantics that discard the suffix.
-[`Silmaril.Elf.CAbi.Adapters.Header.Thms`](../../Silmaril/Elf/CAbi/Adapters/Header/Thms.lean)
+[`Silmaril.Elf.CAbi.Adapters.Header.Thms`](../../../Silmaril/Elf/CAbi/Adapters/Header/Thms.lean)
 proves general agreement on explicit source and width conditions:
 
 * **Prefix `ByteArray` (any size):** `elf64Ehdr_decodePrefixByteArray_toOption_fst`

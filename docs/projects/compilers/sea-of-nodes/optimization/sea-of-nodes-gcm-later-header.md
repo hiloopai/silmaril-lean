@@ -66,8 +66,8 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.Corridor.Header.Later
 [corridor]: sea-of-nodes-gcm-corridor-placement.md
 [adjacent]: sea-of-nodes-gcm-corridor-header-motion.md
 [earlier]: sea-of-nodes-gcm-corridor-earlier-header.md
-[checker]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Placement/Thms.lean
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Defs.lean
-[thms]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Thms.lean
-[example]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Example/Defs.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Regression.lean
+[checker]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Placement/Thms.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Thms.lean
+[example]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Example/Defs.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Corridor/Header/Later/Regression.lean

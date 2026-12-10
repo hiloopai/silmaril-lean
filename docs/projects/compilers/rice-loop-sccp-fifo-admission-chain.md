@@ -76,5 +76,5 @@ open Example (compatible conflict aliasing successful summarize stoppedRow lastS
 -- Both stages pass and the staged and direct artifacts select true.
 ```
 
-[Public API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Chain/Thms.lean) ·
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Chain/Regression.lean)
+[Public API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Chain/Thms.lean) ·
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/FIFOAdmission/Chain/Regression.lean)

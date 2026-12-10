@@ -40,7 +40,7 @@ controls exercise a short Utf8 dictionary layout, unsupported Int32
 declaration width, inconsistent extents and overlaps, limits, and an
 out-of-range index in the physically first record. The first footer batch
 remains visible and the later batch stays independently selectable.
-The [fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) pin both
+The [fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS) pin both
 the producer output and the relocation.
 
 ## Writing
@@ -96,7 +96,7 @@ frames and reverses two Int32 delta descriptors in the dictionary footer.
 The first physical record then uses indices from physically later deltas.
 Both readers agree on the changed Int32 lookup and the unchanged UTF-8 lookup.
 Native controls include a UTF-8 delta relabeled as Int32 and an invalid
-live index in the second footer record. [Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
+live index in the second footer record. [Fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 
 ## Append-only indexed writing
 

@@ -93,4 +93,4 @@ Exact file hashes are in [references.bib](../../references.bib).
 (`(lam bool (bvar 0))`, `(app (= bool) (fvar 3 bool))`), with a decoder that accepts exactly the
 canonical forms and a proved byte round trip (`parseTm_printTm`). Institutions and consequence
 systems over this syntax, and their relation to the abstract syntax, are in
-`Silmaril.Logic.Consequence.Concrete` ([consequence.md](consequence.md), "Concrete syntax").
+`Silmaril.Logic.Consequence.Concrete` ([consequence.md](logic/consequence.md), "Concrete syntax").

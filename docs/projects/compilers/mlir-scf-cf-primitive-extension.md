@@ -5,7 +5,7 @@
 `Silmaril.MLIR.SCF.PrimitiveExtension` fixes a sort type and indexes operation symbols by the full
 ordered MLIR institution profile, including the operand, result, region parameter and region yield
 sorts. Maps are functions in each profile. The base can have isolated-region symbols. A fixed
-family `P` supplies fresh primitives only at profiles with zero region slots. [Definitions](../../Silmaril/SSA/MLIR/SCF/ExtensionPrimitiveDefs.lean)
+family `P` supplies fresh primitives only at profiles with zero region slots. [Definitions](../../../Silmaril/SSA/MLIR/SCF/ExtensionPrimitiveDefs.lean)
 
 `extend P S` is a pointwise sum. Its inclusions are injective and their images are disjoint even
 when the old and fresh symbols share a profile. `extendHomEquiv` gives the coproduct property
@@ -14,7 +14,7 @@ restrictions to `S` and `P.signature`, and every such pair gives a map. The endo
 given map on old symbols and the identity on fresh symbols. `extensionMonad` checks naturality,
 both unit laws and associativity. Its unit is the old-symbol inclusion, and its multiplication
 identifies corresponding primitives from the two successive fresh copies. Maps that change
-sorts, replace symbols by terms, or require equations between symbols have different hypotheses. [Theorem interface](../../Silmaril/SSA/MLIR/SCF/ExtensionPrimitiveThms.lean)
+sorts, replace symbols by terms, or require equations between symbols have different hypotheses. [Theorem interface](../../../Silmaril/SSA/MLIR/SCF/ExtensionPrimitiveThms.lean)
 
 The generic signature category permits sort maps and its disjoint sum tags sorts as well as
 symbols. The fixed-sort extension shares the sorts across the base and fresh families, using the
@@ -26,7 +26,7 @@ condition. For example, `nullary_result_nonempty` shows that a nullary fresh pri
 result carrier to be inhabited. An old signature with no symbols admits an empty carrier at that
 sort, which rules out such an expansion of that model. The checked monad acts on symbol families
 with the stated profile restrictions. Applying any analogous law to SCF or CF syntax would
-require an account of their binders, terminators, successors, verifier constraints and effects. [Institution laws](../../Silmaril/SSA/MLIR/Institution/Thms.lean)
+require an account of their binders, terminators, successors, verifier constraints and effects. [Institution laws](../../../Silmaril/SSA/MLIR/Institution/Thms.lean)
 
 ## Upstream operation matrix
 
@@ -43,11 +43,11 @@ column records the initial scalar coverage and the boundary for each typed slice
 | `scf.forall.in_parallel` | Terminates the `forall` body and groups the actions that contribute to the shared outputs. | Type actions against the enclosing destinations and specify how updates combine. |
 | `scf.if` | Selects a then-region or optional else-region using an `i1`. A result-bearing `if` requires both arms to yield the result tuple. | The merged slice checks typed scalar arms, optional nested while loops, and their common result tuple under lowering to CF. [#3198](https://github.com/hiloopai/silmaril-lean/pull/3198) |
 | `scf.index_switch` | Selects one region by an `index` selector and integer case labels, with a mandatory default region. | The merged 64-bit index slice checks case selection, the common yielded tuple and lowering to typed `cf.switch`. [#3223](https://github.com/hiloopai/silmaril-lean/pull/3223) |
-| `scf.parallel` | Iterates a multidimensional half-open index space in unspecified order and supports parallel execution. Its single body block ends in `scf.reduce`. Data races have undefined behavior. | The merged pure model handles one mathematical natural-index dimension. The typed follow-on checks a statically admitted unsigned scalar induction value and passes the grouped result to an enclosing yield. [#3202][parallel-pure] · [Typed boundary](../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) |
-| `scf.reduce` | Terminates the `parallel` body. Each operand and binary combiner region shares a type with the matching initial value and result. The order is unspecified. | The typed boundary indexes the contribution tuple, initial values and combiner regions by the same slot types. The result theorem ranges over the pure model's admitted orders and trees. [Typed boundary](../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) |
-| `scf.reduce.return` | Exits a combiner region with one value of its reduction type. | The typed boundary checks a single returned value at the width of both combiner parameters. [Typed combiner interface](../../Silmaril/SSA/MLIR/SCF/ParallelYield/Defs.lean) |
+| `scf.parallel` | Iterates a multidimensional half-open index space in unspecified order and supports parallel execution. Its single body block ends in `scf.reduce`. Data races have undefined behavior. | The merged pure model handles one mathematical natural-index dimension. The typed follow-on checks a statically admitted unsigned scalar induction value and passes the grouped result to an enclosing yield. [#3202][parallel-pure] · [Typed boundary](../../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) |
+| `scf.reduce` | Terminates the `parallel` body. Each operand and binary combiner region shares a type with the matching initial value and result. The order is unspecified. | The typed boundary indexes the contribution tuple, initial values and combiner regions by the same slot types. The result theorem ranges over the pure model's admitted orders and trees. [Typed boundary](../../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) |
+| `scf.reduce.return` | Exits a combiner region with one value of its reduction type. | The typed boundary checks a single returned value at the width of both combiner parameters. [Typed combiner interface](../../../Silmaril/SSA/MLIR/SCF/ParallelYield/Defs.lean) |
 | `scf.while` | Alternates two single-block regions. The initial operands go to the before-region, and the after-region sends the next inputs back. The before-region tuple and the loop results may have different types from the initial inputs. | The merged scalar slice checks separate region interfaces and proves that CF lowering preserves and reflects finite returns and divergence. [#3167][while-cf] |
-| `scf.yield` | Returns a tuple at a structured region boundary. The parent decides the next destination, including the next iteration's before-region in `while`. | The merged while slice covers the after-region exit. The typed follow-on checks a one-shot enclosing yield and its agreement with a fragment return. [#3167][while-cf] · [Typed boundary](../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) |
+| `scf.yield` | Returns a tuple at a structured region boundary. The parent decides the next destination, including the next iteration's before-region in `while`. | The merged while slice covers the after-region exit. The typed follow-on checks a one-shot enclosing yield and its agreement with a fragment return. [#3167][while-cf] · [Typed boundary](../../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) |
 | `cf.assert` | Tests an `i1` with a message attribute. True continues and false aborts execution. | The merged typed CF slice observes abort and keeps the message as syntax metadata. [#3184][switch-assert] |
 | `cf.br` | Transfers control and operands to one successor block. | The merged scalar CFG types the operand tuple against the destination's block arguments. [#3167][while-cf] |
 | `cf.cond_br` | Selects one of two successor edges using an `i1`. Each edge carries its own operands. Both can target the same block, and neither can target the entry block. | The merged scalar CFG types operand tuples per edge and puts the entry outside the destination labels. [#3167][while-cf] |
@@ -79,7 +79,7 @@ space and requires the positive step and exit index to fit a fixed unsigned widt
 The body sees the induction value and the parent captures. Each combiner sees two values of
 its slot type and the parent captures. Its `reduce.return` passes one value at the slot width.
 The enclosing region receives the reduced tuple and the parent captures, and completes
-with structural `scf.yield`. [Pure reduction model][parallel-pure] · [Typed definitions](../../Silmaril/SSA/MLIR/SCF/ParallelYield/Defs.lean)
+with structural `scf.yield`. [Pure reduction model][parallel-pure] · [Typed definitions](../../../Silmaril/SSA/MLIR/SCF/ParallelYield/Defs.lean)
 
 `YieldRegion.asReturn_eval` proves agreement with a fragment return for any body in this
 straight-line profile. The yield observation is the resulting tuple. A resumable effect would
@@ -89,7 +89,7 @@ exactly the reference result of the enclosing region. It inherits the initial-fi
 shared-tree choices of the pure model. `Program.returns_iff_of_empty` shows that with zero
 trips the enclosing region still runs on the initial tuple, with no algebraic hypotheses.
 The checked examples use two widths, capture a parent value, and reorder the yielded tuple
-after a local operation. [Theorems](../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) · [Lean examples](../../Silmaril/SSA/MLIR/SCF/ParallelYield/Examples.lean)
+after a local operation. [Theorems](../../../Silmaril/SSA/MLIR/SCF/ParallelYield/Thms.lean) · [Lean examples](../../../Silmaril/SSA/MLIR/SCF/ParallelYield/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.MLIR.SCF.ParallelYield.Examples
@@ -104,7 +104,7 @@ that a native visible loop in its mixed instruction model can have arbitrarily l
 prefixes, whereas a written expression in that specific grammar has a uniform finite bound.
 These results give a sequential baseline and a reason to track observable prefixes when extending
 the language. Recent MLIR developments cover pure typed lowering and primitive-only RVSDG
-translation. The concurrent constructs and comparisons below are open. [Arith bridge](../../Silmaril/SSA/MLIR/Arith/LetIter/Thms.lean) · [Ranked controller implementation and proof](https://github.com/hiloopai/silmaril-lean/commit/834bb6010d26f3bc5a30e616f7c044b3db97ca5f) · [Cyclic nonrepresentability](https://github.com/hiloopai/silmaril-lean/pull/3152) · [Pure MLIR observations](https://github.com/hiloopai/silmaril-lean/pull/3018) · [Regionless RVSDG translation](https://github.com/hiloopai/silmaril-lean/pull/3133)
+translation. The concurrent constructs and comparisons below are open. [Arith bridge](../../../Silmaril/SSA/MLIR/Arith/LetIter/Thms.lean) · [Ranked controller implementation and proof](https://github.com/hiloopai/silmaril-lean/commit/834bb6010d26f3bc5a30e616f7c044b3db97ca5f) · [Cyclic nonrepresentability](https://github.com/hiloopai/silmaril-lean/pull/3152) · [Pure MLIR observations](https://github.com/hiloopai/silmaril-lean/pull/3018) · [Regionless RVSDG translation](https://github.com/hiloopai/silmaril-lean/pull/3133)
 
 The written mixed-expression normalization work covers loop-free expressions in a pure atomic
 context with an atomic result. Its equality reflection is at the supplied source effect bound

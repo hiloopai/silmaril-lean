@@ -104,7 +104,7 @@ make logic-graph-check
 ## Primary sources
 
 The sources below are by Steven Obua. Artifact versions and SHA-256 hashes are
-pinned in [references.bib](../../references.bib).
+pinned in [references.bib](../../../references.bib).
 
 - `obua-2021-abstraction-logic`, *Abstraction Logic*, version 2.
   See “Algebra”, “Syntax”, and “Semantics”. [Author's report](https://obua.com/publications/abstraction-logic/2/)

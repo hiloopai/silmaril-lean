@@ -1,12 +1,12 @@
 # ELF C table records against the certified readers
 
-[`Silmaril.Elf.CAbi.Bridge`](../../Silmaril/Elf/CAbi/Bridge/Thms.lean) relates the C ABI program
+[`Silmaril.Elf.CAbi.Bridge`](../../../Silmaril/Elf/CAbi/Bridge/Thms.lean) relates the C ABI program
 and section records of [elf-c-tables.md](elf-c-tables.md) to the certified record readers in
 `Silmaril.Formats.ELF` and to the ELF parse `Silmaril.Elf.parse`. The bridge is additive and does
 not change the C ABI, reader or parse declarations. Its proofs are in
-[`Proofs/Elf/CAbi/Bridge`](../../Silmaril/Proofs/Elf/CAbi/Bridge). It reuses the parse-to-reader
+[`Proofs/Elf/CAbi/Bridge`](../../../Silmaril/Proofs/Elf/CAbi/Bridge). It reuses the parse-to-reader
 theorems `Parse.readProgramHeaders_eq`, `Parse.readSectionHeaders_eq` and `Parses.read*Headers`
-from [`Elf/Parse/Thms.lean`](../../Silmaril/Elf/Parse/Thms.lean).
+from [`Elf/Parse/Thms.lean`](../../../Silmaril/Elf/Parse/Thms.lean).
 
 ## What agrees
 
@@ -41,8 +41,8 @@ natural number, so no type code, flag bit or reserved value is lost in either di
 * **File size.** `readStrictTable` checks the span against its `fileSize` argument. It agrees
   with the certified reader only when that argument is the byte count.
 
-[`Tests.lean`](../../Silmaril/Elf/CAbi/Bridge/Tests.lean) checks a 408-byte x86-64 `ET_EXEC`
-fixture ([`Fixtures.lean`](../../Silmaril/Elf/CAbi/Bridge/Fixtures.lean)) by kernel reduction.
+[`Tests.lean`](../../../Silmaril/Elf/CAbi/Bridge/Tests.lean) checks a 408-byte x86-64 `ET_EXEC`
+fixture ([`Fixtures.lean`](../../../Silmaril/Elf/CAbi/Bridge/Fixtures.lean)) by kernel reduction.
 Its program and section tables decode identically through the strict C tables and the parse. A
 section type outside every named range survives both decoders, and the two disagreements above
 are shown on byte variants.

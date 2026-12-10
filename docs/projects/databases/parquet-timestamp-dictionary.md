@@ -41,8 +41,8 @@ retains its group index, wire page ordinal, absolute header offset and cause.
 Page zero is the dictionary. Events retain earlier complete groups, and
 conversion returns the source failure before attempting IPC emission.
 
-[Dictionary laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Thms.lean) ·
-[Shared dictionary index laws](../../Silmaril/Formats/Parquet/DictionaryIndex/Thms.lean)
+[Dictionary laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Thms.lean) ·
+[Shared dictionary index laws](../../../Silmaril/Formats/Parquet/DictionaryIndex/Thms.lean)
 
 ## Pinned interoperability
 
@@ -62,9 +62,9 @@ prefix and original typed source failure. Additional controls cover default
 policy, selection, and independent chunk, page, entry, dictionary body and
 index limits.
 
-[Oracle](../../scripts/parquet-timestamp-dictionary-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-dictionary-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle](../../../scripts/parquet-timestamp-dictionary-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-dictionary-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.Dictionary.Tests'

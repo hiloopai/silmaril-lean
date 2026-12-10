@@ -1,6 +1,6 @@
 # SQLite Lemon normalized-to-emitted bridge
 
-[The bridge theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Emitted/Thms.lean)
+[The bridge theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Emitted/Thms.lean)
 identify the complete `PushQueries` of each emitted normalized snapshot
 with the corresponding sparse grammar-certificate queries. Both interfaces
 use logical state identities and source occurrence IDs. The snapshot packs

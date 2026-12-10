@@ -5,18 +5,18 @@ unassigned material with its owner. The same interface can index byte extents, l
 checked CFGs, and IR. The proof slice covers finite execution to a return or
 to the first remaining open port. A two-sibling fixture checks a witnessed
 link, flattens it, and lifts two local simulations to an observed bag run.
-[Definitions](../../Silmaril/Semantics/FunctionBag/Defs.lean) ·
-[Theorems](../../Silmaril/Semantics/FunctionBag/Thms.lean) ·
-[Fixture](../../Silmaril/Proofs/Semantics/FunctionBag/Example.lean) ·
-[Typed SQLite export bag](sqlite-named-bag.md)
+[Definitions](../../../Silmaril/Semantics/FunctionBag/Defs.lean) ·
+[Theorems](../../../Silmaril/Semantics/FunctionBag/Thms.lean) ·
+[Fixture](../../../Silmaril/Proofs/Semantics/FunctionBag/Example.lean) ·
+[Typed SQLite export bag](../databases/sqlite-named-bag.md)
 
 ## Representations and evidence
 
 | Bag | Body and meaning | Evidence needed for the next boundary |
 | --- | --- | --- |
-| Raw assembly extents | `ExtentBag` uses `Machine.Region.Segment`. `Elf.Staged.Decomp.Decomposes` tiles the section with selected function extents and gaps. The small x86-64 SQLite 3.54.1 fixture's `decomp_12` is such a witness. Its selected symbol represents an extent even when another symbol aliases it. Keep gaps, unsupported entries and disputed overlaps in the residual inventory. | Record the file and table provenance, prove the slice and coordinate mapping, and supply the entry and decode/placement evidence separately. [Decomposition API](../../Silmaril/Elf/Staged/Decomp/Thms.lean) · [SQLite section witness](../../Silmaril/Elf/Staged/CorpusVariants/Sqlite/N3541/Small/X8664/O2/Unstripped/Libsqlite3So/Decomp.lean) |
-| Locally checked assembly CFG | `CheckedX86Bag` uses the existing `CFG.Certified` with exact decoder edges among instruction starts and recomputed outward labels. This particular checker rejects calls and returns. Coverage of retiring steps also needs the loaded-byte premise. | Match CFG rows to exact extents or subregions. Use the existing region support, first-exit and call-event contracts to justify complete classification on the admitted path, including ownership, traps and outward transfers. A function can need multiple such regions. [CFG contract](elf-region-cfg.md) · [First-return adapter](../../Silmaril/Machine/Region/Calls/Thms.lean) |
-| IR | `IRBag` supplies a body type. Its interface distinguishes direct internal handoffs from named open imports. For register-only leaves, `X86.PureLeaf.Program` and the [#5522](https://github.com/hiloopai/silmaril-lean/pull/5522) register extension already give concrete independent checks and simulated executions. | For every reached entry, provide the body checker proof, state relation, effects and ABI-side premises. [#5512](https://github.com/hiloopai/silmaril-lean/pull/5512) supplies exact mapped bytes, SysV return-slot premises and a finite first-return trace with an eight-byte read. These leaf results can supply local return clauses on their respective domains. [Machine headers](../../Silmaril/Machine/FunctionBag/Defs.lean) · [Leaf replay guide](sqlite-pure-translation.md) |
+| Raw assembly extents | `ExtentBag` uses `Machine.Region.Segment`. `Elf.Staged.Decomp.Decomposes` tiles the section with selected function extents and gaps. The small x86-64 SQLite 3.54.1 fixture's `decomp_12` is such a witness. Its selected symbol represents an extent even when another symbol aliases it. Keep gaps, unsupported entries and disputed overlaps in the residual inventory. | Record the file and table provenance, prove the slice and coordinate mapping, and supply the entry and decode/placement evidence separately. [Decomposition API](../../../Silmaril/Elf/Staged/Decomp/Thms.lean) · [SQLite section witness](../../../Silmaril/Elf/Staged/CorpusVariants/Sqlite/N3541/Small/X8664/O2/Unstripped/Libsqlite3So/Decomp.lean) |
+| Locally checked assembly CFG | `CheckedX86Bag` uses the existing `CFG.Certified` with exact decoder edges among instruction starts and recomputed outward labels. This particular checker rejects calls and returns. Coverage of retiring steps also needs the loaded-byte premise. | Match CFG rows to exact extents or subregions. Use the existing region support, first-exit and call-event contracts to justify complete classification on the admitted path, including ownership, traps and outward transfers. A function can need multiple such regions. [CFG contract](../systems/elf-region-cfg.md) · [First-return adapter](../../../Silmaril/Machine/Region/Calls/Thms.lean) |
+| IR | `IRBag` supplies a body type. Its interface distinguishes direct internal handoffs from named open imports. For register-only leaves, `X86.PureLeaf.Program` and the [#5522](https://github.com/hiloopai/silmaril-lean/pull/5522) register extension already give concrete independent checks and simulated executions. | For every reached entry, provide the body checker proof, state relation, effects and ABI-side premises. [#5512](https://github.com/hiloopai/silmaril-lean/pull/5512) supplies exact mapped bytes, SysV return-slot premises and a finite first-return trace with an eight-byte read. These leaf results can supply local return clauses on their respective domains. [Machine headers](../../../Silmaril/Machine/FunctionBag/Defs.lean) · [Leaf replay guide](../databases/sqlite-pure-translation.md) |
 
 Use a manifest-scoped owner and local slot for identity. Preserve symbol
 aliases as named entries for the same ID, and keep artifact digest, symbol
@@ -29,9 +29,9 @@ relocation and section-patch facts from the existing linker into
 execution model. The layout witness can relate all sites jointly. Loader and
 load-bias behavior require their own proof. Neither a symbol spelling nor a
 resolved addend supplies that proof.
-[ELF region definitions](../../Silmaril/Elf/Region/Defs.lean) ·
-[Static link facts](../../Silmaril/Formats/ELF/Link/Thms.lean) ·
-[x86 relocation facts](../../Silmaril/X86/Linking/Thms.lean)
+[ELF region definitions](../../../Silmaril/Elf/Region/Defs.lean) ·
+[Static link facts](../../../Silmaril/Formats/ELF/Link/Thms.lean) ·
+[x86 relocation facts](../../../Silmaril/X86/Linking/Thms.lean)
 
 `Bag.decomposition` projects a selected inventory into the existing
 `Function.Decomposition` at a client-chosen identity map. Its broader
@@ -55,8 +55,8 @@ justifies a finite replacement. An open edge can reach an in-inventory
 function or leave and re-enter. A DAG or parent tree for an enumerated
 projection gives no bound on those additional paths. The bag kernel uses
 finite execution induction, so that theorem also applies inside an SCC.
-[DASL cut checker](../../Silmaril/Formats/Dasl/CallComponent/Thms.lean) ·
-[SCC and event lifting](../../Silmaril/Semantics/CallComponent/Thms.lean)
+[DASL cut checker](../../../Silmaril/Formats/Dasl/CallComponent/Thms.lean) ·
+[SCC and event lifting](../../../Silmaril/Semantics/CallComponent/Thms.lean)
 
 ## Projecting the declared graph
 
@@ -73,7 +73,7 @@ its obligations for incoming open calls. `owner_hasImport_iff` and
 witnesses. Entrances preserve the optional caller site, and imports preserve
 the caller site and either an exact target or an unresolved target policy.
 `callImport_site` connects each such import to its row in `callGraph`.
-[Graph API](../../Silmaril/Semantics/FunctionBag/Graph/Thms.lean)
+[Graph API](../../../Silmaril/Semantics/FunctionBag/Graph/Thms.lean)
 
 `Shape.dispatchCFG` starts at an inventoried function, projects installed wires
 to internal successors and uses the full typed import records as exit labels.
@@ -88,8 +88,8 @@ can supply `CFG.Row.flat`, and `localSiteCover_tree_iff` transports the same
 obligation through a covered tree lift. Executable coverage still requires a
 body model that classifies its admitted steps, and extraction coverage requires
 evidence tying that model to the selected object bytes and scope.
-[Checked byte CFG view](../../Silmaril/Machine/Region/X86/CFG/View/Thms.lean) ·
-[Region CFG bridge](../../Silmaril/Semantics/Region/Tree/CFG/Thms.lean)
+[Checked byte CFG view](../../../Silmaril/Machine/Region/X86/CFG/View/Thms.lean) ·
+[Region CFG bridge](../../../Silmaril/Semantics/Region/Tree/CFG/Thms.lean)
 
 Exact link flattening preserves site-level call admission while changing
 the installed dispatch. `binding_boundary` gives the named input ports and
@@ -103,7 +103,7 @@ Call admission at retained callers is preserved, including open target bounds.
 The SQLite example connects the selected `computeYMD` relocation to its
 projected call to `validJulianDay` and keeps the declared `datetimeError`
 port visible after linking.
-[SQLite graph example](../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Graph/Examples.lean)
+[SQLite graph example](../../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Graph/Examples.lean)
 
 ## Linking and flattening
 
@@ -137,8 +137,8 @@ port visible after linking.
   Connecting either to native code requires a separate state and boundary
   interpretation. This kernel supplies neither an initializer order nor a
   platform-specific symbol resolution algorithm.
-  [Packet CFG linking](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Thms.lean) ·
-  [RVSDG partial linking](../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Thms.lean)
+  [Packet CFG linking](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Thms.lean) ·
+  [RVSDG partial linking](../../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Thms.lean)
 
 ## Relations, refinement and composition
 
@@ -216,9 +216,9 @@ available. `decide` can already reflect finite manifest well-formedness,
 plan compatibility and named dispatch. Small tactics can assemble the
 proofs from those decisions and report uncovered rows. Keep semantic side
 conditions as goals for the corresponding adapter.
-[SQLite datetime public seam](sqlite-datetime-seam.md) ·
-[Fixed-input evaluator](sqlite-datetime-core.md) ·
-[ET_REL coordinates](compiler-explorer.md#blocks-on-one-side-fragments-on-the-other)
+[SQLite datetime public seam](../databases/sqlite-datetime-seam.md) ·
+[Fixed-input evaluator](../databases/sqlite-datetime-core.md) ·
+[ET_REL coordinates](../compiler-explorer.md#blocks-on-one-side-fragments-on-the-other)
 
 The native adapter must account for registers, flags, stack/return slots,
 memory representation and ownership, data relocations or globals, code

@@ -53,9 +53,9 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Valu
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd_delta_stream_writer.py /tmp/typed-zstd-delta/typed-zstd-delta-stream-writer.arrows
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Delta/Writer/Defs.lean
-[planner]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Delta/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Delta/Writer/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Delta/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd_delta_stream_writer.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Delta/Writer/Defs.lean
+[planner]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Delta/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Delta/Writer/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Delta/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd_delta_stream_writer.py
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs

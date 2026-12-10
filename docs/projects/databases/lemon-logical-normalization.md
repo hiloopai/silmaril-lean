@@ -11,7 +11,7 @@ rows in increasing symbol code order, with the precedence survivor order
 within each symbol. Supply the symbol order from the profile artifact.
 The checker verifies the order and the bounds on the named actions. The
 provenance of the shifts and reductions belongs to the LR and precedence
-certificate. [Public theorem header](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Certificate/Thms.lean)
+certificate. [Public theorem header](../../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Certificate/Thms.lean)
 
 For each row the checker selects the first eligible reduction with maximal
 frequency. A production of the start nonterminal is ineligible. A shift on
@@ -32,7 +32,7 @@ by the tail-elision loop, and `Exact.retained_eq` proves the resulting
 sequence of logical state IDs.
 The discovery replay checks the original indices using the exact LR graph.
 It visits the targets of whole slots depth-first, in first-occurrence order
-in the sorted item closure. [Discovery](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Certificate/Discovery/Defs.lean) · [Resort](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Certificate/Resort/Thms.lean)
+in the sorted item closure. [Discovery](../../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Certificate/Discovery/Defs.lean) · [Resort](../../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Certificate/Resort/Thms.lean)
 
 The final surviving action for a symbol supplies its direct cell, including
 an explicit error when that is the survivor. A goto can copy the first
@@ -67,7 +67,7 @@ before normalization. Lean verifies symbol-code equality with the
 emitted snapshot and replays 28 windows per profile, covering 867 default
 and 879 extended logical states. The exact retained counts are 600 and
 611. Both statements target the installed normalized policy inputs.
-[Source precedence](sqlite-lemon-actions.md) · [Pinned normalization](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Thms.lean) · [Emitted bridge](sqlite-lemon-emitted-bridge.md)
+[Source precedence](sqlite-lemon-actions.md) · [Pinned normalization](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Thms.lean) · [Emitted bridge](sqlite-lemon-emitted-bridge.md)
 
 The native extractor proposes the state permutations and intermediate
 discovery cursors. The kernel checks both directions of each permutation,

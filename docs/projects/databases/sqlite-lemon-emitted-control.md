@@ -1,7 +1,7 @@
 # SQLite Lemon emitted-source control
 
-[Theorem header](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/Thms.lean) ·
-[Packed source model](../../Silmaril/Formats/Lemon/Table/Runtime/Emitted/Defs.lean) ·
+[Theorem header](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/Thms.lean) ·
+[Packed source model](../../../Silmaril/Formats/Lemon/Table/Runtime/Emitted/Defs.lean) ·
 [Baseline reader, normalization and push runtime](sqlite-lemon.md) ·
 [Public SQLite pin](https://github.com/sqlite/sqlite/tree/1e4e45df2465b56feeccc75f413be502768f95a9)
 

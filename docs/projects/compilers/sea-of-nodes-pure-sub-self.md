@@ -15,14 +15,14 @@ that binding's result slot. `fold_exact_source` proves exact typed wire
 identity. `fold_sigs` and `fold_locals_eq` preserve the layout and every
 producer value. `fold_eval_eq` and `step_eval_eq` preserve the native
 return for every typed input in the existing `BitVec 64` model.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/SubSelf/Defs.lean) ·
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/SubSelf/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/SubSelf/Defs.lean) ·
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/SubSelf/Thms.lean)
 
 The fixture replaces the subtraction of a shared, input-dependent
 addition and retains a subtraction of distinct arguments. A downstream
 subtraction reads the replacement through the original address and
 wraps `0 - 1` to the maximum unsigned word. One call applies one fold.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/SubSelf/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/SubSelf/Regression.lean)
 
 ## Chapter 8 rule coverage
 

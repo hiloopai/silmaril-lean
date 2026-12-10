@@ -84,10 +84,10 @@ proofs, checks the ground results by kernel reduction, and audits transitive
 dependencies against the repository's three permitted axioms. The existing
 Python check hooks now also test the schema fixtures and mutations.
 
-[defs]: ../../Silmaril/Logic/ACL2/Standard/FixedLayout/Schema/Defs.lean
-[thms]: ../../Silmaril/Logic/ACL2/Standard/FixedLayout/Schema/Thms.lean
-[agreement]: ../../Silmaril/Proofs/Logic/ACL2/Standard/FixedLayout/SchemaFixtures.lean
-[checker]: ../../tests/logic/acl2/check_defstobj_schema.py
-[toy]: ../../corpus/acl2/toy-defstobj/acl2-8.7.json
-[fixture]: ../../corpus/acl2/defstobj-schema/acl2-8.7.json
+[defs]: ../../../Silmaril/Logic/ACL2/Standard/FixedLayout/Schema/Defs.lean
+[thms]: ../../../Silmaril/Logic/ACL2/Standard/FixedLayout/Schema/Thms.lean
+[agreement]: ../../../Silmaril/Proofs/Logic/ACL2/Standard/FixedLayout/SchemaFixtures.lean
+[checker]: ../../../tests/logic/acl2/check_defstobj_schema.py
+[toy]: ../../../corpus/acl2/toy-defstobj/acl2-8.7.json
+[fixture]: ../../../corpus/acl2/defstobj-schema/acl2-8.7.json
 [generator]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/other-events.lisp#L20308-L20579

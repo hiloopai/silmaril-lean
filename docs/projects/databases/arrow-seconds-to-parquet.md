@@ -26,8 +26,8 @@ readback preserves exact nanosecond denotation under the original epoch
 interpretation, and the exact inverse recovers the original second
 counts with their nullable batch shape.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Seconds/Thms.lean) ·
-[Canonical writer](../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Defs.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Seconds/Thms.lean) ·
+[Canonical writer](../../../Silmaril/Formats/Parquet/Timestamp/FromIpc/Defs.lean)
 
 ## Pinned interoperability
 
@@ -45,9 +45,9 @@ trailing-byte cases mutate genuine PyArrow streams with an earlier
 overflow. A missing-EOS case on an unsupported timezone also verifies
 that the original wire error wins.
 
-[Comparator](../../scripts/arrow-seconds-to-parquet-oracle/check.py) ·
-[Fixture hashes](../../scripts/arrow-seconds-to-parquet-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/arrow-seconds-to-parquet-oracle/check.py) ·
+[Fixture hashes](../../../scripts/arrow-seconds-to-parquet-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.FromIpc.Seconds.Tests'

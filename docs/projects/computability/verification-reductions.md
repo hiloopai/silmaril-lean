@@ -5,8 +5,8 @@ Import `Silmaril.Logic.Reduction.Thms` and use
 the semantics of its own problem type. A source predicate can be validity in a
 chosen interpretation or a room's entailment judgment. A backend predicate can
 be SMT unsatisfiability, `SAT.CNF.Unsat`, or arithmetic infeasibility.
-[Definitions](../../Silmaril/Logic/Reduction/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Reduction/Thms.lean)
+[Definitions](../../../Silmaril/Logic/Reduction/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Reduction/Thms.lean)
 
 A reduction provides `obligations : Source → Set Backend` and proves
 `(∀ q ∈ obligations p, backendValid q) → sourceValid p` for each `p`. An
@@ -41,8 +41,8 @@ backend validity `Refutation.Unsat Resolution.Holds`. Alethe proves that
 judgment via checked replay and `certify` transports it to source validity.
 A backend using the packaged UFLIA sentence can use `Sentence.Unsat` with
 its own reduction and checker soundness theorems.
-[TLA+ Alethe client](tla-alethe.md) ·
-[Packaged UFLIA semantics](../../Silmaril/Logic/Smt/Uflia/Packaged/Defs.lean)
+[TLA+ Alethe client](../logic/tla-alethe.md) ·
+[Packaged UFLIA semantics](../../../Silmaril/Logic/Smt/Uflia/Packaged/Defs.lean)
 
 ## SAT, arithmetic and theory erasure
 
@@ -52,8 +52,8 @@ generated CNF. If every CNF has a checked LRAT refutation, any such source
 valuation gives a contradiction. The compiled example proves a DIMACS CNF
 unsatisfiable by checking two distinct LRAT refutations, one for each value of
 variable 2. Its input and checker come from the existing SAT library.
-[SAT example](../../Silmaril/Logic/Reduction/Examples.lean) ·
-[LRAT checker](../../Silmaril/Logic/SAT/LRAT/Thms.lean)
+[SAT example](../../../Silmaril/Logic/Reduction/Examples.lean) ·
+[LRAT checker](../../../Silmaril/Logic/SAT/LRAT/Thms.lean)
 
 `DPLLT.Mixed` implements such a mixed bundle for typed ground UFLIA. A source carries a
 Boolean skeleton over a typed atom table and the clauses proposed to strengthen it.
@@ -64,7 +64,7 @@ strengthens the skeleton only as an obligation. `SoundChecker.sum` checks each s
 own checker and certificate type. `Mixed.checker theory` pairs any lemma checker with the
 existing LRAT checker. The reduction's soundness is the existing
 `unsat_of_learned_unsat`.
-[Mixed obligations](../../Silmaril/Logic/Smt/DPLLT/Mixed/Thms.lean)
+[Mixed obligations](../../../Silmaril/Logic/Smt/DPLLT/Mixed/Thms.lean)
 
 There are three front ends. `Clausal` takes clauses over the atom table and reads them back
 as the UFLIA problem `recompose atoms clauses`. Its CNF is `DPLLT.abstract`, which the kernel
@@ -86,8 +86,8 @@ compiler supplies the table and CNF as a `Direct.Candidate`. The kernel accepts 
 `Candidate.check` finds exactly the encoder's CNF and a table that the atom test matches entry
 by entry. `Clausified.direct` and `Clausified.ofCandidate` build the source, and
 `clausifiedReduction` is the `SoundReduction`.
-[Direct clausification](../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Thms.lean) ·
-[Structural comparison](../../Silmaril/Logic/Smt/Uflia/Same/Thms.lean)
+[Direct clausification](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Thms.lean) ·
+[Structural comparison](../../../Silmaril/Logic/Smt/Uflia/Same/Thms.lean)
 
 `DPLLT.Arith` is the linear integer lemma checker. It reads the negation of a clause as
 signed comparisons `s ≤ t`, `s < t` and `s = t` over `Int`. These become `LinArith` rows,
@@ -97,7 +97,7 @@ Farkas or integer split certificate (`LinArith.Integer`) proves the clause valid
 other integer terms by variables, and it must be injective: equal names denote equal terms.
 Boolean atoms, Boolean UF applications, comparisons at other sorts, negated equalities and
 unnamed leaves are rejected. No atom is read as arithmetic unless it is a typed comparison.
-[Arithmetic lemmas](../../Silmaril/Logic/Smt/DPLLT/Arith/Thms.lean)
+[Arithmetic lemmas](../../../Silmaril/Logic/Smt/DPLLT/Arith/Thms.lean)
 
 In the example, `(x < y ∨ flag) ∧ (y < x + 1 ∨ flag) ∧ ¬flag` has a satisfiable Boolean
 erasure, so `erased_rejects` shows that no LRAT proof is accepted for it. The lemma
@@ -115,7 +115,7 @@ and so are a dropped, flipped or reordered clause. A changed source (`y < x + 2`
 (`changed_rejects`). Without an atom test, each `flag` is a separate variable and the hints
 fail. The same lemma also closes the AIG skeleton under compiled checks
 (`problem_unsat_of_checks`).
-[Example](../../Silmaril/Logic/Smt/DPLLT/Mixed/Example/Thms.lean)
+[Example](../../../Silmaril/Logic/Smt/DPLLT/Mixed/Example/Thms.lean)
 
 Limits: the lemma certificates are supplied; nothing searches for them, and no solver is
 called. The direct encoder does not share gates. Each atom lookup scans the table, and the
@@ -182,12 +182,12 @@ same exact obligation (`Steps.Statement.valid_of_exactHave`, `Profile.toProofWit
 `LeafScope.LeafPolicy.or` composes policies without widening either (`LeafScope.reads_or`,
 `LeafScope.retained_or`), so one proof can mix exact unnamed and named `HAVE` cuts, each
 continuation with its own rule
-([mixed example](../../Silmaril/ProofFormats/TLA/Integer/MixedHave/Examples.lean)).
+([mixed example](../../../Silmaril/ProofFormats/TLA/Integer/MixedHave/Examples.lean)).
 `Integer.not_valid_of_assignment` refutes an admitted obligation from a kernel-evaluated
 assignment.
-[Typed encoding](../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Thms.lean)
-· [Parsed example](../../Silmaril/ProofFormats/TLA/Integer/Examples.lean)
-· [TLA+ details](tla-alethe.md#typed-integer-obligations)
+[Typed encoding](../../../Silmaril/Logic/Temporal/TLA/Smt/Integer/Thms.lean)
+· [Parsed example](../../../Silmaril/ProofFormats/TLA/Integer/Examples.lean)
+· [TLA+ details](../logic/tla-alethe.md#typed-integer-obligations)
 
 Theory erasure can treat theory atoms as Boolean variables. Show that every
 source countermodel gives an assignment satisfying an abstract counterexample
@@ -208,13 +208,13 @@ assertions, this assignment satisfies the emitted CNF (`eval_assignment`).
 `Erasure.reduction` is the resulting `SoundReduction` from `Refutation.Unsat
 Holds` to `SAT.CNF.Unsat`, and an LRAT certificate closes it through the
 existing checker. The converse is not stated.
-[Theory erasure](../../Silmaril/Logic/Consequence/Resolution/Erasure/Thms.lean) ·
-[TLA+ client](tla-alethe.md#theory-erasure-to-lrat)
+[Theory erasure](../../../Silmaril/Logic/Consequence/Resolution/Erasure/Thms.lean) ·
+[TLA+ client](../logic/tla-alethe.md#theory-erasure-to-lrat)
 
 The UFLIA clausification uses Std's cached and-inverter graph and its Tseitin
 encoder, with typed theory atoms. It also emits `SAT.CNF` through
 `Clausification.unsatReduction`.
-[UFLIA clausification](../../Silmaril/Logic/Smt/DPLLT/Clausification/Thms.lean)
+[UFLIA clausification](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Thms.lean)
 
 ## Stronger properties
 

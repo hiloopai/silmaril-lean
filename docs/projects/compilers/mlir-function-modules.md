@@ -23,8 +23,8 @@ This profile covers collections of definitions. The model uses original code
 and the existing Silmaril body APIs.
 [MLIR Builtin module](https://mlir.llvm.org/docs/Dialects/Builtin/#builtinmodule-moduleop) ·
 [MLIR Func dialect](https://mlir.llvm.org/docs/Dialects/Func/) ·
-[Definitions](../../Silmaril/SSA/MLIR/Module/Defs.lean) ·
-[Laws](../../Silmaril/SSA/MLIR/Module/Thms.lean)
+[Definitions](../../../Silmaril/SSA/MLIR/Module/Defs.lean) ·
+[Laws](../../../Silmaril/SSA/MLIR/Module/Thms.lean)
 
 The checked example translates a module from `Arith.Block` into isolated
 `Institution.Block` expressions using the existing `Institution.Arith.translate`.
@@ -32,7 +32,7 @@ It checks that duplicate symbols are excluded, checks lookup across translation,
 and computes the denotations of a straight-line doubling function and a function
 that squares its input in an isolated region. The tuples in the institution
 example are pure results of its body representation.
-[Lean examples](../../Silmaril/SSA/MLIR/Module/Examples/Thms.lean)
+[Lean examples](../../../Silmaril/SSA/MLIR/Module/Examples/Thms.lean)
 
 ## Function signatures and direct calls
 
@@ -59,9 +59,9 @@ fixture types `entry` against a declared table, compares that table to the one
 projected from the actual module, and translates the local arithmetic body to
 isolated-region expressions. It checks a forward call, a missing callee,
 reordered operand types, a mismatched result type and declaration order.
-[Definitions](../../Silmaril/SSA/MLIR/Module/Symbols/Defs.lean) ·
-[Laws](../../Silmaril/SSA/MLIR/Module/Symbols/Thms.lean) ·
-[Checked fixture](../../Silmaril/SSA/MLIR/Module/Symbols/Examples/Thms.lean)
+[Definitions](../../../Silmaril/SSA/MLIR/Module/Symbols/Defs.lean) ·
+[Laws](../../../Silmaril/SSA/MLIR/Module/Symbols/Thms.lean) ·
+[Checked fixture](../../../Silmaril/SSA/MLIR/Module/Symbols/Examples/Thms.lean)
 
 The modeled contract is static admission of a `func.call` site against one flat,
 functions-only table. The body representation supplies SSA scope and operands.

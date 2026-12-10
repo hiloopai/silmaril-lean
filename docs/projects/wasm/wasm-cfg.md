@@ -127,7 +127,7 @@ uniqueness) and that the executable extractors realize it.
      `Context.funcBody`.
    - **Block interface:** the label stack (`withLabel` along the block's path), the local
      initialisation state, and the operand stack in and out of the block's own frame.
-   - This is shared with the abstract typed-body work (`docs/projects/component-semantics.md`),
+   - This is shared with the abstract typed-body work (`docs/projects/wasm/component-semantics.md`),
      so there is one notion of interface.
    - **Local values are not in the context.** The context holds the local *types* and their
      initialisation state. Local values belong to the activation frame of a run, apart from the
@@ -1361,7 +1361,7 @@ The plain graph stays an over-approximation, and claims about it say so.
                - `denUD_cfgSemD_eq_core3` and `denD_cfgSemD_eq_core3`: on
                  `CompIn (fun m => InstDom m.inst m.inst.store) c`, the CFG-built denotation
                  equals the `core3SemD (profile o)` denotation, imports included.
-             - Owner interface (`docs/projects/component-semantics.md`, 0e76ca84): see
+             - Owner interface (`docs/projects/wasm/component-semantics.md`, 0e76ca84): see
                `Wasm/Cfg/CfgLegalOwner` for the exact obligations. A legal reference injection
                needs the reference relation stated at the same `payloadAnswer` boundary. Nothing
                in the owner's modules is changed.

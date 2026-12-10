@@ -167,6 +167,6 @@ interfaces for composition, with the observer available separately as
 the exact imported ordinary program. This is the code used by the
 composition theorem in #6339.
 [Composition #6339](https://github.com/hiloopai/silmaril-lean/pull/6339) ·
-[Lean decoder](../../Silmaril/Computability/BusyBeaver/Cryptids/External/Defs.lean) ·
-[Lean trace theorem](../../Silmaril/Computability/BusyBeaver/Cryptids/External/Thms.lean) ·
-[Reproduction script and pins](../../tools/busy-beaver/verify_external.py)
+[Lean decoder](../../../Silmaril/Computability/BusyBeaver/Cryptids/External/Defs.lean) ·
+[Lean trace theorem](../../../Silmaril/Computability/BusyBeaver/Cryptids/External/Thms.lean) ·
+[Reproduction script and pins](../../../tools/busy-beaver/verify_external.py)

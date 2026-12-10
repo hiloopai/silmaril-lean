@@ -8,9 +8,9 @@ conditional `Claim`: the replayed library assumptions that precede the theorem
 are its premises, and the replayed statement is its goal.
 `dischargeClaim … premises goal` also compares that claim with host
 definitions written by the caller.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceTheorems/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceTheorems/Thms.lean) ·
-[Regressions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceTheorems/Examples.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceTheorems/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceTheorems/Thms.lean) ·
+[Regressions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceTheorems/Examples.lean)
 
 ```tla
 ---- MODULE ImportLib ----
@@ -151,9 +151,9 @@ Import `Silmaril.Logic.Temporal.TLA.ProofFrontEnd.InstanceCitations.Thms`.
 host module whose proof is a single `BY` leaf citing `I!T` or `H!K!T`.
 `Certificate.valid` shows that the host theorem's judgment holds in every
 interpretation.
-[Definitions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceCitations/Defs.lean) ·
-[Theorems](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceCitations/Thms.lean) ·
-[Regressions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceCitations/Examples.lean)
+[Definitions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceCitations/Defs.lean) ·
+[Theorems](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceCitations/Thms.lean) ·
+[Regressions](../../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/InstanceCitations/Examples.lean)
 
 ```tla
 ---- MODULE Host ----

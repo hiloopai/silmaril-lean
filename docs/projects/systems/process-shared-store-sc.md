@@ -73,12 +73,12 @@ Track A's executable replay and checks the corresponding process observations
 in Lean, including a skipped writer selection and both closed Brookes parallel
 endpoints. [Examples][examples]
 
-[defs]: ../../Silmaril/Process/ITreeTrace/SharedStore/Defs.lean
-[thms]: ../../Silmaril/Process/ITreeTrace/SharedStore/Thms.lean
-[examples]: ../../Silmaril/Proofs/Process/ITreeTrace/SharedStore/Examples.lean
-[typed]: ../../Silmaril/Process/TypedSyscall/Defs.lean
-[frames]: ../../Silmaril/Semantics/Brookes/TreeSC/Defs.lean
-[flatten]: ../../Silmaril/Process/ITreeTrace/Defs.lean
-[sc]: ../../Silmaril/Semantics/TrackA/Concurrency/Defs.lean
-[closed]: brookes-tree-sc-closed.md
-[parallel]: ../../Silmaril/Semantics/Brookes/Parallel/Thms.lean
+[defs]: ../../../Silmaril/Process/ITreeTrace/SharedStore/Defs.lean
+[thms]: ../../../Silmaril/Process/ITreeTrace/SharedStore/Thms.lean
+[examples]: ../../../Silmaril/Proofs/Process/ITreeTrace/SharedStore/Examples.lean
+[typed]: ../../../Silmaril/Process/TypedSyscall/Defs.lean
+[frames]: ../../../Silmaril/Semantics/Brookes/TreeSC/Defs.lean
+[flatten]: ../../../Silmaril/Process/ITreeTrace/Defs.lean
+[sc]: ../../../Silmaril/Semantics/TrackA/Concurrency/Defs.lean
+[closed]: ../logic/brookes-tree-sc-closed.md
+[parallel]: ../../../Silmaril/Semantics/Brookes/Parallel/Thms.lean

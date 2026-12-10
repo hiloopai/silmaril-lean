@@ -3,7 +3,7 @@
 Import `Silmaril.Logic.Milawa.Level11.Distribute.Thms` for the standalone
 guard and checked backward compiler. The source is ACL2 8.7 at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Source book][distribute] · [Milawa notice](../../NOTICES/milawa/LICENSE.md)
+[Source book][distribute] · [Milawa notice](../../../NOTICES/milawa/LICENSE.md)
 
 ## Source transition
 

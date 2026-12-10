@@ -7,7 +7,7 @@ on that exact leaf, including for schema-only input. Output keeps the field
 name, validity and signed ticks in the declared millisecond, microsecond or
 nanosecond unit. Arrow uses `UTC` for adjusted ticks and no timezone annotation
 for local ticks.
-[Definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Defs.lean) ·
 [V2 dictionary profile](parquet-timestamp-lz4-dictionary-v2.md)
 
 Each original group must use codec 7. The footer declares PLAIN and
@@ -32,8 +32,8 @@ V1 expands the whole body, then uses the checked definition mask. Its
 width-prefixed Hybrid indices must consume the exact reference suffix and
 resolve within the chunk-local dictionary. Fallback decodes one signed PLAIN
 word per present slot.
-[Dictionary and checksum laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/Thms.lean) ·
-[Hybrid index laws](../../Silmaril/Formats/Parquet/DictionaryIndex/Thms.lean)
+[Dictionary and checksum laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Snappy/Thms.lean) ·
+[Hybrid index laws](../../../Silmaril/Formats/Parquet/DictionaryIndex/Thms.lean)
 
 `openLeaf_wire` links the exact snapshot and original modern footer field.
 `checkGroup_wire` binds the original column, frames, offsets, cumulative
@@ -45,8 +45,8 @@ complete groups and the first group failure. `convert_readback` preserves
 the full group observation and nullable descriptor through checked IPC
 readback after source EOS. IPC also applies input file, group and row caps.
 The expanded-body budget is per selected chunk.
-[Profile laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Thms.lean) ·
-[Fallback and index readback laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/Thms.lean)
+[Profile laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Thms.lean) ·
+[Fallback and index readback laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/Thms.lean)
 
 ## Verification
 
@@ -67,10 +67,10 @@ other codecs and cumulative or dictionary limits. It checks the earlier
 complete Events group and IPC source-error precedence on late edits.
 The fixture manifest pins the synthetic Parquet bytes under the repository's
 MIT license. Two inputs are bundled for the offline native regression.
-[Oracle and labeled mutations](../../scripts/parquet-timestamp-lz4-dictionary-oracle/check.py) ·
-[Fixture SHA-256 hashes](../../scripts/parquet-timestamp-lz4-dictionary-oracle/fixtures.json) ·
-[Runtime regression](../../tools/parquet-timestamp-lz4-dictionary/ParquetTimestampLz4DictionaryRegression.lean) ·
-[Wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
+[Oracle and labeled mutations](../../../scripts/parquet-timestamp-lz4-dictionary-oracle/check.py) ·
+[Fixture SHA-256 hashes](../../../scripts/parquet-timestamp-lz4-dictionary-oracle/fixtures.json) ·
+[Runtime regression](../../../tools/parquet-timestamp-lz4-dictionary/ParquetTimestampLz4DictionaryRegression.lean) ·
+[Wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
 [liblz4 pin](https://github.com/lz4/lz4/tree/ebb370ca83af193212df4dcbadcc5d87bc0de2f0)
 
 ```sh

@@ -39,8 +39,8 @@ flowchart LR
   specialization keeps the `Compilation.ValidCompilation` entry point and
   its SysV representation, ownership, arena, scratch and reserved-byte
   conditions.
-  [Grammar lifecycle](../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
-  [Native specialization](../../Silmaril/Machine/Lemon/Compilation/Defs.lean)
+  [Grammar lifecycle](../../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
+  [Native specialization](../../../Silmaril/Machine/Lemon/Compilation/Defs.lean)
 - The Lir bag installs the selected definitions at their concrete function
   numbers in one program. The export map selects a member of that inventory.
   `Bag.ofInventory` draws the bodies from a `Semantics.FunctionBag`
@@ -54,8 +54,8 @@ flowchart LR
   projection, entry and exit representation, ordered semantic events, and
   framing outside the permitted linear-memory write set. Its storage
   predicate describes allocation rights inside flat Lir memory.
-  [Lir method and bag](../../Silmaril/Machine/CBackend/Lir/Bag/Defs.lean) ·
-  [Behavior theorem](../../Silmaril/Machine/CBackend/Lir/Bag/Thms.lean)
+  [Lir method and bag](../../../Silmaril/Machine/CBackend/Lir/Bag/Defs.lean) ·
+  [Behavior theorem](../../../Silmaril/Machine/CBackend/Lir/Bag/Thms.lean)
 - The assembly bag binds each export's decoded entry instruction to a
   `Machine.Link.Contract.Image` through the parser's `Entries` map.
   `AssemblyBag.Run` executes the loaded bytes through `Str9FsXN.step`.
@@ -68,7 +68,7 @@ flowchart LR
   scope. An internal helper may belong to an owner's code scope. In
   particular, ownership slices can split a linked section containing both
   parser code and a watched local stack hook.
-  [Assembly bag](../../Silmaril/Machine/Lemon/Compilation/Bag/Defs.lean)
+  [Assembly bag](../../../Silmaril/Machine/Lemon/Compilation/Bag/Defs.lean)
 - Validation quantifies over each native entry admitted by the independent
   ABI, representation, frame and readiness conditions. The
   witness must produce a related IR entry and, given a finite IR return,
@@ -81,7 +81,7 @@ flowchart LR
   observed event list. Given these facts, the theorem constructs both
   the existence and universal postcondition of `Native.Total` via
   `AssemblyBag.Contract.toValidCompilation`.
-  [Validation](../../Silmaril/Machine/Lemon/Compilation/Validation/Thms.lean)
+  [Validation](../../../Silmaril/Machine/Lemon/Compilation/Validation/Thms.lean)
 
 The public C-backend Lir used by the x86 backend has byte-addressed
 linear memory, explicit direct calls and returns, and distinct behaviors
@@ -95,7 +95,7 @@ requires actual provider bodies and matching receipts. Progress requires
 finite execution of the co-installed bodies, including at callback sites.
 ABI integer chunks ignore the upper bits of 32-bit values. Addresses,
 memory contents and permissions must satisfy the chosen representation.
-[x86 Lir execution proofs](../../Silmaril/Machine/X86/Lir/Behaviour/Defs.lean)
+[x86 Lir execution proofs](../../../Silmaril/Machine/X86/Lir/Behaviour/Defs.lean)
 
 x86 TVIR models read-only memory and byte output. Bir9 provides checked
 symbolic lifting for covered instruction listings. Decompile certificates
@@ -110,11 +110,11 @@ profile. A build with unsupported instructions or providers that execute
 syscalls needs a further semantics argument. The interface preserves ordered provider receipts and ordered semantic events. A single
 physical trace interleaving ordinary instructions, provider calls and C
 action events would require additional observation evidence.
-[x86 TVIR](../../Silmaril/X86/TVIR/Core.lean) ·
-[Bir9](../../Silmaril/X86/Bir9/Thms.lean) ·
-[Decompile certificates](../../Silmaril/X86/Decompile/Cert.lean) ·
-[Link function specs](../../Silmaril/X86/Link/FnSpec/Defs.lean) ·
-[Function contracts](../../Silmaril/X86/FnContract/Defs.lean)
+[x86 TVIR](../../../Silmaril/X86/TVIR/Core.lean) ·
+[Bir9](../../../Silmaril/X86/Bir9/Thms.lean) ·
+[Decompile certificates](../../../Silmaril/X86/Decompile/Cert.lean) ·
+[Link function specs](../../../Silmaril/X86/Link/FnSpec/Defs.lean) ·
+[Function contracts](../../../Silmaril/X86/FnContract/Defs.lean)
 
 ## SQLite action contracts
 
@@ -130,8 +130,8 @@ the context and token bytes. `actionBytes`, `ownsValues`, and `worldAt`
 relate the active union members, live values, and world to the machine
 state. `worldWrites` declares the permitted write footprint and
 `effectsAt` relates the event list to the execution endpoints.
-[Handler and cleanup](../../Silmaril/Formats/Lemon/Runtime/Defs.lean) ·
-[SQLite action, representation and effect parameters](../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean)
+[Handler and cleanup](../../../Silmaril/Formats/Lemon/Runtime/Defs.lean) ·
+[SQLite action, representation and effect parameters](../../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean)
 
 | Boundary | Inputs and local result |
 | --- | --- |
@@ -148,7 +148,7 @@ and update object ownership. Syntax error calls the error hook and discards
 the attempted input in the pinned no-recovery profile. Stack overflow runs
 entry cleanup before its hook. The default profile has no separate
 `%parse_failure` path. These sequencing facts belong to the parser and
-allocator proof. [Shared lifecycle and stack-growth rules](../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
+allocator proof. [Shared lifecycle and stack-growth rules](../../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
 [Pinned SQLite actions](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/src/parse.y) ·
 [Pinned Lemon template](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lempar.c)
 
@@ -178,8 +178,8 @@ the handler through the grammar specification. A canonical SQLite
 control proof should use that parameter with explicitly stated action
 preconditions and postconditions. `InlineSyntax.push` is a separate
 obligation about a complete push and must be justified by the controller
-and the action abstraction together. [Shared runtime rules](../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
-[Composition theorem](../../Silmaril/Machine/Lemon/Compilation/Validation/Thms.lean)
+and the action abstraction together. [Shared runtime rules](../../../Silmaril/Machine/Lemon/Grammar/Defs.lean) ·
+[Composition theorem](../../../Silmaril/Machine/Lemon/Compilation/Validation/Thms.lean)
 
 To discharge the action assumption, prove that each concrete reduction
 case, hook and destructor executes finitely without fault on its admitted
@@ -191,8 +191,8 @@ state, and caller memory. Justify helper contracts and the ABI at real call
 boundaries. Connect the actual diagnostics, status updates, and
 relevant semantic outputs to `effectsAt` and to the selected syntax
 observations. For actions emitted inline, prove the corresponding region
-of the reduction or hook body at those boundaries. [SQLite representation parameters](../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean) ·
-[Observation adequacy](../../Silmaril/Machine/Lemon/Compilation/Validation/Defs.lean)
+of the reduction or hook body at those boundaries. [SQLite representation parameters](../../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean) ·
+[Observation adequacy](../../../Silmaril/Machine/Lemon/Compilation/Validation/Defs.lean)
 
 ## SQLite and the syntax API
 
@@ -205,7 +205,7 @@ symbol addresses, relocation, ownership and all six exports.
 import valuation to a particular linked executable.
 `Semantics.grammar_artifact_independent` checks that changing only the
 native artifact leaves the canonical grammar contract equal.
-[SQLite validation theorems](../../Silmaril/Machine/SQLite/Parser/Lemon/Validation/Thms.lean) ·
+[SQLite validation theorems](../../../Silmaril/Machine/SQLite/Parser/Lemon/Validation/Thms.lean) ·
 [Default standalone profile](sqlite-lemon-x86.md)
 
 1. A single admitted push yields the actual first-return event and
@@ -236,7 +236,7 @@ native artifact leaves the canonical grammar contract equal.
 The checked results are the generic transfer and sequencing theorems and
 the conditional inline syntax consequence. The small fixture executes a
 real Lir provider call and shows that a trap satisfies a universal claim
-over returns while failing the method contract. [Fixture](../../Silmaril/Machine/CBackend/Lir/Bag/Checks.lean)
+over returns while failing the method contract. [Fixture](../../../Silmaril/Machine/CBackend/Lir/Bag/Checks.lean)
 
 The pinned standalone engine still needs a canonical Lir implementation
 and control proof, along with validation of each linked artifact. That proof

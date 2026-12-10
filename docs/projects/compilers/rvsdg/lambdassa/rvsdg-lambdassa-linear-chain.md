@@ -11,7 +11,7 @@ instruction returning `D ⊕ A`. A `D` leaves at the second external
 label, and an `A` branches back to label 0. With `k` body blocks, the
 external label numbers in the CFG are `k + 1` and `k + 2`. Its external
 label context is `[C,D]`.
-[Typed CFG construction](../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Defs.lean)
+[Typed CFG construction](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Defs.lean)
 
 The numbered RVSDG has one θ. Each activation executes the header and
 selects one γ arm. The header exit arm forwards the exit payload and
@@ -24,14 +24,14 @@ payload of that label's type. `graphChecked` constructs the existing
 runtime-wire admission witness. `lower` and `raise` inhabit dependent
 fibres from the respective syntactic forms. A relation witness uses
 the same typed instruction spine on both sides.
-[Numbered graph and fibres](../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Wires/Defs.lean)
+[Numbered graph and fibres](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Wires/Defs.lean)
 
 The CFG theorem derives the fold from the actual typed region dispatcher
 in any lawful Elgot monad with the repo's instruction interface.
 Codiagonal groups the forward edges into one activation, and pure
 uniformity restricts the outer feedback to header entries. Coherence
 then identifies this fold with the chosen `Region.denote`.
-[CFG theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Thms.lean)
+[CFG theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Thms.lean)
 
 In `StateT σ Part`, both sides share the same partial instruction
 interpretation. The graph uses the existing partial runtime adapter
@@ -42,7 +42,7 @@ label's payload and the same final token. The theorem covers this
 linear CFG fragment and finite observations. An undefined instruction
 can block a return. Infinite executions and arbitrary CFGs are outside
 the theorem's scope.
-[Finite-return theorem](../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Wires/Thms.lean)
+[Finite-return theorem](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Wires/Thms.lean)
 
 The existing three-block fixture checks that its typed spine constructs
 the same LambdaSSA region and reproduces both exits, including a
@@ -51,7 +51,7 @@ four-block instance inserts a partial middle primitive. The selected
 body reaches it with token `4` and has no finite return. The same
 initial token with a direct header exit skips all body effects and
 returns payload and token `1`.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSAThreeBlock.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSAThreeBlock.lean)
 
 ## Implicit effects in the shared categorical model
 
@@ -64,7 +64,7 @@ type model's sum isomorphism. The θ step returns the external label
 coproduct on the left or the next header payload on the right.
 Categorical iteration feeds back the latter. The interpretation
 consumes the RVSDG shape witness and uses its typed instruction spine.
-[Categorical definitions](../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Categorical/Defs.lean)
+[Categorical definitions](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Categorical/Defs.lean)
 
 The preservation proof uses `StrongElgotFreydCategory J` and the
 repository's `FreydCategory.CentralUnit J` boundary. The central
@@ -79,7 +79,7 @@ injection. The resulting arrow belongs to the structural
 `RegionDenotes` relation of the actual LambdaSSA CFG.
 `RegionTypingCoherent` supplies uniqueness and hence equality to the
 chosen `denoteRegion`.
-[Categorical theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Categorical/Thms.lean)
+[Categorical theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Categorical/Thms.lean)
 
 This interpretation has implicit effects. The only feedback object
 is the typed header payload, and a physical token belongs to the
@@ -92,7 +92,7 @@ from the preceding theorem, including the same final `σ`. The fixture
 checks the body exit after feedback and the selected undefined middle
 instruction. This specialization is about finite observations of the
 admitted fragment.
-[State specialization](../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Categorical/State/Thms.lean)
+[State specialization](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/LinearChain/Categorical/State/Thms.lean)
 
 ## Reproduce
 

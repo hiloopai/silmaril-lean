@@ -51,10 +51,10 @@ reference and PLAIN suffixes, reentry, a PLAIN first data page, and
 competing failures. The Lean comparator verifies sixteen typed
 refusals and ten exact completed prefixes.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Snappy/V2/Thms.lean) ·
 [Strict dictionary V2](parquet-timestamp-snappy-dictionary-v2.md) ·
-[Comparator](../../scripts/parquet-timestamp-snappy-fallback-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-snappy-fallback-v2-oracle/fixtures.json) ·
+[Comparator](../../../scripts/parquet-timestamp-snappy-fallback-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-snappy-fallback-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

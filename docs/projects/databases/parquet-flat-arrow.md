@@ -8,7 +8,7 @@ the [flat row-group assembler](parquet-flat-scan.md) and the
 [PLAIN scalar page decoder](parquet-scalar-page.md) on the snapshot's same
 bytes and each indexed row-group descriptor. Successful groups contribute one
 Arrow batch in footer order. A bad group yields its ordinal and typed error
-after the earlier batches. [Arrow adapter](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Defs.lean)
+after the earlier batches. [Arrow adapter](../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Defs.lean)
 
 The accepted profile is the intersection of the plaintext snapshot footer
 checks and the row-group assembler's flat required and optional INT32,
@@ -36,7 +36,7 @@ slot. An absent count is allowed. Missing bounds, explicitly inexact
 bounds, unusable statistics in a traversable footer, and ineligible columns
 keep the group. An all-null group without bounds also stays in the scan.
 [Parquet Statistics IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift#L265-L321) ·
-[Bounds reader](../../Silmaril/Formats/Parquet/Footer/Statistics/Int32/Defs.lean)
+[Bounds reader](../../../Silmaril/Formats/Parquet/Footer/Statistics/Int32/Defs.lean)
 
 `Query.InputSound` requires that every omitted group would decode
 successfully under the same reader limits and that its bounds contain
@@ -46,7 +46,7 @@ and successful decoding. Under this premise, `readAllPruned_equivalent`
 preserves the exact Arrow observation, including schema, ordered rows
 with duplicates, and the original outcome or retained error ordinal.
 Batch boundaries and bounded pull behavior lie outside this observation.
-[Query laws](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Thms.lean) ·
+[Query laws](../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Thms.lean) ·
 [Checked source validation](#checked-source-validation) ·
 [Hive composition](#combined-hive-and-row-group-query)
 
@@ -57,7 +57,7 @@ premise. With unusable bounds that group is read and reports its error.
 The PyArrow 26.0.1 oracle regenerates the exact bytes and independently
 checks ordered query results. The fixture SHA-256 is
 `54de0e9bf69701028c48be18eb150829146c1958a8f40637ab2a9eea1052221d`.
-[Lean checks](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Checks.lean)
+[Lean checks](../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Checks
@@ -73,7 +73,7 @@ the original ordinal decoder for every group with usable bounds. Each
 successful decode checks the whole row group, including the other columns.
 Every present value in the selected leaf must lie inside the signed bounds.
 Nulls need no containment test, and loose containing bounds are accepted.
-[Runtime API](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Defs.lean)
+[Runtime API](../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Defs.lean)
 
 Admission defaults to 128 MiB of input and 1,024 row groups. The byte cap
 is checked before footer parsing and the group cap before group decoding.
@@ -90,7 +90,7 @@ proofs discharge `Query.InputSound` and apply the existing byte-reader
 observation law. The result has the same projected schema, ordered rows
 with duplicates, and terminal outcome, including the original ordinal of
 a retained failure. Batch boundaries remain outside the observation.
-[Theorems](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Thms.lean)
+[Theorems](../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Thms.lean)
 
 Admission is a one-time pass over all candidates, which can require
 decoding the entire snapshot. The checked value keeps the snapshot,
@@ -113,7 +113,7 @@ existing manifest opener, using the original declared path to look up bytes.
 `Manifest.scan` opens each reached declaration and stops after the first
 failed file or group. Projection operates after row-group decoding, and
 partition filtering sees the unprojected nullable virtual values.
-[Hive adapter](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Defs.lean)
+[Hive adapter](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Defs.lean)
 
 `scanSnapshotsThenFilter` reads all reached files through the first
 non-EOF outcome and then filters and projects. The strict scan has the same
@@ -122,7 +122,7 @@ failure. Skip-open produces that same observation under
 `SnapshotReachesEOF` for each rejected declaration. This premise observes
 real standalone snapshot exhaustion under the same binder, including lookup,
 open and every group read. A rejected file that opens and later fails can
-distinguish the two scan policies. [Composition laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Scan/Thms.lean)
+distinguish the two scan policies. [Composition laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Scan/Thms.lean)
 
 ### Combined Hive and row-group query
 
@@ -142,7 +142,7 @@ the decision. For an opened file, the existing Parquet pruner removes
 excluding group ordinals before page decoding. Groups with unavailable
 or ineligible bounds stay in the source. The logical query still runs
 on all available rows, including rows from partition and statistics
-fallbacks. [Executable profile](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Defs.lean)
+fallbacks. [Executable profile](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Defs.lean)
 
 `PartitionSound` requires each skip decision to agree with the logical
 partition predicate on its admitted virtual values, and the rejected
@@ -162,7 +162,7 @@ The PyArrow 26.0.1 oracle compares Lean's ordered output with independent
 Hive path binding and full group reads, including the prefix before a
 damaged retained group. The schema-only fixture has SHA-256
 `126591d5de60c8516dd4de70d5752688d98b20a9e979aaf875edf9a146bdd98f`.
-[Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Thms.lean)
+[Observation laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Query.Checks
@@ -179,7 +179,7 @@ a private constructor and fixes the flat INT32 schema, selected leaf,
 reader limits, and immutable byte lookup. This entry point uses the standalone
 validator's `Unit` lookup error profile. Its query reports the original
 literal path, open or source stage, and group ordinal when available.
-[Runtime API](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Defs.lean)
+[Runtime API](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Defs.lean)
 
 **Preparation.** The application supplies the immutable byte lookup, including
 any I/O needed to capture the files. Preparation resolves every occurrence
@@ -211,7 +211,7 @@ The observation theorem uses the full reader on the same ordered listing and
 lookup. It preserves the projected schema, ordered rows with duplicates, and
 the first terminal outcome. The prepared query establishes its own group
 and file skip conditions. The EOF proof uses the exact captured bytes,
-schema, original group order and reader limits. [Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Thms.lean)
+schema, original group order and reader limits. [Observation laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Query.Prepared.Checks parquet-flat-scan-regression
@@ -260,8 +260,8 @@ which allows retained failures. The native test uses the pinned mixed
 Parquet companion to cover both skip levels, a null partition, ordered
 nullable rows, a retained late group error, and a rejected file that
 retains an error when its EOF check fails.
-[Prepared mixed query](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/MixedQuery/Defs.lean) ·
-[Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/MixedQuery/Thms.lean)
+[Prepared mixed query](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/MixedQuery/Defs.lean) ·
+[Observation laws](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/MixedQuery/Thms.lean)
 
 ## Fixtures and checks
 
@@ -278,7 +278,7 @@ header error. The Hive cases distinguish failure in a retained file from
 failure hidden by skip-open in a rejected file. The fixture hashes, producer
 recipe and independently checked page spans are in the
 [row-group fixture guide](parquet-flat-scan.md#independent-fixtures).
-[Lean checks](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Checks.lean)
+[Lean checks](../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Checks.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Snapshot.FlatInt32.Checks

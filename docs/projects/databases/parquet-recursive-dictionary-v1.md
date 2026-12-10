@@ -61,7 +61,7 @@ byte caps, and header-inclusive footer totals. A genuine Brotli dictionary file
 exercises the codec boundary. A late original index
 failure preserves the earlier group through empty projection and
 takes precedence over native output limits.
-[Fixture pins](../../scripts/parquet-recursive-dictionary-v1-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-dictionary-v1-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

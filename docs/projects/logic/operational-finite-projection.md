@@ -9,7 +9,7 @@ on environments. A supplied list of keys reconstructs a given environment
 if it covers every present binding. That list may repeat keys and may
 include absent keys.
 [Mathlib association lists at the pinned revision](https://github.com/leanprover/downstream-lean4/blob/569134c2fc750d92baa85d50cd925a7e20a93dd2/mathlib4/Mathlib/Data/List/AList.lean)
-· [Finite environments](../../Silmaril/Semantics/Operational/Environment/Finite/Thms.lean)
+· [Finite environments](../../../Silmaril/Semantics/Operational/Environment/Finite/Thms.lean)
 
 `Projection` compares a pair of CSLib transition systems with maps on
 states and action labels. The soundness direction preserves each transition.
@@ -18,7 +18,7 @@ its view. It must produce an actual finite step from that source, a label
 projecting to the semantic action, and a successor projecting to the
 semantic target. Keep any additional layout invariant in the finite
 state type so that a returned witness can serve as the next source.
-[One-step criterion](../../Silmaril/Semantics/Operational/Projection/Defs.lean)
+[One-step criterion](../../../Silmaril/Semantics/Operational/Projection/Defs.lean)
 
 `execution_readback` uses the chosen finite successor at each step and
 returns the full finite execution. Mapping its two lists recovers every
@@ -27,8 +27,8 @@ an executable write, read, erase and absent read against independent
 functional transitions. A second example projects two distinct middle
 states to one point. The individually projected labelled edges then form
 a path with no finite execution through the chosen middle witness.
-[Run theorems](../../Silmaril/Semantics/Operational/Projection/Thms.lean)
-· [Examples](../../Silmaril/Semantics/Operational/Environment/Finite/Examples.lean)
+[Run theorems](../../../Silmaril/Semantics/Operational/Projection/Thms.lean)
+· [Examples](../../../Silmaril/Semantics/Operational/Environment/Finite/Examples.lean)
 
 ## Runtime adapter
 

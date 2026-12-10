@@ -12,8 +12,8 @@ and the absence of protectors on its block. Allocation freshness
 gives separation from the local cell. `singleton_peer` embeds the
 previous one-place scripts with the same starting threads.
 
-[Finite-pool definitions and step interface](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Thms.lean)
-[Literal entry and adequacy](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Init/Thms.lean)
+[Finite-pool definitions and step interface](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Thms.lean)
+[Literal entry and adequacy](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Init/Thms.lean)
 
 ## Selected steps and the unselected frame
 
@@ -67,7 +67,7 @@ block 3 between those stores. Both runtimes execute
 `[0, 1, 2, 1, 0, 1, 2, 1]` and both peers return before the main
 allocates. A separate check uses the general matcher on that target
 run and derives both source returns, given source pool safety.
-[Three-slot Lean check](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Three-slot Lean check](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The theorem assumes related installed straight-line callees,
 the source pool safety premise for adequacy, and no-fork peer

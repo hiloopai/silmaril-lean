@@ -27,7 +27,7 @@ header tags and both advertised sizes. This slice is page-local and does
 not reconcile sibling page boundaries, assemble structs across pages, or
 interpret value encodings. The flat readers and scanner admission remain
 on their existing contracts.
-[Public theorems](../../Silmaril/Formats/Parquet/NestedPresence/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Parquet/NestedPresence/Thms.lean)
 
 ## Producer evidence
 
@@ -41,7 +41,7 @@ original frames, then passes the untouched PLAIN bytes through the
 existing INT32 and INT64 readers in the example. Additional controls
 cover impossible level 3, truncated and surplus section bytes, body
 caps and size mismatches, unsupported level tags, and CRC.
-[Fixture and producer pins](parquet-nested-footer-leaf.md#independent-fixtures) · [Independent probe](../../scripts/parquet-nested-presence/Oracle.py) · [Observed bytes](../../scripts/parquet-nested-presence/observations.txt)
+[Fixture and producer pins](parquet-nested-footer-leaf.md#independent-fixtures) · [Independent probe](../../../scripts/parquet-nested-presence/Oracle.py) · [Observed bytes](../../../scripts/parquet-nested-presence/observations.txt)
 
 ```sh
 set -o pipefail

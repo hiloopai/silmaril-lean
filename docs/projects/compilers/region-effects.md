@@ -21,7 +21,7 @@ category. Its result has type `Set (Payload k)`.
 `DirectKind` is an optional reusable vocabulary, including instruction identity,
 reads, writes, clobbers, calls, syscalls, UB, trap, fault and raise. Supplying a
 payload family chooses each domain separately. The checked
-[`Examples.Payload`](../../Silmaril/Semantics/Region/Effects/Examples/Defs.lean)
+[`Examples.Payload`](../../../Silmaril/Semantics/Region/Effects/Examples/Defs.lean)
 uses natural-number read addresses, symbolic write addresses, bounded register
 and syscall numbers, strings for instructions/calls, and unit payloads for
 abnormal effects. The different read/write domains are deliberate: a combined

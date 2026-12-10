@@ -17,7 +17,7 @@ with no footer groups produces a schema-only stream. Both streams
 terminate with explicit EOS. `convert_readback` witnesses the original
 indexed groups, the exact field, the batch and row counts, and the
 nullable octets within each batch. It also gives their flattened table
-observation. [Theorem header](../../Silmaril/Formats/Parquet/Plain/ByteArray/ToIpc/Thms.lean)
+observation. [Theorem header](../../../Silmaril/Formats/Parquet/Plain/ByteArray/ToIpc/Thms.lean)
 
 The pure result carries either complete stream bytes or the original
 error tagged with its stage. Source admission and the first indexed
@@ -47,7 +47,7 @@ by the checked Parquet footer. The late source control changes the
 length word at byte 162 and reports group 1, column 1, page 0, header
 byte 136 with an unchanged first group. Writer controls cover a
 12-byte value limit and an IPC batch-count limit.
-[Fixture hashes](../../scripts/parquet-byte-array-to-ipc-oracle/sha256.json)
+[Fixture hashes](../../../scripts/parquet-byte-array-to-ipc-oracle/sha256.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.ToIpc.Checks +Silmaril.Formats.Parquet.Plain.ByteArray.ToIpc.Source.Checks
@@ -80,13 +80,13 @@ slots from the original checked footer groups. Parquet admission and
 indexed read errors precede intermediate writer errors. Intermediate
 errors precede the CSV export, CSV import and final writer stages.
 The late-source law retains the original error and the preceding groups
-in the separate source trace. [Theorem header](../../Silmaril/Formats/Parquet/Plain/ByteArray/ToCsv/Thms.lean)
+in the separate source trace. [Theorem header](../../../Silmaril/Formats/Parquet/Plain/ByteArray/ToCsv/Thms.lean)
 
 PyArrow independently reads the selected column from the four fixtures
 above and compares it with both actual BinaryView stages. CPython checks
 the CSV tokens and generates separate CSV inputs that Lean imports.
-[Comparator](../../scripts/parquet-opaque-typed-csv-oracle/check.py) ·
-[Artifact pins](../../scripts/parquet-opaque-typed-csv-oracle/sha256.json)
+[Comparator](../../../scripts/parquet-opaque-typed-csv-oracle/check.py) ·
+[Artifact pins](../../../scripts/parquet-opaque-typed-csv-oracle/sha256.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.ToCsv.Checks
@@ -118,7 +118,7 @@ any writer check, and the original writer error after CSV admission.
 import under their respective limits. The returned group contains the
 original selected slots flattened in footer order. The comparison is
 on the descriptor and rows. The output writer always uses one group.
-[Reverse bridge laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/FromCsv/Thms.lean)
+[Reverse bridge laws](../../../Silmaril/Formats/Parquet/Plain/ByteArray/FromCsv/Thms.lean)
 
 The comparator reuses the four pinned forward sources and reads the
 actual Lean CSV from each. CPython 3.13.5, PyArrow 26.0.1 and Thrift 0.25.0
@@ -129,8 +129,8 @@ text. The comparator checks exact names, nullability, ordered octets,
 native page framing, and the existing default hashes. Refusal controls
 exercise the selected separator and terminator, a malformed suffix,
 and precedence across the CSV and writer bounds.
-[Comparator](../../scripts/parquet-byte-array-from-typed-csv-oracle/check.py) ·
-[Artifact pins](../../scripts/parquet-byte-array-from-typed-csv-oracle/sha256.json)
+[Comparator](../../../scripts/parquet-byte-array-from-typed-csv-oracle/check.py) ·
+[Artifact pins](../../../scripts/parquet-byte-array-from-typed-csv-oracle/sha256.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Plain.ByteArray.FromCsv.Checks

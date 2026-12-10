@@ -3,7 +3,7 @@
 This document reconciles the concurrency and storage analysis (#5856) with the Lean models and proofs merged on `main`:
 
 - **#5910:** Redis completed-history **SC vs real-time** (`Silmaril.Servers.Redis.History`) and **block atomicity vs command interleaving** (`Silmaril.Servers.Redis.Blocks`).
-- **#5847:** Single-key **strong vs replicated object storage** (`Silmaril.Servers.ObjectStore`) and **conditional replica convergence** (`Silmaril.Servers.ObjectStore.Progress`), companion notes in [docs/projects/object-storage-consistency.md](../object-storage-consistency.md).
+- **#5847:** Single-key **strong vs replicated object storage** (`Silmaril.Servers.ObjectStore`) and **conditional replica convergence** (`Silmaril.Servers.ObjectStore.Progress`), companion notes in [docs/projects/formats/object-storage-consistency.md](../../formats/object-storage-consistency.md).
 - **#5902:** Fixed-key **Redis-to-object-register history bridge** (`Silmaril.Servers.Redis.ObjectStore`).
 
 Every section separates **Checked on `main`**, **Empirical Redis OSS `8.12.0` / provider documentation evidence**, and **Open scope**.
@@ -21,11 +21,11 @@ Command-level atomicity is distinct from OS-level process threading:
   - `src/server.c:3429` (`InitServerLast`) unconditionally calls `bioInit()` and `initThreadedIO()`.
   - `src/bio.c:171-178` (`bioInit`) unconditionally spawns `BIO_WORKER_NUM` background threads via `pthread_create` (lazy freeing, file closing, AOF fsync).
   - `redis.conf` (`# THREADED I/O`) documents side threads for `UNLINK`/I/O and optional `io-threads` for socket I/O and protocol parsing.
-  - Consequence for the container boundary ([docs/projects/containers.md](../containers.md#real-images-loading-redis)): `redis-server` executes `clone(CLONE_THREAD)` at startup, so `Containers.Machine.seqPolicy` rejects it by design; binary verification requires the planned parallel x86-64 machine semantics.
+  - Consequence for the container boundary ([docs/projects/systems/containers.md](../../systems/containers.md#real-images-loading-redis)): `redis-server` executes `clone(CLONE_THREAD)` at startup, so `Containers.Machine.seqPolicy` rejects it by design; binary verification requires the planned parallel x86-64 machine semantics.
 
 ### Checked SC vs real-time scheduling (`Silmaril.Servers.Redis.History`, #5910)
 
-[`Silmaril/Servers/Redis/History/Defs.lean`](../../../Silmaril/Servers/Redis/History/Defs.lean) defines sequential consistency directly over completed Redis histories (`History.Valid`):
+[`Silmaril/Servers/Redis/History/Defs.lean`](../../../../Silmaril/Servers/Redis/History/Defs.lean) defines sequential consistency directly over completed Redis histories (`History.Valid`):
 
 - `History.schedule order := order.map fun request => (request.id, request.command)`
 - `Invocation.ClientBefore first second : Prop := first.client = second.client ∧ first.invoked < second.invoked` (preserves per-client invocation order, including pipelining).
@@ -34,7 +34,7 @@ Command-level atomicity is distinct from OS-level process threading:
 - `MatchesReplies (reply : Nat → Reply) (log : List (State.Op Command Reply)) : Prop := ∀ op ∈ log, op.resp = reply op.id`
 - `SequentiallyConsistent store history reply : Prop := ∃ outcome, sc store history outcome ∧ MatchesReplies reply outcome.1`
 
-**Checked theorems ([`Silmaril/Servers/Redis/History/Thms.lean`](../../../Silmaril/Servers/Redis/History/Thms.lean)):**
+**Checked theorems ([`Silmaril/Servers/Redis/History/Thms.lean`](../../../../Silmaril/Servers/Redis/History/Thms.lean)):**
 
 | Theorem | Exact statement |
 | --- | --- |
@@ -47,7 +47,7 @@ Command-level atomicity is distinct from OS-level process threading:
 
 #### Worked example: SC vs real time (checked witness for `sc_without_real_time`)
 
-In [`Silmaril/Proofs/Servers/Redis/History.lean`](../../../Silmaril/Proofs/Servers/Redis/History.lean), start from `Store.empty` with key `[]` (the empty byte string) and two nonoverlapping invocations on distinct clients:
+In [`Silmaril/Proofs/Servers/Redis/History.lean`](../../../../Silmaril/Proofs/Servers/Redis/History.lean), start from `Store.empty` with key `[]` (the empty byte string) and two nonoverlapping invocations on distinct clients:
 
 ```text
 Invocation 0 (Client 0): SET [] [1]   invoked = 0, returned = 1   recorded reply = .ok
@@ -58,18 +58,18 @@ Invocation 1 (Client 1): GET []       invoked = 2, returned = 3   recorded reply
 2. **Sequentially consistent? Yes.** Because Client 0 ≠ Client 1, `ClientBefore` imposes no ordering edge between the two invocations. The reversed permutation `[readCall, writeCall]` satisfies `SCOrder`, executes `GET []` on `Store.empty` (yielding `.null`) followed by `SET [] [1]` (yielding `.ok`), and matches `staleReply` (`0 ↦ .ok`, `1 ↦ .null`).
 3. **Real-time (`concurrent`)? No.** Because `writeCall.returned = 1 < 2 = readCall.invoked`, `writeCall.Precedes readCall` holds. By `concurrent_iff_run_of_order`, the only admissible real-time schedule is `[writeCall, readCall]`, which gives `GET []` the reply `.bulk [1] ≠ .null`.
 
-(This complements the generic counter separation `Silmaril.Servers.Conn.counter_sc` / `counter_not_lin` already checked in [`Silmaril/Servers/Conn/Thms.lean`](../../../Silmaril/Servers/Conn/Thms.lean).)
+(This complements the generic counter separation `Silmaril.Servers.Conn.counter_sc` / `counter_not_lin` already checked in [`Silmaril/Servers/Conn/Thms.lean`](../../../../Silmaril/Servers/Conn/Thms.lean).)
 
 ### Checked block atomicity vs command interleaving (`Silmaril.Servers.Redis.Blocks`, #5910)
 
-[`Silmaril/Servers/Redis/Blocks/Defs.lean`](../../../Silmaril/Servers/Redis/Blocks/Defs.lean) models fixed sequences of identified commands (`Block := List (Nat × Command)`) under two scheduling abstractions:
+[`Silmaril/Servers/Redis/Blocks/Defs.lean`](../../../../Silmaril/Servers/Redis/Blocks/Defs.lean) models fixed sequences of identified commands (`Block := List (Nat × Command)`) under two scheduling abstractions:
 
 - `CommandInterleaving (blocks : List Block) (order : Block) : Prop := (blocks.flatten.map Prod.fst).Nodup ∧ order.Perm blocks.flatten ∧ ∀ block ∈ blocks, block <+ order` — switches freely at individual atomic commands while preserving each block's internal order and globally unique occurrence IDs.
 - `runBlocks : Store → List Block → Observation` — runs whole blocks contiguously in order, threading the store and concatenating logs.
 - `interleaved : Outcomes (List Block) Observation` — all observations from some `CommandInterleaving`.
 - `blockAtomic : Outcomes (List Block) Observation` — all observations from running some permutation of whole blocks contiguously (`(blocks.flatten.map Prod.fst).Nodup ∧ ∃ order, order.Perm blocks ∧ runBlocks store order = outcome`).
 
-**Checked theorems ([`Silmaril/Servers/Redis/Blocks/Thms.lean`](../../../Silmaril/Servers/Redis/Blocks/Thms.lean)):**
+**Checked theorems ([`Silmaril/Servers/Redis/Blocks/Thms.lean`](../../../../Silmaril/Servers/Redis/Blocks/Thms.lean)):**
 
 | Theorem | Exact statement |
 | --- | --- |
@@ -79,7 +79,7 @@ Invocation 1 (Client 1): GET []       invoked = 2, returned = 3   recorded reply
 
 #### Worked example: block atomicity vs command interleaving (checked witness for `interleaved_not_blockAtomic`)
 
-In [`Silmaril/Proofs/Servers/Redis/Blocks.lean`](../../../Silmaril/Proofs/Servers/Redis/Blocks.lean), start from `Store.empty` with two blocks on key `[]`:
+In [`Silmaril/Proofs/Servers/Redis/Blocks.lean`](../../../../Silmaril/Proofs/Servers/Redis/Blocks.lean), start from `Store.empty` with two blocks on key `[]`:
 
 ```text
 Block writes = [(0, SET [] [1]), (1, SET [] [2])]
@@ -94,13 +94,13 @@ Block read   = [(2, GET [])]
 
 Under `interleaved`, the `GET []` slips between the two `SET`s and observes `[1]`. Under `blockAtomic`, only two whole-block permutations exist—yielding `.bulk [2]` or `.null` for the `GET`—so `[.ok, .bulk [1], .ok]` is strictly excluded from `blockAtomic`.
 
-**Scope boundary (checked model vs empirical Redis transactions):** `blockAtomic` is a **scheduling abstraction** over modeled core command sequences. Standalone `MULTI`/`EXEC`/`DISCARD` queueing landed separately in #5936 ([`Transaction/Thms.lean`](../../../Silmaril/Servers/Redis/Transaction/Thms.lean), linking to `Blocks.blockAtomic` via `run_blockAtomic`), while `WATCH`/`UNWATCH` optimistic CAS, integrated `Resp`/concurrent-history transactions, Lua scripts (`EVAL`/`EVALSHA`), pipelined TCP framing, and Redis async replication / `WAIT` remain **open scope** (empirical behavior documented in [Redis Transactions](https://redis.io/docs/latest/develop/using-commands/transactions/) and [Redis Replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/)).
+**Scope boundary (checked model vs empirical Redis transactions):** `blockAtomic` is a **scheduling abstraction** over modeled core command sequences. Standalone `MULTI`/`EXEC`/`DISCARD` queueing landed separately in #5936 ([`Transaction/Thms.lean`](../../../../Silmaril/Servers/Redis/Transaction/Thms.lean), linking to `Blocks.blockAtomic` via `run_blockAtomic`), while `WATCH`/`UNWATCH` optimistic CAS, integrated `Resp`/concurrent-history transactions, Lua scripts (`EVAL`/`EVALSHA`), pipelined TCP framing, and Redis async replication / `WAIT` remain **open scope** (empirical behavior documented in [Redis Transactions](https://redis.io/docs/latest/develop/using-commands/transactions/) and [Redis Replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/)).
 
 ---
 
 ## 2. Single-key object storage safety and conditional convergence (Checked on `main`, #5847)
 
-[`Silmaril/Servers/ObjectStore/Defs.lean`](../../../Silmaril/Servers/ObjectStore/Defs.lean) models one initially absent, unversioned object key over `Silmaril.Servers.State`:
+[`Silmaril/Servers/ObjectStore/Defs.lean`](../../../../Silmaril/Servers/ObjectStore/Defs.lean) models one initially absent, unversioned object key over `Silmaril.Servers.State`:
 
 - **Interface:** `Request Value` (`get | put value | delete`), `Response Value` (`value (Option Value) | ack`), `History Value := State.Hist (Request Value) (Response Value)` (ordered call/return history with request IDs; overlapping and pending calls are allowed).
 - **Strong whole-object register (`strong Value`):**
@@ -113,7 +113,7 @@ Under `interleaved`, the `GET []` slips between the two `SET`s and observes `[1]
   - `ReplicaState.handleAt s r`: `.get` returns `.value (s.copies r)`; `.put v` and `.delete` update `latest` and refresh the serving replica `r` together, acknowledging immediately without waiting for other replicas.
   - `replicated Value others`: `Server` whose `handler` chooses any replica `r` via `handleAt`, and whose internal `env` step refreshes any replica `r` via `refresh`, starting from `⟨none, fun _ => none⟩`.
 
-**Checked safety theorems ([`Silmaril/Servers/ObjectStore/Thms.lean`](../../../Silmaril/Servers/ObjectStore/Thms.lean)):**
+**Checked safety theorems ([`Silmaril/Servers/ObjectStore/Thms.lean`](../../../../Silmaril/Servers/ObjectStore/Thms.lean)):**
 
 | Theorem | Exact statement |
 | --- | --- |
@@ -125,13 +125,13 @@ Under `interleaved`, the `GET []` slips between the two `SET`s and observes `[1]
 
 ### Checked conditional convergence (`Silmaril.Servers.ObjectStore.Progress`, #5847)
 
-Pure eventual consistency is **not** a finite-trace safety property (Alpern & Schneider 1985; Vogels 2009): observing stale reads on any finite prefix never falsifies eventual convergence because replicas may still refresh later. [`Silmaril/Servers/ObjectStore/Progress/Defs.lean`](../../../Silmaril/Servers/ObjectStore/Progress/Defs.lean) and [`Progress/Thms.lean`](../../../Silmaril/Servers/ObjectStore/Progress/Thms.lean) make the exact progress hypotheses explicit over infinite host continuations `ReplicaRun Value others`:
+Pure eventual consistency is **not** a finite-trace safety property (Alpern & Schneider 1985; Vogels 2009): observing stale reads on any finite prefix never falsifies eventual convergence because replicas may still refresh later. [`Silmaril/Servers/ObjectStore/Progress/Defs.lean`](../../../../Silmaril/Servers/ObjectStore/Progress/Defs.lean) and [`Progress/Thms.lean`](../../../../Silmaril/Servers/ObjectStore/Progress/Thms.lean) make the exact progress hypotheses explicit over infinite host continuations `ReplicaRun Value others`:
 
 - **`ReplicaRun.QuiescentFrom run cutoff`:** From `cutoff` onward, every newly executed log entry is `.get` (so no pending `PUT` or `DELETE` executes at or after `cutoff`).
 - **`ReplicaRun.RefreshesAfter run cutoff`:** Every replica `r : Replica others` takes a refresh step at some index `n ≥ cutoff` (`run.conf (n + 1) = { run.conf n with st := (run.conf n).st.refresh r }`; refreshing an already up-to-date replica may stutter).
 - **`ReplicaRun.ConvergesAfter run cutoff`:** `∃ settled, cutoff ≤ settled ∧ ∀ n, settled ≤ n → ∀ r, (run.conf n).st.copies r = (run.conf cutoff).st.latest`.
 
-**Checked convergence theorems ([`Silmaril/Servers/ObjectStore/Progress/Thms.lean`](../../../Silmaril/Servers/ObjectStore/Progress/Thms.lean)):**
+**Checked convergence theorems ([`Silmaril/Servers/ObjectStore/Progress/Thms.lean`](../../../../Silmaril/Servers/ObjectStore/Progress/Thms.lean)):**
 
 | Theorem | Exact statement / meaning |
 | --- | --- |
@@ -147,7 +147,7 @@ Pure eventual consistency is **not** a finite-trace safety property (Alpern & Sc
 
 ## 3. Fixed-key Redis-to-object bridge (`Silmaril.Servers.Redis.ObjectStore`, #5902)
 
-[`Silmaril/Servers/Redis/ObjectStore/Defs.lean`](../../../Silmaril/Servers/Redis/ObjectStore/Defs.lean) and [`Thms.lean`](../../../Silmaril/Servers/Redis/ObjectStore/Thms.lean) connect completed Redis byte-KV executions to `ObjectStore.strong Bytes` and `ObjectStore.replicated Bytes others`.
+[`Silmaril/Servers/Redis/ObjectStore/Defs.lean`](../../../../Silmaril/Servers/Redis/ObjectStore/Defs.lean) and [`Thms.lean`](../../../../Silmaril/Servers/Redis/ObjectStore/Thms.lean) connect completed Redis byte-KV executions to `ObjectStore.strong Bytes` and `ObjectStore.replicated Bytes others`.
 
 ### Fixed-key bridge scope and `DEL` acknowledgement collapse
 
@@ -167,16 +167,16 @@ The adapter (`Silmaril.Servers.Redis.ObjectStoreBridge`) fixes one byte key `key
   ```
   - `GET` preserves the exact payload bytes **and** distinguishes an empty string (`.bulk [] ↦ .value (some [])`) from absence (`.null ↦ .value none`).
   - Plain `SET`'s `.ok` **and both singleton `DEL` integer counts** (`.integer 0` when the key was absent, `.integer 1` when it was present) collapse to `.ack` at the object API, matching `ObjectStore.registerStep`'s unconditional `.ack` on `.delete`.
-  - [`Redis/ObjectStore/Checks.lean`](../../../Silmaril/Servers/Redis/ObjectStore/Checks.lean) explicitly checks the five-step sequence `[(0, .del key []), (1, .set key []), (2, .get key), (3, .del key []), (4, .get key)]` from `Store.empty`:
+  - [`Redis/ObjectStore/Checks.lean`](../../../../Silmaril/Servers/Redis/ObjectStore/Checks.lean) explicitly checks the five-step sequence `[(0, .del key []), (1, .set key []), (2, .get key), (3, .del key []), (4, .get key)]` from `Store.empty`:
     - Redis replies: `[.integer 0, .ok, .bulk [], .integer 1, .null]`.
     - Projected object replies: `[.ack, .ack, .value (some []), .ack, .value none]`.
 - **Event observation (`Observes key input outcome events`):**
   - `Events := List (Nat × State.Ev Request Response)` keeps Redis's original invocation and return positions (gaps allowed), required strictly increasing (`ordered : events.Pairwise (fun a b => a.1 < b.1)`).
   - `call` and `ret` enforce exact correspondence between `input` / `outcome.1` and `events`, matching replies by occurrence ID independently of execution vs return order.
-  - [`Redis/ObjectStore/Checks.lean`](../../../Silmaril/Servers/Redis/ObjectStore/Checks.lean) checks an overlapping pair where `read := ⟨41, 1, .get key, 4, 12⟩` invokes first and returns first, while `write := ⟨7, 0, .set key payload, 6, 16⟩` linearizes first so `read` observes `some payload`, yielding `(ObjectStore.strong Bytes).Hists events.history`.
+  - [`Redis/ObjectStore/Checks.lean`](../../../../Silmaril/Servers/Redis/ObjectStore/Checks.lean) checks an overlapping pair where `read := ⟨41, 1, .get key, 4, 12⟩` invokes first and returns first, while `write := ⟨7, 0, .set key payload, 6, 16⟩` linearizes first so `read` observes `some payload`, yielding `(ObjectStore.strong Bytes).Hists events.history`.
   - **Client-identity drop:** Redis's `concurrent` enforces both real-time precedence and same-client invocation order; `ObjectStore.History Bytes` (`events.history`) preserves real-time call/return order and occurrence IDs, **without client identities**.
 
-**Checked bridge theorems ([`Silmaril/Servers/Redis/ObjectStore/Thms.lean`](../../../Silmaril/Servers/Redis/ObjectStore/Thms.lean)):**
+**Checked bridge theorems ([`Silmaril/Servers/Redis/ObjectStore/Thms.lean`](../../../../Silmaril/Servers/Redis/ObjectStore/Thms.lean)):**
 
 | Theorem | Exact statement |
 | --- | --- |
@@ -191,7 +191,7 @@ The adapter (`Silmaril.Servers.Redis.ObjectStoreBridge`) fixes one byte key `key
 
 ### Worked checked stale-replica case (`staleEvents`, #5847 & #5902)
 
-In [`Silmaril/Servers/Redis/ObjectStore/Defs.lean`](../../../Silmaril/Servers/Redis/ObjectStore/Defs.lean):
+In [`Silmaril/Servers/Redis/ObjectStore/Defs.lean`](../../../../Silmaril/Servers/Redis/ObjectStore/Defs.lean):
 
 ```lean
 def staleEvents : Events :=
@@ -218,7 +218,7 @@ pos 3: ret  1  VALUE none   (stale read observes absence!)
 
 ## 4. Checked models versus named AWS S3, Hetzner, and other provider claims
 
-A central discipline of [docs/projects/object-storage-consistency.md](../object-storage-consistency.md) (#5847, #5902) is keeping **provider-neutral checked Lean models** strictly distinct from **named cloud-provider documentation**. Nothing in `Silmaril.Servers.ObjectStore` or `Silmaril.Servers.Redis.ObjectStore` proves conformance of AWS S3, Hetzner Object Storage, OpenStack Swift, or Ceph RGW.
+A central discipline of [docs/projects/formats/object-storage-consistency.md](../../formats/object-storage-consistency.md) (#5847, #5902) is keeping **provider-neutral checked Lean models** strictly distinct from **named cloud-provider documentation**. Nothing in `Silmaril.Servers.ObjectStore` or `Silmaril.Servers.Redis.ObjectStore` proves conformance of AWS S3, Hetzner Object Storage, OpenStack Swift, or Ceph RGW.
 
 | Model or named provider | Status | Single-key read-after-write (`PUT`/`DELETE` → `GET`) | What is explicitly outside the checked single-key register |
 | --- | --- | --- | --- |

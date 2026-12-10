@@ -1,6 +1,6 @@
 # Bounded root optimization for loop-free PEGs
 
-The [executable optimizer](../../Silmaril/SSA/Peggy/Optimizer/Defs.lean)
+The [executable optimizer](../../../Silmaril/SSA/Peggy/Optimizer/Defs.lean)
 discovers rule instances, generates PEG rows, replays sorted Egg
 explanations, and chooses a candidate. It uses a single result, a fixed
 typed parameter list, and a ranked zero-loop graph with parameters,
@@ -23,7 +23,7 @@ sorted term comparison. Matching uses the current graph, including
 rows generated on earlier steps. It performs syntactic matching and
 can revisit equivalent unfolded trees at different vertices.
 
-[`RootMatch.sound`](../../Silmaril/SSA/Peggy/Optimizer/Thms.lean)
+[`RootMatch.sound`](../../../Silmaril/SSA/Peggy/Optimizer/Thms.lean)
 connects a discovered binding to instantiation of its rule law.
 The guard premises are the equalities of the actual instantiated
 guard sides. The law quantifies over all partial Egg variable
@@ -34,7 +34,7 @@ operands. It shifts all old vertices and references by `Fin.succ`
 and makes the new row the root. A computed rank admits that graph
 through the existing executable rank checker, and `extend_admitted`
 proves that this rank always succeeds.
-[`Extension.fold_succ` and `Extension.denote_succ`](../../Silmaril/SSA/Peggy/Optimizer/Extension/Thms.lean)
+[`Extension.fold_succ` and `Extension.denote_succ`](../../../Silmaril/SSA/Peggy/Optimizer/Extension/Thms.lean)
 prove that the injection preserves every old node's fold and its
 native Figure 11 partial value at the shared inputs.
 
@@ -77,7 +77,7 @@ remain separate obligations.
 
 ## Worked regression
 
-The [fixture](../../tests/ssa/PeggyEgg.lean) starts with
+The [fixture](../../../tests/ssa/PeggyEgg.lean) starts with
 `φ(yes(), (x+x)+x, bottom())`. It discovers the guarded branch
 rewrite and creates a new add root, then matches that generated root
 against a repeated-variable rule and creates a triple root. Depths

@@ -2,7 +2,7 @@
 
 The institution's sentences are pairs of typed numbered graphs with the
 same entry and exit interfaces. Both graphs must have
-[`ExplicitRuntime.Checked`](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Defs.lean)
+[`ExplicitRuntime.Checked`](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Defs.lean)
 witnesses. Data ports are values or selectors. A final runtime port at
 each boundary carries the single live token. Each binding takes its
 designated live token, γ supplies it to the selected arm, and θ uses the
@@ -55,8 +55,8 @@ with the blocked variant. A bypass retains the initial token. A
 separate typed graph returning the stale entry token has no admission
 witness and cannot form a sentence.
 
-[Institution API](../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Wires/Thms.lean) ·
-[Fixture](../../../../tests/ssa/RVSDGNestedThetaPartialWires.lean)
+[Institution API](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Wires/Thms.lean) ·
+[Fixture](../../../../../tests/ssa/RVSDGNestedThetaPartialWires.lean)
 
 ## Reproduce
 

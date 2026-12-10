@@ -1,6 +1,6 @@
 # Graph-local discovery for checked parent/child reversion
 
-[`Nested.Region.Automatic.extract`](../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Automatic/Defs.lean)
+[`Nested.Region.Automatic.extract`](../../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Automatic/Defs.lean)
 takes a typed PEG with a singleton designated root tuple, a demand rank for
 that graph, and a typed Boolean negation opcode. It recovers a candidate
 descriptor and runs the existing graph-local `Nested.Region.check` on the
@@ -38,7 +38,7 @@ A child projection using a different count operand fails discovery.
 
 ## Finite-return contract
 
-[`Recovered.observe_of_returns`](../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Automatic/Thms.lean)
+[`Recovered.observe_of_returns`](../../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Automatic/Thms.lean)
 uses the configured opcode's negation law to relate any successful emitted
 SIMPLE return to the original PEG's Figure 11 observation on the same input.
 `Recovered.returns_iff_exits` reuses the checked region's finite correspondence

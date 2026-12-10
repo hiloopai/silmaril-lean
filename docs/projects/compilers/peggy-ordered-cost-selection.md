@@ -62,10 +62,10 @@ The emitter handles direct eval roots of carried slots in the
 existing parentless primitive loop fragment. Enumeration completeness,
 global cost optimality, and effects are outside the result.
 
-[Selector definitions](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Defs.lean) ·
-[Selector theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Thms.lean) ·
-[Tuple reverter](../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Bundle/Thms.lean) ·
-[Regression](../../tests/ssa/PeggySimpleValidation.lean)
+[Selector definitions](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Defs.lean) ·
+[Selector theorems](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Thms.lean) ·
+[Tuple reverter](../../../Silmaril/SSA/PEG/Simple/Revert/While/Region/Bundle/Thms.lean) ·
+[Regression](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Thms PeggySimpleValidationTests

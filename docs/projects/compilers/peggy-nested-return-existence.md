@@ -36,6 +36,6 @@ graph. It constructs the emitted trace for outer count two with child
 counts two and one, and for outer count zero with no child pass needed.
 The existing executable fixture also checks the accumulated result 4.
 
-[Certificate definitions](../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Defs.lean) ·
-[Finite return theorems](../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Thms.lean) ·
-[Regression](../../tests/ssa/PEGCanonicalWhile.lean)
+[Certificate definitions](../../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Defs.lean) ·
+[Finite return theorems](../../../Silmaril/SSA/PEG/Simple/Revert/While/Nested/Region/Thms.lean) ·
+[Regression](../../../tests/ssa/PEGCanonicalWhile.lean)

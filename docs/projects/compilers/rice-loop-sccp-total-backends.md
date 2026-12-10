@@ -5,7 +5,7 @@ MLIR CF and numbered RVSDG artifacts in one of three outcomes. It takes the
 same fixed five-block source, fixed-width word result, and
 `BankDecidableEq Word (dataPorts regs)` instance as the specialist. It runs the certified SCCP FIFO
 once and uses the existing dispatch admission.
-[Total API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Defs.lean) ·
+[Total API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Defs.lean) ·
 [Worklist compiler](rice-loop-sccp-two-route-worklist.md)
 
 | Outcome | Feedback marks | Artifacts |
@@ -18,7 +18,7 @@ once and uses the existing dispatch admission.
 `compile_neitherMarked_iff` check the classification and the emitted
 artifacts. The existing `Backends.compile` and `Backends.Worklist.compile`
 continue to report their precise singleton-specialization refusals.
-[Outcome and execution laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Thms.lean) ·
+[Outcome and execution laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Thms.lean) ·
 [Specialization contract](rice-loop-sccp-compile-backends.md)
 
 The original CF target uses the shared source-table emitter. It retains
@@ -30,8 +30,8 @@ test the first header before θ starts. A continuing θ body uses a second
 γ to choose the original feedback column, runs the next header, and
 returns its whole bank with the next test. An immediate exit reads the
 first header's result at θ bound zero.
-[CF frames](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Thms.lean) ·
-[Numbered packet and runner](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Numbered/Thms.lean)
+[CF frames](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Thms.lean) ·
+[Numbered packet and runner](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Numbered/Thms.lean)
 
 For feedback limit `n`, the matched budgets are `3 * n + 2` original
 blocks, `3 * n + 3` original CF blocks, and `n` θ activations. The extra
@@ -80,7 +80,7 @@ byte and stops. Entry with false selected reaches just the doubling route.
 The immediate exit returns the original `7` without a feedback visit.
 Lean also checks that the continuing fixture has no finite return in
 either backend.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Total/Regression.lean)
 
 Rice §3.6 Figure 3.7 and §3.7 Figure 3.8 motivate the executable-edge
 marks used to choose the outcome. The worklist guide pins the Rice scan

@@ -29,7 +29,7 @@ to `g` on both sides. The result includes source safety there and all the
 fields of `PhaseScheduler.Active`, including the public-write policy.
 `AliasedActivationRun.active_phase` gives the existing phase relation at
 the literal call to `g`.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Thms.lean)
 
 ## Frozen anchors
 
@@ -87,7 +87,7 @@ target store fix its actual successor. The poison let is also inverted.
 Each of the four target microsteps has one source step. After the let,
 the relation enters the existing Active `g` phase and uses its
 publication, call exit, and return rules.
-[Phase statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Aliases/Thms.lean)
+[Phase statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Aliases/Thms.lean)
 
 `Entry.Scheduled.init_call_refines_with_aliases` feeds the literal
 twelve-step prefix and the two ordered retag replays into that ranked
@@ -99,7 +99,7 @@ target fair divergence to source fair divergence. The return observation records
 both empty results, the related public byte, and the erased call token. The result covers one no-fork slot with stable-entry aliases
 and the admitted disjoint-store callee model. Aliases changed by the
 implicit retag read and general peer schedules require separate proofs.
-[InitCall theorem](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Simulation/Thms.lean)
+[InitCall theorem](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Scheduled/Aliases/Simulation/Thms.lean)
 
 The frozen `simulation/adequacy.v:191–231,261–286` supplies the finite
 schedule, safety, fair-divergence and observed-return clauses used here.

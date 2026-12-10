@@ -61,7 +61,7 @@ at the start of a round, and `simulation/fairness_adequacy.v:679–692`
 gives the broader fair-transfer boundary. The more general open-call
 closure is `simulation/closed_sim.v:679–693`.
 
-[Theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/ProtectedBridge/Thms.lean) · [Caller replay and handoff](pldi25-example18-protected-replay.md) · [Finite tree adequacy](pldi25-example18-fork-tree.md)
+[Theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/ProtectedBridge/Thms.lean) · [Caller replay and handoff](pldi25-example18-protected-replay.md) · [Finite tree adequacy](pldi25-example18-fork-tree.md)
 
 ## Cyclic store scripts
 
@@ -102,7 +102,7 @@ infinite fair runs under physical source safety.
 
 The scope is a finite layout of initially present scripts, the supported
 single-protector caller, and certified finite fork trees. See the
-[multi-loop theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Thms.lean).
+[multi-loop theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Thms.lean).
 
 ## Caller interface and finite CPS plans
 
@@ -249,7 +249,7 @@ table and physical phase relation provide the corresponding restricted
 obligations. The earlier fairness anchors apply to the same growing
 scheduler and its start-of-round active sets.
 
-[Helper theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/Thms.lean)
+[Helper theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/Thms.lean)
 
 ## Selecting an arm from a loaded scalar
 
@@ -352,7 +352,7 @@ frames. The current overlap result covers the active callee and cyclic
 slot selections. The existing full fair-adequacy theorem still uses
 the disjoint footprint policy.
 
-[Shared-writer theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
+[Shared-writer theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
 
 ## Relational cyclic slots at literal entry
 
@@ -395,7 +395,7 @@ The initializer and selected cyclic closure establish the relational
 interface on the original physical pools. The next section extends it
 to all selected indices and derives adequacy.
 
-[Relational cyclic frame theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Relational/Thms.lean)
+[Relational cyclic frame theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Relational/Thms.lean)
 
 ## Shared-writer adequacy on the original growing pools
 
@@ -443,7 +443,7 @@ loads the peer's `1`, takes the recursive arm, and supplies an infinite
 fair target run. The theorem produces its fair source run from
 `Finite.Safe` on the original source pool.
 
-[Shared-writer adequacy theorem](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
+[Shared-writer adequacy theorem](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
 
 The frozen contextual theorem and the scalar continuation extension are
 compared in the [Example 18 contextual boundary note](pldi25-example18-context-boundary.md).

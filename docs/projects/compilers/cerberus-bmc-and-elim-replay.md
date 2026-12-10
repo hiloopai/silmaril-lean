@@ -4,7 +4,7 @@ The pinned writable-global `read_g` proof has one `and-elim` whose immediate par
 
 ## Reproduce
 
-Use the [asserted replay instructions](cerberus-bmc-asserted-replay.md), applying [typed-or-and-elim-v1.patch](../../tools/cerberus-bmc/typed-or-and-elim-v1.patch) after `typed-or-asserted-v1.patch`. Set `SILMARIL_BMC_TYPED_OR_AND_ELIM=1` in addition to the asserted co-capture flags. This adds a fourth component to the bundle (v3). With the new flag unset, the v2 bundle reproduces unchanged. There is no separate check or proof lookup.
+Use the [asserted replay instructions](cerberus-bmc-asserted-replay.md), applying [typed-or-and-elim-v1.patch](../../../tools/cerberus-bmc/typed-or-and-elim-v1.patch) after `typed-or-asserted-v1.patch`. Set `SILMARIL_BMC_TYPED_OR_AND_ELIM=1` in addition to the asserted co-capture flags. This adds a fourth component to the bundle (v3). With the new flag unset, the v2 bundle reproduces unchanged. There is no separate check or proof lookup.
 
 ```sh
 python3 tools/cerberus-bmc/split-typed-or-proof-bundle.py \

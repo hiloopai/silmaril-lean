@@ -12,10 +12,10 @@ judgment carriers, without requiring a graph for primitive tree regions.
 
 | Header | Purpose |
 | --- | --- |
-| [`Abstract/Defs`](../../Silmaril/Semantics/Region/Abstract/Defs.lean), [`Thms`](../../Silmaril/Semantics/Region/Abstract/Thms.lean) | Arbitrary signatures, raw models, fixed positive rules, closure, complete lattices, ceilings and transport |
-| [`Abstract/Named/Defs`](../../Silmaril/Semantics/Region/Abstract/Named/Defs.lean), [`Thms`](../../Silmaril/Semantics/Region/Abstract/Named/Thms.lean) | The five segment predicates and label-only predicate; raw and lawful lattices |
-| [`Abstract/Examples/Thms`](../../Silmaril/Semantics/Region/Abstract/Examples/Thms.lean) | Union versus join, existential forgetting versus meet, nonemptiness versus meet |
-| [`Lattice/Thms`](../../Silmaril/Semantics/Region/Lattice/Thms.lean) | Compatibility with the existing finite-set profile and its lawful record |
+| [`Abstract/Defs`](../../../Silmaril/Semantics/Region/Abstract/Defs.lean), [`Thms`](../../../Silmaril/Semantics/Region/Abstract/Thms.lean) | Arbitrary signatures, raw models, fixed positive rules, closure, complete lattices, ceilings and transport |
+| [`Abstract/Named/Defs`](../../../Silmaril/Semantics/Region/Abstract/Named/Defs.lean), [`Thms`](../../../Silmaril/Semantics/Region/Abstract/Named/Thms.lean) | The five segment predicates and label-only predicate; raw and lawful lattices |
+| [`Abstract/Examples/Thms`](../../../Silmaril/Semantics/Region/Abstract/Examples/Thms.lean) | Union versus join, existential forgetting versus meet, nonemptiness versus meet |
+| [`Lattice/Thms`](../../../Silmaril/Semantics/Region/Lattice/Thms.lean) | Compatibility with the existing finite-set profile and its lawful record |
 
 All names below are in `Silmaril.Semantics.Region.Abstract`, unless stated
 otherwise. `Signature` has an arbitrary type `Shape` and an indexed argument

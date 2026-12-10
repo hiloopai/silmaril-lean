@@ -32,7 +32,7 @@ counts lexical loop depth and rules out unscoped `break` and `continue`.
 Callers supply resolved binding slots and enforce source rules such as
 single-assignment globals and function-only control. The scalar entry points
 and theorem signatures from #2144 remain source-compatible.
-[Code and store](../../Silmaril/Languages/Starlark/Lists/Defs.lean) · [Suites](../../Silmaril/Languages/Starlark/Lists/Iteration/Defs.lean)
+[Code and store](../../../Silmaril/Languages/Starlark/Lists/Defs.lean) · [Suites](../../../Silmaril/Languages/Starlark/Lists/Iteration/Defs.lean)
 
 An allocation gives each collection a fresh address in one heap. Name
 assignment copies values and therefore preserves references. Address numbers
@@ -52,7 +52,7 @@ operands. Error tags carry the relevant failure kind and may include the
 index, address, key, or binding. A bad address or an address of the wrong
 kind is a model error for malformed host-supplied states. Resolved code has
 no address literal.
-[Subscripts][index] · [Assignments][assign] · [Denotation](../../Silmaril/Languages/Starlark/Lists/Denotation/Defs.lean)
+[Subscripts][index] · [Assignments][assign] · [Denotation](../../../Silmaril/Languages/Starlark/Lists/Denotation/Defs.lean)
 
 ## List and tuple equality and membership
 
@@ -61,7 +61,7 @@ operands evaluate left to right, and an operand failure retains its
 reached state. `AtomSafe.compare` admits a comparison of two call-free
 atoms. The native expression rule supports general operands, including
 calls, and the lowering theorem stages these operands once.
-[Comparisons][comparisons] · [Membership][membership] · [Resolved code](../../Silmaril/Languages/Starlark/Lists/Defs.lean)
+[Comparisons][comparisons] · [Membership][membership] · [Resolved code](../../../Silmaril/Languages/Starlark/Lists/Defs.lean)
 
 An equality test admits nested lists, tuples and dictionaries, strings and scalar values
 (`None`, Booleans, exact integers and binary64). Scalar leaves use the exact
@@ -76,7 +76,7 @@ produces a type error. A reached malformed sequence address produces the
 corresponding store error. The comparison only reads the heap after evaluating
 its operands, so it sees preceding mutations and preserves the reached state
 on success or error.
-[Exact scalar comparison](starlark-builtins.md#scalar-numeric-comparison) · [Rules](../../Silmaril/Languages/Starlark/Lists/Comparison/Operational/Defs.lean)
+[Exact scalar comparison](starlark-builtins.md#scalar-numeric-comparison) · [Rules](../../../Silmaril/Languages/Starlark/Lists/Comparison/Operational/Defs.lean)
 
 `scans_iff_scan` proves agreement for the reusable ordered traversal given
 agreement for an individual test. `equalAt_iff`, `containsAt_iff` and
@@ -86,7 +86,7 @@ after evaluating both operands. A fixture compares and looks up separately
 allocated nested tuples with equal numeric leaves, and checks that their
 canonical key encodings agree. Comparison reads the actual fields, independently
 of the dictionary cache.
-[Theorems](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Lists/Comparison/Checks.lean) · [UTF-8 coverage](starlark-frontend.md#comparison-membership-and-negation)
+[Theorems](../../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Lists/Comparison/Checks.lean) · [UTF-8 coverage](starlark-frontend.md#comparison-membership-and-negation)
 
 The comparison budget models the pinned Go default of 10. Every reached
 equality comparison needs a positive budget, and each nested pair of sequence
@@ -99,7 +99,7 @@ self-cycle or mixed list–tuple cycle reports a depth error. An earlier length
 or field mismatch can leave the cycle unreached. The spec gives no depth
 limit. Go’s limit is configurable. The dictionary key cache has its own
 unbounded key-match policy.
-[Go list membership and comparison][go-list-compare] · [Go sequence fields][go-slice-compare] · [Go tuple membership][go-tuple-has] · [Go depth check][go-depth] · [Paired Go controls](../../scripts/starlark/binary64/check.go) · [Dictionary key policy](starlark-builtins.md#numeric-dictionary-keys)
+[Go list membership and comparison][go-list-compare] · [Go sequence fields][go-slice-compare] · [Go tuple membership][go-tuple-has] · [Go depth check][go-depth] · [Paired Go controls](../../../scripts/starlark/binary64/check.go) · [Dictionary key policy](starlark-builtins.md#numeric-dictionary-keys)
 
 ## List and tuple ordering
 
@@ -124,7 +124,7 @@ raise a depth error. An earlier differing field or an exhausted side can
 leave a cycle unread. These rules model Go's default budget of ten.
 NaNs compare equal regardless of payload, and a selected NaN orders above
 positive infinity. The numeric controls check this through lists and tuples.
-[Go depth rule][go-depth] · [Go float comparison](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L495-L517) · [Paired Go controls](../../scripts/starlark/binary64/check.go)
+[Go depth rule][go-depth] · [Go float comparison](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L495-L517) · [Paired Go controls](../../../scripts/starlark/binary64/check.go)
 
 `lexicographic_equal_prefix` drops any successfully equal paired prefix.
 `lexicographic_first_difference` identifies the exact result of the selected
@@ -132,7 +132,7 @@ pair for arbitrary remaining tails. `orderedAt_iff` links the independent
 traversal rules to the bounded executable operation. The existing
 `eval_iff_denote` and frontend `compare_agrees` theorems carry those results
 through operand effects, including RHS mutation visible through a left alias.
-[Ordering theorems](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Exact state controls](../../Silmaril/Languages/Starlark/Lists/Comparison/Checks.lean) · [UTF-8 coverage](starlark-frontend.md#comparison-membership-and-negation)
+[Ordering theorems](../../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Exact state controls](../../../Silmaril/Languages/Starlark/Lists/Comparison/Checks.lean) · [UTF-8 coverage](starlark-frontend.md#comparison-membership-and-negation)
 
 ## Lazy range equality
 
@@ -160,8 +160,8 @@ wraparound in its length arithmetic. The differential uses zero-value Go
 options and includes both stride signs, sliced ranges, and sequences with
 billions of elements. Wider mixed/nested cases and checked integer-domain
 controls are separate from the shared comparisons.
-[Sequence theorem](../../Silmaril/Languages/Starlark/Lists/Comparison/Range/Thms.lean) ·
-[Source checks](../../Silmaril/Languages/Starlark/Frontend/Module/RangeEqualityChecks.lean)
+[Sequence theorem](../../../Silmaril/Languages/Starlark/Lists/Comparison/Range/Thms.lean) ·
+[Source checks](../../../Silmaril/Languages/Starlark/Frontend/Module/RangeEqualityChecks.lean)
 
 From the repository root, using a clean checkout of the pinned Go module:
 
@@ -184,7 +184,7 @@ substring search. Valid UTF-8 inputs yield the same matches. If either
 ordinary operand is a raw fragment (for example, sliced through a code
 point), the checked search matches the original bytes. A distinct `bytes`
 needle is not an ordinary string, even if its payload is valid UTF-8.
-[Spec membership][membership] · [String theorem](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Pinned Go string membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L606-L612)
+[Spec membership][membership] · [String theorem](../../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Pinned Go string membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/value.go#L606-L612)
 
 Range membership checks that the needle's distance from `start` is divisible
 by the nonzero stride and that the quotient lies in `[0, length)`. It uses
@@ -198,7 +198,7 @@ toward zero, errors on NaN or infinity, and treats any converted needle
 outside signed 32-bit bounds as a miss. Its range descriptor also uses host
 `int` arithmetic. The UTF-8 module grammar supplies integer literals. The
 binary64 oracle exercises float needles directly.
-[Spec range](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#range) · [Range theorem](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Pinned Go range membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L919-L949) · [Paired binary64 controls](../../scripts/starlark/binary64/check.go)
+[Spec range](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#range) · [Range theorem](../../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [Pinned Go range membership](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/library.go#L919-L949) · [Paired binary64 controls](../../../scripts/starlark/binary64/check.go)
 
 ## Direct byte ordering
 
@@ -212,9 +212,9 @@ ordering still raises a typed comparison fault; direct `==` and `!=` keep
 their existing byte equality and type distinction. The recursive list,
 tuple and dictionary comparison rules are unchanged.
 
-[`BinaryOrder.compares_iff`](../../Silmaril/Languages/Starlark/Lists/BinaryOrder/Thms.lean)
+[`BinaryOrder.compares_iff`](../../../Silmaril/Languages/Starlark/Lists/BinaryOrder/Thms.lean)
 relates the indexed array scan to the unsigned first-difference and prefix
-rules. [`Comparison.apply_bytesOrder`](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean)
+rules. [`Comparison.apply_bytesOrder`](../../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean)
 keeps the entire reached state. The general expression correspondence and
 lowering proof stage operands left to right, once each, before this test.
 
@@ -243,8 +243,8 @@ failed assignment leaves its destination unwritten, retaining the operand
 effects and restoring the caller frame under staging. This does not admit
 mixed or augmented multiplication, byte methods or item assignment.
 
-[Octet and count judgment](../../Silmaril/Languages/Starlark/Lists/BinaryRepeat/Thms.lean) ·
-[Execution and staging](../../Silmaril/Languages/Starlark/Functions/BinaryRepeat/Thms.lean) ·
+[Octet and count judgment](../../../Silmaril/Languages/Starlark/Lists/BinaryRepeat/Thms.lean) ·
+[Execution and staging](../../../Silmaril/Languages/Starlark/Functions/BinaryRepeat/Thms.lean) ·
 [Pinned Go `bytesRepeat` and `stringRepeat`](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1172-L1194)
 
 ## Binary bytes membership
@@ -259,7 +259,7 @@ NUL and malformed UTF-8 are data, with no decoding or replacement.
 
 Both operators evaluate the needle and target once, left to right, before
 checking membership. An operand fault stops the operation; `not in` negates
-only a successful Boolean. [`BinaryMembership.Contains`](../../Silmaril/Languages/Starlark/Lists/BinaryMembership/Thms.lean)
+only a successful Boolean. [`BinaryMembership.Contains`](../../../Silmaril/Languages/Starlark/Lists/BinaryMembership/Thms.lean)
 relates the result to a contiguous factor or mathematical byte ordinal.
 `Comparison.apply_bytesMembership` keeps the entire reached state, with
 no checked heap allocation or iterator. Nonempty binary matching uses the
@@ -283,7 +283,7 @@ mismatch can leave a cycle unread. Reversing the operands can expose that cycle
 when the other insertion order puts it first. Aliased dictionary cells still
 traverse their entries. The comparison reads no mutable state outside the
 supplied heap and preserves the entire reached state.
-[Spec][dicts] · [Pinned Go rules][go-dict-equal] · [Independent rules](../../Silmaril/Languages/Starlark/Lists/Comparison/Operational/Defs.lean)
+[Spec][dicts] · [Pinned Go rules][go-dict-equal] · [Independent rules](../../../Silmaril/Languages/Starlark/Lists/Comparison/Operational/Defs.lean)
 
 `looksUp_iff_findEntry` connects the operational key search to the table's
 existing lookup. Under `UniqueKeyCodes`, `findEntry_some_iff_of_unique`
@@ -296,7 +296,7 @@ keys. Exact rule and denotation agreement also covers the first cached match
 on raw tables. `equalAt_iff` lifts lookup agreement through bounded recursive
 values, and `eval_iff_denote` covers operand effects, including a right operand
 that mutates a value reachable from the left dictionary.
-[Key and comparison theorems](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Lean checks](../../Silmaril/Languages/Starlark/Lists/Comparison/Dictionary/Checks.lean)
+[Key and comparison theorems](../../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Lean checks](../../../Silmaril/Languages/Starlark/Lists/Comparison/Dictionary/Checks.lean)
 
 Value comparison uses the enclosing budget minus one. Key selection uses the
 canonical profile described below. Dictionaries support equality only.
@@ -329,7 +329,7 @@ and replacement rules for unique right-side codes. The union preserves
 unique left-side codes. The state lemmas describe the fresh allocation,
 in-place edit, and unchanged heap on guard errors. The expression and
 augmentation theorems give agreement after lowering and resolution.
-[Dictionary spec][dicts] · [Union proofs](../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [UTF-8 agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
+[Dictionary spec][dicts] · [Union proofs](../../../Silmaril/Languages/Starlark/Lists/Thms.lean) · [UTF-8 agreement](../../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../../Silmaril/Languages/Starlark/Frontend/Module/SubscriptAssignmentChecks.lean)
 
 The checked merge keeps canonical key equality and has no separate union
 size cap. Its ordered table searches by cached code. Pinned Go inserts
@@ -356,7 +356,7 @@ exact reached state. The spec identifies dictionary members as keys and
 describes unhashable key use as a dynamic error. The checked profile applies
 that error policy to membership, preserving the same key validation used
 for indexed lookup.
-[Spec membership][membership] · [Spec dictionary keys][dicts] · [Lookup rules](../../Silmaril/Languages/Starlark/Lists/Comparison/Operational/Defs.lean)
+[Spec membership][membership] · [Spec dictionary keys][dicts] · [Lookup rules](../../../Silmaril/Languages/Starlark/Lists/Comparison/Operational/Defs.lean)
 
 Pinned Go `Get` hashes the query first, even for an empty table. It then
 walks the selected bucket and its overflow chain in slot order, testing only
@@ -377,7 +377,7 @@ error. The pinned controls also verify that the deeply nested keys built from
 reaches a depth error on that unequal candidate, and membership observes a
 miss. Full raw-lookup agreement needs Go's hash and bucket selection, including
 its runtime-seeded string hash and candidate slot order.
-[Go integer hash][go-int-hash] · [Go string hash][go-string-hash] · [Paired Go controls](../../scripts/starlark/binary64/check.go)
+[Go integer hash][go-int-hash] · [Go string hash][go-string-hash] · [Paired Go controls](../../../scripts/starlark/binary64/check.go)
 
 `probesKeys_iff` stages an exact bounded key probe given an already selected
 candidate order. Its key comparator covers scalars, strings and tuples of
@@ -389,7 +389,7 @@ membership still use cached keys. The standalone Go table computes
 scalar and tuple hashes and scans the allocated primary and overflow
 slots in order.
 [Standalone table](starlark-go-dictionary.md)
-[Theorems](../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Lean fixtures](../../Silmaril/Languages/Starlark/Lists/Comparison/Dictionary/Checks.lean)
+[Theorems](../../../Silmaril/Languages/Starlark/Lists/Comparison/Thms.lean) · [Lean fixtures](../../../Silmaril/Languages/Starlark/Lists/Comparison/Dictionary/Checks.lean)
 
 The standalone table's abstraction theorems connect live dictionary reads
 and assignments to this canonical denotation for coherent key profiles.
@@ -400,7 +400,7 @@ position. The theorem covers the reached canonical heap update and
 physical insertion through growth. Canonical lookup still uses its key
 cache. For ten-level tuple keys the cache can decide a hit or miss where
 the physical scan reaches a depth error.
-[Abstraction and limits](starlark-go-dictionary.md#agreement-with-canonical-dictionary-operations) · [Lean controls](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
+[Abstraction and limits](starlark-go-dictionary.md#agreement-with-canonical-dictionary-operations) · [Lean controls](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Abstraction/Checks.lean)
 
 The read observation permits frozen dictionaries. The successful
 assignment proof requires an unfrozen cell with no active iterator and
@@ -427,7 +427,7 @@ write inserts a missing key at the end or updates the value in place, keeping
 the original key and position. A missing subscript read fails.
 `putEntry_keys` proves the resulting order of keys for both insertion and
 replacement. The model uses an ordered list of entries.
-[Dictionary expressions][displays] · [Dictionaries][dicts] · [Theorems](../../Silmaril/Languages/Starlark/Lists/Thms.lean)
+[Dictionary expressions][displays] · [Dictionaries][dicts] · [Theorems](../../../Silmaril/Languages/Starlark/Lists/Thms.lean)
 
 Key comparison uses tagged leaves and structural tuple contents. A tuple's
 cached encoding brackets its admitted field encodings. Separately allocated
@@ -448,8 +448,8 @@ position. Subscripts, membership, `get`, `setdefault`, `pop` and the checked
 dictionary constructors and merges share this key policy. Frozen lookups
 still work; edits retain the usual frozen and active-iterator guards.
 
-[Encoding and exact-state rules](../../Silmaril/Languages/Starlark/Lists/BinaryKey/Thms.lean) ·
-[Source controls](../../Silmaril/Languages/Starlark/Frontend/Module/BinaryKeyChecks.lean)
+[Encoding and exact-state rules](../../../Silmaril/Languages/Starlark/Lists/BinaryKey/Thms.lean) ·
+[Source controls](../../../Silmaril/Languages/Starlark/Frontend/Module/BinaryKeyChecks.lean)
 
 This does not admit binary leaves in tuple key caches, binary values in
 recursive equality, set keys, or binary keyword names. Go's table hash
@@ -467,7 +467,7 @@ before a frozen write. Once the operands succeed, `writeDict` reads the
 receiver cell, checks freeze, checks active iteration, and validates the
 key. Freeze takes precedence over iteration. A guard or key-validation
 error leaves the dictionary and reached canonical state intact.
-[Canonical guard and order theorems](../../Silmaril/Languages/Starlark/Lists/GoDictionary/Guards/Thms.lean) · [Paired controls](starlark-go-dictionary.md#mutation-guards-and-allocation)
+[Canonical guard and order theorems](../../../Silmaril/Languages/Starlark/Lists/GoDictionary/Guards/Thms.lean) · [Paired controls](starlark-go-dictionary.md#mutation-guards-and-allocation)
 
 `setIndex_lockstep` applies after the operands evaluate. It relates
 scalar insertions and replacements, guard rejection, and shared
@@ -492,14 +492,14 @@ address at most once. Shared references, self-cycles, and cycles across
 collection kinds all use this reachability policy. The heap keeps all addresses
 and contents, and previously frozen cells stay frozen. Unreachable mutable
 cells stay mutable. Reads continue to work through any alias.
-[Freezing][freeze] · [Freeze definitions](../../Silmaril/Languages/Starlark/Lists/Freeze/Defs.lean)
+[Freezing][freeze] · [Freeze definitions](../../../Silmaril/Languages/Starlark/Lists/Freeze/Defs.lean)
 
 `freezes_iff_freeze` independently characterizes the operation by live graph
 reachability and the pointwise update on the original heap, for every finite
 heap. `keyOf_freeze` proves that freezing preserves key eligibility and
 encodings. `editCell_frozen` proves that a frozen cell rejects an edit with
 its incoming state intact.
-[Theorems](../../Silmaril/Languages/Starlark/Lists/Thms.lean)
+[Theorems](../../../Silmaril/Languages/Starlark/Lists/Thms.lean)
 
 ## Iteration and control
 
@@ -528,7 +528,7 @@ and lexical and heap primitives, and independently order their premises.
 `iterators_denoteSuite` proves
 restoration of the original iterator stack for every suite exit.
 `editCell_iterating` states the active-iterator mutation guard.
-[Expression rules](../../Silmaril/Languages/Starlark/Lists/Operational/Defs.lean) · [Suite rules](../../Silmaril/Languages/Starlark/Lists/Iteration/Operational/Defs.lean) · [Suite theorems](../../Silmaril/Languages/Starlark/Lists/Iteration/Thms.lean)
+[Expression rules](../../../Silmaril/Languages/Starlark/Lists/Operational/Defs.lean) · [Suite rules](../../../Silmaril/Languages/Starlark/Lists/Iteration/Operational/Defs.lean) · [Suite theorems](../../../Silmaril/Languages/Starlark/Lists/Iteration/Thms.lean)
 
 ## Reproduction
 
@@ -548,7 +548,7 @@ The reference is starlark-go at commit
 `4f4267fb140d1e8b91c9bce55cee2f809e8840dd` with default syntax options. The
 huge-index case compares failure only because Go reports its 32-bit conversion
 limit.
-[Lean fixtures](../../Silmaril/Languages/Starlark/Lists) · [Go fixture](../../examples/starlark/list-store/check.go) · [Pinned oracle][go]
+[Lean fixtures](../../../Silmaril/Languages/Starlark/Lists) · [Go fixture](../../../examples/starlark/list-store/check.go) · [Pinned oracle][go]
 
 Run the Go fixture from the public oracle checkout using Go 1.25 or newer.
 Start these commands from the Silmaril repository root.

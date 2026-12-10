@@ -7,7 +7,7 @@ Reserved handoff. The initial peer certificates supply stable write
 permits, pairwise block-disjoint footprints and certified splits for the
 pending forks. A single designated peer executes the existing closed
 `spin` dispatch, store and discard cycle at its physical slot.
-[Statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Thms.lean)
+[Statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Thms.lean)
 
 ## From actual pool safety to the caller
 
@@ -68,7 +68,7 @@ concrete physical source pool as an explicit premise. The fixture uses
 constant-return bodies for `f` and `g` and no callee writes. Its caller
 completion uses a finite-code rank parameterized by the decreasing
 dispatch bodies, independently of the simulation's stutter rank.
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The combined semantics uses the original straight-line caller language.
 Certified reader/write-body extensions, nested or unbounded forks,

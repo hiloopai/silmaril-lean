@@ -1,6 +1,6 @@
 # Ordered Arrow row slicing
 
-[RowSlice.Defs](../../Silmaril/Formats/Arrow/RowSlice/Defs.lean) takes a
+[RowSlice.Defs](../../../Silmaril/Formats/Arrow/RowSlice/Defs.lean) takes a
 zero-based natural row offset and a maximum length. The abstract operation is
 `(rows.drop offset).take length`, so a window that runs beyond EOF is clipped.
 Length zero or an offset at or past EOF produces no rows. Relative order,
@@ -11,7 +11,7 @@ become zero-row batches, and explicit zero-row batches retain their ordinals
 and consume no part of the row window. Schema-only input keeps an empty batch
 list. Zero-column batches retain an explicit row count for the selected rows.
 
-[RowSlice.Thms](../../Silmaril/Formats/Arrow/RowSlice/Thms.lean) proves exact
+[RowSlice.Thms](../../../Silmaril/Formats/Arrow/RowSlice/Thms.lean) proves exact
 agreement with the abstract slice after collecting the ordered event rows. Its
 ordinal law accounts for all rows in earlier batches before slicing the
 selected batch. The event operation preserves open errors and terminal outcomes.
@@ -20,7 +20,7 @@ rows already delivered even if the error follows a complete window.
 
 ## Flat IPC V5 profile
 
-[RowSlice.Ipc.slice](../../Silmaril/Formats/Arrow/RowSlice/Ipc.lean) uses the
+[RowSlice.Ipc.slice](../../../Silmaril/Formats/Arrow/RowSlice/Ipc.lean) uses the
 bounded uncompressed little-endian Int32/Utf8 reader and checked stream writer.
 It uses the same local windows to slice the decoded columns and rebuilds the
 validity and Utf8 offset buffers under independent output limits. It checks

@@ -85,6 +85,6 @@ make check CHECK_TARGETS='+Silmaril.Formats.Parquet.DeltaBinaryPacked.Examples +
 [java]: https://github.com/apache/parquet-java/tree/402c3810c372d29603e181771acebfecc71bef61/parquet-column/src/main/java/org/apache/parquet/column/values/deltalengthbytearray
 [delta]: parquet-delta-binary-packed.md
 [plain]: parquet-plain.md#independent-fixtures
-[vectors]: ../../tests/formats/parquet-delta-length-byte-array/parquet-java-1.16.0.tsv
-[oracle]: ../../scripts/parquet-delta-length-byte-array/DeltaLengthOracle.java
-[lean]: ../../Silmaril/Formats/Parquet/DeltaLengthByteArray/Examples.lean
+[vectors]: ../../../tests/formats/parquet-delta-length-byte-array/parquet-java-1.16.0.tsv
+[oracle]: ../../../scripts/parquet-delta-length-byte-array/DeltaLengthOracle.java
+[lean]: ../../../Silmaril/Formats/Parquet/DeltaLengthByteArray/Examples.lean

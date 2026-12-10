@@ -5,9 +5,9 @@
 operation for one table, with no connection to an execution. This topic replaces that with
 an **instrumented evaluator** of the whole merged path, and proves a bound for it.
 
-[`Cost.Defs`](../../Silmaril/Computability/Pds/Cost/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Cost/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Cost/Examples.lean)
+[`Cost.Defs`](../../../Silmaril/Computability/Pds/Cost/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Cost/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Cost/Examples.lean)
 
 ## The model
 
@@ -133,7 +133,7 @@ rounds.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Cost/Examples.lean) runs a two-rule system on
+[`Examples`](../../../Silmaril/Computability/Pds/Cost/Examples.lean) runs a two-rule system on
 a two-symbol stack, all by kernel computation:
 
 - the whole path costs **475** at `cmp := 1`, and its value is the fast solver's decision;

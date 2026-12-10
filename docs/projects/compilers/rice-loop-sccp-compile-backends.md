@@ -10,7 +10,7 @@ solver once. The dispatcher check passes the same singleton-feedback
 certificate to both emitters. On success the result contains the retained
 Boolean route, the typed `MLIR.CF.Cfg`, and the numbered
 `NestedTheta.Graph`.
-[Compiler API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Defs.lean) ·
+[Compiler API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Defs.lean) ·
 [CF lowering](rice-loop-sccp-bypass-mlir.md) ·
 [Numbered lowering](rice-loop-sccp-bypass-numbered.md)
 
@@ -21,8 +21,8 @@ pipeline has no feedback occurrence to retain. Either refusal leaves the
 caller with the original source and no emitted pair. `compile_components`
 identifies the selected mark and relates both fields to the separate
 compilers.
-[Dispatcher admission](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Defs.lean) ·
-[Compiler laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Thms.lean)
+[Dispatcher admission](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/Defs.lean) ·
+[Compiler laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Thms.lean)
 
 The observation theorems require `compile program facts = .ok targets`
 and `TupleCovers facts input`. Coverage holds port by port. A constant
@@ -62,7 +62,7 @@ source, CF and numbered observations. In order, they produce
 false route from a typed preheader computation even with an overdefined
 entry selector. The unchanged source with those facts allows either
 concrete route.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Backends/Regression.lean)
 
 ## Source correspondence
 

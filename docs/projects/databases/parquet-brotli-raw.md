@@ -21,7 +21,7 @@ The Brotli output budget is the declared plain extent. A stream that
 exceeds it reports an output size mismatch. A declaration that exceeds
 the caller cap reports a caller output limit before decoding.
 
-The [raw Brotli profile](brotli-raw-metablocks.md) admits a standard
+The [raw Brotli profile](../formats/brotli-raw-metablocks.md) admits a standard
 window header, non-last raw meta-blocks and an empty terminal
 meta-block. Entropy-coded and metadata blocks retain distinct
 unsupported errors, and malformed or trailing stream data retains its
@@ -34,7 +34,7 @@ dictionary pages and selected-column dispatch are separate.
 
 ## Independent replay
 
-The [fixture manifest](../../scripts/parquet-brotli-raw/fixtures.json)
+The [fixture manifest](../../../scripts/parquet-brotli-raw/fixtures.json)
 identifies original files, codec slices, expanded bodies and modes by
 hash or exact extent. PyArrow **26.0.1** at
 `9e5d6978e9acf372cc989aaaf94e863fe8582c90` produces the V1 raw-Brotli file

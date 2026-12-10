@@ -8,7 +8,7 @@ For arbitrary state pairs, `Index.wake` compares carried facts and unions
 the reader sets for changed coordinates when feedback is enabled. Changes to the entry or
 feedback mark notify every Φ, since both marks are part of every Φ watch.
 Control and result keep their original entry- and exit-gated whole-bank watches.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Defs.lean)
 
 The notifier sorts the union by destination and uses the existing FIFO
 insertion. Pending jobs retain their order. New jobs join in control,
@@ -18,7 +18,7 @@ assignments and any pending prefix. `Index.step_eq` and `Index.runSteps_eq`
 extend it to a pop and to every budget, including the visits.
 `Index.run_drains` and `Index.solve_eq_simultaneous` reuse the
 reference FIFO's termination and full-assignment proof.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Thms.lean)
 
 ## Run the example
 
@@ -42,7 +42,7 @@ byte. Widening both fields finds the byte Φ twice, but it is queued only
 once. A prequeued byte job stays in front of newly awakened jobs. With
 feedback disabled, widening the same fields only wakes control and result.
 The final report shows the backedge and exit marks, both carried facts, and
-the exit fact. [Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Regression.lean)
+the exit fact. [Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Regression.lean)
 
 Click's *Combining Analyses, Combining Optimizations*, §3.5 (printed p. 25),
 uses variable changes to requeue users. This index applies that rule to

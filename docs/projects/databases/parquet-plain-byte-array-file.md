@@ -98,7 +98,7 @@ make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Plain.ByteArray.File.Tests +
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-plain-byte-array-file/Axioms.lean
 ```
 
-[defs]: ../../Silmaril/Formats/Parquet/Plain/ByteArray/File/Defs.lean
-[thms]: ../../Silmaril/Formats/Parquet/Plain/ByteArray/File/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/Plain/ByteArray/File/Tests.lean
-[oracle]: ../../scripts/parquet-plain-byte-array-file/Oracle.py
+[defs]: ../../../Silmaril/Formats/Parquet/Plain/ByteArray/File/Defs.lean
+[thms]: ../../../Silmaril/Formats/Parquet/Plain/ByteArray/File/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/Plain/ByteArray/File/Tests.lean
+[oracle]: ../../../scripts/parquet-plain-byte-array-file/Oracle.py

@@ -7,9 +7,9 @@ whose body is exactly `[call 0, call 0]`. The carrier remains `Unit`, the input 
 `HostTransport.nativeStore`, and the Core profile is `Profile.spec`.
 
 The implementation is in
-[`SequentialStart/Defs.lean`](../../Silmaril/Wasm/V1/SOS/SequentialStart/Defs.lean),
-[`Thms.lean`](../../Silmaril/Wasm/V1/SOS/SequentialStart/Thms.lean) and
-[`Tests.lean`](../../Silmaril/Wasm/V1/SOS/SequentialStart/Tests.lean).
+[`SequentialStart/Defs.lean`](../../../Silmaril/Wasm/V1/SOS/SequentialStart/Defs.lean),
+[`Thms.lean`](../../../Silmaril/Wasm/V1/SOS/SequentialStart/Thms.lean) and
+[`Tests.lean`](../../../Silmaril/Wasm/V1/SOS/SequentialStart/Tests.lean).
 It changes no runtime, host, adapter, validation, semantics, region or default export.
 
 ## Actual preparation, allocation and entries

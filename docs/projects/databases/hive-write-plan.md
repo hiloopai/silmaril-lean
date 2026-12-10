@@ -1,6 +1,6 @@
 # Pure Hive write planning
 
-[`Hive.WritePlan.plan`](../../Silmaril/Formats/Hive/WritePlan/Defs.lean)
+[`Hive.WritePlan.plan`](../../../Silmaril/Formats/Hive/WritePlan/Defs.lean)
 routes an ordered typed table to relative Hive directories and physical
 row tables. The source schema extends the physical schema with the
 explicitly supplied partition schema. Physical cells are preserved in
@@ -40,7 +40,7 @@ are guaranteed.
 
 ## Laws
 
-[`plan_eq_reference`](../../Silmaril/Formats/Hive/WritePlan/Thms.lean)
+[`plan_eq_reference`](../../../Silmaril/Formats/Hive/WritePlan/Thms.lean)
 equates the full result to an independent grouping that takes the
 first-seen unique directory list and filters the original classified
 rows once for each directory. Both use the checked classification above.
@@ -52,14 +52,14 @@ same typed reason.
 
 ## Typed reconstruction
 
-[`WritePlan.restore`](../../Silmaril/Formats/Hive/WritePlan/Restore/Defs.lean)
+[`WritePlan.restore`](../../../Silmaril/Formats/Hive/WritePlan/Restore/Defs.lean)
 checks the supplied schema and parses and binds each bucket's directory
 in order. It attaches the resulting typed partition tuple to every
 physical row of the bucket using the existing typed materializer.
 A path or binding error carries the bucket's literal directory and
 the original error. The operation also accepts caller-supplied buckets.
 
-[`restore_plan_eq_groupedRows`](../../Silmaril/Formats/Hive/WritePlan/Restore/Thms.lean)
+[`restore_plan_eq_groupedRows`](../../../Silmaril/Formats/Hive/WritePlan/Restore/Thms.lean)
 states the result for a successful plan. Planning and restoration use
 the same physical schema, partition schema, and path options. The only
 codec premise is a left inverse for successful present-cell encodings.
@@ -72,7 +72,7 @@ For each declared field and each present value and text,
 Nulls are explicit in the partition entries and bypass both callbacks.
 Successful planning supplies render admission, including the configured
 nonempty null marker, required keys, and rejection of literal sentinel
-collisions. [`PartitionPath.parse_render_of_ok`](../../Silmaril/Formats/Hive/PartitionPath/Thms.lean)
+collisions. [`PartitionPath.parse_render_of_ok`](../../../Silmaril/Formats/Hive/PartitionPath/Thms.lean)
 proves exact entry recovery under those same options. The left inverse
 then ensures that a shared directory reconstructs the original tuple
 for every row routed there. Successful planning by itself permits a
@@ -84,8 +84,8 @@ by their admitted directories. It preserves first-seen directory order,
 within-directory row order, duplicates, and nullable typed cells.
 Grouping changes the order of interleaved directories.
 
-The [reconstruction checks](../../Silmaril/Formats/Hive/WritePlan/Restore/Checks.lean)
-read the five [pinned PyArrow files](../../tools/parquet-flat-scan/fixtures/hive-write-plan)
+The [reconstruction checks](../../../Silmaril/Formats/Hive/WritePlan/Restore/Checks.lean)
+read the five [pinned PyArrow files](../../../tools/parquet-flat-scan/fixtures/hive-write-plan)
 in explicit first-seen directory order with the existing flat Int32
 reader. They compare the parsed and typed result to the grouped input.
 The same fixture generator and hashes below verify membership and
@@ -93,7 +93,7 @@ bytes independently. Lean alone asserts reconstruction order.
 
 ## Planning from a checked snapshot scan
 
-[`Manifest.planSnapshots`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/WritePlan/Defs.lean)
+[`Manifest.planSnapshots`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/WritePlan/Defs.lean)
 takes an already prepared typed manifest. It scans immutable snapshots in
 literal occurrence order with the full augmented schema and the caller's
 partition predicate. The strict scan observes a reached file's terminal
@@ -107,7 +107,7 @@ write-plan error returns `.planning` after EOS. No files or no selected
 rows yield an empty plan when the scan reaches EOS. A failure with an
 empty selected prefix remains a scan error.
 
-[`planSnapshots_eq_reference`](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/WritePlan/Thms.lean)
+[`planSnapshots_eq_reference`](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/WritePlan/Thms.lean)
 relates the composition to the independent checked snapshot row denotation
 and the write-plan reference. A successful result groups by the first
 occurrence of each directory among **selected rows**, with stable physical
@@ -116,7 +116,7 @@ Grouping can change cross-directory interleaving. Lookup and error paths
 retain their original spellings. Output directories use the supplied
 write-plan options and encoder.
 
-The [snapshot-to-plan checks](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/WritePlan/Checks.lean)
+The [snapshot-to-plan checks](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/WritePlan/Checks.lean)
 reuse the [pinned PyArrow V1 and V2 inputs](parquet-flat-scan.md#independent-fixtures).
 They include EOS with interleaved directory occurrences, null cells,
 no files, no selected rows, and a V2 page-header failure at byte 234
@@ -128,9 +128,9 @@ over supplied snapshots and rows.
 
 ## Pinned checks
 
-[PyArrow membership oracle](../../scripts/hive-write-plan-oracle/Oracle.py) ·
-[Parquet hashes](../../scripts/hive-write-plan-oracle/fixtures.sha256) ·
-[Lean checks](../../Silmaril/Formats/Hive/WritePlan/Checks.lean)
+[PyArrow membership oracle](../../../scripts/hive-write-plan-oracle/Oracle.py) ·
+[Parquet hashes](../../../scripts/hive-write-plan-oracle/fixtures.sha256) ·
+[Lean checks](../../../Silmaril/Formats/Hive/WritePlan/Checks.lean)
 
 The supported-domain fixture uses [pinned PyArrow 26.0.1](arrow-parquet-coverage.md#pinned-specifications)
 with nullable UTF-8 and Int32 virtual cells. It checks five literal
@@ -160,7 +160,7 @@ lake build --wfail +Silmaril.Formats.Hive.WritePlan.Checks +Silmaril.Formats.Hiv
 
 ## Checked native files from a named table
 
-[`WritePlan.FlatInt32.emit`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Defs.lean)
+[`WritePlan.FlatInt32.emit`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Defs.lean)
 takes a packed named nullable Int32 table with one selected physical
 leaf followed by the declared typed partition fields. It matches the
 full ordered schema and runs the existing Hive write plan, keeping
@@ -179,7 +179,7 @@ produce an empty manifest after schema admission. A later path or
 writer failure returns its typed cause without a manifest. The API
 constructs pure bytes and paths.
 
-[`restore`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Defs.lean)
+[`restore`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Defs.lean)
 reads each supplied path in manifest order and checks its lexical
 shape and leaf spelling. The native snapshot reader must reach EOS
 with the requested INT32 field, one batch and the declared row count.
@@ -196,7 +196,7 @@ in first-seen directory order and stable within each bucket, under
 the existing successful-cell encoder/decoder left inverse.
 It also pins the ordered manifest paths and per-file row counts.
 
-[The PyArrow oracle](../../scripts/hive-native-int32-oracle/Oracle.py)
+[The PyArrow oracle](../../../scripts/hive-native-int32-oracle/Oracle.py)
 reads four actual Lean-emitted files through Hive partitioning in the
 manifest's explicit order. It confirms eight nullable rows, the
 schema and physical group counts, and that exactly the listed files
@@ -211,7 +211,7 @@ python -I scripts/hive-native-int32-oracle/Oracle.py /tmp/hive-native-int32
 
 ### Partition-only restore
 
-[`restorePruned`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Prune/Defs.lean)
+[`restorePruned`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Prune/Defs.lean)
 checks the schema once, then visits each literal manifest occurrence in order.
 For each reached occurrence it checks the relative path and fixed leaf,
 parses the partition directory with the supplied marker options, and binds
@@ -225,12 +225,12 @@ index counts duplicates and skipped occurrences. A malformed path or typed
 binding still fails if its payload would have been skipped. A selected file
 uses the same native Parquet reader and row-count checks as `restore`.
 
-[`restorePruned_eq_filter`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Prune/Thms.lean)
+[`restorePruned_eq_filter`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Prune/Thms.lean)
 proves exact agreement with applying the partition predicate to each row
 following a successful full restore. This preserves manifest order and
 physical row order within each occurrence. Both readers share the same typed
 path binder, so the law covers explicit nulls, the default marker, and
-caller-selected markers. [`restorePruned_emit`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Prune/Thms.lean)
+caller-selected markers. [`restorePruned_emit`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/Prune/Thms.lean)
 composes with emission under the same path options and successful-cell codec
 left inverse. The reference routes the original rows by first-seen directory,
 keeps their order within each directory, and then applies the stable filter.
@@ -251,7 +251,7 @@ python3 scripts/hive-native-int32-oracle/Oracle.py /tmp/hive-pruned --pruning
 
 ### Bounded native row groups
 
-[`WritePlan.FlatInt32.RowGroups`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Defs.lean)
+[`WritePlan.FlatInt32.RowGroups`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Defs.lean)
 adds an opt-in policy to the native manifest. Set a positive `rowsPerGroup`
 and caps for `maxGroupsPerFile` and `maxRowsPerFile`. Each nonempty routed
 bucket becomes one file with contiguous full groups and a shorter final
@@ -267,7 +267,7 @@ the deterministic cut vector, footer total and group counts,
 the unannotated physical schema, and each group's decoded slots at its original ordinal. Size caps are per
 file and per group. The input table and final manifest are in memory.
 
-[`restore_emit`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Thms.lean)
+[`restore_emit`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Thms.lean)
 relates each file to the independent write-plan reference and reconstructs
 first-seen partition order and stable row order within each bucket with the
 same marker options and codec left inverse. The cut, slot and footer laws
@@ -296,7 +296,7 @@ python3 scripts/hive-native-int32-row-groups-oracle/Oracle.py /tmp/hive-row-grou
 
 ### Native row-group events
 
-[`RowGroups.Events.scanPruned`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/Defs.lean)
+[`RowGroups.Events.scanPruned`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/Defs.lean)
 admits the same schema and policy as relational restore. It checks the
 partition path before its predicate and opens only selected payloads. Each
 successful group contributes one aligned batch with the literal path,
@@ -312,7 +312,7 @@ logical projection and preserves positions and explicit row counts, even
 when the output has width zero or repeats columns. Skipped payloads remain
 unchecked.
 
-[`finish_scanPruned`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/Thms.lean)
+[`finish_scanPruned`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/Thms.lean)
 identifies the exhausted relational result with `restorePruned` and
 preserves the same typed errors. The file and manifest prefix laws give
 the complete ordered batches before the first reached failure and its
@@ -328,7 +328,7 @@ python3 scripts/hive-native-int32-row-groups-oracle/Oracle.py /tmp/hive-row-grou
 
 ### Native Arrow IPC from selected groups
 
-[`RowGroups.Events.ToIpc.convert`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Defs.lean)
+[`RowGroups.Events.ToIpc.convert`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Defs.lean)
 finishes the partition-pruned scan before admitting IPC output. The narrow
 projection always writes the physical payload first. Optional typed
 partition positions supply nullable INT32 columns in caller order.
@@ -336,7 +336,7 @@ The writer receives one record per selected group in trace order, with
 its explicit row count. File paths and group positions remain on the source
 trace. An entirely pruned manifest writes its selected schema and EOS.
 
-[`convert_readback`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Thms.lean)
+[`convert_readback`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Thms.lean)
 uses the existing ordered writer and native pull laws to recover the exact
 fields, row counts and nullable slots through EOS. `convert_scan_error`
 preserves an admission or reached scan error before any writer budget is
@@ -357,7 +357,7 @@ python3 scripts/hive-native-int32-row-groups-oracle/Oracle.py /tmp/hive-row-grou
 
 ### Restriction of the unpruned tagged trace
 
-[`scanPruned_eq_restrict`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/Pruning/Thms.lean)
+[`scanPruned_eq_restrict`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/Pruning/Thms.lean)
 identifies the complete result of the skip-open scan with stable batch
 restriction of `scanUnpruned`. The reference uses the same typed path
 binder and predicate at each original occurrence index. Every kept batch
@@ -392,7 +392,7 @@ python3 scripts/hive-native-int32-row-groups-oracle/Oracle.py /tmp/hive-row-grou
 
 ### Ordered IPC projection after partition restriction
 
-[`ToIpc.convertProjected`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Projection/Defs.lean)
+[`ToIpc.convertProjected`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Projection/Defs.lean)
 selects from the wide payload/key layout. The wide width is exactly one
 plus the length of the supplied typed key list, including repeated keys.
 Each selected position is checked at that width. The output width is the
@@ -401,7 +401,7 @@ A zero-width selection still emits one record per selected group with its
 explicit row count. The original `convert` entry point retains its field
 order and wire bytes.
 
-[`convertProjected_readback_restrict`](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Projection/Thms.lean)
+[`convertProjected_readback_restrict`](../../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/ToIpc/Projection/Thms.lean)
 composes stable group restriction with the existing native projection
 observation. The reached rejected payload hypothesis is the same as for
 tagged restriction. Both the wide and projected writes must succeed, and

@@ -45,7 +45,7 @@ SILMARIL_REPLAY_MODULE=Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projec
 python3.13 -I tests/formats/sqlite-projection-parquet/oracle.py
 ```
 
-[checked]: ../../Silmaril/Semantics/SQLite/Relational/Table/Defs.lean
+[checked]: ../../../Silmaril/Semantics/SQLite/Relational/Table/Defs.lean
 [parquet]: sqlite-result-text-parquet.md
-[thms]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean
-[oracle]: ../../tests/formats/sqlite-projection-parquet/oracle.py
+[thms]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean
+[oracle]: ../../../tests/formats/sqlite-projection-parquet/oracle.py

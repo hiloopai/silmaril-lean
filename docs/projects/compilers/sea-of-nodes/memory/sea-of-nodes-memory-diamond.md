@@ -16,7 +16,7 @@ incoming edge. The Region latches the pair at the matching slot, so either
 predecessor order is legal. The suffix receives that heap as its Start
 version and the selected word as an extra argument. Region slots distinguish
 the incoming occurrences even though both edges enter the same Region.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Defs.lean) ·
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Defs.lean) ·
 [Memory profile](sea-of-nodes-memory.md)
 
 Import `Silmaril.SSA.SeaOfNodes.Memory.Diamond.Thms` for
@@ -28,14 +28,14 @@ used on a heap alone. Each executed table keeps its declared effect order.
 The profile has total access to initialized word cells and covers one If and
 one join. Alias analysis, exceptions, loops, and schedule changes are outside
 the scope.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Thms.lean)
 
 The regression evaluates both guards in both predecessor orders. Each arm
 saves the old value of the same cell into its own distinct cell, then
 overwrites the shared cell with a different word. The suffix loads the shared
 cell. The checks cover the returned word, the whole final heap, the untouched
 cell of the untaken arm, and rejection at the wrong Region slot.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Diamond.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Diamond.Regression'
@@ -65,13 +65,13 @@ relates this pair to the occurrence-indexed execution rules above.
 `returns_mapGraph` gives the pointwise reindexing law for these rules, and
 `Equation.satisfaction` gives the institution's satisfaction condition.
 These results use the initialized-cell profile described above.
-[Institution API](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Institution/Thms.lean)
+[Institution API](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Institution/Thms.lean)
 
 The institution regression swaps two address ports. It checks an equation
 that changes only the predecessor order and an equation that removes a
 taken store. The second equation returns equal words on both sides.
 A changed cell in the final heap falsifies it.
-[Institution regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Institution/Regression.lean)
+[Institution regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Institution/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Diamond.Institution.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Diamond.Institution.Regression'
@@ -96,8 +96,8 @@ occurrence. Each arm branches to the join with three `i64` operands:
 the exported word, cell zero, and cell one. The shared suffix can use
 these arguments and the dominating scalar inputs. The return tuple
 contains the suffix's word and both final cell values.
-[Typed CF evaluator](../../../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean) ·
-[Lowering](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Defs.lean)
+[Typed CF evaluator](../../../../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean) ·
+[Lowering](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Defs.lean)
 
 `lower_run` proves that the existing evaluator returns that tuple at
 every budget of at least three blocks. `returns_iff` preserves and
@@ -105,13 +105,13 @@ reflects the native relation for both guards, with the two output cells
 determining the entire final heap. The profile uses scalar SSA state
 values and the fixed-width interpretation of `arith.select`. It covers
 total access to two initialized cells.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Thms.lean)
 
 The regression runs the emitted CFGs for both guards and both
 predecessor orders. It checks equal returned words with different
 heaps, rejects the heap from an omitted store, and executes a suffix
 that uses the selected export and updated heap.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/MLIR/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/MLIR/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Diamond.MLIR.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Diamond.MLIR.Regression'
@@ -130,7 +130,7 @@ valuation, `translated_satisfaction` equates the compiled sentence's
 truth with native satisfaction for all guards and initial heaps.
 `behavior_mapGraph` and `satisfaction_reindex` relate re-emission after a
 typed port map to pullback of the entry valuation.
-[Equation API](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Institution/Thms.lean)
+[Equation API](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Institution/Thms.lean)
 
 `validity_two_cells` quantifies that satisfaction law over all typed
 valuations at cell count two. Native validity quantifies over every
@@ -143,8 +143,8 @@ different final heaps.
 the existing λSSA return observation and numbered RVSDG γ tuple. Its
 equation theorems compose with the corresponding backend satisfaction
 laws at the same two-cell valuation.
-[Backend API](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Institution/Backends/Thms.lean) ·
-[Equation regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/MLIR/Institution/Regression.lean)
+[Backend API](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Institution/Backends/Thms.lean) ·
+[Equation regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/MLIR/Institution/Regression.lean)
 
 ## Finite initialized heaps in typed MLIR CF
 
@@ -159,7 +159,7 @@ in cell-index order. Each native load or store emits a scan of those
 slots with `arith.constant`, `arith.cmpi eq`, and `arith.select`, using
 the dynamic typed address from the native graph. This encoding models
 in-bounds addresses into a fixed, initialized heap through SSA values.
-[Indexed lowering](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Finite/Defs.lean)
+[Indexed lowering](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Finite/Defs.lean)
 
 `Finite.lower_run` describes the existing `Cfg.run` result for every
 budget. Entry selects the native predecessor occurrence, the chosen
@@ -170,9 +170,9 @@ suffix returns the final tuple. The path takes three block ticks.
 `Finite.equation_satisfaction` equates native truth with equality of
 both CFG observations for every guard and initial heap. These APIs
 are available alongside the fixed two-cell APIs above.
-[Indexed theorems](../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Finite/Thms.lean)
+[Indexed theorems](../../../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/MLIR/Finite/Thms.lean)
 
 The indexed regression executes the same swap equation at two and three
 cells. At the three-cell countermodel, both CFGs return zero and their
 final heaps in cell order are `[1, 2, 0]` and `[2, 0, 1]`.
-[Indexed regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/MLIR/Finite/Regression.lean)
+[Indexed regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/MLIR/Finite/Regression.lean)

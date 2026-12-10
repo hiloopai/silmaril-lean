@@ -7,7 +7,7 @@ executes `B → X` and branches to local label 2 with an `X`. The last block
 executes `X → D ⊕ A` and branches either to external label 4 with a `D`
 or back to the header with an `A`. Each instruction reads its own block
 parameter. The external label context is `[C,D]`.
-[Typed syntax](../../../../Silmaril/SSA/RVSDG/LambdaSSA/ThreeBlock/Defs.lean)
+[Typed syntax](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/ThreeBlock/Defs.lean)
 
 The numbered RVSDG has a θ whose body contains the header and a binary γ.
 The selected γ arm either forwards the header exit or executes two
@@ -18,7 +18,7 @@ token. The arm returns one token to θ, which passes it to feedback or
 the exit. The graph construction supplies the existing nested admission
 witness, and both syntax-directed dependent fibres use the same typed
 instruction records.
-[Graph and admission](../../../../Silmaril/SSA/RVSDG/LambdaSSA/ThreeBlock/Defs.lean)
+[Graph and admission](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/ThreeBlock/Defs.lean)
 
 The LambdaSSA proof uses the actual three-label CFG dispatcher and the
 repo's structural region denotation. Elgot codiagonal and pure uniformity
@@ -30,7 +30,7 @@ translation witness in a coherent model, a successful observation of
 typed exit with the same final token. The scope is the stated linear
 three-block fragment and its finite returns. The proof supports partial
 instructions throughout the chain.
-[Theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/ThreeBlock/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/ThreeBlock/Thms.lean)
 
 The fixture runs a first activation with states `0 → 1 → 4 → 9` and a
 second with `9 → 19 → 67 → 136`. The two body instructions use
@@ -38,7 +38,7 @@ different affine state updates, and the last block reads both the
 state captured by the first and its updated state. It exits with
 payload `(69, 29)` and token `136`. The direct header exit returns
 payload `5` and token `5` after skipping both body effects.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSAThreeBlock.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSAThreeBlock.lean)
 
 ## Reproduce
 

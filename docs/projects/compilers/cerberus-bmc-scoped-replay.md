@@ -4,7 +4,7 @@ This opt-in extension of the [dependency table](cerberus-bmc-typed-replay-table.
 
 ## Capture and check
 
-Apply [typed-or-scoped-replay-v1.patch](../../tools/cerberus-bmc/typed-or-scoped-replay-v1.patch) on top of the full dependency-table overlay stack. Rebuild the pinned Cerberus (`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`, Z3 4.13.3). Run the existing `global-reader-branch.c` profile with the v4 co-capture options and `SILMARIL_BMC_TYPED_OR_SCOPED_TARGET=698`. The target is a proof-local ordinal in this invocation, not a numeric AST ID or a cross-process binding. The same v4 frame carries a versioned scoped table in its fourth section. Unsetting the new option reproduces the old v4 bundle.
+Apply [typed-or-scoped-replay-v1.patch](../../../tools/cerberus-bmc/typed-or-scoped-replay-v1.patch) on top of the full dependency-table overlay stack. Rebuild the pinned Cerberus (`b3e11ea334e95359907d4abf9194f0e7fedc6c6a`, Z3 4.13.3). Run the existing `global-reader-branch.c` profile with the v4 co-capture options and `SILMARIL_BMC_TYPED_OR_SCOPED_TARGET=698`. The target is a proof-local ordinal in this invocation, not a numeric AST ID or a cross-process binding. The same v4 frame carries a versioned scoped table in its fourth section. Unsetting the new option reproduces the old v4 bundle.
 
 ```sh
 python3 tools/cerberus-bmc/split-typed-or-proof-bundle.py \

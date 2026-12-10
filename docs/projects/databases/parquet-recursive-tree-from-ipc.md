@@ -49,7 +49,7 @@ with checked native group reads, PyArrow and independent original
 page inspection. Typed controls cover opening errors, late batch
 errors, missing and extra terminal bytes, and source refusal ahead
 of an exhausted or incompatible target.
-[Fixture pins](../../scripts/parquet-recursive-tree-from-ipc-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-tree-from-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Writer.FromIpc.Thms

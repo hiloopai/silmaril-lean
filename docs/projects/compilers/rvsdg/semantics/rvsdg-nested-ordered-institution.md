@@ -5,7 +5,7 @@ pure and effectful opcodes indexed by their ordered input and output ports.
 Signature morphisms map opcodes within each family at exactly those ports.
 Selectors, unit state slots, and typed wiring stay fixed. An equation compares
 two numbered nested RVSDG graphs at a common input and output boundary. Each
-side has its own vertex signatures. [Definitions](../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Defs.lean)
+side has its own vertex signatures. [Definitions](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Defs.lean)
 
 A model assigns value carriers, pure functions, and total `StateM σ` actions
 to those families. The institution fixes the store type `σ` and uses discrete
@@ -14,7 +14,7 @@ the primitive interpretations with the opcode maps. Sentence translation
 relabels the exact typed graph decoding recursively through all γ arms and θ
 bodies, then encodes it with the same numbering. The nested open interpretation
 commutes with this relabelling for a shared monad and iteration operation.
-The ordered instance uses the existing lift to `StateT σ Part`. [Ordered semantics](rvsdg-nested-theta.md) · [Theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Thms.lean)
+The ordered instance uses the existing lift to `StateT σ Part`. [Ordered semantics](rvsdg-nested-theta.md) · [Theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Thms.lean)
 
 Satisfaction compares the partial observations of the full returned tuple and
 exact final store for every entry tuple and initial store. Identity and
@@ -25,12 +25,12 @@ finite adequacy, this is equivalent to agreement on each finite return of the
 existing ordered relation. With total primitive actions, a missing finite
 observation records only absence of a completed return. The
 partial-primitive institution adds block diagnostics and productive divergence.
-[Satisfaction and adequacy](../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Thms.lean) · [Partial-primitive institution](rvsdg-nested-partial-institution.md)
+[Satisfaction and adequacy](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Institution/Thms.lean) · [Partial-primitive institution](rvsdg-nested-partial-institution.md)
 
 The fixture migrates two distinct effectful opcodes to a common target opcode.
 The selected γ arm contains a θ that takes one feedback step. The equation
 holds in the target and its reduct. A different source model gives the same
-payload on that arm but stores 2 and 20, refuting the equation. [Fixture](../../../../tests/ssa/RVSDGNestedThetaInstitution.lean)
+payload on that arm but stores 2 and 20, refuting the equation. [Fixture](../../../../../tests/ssa/RVSDGNestedThetaInstitution.lean)
 
 ## Reproduce
 

@@ -13,7 +13,7 @@ An absent ColumnIndex gives `.ok none`. Present metadata goes through
 the existing wire validator, signed-order admission, and the checks
 against decoded slots. A diagnostic error preserves the decoded rows.
 This interface offers full validation and has no page-selection operation.
-[Full reader contract](../../Silmaril/Formats/Parquet/FlatColumn/Thms.lean) · [ColumnIndex wire contract](parquet-column-index.md)
+[Full reader contract](../../../Silmaril/Formats/Parquet/FlatColumn/Thms.lean) · [ColumnIndex wire contract](parquet-column-index.md)
 
 ## Wire meaning and signed profile
 
@@ -65,7 +65,7 @@ validator continues to interpret the bound words as opaque bytes.
 The index diagnostic reparses framing through the existing validator.
 The full reader performs the sole value decode. The shared proof seam is
 `@[expose] FlatColumn.pageSlots`, the existing header-to-count definition.
-[Public theorem header](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Thms.lean)
 
 ## Reproducible controls
 
@@ -82,7 +82,7 @@ include a loose bound and absent null counts. Footer controls cover absent
 and unsupported order and a real UINT_32 annotation on the original
 physical words. A malformed definition section in the last page produces
 the original typed read error even with corrupt index metadata.
-[Producer and dependency pins](parquet-column-index.md#pinned-independent-fixture) · [Oracle](../../scripts/parquet-column-index-signed/Oracle.py) · [Observations](../../scripts/parquet-column-index-signed/observations.txt) · [Lean controls](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Examples.lean)
+[Producer and dependency pins](parquet-column-index.md#pinned-independent-fixture) · [Oracle](../../../scripts/parquet-column-index-signed/Oracle.py) · [Observations](../../../scripts/parquet-column-index-signed/observations.txt) · [Lean controls](../../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Examples.lean)
 
 ```sh
 set -o pipefail

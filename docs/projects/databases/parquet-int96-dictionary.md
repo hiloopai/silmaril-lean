@@ -57,7 +57,7 @@ framing errors keep the original framing cause at the chunk boundary.
   contiguous original page chain. Each ordered data frame uses that
   dictionary and the flattened slot count equals the expected row count.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Int96/Dictionary/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int96/Dictionary/Thms.lean)
 
 The API stops at one chunk. The [selected-leaf file reader](parquet-int96-dictionary-file.md)
 applies this chunk decoder to the original snapshot in footer order.
@@ -80,9 +80,9 @@ and encoding tags, exercise limits, and combine both data-page versions.
 The scoped build runs the Lean
 guards without Python dependencies.
 
-[Fixture generator and SHA-256 pins](../../scripts/parquet-int96-dictionary/check-fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Int96/Dictionary/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Fixture generator and SHA-256 pins](../../../scripts/parquet-int96-dictionary/check-fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Int96/Dictionary/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Int96.Dictionary.Tests

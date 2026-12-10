@@ -273,5 +273,5 @@ Status: **done** (checked, no `sorry`), **next**, **open**.
   state. Prop. 3.8's operator states both. Cor. 3.16 (`τ↾Loc = β(Λ↾A_w)`) together
   with `ζ(τᵢ)` would make `τ₁ ⇑ τ₂` derivable. `FP.par` requires it explicitly.
 
-[defs]: ../../Silmaril/Semantics/SparcTso/Footprint/Defs.lean
-[thms]: ../../Silmaril/Semantics/SparcTso/Footprint/Thms.lean
+[defs]: ../../../Silmaril/Semantics/SparcTso/Footprint/Defs.lean
+[thms]: ../../../Silmaril/Semantics/SparcTso/Footprint/Thms.lean

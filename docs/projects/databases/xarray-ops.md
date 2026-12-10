@@ -89,6 +89,6 @@ lake build --wfail +Silmaril.Formats.Xarray.Ops.Defs +Silmaril.Formats.Xarray.Op
 [indexing]: https://docs.xarray.dev/en/stable/user-guide/indexing.html
 [alignment]: https://docs.xarray.dev/en/stable/generated/xarray.align.html
 [broadcasting]: https://docs.xarray.dev/en/stable/user-guide/computation.html#broadcasting-by-dimension-name
-[defs]: ../../Silmaril/Formats/Xarray/Ops/Defs.lean
-[thms]: ../../Silmaril/Formats/Xarray/Ops/Thms.lean
-[tests]: ../../Silmaril/Formats/Xarray/Ops/Tests.lean
+[defs]: ../../../Silmaril/Formats/Xarray/Ops/Defs.lean
+[thms]: ../../../Silmaril/Formats/Xarray/Ops/Thms.lean
+[tests]: ../../../Silmaril/Formats/Xarray/Ops/Tests.lean

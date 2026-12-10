@@ -53,7 +53,7 @@ version-specific level/suffix split, mask, and complete PLAIN suffix.
 present count. `decodeSlots_eq_invalidWord_iff` and
 `decode_eq_invalidWord_iff` identify the first invalid present word and
 the complete valid logical prefix that precedes it.
-[Public theorem header](../../Silmaril/Formats/Parquet/Int96/Page/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/Int96/Page/Thms.lean)
 
 ## Independent fixtures
 
@@ -79,9 +79,9 @@ scope selects `Silmaril.Formats.Parquet.Int96.Page.Tests` for this
 change. That target builds the proof header and checks the pinned
 frames without Python packages in hosted Lean CI.
 
-[Fixture generator and pins](../../scripts/parquet-int96-page/check-fixtures.py) ·
-[Scoped Lean guards](../../Silmaril/Formats/Parquet/Int96/Page/Tests.lean) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Fixture generator and pins](../../../scripts/parquet-int96-page/check-fixtures.py) ·
+[Scoped Lean guards](../../../Silmaril/Formats/Parquet/Int96/Page/Tests.lean) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Int96.Page.Tests

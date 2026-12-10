@@ -4,7 +4,7 @@
 and applies the existing metadata, interval, schema-depth and row-count
 validation. The checked value retains those same bytes, the footer span and a
 dense, zero-based row-group index in footer order. Bounds and semantic checks
-follow the [Parquet footer profile](parquet-footer.md). [Source API](../../Silmaril/Formats/Parquet/Snapshot/Defs.lean)
+follow the [Parquet footer profile](parquet-footer.md). [Source API](../../../Silmaril/Formats/Parquet/Snapshot/Defs.lean)
 
 `openSource` takes a `Bind` capability at the requested typed scan schema.
 It checks the validated metadata and returns a `DecodeGroup` closure. This
@@ -20,21 +20,21 @@ one batch, including an empty batch for an empty group. A read failure
 consumes the cursor and preserves the earlier batches. EOF consumes the
 exhausted cursor. Early close drops the unread suffix without calling the
 decoder. For immutable in-memory bytes, close has no cleanup failure. These
-are the abstract Arrow reader's lifetime rules. [Arrow event API](../../Silmaril/Formats/Arrow/Events/Defs.lean)
+are the abstract Arrow reader's lifetime rules. [Arrow event API](../../../Silmaril/Formats/Arrow/Events/Defs.lean)
 
 `Manifest.snapshotOpener` uses the original declared path to look up a
 snapshot, wraps lookup errors separately, and supplies one pull beyond the
 group count so the manifest can observe EOF. The existing strict manifest
 scan retains file order and repeated declarations, and stops after the first
 open or read failure. File discovery and I/O are outside this pure interface.
-[Hive opener](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Defs.lean)
+[Hive opener](../../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Defs.lean)
 
 The theorem header shows that each successful read returns the indexed
 decoder's rows at the footer's declared count. A full EOF observation is
 exactly ordered concatenation of successful group observations. The first
 indexed failure keeps exactly the successful prefix and is independent of the
 later groups. These laws concern the supplied decoder's observations.
-[Theorem header](../../Silmaril/Formats/Parquet/Snapshot/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Snapshot/Thms.lean)
 
 ## Fixture and checks
 
@@ -68,4 +68,4 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.Snapshot.Checks
 
 The checks cover real footer opening and bounded INT32 slices, early close,
 lookup and schema rejection, indexed read failure, count mismatch, and Hive
-file order with repeated declarations. [Lean checks](../../Silmaril/Formats/Parquet/Snapshot/Checks.lean)
+file order with repeated declarations. [Lean checks](../../../Silmaril/Formats/Parquet/Snapshot/Checks.lean)

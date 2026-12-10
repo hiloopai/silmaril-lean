@@ -27,7 +27,7 @@ Lean proves that each dictionary update and selected record comes from
 its original descriptor and typed wire bytes. An ID's final lookup
 depends only on its own footer subsequence. Indexed reads agree with
 sequential observation through the first failed record, which retains
-its footer ordinal and offset. [Public theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Many/Delta/Thms.lean)
+its footer ordinal and offset. [Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/File/Many/Delta/Thms.lean)
 
 ## Interoperability
 
@@ -63,7 +63,7 @@ size transition and shared bounds used by the reader. Each record is
 validated against the final dictionaries. Successful output recovers
 the exact original bases, append sequence, final dictionaries and
 record index columns. The indexed typed observations agree with the
-sequential observation at every record ordinal. [Writer theorem](../../Silmaril/Formats/Arrow/Dictionary/File/Many/Delta/Writer/Thms.lean)
+sequential observation at every record ordinal. [Writer theorem](../../../Silmaril/Formats/Arrow/Dictionary/File/Many/Delta/Writer/Thms.lean)
 
 The pinned PyArrow readback checks three nonnegative IDs, appends to IDs
 7, 42 and 7, and an early record indexing the last append. It verifies

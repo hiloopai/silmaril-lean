@@ -48,9 +48,9 @@ an incorrect raw PLAIN extent, reentry, missing phases, and faults
 competing across pages or groups. Genuine V1 fallback and V2
 dictionary-only controls exercise the strict profile boundaries.
 
-[Public theorems](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Gzip/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-gzip-fallback-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-gzip-fallback-v2-oracle/fixtures.json) ·
+[Public theorems](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Gzip/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-gzip-fallback-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-gzip-fallback-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

@@ -36,7 +36,7 @@ request (and, for example, answer 400) and why an `http` request can never be mi
 ClientHello. It is a statement about octets, not about security.
 
 Not modelled here: the handshake messages (ClientHello and its extensions), the key schedule,
-and record protection; see docs/projects/crypto.md for their milestones.
+and record protection; see docs/projects/formats/crypto.md for their milestones.
 -/
 
 namespace Silmaril.Net.Tls

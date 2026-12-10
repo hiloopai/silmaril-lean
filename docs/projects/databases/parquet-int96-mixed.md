@@ -52,7 +52,7 @@ A bad dictionary word instead includes its entry index in frame zero.
   exactly the declared row count. The existing PLAIN and dictionary wire
   laws provide each branch's exact nullable word or reference observation.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Int96/Mixed/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Int96/Mixed/Thms.lean)
 
 ## Independent fixtures
 
@@ -76,9 +76,9 @@ frame order checks independent per-header dispatch. Regression guards
 exercise the standalone readers' typed refusal of the opposite
 data encoding.
 
-[Fixture generator and SHA-256 pins](../../scripts/parquet-int96-mixed/check-fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Int96/Mixed/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Fixture generator and SHA-256 pins](../../../scripts/parquet-int96-mixed/check-fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Int96/Mixed/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Int96.Mixed.Tests

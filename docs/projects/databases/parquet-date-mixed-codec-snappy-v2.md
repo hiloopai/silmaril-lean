@@ -6,7 +6,7 @@ original selected footer codec ID chooses the strict V2 dispatcher.
 Codec 1 selects Snappy, codec 2 GZIP and codec 6 Zstandard. Each codec
 retains its strict PLAIN-only, dictionary-only and one-way fallback
 profiles. The selected dispatcher returns its first error directly.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/WithSnappy/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/WithSnappy/Defs.lean) ·
 [Snappy V2 dispatch](parquet-date-snappy-dispatch-v2.md) ·
 [GZIP and Zstandard V2 dispatch](parquet-date-mixed-codec-v2.md)
 
@@ -22,7 +22,7 @@ and flag-selected suffix witnesses. The first indexed source failure
 retains every earlier complete event batch and takes precedence over
 writer limits. Native Date32 IPC retains the exact descriptor and every
 footer-order batch of signed nullable slots through EOS.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/WithSnappy/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/MixedCodec/V2/WithSnappy/Thms.lean)
 
 ## Pinned comparison
 
@@ -40,8 +40,8 @@ Ten controls compare full strict results and event prefixes. They
 include one stored CRC failure per codec, failures in two codecs,
 Snappy fallback reentry, a Snappy body labeled Zstandard, a synthetic
 unknown codec ID and genuine uncompressed Parquet DATE.
-[Comparator](../../scripts/parquet-date-mixed-codec-snappy-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-mixed-codec-snappy-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-mixed-codec-snappy-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-mixed-codec-snappy-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.MixedCodec.V2.WithSnappy.Thms \

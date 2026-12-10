@@ -172,14 +172,14 @@ author-hosted PDFs used for review (and the frozen POPL 2020 Coq artifact).
 | Stacked Borrows POPL 2020 [Appendix PDF][stack-appendix] · [Coq `bor_semantics.v`][stack-coq] | `30b01c304f1dd71099e070a6783217067e2c74363aaa9c1592c617261db5e0e2` · tag `popl20` (`1e98a4b8b70684247390b3cfee5c68b1a889ab30`) |
 | [Villani et al., Tree Borrows, PLDI 2025][tree-doi] ([PDF][tree-pdf]) | `2b804f5cd0a7855d603e5b8e19627d601f29307976cee1a765f52d9610077d80` |
 
-[defs]: ../../Silmaril/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Defs.lean
-[thms]: ../../Silmaril/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Thms.lean
-[trace]: ../../Silmaril/Proofs/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Trace.lean
-[tests]: ../../Silmaril/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Tests.lean
-[belt]: ../../Silmaril/Semantics/Rust/RustBelt/Defs.lean
-[stack-defs]: ../../Silmaril/Semantics/Rust/StackedBorrows/POPL20/Defs.lean
-[stack-thms]: ../../Silmaril/Semantics/Rust/StackedBorrows/POPL20/Thms.lean
-[tree]: ../../Silmaril/Semantics/Rust/TreeBorrows/Defs.lean
+[defs]: ../../../Silmaril/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Defs.lean
+[thms]: ../../../Silmaril/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Thms.lean
+[trace]: ../../../Silmaril/Proofs/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Trace.lean
+[tests]: ../../../Silmaril/Semantics/Rust/BorrowRelation/OrdinarySharedRead/Tests.lean
+[belt]: ../../../Silmaril/Semantics/Rust/RustBelt/Defs.lean
+[stack-defs]: ../../../Silmaril/Semantics/Rust/StackedBorrows/POPL20/Defs.lean
+[stack-thms]: ../../../Silmaril/Semantics/Rust/StackedBorrows/POPL20/Thms.lean
+[tree]: ../../../Silmaril/Semantics/Rust/TreeBorrows/Defs.lean
 [pair]: rust-model-relations.md
 [belt-doi]: https://doi.org/10.1145/3158154
 [belt-pdf]: https://plv.mpi-sws.org/rustbelt/popl18/paper.pdf

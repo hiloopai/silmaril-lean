@@ -39,7 +39,7 @@ and the converter returns the original indexed failure before IPC
 writer admission. The route uses the strict Snapshot span policy for
 in-file chunks.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarAndDictionary/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/ScalarAndDictionary/Thms.lean) ·
 [Dictionary-free scalar profile](parquet-timestamp-scalar-dispatch.md) ·
 [Strict V2 dictionary dispatch limits](parquet-timestamp-mixed-codec-v2-uncompressed.md) ·
 [Pinned Thrift IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift)
@@ -66,9 +66,9 @@ dictionary-bearing group, an actual tag-9 dictionary-data header,
 an unsupported codec, a genuine dictionary V1 chunk, and a strict
 dictionary chunk cap.
 
-[Comparator](../../scripts/parquet-timestamp-scalar-dictionary-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-scalar-dictionary-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-scalar-dictionary-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-scalar-dictionary-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.ScalarAndDictionary.Thms

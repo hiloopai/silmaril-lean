@@ -45,7 +45,7 @@ independently vary each header count and the footer row count. They also
 check invalid level geometry, a leading continuation, definition 3, and a
 short or surplus PLAIN word. Each of the late source controls uses a zero
 IPC row cap to exercise source-error precedence.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../scripts/parquet-list-required-container-v2/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Hashes and observations](../../../scripts/parquet-list-required-container-v2/observations.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.ListFile.RequiredContainer.V2.Examples

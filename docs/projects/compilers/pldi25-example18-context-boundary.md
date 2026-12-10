@@ -54,7 +54,7 @@ frames. The result gives target safety, matching finite physical
 selections and per-slot returns, and fair-round reblocking on the
 growing pools. `Observes` compares empty return values and adds
 `PostExit` for slot zero. The proof works with live peers after the
-caller returns. [Lean statement](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
+caller returns. [Lean statement](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/SharedWriters/Thms.lean)
 
 Before this extension the active callee certificate could sequence
 an anonymous let or use the fixed identity continuation of
@@ -81,8 +81,8 @@ it, shadowing its formal parameter, and the cycle then changes the
 input to `20`. Two actual stores use the captured `41`, and the
 residual callee returns `41`. Finite adequacy supplies the matching
 source selections under physical source safety.
-[Binding statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/Thms.lean)
-[Physical client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Binding statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Readers/Loop/Scoped/Protected/CPS/Growing/Graph/Thms.lean)
+[Physical client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 ## Open evaluation-context compatibility
 
@@ -138,8 +138,8 @@ and let frame, then matches dispatch and two shadowing binds. Its
 physical source steps and return follow from the simulation. The
 initial world is Example 18's `FramedState` in the Reserved phase.
 The conclusion retains the logical payload and runtime protector
-through that same invariant. [Compatibility statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Thms.lean)
-[Physical fixture](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Checks.lean)
+through that same invariant. [Compatibility statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Thms.lean)
+[Physical fixture](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Checks.lean)
 
 ## Physical non-lockstep suffix
 
@@ -167,8 +167,8 @@ five source steps under that very frame and relates the resumed pair
 at every budget. Separate checks exercise source completion underneath
 a let and a target-only administrative let whose `Callee.rank` drops
 from one to zero.
-[Open suffix statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Suffix/Thms.lean)
-[Physical suffix fixture](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Suffix/Checks.lean)
+[Open suffix statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Suffix/Thms.lean)
+[Physical suffix fixture](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Suffix/Checks.lean)
 
 ## Source-indexed lookup and ownership resumption
 
@@ -211,8 +211,8 @@ The checked client installs distinct target and source bodies at
 relation, and the store place comes from the actual closure argument.
 The asymmetric administrative lets use the existing decreasing body
 rank and finite source completion.
-[Lookup and resumption statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Call/Thms.lean)
-[Certified client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Call/Checks.lean)
+[Lookup and resumption statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Call/Thms.lean)
+[Certified client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Call/Checks.lean)
 
 ## Whole open expression under certified tables
 
@@ -264,8 +264,8 @@ assignments to all three internal names. `closed_terminates` obtains
 an actual finite target return from the existing certified execution.
 `finite_returns` threads the physical source traces dictated by the
 whole open relation and derives the corresponding empty source
-return. [Whole-expression statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Thms.lean)
-[Closed harness](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Checks.lean)
+return. [Whole-expression statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Thms.lean)
+[Closed harness](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Checks.lean)
 
 ## Certified program from empty main
 
@@ -311,8 +311,8 @@ additional source safety premise for this certified pair. The
 checked client exhibits both empty-main programs returning unit.
 It reuses the checked terminating target caller and transports the
 trace through the extension of the helper table with `main`.
-[Empty-main statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/EmptyMain/Thms.lean)
-[Physical return client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/EmptyMain/Checks.lean)
+[Empty-main statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/EmptyMain/Thms.lean)
+[Physical return client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/EmptyMain/Checks.lean)
 
 ## Certified installed contexts from empty main
 
@@ -363,8 +363,8 @@ The checked instance is parameterized by both ambient tables. It
 runs the nested `f → helper → leaf` calls and the postlude let and
 `observe` call from literal empty main, and observes integer `42`
 on both sides.
-[Certified statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Thms.lean)
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Checks.lean)
+[Certified statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Thms.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Checks.lean)
 
 The empty entry still uses the same one-root referent, seed and equal
 closure arguments. The certified pure class has finite nested call
@@ -439,8 +439,8 @@ target selection. The fixture proves fair divergence on both
 original physical singleton pools and the repeated public-byte
 observations at matching boundaries. This instance begins at the
 cyclic call on allocated memory.
-[Coherent statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Thms.lean)
-[Recursive client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Checks.lean)
+[Coherent statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Thms.lean)
+[Recursive client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Checks.lean)
 
 ## Coherent certified contexts from literal empty main
 
@@ -504,8 +504,8 @@ a local successor-closure argument for each body before it can
 supply `Certified.Coherent.CallsAtEntry`. The current runtime
 result is for singleton no-fork pools, the original allocated
 root and arguments, and the existing certified wrapper class.
-[Whole-program statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Coherent/Thms.lean)
-[Literal recursive client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Coherent/Checks.lean)
+[Whole-program statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Coherent/Thms.lean)
+[Literal recursive client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Whole/Certified/Coherent/Checks.lean)
 
 ## Coherent witnesses in fixed physical pools
 
@@ -579,8 +579,8 @@ whole caller still needs a proof that its particular disjoint
 updates preserve every caller phase at the existing rank.
 Arbitrary spawning contexts additionally require birth alignment
 and dynamic active-slot coverage.
-[Fixed-pool statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Thms.lean)
-[Two-slot client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Checks.lean)
+[Fixed-pool statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Thms.lean)
+[Two-slot client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Checks.lean)
 
 ## Remaining obligations
 
@@ -626,8 +626,8 @@ public byte from `7` to `23` while the caller still has to end its
 call. The caller returns and the peer continues in a fair infinite
 run. The same adequacy theorem supplies the source return and fair
 continuation.
-[Statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Thms.lean)
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Checks.lean)
+[Statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Thms.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Checks.lean)
 
 ## Literal InitCall with the physical cyclic writer
 
@@ -668,8 +668,8 @@ administrative asymmetries at `f` and `g`. Both actual pools select
 InitCall, the writer's dispatch and its store, changing byte `(2, 0)`
 from `7` to `23` before allocation and activation. It uses target
 safety from the general theorem to select the caller again.
-[Statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Literal/Thms.lean)
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Literal/Checks.lean)
+[Statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Literal/Thms.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Writing/Literal/Checks.lean)
 
 The fixed-pool theorem uses a singleton incoming root and one
 cyclic disjoint writer. It starts with the referent and peer byte
@@ -753,7 +753,7 @@ source child. No subsequent target round selects slot two. The
 derived fair source execution selects that child in its first
 round from the birth boundary and returns `47` there. The
 infinite fair transfer also starts before the fork.
-[Delayed return client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Checks.lean)
+[Delayed return client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Checks.lean)
 
 `Growing.Literal.literal_adequacy` lifts the literal Example 18 caller
 and its disjoint cyclic writer with an additional memory-free spawning
@@ -770,7 +770,7 @@ slot four. The original slot zero steps after the first two births
 and keeps producing actual fair rounds after all three. The target
 grandchild is born returned; the finite source observation is produced
 by completing its delayed discard and returning `53` at slot three.
-[Checked nested and repeated forks](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Checks.lean)
+[Checked nested and repeated forks](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Checks.lean)
 
 ## Source replay before a physical fork
 
@@ -808,7 +808,7 @@ writes `21` to `(1, 0)`; the children are appended at slots three
 and four and the original slot runs again. The target bytes remain
 `7` and `8`. The fixture now classifies both footprints as private
 and restores `StateRel Eq` at the final pair of states.
-[Checked replay client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Checks.lean)
+[Checked replay client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Checks.lean)
 
 ## Private write restoration and fork ownership
 
@@ -861,7 +861,7 @@ assignment in the model and the indexed byte evidence. A
 guarded simulation of each continuation that consumes the
 corresponding Iris resources and proves its `ext_rel` result
 obligation is still needed for arbitrary contexts.
-[Ownership statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Thms.lean)
+[Ownership statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Thms.lean)
 
 The local certificate still admits only the selected
 `seq (fork child) parent` shape with fixed installed tables and
@@ -880,9 +880,9 @@ and the fresh indexed child under the guarded relation and its
 continuation witnesses and their explicit effect stability; a bridge
 from arbitrary `state_interp`, arbitrary filling contexts and
 unbounded spawning remains open.
-[Growing statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Thms.lean)
-[Literal statement](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Literal/Thms.lean)
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Literal/Checks.lean)
+[Growing statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Thms.lean)
+[Literal statement](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Literal/Thms.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Literal/Checks.lean)
 
 ## Assignment changes in the growing scheduler
 
@@ -923,7 +923,7 @@ The checked target fair run includes that child selection and
 a later parent store. An actual installed memory-free self-call
 then keeps the old slot zero running, giving a nonempty infinite
 suffix for the existing fair matcher.
-[Checked assignment-changing client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Dynamic/Checks.lean)
+[Checked assignment-changing client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Dynamic/Checks.lean)
 
 The user of this adapter supplies the initial pure world, rooted
 fragments, and finite separated plans over fixed tables. In the
@@ -935,7 +935,7 @@ maps, the program assertions and full borrow interpretation, and
 the postcondition for each child at its `ext_rel` index. The pure
 block split records where the checked resources go at the append.
 It does not establish those higher-order Iris obligations.
-[Dynamic ownership statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Dynamic/Thms.lean)
+[Dynamic ownership statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Dynamic/Thms.lean)
 
 ## Iris ownership of the private source heap view
 
@@ -981,8 +981,8 @@ separating frame. The checked client reuses the physical fork and
 child selection above. It carries the parent's fragment through both
 steps, writes `23` using the transferred fragment at slot two, and
 observes that slot returning `47`.
-[Heap-view statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/HeapView/Thms.lean)
-[Checked resource consumer](../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Dynamic/Client.lean)
+[Heap-view statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/HeapView/Thms.lean)
+[Checked resource consumer](../../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/Dynamic/Client.lean)
 
 The frozen fork rule keeps `state_interp`, resumes the parent at
 its old index and gives each child a guarded simulation at
@@ -1052,8 +1052,8 @@ client stores `23` through the root of a block with two live
 Frozen children. Both source children become initialized Disabled
 and both represented views retain `11`. The target and its live
 public control stay as before.
-[Tag-view statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Thms.lean)
-[Checked aliases](../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Client.lean)
+[Tag-view statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Thms.lean)
+[Checked aliases](../../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Client.lean)
 
 The public restoration theorem takes the physical write as a
 premise. Its writer can be outside the represented public maps.
@@ -1095,7 +1095,7 @@ written byte. The Iris update replaces just the selected
 tag-kind authority and compatible framed fragments, including
 discarded fragments at other keys of the same source authority.
 
-[Mixed statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Mixed/Thms.lean)
+[Mixed statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Mixed/Thms.lean)
 
 The source-only store takes the runtime step as a premise. For an
 Active tag, both sides use the physically Active, live-protected
@@ -1131,7 +1131,7 @@ write `17` and `19` respectively and both disable the cousins.
 The next source-only store changes the same full source fragment
 to `23`. The target full fragment still records `17` and all
 four persistent public fragments retain `11`.
-[Checked mixed run](../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Mixed/Client.lean)
+[Checked mixed run](../../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/TagView/Mixed/Client.lean)
 
 The protected Rocq rule also requires the full call-map fragment
 `c @@ M`. For each written byte it requires an ensuring-access
@@ -1155,7 +1155,7 @@ for that call in the physical tree, with enabled permission
 when initialized. `ensuring_access` derives this placement in
 both states by combining full fragment ownership, exact
 authority lookup, and the nested tag/location lookup.
-[Lean call resource](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Thms.lean)
+[Lean call resource](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Thms.lean)
 
 A live physical guard says that the item's protector call is
 live. The owned nested `Ensures` lookup additionally identifies
@@ -1247,7 +1247,7 @@ shared disabled ancestor. The source writes `19` and keeps the
 descendant's `ReservedIM` permission. The target writes `17`
 and keeps the descendant's `Disabled` permission. Its
 post-states satisfy `StateRel` with the new Active heaplet.
-[Checked directional client](../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Client.lean)
+[Checked directional client](../../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Client.lean)
 
 The full frozen access law also treats reads and accesses
 that skip strict descendants. Full `state_interp` still
@@ -1309,8 +1309,8 @@ available at those exact successors. The checked consumer
 `write_then_resume` supplies a physical target selection to
 this handler and takes the actual anonymous let on both sides,
 obtaining each tail at the same index with the restored world.
-[Lean rule](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Thms.lean)
-[Checked consumer](../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Client.lean)
+[Lean rule](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Thms.lean)
+[Checked consumer](../../../Silmaril/Proofs/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Client.lean)
 
 The supported redex is a literal one-byte integer store under
 an anonymous let in the no-fork activation runtime. The Iris
@@ -1390,7 +1390,7 @@ selected. The next paired rule performs the two actual
 protected stores and enters the guarded continuation with
 the Active world. Both pieces quantify over every actual
 target successor and the client supplies no matched trace.
-[Lean guarded judgment and protected rule](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/Thms.lean)
+[Lean guarded judgment and protected rule](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/Thms.lean)
 
 ### Finite source replay
 
@@ -1593,7 +1593,7 @@ lift, running-hole inversion and return rule. The
 authoritative program interpretation, full `state_interp`,
 open greatest fixpoint, and behavior adequacy remain open.
 
-[Lean runtime frame transport and installed closing](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/External/Frame/Thms.lean)
+[Lean runtime frame transport and installed closing](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/External/Frame/Thms.lean)
 
 ### Finite adequacy of the guarded no-fork simulation
 
@@ -1655,7 +1655,7 @@ threads' simulations. Coherent divergence, growing pools,
 and the full frozen `state_interp` remain open on this Iris
 path.
 
-[Lean finite adequacy](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/Adequacy/Thms.lean)
+[Lean finite adequacy](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/Adequacy/Thms.lean)
 
 ### Empty main for the installed protected writer
 
@@ -1701,7 +1701,7 @@ allocates program, public-call and taint resources and establishes full
 `state_interp`. Cleanup, arbitrary contexts, divergence and
 concurrent scheduling remain outside this Iris client.
 
-[Lean empty-main interface](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/EmptyMain/Thms.lean)
+[Lean empty-main interface](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Guarded/EmptyMain/Thms.lean)
 
 ### Closing and freeing the installed protected writer
 
@@ -1766,10 +1766,10 @@ on both sides. This fixed program does not deallocate its cell. The theorem
 does not cover arbitrary programs or contexts, divergence, concurrency, or
 paper-level adequacy.
 
-[Lean combined finite return](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Composite/WriteCopy/Example/Combined/Thms.lean)
+[Lean combined finite return](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Composite/WriteCopy/Example/Combined/Thms.lean)
 
-[Lean cleanup rules](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Cleanup/Thms.lean)
-[Lean empty-main cleanup](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Cleanup/EmptyMain/Thms.lean)
+[Lean cleanup rules](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Cleanup/Thms.lean)
+[Lean empty-main cleanup](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/OpenCall/Context/Coherent/Pool/Growing/Ownership/CallResource/Simulation/Cleanup/EmptyMain/Thms.lean)
 
 ## Frozen anchors
 

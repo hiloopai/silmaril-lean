@@ -48,8 +48,8 @@ python3 -I scripts/zstd-sequence-table-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1
-[defs]: ../../Silmaril/Formats/Compression/Zstd/SequenceTables/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/SequenceTables/Thms.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/SequenceTables/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/SequenceTables/Thms.lean
 [frame]: zstd-rle-frame.md
-[oracle]: ../../scripts/zstd-sequence-table-oracle/check.py
+[oracle]: ../../../scripts/zstd-sequence-table-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

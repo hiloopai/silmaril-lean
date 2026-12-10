@@ -83,7 +83,7 @@ kernel checks, and no `native_decide` or `sorry` is used.
 
 ## Generated modules
 
-[`scripts/blake3-layout/blake3_layout.py`](../../scripts/blake3-layout/blake3_layout.py) reads a file
+[`scripts/blake3-layout/blake3_layout.py`](../../../scripts/blake3-layout/blake3_layout.py) reads a file
 and writes `Generated.Blake3Layout.<Name>` with the HDD generator's grouping and names (it
 imports `tools/lean-hdd/geometry.py`). A leaf module defines `page_<i> : Nat` literals and
 `sector_<i> : PackedLog h` exactly as the HDD leaves do, its left-balanced `tree`, and
@@ -122,7 +122,7 @@ and certifies tree chaining values of its own.
 ## Results
 
 Measured on 2026-12-03; raw JSON Lines in
-[`scripts/blake3-layout/bench/`](../../scripts/blake3-layout/bench/), method in its README.
+[`scripts/blake3-layout/bench/`](../../../scripts/blake3-layout/bench/), method in its README.
 
 All times are seconds of wall clock for the SQLite fixture (1,208,128 bytes), median of three
 cold trials (ranges in the raw results), on one 24-vCPU gVisor host with 20 concurrent `lean -j1`
@@ -187,7 +187,7 @@ existing loader.
 `lean` processes; the 1.2–1.4 s import cost of `Silmaril.Crypto.Word`'s public
 `import Mathlib.Tactic`, shared by every BLAKE3 path including the baseline; and noise of up to
 about 35 % between trials at 20 processes (all three trials are in the raw results). Details are
-in the [benchmark README](../../scripts/blake3-layout/bench/README.md).
+in the [benchmark README](../../../scripts/blake3-layout/bench/README.md).
 
 **Follow-ups.** Removing the Mathlib import from the BLAKE3 headers' public closure would cut the
 per-module cost most. The bridge checks all pages in one module and could be split per leaf.

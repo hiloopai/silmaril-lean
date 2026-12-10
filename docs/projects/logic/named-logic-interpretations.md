@@ -55,14 +55,14 @@ and scope.
 
 `HOLLight.Model.standard.{0}` is a concrete full set-theoretic model of the
 initial signature, constructed in
-[Consistency.lean](../../Silmaril/Logic/HOLLight/Consistency.lean). The
-[carriers](../../Silmaril/Logic/HOLLight/Semantics/Type.lean) use lifted
+[Consistency.lean](../../../Silmaril/Logic/HOLLight/Consistency.lean). The
+[carriers](../../../Silmaril/Logic/HOLLight/Semantics/Type.lean) use lifted
 two-valued Booleans, lifted naturals for individuals, and full function spaces.
 There are no added constant interpretations in the initial signature.
 
 The original kernel fixture has
 `Examples.HOL.closedProof : Database.HOL.ClosedProof initialSignature [] closed`.
-The [new fixture theorem](../../Silmaril/ProofFormats/DaslSyntax/Database/Examples/Model/Thms.lean)
+The [new fixture theorem](../../../Silmaril/ProofFormats/DaslSyntax/Database/Examples/Model/Thms.lean)
 is `Examples.HOL.standardValidity : HOLLight.Valid Model.standard.{0} closed`.
 It applies `HOLLight.Derives.sound` to the derivation inside `closedProof`,
 instantiates the standard model, and discharges satisfaction of the empty added
@@ -94,4 +94,4 @@ single-model validity. Support for other modes and contexts requires a defined
 encoding and a reader that understands it. Readers report an error for
 unsupported versions.
 
-See the [local commands](../../tools/verification-projects/named-logic/README.md#browse-the-standard-model-fixture).
+See the [local commands](../../../tools/verification-projects/named-logic/README.md#browse-the-standard-model-fixture).

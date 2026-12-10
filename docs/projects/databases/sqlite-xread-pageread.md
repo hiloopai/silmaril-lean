@@ -6,8 +6,8 @@ page offset and size to the ABI transfer fields. The caller supplies the
 binding for the backing under consideration. `page_admitted` adds the
 one-based page number premise and derives PageRead admission from the
 existing ABI context.
-[Binding and statements](../../Silmaril/Machine/SqliteVfs/PageRead/ReadBoundary/Thms.lean) ·
-[ABI-side contract](../../Silmaril/Machine/SqliteRead/Defs.lean)
+[Binding and statements](../../../Silmaril/Machine/SqliteVfs/PageRead/ReadBoundary/Thms.lean) ·
+[ABI-side contract](../../../Silmaril/Machine/SqliteRead/Defs.lean)
 
 `returning_handler_agrees_with_fill` assumes ABI admission, including the
 context's exclusive ownership of the destination span, an abstract live
@@ -37,4 +37,4 @@ make check CHECK_TARGETS=+Silmaril.Machine.SqliteVfs.PageRead.ReadBoundary.Check
 The kernel fixtures use a two-byte request with a full and a short
 modeled response, plus the frame for another raw error code. They use
 concrete ABI fields, binding and buffer views.
-[Checks](../../Silmaril/Machine/SqliteVfs/PageRead/ReadBoundary/Checks.lean)
+[Checks](../../../Silmaril/Machine/SqliteVfs/PageRead/ReadBoundary/Checks.lean)

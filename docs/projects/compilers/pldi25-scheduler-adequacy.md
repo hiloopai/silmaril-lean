@@ -8,7 +8,7 @@ with an observed source value, and proves target safety under all finite
 schedules. Matching the return can use a source-only suffix. The existing
 finite theorem `targetSafeAndMatchReturnsOrSourceUB` gives the corresponding
 reachable source UB alternative for safety and returns.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Scheduler/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Scheduler/Thms.lean)
 [#5911](https://github.com/hiloopai/silmaril-lean/pull/5911)
 
 ## Scheduler argument
@@ -46,7 +46,7 @@ The original `LocalSimulation.finish` suffices for a finite return
 observation. Continuing the scheduler after a source-only completion also
 requires the successor state relation and selected-slot evidence.
 `FramedFinish` states precisely that local obligation.
-[Lean contracts](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Scheduler/Defs.lean)
+[Lean contracts](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Scheduler/Defs.lean)
 
 ## Frozen sources and remaining premises
 

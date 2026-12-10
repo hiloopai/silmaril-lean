@@ -1,6 +1,6 @@
 # Recursive admission from ACL2 package source
 
-[PackageRecursive](../../Silmaril/ProofFormats/ACL2/Packages/Recursive/Thms.lean)
+[PackageRecursive](../../../Silmaril/ProofFormats/ACL2/Packages/Recursive/Thms.lean)
 uses the same one-definition reader and lexical checks as the
 [nonrecursive package adapter](acl2-packages.md). It reads the book header
 in ACL2, resolves the definition in the selected package, and checks name
@@ -44,7 +44,7 @@ proves pointwise agreement with the admitted interpretation for every
 standard-object valuation. Changed import homes, self-call homes, arity,
 a qualified formal reference, a nondecreasing argument, the measure slot, and the
 certificate path are covered by rejection tests.
-[Lean proof and regressions](../../tests/acl2/CheckPackageRecursion.lean)
+[Lean proof and regressions](../../../tests/acl2/CheckPackageRecursion.lean)
 
 Stock ACL2 independently certifies the same book, includes it in a fresh
 process and checks its home names, formals and translated body. ACL2's
@@ -52,8 +52,8 @@ recorded justification uses `(ACL2-COUNT XS)`, `O-P` and `O<`. The native
 checks also evaluate both modes on an improper list. The source-only
 replay can emit guard and compiled-file warnings. Lean's supplied
 certificate checks the actual lowered calls independently.
-[Hash-pinned inputs](../../tests/acl2/package-recursive/SHA256SUMS) ·
-[Native assertions](../../tests/acl2/package-recursive/observe.lsp)
+[Hash-pinned inputs](../../../tests/acl2/package-recursive/SHA256SUMS) ·
+[Native assertions](../../../tests/acl2/package-recursive/observe.lsp)
 
 ```sh
 make acl2-package-recursive-source-check

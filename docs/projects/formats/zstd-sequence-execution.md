@@ -81,9 +81,9 @@ python3 -I scripts/zstd-literal-oracle/check_sequences.py
 [execute]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.4
 [offsets]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.5
 [erratum]: https://www.rfc-editor.org/eid6442
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Sequence/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Sequence/Thms.lean
-[matrix]: arrow-parquet-coverage.md
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Sequence/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Sequence/Thms.lean
+[matrix]: ../databases/arrow-parquet-coverage.md
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
-[oracle]: ../../scripts/zstd-literal-oracle/check_sequences.py
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Sequence/Tests.lean
+[oracle]: ../../../scripts/zstd-literal-oracle/check_sequences.py
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Sequence/Tests.lean

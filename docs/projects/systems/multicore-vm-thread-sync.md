@@ -71,6 +71,6 @@ make check CHECK_TARGETS='+Silmaril.Machine.MulticoreVM.ThreadSync.Thms +Silmari
 
 [vm-pr]: https://github.com/hiloopai/silmaril-lean/pull/3806
 [vm]: multicore-vm.md
-[defs]: ../../Silmaril/Machine/MulticoreVM/ThreadSync/Defs.lean
-[thms]: ../../Silmaril/Machine/MulticoreVM/ThreadSync/Thms.lean
-[regression]: ../../Silmaril/Proofs/Machine/MulticoreVM/ThreadSync/Regression.lean
+[defs]: ../../../Silmaril/Machine/MulticoreVM/ThreadSync/Defs.lean
+[thms]: ../../../Silmaril/Machine/MulticoreVM/ThreadSync/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Machine/MulticoreVM/ThreadSync/Regression.lean

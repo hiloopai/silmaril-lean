@@ -5,7 +5,7 @@ INDUCT transition over the shared Level 1 checker. This is a typed source port
 of ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Level 11 interfaces](milawa-level11.md) · [Level 1 checker](milawa-level1.md) ·
 [Source](https://github.com/acl2/acl2/tree/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2) ·
-[License](../../NOTICES/milawa/LICENSE.md)
+[License](../../../NOTICES/milawa/LICENSE.md)
 
 ## Typed source validator
 

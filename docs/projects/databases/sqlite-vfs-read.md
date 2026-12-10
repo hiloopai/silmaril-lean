@@ -9,7 +9,7 @@ source, or an alternate SQLite build.
 ## Source and binary provenance
 
 The corpus pins the original [SQLite 3.54.1 amalgamation](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip)
-in [`corpus/sqlite/package.toml`](../../corpus/sqlite/package.toml).
+in [`corpus/sqlite/package.toml`](../../../corpus/sqlite/package.toml).
 The archive SHA-256 is `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`.
 The x86-64 `libsqlite3.so` SHA-256 is `fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`.
 The sources match the archive byte-for-byte. A rebuild in
@@ -22,9 +22,9 @@ gcc -O2 -g0 -ffile-prefix-map=/build/sqlite=. -DSQLITE_THREADSAFE=1 -MMD -fPIC \
 gcc -shared -Wl,-soname,libsqlite3.so.0 -o libsqlite3.so sqlite3.o -lm
 ```
 
-In the pinned [`sqlite3.c`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L27753),
+In the pinned [`sqlite3.c`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L27753),
 `sqlite3OsRead` calls `id->pMethods->xRead(id,pBuf,amt,offset)`. The
-[`readDbPage` call](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034)
+[`readDbPage` call](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034)
 uses `(pgno - 1) * pageSize` for the offset. The ELF has **no separate
 `sqlite3OsRead` symbol or named clone**; just checking its exported symbols
 would not establish that. Its full symbol table identifies `readDbPage`

@@ -19,14 +19,14 @@ jumps to a distinct tested latch whose true edge feeds back to the
 header and whose false edge returns. The discovered blocks must cover
 the table exactly once. An inner edge that skips the common merge and
 goes straight to the latch is refused.
-[Checker](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Defs.lean)
+[Checker](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Defs.lean)
 
 `Program.incomingTransfer` compiles the ordered quads of each path into
 its own typed reaching-version map. `Program.merge_bank` validates each
 map's complete bank. `Program.run_to_merge` identifies the column read
 by the source runner and charges each visited split and each block of
 the selected segment, stopping before the merge body.
-[Source theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Thms.lean)
+[Source theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Thms.lean)
 
 `Nested.MLIR.CF.prune` uses the existing carried mask and checks that
 the smaller header can reconstruct the full post-header bank.
@@ -39,7 +39,7 @@ emitted path to resuming at the merge with the source-computed column.
 and CF budget `n + 1`. The extra visit executes the typed return label.
 This profile carries the full bank at the common merge and has one
 nested split and one checked backedge.
-[CF theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MLIR/CF/Thms.lean)
+[CF theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MLIR/CF/Thms.lean)
 
 Build the fixture with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MLIR.CF.Example.Defs`.
@@ -66,7 +66,7 @@ from blocks 3, 2 and 4 with results 7, 8 and 16. The regression checks
 the three emitted merge packets, both projected feedback frames, and
 the refusal case. The overwritten predicate reduces the carried bank
 from seven fields to six.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MLIR/CF/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MLIR/CF/Regression.lean)
 
 ## Run the numbered γ/θ graph
 
@@ -77,7 +77,7 @@ inner edge forwards the post-inner bank. The outer false region
 executes its own arm quads. Neither split duplicates the common merge
 or the tested latch. `checkResult` certifies that the θ stopping packet
 retains the source return slot.
-[Numbered emitter](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Defs.lean)
+[Numbered emitter](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Defs.lean)
 
 `merge_run` connects the actual numbered routes to the corresponding
 `Program.incomingTransfer` column. The graph resolves names in each
@@ -85,14 +85,14 @@ region's typed scope and supplies the same bank as the source column's
 whole-path scope. `activation_run` gives the original stop/restart tag
 and the simultaneous projected feedback bank. `returns_iff` connects
 finite source returns with finite θ returns in both directions.
-[Numbered theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Thms.lean)
+[Numbered theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Thms.lean)
 
 `Comparison.cf_returns_iff` compares the same typed input and
 the same encoded result with a separate budget witness for each
 target. `cf_at_activations` counts the visited source blocks on the
 selected paths, plus one CF return visit. `cf_diverges_iff` compares
 absence of a return at every finite budget.
-[Comparison theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Comparison/Thms.lean)
+[Comparison theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Comparison/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.Numbered.Example.Defs`.
@@ -117,7 +117,7 @@ The three γ probes return `[(3, some 7), (2, some 6), (4, some 10)]`.
 The numbered θ carries six fields, down from the seven source registers.
 Three activations take two feedback edges and return 16 at CF budget 15.
 The last line shows bounded exhaustion in both targets.
-[Numbered regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Regression.lean)
+[Numbered regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Numbered/Regression.lean)
 
 ## Project the common merge bank
 
@@ -131,7 +131,7 @@ post-merge bank before entering the latch. This admits overwritten
 inputs and keeps any unchanged slot that reaches the latch, even if
 the merge itself never reads that slot. It is a conservative check
 for this one merge.
-[Projection certificate and reconstruction](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Thms.lean)
+[Projection certificate and reconstruction](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Thms.lean)
 
 The numbered emitter removes the field from the outer γ's result
 signature and from both of its output packets, preserving the original
@@ -143,15 +143,15 @@ signature. Every predecessor sends the same ordered projection of its
 own final versions. The merge emits the certificate's renamed flow and
 full outgoing bank. The original θ header projection is still applied
 separately.
-[Numbered proofs](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Numbered/Thms.lean) ·
-[Typed CF proofs](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/MLIR/CF/Thms.lean)
+[Numbered proofs](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Numbered/Thms.lean) ·
+[Typed CF proofs](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/MLIR/CF/Thms.lean)
 
 `Numbered.merge_run` and `MLIR.CF.from_header_eq_merge` identify the
 smaller bank at the selected source occurrence. Both targets preserve
 their corresponding full-merge runner at every budget. The comparison
 theorems transfer finite return witnesses across targets and compare
 absence of a return at every finite budget.
-[Comparison](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Comparison/Thms.lean)
+[Comparison](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Comparison/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MergePrune.Example.Defs`.
@@ -179,7 +179,7 @@ join interfaces carry six of seven fields. The checker refuses to
 drop the value read by the merge or the counter that crosses the
 merge to the latch. Two feedback edges lead to a return of 16 in
 all three runners, and the last line gives three exhausted runs.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Regression.lean)
 
 ## Drop inputs that survive the merge
 
@@ -200,9 +200,9 @@ return or retained feedback. The comparison reuses the existing
 source and CF budgets, including absence of any finite return.
 This comparison uses the full-merge CF emitter. The next section
 gives the narrower CF emitter and its checked merge-to-latch edge.
-[Certificate](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Thms.lean) ·
-[Numbered emitter](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/Thms.lean) ·
-[CF comparison](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Comparison/Thms.lean)
+[Certificate](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Thms.lean) ·
+[Numbered emitter](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/Thms.lean) ·
+[CF comparison](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Comparison/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MergePrune.Latch.Example.Defs`.
@@ -238,7 +238,7 @@ after feedback, and the original live latch counter. The successive
 latch packets show two continuing activations and a stop returning
 `16`. All three runners return `16` at budgets `14/15/3` and
 exhaust at the smaller bounds.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Regression.lean)
 
 ## Emit the checked merge-to-latch interface in CF
 
@@ -249,7 +249,7 @@ header feedback. The checker then validates two typed transfers. The
 merge sends just the needed latch inputs in register order. The latch
 computes the same packet as the shared certificate. `Split.check` can
 also validate a supplied latch mask.
-[Checked interface](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Split/Thms.lean)
+[Checked interface](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Split/Thms.lean)
 
 `Latch.MLIR.CF.lower` reuses the existing projected header and merge
 labels and sends the original latch edges to its narrower block
@@ -267,8 +267,8 @@ including exhaustion. Only the final typed CF return adds a visit.
 The comparison with the narrower numbered graph transfers finite
 return witnesses at independent budgets and proves agreement when
 neither runner returns at any finite budget.
-[CF proofs](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/Thms.lean) ·
-[Numbered comparison](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/Comparison/Thms.lean)
+[CF proofs](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/Thms.lean) ·
+[Numbered comparison](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/Comparison/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MergePrune.Latch.MLIR.CF.Example.Defs`.
@@ -298,7 +298,7 @@ both backedges and the exit, which returns `16`. It also checks the
 merge operand, incoming latch guard, feedback field and counter refusals.
 The interface covers the checked pure nested split, common merge and
 tested latch.
-[CF regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/Regression.lean)
+[CF regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/Regression.lean)
 
 ## Remove an unused pure latch producer
 
@@ -310,8 +310,8 @@ instruction. The check also requires every outgoing wire to remap,
 including the resolved guard, exit word and simultaneous feedback.
 This retains all transitive dependencies of those observations.
 The packet theorem holds for every input to the narrowed latch.
-[Typed eraser](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Thms.lean) ·
-[Checked packet](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Split/DeadProducer/Thms.lean)
+[Typed eraser](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Thms.lean) ·
+[Checked packet](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Split/DeadProducer/Thms.lean)
 
 `Latch.MLIR.CF.DeadProducer.lower` emits the shorter table in the
 original latch block with the same typed terminator and labels.
@@ -321,7 +321,7 @@ relation `n` to `n + 1`. Finite returns and absence of any finite return
 agree with the source and with the existing numbered RVSDG endpoint,
 which uses its own θ activation bound. The pass removes one pure
 total binding from the CF latch on each accepted cut.
-[CF proofs](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/DeadProducer/Thms.lean)
+[CF proofs](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/DeadProducer/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MergePrune.Latch.MLIR.CF.DeadProducer.Example.Defs`.
@@ -349,7 +349,7 @@ five operations to four. The checker refuses to delete the constant
 or the final guard. The regression checks incoming edges in the
 original order `[3, 2, 4]` and both exact feedback frames. The three
 runners return `16` at budgets `14/15/3` and exhaust one unit below.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/DeadProducer/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/MLIR/CF/DeadProducer/Regression.lean)
 
 ## Emit the same shortened latch in numbered RVSDG
 
@@ -359,7 +359,7 @@ in §3.1 order. `GVN.Elimination.plug` substitutes that column for the
 merge arguments, then substitutes the narrowed merge outputs for the
 shortened latch arguments. `plug_read` proves that both substitutions
 preserve reads in the enclosing numbered scope.
-[`plug_read`](../../Silmaril/SSA/SeaOfNodes/GVN/Elimination/Thms.lean)
+[`plug_read`](../../../Silmaril/SSA/SeaOfNodes/GVN/Elimination/Thms.lean)
 
 `packet_run` gives the exact source guard, exit word and feedback tuple.
 `activation_run` gives the actual θ tag and simultaneous carried bank.
@@ -368,8 +368,8 @@ The stopping bank supplies the retained return slot. `returns_iff` and
 `Comparison.cf_at_activations` also accounts for the extra CF return
 visit. The comparison includes both finite-return witnesses and absence
 of any finite return. A `none` at one concrete bound means exhaustion.
-[Numbered proofs](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/DeadProducer/Thms.lean) ·
-[CF comparison](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/DeadProducer/Comparison/Thms.lean)
+[Numbered proofs](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/DeadProducer/Thms.lean) ·
+[CF comparison](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/DeadProducer/Comparison/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MergePrune.Latch.Numbered.DeadProducer.Example.Defs`.
@@ -401,7 +401,7 @@ packets `(1, 2, 7)`, `(1, 1, 8)` and `(0, 0, 16)`. All three live cuts
 above still fail. The three runners return `16` at `14/15/3` and exhaust
 one unit below. This covers one checked pure latch deletion in the
 nested split, common merge and tested latch profile.
-[Numbered regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/DeadProducer/Regression.lean)
+[Numbered regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/Numbered/DeadProducer/Regression.lean)
 
 ## Rescan the shortened latch
 
@@ -414,7 +414,7 @@ from the beginning after each checked deletion. Each accepted step
 removes one binding. The initial size bounds the number of cuts, and
 one final scan certifies that the checker accepts no current producer.
 The recorded positions use the numbering before each cut.
-[Deletion laws](../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Iteration/Thms.lean)
+[Deletion laws](../../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Iteration/Thms.lean)
 
 `lowerCF` and `lowerNumbered` consume the same `Prepared` value. Its
 proof preserves the complete packet for every input. The CF emitter
@@ -424,7 +424,7 @@ table. The proofs compare finite returns and absence of any finite
 return. CF uses the source visit count plus one return visit, and θ
 uses an activation count. This pass shrinks the producer table within
 the checked pure latch interface.
-[Emitter laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Thms.lean)
+[Emitter laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MergePrune.Latch.DeadProducer.Iteration.Example.Defs`.
@@ -454,7 +454,7 @@ allow deleting the last stride update. The full packet refuses the cut
 because its only use is at zero-based feedback slot `3`. The fixture
 takes predecessors `[3, 2, 4]` and returns `16` after two feedback steps,
 at source, CF and θ budgets `14/15/3`. Each runner exhausts one unit below.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Regression.lean)
 
 ## Compile the original quad table
 
@@ -464,7 +464,7 @@ and otherwise passes through the first failed projection, split or
 result-port check. `compileChecked` accepts an existing checked
 `Program`. On success the compiler prepares the latch once and stores
 both typed artifacts as `targets.cf` and `targets.numbered`.
-[Compiler](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Defs.lean)
+[Compiler](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Defs.lean)
 
 `Targets.numbered_packet` and `Targets.cf_activation_packet` identify
 the exact packet or selected frame after the original selected path.
@@ -474,7 +474,7 @@ quantifies source, CF and θ budgets independently for each value.
 `Targets.noFiniteReturn_iff` characterizes exhaustion at every bound.
 The compiler uses the checked pure nested shape and the existing
 strict header and merge projections.
-[Compiler laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Thms.lean)
+[Compiler laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.MergePrune.Latch.DeadProducer.Iteration.Backends.Example.Defs`.
@@ -497,7 +497,7 @@ It traverses predecessors `[3, 2, 4]` and returns `16` at source, CF,
 and θ budgets `14/15/3`. The same compiled pair exhausts one unit
 below. The regression checks `.shape` for the edge that skips the merge
 and `.headerProjection` for a recognized full-bank header.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Regression.lean)
 
 ### Parallel inner edges into the common merge
 
@@ -510,7 +510,7 @@ predicate selects slot 0 or 1, that the selected compiled column gives
 the full post-inner bank, and that reaching the merge costs two source
 visits. The disjoint-block check still refuses two arms sharing a
 nonempty segment, and exact table coverage remains mandatory.
-[Occurrence law](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Thms.lean)
+[Occurrence law](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Thms.lean)
 
 Build the same `Backends.Example.Defs` module as above. Paste into
 `QuadNestedParallel.lean` and run
@@ -537,7 +537,7 @@ for the same numbered graph. The shared nonempty arm is refused as
 `.shape`. The extension covers parallel edges that go directly into the
 existing common merge. A separate check below admits an inner-only
 shared segment before the merge.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Regression.lean)
 
 ### Shared inner jump suffix
 
@@ -547,7 +547,7 @@ before the original merge. It keeps the two checked prefixes, one
 nonempty shared jump segment, and the outer false route. The block order
 accounts for every original ID exactly once. Overlap with the outer
 route fails the check.
-[Checker](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Defs.lean)
+[Checker](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Defs.lean)
 
 `Program.innerEdgeOccurrence` records the predecessor and outgoing slot
 for each of the two inner inputs. `run_prefix` reads the selected
@@ -555,7 +555,7 @@ prefix's full reaching bank. `run_suffix` executes the shared blocks once
 on that bank, ending at the original merge. `run_to_merge` gives the
 composed packet and exact visit count, including the outer false route
 which enters the original merge directly from its own segment.
-[Source laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Thms.lean)
+[Source laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Thms.lean)
 
 `Shared.MLIR.CF.lower` reuses the full-bank typed CF emitter, with each
 shared block at its original label. `from_header_eq_prefix` and
@@ -563,7 +563,7 @@ shared block at its original label. `from_header_eq_prefix` and
 boundaries. `lower_run` compares the source at budget `n` with CF at
 `n + 1`. `returns_iff` and `noFiniteReturn_iff` compare finite returns
 and absence of any finite return.
-[CF laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/Thms.lean)
+[CF laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/Thms.lean)
 
 Build with
 `lake build --wfail +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.Nested.Shared.MLIR.CF.Example.Defs`.
@@ -591,7 +591,7 @@ before and after the suffix. The actual loop takes inner true, inner
 false and outer false, with merge values `15, 65, 130` and two feedback
 edges. Source and CF return `130` at `19/20` and exhaust at `18/19`.
 The near miss sends the outer route into block 6 and is refused.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/Regression.lean)
 
 ### Numbered θ and coloured completion for the shared suffix
 
@@ -601,7 +601,7 @@ wires of that γ and appears once inside the outer true region. The
 outer false region passes its own bank to the outer γ and bypasses the
 suffix. The θ body consumes the selected outer result and returns the
 source latch tag and full post-latch bank on either feedback or exit.
-[Emitter](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Defs.lean)
+[Emitter](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Defs.lean)
 
 `merge_run` gives the source-computed selected bank. `activation_run`
 gives the actual numbered body's tag and simultaneous bank.
@@ -610,8 +610,8 @@ original source visits on its selected routes. `returns_iff` and
 `noFiniteReturn_iff` quantify source and θ bounds independently.
 `petri_finishes_iff` uses the existing coloured firing model on the
 actual emitted graph. Its finite firing witness has its own length.
-[Numbered laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Thms.lean) ·
-[Completion law](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Petri/Thms.lean)
+[Numbered laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Thms.lean) ·
+[Completion law](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Petri/Thms.lean)
 
 Build `Shared.Numbered.Example.Defs` and `Shared.Numbered.Petri.Thms`
 with `lake build --wfail` and a `+` before each full module name below.
@@ -654,7 +654,7 @@ and `(0, 0, 130)` in tag, counter, and return-slot order. Source,
 CF and θ return `130` at `19/20/3` and exhaust at `18/19/2`.
 The overlap refusal still applies. This emitter uses the full carried
 bank of the checked pure nested profile.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Numbered/Regression.lean)
 
 ### Outer reconvergence before the final join
 
@@ -666,8 +666,8 @@ coverage check counts every source block once and requires a nonempty
 inner suffix exclusive to the outer true route. The original
 `Shared.check` keeps its original inner-only profile and dependent
 types. Both profiles reuse the routing and θ proofs.
-[Recognizer and coverage certificate](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Defs.lean) ·
-[Inner-only API regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Compatibility/Regression.lean)
+[Recognizer and coverage certificate](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Defs.lean) ·
+[Inner-only API regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Compatibility/Regression.lean)
 
 `Program.run_to_outer` identifies the selected outer predecessor's
 complete bank. `Program.run_outer_suffix` charges one visit per shared
@@ -679,8 +679,8 @@ the selected bank or its own earlier producers through the existing
 typed quad compiler. `activation_run` gives the exact feedback or
 exit packet. The existing finite-return, absence, and finite coloured
 completion laws apply to this graph with separate witnesses.
-[Source laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Thms.lean) ·
-[Numbered laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Thms.lean)
+[Source laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Thms.lean) ·
+[Numbered laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Thms.lean)
 
 Build the two full imports below with `lake build --wfail` and a `+`
 before each module name. Paste into `QuadNestedOuterSuffix.lean` and
@@ -724,7 +724,7 @@ false, with pre-tail values `15, 73, 150` and post-tail values
 `1`. Source and θ return `152` at `25/3` and exhaust at `24/2`.
 The near miss sends the outer false route into an exclusive inner
 prefix and is refused.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Regression.lean)
 
 ### Compare outer reconvergence in typed CF and numbered θ
 
@@ -736,7 +736,7 @@ first original tail block with the full typed bank in register order.
 labels. CF frames carry the destination and its operands. The originating
 block and outgoing slot are available through `Program.outerEdgeOccurrence`.
 `from_header_eq_tail` connects these packets to execution from the header.
-[CF laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Thms.lean)
+[CF laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Thms.lean)
 
 `Comparison.outer_arrival` matches the frame against the actual outer γ
 output. `Comparison.latch_successor_at_activation` reads the numbered
@@ -749,7 +749,7 @@ bounds or completions. CF uses one more visit than the source runner for
 its synthetic return block, θ counts activations, and coloured completion
 uses a finite firing sequence. The laws cover the admitted pure outer
 profile with full banks.
-[Comparison API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Comparison/Thms.lean)
+[Comparison API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Comparison/Thms.lean)
 
 Build the two imports with `lake build --wfail`, prefixing each module
 with `+`. Paste into `QuadNestedOuterCF.lean` and run
@@ -780,7 +780,7 @@ passing `(counter, result register)` pairs `(2, 17)` and `(1, 75)`, then
 exits with `152`. All three runners return `152` at `25/26/3` and exhaust
 at `24/25/2`. The regression also derives finite coloured completion
 from the actual CF result.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Regression.lean)
 
 ### Read the explicit Φ at the outer tail
 
@@ -793,7 +793,7 @@ index is interpreted in its own predecessor's post-body scope.
 The two inner routes share the outer-true occurrence after the exclusive
 inner suffix. An outer-false direct arrival uses slot 1 of the header's
 conditional terminator.
-[Φ view](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Defs.lean)
+[Φ view](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Defs.lean)
 
 `Rows.transfer_iff` uses the existing explicit-Φ latch law. The row reads
 all operands from one post-body environment. `Rows.first_tail` proves
@@ -803,7 +803,7 @@ same packed bank in the actual numbered outer γ. The existing comparison
 laws cover finite returns and absence in CF and the numbered θ with
 independent budgets. This view covers the outer join of the admitted
 full-bank profile.
-[Correspondence laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Thms.lean)
+[Correspondence laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Thms.lean)
 
 Build the two imports with `lake build --wfail`, prefixing each module
 with `+`. Paste into `QuadOuterPhi.lean` and run
@@ -833,7 +833,7 @@ contain result-register values `15, 73, 150` and retain their other word
 and `i1` slots. In the direct-edge variant the outer-false bank arrives
 from `(1, 1)` with result-register value `75`. The original source, CF,
 and θ runners return `152` at `25/26/3` and exhaust at `24/25/2`.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Regression.lean)
 
 ### Reconstruct and validate the two outer-tail CF packets
 
@@ -846,7 +846,7 @@ true slot targets the inner split and its false slot targets the outer
 tail. The underlying pure quad CF emitter uses one final version map
 for both arms of a conditional, so a repeated destination in that
 emitter carries the same operand list on both arms.
-[CF terminator emitter](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Defs.lean)
+[CF terminator emitter](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/MLIR/CF/Defs.lean)
 
 `Readback.edge` recovers each actual typed CF edge from
 `PhiView.toBlockArgs`. `edge_is_actual` gives equality of the whole
@@ -856,7 +856,7 @@ in their respective post-body environments. `numbered_readBank`
 identifies the reconstructed bank with the actual numbered outer γ
 on a reached occurrence. The existing CF and numbered θ comparison
 continues to provide finite-return and absence laws at independent bounds.
-[Readback laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Readback/Thms.lean)
+[Readback laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Readback/Thms.lean)
 
 Build the two imports with `lake build --wfail`, prefixing each module
 with `+`. Paste into `QuadOuterPhiReadback.lean` and run
@@ -883,7 +883,7 @@ at predecessor slots `(6, 0)` and `(7, 0)`. The packet check returns
 first two word slots reordered, and the two banks swapped between
 predecessors. Both reconstructed banks match the actual γ output.
 The raw direct-false successors target blocks `2` and `7`, in that order.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Readback/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Phi/Readback/Regression.lean)
 
 ### Round-trip the inner shared-tail packets
 
@@ -895,14 +895,14 @@ actual ordered, scoped operands through `PhiView.toBlockArgs`.
 `Rows.bank_eq` proves that all operands read the same post-body
 environment and reconstruct the full source prefix bank. `Rows.from_header`
 and `Rows.first_tail` connect that packet to the actual first tail block.
-[Inner-tail API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/InnerPhi/Thms.lean)
+[Inner-tail API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/InnerPhi/Thms.lean)
 
 `Rows.numbered_bank` reads the existing numbered inner γ at its
 connection to the shared suffix. `inner_wiring` and `legacy_inner_wiring`
 show that restoring the original continuation gives the exact two
 existing emissions. The outer-profile finite-return and absence laws
 still apply at their independent bounds.
-[CF/θ comparison](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Comparison/Thms.lean)
+[CF/θ comparison](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/MLIR/CF/Comparison/Thms.lean)
 
 Build the two imports with `lake build --wfail`, prefixing each module
 with `+`. Paste into `QuadInnerTailPhi.lean` and run
@@ -936,7 +936,7 @@ both CF slots of block `2` target the same inner-tail block.
 They retain separate occurrence keys and carry the same post-body
 operand list. The original run returns `152` at `25/26/3`
 source/CF/θ fuel and exhausts at `24/25/2`.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/InnerPhi/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/MLIR/CF/InnerPhi/Regression.lean)
 
 ### Observe the join packets in coloured markings
 
@@ -948,8 +948,8 @@ outer witness has the γ output places marked. The inner witness is
 inside the live selected outer-true child, with the outer γ still
 waiting. The outer-false witness enters the actual bypass child
 and reads `none` at the inner boundary.
-[Typed marking cut](../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Cut/Thms.lean) ·
-[Quad boundary laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Boundaries/Thms.lean)
+[Typed marking cut](../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Cut/Thms.lean) ·
+[Quad boundary laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Boundaries/Thms.lean)
 
 Both observations compare complete typed banks with the CF/Φ readback.
 The fixture uses separate finite firing witnesses for each activation
@@ -999,7 +999,7 @@ example : completion := by
 The first two activations read inner result slots `7` and `36` and
 outer slots `15` and `73`. The third prints `none` at the inner
 boundary and `150` at the outer boundary.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Boundaries/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Boundaries/Regression.lean)
 
 ### Follow both join packets through one coloured completion
 
@@ -1024,8 +1024,8 @@ the existence of a completed trace for a value to finite source return.
 The trace gives one legal schedule. CF visits, θ activations and coloured
 firings use independent bounds, and the packet comparison is at the join
 and latch boundaries.
-[Trace API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Regression.lean)
+[Trace API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Regression.lean)
 
 Build both imports with `lake build --wfail`, prefixing each module with
 `+`. Paste the example into `QuadSharedPetriTrace.lean` and run
@@ -1092,8 +1092,8 @@ from an unsegmented root log remains open.
 The regression links three actual body segments and their root
 consumption steps. It checks two feedbacks and exit with `152`, and
 checks the completed outer-false child separately for inner bypass.
-[Inversion API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Inversion/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Inversion/Regression.lean)
+[Inversion API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Inversion/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Inversion/Regression.lean)
 
 ### Recover activations from a flat coloured log
 
@@ -1115,8 +1115,8 @@ compares every selected occurrence and full bank with the original CF/Φ
 rows and latch successors. The comparison uses separate source, CF, θ
 and coloured witnesses. The complete-log profile requires a fully
 marked preheader at θ entry.
-[Log API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Regression.lean)
+[Log API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Regression.lean)
 
 Build the import below with `lake build --wfail +<module>`. Paste it
 into `QuadSharedPetriLog.lean` and run
@@ -1157,8 +1157,8 @@ with scheduling. The executable fixture changes the choice of fire
 inside the live outer-true child containing the inner split. Its
 child-marking histories differ even after removing repeated markings
 from unrelated firings. Both logs take two restarts and return `152`.
-[Completeness API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Completeness/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Completeness/Regression.lean)
+[Completeness API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Completeness/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Completeness/Regression.lean)
 
 Build the import below with `lake build --wfail +<module>`. Paste it
 into `QuadSharedPetriInnerSchedules.lean` and run
@@ -1201,9 +1201,9 @@ CF/Φ packet comparisons apply to the recovered activations, and
 last marking. This proof covers finite completed logs of the admitted
 `Shared.Outer` profile. Firing positions can change, and the theorem
 makes no claim about completion of unfinished or infinite schedules.
-[Normalization API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Normalize/Thms.lean) ·
-[Cut lemma](../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Cut/Commutation/Thms.lean) ·
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Normalize/Regression.lean)
+[Normalization API](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Normalize/Thms.lean) ·
+[Cut lemma](../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Cut/Commutation/Thms.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/Shared/Outer/Numbered/Petri/Trace/Log/Normalize/Regression.lean)
 
 Build the import below with `lake build --wfail +<module>`. Paste it into
 `QuadSharedPetriEarlyEntry.lean` and run
@@ -1237,7 +1237,7 @@ graph returned by `Backends.compile`. `NestedTheta.Petri.initial` puts
 pending tokens on that graph's vertices. Its existing firing relation
 uses the original typed input bank as the root colours. The result
 decoder reads the single returned port with `get .head`.
-[Firing model](../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean)
+[Firing model](../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean)
 
 `Targets.petri_finishes_iff` relates complete output tuples to finite
 source returns. `Targets.petri_firing_iff` gives the same result as a
@@ -1246,7 +1246,7 @@ covers absence of a finite completion at every output. A firing trace
 has its own length. The source, CF and θ bounds retain the meanings
 given above. These laws concern existential finite completions of the
 existing pure nested profile.
-[Completion laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Petri/Thms.lean)
+[Completion laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Petri/Thms.lean)
 
 Build both imports with `lake build --wfail` using a `+` before each
 module name. Paste into `QuadNestedPetri.lean` and run
@@ -1279,4 +1279,4 @@ The proof uses the fixture's source bound `14` to obtain a finite
 firing witness through the actual emitted graph. The regression also
 rules out a completion with word `17` at any firing length and checks
 the original shape refusal.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Petri/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/Nested/MergePrune/Latch/DeadProducer/Iteration/Backends/Petri/Regression.lean)

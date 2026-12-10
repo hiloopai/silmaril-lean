@@ -19,7 +19,7 @@ field, record message and body length, checked bitmap and data buffers, and
 the ordered nullable slot relation. `DateBatch.decode_counts` gives the exact
 record row count and field-node null count. Schema, record, body-length and
 value-decoding errors retain their stage in the result.
-[Public theorem headers](../../Silmaril/Formats/Arrow/DateBatch/Thms.lean)
+[Public theorem headers](../../../Silmaril/Formats/Arrow/DateBatch/Thms.lean)
 
 The caller pairs each record and its body with the corresponding Schema.
 Envelope handling, stream ordering, multiple fields or batches, file
@@ -35,8 +35,8 @@ contain a negative epoch date, a null, a leap day, and the epoch. Controlled
 inputs exercise schema and record admission, wrong field count and type,
 Big endian, a null in a required field, a Date64 remainder, and body-length
 mismatch and alignment.
-[Fixture manifest](../../scripts/arrow-date-schema-oracle/fixtures.json)
-· [Lean regressions](../../Silmaril/Formats/Arrow/DateBatch/Tests.lean)
+[Fixture manifest](../../../scripts/arrow-date-schema-oracle/fixtures.json)
+· [Lean regressions](../../../Silmaril/Formats/Arrow/DateBatch/Tests.lean)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateBatch.Thms +Silmaril.Formats.Arrow.DateBatch.Tests +Silmaril.Formats.Arrow.Metadata.Tests +Silmaril.Formats.Arrow.DateValues.Tests arrow_ipc_metadata_tests'

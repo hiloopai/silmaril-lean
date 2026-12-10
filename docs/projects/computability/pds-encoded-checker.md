@@ -6,9 +6,9 @@ about what the accepted strings mean. This topic closes both gaps: decoding and 
 are charged, and the strengthened validation makes the accepted strings an actual
 reachability language.
 
-[`Checker.Defs`](../../Silmaril/Computability/Pds/Checker/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Checker/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Checker/Examples.lean)
+[`Checker.Defs`](../../../Silmaril/Computability/Pds/Checker/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Checker/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Checker/Examples.lean)
 
 ## Charged decoding, polynomial on every input
 
@@ -124,7 +124,7 @@ length. With the index-comparison charge of [the encoded topic](pds-encoded-inpu
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Checker/Examples.lean), all by kernel
+[`Examples`](../../../Silmaril/Computability/Pds/Checker/Examples.lean), all by kernel
 computation on a two-state instance:
 
 - the encoding is 25 tokens; decoding costs **39**, validating **17**, the solver core

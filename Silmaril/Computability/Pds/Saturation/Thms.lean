@@ -339,7 +339,7 @@ end Fixpoint
 **Completeness of saturation.** Everything the system can reach the target set from is
 accepted by a saturated automaton. The converse — soundness, that everything a saturated
 automaton accepts does reach the target set — is **not** proved; see
-[docs/projects/apds-saturation.md](../../../../docs/projects/apds-saturation.md) for the
+[docs/projects/computability/apds-saturation.md](../../../../docs/projects/computability/apds-saturation.md) for the
 exact missing lemma. -/
 
 theorem accepts_of_reaches {s : System P Γ} {A A₀ : Automaton (P ⊕ X) Γ}
@@ -402,7 +402,7 @@ target set.
 
 This is a decision procedure in the sense that it is a `Bool` with a proved `iff`. It is
 **not** a complexity statement: see
-[docs/projects/apds-saturation.md](../../../../docs/projects/apds-saturation.md) for the
+[docs/projects/computability/apds-saturation.md](../../../../docs/projects/computability/apds-saturation.md) for the
 runtime accounting that is still missing. -/
 theorem reaches_iff_acceptsCheck {states : List (P ⊕ X)} {letters : List Γ}
     {s : System P Γ} {tgt : Config P Γ → Prop} {A₀ : Automaton (P ⊕ X) Γ}

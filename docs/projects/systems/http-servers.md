@@ -4,9 +4,9 @@ This page describes a framework for stating and proving properties of HTTP serve
 runs them: a Wasm component in the wasi:http proxy world, a Linux process on sockets, a
 container, or a CGI program run once per request. The aim is to compare implementations by
 refinement: for example, a Wasm server refines a Linux server's specification. The code is in
-the `Servers` region (`Silmaril/Servers/…`, see [regions.toml](../../regions.toml)). It builds
+the `Servers` region (`Silmaril/Servers/…`, see [regions.toml](../../../regions.toml)). It builds
 on the HTTP semantics of `Silmaril.Net.Http` ([HTTP](http.md)) and follows the style of the CLI
-institution `Silmaril.Cli.Institution` ([CLI](cli.md)).
+institution `Silmaril.Cli.Institution` ([CLI](../tools/cli.md)).
 
 ## Summary and status
 
@@ -564,7 +564,7 @@ WAT and in the Lean `answer` (and its proofs), and giving the reference host the
 - That the modules of `route`, `echo` and `greet` run their bodies (`Task.binRuns`), and that
   the fragment denotation agrees with Core 3.0 and the reference canonical ABI (see above).
 - The equality of `Silmaril.Wasi.ofBody` with `Silmaril.Games.Strategy.ofHandler` is still
-  open (see [More Wasm](wasm-wasi.md)).
+  open (see [More Wasm](../wasm-wasi.md)).
 
 ## State models
 
@@ -925,8 +925,8 @@ the third, the server's own code decides.
   between two HTTP/1.1 parsers, is found by differential fuzzing in T-Reqs [29]. The planned
   smuggling-freedom theorem of [HTTP](http.md) is the formal counterpart.
 - **Wasm itself.** Mechanized Wasm semantics: Watt [30], WasmCert [31], Iris-Wasm [32]. The
-  component model and WASI here are in [Wasm components](wasm-components.md) and
-  [More Wasm](wasm-wasi.md).
+  component model and WASI here are in [Wasm components](../wasm-components.md) and
+  [More Wasm](../wasm-wasi.md).
 
 No published work found here verifies a `wasi:http` component end to end, or relates two
 deployments of one HTTP server (component, process, container) by refinement. That comparison

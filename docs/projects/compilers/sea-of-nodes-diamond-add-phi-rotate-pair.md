@@ -22,7 +22,7 @@ the earlier right-zero and constant-chain cases. The input capture
 cannot be a self-edge of the inner add. For the inner `x + leftΦ`,
 the comparator leaves the Φ on the right, and the runtime argument
 offers no left Φ to push through.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Defs.lean) ·
 [Shared literal pairing](sea-of-nodes-diamond-add-phi-pair.md) ·
 [Residual capture and suffix](sea-of-nodes-diamond-add-phi-rotate.md) ·
 [Completed-Region and Φ typing guards](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/PhiNode.java#L25-L35) ·
@@ -46,7 +46,7 @@ return equivalence for all typed inputs under 64-bit modular
 arithmetic. The checker covers one nominated spine with a runtime
 input and two literal-arm Φs. Arbitrary spine discovery, recursive
 Java peepholing, and use-driven cleanup are outside this proof.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Thms.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Thms.lean) ·
 [Source evaluator's predecessor lookup](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/GraphEvaluator.java#L113-L124)
 
 ```lean
@@ -85,7 +85,7 @@ example : (result false 0xffffffffffffffff, result true 0xffffffffffffffff) =
 The regression checks both Region orders, exact emitted literals and
 suffix, wrapping sums, repeated Φ operands, and refusal of a
 nonliteral operand, a constant original column, and equal folded sums.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Pair.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Regression'

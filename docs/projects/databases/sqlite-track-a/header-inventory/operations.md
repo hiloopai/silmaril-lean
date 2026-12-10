@@ -187,7 +187,7 @@ adapter. The corpus pins a separate native mutex dispatch cut. The ABI
 model starts from typed C prototypes. These are reuse points with their
 own profiles. Relating C state, page references, SQLite return codes and VFS
 calls to these models is a proof obligation.
-[VFS contract](../../sqlite-vfs.md) · [Page read](../../sqlite-page-read.md) · [Cache hit](../../sqlite-vfs-cache-hit.md) · [ReadModel definitions](../../../../Silmaril/Formats/Sqlite/BTree/Query/ReadModel/Defs.lean) · [VM leaf adapter](../../sqlite-vfs-vdbe-leaf.md) · [Mutex dispatch](../../sqlite-mutex.md) · [ABI contracts](../../abi.md)
+[VFS contract](../../sqlite-vfs.md) · [Page read](../../sqlite-page-read.md) · [Cache hit](../../sqlite-vfs-cache-hit.md) · [ReadModel definitions](../../../../../Silmaril/Formats/Sqlite/BTree/Query/ReadModel/Defs.lean) · [VM leaf adapter](../../sqlite-vfs-vdbe-leaf.md) · [Mutex dispatch](../../sqlite-mutex.md) · [ABI contracts](../../../systems/abi.md)
 
 A future module could live at `Silmaril.Machine.SqliteVfs.TrackA.HeaderInterface.Defs`
 with a sibling `Thms` header when proofs exist. This placement would allow
@@ -199,7 +199,7 @@ leaf edit and the selected journal trace. A source or native refinement
 claim would still require a relation to the pinned C or compiled execution.
 This inventory establishes no Lean theorems, end-to-end SQL correctness, or
 coverage of SQLite's concurrency and crash recovery.
-[Region map](../../../../regions.toml) · [Unix partial lock upgrade][unix-upgrade]
+[Region map](../../../../../regions.toml) · [Unix partial lock upgrade][unix-upgrade]
 
 [seek-codegen]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/wherecode.c#L1757-L1770
 [insert-codegen]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/insert.c#L2745-L2795

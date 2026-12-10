@@ -29,7 +29,7 @@ files are follow-up integration steps.
 The public laws establish the descriptor profile, characterize successful
 slot and column decoding, and identify each output index with its corresponding
 physical slot and bitmap bit. The batch laws tie the two views and the row
-and null counts to the original record metadata. [Theorem header](../../Silmaril/Formats/Arrow/DateValues/Thms.lean)
+and null counts to the original record metadata. [Theorem header](../../../Silmaril/Formats/Arrow/DateValues/Thms.lean)
 
 ## Independent fixtures
 
@@ -41,7 +41,7 @@ the IPC record metadata before binding the body. The harness also checks
 Date64 fractional values in present and null slots and rejects wrong units,
 wrong endianness, short bitmap and value windows, and an out-of-body descriptor.
 Unit and endianness mutations exercise the resolved descriptor API.
-[PyArrow fixture pins](../../scripts/arrow-date-values-oracle/fixtures.json)
+[PyArrow fixture pins](../../../scripts/arrow-date-values-oracle/fixtures.json)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateValues.Thms +Silmaril.Formats.Arrow.DateValues.Tests +Silmaril.Formats.DateInterop.Tests'

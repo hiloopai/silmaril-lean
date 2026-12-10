@@ -17,14 +17,14 @@ end Demo
 the chunk width, logical size and chunk declaration. Its body points at `raw` and carries
 `raw.wf_true`. It exports `Demo.bytes.len_eq` from `raw.len_eq` while keeping the view body
 inside the producer. `kbytes_def` also supports file input subject to its documented build-input
-tracking requirements. [Landed producer](../../Silmaril/Prelude/Bytes/Elab/Defs.lean)
+tracking requirements. [Landed producer](../../../Silmaril/Prelude/Bytes/Elab/Defs.lean)
 
 The view command emits `Demo.bytes_3`, `Demo.bytes_4`, `Demo.bytes_4_to_8` and `Demo.bytes_7_to_11`,
 each with a checked `_eq` theorem. A consumer can use those names directly or resolve a certificate with
 `byte_cert% Demo.bytes block 3` or `rw [byte_cert% Demo.bytes window 7 to 11]`. Rewrite uses Lean's
 ordinary matching and propagates its errors. Registration adds no `simp` rules. See the two-module
-[producer](../../Silmaril/Data/KBytesLiteral/Producer.lean) and
-[consumer](../../Silmaril/Data/KBytesLiteral/Tests.lean).
+[producer](../../../Silmaril/Data/KBytesLiteral/Producer.lean) and
+[consumer](../../../Silmaril/Data/KBytesLiteral/Tests.lean).
 
 ## Coordinates and layout
 
@@ -34,7 +34,7 @@ indices count fixed-width blocks. Their starts are `index * blockSize`, and the 
 at the logical byte size if it is short. Byte offsets, block or page indices, and decoded units
 are distinct coordinates. For `[off, off + len)`, prove `off + len ≤ source.len` before using
 `KBytes.slice` or a bounded read. `Literal.window?_of_slice` transports the numerical bound
-through the source length equation. [Byte convention](../conventions/bytes.md#42-bounds-and-checked-slicing-never-silently-clamp)
+through the source length equation. [Byte convention](../../conventions/bytes.md#42-bounds-and-checked-slicing-never-silently-clamp)
 
 The literal's dense extent is `[0, bytes.len)`. A short final block carries exactly the remaining
 logical bytes. The producer checks the chunk count and rejects packed values with digits past
@@ -50,7 +50,7 @@ that particular tree, and the generated `_eq` certificate identifies its exact n
 A cross-boundary window can retain a node, as `[7, 11)` does in the fixture. The same range in a
 well-formed packed source with the same bytes can yield a leaf. Across source representations,
 use `Literal.window?_equiv_slice`, where `≈` means equality of `toList`.
-[Window API](../../Silmaril/Prelude/Bytes/Literal/Window/Thms.lean)
+[Window API](../../../Silmaril/Prelude/Bytes/Literal/Window/Thms.lean)
 
 The producer checks each witness against `raw`. The imported consumer first checks that `rfl`
 fails with the view body hidden, then proves the aligned window with its certificate. This guards

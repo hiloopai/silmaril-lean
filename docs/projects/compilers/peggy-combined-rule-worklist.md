@@ -70,10 +70,10 @@ This is bounded replay over two named rules. The interface makes no
 claim of completeness of e-matching, unbounded termination, or
 order-independent saturation.
 
-[Receipt driver](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Worklist/Thms.lean) ·
-[Combined rules](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Worklist/Combined/Defs.lean) ·
-[Soundness and stop theorems](../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Worklist/Combined/Thms.lean) ·
-[Regressions](../../tests/ssa/PeggyEgg.lean)
+[Receipt driver](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Worklist/Thms.lean) ·
+[Combined rules](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Worklist/Combined/Defs.lean) ·
+[Soundness and stop theorems](../../../Silmaril/SSA/Peggy/EPEG/Saturation/Extension/Worklist/Combined/Thms.lean) ·
+[Regressions](../../../tests/ssa/PeggyEgg.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.EPEG.Saturation.Extension.Worklist.Combined.Thms PeggyEggTests PeggySimpleValidationTests

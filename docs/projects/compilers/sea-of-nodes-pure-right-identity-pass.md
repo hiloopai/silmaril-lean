@@ -16,7 +16,7 @@ its exact address. The shared checker still decides whether the
 source is the required explicit literal and performs the erasure.
 Each successful step discards the old enumeration. The next scan
 uses the shortened table and its redirected wires.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/RightIdentityPass/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/RightIdentityPass/Defs.lean)
 
 - `step_checked` ties every successful step to the shared checker.
   `step_size` shows one fewer producer, and `step_eval_eq` shows
@@ -39,8 +39,8 @@ near miss, and the final return checks wraparound for inputs 0 and 1.
 The normal form is relative to the three explicit right-hand literal
 rules in a pure straight-line table. The scan does not infer constants,
 commute operands, or remove unused literal bindings.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/RightIdentityPass/Thms.lean) ·
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/RightIdentityPass/Regression.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/RightIdentityPass/Thms.lean) ·
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/RightIdentityPass/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.RightIdentityPass.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.RightIdentityPass.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.SubZero.RightIdentityRegression +Silmaril.Proofs.SSA.SeaOfNodes.GVN.Pass.Regression'

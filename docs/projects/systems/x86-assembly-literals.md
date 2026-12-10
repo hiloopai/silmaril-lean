@@ -145,9 +145,9 @@ against those definitions.
 `PureLeaf.FunctionObject` with base and entry offset zero, a SysV profile
 tag, and an empty relocation list.  All three entry points produce the same
 `Literal` and therefore the same `.functionObject`.  The
-[original checks](../../Silmaril/Elf/Corpus/SqliteAssembly/Checks.lean)
+[original checks](../../../Silmaril/Elf/Corpus/SqliteAssembly/Checks.lean)
 and the
-[multi-line checks](../../Silmaril/Elf/Corpus/SqliteAssembly/MultiLineChecks.lean)
+[multi-line checks](../../../Silmaril/Elf/Corpus/SqliteAssembly/MultiLineChecks.lean)
 both pass the literal to `LeafBundle.checkRegisterBody` and compare bytes
 with `SqliteLeaves.Entry.threadsafe.code`.
 

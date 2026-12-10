@@ -43,8 +43,8 @@ lake env leanchecker Silmaril.Proofs.Machine.SeaOfNodes.Diamond.RTL.Correctness
 lake env leanchecker Silmaril.Machine.SeaOfNodes.Diamond.RTL.Thms
 ```
 
-[source]: ../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean
-[defs]: ../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Defs.lean
-[thms]: ../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Thms.lean
-[machine]: ../../../../Silmaril/Raw/Machine/RTL/SSA.lean
-[regression]: ../../../../Silmaril/Proofs/Machine/SeaOfNodes/Diamond/RTL/Regression.lean
+[source]: ../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean
+[defs]: ../../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Defs.lean
+[thms]: ../../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/Thms.lean
+[machine]: ../../../../../Silmaril/Raw/Machine/RTL/SSA.lean
+[regression]: ../../../../../Silmaril/Proofs/Machine/SeaOfNodes/Diamond/RTL/Regression.lean

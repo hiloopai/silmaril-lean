@@ -20,7 +20,7 @@ When present it is checked over the original stored payload before
 expansion or index decoding. V1 expands the whole body. V2 checks the
 stored body including its raw levels, then decodes only the value
 suffix with the codec selected by the original compression flag.
-[Executable profile](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/Defs.lean)
+[Executable profile](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/Defs.lean)
 
 `stored_verified` gives the original bounded byte slice and its CRC
 when present. `readEntries_wire` ties the exact bounded Snappy
@@ -32,7 +32,7 @@ validity mask and Hybrid indices and their in-range lookups.
 signed nullable slots, with one native Date32 batch per footer group
 through exact EOS. The first-error laws retain the earlier complete
 batches and return the original indexed error ahead of writer limits.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Snappy/Thms.lean)
 
 ## Independent checks
 
@@ -45,7 +45,7 @@ The comparator checks stored CRCs with zlib, expands with PyArrow
 Snappy, and independently reads the masks, packed indices and signed
 PLAIN words. PyArrow reads the actual Lean-emitted Date32 IPC.
 [Pinned Arrow source](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90)
-· [Fixture fingerprints and observations](../../scripts/parquet-date-snappy-dictionary-oracle/fixtures.json)
+· [Fixture fingerprints and observations](../../../scripts/parquet-date-snappy-dictionary-oracle/fixtures.json)
 
 Separate late mutations exercise CRC failure in the stored dictionary
 and data bodies, and an out-of-range index after recomputing its stored
@@ -54,7 +54,7 @@ Other controls exercise dictionary, data and aggregate expansion limits
 and refusal of a genuine Snappy PLAIN fallback. The strict PLAIN,
 uncompressed dictionary and uncompressed fallback entry points reject
 the Snappy files under their original codec policies.
-[Oracle](../../scripts/parquet-date-snappy-dictionary-oracle/check.py)
+[Oracle](../../../scripts/parquet-date-snappy-dictionary-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Leaf.Dictionary.Snappy.Thms +Silmaril.Formats.Parquet.Date.Leaf.Dictionary.Snappy.Tests'

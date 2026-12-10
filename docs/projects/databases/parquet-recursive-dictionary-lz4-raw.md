@@ -51,7 +51,7 @@ exercise deprecated ID 5, framed LZ4, trailing input, wrong
 decoded extents, checksum failures and caps. Late V1 and V2 index
 errors retain the completed group and original address through
 empty projection and take precedence over native IPC output limits.
-[PyArrow and liblz4 fixture pins](../../scripts/parquet-recursive-dictionary-lz4-raw-oracle/fixtures.json)
+[PyArrow and liblz4 fixture pins](../../../scripts/parquet-recursive-dictionary-lz4-raw-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms

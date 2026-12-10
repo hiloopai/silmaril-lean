@@ -1,7 +1,7 @@
 # Linking lowered Python closure bodies
 
-The [closure linker](../../Silmaril/Languages/Python/Compile/Closure/Link/Thms.lean)
-converts the [body compiler's](../../Silmaril/Languages/Python/Compile/Closure/Body/Thms.lean)
+The [closure linker](../../../Silmaril/Languages/Python/Compile/Closure/Link/Thms.lean)
+converts the [body compiler's](../../../Silmaril/Languages/Python/Compile/Closure/Body/Thms.lean)
 lexical paths to dense numeric keys in preorder. The entry function has
 key zero. Closure instructions carry the child key, expected layout and
 ordered capture operands. Each code-table entry pairs a body with its

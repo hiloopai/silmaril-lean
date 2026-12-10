@@ -31,11 +31,11 @@ the same named update across different group and batch boundaries.
 `recover_wire_slot` and `read_date32_slots` connect the IPC validity and
 value buffers to the recoverable Date32 observations. The indexed failure
 laws are `importParquet_group_error` and `importIpc_batch_error`.
-[Theorem header](../../Silmaril/Formats/Relational/NamedTable/Date32/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Relational/NamedTable/Date32/Thms.lean)
 
 CPython 3.13.5, PyArrow 26.0.1, and Apache Thrift 0.25.0 reproduce the
-[fixture hashes](../../scripts/date32-named-import-oracle/check.py).
-The Parquet pair reuses the [DATE producer and page edit](../../scripts/parquet-date-oracle/check.py).
+[fixture hashes](../../../scripts/date32-named-import-oracle/check.py).
+The Parquet pair reuses the [DATE producer and page edit](../../../scripts/parquet-date-oracle/check.py).
 The matching IPC has batch lengths `[4, 0, 3]`. Both sources carry both signed
 endpoints, year zero, a leap day, and a null slot. The damaged Parquet file
 fails at group 1. The truncated IPC keeps its first two complete batches and

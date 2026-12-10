@@ -72,9 +72,9 @@ lake env leanchecker --fresh Silmaril.Formats.Parquet.Timestamp.Leaf.Delta.Write
 python -I scripts/parquet-timestamp-delta-v1-writer/check.py
 ```
 
-[defs]: ../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Thms.lean
-[oracle]: ../../scripts/parquet-timestamp-delta-v1-writer/check.py
+[defs]: ../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Thms.lean
+[oracle]: ../../../scripts/parquet-timestamp-delta-v1-writer/check.py
 
 ## Ordered row groups
 
@@ -105,8 +105,8 @@ spans to the emitted snapshot. `Groups.emit_readback` folds the public
 group cuts, nullable ticks, scale and UTC/local annotation. The ordinal
 page witness identifies the original frame and exact scalar and level
 sections on those bytes.
-[Ordered writer](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Groups/Defs.lean) ·
-[Readback laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Groups/Thms.lean)
+[Ordered writer](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Groups/Defs.lean) ·
+[Readback laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Delta/Writer/Groups/Thms.lean)
 
 The native regression checks multiple groups, an all-null optional
 group, signed extrema in separate groups, a signed-overflow refusal
@@ -124,4 +124,4 @@ lake env leanchecker --fresh Silmaril.Formats.Parquet.Timestamp.Leaf.Delta.Write
 python -I scripts/parquet-timestamp-delta-v1-groups/check.py
 ```
 
-[Independent multi-group oracle](../../scripts/parquet-timestamp-delta-v1-groups/check.py)
+[Independent multi-group oracle](../../../scripts/parquet-timestamp-delta-v1-groups/check.py)

@@ -33,7 +33,7 @@ original group and the exact nullable signed ticks through EOS.
 
 [Parquet 2.14.0 encoding rules](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md#byte-stream-split-byte_stream_split--9) ·
 [Pinned Thrift IDL](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift) ·
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/ByteStreamSplit/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/ByteStreamSplit/Thms.lean)
 
 ## Independent evidence
 
@@ -53,9 +53,9 @@ genuine inputs exercise PLAIN and GZIP refusal. Additional controls
 check frame, stored byte, expanded byte and scalar byte budgets, and
 the default PLAIN entry point's tag-9 refusal.
 
-[Comparator](../../scripts/parquet-timestamp-byte-stream-split-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-byte-stream-split-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Comparator](../../../scripts/parquet-timestamp-byte-stream-split-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-byte-stream-split-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.ByteStreamSplit.Thms

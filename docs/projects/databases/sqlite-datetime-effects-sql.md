@@ -7,7 +7,7 @@ and the current statement cache. It returns an interaction producing an
 `EvalResult` and the updated cache. The same `Interaction.Runs` and
 `Interaction.run` APIs apply to the composed call. The relation admits
 stateful, partial and nondeterministic interpretations.
-[SQL header](../../Silmaril/Formats/Sqlite/DateTime/Effects/SQL/Defs.lean) ·
+[SQL header](../../../Silmaril/Formats/Sqlite/DateTime/Effects/SQL/Defs.lean) ·
 [Pure stages](sqlite-datetime-pure.md) ·
 [Effects and source pin](sqlite-datetime-effects.md)
 
@@ -48,7 +48,7 @@ clear, YMD/HMS to come from the callback plus the millisecond remainder,
 and local provenance to be set. Recomputing iJD from those fields gives
 the recovered instant.
 [Pinned modifier](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L794-L835) ·
-[Native fixture](../../tests/formats/sqlite-datetime-effects/native.c)
+[Native fixture](../../../tests/formats/sqlite-datetime-effects/native.c)
 
 The `start of day`, `start of month` and `start of year` branches
 install midnight after a YMD reset. In the fixtures outside either
@@ -165,9 +165,9 @@ provenance changes. The executable/relational equivalence applies to the assembl
 interaction, and every UTC search within it satisfies the solver bounds. The selected C comparisons
 exercise conformance with the release, while the proofs concern the Lean
 model and its explicit interpretations.
-[SQL regressions](../../Silmaril/Formats/Sqlite/DateTime/Effects/SQL/Tests.lean) ·
-[Native fixture](../../tests/formats/sqlite-datetime-effects/native.c) ·
-[Baseline native fixture](../../tests/formats/sqlite-datetime/README.md)
+[SQL regressions](../../../Silmaril/Formats/Sqlite/DateTime/Effects/SQL/Tests.lean) ·
+[Native fixture](../../../tests/formats/sqlite-datetime-effects/native.c) ·
+[Baseline native fixture](../../../tests/formats/sqlite-datetime/README.md)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.DateTime.Effects.SQL.Tests

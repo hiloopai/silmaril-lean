@@ -50,7 +50,7 @@ Labeled footer controls cover duplicate and mismatched paths. Late CRC
 controls in the second group compare reached binary and signed errors
 while checking the first group's original observations.
 
-[Fixture pins](../../scripts/parquet-recursive-physical-tree-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-physical-tree-oracle/fixtures.json)
 
 ## Native row-group reconstruction
 
@@ -91,7 +91,7 @@ binary CRC failure from an independently valid leaf stream with a
 shared null/empty LIST disagreement. A combined control checks leaf
 failure precedence.
 
-[Row fixture pins](../../scripts/parquet-recursive-physical-rows-oracle/fixtures.json)
+[Row fixture pins](../../../scripts/parquet-recursive-physical-rows-oracle/fixtures.json)
 
 ## Abstract Arrow Events
 
@@ -133,4 +133,4 @@ leaf stream with a shared LIST disagreement preserve the same
 failure and exact projected prefix even when the recursive field is
 dropped. A duplicate footer path is refused during open.
 
-[Events fixture pins](../../scripts/parquet-recursive-physical-events-oracle/fixtures.json)
+[Events fixture pins](../../../scripts/parquet-recursive-physical-events-oracle/fixtures.json)

@@ -66,7 +66,7 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 [vex]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/structures.lisp#L106
 [evex]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/structures.lisp#L369
 [part-install]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/centaur/bitops/part-install.lisp#L77
-[fixture]: ../../corpus/acl2/x86-packed-prefix-setters/acl2-8.7.json
-[bit-update]: ../../Silmaril/Logic/ACL2/Standard/BitUpdate/Thms.lean
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/PackedSetters/Thms.lean
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-packed-prefix-setters/acl2-8.7.json
+[bit-update]: ../../../Silmaril/Logic/ACL2/Standard/BitUpdate/Thms.lean
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/PackedSetters/Thms.lean
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

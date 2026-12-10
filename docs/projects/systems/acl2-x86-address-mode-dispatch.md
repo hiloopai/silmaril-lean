@@ -44,6 +44,6 @@ make check CHECK_TARGETS='+Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispat
 ```
 
 [source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/segmentation.lisp#L380-L422
-[proof]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/AddressModeDispatch/Thms.lean
-[fixture]: ../../corpus/acl2/x86-address-mode-dispatch/acl2-8.7.json
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[proof]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/AddressModeDispatch/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-address-mode-dispatch/acl2-8.7.json
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

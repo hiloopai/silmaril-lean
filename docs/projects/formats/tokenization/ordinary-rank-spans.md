@@ -58,10 +58,10 @@ piece encoding and relational validity. [Examples][examples] ·
 lake build --wfail +Silmaril.Formats.Tokenization.BPE.Vocabulary.Examples
 ```
 
-[defs]: ../../../Silmaril/Formats/Tokenization/BPE/Vocabulary/Defs.lean
-[theorems]: ../../../Silmaril/Formats/Tokenization/BPE/Vocabulary/Thms.lean
-[parse]: ../../../Silmaril/Formats/Tokenization/Vocabulary/Parse/Thms.lean
-[examples]: ../../../Silmaril/Formats/Tokenization/BPE/Vocabulary/Examples.lean
-[reference]: ../../../Silmaril/Formats/Tokenization/BPE/Defs.lean
-[reference-examples]: ../../../Silmaril/Formats/Tokenization/BPE/Examples.lean
+[defs]: ../../../../Silmaril/Formats/Tokenization/BPE/Vocabulary/Defs.lean
+[theorems]: ../../../../Silmaril/Formats/Tokenization/BPE/Vocabulary/Thms.lean
+[parse]: ../../../../Silmaril/Formats/Tokenization/Vocabulary/Parse/Thms.lean
+[examples]: ../../../../Silmaril/Formats/Tokenization/BPE/Vocabulary/Examples.lean
+[reference]: ../../../../Silmaril/Formats/Tokenization/BPE/Defs.lean
+[reference-examples]: ../../../../Silmaril/Formats/Tokenization/BPE/Examples.lean
 [fixture]: tiktoken-vocabulary.md

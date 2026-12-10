@@ -134,7 +134,7 @@ are distinct. These are shape and phase observations, not API parity.
 
 ### Pinned probes
 
-Run `python3 docs/projects/rust-associated-items-probe.py` with Rust 1.85.0 and
+Run `python3 docs/projects/compilers/rust-associated-items-probe.py` with Rust 1.85.0 and
 cached exact Cargo dependencies. It measures root parse, `-Zno-analysis`,
 and stable metadata separately and probes live token and pinned `syn` shapes.
 Trait type defaults and inherent associated types pass the earlier two

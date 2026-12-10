@@ -4,7 +4,7 @@ This standalone opt-in extends the [same-invocation asserted projection](cerberu
 
 ## Capture and replay
 
-Apply [typed-or-replay-table-v1.patch](../../tools/cerberus-bmc/typed-or-replay-table-v1.patch) after `typed-or-and-elim-v1.patch` and its prerequisites. Use the asserted co-capture options and set `SILMARIL_BMC_TYPED_OR_REPLAY_TABLE=1` **instead of** the single-edge `SILMARIL_BMC_TYPED_OR_AND_ELIM` option. No additional solver check or proof lookup occurs. The ordinary v1–v3 outputs are unchanged when the new flag is unset. The v4 bundle contains the existing typed packet, native proof, asserted projection, and one dependency-ordered table:
+Apply [typed-or-replay-table-v1.patch](../../../tools/cerberus-bmc/typed-or-replay-table-v1.patch) after `typed-or-and-elim-v1.patch` and its prerequisites. Use the asserted co-capture options and set `SILMARIL_BMC_TYPED_OR_REPLAY_TABLE=1` **instead of** the single-edge `SILMARIL_BMC_TYPED_OR_AND_ELIM` option. No additional solver check or proof lookup occurs. The ordinary v1–v3 outputs are unchanged when the new flag is unset. The v4 bundle contains the existing typed packet, native proof, asserted projection, and one dependency-ordered table:
 
 ```sh
 python3 tools/cerberus-bmc/split-typed-or-proof-bundle.py \

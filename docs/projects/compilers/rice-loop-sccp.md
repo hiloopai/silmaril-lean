@@ -6,8 +6,8 @@ native step evaluates the header table on the old latch, then reads the guard.
 A tail-tested body is represented by wiring that guard to a body result.
 The fixture tests the updated word and sends that same word to feedback or
 return. There is one entry occurrence, one feedback occurrence, and one exit.
-[Native loop](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
-[Tail-tested quad lowering into the same graph](sea-of-nodes-quad-loop.md)
+[Native loop](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
+[Tail-tested quad lowering into the same graph](../sea-of-nodes-quad-loop.md)
 
 The simultaneous assignment consists of a set of marked occurrences, one
 flat fact per carried port, and one flat exit fact. The preheader computes
@@ -18,8 +18,8 @@ and feedback operands pointwise. Every port uses the same occurrence marks,
 and the entire feedback column reads the old bank before any join. The exit
 value likewise contributes when the exit is marked. A changed latch can
 therefore change the guard and feedback in a later round.
-[Equations](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Defs.lean) ·
-[Shared producer laws](../../Silmaril/SSA/SeaOfNodes/Diamond/SCCP/Dataflow/Thms.lean)
+[Equations](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Defs.lean) ·
+[Shared producer laws](../../../Silmaril/SSA/SeaOfNodes/Diamond/SCCP/Dataflow/Thms.lean)
 
 `transfer_mono` and `phiFacts_le_iff` prove monotonicity and the
 occurrence-indexed join rule. `BankDecidableEq` supplies equality at each
@@ -34,7 +34,7 @@ prefixes with no eventual return. `solve_step`,
 finite returns. Concrete execution fuel is independent of the analysis
 budget. Marks overapproximate the concrete edges, and a covered constant
 gives equality on each corresponding concrete observation.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Thms.lean)
 
 The eight-bit example starts at zero. With increment one and the external
 flag true, the latch is initially constant zero. The enabled feedback
@@ -93,13 +93,13 @@ equations to the example. The pinned scan has SHA-256
 `30bec541a006b0a912cb5407b6a37758f8e6c1849ecb7dcfb48cfbf73df3be4c`.
 [Rice record](https://hdl.handle.net/1911/16807) ·
 [Pinned scan](https://repository.rice.edu/server/api/core/bitstreams/c5ea1ab7-e6c6-41e7-8e06-3cd5b80aeccd/content) ·
-[Source mapping](sea-of-nodes.md#rice-dissertation)
+[Source mapping](../sea-of-nodes.md#rice-dissertation)
 
 The analysis covers one Loop Region and uses the shared strict flat
 lifting of primitives. Operator-specific precision such as Figure 3.4’s
 multiplication rule, interior control, sparse scheduling, GVN, rewrites,
 and effects remain separate.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Proofs.SSA.SeaOfNodes.Loop.SCCP.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.SCCP.Regression'

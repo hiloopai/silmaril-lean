@@ -12,7 +12,7 @@ make multipart-jsonl-check
 
 ## Layout and addresses
 
-[Multipart.Defs](../../Silmaril/Formats/Multipart/Defs.lean) defines the manifest schema
+[Multipart.Defs](../../../Silmaril/Formats/Multipart/Defs.lean) defines the manifest schema
 `silmaril.multipart/1` and a planner that takes consecutive item lengths in wire bytes.
 It greedily fills each group subject to positive item-count and byte limits. Zero-length
 and oversized items are errors. Empty input yields zero groups. The planner decides
@@ -37,19 +37,19 @@ module
 public import MultipartJsonlExample.Page0
 ```
 
-[Page0](../../examples/multipart-jsonl/MultipartJsonlExample/Page0.lean) embeds the first
-12 bytes of the fixture. [Page1](../../examples/multipart-jsonl/MultipartJsonlExample/Page1.lean)
-embeds the remaining nine. [Index](../../examples/multipart-jsonl/MultipartJsonlExample/Index.lean)
+[Page0](../../../examples/multipart-jsonl/MultipartJsonlExample/Page0.lean) embeds the first
+12 bytes of the fixture. [Page1](../../../examples/multipart-jsonl/MultipartJsonlExample/Page1.lean)
+embeds the remaining nine. [Index](../../../examples/multipart-jsonl/MultipartJsonlExample/Index.lean)
 imports only the generic manifest definitions. In a fresh Lake replay, building
-[Consumer](../../examples/multipart-jsonl/MultipartJsonlExample/Consumer.lean) emits only
+[Consumer](../../../examples/multipart-jsonl/MultipartJsonlExample/Consumer.lean) emits only
 `Page0.olean` and `Consumer.olean` among the fixture modules. The consumer checks the
 second local token against the exact decimal with sign negative, coefficient 120 and
-exponent −2, at wire bytes `[6, 11)`. [Checks](../../examples/multipart-jsonl/MultipartJsonlExample/Checks.lean)
+exponent −2, at wire bytes `[6, 11)`. [Checks](../../../examples/multipart-jsonl/MultipartJsonlExample/Checks.lean)
 independently imports Page1 and checks the unterminated null at `[17, 21)`.
 
 ## Wire convention and failure boundary
 
-[Jsonl.Defs](../../Silmaril/Formats/Multipart/Jsonl/Defs.lean) uses format `jsonl/1`
+[Jsonl.Defs](../../../Silmaril/Formats/Multipart/Jsonl/Defs.lean) uses format `jsonl/1`
 and parser convention `jsonwire.rfc8259.lf/1`. It uses the existing byte framer in
 `JsonLines.Records` and passes each complete line's text to `JsonWire.parse?`.
 
@@ -92,7 +92,7 @@ the declared origins. `page.tokens` uses the existing `KTokens.ofList`. A host e
 can propose the same declarations and proofs. Successful host planning alone supplies
 no proof.
 
-[Concordance](../../examples/multipart-jsonl/MultipartJsonlExample/Concordance.lean)
+[Concordance](../../../examples/multipart-jsonl/MultipartJsonlExample/Concordance.lean)
 is an independent witness. It compares the `include_bytes` bytes with the concatenation
 of the two pages, recomputes group geometry from the included source, and ties the
 result to the index and page constants. It also checks source length and convention
@@ -102,7 +102,7 @@ and can be compared with `sha256sum examples/multipart-jsonl/source.jsonl`. A di
 match is a hash check. The Lean equality directly compares the bytes.
 
 The root Lake config declares the input as binary and uses `needs` on the concordance
-library. [The replay](../../scripts/multipart-jsonl/check.py) copies those Lake stanzas
+library. [The replay](../../../scripts/multipart-jsonl/check.py) copies those Lake stanzas
 and the fixture into a fresh local build directory, reusing already compiled shared
 dependencies. After the initial successful build, it edits only the source file,
 changing `-1.20` to `-1.21` while leaving length and layout fixed. Lake must compile the

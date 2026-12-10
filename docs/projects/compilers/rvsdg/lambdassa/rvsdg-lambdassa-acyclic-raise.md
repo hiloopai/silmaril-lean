@@ -7,7 +7,7 @@ numbered wiring. The parse identifies each primitive, the split of
 sequential bodies, the child regions at each binary γ, and the header and
 join at the single θ boundary. It uses the existing instruction type
 equalities for payloads. The witness contains no source CFG.
-[Decomposition and reverse fibre](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Reverse/Defs.lean)
+[Decomposition and reverse fibre](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Reverse/Defs.lean)
 
 The output fibre contains a flat LambdaSSA `Region` and a `Related`
 witness for that region and the original graph. Recovery compiles the
@@ -27,13 +27,13 @@ side gives the same decoded external label, payload at that label's
 type, and final token on the other. `Part.none` is also equivalent on
 the two sides. This observation records the absence of a finite return
 and does not distinguish undefined primitives from nonreturning loops.
-[Observation theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Reverse/Thms.lean)
+[Observation theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Reverse/Thms.lean)
 
 The checked fixture constructs a numbered θ graph directly from wire
 constructors and recovers the exact three-block CFG. The asymmetric
 nested-choice fixture also checks recovery across feedback, with the
 full token history, and undefinedness on selection of an undefined arm.
-[Lean fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicToken.lean)
+[Lean fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicToken.lean)
 
 ## Typed renumbering
 
@@ -44,14 +44,14 @@ child in its original γ arm or θ body. The reverse fibre recovers the
 representative's CFG and relates it to the actual graph. Every relation
 witness preserves the full partial observation against `Region.denote`,
 including the exact typed exit, payload and final state.
-[Transported reverse fibre](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Reverse/Renumbered/Thms.lean)
+[Transported reverse fibre](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/ExplicitRuntime/Reverse/Renumbered/Thms.lean)
 
 The shared graph theorem uses the existing typed address trace proof.
 The proof represents each completed partial node observation as a
 classical option while comparing slots. A θ node still uses its original
 unbounded `Part` iteration. The resulting equality covers the full
 observation, including lack of a finite return.
-[Partial graph transport](../../../../Silmaril/SSA/RVSDG/NestedTheta/Partial/Isomorphism/Thms.lean)
+[Partial graph transport](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Partial/Isomorphism/Thms.lean)
 
 Every binding in the current forward family reads the immediately
 preceding binding's runtime token in its region. An isomorphism preserves
@@ -63,7 +63,7 @@ independent. The fixture compares their returned tuple and an undefined
 primitive. The reverse fixture uses the ordered family and checks its
 recovered CFG, feedback token and undefinedness through the same transport
 interface.
-[Graph fixture](../../../../tests/ssa/RVSDGNestedThetaIsomorphism.lean)
+[Graph fixture](../../../../../tests/ssa/RVSDGNestedThetaIsomorphism.lean)
 
 The reverse API requires a supplied decomposition and typed isomorphism.
 Automatic raw-graph recognition and a reverse fibre for graphs with

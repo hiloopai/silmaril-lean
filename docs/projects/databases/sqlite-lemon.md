@@ -8,16 +8,16 @@ against pinned upstream Lemon and SQLite.
 
 | Layer | Lean modules | Guide |
 | --- | --- | --- |
-| Source AST, reader, and broad CFG projection | [`Lemon/Defs.lean`](../../Silmaril/Formats/Lemon/Defs.lean), [`Lemon/Reader/Defs.lean`](../../Silmaril/Formats/Lemon/Reader/Defs.lean), [`Sqlite/Grammar/Lemon/Defs.lean`](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Defs.lean) | [Source and broad CFG](#source-and-broad-cfg) |
-| Logical LALR automaton and lookup laws | [`Table/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Defs.lean), [`Table/Source/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Source/Defs.lean), [`Table/Construction/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Construction/Defs.lean), [`Table/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
-| Checked LR(0) construction | [Pinned construction theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Construction/Thms.lean) | [LR(0) witness and regeneration](sqlite-lemon-construction.md) |
-| Exact nullable and FIRST | [Pinned FIRST theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/First/Thms.lean) | [Rank witnesses and regeneration](sqlite-lemon-first.md) |
-| Exact propagated lookaheads | [Pinned lookahead theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Lookahead/Thms.lean) | [Source links and rank replay](sqlite-lemon-lookahead.md) |
-| Exact ordered logical actions | [Pinned action theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Actions/Thms.lean) | [Candidate coverage and precedence](sqlite-lemon-actions.md) |
-| Normalized runtime tables and packed lookup | [`Table/Runtime/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Defs.lean), [`Table/Runtime/Normalize/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean), [`Table/Runtime/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
-| Bounded push adapter, interpreter, and transaction algebra | [`Table/Runtime/Push/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Defs.lean), [`Table/Runtime/Push/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Thms.lean), [`Runtime/Execution/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Defs.lean), [`Runtime/Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean), [`Transactions/Lemon/Defs.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean) | [Bounded push and transaction syntax](#bounded-push-and-transaction-syntax) |
-| Grammar derivations and interpreter correspondence | [`Semantics/Defs.lean`](../../Silmaril/Formats/Lemon/Semantics/Defs.lean), [`Semantics/Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean) | [Certified grammar derivations](#certified-grammar-derivations) |
-| Parser-object memory contract, native layout/ABI, and ELF transfer | [`Runtime/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Defs.lean), [`Runtime/Memory/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Defs.lean), [`Runtime/Memory/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean), [`Runtime/Tests.lean`](../../Silmaril/Formats/Lemon/Runtime/Tests.lean) | [Lemon parser objects and linked ELF](lemon-runtime.md) |
+| Source AST, reader, and broad CFG projection | [`Lemon/Defs.lean`](../../../Silmaril/Formats/Lemon/Defs.lean), [`Lemon/Reader/Defs.lean`](../../../Silmaril/Formats/Lemon/Reader/Defs.lean), [`Sqlite/Grammar/Lemon/Defs.lean`](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Defs.lean) | [Source and broad CFG](#source-and-broad-cfg) |
+| Logical LALR automaton and lookup laws | [`Table/Defs.lean`](../../../Silmaril/Formats/Lemon/Table/Defs.lean), [`Table/Source/Defs.lean`](../../../Silmaril/Formats/Lemon/Table/Source/Defs.lean), [`Table/Construction/Defs.lean`](../../../Silmaril/Formats/Lemon/Table/Construction/Defs.lean), [`Table/Thms.lean`](../../../Silmaril/Formats/Lemon/Table/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
+| Checked LR(0) construction | [Pinned construction theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Construction/Thms.lean) | [LR(0) witness and regeneration](sqlite-lemon-construction.md) |
+| Exact nullable and FIRST | [Pinned FIRST theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/First/Thms.lean) | [Rank witnesses and regeneration](sqlite-lemon-first.md) |
+| Exact propagated lookaheads | [Pinned lookahead theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Lookahead/Thms.lean) | [Source links and rank replay](sqlite-lemon-lookahead.md) |
+| Exact ordered logical actions | [Pinned action theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Actions/Thms.lean) | [Candidate coverage and precedence](sqlite-lemon-actions.md) |
+| Normalized runtime tables and packed lookup | [`Table/Runtime/Defs.lean`](../../../Silmaril/Formats/Lemon/Table/Runtime/Defs.lean), [`Table/Runtime/Normalize/Defs.lean`](../../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean), [`Table/Runtime/Thms.lean`](../../../Silmaril/Formats/Lemon/Table/Runtime/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
+| Bounded push adapter, interpreter, and transaction algebra | [`Table/Runtime/Push/Defs.lean`](../../../Silmaril/Formats/Lemon/Table/Runtime/Push/Defs.lean), [`Table/Runtime/Push/Thms.lean`](../../../Silmaril/Formats/Lemon/Table/Runtime/Push/Thms.lean), [`Runtime/Execution/Defs.lean`](../../../Silmaril/Formats/Lemon/Runtime/Execution/Defs.lean), [`Runtime/Execution/Thms.lean`](../../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean), [`Transactions/Lemon/Defs.lean`](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean) | [Bounded push and transaction syntax](#bounded-push-and-transaction-syntax) |
+| Grammar derivations and interpreter correspondence | [`Semantics/Defs.lean`](../../../Silmaril/Formats/Lemon/Semantics/Defs.lean), [`Semantics/Execution/Thms.lean`](../../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean) | [Certified grammar derivations](#certified-grammar-derivations) |
+| Parser-object memory contract, native layout/ABI, and ELF transfer | [`Runtime/Defs.lean`](../../../Silmaril/Formats/Lemon/Runtime/Defs.lean), [`Runtime/Memory/Defs.lean`](../../../Silmaril/Formats/Lemon/Runtime/Memory/Defs.lean), [`Runtime/Memory/Thms.lean`](../../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean), [`Runtime/Tests.lean`](../../../Silmaril/Formats/Lemon/Runtime/Tests.lean) | [Lemon parser objects and linked ELF](lemon-runtime.md) |
 
 ## Quick start and checks
 
@@ -55,7 +55,7 @@ Two narrower entry points are available for faster iteration:
 
 The differential checks pin SQLite revision
 `1e4e45df2465b56feeccc75f413be502768f95a9`. This pin is independent of the
-[3.54.1 amalgamation used for the ELF corpus](../../corpus/sqlite/package.toml).
+[3.54.1 amalgamation used for the ELF corpus](../../../corpus/sqlite/package.toml).
 `tools/sqlite-lemon/check.sh` downloads and SHA-256 checks `tool/lemon.c`,
 `tool/lempar.c`, and `src/parse.y` (plus the source archive `sqlite.tar.gz`
 under `--push`) in a temporary directory. Upstream public-domain notices are
@@ -64,8 +64,8 @@ archive retain their own notices. The two native `-g` reprints (`default.lemon`
 and `extended.lemon`) are regenerated with input path `parse.y` and hash-checked
 against the pin receipt.
 
-[Pin receipt](../../tools/sqlite-lemon/pins.json) ·
-[Upstream notice](../../tools/sqlite-lemon/NOTICE.md) ·
+[Pin receipt](../../../tools/sqlite-lemon/pins.json) ·
+[Upstream notice](../../../tools/sqlite-lemon/NOTICE.md) ·
 [Pinned upstream tree](https://github.com/sqlite/sqlite/tree/1e4e45df2465b56feeccc75f413be502768f95a9) ·
 [SQLite public-domain dedication](https://sqlite.org/copyright.html) ·
 [Lemon manual](https://sqlite.org/src/doc/trunk/doc/lemon.html)
@@ -75,43 +75,43 @@ against the pin receipt.
 Keep three categories of evidence distinct:
 
 1. **Kernel-checked Lean theorems** (standard axioms only):
-   - [`Table/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Thms.lean):
+   - [`Table/Thms.lean`](../../../Silmaril/Formats/Lemon/Table/Thms.lean):
      `effectiveLookup_direct`, `effectiveLookup_fallback`,
      `effectiveLookup_wildcard`, `effectiveLookup_eof_default`,
      `effectiveLookup_default` (exact priority order of effective terminal
      lookup).
-   - [`Table/Runtime/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Thms.lean):
+   - [`Table/Runtime/Thms.lean`](../../../Silmaril/Formats/Lemon/Table/Runtime/Thms.lean):
      `Packed.slot_tag_miss`, `Packed.slot_tag_hit`, `Tables.terminal_pending`
      (tag-checked packed slot lookup and pending-reduction pass-through).
-   - [`Table/Runtime/Push/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Thms.lean):
+   - [`Table/Runtime/Push/Thms.lean`](../../../Silmaril/Formats/Lemon/Table/Runtime/Push/Thms.lean):
      `PushTable.terminal_shiftReduce`, `PushTable.pending_reduce`,
      `PushTable.goto_reduce`, `PushTable.feed_shiftReduce` (adapter laws for
      shift-reduce and pending gotos).
-   - [`Runtime/Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean):
+   - [`Runtime/Execution/Thms.lean`](../../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean):
      `runFeed_sound` and `runPush_sound` (soundness of completed bounded
      interpreter runs against the abstract `Feed`/`Push` relations under the
      capacity precondition).
-   - [`Runtime/Memory/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean):
+   - [`Runtime/Memory/Thms.lean`](../../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean):
      six capacity, inline-slot, raw/live separation, and allocation/free storage
      theorems detailed in [Lemon parser objects and linked ELF](lemon-runtime.md#fixed-depth-runtime-contract).
-   - [`Transactions/Lemon/Pinned/Thms.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean)
+   - [`Transactions/Lemon/Pinned/Thms.lean`](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean)
      proves two-way acceptance and exact AST projection for the
      [transaction token profile](#transaction-token-correspondence).
 
 2. **Executable differential validations** (finite evidence for the pinned
    revision, two SQLite profiles, and four small fixtures):
    - Source AST, `-E`/`-g` reprint, and broad-CFG metadata checks
-     ([`Lemon.lean`](../../tests/formats/sqlite-lemon/Lemon.lean)).
+     ([`Lemon.lean`](../../../tests/formats/sqlite-lemon/Lemon.lean)).
    - Uncompressed logical LALR table and compiled packed-C lookup comparisons
-     ([`LemonTable.lean`](../../tests/formats/sqlite-lemon/LemonTable.lean),
-     [`logical-export.inc`](../../tools/sqlite-lemon/logical-export.inc),
-     [`packed-export.inc`](../../tools/sqlite-lemon/packed-export.inc)).
+     ([`LemonTable.lean`](../../../tests/formats/sqlite-lemon/LemonTable.lean),
+     [`logical-export.inc`](../../../tools/sqlite-lemon/logical-export.inc),
+     [`packed-export.inc`](../../../tools/sqlite-lemon/packed-export.inc)).
    - Instrumented push-trace replay against the pinned SQLite amalgamations and
-     fixed-depth fixture ([`LemonPush.lean`](../../tests/formats/sqlite-lemon/LemonPush.lean),
-     [`LemonPushNative.c`](../../tests/formats/sqlite-lemon/LemonPushNative.c),
-     [`trace-lemon-push.awk`](../../tools/sqlite-lemon/trace-lemon-push.awk)).
+     fixed-depth fixture ([`LemonPush.lean`](../../../tests/formats/sqlite-lemon/LemonPush.lean),
+     [`LemonPushNative.c`](../../../tests/formats/sqlite-lemon/LemonPushNative.c),
+     [`trace-lemon-push.awk`](../../../tools/sqlite-lemon/trace-lemon-push.awk)).
    - Standalone parser C signatures, Linux x86-64 LP64 layout, and `nm` export
-     checks ([`LemonAbi.c`](../../tests/formats/sqlite-lemon/LemonAbi.c)),
+     checks ([`LemonAbi.c`](../../../tests/formats/sqlite-lemon/LemonAbi.c)),
      detailed in [Native layout and ABI evidence](lemon-runtime.md#native-layout-and-abi-evidence).
 
 3. **Assumptions, profile exclusions, and remaining open work**:
@@ -141,8 +141,8 @@ Keep three categories of evidence distinct:
 The [pinned source certificate](sqlite-lemon-source.md) checks the full
 ordered active grammar and metadata for both configurations in Lean.
 
-The [Lemon source AST](../../Silmaril/Formats/Lemon/Defs.lean) and
-[Lean reader](../../Silmaril/Formats/Lemon/Reader/Defs.lean) represent a grammar
+The [Lemon source AST](../../../Silmaril/Formats/Lemon/Defs.lean) and
+[Lean reader](../../../Silmaril/Formats/Lemon/Reader/Defs.lean) represent a grammar
 before conditional preprocessing. The reader retains both guard arms, rule order
 and occurrences, aliases, epsilon rules, compound slot spelling, explicit
 precedence overrides, and C bodies (including the `{NEVER-REDUCE}` marker).
@@ -156,11 +156,11 @@ separators (`|` and `/`) must touch the following terminal. The reader rejects
 NUL bytes, unknown directives, control lines not at column 0 or crossing
 comments/payloads, and guards that split unsupported constructs.
 
-The [SQLite broad CFG projection](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Defs.lean)
+The [SQLite broad CFG projection](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Defs.lean)
 expands each rule's compound slots as a left-to-right Cartesian product,
 resolves token classes at their point of use, and selects the explicit
 `%start_symbol` or first active LHS. The
-[source check](../../tests/formats/sqlite-lemon/Lemon.lean) verifies:
+[source check](../../../tests/formats/sqlite-lemon/Lemon.lean) verifies:
 
 - all configured AST items match a Lean read of Lemon's `-E` output, including
   SQLite's `NEVER-REDUCE` rule on `ecmd`;
@@ -180,7 +180,7 @@ resolves token classes at their point of use, and selects the explicit
 | Default | None | 600 | 412 | 463 |
 | Extended | `SQLITE_ENABLE_UPDATE_DELETE_LIMIT`, `SQLITE_ENABLE_ORDERED_SET_AGGREGATES` | 603 | 414 | 469 |
 
-The [lookup fixture](../../tests/formats/sqlite-lemon/fixtures/lemon-lookup.y)
+The [lookup fixture](../../../tests/formats/sqlite-lemon/fixtures/lemon-lookup.y)
 illustrates why broad CFG expansion is coarser than Lemon's runtime lookup: on
 `BEGIN Y`, the broad matcher can take the fallback `ID` arm while native lookup
 takes the direct `BEGIN` entry and expects `X`; on `OTHER Z`, the broad matcher
@@ -197,9 +197,9 @@ The [emitted-source control proof](sqlite-lemon-emitted-control.md) checks the
 two pinned packed C tables and lifts their agreement with the normalized Lean
 snapshots to arbitrary streams in the abstract push runtime.
 
-[Elaboration](../../Silmaril/Formats/Lemon/Table/Source/Defs.lean) numbers rule
+[Elaboration](../../../Silmaril/Formats/Lemon/Table/Source/Defs.lean) numbers rule
 occurrences across both guard arms and preserves each compound slot unexpanded.
-[Construction](../../Silmaril/Formats/Lemon/Table/Construction/Defs.lean)
+[Construction](../../../Silmaril/Formats/Lemon/Table/Construction/Defs.lean)
 saturates nullable and FIRST facts, builds reachable LR(0) kernels, and
 propagates lookaheads across closure and shift edges (unioning incoming
 lookaheads at shared kernels). Conflict resolution uses the explicit rule
@@ -210,27 +210,27 @@ a shift becomes an explicit error while the reduction can survive in the same
 logical cell.
 [Pinned generator](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lemon.c)
 
-The [logical probe](../../tools/sqlite-lemon/logical-export.inc) runs
+The [logical probe](../../../tools/sqlite-lemon/logical-export.inc) runs
 immediately after `FindActions` and compares every kernel, closure item,
 lookahead, whole-slot transition, logical action, unresolved conflict count, and
 rule shape by symbol name and active source rule index. `check.sh` also verifies
 that the identity instrumentation leaves the emitted `parse.c` and error output
 byte-for-byte identical to plain Lemon.
 
-The [normalizer](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean)
+The [normalizer](../../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean)
 takes native symbol and pre-compression state numbering, chooses default
 reductions, creates shift-reduces, simplifies eligible unary nonterminal gotos,
 resorts states, and elides trailing auto-reduce states.
-[Packed lookup](../../Silmaril/Formats/Lemon/Table/Runtime/Defs.lean) checks the
+[Packed lookup](../../../Silmaril/Formats/Lemon/Table/Runtime/Defs.lean) checks the
 signed row offset, bounds, and matching `yy_lookahead` tag. Effective terminal
 lookup tries a direct hit (including an explicit error), one fallback, a non-EOF
 wildcard, and the row default in that order; a pending reduction bypasses lookup
 and returns its rule directly.
 
-The compiled [packed probe](../../tools/sqlite-lemon/packed-export.inc) copies
+The compiled [packed probe](../../../tools/sqlite-lemon/packed-export.inc) copies
 Lemon's emitted arrays and unmodified `yy_find_shift_action` /
 `yy_find_reduce_action` functions verbatim. The
-[Lean table check](../../tests/formats/sqlite-lemon/LemonTable.lean) compares
+[Lean table check](../../../tests/formats/sqlite-lemon/LemonTable.lean) compares
 every retained state's default, all direct terminal and nonterminal cells, all
 effective terminal decisions (including EOF), all present nonterminal gotos,
 rule LHS/arity arrays, action-code bounds, and pending-reduction pass-through.
@@ -240,10 +240,10 @@ Lemon itself chooses the packed array offsets.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | SQLite default | 867 | 0 | 272,332 | 600 / 267 | 112,200 | 936 / 81,000 |
 | SQLite extended | 879 | 0 | 284,441 | 611 / 268 | 114,868 | 949 / 82,485 |
-| [Precedence](../../tests/formats/sqlite-lemon/fixtures/lemon-precedence.y) | 38 | 0 | 660 | 34 / 4 | 918 | 14 / 238 |
-| [LALR merge](../../tests/formats/sqlite-lemon/fixtures/lemon-lalr-merge.y) | 22 | 3 | 214 | 21 / 1 | 252 | 9 / 84 |
-| [Lookup](../../tests/formats/sqlite-lemon/fixtures/lemon-lookup.y) | 8 | 0 | 69 | 5 / 3 | 50 | 2 / 10 |
-| [Push](../../tests/formats/sqlite-lemon/fixtures/lemon-push.y) | 21 | 0 | 184 | 11 / 10 | 187 | 8 / 77 |
+| [Precedence](../../../tests/formats/sqlite-lemon/fixtures/lemon-precedence.y) | 38 | 0 | 660 | 34 / 4 | 918 | 14 / 238 |
+| [LALR merge](../../../tests/formats/sqlite-lemon/fixtures/lemon-lalr-merge.y) | 22 | 3 | 214 | 21 / 1 | 252 | 9 / 84 |
+| [Lookup](../../../tests/formats/sqlite-lemon/fixtures/lemon-lookup.y) | 8 | 0 | 69 | 5 / 3 | 50 | 2 / 10 |
+| [Push](../../../tests/formats/sqlite-lemon/fixtures/lemon-push.y) | 21 | 0 | 184 | 11 / 10 | 187 | 8 / 77 |
 
 The precedence fixture exercises one explicit packed terminal error (`LT` under
 `%nonassoc`). The table profile excludes overlapping shifts from distinct slots,
@@ -254,7 +254,7 @@ nonterminal.
 
 ## Transaction token correspondence
 
-The [independent recognizer](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Language/Defs.lean)
+The [independent recognizer](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Language/Defs.lean)
 accepts lists over BEGIN, DEFERRED, IMMEDIATE, EXCLUSIVE, TRANSACTION,
 COMMIT, END, ROLLBACK, ID, STRING and SEMI. A list must contain one or more
 semicolon-terminated commands. A bare semicolon is an empty command. BEGIN
@@ -262,10 +262,10 @@ allows an optional mode, with DEFERRED as the default. BEGIN, COMMIT/END and
 ROLLBACK allow an optional TRANSACTION suffix with an optional name. In the
 name position the alphabet supplies ID, STRING and the six keywords that
 fall back to ID. Each unnamed transaction contributes one
-[transaction AST](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean).
+[transaction AST](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean).
 Named transactions and empty commands contribute no AST.
 
-The [correspondence](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean)
+The [correspondence](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean)
 proves two-way acceptance with the exact AST list in source order. It starts
 with an empty stack, stops on the first failed push, and supplies one explicit
 EOF after all token shifts. It covers arbitrary list lengths at a fixed capacity
@@ -289,16 +289,16 @@ separate validation boundaries.
 
 ## Bounded push and transaction syntax
 
-The [push adapter](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Defs.lean)
+The [push adapter](../../../Silmaril/Formats/Lemon/Table/Runtime/Push/Defs.lean)
 connects normalized tables to the fixed-depth push engine
-([`Execution/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Defs.lean)).
+([`Execution/Defs.lean`](../../../Silmaril/Formats/Lemon/Runtime/Execution/Defs.lean)).
 Caller hooks receive the stable `RuleId`, top-first RHS entries, original
 lookahead and payload (including EOF), immutable context/extra bindings, and the
 current world. A terminal shift-reduce shifts the original major and minor and
 stores a pending control; a reduction checks arity and follows the exposed
 state's goto, where a compressed goto can schedule another reduction within the
 same push. Under the capacity precondition, `runFeed_sound` and `runPush_sound`
-([`Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean))
+([`Execution/Thms.lean`](../../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean))
 relate any completed `Report` (`shifted`, `accepted`, `rejected`, `overflow`) to
 the abstract `Feed`/`Push` trace. Fuel exhaustion (`exhausted`) returns the
 committed prefix with the current push unfinished. The push profile excludes
@@ -308,10 +308,10 @@ Under `--push`, `tools/sqlite-lemon/check.sh` builds both pinned SQLite
 amalgamations, verifies their generated `parse.c` matches the standalone `-l`
 probe after removing path headers and `#line` directives, inserts observation
 macros at counted anchors via
-[`trace-lemon-push.awk`](../../tools/sqlite-lemon/trace-lemon-push.awk) and
-[`push-trace.h`](../../tools/sqlite-lemon/push-trace.h), and replays the outer
+[`trace-lemon-push.awk`](../../../tools/sqlite-lemon/trace-lemon-push.awk) and
+[`push-trace.h`](../../../tools/sqlite-lemon/push-trace.h), and replays the outer
 driver's actual token stream in
-[`LemonPush.lean`](../../tests/formats/sqlite-lemon/LemonPush.lean). Every
+[`LemonPush.lean`](../../../tests/formats/sqlite-lemon/LemonPush.lean). Every
 observed push is asserted to remain on the 50-entry inline stack; nested SQLite
 parses run normally without interference. Replay compares reduction identity and
 original lookahead, shifts, callback/destructor/discard order, and the final
@@ -322,10 +322,10 @@ alias and destructor hooks).
 | --- | ---: | ---: | ---: | ---: | ---: |
 | SQLite default | 12 | 46 | 52 (6) | 18 | 1 / 5 / 0 |
 | SQLite extended | 12 | 56 | 68 (14) | 22 | 1 / 3 / 0 |
-| [Fixed-depth fixture](../../tests/formats/sqlite-lemon/fixtures/lemon-push.y) | 6 | 25 | 11 (2) | 1 | 4 / 2 / 2 |
+| [Fixed-depth fixture](../../../tests/formats/sqlite-lemon/fixtures/lemon-push.y) | 6 | 25 | 11 (2) | 1 | 4 / 2 / 2 |
 
-The [native driver harness](../../tests/formats/sqlite-lemon/LemonPushNative.c)
-and [`LemonPush.lean`](../../tests/formats/sqlite-lemon/LemonPush.lean) separate
+The [native driver harness](../../../tests/formats/sqlite-lemon/LemonPushNative.c)
+and [`LemonPush.lean`](../../../tests/formats/sqlite-lemon/LemonPush.lean) separate
 parser syntax errors from SQLite execution errors:
 
 - `begin-near-miss`, `rollback-near-miss`, and `release-incomplete` halt at the
@@ -339,7 +339,7 @@ parser syntax errors from SQLite execution errors:
 - Several valid commands stop at the semicolon in SQLite's driver; feeding an
   explicit EOF to the Lean parser state after replay reaches `.accepted`.
 
-The [transaction syntax algebra](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean)
+The [transaction syntax algebra](../../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean)
 projects unnamed `BEGIN` (`DEFERRED`, `IMMEDIATE`, `EXCLUSIVE`), `COMMIT`/`END`,
 and `ROLLBACK` commands (with optional `TRANSACTION`). Replay checks this
 projection after EOF acceptance on two native streams (`BEGIN IMMEDIATE
@@ -360,7 +360,7 @@ productions contribute empty yield. Every successful token push consumes one
 raw token, and the explicit EOF supplies its payload to reductions and consumes
 no token. The root yields exactly the original stream, so each subtree has a
 contiguous token interval within that ordered yield. Callers can carry source
-positions in token payloads. [Grammar definitions](../../Silmaril/Formats/Lemon/Semantics/Defs.lean)
+positions in token payloads. [Grammar definitions](../../../Silmaril/Formats/Lemon/Semantics/Defs.lean)
 
 The policy supplies one committed decision per direct cell following precedence
 resolution and default selection. A direct error wins lookup just like any
@@ -381,7 +381,7 @@ syntax trace, including each reduction occurrence, its abstract tree and raw
 lookahead. A derivation gives the maximum decision count per push. Its space
 checks cover shifts and reductions, including epsilon reductions, with the
 sentinel counted in capacity. Exhaustion and overflow are distinct interpreter
-outcomes. [Certificate theorem](../../Silmaril/Formats/Lemon/Semantics/Thms.lean) · [Correspondence](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
+outcomes. [Certificate theorem](../../../Silmaril/Formats/Lemon/Semantics/Thms.lean) · [Correspondence](../../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
 
 A shift-reduce edge shifts the raw terminal into a pending control. A goto to
 a pending control reduces during the current push. The policy certificates

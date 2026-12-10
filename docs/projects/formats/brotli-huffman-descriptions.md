@@ -56,8 +56,8 @@ cap. Three pinned singleton tables also return their native symbol
 on an empty cursor. Lean guards cover out-of-range and duplicate
 simple symbols, truncated selectors and tree bits, and a complex
 description with zero main bits.
-[Manifest](../../scripts/brotli-huffman-description/fixtures.json)
-· [Replay](../../scripts/brotli-huffman-description/check.py)
+[Manifest](../../../scripts/brotli-huffman-description/fixtures.json)
+· [Replay](../../../scripts/brotli-huffman-description/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.Huffman.Description.Tests

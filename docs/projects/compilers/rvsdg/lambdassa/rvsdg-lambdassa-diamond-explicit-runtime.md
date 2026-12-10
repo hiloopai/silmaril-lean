@@ -13,7 +13,7 @@ the θ boundary, where it accompanies either the restarted header parameter
 or the exit. On the direct header exit, a pure forwarding node passes the
 header's returned token through the outer γ. Each boundary is checked
 using the existing single-live-token discipline.
-[Numbered construction and admission](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/ExplicitRuntime/Defs.lean)
+[Numbered construction and admission](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/ExplicitRuntime/Defs.lean)
 
 `SSAForm` and `RVForm` admit the canonical region and numbered graph
 generated from five typed instructions. `lower` and `raise` construct
@@ -23,7 +23,7 @@ LambdaSSA `Region.denote` and the numbered graph's finite operational
 relation. Both observe the external label with its own payload and the
 final token from an arbitrary initial token. The graph uses a coproduct
 internally and the observation decodes it into `LabelDen [E,D]`.
-[Finite-return theorems](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/ExplicitRuntime/Thms.lean)
+[Finite-return theorems](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Diamond/ExplicitRuntime/Thms.lean)
 
 The theorem requires the repository's `Agreement.RegionCoherent`
 assumption and a shared `StateT σ Part` instruction model. Instructions
@@ -39,7 +39,7 @@ an initial marker, so a left-arm return also checks that the undefined
 right arm was skipped. Selecting it with an empty token yields no
 finite return. A feedback run carries the join's token into the next
 header activation and takes the other exit.
-[Regression](../../../../tests/ssa/RVSDGLambdaSSADiamond.lean)
+[Regression](../../../../../tests/ssa/RVSDGLambdaSSADiamond.lean)
 
 ## Reproduce
 

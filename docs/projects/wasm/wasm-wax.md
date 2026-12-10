@@ -105,7 +105,7 @@ and `v128` literals.
 
 `Silmaril.Wasm.Wax.Full.Fragment.ParseProfile.Thms` addresses the legacy-parser law
 (`ParserAgreesOn`, stated but not proved universally in
-`docs/projects/wasm-wax-fragment-inclusion.md`) on an explicit shared syntax profile. The
+`docs/projects/wasm/wasm-wax-fragment-inclusion.md`) on an explicit shared syntax profile. The
 profile is canonically spaced token lists of:
 * the 113 keyword and punctuation spellings, which the two lexers share exactly;
 * ASCII identifiers that are not keywords.

@@ -8,7 +8,7 @@ return colours. The same original typed input tuple supplies the root
 argument colours in both cases. The numbered emission's `emit_entry` law
 preserves the preheader labels and full ordered Φ and capture wiring.
 [Numbered emission](sea-of-nodes-gvn-cyclic-preheader-theta.md) ·
-[Coloured firing definitions](../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean)
+[Coloured firing definitions](../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Defs.lean)
 
 `emit_petri_finishes_iff` pairs the finite result packets of the two
 coloured systems. The proof uses `NestedTheta.Petri.finishes_iff` on each
@@ -18,8 +18,8 @@ firings from the initial marking, and the exact result tuple. Each graph
 has its own trace and marking. `emit_petri_no_completion_iff` quantifies
 over every result tuple, and `petri_no_completion_iff_observe_none`
 relates that absence to the existing partial observation.
-[GVN completion theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Theta/Petri/Thms.lean) ·
-[Coloured adequacy](../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Thms.lean)
+[GVN completion theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Theta/Petri/Thms.lean) ·
+[Coloured adequacy](../../../Silmaril/SSA/RVSDG/NestedTheta/Petri/Thms.lean)
 
 ```lean
 module
@@ -52,7 +52,7 @@ activation at the fourth root node. Separate numbered runs at bounds 2
 and 3 give separate finite completion witnesses for word `99` via
 coloured adequacy. With `(true, true, 3, 4)` the guard remains true, and
 neither graph has a finite completed trace from its initial marking.
-[Regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
+[Regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Iteration/Preheader/Regression.lean)
 
 ```sh
 topic=SSA.SeaOfNodes.GVN.Cyclic.Iteration.Preheader

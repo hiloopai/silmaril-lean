@@ -42,9 +42,9 @@ A late page error retains the original group and page indices and decoder
 cause. Events retain earlier complete groups, and IPC emission returns the
 source error before writer admission.
 
-[Leaf and frame laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Thms.lean) ·
-[Event laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/Thms.lean) ·
-[IPC laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Thms.lean) ·
+[Leaf and frame laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Thms.lean) ·
+[Event laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/Thms.lean) ·
+[IPC laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Thms.lean) ·
 [Existing scalar and Snappy decoder contract](parquet-scalar-page.md)
 
 ## Pinned interoperability
@@ -65,9 +65,9 @@ intact. Both readers refuse the corrupt group. Lean checks the exact
 two-group event prefix, default codec and annotation refusals, and the
 group, compressed-byte and expanded-byte limits.
 
-[Producer and oracle](../../scripts/parquet-timestamp-snappy-oracle/check.py) ·
-[SHA-256 pins](../../scripts/parquet-timestamp-snappy-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Producer and oracle](../../../scripts/parquet-timestamp-snappy-oracle/check.py) ·
+[SHA-256 pins](../../../scripts/parquet-timestamp-snappy-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.Events.ToIpc.Tests +Silmaril.Formats.Parquet.Timestamp.Leaf.Thms'
@@ -105,9 +105,9 @@ damage a level prefix, damage a value suffix, or refresh a stored CRC after
 changing the Snappy size declaration. PyArrow independently checks refusal,
 and Lean checks the exact earlier event batches and typed source precedence.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/SnappyV2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-snappy-v2-crc-oracle/check.py) ·
-[SHA-256 pins](../../scripts/parquet-timestamp-snappy-v2-crc-oracle/fixtures.json)
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/SnappyV2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-snappy-v2-crc-oracle/check.py) ·
+[SHA-256 pins](../../../scripts/parquet-timestamp-snappy-v2-crc-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.SnappyV2.Thms

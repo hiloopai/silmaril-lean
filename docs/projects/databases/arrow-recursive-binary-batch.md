@@ -63,4 +63,4 @@ RecordBatch. Labeled controls exercise omitted offsets at zero rows,
 invalid offset words and descriptor extents, null counts, budget limits,
 and the original predecessor admissions.
 
-[Fixture pins](../../scripts/arrow-recursive-binary-batch-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-binary-batch-oracle/fixtures.json)

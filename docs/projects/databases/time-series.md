@@ -13,10 +13,10 @@ alongside `Silmaril.Data.TimeSeries` when decoding format cells, or
 `Silmaril.Data.TimeSeries.Datetime.Interop.Thms` for `Formats.DatetimeInterop`
 scalar projections.
 
-The [core example](../../Silmaril/Data/TimeSeries/Examples.lean) reads a typed
+The [core example](../../../Silmaril/Data/TimeSeries/Examples.lean) reads a typed
 relational table, decodes columns to reals, and checks curve-candidate membership
 and forward slope. The
-[end-to-end integration example](../../Silmaril/Data/TimeSeries/Integration/Examples.lean)
+[end-to-end integration example](../../../Silmaril/Data/TimeSeries/Integration/Examples.lean)
 assembles typed relational tables across Parquet, Arrow / Feather V2, Feather V1,
 and explicitly ordered SQLite queries, composes their logical cell decoders with
 `ExplicitColumnSpec` to recover the same canonical `PackedSeries Instant Int`,
@@ -66,7 +66,7 @@ policies stay explicit:
 
 Four concrete table encoding schemes are provided and proved to agree with
 `Grid` constructors in
-[Relational.Encoding.Grid](../../Silmaril/Data/TimeSeries/Relational/Encoding/Grid/Thms.lean):
+[Relational.Encoding.Grid](../../../Silmaril/Data/TimeSeries/Relational/Encoding/Grid/Thms.lean):
 
 1. **`ExplicitColumnSpec`**: explicit timestamp and value columns in any typed
    schema (extra metadata columns permitted), parameterized by fallible scalar
@@ -89,10 +89,10 @@ Four concrete table encoding schemes are provided and proved to agree with
 `Silmaril.Relational.FormatRelation` to a byte-to-series relation, and
 `decodePackedDatabase` / `decodeDependentDatabase` decode named tables from
 `Silmaril.Relational.Database`.
-[Relational adapter](../../Silmaril/Data/TimeSeries/Relational/Thms.lean)
-· [Relational encodings](../../Silmaril/Data/TimeSeries/Relational/Encoding/Thms.lean)
-· [Encoding README](../../Silmaril/Data/TimeSeries/Relational/Encoding/README.md)
-· [Encoding–Grid agreement](../../Silmaril/Data/TimeSeries/Relational/Encoding/Grid/Thms.lean)
+[Relational adapter](../../../Silmaril/Data/TimeSeries/Relational/Thms.lean)
+· [Relational encodings](../../../Silmaril/Data/TimeSeries/Relational/Encoding/Thms.lean)
+· [Encoding README](../../../Silmaril/Data/TimeSeries/Relational/Encoding/README.md)
+· [Encoding–Grid agreement](../../../Silmaril/Data/TimeSeries/Relational/Encoding/Grid/Thms.lean)
 
 ## Format profiles: Parquet, Feather, and SQLite
 
@@ -125,7 +125,7 @@ separate `LocalReading` decoders for wall-clock columns:
   query results.
 
 See the [timestamp profiles guide](time-series-timestamp-profiles.md) and the
-[datetime interoperability architecture](datetime-architecture.md) for full
+[datetime interoperability architecture](../numerics/datetime-architecture.md) for full
 profile details and cross-format laws.
 
 ## Uniform grids, nonuniform gaps, datetime schedules, and discretization
@@ -170,7 +170,7 @@ subsampling, irregular gap schedules, and floor discretization:
   budget `schedule.stepBudget`.
 
 See the [datetime time-series guide](time-series-datetime.md) and
-[Grid](../../Silmaril/Data/TimeSeries/Grid/Thms.lean) for full theorem lists.
+[Grid](../../../Silmaril/Data/TimeSeries/Grid/Thms.lean) for full theorem lists.
 
 ## Semantic boundaries and non-claims
 
@@ -231,9 +231,9 @@ dependent) error vectors onto the value column. With a probability prior and a
 Markov noise kernel, the random observation law is a probability measure
 (Mathlib's joint-law construction returns the zero measure if s-finiteness
 fails).
-[Operations](../../Silmaril/Data/TimeSeries/Operations/Defs.lean)
-· [Sampling](../../Silmaril/Data/TimeSeries/Sampling/Thms.lean)
-· [Noise bridge](../../Silmaril/Data/TimeSeries/Sampling/Noise/Thms.lean)
+[Operations](../../../Silmaril/Data/TimeSeries/Operations/Defs.lean)
+· [Sampling](../../../Silmaril/Data/TimeSeries/Sampling/Thms.lean)
+· [Noise bridge](../../../Silmaril/Data/TimeSeries/Sampling/Noise/Thms.lean)
 
 `ErrorModel.ofDecode decodeTime decodeValue` (or custom nonnegative losses)
 defines componentwise `seriesError` budgets and `candidates`. Under metric
@@ -244,10 +244,10 @@ candidate, `recorded_value_error_le` bounds the recorded-time value error by
 `Curves.OpenContinuous` / `OpenSmooth` and closed window bundles (requiring
 positive length for smooth windows), and `Series.DerivativeCompatible` checks
 position and velocity in a real normed vector space.
-[Error and candidate laws](../../Silmaril/Data/TimeSeries/Thms.lean)
-· [Curve candidates](../../Silmaril/Data/TimeSeries/CurveCandidates/Thms.lean)
-· [Curves](../../Silmaril/Data/TimeSeries/Curves/Thms.lean)
-· [Kinematics](../../Silmaril/Data/TimeSeries/Kinematics/Thms.lean)
+[Error and candidate laws](../../../Silmaril/Data/TimeSeries/Thms.lean)
+· [Curve candidates](../../../Silmaril/Data/TimeSeries/CurveCandidates/Thms.lean)
+· [Curves](../../../Silmaril/Data/TimeSeries/Curves/Thms.lean)
+· [Kinematics](../../../Silmaril/Data/TimeSeries/Kinematics/Thms.lean)
 
 `Quantization.uniformSeries` rounds times and values to nearest integer grid
 points (midpoint ties broken upward) and admits the original Lipschitz function
@@ -256,8 +256,8 @@ via `Quantization.uniformSeries_mem_candidates` (with
 `Quantization.mem_candidates_of_recorded_error` transfers recorded-time bounds
 to latent schedules. The uniform grids here use unbounded integers and exact
 real arithmetic; binary64 quantization has its own
-[floating-point theorems](../../Silmaril/Numeric/Ieee754/Quantization/Thms.lean).
-[Quantization bridge](../../Silmaril/Data/TimeSeries/Quantization/Series/Thms.lean)
+[floating-point theorems](../../../Silmaril/Numeric/Ieee754/Quantization/Thms.lean).
+[Quantization bridge](../../../Silmaril/Data/TimeSeries/Quantization/Series/Thms.lean)
 
 ## Checking
 
@@ -273,9 +273,9 @@ bash scripts/check-layout.sh
 Component guides and example modules:
 
 - [Datetime time series](time-series-datetime.md)
-  ([Examples](../../Silmaril/Data/TimeSeries/Datetime/Examples.lean))
+  ([Examples](../../../Silmaril/Data/TimeSeries/Datetime/Examples.lean))
 - [Format timestamp profiles](time-series-timestamp-profiles.md)
-  ([Examples](../../Silmaril/Formats/TimeSeriesTimestamp/Examples.lean))
-- [Datetime interoperability architecture](datetime-architecture.md)
-- [Grid examples](../../Silmaril/Data/TimeSeries/Grid/Examples.lean)
-  · [Relational encoding examples](../../Silmaril/Data/TimeSeries/Relational/Encoding/Examples.lean)
+  ([Examples](../../../Silmaril/Formats/TimeSeriesTimestamp/Examples.lean))
+- [Datetime interoperability architecture](../numerics/datetime-architecture.md)
+- [Grid examples](../../../Silmaril/Data/TimeSeries/Grid/Examples.lean)
+  · [Relational encoding examples](../../../Silmaril/Data/TimeSeries/Relational/Encoding/Examples.lean)

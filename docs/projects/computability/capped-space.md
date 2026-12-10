@@ -1,6 +1,6 @@
 # C8 deterministic capped-space decision
 
-[`CappedSpace.Thms`](../../Silmaril/Computability/CappedSpace/Thms.lean) uses
+[`CappedSpace.Thms`](../../../Silmaril/Computability/CappedSpace/Thms.lean) uses
 the primitive `StepsN` relation. The caller supplies the initial configuration
 and a deterministic `step`. `none` denotes a halt, at which point `accept`
 distinguishes accepting from rejecting outcomes. For fixed input, the
@@ -22,7 +22,7 @@ in-cap initial configuration. `decide_eq_true_iff` characterizes acceptance
 with no length bound in the specification. The coding is proof data and the
 simulator keeps no table of visited configurations.
 
-[`CappedSpace.Examples`](../../Silmaril/Computability/CappedSpace/Examples.lean)
+[`CappedSpace.Examples`](../../../Silmaril/Computability/CappedSpace/Examples.lean)
 uses a unary work buffer with an unbounded configuration type and an explicit
 finite code at each cap. The run from a one-cell buffer accepts under cap two.
 Under cap one it overflows in the middle, even though its initial and final
@@ -39,7 +39,7 @@ cell. An undefined instruction halts at the current configuration, with
 acceptance determined by its control state. Fuel counts successful native
 instructions, including the instruction that reaches a halting configuration.
 The Busy Beaver first-halt count also includes the final undefined attempt.
-[`TapeWindow.Thms`](../../Silmaril/Computability/CappedSpace/TapeWindow/Thms.lean)
+[`TapeWindow.Thms`](../../../Silmaril/Computability/CappedSpace/TapeWindow/Thms.lean)
 
 The bounded state contains the control state, the head index and a fixed
 vector of tape symbols. The step correspondence checks the vector and the
@@ -55,7 +55,7 @@ after any such prefix.
 
 The checked two-symbol example marks the first two cells, turns back, and
 accepts after reading the original mark. Continuing right overflows on the
-second move. [Tape window examples](../../Silmaril/Computability/CappedSpace/TapeWindow/Examples.lean)
+second move. [Tape window examples](../../../Silmaril/Computability/CappedSpace/TapeWindow/Examples.lean)
 
 This is a fixed positional window. Staying inside it visits at most `width`
 distinct cells. For example, visiting the two cells at `0` and `-1` violates
@@ -74,13 +74,13 @@ head moves ensure that the set is an integer interval `[low, high]` with
 step visits a new cell. If its cardinality is at most `s`, choosing
 `left = -low` covers it by `[-left, s - 1 - left]`. Conversely, staying in one
 of those width-`s` windows bounds the number of distinct visited cells by `s`.
-[`VisitedCells.Thms`](../../Silmaril/Computability/CappedSpace/VisitedCells/Thms.lean)
+[`VisitedCells.Thms`](../../../Silmaril/Computability/CappedSpace/VisitedCells/Thms.lean)
 
 The decider tries the `s` windows with `0 ≤ left < s` and accepts as soon as a
 fixed-window decider accepts. The empty enumeration at `s = 0` rejects even
 an accepting initial halt, since that run visits cell zero. The example that
 moves left and returns accepts at cap two, even though the width-two window
-starting at zero rejects it. [Visited-cell examples](../../Silmaril/Computability/CappedSpace/VisitedCells/Examples.lean)
+starting at zero rejects it. [Visited-cell examples](../../../Silmaril/Computability/CappedSpace/VisitedCells/Examples.lean)
 
 Write `C = |Q| × s × |Γ|^s`. A halting trace within the cap has at most `C`
 configuration positions, including the halt, and therefore at most `C - 1`

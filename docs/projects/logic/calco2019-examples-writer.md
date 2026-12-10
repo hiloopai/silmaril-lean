@@ -40,5 +40,5 @@ lake build --wfail +Silmaril.Papers.Calco2019.Examples.SingletonWriter \
 ```
 
 [paper]: https://doi.org/10.4230/LIPIcs.CALCO.2019.13
-[writer]: ../../Silmaril/Semantics/Calco2019/Examples/SingletonWriter/Thms.lean
-[action]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/WriterAction/Thms.lean
+[writer]: ../../../Silmaril/Semantics/Calco2019/Examples/SingletonWriter/Thms.lean
+[action]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/WriterAction/Thms.lean

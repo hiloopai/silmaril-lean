@@ -113,7 +113,7 @@ source and the layout plan during elaboration. The limit is 1,024 UTF-8
 bytes per token or layout fragment and 256 nested containers below the root.
 Container width and NDJSON row count are independent of those limits.
 
-The [tracked Lake example](../../scripts/dasl-json/tracked) supplies an
+The [tracked Lake example](../../../scripts/dasl-json/tracked) supplies an
 `input_file` and tests exact-byte manifest agreement in both directions after
 a same-length edit. The example checks a captured fixture against its stated
 byte expectation. The check establishes byte equality for that snapshot.

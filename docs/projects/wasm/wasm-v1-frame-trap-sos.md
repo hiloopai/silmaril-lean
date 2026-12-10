@@ -2,7 +2,7 @@
 
 This is an opt-in continuation of [#9799's empty-frame slice](wasm-v1-empty-frame-sos.md),
 not a change to its API or the runtime. Public statements live in
-[FrameTrap/Thms](../../Silmaril/Wasm/V1/SOS/FrameTrap/Thms.lean).
+[FrameTrap/Thms](../../../Silmaril/Wasm/V1/SOS/FrameTrap/Thms.lean).
 The implementation is independent of the Core adapter's `step_iff`.
 
 ## Domain, rules and state

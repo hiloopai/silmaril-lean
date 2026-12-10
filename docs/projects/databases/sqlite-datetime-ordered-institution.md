@@ -7,9 +7,9 @@ fixed adapter’s dispatch, call and outcome types. A signature is any subset of
 inclusion preserves the arguments and the entire context. The adapter’s
 restriction and satisfaction laws apply to every inclusion and every sentence
 built from observations, conjunction and negation.
-[Adapter declarations](../../Silmaril/Project/Formats/SqliteDateTime/Ordered/Defs.lean) ·
-[Adapter laws](../../Silmaril/Project/Formats/SqliteDateTime/Ordered/Thms.lean) ·
-[Abstract institution](../../Silmaril/Machine/SQLite/DateTime/Institution/Defs.lean)
+[Adapter declarations](../../../Silmaril/Project/Formats/SqliteDateTime/Ordered/Defs.lean) ·
+[Adapter laws](../../../Silmaril/Project/Formats/SqliteDateTime/Ordered/Thms.lean) ·
+[Abstract institution](../../../Silmaril/Machine/SQLite/DateTime/Institution/Defs.lean)
 
 The context carries `Effects.SQL.Context` (limits, purity, VFS selection,
 clock scope and localtime profile), the incoming `ClockCache`, the initial host
@@ -43,7 +43,7 @@ time needs an admitted pair of endpoints and an explicit leap history. Dynamic
 timezone replies use the supplied host interpretation.
 [Ordered clock-range coverage](sqlite-datetime-effects-sql.md#omitted-time-strftime-and-the-clock-range) ·
 [Pure profile](sqlite-datetime-pure.md) ·
-[Fixed-offset laws](../../Silmaril/Project/Formats/SqliteDateTime/Thms.lean) ·
+[Fixed-offset laws](../../../Silmaril/Project/Formats/SqliteDateTime/Thms.lean) ·
 [Physical elapsed comparison](sqlite-datetime-nominal-leap.md)
 
 ## Verification
@@ -56,7 +56,7 @@ The source regressions cover all three `start of` modifiers at both grid bounds,
 including the SQL NULL controls and recovery at Unix second `946684800` under a
 UTC provider. The adapter also checks a completed unsupported run and an
 unanswered clock request.
-[Lean checks](../../Silmaril/Project/Formats/SqliteDateTime/Ordered/Checks.lean) ·
+[Lean checks](../../../Silmaril/Project/Formats/SqliteDateTime/Ordered/Checks.lean) ·
 [Source regressions](sqlite-datetime-effects-sql.md#modifiers-after-a-calendar-reset)
 
 ```sh

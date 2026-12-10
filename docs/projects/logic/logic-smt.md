@@ -42,7 +42,7 @@ Symbol-renaming maps belong to the signature categories in either presentation.
 ## Existing script fragment
 
 These APIs use the evaluator in
-[`Silmaril/Logic/Smt/Defs.lean`](../../Silmaril/Logic/Smt/Defs.lean). It supports Bool,
+[`Silmaril/Logic/Smt/Defs.lean`](../../../Silmaril/Logic/Smt/Defs.lean). It supports Bool,
 Int and bit-vectors, with constant declarations only: `declare-fun` must have
 zero arguments. Models assign values to names.
 
@@ -55,7 +55,7 @@ zero arguments. Models assign values to names.
 Here `Institution` and `Fixed` refer to namespaces under `Silmaril.Logic.Smt`.
 Their headers are
 `Institution/Thms.lean` and
-[`Fixed/Thms.lean`](../../Silmaril/Logic/Smt/Fixed/Thms.lean). Each provides rooms.
+[`Fixed/Thms.lean`](../../../Silmaril/Logic/Smt/Fixed/Thms.lean). Each provides rooms.
 These signature categories have only equality maps; they do not implement
 symbol renaming.
 
@@ -83,7 +83,7 @@ Important limits of this evaluator remain:
 
 ## Abstract UF/LIA and its typed decoder
 
-[`Uflia/Defs.lean`](../../Silmaril/Logic/Smt/Uflia/Defs.lean) defines a separate sorted
+[`Uflia/Defs.lean`](../../../Silmaril/Logic/Smt/Uflia/Defs.lean) defines a separate sorted
 language. Bool and Int have their standard meanings; each uninterpreted sort has
 a nonempty carrier. Function symbols may have arbitrary sorted argument lists,
 including Boolean arguments/results. A constant is a function with no arguments.
@@ -91,7 +91,7 @@ Terms are ground: there are no bound variables or quantifiers. Integer
 multiplication is scaling by a fixed integer coefficient, not multiplication of
 two arbitrary terms.
 
-[`Uflia/Thms.lean`](../../Silmaril/Logic/Smt/Uflia/Thms.lean) supplies
+[`Uflia/Thms.lean`](../../../Silmaril/Logic/Smt/Uflia/Thms.lean) supplies
 `Uflia.institution`, its rooms, and the satisfaction law for symbol renaming.
 These signature maps preserve the fixed sort family and operation profiles;
 they do not rename sorts. An operation profile is its ordered argument sorts
@@ -100,7 +100,7 @@ function into a `Bool → Int` function. There is a concrete model for every
 signature, and finite problems have SAT/UNSAT definitions and examples.
 
 The separate
-[`Uflia/SExpr` frontend](../../Silmaril/Logic/Smt/Uflia/SExpr/Defs.lean) checks a
+[`Uflia/SExpr` frontend](../../../Silmaril/Logic/Smt/Uflia/SExpr/Defs.lean) checks a
 declaration prefix, then decodes individual ground assertion expressions:
 
 ```smt2
@@ -190,7 +190,7 @@ transport does not hold for every signature map.
 
 ## Declarations inside UF/LIA problem sentences
 
-[`Uflia/Packaged`](../../Silmaril/Logic/Smt/Uflia/Packaged/Thms.lean) connects fixed
+[`Uflia/Packaged`](../../../Silmaril/Logic/Smt/Uflia/Packaged/Thms.lean) connects fixed
 symbols to whole problems. A whole sentence stores its declaration environment
 and assertions. A global model interprets each name at each typed operation
 profile over one shared family of carriers. The same name at the same profile
@@ -237,7 +237,7 @@ transport to this concrete whole-problem institution.
 
 ### Checked ground EUF
 
-[`Euf/Defs.lean`](../../Silmaril/Logic/Smt/Euf/Defs.lean) reuses sorted Egg
+[`Euf/Defs.lean`](../../../Silmaril/Logic/Smt/Euf/Defs.lean) reuses sorted Egg
 terms and receipts with the UF operation profiles from `Uflia.Signature`.
 Ground terms use uninterpreted applications, with constants represented as
 nullary applications. `Atom.toSmt` and `Atom.toSmtDisequality` build the
@@ -250,7 +250,7 @@ on success. Its symbol matcher supplies equality evidence for successful
 comparisons and may decline a match. `checkConflict` checks a derivation of
 the positive atom at a selected input disequality.
 
-[`Euf/Thms.lean`](../../Silmaril/Logic/Smt/Euf/Thms.lean) proves that accepted
+[`Euf/Thms.lean`](../../../Silmaril/Logic/Smt/Euf/Thms.lean) proves that accepted
 equalities hold in every `Uflia.Model` satisfying the positive premises
 (`checkEquality_sound`) and that an accepted conflict makes the translated
 SMT problem unsatisfiable (`checkConflict_sound`). These are the entry points
@@ -281,7 +281,7 @@ An unsuccessful fixed-point check forces a strict increase in table
 cardinality. The proof bounds these increases by the square of the number
 of distinct subterms and proves the final table is closed, including at zero
 remaining fuel (`Finite.table_fixed`). The signature itself can be infinite.
-[Finite definitions](../../Silmaril/Logic/Smt/Euf/Finite/Defs.lean)
+[Finite definitions](../../../Silmaril/Logic/Smt/Euf/Finite/Defs.lean)
 
 The policy requires decidable equality of user sort names and an Egg symbol
 matcher that succeeds on self-comparisons. Each successful comparison still
@@ -290,7 +290,7 @@ resulting relation with global Egg closure at represented endpoints. Its
 completeness proof extends the represented applications to a sorted Egg
 algebra by interpreting each term as its class row and using a default row
 for unrepresented inputs.
-[Finite theorems and policy](../../Silmaril/Logic/Smt/Euf/Finite/Thms.lean)
+[Finite theorems and policy](../../../Silmaril/Logic/Smt/Euf/Finite/Thms.lean)
 
 `Finite.Result.conflict` returns the first collapsed input disequality by
 index, together with its kernel-checked Egg derivation. The derivation is a
@@ -298,7 +298,7 @@ Lean proof field. The earlier `Euf.Conflict` interface accepts replay receipts
 in data form. `Finite.conflict_collapsed` feeds the derived equality into
 `DPLLT.valid_blockingClause_of_euf_collapsed` after `DPLLT.Trail.toEuf`
 translates the trail and the caller establishes atom-table alignment.
-[DPLL(T) EUF adapter](../../Silmaril/Logic/Smt/DPLLT/Euf/Thms.lean)
+[DPLL(T) EUF adapter](../../../Silmaril/Logic/Smt/DPLLT/Euf/Thms.lean)
 
 `Finite.Result.sat` uses the absence of any collapsed input disequality and
 the quotient theorem to prove that an existing `Uflia.Model` satisfies the
@@ -306,7 +306,7 @@ conjunction. A model-producing DPLL(T) oracle would also need a model value
 and proof that it realizes the trail. The SAT guarantee requires
 `Problem.UsesUserSorts` for the entire input, including nested arguments. The
 finite table computes equational consequences even over a mixed signature.
-[Ground EUF bridge](../../Silmaril/Logic/Smt/Euf/Thms.lean) · [DPLL(T) calculus](dpllt-calculus.md)
+[Ground EUF bridge](../../../Silmaril/Logic/Smt/Euf/Thms.lean) · [DPLL(T) calculus](dpllt-calculus.md)
 
 The regressions reduce the policy on a nested congruence conflict, its
 blocking clause, and satisfiable problems, including applications with
@@ -314,7 +314,7 @@ permuted arguments and symbols shared across distinct profiles. They check
 exclusion of nested Bool and Int arguments, inhabitation of a user sort without
 ground terms, and rejection of malformed replay receipts. Run them with
 `lake build --wfail +Silmaril.Logic.Smt.Euf.Tests`.
-[Regression module](../../Silmaril/Logic/Smt/Euf/Tests.lean)
+[Regression module](../../../Silmaril/Logic/Smt/Euf/Tests.lean)
 
 ## Review evidence and open boundaries
 
@@ -388,7 +388,7 @@ predicate. Source-byte decoding and the source/abstract correspondence remain
 the frontend's obligations; the generic room definitions do not replace them.
 
 The API header is
-[`Satisfiability/Thms.lean`](../../Silmaril/Logic/Inst/Satisfiability/Thms.lean).
+[`Satisfiability/Thms.lean`](../../../Silmaril/Logic/Inst/Satisfiability/Thms.lean).
 The targeted validation module is `Silmaril.Logic.Inst.Satisfiability.Audits`.
 
 
@@ -404,7 +404,7 @@ returns an actual `Uflia.Packaged.ConcreteSentence`. Declaration and assertion
 fields retain the equalities produced by the executable typed decoders. Parsing
 has no solver call and accepts no external semantic certificate.
 
-Import [`Script/Thms.lean`](../../Silmaril/Logic/Smt/Uflia/Script/Thms.lean) for the
+Import [`Script/Thms.lean`](../../../Silmaril/Logic/Smt/Uflia/Script/Thms.lean) for the
 parser and semantic transport, or
 `Script/Examples/Thms.lean`
 for the complete-input regressions.
@@ -595,7 +595,7 @@ The checked examples are in
 They include actual decoder equalities, the model values above, the old scaled-UF
 value `10`, distributed and n-ary products, all-pairs/chain semantics, complete
 script acceptance and rejection regressions. The normalization proof support is
-in [`SExprElaboration.lean`](../../Silmaril/Proofs/Logic/Smt/Uflia/SExprElaboration.lean).
+in [`SExprElaboration.lean`](../../../Silmaril/Proofs/Logic/Smt/Uflia/SExprElaboration.lean).
 Quantifiers, strings, quoted names, attributes, other arithmetic theories and
 full SMT-LIB correspondence remain outside this slice.
 
@@ -715,8 +715,8 @@ require a finite list of assertions or a solver verdict.
 
 | Interface | Header |
 | --- | --- |
-| Carrier maps, homomorphisms, embeddings and reduct functors | [`Models/Defs.lean`](../../Silmaril/Logic/Smt/Uflia/Models/Defs.lean) |
-| Ground evaluation and satisfaction proofs | [`Models/Thms.lean`](../../Silmaril/Logic/Smt/Uflia/Models/Thms.lean) |
+| Carrier maps, homomorphisms, embeddings and reduct functors | [`Models/Defs.lean`](../../../Silmaril/Logic/Smt/Uflia/Models/Defs.lean) |
+| Ground evaluation and satisfaction proofs | [`Models/Thms.lean`](../../../Silmaril/Logic/Smt/Uflia/Models/Thms.lean) |
 | Abstract institutions and theory comparisons | `Models/Institution/Thms.lean` |
 | Concrete institutions and decoder comparisons | `Models/Source/Thms.lean` |
 
@@ -952,7 +952,7 @@ nonlinear multiplication and extra queries reject. Rejection supplies neither
 SAT nor UNSAT. Incremental commands and full SMT-LIB coverage remain separate
 work. This frontend does not run an external solver.
 
-The API is [Script/Thms.lean](../../Silmaril/Logic/Smt/Uflia/Quantified/Script/Thms.lean);
+The API is [Script/Thms.lean](../../../Silmaril/Logic/Smt/Uflia/Quantified/Script/Thms.lean);
 the validation target is `Silmaril.Logic.Smt.Uflia.Quantified.Script.Audits`.
 
 
@@ -1017,7 +1017,7 @@ desired target decoding result. It retains:
 - Successful target decoding with exactly the mapped typed sentence.
 
 The traversal preserves source constructors, including `let`. The
-[independent source semantics](../../Silmaril/Logic/Smt/Uflia/Quantified/SExpr/Surface/Thms.lean) proves agreement with
+[independent source semantics](../../../Silmaril/Logic/Smt/Uflia/Quantified/SExpr/Surface/Thms.lean) proves agreement with
 typed evaluation; the source meaning is also used for the institution below.
 
 ## Quantifiers and parallel lets
@@ -1359,11 +1359,11 @@ sessions or full SMT-LIB. It makes no external-solver completeness claim.
 
 | API | Source |
 | --- | --- |
-| Coherent names and emitted binder sorts | [Definitions](../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Defs.lean) |
-| Open-context and binder transport | [Binder semantics](../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/BinderSemantics/Thms.lean) |
-| Exact closed decoder transport | [Theorems](../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Thms.lean) |
-| Actual accepted-byte action | [Action](../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Action/Defs.lean) |
-| Institution, reducts and theory directions | [Institution](../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Institution/Defs.lean) |
+| Coherent names and emitted binder sorts | [Definitions](../../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Defs.lean) |
+| Open-context and binder transport | [Binder semantics](../../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/BinderSemantics/Thms.lean) |
+| Exact closed decoder transport | [Theorems](../../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Thms.lean) |
+| Actual accepted-byte action | [Action](../../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Action/Defs.lean) |
+| Institution, reducts and theory directions | [Institution](../../../Silmaril/Logic/Smt/Uflia/SortMaps/Quantified/SExpr/Renaming/Institution/Defs.lean) |
 | Concrete source controls | Examples |
 
 Validation covers the targeted audit and its dependencies, not a full repository
@@ -1604,24 +1604,24 @@ are required to use this guide.
 
 | Subject | Declaration(s) | Source |
 | --- | --- | --- |
-| Byte reader | `readForms` | [SExpr definitions](../../Silmaril/Logic/Smt/SExpr/Defs.lean) |
-| Scoped typed decoder and budgets | `Uflia.SExpr.decodeScopedFuel?`, `decodeFormula?`, `expressionFuel` | [Decoder definitions](../../Silmaril/Logic/Smt/Uflia/SExpr/Defs.lean) |
-| Name coherence and normalization | `Uflia.SExpr.Renaming.NameMap`, `normalizeFuel?`, `normalize?`, `syntaxBindings?` | [Renaming definitions](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Defs.lean) |
-| Full successful-source decoding | `Uflia.SExpr.Renaming.normalizeScopedFuel_success`, `normalizeTerm_success`, `normalizeFormula_success` | [Normalization header](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Normalization/Thms.lean) |
-| Output legality | `Uflia.SExpr.Renaming.normalizeFuel_legal`, `normalize_legal` | [Legality header](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Legality/Thms.lean) |
-| Reader/writer bridge | `SExpr.Writer.readForms_legal`, `read_render` | [Reader header](../../Silmaril/Logic/Smt/SExpr/Reader/Thms.lean), [writer header](../../Silmaril/Logic/Smt/SExpr/Writer/Thms.lean) |
-| Actual representatives and quotient | `Uflia.SExpr.Renaming.Concrete.Accepted`, `acceptedSetoid`, `Sentence`, `Holds`, `ByteHolds` | [Concrete definitions](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Defs.lean) |
-| Quotient equality and byte satisfaction | `Uflia.SExpr.Renaming.Concrete.Sentence.decode_eq_iff`, `Accepted.legal`, `holds_mk_iff_byteHolds` | [Concrete header](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Thms.lean) |
+| Byte reader | `readForms` | [SExpr definitions](../../../Silmaril/Logic/Smt/SExpr/Defs.lean) |
+| Scoped typed decoder and budgets | `Uflia.SExpr.decodeScopedFuel?`, `decodeFormula?`, `expressionFuel` | [Decoder definitions](../../../Silmaril/Logic/Smt/Uflia/SExpr/Defs.lean) |
+| Name coherence and normalization | `Uflia.SExpr.Renaming.NameMap`, `normalizeFuel?`, `normalize?`, `syntaxBindings?` | [Renaming definitions](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Defs.lean) |
+| Full successful-source decoding | `Uflia.SExpr.Renaming.normalizeScopedFuel_success`, `normalizeTerm_success`, `normalizeFormula_success` | [Normalization header](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Normalization/Thms.lean) |
+| Output legality | `Uflia.SExpr.Renaming.normalizeFuel_legal`, `normalize_legal` | [Legality header](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Legality/Thms.lean) |
+| Reader/writer bridge | `SExpr.Writer.readForms_legal`, `read_render` | [Reader header](../../../Silmaril/Logic/Smt/SExpr/Reader/Thms.lean), [writer header](../../../Silmaril/Logic/Smt/SExpr/Writer/Thms.lean) |
+| Actual representatives and quotient | `Uflia.SExpr.Renaming.Concrete.Accepted`, `acceptedSetoid`, `Sentence`, `Holds`, `ByteHolds` | [Concrete definitions](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Defs.lean) |
+| Quotient equality and byte satisfaction | `Uflia.SExpr.Renaming.Concrete.Sentence.decode_eq_iff`, `Accepted.legal`, `holds_mk_iff_byteHolds` | [Concrete header](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Thms.lean) |
 | True/let and false controls | `Uflia.SExpr.Renaming.Concrete.Examples.true_bytes_distinct`, `true_representatives_equal`, `true_false_separated`, `true_holds`, `false_rejected` | Concrete examples |
 | Capture and collapse controls | `Uflia.SExpr.Renaming.Examples.captureInput`, `captureOutput`, `capturedOutput`, `capture_source_decoded`, `capture_target_decoded`, `collapse`, `targetModel`; adjacent executable examples | Renaming examples |
-| Executable concrete action | `Uflia.SExpr.Renaming.Concrete.Accepted.normalizedExpression`, `Accepted.normalized_spec`, `Accepted.map`, `Sentence.map` | [Action definitions](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Action/Defs.lean) |
-| Concrete action laws and satisfaction | `Uflia.SExpr.Renaming.Concrete.Sentence.decode_map`, `Sentence.map_id`, `Sentence.map_comp`, `holds_map` | [Action header](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Action/Thms.lean) |
-| Raw and checked institutions and decoder corridors | `Uflia.SExpr.Renaming.Concrete.institution`, `declarationInstitution`, `decodeComorphism`, `declarationDecodeComorphism`, `prefixForgetComorphism` | [Institution definitions](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Institution/Defs.lean) |
-| Fixed-signature model expansion | `Uflia.SExpr.Renaming.Concrete.decodeComorphism_modelExpansive`, `declarationDecodeComorphism_modelExpansive`, `prefixForgetComorphism_modelExpansive` | [Institution header](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Institution/Thms.lean) |
+| Executable concrete action | `Uflia.SExpr.Renaming.Concrete.Accepted.normalizedExpression`, `Accepted.normalized_spec`, `Accepted.map`, `Sentence.map` | [Action definitions](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Action/Defs.lean) |
+| Concrete action laws and satisfaction | `Uflia.SExpr.Renaming.Concrete.Sentence.decode_map`, `Sentence.map_id`, `Sentence.map_comp`, `holds_map` | [Action header](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Action/Thms.lean) |
+| Raw and checked institutions and decoder corridors | `Uflia.SExpr.Renaming.Concrete.institution`, `declarationInstitution`, `decodeComorphism`, `declarationDecodeComorphism`, `prefixForgetComorphism` | [Institution definitions](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Institution/Defs.lean) |
+| Fixed-signature model expansion | `Uflia.SExpr.Renaming.Concrete.decodeComorphism_modelExpansive`, `declarationDecodeComorphism_modelExpansive`, `prefixForgetComorphism_modelExpansive` | [Institution header](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Concrete/Institution/Thms.lean) |
 | Noninjective byte translation and SAT loss | `Uflia.SExpr.Renaming.Concrete.ActionExamples.distinctAccepted`, `collapseNames`, `mapped_expression`, `mapped_bytes`, `source_satisfiable`, `target_unsatisfiable` | Concrete action examples |
 | Identity removes let while preserving its sentence | `Uflia.SExpr.Renaming.Concrete.ActionExamples.identity_eliminates_let`, `identity_preserves_let_sentence` | Concrete action examples |
-| Raw and checked signature categories | `Uflia.SExpr.Renaming.EnvironmentSignature`, `PrefixSignature`, `NameMap.id`, `NameMap.comp`, `prefixFunctor`, `environmentFunctor`, `prefixAbstractFunctor` | [Category header](../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Category/Thms.lean) |
-| Abstract reduct and satisfaction | `Uflia.Model.reduct`, `Uflia.Model.holds_map` | [UFLIA theorems](../../Silmaril/Logic/Smt/Uflia/Thms.lean) |
+| Raw and checked signature categories | `Uflia.SExpr.Renaming.EnvironmentSignature`, `PrefixSignature`, `NameMap.id`, `NameMap.comp`, `prefixFunctor`, `environmentFunctor`, `prefixAbstractFunctor` | [Category header](../../../Silmaril/Logic/Smt/Uflia/SExpr/Renaming/Category/Thms.lean) |
+| Abstract reduct and satisfaction | `Uflia.Model.reduct`, `Uflia.Model.holds_map` | [UFLIA theorems](../../../Silmaril/Logic/Smt/Uflia/Thms.lean) |
 
 The private validation receipts for the checked foundations are
 the byte-backed quotient and
@@ -1761,10 +1761,10 @@ The public API is under
 
 | API | Source |
 | --- | --- |
-| Coherent names and typed signature map | [NameMap](../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Defs.lean) |
-| Exact decoder transport | [Normalization](../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Normalization/Thms.lean) |
-| Accepted-byte translation | [Action](../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Action/Defs.lean) |
-| Institution and theory APIs | [Institution](../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Institution/Thms.lean) |
+| Coherent names and typed signature map | [NameMap](../../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Defs.lean) |
+| Exact decoder transport | [Normalization](../../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Normalization/Thms.lean) |
+| Accepted-byte translation | [Action](../../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Action/Defs.lean) |
+| Institution and theory APIs | [Institution](../../../Silmaril/Logic/Smt/Uflia/SortMaps/SExpr/Renaming/Institution/Thms.lean) |
 | Concrete translation and rejection controls | Examples |
 
 The combined targeted strict Lean check and transitive axiom guards pass. The
@@ -1958,7 +1958,7 @@ Ite/Thms expose this meaning explicitly.
 A congruence proof needs a guard equivalence and an equality for each branch.
 It does not infer which branch is selected from unrelated assumptions.
 
-The [source decoder](../../Silmaril/Logic/Smt/Lra/Script/Defs.lean) accepts exactly three
+The [source decoder](../../../Silmaril/Logic/Smt/Lra/Script/Defs.lean) accepts exactly three
 arguments to `ite`. The guard must be Boolean, and both branches must have the
 same sort. Real branches produce `Term.ite`; Boolean branches elaborate into
 `(guard ∧ yes) ∨ (¬guard ∧ no)` using the existing formula constructors. Both
@@ -2146,7 +2146,7 @@ negative source receipt remains identical in both cases.
 | `satisfiable_iff_decode`, `unsatisfiable_iff_decode`, `entails_iff_decode` | Exact comparisons for sets of programs sharing one model. |
 | `ofAccepted_sat_iff`, `ofAccepted_unsat_iff` | Agreement with the existing script semantics at its own checked signature. |
 
-Definitions are in [the public header](../../Silmaril/Logic/Smt/Uflia/SortMaps/Source/Script/Defs.lean),
+Definitions are in [the public header](../../../Silmaril/Logic/Smt/Uflia/SortMaps/Source/Script/Defs.lean),
 results in the theorem header,
 and controls in Examples.
 The Hets catalogue contains the two institutions, their actual decoder

@@ -20,8 +20,8 @@ reads a declaration's file from `raw.githubusercontent.com` at the pinned commit
 | `explore.html` (`index.html` on the published site) | the page: about 3 kB, the shell's skeleton and what `explore` knew about the database |
 | `explore-assets/app.js`, `app.css` | the app shell (`tools/silmaril-project/explore-app`, below); it uses the system's fonts and loads none |
 | `explore-assets/legacy.js` | the view runtime, bundled from the files of `explore/` |
-| `explore-assets/vendor/…` | the pinned sql.js, sql.js-httpvfs, cytoscape, dagre and cytoscape-dagre ([vendor/README.md](../../tools/silmaril-project/src/project/explore/vendor/README.md)) |
-| `data/` | the published collections of the default database ([DATA_CONTRACT.md](../../tools/silmaril-project/src/project/explore/DATA_CONTRACT.md): the manifest of views with their counts, and first-viewport collections) |
+| `explore-assets/vendor/…` | the pinned sql.js, sql.js-httpvfs, cytoscape, dagre and cytoscape-dagre ([vendor/README.md](../../../tools/silmaril-project/src/project/explore/vendor/README.md)) |
+| `data/` | the published collections of the default database ([DATA_CONTRACT.md](../../../tools/silmaril-project/src/project/explore/DATA_CONTRACT.md): the manifest of views with their counts, and first-viewport collections) |
 | `explore-data/` | the exact first-rendering results and the full problem index for the default database (below), and the source links' module map |
 | `explore-sw.js`, `explore-mermaid.js` | the range cache and the Mermaid bundle |
 
@@ -480,7 +480,7 @@ requests add latency.
   - a value's sources (CID, format, obligation and its verdict) and the problems over it;
   - a format's laws, families, derived formats and values;
   - an artifact's paths, tool facts, and the values and problems that read it.
-- **WAST:** the commands of the spec test suite slice of [wasm-wast.md](wasm-wast.md), one row
+- **WAST:** the commands of the spec test suite slice of [wasm-wast.md](../wasm-wast.md), one row
   per command: the input, the expected outcome, the interpreter's observation, the claim (row
   and strength), its answer in the open database, the reason a command is unsupported or
   undetermined (with counts) and the oracle's result. It reads `wast/report.json` and

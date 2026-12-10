@@ -37,7 +37,7 @@ checksum, when present, is verified separately from the Parquet CRC.
 The adapter defaults to a maximum window of 8 MiB and 43,690 commands
 per block. The value suffix's exact expected output size supplies the
 output budget. A literal suffix requires no Zstandard window or command
-budget. [Checked Zstandard frame profile](zstd-huffman-frame.md) ·
+budget. [Checked Zstandard frame profile](../formats/zstd-huffman-frame.md) ·
 [DATE V2 scalar path](parquet-date-zstd-v2.md)
 
 ## Independent evidence
@@ -57,9 +57,9 @@ with a recomputed stored CRC, both incorrect flag directions, invalid
 levels and null counts, and two competing failed groups. Genuine V1,
 dictionary, and Snappy controls exercise the strict profile boundaries.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Zstd/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-zstd-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-zstd-v2-oracle/fixtures.json) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Zstd/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-zstd-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-zstd-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

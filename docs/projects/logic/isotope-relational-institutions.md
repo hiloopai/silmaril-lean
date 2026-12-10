@@ -15,23 +15,23 @@ theorems identify these functors, including their action on arrows. For LetCase
 the exact API comes through `Silmaril.SSA.Isotope.Institution.LetCase.Thms`,
 which re-exports `Silmaril.Raw.SSA.Isotope.Institution.LetCase`.
 Its `inst`, `pres`, and equational entailment results keep their published
-names and algebra-model semantics. [Exact LetCase header](../../Silmaril/SSA/Isotope/Institution/LetCase/Thms.lean)
+names and algebra-model semantics. [Exact LetCase header](../../../Silmaril/SSA/Isotope/Institution/LetCase/Thms.lean)
 
 - `Observational.Thms` supplies the existing behavioral observations and
   orders for LetCase, LetIter and λSSA, including faults and divergence.
   Comparisons that need those observations should use this API and show
   how each observed behavior projects to a successful typed result.
-  [Observational header](../../Silmaril/SSA/Isotope/Institution/Observational/Thms.lean)
+  [Observational header](../../../Silmaril/SSA/Isotope/Institution/Observational/Thms.lean)
 - `Ordered.Thms` supplies the ordered refinement institution and the exact
   operation maps for LetCase and LetIter. The relational model arrows here
   compare interpretations by inclusion of primitive results. Connecting that
   order to the ordered presentation requires an interpretation on carriers
   and a proof for the requested refinement theory.
-  [Ordered header](../../Silmaril/SSA/Isotope/Institution/Ordered/Thms.lean)
+  [Ordered header](../../../Silmaril/SSA/Isotope/Institution/Ordered/Thms.lean)
 - `UndefinedBehaviour.Thms` provides the free nullary extension of presented
   signatures. An extension with explicit UB can use its signature operations
   and must supply the observation of the new symbol in the chosen model.
-  [UndefinedBehaviour header](../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/Thms.lean)
+  [UndefinedBehaviour header](../../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/Thms.lean)
 
 ## Signatures, programs and models
 
@@ -126,7 +126,7 @@ require no `EmptyModel D` or monad laws. Applying them to both witnesses
 gives `seqCase_satisfaction`, `caseIter_satisfaction`, and
 `seqIter_satisfaction`. The chain regression preserves a true equation and
 carries a truth-changing opcode swap through both inclusions.
-[Checked inclusion API](../../Silmaril/SSA/Isotope/Institution/Relational/Inclusions/Thms.lean)
+[Checked inclusion API](../../../Silmaril/SSA/Isotope/Institution/Relational/Inclusions/Thms.lean)
 
 ## Parallel interface plan
 

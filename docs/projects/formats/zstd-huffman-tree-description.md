@@ -65,11 +65,11 @@ python3 -I scripts/zstd-huffman-tree-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-4.2.1
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Huffman/TreeDescription/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Huffman/TreeDescription/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Huffman/TreeDescription/Tests.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/TreeDescription/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/TreeDescription/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/TreeDescription/Tests.lean
 [direct]: zstd-huffman-direct.md
 [fse]: zstd-huffman-fse-weights.md
 [weights]: zstd-huffman-weights.md
-[oracle]: ../../scripts/zstd-huffman-tree-oracle/check.py
+[oracle]: ../../../scripts/zstd-huffman-tree-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

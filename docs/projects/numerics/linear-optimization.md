@@ -5,7 +5,7 @@ For integer assignments, `Problem.ilp_feasible_iff` connects directly to
 `Integer.Feasible`, so the existing assignment and split checkers can still
 certify source feasibility or infeasibility. The WIT carrier remains the
 fixed-width `u32`/`s64` interface for the Farkas checker.
-[Optimization API](../../Silmaril/Logic/LinArith/Optimization/Thms.lean) · [Farkas checker](../../Silmaril/Logic/LinArith/Thms.lean) · [Farkas carrier #886](https://github.com/hiloopai/silmaril-lean/pull/886) · [Integer split certificates #5708](https://github.com/hiloopai/silmaril-lean/pull/5708) · [Proof-producing solvers](proof-producing-solvers.md#tableaux-and-integer-certificates)
+[Optimization API](../../../Silmaril/Logic/LinArith/Optimization/Thms.lean) · [Farkas checker](../../../Silmaril/Logic/LinArith/Thms.lean) · [Farkas carrier #886](https://github.com/hiloopai/silmaril-lean/pull/886) · [Integer split certificates #5708](https://github.com/hiloopai/silmaril-lean/pull/5708) · [Proof-producing solvers](../logic/proof-producing-solvers.md#tableaux-and-integer-certificates)
 
 ## Source and target conventions
 
@@ -68,7 +68,7 @@ witness whose variable split differs from the canonical lift. The stored
 entry counts are 5 and 13, and the input and translated sparse bit budgets
 are 72 and 158 after denominator clearing. The split-certificate example
 `2x = 1` also transports LP feasibility and ILP infeasibility to standard
-form. [Lean examples](../../Silmaril/Logic/LinArith/Optimization/Examples.lean)
+form. [Lean examples](../../../Silmaril/Logic/LinArith/Optimization/Examples.lean)
 
 Run the examples and the transitive axiom guards from the repository root.
 

@@ -1,6 +1,6 @@
 # Grouped Boolean replay of the later tracked query
 
-This extends the [scoped dependency table](cerberus-bmc-scoped-replay.md) without changing the query, the observer defaults, or the proof lookup. Apply [typed-or-boolean-replay-v1.patch](../../tools/cerberus-bmc/typed-or-boolean-replay-v1.patch) after its overlay. Use the same pinned reader and v4 capture options, with:
+This extends the [scoped dependency table](cerberus-bmc-scoped-replay.md) without changing the query, the observer defaults, or the proof lookup. Apply [typed-or-boolean-replay-v1.patch](../../../tools/cerberus-bmc/typed-or-boolean-replay-v1.patch) after its overlay. Use the same pinned reader and v4 capture options, with:
 
 ```sh
 export SILMARIL_BMC_TYPED_OR_SCOPED_TARGET=$(paste -sd , tools/cerberus-bmc/global-reader-boolean-targets.txt)

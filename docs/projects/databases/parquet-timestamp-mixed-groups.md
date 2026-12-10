@@ -45,7 +45,7 @@ Conversion reports that source error before Arrow writer admission.
 Successful output reads back to the selected descriptor and exact
 footer-order nullable counts.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedGroups/Thms.lean) ·
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedGroups/Thms.lean) ·
 [Snappy fallback profile](parquet-timestamp-snappy-fallback.md) ·
 [PLAIN Snappy profile](parquet-timestamp-snappy.md)
 
@@ -67,9 +67,9 @@ codec, an unsupported page tag, a return to dictionary encoding after
 fallback, and a bad late Snappy CRC. All indexed failure checks compare
 the complete earlier events with independent expected ticks.
 
-[Oracle](../../scripts/parquet-timestamp-mixed-groups-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-mixed-groups-oracle/fixtures.json) ·
-[Pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle](../../../scripts/parquet-timestamp-mixed-groups-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-mixed-groups-oracle/fixtures.json) ·
+[Pinned Python wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.MixedGroups.Tests'

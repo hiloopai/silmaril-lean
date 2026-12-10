@@ -68,7 +68,7 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.EarlyPlacement.Thms
 [legality]: sea-of-nodes-gcm-legality.md
 [late]: sea-of-nodes-gcm-late-placement.md
 [synthesis]: ../../sea-of-nodes-gcm-synthesized-dominator-tree.md
-[defs]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/EarlyPlacement/Defs.lean
-[theorems]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/EarlyPlacement/Thms.lean
-[example]: ../../../../Silmaril/SSA/SeaOfNodes/GCM/EarlyPlacement/Example/Defs.lean
-[regression]: ../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/EarlyPlacement/Regression.lean
+[defs]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/EarlyPlacement/Defs.lean
+[theorems]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/EarlyPlacement/Thms.lean
+[example]: ../../../../../Silmaril/SSA/SeaOfNodes/GCM/EarlyPlacement/Example/Defs.lean
+[regression]: ../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/EarlyPlacement/Regression.lean

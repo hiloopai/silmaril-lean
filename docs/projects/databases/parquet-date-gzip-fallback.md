@@ -5,8 +5,8 @@ leaf by physical ordinal. The existing DATE binding and chunk selector verify
 the original schema, column path and footer spans in one checked snapshot.
 Each group has one leading PLAIN dictionary and V1 data pages with a nonempty
 RLE_DICTIONARY prefix and a nonempty PLAIN suffix.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/Thms.lean)
 
 Planning checks the stored chunk extent and cumulative declared expansion
 before reading page bodies. It retains original frame order and declared
@@ -43,8 +43,8 @@ dictionary-only sources, malformed Thrift tags and CRCs, low caller limits,
 and a deliberately assembled page with a second GZIP member. Late controls
 check that the first group's batches survive and the original source error
 wins against a zero-batch sink budget.
-[Oracle](../../scripts/parquet-date-gzip-fallback-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-gzip-fallback-oracle/fixtures.json)
+[Oracle](../../../scripts/parquet-date-gzip-fallback-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-gzip-fallback-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Fallback.Gzip.Thms \

@@ -76,9 +76,9 @@ make check CHECK_TARGETS='+Silmaril.Formats.Parquet.FloatByteStreamSplit.Tests +
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-float-byte-stream-split/Axioms.lean
 ```
 
-[thms]: ../../Silmaril/Formats/Parquet/FloatByteStreamSplit/Thms.lean
-[page-thms]: ../../Silmaril/Formats/Parquet/Page/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/FloatByteStreamSplit/Tests.lean
-[oracle]: ../../scripts/parquet-float-byte-stream-split/Oracle.py
+[thms]: ../../../Silmaril/Formats/Parquet/FloatByteStreamSplit/Thms.lean
+[page-thms]: ../../../Silmaril/Formats/Parquet/Page/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/FloatByteStreamSplit/Tests.lean
+[oracle]: ../../../scripts/parquet-float-byte-stream-split/Oracle.py
 [spec]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md#byte-stream-split-byte_stream_split--9
 [pins]: parquet-flat-page.md#independent-page-fixtures

@@ -7,7 +7,7 @@ includes operands in both feedback routes. `project` drops the fresh
 coordinate. `block_eval` proves the fresh value survives each block
 unchanged, and `source_run` preserves the native return or exhaustion
 at each source block budget.
-[Native weakening](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Thms.lean)
+[Native weakening](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Thms.lean)
 
 `facts` prepends an overdefined fact, so every typed fresh value is
 allowed. `transfer_project` commutes with the existing SCCP equations.
@@ -17,7 +17,7 @@ runs the existing FIFO checker and selects the same singleton feedback
 route. `Guarded.compile` replays admission and invokes the existing
 guarded emitters. `compile_eq` identifies its actual result with
 emission from the transported certificate.
-[Checker and emitters](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Guarded/Defs.lean)
+[Checker and emitters](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Guarded/Defs.lean)
 
 `cf_guard` and `numbered_guard` prove that both emitted entry tests
 choose the original arm on the projected valuation. The emitted graphs
@@ -35,7 +35,7 @@ square between the existing rooms at the two signatures. The signature
 arrows in [the permutation institution](rice-loop-sccp-guarded-institution.md)
 still use typed bijections. This weakening fixes the primitive
 interpretation, return width, and five-block profile.
-[Guard, return and satisfaction laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Guarded/Thms.lean)
+[Guard, return and satisfaction laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Guarded/Thms.lean)
 
 ## Replay and run with two fresh values
 
@@ -63,4 +63,4 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.Weakening.Guarded.Exam
 The checked regression also instantiates the finite-return law and proves
 absence of a finite observation for an admitted looping program at every
 fresh value.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Guarded/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Weakening/Guarded/Regression.lean)

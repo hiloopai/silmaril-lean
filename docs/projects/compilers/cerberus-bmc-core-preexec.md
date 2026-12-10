@@ -1,6 +1,6 @@
 # Cerberus BMC: finite Core body to guarded pre-execution
 
-This milestone composes already-lowered symbolic action leaves for a finite, post-inlining/post-SSA **procedure body**. It is not a Core interpreter, a bounded inliner, or whole-file BMC generation. See [definitions and pointwise specifications](../../Silmaril/Cerberus/Bmc/CorePreexec/Defs.lean), [theorems](../../Silmaril/Cerberus/Bmc/CorePreexec/Thms.lean), and the [Preexec/CAT regression](../../tests/cerberus/BmcCorePreexec.lean).
+This milestone composes already-lowered symbolic action leaves for a finite, post-inlining/post-SSA **procedure body**. It is not a Core interpreter, a bounded inliner, or whole-file BMC generation. See [definitions and pointwise specifications](../../../Silmaril/Cerberus/Bmc/CorePreexec/Defs.lean), [theorems](../../../Silmaril/Cerberus/Bmc/CorePreexec/Thms.lean), and the [Preexec/CAT regression](../../../tests/cerberus/BmcCorePreexec.lean).
 
 The [checked Core syntax adapter](cerberus-bmc-core-adapter.md) is a separate entry point for a subset of `Core.Expr`. The [direct three-arm fork](cerberus-bmc-core-direct-fork.md) extends one actual-Core shape without translating a flat `Epar` to a nested binary `Body`.
 
@@ -14,7 +14,7 @@ The source is [`rems-project/cerberus@b3e11ea334e95359907d4abf9194f0e7fedc6c6a`]
 
 ## Referee constructors and lowering premises
 
-The referee is the expanded finite tree of pinned [`Core.generic_expr` constructors](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/frontend/model/core.lem#L317-L338). The corresponding Silmaril forms are the `Core.Expr.mk` wrapper and the indicated `ExprNode` constructors in [the public Core syntax interface](../../Silmaril/Cerberus/Core/Syntax/Defs.lean), defined [here](../../Silmaril/Raw/Cerberus/Core/Syntax.lean#L317-L343). `Body` is the restricted input **after** supplying the facts below; this milestone does not implement a checked conversion from arbitrary `Core.Expr`.
+The referee is the expanded finite tree of pinned [`Core.generic_expr` constructors](https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/frontend/model/core.lem#L317-L338). The corresponding Silmaril forms are the `Core.Expr.mk` wrapper and the indicated `ExprNode` constructors in [the public Core syntax interface](../../../Silmaril/Cerberus/Core/Syntax/Defs.lean), defined [here](../../../Silmaril/Raw/Cerberus/Core/Syntax.lean#L317-L343). `Body` is the restricted input **after** supplying the facts below; this milestone does not implement a checked conversion from arbitrary `Core.Expr`.
 
 | `Body` | Pinned Core / Silmaril | Required supplied facts or restriction |
 | --- | --- | --- |

@@ -41,7 +41,7 @@ tests/crypto/sha256-wasm/check.sh
 
 The Lean check builds with warnings as errors, checks a published intermediate
 value in the kernel and audits the three public theorems transitively. The
-full command also rebuilds the freestanding [C source](../../tests/crypto/sha256-wasm/round.c)
+full command also rebuilds the freestanding [C source](../../../tests/crypto/sha256-wasm/round.c)
 with Debian trixie amd64 Clang/LLD 19.1.7, package version `1:19.1.7-3+b1`.
 It checks the resulting 149 octets against both the SHA-256 below and the
 Lean literal, then runs the first two published `abc` round values under

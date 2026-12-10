@@ -53,11 +53,11 @@ lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.Dominance.Regression
 
 [paper]: https://doi.org/10.1145/207110.207154
 [pdf]: https://web.archive.org/web/20140908214434id_/https://courses.cs.washington.edu/courses/cse501/06wi/reading/click-pldi95.pdf
-[legality]: sea-of-nodes-gcm-legality.md
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Defs.lean
-[thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Dominance/Regression.lean
-[numeric]: ../../Silmaril/Raw/Machine/CBackend/Graph/Dominance.lean
-[closure]: ../../Silmaril/SSA/SeaOfNodes/GCM/NaturalLoop/Thms.lean
-[regions]: ../../regions.toml
+[legality]: ../sea-of-nodes-gcm-legality.md
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Defs.lean
+[thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/Dominance/Regression.lean
+[numeric]: ../../../Silmaril/Raw/Machine/CBackend/Graph/Dominance.lean
+[closure]: ../../../Silmaril/SSA/SeaOfNodes/GCM/NaturalLoop/Thms.lean
+[regions]: ../../../regions.toml
 [cuts]: sea-of-nodes-gcm-computed-dominance-cuts.md

@@ -5,7 +5,7 @@ composes two sort-preserving port maps. `reduct_thenMap` reads a final typed
 valuation in the opposite order. `reduct_embedding` also accepts the insertion
 and permutation paths from `ContextEmbedding`. All comparisons use the resulting
 old valuation, where any identified old ports necessarily have the same value.
-[Typed maps and laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Composition/Thms.lean)
+[Typed maps and laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Composition/Thms.lean)
 
 Given an admitted program, these are the two compiler calls.
 
@@ -71,4 +71,4 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.ContextEmbedding.Ident
 #eval refusal changesAdmission
 ```
 
-[Checked example and regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Composition/Regression.lean)
+[Checked example and regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Composition/Regression.lean)

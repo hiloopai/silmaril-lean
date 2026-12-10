@@ -6,7 +6,7 @@ resident pages. The caller supplies a file handle, a one-based page number,
 and the physical page size. The admission check uses
 `(number - 1) * size` and the VFS's signed transfer bounds. The caller derives
 the page size from the file header for a real database.
-[Page fill definitions](../../Silmaril/Machine/SqliteVfs/PageRead/Defs.lean) ·
+[Page fill definitions](../../../Silmaril/Machine/SqliteVfs/PageRead/Defs.lean) ·
 [VFS contract](sqlite-vfs.md)
 
 An unavailable slot or invalid address returns without any VFS exchange.
@@ -26,7 +26,7 @@ read's zero-filled bytes when supplied by the backing.
   and require a vacant owned slot, an admitted address, and a live handle.
   The requested interval and file length select the branch. Both branches
   preserve the backing state.
-  [Public theorems](../../Silmaril/Machine/SqliteVfs/PageRead/Thms.lean)
+  [Public theorems](../../../Silmaril/Machine/SqliteVfs/PageRead/Thms.lean)
 
 The pinned SQLite 3.54.1 non-WAL `readDbPage` uses the same offset formula.
 It converts `SQLITE_IOERR_SHORT_READ` to `SQLITE_OK`. This strict boundary
@@ -36,7 +36,7 @@ a resident slot. The C routine's lock precondition and page-one
 cache eviction, dirty pages, shared slot ownership, and native memory
 layout. The source hash is
 `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52`.
-[Pinned readDbPage](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034) ·
+[Pinned readDbPage](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034) ·
 [Dispatch evidence](sqlite-vfs-read.md)
 
 ## Attachment points
@@ -47,14 +47,14 @@ layout. The source hash is
 - A B-tree adapter can check the resident bytes against the corresponding
   `File.Image.page?` view, then feed a page decoder. Its row lookup and
   scan results would implement the existing B-tree `ReadModel`.
-  [File view](../../Silmaril/Formats/Sqlite/File/Defs.lean) ·
-  [B-tree read model](../../Silmaril/Formats/Sqlite/BTree/Query/ReadModel/Defs.lean)
+  [File view](../../../Silmaril/Formats/Sqlite/File/Defs.lean) ·
+  [B-tree read model](../../../Silmaril/Formats/Sqlite/BTree/Query/ReadModel/Defs.lean)
 - VDBE cursors consume table reads at the row level. The planner supplies
   a scan or seek program to the VDBE. The shell parses the supported SQL
   into a query and selects that program. These layers need no direct
   access to the slot map.
-  [VDBE](../../Silmaril/Formats/Sqlite/Vdbe/Defs.lean) ·
-  [SQL front end](../../Silmaril/Formats/Sqlite/Shell/Defs.lean)
+  [VDBE](../../../Silmaril/Formats/Sqlite/Vdbe/Defs.lean) ·
+  [SQL front end](../../../Silmaril/Formats/Sqlite/Shell/Defs.lean)
 
 ## Checks
 
@@ -67,4 +67,4 @@ The fixtures exercise an exact read followed by an EOF read, local
 ownership and address rejection, and rejection of a malformed full
 reply whose handler state changed. The two read exchanges also form a
 checked input-blocked trace of the landed container runtime.
-[Check module](../../Silmaril/Containers/SqliteVfs/PageRead/Checks.lean)
+[Check module](../../../Silmaril/Containers/SqliteVfs/PageRead/Checks.lean)

@@ -1,7 +1,7 @@
 # Git arena: local bindings and reads
 
 `Silmaril.Formats.Git.Arena` specializes the finite slot model in
-[arena foundation](projects/arena-foundation.md). A hole is not a placeholder;
+[arena foundation](projects/formats/arena-foundation.md). A hole is not a placeholder;
 a placeholder can claim a native Git OID or an abstract CAS name without
 asserting the presence or identity of a payload. Native OIDs have disjoint
 SHA-1 and SHA-256 tags and exact widths. A slot can record a kind hint, and a
@@ -41,7 +41,7 @@ complete. Cache success refines the state and supplies an observed binding;
 `observed_refines` states exactly what a trusted reference relation must
 justify about derivations and external attestations. `readWire_found`
 requires actual resident content and successful serialization. The
-[discard codec view](projects/arena-codec-views.md) keeps claims while recording
+[discard codec view](projects/formats/arena-codec-views.md) keeps claims while recording
 unencodable slots as rejections; it does not certify bindings in the new
 representation.
 

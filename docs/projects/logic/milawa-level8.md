@@ -6,7 +6,7 @@ Its two local rule entry points are `RW.CCSTEP-LIST-BLDR` and
 `RW.COMPILE-TRACE`. They use actual Milawa formulas. A literal is
 `PNOT*(PEQUAL*(term, (QUOTE NIL)))`. A nonempty clause is that literal
 sequence folded into the right-associated Level 1 disjunction. [Term formula][term] ·
-[Clause formula][clause] · [Upstream notice](../../NOTICES/milawa/LICENSE.md)
+[Clause formula][clause] · [Upstream notice](../../../NOTICES/milawa/LICENSE.md)
 
 The consolidation starts at [#7023 at `886b87ff4b`][ordered-base] and
 combines [argument congruence][congruence-pr], [ordered EqTrace][eqtrace-pr]

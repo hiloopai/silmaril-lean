@@ -70,11 +70,11 @@ python3 -I scripts/zstd-huffman-literal-state-oracle/check.py
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.1
-[defs]: ../../Silmaril/Formats/Compression/Zstd/Huffman/LiteralState/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/Huffman/LiteralState/Thms.lean
-[plain]: ../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Defs.lean
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/LiteralState/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/LiteralState/Thms.lean
+[plain]: ../../../Silmaril/Formats/Compression/Zstd/LiteralBlock/Defs.lean
 [fresh]: zstd-huffman-literal-section.md
-[tests]: ../../Silmaril/Formats/Compression/Zstd/Huffman/LiteralState/Tests.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/Huffman/LiteralState/Tests.lean
 [zstd]: https://github.com/facebook/zstd/blob/f8745da6ff1ad1e7bab384bd1f9d742439278e99/lib/decompress/zstd_decompress_block.c#L126
-[manifest]: ../../scripts/zstd-huffman-literal-state-oracle/fixture.json
-[oracle]: ../../scripts/zstd-huffman-literal-state-oracle/check.py
+[manifest]: ../../../scripts/zstd-huffman-literal-state-oracle/fixture.json
+[oracle]: ../../../scripts/zstd-huffman-literal-state-oracle/check.py

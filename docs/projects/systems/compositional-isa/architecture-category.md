@@ -114,16 +114,16 @@ how named actions, states and replies correspond.
 [memory handlers](memory.md) determine how requests are answered. Neither
 follows from a register renaming.
 
-[frag]: ../../../Silmaril/Machine/RegisterFragment/Defs.lean
-[layout]: ../../../Silmaril/Machine/RegisterLayout/Fragment/Defs.lean
-[arch]: ../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
-[arch-laws]: ../../../Silmaril/Machine/ArchFragment/Arch/Thms.lean
-[schema]: ../../../Silmaril/Machine/ArchFragment/Schema/Defs.lean
-[frames]: ../../../Silmaril/Machine/RegisterFrame/Defs.lean
-[lifts]: ../../../Silmaril/Machine/RegisterFrame/Thms.lean
-[widen]: ../../../Silmaril/Machine/RegisterLayout/Footprint/Defs.lean
-[fp-laws]: ../../../Silmaril/Machine/RegisterLayout/Footprint/Thms.lean
-[rv]: ../../../Silmaril/Machine/ArchFragment/RiscV/Defs.lean
-[rename]: ../../../Silmaril/Machine/RegisterLayout/Defs.lean
-[rename-laws]: ../../../Silmaril/Machine/RegisterLayout/Thms.lean
-[maurer]: ../../maurer-machines.md#execution-and-categories
+[frag]: ../../../../Silmaril/Machine/RegisterFragment/Defs.lean
+[layout]: ../../../../Silmaril/Machine/RegisterLayout/Fragment/Defs.lean
+[arch]: ../../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
+[arch-laws]: ../../../../Silmaril/Machine/ArchFragment/Arch/Thms.lean
+[schema]: ../../../../Silmaril/Machine/ArchFragment/Schema/Defs.lean
+[frames]: ../../../../Silmaril/Machine/RegisterFrame/Defs.lean
+[lifts]: ../../../../Silmaril/Machine/RegisterFrame/Thms.lean
+[widen]: ../../../../Silmaril/Machine/RegisterLayout/Footprint/Defs.lean
+[fp-laws]: ../../../../Silmaril/Machine/RegisterLayout/Footprint/Thms.lean
+[rv]: ../../../../Silmaril/Machine/ArchFragment/RiscV/Defs.lean
+[rename]: ../../../../Silmaril/Machine/RegisterLayout/Defs.lean
+[rename-laws]: ../../../../Silmaril/Machine/RegisterLayout/Thms.lean
+[maurer]: ../../../maurer-machines.md#execution-and-categories

@@ -9,7 +9,7 @@ optional terminal PLAIN fallback. The other codec branches invoke the
 existing four-codec V2 dispatcher with its original admission. The
 opt-in entry point is `convert`, and `trace` exposes the typed
 fallible Events observation before IPC.
-[Definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithLz4Raw/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithLz4Raw/Defs.lean) ·
 [Four-codec V2 dispatcher](parquet-timestamp-mixed-codec-v2-uncompressed.md)
 
 ## TIMESTAMP read routes
@@ -50,7 +50,7 @@ retain every complete preceding group and the original failure location.
 `convert_first_error` gives source failure precedence over output
 admission. After source EOS, `convert_readback` preserves the original
 descriptor and one batch per original group.
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithLz4Raw/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/WithLz4Raw/Thms.lean)
 
 ## Independent evidence
 
@@ -72,10 +72,10 @@ positions, the completed Events prefix and source-error precedence.
 Separate limits exercise all three budget selections. The old four-codec
 reader is checked on codec 7 and on byte-identical IPC for a codec-0 file.
 The offline regression bundles one assembly and its wrong-codec edit.
-[Comparator and mutations](../../scripts/parquet-timestamp-mixed-codec-v2-lz4-oracle/check.py) ·
-[Fixture SHA-256 hashes](../../scripts/parquet-timestamp-mixed-codec-v2-lz4-oracle/fixtures.json) ·
-[Runtime regression](../../tools/parquet-timestamp-mixed-codec-v2-lz4/ParquetTimestampMixedCodecV2Lz4Regression.lean) ·
-[Wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
+[Comparator and mutations](../../../scripts/parquet-timestamp-mixed-codec-v2-lz4-oracle/check.py) ·
+[Fixture SHA-256 hashes](../../../scripts/parquet-timestamp-mixed-codec-v2-lz4-oracle/fixtures.json) ·
+[Runtime regression](../../../tools/parquet-timestamp-mixed-codec-v2-lz4/ParquetTimestampMixedCodecV2Lz4Regression.lean) ·
+[Wheel pins](../../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
 [liblz4 pin](https://github.com/lz4/lz4/tree/ebb370ca83af193212df4dcbadcc5d87bc0de2f0)
 
 ```sh

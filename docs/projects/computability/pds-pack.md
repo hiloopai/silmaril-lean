@@ -1,6 +1,6 @@
 # Packing a raw query on a machine: declaration and letter records
 
-[`Raw`](../../Silmaril/Computability/Pds/Raw/Defs.lean) specifies the raw query boundary:
+[`Raw`](../../../Silmaril/Computability/Pds/Raw/Defs.lean) specifies the raw query boundary:
 `rawQuery` decodes the Boolean transport and `Encode.decQuery`, and `rawFrame` applies
 `Checker.valid` and lays the decoded regions out as `Store.queryFrame` does. The prepared query
 machine [`query_machine`](pds-store.md) starts from those regions. This topic is the machine
@@ -45,7 +45,7 @@ the chosen stack, on top of whatever that stack already holds, at the next field
 
 ## The wiring
 
-[`Wire`](../../Silmaril/Computability/Pds/Wire/Defs.lean) extends a machine with stacks of
+[`Wire`](../../../Silmaril/Computability/Pds/Wire/Defs.lean) extends a machine with stacks of
 another alphabet. `extAlph Γ Δ` keeps the old stacks' alphabets on the `inl` summand and gives the
 new stacks `Δ`. `extStmt` runs a statement on the `inl` summand, and `relabel` renames jump
 targets. The theorems are proved for arbitrary machines:
@@ -78,7 +78,7 @@ both.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Pack/Examples.lean) steps the real `TM2.step` in the
+[`Examples`](../../../Silmaril/Computability/Pds/Pack/Examples.lean) steps the real `TM2.step` in the
 kernel on actual `encQuery` bits:
 
 | input | result |

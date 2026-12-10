@@ -26,7 +26,7 @@ original roots in order. Projections can reorder, duplicate or discard
 ports. Forwarded values must be present in the preceding output bundle.
 The checker also checks a supplied demand rank for the original table.
 Local ranks and loop boundaries come from the checked leaf certificates.
-[Definitions](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Defs.lean)
+[Definitions](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Defs.lean)
 
 ## Finite-return correspondence
 
@@ -53,7 +53,7 @@ leaf's four total slices and the nested leaf's defined slices on its
 realized stores. Defined primitive slices do not supply a child first
 exit. The converse first constructs a stage execution and derives the
 uniform handoff before proving that the next stage runs.
-[Public theorems](../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/PEG/Simple/Revert/Schedule/Thms.lean)
 
 The regressions exercise the existing two-sibling handoff and the
 two-then-one parent/child activation through the same checker. The
@@ -64,5 +64,5 @@ whose completed outputs are uniform in loop coordinates. It needs
 supplied local certificates and mappings. Branch placement, arbitrary
 nesting, discovery, fusion, and general Figure 19 extraction remain
 separate obligations.
-[Sibling regression](../../tests/ssa/PeggyEgg.lean) ·
-[Nested regression](../../tests/ssa/PEGCanonicalWhile.lean)
+[Sibling regression](../../../tests/ssa/PeggyEgg.lean) ·
+[Nested regression](../../../tests/ssa/PEGCanonicalWhile.lean)

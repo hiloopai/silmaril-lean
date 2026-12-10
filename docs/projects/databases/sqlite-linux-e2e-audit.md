@@ -81,7 +81,7 @@ flowchart TD
      - **5 discharged outright** (standard axioms, no open `Task.*` hypotheses): `Task.check_sound` (`Elf.Bridge.check_sound`), `Task.header_silmaril` and `Task.tables_silmaril` (`Proofs.Elf.Bridge.Silmaril`, re-exported via `Elf.Bridge.Thms`), and **`Task.codeAt_iff` and `Task.placement_iff`** (already proved on `main` in `Silmaril/Proofs/Elf/BindEq/Code.lean` and re-exported via `Silmaril/Elf/BindEq/Thms.lean`, together with the unconditional `directCall_of_roLoaded'` and `directCall_of_binds`; separate PR #6902 is ergonomic public-namespace API + `Elf.Bridge` cross-references only, and this PR does not depend on it).
      - **1 proved conditionally**: `Task.roLoaded_of_exeLoaded` (proved in `Silmaril/Proofs/Elf/Exe/Task.lean` as `Exe.roLoaded_task`, conditional on open `Task.dynInfo_rd` and `Task.relas_rd`).
      - **8 open** (no proof in the repository): `Task.readObject_agrees`, `Task.cst_agrees`, `Task.elfImage_agrees`, `Task.dynInfo_rd`, `Task.lookup_rd`, `Task.needed_rd`, `Task.relas_rd`, and `Task.bound_iff`.
-     - *(Separately outside `Elf.Bridge.Defs`, `Silmaril/Elf/Facts/Defs.lean` defines `Task.parse_frame` and `Silmaril/Elf/Index/Defs.lean` defines `Task.index_lookup_sound`, `Task.index_symtab_sound`, `Task.gnu_eq_scan`; all 4 are also discharged on `main`, matching `docs/projects/elf.md`.)*
+     - *(Separately outside `Elf.Bridge.Defs`, `Silmaril/Elf/Facts/Defs.lean` defines `Task.parse_frame` and `Silmaril/Elf/Index/Defs.lean` defines `Task.index_lookup_sound`, `Task.index_symtab_sound`, `Task.gnu_eq_scan`; all 4 are also discharged on `main`, matching `docs/projects/systems/elf.md`.)*
    - `Elf.Exe.roLoaded_of_exeLoaded` is proved **unconditionally** (no `Task`) on the `DynElf`/`ElfBind` view: given `Placement` + `NoTextRelD` + `Dyn.ExeLoaded`, every read-only `PT_LOAD` byte is fetchable/readable in `Process.Memory`. This PR bridges that directly to `BufferLeaf.Object.BoundAt` and `PureLeaf.EntryMapped` via `Region.loadedIn_of_fetchBytes`.
    - `Dyn.ExeLoaded` itself is a **trusted transcription** of glibc `ld.so` relocation placement at load time; it does not prove Linux kernel `load_elf_binary` or dynamic `ld.so` execution, nor does it constrain memory after later `mmap`/`munmap`/`mprotect` syscalls.
 
@@ -281,7 +281,7 @@ refinement directions (`⊆` and `⊇`) hold:
 
 ### When to bring in external / higher-level frameworks (staged triggers)
 
-- **TLA+ / Quint institutions (`Silmaril/Logic/Temporal/TLA/*`, `docs/projects/tla-quint-import.md`)**:
+- **TLA+ / Quint institutions (`Silmaril/Logic/Temporal/TLA/*`, `docs/projects/logic/tla-quint-import.md`)**:
   Bring in at **M4/M6** for protocol-level state machines—specifically SQLite
   pager locking states (`UNLOCKED`/`SHARED`/`RESERVED`/`PENDING`/`EXCLUSIVE`),
   rollback-journal/WAL commit-and-crash protocols, and multi-connection

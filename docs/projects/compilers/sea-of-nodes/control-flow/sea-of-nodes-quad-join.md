@@ -17,10 +17,10 @@ The numbered γ executes only that child, and its output ports are the
 join's block arguments. `Program.arm_run` proves the per-edge bank
 agreement, and `Program.lower_run` proves exact returned-value agreement
 for all typed inputs and total pure opcode models.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Quads/Join/Thms.lean)
 
-The [existing Sea of Nodes diamond](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean)
+The [existing Sea of Nodes diamond](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean)
 has one producer table before the If and a single Phi whose operands are both scoped to
 that table and its inputs. Its γ children only return a captured value.
 Branch-local production followed by a join body requires a child region
@@ -34,7 +34,7 @@ only `y` on the false predecessor. It checks the exact origins of the
 self-read and the outgoing values, then checks the join result for both
 inputs and both predecessor orders. On entry `(x, y) = (3, 5)`, the join
 returns 18 on true and 11 on false.
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Join/Regression.lean)
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Join/Regression.lean)
 
 This covers the closed-predecessor portion of Cliff Click, *From Quads to
 Graphs: An Intermediate Representation’s Journey*, Rice technical report

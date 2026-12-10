@@ -6,7 +6,7 @@ Flex` keeps resolved rigid and flexible names in separate types. A model uses
 one rigid valuation for the entire behavior. Each flexible state assigns a
 value to every flexible name. The same aliases also work in scopes extended
 by General TLA binders. The sort, carrier, and name types share a universe as
-required by `General.Scope` and `General.Valuation`. [Bridge definitions](../../Silmaril/Logic/Temporal/TLA/DataBridge/Defs.lean)
+required by `General.Scope` and `General.Valuation`. [Bridge definitions](../../../Silmaril/Logic/Temporal/TLA/DataBridge/Defs.lean)
 
 The carrier needs no `DecidableEq`, evaluator, or finite enumeration. Callers
 can close denotations over their chosen mathematical operations and keep
@@ -33,7 +33,7 @@ by Lean equality. The bracket admits a raw action step or that same equality,
 even when unobserved state changes. `General.Formula.alwaysBracket` uses the
 standalone temporal semantics. For fairness at a fixed rigid valuation `ρ`,
 the standalone `TLA.Formula.weakFair` and `TLA.Formula.strongFair` take the
-raw action and observation specialized at `ρ`. [Checked bridge laws](../../Silmaril/Logic/Temporal/TLA/DataBridge/Thms.lean)
+raw action and observation specialized at `ρ`. [Checked bridge laws](../../../Silmaril/Logic/Temporal/TLA/DataBridge/Thms.lean)
 
 This handoff begins with Lean denotations. A future source elaborator still
 needs to establish that its selected denotations interpret the resolved
@@ -49,7 +49,7 @@ A carrier of predicates `Nat → Prop` supplies both values and the observation
 in a `General.Formula.alwaysBracket`. The observation intersects the flexible
 contents with a rigid set. The formula holds along a behavior where a scratch
 coordinate changes while the observed set stays equal and the raw clear
-action fails at that step. [Lean example](../../Silmaril/Logic/Temporal/TLA/DataBridge/Examples.lean)
+action fails at that step. [Lean example](../../../Silmaril/Logic/Temporal/TLA/DataBridge/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Logic.Temporal.TLA.DataBridge.Thms \

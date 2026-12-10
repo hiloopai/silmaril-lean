@@ -1,6 +1,6 @@
 # Cyclic PEG self-feedback elimination
 
-[`Optimizer.Cyclic.optimize`](../../Silmaril/SSA/Peggy/Optimizer/Cyclic/Defs.lean)
+[`Optimizer.Cyclic.optimize`](../../../Silmaril/SSA/Peggy/Optimizer/Cyclic/Defs.lean)
 accepts a typed, nonempty PEG table with one loop. It searches for a θ whose
 feedback operand is its own address and whose initializer is a distinct
 zero-input node. At iteration zero θ reads the initializer. At each successor
@@ -33,7 +33,7 @@ self-feedback theorems for this rule.
    [selection kernel](peggy-epeg.md) checks the classes of corresponding
    operands and ordered roots, then derives the target's Figure 11 equations.
 
-[`Result.sound`](../../Silmaril/SSA/Peggy/Optimizer/Cyclic/Thms.lean)
+[`Result.sound`](../../../Silmaril/SSA/Peggy/Optimizer/Cyclic/Thms.lean)
 equates the ordered tuples of partial Figure 11 results at every index,
 under the same primitive interpretation and ordered input tuple. Repeated
 roots and bottom are preserved. Primitive applications retain their strict
@@ -50,7 +50,7 @@ of fuel. Nested loops, arbitrary invariant expressions, class-based matching,
 node-generating saturation, and reversion to an imperative language remain
 outside this pass.
 
-The [regression](../../tests/ssa/PeggyEgg.lean) compacts seven rows to six,
+The [regression](../../../tests/ssa/PeggyEgg.lean) compacts seven rows to six,
 redirecting shared uses and two ordered root occurrences while retaining a
 live θ/successor counting cycle. A partial primitive initializer also
 passes, and its self-feedback stream is proved bottom at iteration one.
@@ -86,8 +86,8 @@ runs the emitted SIMPLE for three iterations, returning `2`. A
 concrete replay receipt proves that compaction restores the compiler
 table and the original PEG's defined observation is also `2`. The
 insertion is specific to the PEG-input fixture.
-[Cyclic PEG-to-SIMPLE API](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Thms.lean) ·
-[Fixture](../../tests/ssa/PeggySimpleValidation.lean)
+[Cyclic PEG-to-SIMPLE API](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Thms.lean) ·
+[Fixture](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ## Checked SIMPLE source entry point
 
@@ -118,8 +118,8 @@ feedback the entry point rejects at discovery. A demanded φ or
 another unsupported operand can still fail the primitive scheduler
 after successful replay. The theorem covers successful returns in this
 checked top-level fragment.
-[SIMPLE-to-SIMPLE API](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Source/Thms.lean) ·
-[Source regressions](../../tests/ssa/PeggySimpleValidation.lean)
+[SIMPLE-to-SIMPLE API](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Source/Thms.lean) ·
+[Source regressions](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 lake build --wfail PEGCoreTests PEGRulesTests PeggyEggTests PeggySimpleValidationTests

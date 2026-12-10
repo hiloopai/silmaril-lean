@@ -4,8 +4,8 @@
 `ACL2::MV-NTH` (arity 2), `COMMON-LISP::EQL` (arity 2) and
 `COMMON-LISP::NOT` (arity 1). The binding lookup requires the exact home
 package, spelling and arity. It uses only the standard `Object` carrier.
-[Definitions](../../Silmaril/Logic/ACL2/Standard/Pure/Defs.lean) ·
-[Equations](../../Silmaril/Logic/ACL2/Standard/Pure/Thms.lean)
+[Definitions](../../../Silmaril/Logic/ACL2/Standard/Pure/Defs.lean) ·
+[Equations](../../../Silmaril/Logic/ACL2/Standard/Pure/Thms.lean)
 
 ## Source and equations
 
@@ -16,7 +16,7 @@ The commit is `bc6f4f49e81a0711214a8d91f0d06e0e084d2204` and the tree is
 `66d80ea68f664b931f8982b607fe2305f3cec0e4`. The source declarations are
 stock ACL2 definitions. `ATOM` is included as the translated list test.
 The native `MV-NTH` justification and termination formula are also
-retained. [World artifact](../../corpus/acl2/pure-helpers/acl2-8.7.json) ·
+retained. [World artifact](../../../corpus/acl2/pure-helpers/acl2-8.7.json) ·
 [Pinned MV-NTH][mv] · [Pinned EQL and ATOM][eql] · [Pinned NOT][not]
 
 The checker pins the full export, resolves the translated formal and call
@@ -28,8 +28,8 @@ translated decrement keeps the source operand order, `(BINARY-+ '-1 N)`.
 The existing `ZP`, equality, arithmetic and projections supply the
 primitive interpretations. `ZP` already has a standard binding, an
 all-object characterization, and native observations.
-[Source checker](../../tools/acl2-x86isa/check_pure_helpers.py) ·
-[Generated bodies](../../Silmaril/Logic/ACL2/Standard/Pure/Source.lean) ·
+[Source checker](../../../tools/acl2-x86isa/check_pure_helpers.py) ·
+[Generated bodies](../../../Silmaril/Logic/ACL2/Standard/Pure/Source.lean) ·
 [Standard objects](acl2-standard-objects.md)
 
 An atomic remainder always gives NIL for `MV-NTH`. On a cons, a
@@ -46,7 +46,7 @@ state operations and instruction dispatch are outside its scope.
 
 ## Reproduce
 
-Use the [pinned certified checkout](acl2-x86-run.md#reproduce).
+Use the [pinned certified checkout](../systems/acl2-x86-run.md#reproduce).
 
 ```sh
 export PYTHONSAFEPATH=1
@@ -63,7 +63,7 @@ including improper lists, non-natural indices, package-distinct symbols,
 non-eqlable values and non-NIL zero. They audit the equations and lookup
 for permitted axioms. The source mutations exercise call identities,
 arities, bodies, an off-guard observation and the termination formula.
-[Lean regressions](../../Silmaril/Logic/ACL2/Standard/Pure/Tests.lean)
+[Lean regressions](../../../Silmaril/Logic/ACL2/Standard/Pure/Tests.lean)
 
 | Artifact | SHA-256 |
 | --- | --- |

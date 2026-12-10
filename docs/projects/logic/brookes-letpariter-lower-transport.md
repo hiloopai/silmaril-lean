@@ -40,6 +40,6 @@ makes both part of the same Lake target for scoped and full CI.
 make check CHECK_TARGETS='+Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Thms +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Axioms'
 ```
 
-[transport]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Regression.lean
-[audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Axioms.lean
+[transport]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Regression.lean
+[audit]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Axioms.lean

@@ -113,9 +113,9 @@ lake env leanchecker Silmaril.SSA.RVSDG.Categorical.Thms
   `5194f35c8375fc1c2ffd88d62bdf1c19d961894d1cc518ad68b5bb673b4f4114`.
   [Versioned PDF](https://arxiv.org/pdf/2411.09347v1)
 
-[defs]: ../../../../Silmaril/SSA/RVSDG/Categorical/Defs.lean
-[thms]: ../../../../Silmaril/SSA/RVSDG/Categorical/Thms.lean
+[defs]: ../../../../../Silmaril/SSA/RVSDG/Categorical/Defs.lean
+[thms]: ../../../../../Silmaril/SSA/RVSDG/Categorical/Thms.lean
 [base]: ../overview.md
-[lambdassa]: ../../../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Defs.lean
-[freyd]: ../../../../Silmaril/Semantics/Categories/Thms.lean
+[lambdassa]: ../../../../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Defs.lean
+[freyd]: ../../../../../Silmaril/Semantics/Categories/Thms.lean
 [institutions]: ../../ssa.md

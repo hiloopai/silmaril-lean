@@ -15,7 +15,7 @@ on zero and the true branch on a nonzero value. A failing test enters the
 exception state before either branch. Branch choice leaves the store intact.
 For integer `and` and `or`, the left operand determines whether the right
 operand runs. The result is the selected integer operand.
-[Definitions](../../Silmaril/Languages/Python/Core/Locals/Defs.lean)
+[Definitions](../../../Silmaril/Languages/Python/Core/Locals/Defs.lean)
 
 The labelled steps expose writes for frame instrumentation and carry a
 normal integer or uncaught exception at exit. The language observation
@@ -24,7 +24,7 @@ for state preservation. The one-step selector agrees in both directions
 with the relational rules. A decreasing work budget proves termination
 and suffices for the bounded runner to return the structural specification's
 exact result and store. Exhaustion with less fuel is a prefix status.
-[Theorems](../../Silmaril/Languages/Python/Core/Locals/Thms.lean)
+[Theorems](../../../Silmaril/Languages/Python/Core/Locals/Thms.lean)
 
 The compiler bridge can continue to target `Core.Body` for the existing
 closed profile. A local-aware bridge can assign each resolved local a
@@ -67,8 +67,8 @@ The tested CPython 3.12.13 distribution was the public Linux x86-64
 python-build-standalone 20260807 release, asset SHA-256
 `506191be3ee7bd190a8834dcdc1b3bc70aab50608deccc711935aa007239cabd`.
 [Distribution](https://github.com/astral-sh/python-build-standalone/releases/tag/20260807)
-· [Lean regression](../../tests/languages/python/locals/Regression.lean)
-· [CPython oracle](../../tests/languages/python/locals/cpython_oracle.py)
+· [Lean regression](../../../tests/languages/python/locals/Regression.lean)
+· [CPython oracle](../../../tests/languages/python/locals/cpython_oracle.py)
 
 ```sh
 lake build --wfail +Silmaril.Languages.Python.Core.Locals.Thms

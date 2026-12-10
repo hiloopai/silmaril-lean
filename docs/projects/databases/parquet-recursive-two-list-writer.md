@@ -54,7 +54,7 @@ original totals, exact V1 frame extents, CRC, both Hybrid level sections,
 and little-endian signed words in all 35 pages. Lean checks exact Rows
 and full and empty Events through EOS. Twenty typed refusals cover
 declaration and row errors, limits, and a checked readback mismatch.
-[Producer and output pins](../../scripts/parquet-recursive-two-list-writer-oracle/fixtures.json)
+[Producer and output pins](../../../scripts/parquet-recursive-two-list-writer-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Writer.Thms

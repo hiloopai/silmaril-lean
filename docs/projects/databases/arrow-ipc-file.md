@@ -20,7 +20,7 @@ offset, a signed 32-bit metadata length including the continuation prefix
 and metadata padding, and a signed 64-bit body length. The decoder rejects
 negative values. The shared vector decoder checks element alignment for
 nonempty vectors and checks the length word and extent for every vector.
-[Metadata decoder and AST](../../Silmaril/Formats/Arrow/Metadata/Defs.lean)
+[Metadata decoder and AST](../../../Silmaril/Formats/Arrow/Metadata/Defs.lean)
 
 `readFooterSpan` checks both `ARROW1` words, zero leading padding, the
 signed little-endian footer length, its alignment and its extent against
@@ -30,7 +30,7 @@ physical order followed by the eight-byte modern EOS immediately before
 the footer. Each block must be aligned, start at the current cursor, and
 end before the footer. This checks the full index before any indexed
 metadata or bodies are sliced.
-[File reader definitions](../../Silmaril/Formats/Arrow/FileReader/Defs.lean)
+[File reader definitions](../../../Silmaril/Formats/Arrow/FileReader/Defs.lean)
 
 An indexed read checks the prefix and Message lengths against the selected
 block, validates the record layout, and uses the existing body decoder.
@@ -47,8 +47,8 @@ nonoverlap properties. `Index.readBlock_exact` proves that a successful
 indexed read recovers the declared metadata and exact body octets.
 `readRows_indexed` proves that materialization and indexed reads agree,
 including batch order, empty batches, and out-of-range lookups.
-[Theorem header](../../Silmaril/Formats/Arrow/FileReader/Thms.lean) ·
-[Axiom audit](../../Silmaril/Formats/Arrow/FileReader/Axioms.lean)
+[Theorem header](../../../Silmaril/Formats/Arrow/FileReader/Thms.lean) ·
+[Axiom audit](../../../Silmaril/Formats/Arrow/FileReader/Axioms.lean)
 
 The pinned PyArrow 26.0.1 producer uses `pa.ipc.new_file`. Its independent
 `pa.ipc.open_file` readback checks schema, batch lengths and ordered rows.
@@ -57,9 +57,9 @@ a schema-only file, and positive-row zero-column data. Dictionary and Int64
 files are pinned rejection cases. The native Lean target runs the SHA-256
 checker against the tracked fixture inputs. It tests indexing and materialization
 and mutates footer lengths, offsets, schemas and block extents.
-[Fixture hashes](../../tests/formats/arrow-ipc/file-fixtures.json) ·
-[Producer and wheel hash](../../tests/formats/arrow-ipc/fixture.json) ·
-[Hash-pinned requirements](../../tests/formats/arrow-ipc/requirements.txt)
+[Fixture hashes](../../../tests/formats/arrow-ipc/file-fixtures.json) ·
+[Producer and wheel hash](../../../tests/formats/arrow-ipc/fixture.json) ·
+[Hash-pinned requirements](../../../tests/formats/arrow-ipc/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.FileReader.Axioms arrow_ipc_metadata_tests
@@ -82,8 +82,8 @@ encoder, adds the file magic and EOS, and writes the footer and signed
 little-endian trailer length. Each footer block uses the metadata and body
 lengths of its emitted frame. The footer encoder reuses the relocatable
 schema payload used in stream messages.
-[File writer](../../Silmaril/Formats/Arrow/FileWriter/Defs.lean) ·
-[Footer encoder](../../Silmaril/Formats/Arrow/FooterWriter/Defs.lean)
+[File writer](../../../Silmaril/Formats/Arrow/FileWriter/Defs.lean) ·
+[Footer encoder](../../../Silmaril/Formats/Arrow/FooterWriter/Defs.lean)
 
 `FooterWriter.serialize_extent` proves the exact padded footer length within
 the signed and configured bounds. `FooterWriter.emit_exact` proves checked
@@ -98,9 +98,9 @@ the bytes. `FileWriter.emit_roundtrip` proves that under the same limits,
 observation per input batch. It also proves the indexed metadata counts
 and observation lengths equal the declared counts, including empty batches
 and positive-row zero-column batches.
-[File writer laws](../../Silmaril/Formats/Arrow/FileWriter/Thms.lean) ·
-[Footer laws](../../Silmaril/Formats/Arrow/FooterWriter/Thms.lean) ·
-[Axiom audit](../../Silmaril/Formats/Arrow/FileWriter/Axioms.lean)
+[File writer laws](../../../Silmaril/Formats/Arrow/FileWriter/Thms.lean) ·
+[Footer laws](../../../Silmaril/Formats/Arrow/FooterWriter/Thms.lean) ·
+[Axiom audit](../../../Silmaril/Formats/Arrow/FileWriter/Axioms.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.FileWriter.Axioms arrow_ipc_metadata_tests'
@@ -111,7 +111,7 @@ python3 -I tests/formats/arrow-ipc/read_writer_fixtures.py --files /tmp/arrow-fi
 The pinned PyArrow reader opens the complete Lean-written files and checks
 schema, nullable cells and batch counts. It exercises mixed and empty
 batches, a schema-only file, and a positive-row zero-column batch.
-[Independent reader](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Independent reader](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)
 
 ## Opt-in files with a footer-only Schema
 
@@ -123,7 +123,7 @@ Schema identical to the footer's copy. The strict entry point
 `FileReader.readIndex` enforces that contract. Callers select the
 footer-only entry point explicitly.
 [File specification](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst#ipc-file-format) ·
-[Definitions](../../Silmaril/Formats/Arrow/FileReader/FooterOnly/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/FileReader/FooterOnly/Defs.lean)
 
 The six magic bytes and two zero padding bytes end at byte 8. All blocks
 are aligned and contiguous in footer order from byte 8. The eight-byte
@@ -144,7 +144,7 @@ to the exact bounded footer. `readIndex_firstRecord` and
 `Index.readBatchAt_exact` identifies the selected original metadata and
 body byte ranges. `Index.readRowsAt_exact` connects the selected batch
 to its checked row observation.
-[Laws](../../Silmaril/Formats/Arrow/FileReader/FooterOnly/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/FileReader/FooterOnly/Thms.lean)
 
 The locked Apache Arrow JS `21.2.0` package produces a two-batch file and
 a schema-only file. The public npm archive SHA-256 is
@@ -156,10 +156,10 @@ contains the original bytes. Lean guards cover both files, independent
 selected order, out-of-range indices, proper-prefix truncation, gaps,
 malformed footer entries, incorrect EOS, and valid or malformed leading
 Schema Messages.
-[Producer and locked dependencies](../../scripts/arrow-footer-only-file) ·
-[SHA-256 and independent oracle](../../scripts/arrow-footer-only-file/check.py) ·
-[Lean fixture guards](../../Silmaril/Formats/Arrow/FileReader/FooterOnly/Examples.lean) ·
-[PyArrow wheel pin](../../tests/formats/arrow-ipc/requirements.txt)
+[Producer and locked dependencies](../../../scripts/arrow-footer-only-file) ·
+[SHA-256 and independent oracle](../../../scripts/arrow-footer-only-file/check.py) ·
+[Lean fixture guards](../../../Silmaril/Formats/Arrow/FileReader/FooterOnly/Examples.lean) ·
+[PyArrow wheel pin](../../../tests/formats/arrow-ipc/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.FileReader.FooterOnly.Examples +Silmaril.Formats.Arrow.FileReader.FooterOnly.Axioms arrow_ipc_metadata_tests'

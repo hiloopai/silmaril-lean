@@ -2,12 +2,12 @@
 
 Import `Silmaril.Formats.SExp.Arena.Thms` and open
 `Silmaril.Formats.SExpArena`. Expressions are the library's
-[`Silmaril.Formats.SExp2`](../../Silmaril/Formats/SExp/Basic.lean), with
+[`Silmaril.Formats.SExp2`](../../../Silmaril/Formats/SExp/Basic.lean), with
 atoms, `nil`, and ordered pairs.
 
 ## Storage and observations
 
-[`Defs.lean`](../../Silmaril/Formats/SExp/Arena/Defs.lean) reads each encoding
+[`Defs.lean`](../../../Silmaril/Formats/SExp/Arena/Defs.lean) reads each encoding
 through `Arena Ix Atom`, a function `Ix → Option (Cell Ix Atom)`.
 
 | Storage | Adapter |
@@ -39,7 +39,7 @@ order and multiplicity. `Pointed.toExports` preserves and reflects equivalence.
 
 ## Collection and reindexing
 
-[`Thms.lean`](../../Silmaril/Formats/SExp/Arena/Thms.lean) proves that agreement
+[`Thms.lean`](../../../Silmaril/Formats/SExp/Arena/Thms.lean) proves that agreement
 on all source-reachable lookups preserves unfolding in both directions and
 preserves export equivalence. Reachability includes each export itself and
 follows edges even to missing cells, so the agreement also preserves failed
@@ -88,6 +88,6 @@ pinned toolchain with:
 lake build --wfail +Silmaril.Formats.SExp.Arena.Examples
 ```
 
-The [checked examples](../../Silmaril/Formats/SExp/Arena/Examples.lean)
+The [checked examples](../../../Silmaril/Formats/SExp/Arena/Examples.lean)
 also exercise encoding inference, custom root coercion, and the distinction
 between export preservation and whole-arena preservation.

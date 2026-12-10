@@ -29,7 +29,7 @@ right leaves stay distinct even when they share a successor label.
 latched from that edge's computed header. Ordinary λSSA observations erase
 the leaf position. Occurrence preservation is stated on the generated
 leaves and operands.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Quads/CFG/LambdaSSA/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/CFG/LambdaSSA/Defs.lean)
 
 `lower_hasType` checks the emitted region with one bank parameter per
 local block and one typed external return. `lower_eval_iff` characterizes
@@ -38,14 +38,14 @@ external exit zero, the source runner's packed return, and unchanged
 ambient state. `returns_iff` states the correspondence on the typed
 source result. The proof uses the source topological bound and covers
 the checked acyclic profile.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Quads/CFG/LambdaSSA/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/CFG/LambdaSSA/Thms.lean)
 
 The regression checks that the conditional tests the overwritten predicate
 at the newest let. A bypass and an updating predecessor feed a Φ for
 `x`, and a later case uses two distinct occurrences of the same target.
 Both alternatives have λSSA return derivations. Their returned values
 are `4` and `3`.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/CFG/LambdaSSA/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/CFG/LambdaSSA/Regression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.CFG.LambdaSSA.Regression

@@ -6,8 +6,8 @@ assignments ending in a jump and a header of ordered assignments ending
 in a conditional. True takes the sole syntactic backedge to that header.
 False returns a typed register. The conditional and return read the
 post-assignment bank.
-[Initialized-bank loop](sea-of-nodes-quad-loop.md) ·
-[Source definitions](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Blocks/Defs.lean)
+[Initialized-bank loop](../sea-of-nodes-quad-loop.md) ·
+[Source definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Blocks/Defs.lean)
 
 The compiler translates the preheader from the initialized register bank.
 Its computed outgoing versions provide the entry column. Before the
@@ -17,7 +17,7 @@ the feedback operand column is still pending. The ordered block compiler
 then computes the header's outgoing versions and resolves that column
 from them. Each column belongs to its own numbered producer context.
 The result is the existing pure `Loop.Graph`.
-[Loop graph](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)
+[Loop graph](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean)
 
 `Program.latch_agrees` and `Program.latch_slot` prove simultaneous whole-bank
 and per-slot agreement for either incoming occurrence. The entry uses
@@ -26,7 +26,7 @@ bank and its producer results. `Program.lower_step` agrees on the test,
 return, and feedback values. `Program.lower_evalBackedges` gives exact
 return or budget exhaustion for every input and backedge budget. A zero
 budget still permits a return from the first header activation.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Blocks/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Blocks/Thms.lean)
 
 The fixture starts at `(x, y) = (99, 5)`, then the preheader sends
 `(7, 5)`. The first backedge latches `(5, 12)` and the next activation
@@ -34,7 +34,7 @@ uses those values to produce `(12, 17)`. The source and graph both return
 `29` with two backedges. With a budget of one they both return `none`.
 With a counter of one they return `12` at budget zero. The stride is
 forwarded through the carried port.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Blocks/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Blocks/Regression.lean)
 
 This slice follows Cliff Click's *From Quads to Graphs: An Intermediate
 Representation’s Journey*, Rice technical report CRPC-TR93366-S,

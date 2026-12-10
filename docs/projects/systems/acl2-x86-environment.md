@@ -7,7 +7,7 @@ Lean proves the singleton ENV entry equation and satisfaction of the
 exported `X86-RUN-HALTED` formula with those parameters.
 [Standard-object model](acl2-x86-run-standard.md) ·
 [Record order and field dispatcher](acl2-x86-object-order.md) ·
-[Lean interface](../../Silmaril/Logic/ACL2/X86Run/Status/EnvironmentThms.lean)
+[Lean interface](../../../Silmaril/Logic/ACL2/X86Run/Status/EnvironmentThms.lean)
 
 ## Source correspondence
 
@@ -17,7 +17,7 @@ the translated and guard-holder-free bodies, qualified symbols, formals,
 arities, guards and signatures of `ENV-ALISTP`, `RIP-RET-ALISTP`,
 `I48P$INLINE`, and their alist, list, equality and signed-range helpers.
 It also records source hashes and the native termination formulas for
-the list recursions. [World artifact](../../corpus/acl2/x86-environment/acl2-8.7.json) ·
+the list recursions. [World artifact](../../../corpus/acl2/x86-environment/acl2-8.7.json) ·
 [Pinned ENV and oracle source][state] · [Pinned core definitions][axioms]
 
 The checker validates the translated body shapes and emits the recognizer
@@ -39,8 +39,8 @@ positive-integer exponent and integer range reached through the oracle.
 Lean proves the total equations and specializes the existing run. The
 exported native termination formulas are retained as evidence. Lean
 admits the helpers by structural recursion.
-[Source checker](../../tools/acl2-x86isa/check_environment.py) ·
-[Lean regressions](../../Silmaril/Logic/ACL2/X86Run/Status/EnvironmentTests.lean)
+[Source checker](../../../tools/acl2-x86isa/check_environment.py) ·
+[Lean regressions](../../../Silmaril/Logic/ACL2/X86Run/Status/EnvironmentTests.lean)
 
 ## TLB dependency boundary
 

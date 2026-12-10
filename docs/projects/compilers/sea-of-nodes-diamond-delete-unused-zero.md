@@ -15,14 +15,14 @@ several outgoing branches supplies all their packet fields, including the
 guard if it reads the table. The checker covers one nominated binding under
 the pure, total `Diamond.Model`, with no effects or separate observations
 of producer execution. The caller nominates one binding per invocation.
-[Packet checker](../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Defs.lean) ·
-[Existing typed erasure](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Defs.lean)
+[Packet checker](../../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Defs.lean) ·
+[Existing typed erasure](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Defs.lean)
 
 `delete?_agrees` preserves each read with a successful map, and
 `delete?_outputs_eq` preserves the entire packet. `delete?_opcode_order`
 shows that the exact typed opcodes are the original list with the nominated
 position erased. The erasure records an exact one-binding decrease.
-[Deletion theorems](../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Thms.lean)
+[Deletion theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/Deletion/Thms.lean)
 
 `Cleanup.UnusedZero.rewrite?` nominates a leading zero literal and supplies
 the suffix's return wire as the complete outgoing packet. For the suffix from
@@ -33,8 +33,8 @@ original occurrence-indexed arm wires and their producer scopes.
 finite-return equivalence with the intermediate and original programs for
 every typed input. This adapter handles a post-join suffix and leaves other
 regions to their own deletion checks.
-[Adapter](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/UnusedZero/Defs.lean) ·
-[Adapter theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/UnusedZero/Thms.lean)
+[Adapter](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/UnusedZero/Defs.lean) ·
+[Adapter theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/UnusedZero/Thms.lean)
 
 ```lean
 module
@@ -73,4 +73,4 @@ example : (run false, run true) = (.ok (some (1, 8)), .ok (some (1, 10))) := rfl
 The regression also checks a reversed Region with an arm-local subtraction,
 wrapping addition, and refusal for live uses in a later operand, a return,
 and the second field of a multi-field packet.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/UnusedZero/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Cleanup/UnusedZero/Regression.lean)

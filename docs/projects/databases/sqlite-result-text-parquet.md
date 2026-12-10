@@ -70,8 +70,8 @@ python3.13 -I tests/formats/sqlite-result-text-parquet/oracle.py
 ```
 
 [sqlite-text]: sqlite-result-text.md
-[writer]: ../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/WithTimestamp/Thms.lean
+[writer]: ../../../Silmaril/Formats/Parquet/MixedV1Writer/FromIpc/WithTimestamp/Thms.lean
 [reader]: parquet-timestamp-heterogeneous-events.md
 [string-reader]: parquet-utf8-view.md
-[thms]: ../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Thms.lean
-[oracle]: ../../tests/formats/sqlite-result-text-parquet/oracle.py
+[thms]: ../../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Thms.lean
+[oracle]: ../../../tests/formats/sqlite-result-text-parquet/oracle.py

@@ -50,7 +50,7 @@ bytes match the existing TwoList writer. The tests cover signed extrema,
 renamed fields, schema-only and explicit empty output, and optional CRC.
 Full and empty Events preserve the complete groups through EOS.
 Twenty-four typed controls check shape, bounds and readback mismatch.
-[Producer and emitted byte pins](../../scripts/parquet-recursive-list-path-writer-oracle/fixtures.json)
+[Producer and emitted byte pins](../../../scripts/parquet-recursive-list-path-writer-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Writer.Thms

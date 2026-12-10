@@ -13,9 +13,9 @@ explores it.
 | Format adapters over silmaril's parsers (S-expressions, Wasm, WAT, ELF, JSON) | `Silmaril.Project.Formats.Defs`, laws in `….Thms` |
 | Standard shapes: formats and values, ELF executables, x86-64 functions, command-line programs | `Silmaril.Project.Shapes.{Format,Elf,X86,Cli}.Defs`, lemmas in `….Thms` |
 | The CLI `sil project` (Rust) | `tools/silmaril-project/` |
-| The records-file JSON Schema | [`docs/schemas/silmaril-records.v0.2.schema.json`](../schemas/silmaril-records.v0.2.schema.json) |
+| The records-file JSON Schema | [`docs/schemas/silmaril-records.v0.2.schema.json`](../../schemas/silmaril-records.v0.2.schema.json) |
 | The explorer page | [silmaril-projects-explore.md](silmaril-projects-explore.md) |
-| IR families, typed subsets and semantic models | [ir-registry.md](ir-registry.md) |
+| IR families, typed subsets and semantic models | [ir-registry.md](../compilers/ir-registry.md) |
 | The end-to-end self-test | `examples/project/` (`make project-check`) |
 
 The format is young (`v0.1`/`v0.2` schemas) and will change.
@@ -238,7 +238,7 @@ first and the DAG after the statements, as in the quick start.
 | `value` | **name**, **format**, **source**, sources = `[{format, source}]`, doc, sid | reads the bytes; defines `N`, `N.parses`, `N.agrees.k` |
 | `model`, `spec` | **name**, **decl**, doc, sid; a spec also model, format | |
 | `room` | **name**, **decl**, doc, sid | `decl : Room`; fills `sen`, `mod` |
-| `machine` | **name**, states, labels, edges (`[src, label, dst]`), initial, accepting, rejecting, error, doc, sid | a valid machine document; defines `N : Document`; fills `decl`, `deterministic`, `canonical` ([automata.md](automata.md)) |
+| `machine` | **name**, states, labels, edges (`[src, label, dst]`), initial, accepting, rejecting, error, doc, sid | a valid machine document; defines `N : Document`; fills `decl`, `deterministic`, `canonical` ([automata.md](../computability/automata.md)) |
 | `machine_binding` | **name**, **machine**, **decl**, marks, doc | proves `N.bound` (and `N.layers`): the typed machine `decl` is the document |
 | `instance` | **name**, **of**, **args**, and the judgement keys | defines the instance and its edge |
 | `tasks` | **module**, **prefix**, and the judgement keys except `expect` | every `Task.x : Prop` of the module as the open problem `prefix.x` |
@@ -270,7 +270,7 @@ derivations in the registry take a `meta` table in the same sense.
 **The schema** lives once, in `tools/silmaril-project/src/project/schema/records.rs` (kinds,
 keys, types and docs). `sil project lint` checks files against it, `sil project schema` prints it
 as JSON Schema (committed as
-[silmaril-records.v0.2.schema.json](../schemas/silmaril-records.v0.2.schema.json), for editors),
+[silmaril-records.v0.2.schema.json](../../schemas/silmaril-records.v0.2.schema.json), for editors),
 and Lean's reader mirrors only the kind order (a Rust test compares the two). A project-defined
 kind, with its own Lean `@[silmaril_kind k]` handler, is listed in `silmaril.toml` as
 `kinds = ["segment"]`; lint does not check its tables.
@@ -428,7 +428,7 @@ An indented name is a named instance of the shape above it, with some arguments 
 | `silmaril.shapes.format.parses` | `Parses {V} (F : Format blob V) (b : Bytes)` | `b` parses under `F` | `parses_iff` |
 | `silmaril.shapes.format.agree` | `Agree {V} (F G : Format blob V) (a b : Bytes)` | `a` under `F` and `b` under `G` are one value of the data model `V` | `agree_iff` |
 | `silmaril.shapes.value.satisfies` | `Satisfies {V} (X : Value V) (P : V → Prop)` | `X` parses to a `v` with `P v` | `satisfies_iff`, `Satisfies.parses` |
-| `silmaril.shapes.language.member` | `Member {α} (L : Set α) (x : α)` | `x ∈ L`; with `x` free, THM/SAT/UNS/CSA are universal/nonempty/empty/nonuniversal ([languages.md](languages.md)) | `member_thm_iff`, `member_sat_iff`, `member_uns_iff`, `member_csa_iff` |
+| `silmaril.shapes.language.member` | `Member {α} (L : Set α) (x : α)` | `x ∈ L`; with `x` free, THM/SAT/UNS/CSA are universal/nonempty/empty/nonuniversal ([languages.md](../computability/languages.md)) | `member_thm_iff`, `member_sat_iff`, `member_uns_iff`, `member_csa_iff` |
 | `silmaril.shapes.language.bytes_member` | `BytesMember (L : Set (List UInt8)) (b : Bytes)` | an artifact's bytes are in `L` | |
 | `silmaril.shapes.language.subset_at` | `SubsetAt {α} (L K : Set α) (x : α)` | `x ∈ L → x ∈ K`; THM is `L ⊆ K`, CSA a counterexample | `subsetAt_thm_iff`, `subsetAt_csa_iff` |
 | `silmaril.shapes.language.eq_at` | `EqAt {α} (L K : Set α) (x : α)` | `x ∈ L ↔ x ∈ K`; THM is `L = K` | `eqAt_thm_iff`, `eqAt_csa_iff` |
@@ -453,11 +453,11 @@ An indented name is a named instance of the shape above it, with some arguments 
 | `silmaril.shapes.cli.version` | `Version M (v : VersionVariant)` | `M` answers version requests as `v` says | `Version.of_sat`, `Version.ofCommand`, `Version.mono`, `version_via_iff` |
 | &nbsp;&nbsp;`….version.{basic,short}` | `v :=` a named variant | | |
 | `silmaril.shapes.cli.version.pinned` | `VersionPinned M (ver : String)` | `--version` prints a text containing `ver` | |
-| `silmaril.shapes.wasm.wast.returns_only`, `.traps_only` (and the existence forms `.returns`, `.traps`) | `ReturnsOnly o m pre act vs`, `TrapsOnly o m pre act` (`Silmaril.Project.Shapes.WasmWast`) | after the module `m` and the WAST actions `pre`, every host-free Core normal form of `act` under `profile o` returns `vs` (traps), and one exists ([wasm-wast.md](wasm-wast.md)) | `ScriptHolds.of_kernel`, `ScriptHolds.returnsOnly`, `ScriptHolds.trapsOnly`, `ReturnsOnly.not_traps` |
-| `silmaril.shapes.wasm.wast.returns_allowed_all`, `.traps_all`, `.terminates_all` (and the existence form `.returns_allowed_exists`) | `ReturnsAllowedAll nd r m pre act ps`, `TrapsAll …`, `TerminatesAll …` (`Silmaril.Project.Shapes.WasmWastSpec`) | the same under the specification profile `Profile.spec nd r` (NaN result sets): every host-free normal form returns values in the allowed set `ps` (`nan:canonical`, `nan:arithmetic`, exact bits) or traps, and one exists; separately, no host-free run is infinite ([wasm-wast.md](wasm-wast.md#under-the-specification-profile)) | `ScriptHoldsS.of_kernel`, `ScriptHoldsS.returnsAllowedAll`, `.trapsAll`, `.terminatesAll`, `Reaches.spec` |
-| `silmaril.shapes.wasm.wast.link.returns_only`, `.link.traps_only`, `.link.unlinkable`, `.link.uninstantiable` | `ReturnsOnly o pre act vs`, `TrapsOnly o pre act`, `Unlinkable o pre m`, `Uninstantiable o pre m` (`Silmaril.Project.Shapes.WasmWastLink`) | after the linked script prefix `pre` (modules, `register`, actions on the current or named instances, module assertions, from the context `Init`: the **closed** module `Spectest.module` registered as `"spectest"`, not a host), every host-free Core normal form of `act` under `profile o` returns `vs` (traps), and one exists; `m` is valid and its imports do not resolve to addresses of its import types (`resolve?`, `ExternAddrOk`); `m` links and its start function traps at every normal form ([wasm-wast.md](wasm-wast.md#linked-scripts-imports-register-and-the-spectest-host)); superseded by `host.*`, no rows | `ScriptHolds.of_kernel`, `ScriptHolds.returnsOnly`, `.trapsOnly`, `.unlinkable`, `.uninstantiable`, `Unlinkable.not_instantiate`, `Spectest.print_nf` |
-| `silmaril.shapes.wasm.wast.host.returns_only`, `.host.returns_matching`, `.host.traps_only`, `.host.unlinkable`, `.host.uninstantiable`, `.host.log_is` | `ReturnsOnly o pre act vs`, `ReturnsMatching o pre act ps`, `TrapsOnly o pre act`, `Unlinkable o pre m`, `Uninstantiable o pre m`, `LogIs o cmds l` (`Silmaril.Project.Shapes.WasmWastHost`) | the linked shapes against the concrete typed host `Spectest.host` (the reference interpreter's `spectest.ml`: print calls return no values with the store unchanged and are logged; print functions and globals fresh per import, table and memory shared): after the prefix `pre`, every normal form of `act` under `Step (profile o) Spectest.host` returns `vs`, matches the result pattern `ps`, or traps, according to the row, and one exists; `m` is valid and unlinkable through the registry `resolve?`; `m` links and traps during segment initialization or start, leaving the residual store; the script's host-call log is `l` ([wasm-wast.md](wasm-wast.md#linked-scripts-imports-register-and-the-spectest-host)) | `ScriptHolds.of_kernel`, `LogIs.of_kernel`, `ScriptAt.unique`, `Spectest.hostDet`, `Spectest.hostTyped`, `Spectest.print_nf`, `Unlinkable.not_instantiate` |
-| `silmaril.shapes.wasm.wast.validator_rejects`, `.decoder_rejects` | `ValidatorRejects b`, `DecoderRejects b` (`Silmaril.Project.Shapes.WasmWast`) | **tool-level**: silmaril-lean's decoder `decode?` reads the bytes `b` and its validator `validate?` rejects the module (the decoder rejects `b`); not a claim of invalidity (malformedness) in the specification ([wasm-wast.md](wasm-wast.md#rejections-tool-level)) | `ValidatorRejects.of_kernel`, `DecoderRejects.of_kernel`, `ValidatorRejects.not_valid` |
+| `silmaril.shapes.wasm.wast.returns_only`, `.traps_only` (and the existence forms `.returns`, `.traps`) | `ReturnsOnly o m pre act vs`, `TrapsOnly o m pre act` (`Silmaril.Project.Shapes.WasmWast`) | after the module `m` and the WAST actions `pre`, every host-free Core normal form of `act` under `profile o` returns `vs` (traps), and one exists ([wasm-wast.md](../wasm-wast.md)) | `ScriptHolds.of_kernel`, `ScriptHolds.returnsOnly`, `ScriptHolds.trapsOnly`, `ReturnsOnly.not_traps` |
+| `silmaril.shapes.wasm.wast.returns_allowed_all`, `.traps_all`, `.terminates_all` (and the existence form `.returns_allowed_exists`) | `ReturnsAllowedAll nd r m pre act ps`, `TrapsAll …`, `TerminatesAll …` (`Silmaril.Project.Shapes.WasmWastSpec`) | the same under the specification profile `Profile.spec nd r` (NaN result sets): every host-free normal form returns values in the allowed set `ps` (`nan:canonical`, `nan:arithmetic`, exact bits) or traps, and one exists; separately, no host-free run is infinite ([wasm-wast.md](../wasm-wast.md#under-the-specification-profile)) | `ScriptHoldsS.of_kernel`, `ScriptHoldsS.returnsAllowedAll`, `.trapsAll`, `.terminatesAll`, `Reaches.spec` |
+| `silmaril.shapes.wasm.wast.link.returns_only`, `.link.traps_only`, `.link.unlinkable`, `.link.uninstantiable` | `ReturnsOnly o pre act vs`, `TrapsOnly o pre act`, `Unlinkable o pre m`, `Uninstantiable o pre m` (`Silmaril.Project.Shapes.WasmWastLink`) | after the linked script prefix `pre` (modules, `register`, actions on the current or named instances, module assertions, from the context `Init`: the **closed** module `Spectest.module` registered as `"spectest"`, not a host), every host-free Core normal form of `act` under `profile o` returns `vs` (traps), and one exists; `m` is valid and its imports do not resolve to addresses of its import types (`resolve?`, `ExternAddrOk`); `m` links and its start function traps at every normal form ([wasm-wast.md](../wasm-wast.md#linked-scripts-imports-register-and-the-spectest-host)); superseded by `host.*`, no rows | `ScriptHolds.of_kernel`, `ScriptHolds.returnsOnly`, `.trapsOnly`, `.unlinkable`, `.uninstantiable`, `Unlinkable.not_instantiate`, `Spectest.print_nf` |
+| `silmaril.shapes.wasm.wast.host.returns_only`, `.host.returns_matching`, `.host.traps_only`, `.host.unlinkable`, `.host.uninstantiable`, `.host.log_is` | `ReturnsOnly o pre act vs`, `ReturnsMatching o pre act ps`, `TrapsOnly o pre act`, `Unlinkable o pre m`, `Uninstantiable o pre m`, `LogIs o cmds l` (`Silmaril.Project.Shapes.WasmWastHost`) | the linked shapes against the concrete typed host `Spectest.host` (the reference interpreter's `spectest.ml`: print calls return no values with the store unchanged and are logged; print functions and globals fresh per import, table and memory shared): after the prefix `pre`, every normal form of `act` under `Step (profile o) Spectest.host` returns `vs`, matches the result pattern `ps`, or traps, according to the row, and one exists; `m` is valid and unlinkable through the registry `resolve?`; `m` links and traps during segment initialization or start, leaving the residual store; the script's host-call log is `l` ([wasm-wast.md](../wasm-wast.md#linked-scripts-imports-register-and-the-spectest-host)) | `ScriptHolds.of_kernel`, `LogIs.of_kernel`, `ScriptAt.unique`, `Spectest.hostDet`, `Spectest.hostTyped`, `Spectest.print_nf`, `Unlinkable.not_instantiate` |
+| `silmaril.shapes.wasm.wast.validator_rejects`, `.decoder_rejects` | `ValidatorRejects b`, `DecoderRejects b` (`Silmaril.Project.Shapes.WasmWast`) | **tool-level**: silmaril-lean's decoder `decode?` reads the bytes `b` and its validator `validate?` rejects the module (the decoder rejects `b`); not a claim of invalidity (malformedness) in the specification ([wasm-wast.md](../wasm-wast.md#rejections-tool-level)) | `ValidatorRejects.of_kernel`, `DecoderRejects.of_kernel`, `ValidatorRejects.not_valid` |
 
 `Contract M S` alone is filled by a spec no state enters. A row about a *function* uses
 `elf.fn_contract` or `x86.abi_function`, which add that the spec is entered at the code
@@ -499,7 +499,7 @@ line in this table.
 There is one registry per package, the single source of truth for blobs, keyed by CID (a CIDv1,
 raw codec, BLAKE3-256, base32 `bafkr4i…`; SHA-256 and the Git blob SHA-1 are aliases). With
 BLAKE3 it is a BDASL CID, not a DASL CID (DASL CID allows only SHA-256; see
-[format-languages.md](format-languages.md)).
+[format-languages.md](../formats/format-languages.md)).
 Add a file with `sil project artifacts add PATH [--name N]`, or edit `paths` and `name` and run
 `sil project lock`. `lock` fills `cid`, `size`, `sha256`, `git_sha1` and the CIDs of the files
 derivations name, merges entries with one CID and sorts them. Lean imports the registry with
@@ -597,7 +597,7 @@ replaced it.
   calculus: `Silmaril.Logic.SetTheory.Theorems.zfc_consistent` says that the scoped ZFC calculus
   of `Silmaril.Logic.SetTheory` has no closed derivation of falsehood, by soundness in Mathlib's
   `ZFSet` model, with only `propext`, `Classical.choice` and `Quot.sound`
-  ([logic-arithmetic.md](logic-arithmetic.md)). Likewise, independence of ZFC (for example
+  ([logic-arithmetic.md](../logic/logic-arithmetic.md)). Likewise, independence of ZFC (for example
   of the continuum hypothesis over ZFC) does not by itself make a statement independent of Lean.
   The undecidability of a problem class says nothing about one instance, so it is not a reason.
 

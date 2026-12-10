@@ -29,7 +29,7 @@ a vacant destination, and a successful typed CSV encoding as the representabilit
 witness. It proves conversion emits that schema and exact encoding. Decoding and
 erasing the types then recovers the flattened original IPC rows in order,
 including nulls, duplicates, and empty rows at schema width zero.
-[Public theorems](../../Silmaril/Formats/Arrow/ToCsv/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Arrow/ToCsv/Thms.lean)
 
 The regression fixture was produced with PyArrow 26.0.1 and read back by
 PyArrow before applying CPython 3.14.7's `csv.writer` with `QUOTE_ALL` and CRLF.
@@ -38,8 +38,8 @@ a literal `N`, and text containing a comma, quotes, and CRLF. The exact octets
 are embedded in the scoped Lean test closure. The manifest pins both SHA-256
 digests and the producer. The generator shares the Arrow reader's pinned
 wheel requirements.
-[Manifest](../../scripts/arrow-to-csv-oracle/fixture.json) ·
-[Fixture vectors](../../Silmaril/Formats/Arrow/ToCsv/Fixture.lean)
+[Manifest](../../../scripts/arrow-to-csv-oracle/fixture.json) ·
+[Fixture vectors](../../../Silmaril/Formats/Arrow/ToCsv/Fixture.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.ToCsv.Thms +Silmaril.Formats.Arrow.ToCsv.Examples

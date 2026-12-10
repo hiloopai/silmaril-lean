@@ -79,7 +79,7 @@ make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Int32ByteArrayGroup.Tests +S
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-int32-byte-array-group/Axioms.lean
 ```
 
-[defs]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Defs.lean
-[thms]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Thms.lean
-[tests]: ../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Tests.lean
-[oracle]: ../../scripts/parquet-int32-byte-array-group/Check.py
+[defs]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Defs.lean
+[thms]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Thms.lean
+[tests]: ../../../Silmaril/Formats/Parquet/Int32ByteArrayGroup/Tests.lean
+[oracle]: ../../../scripts/parquet-int32-byte-array-group/Check.py

@@ -21,7 +21,7 @@ resolves an omitted flag to true. Both suffix lengths are derived from
 the corresponding whole-page length after checking the level extent
 against both declarations.
 [RFC 1952](https://www.rfc-editor.org/rfc/rfc1952)
-· [Executable profile](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/V2/Defs.lean)
+· [Executable profile](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/V2/Defs.lean)
 
 Chunk framing, aggregate byte caps and the declared group slot total
 are checked during planning. For each planned page the stored byte
@@ -39,7 +39,7 @@ values. It relates decoded slot, row, value and null counts to the
 original header. `readGroup_wire` concatenates original page slots in
 order at the declared group count. `toIpc_readback` gives the exact
 descriptor and one Date32 IPC batch per original group through EOS.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/V2/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/V2/Thms.lean)
 
 ## Independent checks
 
@@ -51,7 +51,7 @@ Thrift 0.25.0 inspects the original footer and page headers. zlib checks
 the stored CRC and inner GZIP trailer where applicable. The oracle
 independently reads the raw mask, signed values and emitted Date32 IPC.
 [Arrow 26.0.1 source](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90)
-· [Fixture fingerprints and observations](../../scripts/parquet-date-gzip-v2-oracle/fixtures.json)
+· [Fixture fingerprints and observations](../../../scripts/parquet-date-gzip-v2-oracle/fixtures.json)
 
 Separate malformed controls flip a stored level byte, corrupt a GZIP
 trailer while recomputing the outer CRC, and edit level, raw suffix or
@@ -60,7 +60,7 @@ CRC-damaged groups after reading the preceding one. Thrift edits keep
 the original stored extents. Additional controls exercise stored cap
 before CRC, CRC before expansion cap, the compressed call budget, and
 genuine out-of-profile V1 and V2 dictionary inputs.
-[Oracle](../../scripts/parquet-date-gzip-v2-oracle/check.py)
+[Oracle](../../../scripts/parquet-date-gzip-v2-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Leaf.Gzip.V2.Thms +Silmaril.Formats.Parquet.Date.Leaf.Gzip.V2.Tests'

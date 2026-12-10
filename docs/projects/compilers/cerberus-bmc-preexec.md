@@ -1,6 +1,6 @@
 # Cerberus BMC guarded pre-execution slice
 
-This milestone models the input symbolic-action boundary of Cerberus's BMC driver. The public modules are [`Silmaril/Cerberus/Bmc/Preexec/Defs.lean`](../../Silmaril/Cerberus/Bmc/Preexec/Defs.lean) and [`Thms.lean`](../../Silmaril/Cerberus/Bmc/Preexec/Thms.lean), with regressions in [`tests/cerberus/BmcPreexec.lean`](../../tests/cerberus/BmcPreexec.lean).
+This milestone models the input symbolic-action boundary of Cerberus's BMC driver. The public modules are [`Silmaril/Cerberus/Bmc/Preexec/Defs.lean`](../../../Silmaril/Cerberus/Bmc/Preexec/Defs.lean) and [`Thms.lean`](../../../Silmaril/Cerberus/Bmc/Preexec/Thms.lean), with regressions in [`tests/cerberus/BmcPreexec.lean`](../../../tests/cerberus/BmcPreexec.lean).
 
 ## Pinned source and anchors
 

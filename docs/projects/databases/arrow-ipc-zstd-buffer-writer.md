@@ -56,11 +56,11 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.BodyCompression.Zstd.Writer.
 python3 -I scripts/arrow-ipc-dictionary/zstd_buffer_writer.py /tmp/arrow-zstd-writer/zstd-buffer-writer.arrows
 ```
 
-[writer]: ../../Silmaril/Formats/Arrow/BodyCompression/Zstd/Writer/Defs.lean
-[expander]: ../../Silmaril/Formats/Arrow/BodyCompression/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/BodyCompression/Zstd/Writer/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/BodyCompression/Zstd/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/zstd_buffer_writer.py
+[writer]: ../../../Silmaril/Formats/Arrow/BodyCompression/Zstd/Writer/Defs.lean
+[expander]: ../../../Silmaril/Formats/Arrow/BodyCompression/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/BodyCompression/Zstd/Writer/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/BodyCompression/Zstd/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/zstd_buffer_writer.py
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs
 [header]: https://www.rfc-editor.org/rfc/rfc8878.html#section-3.1.1.1
 [blocks]: https://www.rfc-editor.org/rfc/rfc8878.html#section-3.1.1.2

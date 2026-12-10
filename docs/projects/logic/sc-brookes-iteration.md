@@ -96,8 +96,8 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/brookes
 
 [core]: sc-brookes.md
 [core-pr]: https://github.com/hiloopai/silmaril-lean/pull/3594
-[parallel]: ../../Silmaril/Semantics/Brookes/Parallel/Thms.lean
-[iteration]: ../../Silmaril/Semantics/Brookes/Iteration/Thms.lean
+[parallel]: ../../../Silmaril/Semantics/Brookes/Parallel/Thms.lean
+[iteration]: ../../../Silmaril/Semantics/Brookes/Iteration/Thms.lean
 [brookes]: https://doi.org/10.1006/inco.1996.0056
 [brookes-pdf]: https://www.cs.cmu.edu/~brookes/papers/FullAbstractionSharedVariable.pdf
 [two-sorted-doi]: https://doi.org/10.1007/978-3-031-90897-2_18

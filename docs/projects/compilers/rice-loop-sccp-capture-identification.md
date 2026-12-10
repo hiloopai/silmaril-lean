@@ -8,7 +8,7 @@ and `reduct_embedding` agrees with the existing pullback on embeddings.
 All observations below compare a target entry with its pullback. Old
 valuations that assign different values to identified ports are outside
 that image.
-[Typed map and reduct](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Identification/Thms.lean) ·
+[Typed map and reduct](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Identification/Thms.lean) ·
 [Injective embeddings](rice-loop-sccp-context-embedding.md)
 
 `compile map admitted` transports each quad, operand, and terminator port,
@@ -34,7 +34,7 @@ corresponding input. `compile_returns_iff` compares exact words using the
 existing backend witnesses, and `compile_noReturn_iff` compares absence.
 CF has a block bound, numbered RVSDG has a θ bound, and linked coloured
 Petri has a finite completed trace.
-[Compiler and checked facts](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Identification/Defs.lean)
+[Compiler and checked facts](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Identification/Defs.lean)
 
 `certify map admitted` retains the successful artifact and its source for
 the existing equation and termination sentence forms. `corridor` maps
@@ -72,4 +72,4 @@ open Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.ContextEmbedding.Ident
 
 The three refusals exercise conflicting constants, a writable alias,
 and a structurally safe contraction rejected by FIFO singleton admission.
-[Checked regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Identification/Regression.lean)
+[Checked regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/ContextEmbedding/Identification/Regression.lean)

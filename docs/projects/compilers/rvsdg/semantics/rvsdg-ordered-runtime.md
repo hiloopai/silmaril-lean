@@ -7,7 +7,7 @@ runtime port followed by an ordered word of value ports. Each vertex
 uses the entire preceding tuple once in order. The first vertex reads the
 region arguments and a region with zero vertices returns its arguments.
 There are no side reads from earlier producers in this slice.
-[Definitions](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Defs.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Defs.lean)
 
 The dialect is derived from an effectful polygraph. Its pure and effectful
 generators have the same typed value words as in the polygraph. A pure
@@ -27,14 +27,14 @@ is passed through. An effectful generator receives the full tuple.
 `denote_run` gives the same observation for any functor realizing the
 presented category in types with the specified generator interpretations
 and tuple encodings. It states that compatibility as a hypothesis.
-[Theorems](../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/OrderedRuntime/Thms.lean)
 
 The fixture increments the value payload with a pure generator, then
 applies two ordered runtime operations. Their two orders return different
 runtime values and the same value payload. This scope leaves arbitrary
 fan-out, permutations, partial live frontiers, branching, iteration, and
 the construction of realization functors for the entire runtime
-presentation to later work. [Fixture](../../../../tests/ssa/RVSDGOrderedRuntime.lean)
+presentation to later work. [Fixture](../../../../../tests/ssa/RVSDGOrderedRuntime.lean)
 
 ## Reproduce
 

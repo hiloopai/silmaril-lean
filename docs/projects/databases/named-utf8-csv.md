@@ -27,7 +27,7 @@ ASCII entry points remain `Silmaril.Formats.Csv.NamedTable.importCsv` and
 failure results. `decode_exportCsv` and `import_exportCsv` recover the
 original schema and ordered rows after successful export, provided every
 cell codec satisfies parse-after-print. The latter theorem characterizes the
-destination update and preserves every other binding. [Named UTF-8 CSV theorem header](../../Silmaril/Formats/Csv/NamedTable/Utf8/Thms.lean)
+destination update and preserves every other binding. [Named UTF-8 CSV theorem header](../../../Silmaril/Formats/Csv/NamedTable/Utf8/Thms.lean)
 
 The API works at the named-table boundary. Arrow IPC decoding and Arrow schema
 translation are separate composition steps.

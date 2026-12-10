@@ -50,7 +50,7 @@ typed controls exercise both mixed boundary directions, counters,
 level and signed-word extents, CRC, footer size, and profile refusals.
 Late row, null, signed extent and CRC errors preserve the first complete
 group under both selections and take precedence over IPC output limits.
-[Producer and fixture pins](../../scripts/parquet-recursive-list-path-v2-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-list-path-v2-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.ToIpc.Thms

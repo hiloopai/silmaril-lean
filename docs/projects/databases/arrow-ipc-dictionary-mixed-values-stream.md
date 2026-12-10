@@ -43,7 +43,7 @@ fixed-width layout and make a live numeric index out of range in the second
 record. The native suite also relocates the complete base frames and routes
 a complete Utf8 base to the Int32 ID to test schema-directed dispatch.
 The fixture and its generation command are recorded with the
-[other dictionary fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS).
+[other dictionary fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS).
 
 ## Shared Arrow Events
 
@@ -73,8 +73,8 @@ ordinal and retains the preceding logical batches. The native regression
 reuses the schema-feature-labeled PyArrow replacement stream and verifies
 ordered rows through replacements and an append, both null routes, a
 stale-index error, and an EOS budget refusal after all five records.
-[Adapter](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Events/Defs.lean) ·
-[Collection laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Events/Thms.lean)
+[Adapter](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Events/Defs.lean) ·
+[Collection laws](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Events/Thms.lean)
 
 ## Writing
 
@@ -133,7 +133,7 @@ at different record boundaries. It independently reads three record
 snapshots and verifies their retained dictionaries after EOS. Synthetic
 controls include a future UTF-8 index, a delta before its base, a malformed
 delta buffer vector, and metadata mutations for an undeclared ID and
-replacement. The [fixture hash](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
+replacement. The [fixture hash](../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 pins the producer output.
 
 ### Append-only typed writing
@@ -196,7 +196,7 @@ edit supplies the feature and preserves the complete post-Schema byte
 sequence. PyArrow independently replays both and verifies earlier
 dictionary snapshots after EOS. Native controls cover a retired UInt8
 index and a UTF-8 replacement frame relabeled under an Int32 ID.
-[Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
+[Fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 
 ### Writing replacement generations
 

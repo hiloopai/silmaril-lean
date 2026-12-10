@@ -1,6 +1,6 @@
 # Egglog and Prolog institutions
 
-The Egglog institutions beyond the core (lattice rules and least models, the functional first-order reading, egg-to-egglog), and Prolog's constraint Horn clauses and Herbrand initiality, with their comorphisms, registered in the [logic graph](logic-graph.md). The egg and egglog core logics and definite programs are in the [first-order LFP and e-graphs guide](logic-lfp-egg.md). The sections below are the guides of each development.
+The Egglog institutions beyond the core (lattice rules and least models, the functional first-order reading, egg-to-egglog), and Prolog's constraint Horn clauses and Herbrand initiality, with their comorphisms, registered in the [logic graph](../logic-graph.md). The egg and egglog core logics and definite programs are in the [first-order LFP and e-graphs guide](logic-lfp-egg.md). The sections below are the guides of each development.
 
 ## Lattice-valued ground rules
 
@@ -85,10 +85,10 @@ General lattice orders are not identified with equality-table rows.
 
 | Module under `Silmaril/Logic/Egglog/Merge/Institution/` | Role |
 | --- | --- |
-| [Defs.lean](../../Silmaril/Logic/Egglog/Merge/Institution/Defs.lean) | Models, information-increasing arrows, bounds, rules and queries |
-| [Thms.lean](../../Silmaril/Logic/Egglog/Merge/Institution/Thms.lean) | Institution, renaming laws, joins and operational soundness links |
+| [Defs.lean](../../../Silmaril/Logic/Egglog/Merge/Institution/Defs.lean) | Models, information-increasing arrows, bounds, rules and queries |
+| [Thms.lean](../../../Silmaril/Logic/Egglog/Merge/Institution/Thms.lean) | Institution, renaming laws, joins and operational soundness links |
 | Examples.lean | Concrete writes, rule firing and satisfiable-to-inconsistent key collision |
-| [Graph.lean](../../Silmaril/Logic/Egglog/Merge/Institution/Graph.lean) | Boolean model-expansive Graph map and positive-Core impossibility |
+| [Graph.lean](../../../Silmaril/Logic/Egglog/Merge/Institution/Graph.lean) | Boolean model-expansive Graph map and positive-Core impossibility |
 | Audit.lean | Exact printed axiom dependency guards |
 
 Targeted Lean checks pass with `--wfail`, including the axiom guards. Registry,
@@ -254,7 +254,7 @@ Import `Silmaril.Logic.Egglog.Core.Graph.Functional.Thms` for the interface.
 | Normalized Egglog translation | `fromCore`, `fromCore_modelExpansive`, `normalized_relative_sat_iff`, `normalized_entails_iff` |
 | Unrestricted public FOL restriction | `publicInst`, `restriction`, `Examples.restriction_not_modelExpansive` |
 
-The [concrete controls](../../Silmaril/Logic/Egglog/Core/Graph/Functional/Examples.lean)
+The [concrete controls](../../../Silmaril/Logic/Egglog/Core/Graph/Functional/Examples.lean)
 construct public FOL structures directly. A populated structure gives every
 table exactly output seven; its reconstructed unary and nullary lookups hold,
 and output eight is rejected. The controls also cover absent rows, unequal
@@ -406,8 +406,8 @@ Import `Silmaril.Logic.Egglog.Core.Egg.Thms` for the interface. The source map i
 | Actual algebra expansion and comorphism | `expansion`, `decode_expansion`, `fromEgg`, `fromEgg_modelExpansive` |
 | Arbitrary theory comparison | `theory_holds_iff`, `entails_iff`, `satisfiable_iff`, `unsatisfiable_iff` |
 
-The definitions are in [Egg/Defs](../../Silmaril/Logic/Egglog/Core/Egg/Defs.lean),
-the longer proofs in [the proof module](../../Silmaril/Proofs/Logic/Egglog/Egg.lean),
+The definitions are in [Egg/Defs](../../../Silmaril/Logic/Egglog/Core/Egg/Defs.lean),
+the longer proofs in [the proof module](../../../Silmaril/Proofs/Logic/Egglog/Egg.lean),
 and the controls in Egg/Examples.
 The scope is the constructor/equality fragment of the target signature; this
 is not an equivalence with arbitrary egglog signatures or an engine simulation.
@@ -446,7 +446,7 @@ The basic terms are:
 - A **query** asks whether there exists an assignment satisfying all its positive
   goals. For example, `∃ x, P(x) ∧ x = a`. Every context variable needs a witness.
 
-These are the checked [atom, clause and query definitions](../../Silmaril/Logic/Prolog/Horn/Defs.lean).
+These are the checked [atom, clause and query definitions](../../../Silmaril/Logic/Prolog/Horn/Defs.lean).
 The models are the actual public many-sorted first-order logic (**FOL**)
 structures. Functions may identify different terms, and differently named
 constants may denote the same value. Values need not be syntax trees; the
@@ -502,15 +502,15 @@ the translation laws cover these maps too.
 
 The precise checked claims are:
 
-- [`fromDefinite`](../../Silmaril/Logic/Prolog/Horn/Definite.lean) includes predicate-only
+- [`fromDefinite`](../../../Silmaril/Logic/Prolog/Horn/Definite.lean) includes predicate-only
   definite clauses and queries. Signatures, models and their homomorphisms stay
   the same. `entails_iff_definite` preserves and reflects logical consequence.
-- [`toFirstOrder`](../../Silmaril/Logic/Prolog/Horn/Defs.lean) universally closes each
+- [`toFirstOrder`](../../../Silmaril/Logic/Prolog/Horn/Defs.lean) universally closes each
   Horn implication and existentially closes each query. Its model functors are
   identities. [`sat_iff_firstOrder`, `unsat_iff_firstOrder` and
-  `entails_iff_firstOrder`](../../Silmaril/Logic/Prolog/Horn/Thms.lean) give exact
+  `entails_iff_firstOrder`](../../../Silmaril/Logic/Prolog/Horn/Thms.lean) give exact
   comparisons with first-order truth.
-- [`toEgglogGraph`](../../Silmaril/Logic/Prolog/Horn/Egglog.lean) uses constructors and
+- [`toEgglogGraph`](../../../Silmaril/Logic/Prolog/Horn/Egglog.lean) uses constructors and
   predicates, with no custom table symbols, and targets the **full graph-formula
   institution**. Every source model has an expansion. `sat_iff_egglogGraph`,
   `unsat_iff_egglogGraph` and `entails_iff_egglogGraph` give exact comparisons.
@@ -523,10 +523,10 @@ search algorithm or claim that a solver decides them.
 
 The Graph target matters. Positive normalized egglog Core has positive heads and
 positive queries. The checked
-[`Core.Positive.sat_every_theory`](../../Silmaril/Logic/Egglog/Core/Positive/Thms.lean)
+[`Core.Positive.sat_every_theory`](../../../Silmaril/Logic/Egglog/Core/Positive/Thms.lean)
 proves that **every theory in this Core has a model**, for arbitrary constructor,
 predicate and custom table signatures. The
-[`singletonModel`](../../Silmaril/Logic/Egglog/Core/Positive/Defs.lean) gives each sort
+[`singletonModel`](../../../Silmaril/Logic/Egglog/Core/Positive/Defs.lean) gives each sort
 one value, makes every predicate and table row true, and interprets operations
 by that value. Rows remain functional because all outputs are equal. The result
 concerns this abstract positive Core; it does not cover full Graph formulas or
@@ -540,7 +540,7 @@ singleton into a model satisfying the source's zero-variable false clause,
 which is impossible. No model-expansion assumption is needed for this
 obstruction. Full Graph formulas can express false heads, which is why the
 available bridge targets them. The older
-[`Definite.sat_every_theory`](../../Silmaril/Logic/Prolog/Definite/Thms.lean) records
+[`Definite.sat_every_theory`](../../../Silmaril/Logic/Prolog/Definite/Thms.lean) records
 the corresponding always-satisfiable result for the definite fragment.
 
 Validation is recorded in the private

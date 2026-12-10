@@ -5,7 +5,7 @@ interface, what is **proved** (kernel-checked Lean, every numerics profile `P` a
 choice profile `prof` of the reference Component Model machine `core3P P` with the reference host),
 and what is **tested** (Wasmtime 50.0.0 runs of the exact bytes; observations, not proofs). The
 reusable layers are described in [acceptor-kit.md](acceptor-kit.md), the semantics in
-[consequence.md](consequence.md#word-carriers-listlists32-and-zero-terminated-lists32) and the
+[consequence.md](../logic/consequence.md#word-carriers-listlists32-and-zero-terminated-lists32) and the
 observations in [accepted-inputs.md](accepted-inputs.md).
 
 Reading of "accepts" and "rejects": the theorems are about the behaviours of the reference machine

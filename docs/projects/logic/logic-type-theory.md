@@ -1,6 +1,6 @@
 # Type theories: MLTT, LF and CIC
 
-Extensional and intensional Martin-Löf type theory (rule budgets, function η, primitive theories, finite tags, W-types with their set model and countability, indexed and mutual inductive systems, context substitution, the HOL bridge), λΠ-modulo (LF) presentations and their native encodings, and the calculus of inductive constructions with defined cases, as institutions and logical systems registered with their comorphisms in the [logic graph](logic-graph.md). The sections below are the guides of each development.
+Extensional and intensional Martin-Löf type theory (rule budgets, function η, primitive theories, finite tags, W-types with their set model and countability, indexed and mutual inductive systems, context substitution, the HOL bridge), λΠ-modulo (LF) presentations and their native encodings, and the calculus of inductive constructions with defined cases, as institutions and logical systems registered with their comorphisms in the [logic graph](../logic-graph.md). The sections below are the guides of each development.
 
 ## Extensional MLTT
 
@@ -1468,7 +1468,7 @@ about original typing from the separate checked-equality production task.
 
 | Claim | Source and declaration |
 |---|---|
-| All-rule realizability and closed Empty consistency | [RawRealizability/Soundness/Thms.lean](../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawRealizability/Soundness/Thms.lean): `Derivation.realizes`, `RawRealizability.empty_consistency` |
+| All-rule realizability and closed Empty consistency | [RawRealizability/Soundness/Thms.lean](../../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawRealizability/Soundness/Thms.lean): `Derivation.realizes`, `RawRealizability.empty_consistency` |
 | All-path original strong normalization | StrongNormalization/Thms.lean: `Typing.strongly_normalizing` |
 | Executable typed normalization and conversion comparison | Normalizer/Thms.lean: `normal`, `typed`, `compare_eq_true_iff`, `decideConversion` |
 | Original directed reachability and typed confluence | OriginalNormalization/Thms.lean: `Normalizer.original_reduces`, `Typing.original_confluent` |
@@ -1478,8 +1478,8 @@ about original typing from the separate checked-equality production task.
 | Finite checked universe threshold needs a tower premise | CheckedUniverseHeight.lean: `checked_universe_typing_iff` |
 | Two-edge checked identity cancellation | CheckedIdDetours/Thms.lean: `CheckedAtomStep.id_detour_components` |
 | Checked global certificate production is a specification | NormalizationCertificate/Defs.lean: `NormalizationCertificate.Production : Prop` |
-| Source grammar, exact six computations and proof-relevant typing | [Rules/Defs.lean](../../Silmaril/Logic/TypeTheory/IntensionalMLTT/Rules/Defs.lean): `Conversion`, `Derivation`, `TypedEq`, `motiveContext` |
-| Raw head separation and strict universe generation | [RawHeadSeparation/Thms.lean](../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawHeadSeparation/Thms.lean): `Convertible.rigidHead_eq`, `typing_univ_iff` |
+| Source grammar, exact six computations and proof-relevant typing | [Rules/Defs.lean](../../../Silmaril/Logic/TypeTheory/IntensionalMLTT/Rules/Defs.lean): `Conversion`, `Derivation`, `TypedEq`, `motiveContext` |
+| Raw head separation and strict universe generation | [RawHeadSeparation/Thms.lean](../../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawHeadSeparation/Thms.lean): `Convertible.rigidHead_eq`, `typing_univ_iff` |
 | Unrestricted LinearJ reflection is false | ConversionCompletion/Preservation/Examples.lean: `unrestricted_reflection_false`, `mismatch_not_typable` |
 | Typed LinearJ preservation and reflection | ConversionCompletion/Preservation/Thms.lean: `Derivation.linear_subjectReduction`, `LinearJ.convertible_iff_original_of_typing` |
 | Conservative completion and original component conversion | ConversionCompletion/Thms.lean: `original_convertible_iff_join`, `convertible_pi_iff`, `convertible_sigma_iff`, `convertible_id_iff` |
@@ -1496,7 +1496,7 @@ about original typing from the separate checked-equality production task.
 | Actual syntactic extensional preservation | ExtensionalSyntax/Thms.lean: `checked`, `context_checked`, `judgment_checked` |
 | Fixed successor-height preservation and carrier formation | ExtensionalHeight/Thms.lean: `judgment_checked_successor`, `judgment_checked_successor_formation` |
 | Syntactic proof maps commute with stage inclusions | ExtensionalInference/Thms.lean: `successorInference_naturality`, `successorInference_map_finite` |
-| Concrete realizers and strict recursive universe codes | [RawRealizability/Codes/Defs.lean](../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawRealizability/Codes/Defs.lean): `CodeLayer`, `Code`, `IdentitySpace` |
+| Concrete realizers and strict recursive universe codes | [RawRealizability/Codes/Defs.lean](../../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawRealizability/Codes/Defs.lean): `CodeLayer`, `Code`, `IdentitySpace` |
 | Exact-original quotient closed canonicity | OriginalRealizability/Canonicity/Thms.lean: `closed_nat_computation`, `closed_unit_computation`, `closed_identity_conversion` |
 | Full annotated normal grammar and executable recognizer | NormalForms/Defs.lean: `Normal`, `Neutral`, `isNormal` |
 | Open candidates retain normal witnesses and future tests | KripkeCandidates/Defs.lean: `Candidate.Mem`, `Family`, `PiProperty`, `IdentityProperty` |
@@ -1508,8 +1508,8 @@ about original typing from the separate checked-equality production task.
 | Original based-J candidate membership | SaturatedJ/Thms.lean: `SaturatedPathFamily.j_mem` |
 | Normalization-only codes use maximal accessibility at Empty/Unit/Id | SaturatedUniverses/Codes/Defs.lean: `CodeLayer`, `codeSystem`, `SaturatedCode` |
 | Constructed coherent families and independent cap meanings | SaturatedUniverses/Functionality/Thms.lean: `SaturatedCode.functional`, `SaturatedCode.family`, `pi_of_instances`, `sigma_of_instances` |
-| Original hypotheses, unchanged caps and exact finite semantics | [RawRealizability/FiniteSoundness/Thms.lean](../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawRealizability/FiniteSoundness/Thms.lean): `DerivationH.realizesAt`, `BoundedDerivation.realizesAt` |
-| Actual capacity models and source-exact finite/apex consequence | [OriginalInstitution/Thms.lean](../../Silmaril/Logic/TypeTheory/IntensionalMLTT/OriginalInstitution/Thms.lean): `canonicalModel`, `finite_derives_empty_iff`, `top_derives_empty_iff`, `top_proof_finite_capture` |
+| Original hypotheses, unchanged caps and exact finite semantics | [RawRealizability/FiniteSoundness/Thms.lean](../../../Silmaril/Logic/TypeTheory/IntensionalMLTT/RawRealizability/FiniteSoundness/Thms.lean): `DerivationH.realizesAt`, `BoundedDerivation.realizesAt` |
+| Actual capacity models and source-exact finite/apex consequence | [OriginalInstitution/Thms.lean](../../../Silmaril/Logic/TypeTheory/IntensionalMLTT/OriginalInstitution/Thms.lean): `canonicalModel`, `finite_derives_empty_iff`, `top_derives_empty_iff`, `top_proof_finite_capture` |
 | Conversion-free source restriction and positive proof cap | ConversionFreeBridge/Thms.lean: `Derivation.toChecked_of_conversionFree`, `toChecked_atOwnStage` |
 | All compatible raw positions reify from conversion-free sources | CompletedConversionBridge/Thms.lean: `Derivation.compatible_completedEq_of_conversionFree`, `exists_completedEq_of_step` |
 | Arbitrary completed typings: compatible lifting plus a supplied root law | CompletedReduction/Thms.lean: `ReductionWitness.toCompletedComputation`; `Defs.lean`: `completedCost`, `RootComputation` |
@@ -2105,11 +2105,11 @@ Check the public equivalence with:
 bin/mor build Silmaril.Logic.TypeTheory.ExtensionalMLTT.Inductives.W.Unbounded.Thms
 ```
 
-[RuleBudget/Defs.lean](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/RuleBudget/Defs.lean)
+[RuleBudget/Defs.lean](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/RuleBudget/Defs.lean)
 defines the two cases and `Allows`;
-[RuleBudget/Thms.lean](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/RuleBudget/Thms.lean)
+[RuleBudget/Thms.lean](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/RuleBudget/Thms.lean)
 defines `succ`, `capacity` and `allows_iff`.
-[Unbounded/Thms.lean](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Unbounded/Thms.lean)
+[Unbounded/Thms.lean](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Unbounded/Thms.lean)
 proves `toUnbounded` and `unbounded_iff` with arbitrary judgment hypotheses.
 
 
@@ -2146,11 +2146,11 @@ MLTT. Raw conversion can pass through untyped intermediate terms; lifting its
 formed endpoints to target typed equality remains a separate obligation.
 No source rule, normalization assumption or soundness axiom is added.
 
-The [public unbounded theorems](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/FunctionEta/Thms.lean)
+The [public unbounded theorems](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/FunctionEta/Thms.lean)
 require domain and codomain formation at a common universe `n`, as well as
 the supplied function typing. The codomain premise holds for every fresh
 name outside an explicit finite exclusion set. The
-[finite-budget variants](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Finite/FunctionEta/Thms.lean)
+[finite-budget variants](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Finite/FunctionEta/Thms.lean)
 are `ECtx.JEqB.eta_expansion` and `ECtx.JEqB.function_eta`. Given `n < levels`
 and the same premises at `levels`, they retain that exact rule budget.
 
@@ -2336,7 +2336,7 @@ claim requiring its own leaf-transport contract.
 | Exact-image structural laws and Unit schema validity | Theory theorems |
 | Open descriptors, compiled schemata and their budgets | Open formation definitions, theorems |
 | Nonempty-theory schemata and failure of closure monotonicity | Open examples |
-| W induction and computation under structural hypotheses | [Step synthesis and typing](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/W/Induction/RawStep/Thms.lean), [raw computation](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/W/Induction/Computation/Thms.lean), [indexed computation](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/W/Induction/Indexed/Thms.lean), hypothesis-bearing example |
+| W induction and computation under structural hypotheses | [Step synthesis and typing](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/W/Induction/RawStep/Thms.lean), [raw computation](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/W/Induction/Computation/Thms.lean), [indexed computation](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/W/Induction/Indexed/Thms.lean), hypothesis-bearing example |
 | Current primitive rules, bind and empty-theory weakening | Rules, bind/compile, weakening |
 
 The source-constructor section is a proposed design, not an implemented rule or
@@ -2379,7 +2379,7 @@ equivalence with an independent primitive mutual syntax.
 | Exactly the intended interpreted tags | `mem_denoteIn_iff`, `semanticEquiv` |
 | Two distinct tags | `first_of_two`, `second_of_two`, `two_tags_distinct` |
 
-The declarations are in [FiniteTag/Thms.lean](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/Object/FiniteTag/Thms.lean).
+The declarations are in [FiniteTag/Thms.lean](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/Encoding/Object/FiniteTag/Thms.lean).
 Their contexts must be well formed at rule budget one. This review matched
 source definitions and theorem signatures; it did not run a new Lean build.
 
@@ -2427,10 +2427,10 @@ Source map:
 
 | Claim | Source |
 | --- | --- |
-| Sentence maps, identity reducts and logical-system maps | [Systems definitions](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Systems/Defs.lean) |
-| Model expansion, semantic equivalences and commuting count square | [Systems theorems](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Systems/Thms.lean) |
-| Same-count inference translation | [Bounded embedding proof](../../Silmaril/Proofs/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/BoundedEmbedding.lean) |
-| Graph nodes, edges, paths and flat lifts | [Hets definitions](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Hets/Defs.lean) |
+| Sentence maps, identity reducts and logical-system maps | [Systems definitions](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Systems/Defs.lean) |
+| Model expansion, semantic equivalences and commuting count square | [Systems theorems](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Systems/Thms.lean) |
+| Same-count inference translation | [Bounded embedding proof](../../../Silmaril/Proofs/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/BoundedEmbedding.lean) |
+| Graph nodes, edges, paths and flat lifts | [Hets definitions](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Hets/Defs.lean) |
 | Semantic borrowing along those paths | Hets theorems |
 
 A comorphism maps sentences forward and models backward, with a satisfaction
@@ -2546,11 +2546,11 @@ finite-path encoding and its injectivity proof are new here.
 
 | Claim | Source |
 | --- | --- |
-| Tree codes, exact carrier, equivalence and closure | [WSet definitions](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Defs.lean), [theorems](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Thms.lean), [encoding and closure proofs](../../Silmaril/Proofs/Logic/TypeTheory/ExtensionalMLTT/WSet.lean) |
-| Native constructor/elimination transport; set graph operations | [Operations](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Operations/Thms.lean), [Graph](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Graph/Thms.lean) |
-| Empty labels and nullary examples | [Examples](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Examples/Thms.lean) |
-| Ordinary W rules and supplied-model soundness | [Rules](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Rules/Defs.lean), [Soundness](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Soundness.lean) |
-| Uniform derivation budget and finite consistency | [Bounded rules](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Finite/Derivation/Defs.lean), [finite results](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Finite/Derivation/Thms.lean), [inclusion](../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Finite/Logic/Thms.lean), [closed leaf proof](../../Silmaril/Proofs/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/FiniteExamples.lean) |
+| Tree codes, exact carrier, equivalence and closure | [WSet definitions](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Defs.lean), [theorems](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Thms.lean), [encoding and closure proofs](../../../Silmaril/Proofs/Logic/TypeTheory/ExtensionalMLTT/WSet.lean) |
+| Native constructor/elimination transport; set graph operations | [Operations](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Operations/Thms.lean), [Graph](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Graph/Thms.lean) |
+| Empty labels and nullary examples | [Examples](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/WSet/Examples/Thms.lean) |
+| Ordinary W rules and supplied-model soundness | [Rules](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Rules/Defs.lean), [Soundness](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Soundness.lean) |
+| Uniform derivation budget and finite consistency | [Bounded rules](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Finite/Derivation/Defs.lean), [finite results](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Finite/Derivation/Thms.lean), [inclusion](../../../Silmaril/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/Finite/Logic/Thms.lean), [closed leaf proof](../../../Silmaril/Proofs/Logic/TypeTheory/ExtensionalMLTT/Inductives/W/FiniteExamples.lean) |
 
 This page was reviewed against the definitions, theorem premises, examples and
 selected proof implementations. No fresh Lean execution or transitive axiom
@@ -4589,12 +4589,12 @@ proof axiom or a reproduction of historical runtime observations.
 
 | Layer | Source and declarations |
 | --- | --- |
-| Raw calculus and hypotheses | [Defs](../../Silmaril/Logic/TypeTheory/LambdaPi/Defs.lean): `Term.Scoped`, `RewriteRule`, `Calculus.Conversion`, `Derives`; [Thms](../../Silmaril/Logic/TypeTheory/LambdaPi/Thms.lean): `lf_conversion_iff`, `Derives.bind`, `Derives.mono`. |
-| Structural and syntactic institution maps | [Category](../../Silmaril/Logic/TypeTheory/LambdaPi/Category/Thms.lean): `calculusToEntailment`; [Institution](../../Silmaril/Logic/TypeTheory/LambdaPi/Institution/Defs.lean): `calculusToInstitutions`, `hets`; [soundness/completeness](../../Silmaril/Logic/TypeTheory/LambdaPi/Institution/Thms.lean): `logic_sound`, `logic_complete`. |
-| Ordered signatures and compound encodings | [Signature](../../Silmaril/Logic/TypeTheory/LambdaPi/Signature/Defs.lean): `Signature.Checked`; [Encoding](../../Silmaril/Logic/TypeTheory/LambdaPi/Encoding/Defs.lean): `TypedPresentation`, `ConstantAssignment`, `Encoding`; [encoding laws](../../Silmaril/Logic/TypeTheory/LambdaPi/Encoding/Thms.lean). |
-| η equation and compatible LF preservation | [Eta](../../Silmaril/Logic/TypeTheory/LambdaPi/Eta/Thms.lean): `lfBetaEta_conversion_iff`, `identity_annotations`; [typing](../../Silmaril/Logic/TypeTheory/LambdaPi/Eta/Typing/Thms.lean): `etaApplication`, `etaExpansion`, `withEta_conversion_iff_pointwise`; compatible preservation: `lfBetaEta_nativeStep`, `lfBetaEta_nativeSteps`. The annotation-erasure and compatibility guides map the intermediate APIs. |
-| Local substitution and context transport | [Substitution](../../Silmaril/Logic/TypeTheory/LambdaPi/Substitution/Thms.lean): `Derives.subst`, `substOne`, `ContextMap`; [ContextConversion](../../Silmaril/Logic/TypeTheory/LambdaPi/ContextConversion/Thms.lean): `changeContext`, `isoOfConversion`. |
-| Generation, β preservation and λP elaboration | [Generation](../../Silmaril/Logic/TypeTheory/LambdaPi/Generation/Thms.lean): `typeCorrectness`, `headBeta`; BetaReduction: `betaParallel`, `lf_betaReduction`; PTS: `Derives.toPTS`, `Signature.Checked.toPTS`. |
+| Raw calculus and hypotheses | [Defs](../../../Silmaril/Logic/TypeTheory/LambdaPi/Defs.lean): `Term.Scoped`, `RewriteRule`, `Calculus.Conversion`, `Derives`; [Thms](../../../Silmaril/Logic/TypeTheory/LambdaPi/Thms.lean): `lf_conversion_iff`, `Derives.bind`, `Derives.mono`. |
+| Structural and syntactic institution maps | [Category](../../../Silmaril/Logic/TypeTheory/LambdaPi/Category/Thms.lean): `calculusToEntailment`; [Institution](../../../Silmaril/Logic/TypeTheory/LambdaPi/Institution/Defs.lean): `calculusToInstitutions`, `hets`; [soundness/completeness](../../../Silmaril/Logic/TypeTheory/LambdaPi/Institution/Thms.lean): `logic_sound`, `logic_complete`. |
+| Ordered signatures and compound encodings | [Signature](../../../Silmaril/Logic/TypeTheory/LambdaPi/Signature/Defs.lean): `Signature.Checked`; [Encoding](../../../Silmaril/Logic/TypeTheory/LambdaPi/Encoding/Defs.lean): `TypedPresentation`, `ConstantAssignment`, `Encoding`; [encoding laws](../../../Silmaril/Logic/TypeTheory/LambdaPi/Encoding/Thms.lean). |
+| η equation and compatible LF preservation | [Eta](../../../Silmaril/Logic/TypeTheory/LambdaPi/Eta/Thms.lean): `lfBetaEta_conversion_iff`, `identity_annotations`; [typing](../../../Silmaril/Logic/TypeTheory/LambdaPi/Eta/Typing/Thms.lean): `etaApplication`, `etaExpansion`, `withEta_conversion_iff_pointwise`; compatible preservation: `lfBetaEta_nativeStep`, `lfBetaEta_nativeSteps`. The annotation-erasure and compatibility guides map the intermediate APIs. |
+| Local substitution and context transport | [Substitution](../../../Silmaril/Logic/TypeTheory/LambdaPi/Substitution/Thms.lean): `Derives.subst`, `substOne`, `ContextMap`; [ContextConversion](../../../Silmaril/Logic/TypeTheory/LambdaPi/ContextConversion/Thms.lean): `changeContext`, `isoOfConversion`. |
+| Generation, β preservation and λP elaboration | [Generation](../../../Silmaril/Logic/TypeTheory/LambdaPi/Generation/Thms.lean): `typeCorrectness`, `headBeta`; BetaReduction: `betaParallel`, `lf_betaReduction`; PTS: `Derives.toPTS`, `Signature.Checked.toPTS`. |
 | Bounded β execution | Normalizer: `betaNormal`, `betaNormalize?`, `betaCompare?`; specifications. |
 | Classification, erasure and LF termination | Classification: `lf_stratified`, `lf_typeArity`; simulation: `lf_erase_step`; target SN: `SimpleTyping.strongNormalization`; source SN: `strongNormalization`, `betaNormalize_total`; total execution: `normalize_typed`, `compare_spec`. |
 | Inference and exact raw judgment checking | Total inference: `inferTotal?`, `checkTotal?`; completeness: `inferTotal_spec`, `inferTotal_none_iff`; raw judgments: both `checkJudgmentTotal_spec` and `none_iff` interfaces. |
@@ -5503,18 +5503,18 @@ contracts and concrete boundaries used in the prose:
 
 | Claims | Definitions and theorem interfaces |
 | --- | --- |
-| Syntax, actual binding, raw reduction and typing | [`Syntax/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Syntax/Defs.lean), [`Reduction/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Reduction/Defs.lean), [`Typing/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Typing/Defs.lean) |
-| Declaration checks, strict positivity and conservative guards | [`Declarations/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Declarations/Defs.lean), [`Positivity/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Positivity/Defs.lean), [`Guards/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Guards/Defs.lean), [`Productivity/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Productivity/Defs.lean) |
+| Syntax, actual binding, raw reduction and typing | [`Syntax/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Syntax/Defs.lean), [`Reduction/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Reduction/Defs.lean), [`Typing/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Typing/Defs.lean) |
+| Declaration checks, strict positivity and conservative guards | [`Declarations/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Declarations/Defs.lean), [`Positivity/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Positivity/Defs.lean), [`Guards/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Guards/Defs.lean), [`Productivity/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Productivity/Defs.lean) |
 | Exact checked lookup, including malformed projection parameter counts | `Declarations/Lookup/Examples`: `packed_exact_preceding`, `invalid_parameter_metadata`, `invalid_parameter_count` |
 | Finite derivation supplies at a fixed valuation | `Budgets/Typing/Thms`: `coreTyping_iff_exists_budget`; `Budgets/Declarations/Thms`: `checkedTyping_iff_exists_valid_budget` |
-| Concrete traces, partial globals, universe laws and kernel evaluation | [`Semantics/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Semantics/Defs.lean); `Semantics/Universes/Thms`: `ofFiniteTower`, `one`, `two`, `three` |
+| Concrete traces, partial globals, universe laws and kernel evaluation | [`Semantics/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Semantics/Defs.lean); `Semantics/Universes/Thms`: `ofFiniteTower`, `one`, `two`, `three` |
 | Supported typing and conversion, primitive source cases and interpreted globals | `Fundamental/Defs`, `Fundamental/Cases/Recursive/Thms` |
 | Supported institution, exact-lookup tower, conditional apex and fragment consistency | `SupportedInstitution/` (`Defs`, `Thms`, `Tower`, `Apex`, `Consistency` and populated `Examples`) |
 | Record definitions, dependent caches and declared Type 1 placement | `Projections/Caches/Definitions/Thms`, `Examples/Universes/Thms`: `arity_has_value`, `constructorType_has_value`, `declarations_two_nonvacuous` |
-| Exact constructor fixed points, induction and leastness | [`Constructors/`](../../Silmaril/Logic/TypeTheory/CIC/Semantics/Constructors/): `Recursive`, `Indexed`, `Positive`, `IndexedPositive`, `Interleaved`, `IndexedInterleaved`, each with `Carriers/Thms` and its own declaration premises |
+| Exact constructor fixed points, induction and leastness | [`Constructors/`](../../../Silmaril/Logic/TypeTheory/CIC/Semantics/Constructors/): `Recursive`, `Indexed`, `Positive`, `IndexedPositive`, `Interleaved`, `IndexedInterleaved`, each with `Carriers/Thms` and its own declaration premises |
 | Local source synthesis and larger-stage membership | `Constructors/Synthesis/Defs`, `Synthesis/Thms`, `Constructors/Universes/Thms` |
 | Canonical dependent and generated Nat fix calls | `Recursion/Source/Evaluation/Soundness/Thms`, `Recursion/Generated/Thms`: `generatedRecursor_sound`, `generatedOddCall_value` |
-| Operational rules and derived reduction bridge | [`Operational/Defs`](../../Silmaril/Logic/TypeTheory/CIC/Semantics/Operational/Defs.lean); [`OperationalEvaluation`](../../Silmaril/Proofs/Logic/TypeTheory/CIC/OperationalEvaluation.lean): `operationalEvaluates_source_bridge` |
+| Operational rules and derived reduction bridge | [`Operational/Defs`](../../../Silmaril/Logic/TypeTheory/CIC/Semantics/Operational/Defs.lean); [`OperationalEvaluation`](../../../Silmaril/Proofs/Logic/TypeTheory/CIC/OperationalEvaluation.lean): `operationalEvaluates_source_bridge` |
 | Scoped cache/iota transport and definition-bearing evaluation | `Scoped/Iota/Thms`, `Operational/Caches/` (`Defs`, `Thms`, `Cases`, `Cases/Composition/Examples`) |
 | Source-derived arbitrary motive telescopes | `Fundamental/Telescopes/Parameters/Thms`, `Cases/Parameters/Source/Telescopes/Thms`, `Examples/Thms` |
 
@@ -5746,7 +5746,7 @@ cic-definition-aware-semantics.md.
 
 | Claim | Declaration |
 | --- | --- |
-| Semantic source data and the two computed outputs | [Semantics/Constructors/Definitions/Defs.lean](../../Silmaril/Logic/TypeTheory/CIC/Semantics/Constructors/Definitions/Defs.lean): `SourceTelescopeData`, `telescope`, `sourceValues` |
+| Semantic source data and the two computed outputs | [Semantics/Constructors/Definitions/Defs.lean](../../../Silmaril/Logic/TypeTheory/CIC/Semantics/Constructors/Definitions/Defs.lean): `SourceTelescopeData`, `telescope`, `sourceValues` |
 | Reconstructing cached locals and evaluating argument variables | Semantics/Constructors/Definitions/Caches/Thms.lean: `realizesCache`, `evaluatesArguments` |
 | Source telescope agreement additionally requires interpreted globals, source support, a local valuation and a declaration assignment | Semantics/Fundamental/Cases/Definitions/Thms.lean: `DefinedSourceFields.sourceData_telescope` |
 | No semantic result in source records; exact shape, scope and support requirements | Semantics/Fundamental/Cases/Definitions/Defs.lean: `DefinedCaseBranchDeclarationSource`, `DefinedCaseDeclarationSource`, `DefinedCaseTraceSupported` |

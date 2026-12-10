@@ -5,7 +5,7 @@ observations and refinement with undefined behaviour (UB). Declaration
 namespaces remain under `Silmaril.Relational`. The integration examples import
 this entry point alone and use a catalog with three names for a missing table,
 a present empty table and a table with ordered rows `[7]`, `[3]`, `[7]`.
-[Public import](../../Silmaril/Semantics/Relational/All.lean) · [Checked examples](../../Silmaril/Semantics/Relational/Examples.lean)
+[Public import](../../../Silmaril/Semantics/Relational/All.lean) · [Checked examples](../../../Silmaril/Semantics/Relational/Examples.lean)
 
 ## Public APIs
 
@@ -27,14 +27,14 @@ a present empty table and a table with ordered rows `[7]`, `[3]`, `[7]`.
   Both selectors use classical choice. The set-valued conversion is exact.
   `ofMonad_pure` assumes a singleton return observation, and `ofMonad_bind`
   assumes the runner reads bind as relational composition.
-  [Query laws](../../Silmaril/Semantics/Relational/Query/Thms.lean)
+  [Query laws](../../../Silmaril/Semantics/Relational/Query/Thms.lean)
 - `impl ≤ spec` in the explicit model requires inclusion of both result and
   reason sets. A safe specification has an empty reason set, so it requires
   implementation safety as well as soundness. Outside an embedded fragment,
   `ExplicitQuery.le_extendUB_iff` requires an empty implementation result set
   and a reason set contained in the specified singleton. The implementation
   may supply no reason. A defined `Except.error` is an ordinary result.
-  [Explicit query laws](../../Silmaril/Semantics/Relational/UB/QueryThms.lean)
+  [Explicit query laws](../../../Silmaril/Semantics/Relational/UB/QueryThms.lean)
 - In the catastrophic model, two defined values compare by result inclusion.
   The fresh top admits every refinement and is strictly above the defined
   universal result set. `CatastrophicQuery.le_extendUB_iff` consequently
@@ -45,7 +45,7 @@ a present empty table and a table with ordered rows `[7]`, `[3]`, `[7]`.
   inhabited reason type. Collapsing and reifying an explicit value preserves
   exactly the safe values and the explicit top. Forgetting before or after
   collapse agrees when the explicit value is safe or already records all
-  results. [UB laws](../../Silmaril/Semantics/Relational/UB/Thms.lean)
+  results. [UB laws](../../../Silmaril/Semantics/Relational/UB/Thms.lean)
 
 ## Using the database-backed example
 
@@ -64,7 +64,7 @@ by `some`. The implementation agrees with the explicit specification on the
 image, including the defined missing-table error. It returns a defined
 unsupported-query error at `none`. The example proves that this satisfies the
 catastrophic extension and violates the explicit extension there.
-[Checked examples](../../Silmaril/Semantics/Relational/Examples.lean)
+[Checked examples](../../../Silmaril/Semantics/Relational/Examples.lean)
 
 ## Scope of the contracts
 
@@ -122,4 +122,4 @@ Mathlib and CSLib are pinned in
 The scoped commands passed on 2026-11-26 with the integration based on main at
 `d0f8d2de1f59a0ab16a1b46a22382adf6c921af4`. The repository's pull request Lean
 job selects targets from the PR diff. The full suite runs on main.
-[CI workflow](../../.github/workflows/ci.yml) · [Lean check workflow](../../.github/workflows/ci-lean.yml)
+[CI workflow](../../../.github/workflows/ci.yml) · [Lean check workflow](../../../.github/workflows/ci-lean.yml)

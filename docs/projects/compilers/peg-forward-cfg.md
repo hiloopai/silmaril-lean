@@ -9,7 +9,7 @@ the instruction and its typed operand and result profile. Each operand
 reads its original wire, including repeated uses of a shared result.
 The external return carries a right-nested tuple of the ordered root
 wires, with unit at the end. Empty root tuples use unit alone.
-[Definitions](../../Silmaril/SSA/PEG/Bridge/ForwardCFG/Defs.lean)
+[Definitions](../../../Silmaril/SSA/PEG/Bridge/ForwardCFG/Defs.lean)
 
 The generated symbol alphabet uses the copy, primitive and select symbols
 from the RVSDG bridge. The source wires and profiles are intrinsically
@@ -39,9 +39,9 @@ admitted run is well typed and every application succeeds. Use
   recovers the actual guarded Figure 11 observation. `observeCFG_mlir`
   gives equality with the assembled result slots of the checked regionless
   MLIR block in the induced model.
-  [Theorem header](../../Silmaril/SSA/PEG/Bridge/ForwardCFG/Thms.lean) ·
-  [λRTL agreement and frame](../../Silmaril/SSA/LambdaRTL/Thms.lean) ·
-  [CFG flattening correctness](../../Silmaril/SSA/LambdaRTL/CFG/Thms.lean)
+  [Theorem header](../../../Silmaril/SSA/PEG/Bridge/ForwardCFG/Thms.lean) ·
+  [λRTL agreement and frame](../../../Silmaril/SSA/LambdaRTL/Thms.lean) ·
+  [CFG flattening correctness](../../../Silmaril/SSA/LambdaRTL/CFG/Thms.lean)
 
 ## Boundary and follow-ups
 
@@ -71,9 +71,9 @@ frame, memory and call oracle. λRTL's `Option` outcome here gives no
 machine trap or divergence observation. Structured feedback requires a
 separate proof of the iteration and exit polarity, the first true pass
 in the defined prefix, and every prefix check for Figure 11 eval.
-[Typed λSSA](rvsdg-lambdassa.md) ·
-[Machine RTL adapter](../../Silmaril/Machine/OfLambdaSSA/Thms.lean) ·
-[Ordered θ semantics](rvsdg-ordered-runtime-theta.md)
+[Typed λSSA](../rvsdg-lambdassa.md) ·
+[Machine RTL adapter](../../../Silmaril/Machine/OfLambdaSSA/Thms.lean) ·
+[Ordered θ semantics](../rvsdg-ordered-runtime-theta.md)
 
 ## Checks
 
@@ -91,4 +91,4 @@ done
 The fixture runs both φ choices, repeated operand and root wires,
 ordered subtraction, an external return, a written temporary and
 an untouched argument and temporary. It checks PEG and MLIR agreement
-and rejection of a wrongly tagged argument. [Regression](../../tests/ssa/PEGForwardCFG.lean)
+and rejection of a wrongly tagged argument. [Regression](../../../tests/ssa/PEGForwardCFG.lean)

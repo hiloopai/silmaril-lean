@@ -16,7 +16,7 @@ The default PLAIN INT32 scanner still rejects page CRCs. A bounded pull closes
 the unread suffix without decoding it. `Arrow.Events.EventStream.collect`
 provides the typed table observation with the same terminal outcome. This
 adapter emits abstract Arrow events. IPC byte writing is a separate layer.
-[Generic Arrow event API](../../Silmaril/Formats/Arrow/Events/Defs.lean)
+[Generic Arrow event API](../../../Silmaril/Formats/Arrow/Events/Defs.lean)
 
 `Date.openChecked_ok_iff` ties the capability to one checked snapshot and
 its annotation. `Checked.readGroup_of_opened` and `rowsAt_eq_readGroup`
@@ -25,7 +25,7 @@ preserves each nullable slot in order. `readAll_eof_iff` characterizes the
 exact ordered batches at EOF, `readAll_first_error` identifies the complete
 preceding batches and the typed failure, and `read_prefix_closed`
 characterizes bounded close using only the attempted prefix.
-[Theorem headers](../../Silmaril/Formats/Parquet/Date/Events/Thms.lean)
+[Theorem headers](../../../Silmaril/Formats/Parquet/Date/Events/Thms.lean)
 
 ## Verification
 
@@ -38,8 +38,8 @@ second. The event oracle checks full EOF, the exact late error and retained
 prefix, and successful close after one pull on the damaged file. It also checks
 required-field nullability, default CRC rejection and malformed-annotation
 open failure. Each successful event trace is checked through standard table
-collection as well. [Fixture manifest](../../scripts/parquet-date-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-oracle/check.py)
+collection as well. [Fixture manifest](../../../scripts/parquet-date-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.Events.Thms +Silmaril.Formats.Parquet.Date.Events.Tests +Silmaril.Formats.Parquet.Date.Tests parquet-flat-scan-regression'

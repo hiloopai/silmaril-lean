@@ -5,7 +5,7 @@ and selectable field separators, record terminators, and quote bytes. Its defaul
 double quotes, doubled quotes and CRLF from RFC 4180 §2. This preset expands
 §2's ASCII `TEXTDATA` and selects UTF-8 for the
 `text/csv` charset parameter described in §3. UTF-8 well-formedness follows
-RFC 3629 §§3–4. [Strict ASCII CSV profile](rfc4180-csv.md) · [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180.html#section-2)
+RFC 3629 §§3–4. [Strict ASCII CSV profile](../formats/rfc4180-csv.md) · [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180.html#section-2)
 · [RFC 4180 §3](https://www.rfc-editor.org/rfc/rfc4180.html#section-3)
 · [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629.html#section-3)
 
@@ -58,12 +58,12 @@ field. These laws apply to every validated quote and separator in either
 framing mode. The typed laws additionally assume parse-after-print or
 print-after-parse for the supplied cell codecs, respectively.
 `decode_eq_ascii` and `encode_eq_ascii` cover the default CSV preset on
-ASCII input, including rejection. [Lexical laws](../../Silmaril/Formats/Csv/Utf8/Thms.lean) · [Typed laws](../../Silmaril/Formats/Csv/Typed/Utf8/Thms.lean)
+ASCII input, including rejection. [Lexical laws](../../../Silmaril/Formats/Csv/Utf8/Thms.lean) · [Typed laws](../../../Silmaril/Formats/Csv/Typed/Utf8/Thms.lean)
 
 `Internal.readRecordEnd_iff` checks the exact boundary bytes of either mode.
 `Typed.Utf8.Bounded.decode_ok_iff` gives the same ordered table as complete
 decoding on success within the row cap for the selected dialect.
-[Boundary law](../../Silmaril/Formats/Csv/Thms.lean) · [Bounded typed contract](typed-utf8-csv.md#opt-in-row-budgeted-decoding)
+[Boundary law](../../../Silmaril/Formats/Csv/Thms.lean) · [Bounded typed contract](typed-utf8-csv.md#opt-in-row-budgeted-decoding)
 
 The named-table wrappers and direct Arrow/Parquet adapters use default CSV.
 Quote-disabled operation, separate escape bytes such as backslash, other
@@ -83,7 +83,7 @@ field where CPython retains it as a literal byte.
 Malformed-byte fixtures are checked against Python's strict UTF-8 decoder
 and the Lean wire decoder. Lean guards cover the single empty-field
 convention for a bare terminator, which CPython reads as a zero-field row.
-[CPython `_csv.c`](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c) · [UTF-8 dialect fixtures](../../scripts/csv-utf8-oracle/fixtures.json) · [CSV regressions](../../tests/formats/csv/fixtures.json)
+[CPython `_csv.c`](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c) · [UTF-8 dialect fixtures](../../../scripts/csv-utf8-oracle/fixtures.json) · [CSV regressions](../../../tests/formats/csv/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.Utf8.Tests +Silmaril.Formats.Csv.Typed.Utf8.Tests

@@ -20,7 +20,7 @@ literal, which have earlier constant-materialization and right-zero
 cases. The native control type supplies a complete Region with two
 predecessors and one matching operand per slot. A constant RHS makes
 the source's two-Φ same-Region check inapplicable.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Defs.lean) ·
 [Constant materialization](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/Node.java#L243-L257) ·
 [Φ typing and all-constant guard](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/PhiNode.java#L25-L35) ·
 [`PhiNode.allCons`](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/PhiNode.java#L91-L96) ·
@@ -36,7 +36,7 @@ covers a single return use. It specializes completed active diamonds
 with explicit literals. Rotated spines, a second Φ, dead or unfinished
 Regions, and Java graph mutation and recursive cleanup are outside
 this slice.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Thms.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Thms.lean) ·
 [Source evaluator's predecessor lookup](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/GraphEvaluator.java#L113-L124)
 
 ```lean
@@ -68,7 +68,7 @@ example : (result false, result true) = (some 0, some 8) := rfl
 
 The regressions compare both predecessor orders, exercise modular
 wraparound, and reject right zero, an equal-arm Φ and a nonliteral arm.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.AddPhi.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Regression'

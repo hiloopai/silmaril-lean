@@ -123,6 +123,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.ScalarPage.Examples
 [payload]: parquet-page-payload.md
 [flat]: parquet-flat-page.md
 [plain]: parquet-plain.md
-[vectors]: ../../tests/formats/parquet-scalar-page/pyarrow-26.0.1.tsv
-[oracle]: ../../scripts/parquet-scalar-page/PyArrowOracle.py
-[examples]: ../../Silmaril/Formats/Parquet/ScalarPage/Examples.lean
+[vectors]: ../../../tests/formats/parquet-scalar-page/pyarrow-26.0.1.tsv
+[oracle]: ../../../scripts/parquet-scalar-page/PyArrowOracle.py
+[examples]: ../../../Silmaril/Formats/Parquet/ScalarPage/Examples.lean

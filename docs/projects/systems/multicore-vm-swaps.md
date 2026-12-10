@@ -49,7 +49,7 @@ admits. [Spawn regressions][spawn]
 make check CHECK_TARGETS='+Silmaril.Machine.MulticoreVM.Toy.Swaps.Thms +Silmaril.Proofs.Machine.MulticoreVM.Regression +Silmaril.Proofs.Semantics.ConcurrentTrace.Regression'
 ```
 
-[defs]: ../../Silmaril/Machine/MulticoreVM/Swaps/Defs.lean
-[thms]: ../../Silmaril/Machine/MulticoreVM/Swaps/Thms.lean
-[toy]: ../../Silmaril/Machine/MulticoreVM/Toy/Swaps/Thms.lean
-[spawn]: ../../Silmaril/Proofs/Machine/MulticoreVM/Regression.lean
+[defs]: ../../../Silmaril/Machine/MulticoreVM/Swaps/Defs.lean
+[thms]: ../../../Silmaril/Machine/MulticoreVM/Swaps/Thms.lean
+[toy]: ../../../Silmaril/Machine/MulticoreVM/Toy/Swaps/Thms.lean
+[spawn]: ../../../Silmaril/Proofs/Machine/MulticoreVM/Regression.lean

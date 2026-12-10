@@ -45,7 +45,7 @@ After planning, a failed data decode preserves the original wire ordinal,
 absolute header offset and typed cause. Events retain the preceding complete
 groups. IPC conversion returns the original group error before sink admission.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Fallback/Thms.lean)
 
 ## Independent readback
 
@@ -64,9 +64,9 @@ truncation at the original header offset. Other controls exercise default
 refusals, dictionary-only input, a PLAIN first data page, dictionary
 reentry and compressed dictionary input.
 
-[Oracle](../../scripts/parquet-timestamp-fallback-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-fallback-oracle/fixtures.json) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle](../../../scripts/parquet-timestamp-fallback-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-fallback-oracle/fixtures.json) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Parquet.Timestamp.Leaf.Fallback.Tests'

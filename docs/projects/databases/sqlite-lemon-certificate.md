@@ -1,6 +1,6 @@
 # SQLite Lemon grammar certificate
 
-[The generic acceptance theorem](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
+[The generic acceptance theorem](../../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
 relates the bounded, fixed-capacity, no-recovery push interpreter to a
 derivation for a complete list of named tokens followed by EOF. The derivation
 uses committed LALR decisions, including the effects of default selection.
@@ -17,7 +17,7 @@ The grammar stream relation describes successful returns.
 
 ## Unary gotos and observations
 
-[Normalization](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean)
+[Normalization](../../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean)
 starts with the original nonterminal goto in a precedence-resolved row. When
 its target is an auto-reduce state with a code-free unary production, the
 normalizer checks that the entire RHS is the current nonterminal, records the
@@ -26,7 +26,7 @@ row. Each step stays in that same exposed state. A terminal shift-reduce,
 a coded reduction, and a reduction of another arity still take their
 ordinary runtime path.
 
-[The grammar checker](../../Silmaril/Formats/Lemon/Semantics/Defs.lean) checks
+[The grammar checker](../../../Silmaril/Formats/Lemon/Semantics/Defs.lean) checks
 each stored terminal cell and default. It checks all incoming windows up to
 the reduction's arity at possible stack tops. A possible top is the sentinel
 or a target of an incoming edge. Its goto check rechecks each recorded chain
@@ -60,7 +60,7 @@ checks `Policy.check` and `Agreement.check` on the complete normalized profiles.
 | Default | 867 | 1013 | 4988 | 114 |
 | Extended | 879 | 1026 | 5061 | 115 |
 
-[Runtime agreement](../../Silmaril/Formats/Lemon/Semantics/Execution/Agreement/Thms.lean)
+[Runtime agreement](../../../Silmaril/Formats/Lemon/Semantics/Execution/Agreement/Thms.lean)
 proves that its finite checker suffices for the interpreter interface. The
 terminal boundary is the union of runtime state indices, known pending
 occurrences, the accept control, and policy rows, crossed with the full

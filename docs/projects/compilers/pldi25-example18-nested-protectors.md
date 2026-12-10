@@ -46,4 +46,4 @@ table, fresh retag followed by initialization read, and the implicit close
 read before call erasure. The open-call boundary is
 `tree_borrows/examples/protected/mutable_reorder_write_up_activated_paper.v:94–114`.
 
-[Theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Protected/Nested/Thms.lean)
+[Theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Protected/Nested/Thms.lean)

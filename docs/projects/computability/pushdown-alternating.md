@@ -7,9 +7,9 @@ input symbol (`none` is an ε-move), a stack prefix `pop` to consume, a target s
 stack prefix `push` to produce — and the same `Config`, `Transition.Applies` and final
 conditions. Only the way successors are quantified is new.
 
-[`Alternating.Defs`](../../Silmaril/Computability/Pushdown/Alternating/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pushdown/Alternating/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pushdown/Alternating/Examples.lean)
+[`Alternating.Defs`](../../../Silmaril/Computability/Pushdown/Alternating/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pushdown/Alternating/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pushdown/Alternating/Examples.lean)
 
 ## The branching form, and which one it is
 
@@ -119,7 +119,7 @@ alternating machine with its alternation unused, it still accepts exactly `aⁿb
 
 ## Examples
 
-[`Examples`](../../Silmaril/Computability/Pushdown/Alternating/Examples.lean):
+[`Examples`](../../../Silmaril/Computability/Pushdown/Alternating/Examples.lean):
 
 - `both` branches universally at `start` into two branches that each read the whole word.
   `splitTree` is its proof tree for `a a`, with one child per member, and three
@@ -173,7 +173,7 @@ the state-partitioned model with its vacuous-dead-end convention, so relating it
 formalization needs, in order: the state-partitioned presentation defined; a proved
 simulation between it and the group presentation here; and only then a simulation against
 `EXPTIME` as defined in
-[`Complexity.Defs`](../../Silmaril/Computability/Complexity/Defs.lean), in two separate
+[`Complexity.Defs`](../../../Silmaril/Computability/Complexity/Defs.lean), in two separate
 directions (a clocked TM2 program simulating an APDA, and an APDA simulating an
 exponential-time program). Each of those is an obligation in its own right.
 

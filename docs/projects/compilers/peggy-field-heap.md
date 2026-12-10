@@ -6,7 +6,7 @@ the first fault. Field operations consume that token. A write returns a new
 token, while a read returns a token and an optional integer. PEG projections
 let the next access use the returned token explicitly. The two levels of
 partial maps reuse the operational semantics `Environment` and its update
-laws. [Profile](../../Silmaril/SSA/Peggy/FieldHeap/Defs.lean) · [§8.1, pp. 58–59](https://arxiv.org/pdf/1012.1802v3#page=58)
+laws. [Profile](../../../Silmaril/SSA/Peggy/FieldHeap/Defs.lean) · [§8.1, pp. 58–59](https://arxiv.org/pdf/1012.1802v3#page=58)
 
 A receiver is null or an object identifier. An object is allocated when its
 identifier is present in the heap. Its fields are the entries present in its
@@ -42,7 +42,7 @@ overwrite, and fault persistence. A failed disjoint write is a counterexample
 to the frame rule without its success premise. The two Figure 11 graphs
 prove forwarding equality for their full ordered observations, on successful
 inputs and faults. Unconditional forwarding of the proposed value is refuted
-at the read port. [Rule statements](../../Silmaril/SSA/Peggy/FieldHeap/Thms.lean) · [Fixture](../../tests/ssa/PeggyFieldHeap.lean) · [Appendix A.1, p. 75](https://arxiv.org/pdf/1012.1802v3#page=75)
+at the read port. [Rule statements](../../../Silmaril/SSA/Peggy/FieldHeap/Thms.lean) · [Fixture](../../../tests/ssa/PeggyFieldHeap.lean) · [Appendix A.1, p. 75](https://arxiv.org/pdf/1012.1802v3#page=75)
 
 The adjacent array rules need indexed cells and bounds checks. The inlining
 and collection-summary rules need call and object models. Allocation, class

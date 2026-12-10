@@ -33,7 +33,7 @@ equivalents as distinct, while Rust's NFC-based check rejects them as duplicate
 parameters. The frontend does no NFC normalization or name resolution. Source
 entry points get character validity from the lexer. The grammar also accepts
 caller-built word tokens and checks keywords and raw markers without revalidating
-their characters. [Raw reconstruction theorem](../../Silmaril/Languages/Rust/Token/Thms.lean)
+their characters. [Raw reconstruction theorem](../../../Silmaril/Languages/Rust/Token/Thms.lean)
 
 ## Data provenance
 
@@ -42,7 +42,7 @@ lexer uses `unicode-xid`, which the release lockfile pins to 0.2.6.
 [Core Unicode data](https://github.com/rust-lang/rust/blob/4d91de4e48198da2e33413efdcd9cd2cc0c46688/library/core/src/unicode/unicode_data.rs) · [Compiler lexer](https://github.com/rust-lang/rust/blob/4d91de4e48198da2e33413efdcd9cd2cc0c46688/compiler/rustc_lexer/src/lib.rs) · [Release lockfile](https://github.com/rust-lang/rust/blob/4d91de4e48198da2e33413efdcd9cd2cc0c46688/Cargo.lock)
 
 - Unicode 16.0.0 `DerivedCoreProperties.txt` has SHA-256
-  `39d35161f2954497f69e08bdb9e701493f476a3d30222de20028feda36c1dabd`. [Unicode data](https://www.unicode.org/Public/16.0.0/ucd/DerivedCoreProperties.txt) · [Unicode License v3](../../NOTICES/unicode-16.0.0/LICENSE)
+  `39d35161f2954497f69e08bdb9e701493f476a3d30222de20028feda36c1dabd`. [Unicode data](https://www.unicode.org/Public/16.0.0/ucd/DerivedCoreProperties.txt) · [Unicode License v3](../../../NOTICES/unicode-16.0.0/LICENSE)
 - The `unicode-xid` 0.2.6 crate has SHA-256
   `ebc1c04c71510c7f702b52b7c350734c9ff1295c464a03335b00bb84fc54f853`. [Crate archive](https://static.crates.io/crates/unicode-xid/unicode-xid-0.2.6.crate)
 

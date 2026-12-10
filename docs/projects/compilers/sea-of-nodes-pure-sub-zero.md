@@ -17,8 +17,8 @@ explicit 64-bit zero literal and compares its typed origin with
 the actual right operand. On acceptance, GVN erasure deletes the
 subtraction, routes its surviving uses to the left operand, and
 reindexes the remaining producer addresses and the return wire.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Defs.lean) ·
-[Typed erasure](sea-of-nodes-gvn-elimination.md)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Defs.lean) ·
+[Typed erasure](../sea-of-nodes-gvn-elimination.md)
 
 - `rewrite_exact_rhs` gives equality at the exact typed origin of the
   accepted right operand.
@@ -29,7 +29,7 @@ reindexes the remaining producer addresses and the return wire.
   theorem. That theorem carries agreement through the surviving
   producer table and the return.
 
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/SubZero/Thms.lean)
 
 ## Regression and scope
 
@@ -43,7 +43,7 @@ The rewrite covers the pure literal and subtraction profile. The
 caller supplies the zero producer, and the check uses its explicit
 opcode and origin. Constant inference, branch reasoning, and general
 arithmetic reassociation are outside this rule.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/SubZero/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/SubZero/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.SubZero.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.SubZero.Regression +Silmaril.Proofs.SSA.SeaOfNodes.GVN.Elimination.Regression'

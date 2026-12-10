@@ -46,8 +46,8 @@ encoder checks the Gregorian date and the hour, minute, and second ranges.
 
 The Lean endpoint theorems give the actual word values, civil encode/decode
 equalities, and the range error at the first second above the Int32 maximum.
-[Integer and civil laws](../../Silmaril/Numeric/UnixRepresentation/Thms.lean) ·
-[Endpoint theorems](../../Silmaril/Numeric/UnixRepresentation/Endpoints.lean)
+[Integer and civil laws](../../../Silmaril/Numeric/UnixRepresentation/Thms.lean) ·
+[Endpoint theorems](../../../Silmaril/Numeric/UnixRepresentation/Endpoints.lean)
 
 ## Binary64
 
@@ -78,7 +78,7 @@ the format and uses the virtual upper neighbor 2¹⁰²⁴ at the top. Below
 at most half a payload unit. The encoder's input grid has minimum nonzero
 magnitude 10⁻⁹ in payload units. Subnormal interchange values can still
 be supplied to the decoder.
-[Binary64 laws](../../Silmaril/Numeric/UnixRepresentation/Binary64/Thms.lean)
+[Binary64 laws](../../../Silmaril/Numeric/UnixRepresentation/Binary64/Thms.lean)
 
 ## References and checks
 

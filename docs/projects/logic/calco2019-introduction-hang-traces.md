@@ -27,5 +27,5 @@ lake build --wfail +Silmaril.Papers.Calco2019.Examples.PrintingHangTraces
 ```
 
 [paper]: https://doi.org/10.4230/LIPIcs.CALCO.2019.13
-[traces]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/HangTraces/Thms.lean
-[laws]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/HangTraces/Laws/Thms.lean
+[traces]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/HangTraces/Thms.lean
+[laws]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/HangTraces/Laws/Thms.lean

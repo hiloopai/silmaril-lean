@@ -89,7 +89,7 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.Plain.ByteArray.Examples
 [scalar]: parquet-scalar-page.md#header-and-body-adapter
 [flat]: parquet-flat-page.md#independent-page-fixtures
 [plain]: parquet-plain.md#independent-fixtures
-[vectors]: ../../tests/formats/parquet-plain-byte-array/pyarrow-26.0.1.tsv
-[py]: ../../scripts/parquet-plain-byte-array/PyArrowOracle.py
-[oracle-java]: ../../scripts/parquet-plain-byte-array/PlainByteArrayOracle.java
-[examples]: ../../Silmaril/Formats/Parquet/Plain/ByteArray/Examples.lean
+[vectors]: ../../../tests/formats/parquet-plain-byte-array/pyarrow-26.0.1.tsv
+[py]: ../../../scripts/parquet-plain-byte-array/PyArrowOracle.py
+[oracle-java]: ../../../scripts/parquet-plain-byte-array/PlainByteArrayOracle.java
+[examples]: ../../../Silmaril/Formats/Parquet/Plain/ByteArray/Examples.lean

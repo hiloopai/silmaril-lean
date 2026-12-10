@@ -9,7 +9,7 @@ strict dictionary-only or fallback plan from those parsed headers.
 A PLAIN V2 header selects fallback, whose plan checks the required
 reference prefix and PLAIN suffix. The selected plan and decoder
 return any failure directly.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Dispatch/V2/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Dispatch/V2/Defs.lean)
 
 The strict admitted profiles agree with the dispatcher on the exact
 ordered signed nullable slots. The branch laws also preserve the
@@ -21,7 +21,7 @@ same checked snapshot. Native Date32 IPC preserves the original
 descriptor and each footer-order group through EOS. The first
 indexed source error retains its complete earlier event prefix and
 precedes writer limits.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Dispatch/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Dispatch/V2/Thms.lean) ·
 [PLAIN V2](parquet-date-zstd-v2.md) ·
 [Dictionary-only V2](parquet-date-zstd-dictionary-v2.md) ·
 [Fallback V2](parquet-date-zstd-fallback-v2.md)
@@ -43,8 +43,8 @@ dictionary routing metadata, a wrong compression flag and reentry
 before a damaged dictionary. A two-route corruption checks footer
 error precedence. Each control compares the strict route's result
 and exact completed group prefix.
-[Comparator](../../scripts/parquet-date-zstd-dispatch-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-zstd-dispatch-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-zstd-dispatch-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-zstd-dispatch-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Zstd.Dispatch.V2.Thms \

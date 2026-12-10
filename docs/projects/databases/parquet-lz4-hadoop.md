@@ -48,7 +48,7 @@ implementations, not from the specification.
 
 ## Profile
 
-[`Lz4Hadoop.Frames`](../../Silmaril/Formats/Compression/Lz4Hadoop/Defs.lean)
+[`Lz4Hadoop.Frames`](../../../Silmaril/Formats/Compression/Lz4Hadoop/Defs.lean)
 is zero or more frames, each one single-chunk Hadoop block:
 
 - a big-endian 4-byte decompressed size `u` with `0 < u < 2^31`;
@@ -80,13 +80,13 @@ Codec 5 is not aliased to codec 7: LZ4_RAW is one unframed raw block.
 
 ## Evidence
 
-[`Lz4Hadoop.Examples`](../../Silmaril/Formats/Compression/Lz4Hadoop/Examples.lean)
+[`Lz4Hadoop.Examples`](../../../Silmaril/Formats/Compression/Lz4Hadoop/Examples.lean)
 kernel-checks `Frames` for the exact `c1` and `v11` dictionary-page payloads of
 apache/parquet-testing `data/hadoop_lz4_compressed.parquet` (parquet-mr 1.10.1,
 commit `c2530e407a50ccd9ccefa7292d45c88582c48865`), and for their two-frame
 concatenation. The `v11` block contains a match.
 
-[`Check.py`](../../scripts/parquet-lz4-hadoop/Check.py) runs over that
+[`Check.py`](../../../scripts/parquet-lz4-hadoop/Check.py) runs over that
 repository's `data/` directory with PyArrow 26.0.1, Thrift 0.25.0 and
 python-lz4 4.4.4. It checks:
 

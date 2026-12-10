@@ -47,7 +47,7 @@ input, wrong extents, byte, window, work and page limits and footer
 totals. Late dictionary CRC, trailing data and index failures retain
 the completed group and original address through empty projection
 and precede native IPC output limits.
-[Producer, reference and fixture pins](../../scripts/parquet-recursive-dictionary-brotli-raw-oracle/fixtures.json)
+[Producer, reference and fixture pins](../../../scripts/parquet-recursive-dictionary-brotli-raw-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Chunk.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.Events.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Rows.ToIpc.Thms +Silmaril.Formats.Parquet.ScalarPage.BrotliRaw.Thms

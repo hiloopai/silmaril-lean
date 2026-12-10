@@ -7,7 +7,7 @@ discharges the singleton logical protection. Both sides then evaluate
 `EndCall c;; #[]`. `Example18.post_g_suffix` matches the whole literal
 suffix through the return of the empty value. `post_g_suffix_in_pool` lifts
 it to one selected slot.
-[Lean suffix theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Suffix/Thms.lean)
+[Lean suffix theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Suffix/Thms.lean)
 
 ## Frozen sources
 
@@ -89,7 +89,7 @@ contains zero on both sides, so the integer clause supplies the exact
 `PublicAt` required by `publish_singleton`. The theorem supplies the
 published byte, empty token, forward state relation, source well-formedness
 and unchanged external `ActivatedRetag` footprint to `match_published_exit`.
-[Lean prefix theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Prefix/Thms.lean)
+[Lean prefix theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Prefix/Thms.lean)
 
 ## Checked obligation
 
@@ -148,7 +148,7 @@ chosen slot. It returns a six-selection source run of the same slot,
 an empty value in each selected slot, and the new `PoolRel`. Other slots
 retain their evidence. The caller supplies the chosen thread relation's
 evidence for the two empty values.
-[Lean exit theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Thms.lean)
+[Lean exit theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Thms.lean)
 
 ## Scheduler premises
 
@@ -158,7 +158,7 @@ executions, a caller needs a `LocalSimulation` for all slots with an
 interpretation preserved by their steps, its `Related` and source
 `PoolSafe` premises, a decreasing rank on target steps matched with zero
 source steps, and `FramedFinish` for source-only completion after a target
-return. [Scheduler theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Scheduler/Thms.lean)
+return. [Scheduler theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Scheduler/Thms.lean)
 
 ## Remaining path to contextual refinement
 

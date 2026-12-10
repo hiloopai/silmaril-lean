@@ -52,7 +52,7 @@ checksums, trailing or concatenated input, and separately wrong stored
 and decoded footer totals. Late LZ4, GZIP and Zstd failures retain
 the earlier groups through empty projection. The late Zstd checksum
 control exercises that property across four differently encoded groups.
-[Producer, source and IPC pins](../../scripts/parquet-recursive-two-list-more-codecs-oracle/fixtures.json)
+[Producer, source and IPC pins](../../../scripts/parquet-recursive-two-list-more-codecs-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoList.Rows.ToIpc.Thms

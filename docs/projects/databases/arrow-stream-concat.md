@@ -16,7 +16,7 @@ zero-column batch retains its row count. Present empty text, Unicode and
 null slots retain their exact logical values. The source reader applies
 the flat profile's existing metadata and layout refusals.
 
-[Adapter](../../Silmaril/Formats/Arrow/StreamConcat/Defs.lean) · [Stock reader](../../Silmaril/Formats/Arrow/Body/Defs.lean) · [Stock writer](../../Silmaril/Formats/Arrow/StreamWriter/Defs.lean)
+[Adapter](../../../Silmaril/Formats/Arrow/StreamConcat/Defs.lean) · [Stock reader](../../../Silmaril/Formats/Arrow/Body/Defs.lean) · [Stock writer](../../../Silmaril/Formats/Arrow/StreamWriter/Defs.lean)
 
 ## Limits and laws
 
@@ -49,11 +49,11 @@ emission. `concat_readback` proves the exact schema and batch sequence
 through EOS, the EOS location, and the aggregate row, cell, batch,
 byte and work bounds. `concat_table_append` proves that collecting those
 batches yields the ordered append of the two source tables.
-[Public laws](../../Silmaril/Formats/Arrow/StreamConcat/Thms.lean)
+[Public laws](../../../Silmaril/Formats/Arrow/StreamConcat/Thms.lean)
 
 ## Reproduction
 
-Use the [hash-pinned PyArrow 26.0.1 environment](../../tests/formats/arrow-ipc/requirements.txt).
+Use the [hash-pinned PyArrow 26.0.1 environment](../../../tests/formats/arrow-ipc/requirements.txt).
 
 ```sh
 roots='arrow_ipc_metadata_tests +Silmaril.Formats.Arrow.StreamConcat.Axioms'
@@ -73,4 +73,4 @@ It reads the actual 2,008-byte Lean carrier, checks the exact schema and
 batch sequence, and compares the logical result to `concat_tables`.
 It also checks the final carrier position at EOS and the source and
 output hashes.
-[Native tests](../../Silmaril/Formats/Arrow/StreamConcat/Tests.lean) · [Oracle](../../scripts/arrow-stream-concat-oracle/check.py)
+[Native tests](../../../Silmaril/Formats/Arrow/StreamConcat/Tests.lean) · [Oracle](../../../scripts/arrow-stream-concat-oracle/check.py)

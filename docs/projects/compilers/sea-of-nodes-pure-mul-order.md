@@ -16,8 +16,8 @@ producer. The typed slots and return wire stay fixed. In both
 profiles, `fold_locals_eq` proves equality of the complete producer
 store and `fold_eval_eq` proves return equality at every typed
 input.
-[Arithmetic API](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Thms.lean) ·
-[Comparison API](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean)
+[Arithmetic API](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Thms.lean) ·
+[Comparison API](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean)
 
 ```lean
 import Silmaril.SSA.SeaOfNodes.Pure.ConstantFold.Thms
@@ -39,7 +39,7 @@ that the existing right-identity checker accepts the commuted
 this order rule only for multiplication. Simple's negated
 subtraction requires a unary minus opcode and its add-spine
 reassociation constructs a new intermediate value.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/MulOrderRegression.lean) ·
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/MulOrderRegression.lean) ·
 [Right identities](sea-of-nodes-pure-right-identities.md) ·
 [Pinned subtraction](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/SubNode.java#L37-L49) ·
 [Pinned add reassociation](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/AddNode.java#L45-L74)

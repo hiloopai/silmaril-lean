@@ -20,7 +20,7 @@ meet to `TypeInteger.BOT` and reach the rotated rule after the original
 right-zero and two-right-constants checks. The refusal
 `constantOriginalColumn` takes priority over equal sums.
 `differentSums` leaves the candidate to the distinct-sum entry point.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Collapse/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Collapse/Defs.lean) ·
 [Distinct-sum rotation](sea-of-nodes-diamond-add-phi-rotate-pair.md)
 
 The emitted native program retains the shared table, predicate and
@@ -41,7 +41,7 @@ outside the proof.
 `rewrite_slot_eval_eq` proves agreement at each original predecessor,
 and `rewrite_returns_iff` proves both directions of finite-return
 equivalence for every typed input.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Collapse/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Collapse/Thms.lean)
 
 ```lean
 module
@@ -78,7 +78,7 @@ example : (run 3 8 false 5, run 1 6 true 5) = (.ok 7, .ok 5) := rfl
 
 The regression covers both Region orders, equal sums with wraparound,
 the zero suffix, and precedence for originally constant columns.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Collapse/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Collapse/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Collapse.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Collapse.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Regression'

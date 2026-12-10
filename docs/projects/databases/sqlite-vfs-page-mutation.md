@@ -6,7 +6,7 @@ interval. The bounded read-write backing supplies that premise for two
 operations on the page's open handle. Both start from a complete page in
 the old file and preserve the mode observed through that handle.
 [Cache hit contract](sqlite-vfs-cache-hit.md) ·
-[Public statements](../../Silmaril/Machine/SqliteVfs/PageRead/MutationFrame/Thms.lean)
+[Public statements](../../../Silmaril/Machine/SqliteVfs/PageRead/MutationFrame/Thms.lean)
 
 - `write_preserves_page` applies to a successful write. If the write ends at
   or before the page start, or starts at or after the page end, every byte
@@ -32,4 +32,4 @@ The kernel checks a write ending at the page start, a write beyond EOF, and
 a truncate exactly to the page end. A successful overlapping write changes
 a page byte and falsifies agreement. The check module prints the transitive
 axioms of the two public theorems.
-[Kernel fixtures](../../Silmaril/Machine/SqliteVfs/PageRead/MutationFrame/Checks.lean)
+[Kernel fixtures](../../../Silmaril/Machine/SqliteVfs/PageRead/MutationFrame/Checks.lean)

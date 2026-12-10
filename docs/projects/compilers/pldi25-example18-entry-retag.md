@@ -7,7 +7,7 @@ and exact initialized footprint of a successful literal sparse retag.
 `retag_setup_reserved` matches the local copy, retag, pointer writeback and
 let for an incoming referent with a singleton root. It supplies the Reserved
 `FramedState` and exact runtime trees required by `Activation.Site`.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Thms.lean)
 [Open-call proof](pldi25-example18-open-call.md)
 
 ## Frozen sources
@@ -90,7 +90,7 @@ every old descendant intact, and materializes the new child's Reserved
 byte under the fresh strong protector. The proof preserves the ordered
 path and protector relation, its old permission witnesses, both
 well-formed states, and the exact call token and cleanup facts.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Thms.lean)
 
 The result reaches the literal call to `f` with the paired Reserved frame.
 `Activation.Site` still requires exactly the root and newly retagged

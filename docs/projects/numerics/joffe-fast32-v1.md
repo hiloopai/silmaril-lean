@@ -5,7 +5,7 @@ map, bucket reduction and backwards calendar. The Lean model follows the C++20
 arithmetic at revision `e35f46b8e1a2d35433dc1b84f2ea02d9166b1602` and uses
 signed Unix epoch days and astronomical Gregorian years. The source is
 copyright © 2025 Ben Joffe under the Boost Software License 1.0.
-[License](../../NOTICES/fast-date-benchmarks/LICENSE) ·
+[License](../../../NOTICES/fast-date-benchmarks/LICENSE) ·
 [Fast date](https://www.benjoffe.com/fast-date) ·
 [Safe date](https://www.benjoffe.com/safe-date) ·
 [Backwards counting](https://www.benjoffe.com/fast-date-64) ·
@@ -33,8 +33,8 @@ validity, signed year representability and signed `year + 5880000`. On that
 guard the returned word models the source, with exactness established when
 the canonical epoch day fits Int32. Outside the stated exactness intervals,
 coverage is limited to the listed regression cases, including the historical
-wide witness. [Definitions](../../Silmaril/Numeric/Gregorian/JoffeFast32/Defs.lean) ·
-[Theorems](../../Silmaril/Numeric/Gregorian/JoffeFast32/Thms.lean)
+wide witness. [Definitions](../../../Silmaril/Numeric/Gregorian/JoffeFast32/Defs.lean) ·
+[Theorems](../../../Silmaril/Numeric/Gregorian/JoffeFast32/Thms.lean)
 
 On every proved intersection the measured signed difference is zero for each
 ordered pair of the four v1 profiles. The Boost fixed-width overlap is
@@ -65,7 +65,7 @@ over the 366 possible reverse ordinals proves the two field computations
 agree and establishes the March ordinal and civil field bounds. The
 remaining calendar proof reduces a reverse day to one 146097-day cycle,
 proves the leap-February case, and applies the March-coordinate and 400-year
-laws on main. [Calendar proof](../../Silmaril/Proofs/Numeric/Gregorian/JoffeFast32/Backwards.lean) ·
+laws on main. [Calendar proof](../../../Silmaril/Proofs/Numeric/Gregorian/JoffeFast32/Backwards.lean) ·
 [March adapter #5563](https://github.com/hiloopai/silmaril-lean/commit/d420355b1c311187bd37100342bd693c25ca3247)
 
 For narrow, the reverse day is `11260485 − day` and runs from 0 through
@@ -81,7 +81,7 @@ reverse word represents `160958 + 15025·bucket − remainder`, between
 29887 and 492485133. This interval fits the same proved reverse arithmetic
 window. The signed year offset is `400·(bucket − 14693) − 1`. The fix adds
 146097 to the reverse offset and 400 to the signed year offset.
-[Fixed-width proofs](../../Silmaril/Proofs/Numeric/Gregorian/JoffeFast32/FixedWidth.lean)
+[Fixed-width proofs](../../../Silmaril/Proofs/Numeric/Gregorian/JoffeFast32/FixedWidth.lean)
 
 ## Regression observations
 
@@ -102,7 +102,7 @@ rejection produce no measured day difference.
 | `-2147468785` | Historical wide, both | `(-5877842, 9, 15)` | `-88192` |
 | `-2147468785` | Fixed wide, both | `(-5877600, 3, 2)` | `0` |
 
-[Regression tests](../../Silmaril/Numeric/Gregorian/JoffeFast32/Tests.lean)
+[Regression tests](../../../Silmaril/Numeric/Gregorian/JoffeFast32/Tests.lean)
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Gregorian.JoffeFast32.Thms +Silmaril.Numeric.Gregorian.JoffeFast32.Tests

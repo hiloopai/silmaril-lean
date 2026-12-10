@@ -1,6 +1,6 @@
 # Ground UFLIA clausification
 
-[Skeleton extraction and encoding](../../Silmaril/Logic/Smt/DPLLT/Clausification/Defs.lean)
+[Skeleton extraction and encoding](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Defs.lean)
 take a finite list of ground UFLIA Boolean terms and produce an `AtomMap` and
 a DIMACS CNF. The traversal lowers Boolean constants, negation, conjunction,
 disjunction, Boolean equality and Boolean `ite`. It keeps integer comparisons,
@@ -22,7 +22,7 @@ a node on demand, and evaluating several nodes can revisit their shared inputs.
 
 ## Semantics and solver boundary
 
-[The public theorems](../../Silmaril/Logic/Smt/DPLLT/Clausification/Thms.lean)
+[The public theorems](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Thms.lean)
 show that any UFLIA model satisfying the input gives a satisfying Boolean
 assignment. The extension keeps the model's atom values and evaluates the
 auxiliary nodes under those values. Conversely, a CNF assignment and a UFLIA
@@ -30,7 +30,7 @@ model realizing its atom values certify that the same model satisfies the
 source. A Boolean assignment alone can satisfy the CNF for a theory-inconsistent
 input.
 
-The [DPLL(T) adapter](../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Thms.lean)
+The [DPLL(T) adapter](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Thms.lean)
 passes the generated clauses to the existing executable search with their
 order and polarity intact. It compacts the variable table to the original
 atoms and the auxiliary variables that occur in the clauses. Each auxiliary
@@ -52,7 +52,7 @@ Search terminates on every finite input. A definitive verdict is guaranteed
 under checked oracle coverage. `solve_isSome_of_live` needs answers only on projections of the live
 Boolean leaves. `solve_sat_iff` and `solve_unsat_iff` use the existing
 `TheoryOracle.Complete` contract for total original trails. The
-[adapter regressions](../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Tests.lean)
+[adapter regressions](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Tests.lean)
 run nonclausal SAT, theory UNSAT and unknown examples and check the
 entailment entry point.
 
@@ -61,7 +61,7 @@ the theory indices. `unsat_of_learned_unsat` transports a Boolean refutation
 after adding those clauses to the source. A pure Boolean refutation can go
 through `unsatReduction` and an existing `SoundChecker`.
 
-[Checked examples](../../Silmaril/Logic/Smt/DPLLT/Clausification/Tests.lean)
+[Checked examples](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Tests.lean)
 prove the SMT model extension and show how accepted LRAT certificates lift to
 the source. Executable guards pin the DIMACS body, the projected trail and atom
 sharing, and run the LRAT checker both with and without a learned arithmetic clause.
@@ -76,8 +76,8 @@ shares atoms by node-by-node comparison (`Uflia.Term.same`). Both encoders are `
 above. `Direct.Candidate.check` validates a compiler-supplied table and CNF against the encoder.
 `Direct.unsatReduction` is the pure Boolean reduction. Only soundness is stated for the direct
 encoder.
-[Direct encoder](../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Thms.lean) ·
-[kernel goldens](../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Tests.lean)
+[Direct encoder](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Thms.lean) ·
+[kernel goldens](../../../Silmaril/Logic/Smt/DPLLT/Clausification/Direct/Tests.lean)
 
 The Boolean reduction uses Tseitin's definitional encoding.
 G. S. Tseitin, *On the Complexity of Derivation in Propositional Calculus*,

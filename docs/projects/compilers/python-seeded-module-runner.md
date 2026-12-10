@@ -5,7 +5,7 @@ consumes the checked instruction stream from the ordinary module-call
 compiler. Callers opt in by passing a `Core.Module.SeededCall.Namespace`
 to `Seeded.run`. Module bindings and builtin bindings remain separate
 throughout execution. The ordinary module runner has its own entry point.
-[Seeded entry](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/Defs.lean)
+[Seeded entry](../../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/Defs.lean)
 · [Closed host-free calls](python-module-seeded-call.md)
 
 The seeded profile admits integer literals, global reads, single-name
@@ -144,7 +144,7 @@ the linked compiler. These reads do not call `f`, inspect its cell contents,
 or create a code or tuple object. Missing metadata and wrong name-table
 versions stay outside Python exception delivery; a missing receiver and
 false membership remain `NameError` and an empty `AssertionError`.
-See the [pinned scope and rebinding differential](../../scripts/check-python-module-code-metadata.py).
+See the [pinned scope and rebinding differential](../../../scripts/check-python-module-code-metadata.py).
 
 `Observation.calls` records evaluated argument calls in order, then the
 settled outer receipt. A missing outer name emits no nested-call receipts.
@@ -166,7 +166,7 @@ state for a direct call. `run_directDiscard_unsupported` gives the
 unadmitted descriptor or parameter boundary.
 `SeededCall.runObserved_result` and `Expectation.caught_iff` characterize
 closed execution and the catch payload.
-[Runner theorems](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/Thms.lean)
+[Runner theorems](../../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/Thms.lean)
 
 
 ## Module tuple `for` and integer-guard `while`
@@ -228,21 +228,21 @@ outer active exception. Classes come from the caller's namespace or
 captured builtin object, never implicit provisioning. This cursor does
 not model handler targets, class tuples, or exception context objects.
 
-The [tuple-loop differential](../../scripts/check-python-bounded-tuple-for.py)
-and [integer-guard differential](../../scripts/check-python-integer-while.py)
+The [tuple-loop differential](../../../scripts/check-python-bounded-tuple-for.py)
+and [integer-guard differential](../../../scripts/check-python-integer-while.py)
 compare the unchanged `testfor1.py`–`testfor4.py` and `testwhile1.py`–
 `testwhile4.py`, including exact physical prefixes, with CPython 3.13.5.
 Controls exercise ordered name reads and writes, nested exits, exhaustion,
 short-circuiting, and reached cutoff state. The
-[loop/finally differential](../../scripts/check-python-loop-finally.py)
+[loop/finally differential](../../../scripts/check-python-loop-finally.py)
 checks seven unchanged `testloopfinally` pins, their physical prefixes,
 and cleanup precedence, reached state and cutoffs inside cleanup. The
-[text-loop differential](../../scripts/check-python-text-loop-finally.py)
+[text-loop differential](../../../scripts/check-python-text-loop-finally.py)
 checks both unchanged `while-break-finally.py` and
 `while-continue-finally.py`. Their final assertion succeeds in both
 existing legacy helper placements; empty builtins reaches the same
 `chk = 100` before failing to find `___assertEqual`. The
-[typed handler differential](../../scripts/check-python-protected-handler.py)
+[typed handler differential](../../../scripts/check-python-protected-handler.py)
 compares `testloopfinally1.py`, `testloopfinally5.py` and `testtry12.py`,
 with true-empty inputs and with explicitly supplied classes in each
 placement. It also checks selection failures and a cutoff inside an arm.
@@ -266,7 +266,7 @@ cursor, with a proof that the finite step projects to the ordinary
 step. This slice does not add linked iterators, nested protected suites,
 handlers in the returning suite, or new provisioning.
 
-The [linked return differential](../../scripts/check-python-linked-return-finally.py)
+The [linked return differential](../../../scripts/check-python-linked-return-finally.py)
 checks the unchanged `testfuncfinally2.py` and `testfuncfinally3.py`,
 their physical prefixes, and reached state and frame controls against
 CPython 3.13.5.
@@ -289,7 +289,7 @@ and the module finishes with `e` absent. The empty, legacy, and narrow
 recipes still deliver the missing `TypeError` lookup. The module provider
 is the same in the stock projection and split-provider runs; there is no
 entered child frame in this pin. Run the
-[CPython differential](../../scripts/check-python-try-delete-name.py) with
+[CPython differential](../../../scripts/check-python-try-delete-name.py) with
 `--corpus /path/to/pinned/rigorous --output /path/to/evidence.json`.
 
 ## Exact stock exception-class assertions in a module `try`
@@ -307,7 +307,7 @@ added by this rule.
 The unchanged `testtry4.py` (`raise Exception`) and `testtry5.py`
 (`raise Exception()`) complete with the existing broad stock module
 supplies. Empty, legacy and narrow recipes still miss `Exception`
-before entering the handler. The [`CPython comparison`](../../scripts/check-python-exception-class-test.py)
+before entering the handler. The [`CPython comparison`](../../../scripts/check-python-exception-class-test.py)
 checks both whole inputs, the exact subclass of a caught instance,
 lookup order, and the reached namespace through handler cleanup.
 
@@ -323,7 +323,7 @@ return operands are evaluated in the reached frame before unwinding.
 Live cutoffs in either arm preserve the reached frame and writes without
 a completed Seeded receipt. This checker does not add typed filters,
 bound targets, nested protected suites or exception provisioning.
-The [pinned `elseReturn.py` differential](../../scripts/check-python-linked-bare-else.py)
+The [pinned `elseReturn.py` differential](../../../scripts/check-python-linked-bare-else.py)
 checks these boundaries against CPython 3.13.5.
 
 ## Remaining call and closure inventory
@@ -568,7 +568,7 @@ then handles each omission/override case on lines 19–22 and the excess
 actual on line 23, which does not enter or allocate a tuple. The binder's
 payload is the existing structured `positionalArity` (expected and supplied
 counts), not CPython's formatted `TypeError.args` string. The [CPython 3.13.5
-differential](../../scripts/check-python-saved-default-callback.py) loads the
+differential](../../../scripts/check-python-saved-default-callback.py) loads the
 original helpers by hash and checks the reached values, identities and
 receipts.
 
@@ -641,7 +641,7 @@ spread, a list spread, multiple spreads, or keyword binding.
 This admits and executes the unchanged `lambda_stararg.py` with both
 explicit helper placements, including the final caught shortage. Without
 the helpers the newly admitted file instead stops at the original missing
-`___assertEqual`. The [differential](../../scripts/check-python-lambda-tuple-spread.py)
+`___assertEqual`. The [differential](../../../scripts/check-python-lambda-tuple-spread.py)
 checks all physical prefixes of both lambda fixtures and the refusal and
 cutoff boundaries.
 
@@ -669,7 +669,7 @@ outside the rule.
 
 Both unchanged files complete in the three runners with the original
 explicit helpers and `TypeError`, and without the helpers reach their
-first missing `___assertEqual`. The [named-definition differential](../../scripts/check-python-saved-definition-returns.py)
+first missing `___assertEqual`. The [named-definition differential](../../../scripts/check-python-saved-definition-returns.py)
 checks executable physical prefixes, reached effects and tuple identities,
 arity errors, ordered mismatch, and cutoff without a helper receipt.
 
@@ -699,7 +699,7 @@ call still refuses. The nested arithmetic actual `f() + 0` in
 `test-add-with-funcs.py` is a separate compiler boundary. None of these
 changes installs helpers implicitly.
 
-The [linked-name differential](../../scripts/check-python-linked-name-augment.py)
+The [linked-name differential](../../../scripts/check-python-linked-name-augment.py)
 checks original bytes, physical prefixes and both helper placements, plus
 aliasing of shared cells, shadowing, reached updates, error priority,
 refusal, and cutoff against CPython 3.13.5.
@@ -716,7 +716,7 @@ admission. Unchanged `nonlocal-function.py` now completes in all three
 runners with the original helpers in either explicit placement. With
 truly empty inputs it unpacks the pair and then reaches the missing
 `___assertEqual`, just as CPython does. The
-[closure-pair differential](../../scripts/check-python-closure-pair-unpack.py)
+[closure-pair differential](../../../scripts/check-python-closure-pair-unpack.py)
 checks the exact prefixes, child identities, captured-cell updates, and
 negative controls against CPython 3.13.5.
 
@@ -1192,7 +1192,7 @@ callee and argument error precedence, receipt order, assertion delivery,
 and residual bindings. Unsupported fixtures run only in Lean. The
 optional upstream check validates the revision and raw-file hashes
 before emitting the same inputs under the empty, legacy and opt-in projections.
-[Fixtures](../../tests/languages/python/source-module-entry/check_seeded_run.py)
+[Fixtures](../../../tests/languages/python/source-module-entry/check_seeded_run.py)
 
 
 ## Fixed and supplemental legacy replay

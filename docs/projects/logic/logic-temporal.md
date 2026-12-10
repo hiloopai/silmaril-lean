@@ -1,6 +1,6 @@
 # Temporal logics: LTL, CTL* and Büchi automata
 
-Linear temporal logic (negation normal form, tableau, recurrence), CTL* (finite and infinite paths, terminal and maximal paths, NNF, the finite scalar and nested compilers into the modal μ-calculus and its compiler institution), and Büchi automata (base formulas, generalized acceptance, paths) as institutions, registered with their comorphisms in the [logic graph](logic-graph.md). The sections below are the guides of each development.
+Linear temporal logic (negation normal form, tableau, recurrence), CTL* (finite and infinite paths, terminal and maximal paths, NNF, the finite scalar and nested compilers into the modal μ-calculus and its compiler institution), and Büchi automata (base formulas, generalized acceptance, paths) as institutions, registered with their comorphisms in the [logic graph](../logic-graph.md). The sections below are the guides of each development.
 
 ## Linear temporal logic: properties of one infinite run
 
@@ -37,7 +37,7 @@ In a trace where `running` is always true and `done` always false:
 - `weakUntil running done` holds.
 
 These are theorems about the actual `completes` and `loops` models in
-[`LTL/Examples.lean`](../../Silmaril/Logic/Temporal/LTL/Examples.lean). They show why a
+[`LTL/Examples.lean`](../../../Silmaril/Logic/Temporal/LTL/Examples.lean). They show why a
 safety claim such as “the system keeps running” does not imply completion.
 
 ## Renaming and the institution interface
@@ -420,14 +420,14 @@ this later integration check does not replace the historical local build limits.
 
 CTL* allows temporal operations on a selected path and allows a state formula
 inside that path to quantify again over paths. The
-[definitions](../../Silmaril/Logic/Temporal/CTLStar/Defs.lean) use mutually inductive
+[definitions](../../../Silmaril/Logic/Temporal/CTLStar/Defs.lean) use mutually inductive
 `StateFormula` and `PathFormula` types with direct, mutually recursive
 satisfaction. They do not define CTL* through a CTL, LTL or modal μ translation.
 Models use actual pointed Kripke frames, arbitrary state carriers, transition
 relations and state-dependent atom valuations.
 
 On an infinite path, `G F write` means writing infinitely often. The serial
-[branching example](../../Silmaril/Logic/Temporal/CTLStar/Examples.lean) has an infinite
+[branching example](../../../Silmaril/Logic/Temporal/CTLStar/Examples.lean) has an infinite
 spine with a write exit at every spine state; each write exit leads permanently
 to a non-writing sink. Along the spine, every state has some path to a write,
 so `EG EF write` is true. Every single path either stays on the spine without
@@ -498,7 +498,7 @@ The pinned `goranko-rumberg-2024-temporal-logic` in `references.bib`
 and Cambridge lecture9 printed slides17 and22–24 describe infinite
 computations. The main semantics is an explicit maximal-path extension of that
 convention. The
-[independent infinite interpretation](../../Silmaril/Logic/Temporal/CTLStar/Infinite/Defs.lean)
+[independent infinite interpretation](../../../Silmaril/Logic/Temporal/CTLStar/Infinite/Defs.lean)
 uses direct mutual recursion on the full syntax. `StateFormula.holds_infinite`
 and `PathFormula.holds_infinite` prove agreement on serial frames for every
 formula. The sources' top-level initial-state-set semantics is represented here
@@ -521,7 +521,7 @@ from the existing individual-trace LTL institution.
 
 ## Institution maps and model arrows
 
-The [theorem header](../../Silmaril/Logic/Temporal/CTLStar/Thms.lean) packages atom
+The [theorem header](../../../Silmaril/Logic/Temporal/CTLStar/Thms.lean) packages atom
 renamings, model reducts, sentence naturality and exact satisfaction. Both
 presentations admit the same full CTL* syntax and the same model objects:
 
@@ -546,7 +546,7 @@ category, not because CTL* requires discrete arrows.
 
 Both comorphisms have exact model expansions. Explicit theorems preserve and
 reflect satisfiability, unsatisfiability and semantic consequence. The
-[Hets span](../../Silmaril/Logic/Temporal/CTLStar/Hets/Defs.lean) registers both actual
+[Hets span](../../../Silmaril/Logic/Temporal/CTLStar/Hets/Defs.lean) registers both actual
 maps and an actual inclusion path using the existing typed graph machinery.
 The rich-to-discrete presentation map is not an additional source-diagram
 subsumption claim.
@@ -1715,11 +1715,11 @@ claim that Lean evaluated the generated automata by computation.
 
 ## Evidence and provenance
 
-Implementation is in [Compiler/Defs.lean](../../Silmaril/Logic/Temporal/CTLStar/Compiler/Defs.lean),
-with [language and correctness proofs](../../Silmaril/Proofs/Logic/Temporal/CTLStar/Compiler/Language.lean),
-[syntax naturality](../../Silmaril/Proofs/Logic/Temporal/CTLStar/Compiler/Naturality.lean),
-[controls](../../Silmaril/Logic/Temporal/CTLStar/Compiler/Examples.lean) and
-[exact axiom guards](../../Silmaril/Logic/Temporal/CTLStar/Compiler/Audits.lean).
+Implementation is in [Compiler/Defs.lean](../../../Silmaril/Logic/Temporal/CTLStar/Compiler/Defs.lean),
+with [language and correctness proofs](../../../Silmaril/Proofs/Logic/Temporal/CTLStar/Compiler/Language.lean),
+[syntax naturality](../../../Silmaril/Proofs/Logic/Temporal/CTLStar/Compiler/Naturality.lean),
+[controls](../../../Silmaril/Logic/Temporal/CTLStar/Compiler/Examples.lean) and
+[exact axiom guards](../../../Silmaril/Logic/Temporal/CTLStar/Compiler/Audits.lean).
 The receipt
 binds revisions, file hashes, source correspondence and raw logs.
 
@@ -1853,7 +1853,7 @@ reads one letter per step, chooses a next automaton state, and accepts when one
 infinite run visits its accepting states arbitrarily late. Nondeterminism means
 there may be several choices; acceptance requires one coherent accepting run.
 
-The [definitions](../../Silmaril/Logic/Temporal/Buchi/Automaton/Defs.lean) use
+The [definitions](../../../Silmaril/Logic/Temporal/Buchi/Automaton/Defs.lean) use
 `Automaton Letter n` with states `Fin n`, sets of initial and accepting states,
 and a transition relation `step q letter r`. An empty state set is allowed.
 `IsRun`, `Recurrent`, `AcceptsFrom` and `Accepts` are defined directly using
@@ -1885,7 +1885,7 @@ flowchart LR
   S --> F["Arbitrarily late accepting visits"]
 ```
 
-The [bridge theorems](../../Silmaril/Logic/Temporal/Buchi/Automaton/Thms.lean) pair and
+The [bridge theorems](../../../Silmaril/Logic/Temporal/Buchi/Automaton/Thms.lean) pair and
 project these independently specified sequences:
 
 ```text
@@ -1901,7 +1901,7 @@ accepting state that can continue into Z; the outer **greatest fixed point** ν
 permits that search to repeat forever. Graphs may have arbitrary infinite
 branching and deadlocks. An accepting deadlock cannot supply an infinite run.
 
-The [modal connection](../../Silmaril/Logic/Temporal/Buchi/Automaton/Modal.lean)
+The [modal connection](../../../Silmaril/Logic/Temporal/Buchi/Automaton/Modal.lean)
 constructs an actual pointed product model and the closed scalar formula
 `ν Z. μ Y. ((accepting ∧ ◇ Z) ∨ ◇ Y)`. `acceptsPath_iff_formula` proves the
 same equivalence for that actual syntax, at some initial product point.
@@ -1909,7 +1909,7 @@ This formula lives on the product graph.
 
 ## Concrete guards for the base-model compiler
 
-The [symbolic interface](../../Silmaril/Logic/Temporal/Buchi/Automaton/Symbolic.lean)
+The [symbolic interface](../../../Silmaril/Logic/Temporal/Buchi/Automaton/Symbolic.lean)
 gives every pair of finite states one finite propositional `Guard Atom`.
 Guards contain positive/negative atoms, true/false, conjunction and disjunction.
 Their letters are actual atom valuations `Atom → Prop`; there is no arbitrary
@@ -1928,7 +1928,7 @@ actual model reduct, with the same worlds and automaton coordinates.
 
 ## Checked controls and boundary
 
-The [examples](../../Silmaril/Logic/Temporal/Buchi/Automaton/Examples.lean) include:
+The [examples](../../../Silmaril/Logic/Temporal/Buchi/Automaton/Examples.lean) include:
 
 - A nondeterministic two-state automaton with both accepting and rejecting runs.
 - A three-state automaton that waits in state 0, visits accepting state 1 once,
@@ -2160,9 +2160,9 @@ The fixed-point notation describes sets of states:
 - **ν** chooses the greatest fixed point, the largest solution. The outer ν
   retains states from which that finite search can be repeated indefinitely.
 
-The [definitions](../../Silmaril/Logic/Temporal/Buchi/Defs.lean) expose `Accepts`,
+The [definitions](../../../Silmaril/Logic/Temporal/Buchi/Defs.lean) expose `Accepts`,
 exact-length finite `ReachIn`, and the monotone `inner`/`outer` operators.
-The [theorems](../../Silmaril/Logic/Temporal/Buchi/Thms.lean) expose
+The [theorems](../../../Silmaril/Logic/Temporal/Buchi/Thms.lean) expose
 `accepts_iff_gfp`, generic deadlock exclusion and monotonicity under enlarging
 edges/accepting sets. The proof uses actual Knaster–Tarski fixed points.
 
@@ -2175,7 +2175,7 @@ actual successor in `Z` and restart. Natural-number well-foundedness forces
 arbitrarily late accepting visits on the single recursively chosen path.
 Classical choice supplies these unrestricted graph choices.
 
-The separate [modal connection](../../Silmaril/Logic/Temporal/Buchi/Modal.lean)
+The separate [modal connection](../../../Silmaril/Logic/Temporal/Buchi/Modal.lean)
 defines the actual closed syntax
 `ν Z. μ Y. ((p ∧ ◇a Z) ∨ ◇a Y)` as `infinitelyOften a p`.
 `infinitelyOften_denote` proves exact equality with the independently defined
@@ -2184,7 +2184,7 @@ set fixed point; `infinitelyOften_iff` then applies the path theorem.
 the existing pointed modal-μ models and their equality-only model arrows;
 no richer model-category invariance or new institution map is claimed.
 
-The [controls](../../Silmaril/Logic/Temporal/Buchi/Examples.lean) check an infinite
+The [controls](../../../Silmaril/Logic/Temporal/Buchi/Examples.lean) check an infinite
 natural chain with separated even-number accepting visits, rejection of a
 single accepting visit, an accepting deadlock, an empty carrier, and a hub
 with infinitely many successors. A separate branching graph always offers an
@@ -2193,7 +2193,7 @@ nonaccepting trap. It therefore rejects replacement of one repeatedly
 accepting path by separately chosen eventuality witnesses. Positive and
 negative controls also evaluate the actual modal formula.
 
-[Audits](../../Silmaril/Logic/Temporal/Buchi/Audits.lean) contain 19 exact foundational
+[Audits](../../../Silmaril/Logic/Temporal/Buchi/Audits.lean) contain 19 exact foundational
 axiom-output guards. The final targeted incremental `--wfail` build passed
 with zero compiler errors or warnings. Full PR CI then passed at
 `31724f5abe793d8cbde7eca13e499de664e25b03`

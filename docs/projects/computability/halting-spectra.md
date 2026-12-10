@@ -6,8 +6,8 @@ irrelevant. `isSpectrum_iff_re` identifies these sets exactly with Mathlib's
 `REPred` on membership. `computablePred_iff_spectra` gives Post's theorem
 in this setting. The set and its complement both have halting recognizers
 exactly when membership has a total computable Boolean indicator.
-[Definitions](../../Silmaril/Computability/HaltingSpectrum/Defs.lean) ·
-[Theorems](../../Silmaril/Computability/HaltingSpectrum/Thms.lean) ·
+[Definitions](../../../Silmaril/Computability/HaltingSpectrum/Defs.lean) ·
+[Theorems](../../../Silmaril/Computability/HaltingSpectrum/Thms.lean) ·
 [Mathlib's recursively enumerable predicates](https://github.com/leanprover/downstream-lean4/blob/569134c2fc750d92baa85d50cd925a7e20a93dd2/mathlib4/Mathlib/Computability/RE.lean) ·
 [Carneiro, *Formalizing Computability Theory via Partial Recursive Functions*](https://doi.org/10.4230/LIPIcs.ITP.2019.12)
 
@@ -30,7 +30,7 @@ The checked adapter example proves both directions for Mathlib's fuel-indexed
 evaluator. The other examples cover the empty and full sets, specialization
 at a particular input, and a blank-input halting index set whose complement
 has no spectrum.
-[Checked examples](../../Silmaril/Computability/HaltingSpectrum/Examples.lean)
+[Checked examples](../../../Silmaril/Computability/HaltingSpectrum/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Computability.HaltingSpectrum.Examples

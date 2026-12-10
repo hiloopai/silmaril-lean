@@ -18,8 +18,8 @@ Every later Store changes the version, so an intervening write invalidates
 an earlier candidate even when the write uses a different argument.
 The address comparison uses wire identity. Different address arguments
 may alias.
-[Straight-line forwarding](sea-of-nodes-load-forwarding.md) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Defs.lean)
+[Straight-line forwarding](../sea-of-nodes-load-forwarding.md) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Defs.lean)
 
 `checkJoined_latch_reads` proves that the word actually latched at the
 arriving occurrence equals a read from that occurrence's selected heap.
@@ -28,13 +28,13 @@ Every later effect runs in the declared order.
 `rewrite_returns_iff` proves preservation and reflection of the returned
 word and the entire final heap, for either guard. The scope is total
 reads of initialized word cells and this head-Load shape.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Thms.lean)
 
 The regression checks Stores at different versions that supply the words
 `11` and `33`, both Region orders, and a later Store using the removed
 Load's result. It rejects swapped candidates, an overwrite, an export of
 the old word even with the new Store version, and an arm with no Store.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Diamond/Forwarding/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Diamond.Forwarding.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Diamond.Forwarding.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Forwarding.Regression'

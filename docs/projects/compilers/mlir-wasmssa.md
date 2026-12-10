@@ -11,7 +11,7 @@ their type and can only name earlier bindings. Constants carry the decoded
 integer type.
 The function model omits symbols, export and argument/result attributes, and
 MLIR text and verifier interfaces.
-[Integer syntax](../../Silmaril/SSA/MLIR/WasmSSA/Defs.lean)
+[Integer syntax](../../../Silmaril/SSA/MLIR/WasmSSA/Defs.lean)
 
 ## Upstream coverage
 
@@ -62,8 +62,8 @@ and emits Core `return`. The local layout must fit the 32-bit local-index space.
 `Func.toWasm?` enforces that bound and returns an ordinary `Silmaril.Wasm.Func`
 with the supplied type index. The caller supplies the index's signature when
 using the function-validation theorem.
-[Lowering](../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Defs.lean) ·
-[Intrinsic Core syntax](../../Silmaril/Wasm/Validation/Intrinsic/Defs.lean)
+[Lowering](../../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Defs.lean) ·
+[Intrinsic Core syntax](../../../Silmaril/Wasm/Validation/Intrinsic/Defs.lean)
 
 | Theorem in `Silmaril.MLIR.WasmSSA` | Checked statement |
 | --- | --- |
@@ -74,7 +74,7 @@ using the function-validation theorem.
 | `Examples.constantBits_lowers` | An `i32` constant with all bits set retains its bit pattern, and an unused `i64` binding still lowers. |
 | `Examples.lessThanSigned_lowers`, `Examples.lessThanUnsigned_lowers` | For either integer width the emitted Core function preserves operand order and signedness and puts the comparison result in an `i32` local. |
 
-[WasmSSA theorem header](../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Thms.lean)
+[WasmSSA theorem header](../../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Thms.lean)
 
 ## Returned-word observation
 
@@ -84,7 +84,7 @@ Arithmetic wraps to the operand width. Comparisons and `eqz` produce the
 `i32` words zero and one. `select` chooses the true value on any nonzero
 `i32` condition. The evaluator covers both widths and all 14 checked
 mnemonics in their modeled integer forms.
-[Source evaluator](../../Silmaril/SSA/MLIR/WasmSSA/Eval/Defs.lean) ·
+[Source evaluator](../../../Silmaril/SSA/MLIR/WasmSSA/Eval/Defs.lean) ·
 [Pinned operation definitions](https://github.com/llvm/llvm-project/blob/cc45e189bc99870d26d50c5e3a3d215068e74880/mlir/include/mlir/Dialect/WasmSSA/IR/WasmSSAOps.td)
 
 | Theorem in `Silmaril.MLIR.WasmSSA` | Checked statement |
@@ -100,9 +100,9 @@ configuration. The invocation theorem uses Core Logic's body-to-invocation
 theorem. The Wasm SSA checked optimizer concerns a
 separate `BFunc` pathway with its own fragment recognition and runtime
 certificate.
-[Execution theorems](../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Execution/Thms.lean) ·
-[WasmSpec statement forms](../../Silmaril/WasmSpec/Common/Defs.lean) ·
-[Wasm SSA Core certificate](../../Silmaril/Wasm/SSA/CoreCert/Thms.lean)
+[Execution theorems](../../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Execution/Thms.lean) ·
+[WasmSpec statement forms](../../../Silmaril/WasmSpec/Common/Defs.lean) ·
+[Wasm SSA Core certificate](../../../Silmaril/Wasm/SSA/CoreCert/Thms.lean)
 
 ## All Core executions
 
@@ -113,8 +113,8 @@ fragment excludes the trap and exception bubbles that make the general
 host-free Core theorem a joinability result. The first non-value of a stepping
 integer body is a local, integer numeric or parametric instruction, so the
 existing Core head-step determinism theorem gives exact successor equality.
-[Core determinism](../../Silmaril/Wasm/SingleThreaded/Determinism.lean) ·
-[Head-step determinism](../../Silmaril/Wasm/SingleThreaded/Determinism/HeadDet.lean)
+[Core determinism](../../../Silmaril/Wasm/SingleThreaded/Determinism.lean) ·
+[Head-step determinism](../../../Silmaril/Wasm/SingleThreaded/Determinism/HeadDet.lean)
 
 | Theorem in `Silmaril.MLIR.WasmSSA` | Checked statement |
 | --- | --- |
@@ -134,8 +134,8 @@ starts. The invocation proof checks entry, label exit and frame exit with the
 existing Core inversion lemmas. These results concern Core reduction on the
 stated body and installed invocation. They leave whole-module instantiation,
 binary execution, engine resource limits and GC outside their scope.
-[Execution theorems](../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Execution/Thms.lean) ·
-[Core inversion lemmas](../../Silmaril/Wasm/Execution/Core/Inversion/Thms.lean)
+[Execution theorems](../../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Execution/Thms.lean) ·
+[Core inversion lemmas](../../../Silmaril/Wasm/Execution/Core/Inversion/Thms.lean)
 
 ## Project-defined WASM-GC-SSA syntax
 
@@ -155,7 +155,7 @@ Parameters still have integer types. Extended values can be returned and used
 by the listed operations at their exact types. The constructors describe operand
 and result syntax only. There is no subtyping, heap, allocation, execution or
 garbage collection model or theorem for this extension.
-[Extension syntax](../../Silmaril/SSA/MLIR/WasmSSA/GC/Defs.lean)
+[Extension syntax](../../../Silmaril/SSA/MLIR/WasmSSA/GC/Defs.lean)
 
 | Theorem in `Silmaril.MLIR.WasmSSA` | Checked statement |
 | --- | --- |
@@ -165,8 +165,8 @@ garbage collection model or theorem for this extension.
 | `Examples.selectDifference_roundTrip` | The syntax round trip leaves the example's Core lowering identical. |
 | `Examples.unusedGC_rejected`, `Examples.i31Use_rejected` | Projection rejects extended bindings even when they are under a core prefix, have an integer-returning consumer, or are unused. |
 
-[GC theorem header](../../Silmaril/SSA/MLIR/WasmSSA/GC/Thms.lean) ·
-[Checked examples](../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Examples/Thms.lean)
+[GC theorem header](../../../Silmaril/SSA/MLIR/WasmSSA/GC/Thms.lean) ·
+[Checked examples](../../../Silmaril/Wasm/SSA/MLIR/WasmSSA/Examples/Thms.lean)
 
 ## Reproduce
 

@@ -17,7 +17,7 @@ Systems* §14.4 introduces both helpers with the TLC module.
 `Graph.singleton d e` is `Graph.ofFn {d} (fun _ => e)`. `Graph.overlay g h`
 is the graph on `g.domain ∪ h.domain` whose lookup is `g`'s where defined and
 `h`'s otherwise. Domains may be infinite, and the operands may be any graphs.
-[Tagged definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/TLC/Defs.lean) · [Laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/TLC/Thms.lean)
+[Tagged definitions](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/TLC/Defs.lean) · [Laws](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/TLC/Thms.lean)
 
 | Law | Statement |
 | --- | --- |
@@ -53,7 +53,7 @@ the pinned Naturals stubs. Every other TLC declaration is withheld. Selecting
 at that declaration's resolved ID. Their placeholder bodies are never read, so
 tool side effects and debugging helpers get no mathematical meaning here.
 Evaluate with the tagged collection and Boolean adapters and `TLC.external policy`.
-[Source selector](../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Defs.lean)
+[Source selector](../../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Defs.lean)
 
 ## Verification
 
@@ -92,7 +92,7 @@ accepts the four standards and the fixture. TLC, which overrides `:>` and
 TLC rejects `Both[4]` because 4 is not in the function's domain. It rejects
 `TRUE @@ F` because the first argument of `@@` must be a function. In both
 cases the Lean source path applies the fixed policy instead.
-[Source fixture](../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Fixtures/TLCSource.tla) · [Lean equations and audit](../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Tests.lean) · [Pins and oracle](../../scripts/tla-tlc/check.py) · [Fixture license](../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Fixtures/standard/LICENSE.md) · [Pinned TLC.tla](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/TLC.tla) · [Pinned TLC overrides](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/TLC.java)
+[Source fixture](../../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Fixtures/TLCSource.tla) · [Lean equations and audit](../../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Tests.lean) · [Pins and oracle](../../../scripts/tla-tlc/check.py) · [Fixture license](../../../Silmaril/Logic/Temporal/TLA/DataElab/TLC/Fixtures/standard/LICENSE.md) · [Pinned TLC.tla](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/TLC.tla) · [Pinned TLC overrides](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/TLC.java)
 
 ## Mathematics, TLC errors and executable behavior
 

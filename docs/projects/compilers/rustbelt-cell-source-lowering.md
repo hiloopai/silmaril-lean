@@ -341,8 +341,8 @@ but `lowerCall` reports `.wrongArgumentType` at the whole call span. This is
 not a Rust type checker, a wrapper-body proof, a runtime success theorem, or
 an adapter for selected groups or richer callees.
 
-Run `bash docs/projects/rustbelt-cell-direct-call-probe.sh` for the raw get
-and wrong-sort controls, and `bash docs/projects/rust-range-precedence-probe.sh`
+Run `bash docs/projects/compilers/rustbelt-cell-direct-call-probe.sh` for the raw get
+and wrong-sort controls, and `bash docs/projects/compilers/rust-range-precedence-probe.sh`
 for the original fixtures. The pinned Rust 1.85.0 Edition 2024 probes distinguish
 parse-only, early (`-Z no-analysis`), and metadata outcomes; they are empirical
 checks, not equivalence proofs. The [#6113 coverage rubric and pins][rust-pins]
@@ -387,13 +387,13 @@ its call byte span. The kernel replay checks the declarations of each module.
 [model]: https://github.com/hiloopai/silmaril-lean/pull/5646
 [borrows]: https://github.com/hiloopai/silmaril-lean/pull/5754
 [cell-api]: https://doc.rust-lang.org/1.85.0/core/cell/struct.Cell.html
-[defs]: ../../Silmaril/Languages/Rust/CellLowering/Defs.lean
-[lower]: ../../Silmaril/Languages/Rust/CellLowering/Lower.lean
-[thms]: ../../Silmaril/Languages/Rust/CellLowering/Thms.lean
-[selected-call-checks]: ../../Silmaril/Languages/Rust/CellLowering/SelectedCallChecks.lean
-[selected-call-thms]: ../../Silmaril/Languages/Rust/CellLowering/SelectedCall/Thms.lean
+[defs]: ../../../Silmaril/Languages/Rust/CellLowering/Defs.lean
+[lower]: ../../../Silmaril/Languages/Rust/CellLowering/Lower.lean
+[thms]: ../../../Silmaril/Languages/Rust/CellLowering/Thms.lean
+[selected-call-checks]: ../../../Silmaril/Languages/Rust/CellLowering/SelectedCallChecks.lean
+[selected-call-thms]: ../../../Silmaril/Languages/Rust/CellLowering/SelectedCall/Thms.lean
 [rust-pins]: rust-syntax-coverage.md#pinned-upstream-references
-[graph-defs]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Defs.lean
-[graph-thms]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Thms.lean
-[graph-checks]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Checks.lean
+[graph-defs]: ../../../Silmaril/Languages/Rust/CellLowering/RVSDG/Defs.lean
+[graph-thms]: ../../../Silmaril/Languages/Rust/CellLowering/RVSDG/Thms.lean
+[graph-checks]: ../../../Silmaril/Languages/Rust/CellLowering/RVSDG/Checks.lean
 [adapter]: rvsdg/semantics/rust-paper-imports.md

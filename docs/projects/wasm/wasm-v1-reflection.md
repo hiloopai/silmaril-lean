@@ -1,7 +1,7 @@
 # W2: first finite Core result reflection
 
 Continuation of [prepared transport](wasm-v1-transport.md), installed #9991.
-API: [Reflection/Thms](../../Silmaril/Wasm/V1/SOS/Reflection/Thms.lean).
+API: [Reflection/Thms](../../../Silmaril/Wasm/V1/SOS/Reflection/Thms.lean).
 
 ## Exact, narrower target domain
 

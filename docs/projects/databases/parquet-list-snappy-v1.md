@@ -48,7 +48,7 @@ and the original failure, before any native IPC admission. The error
 branch has no IPC carrier. `convert_readback` connects the precise
 Parquet group witnesses to the native IPC field, ordered batches, nested
 nullable rows and exact EOS.
-[Public theorem headers](../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/Thms.lean)
+[Public theorem headers](../../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/Thms.lean)
 
 This opt-in path supports Snappy PLAIN V1 only. Dictionary pages,
 V2, other codecs, and other nested shapes are outside the profile.
@@ -68,7 +68,7 @@ include a late stored-byte mutation, a malformed Snappy member with valid
 CRC, a forbidden group-leading continuation and an exhausted cumulative
 byte allowance. Each retains the first group even under a rejecting
 IPC row budget.
-[Pin and wire references](arrow-parquet-coverage.md) · [Exact hashes and observations](../../scripts/parquet-list-snappy-v1/observations.txt)
+[Pin and wire references](arrow-parquet-coverage.md) · [Exact hashes and observations](../../../scripts/parquet-list-snappy-v1/observations.txt)
 
 ```sh
 set -o pipefail

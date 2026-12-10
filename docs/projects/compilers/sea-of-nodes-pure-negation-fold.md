@@ -18,8 +18,8 @@ A comparison depending on an argument supplies no literal fact, so
 its negation remains for execution. The scan traverses the operand
 tuple in signature order and uses the same proof for word and Boolean
 operands.
-[Comparison profile](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean) ·
-[Shared scan](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean)
+[Comparison profile](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean) ·
+[Shared scan](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean)
 
 `fold_sigs`, `fold_locals_eq`, and `fold_eval_eq` give the same typed
 slots, producer values, and native return for every input. The fixture
@@ -28,8 +28,8 @@ predicate, and a retained `x != 7` that distinguishes two inputs.
 The profile admits negation at the Boolean predicate sort. For
 constant If/Phi selection, the separate diamond branch fold returns the
 selected predecessor's value.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean) ·
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/NegationRegression.lean) ·
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean) ·
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/NegationRegression.lean) ·
 [Known diamond branch fold](rice-diamond-sccp-branch-fold.md)
 
 ```sh

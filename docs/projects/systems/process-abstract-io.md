@@ -109,18 +109,18 @@ outside the request signature and ABI memory faults are outside this profile.
   `byteStreamResult` recovers the count or errno for these operations. The bridge leaves buffer
   validation, copying read bytes out, and exit semantics to the caller. `Syscall.Step` models private
   streams and user memory, while this regular-file model uses shared descriptions and writable file
-  contents. The maps establish data correspondence only. [Byte-stream syscall contract](../../Silmaril/Process/Syscall.lean)
+  contents. The maps establish data correspondence only. [Byte-stream syscall contract](../../../Silmaril/Process/Syscall.lean)
 - `ofLpsFile` projects the path, offset and access modes of LPS `.file`, `.fileW` and `.fileRW`.
   The caller assigns file identities by path, provides backing bytes, and determines descriptor
   aliasing. LPS's `readSpec`/`writeSpec` and `pread64Spec`/`pwrite64Spec` include ABI, memory and error
   cases beyond this profile. The LPS `dup` model declines entries whose per-descriptor offsets would
   be split by copying. LPS models connected `sendto` under `MSG_NOSIGNAL` and uses other receive paths
   such as regular `read`; its `recvfrom` arm declines connected reads. This slice supplies no
-  simulation of an LPS syscall or ISA step. [LPS regular I/O](../../Silmaril/Process/LPS/Sys/ReadWrite.lean) · [Positioned I/O](../../Silmaril/Process/LPS/Sys/FsIo/ReadWrite.lean) · [LPS sockets](../../Silmaril/Process/LPS/Sys/Socket.lean)
+  simulation of an LPS syscall or ISA step. [LPS regular I/O](../../../Silmaril/Process/LPS/Sys/ReadWrite.lean) · [Positioned I/O](../../../Silmaril/Process/LPS/Sys/FsIo/ReadWrite.lean) · [LPS sockets](../../../Silmaril/Process/LPS/Sys/Socket.lean)
 - `Mt` also has a single-thread embedding and a shared base syscall layer. Its scheduler, CPU steps,
   memory models, thread creation and futex waits remain separate from the finite scheduler here.
   `Tcp.Service` models transport delivery with separate sender and receiver histories. This profile
-  uses local socket queues, where accepted output alone gives no peer delivery guarantee. [Multithreaded process model](../../Silmaril/Process/Mt/Defs.lean) · [TCP service](../../Silmaril/Net/Tcp/Service/Defs.lean)
+  uses local socket queues, where accepted output alone gives no peer delivery guarantee. [Multithreaded process model](../../../Silmaril/Process/Mt/Defs.lean) · [TCP service](../../../Silmaril/Net/Tcp/Service/Defs.lean)
 
 ## Checks
 
@@ -128,11 +128,11 @@ outside the request signature and ABI memory faults are outside this profile.
 interleaving over aliased descriptors, independent opens, short and positioned writes, stream
 replies, the interpreted file and network operations, finite endpoints, and the boundary maps.
 The `Silmaril` target includes the regression through its Process proof glob.
-[Examples](../../Silmaril/Proofs/Process/AbstractIO/Regression.lean)
+[Examples](../../../Silmaril/Proofs/Process/AbstractIO/Regression.lean)
 
 `lake build --wfail +Silmaril.Proofs.Process.AbstractIO.Exact.Regression` checks satisfaction
 for the existing positioned copy handler with a fixed initial store and all transfer choices.
 The regression checks completed traces against the finite runner, including a send that replies
 would-block. It also evaluates the positioned and ordinary writes. The ordinary write copies
 the same byte to the same location and is rejected for advancing the open description.
-[Exact I/O regressions](../../Silmaril/Proofs/Process/AbstractIO/Exact/Regression.lean)
+[Exact I/O regressions](../../../Silmaril/Proofs/Process/AbstractIO/Exact/Regression.lean)

@@ -34,9 +34,9 @@ its positional identity and its reply. The log and ending store form the
 observation. `run_legal` connects the executable fold to `State.Legal`,
 `run_occurrences` recovers the original schedule from the log, and
 `run_append` composes runs by threading the store and concatenating the logs.
-[Definitions](../../Silmaril/Servers/Redis/Defs.lean) ·
-[Theorems](../../Silmaril/Servers/Redis/Thms.lean) ·
-[Server state vocabulary](../../Silmaril/Servers/State/Defs.lean)
+[Definitions](../../../Silmaril/Servers/Redis/Defs.lean) ·
+[Theorems](../../../Silmaril/Servers/Redis/Thms.lean) ·
+[Server state vocabulary](../../../Silmaril/Servers/State/Defs.lean)
 
 `concurrent` takes a finite, completed history whose entries have a unique
 occurrence ID, a client ID, a command, and invocation and response positions in a
@@ -84,8 +84,8 @@ SET and single-key DEL. The step and schedule correspondence theorems preserve
 the replies under encoding, ending stores under embedding, and occurrence IDs.
 Redis's multi-key DEL is in `stringKV`; its atomic multi-key effect is outside
 the single-key correspondence.
-[KV theorems](../../Silmaril/Servers/Redis/Kv/Thms.lean) ·
-[Checked examples](../../Silmaril/Servers/Redis/Checks.lean)
+[KV theorems](../../../Silmaril/Servers/Redis/Kv/Thms.lean) ·
+[Checked examples](../../../Silmaril/Servers/Redis/Checks.lean)
 
 ## Scheduling trace VM
 
@@ -108,14 +108,14 @@ trace, and `Trace.run_choice_count` proves it has one choice per request.
 `Trace.run_complete` follows the observation's linearization witness,
 finding each successive occurrence in the remaining history to produce a
 trace for the same log and entire ending store.
-[VM definitions](../../Silmaril/Servers/Redis/Trace/Defs.lean) ·
-[VM theorems](../../Silmaril/Servers/Redis/Trace/Thms.lean)
+[VM definitions](../../../Silmaril/Servers/Redis/Trace/Defs.lean) ·
+[VM theorems](../../../Silmaril/Servers/Redis/Trace/Thms.lean)
 
 The demo runs all five commands on a shared binary key across three clients.
 Its two valid traces change both replies and the ending lookup at that key.
 It also checks rejection for both precedence constraints, malformed histories
 and invalid trace lengths or indices.
-[Runnable demo](../../tools/redis-trace/Demo.lean)
+[Runnable demo](../../../tools/redis-trace/Demo.lean)
 
 ## Command grammar and framing
 
@@ -124,8 +124,8 @@ argument and applies the productions in the table. It reports a missing
 command, unsupported command name or an arity error for this grammar. For every
 input and AST, `Syntax.parse_iff` proves that parsing returns that AST exactly
 when `Syntax.Parses` relates it to the input.
-[Syntax](../../Silmaril/Servers/Redis/Syntax/Defs.lean) ·
-[Agreement theorem](../../Silmaril/Servers/Redis/Syntax/Thms.lean)
+[Syntax](../../../Silmaril/Servers/Redis/Syntax/Defs.lean) ·
+[Agreement theorem](../../../Silmaril/Servers/Redis/Syntax/Thms.lean)
 
 `Resp.parseFrame?` consumes a prefix with a positive `*<count>\r\n` array header
 and that many `$<length>\r\n<payload>\r\n` arguments. It returns the unconsumed
@@ -137,14 +137,14 @@ empty arguments, malformed lengths and execution of a parsed command. The
 wire layer covers this array-of-bulk-strings request subset, with no inline
 protocol, null arguments, streaming decoder, connection handling, response
 encoding or Redis resource limits.
-[Framing definitions](../../Silmaril/Servers/Redis/Resp/Defs.lean) ·
+[Framing definitions](../../../Silmaril/Servers/Redis/Resp/Defs.lean) ·
 [Redis protocol specification](https://redis.io/docs/latest/develop/reference/protocol-spec/)
 
 ## Atomic script effects
 
 The experimental C1 EVAL fragment runs decoded calls to the five core handlers
 as one outer action, including protected errors and early return.
-[Model and pinned probes](redis-c1/experimental/atomic-script.md)
+[Model and pinned probes](../redis-c1/experimental/atomic-script.md)
 
 ## Checking and extension
 

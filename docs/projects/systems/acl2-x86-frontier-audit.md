@@ -8,8 +8,8 @@ historical exclusions and checks the selected roots by exact package, name,
 and arity. The current specialization installs three more projections.
 [Canonical run/step audit](acl2-x86-dependencies.md) ·
 [Current frontier](acl2-x86-step-frontier.md) ·
-[Generic bit selection proof](acl2-bit-selection.md) ·
-[Immediate graph fixture](../../corpus/acl2/x86-dependencies/frontier-audit.json)
+[Generic bit selection proof](../logic/acl2-bit-selection.md) ·
+[Immediate graph fixture](../../../corpus/acl2/x86-dependencies/frontier-audit.json)
 
 ## Verified inventory
 
@@ -37,8 +37,8 @@ body. The metadata exporter temporarily reads the guard-holder-free
 scope-aware walker checks argument counts, lambda scopes and literal call
 heads, and ACL2's `all-fnnames` independently checks their identity sets.
 The source hashes include the ordered formals and projected body.
-[World reader](../../tools/acl2-x86isa/frontier-dependencies.lisp) ·
-[Audit checker](../../tools/acl2-x86isa/check_frontier_dependencies.py)
+[World reader](../../../tools/acl2-x86isa/frontier-dependencies.lisp) ·
+[Audit checker](../../../tools/acl2-x86isa/check_frontier_dependencies.py)
 
 `X86ISA::GET-PREFIXES` is the only audited root with a recorded recursion
 clique and a self-edge. Its memory dependency remains external.
@@ -55,7 +55,7 @@ stobj correspondence and instruction behavior remain outside the audit.
 These four audited roots reuse the checked logical `LOGHEAD` and width/offset
 selector. The first three now have checked projection bindings. The table
 records the premises read from the pinned translated definitions.
-[Projection correspondence](acl2-prefixes-projections.md)
+[Projection correspondence](../logic/acl2-prefixes-projections.md)
 
 | Root | Next exact premise |
 | --- | --- |

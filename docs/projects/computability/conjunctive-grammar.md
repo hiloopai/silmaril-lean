@@ -6,9 +6,9 @@ conjunct derives *that same* word. Conjunction is the only addition — there is
 so the grammar is positive and its semantics is a least fixed point. The formalism is
 Okhotin's (*Conjunctive grammars*, Journal of Automata, Languages and Combinatorics, 2001).
 
-[`Conjunctive.Defs`](../../Silmaril/Computability/Conjunctive/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Conjunctive/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Conjunctive/Examples.lean)
+[`Conjunctive.Defs`](../../../Silmaril/Computability/Conjunctive/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Conjunctive/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Conjunctive/Examples.lean)
 
 ## Syntax
 
@@ -70,7 +70,7 @@ they produce have exactly one conjunct per rule.
 `Rule.ofContextFree` makes a context-free rule a conjunctive rule with one conjunct, and
 `ofContextFreeRules initial rules` is the resulting grammar — a computable definition over
 plain lists. The theorem, in
-[`Thms`](../../Silmaril/Computability/Conjunctive/Thms.lean):
+[`Thms`](../../../Silmaril/Computability/Conjunctive/Thms.lean):
 
 ```
 theorem language_ofContextFreeRules
@@ -113,7 +113,7 @@ This says **nothing** about grammars with more than one conjunct, in either dire
 
 ## Examples
 
-[`Examples`](../../Silmaril/Computability/Conjunctive/Examples.lean):
+[`Examples`](../../../Silmaril/Computability/Conjunctive/Examples.lean):
 
 - `agree`: `S → (a a) & X` with `X → a a`. Two conjuncts demanding the same word by
   different routes; `agree_derives` derives `a a` along it.

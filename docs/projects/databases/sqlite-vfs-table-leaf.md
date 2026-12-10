@@ -6,8 +6,8 @@ starts at offset zero in its new source and keeps the view length. The parser
 uses the same page-relative base in both calls. For example, a caller uses base
 100 on the first page to skip the database header, and base 0 for other leaves.
 The theorem covers every base, including out-of-bounds inputs.
-[Public statements](../../Silmaril/Machine/SqliteVfs/FileView/TableLeaf/Thms.lean) ·
-[Packed table-leaf reader](../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean)
+[Public statements](../../../Silmaril/Machine/SqliteVfs/FileView/TableLeaf/Thms.lean) ·
+[Packed table-leaf reader](../../../Silmaril/Formats/Sqlite/TableLeaf/Defs.lean)
 
 The proof equates optional byte queries at every local offset, including the
 `none` results past the view. Corresponding bounded payload subviews have
@@ -40,4 +40,4 @@ The checks decode a populated 512-byte leaf at a nonzero source offset and
 exercise rejection of the same layout with a different page type. The
 synthetic fixture contains only a page view. It runs as a Boolean test through
 Lean's evaluator and contributes no proof assumptions. The two library
-theorems use ordinary imports and kernel-checked proofs. [Checks](../../Silmaril/Machine/SqliteVfs/FileView/TableLeaf/Checks.lean)
+theorems use ordinary imports and kernel-checked proofs. [Checks](../../../Silmaril/Machine/SqliteVfs/FileView/TableLeaf/Checks.lean)

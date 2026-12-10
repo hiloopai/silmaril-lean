@@ -3,7 +3,7 @@
 Institutions for reasoning about Wasm functions and code segments *within* a module: what a
 body (or a segment of a body) means relative to the module context it can see and to what is
 known about the other functions. They are built with the institution facade `Silmaril.Inst`
-(`Plain`, `Comorphism.ofPlain`; see [logic-inst.md](logic-inst.md)) and sit next to the
+(`Plain`, `Comorphism.ofPlain`; see [logic-inst.md](../logic/logic-inst.md)) and sit next to the
 module-level logics of [wasm-institutions.md](wasm-institutions.md). Code is under
 `Silmaril.Wasm.FnInst`; longer proofs are under `Silmaril.Proofs.Wasm.FnInst`.
 

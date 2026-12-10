@@ -44,11 +44,11 @@ and two page-sequence failures. A two-fault file checks earliest-group
 precedence. The comparator checks exact agreement with the chosen
 standalone reader on successful groups and on its typed failures.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Gzip/Dispatch/V1/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Gzip/Dispatch/V1/Thms.lean) ·
 [Dictionary-only](parquet-timestamp-gzip-dictionary-v1.md) ·
 [Fallback](parquet-timestamp-gzip-fallback-v1.md) ·
-[Comparator](../../scripts/parquet-timestamp-gzip-dispatch-v1-oracle/check.py) ·
-[Pins](../../scripts/parquet-timestamp-gzip-dispatch-v1-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-timestamp-gzip-dispatch-v1-oracle/check.py) ·
+[Pins](../../../scripts/parquet-timestamp-gzip-dispatch-v1-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Gzip.Dispatch.V1.Thms

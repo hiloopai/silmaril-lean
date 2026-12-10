@@ -1,7 +1,7 @@
 # Native V1: compositional prepared nop-list start family
 
 Continuation of [actual-start inversion](wasm-v1-start-inversion.md).
-Public API: [NopFamily/Thms](../../Silmaril/Wasm/V1/SOS/NopFamily/Thms.lean).
+Public API: [NopFamily/Thms](../../../Silmaril/Wasm/V1/SOS/NopFamily/Thms.lean).
 
 ## Actual admitted module family
 

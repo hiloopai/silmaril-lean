@@ -14,14 +14,14 @@ lock word is the dword at the arena pointer, held in R12:
 | acquire | `0xad7dd` | `f0 41 0f b1 14 24` | `lock cmpxchg [r12], edx` (EAX 0, EDX 1) |
 | release | `0xad7ff` | `41 87 14 24` | `xchg [r12], edx` (EDX 0) |
 
-[`MallocArenaLock/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Thms.lean)
+[`MallocArenaLock/Thms`](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Thms.lean)
 proves that dynamic lookup of `__libc_malloc@@GLIBC_2.2.5` gives the
 796-byte definition at `0xad750`, that both byte sequences are the file's
 bytes in the executable segment inside that extent, that they decode to the
 two `Atomic9` instructions, and that each is one locked four-byte
 read-modify-write at R12.
 
-[`MallocArenaLock/ProcessStep/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/ProcessStep/Thms.lean)
+[`MallocArenaLock/ProcessStep/Thms`](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/ProcessStep/Thms.lean)
 proves one `MtProc` step of the TSO multithreaded process at each site. The
 explicit premises are: a live configuration whose selected thread is running
 at the site, the bytes mapped executable at RIP, no primitive or library
@@ -40,7 +40,7 @@ free and 1 or 2 for held (the word names no owner, so the owner is ghost).
 
 ## The contended lock
 
-[`MallocArenaLock/Contended/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Contended/Thms.lean)
+[`MallocArenaLock/Contended/Thms`](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Contended/Thms.lean)
 proves that dynamic lookup of `__lll_lock_wait_private@@GLIBC_PRIVATE` gives
 dynsym 1114 (81 bytes at `0x98fc0`) and of `__lll_lock_wake_private@@GLIBC_PRIVATE`
 dynsym 1144 (25 bytes at `0x99080`); that each helper's whole extent is the
@@ -53,7 +53,7 @@ decodes to one locked dword RMW at RDI. On values, the exchange of 2 keeps the
 1 or 2 leaves the ghost owner unchanged, and the release wakes exactly when it
 read 2.
 
-[`MallocArenaLock/Contended/ProcessStep/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Contended/ProcessStep/Thms.lean)
+[`MallocArenaLock/Contended/ProcessStep/Thms`](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Contended/ProcessStep/Thms.lean)
 proves, for one thread of `MtProc env tso` with an empty store buffer:
 
 | Theorem | From | To |
@@ -100,7 +100,7 @@ instruction proof here.
 
 ## Safety over interleavings
 
-[`MallocArenaLock/Protocol/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Protocol/Thms.lean)
+[`MallocArenaLock/Protocol/Thms`](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Protocol/Thms.lean)
 defines the 0/1/2 protocol as an abstract transition system: the word and a
 ghost phase per thread (`out`, `fast`, `slow`, `waiting`, `blocked`, `held`,
 `waking`), with one transition per linearization point of the pinned code
@@ -117,7 +117,7 @@ acquiring on its next exchange; `wake_nobody` reaches a state with the lock
 free, thread 2 blocked and no waker left, so no lost-wake-up freedom follows
 from this model.
 
-[`MallocArenaLock/Safety/Thms`](../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Safety/Thms.lean)
+[`MallocArenaLock/Safety/Thms`](../../../Silmaril/Elf/Staged/Pinned/GlibcLibc/MallocArenaLock/Safety/Thms.lean)
 relates configurations of `MtProc env tso` to protocol states (`Abs`: the
 shared word, no pending buffered store overlapping it, and each thread's
 record agreeing with its phase: a thread at one of the five sites `AtAcquire`,

@@ -80,7 +80,7 @@ independently readable. Further controls exercise a closed inner
 continuation, row and slot caps, the physical depth gate, and typed
 schema admission. The original V2 and Snappy probes verify successful
 reconstruction from their original frames.
-[Producer and fixture pins](../../scripts/parquet-recursive-two-list-struct-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-two-list-struct-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.Thms
@@ -94,7 +94,7 @@ inspection confirms 188 pages over 17 accepted inputs, including the
 labeled reframe. The late presence control introduces two conflicts
 and verifies the first with both original coordinates and the
 completed group prefix under full and empty Events.
-[Optional-element fixture pins](../../scripts/parquet-recursive-two-list-struct-optional-element-oracle/fixtures.json)
+[Optional-element fixture pins](../../../scripts/parquet-recursive-two-list-struct-optional-element-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.ToIpc.Thms +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.FromIpc.Thms
@@ -112,7 +112,7 @@ observations through the strict IPC bridge under both selections.
 The refusal cases check late shared Struct presence, illegal boundary
 transitions, V2 counters and extents, CRC and output-budget precedence.
 The original uncompressed dictionary probe decodes successfully.
-[V2 producer and fixture pins](../../scripts/parquet-recursive-two-list-struct-v2-oracle/fixtures.json)
+[V2 producer and fixture pins](../../../scripts/parquet-recursive-two-list-struct-v2-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.ToIpc.Thms +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.Thms
@@ -131,7 +131,7 @@ group counts through exact Arrow IPC EOS. Late stored CRC, malformed
 and trailing payloads, declared extents, byte bounds and footer totals retain an
 original typed failure and the preceding complete group. The oracle
 also reads the original GZIP and Snappy dictionary probes.
-[Snappy producer and fixture pins](../../scripts/parquet-recursive-two-list-struct-snappy-oracle/fixtures.json)
+[Snappy producer and fixture pins](../../../scripts/parquet-recursive-two-list-struct-snappy-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.ToIpc.Thms +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.Thms
@@ -153,7 +153,7 @@ GZIP trailers and extra members, Zstandard dictionary IDs and extra
 frames. The GZIP dictionary probe decodes successfully. Late payload and shared
 topology refusals retain their original positions and complete group
 prefix under both projections, including with exhausted IPC budgets.
-[Codec producer and fixture pins](../../scripts/parquet-recursive-two-list-struct-codecs-oracle/fixtures.json)
+[Codec producer and fixture pins](../../../scripts/parquet-recursive-two-list-struct-codecs-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.ToIpc.Thms +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.Thms
@@ -174,7 +174,7 @@ dictionary CRC, data-anchor and shared-topology errors preserve their
 original coordinates and completed group prefix through both Events
 and strict IPC selections under exhausted target budgets. The Snappy
 dictionary probes exercise successful original decoding.
-[Dictionary producer and fixture pins](../../scripts/parquet-recursive-two-list-struct-dictionary-oracle/fixtures.json)
+[Dictionary producer and fixture pins](../../../scripts/parquet-recursive-two-list-struct-dictionary-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.ToIpc.Thms +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.Thms
@@ -197,7 +197,7 @@ the original coordinates and completed group prefix through both
 projections under exhausted IPC budgets. The oracle also checks
 refusals for Brotli and deprecated LZ4, framed LZ4 bodies, extra GZIP
 members, and Zstandard dictionary IDs and extra frames.
-[Compressed dictionary fixture pins](../../scripts/parquet-recursive-two-list-struct-dictionary-codecs-oracle/fixtures.json)
+[Compressed dictionary fixture pins](../../../scripts/parquet-recursive-two-list-struct-dictionary-codecs-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.ToIpc.Thms +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.Thms

@@ -93,6 +93,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.RleBooleanPage.Examples
 [writer]: https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/cpp/src/parquet/encoder.cc#L1739-L1761
 [hybrid]: parquet-hybrid.md
 [recipe]: parquet-flat-page.md#independent-page-fixtures
-[oracle]: ../../scripts/parquet-rle-boolean-page/PyArrowOracle.py
-[fixtures]: ../../tests/formats/parquet-rle-boolean-page/pyarrow-26.0.1.tsv
-[examples]: ../../Silmaril/Formats/Parquet/RleBooleanPage/Examples.lean
+[oracle]: ../../../scripts/parquet-rle-boolean-page/PyArrowOracle.py
+[fixtures]: ../../../tests/formats/parquet-rle-boolean-page/pyarrow-26.0.1.tsv
+[examples]: ../../../Silmaril/Formats/Parquet/RleBooleanPage/Examples.lean

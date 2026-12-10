@@ -27,7 +27,7 @@ argument list, or trap payloads. `Exec` runs a sequence in order and evaluates
 only the selected branch. It records primitive undefinedness as finite
 failure, and divergence means absence of a finite execution.
 `Exec.deterministic` gives uniqueness of the outcome of a finite execution.
-[Source definitions](../../Silmaril/SSA/PEG/Simple/Defs.lean)
+[Source definitions](../../../Silmaril/SSA/PEG/Simple/Defs.lean)
 
 `Stmt.lower_correct` preserves all live slots from a realized initial
 context. `Code.observe_toGraph` connects emission-order evaluation to the
@@ -36,7 +36,7 @@ structural guard for that denotation directly from the translation.
 `Program.translate_returns` needs only the source execution and return
 value for the given input and interpretation. Because the loop frame is
 empty, every index is the paper’s all-zero index.
-[Theorem headers](../../Silmaril/SSA/PEG/Simple/Thms.lean)
+[Theorem headers](../../../Silmaril/SSA/PEG/Simple/Thms.lean)
 
 ## Comparison with the authors’ Coq
 
@@ -79,7 +79,7 @@ and the defined data prefix required by eval. In a nested loop they must
 hold at fixed enclosing coordinates. The factorial fixture proves the first
 exit and both eval prefixes for arbitrary natural inputs. It checks the
 observations for zero iterations and for ten iterations.
-[Lean fixture](../../tests/ssa/PEGSimple.lean)
+[Lean fixture](../../../tests/ssa/PEGSimple.lean)
 
 ## Replay
 

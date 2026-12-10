@@ -60,7 +60,7 @@ reader can recognize a retagged form that does not erase back to the input.
   `link?_square`, it supplies the first two premises of
   `Link.GC.PreparedObservation.separate_linked_result`. That theorem still
   needs successful Core preparations, a typed invocation, and a source run.
-- The [regression](../../tests/wasm/profiles/Sublanguages.lean) resolves an
+- The [regression](../../../tests/wasm/profiles/Sublanguages.lean) resolves an
   imported call, relocates the consumer's type and export, proves the native
   V1 output valid, and checks that the same link commutes into Lime. It also
   checks rejection of the wrong import namespace.
@@ -75,11 +75,11 @@ reusing a Core result.
 
 ## Rooms and operational semantics
 
-[`Room` and `Corridor`](../../Silmaril/Logic/Institution/Room.lean) distinguish
+[`Room` and `Corridor`](../../../Silmaril/Logic/Institution/Room.lean) distinguish
 sentences, a category of models, and satisfaction. A syntax map can supply a
 corridor's forward sentence translation if modules are the chosen sentences.
 It supplies neither the backward model functor nor the satisfaction iff.
-[`ClassicInstitution.equivRoomFunctor`](../../Silmaril/Logic/Institution/Basic.lean)
+[`ClassicInstitution.equivRoomFunctor`](../../../Silmaril/Logic/Institution/Basic.lean)
 describes the missing functorial structure; the existing SpecTec institution
 chains prove semantic facts for narrower domains. The syntax category here is
 also distinct from `Wasm.Category.Linking`, whose arrows are paths of

@@ -66,7 +66,7 @@ cat "$wasm_demo/public.wat"
 ```
 
 The invocation prints `return [i32:42]`. The final module exports only `run`.
-Merge arguments use Binaryen's `FILE NAME` order. The [graph file](../../tools/binaryen-lean/examples/release/roots.json)
+Merge arguments use Binaryen's `FILE NAME` order. The [graph file](../../../tools/binaryen-lean/examples/release/roots.json)
 marks `run` as an entry point, retaining it and the functions it needs.
 
 </details>
@@ -86,22 +86,22 @@ Unsupported inputs and options produce errors.
 ## Tools and current scope
 
 Each tool links to its main theorem module. The
-[contract inventory](../../tools/binaryen-lean/release-manifest.json) lists the exact
+[contract inventory](../../../tools/binaryen-lean/release-manifest.json) lists the exact
 functions, theorems, assumptions and restrictions.
 
 | Tool | Supported operation | Main boundary |
 | --- | --- | --- |
-| [wasm-as](../../Silmaril/Wasm/Binaryen/Toolkit/AsBinaryenSound.lean) | Convert supported original WAT and documented Binaryen macros into a valid module with the same meaning. | Source and proposal coverage is incomplete. |
-| [wasm-dis](../../Silmaril/Wasm/Binaryen/Toolkit/DisassembleLegacySound.lean) | Convert supported binaries into text denoting the same decoded module. | Does not validate input. Extension syntax proofs do not prove extension execution. Complete disassemble–assemble acceptance is unfinished. |
-| [wasm-opt](../../Silmaril/Wasm/Binaryen/Exe/SelectedCleanupSound.lean) | Select and compose proven transformations, including restricted inlining and dead-code elimination. | Full upstream algorithms, presets and input coverage remain incomplete. |
-| [wasm-merge](../../Silmaril/Wasm/Binaryen/Toolkit/PolicyMergeSound.lean) | Checked in-order function linking, export-name policies and supported silent starts; output behavior is included in source behavior. | General linking of stateful modules, cycles and metadata flags remains incomplete. |
-| [wasm-shell](../../Silmaril/Wasm/Binaryen/Toolkit/ShellSpecSound.lean) | Initialize a binary module and invoke an export with a step budget. Successful results correspond to Core execution. | No imported hosts or upstream text test-script interface. Exhausting the budget is inconclusive. |
-| [wasm-ctor-eval](../../Silmaril/Wasm/Binaryen/Toolkit/CtorEvalFallbackSound.lean) | Serialize one i32/i64 constant assignment in the recognized module shape. | Other decoded valid shapes retain the original bytes. |
-| [wasm-metadce](../../Silmaril/Wasm/Binaryen/Toolkit/MetaDCEFallbackSound.lean) | Keep graph-selected exports and remove unreachable functions. | Closed numeric function-only optimization fragment; other decoded valid shapes retain the original bytes. |
+| [wasm-as](../../../Silmaril/Wasm/Binaryen/Toolkit/AsBinaryenSound.lean) | Convert supported original WAT and documented Binaryen macros into a valid module with the same meaning. | Source and proposal coverage is incomplete. |
+| [wasm-dis](../../../Silmaril/Wasm/Binaryen/Toolkit/DisassembleLegacySound.lean) | Convert supported binaries into text denoting the same decoded module. | Does not validate input. Extension syntax proofs do not prove extension execution. Complete disassemble–assemble acceptance is unfinished. |
+| [wasm-opt](../../../Silmaril/Wasm/Binaryen/Exe/SelectedCleanupSound.lean) | Select and compose proven transformations, including restricted inlining and dead-code elimination. | Full upstream algorithms, presets and input coverage remain incomplete. |
+| [wasm-merge](../../../Silmaril/Wasm/Binaryen/Toolkit/PolicyMergeSound.lean) | Checked in-order function linking, export-name policies and supported silent starts; output behavior is included in source behavior. | General linking of stateful modules, cycles and metadata flags remains incomplete. |
+| [wasm-shell](../../../Silmaril/Wasm/Binaryen/Toolkit/ShellSpecSound.lean) | Initialize a binary module and invoke an export with a step budget. Successful results correspond to Core execution. | No imported hosts or upstream text test-script interface. Exhausting the budget is inconclusive. |
+| [wasm-ctor-eval](../../../Silmaril/Wasm/Binaryen/Toolkit/CtorEvalFallbackSound.lean) | Serialize one i32/i64 constant assignment in the recognized module shape. | Other decoded valid shapes retain the original bytes. |
+| [wasm-metadce](../../../Silmaril/Wasm/Binaryen/Toolkit/MetaDCEFallbackSound.lean) | Keep graph-selected exports and remove unreachable functions. | Closed numeric function-only optimization fragment; other decoded valid shapes retain the original bytes. |
 
 ### Relational linking
 
-[`Silmaril.Wasm.Link.Relational.Thms`](../../Silmaril/Wasm/Link/Relational/Thms.lean)
+[`Silmaril.Wasm.Link.Relational.Thms`](../../../Silmaril/Wasm/Link/Relational/Thms.lean)
 exposes both declaration-level operations as `SetRel` input/output relations.
 Core uses `ModuleTranslation.LinkSpec` with the provider namespace as its
 scope. The component relation takes the package registry and the WAC document
@@ -122,7 +122,7 @@ uses the existing WIT-shaped registry premise. This boundary ends at the
 composition graph. Encoding a component, validating its binary and instantiating
 it in a store are separate operations.
 
-[`Checks.lean`](../../Silmaril/Wasm/Link/Relational/Checks.lean) reuses the Core
+[`Checks.lean`](../../../Silmaril/Wasm/Link/Relational/Checks.lean) reuses the Core
 `seven`/`eight` link and the WAC name-inference fixture, and checks rejection of
 a wrong namespace and a mismatched component argument.
 
@@ -179,13 +179,13 @@ and #800's lazy-start variant was superseded by eager instantiation. The
 
 | Evidence on `main` | What is proved | What it does not establish |
 | --- | --- | --- |
-| [REF and IR byte reading](../../Silmaril/Wasi/Component/Accept/Ref/Bridge/Thms.lean), #709 (`532414bea`) | `bytesOf?_toRefVal`: the reference machine (REF) and the component IR read the same bytes from a converted value. | Agreement of acceptance languages or machine runs. |
-| [Direct kernel memory run](../../Silmaril/Wasi/Component/Accept/Ref/Examples.lean), #707 (`bc74e4a5f`) | `hi_mem_direct` uses the direct `ByteArray` evaluator `acceptRun` with fuel `4000` to witness one accepting run for `"hi!"`. It uses the fixed `accept: func(list<u8>)` logging host, `core3 neverFail`, and `first.prof`. The conclusion is membership in the untyped `bytesSystemUntyped` (`Accepted`). | Default typed acceptance (`bytesSystem` / `AcceptedTyped`), uniqueness, all-outcomes agreement, termination of all runs, or equivalence of memory engines. |
+| [REF and IR byte reading](../../../Silmaril/Wasi/Component/Accept/Ref/Bridge/Thms.lean), #709 (`532414bea`) | `bytesOf?_toRefVal`: the reference machine (REF) and the component IR read the same bytes from a converted value. | Agreement of acceptance languages or machine runs. |
+| [Direct kernel memory run](../../../Silmaril/Wasi/Component/Accept/Ref/Examples.lean), #707 (`bc74e4a5f`) | `hi_mem_direct` uses the direct `ByteArray` evaluator `acceptRun` with fuel `4000` to witness one accepting run for `"hi!"`. It uses the fixed `accept: func(list<u8>)` logging host, `core3 neverFail`, and `first.prof`. The conclusion is membership in the untyped `bytesSystemUntyped` (`Accepted`). | Default typed acceptance (`bytesSystem` / `AcceptedTyped`), uniqueness, all-outcomes agreement, termination of all runs, or equivalence of memory engines. |
 | [Kernel memory evaluator and transfer](wasm-memrep.md), #796 (`b107988e9`) | `runHiK_true` kernel-checks the fixed `"hi!"` run on `core3K neverFail` with fuel `4000`. `hi_mem` transfers that `Accepted` witness through `accepted_of_storeSim` to `bytesSystemUntyped` on `core3 neverFail`, with the same logging host and `first.prof` as `hi_mem_direct`. The memory representation and simulation theorems give the domains of the general transfer. | Default typed acceptance or full canonical ABI and component equivalence. |
-| [Policy-parametric REF acceptance](../../Silmaril/Wasi/Component/Accept/Ref/Thms.lean), #802 (`feb9e3ce8`) | A successful finite `acceptRunWith` that records the bytes is sound for its `EnvPolicy` and the oracle's profile. For bytes that `decodeValid` accepts, the default system uses the typed policy and is contained in the untyped system. The linked host supplies `accept: func(list<u8>)`; no host waitable is ready. | Completeness of finite search, equality with the untyped language, or equivalence with the IR or arbitrary typed hosts. |
+| [Policy-parametric REF acceptance](../../../Silmaril/Wasi/Component/Accept/Ref/Thms.lean), #802 (`feb9e3ce8`) | A successful finite `acceptRunWith` that records the bytes is sound for its `EnvPolicy` and the oracle's profile. For bytes that `decodeValid` accepts, the default system uses the typed policy and is contained in the untyped system. The linked host supplies `accept: func(list<u8>)`; no host waitable is ready. | Completeness of finite search, equality with the untyped language, or equivalence with the IR or arbitrary typed hosts. |
 | [Decoder and start bridges](component-tests.md), #1020 (`568ec9b0c`) | `DecoderBridge.startAdequacyFrag` proves `Task.startAdequacyFrag` on `MultiImpFrag` using the unnamed `Binary.parseComponent`. `DecoderBridge.startAdequacyNamed_of_multiImpFrag` uses `parseComponentN b = .ok n` and requires `n.imports = hostIN`, P2 validity, `InFrag` and `MultiImpFrag`. Under the stated premises, a ready IR instantiation and a no-argument first-export play at `profile neverFail` yield a REF session with the same result and ordered host log at `first.prof` for the fixed logging host `f: func(x: u32)`. `starts_ref_of_ir'` gives the concrete `get` result `42` and log. | The general `Task.startAdequacyNamed` and `Task.startAdequacyChecked` goals remain open beyond the proved fragment. `paramname.wasm` refutes the original unguarded goal and falls outside the named import hypothesis. |
 | [Quiet later-node failure](component-tests.md), #989 (`e39131465`) | For a valid P2 import-wired binary in `MultiImpFailFrag` with the fixed host import, quiet ready nodes followed by a quiet preparation or start failure at node `k ≥ 1` imply a REF instantiation trap under the bridge's `first.prof` and logging host. The guard does not require the successful-start fragment's `splitNodes` or `liftsCall` checks. | `Task.failRefWiredRest''` remains a hypothesis for the other cases. This proves neither general failure adequacy nor a broader successful-start theorem. |
-| [Typed-host acceptance sessions](../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean), #805 (`363a097a2`) | `HLinked2.sessAccepted_iff`: under `HLinked2.Adequate` and `HostTyped g`, REF sessions and IR plays answered by the same host agree on the existence of a logged `accept` carrying the bytes, for every stated Core profile and component choice profile. | Arbitrary hosts, unfinished calls, or a general equivalence from component bytes to a game denotation. |
+| [Typed-host acceptance sessions](../../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean), #805 (`363a097a2`) | `HLinked2.sessAccepted_iff`: under `HLinked2.Adequate` and `HostTyped g`, REF sessions and IR plays answered by the same host agree on the existence of a logged `accept` carrying the bytes, for every stated Core profile and component choice profile. | Arbitrary hosts, unfinished calls, or a general equivalence from component bytes to a game denotation. |
 | [Well-typed jco adaptors](component-caveats.md#streams-async-and-jco), #1025 (`2441a12ba`) | Core 3.0 matching runs for the covered `memory.copy`, control and integer-store code with `CallsTyped`, `MemOk` and `CallsKeepMem`; the trap result also needs `CallsTrapCore`. The moving `cabi_realloc` shim agrees with allocation followed by a bounded copy when `alloc` returns one `i32`. | General adaptor correctness, including float loads/stores, or agreement with the full canonical ABI. |
 | [Core ↔ SpecTec bridge](wasm-spec-bridge.md#bridge-matrix), #1027 (`f39e5bd24`, includes #1015 and #1024) | Two-way whole-step results on typed/plain Wasm 1.0 with aligned memories and `GoodV1`, at the top-level Wasm 2.0 `growB` domain, and on selected bounded Wasm 3.0 domains (up to configuration equality and Core's choices). Round 9 lifts 140 backward cases (74 `Step_read`, 66 `Step_pure`); the matrix gives the exact profile and host hypotheses. | Whole-step equivalence on all valid configurations. Backward rule lift and provenance, broader memory/SIMD and export/host coverage, and official validation and instantiation correspondence remain separate. |
 
@@ -194,18 +194,18 @@ and #800's lazy-start variant was superseded by eager instantiation. The
 The WAST stack landed in #931 at merge `9fc043d780`.
 [Merge commit](https://github.com/hiloopai/silmaril-lean/commit/9fc043d780ab7525de78b7db4236172bea8084df)
 
-The [corpus report](../../examples/wasm-wast/report.json) covers 19 files from
+The [corpus report](../../../examples/wasm-wast/report.json) covers 19 files from
 `WebAssembly/spec` revision `608711107b7f1edb13efd57b7d79b49477462d36`.
 It classifies **8,674 commands** as **8,620 proved**, 25 context and 29
 unsupported, with zero undetermined. The
-[pinned oracle record](../../examples/wasm-wast/oracle.json) records
+[pinned oracle record](../../../examples/wasm-wast/oracle.json) records
 **8,626/8,626** Wasmtime 50.0.0 passes, covering 8,620 kernel-proved commands
 and six native-only context actions. The replay checks script digests, rejects
 16 wrong expectations, and passes five controls. The agreement covers the
 recorded assertions with the specified inputs. Universal equivalence to the
 official specification and agreement on arbitrary host logs remain open.
 
-Follow the pins and commands in the [oracle guide](wasm-wast.md#the-ci-oracle-job).
+Follow the pins and commands in the [oracle guide](../wasm-wast.md#the-ci-oracle-job).
 Run `verify --scripts`, `oracle --check`, and `regress` for the independent
 replay and `lake build --wfail Silmaril.Project.WasmWast.Thms` for the kernel checks.
 
@@ -253,14 +253,14 @@ async cases in the [component ledger](component-caveats.md).
 already relate checked syntax to existing Core syntax by erasure and validity,
 with existence of a lift for well-typed raw syntax, not a general executable
 elaborator.
-The [invocation theorems](../../Silmaril/Wasm/Execution/Core/Intrinsic/Invoke/Thms.lean)
+The [invocation theorems](../../../Silmaril/Wasm/Execution/Core/Intrinsic/Invoke/Thms.lean)
 (#1242, `b2e801d63`) give a singleton behavior set and exclude divergence for a
 finite typed answer on a resolved, host-free integer direct call at `profile oracle`.
 Fuel exhaustion gives neither result. Extend these representations and their
 erasure, elaboration and execution bridges by fragment instead of adding a
 parallel typed Core. A denotational comparison must agree on observations of
 state, traps, divergence, host effects and permissible NaN and resource choices.
-[Checked component declaration wiring](wasm-components.md#checked-declaration-wiring)
+[Checked component declaration wiring](../wasm-components.md#checked-declaration-wiring)
 is a starting point for linking, not a component execution equivalence.
 
 ## Checked semantics and replay
@@ -272,9 +272,9 @@ Start from the row that matches the input and the result you need to compare.
 | --- | --- | --- |
 | Core module and named export | The entry semantics takes resolved import addresses and runs allocation, segments, and any start before publishing the ready store. Finite invocation records the actual final configuration. The typed integer/local result has its own registration and typing premises. | [Core entry semantics](wasm-opsem-entry.md) |
 | Intrinsic scalar Core | The checked erasure and execution bridges relate typed code to Core. Live integer instruction sequences have an exact lift on the covered slice. Behaviour-set equality for registered scalar calls uses the stated host and store premises. | [Intrinsic live lift](wasm-intrinsic-live-lift.md) · [Registered scalar denotation](wasm-intrinsic-denotation.md) |
-| Component direct wire | `ComponentModel.operationalReaches_iff` matches a fixed scalar ABI outcome and exact mapped store in both directions, for a prepared, start-free direct wire. The finite Core run uses `Det.noHost` and unit labels. | [Terminal observation theorem](../../Silmaril/Wasm/Institution/DirectLiftTerminal/Thms.lean) · [Core adapter](operational-institutions.md#checked-model-connections) |
-| Component calls with a typed host | `HLinked2.sessAccepted_iff` equates the existence of a logged acceptance for an adequate linked pair under a typed host. Other linking shapes, pending calls, and host-event traces have their own hypotheses and observation relations. | [Host session theorem](../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean) · [Component semantics](component-semantics.md#concrete-component-bridge-reference-machine-ir-and-canonical-objects) |
-| Core memory | `load_step_iff` and `store_step_iff` describe exact one-page i32 accesses on the `ByteArray` profile, including out-of-bounds traps. `Memory.writeSlice_eq` gives a kernel-friendly implementation of the existing write operation. A different memory representation needs its own execution correspondence. | [One-page memory theorems](../../Silmaril/Wasm/Execution/Core/MemoryProfile/Thms.lean) · [Kernel memory guide](wasm-kernel-memory.md) |
+| Component direct wire | `ComponentModel.operationalReaches_iff` matches a fixed scalar ABI outcome and exact mapped store in both directions, for a prepared, start-free direct wire. The finite Core run uses `Det.noHost` and unit labels. | [Terminal observation theorem](../../../Silmaril/Wasm/Institution/DirectLiftTerminal/Thms.lean) · [Core adapter](../logic/operational-institutions.md#checked-model-connections) |
+| Component calls with a typed host | `HLinked2.sessAccepted_iff` equates the existence of a logged acceptance for an adequate linked pair under a typed host. Other linking shapes, pending calls, and host-event traces have their own hypotheses and observation relations. | [Host session theorem](../../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean) · [Component semantics](component-semantics.md#concrete-component-bridge-reference-machine-ir-and-canonical-objects) |
+| Core memory | `load_step_iff` and `store_step_iff` describe exact one-page i32 accesses on the `ByteArray` profile, including out-of-bounds traps. `Memory.writeSlice_eq` gives a kernel-friendly implementation of the existing write operation. A different memory representation needs its own execution correspondence. | [One-page memory theorems](../../../Silmaril/Wasm/Execution/Core/MemoryProfile/Thms.lean) · [Kernel memory guide](wasm-kernel-memory.md) |
 | SpecTec agreement | The matrix records two-way whole-step results for stated domains of Wasm 1.0, 2.0, and 3.0. Validation, instantiation, and host coverage each have additional proof obligations. | [SpecTec bridge matrix](wasm-spec-bridge.md#bridge-matrix) |
 
 The SQLite 3.54.1 WASI fixture quotes a pinned reactor as a Lean Core module.
@@ -283,20 +283,20 @@ body and checks that its fuel-interpreter run returns `3054001` with the input
 store and frame. The encoder replay checks canonical byte agreement. Separate
 Node WASI tests execute both the original and canonical files and compare the
 getter and a concrete SQL query. The kernel claim concerns the getter body.
-[SQLite WASI replay and leaf proof](../../tools/sqlite-wasm/README.md#replay-and-leaf-proof)
+[SQLite WASI replay and leaf proof](../../../tools/sqlite-wasm/README.md#replay-and-leaf-proof)
 
 The compiled varint helpers have a differential test for values, widths,
 written bytes and the surrounding memory in the fixture. General agreement
 requires a Core execution proof for the compiled calls under the stated memory
-premises. [SQLite varint correspondence target](../../tools/sqlite-wasm-varint/README.md#correspondence-statement)
+premises. [SQLite varint correspondence target](../../../tools/sqlite-wasm-varint/README.md#correspondence-statement)
 
 ## Library entry points
 
-[WAT quotations](wasm-wat.md) let Lean programs embed module text with `wat1!`,
+[WAT quotations](../wasm-wat.md) let Lean programs embed module text with `wat1!`,
 `watLime!` and `wat3!`, plus instruction-list forms.
 
-See the [versioned semantics guide](wasm-semantics.md) and the shared
-[compiler API guide](compilers.md) for definitions and proof organization.
+See the [versioned semantics guide](../wasm-semantics.md) and the shared
+[compiler API guide](../compilers/compilers.md) for definitions and proof organization.
 
 ```mermaid
 flowchart TD
@@ -315,10 +315,10 @@ flowchart TD
 The solid arrows show calls or model dependencies. The dashed arrows show proof
 relationships. File IO and argument parsing are outside the pure semantic contracts.
 
-- [Contract inventory](../../tools/binaryen-lean/release-manifest.json): runtime and proof roots, theorem names and assumptions.
-- [Compiler API](../../Silmaril/Compile/Category/Compiler.lean) and [pass API](../../Silmaril/Wasm/Binaryen/PassAPI/ModeCategory.lean): proven translations compose. An **IR** is an internal program representation; a **pass** transforms programs. A pass back into the same language model is an **endomorphism**, which need not be reversible.
-- [Dependency pins](../../lake-manifest.json).
-- [Optional source inventory](../../scripts/source-manifest.py): run
+- [Contract inventory](../../../tools/binaryen-lean/release-manifest.json): runtime and proof roots, theorem names and assumptions.
+- [Compiler API](../../../Silmaril/Compile/Category/Compiler.lean) and [pass API](../../../Silmaril/Wasm/Binaryen/PassAPI/ModeCategory.lean): proven translations compose. An **IR** is an internal program representation; a **pass** transforms programs. A pass back into the same language model is an **endomorphism**, which need not be reversible.
+- [Dependency pins](../../../lake-manifest.json).
+- [Optional source inventory](../../../scripts/source-manifest.py): run
   `python3 scripts/source-manifest.py` to write an ignored local
   `SOURCE-MANIFEST.json` with SHA-256 hashes and sizes of tracked working-tree files.
 
@@ -337,7 +337,7 @@ upstream syntax validation. The benchmark guide covers upstream fixture sampling
 
 ## License and references
 
-- Original contributions use [MIT](../../LICENSE).
+- Original contributions use [MIT](../../../LICENSE).
 - Binaryen-derived material retains applicable Apache-2.0 terms; specification-derived
-  material retains applicable W3C terms. Exact notices are under [NOTICES](../../NOTICES).
-- [references.bib](../../references.bib) records citations, DOIs and artifact hashes in the custom `sha256` field.
+  material retains applicable W3C terms. Exact notices are under [NOTICES](../../../NOTICES).
+- [references.bib](../../../references.bib) records citations, DOIs and artifact hashes in the custom `sha256` field.

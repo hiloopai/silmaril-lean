@@ -6,7 +6,7 @@ primitive. A signature arrow is a Peggy opcode map preserving the marked
 symbol and each ordered profile. `thetaSignature` sends these signatures
 and arrows to the existing RVSDG signature category. Primitive θ opcodes
 follow that map, and the synthetic branch-tag opcode stays fixed.
-[Signature and sentence definitions](../../Silmaril/SSA/Peggy/Bridge/Theta/Defs.lean)
+[Signature and sentence definitions](../../../Silmaril/SSA/Peggy/Bridge/Theta/Defs.lean)
 
 The source equations have the same carried boundary on both sides. Each
 side contains a numbered PEG and its scheduled θ image. Admission
@@ -15,7 +15,7 @@ Keeping the schedule image in the sentence makes the translation
 deterministic even when several valid schedules exist. Opcode relabelling
 maps the actual PEG table and its schedule, and the resulting compilation
 is exactly relabelling the numbered θ body with the canonical IR map.
-[Compiler naturality](../../Silmaril/SSA/PEG/Bridge/Theta/Region/Relabel/Thms.lean) ·
+[Compiler naturality](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/Relabel/Thms.lean) ·
 [Ordered bridge](peg-theta-tuple-observation.md)
 
 PEG delay is structural. A θ feedback edge requests the previous
@@ -37,7 +37,7 @@ reduct in this family with the canonical RVSDG opcode reduct.
 The comorphism translates equations with `Equation.translate` and pulls
 back a target model to its presenting PEG model. The sentence and model
 maps are natural along every marked opcode map.
-[Bundled institutions and comorphism](../../Silmaril/SSA/Peggy/Bridge/Theta/Thms.lean)
+[Bundled institutions and comorphism](../../../Silmaril/SSA/Peggy/Bridge/Theta/Thms.lean)
 
 Source satisfaction compares the relation of fully defined ordered
 Figure 11 observations at every input and ambient index. A nonreturn
@@ -48,7 +48,7 @@ bodies, divergence is equivalent to absence of a finite return. This
 recovers the canonical target's divergence clause from agreement on
 finite returns. Equality of partial PEG tuples, partial primitives,
 effects and nested loops are outside the source institution here.
-[Satisfaction proof](../../Silmaril/Proofs/SSA/Peggy/Bridge/Theta/Satisfaction.lean)
+[Satisfaction proof](../../../Silmaril/Proofs/SSA/Peggy/Bridge/Theta/Satisfaction.lean)
 
 ## Checks
 
@@ -73,4 +73,4 @@ marked negation. The new primitive changes the first update from
 `(1, 1, 11)` to `(1, 1, 12)`. The fixture instantiates sentence
 naturality, the bundled satisfaction condition, and the canonical
 model restriction.
-[Regression](../../tests/ssa/PEGStructuredTheta.lean)
+[Regression](../../../tests/ssa/PEGStructuredTheta.lean)

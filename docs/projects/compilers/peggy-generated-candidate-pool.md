@@ -50,9 +50,9 @@ primitive-row scores `[7, 7, 6]`. The live duplicate and shared candidates
 both pass admission. Their update schedules have three and two bindings,
 respectively. The selected cost-6 candidate emits `[2, 17, 2]` from `[8, 17]`.
 
-[Definitions](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Thms.lean) ·
-[Regression](../../tests/ssa/PeggySimpleValidation.lean)
+[Definitions](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Thms.lean) ·
+[Regression](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Thms PeggySimpleValidationTests

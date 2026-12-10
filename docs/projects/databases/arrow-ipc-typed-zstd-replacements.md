@@ -56,9 +56,9 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Valu
 python3 -I scripts/arrow-ipc-dictionary/typed_zstd_replacements.py
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_zstd_replacements.py
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Zstd/Replacement/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_zstd_replacements.py
 [schema]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs

@@ -84,9 +84,9 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 ```
 
 [before]: https://github.com/hiloopai/silmaril-lean/blob/30e4fab1ea655bfc932515c1b06fe7dadc17d73c/Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean#L27-L45
-[closure]: ../../corpus/acl2/x86-dependencies/step-closure.json
-[thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Sib/Thms.lean
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[closure]: ../../../corpus/acl2/x86-dependencies/step-closure.json
+[thms]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Sib/Thms.lean
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
 [evex-fields]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/structures.lisp#L369
 [vex-fields]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/structures.lisp#L106
 [modrm]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/structures.lisp#L467

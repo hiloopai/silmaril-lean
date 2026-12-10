@@ -10,11 +10,11 @@ Addison-Wesley, 1979, Chapter 5) and of Autebert, Berstel and Boasson (*Context-
 Languages and Pushdown Automata*, in Rozenberg and Salomaa, eds., *Handbook of Formal
 Languages*, Volume 1, Springer, 1997, Section 2).
 
-[`Pushdown.Defs`](../../Silmaril/Computability/Pushdown/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pushdown/Thms.lean) ·
-[`Grammar.Defs`](../../Silmaril/Computability/Pushdown/Grammar/Defs.lean) ·
-[`Grammar.Thms`](../../Silmaril/Computability/Pushdown/Grammar/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pushdown/Examples.lean)
+[`Pushdown.Defs`](../../../Silmaril/Computability/Pushdown/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pushdown/Thms.lean) ·
+[`Grammar.Defs`](../../../Silmaril/Computability/Pushdown/Grammar/Defs.lean) ·
+[`Grammar.Thms`](../../../Silmaril/Computability/Pushdown/Grammar/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pushdown/Examples.lean)
 
 ## Why a new model
 
@@ -31,7 +31,7 @@ as Mathlib defines it.
 ## Conventions
 
 These hold of every statement in the topic and are stated once in
-[`Defs`](../../Silmaril/Computability/Pushdown/Defs.lean).
+[`Defs`](../../../Silmaril/Computability/Pushdown/Defs.lean).
 
 **Input head.** A `Config` holds the *unread suffix* `input`. The head sits on its first
 letter; after `k` letter-reading steps the configuration holds `w.drop k`. One transition
@@ -103,7 +103,7 @@ by induction on the stack.
 
 ## The grammar bridge
 
-[`Grammar.Defs`](../../Silmaril/Computability/Pushdown/Grammar/Defs.lean) is the top-down
+[`Grammar.Defs`](../../../Silmaril/Computability/Pushdown/Grammar/Defs.lean) is the top-down
 construction (Hopcroft and Ullman, Theorem 5.3). `ofRules initial rules alphabet` has
 **one** control state — so it uses no finite control at all — keeps a sentential form on
 its stack with `Symbol T N` as the stack alphabet, and accepts by empty stack:
@@ -117,7 +117,7 @@ runs. `ofGrammar g` is the canonical reading of a Mathlib `ContextFreeGrammar`, 
 `g.rules.toList` and `grammarTerminals g`; it is noncomputable only because
 `Finset.toList` is.
 
-The theorem, in [`Grammar.Thms`](../../Silmaril/Computability/Pushdown/Grammar/Thms.lean):
+The theorem, in [`Grammar.Thms`](../../../Silmaril/Computability/Pushdown/Grammar/Thms.lean):
 
 ```
 theorem languageByEmptyStack_ofRules
@@ -156,7 +156,7 @@ and which are stated for reuse:
 
 ## Examples
 
-[`Examples`](../../Silmaril/Computability/Pushdown/Examples.lean) carries, over a
+[`Examples`](../../../Silmaril/Computability/Pushdown/Examples.lean) carries, over a
 two-letter alphabet:
 
 - `pairTransition`, a generalized ε-move that consumes two stack symbols in one step and
@@ -164,7 +164,7 @@ two-letter alphabet:
   checked by computation, including that the whole of `pop` must match and that an ε-move
   does not advance the head.
 - `nestedPda`, the automaton the bridge builds from
-  [`Silmaril.Accept.Grammar.nested`](../accept-grammar.md) at `a` and `b` — the grammar
+  [`Silmaril.Accept.Grammar.nested`](../../accept-grammar.md) at `a` and `b` — the grammar
   `S → a S b | ε`. `languageByEmptyStack_nestedPda_eq_language` is the bridge at that
   grammar, its three side conditions discharged by `decide`, and
   **`languageByEmptyStack_nestedPda`** composes it with that topic's proved
@@ -191,9 +191,9 @@ two-letter alphabet:
 
 This slice is the deterministic-stack, existential-nondeterminism layer. A later precise
 bridge to `EXPTIME` (as defined in
-[`Complexity.Defs`](../../Silmaril/Computability/Complexity/Defs.lean), over the finite
+[`Complexity.Defs`](../../../Silmaril/Computability/Complexity/Defs.lean), over the finite
 TM2 programs and the `2^(n^O(1))` clocks of
-[`UniformHaltingClock`](../../Silmaril/Computability/UniformHaltingClock/Defs.lean)) needs
+[`UniformHaltingClock`](../../../Silmaril/Computability/UniformHaltingClock/Defs.lean)) needs
 a model with *universal* branching as well. Naming the intended targets, with what the
 literature says about them and an explicit note that **none of it is proved here**:
 

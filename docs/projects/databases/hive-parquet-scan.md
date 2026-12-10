@@ -3,10 +3,10 @@
 The input is an ordered manifest. Each partition supplies a validated nullable
 tuple at the virtual [Hive schema](hive-typed-partitions.md) and an ordered list
 of Arrow file traces at one common physical schema. `readFile` uses the
-[Parquet reader](../../Silmaril/Formats/Parquet/Reader/Defs.lean) on an already
+[Parquet reader](../../../Silmaril/Formats/Parquet/Reader/Defs.lean) on an already
 opened typed source and preserves its pull budget. `extendTrace` appends the
 partition tuple to every row using the shared Hive row extension.
-[Executable definitions](../../Silmaril/Formats/Hive/ParquetScan/Defs.lean)
+[Executable definitions](../../../Silmaril/Formats/Hive/ParquetScan/Defs.lean)
 
 ## Order and terminal behavior
 
@@ -24,7 +24,7 @@ partitions while retaining their terminal outcome. The theorem
 `scanHoisted_equivalent` compares the collected schema, ordered nullable rows
 and terminal outcome. Batch boundaries can differ. The assembly laws
 `assemble_eof` and `assemble_stops` expose composition and the stopping rule.
-[Theorem header](../../Silmaril/Formats/Hive/ParquetScan/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Hive/ParquetScan/Thms.lean)
 
 The model starts after a successful file open. It consumes supplied Arrow
 traces, including traces from filtered files. Skipping an open or read could
@@ -42,4 +42,4 @@ make check CHECK_TARGETS=+Silmaril.Formats.Hive.ParquetScan.Checks
 The closed Lean cases exercise multiple files and partitions, empty partitions
 and batches, duplicates, projection including width zero, false and unknown
 predicates, a filtered file with a read error, retained rows before a failure,
-EOF, early close and close failure. [Checks](../../Silmaril/Formats/Hive/ParquetScan/Checks.lean)
+EOF, early close and close failure. [Checks](../../../Silmaril/Formats/Hive/ParquetScan/Checks.lean)

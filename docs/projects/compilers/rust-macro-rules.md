@@ -8,7 +8,7 @@ accepts any balanced, lexer-admitted definition payload and returns its opaque
 token trees. The optional second parse reads just that item's payload. It
 carries the original item, including its header spans, payload and any item
 terminator, into the result. Attributes and other decorations belong to the
-surrounding item AST. [Entry point](../../Silmaril/Languages/Rust/Grammar/MacroRules.lean)
+surrounding item AST. [Entry point](../../../Silmaril/Languages/Rust/Grammar/MacroRules.lean)
 
 ## Admitted syntax
 
@@ -56,7 +56,7 @@ zero-width position at the current closer when a required token is missing.
 For a separator before `?`, the separator is the primary span and the operator
 is the related span. A lifetime or compound's primary span covers all of its leaves.
 Lifetime leaves in ordinary positions and character literal separators retain
-their grouped representation. [Source-to-AST and diagnostic checks](../../Silmaril/Languages/Rust/Frontend/MacroRulesChecks.lean)
+their grouped representation. [Source-to-AST and diagnostic checks](../../../Silmaril/Languages/Rust/Frontend/MacroRulesChecks.lean)
 
 The grammar records tokens and unresolved metavariable occurrences. Follow-set
 and ambiguity checks, binding uniqueness, reference resolution, repetition
@@ -76,7 +76,7 @@ inter-arm semicolons and optional trailing semicolon, and build the exact
 result directly from those tokens. Each group uses its own closing
 delimiter's start byte for its child-forest premise. The definition carries
 the original opaque item and consumes the complete payload.
-[Independent grammar](../../Silmaril/Languages/Rust/Grammar/MacroRules/Defs.lean)
+[Independent grammar](../../../Silmaril/Languages/Rust/Grammar/MacroRules/Defs.lean)
 
 `parseMacroRulesDefinition_sound` and `parseMacroRulesDefinition_complete`
 expose the envelope theorem with its delegated child-forest premise,
@@ -86,7 +86,7 @@ described below. Arm-list soundness follows the decreasing parser fuel. For
 completeness, each arm consumes four sibling trees, so the remainder fits the
 original sibling-count budget after one step for a semicolon and the following
 arm.
-[Theorem interface](../../Silmaril/Languages/Rust/Grammar/MacroRules/Thms.lean)
+[Theorem interface](../../../Silmaril/Languages/Rust/Grammar/MacroRules/Thms.lean)
 
 `MacroRuleForest` derives the complete child forest of either a matcher or
 a transcriber. Its constructors retain ordinary leaves, build groups with
@@ -108,7 +108,7 @@ repetition-tail and metavariable prefix lemmas give strict progress for their
 sibling suffixes. The public theorem has no external fuel premise. Diagnostic
 spans and precedence are checked by source fixtures, including malformed
 matcher fragments and dangling transcriber dollars inside nested groups.
-[Recursive proof](../../Silmaril/Proofs/Languages/Rust/Grammar/MacroRules/Contents.lean)
+[Recursive proof](../../../Silmaril/Proofs/Languages/Rust/Grammar/MacroRules/Contents.lean)
 
 `MacroRepetitionTailPrefix` independently specifies the portion after a
 repetition's closing parenthesis. A leading operator consumes one leaf and
@@ -121,7 +121,7 @@ unchanged sibling suffix. Each separator form consumes a positive tree count,
 which composes with operator progress in the recursive fuel proof. The source
 fixtures exercise the opaque and checked frontends and print the axioms of the
 correspondence theorems.
-[Frontend fixtures](../../Silmaril/Languages/Rust/Frontend/MacroRulesChecks.lean)
+[Frontend fixtures](../../../Silmaril/Languages/Rust/Frontend/MacroRulesChecks.lean)
 
 ### Grouped compound punctuation
 
@@ -136,7 +136,7 @@ excludes the declared prefixes, and `compoundPunctuationPrefix_width`
 gives the exact number of consumed siblings. The existing arm boundary
 requires `=>` from this recognizer. The repetition parser uses a recognized
 compound as one separator and passes the remainder to the operator parser.
-[Grouped-punctuation theorem interface](../../Silmaril/Languages/Rust/Token/CompoundPunctuation/Thms.lean)
+[Grouped-punctuation theorem interface](../../../Silmaril/Languages/Rust/Token/CompoundPunctuation/Thms.lean)
 
 The source grouper projects punctuation to individual leaves. Its joint flag
 typically records adjacent punctuation, as in the source-facing

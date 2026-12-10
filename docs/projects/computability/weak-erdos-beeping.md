@@ -54,6 +54,6 @@ number-theoretic Weak Erdős conjecture is outside this proof.
 lake build --wfail +Silmaril.Computability.BusyBeaver.Cryptids.WeakErdos.Checks
 ```
 
-[Public statements](../../Silmaril/Computability/BusyBeaver/Cryptids/WeakErdos/Thms.lean) ·
-[Proofs](../../Silmaril/Proofs/Computability/BusyBeaver/Cryptids/WeakErdos.lean) ·
+[Public statements](../../../Silmaril/Computability/BusyBeaver/Cryptids/WeakErdos/Thms.lean) ·
+[Proofs](../../../Silmaril/Proofs/Computability/BusyBeaver/Cryptids/WeakErdos.lean) ·
 [Catalogue PR #6327](https://github.com/hiloopai/silmaril-lean/pull/6327)

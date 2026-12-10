@@ -25,7 +25,7 @@ views also use their per-column buffer and observed-value byte budgets.
 Plan and column errors carry zero-based Schema field indices. Negative
 or over-limit count diagnostics instead carry the zero-based position in
 the count vector, which contains only view entries.
-[Reader and planner](../../Silmaril/Formats/Arrow/MixedFlat/Defs.lean)
+[Reader and planner](../../../Silmaril/Formats/Arrow/MixedFlat/Defs.lean)
 
 `Assignment.exact` reconstructs the input fields, nodes, counts and
 descriptors in order from the plan. `Group.shape` ties each field to its
@@ -35,7 +35,7 @@ proves ordered non-overlap across arbitrary descriptor positions, and
 descriptor. `Plan.readGroups_fields` preserves the declared field order
 on successful column decoding. `readBatch_shape` relates the returned
 Schema order and row count to the checked metadata.
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Thms.lean)
 
 The independent PyArrow 26.0.1 fixtures have two view columns, with
 counts `[2, 1]`, `[1, 2]` after reordering and `[0, 0]` for a zero-row
@@ -45,8 +45,8 @@ The generated Schema, RecordBatch and body slices are checked in as Lean
 bytes. Lean checks ordered values and rejects missing, excess, negative
 and over-budget entries, cross-field overlap, mismatched nodes and a
 same-total count swap that deprives one field of a referenced buffer.
-[Generator](../../scripts/arrow-mixed-flat/fixtures.py) ·
-[Lean fixture checks](../../Silmaril/Formats/Arrow/MixedFlat/Examples.lean)
+[Generator](../../../scripts/arrow-mixed-flat/fixtures.py) ·
+[Lean fixture checks](../../../Silmaril/Formats/Arrow/MixedFlat/Examples.lean)
 
 ## Modern V5 streams
 
@@ -60,14 +60,14 @@ zero-row batch and requires explicit EOS at the carrier end.
 After the Schema, typed errors carry the zero-based batch index. The
 stream checks its running row and cell budgets before decoding each new
 batch. Column failures retain their field index within that batch.
-[Reader](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Defs.lean)
+[Reader](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Defs.lean)
 
 `Stream.read_iff` characterizes the ordered frames through exact EOS.
 `Stream.RecordWire.ranges` gives the exact body and metadata windows
 for admitted envelopes, and `Stream.read_batch_results` proves that
 standalone batch decoding over those ranges recovers the ordered stream
 observations.
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Thms.lean)
 
 The same pinned PyArrow wheel emits a stream with batch sizes
 `[4, 0, 2]` and a schema-only stream. It reads the first two batches of a
@@ -75,8 +75,8 @@ derived fixture and rejects the truncation in the third body. Lean
 checks the exact ranges and nullable values and distinguishes late body
 truncation, envelope truncation, a corrupt view slot, budget exhaustion,
 missing EOS and trailing bytes.
-[Stream fixture generator](../../scripts/arrow-mixed-flat/stream_fixtures.py) ·
-[Lean stream guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Examples.lean)
+[Stream fixture generator](../../../scripts/arrow-mixed-flat/stream_fixtures.py) ·
+[Lean stream guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.MixedFlat.Thms +Silmaril.Formats.Arrow.MixedFlat.Examples \
@@ -102,14 +102,14 @@ bad record carries its zero-based footer index. Each call decodes only
 the selected record, so errors in later records are reported when those
 records are read. The API uses a finite in-memory source and a bounded
 footer list. Stream-wide cumulative budgets apply to the stream API.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/File/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/File/Defs.lean)
 
 `readIndex_exact` recovers the checked footer, Schema and EOS. `Index.block_range`
 and `Index.block_order` prove alignment, extent and nonoverlap. `Index.readAt_exact`
 identifies the selected entry, exact source octets and the same standalone
 `MixedFlat.readBatch` result. `Index.readAt_sequential` equates lookups with
 the corresponding observations of a successful ordered traversal, including
-empty batches and absent entries. [Theorem header](../../Silmaril/Formats/Arrow/MixedFlat/File/Thms.lean)
+empty batches and absent entries. [Theorem header](../../../Silmaril/Formats/Arrow/MixedFlat/File/Thms.lean)
 
 The pinned PyArrow producer emits and independently opens files with row
 counts `[4, 0, 2]` and `[]`. Their SHA-256 digests are
@@ -117,7 +117,7 @@ counts `[4, 0, 2]` and `[]`. Their SHA-256 digests are
 `ca999237b082b55fae3bc82d0ed7339bd66898ceaf92b90a016ee11fa404c8a8`.
 Lean compares indexed values with the independently pinned stream and
 checks malformed footer ranges, schema disagreement, missing EOS and
-indexed length mismatches. [File fixture producer](../../scripts/arrow-mixed-flat/file_fixtures.py) · [Lean file guards](../../Silmaril/Formats/Arrow/MixedFlat/File/Examples.lean)
+indexed length mismatches. [File fixture producer](../../../scripts/arrow-mixed-flat/file_fixtures.py) · [Lean file guards](../../../Silmaril/Formats/Arrow/MixedFlat/File/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.MixedFlat.File.Examples +Silmaril.Formats.Arrow.MixedFlat.File.Axioms
@@ -143,7 +143,7 @@ RecordBatch metadata, comparing the exact AST, and running
 `MixedFlat.readParsed` and comparing the ordered column observations.
 This entails a full read and value comparison. All byte limits apply to
 this batch.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Writer/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Writer/Defs.lean)
 
 `Wire.metadata_extent` gives the exact serialized metadata size.
 `emit_layout` fixes the row count, field nodes, view count, aligned body
@@ -152,7 +152,7 @@ reader's exhaustive schema-order plan. `emit_partition` identifies the
 two descriptor groups and the view's count in either field order.
 `emit_readback` recovers the exact metadata, row count and ordered
 nullable values. BinaryView equality compares octets per present cell.
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Writer/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Writer/Thms.lean)
 
 Pinned PyArrow 26.0.1 reads four standalone Lean-emitted RecordBatch
 Messages with independently supplied field declarations. It checks the
@@ -163,8 +163,8 @@ byte threshold. Lean guards reject inconsistent row counts, nulls in
 required fields, and exhausted body, metadata and data-buffer limits.
 The fixture driver supplies one modern continuation prefix for PyArrow.
 The library API emits the metadata and body of a single RecordBatch.
-[Oracle](../../scripts/arrow-mixed-flat/writer_fixtures.py) ·
-[Lean examples](../../Silmaril/Formats/Arrow/MixedFlat/Writer/Examples.lean)
+[Oracle](../../../scripts/arrow-mixed-flat/writer_fixtures.py) ·
+[Lean examples](../../../Silmaril/Formats/Arrow/MixedFlat/Writer/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Writer.Examples +Silmaril.Formats.Arrow.MixedFlat.Writer.Axioms'
@@ -193,7 +193,7 @@ Successful emission reads back the complete stream with
 `MixedFlat.Stream.read` and compares the exact field declarations and
 ordered values. This adds a stream decoding and comparison pass to the
 standalone writer's per-batch checks.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/StreamWriter/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/StreamWriter/Defs.lean)
 
 `Wire.schema_extent` gives the precise Schema metadata extent.
 `emit_readback` proves exact schema ordering and equality of nullable
@@ -201,7 +201,7 @@ observations, with BinaryView cells observed by their octets.
 `emit_batch_rows` preserves the outer batch count and every row count.
 `emit_wire` ties those observations to the checked source ranges and EOS
 at the end of the carrier.
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/StreamWriter/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/StreamWriter/Thms.lean)
 
 Pinned PyArrow 26.0.1 reads five Lean-written streams. The cases include
 both orders with row counts `[4, 0, 2]`, required fields, a schema-only
@@ -210,8 +210,8 @@ names and nullability, every value, every modern prefix and aligned body
 extent, and final EOS. Lean guards exercise indexed record and budget
 errors, and the existing PyArrow-generated mixed stream still serves as
 an independent inbound control.
-[PyArrow oracle](../../scripts/arrow-mixed-flat/stream_writer_fixtures.py) ·
-[Lean examples](../../Silmaril/Formats/Arrow/MixedFlat/StreamWriter/Examples.lean)
+[PyArrow oracle](../../../scripts/arrow-mixed-flat/stream_writer_fixtures.py) ·
+[Lean examples](../../../Silmaril/Formats/Arrow/MixedFlat/StreamWriter/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.StreamWriter.Examples +Silmaril.Formats.Arrow.MixedFlat.StreamWriter.Axioms'
@@ -259,11 +259,11 @@ The pinned PyArrow stream oracle checks both producer directions for
 repeated plain Utf8 fields interleaved with both view kinds and Int32.
 It covers null, empty and multibyte strings, batch row counts of
 3, 0 and 2, a schema-only stream, and one explicit empty batch.
-[Plain Utf8 stream oracle](../../scripts/arrow-mixed-flat/plain_utf8_stream_oracle.py)
+[Plain Utf8 stream oracle](../../../scripts/arrow-mixed-flat/plain_utf8_stream_oracle.py)
 
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/OrderedWriter/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/OrderedWriter/Thms.lean) ·
-[Mixed-view oracle and hashes](../../scripts/arrow-ordered-view-writer/check.py) ·
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/OrderedWriter/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/OrderedWriter/Thms.lean) ·
+[Mixed-view oracle and hashes](../../../scripts/arrow-ordered-view-writer/check.py) ·
 [Legacy Parquet comparison](parquet-int32-byte-array-legacy.md#native-ipc-after-logical-scan)
 
 ```sh
@@ -288,7 +288,7 @@ The bodyless Schema ends at the first block's start. Contiguous aligned
 blocks in footer order occupy the interval through the exact modern EOS
 immediately before the footer. The reader checks the index before
 selecting any batch.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Defs.lean)
 
 `Index.readAt` decodes one selected block using the existing mixed V5
 decoder. It checks the selected continuation prefix and compares
@@ -305,7 +305,7 @@ EOS. `Index.block_order` gives physical order and non-overlap.
 `Index.readAt_exact` identifies the three original byte slices and
 recovers the same ordered nullable observation from the standalone
 mixed batch reader.
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Thms.lean)
 
 The pinned PyArrow 26.0.1 producer writes an Int32/BinaryView V5 file at
 byte 64 and appends a suffix after the file. On the whole carrier,
@@ -318,9 +318,9 @@ in the first record and a negative view length in the last record.
 The other batches remain readable. Lean guards also exercise out-of-window
 blocks whose bytes exist in the carrier, Schema disagreement, and malformed
 prefix lengths and EOS.
-[Producer and independent check](../../scripts/arrow-mixed-flat/window_fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Examples.lean) ·
-[Pinned PyArrow wheel](../../tests/formats/arrow-ipc/requirements.txt)
+[Producer and independent check](../../../scripts/arrow-mixed-flat/window_fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Examples.lean) ·
+[Pinned PyArrow wheel](../../../tests/formats/arrow-ipc/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.File.Window.Examples +Silmaril.Formats.Arrow.MixedFlat.File.Window.Axioms'
@@ -343,8 +343,8 @@ batch returns `.ok none`, and an explicit zero-row batch returns
 `.ok (some observed)`. An empty projection keeps the original
 `rowCount`, including for a nonempty batch. Output width is the width
 of the caller's request, which may include repeated positions.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Thms.lean)
 
 The Lean checks use the same independently produced carrier with batch
 counts `[4, 0, 2]` at origin 64. The pinned PyArrow 26.0.1 oracle
@@ -373,8 +373,8 @@ The proof assumes successful strict traversal. The damaged-prefix guard
 shows that a valid suffix batch can still be read by index when a prior
 record fails strict traversal. The event-scan comparison separately
 requires an alignment witness between strict observations and events.
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Strict/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Strict/Examples.lean)
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Strict/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Strict/Examples.lean)
 
 The pinned PyArrow 26.0.1 producer reproduces the original multi-batch and
 schema-only fixtures. Its file and embedded stream readers agree on ordered
@@ -413,14 +413,14 @@ full carrier window. For every ordinal it identifies the same presence,
 explicit row count, output width, ordered descriptors and nullable slots.
 The law applies after a successful eager read. An independent indexed
 read can still reach a valid batch in a damaged file.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Thms.lean)
 
 The Lean guards use the original pinned mixed and schema-only files and the
 existing pinned zero-column file with counts `[3, 0]`. They compare
 indexed reads with the actual event scan at repeated and empty positions,
 and exercise a late wire error and both aggregate budget errors.
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Examples.lean)
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.File.Events.Examples +Silmaril.Formats.Arrow.MixedFlat.File.Events.Axioms'
@@ -454,8 +454,8 @@ collecting driver retains all delivered events in its result.
 prefix with its aligned events and the next failed block. The cause is
 either the original strict record error or the aggregate limit failure
 after decoding the candidate. The eager reader returns that same error.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Pull/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Pull/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Pull/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/File/Events/Pull/Thms.lean)
 
 The guards exercise the original mixed file `[4, 0, 2]`, schema-only
 absence, and the pinned zero-column file with row counts `[3, 0]`.
@@ -488,8 +488,8 @@ frame is a truncated envelope. Extra bytes after EOS are an error.
 ordered batches and identifies the delivered prefix, stopping offset
 and cause on failure. `Prefix.ordinal` counts empty batches as one
 message each.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Events/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Events/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Events/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Events/Thms.lean)
 
 The cursor retains the original carrier in memory. Each direct call
 decodes one record and the collecting driver retains delivered events
@@ -501,8 +501,8 @@ distinguish a third-record body truncated at byte 1743, a missing EOS
 after all three batches at byte 1744, and data after explicit EOS.
 Separate guards exercise envelope and body caps, batch count, and
 running row and cell budgets.
-[Producer](../../scripts/arrow-mixed-flat/stream_fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Events/Examples.lean)
+[Producer](../../../scripts/arrow-mixed-flat/stream_fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Events/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Events.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Events.Axioms'
@@ -541,9 +541,9 @@ metadata octets. The finalization law identifies the EOS at exact
 exhaustion. Guards compare the checked ranges and bytes for cuts
 through each framing stage in the pinned PyArrow stream, including
 one-byte fragments, a nonzero origin, and zero-body records.
-[Definitions](../../Silmaril/Formats/Arrow/Framing/Incremental/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/Framing/Incremental/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/Framing/Incremental/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/Framing/Incremental/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/Framing/Incremental/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/Framing/Incremental/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Framing.Incremental.Examples +Silmaril.Formats.Arrow.Framing.Incremental.Axioms'
@@ -592,9 +592,9 @@ as one packed leaf. The incoming fragments can have arbitrary
 well-formed rope shapes and ordered cut points. Guards compare exact
 values and ranges for one-byte and adversarial splits of the pinned
 PyArrow streams, including a late typed failure and late truncation.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Axioms'
@@ -626,9 +626,9 @@ projection `[3, 0, 3, 1]` retains the repeated value and nullable
 octets in row order. The separate zero-width stream has batch row
 counts `[3, 0]`. The mixed fixture succeeds at the stream-wide
 data-buffer cap of three and fails at the second batch with a cap of two.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Portable/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Portable/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Portable/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Portable/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Portable/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Portable/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Portable.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Portable.Axioms'
@@ -670,9 +670,9 @@ The Lean guards append synthetic tail bytes to pinned PyArrow and native
 ordered-writer output, and compare one-byte and uneven fragments. They
 also exercise a synthetic body cutoff and a synthetic view-prefix edit
 and compare the exact distinct causes across both schedules.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.Axioms'
@@ -705,9 +705,9 @@ PyArrow streams and compare one-byte and uneven schedules. They include
 a cutoff exactly at the body boundary, resumption through EOS, and the
 body-byte cap at the declared length and one lower. A batch-count
 control exercises the distinct immutable batch-limit precedence.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyCutoff/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyCutoff/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyCutoff/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyCutoff/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyCutoff/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyCutoff/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.BodyCutoff.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.BodyCutoff.Axioms'
@@ -742,9 +742,9 @@ original frame extents and the EOS bytes are present in both inputs.
 The batch, row and cell controls report their own earlier errors.
 The incremental aggregate data-buffer cap also takes precedence
 when lowered below the candidate total.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.PrefixMismatch.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.PrefixMismatch.Axioms'
@@ -776,9 +776,9 @@ inconsistent with its field node and an inline BinaryView padding octet
 in the pinned PyArrow carrier. One-byte and uneven schedules both retain
 the earlier complete batch and the explicit empty batch. The original
 prefix mismatch and budget precedence controls still run.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Field/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Field/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Field/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Field/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/PrefixMismatch/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.PrefixMismatch.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.Field.Axioms'
@@ -812,9 +812,9 @@ pinned PyArrow 26.0.1 stream while preserving the declared frame extents.
 Both one-byte and uneven schedules compare the same earlier batch and
 explicit empty batch, and check the batch-slot, row/cell, body-byte and
 aggregate data-buffer precedence cases.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/NodeCount/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/NodeCount/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/NodeCount/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/NodeCount/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/NodeCount/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/NodeCount/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.NodeCount.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.NodeCount.Axioms'
@@ -851,9 +851,9 @@ negative, and exceed the shared per-record count limit. The node-length
 case concerns the signed metadata field. Geometry that survives metadata
 parsing and fails layout binding belongs to a later error class. Each
 control compares one-byte and uneven schedules with immutable readback.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/RecordMetadata/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/RecordMetadata/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/RecordMetadata/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/RecordMetadata/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/RecordMetadata/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/RecordMetadata/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.RecordMetadata.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.RecordMetadata.Axioms'
@@ -891,9 +891,9 @@ while making a node disagree with the row count or extending a descriptor
 beyond the body. The one-byte and uneven controls preserve the prior data
 and explicit empty batch. The budget controls show common row and cell
 preemption, and the divergent incremental aggregate rejection.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.BodyLayout.Examples +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.BodyLayout.Axioms'
@@ -934,9 +934,9 @@ A double-fault synthetic edit of the pinned PyArrow carrier includes an
 invalid node and an out-of-body descriptor. The assignment error wins
 before the global descriptor check in both immutable readers and in
 one-byte and uneven incremental schedules.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Admitted/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Admitted/Thms.lean) ·
-[Lean guards](../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Examples.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Admitted/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/Admitted/Thms.lean) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/MixedFlat/Stream/Incremental/Failure/BodyLayout/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.Admitted.Axioms +Silmaril.Formats.Arrow.MixedFlat.Stream.Incremental.Failure.BodyLayout.Examples'
@@ -974,9 +974,9 @@ mixed, schema-only, empty and zero-width files, then checks their exact
 offsets and order. Lean reads those files and emits corresponding files.
 PyArrow checks both the footer-indexed batches and their order in the
 embedded message region.
-[Definitions](../../Silmaril/Formats/Arrow/MixedFlat/FileWriter/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/MixedFlat/FileWriter/Thms.lean) ·
-[PyArrow oracle](../../scripts/arrow-mixed-flat/file_writer_oracle.py)
+[Definitions](../../../Silmaril/Formats/Arrow/MixedFlat/FileWriter/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/MixedFlat/FileWriter/Thms.lean) ·
+[PyArrow oracle](../../../scripts/arrow-mixed-flat/file_writer_oracle.py)
 
 ```sh
 lake build +Silmaril.Formats.Arrow.MixedFlat.FileWriter.Examples +Silmaril.Formats.Arrow.MixedFlat.FileWriter.Axioms

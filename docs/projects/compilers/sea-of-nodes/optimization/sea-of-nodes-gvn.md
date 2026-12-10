@@ -6,8 +6,8 @@ earlier representative for a producer in the existing typed
 PLDI ’95 §3.1, where a previous producer with the same operation and
 ordered inputs can supply the value. Producers refer only to arguments
 and earlier vertices. A `Producer` reference selects an actual binding
-of the declared result sort. [Definitions](../../../../Silmaril/SSA/SeaOfNodes/GVN/Defs.lean) ·
-[Source producer table](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean)
+of the declared result sort. [Definitions](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Defs.lean) ·
+[Source producer table](../../../../../Silmaril/SSA/SeaOfNodes/Diamond/Defs.lean)
 
 ## Keys and soundness
 
@@ -18,7 +18,7 @@ decidable equality, then compares the original argument and producer
 addresses in operand order. Repeated positions count separately, and
 a shared predecessor keeps one address. The check uses existing RVSDG
 wire addresses and never unfolds a wire into its defining expression.
-[Wire addresses](../../../../Silmaril/SSA/RVSDG/Isomorphism/Defs.lean)
+[Wire addresses](../../../../../Silmaril/SSA/RVSDG/Isomorphism/Defs.lean)
 
 - `checkRepresentative_sound` proves that acceptance yields the same typed
   value for every pure total model and every input. It also applies to
@@ -31,8 +31,8 @@ wire addresses and never unfolds a wire into its defining expression.
   original wire. The redirect leaves the table and its internal uses as
   they were.
 
-[Public theorems](../../../../Silmaril/SSA/SeaOfNodes/GVN/Thms.lean) ·
-[Address equality theorem](../../../../Silmaril/SSA/RVSDG/NestedTheta/Equality/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Thms.lean) ·
+[Address equality theorem](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Equality/Thms.lean)
 
 ## Regression and limits
 
@@ -41,7 +41,7 @@ that both subtract `x` from that shared result. The later duplicate accepts
 the earlier producer as representative. A fourth producer reverses those
 same operand addresses and is rejected. At inputs `10` and `3`, the
 two orders produce `-3` and `3`. The regression also checks that choosing a
-later representative is rejected. [Lean regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Regression.lean)
+later representative is rejected. [Lean regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Regression.lean)
 
 The checker covers one pair at fixed addresses and the theorem covers a
 result-wire redirect. A GVN pass still needs a search or value table,

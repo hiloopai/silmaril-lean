@@ -10,12 +10,12 @@ not determine its outgoing control flow. This layer extends the
 
 | Public headers | Main results |
 | --- | --- |
-| [`Tree/Defs`](../../Silmaril/Semantics/Region/Tree/Defs.lean), [`Thms`](../../Silmaril/Semantics/Region/Tree/Thms.lean) | Tree data, annotation embeddings, sparse frontiers, boundary/support projection, currying, raw/lawful complete lattices |
-| [`Tree/CFG/Defs`](../../Silmaril/Semantics/Region/Tree/CFG/Defs.lean), [`Thms`](../../Silmaril/Semantics/Region/Tree/CFG/Thms.lean) | Independent adjacency; existential flat projection; exact lifting bounds; candidate coverage |
-| [`Tree/Finite/Defs`](../../Silmaril/Semantics/Region/Tree/Finite/Defs.lean), [`Thms`](../../Silmaril/Semantics/Region/Tree/Finite/Thms.lean) | Connection to existing finite `(entry, support, exits)` and `(entry, exits)` predicates |
-| [`Tree/Examples/Thms`](../../Silmaril/Semantics/Region/Tree/Examples/Thms.lean) | A rooted sparse label-leaf tree, contraction, missing annotations, internal leaves, anonymous-source loss |
-| [`Automata/Graph/RegionTree/Thms`](../../Silmaril/Automata/Graph/RegionTree/Thms.lean) | Optional bridge to existing finite rooted-graph dominance, with explicit exit policy |
-| [`Automata/Graph/RegionTree/Examples/Thms`](../../Silmaril/Automata/Graph/RegionTree/Examples/Thms.lean) | Diamond: successor edges differ from dominator children; loops survive; adjacency is not determined by region data |
+| [`Tree/Defs`](../../../Silmaril/Semantics/Region/Tree/Defs.lean), [`Thms`](../../../Silmaril/Semantics/Region/Tree/Thms.lean) | Tree data, annotation embeddings, sparse frontiers, boundary/support projection, currying, raw/lawful complete lattices |
+| [`Tree/CFG/Defs`](../../../Silmaril/Semantics/Region/Tree/CFG/Defs.lean), [`Thms`](../../../Silmaril/Semantics/Region/Tree/CFG/Thms.lean) | Independent adjacency; existential flat projection; exact lifting bounds; candidate coverage |
+| [`Tree/Finite/Defs`](../../../Silmaril/Semantics/Region/Tree/Finite/Defs.lean), [`Thms`](../../../Silmaril/Semantics/Region/Tree/Finite/Thms.lean) | Connection to existing finite `(entry, support, exits)` and `(entry, exits)` predicates |
+| [`Tree/Examples/Thms`](../../../Silmaril/Semantics/Region/Tree/Examples/Thms.lean) | A rooted sparse label-leaf tree, contraction, missing annotations, internal leaves, anonymous-source loss |
+| [`Automata/Graph/RegionTree/Thms`](../../../Silmaril/Automata/Graph/RegionTree/Thms.lean) | Optional bridge to existing finite rooted-graph dominance, with explicit exit policy |
+| [`Automata/Graph/RegionTree/Examples/Thms`](../../../Silmaril/Automata/Graph/RegionTree/Examples/Thms.lean) | Diamond: successor edges differ from dominator children; loops survive; adjacency is not determined by region data |
 
 Proofs longer than a few lines live in the corresponding `Proofs` region.
 The abstract `Tree` headers do not import `Automata`, machine semantics or

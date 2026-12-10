@@ -23,7 +23,7 @@ such tuples. The withheld Sequences declarations (`Seq`, `Append`, `Head`,
 `Tail`, `SelectSeq`) and the unadmitted Naturals stubs fail at their pinned
 IDs, as in the slices profile. Every other profile is unchanged.
 
-See `docs/projects/tla-strings.md`. -/
+See `docs/projects/logic/tla-strings.md`. -/
 
 namespace Silmaril.Logic.Temporal.TLA.DataElab.StringSequences
 

@@ -75,9 +75,9 @@ still requires successful execution and the negation law. A copy request
 is rejected if the constant row is absent from the retained table or
 unavailable in the earlier update scope.
 
-[Definitions](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Infer/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Infer/Thms.lean) ·
-[Regression](../../tests/ssa/PeggySimpleValidation.lean)
+[Definitions](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Infer/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/Peggy/SimpleValidation/Cyclic/Cost/Bundle/Worklist/Generate/Infer/Thms.lean) ·
+[Regression](../../../tests/ssa/PeggySimpleValidation.lean)
 
 ```sh
 lake build --wfail +Silmaril.SSA.Peggy.SimpleValidation.Cyclic.Cost.Bundle.Worklist.Generate.Infer.Thms PeggySimpleValidationTests

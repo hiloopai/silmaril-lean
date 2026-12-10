@@ -24,7 +24,7 @@ uses actual typed wires and requires two equal explicit word
 literals in the selected column. The other column can contain a
 runtime operand. When both columns qualify, the supplied first
 definition takes priority.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Defs.lean)
 
 `.materialized` carries one actual typed program. The join exports
 the other column at each predecessor and keeps its original producer
@@ -46,7 +46,7 @@ recursive peepholing and global use cleanup outside scope.
 `emit_slot_eval_eq` proves agreement at each original predecessor.
 `rewrite_returns_iff` covers every typed finite return of both
 materialization and delegation.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Thms.lean)
 
 ```lean
 module
@@ -81,7 +81,7 @@ def run (guard : Bool) : Except Refusal (BitVec 64) :=
 example : (run false, run true) = (.ok 15, .ok 17) := rfl
 ```
 
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Diamond/AddPhi/Rotate/Pair/Dispatch/Materialize/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Dispatch.Materialize.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Dispatch.Materialize.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Diamond.AddPhi.Rotate.Pair.Dispatch.Regression'

@@ -8,7 +8,7 @@ of the conversion, and that the graph returns both results of the
 consumer. The consumer has a single outer binding, and its body starts
 a fresh scope. These checks cover all uses crossing the two outer cut
 edges. The runtime port is checked alongside its data port.
-[Cut reader](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Defs.lean)
+[Cut reader](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Defs.lean)
 
 The existing label readers inspect each actual child region. The parser
 reconstructs a typed conditional producer and typed loop consumer from
@@ -19,8 +19,8 @@ origins at its boundary. Exact comparison then checks the entire
 numbered splice, including the typed input signatures, generator
 parameters, route annotations, all nested regions, and all input and
 result addresses. Opcode and sort equality must be decidable.
-[Parser and certification](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Check/Defs.lean)
-· [Typed graph equality](../../../../Silmaril/SSA/RVSDG/NestedTheta/Equality/Decision/Defs.lean)
+[Parser and certification](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Check/Defs.lean)
+· [Typed graph equality](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Equality/Decision/Defs.lean)
 
 ## Analysis boundary
 
@@ -38,7 +38,7 @@ Import
   exit, its payload and the exact final token. The SSA observation treats
   blocking and divergence as the same absence of a finite return.
 
-[Recognition API](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Thms.lean)
+[Recognition API](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Thms.lean)
 
 `Recognize.Structured.Thms` proves that every graph from `Numbered.compile`
 is accepted, including sequences of arbitrary length and binary γ arms
@@ -50,7 +50,7 @@ accepts the parsed graph even if the source body grouped sequences
 differently. On already right-associated input the parser recovers both
 typed component specs exactly.
 
-[Generated-family completeness](../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Structured/Thms.lean)
+[Generated-family completeness](../../../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/Sequential/Flat/Numbered/Recognize/Structured/Thms.lean)
 
 The accepted family still has the fixed outer conditional θ, carrier
 conversion and consumer θ. The producer offers two exits with the same
@@ -69,7 +69,7 @@ It also checks that the corresponding right-associated input recovers
 the typed CFG and wire certificate. The existing feedback fixture retains
 its exact-token observation, as well as rejection of both a stale handoff
 data edge and a stale γ token edge.
-[Fixture](../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
+[Fixture](../../../../../tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
 
 ## Reproduce
 

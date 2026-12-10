@@ -77,7 +77,7 @@ shared ancestor evidence. Lean identifies the exact outer or inner
 group, later row, and conflicting columns. Both source errors preempt
 writer admission under zero IPC limits. A separate labeled extra
 original column is rejected by the checked footer.
-[Fixture pins](../../scripts/parquet-recursive-rows-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-rows-oracle/fixtures.json)
 
 To check the direct adapter and its shared projection laws:
 
@@ -93,4 +93,4 @@ expected positional declarations, rows and original group counts.
 The same late sibling edits retain group 0 and report the exact group 1
 cause after repeated and zero-width projections. The extra-column
 footer edit and a genuine annotated LIST file fail before any Events.
-[Schema refusal pin](../../scripts/parquet-recursive-schema-oracle/fixtures.json)
+[Schema refusal pin](../../../scripts/parquet-recursive-schema-oracle/fixtures.json)

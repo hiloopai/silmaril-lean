@@ -1,6 +1,6 @@
 # Cerberus BMC: evaluated integer `Loaded` payloads
 
-[`LoadedValues.Defs`](../../Silmaril/Cerberus/Bmc/LoadedValues/Defs.lean) generates `BaseWitness.ValueFacts` on a checked fragment of the pinned [`well_formed_rf`][rf] assertion at `rems-project/cerberus@b3e11ea334e95359907d4abf9194f0e7fedc6c6a`. It composes with the [evaluated same-location checker](cerberus-bmc-same-loc.md). Neither step runs the solver or generates Core actions.
+[`LoadedValues.Defs`](../../../Silmaril/Cerberus/Bmc/LoadedValues/Defs.lean) generates `BaseWitness.ValueFacts` on a checked fragment of the pinned [`well_formed_rf`][rf] assertion at `rems-project/cerberus@b3e11ea334e95359907d4abf9194f0e7fedc6c6a`. It composes with the [evaluated same-location checker](cerberus-bmc-same-loc.md). Neither step runs the solver or generates Core actions.
 
 ## Active payload representation
 
@@ -14,9 +14,9 @@ Reads are restricted to `Ctype (_, Basic (Integer ity))`, exactly where the init
 
 Use matching event IDs/kinds, exact base indices, and evaluated payloads, tags, selections, accessor results and bounds from the same valuation. To compare the whole RF implication, use the same guard values, `rf_inv` choice and `same_loc` cell. `build` checks coverage for every read, write, and read/write pair (including inactive events and unchosen sources). It returns `none` if the snapshot is incomplete for that domain. The total `ValueFacts` API has placeholders outside that domain (for example, a nonread's range); they are not source facts, and a nonwrite cannot satisfy the active RF implication. The producer does not validate external valuation premises, type lowering, C memory layout, or solver satisfiability.
 
-[`checkRead_iff` and `buildCandidate_checkRead_iff`](../../Silmaril/Cerberus/Bmc/LoadedValues/Thms.lean) prove that the resulting witness check is equivalent to the evaluated RF implication on the covered fragment: a read guard implies a write source with matching location, the exact value branch and a true source guard. `buildCandidate` replaces only the value facts; successful construction does not mean the candidate is valid. Existing WitnessSmt, CAT, and Core generation are unchanged.
+[`checkRead_iff` and `buildCandidate_checkRead_iff`](../../../Silmaril/Cerberus/Bmc/LoadedValues/Thms.lean) prove that the resulting witness check is equivalent to the evaluated RF implication on the covered fragment: a read guard implies a write source with matching location, the exact value branch and a true source guard. `buildCandidate` replaces only the value facts; successful construction does not mean the candidate is valid. Existing WitnessSmt, CAT, and Core generation are unchanged.
 
-[Candidate regressions](../../tests/cerberus/BmcLoadedValues.lean) compose location and payload construction and run the witness checker. They distinguish byte index `4` from scaled index `1`, exercise scalar and array unspecified branches, range gating, exact tag equality, and rejection of missing results.
+[Candidate regressions](../../../tests/cerberus/BmcLoadedValues.lean) compose location and payload construction and run the witness checker. They distinguish byte index `4` from scaled index `1`, exercise scalar and array unspecified branches, range gating, exact tag equality, and rejection of missing results.
 
 ```sh
 lake build --no-cache --wfail +tests.cerberus.BmcLoadedValues +tests.cerberus.BmcSameLoc \

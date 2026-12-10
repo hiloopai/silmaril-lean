@@ -8,7 +8,7 @@ block has an empty body and an unconditional jump. `dispatcher_step`
 proves that the jump passes the entire typed bank to feedback for any
 bank. This construction uses the fixed compact output of the checker.
 [Four-block cleanup](rice-loop-sccp-delete-route.md) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Defs.lean)
 
 The existing three-block `Tail.Program` tests after its latch
 assignments. This loop tests before feedback. The three-block source
@@ -18,8 +18,8 @@ true jump to block 2. The retained-block map sends new indices
 retained bodies, both header predecessor occurrences, and their
 complete reaching banks. On a covered continuing arrival,
 `feedback_arrival` recovers the selected original feedback bank.
-[Existing tail profile](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Defs.lean) ·
-[Bypass laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Thms.lean)
+[Existing tail profile](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Defs.lean) ·
+[Bypass laws](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Thms.lean)
 
 For inputs covered by the abstract entry contract, `ReturnsAfter`
 records the number `n` of actual feedback steps before a returning
@@ -54,7 +54,7 @@ observation first and the bypassed observation second. The repeated
 fixture takes two feedback jumps before returning `3`. Immediate
 exit visits neither dispatcher nor feedback. The continuing fixture
 exercises the bypass in a loop with no finite return.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Dispatch/DeleteRoute/Bypass/Regression.lean)
 
 Rice §3.6, Figure 3.7 (printed p. 26), supplies cyclic reachability.
 The singleton certificate and empty body justify this bypass in the

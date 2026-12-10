@@ -30,8 +30,8 @@ auxiliary data ranges. A page-less group occupies no interval. The snapshot
 retains the original metadata and dense group indices. The profile avoids
 interpreting offset zero as a readable page, synthesizing bytes, or
 discarding a declared group.
-[Footer profile](../../Silmaril/Formats/Parquet/Footer/PageLessInt32/Defs.lean)
-· [DATE entry points](../../Silmaril/Formats/Parquet/Date/PageLess/Defs.lean)
+[Footer profile](../../../Silmaril/Formats/Parquet/Footer/PageLessInt32/Defs.lean)
+· [DATE entry points](../../../Silmaril/Formats/Parquet/Date/PageLess/Defs.lean)
 
 `checkPageLessInt32_exact` binds the observed metadata and every group
 ordinal to the input. `readGroup_pageLess` gives the exact zero-row
@@ -40,7 +40,7 @@ and `readAll_oneEmpty` distinguish the schema-only trace and an explicit
 empty batch. `readAll_eof` and `toIpc_readback` retain the same descriptor
 and one ordered batch per original group on success. A nonempty group
 before or after a page-less group is read by the regular decoder.
-[Theorem header](../../Silmaril/Formats/Parquet/Date/PageLess/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Date/PageLess/Thms.lean)
 
 ## Independent checks
 
@@ -52,8 +52,8 @@ batch count in the Lean-emitted IPC. The original strict reader still
 refuses the two explicit zero-page files. Seven independent Thrift edits
 exercise value count, data offset and extent, dictionary offset, nonempty
 page statistics, incorrect ordinal and overlapping framed chunks.
-[Fixture hashes and raw metadata](../../scripts/parquet-date-pageless-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-pageless-oracle/check.py)
+[Fixture hashes and raw metadata](../../../scripts/parquet-date-pageless-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-pageless-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.PageLess.Thms +Silmaril.Formats.Parquet.Date.PageLess.Tests +Silmaril.Formats.Parquet.Footer.PageLessInt32.Thms'

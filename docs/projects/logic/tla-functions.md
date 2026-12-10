@@ -1,7 +1,7 @@
 # Mathematical functions for the TLA+ tagged carrier
 
-Import [`Data.Tagged.Functions.Thms`](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Functions/Thms.lean)
-for graphs and [`Data.Tagged.Collections.Thms`](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/Thms.lean)
+Import [`Data.Tagged.Functions.Thms`](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Functions/Thms.lean)
+for graphs and [`Data.Tagged.Collections.Thms`](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/Thms.lean)
 for tuples, strings and records. These use the
 [same tagged carrier as sets and scalars](tla-tagged-values.md).
 

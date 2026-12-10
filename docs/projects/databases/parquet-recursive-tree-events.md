@@ -57,7 +57,7 @@ physical zero-row group. The late shared-presence case retains a
 complete preceding batch. Adding a stored CRC failure in the last
 physical leaf returns that original page error before the pending
 shared disagreement, including under empty selection.
-[Producer and fixture pins](../../scripts/parquet-recursive-tree-events-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-tree-events-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.Thms

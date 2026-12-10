@@ -50,7 +50,7 @@ offset. A data failure carries the original data-page ordinal within
 that frame chain. `convert_first_error` preserves completed earlier
 groups and the original typed source error ahead of native IPC admission.
 A source failure yields no IPC carrier.
-[Public theorem headers](../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/DictionaryV1/Thms.lean)
+[Public theorem headers](../../../Silmaril/Formats/Parquet/ListFile/Multi/Snappy/DictionaryV1/Thms.lean)
 
 ## Independent reproduction
 
@@ -70,7 +70,7 @@ valid CRC over an out-of-range index, a wrong dictionary count, a PLAIN
 fallback tag, a mismatched first data offset, and a one-byte-short file
 expansion cap. Lean checks each typed refusal with the first batch
 retained under a rejecting IPC row budget.
-[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../scripts/parquet-list-snappy-dictionary-v1/observations.txt)
+[Dependency pins](parquet-flat-page.md#independent-page-fixtures) · [Exact hashes and observations](../../../scripts/parquet-list-snappy-dictionary-v1/observations.txt)
 
 ```sh
 set -o pipefail

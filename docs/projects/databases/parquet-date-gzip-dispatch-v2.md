@@ -8,8 +8,8 @@ the original frame list selects the existing dictionary-to-PLAIN planner.
 Otherwise the existing dictionary-only V2 planner applies. The chosen
 planner validates the frame versions and encoding sequence before any
 body is decoded. A failure returns the original error from that route.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/Thms.lean)
 
 For a selected and framed group, the dispatcher agrees with the chosen
 dedicated reader on checked plans, decoded slots, and typed failures.
@@ -43,8 +43,8 @@ Labeled mutations cover raw level CRC failures, inner trailers with valid
 outer CRC, flag and level-extent errors, reentry, and two corrupt groups
 where the earlier failure wins. Genuine V1 and PLAIN-only files exercise the
 admission boundary.
-[Comparator](../../scripts/parquet-date-gzip-dispatch-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-gzip-dispatch-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-gzip-dispatch-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-gzip-dispatch-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Gzip.Dispatch.V2.Thms \

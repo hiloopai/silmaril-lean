@@ -6,7 +6,7 @@ computes the table length `t = Σᵣ n^arity(r)`. It makes exactly `t` binary ch
 one bit per choice, and evaluates the resulting table. Empty inputs and words beginning with
 zero halt in rejection before any choices. An empty signature yields a zero-length table
 and the program proceeds straight to verification. A nullary relation contributes one bit.
-[Word program](../../Silmaril/Computability/FiniteSpectrum/Nondeterministic/Defs.lean)
+[Word program](../../../Silmaril/Computability/FiniteSpectrum/Nondeterministic/Defs.lean)
 
 ## Word program
 
@@ -38,7 +38,7 @@ acceptance equivalence with the canonical binary spectrum. `branch_word_bound` c
 input, the largest write cursor, and the counted deterministic word values. `branch_time_bound`
 charges preparation, all writes, and verification on every branch by
 `C * 2^((maxArity + quantifierDepth + 1) * m)` with `C` fixed by the signature and sentence.
-[Word-program theorems](../../Silmaril/Computability/FiniteSpectrum/Nondeterministic/Thms.lean)
+[Word-program theorems](../../../Silmaril/Computability/FiniteSpectrum/Nondeterministic/Thms.lean)
 
 ## Checked CSLib write loop
 
@@ -48,7 +48,7 @@ cell gives two transitions, each of which writes one bit, moves the work head le
 the clock head. One transition on blank halts. The tape theorems give a `RunsInTime` bound of
 `t + 1` on all paths and a path of exactly that length for each completed word-program guess.
 They identify the work tape's bits in certificate order beginning immediately to the right of
-the final work head. [CSLib write-loop theorems](../../Silmaril/Computability/FiniteSpectrum/Nondeterministic/GuessTape/Thms.lean)
+the final work head. [CSLib write-loop theorems](../../../Silmaril/Computability/FiniteSpectrum/Nondeterministic/GuessTape/Thms.lean)
 
 ## Bit simulation and remaining proof obligations
 

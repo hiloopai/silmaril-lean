@@ -7,8 +7,8 @@ chunk selector retain the original footer group, column path, chunk span,
 and frame chain. Header planning reports the first unsupported framed page
 at its original ordinal and header offset. A PLAIN transition with later
 dictionary reentry fails at the first PLAIN page.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V1/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V1/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V1/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Dictionary/Gzip/V1/Thms.lean)
 
 The leading dictionary uses the existing whole-body GZIP member and signed
 PLAIN INT32 checks. Each original V1 reference page validates the entire
@@ -18,7 +18,7 @@ those bytes to the selected required or nullable layout, checked mask and
 ordered Hybrid indices. The indices resolve to exact signed dictionary
 entries, and the slots account for every declared group row. Stored page and
 chunk extent, expanded sizes, and row and index limits are checked independently.
-[Shared V1 preparation law](../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/Thms.lean) ·
+[Shared V1 preparation law](../../../Silmaril/Formats/Parquet/Date/Leaf/Fallback/Gzip/Thms.lean) ·
 [Parquet page headers](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift)
 
 Native Date32 readback preserves the selected field name and nullability
@@ -39,8 +39,8 @@ Controls include genuine late PLAIN fallback, an explicitly labeled
 reentry mutation, wrong level encoding, a valid outer CRC with an invalid
 GZIP trailer, a second member assembled at the final reference page, and
 a genuine V2-only dictionary file.
-[Comparator](../../scripts/parquet-date-gzip-dictionary-v1-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-gzip-dictionary-v1-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-gzip-dictionary-v1-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-gzip-dictionary-v1-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Dictionary.Gzip.V1.Thms \

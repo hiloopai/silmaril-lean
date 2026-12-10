@@ -478,20 +478,20 @@ open.
 * **Axiomatic x86-TSO.** `Silmaril.X86.MemoryModel.Axiomatic` uses `rf`/`co`
   candidates; relating it to Def. 2.3 is open.
 
-[pomset-defs]: ../../Silmaril/Semantics/Pomset/Defs.lean
-[pomset-thms]: ../../Silmaril/Semantics/Pomset/Thms.lean
-[axioms-defs]: ../../Silmaril/Semantics/SparcTso/Axioms/Defs.lean
-[axioms-thms]: ../../Silmaril/Semantics/SparcTso/Axioms/Thms.lean
-[sc-thms]: ../../Silmaril/X86/MemoryModel/SparcTsoSC/Thms.lean
-[buffered-defs]: ../../Silmaril/Semantics/SparcTso/Buffered/Defs.lean
-[buffered-thms]: ../../Silmaril/Semantics/SparcTso/Buffered/Thms.lean
-[sc-concurrent]: ../../Silmaril/X86/MemoryModel/SparcTsoSC/Concurrent/Thms.lean
-[sc-ppo]: ../../Silmaril/X86/MemoryModel/SparcTsoSC/ProgramOrder/Thms.lean
-[sc-brookes]: ../../Silmaril/X86/MemoryModel/BrookesSC/Thms.lean
-[sc-fifo]: ../../Silmaril/X86/MemoryModel/SparcTsoSC/Fifo/Thms.lean
-[sc-ptso]: ../../Silmaril/X86/MemoryModel/SparcTsoSC/Ptso/Thms.lean
-[sc-exec]: ../../Silmaril/X86/MemoryModel/SparcTsoSC/Exec/Thms.lean
-[sc-exec-par]: ../../Silmaril/X86/MemoryModel/SparcTsoSC/ExecPar/Thms.lean
-[fifo-defs]: ../../Silmaril/X86/MemoryModel/SparcTsoFifo/Defs.lean
-[fifo-thms]: ../../Silmaril/X86/MemoryModel/SparcTsoFifo/Thms.lean
-[fifo-fp-thms]: ../../Silmaril/X86/MemoryModel/SparcTsoFifoFootprint/Thms.lean
+[pomset-defs]: ../../../Silmaril/Semantics/Pomset/Defs.lean
+[pomset-thms]: ../../../Silmaril/Semantics/Pomset/Thms.lean
+[axioms-defs]: ../../../Silmaril/Semantics/SparcTso/Axioms/Defs.lean
+[axioms-thms]: ../../../Silmaril/Semantics/SparcTso/Axioms/Thms.lean
+[sc-thms]: ../../../Silmaril/X86/MemoryModel/SparcTsoSC/Thms.lean
+[buffered-defs]: ../../../Silmaril/Semantics/SparcTso/Buffered/Defs.lean
+[buffered-thms]: ../../../Silmaril/Semantics/SparcTso/Buffered/Thms.lean
+[sc-concurrent]: ../../../Silmaril/X86/MemoryModel/SparcTsoSC/Concurrent/Thms.lean
+[sc-ppo]: ../../../Silmaril/X86/MemoryModel/SparcTsoSC/ProgramOrder/Thms.lean
+[sc-brookes]: ../../../Silmaril/X86/MemoryModel/BrookesSC/Thms.lean
+[sc-fifo]: ../../../Silmaril/X86/MemoryModel/SparcTsoSC/Fifo/Thms.lean
+[sc-ptso]: ../../../Silmaril/X86/MemoryModel/SparcTsoSC/Ptso/Thms.lean
+[sc-exec]: ../../../Silmaril/X86/MemoryModel/SparcTsoSC/Exec/Thms.lean
+[sc-exec-par]: ../../../Silmaril/X86/MemoryModel/SparcTsoSC/ExecPar/Thms.lean
+[fifo-defs]: ../../../Silmaril/X86/MemoryModel/SparcTsoFifo/Defs.lean
+[fifo-thms]: ../../../Silmaril/X86/MemoryModel/SparcTsoFifo/Thms.lean
+[fifo-fp-thms]: ../../../Silmaril/X86/MemoryModel/SparcTsoFifoFootprint/Thms.lean

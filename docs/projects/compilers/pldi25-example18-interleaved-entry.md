@@ -8,7 +8,7 @@ straight-line callee tables and public-write conditions. Every step
 records its actual entry head and evaluation context. The head
 footprint is the incoming referent and the local pointer cell at the
 block returned by allocation.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/Thms.lean)
 [Scheduled entry](https://github.com/hiloopai/silmaril-lean/pull/6324)
 
 ## Reciprocal interference
@@ -109,8 +109,8 @@ callees, and one finite no-fork peer script over a disjoint public
 byte. The initial source pool safety and the operational write
 permits are explicit premises. Alias-aware activation, arbitrary
 peers, Iris, and contextual refinement are outside this result.
-[Simulation statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/Simulation/Thms.lean)
-[Literal entry statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/Simulation/Init/Thms.lean)
+[Simulation statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/Simulation/Thms.lean)
+[Literal entry statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/Simulation/Init/Thms.lean)
 
 ## Frozen artifact
 

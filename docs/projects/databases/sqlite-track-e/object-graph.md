@@ -115,26 +115,26 @@ for module in "$root" "$root".{Defs,Thms,Checks} \
 done
 ```
 
-[import]: ../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph.lean
-[defs]: ../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/Defs.lean
-[thms]: ../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/Thms.lean
+[import]: ../../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph.lean
+[defs]: ../../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/Defs.lean
+[thms]: ../../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/Thms.lean
 [handoff]: https://github.com/hiloopai/silmaril-lean/pull/4235
-[api]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h
-[open]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L191801-L191840
+[api]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h
+[open]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L191801-L191840
 [vdbe]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/vdbeaux.c#L25-L43
 [blob]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/vdbeblob.c#L20-L36
-[backup]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84529-L84611
+[backup]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84529-L84611
 [connection]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/sqliteInt.h#L1699-L1706
 [db]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/sqliteInt.h#L1511-L1547
 [stmts]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/vdbeInt.h#L458-L536
 [cursor]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/vdbe.c#L253-L320
 [btcursor]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/btreeInt.h#L531-L559
-[backupfields]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84409-L84452
-[attach]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84694-L84709
+[backupfields]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84409-L84452
+[attach]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84694-L84709
 [btree]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/btreeInt.h#L345-L460
-[pager]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L59578-L59674
-[layout]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L63881-L63908
-[registry]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L28020-L28089
-[static]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L49152-L49200
-[file]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h#L738-L750
-[unix]: ../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L40908-L40920
+[pager]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L59578-L59674
+[layout]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L63881-L63908
+[registry]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L28020-L28089
+[static]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L49152-L49200
+[file]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.h#L738-L750
+[unix]: ../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L40908-L40920

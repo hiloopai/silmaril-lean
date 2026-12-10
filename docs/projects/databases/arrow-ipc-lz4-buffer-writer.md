@@ -53,10 +53,10 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Wri
 python3 -I scripts/arrow-ipc-dictionary/lz4_buffer_writer.py /tmp/arrow-lz4-writer/lz4-buffer-writer.arrows
 ```
 
-[writer]: ../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Writer/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Writer/Thms.lean
-[tests]: ../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Writer/Tests.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/lz4_buffer_writer.py
+[writer]: ../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Writer/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Writer/Thms.lean
+[tests]: ../../../Silmaril/Formats/Arrow/BodyCompression/Lz4Frame/Writer/Tests.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/lz4_buffer_writer.py
 [message]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Message.fbs
 [frame]: https://github.com/lz4/lz4/blob/ebb370ca83af193212df4dcbadcc5d87bc0de2f0/doc/lz4_Frame_format.md
 [block]: https://github.com/lz4/lz4/blob/ebb370ca83af193212df4dcbadcc5d87bc0de2f0/doc/lz4_Block_format.md

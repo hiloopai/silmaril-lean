@@ -7,7 +7,7 @@ feedback is enabled with unchanged marks, it reads the field's reverse-index
 bucket. A control pop writes edge marks. A result pop writes the result fact.
 Both leave the carried bank unchanged. A change to the entry or feedback
 mark still wakes all Φ destinations.
-[Implementation](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Defs.lean)
+[Implementation](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Defs.lean)
 
 The reference control and result watches store the whole bank when their
 entry or exit mark is enabled. Each wakes on a toggle of its own mark, or on
@@ -22,7 +22,7 @@ active watch even when the guard or result wire does not read that field.
 `Index.runSteps_eq_step` checks every budget including the visit trace.
 The existing solver theorems prove that the queue drains and the full
 assignment equals the simultaneous solution.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Thms.lean)
 
 ## Run the example
 
@@ -60,7 +60,7 @@ wakes result. With only the exit watch enabled, a flag write leaves the
 inactive control watch quiet. It wakes result even though its wire reads
 the byte. Marking exit on a control pop queues result behind the pending
 byte job while the bank stays unchanged.
-[Regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Step/Regression.lean)
+[Regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/Worklist/Split/Index/Step/Regression.lean)
 
 Click's *Combining Analyses, Combining Optimizations*, §3.5 (printed p. 25),
 requeues users of a changed variable. This step uses the known destination

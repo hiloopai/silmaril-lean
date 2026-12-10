@@ -68,19 +68,19 @@ interface. Use the existing accepted-raw adapter or the checked Core reifier
 when it supports the body.
 
 For component clients, `Core.moduleWitness` erases to the input of
-[`Component.Validation.core3ModuleType?`](../../Silmaril/Wasm/Component/Reference/Validation/Defs.lean).
+[`Component.Validation.core3ModuleType?`](../../../Silmaril/Wasm/Component/Reference/Validation/Defs.lean).
 That resolver adds named, ordered ports; the unnamed `CModuleType` alone is
 not a component interface. The existing
-[`IntrinsicWiring.Program.map`](../../Silmaril/Wasm/Component/IntrinsicWiring/Defs.lean)
+[`IntrinsicWiring.Program.map`](../../../Silmaril/Wasm/Component/IntrinsicWiring/Defs.lean)
 needs preservation of the resolver's result, which is automatic for exact
 erasure-preserving changes of representation. The component judgment and
 scope indices stay with the component track. No operational policy is chosen
 by this API, and no satisfaction condition follows merely from these maps.
-See the existing [room and corridor laws](../../Silmaril/Logic/Institution/Room.lean)
-and [SpecTec institution chain](../../Silmaril/Wasm/SpecTec/Institution/Chain2030/Thms.lean)
+See the existing [room and corridor laws](../../../Silmaril/Logic/Institution/Room.lean)
+and [SpecTec institution chain](../../../Silmaril/Wasm/SpecTec/Institution/Chain2030/Thms.lean)
 for the additional model-side data and proofs.
 
-The [regression](../../tests/wasm/profiles/IndexedSyntax.lean) crosses the
+The [regression](../../../tests/wasm/profiles/IndexedSyntax.lean) crosses the
 Wasm1–Lime–Core syntax path, checks a two-result Lime export, passes its Core
 image through the real reifier and `ModuleParts`, and exercises a Core feature
 inclusion and a counterexample to forgetting a nonunique index. It also checks

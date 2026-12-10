@@ -50,4 +50,4 @@ python3 scripts/arrow-mixed-named-oracle/check.py --out /tmp/arrow-mixed-named
 [columnar]: https://arrow.apache.org/docs/24.0/format/Columnar.html
 [schema]: https://github.com/apache/arrow/blob/apache-arrow-24.0.0/format/Schema.fbs
 [message]: https://github.com/apache/arrow/blob/apache-arrow-24.0.0/format/Message.fbs
-[oracle]: ../../scripts/arrow-mixed-named-oracle/check.py
+[oracle]: ../../../scripts/arrow-mixed-named-oracle/check.py

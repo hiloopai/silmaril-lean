@@ -18,7 +18,7 @@ For raw, checked, and intrinsic views with a common API, see
 | `FX` | The Core loadable module and the extended `InstrFX` code family | The current FX model loads Core modules and uses an external host-code-to-`FuncFX` table. `FX.WithBindings` keeps that table without interpreting it. No whole-FX typing or binary instance is supplied. |
 | `FunctionalCore gc exceptions` | Exact restrictions of the Core AST in four modes | Each mode uses the same Core module/function judgments after erasure; the guard is not itself typing. |
 
-The 1.0, 2.0 and 3.0 references are the [pinned SpecTec snapshots](../../specs/spectec/manifest.json).
+The 1.0, 2.0 and 3.0 references are the [pinned SpecTec snapshots](../../../specs/spectec/manifest.json).
 `HasFeatures` reuses `Models.Features`' manifests. Capabilities are monotone in
 the `v10 ≤ v20 ≤ v30 ≤ wasmFX` chain, but `CoreImage v10` and `CoreImage v20`
 are not the native V1 and V2 structures or all their valid encodings. For
@@ -47,15 +47,15 @@ share Lean types:
 
 ### Native Lime floating point
 
-Use [`Lime1.Instr`](../../Silmaril/Wasm/Lime1/Instructions.lean) or the
-[Lime WAT frontend](wasm-wat.md) for `f32` and `f64` constants, arithmetic,
+Use [`Lime1.Instr`](../../../Silmaril/Wasm/Lime1/Instructions.lean) or the
+[Lime WAT frontend](../wasm-wat.md) for `f32` and `f64` constants, arithmetic,
 comparisons and conversions. Folded WAT is syntax for the same native AST,
 not a separate Lisp-like dialect. Check bodies with
-[`Lime1.Validation.ExprType`](../../Silmaril/Wasm/Lime1/Validation/Instructions.lean)
+[`Lime1.Validation.ExprType`](../../../Silmaril/Wasm/Lime1/Validation/Instructions.lean)
 and whole modules with `Lime1.Validation.ModuleValid`. A restricted intrinsic
 instruction set is not the grammar of `Lime1.Instr`.
 
-The [float regression](../../tests/wasm/profiles/LimeFloat.lean) proves native
+The [float regression](../../../tests/wasm/profiles/LimeFloat.lean) proves native
 module validity, checks the exact `toCore` body, and prepares and invokes a
 named Lime export at both widths. The export returns the sum, float equality
 as `i32`, and signed saturating truncation of the first operand to `i32`.
@@ -68,7 +68,7 @@ the regression shows two allowed arithmetic NaN outputs at each width. The
 host-free executable `step?`/`run` picks a canonical result for those additions;
 this neither fixes all NaN bits in the spec relation nor implies determinism
 for arbitrary Lime programs. The existing `Lime1.Execution.Step.toCore` and
-[`lime1_core_beh`](../../Silmaril/Wasm/Models/Lime1Core/Thms.lean) are forward
+[`lime1_core_beh`](../../../Silmaril/Wasm/Models/Lime1Core/Thms.lean) are forward
 results at `Profile.spec`, under their simulation/store and host premises.
 Neither the regression nor those core-language results prove float marshalling
 or terminal equivalence through a component canonical ABI.
@@ -151,7 +151,7 @@ UB policy. Modules cannot call imported host functions, but they may be called
 through exports, can still use opaque external reference values, and may trap,
 allocate, or diverge. Immutable allocation is not asserted observationally pure.
 
-The [regressions](../../tests/wasm/profiles/Functional.lean) independently check
+The [regressions](../../../tests/wasm/profiles/Functional.lean) independently check
 the validator and the guards. A block allocates and actually writes a mutable
 struct via `struct.set`; it separates the two GC modes even with EH disabled.
 An immutable-mode module throws to a local `try_table` handler, separating
@@ -201,7 +201,7 @@ manifest; there are no control transfers or exception instructions in this slice
 `0xfd` SIMD and `0xfe` atomic spaces. A prefixed index is a `u32`, serialized
 with the existing unsigned LEB encoder. The [opcode chart](https://wasm-chart.pengowray.com/)
 is a quick reference; the formal evidence is the [pinned Core 3.0 binary
-grammar](../../specs/spectec/src/specification/wasm-3.0/5.3-binary.instructions.spectec)
+grammar](../../../specs/spectec/src/specification/wasm-3.0/5.3-binary.instructions.spectec)
 and `Binary.Core`'s opcode propositions and reader. `Flat.lookup?_some` is exact
 on the ten tags, `Flat.encodes` inhabits the Core binary relation, and
 `Flat.readOne_bytes` runs the existing instruction decoder on canonical bytes

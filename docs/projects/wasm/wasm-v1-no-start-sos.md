@@ -1,13 +1,13 @@
 # Native V1: real preparation, no-start instantiation and entry
 
 Continuation of [the structured return slice](wasm-v1-frame-return-sos.md).
-Public API: [NoStart/Thms](../../Silmaril/Wasm/V1/SOS/NoStart/Thms.lean).
+Public API: [NoStart/Thms](../../../Silmaril/Wasm/V1/SOS/NoStart/Thms.lean).
 This increment uses the existing executable native `prepare?` and relational
 native `Instantiation` directly, not a Core adapter or invented entry state.
 
 ## Inspected entry boundary
 
-[V1 Execution/Instantiation](../../Silmaril/Wasm/V1/Execution/Instantiation.lean)
+[V1 Execution/Instantiation](../../../Silmaril/Wasm/V1/Execution/Instantiation.lean)
 provides allocation, constant initializers, segment resolution/bounds checks,
 segment application and start-address lookup in `prepare?`. Its `Instantiation`
 adds declarative module validity, import matching and finite execution of the

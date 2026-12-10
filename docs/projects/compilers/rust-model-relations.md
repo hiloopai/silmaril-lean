@@ -1,18 +1,18 @@
 # Trace relations for sequential Rust model fragments
 
-[`Silmaril.Semantics.Rust.BorrowRelation`](../../Silmaril/Semantics/Rust/BorrowRelation/Thms.lean)
+[`Silmaril.Semantics.Rust.BorrowRelation`](../../../Silmaril/Semantics/Rust/BorrowRelation/Thms.lean)
 relates the merged single-location Lean slices for
-[Stacked Borrows](../../Silmaril/Semantics/Rust/StackedBorrows/Defs.lean) and
-[Tree Borrows](../../Silmaril/Semantics/Rust/TreeBorrows/Defs.lean), and records
+[Stacked Borrows](../../../Silmaril/Semantics/Rust/StackedBorrows/Defs.lean) and
+[Tree Borrows](../../../Silmaril/Semantics/Rust/TreeBorrows/Defs.lean), and records
 the boundary at which the merged
-[RustBelt `Cell` slice](../../Silmaril/Semantics/Rust/RustBelt/Defs.lean) can
+[RustBelt `Cell` slice](../../../Silmaril/Semantics/Rust/RustBelt/Defs.lean) can
 attach. All theorems here are statements about the merged standalone Lean slices,
 not mechanized equivalences of the full POPL 2020, PLDI 2025, or POPL 2018
 operational semantics or Miri.
 
 ## Explicit newest-tag trace domain and alignment
 
-[`BorrowRelation.Event`](../../Silmaril/Semantics/Rust/BorrowRelation/Defs.lean)
+[`BorrowRelation.Event`](../../../Silmaril/Semantics/Rust/BorrowRelation/Defs.lean)
 defines an explicit newest-tag trace domain with two constructors, `.retag` and
 `.write (value : UInt8)`, and no tag operand. Every event acts on the newest
 live tag (or the root before the first retag). Because the restriction is baked
@@ -33,7 +33,7 @@ public `Action` list:
   `.write tag v`. Each fresh tree path therefore ends with the exact numeric tag
   issued by Stacked Borrows.
 - **Internal state invariant (proof).** In
-  [`Trace.lean`](../../Silmaril/Proofs/Semantics/Rust/BorrowRelation/Trace.lean),
+  [`Trace.lean`](../../../Silmaril/Proofs/Semantics/Rust/BorrowRelation/Trace.lean),
   induction on `events` keeps the current tag at the top of the borrow stack
   (`current :: below`, `nextTag = current + 1`) and maintains `OnChain` on the
   borrow tree: every stored `(t, p)` entry is a prefix of the current path with
@@ -62,7 +62,7 @@ public `Action` list:
 
 ## Scope of `nested_agreement` vs. the separating trace
 
-[`nested_agreement`](../../Silmaril/Semantics/Rust/BorrowRelation/Thms.lean) is
+[`nested_agreement`](../../../Silmaril/Semantics/Rust/BorrowRelation/Thms.lean) is
 universally quantified over every `initial : UInt8` and every finite
 `events : List Event`, covering arbitrary nesting depth and interleaving of
 unprotected mutable retags and whole-byte writes through the newest tag.
@@ -70,7 +70,7 @@ Explicit reads, shared references, interior mutability, protectors, raw
 pointers, multi-byte allocations, and allocation/deallocation are outside this
 theorem.
 
-[`sibling_retag_separates`](../../Silmaril/Semantics/Rust/BorrowRelation/Thms.lean)
+[`sibling_retag_separates`](../../../Silmaril/Semantics/Rust/BorrowRelation/Thms.lean)
 steps outside `Event` into the broader issued-tag fragment where actions may
 name any previously issued tag (verified by `StackedBorrows.AdmittedTrace`). It
 shows that the newest-tag restriction in `nested_agreement` is load-bearing by
@@ -98,7 +98,7 @@ Why these three actions separate the two models:
 [Stacked Borrows §§6.2–6.3, Figs. 3–4][stacked-pdf] ·
 [Tree Borrows §2.2 (Example 7), Fig. 1, and §3.2][tree-pdf]
 
-The separate [POPL20 Stacked Borrows](../../Silmaril/Semantics/Rust/StackedBorrows/POPL20/Defs.lean)
+The separate [POPL20 Stacked Borrows](../../../Silmaril/Semantics/Rust/StackedBorrows/POPL20/Defs.lean)
 module provides metadata-only `access1` for explicit reads. A read disables
 `Unique` items above the grantor. Tree Borrows preserves a foreign `.reserved`
 tag and freezes a foreign `.unique` tag on reads. A relation for reads through
@@ -114,8 +114,8 @@ operation on its typed interface. Dynamic borrow stacks, trees, and retags
 belong to the other models. `step_preserves_ordinary` and
 `admittedTrace_preserves_ordinary` prove that successful steps and traces
 preserve all ordinary slots.
-[RustBelt definitions](../../Silmaril/Semantics/Rust/RustBelt/Defs.lean) ·
-[Preservation theorems](../../Silmaril/Semantics/Rust/RustBelt/Thms.lean)
+[RustBelt definitions](../../../Silmaril/Semantics/Rust/RustBelt/Defs.lean) ·
+[Preservation theorems](../../../Silmaril/Semantics/Rust/RustBelt/Thms.lean)
 
 `BorrowRelation.OrdinarySharedRead.agreement` compares the return values of
 post-setup ordinary shared loads from one initialized byte across RustBelt,

@@ -52,10 +52,10 @@ reader at every group. Mutated controls verify late PLAIN, reference,
 dictionary and fallback errors, phase refusals, and an earlier failing
 group followed by another fault.
 
-[Public dispatch laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Gzip/Dispatch/V2/Thms.lean) ·
-[PLAIN V2 laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Gzip/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-gzip-dispatch-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-gzip-dispatch-v2-oracle/fixtures.json) ·
+[Public dispatch laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Gzip/Dispatch/V2/Thms.lean) ·
+[PLAIN V2 laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Gzip/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-gzip-dispatch-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-gzip-dispatch-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

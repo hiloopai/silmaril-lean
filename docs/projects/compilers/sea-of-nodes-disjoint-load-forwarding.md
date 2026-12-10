@@ -14,7 +14,7 @@ whose Stores may occur between the nominated Store and the selected Load.
 inputs. `Certificate.Valid` states the same obligation for a caller that
 already has these facts. Port identity identifies which operations a fact
 covers. Distinct address ports may denote the same cell.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Defs.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Defs.lean)
 
 The scan retains the nominated Store's value across covered Stores and
 tracks its scalar origin across intervening Loads. The source Load still
@@ -23,8 +23,8 @@ observes the memory version produced after those Stores. The proof uses
 write. The rewrite removes the designated Load and redirects every later
 scalar use through the straight-line rewriter. All effects in the suffix
 use the same table order and memory dependencies.
-[Baseline forwarding](sea-of-nodes-load-forwarding.md) ·
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Thms.lean)
+[Baseline forwarding](../sea-of-nodes-load-forwarding.md) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Thms.lean)
 
 `rewrite_returns_iff` preserves and reflects the returned word and entire
 final heap for the checked input and any initial heap. For reuse across
@@ -32,7 +32,7 @@ inputs, `rewriteWith_denote` requires that each input satisfy
 `Certificate.Valid`. The fixture forwards across an intervening Store,
 uses the forwarded word in a later Store, and rejects both an uncovered
 write and two address arguments naming the same cell.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Forwarding/Disjoint/Regression.lean)
 
 The corresponding diamond check would carry and validate a separate
 certificate and retained word for each Region occurrence.

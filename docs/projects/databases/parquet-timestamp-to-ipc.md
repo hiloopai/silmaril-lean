@@ -33,7 +33,7 @@ one explicit Arrow batch, including an admitted empty group.
   `convert_readback` relates the native IPC to the original completed footer
   group reads. The native writer's framing law supplies its exact EOS.
 
-[Theorem header](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Thms.lean)
+[Theorem header](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Thms.lean)
 
 ## Independent readback
 
@@ -51,9 +51,9 @@ groups check that the original typed source error takes precedence over
 destination refusal. Other controls cover the root and a decoy column,
 input file, group and row budgets, and destination batch and row budgets.
 
-[Oracle and pinned producer checks](../../scripts/parquet-timestamp-to-ipc-oracle/check.py) ·
-[Lean guards](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Tests.lean) ·
-[Pinned wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+[Oracle and pinned producer checks](../../../scripts/parquet-timestamp-to-ipc-oracle/check.py) ·
+[Lean guards](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Events/ToIpc/Tests.lean) ·
+[Pinned wheels](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Events.ToIpc.Tests

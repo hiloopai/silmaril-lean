@@ -8,7 +8,7 @@ Given a full compiled family, `Prepared.closes` proves a satisfying model exists
 
 ## Pinned source coverage map
 
-The [same-model admission](cerberus-bmc-admission.md) and `Prepared.compare` in [Comparison/Thms.lean](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Comparison/Thms.lean) close one selected operational comparison on the pinned writable-global branch. `CheckSkeletonCorrespondence` checks the exact selected initializer and reader against the runtime, the generation certificate, and the projected receipt from the admitted enumerator valuation.
+The [same-model admission](cerberus-bmc-admission.md) and `Prepared.compare` in [Comparison/Thms.lean](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Comparison/Thms.lean) close one selected operational comparison on the pinned writable-global branch. `CheckSkeletonCorrespondence` checks the exact selected initializer and reader against the runtime, the generation certificate, and the projected receipt from the admitted enumerator valuation.
 
 | Pinned source boundary | Checked in this lane | Not established |
 | --- | --- | --- |

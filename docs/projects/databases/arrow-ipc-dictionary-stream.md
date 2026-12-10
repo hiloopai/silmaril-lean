@@ -20,7 +20,7 @@ checks the ID before the delta flag on a decoded DictionaryBatch. A
 subsequent non-delta batch with the same ID is a typed replacement refusal.
 Schema features, additional fields, nested dictionaries, other index or
 value types, compression, legacy framing, and IPC files are outside this
-profile. [Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Defs.lean)
+profile. [Reader](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Defs.lean)
 
 The existing flat-layout checks validate the node and ordered buffer
 descriptors. Index validity determines whether to look up a slot. A valid
@@ -29,7 +29,7 @@ index and a valid index that selects a null dictionary entry both expand to
 null, and the retained indices distinguish them. The field's nullability
 constrains the index validity. Dictionary entries can themselves be null.
 The dictionary uses checked signed 32-bit Utf8 offsets and the existing
-UTF-8 decoder. [Physical column checks](../../Silmaril/Formats/Arrow/Body/Defs.lean)
+UTF-8 decoder. [Physical column checks](../../../Silmaril/Formats/Arrow/Body/Defs.lean)
 
 The wire-byte cap applies before parsing, including Schema and EOS. The
 carrier admits checked trees of depth at most 32, with positive-length
@@ -52,15 +52,15 @@ including invalid indices. `read_wire` links the decoded dictionary and
 indices to the original message and body spans and gives the expansion
 equation for each completed record. `TraceWire.summary` states the
 aggregate record and row bounds, failure ordinal, and per-record
-observation. [Theorem headers](../../Silmaril/Formats/Arrow/Dictionary/Stream/Thms.lean)
+observation. [Theorem headers](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Thms.lean)
 
 The fixtures pin PyArrow **26.0.1** output for multiple and empty records,
 nullable and empty dictionaries, a Schema-only stream, genuine delta and
 replacement messages, and a narrower index width. The native test also
 checks byte mutations for lifecycle, validity, offsets, bounds, truncation,
 EOS and limits. Its ordinary-reader controls exercise dictionary refusal
-and acceptance of the existing plain stream. [Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
-[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Tests.lean)
+and acceptance of the existing plain stream. [Fixture hashes](../../../scripts/arrow-ipc-dictionary/SHA256SUMS) ·
+[Native tests](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Tests.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Thms arrow_ipc_metadata_tests'

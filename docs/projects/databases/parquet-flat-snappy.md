@@ -86,10 +86,10 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-f
 ```
 
 [scalar]: parquet-scalar-page.md
-[thms]: ../../Silmaril/Formats/Parquet/FlatScan/Snappy/Thms.lean
+[thms]: ../../../Silmaril/Formats/Parquet/FlatScan/Snappy/Thms.lean
 [snappy]: parquet-raw-snappy.md
-[checks]: ../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Snappy/Checks.lean
-[oracle]: ../../scripts/parquet-flat-snappy/Oracle.py
+[checks]: ../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Snappy/Checks.lean
+[oracle]: ../../../scripts/parquet-flat-snappy/Oracle.py
 [idl]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift
 [compression]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Compression.md
 [pins]: parquet-flat-page.md#independent-page-fixtures

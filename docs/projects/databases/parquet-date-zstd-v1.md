@@ -9,7 +9,7 @@ and independent stored and expansion budgets. It accepts optional
 Parquet page CRCs and verifies each present CRC on the stored bytes
 before decoding that page. The existing GZIP and default readers retain
 their profile checks.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Defs.lean) ·
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Defs.lean) ·
 [DATE binding](parquet-date-selected-leaf.md)
 
 The selected page decoder uses the existing flat INT32 Zstandard
@@ -21,9 +21,9 @@ The same signed words and presence mask recover the nullable slots in
 wire order. This profile uses the strict checked decoder's
 `distance < Window_Size` condition. Page V2 and dictionary pages are
 outside this entry point.
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Zstd/Thms.lean) ·
 [Flat INT32 Zstandard](parquet-flat-zstd.md) ·
-[Checked Huffman frames](zstd-huffman-frame.md)
+[Checked Huffman frames](../formats/zstd-huffman-frame.md)
 
 A completed DATE source emits native Date32 IPC with the exact field
 name and nullability and one batch per footer group, in order through
@@ -49,8 +49,8 @@ byte inside the checked page extent. Separate controls exercise low
 stored and expanded caps, the Zstandard window bound, and genuine
 V2 and dictionary producer outputs. The late failures use a zero-batch
 sink cap and check the complete earlier group.
-[Runner](../../scripts/parquet-date-zstd-v1-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-zstd-v1-oracle/fixtures.json) ·
+[Runner](../../../scripts/parquet-date-zstd-v1-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-zstd-v1-oracle/fixtures.json) ·
 [libzstd 1.5.7](https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99)
 
 ```sh

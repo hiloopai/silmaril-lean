@@ -240,5 +240,5 @@ Still open (tracker row 22a):
   `{(σ₁,P₁,τ₂)};⋯;{(σₙ,Pₙ,τₙ)}`. The first triple should be `(σ₁,P₁,τ₁)`.
   Not checked in Lean.
 
-[defs]: ../../Silmaril/Semantics/SparcTso/Execution/Defs.lean
-[thms]: ../../Silmaril/Semantics/SparcTso/Execution/Thms.lean
+[defs]: ../../../Silmaril/Semantics/SparcTso/Execution/Defs.lean
+[thms]: ../../../Silmaril/Semantics/SparcTso/Execution/Thms.lean

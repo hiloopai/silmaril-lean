@@ -1,8 +1,8 @@
 # Tagged set and scalar values for TLA+
 
-Import [`Data.Tagged.Thms`](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Thms.lean)
+Import [`Data.Tagged.Thms`](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Thms.lean)
 for set laws and
-[`Data.Tagged.Scalars.Thms`](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Thms.lean)
+[`Data.Tagged.Scalars.Thms`](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Thms.lean)
 for the arithmetic and Boolean handoff. The namespace is
 `Silmaril.Logic.Temporal.TLA.Data.Tagged`.
 
@@ -57,8 +57,8 @@ module. [Functions and derived collections](tla-functions.md) use this
 same carrier and policy. Native source resolution and prime are separate
 layers.
 
-The [examples](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Examples.lean)
+The [examples](../../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Scalars/Examples.lean)
 cover membership for numerals, intervals, signed integers and mixed
 enumerations, including arithmetic used by HourClock. The definitions
 are mathematical and use classical choice. All proof dependencies are
-within the [repository axiom policy](../../policy.toml).
+within the [repository axiom policy](../../../policy.toml).

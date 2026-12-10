@@ -47,7 +47,7 @@ coordinates and complete earlier group under both projections and
 exhausted IPC limits. The empty carrier preserves its open refusal.
 Eight typed writer controls cover batch count, first and later record
 row limits, declaration depth and physical slot budget.
-[Producer, original Parquet and IPC pins](../../scripts/parquet-recursive-list-path-to-ipc-oracle/fixtures.json)
+[Producer, original Parquet and IPC pins](../../../scripts/parquet-recursive-list-path-to-ipc-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Reader.ToIpc.Thms

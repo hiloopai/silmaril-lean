@@ -1,6 +1,6 @@
 # Guarded cyclic E-PEG certificates
 
-The [certificate kernel](../../Silmaril/SSA/Peggy/EPEG/Thms.lean) uses
+The [certificate kernel](../../../Silmaril/SSA/Peggy/EPEG/Thms.lean) uses
 the [guarded Figure 11 semantics](peg-semantics.md) on a fixed typed PEG
 table with a fixed loop frame. The table may contain graph cycles, since
 well-foundedness is on requests (vertex and full iteration vector).
@@ -91,7 +91,7 @@ lake env leanchecker Silmaril.SSA.Peggy.EPEG.Thms
 lake env leanchecker tests.ssa.PeggyEgg
 ```
 
-The [cyclic fixture](../../tests/ssa/PeggyEgg.lean) contains a real θ
+The [cyclic fixture](../../../tests/ssa/PeggyEgg.lean) contains a real θ
 feedback cycle. It replays congruence for duplicate seeds, pass and
 eval, and a guarded θ merge. It checks equality for a selection with
 different ordered root references, rejects a same-index initializer

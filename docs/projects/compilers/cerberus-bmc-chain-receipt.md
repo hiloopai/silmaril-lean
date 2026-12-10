@@ -12,7 +12,7 @@ At Cerberus `b3e11ea334e95359907d4abf9194f0e7fedc6c6a`:
 
 ## What the checker proves
 
-[`Receipt.checkStatic`](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/Receipt/Defs.lean) consumes the parsed skeleton and provenance for a `Generic.Checked`. It resolves each inventory path in the actual typed initializer/procedure and matches the complete rooted identity, not a positional or same-form match. Success proves a bijection of upstream and local action IDs; roles, polarity and initial partition agree under the binding, including distinct Create and explicit initializer store. It checks the exact raw `po`/`ctrl` lists against the scoped source and the separate projected `po`/`asw`/`ctrl` lists against Preexec. This does not equate numeric thread IDs. Neither arm's static row is dropped.
+[`Receipt.checkStatic`](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/Receipt/Defs.lean) consumes the parsed skeleton and provenance for a `Generic.Checked`. It resolves each inventory path in the actual typed initializer/procedure and matches the complete rooted identity, not a positional or same-form match. Success proves a bijection of upstream and local action IDs; roles, polarity and initial partition agree under the binding, including distinct Create and explicit initializer store. It checks the exact raw `po`/`ctrl` lists against the scoped source and the separate projected `po`/`asw`/`ctrl` lists against Preexec. This does not equate numeric thread IDs. Neither arm's static row is dropped.
 
 `Receipt.checkSample` uses the existing `Projected.check` against the skeleton, Common source, dependencies and enumerator iteration. Through the same ID map it compares *observed* guard bits to local activity and checks the typed primitive constructor and integer at each active row against the adapter's fixed read or write slot. It checks active inclusive event base/max against the supplied model-side span. `Sample.agrees` gives the mapped ID and common observation for every local vertex; the span equation is a separate field. Active Create has `unspecified_Int(signed int)`, not a number. An inactive arm has only the false guard in this bridge, not an asserted payload. Base/max equality is not provenance or allocation validity, an exclusive allocation bound, numeric Raw address equality, or a proof of pointer expression semantics.
 
@@ -28,7 +28,7 @@ The unchanged checked captures represent the **empty extra-store chain**: Create
 
 ## Pointwise registration before the graph join
 
-[`Registration.check`](../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/Receipt/Registration/Defs.lean)
+[`Registration.check`](../../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Generic/Receipt/Registration/Defs.lean)
 resolves an individual ranked vertex in the actual typed initializer or
 reader. It joins the complete rooted leaf identity (owner key, path,
 origin and location) to pinned leaf provenance, then checks the addressed

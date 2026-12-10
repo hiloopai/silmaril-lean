@@ -64,7 +64,7 @@ inspected raw levels and typed payload values with the original
 addressed pages from the mixed adapter. It checks typed DOUBLE
 and legacy signed admission refusals, column and aggregate slot
 bounds, and a late original Boolean CRC failure.
-[Fixture pins](../../scripts/parquet-recursive-mixed-tree-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-mixed-tree-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Thms
@@ -81,7 +81,7 @@ from a null LIST marker to an empty LIST marker. Every leaf still decodes,
 and the join identifies the disagreement with the signed sibling at both
 original coordinates. That control and the previously pinned late Boolean
 CRC control both preserve the preceding independently read group.
-[Row oracle pins](../../scripts/parquet-recursive-mixed-rows-oracle/fixtures.json)
+[Row oracle pins](../../../scripts/parquet-recursive-mixed-rows-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Thms
@@ -122,7 +122,7 @@ six views. A genuine schema-only carrier and a labeled V2 reframe with
 a physical zero-row group exercise the two empty cases. PyArrow's
 zero-row writer output for this schema has no pages, so the reframe
 uses an explicit zero-slot page per column.
-[Events fixture pins](../../scripts/parquet-recursive-mixed-events-oracle/fixtures.json)
+[Events fixture pins](../../../scripts/parquet-recursive-mixed-events-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Events.Thms
@@ -170,7 +170,7 @@ and shared Struct-presence controls keep their original causes and
 selected prefixes under normal and exhausted target limits. The
 unsupported declaration and six writer refusals check the two sides
 of the source-first contract.
-[Fixture pins](../../scripts/parquet-recursive-mixed-to-ipc-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-mixed-to-ipc-oracle/fixtures.json)
 
 ## Checked native writer
 
@@ -215,7 +215,7 @@ checks the physical tags, exact frame extents, level values, PLAIN
 Boolean bytes and signed words. The tests also exercise the exact
 two-byte bound for nine Boolean values and typed source-observation,
 schema and resource refusals.
-[Fixture pins](../../scripts/parquet-recursive-mixed-writer-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-mixed-writer-oracle/fixtures.json)
 
 ## Strict Arrow V5 IPC import
 
@@ -262,7 +262,7 @@ bytes and an absent declaration name. A source batch limit and the
 reached original errors preserve the projected prefix under exhausted
 target budgets, including projections whose declarations would be
 refused by the writer.
-[Fixture pins](../../scripts/parquet-recursive-mixed-from-ipc-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-mixed-from-ipc-oracle/fixtures.json)
 
 ## Observational round trips
 
@@ -309,4 +309,4 @@ extrema, packed Boolean bytes, per-group ordering and exact EOS. Typed
 controls cover refused target views, late original IPC and native
 failures under exhausted target limits, and budget refusals on clean
 sources.
-[Fixture pins](../../scripts/parquet-recursive-mixed-round-trip-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-mixed-round-trip-oracle/fixtures.json)

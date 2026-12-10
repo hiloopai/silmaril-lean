@@ -1,6 +1,6 @@
 # ACL2 package-aware two-book replay
 
-[`PackageReplay`](../../Silmaril/ProofFormats/ACL2/Packages/Replay/Thms.lean)
+[`PackageReplay`](../../../Silmaril/ProofFormats/ACL2/Packages/Replay/Thms.lean)
 uses the shared package setup and the [recursive source adapter](acl2-package-recursion.md)
 to admit one producer at a caller-supplied sibling basename. The producer
 world contains the block checked against the supplied CDR certificate. The
@@ -30,7 +30,7 @@ forwards every valuation in a model of both books. It runs two evaluations
 on an improper list and rejects missing or changed includes, include
 options or a wrong include head, a wrong callee home (even when the
 foreign name is declared at the same arity), a wrong call arity, and a
-bad CDR certificate. [Lean proof and cases](../../Silmaril/ProofFormats/ACL2/Packages/Replay/Tests.lean)
+bad CDR certificate. [Lean proof and cases](../../../Silmaril/ProofFormats/ACL2/Packages/Replay/Tests.lean)
 
 The native script checks the fixture inputs against their committed hashes,
 certifies both books in fresh ACL2 8.7 sessions, and includes only the
@@ -42,8 +42,8 @@ or substitute the consumer certificate for the producer's. These cases
 fail before native inclusion. The hash check covers integrity against the
 fresh run's outputs. ACL2 itself handles native certification and
 inclusion, and the observations are evidence for the fixture.
-[Fixture inputs](../../scripts/acl2-package-replay/SHA256SUMS) ·
-[Native assertions](../../scripts/acl2-package-replay/observe.lsp)
+[Fixture inputs](../../../scripts/acl2-package-replay/SHA256SUMS) ·
+[Native assertions](../../../scripts/acl2-package-replay/observe.lsp)
 
 ```sh
 lake build --wfail +Silmaril.ProofFormats.ACL2.Packages.Replay.Tests

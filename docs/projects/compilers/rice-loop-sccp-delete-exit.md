@@ -22,8 +22,8 @@ with the same payload and order. `runFrom_eq` compares execution
 from a retained header frame at every budget. `rewrite_run_eq`
 and `rewrite_denotePart_eq` compose deletion and pruning on covered
 inputs, including undefined native partial returns.
-[API](../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/DeleteExit/Thms.lean) ·
-[Regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/DeleteExit/Regression.lean)
+[API](../../../Silmaril/SSA/SeaOfNodes/Loop/SCCP/DeleteExit/Thms.lean) ·
+[Regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/SCCP/DeleteExit/Regression.lean)
 
 ## Example
 

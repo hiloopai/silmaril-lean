@@ -181,8 +181,8 @@ these proofs. [Source inventory](object-structs.md) · [Track E behavioral cover
 
 ## Build, replay and evidence
 
-Use the pinned [Lean toolchain](../../../lean-toolchain) and
-[Lake manifest](../../../lake-manifest.json). The aggregate fixture imports
+Use the pinned [Lean toolchain](../../../../lean-toolchain) and
+[Lake manifest](../../../../lake-manifest.json). The aggregate fixture imports
 only `GlobalState.All`. It checks the indexed and flat lookups of a typed
 VFS descriptor, then follows it through the state and kind bridge to
 the default root. It follows a successful malloc with a read-only
@@ -217,9 +217,9 @@ for module in "$root".{All,AggregateChecks,Defs,Roots,Thms,Checks} \
 done
 ```
 
-The [driver](../../../tools/compiler-explorer/Replay.lean) replays each
+The [driver](../../../../tools/compiler-explorer/Replay.lean) replays each
 named module against its imports. The leaf check modules print their
-public theorem dependencies for comparison with [the axiom policy](../../../policy.toml).
+public theorem dependencies for comparison with [the axiom policy](../../../../policy.toml).
 The exact-head CI runs below contain successful hosted Lean, aggregate CI
 and time-budget jobs. The replay counts cover the modules reported for
 each increment, with reproduction commands in its guide. The aggregate's

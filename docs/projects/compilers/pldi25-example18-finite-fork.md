@@ -9,7 +9,7 @@ and the policy refer to the current footprint list. The source safety
 premise quantifies over every finite execution of the append-capable
 `Fork.Step` relation, including executions that select the fork before the
 caller or another live peer.
-[Statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Finite/Thms.lean)
+[Statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Finite/Thms.lean)
 [Selected fork](pldi25-example18-peer-fork.md)
 
 ## Ordinary steps and source safety
@@ -66,7 +66,7 @@ immediately stores to block 4. The parent stores to block 2. Both original
 peers and the new child return at their physical indices. Lean checks the
 actual target and source traces and applies the finite matching theorem
 to the target trace under the dynamic source safety premise.
-[Checked client](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked client](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 ## Boundary and frozen anchors
 

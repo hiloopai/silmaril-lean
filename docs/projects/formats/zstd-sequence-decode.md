@@ -64,8 +64,8 @@ python3 -I scripts/zstd-sequence-decode-oracle/check.py
 [rfc]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1.3.2.1.2
 [prefix]: zstd-sequence-tables.md
 [profile]: zstd-rle-frame.md
-[defs]: ../../Silmaril/Formats/Compression/Zstd/SequenceDecode/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/SequenceDecode/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/SequenceDecode/Tests.lean
-[oracle]: ../../scripts/zstd-sequence-decode-oracle/check.py
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/SequenceDecode/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/SequenceDecode/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/SequenceDecode/Tests.lean
+[oracle]: ../../../scripts/zstd-sequence-decode-oracle/check.py
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99

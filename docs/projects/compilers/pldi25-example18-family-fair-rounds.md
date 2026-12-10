@@ -7,7 +7,7 @@ infinite target run whose rounds cover the active slots at their start.
 The resulting source run is fair. Each source round matches a nonempty
 contiguous interval of target rounds, at the original physical indices.
 The endpoints carry the current family relation and footprint policy.
-[Family fair-round statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Fair/Thms.lean)
+[Family fair-round statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Fair/Thms.lean)
 [Finite family safety and returns](pldi25-example18-fork-family.md)
 
 ## Matched steps and finite births
@@ -21,7 +21,7 @@ index, physical replacement and append preserve its lookup, hence its
 expression rank. These facts are composed along the actual prefix.
 They compare ranks only for slots present before the prefix. A newly
 appended slot starts with the rank of its own expression.
-[Ranked step and certificate statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Thms.lean)
+[Ranked step and certificate statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Thms.lean)
 
 The sum of pool length and remaining certificates is constant at
 every matched boundary. Every birth already has its corresponding
@@ -59,7 +59,7 @@ second birth. Both children are absent at the first boundary and live
 alongside the three old slots at the next one. On each side, the next
 actual round `[0, 1, 2, 3, 4]` covers all five. Lean also checks that
 the general covering-round matcher reaches a five-slot source pool.
-[Checked schedules](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
+[Checked schedules](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Checks.lean)
 
 The infinite-run result is conditional. The checked schedules are
 finite, and the admitted caller, parent, and child scripts remain the

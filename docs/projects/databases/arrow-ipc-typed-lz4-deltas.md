@@ -64,10 +64,10 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Valu
 python3 -I scripts/arrow-ipc-dictionary/typed_lz4_deltas.py
 ```
 
-[defs]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Delta/Defs.lean
-[shared]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Compressed/Delta/Defs.lean
-[append]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Delta/Defs.lean
-[thms]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Delta/Thms.lean
-[oracle]: ../../scripts/arrow-ipc-dictionary/typed_lz4_deltas.py
-[tests]: ../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Delta/Tests.lean
+[defs]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Delta/Defs.lean
+[shared]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Compressed/Delta/Defs.lean
+[append]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Delta/Defs.lean
+[thms]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Delta/Thms.lean
+[oracle]: ../../../scripts/arrow-ipc-dictionary/typed_lz4_deltas.py
+[tests]: ../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Delta/Tests.lean
 [schema]: https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs

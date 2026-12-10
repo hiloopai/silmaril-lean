@@ -48,4 +48,4 @@ control is a labeled edit of one original name reference. Raw inspection
 observes the missing slot in the emitted bytes, and PyArrow presents it
 as an empty string. The comparator pins the five emitted carriers and checks
 eight typed refusals, including exact depth, field and size boundaries.
-[Fixture pins](../../scripts/arrow-recursive-schema-writer-oracle/fixtures.json)
+[Fixture pins](../../../scripts/arrow-recursive-schema-writer-oracle/fixtures.json)

@@ -57,8 +57,8 @@ The proofs cover bounded nonnegative integer inputs. SQL coercion, negative
 values, and C implementation correctness are outside their scope. The
 native SQL observations cover the fixture's inputs and platform.
 
-[defs]: ../../Silmaril/Formats/Sqlite/Zorder/Defs.lean
-[thms]: ../../Silmaril/Formats/Sqlite/Zorder/Thms.lean
-[tests]: ../../Silmaril/Formats/Sqlite/Zorder/Tests.lean
-[fixture]: ../../tools/sqlite-zorder-native/check.py
+[defs]: ../../../Silmaril/Formats/Sqlite/Zorder/Defs.lean
+[thms]: ../../../Silmaril/Formats/Sqlite/Zorder/Thms.lean
+[tests]: ../../../Silmaril/Formats/Sqlite/Zorder/Tests.lean
+[fixture]: ../../../tools/sqlite-zorder-native/check.py
 [inventory]: sqlite-spatial.md#release-and-build-inputs

@@ -147,15 +147,15 @@ or fairness. These categorical laws and the path comparison remain to be
 formalized.
 
 [arch]: arch-fragments.md#the-generic-api
-[families]: ../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
-[control]: ../../../Silmaril/Machine/RegisterFragment/Control/Defs.lean
-[block]: ../../../Silmaril/Machine/Block.lean
-[rv]: ../../../Silmaril/Machine/ArchFragment/RiscV/Thms.lean
-[rv-ext]: ../../../Silmaril/Machine/RiscV/Ext/Machine/Defs.lean
-[region]: ../../../Silmaril/Semantics/Region/Semantic/Defs.lean
-[row]: ../../../Silmaril/Semantics/Region/Defs.lean
-[wiring]: ../../../Silmaril/Semantics/Region/Semantic/Thms.lean
-[retire]: ../../../Silmaril/Machine/ArchFragment/X86/Defs.lean
-[cfg]: ../../../Silmaril/Machine/Region/X86/CFG/Defs.lean
-[x86]: ../../../Silmaril/Machine/Region/X86/CFG/Semantic/Thms.lean
-[maurer]: ../../maurer-machines.md#execution-and-categories
+[families]: ../../../../Silmaril/Machine/ArchFragment/Arch/Defs.lean
+[control]: ../../../../Silmaril/Machine/RegisterFragment/Control/Defs.lean
+[block]: ../../../../Silmaril/Machine/Block.lean
+[rv]: ../../../../Silmaril/Machine/ArchFragment/RiscV/Thms.lean
+[rv-ext]: ../../../../Silmaril/Machine/RiscV/Ext/Machine/Defs.lean
+[region]: ../../../../Silmaril/Semantics/Region/Semantic/Defs.lean
+[row]: ../../../../Silmaril/Semantics/Region/Defs.lean
+[wiring]: ../../../../Silmaril/Semantics/Region/Semantic/Thms.lean
+[retire]: ../../../../Silmaril/Machine/ArchFragment/X86/Defs.lean
+[cfg]: ../../../../Silmaril/Machine/Region/X86/CFG/Defs.lean
+[x86]: ../../../../Silmaril/Machine/Region/X86/CFG/Semantic/Thms.lean
+[maurer]: ../../../maurer-machines.md#execution-and-categories

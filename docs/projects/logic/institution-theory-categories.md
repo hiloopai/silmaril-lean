@@ -27,7 +27,7 @@ left and right adjoints to `Theory.forget`. As a result,
 `Theory.hasBinaryProduct_iff` and `Theory.hasBinaryCoproduct_iff` characterize
 existence for each pair of theories by existence for their signatures.
 
-The [examples](../../Silmaril/Logic/Institution/Theory/Examples.lean) check
+The [examples](../../../Silmaril/Logic/Institution/Theory/Examples.lean) check
 that the intersection of the propositional theories of `p` and `¬p` omits
 `p`, while their closed union entails falsity. They also check an
 equational closed union that entails `x = z` from `x = y` and `y = z`. In the
@@ -47,12 +47,12 @@ lake build --wfail +Silmaril.Logic.Institution.Theory.Examples +Silmaril.Logic.I
 make check CHECK_TARGETS='+Silmaril.Logic.Institution.Theory.Examples +Silmaril.Logic.Institution.Thms'
 ```
 
-The public declarations are in [Theory.Defs](../../Silmaril/Logic/Institution/Theory/Defs.lean)
-and [Theory.Thms](../../Silmaril/Logic/Institution/Theory/Thms.lean).
+The public declarations are in [Theory.Defs](../../../Silmaril/Logic/Institution/Theory/Defs.lean)
+and [Theory.Thms](../../../Silmaril/Logic/Institution/Theory/Thms.lean).
 The existing general colimit theorem formalizes Goguen and Burstall’s
 translated-union construction (§2.4, Theorem 11). The semantic specification
 comparison uses Goguen and Roşu’s equivalence (§3.1, after Definition 3.4).
-Both references have pinned artifacts in [references.bib](../../references.bib).
+Both references have pinned artifacts in [references.bib](../../../references.bib).
 
 - Joseph A. Goguen and Rod M. Burstall, *Institutions: Abstract Model Theory for
   Specification and Programming* (1992). [DOI](https://doi.org/10.1145/147508.147524)

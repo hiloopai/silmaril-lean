@@ -7,13 +7,13 @@ proves a generic trace-preservation theorem (`Adapter.run_eq_replay`) relating
 numbered graph execution to direct sequential replay of each model's step
 function.
 
-- [Typed-import action-script definitions](../../../../Silmaril/SSA/RVSDG/ActionScript/Imports/Defs.lean)
-- [Trace-preservation theorem](../../../../Silmaril/SSA/RVSDG/ActionScript/Imports/Thms.lean)
-- [Agreement proof](../../../../Silmaril/Proofs/SSA/RVSDG/ActionScript/Imports/Agreement.lean)
-- [Stacked Borrows adapter](../../../../Silmaril/Languages/Rust/PaperImports/StackedBorrows/Defs.lean)
-- [Tree Borrows adapter](../../../../Silmaril/Languages/Rust/PaperImports/TreeBorrows/Defs.lean)
-- [RustBelt `Cell` adapter](../../../../Silmaril/Languages/Rust/PaperImports/RustBelt/Defs.lean)
-- [Worked examples](../../../../Silmaril/Languages/Rust/PaperImports/Examples.lean)
+- [Typed-import action-script definitions](../../../../../Silmaril/SSA/RVSDG/ActionScript/Imports/Defs.lean)
+- [Trace-preservation theorem](../../../../../Silmaril/SSA/RVSDG/ActionScript/Imports/Thms.lean)
+- [Agreement proof](../../../../../Silmaril/Proofs/SSA/RVSDG/ActionScript/Imports/Agreement.lean)
+- [Stacked Borrows adapter](../../../../../Silmaril/Languages/Rust/PaperImports/StackedBorrows/Defs.lean)
+- [Tree Borrows adapter](../../../../../Silmaril/Languages/Rust/PaperImports/TreeBorrows/Defs.lean)
+- [RustBelt `Cell` adapter](../../../../../Silmaril/Languages/Rust/PaperImports/RustBelt/Defs.lean)
+- [Worked examples](../../../../../Silmaril/Languages/Rust/PaperImports/Examples.lean)
 - Related guides: [Typed RVSDG import equations](rvsdg-import-institution.md) ·
   [State-threaded action scripts lowered to RVSDG](rvsdg-action-script.md)
 

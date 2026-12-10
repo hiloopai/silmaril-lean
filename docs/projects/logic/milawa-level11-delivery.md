@@ -11,7 +11,7 @@ The typed GROUND contract from #7174 at
 `4be46109d07cd492ff7a6e29c88573eafba1dc8d` is a separate review commit.
 The lower changes already in #7116 occur once. The ACL2 8.7 source pin
 is `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Verified lower pin][lower] · [Upper topic][upper] · [Milawa notice](../../NOTICES/milawa/LICENSE.md)
+[Verified lower pin][lower] · [Upper topic][upper] · [Milawa notice](../../../NOTICES/milawa/LICENSE.md)
 
 ## Reachable concrete methods
 

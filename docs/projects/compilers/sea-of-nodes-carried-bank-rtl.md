@@ -42,9 +42,9 @@ lake env leanchecker Silmaril.Proofs.Machine.SeaOfNodes.Loop.RTL.CarriedBank.Cor
 lake env leanchecker Silmaril.Machine.SeaOfNodes.Loop.RTL.CarriedBank.Thms
 ```
 
-[source]: ../../Silmaril/SSA/SeaOfNodes/Loop/LambdaSSA/Defs.lean
+[source]: ../../../Silmaril/SSA/SeaOfNodes/Loop/LambdaSSA/Defs.lean
 [paper]: https://doi.org/10.1145/202530.202534
-[defs]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/CarriedBank/Defs.lean
-[thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/CarriedBank/Thms.lean
-[machine]: ../../Silmaril/Raw/Machine/RTL/SSA.lean
-[regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/CarriedBank/Regression.lean
+[defs]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/CarriedBank/Defs.lean
+[thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/CarriedBank/Thms.lean
+[machine]: ../../../Silmaril/Raw/Machine/RTL/SSA.lean
+[regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/CarriedBank/Regression.lean

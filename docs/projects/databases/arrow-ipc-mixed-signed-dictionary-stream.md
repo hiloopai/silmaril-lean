@@ -27,7 +27,7 @@ offset, and field position where applicable.
 The wire theorems identify each original field span and its width,
 prove signed word recovery and exact expansion, and account for the
 first error in field and frame order.
-[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Signed/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Signed/Thms.lean)
 
 PyArrow 26.0.1 produces and independently reads the pinned six-column
 stream, which mixes all four widths, uses Int8 index 127 and Int16
@@ -37,7 +37,7 @@ native reader reject the value while preserving earlier observations.
 The native controls also cover both signed endpoints at every width,
 Int64 endpoint refusals, hidden null payloads, exact descriptor lengths,
 and work limits.
-[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+[Producer and oracle](../../../scripts/arrow-ipc-dictionary/fixtures.py)
 
 ## Checked writer
 
@@ -54,7 +54,7 @@ index word theorem proves that every representable value fits and
 decodes to the same integer. Successful output recovers the declared
 schema widths, original signed slots, ordered bases and exact typed
 batches through the public reader and EOS.
-[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Signed/Writer/Thms.lean)
+[Writer theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Signed/Writer/Thms.lean)
 
 PyArrow 26.0.1 reads the native writer fixture and compares its records
 against the independent producer fixture above. The oracle also checks
@@ -94,7 +94,7 @@ types, show that a live unsigned slot retains the full nonnegative
 wire word, and prove its out-of-range refusal uses the full index.
 The typed observation uses the base for the schema ID and retains
 completed batches at the first localized refusal.
-[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Integer/Thms.lean)
+[Public theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Integer/Thms.lean)
 
 PyArrow 26.0.1 independently produces and reads
 `mixed-integer-dictionary-indices.arrows`, with all four unsigned
@@ -105,7 +105,7 @@ UInt64 slot with 2⁶³ + 1. PyArrow exposes the full unsigned value on
 the index array and rejects it in full validation. Its error message
 prints the bits as a signed integer. The native reader reports the
 full unsigned value and preserves the earlier batch prefix.
-[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+[Producer and oracle](../../../scripts/arrow-ipc-dictionary/fixtures.py)
 
 ### Checked signed and unsigned writer
 
@@ -125,7 +125,7 @@ valid unsigned index as its complete nonnegative word.
 Lean proves that a representable word decodes to the supplied integer
 and that the public reader recovers schema widths and signedness, ordered
 bases, original index slots, and exact typed batches through EOS.
-[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Integer/Writer/Thms.lean)
+[Writer theorems](../../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Integer/Writer/Thms.lean)
 
 PyArrow 26.0.1 independently reads the 5,360-byte
 `mixed-integer-dictionary-writer.arrows` across three batches. The oracle
@@ -135,4 +135,4 @@ Int32. UInt8 index 128 selects the last cell of its 129-entry base.
 Native controls accept UInt8 index 255 and refuse index 256 even when
 its base contains 257 entries. The fixture's SHA-256 is
 `476584b7952b539c49f9a522d178de8eabfae779f06e0c300f45ad81a615339d`.
-[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+[Readback oracle](../../../tests/formats/arrow-ipc/read_writer_fixtures.py)

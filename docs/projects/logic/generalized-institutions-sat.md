@@ -4,11 +4,11 @@ A signature is a type of atoms `A` and a signature morphism is any function `f :
 A sentence `Problem A` is a conjunction of clauses, each a disjunction of signed atoms.
 `Problem.rename` maps atoms and keeps their polarity. `reduct f v` precomposes a target
 valuation with `f`. This is the renaming and reduct pattern of the existing
-[classical propositional institution](../../Silmaril/Logic/Institution/Examples/Propositional.lean).
+[classical propositional institution](../../../Silmaril/Logic/Institution/Examples/Propositional.lean).
 `Problem.ofCNF` reads the existing DIMACS CNF as a problem over `Nat`, with evaluation
 preserved pointwise by `Problem.eval_ofCNF`. Thus existing SAT and UNSAT still quantify
 existentially and universally, respectively, over total Boolean assignments.
-[Definitions](../../Silmaril/Logic/SAT/Institution/Defs.lean)
+[Definitions](../../../Silmaril/Logic/SAT/Institution/Defs.lean)
 
 ## Compositional evaluation
 
@@ -26,7 +26,7 @@ both bits increase, with neither at the bottom and both at the top. The strong K
 truth order is false < unknown < true. Its information order has unknown below both
 definite values, which are incomparable. Both compositional evaluators are monotone in
 their respective information orders.
-[Finite algebra laws](../../Silmaril/Logic/ManyValued/Thms.lean)
+[Finite algebra laws](../../../Silmaril/Logic/ManyValued/Thms.lean)
 
 Partial Boolean assignments still have type `A → Option Bool`, with `none` marking an
 unassigned atom. `PartialValuation.toK3` converts pointwise. `Problem.evalK3Partial` applies
@@ -41,7 +41,7 @@ evaluation after translation and reduct for every atom map. `Problem.evalK3_tota
 gives agreement throughout the three-value fragment with at most one evidence bit set.
 `Problem.evalEvidence_bits` gives the original coordinate-wise Boolean fold for every FDE
 valuation, including conflicts.
-[Semantic theorems](../../Silmaril/Logic/SAT/Institution/Thms.lean)
+[Semantic theorems](../../../Silmaril/Logic/SAT/Institution/Thms.lean)
 
 ## Total completions
 
@@ -66,12 +66,12 @@ the source in the information order (`Problem.superEval_rename_informationLE`). 
 laws for the two flags are `Problem.completionEvidence_rename_of_coverage` and
 `Problem.completionEvidence_rename_informationLE`. The covering hypothesis is stated as
 `CompletionCovers`; `completion_reduct_image_subset` and `completion_reduct_image_eq_of_coverage`
-give the corresponding set-image laws. [Set-image lemmas](../../Silmaril/Logic/SAT/Institution/Ordinary/Thms.lean)
+give the corresponding set-image laws. [Set-image lemmas](../../../Silmaril/Logic/SAT/Institution/Ordinary/Thms.lean)
 
 For `p ∨ ¬q` with both atoms unknown, the source has a falsifying completion `p = false,
 q = true` and a satisfying completion. Identifying the atoms rules out the falsifying
 completion, so `p ∨ ¬p` is supertrue. Compositional evaluation of the renamed clause at the
-unknown atom still gives unknown. [Checked counterexample](../../Silmaril/Logic/SAT/Institution/Examples.lean)
+unknown atom still gives unknown. [Checked counterexample](../../../Silmaril/Logic/SAT/Institution/Examples.lean)
 
 ## Ordinary observations and consequence
 
@@ -84,13 +84,13 @@ support and refutation separately. An evidence value of `both` meets both predic
 maps, supertruth is preserved from reduct to translation and can be strengthened by
 identifying atoms, as the checked example shows. Superfalsity can also be strengthened
 when `p ∧ ¬q` becomes `p ∧ ¬p`.
-[Ordinary bundles](../../Silmaril/Logic/SAT/Institution/Ordinary/Defs.lean)
+[Ordinary bundles](../../../Silmaril/Logic/SAT/Institution/Ordinary/Defs.lean)
 
 In each bundle, `Room.Entails Γ F` quantifies over every valuation that meets the chosen
 observation for every premise in `Γ`. Local evaluation produces one value at one model.
 For example, entailment in the evidence refutation bundle takes refutation of all premises
 as its hypothesis and asks for refutation of the conclusion. Global UNSAT of a CNF says
-that every total valuation falsifies it. [Room consequence API](../../Silmaril/Logic/Institution/Room.lean)
+that every total valuation falsifies it. [Room consequence API](../../../Silmaril/Logic/Institution/Room.lean)
 
 ## Generalized-core integration
 

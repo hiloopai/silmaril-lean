@@ -2,15 +2,15 @@
 
 `tools/wasm-vc` solves small *Wasm problems*: properties of one or more linked core Wasm
 modules, stated in a TOML file or as annotations in a WAT file. The reduction of x86-64
-functions ([wasm-sim-reduction.md](wasm-sim-reduction.md), [wasm-sim-abi.md](wasm-sim-abi.md)) produces such problems.
+functions ([wasm-sim-reduction.md](../wasm-sim-reduction.md), [wasm-sim-abi.md](../wasm-sim-abi.md)) produces such problems.
 This page is the reference for the problem format, the verdicts and what they rely on.
 
 The canonical engine is the symbolic executor under `tools/wasm-vc/src/sym/`. The older i32
 pipeline behind `wasm-vc vcs | smt | gen | agent` (`wat.rs`, `term.rs`, `vc.rs`, `smt.rs`,
-`lean.rs`, for the spec library entries of [wasm-spec-library.md](wasm-spec-library.md)) is
+`lean.rs`, for the spec library entries of [wasm-spec-library.md](../wasm-spec-library.md)) is
 deprecated but maintained: `wasm-vc gen` regenerates the committed `tactic+script` modules byte for
 byte. `wasm-vc reflect` drives the reflective generator `Silmaril.Wasm.Auto.VCGen`
-([wasm-binaryen-tooling.md](wasm-binaryen-tooling.md)).
+([wasm-binaryen-tooling.md](../wasm-binaryen-tooling.md)).
 
 ## Commands
 

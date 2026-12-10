@@ -31,8 +31,8 @@ and uses it with the original `y` in the replacement.
 `step_agrees` and `step_eval_eq` preserve every original read and
 the return for every input under modular `BitVec 64` addition.
 [Earlier source branches](https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter08/src/main/java/com/seaofnodes/simple/node/AddNode.java#L33-L82) ·
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/LeftSpine/Defs.lean) ·
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/LeftSpine/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/LeftSpine/Defs.lean) ·
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/LeftSpine/Thms.lean)
 
 ```lean
 module
@@ -66,7 +66,7 @@ in the private sum. The emitted fragment corresponds to one source
 permutation before recursive peepholing of the fresh inner sum.
 The ordered dispatcher also handles the earlier non-Φ swaps. The
 checklist tracks the remaining Φ and recursive cases.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/LeftSpine/Regression.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/LeftSpine/Regression.lean) ·
 [Ordered dispatcher](sea-of-nodes-pure-add-idealize.md) ·
 [Chapter 8 coverage](sea-of-nodes-pure-sub-self.md#chapter-8-rule-coverage)
 

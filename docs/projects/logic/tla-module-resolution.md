@@ -6,8 +6,8 @@ and each dependency reached by `EXTENDS`. The result checks declaration order,
 scope and arity in the supported Surface fragment. Bindings carry signatures
 independently of levels, value carriers and operator interpretation.
 
-[Resolver interface](../../Silmaril/Logic/Temporal/TLA/Resolution/Defs.lean) ·
-[Names and registry inputs](../../Silmaril/Logic/Temporal/TLA/Resolution/Names.lean)
+[Resolver interface](../../../Silmaril/Logic/Temporal/TLA/Resolution/Defs.lean) ·
+[Names and registry inputs](../../../Silmaril/Logic/Temporal/TLA/Resolution/Names.lean)
 
 ## Registry and scope
 
@@ -165,5 +165,5 @@ binder identities, path uniqueness and reference targets, diamond coalescing,
 LOCAL visibility, and diagnostic tags and locations. `CheckedModule.mem_exports`
 states the export filter as a Lean theorem.
 
-[Regression module](../../Silmaril/Logic/Temporal/TLA/Resolution/Examples.lean) ·
-[Intact fixture pins](../../tests/semantics/tla-parser/check.py)
+[Regression module](../../../Silmaril/Logic/Temporal/TLA/Resolution/Examples.lean) ·
+[Intact fixture pins](../../../tests/semantics/tla-parser/check.py)

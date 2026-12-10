@@ -7,7 +7,7 @@ of two children, and redirects either child's exits to one shared
 continuation. Both arms, the continuation, and both sides of a serial
 link use the same grammar recursively. The LambdaSSA compiler emits one
 actual flat `Region.cfg` by relocating typed labels at each constructor.
-[Grammar and lowerer](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Defs.lean)
+[Grammar and lowerer](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Defs.lean)
 
 The inherited branch interface uses a classifier of type
 `A → (M + M) + Y`. Both left injections enter the left arm with payload
@@ -37,7 +37,7 @@ arm with its relocated flat blocks before invoking the continuation.
 The induction for all grammar trees reuses the existing serial
 composition law and single-loop theorem. Primitives run in source
 order in one coherent `StateT σ Part` model and may be partial.
-[Agreement theorems](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Thms.lean)
+[Agreement theorems](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Thms.lean)
 
 Every related pair has the same finite return, including the typed
 external label, payload and exact final token. Absence of finite return
@@ -53,7 +53,7 @@ last loop. For input 0 the payload and final token are 123357 and
 1233578. For input 3 the outer right arm skips the inner diamond,
 returning 167 and 1678. For input 99 a primitive in the selected right arm is undefined, and
 the checked graph has no finite return from which to start the continuation.
-[Lean regression](../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Regression.lean)
 
 ## Recover from a numbered graph
 
@@ -87,7 +87,7 @@ a finite return as the nested-diamond fixture. A type-correct mutation
 redirects the shared tail's first token to the graph entry while retaining
 the γ payload. The label parser still returns the original candidate and
 certification rejects the graph.
-[Reverse API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Reverse/Thms.lean)
+[Reverse API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Reverse/Thms.lean)
 
 ## Compile through the outer normal form
 
@@ -117,7 +117,7 @@ The compiler and round-trip theorem apply independently of the per-source
 comparison. A universal equality theorem for the two emissions would
 require a syntactic associativity law for checked splice and origin
 relocation. The existing splice law gives denotational composition.
-[Normalization API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Normalization/Thms.lean)
+[Normalization API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/Normalization/Thms.lean)
 
 ## Two levels of feedback
 
@@ -150,7 +150,7 @@ absence of a finite return. The fixture follows an inner restart in each
 outer activation and an outer restart, then reads the token into the
 returned payload. A second input stays in the inner loop and has no
 finite derivation.
-[Nested feedback API](../../Silmaril/SSA/RVSDG/LambdaSSA/NestedFeedback/Thms.lean)
+[Nested feedback API](../../../Silmaril/SSA/RVSDG/LambdaSSA/NestedFeedback/Thms.lean)
 
 `NestedFeedback.Reverse.recover` takes the typed numbered graph and
 its dialect. It reads both θ regions, infers `B` and `K` from the
@@ -171,7 +171,7 @@ recognizer accepts precisely the literal numbered images of the
 two-header shape. It uses the graph's outer boundary types and infers
 the inner types. Other loop layouts, arbitrary renumbering, and
 general CFG structuring are outside this API.
-[Nested feedback reverse API](../../Silmaril/SSA/RVSDG/LambdaSSA/NestedFeedback/Reverse/Thms.lean)
+[Nested feedback reverse API](../../../Silmaril/SSA/RVSDG/LambdaSSA/NestedFeedback/Reverse/Thms.lean)
 
 ## Use nested feedback as a structured leaf
 
@@ -205,7 +205,7 @@ followed by a canonical structured tail is accepted. Local sequencing
 may recover in the existing right-associated form. For a tail already
 in that form, recovery returns the original flat CFG. The serial
 recognizer covers a leading nested leaf.
-[Mixed serial reverse API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Thms.lean)
+[Mixed serial reverse API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Thms.lean)
 
 The regression links the nested loop to an acyclic-body loop. The
 consumer reads both the returned payload 1223122 and token 12231223,
@@ -215,7 +215,7 @@ are checked for the CFG recovered from the joint graph alone. A
 type-correct mutation keeps the exit conversion's payload but reads
 the original input token at the connector. It yields the same parsed
 candidate, and exact joint certification rejects it.
-[Mixed structured API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Thms.lean)
+[Mixed structured API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Thms.lean)
 
 ## Recover a mixed fork from the joint graph
 
@@ -240,7 +240,7 @@ the γ payload but supplies the original input token to the shared
 continuation. It parses to the same candidate and fails certification.
 The scope fixes the nested leaf in one right arm at the root and
 retains emitted numbering.
-[Mixed fork reverse API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Fork/Thms.lean)
+[Mixed fork reverse API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Fork/Thms.lean)
 
 ## Decode canonical mixed regions recursively
 
@@ -271,7 +271,7 @@ type-correct replacement of the continuation's token with the entry
 token leaves the structural parse intact and fails certification.
 The grammar uses canonical numbering, the existing nested-feedback leaf
 shape and the generated `gamma 0` fork layout.
-[Recursive reverse API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Recursive/Thms.lean)
+[Recursive reverse API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Recursive/Thms.lean)
 
 ## Compile any admitted mixed source to the recursive layout
 
@@ -296,7 +296,7 @@ Inputs 1 and 0 return different payloads and tokens after the shared
 suffix observes the selected arm's state. Input 99 has no finite return.
 The equality concerns the actual source and recovered CFG denotations.
 The compiler emits canonical numbering for this grammar.
-[Mixed normalization API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Normalization/Thms.lean)
+[Mixed normalization API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Normalization/Thms.lean)
 
 ## Recover through a supplied typed graph isomorphism
 
@@ -310,7 +310,7 @@ returns a typed flat CFG with the correspondence to the actual graph.
 The existing partial graph transport gives agreement with actual
 `Region.denote` on the typed exit, payload, exact final token and absence
 of a finite return in coherent `StateT σ Part`.
-[Recovery API](../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Renumbered/Thms.lean)
+[Recovery API](../../../Silmaril/SSA/RVSDG/LambdaSSA/Acyclic/Theta/StructuredCFG/WithNestedFeedback/Reverse/Renumbered/Thms.lean)
 
 The current indexed graph uses topological table positions as vertex
 numbers. `EntryChecked.scopeChains` shows that at every scope each
@@ -323,7 +323,7 @@ It also proves that no vertex bijection can repair an entry token
 substituted for the fork's output token at the shared seam. Arbitrary
 external vertex IDs independent of topological positions would require
 a representation carrying those IDs.
-[Numbering theorems](../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Isomorphism/Thms.lean)
+[Numbering theorems](../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Isomorphism/Thms.lean)
 
 ## Reproduce
 

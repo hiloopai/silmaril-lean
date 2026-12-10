@@ -37,7 +37,7 @@ This is one prerequisite for `RS-AST-01`, not a coverage promotion. The unchange
   type diagnostics use child EOF (closing parenthesis start); missing
   semicolon reports the first remaining sibling or surrounding EOF.
 
-Run `python3 docs/projects/rust-tuple-struct-probe.py` with Rust 1.85.0 and
+Run `python3 docs/projects/compilers/rust-tuple-struct-probe.py` with Rust 1.85.0 and
 cached exact Cargo dependencies. It separately checks root parse,
 `-Zno-analysis` (which can still reject during resolution), and stable
 metadata. Bootstrap is scoped to the two diagnostic modes. The live

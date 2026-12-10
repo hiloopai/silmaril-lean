@@ -4,16 +4,16 @@
 
 | Existing code | Role and boundary |
 | --- | --- |
-| [Compact](../../../Silmaril/Compiler/C/Compact/Thms.lean) | Keep the signed-int tree, Ail recognizer, origin sidecar and `compact-c-i32-v1` codec. `project_sound` is a shape/scope theorem about the original Ail. `FunctionProjects.activation` is an evaluator theorem under matching initialized entries, frame types and sufficient fuel, not an argument-setup or Core theorem. |
-| [C0](../../../Silmaril/Compiler/C/Sem/C0/Defs.lean), [C1](../../../Silmaril/Compiler/C/Sem/C1/Defs.lean), [C2](../../../Silmaril/Compiler/C/Sem/C2/Defs.lean), [C3](../../../Silmaril/Compiler/C/Sem/C3/Defs.lean) | Existing typed-Ail interpreters for integer/control, flat memory, aggregate layout, then floating types. Each interpreter fixes an evaluation order and abstracts address and object lifetime. A relation to Core must separately establish provenance and scheduling guarantees. Later rungs add function pointers and varargs, heap, compound literals and stdio. |
-| [Layout](../../../Silmaril/Cerberus/Mem/Layout/Defs.lean), [Memory](../../../Silmaril/Cerberus/Memory/Thms.lean), [data layout bridge](../../../Silmaril/Data/Layout/Cerberus/Defs.lean) | Inspect Cerberus's `typeLayout`/`memberOffsets` and memory APIs before adding layout arithmetic. The separate data layout bridge is useful as a cross-check; importing it should not force a region dependency change. |
-| [Integer casts](../../../Silmaril/Cerberus/Elaboration/IntegerCasts/Thms.lean), [floating](../../../Silmaril/Cerberus/Floating/Defs.lean), [literal frontend](../../../Silmaril/Cerberus/Frontend/Literal/Defs.lean) | Use the existing cast guard and stated floating profile. C3 models binary32 and binary64, but pinned Core uses binary64 for all real types; the selected elaborator accepts less syntax than either model can evaluate. Literal tokenization is not an object-storage semantics. See the [scalar workstream](workstreams.md) for exact limits. |
-| [ElabAil](../../../Silmaril/Project/Shapes/C/Defs.lean), [ElabC0](../../../Silmaril/Compiler/C/Sem/ElabC0/Defs.lean), [ElabC2](../../../Silmaril/Compiler/C/Sem/ElabC2/Defs.lean), [ElabC3](../../../Silmaril/Compiler/C/Sem/ElabC3/Defs.lean) | Keep exact Cerberus Ail-to-Core elaboration equalities separate from the execution checks in the `ElabC*` ladder. Successful checked elaborations on closed programs are useful evidence, not an entry-parametric simulation. [CanonicalRefines](../../../Silmaril/Project/Shapes/CompilesTo/Translate/Defs.lean) and the [Core institution](../../../Silmaril/Cerberus/Institution/Defs.lean) offer existing observation interfaces. |
-| Legacy MiniC; [WordC](../../../Silmaril/Compiler/Decompile/WordC/Defs.lean) | Read-only MiniC study: `ProgramVC/C/Lang.lean` used a named store and checked arithmetic; `ProgramVC/CoreToMiniC/{Structural,Exact}.lean` separated structural recognition from a closed validation route. This project borrows those distinctions, not code. WordC's unsigned wrapping expressions are for the binary-to-C direction, not a signed C-source embedding. |
+| [Compact](../../../../Silmaril/Compiler/C/Compact/Thms.lean) | Keep the signed-int tree, Ail recognizer, origin sidecar and `compact-c-i32-v1` codec. `project_sound` is a shape/scope theorem about the original Ail. `FunctionProjects.activation` is an evaluator theorem under matching initialized entries, frame types and sufficient fuel, not an argument-setup or Core theorem. |
+| [C0](../../../../Silmaril/Compiler/C/Sem/C0/Defs.lean), [C1](../../../../Silmaril/Compiler/C/Sem/C1/Defs.lean), [C2](../../../../Silmaril/Compiler/C/Sem/C2/Defs.lean), [C3](../../../../Silmaril/Compiler/C/Sem/C3/Defs.lean) | Existing typed-Ail interpreters for integer/control, flat memory, aggregate layout, then floating types. Each interpreter fixes an evaluation order and abstracts address and object lifetime. A relation to Core must separately establish provenance and scheduling guarantees. Later rungs add function pointers and varargs, heap, compound literals and stdio. |
+| [Layout](../../../../Silmaril/Cerberus/Mem/Layout/Defs.lean), [Memory](../../../../Silmaril/Cerberus/Memory/Thms.lean), [data layout bridge](../../../../Silmaril/Data/Layout/Cerberus/Defs.lean) | Inspect Cerberus's `typeLayout`/`memberOffsets` and memory APIs before adding layout arithmetic. The separate data layout bridge is useful as a cross-check; importing it should not force a region dependency change. |
+| [Integer casts](../../../../Silmaril/Cerberus/Elaboration/IntegerCasts/Thms.lean), [floating](../../../../Silmaril/Cerberus/Floating/Defs.lean), [literal frontend](../../../../Silmaril/Cerberus/Frontend/Literal/Defs.lean) | Use the existing cast guard and stated floating profile. C3 models binary32 and binary64, but pinned Core uses binary64 for all real types; the selected elaborator accepts less syntax than either model can evaluate. Literal tokenization is not an object-storage semantics. See the [scalar workstream](workstreams.md) for exact limits. |
+| [ElabAil](../../../../Silmaril/Project/Shapes/C/Defs.lean), [ElabC0](../../../../Silmaril/Compiler/C/Sem/ElabC0/Defs.lean), [ElabC2](../../../../Silmaril/Compiler/C/Sem/ElabC2/Defs.lean), [ElabC3](../../../../Silmaril/Compiler/C/Sem/ElabC3/Defs.lean) | Keep exact Cerberus Ail-to-Core elaboration equalities separate from the execution checks in the `ElabC*` ladder. Successful checked elaborations on closed programs are useful evidence, not an entry-parametric simulation. [CanonicalRefines](../../../../Silmaril/Project/Shapes/CompilesTo/Translate/Defs.lean) and the [Core institution](../../../../Silmaril/Cerberus/Institution/Defs.lean) offer existing observation interfaces. |
+| Legacy MiniC; [WordC](../../../../Silmaril/Compiler/Decompile/WordC/Defs.lean) | Read-only MiniC study: `ProgramVC/C/Lang.lean` used a named store and checked arithmetic; `ProgramVC/CoreToMiniC/{Structural,Exact}.lean` separated structural recognition from a closed validation route. This project borrows those distinctions, not code. WordC's unsigned wrapping expressions are for the binary-to-C direction, not a signed C-source embedding. |
 
 ## Execution and proof interfaces
 
-[Flow.Defs](../../../Silmaril/Compiler/C/Flow/Defs.lean) is deliberately smaller
+[Flow.Defs](../../../../Silmaril/Compiler/C/Flow/Defs.lean) is deliberately smaller
 than a typed IR or a C frontend. Its entry points are:
 
 ```text
@@ -50,7 +50,7 @@ operand order. Order can still affect which stop is reported. A C0 or Core
 claim needs an explicit relation to that model; a deterministic compact run
 does not prove that all C evaluation orders agree.
 
-[Flow.Thms](../../../Silmaril/Compiler/C/Flow/Thms.lean) has two forms of composition:
+[Flow.Thms](../../../../Silmaril/Compiler/C/Flow/Thms.lean) has two forms of composition:
 
 - **Inside a body:** `Semantics.Agrees` assumes expression evaluation, local
   initialization, and truth conversion match on related inputs. Three explicit
@@ -65,7 +65,7 @@ does not prove that all C evaluation orders agree.
   the lemma establishing it; it must hold again at every continuation. One
   cannot chain two results merely because both mention the same source program.
 
-[Compact.Flow.Thms](../../../Silmaril/Compiler/C/Compact/Flow/Thms.lean) proves
+[Compact.Flow.Thms](../../../../Silmaril/Compiler/C/Compact/Flow/Thms.lean) proves
 `Compact.Body.run_toFlow` by induction over the original body. The adaptation
 factors leading declarations, then uses the shared evaluator with the same
 signed-int expressions. It preserves return or stop for every slot array and
@@ -88,9 +88,9 @@ through this equality after an entry has been established.
   maximal Core run terminates safely with a matching observation. Treat prefixes,
   divergence, scheduling, UB and compact stops separately. A single forced run
   and an elaboration equality cannot prove the relation for all entries.
-  [`CompRel`](../../../Silmaril/Compile/Category/Rel.lean) is an eventual home
+  [`CompRel`](../../../../Silmaril/Compile/Category/Rel.lean) is an eventual home
   for a program relation only once its `Valid`/observation obligation is proved.
-  [`Inst.CoHom`](../../../Silmaril/Logic/Institution/Morphism.lean) translates
+  [`Inst.CoHom`](../../../../Silmaril/Logic/Institution/Morphism.lean) translates
   sentences forward and reduces models backward with a satisfaction equivalence;
   trace inclusion alone usually only transfers universal safety in one direction.
   Do not add either abstraction to the executable evaluator.

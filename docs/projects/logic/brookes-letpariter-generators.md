@@ -82,13 +82,13 @@ make check CHECK_TARGETS='+Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Diverge
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetParIterGenerators.lean
 ```
 
-[structural-laws]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/StructuralLaws/Thms.lean
-[equations]: ../../Silmaril/SSA/Isotope/LetParIter/Equations/Defs.lean
-[observations]: ../../Silmaril/Semantics/Brookes/Divergence/Defs.lean
+[structural-laws]: ../../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/StructuralLaws/Thms.lean
+[equations]: ../../../Silmaril/SSA/Isotope/LetParIter/Equations/Defs.lean
+[observations]: ../../../Silmaril/Semantics/Brookes/Divergence/Defs.lean
 [contexts]: brookes-parallel-contexts.md
-[fixpoint]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Generators/Fixpoint.lean
-[comparison]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Generators/Observations.lean
-[schedules]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Generators/Schedules.lean
+[fixpoint]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Generators/Fixpoint.lean
+[comparison]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Generators/Observations.lean
+[schedules]: ../../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Generators/Schedules.lean
 [5666]: https://github.com/hiloopai/silmaril-lean/pull/5666
 [5681]: https://github.com/hiloopai/silmaril-lean/pull/5681
 [5695]: https://github.com/hiloopai/silmaril-lean/pull/5695

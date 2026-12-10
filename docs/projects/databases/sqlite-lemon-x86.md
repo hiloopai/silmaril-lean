@@ -7,9 +7,9 @@ specializes it to the default, standalone SQLite parser at revision
 `1e4e45df2465b56feeccc75f413be502768f95a9`. It covers growable stacks, including
 failed allocation and configured depth limits. There is no theorem that
 SQLite's generated machine code satisfies this proposition yet.
-[Generic specification](../../Silmaril/Machine/Lemon/Compilation/Defs.lean) ·
-[SQLite instantiation](../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean) ·
-[Source and generator hashes](../../tools/sqlite-lemon/pins.json) ·
+[Generic specification](../../../Silmaril/Machine/Lemon/Compilation/Defs.lean) ·
+[SQLite instantiation](../../../Silmaril/Machine/SQLite/Parser/Lemon/Defs.lean) ·
+[Source and generator hashes](../../../tools/sqlite-lemon/pins.json) ·
 [Proof reuse through Lir validation](sqlite-lemon-validation.md)
 
 ## Calls and ownership
@@ -31,8 +31,8 @@ boundaries. It gives no intra-call temporal memory-safety or read-isolation
 theorem. `Native.Total` requires a returning run and the postcondition on
 every such run. A fault, unsupported instruction or infinite loop cannot be
 used to witness the postcondition.
-[Native execution](../../Silmaril/Machine/Lemon/Native/Defs.lean) ·
-[Frame and stuck-state theorems](../../Silmaril/Machine/Lemon/Native/Thms.lean) ·
+[Native execution](../../../Silmaril/Machine/Lemon/Native/Defs.lean) ·
+[Frame and stuck-state theorems](../../../Silmaril/Machine/Lemon/Native/Thms.lean) ·
 [System V ABI](https://gitlab.com/x86-psABIs/x86-64-ABI)
 
 The method preconditions use a ledger of raw or live objects, their storage
@@ -103,7 +103,7 @@ the supplied SQLite semantics interpret the non-token union members and
 `NDEBUG`, `YYNOERRORRECOVERY` and `YYPARSEFREENEVERNULL`, without coverage,
 stack-peak instrumentation, or amalgamation. The layout and export
 signatures are covered by the existing native probe.
-[Probe](../../tests/formats/sqlite-lemon/LemonAbi.c)
+[Probe](../../../tests/formats/sqlite-lemon/LemonAbi.c)
 
 `Tables.FromSource` checks the pinned `parse.y` digest and uses the public
 reader, construction and normalization functions. `Tables.PackedAgrees`
@@ -154,4 +154,4 @@ result. Dynamic relocation and interposition, alternate configurations
 including amalgamation, unsupported instructions, and an implementation of
 SQLite's action-world interpretation are outside this instance.
 [ELF transfer](lemon-runtime.md#transferring-an-et_rel-contract-to-an-executable) ·
-[Link validator](../../Silmaril/Machine/Link/Validate/Thms.lean)
+[Link validator](../../../Silmaril/Machine/Link/Validate/Thms.lean)

@@ -204,8 +204,8 @@ the typed IPC expansion and checked Parquet collection with the shared
 projection congruence. When both readers reach EOS and agree on schema
 and rows, their projected observations agree independently of dictionary
 updates, record boundaries and row-group cuts.
-[Adapter](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Thms.lean)
+[Adapter](../../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Thms.lean)
 
 PyArrow 26.0.1 reads the pinned IPC replacement fixture with batch sizes
 `[4, 2, 2, 2, 1]` and writes a Parquet companion of the expanded rows
@@ -214,7 +214,7 @@ test checks agreement including nulls at selection `[3, 1, 0, 3]`, and
 checks both prefixes after an IPC retired index and a Parquet group-row
 limit. The PyArrow oracle reproduces the exact companion and independently
 verifies its schema, ordered cells and group cuts.
-[Fixture oracle](../../scripts/arrow-ipc-dictionary/parquet_logical_events.py)
+[Fixture oracle](../../../scripts/arrow-ipc-dictionary/parquet_logical_events.py)
 
 #### Nullable Int32 filter before projection
 
@@ -239,7 +239,7 @@ snapshot reader with its original decoder and admitted bounds. Hive
 file skipping has separate partition rejection and EOF premises. The
 mixed logical query works on completed decoder events and carries the
 original opening or read outcome.
-[Query and laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Thms.lean) ·
+[Query and laws](../../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Thms.lean) ·
 [Checked pruning](parquet-flat-arrow.md#checked-source-validation)
 
 #### Checked mixed Int32 row-group pruning
@@ -275,18 +275,18 @@ interval and a corrupt selected UTF-8 page in an otherwise excludable
 group. The inexact bound retains a late group's row-limit error and
 the filtered prefix. PyArrow independently checks the pinned group
 bounds, negative comparison and mutation behavior.
-[Admission and scan](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Pruning/Defs.lean) ·
-[Equivalence law](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Pruning/Thms.lean)
+[Admission and scan](../../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Pruning/Defs.lean) ·
+[Equivalence law](../../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Pruning/Thms.lean)
 
-[laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Thms.lean
-[oracle]: ../../scripts/parquet-flat-projection-oracle/check.py
-[composition-laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Composition/Thms.lean
-[composition-oracle]: ../../scripts/parquet-flat-projection-composition-oracle/check.py
-[success-oracle]: ../../scripts/parquet-flat-projection-success-oracle/check.py
-[ipc-event-laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Composition/Ipc/Thms.lean
-[ipc-event-oracle]: ../../scripts/parquet-flat-projection-ipc-events-oracle/check.py
-[algebra-laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Composition/Ipc/Algebra/Thms.lean
-[algebra-oracle]: ../../scripts/parquet-flat-ipc-observation-algebra-oracle/check.py
-[relational-rows-laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Composition/Ipc/Rows/Thms.lean
-[relational-rows-oracle]: ../../scripts/parquet-flat-ipc-relational-rows-oracle/check.py
-[direct-agreement-laws]: ../../Silmaril/Formats/Parquet/FlatProjection/ToScan/Thms.lean
+[laws]: ../../../Silmaril/Formats/Parquet/FlatProjection/Thms.lean
+[oracle]: ../../../scripts/parquet-flat-projection-oracle/check.py
+[composition-laws]: ../../../Silmaril/Formats/Parquet/FlatProjection/Composition/Thms.lean
+[composition-oracle]: ../../../scripts/parquet-flat-projection-composition-oracle/check.py
+[success-oracle]: ../../../scripts/parquet-flat-projection-success-oracle/check.py
+[ipc-event-laws]: ../../../Silmaril/Formats/Parquet/FlatProjection/Composition/Ipc/Thms.lean
+[ipc-event-oracle]: ../../../scripts/parquet-flat-projection-ipc-events-oracle/check.py
+[algebra-laws]: ../../../Silmaril/Formats/Parquet/FlatProjection/Composition/Ipc/Algebra/Thms.lean
+[algebra-oracle]: ../../../scripts/parquet-flat-ipc-observation-algebra-oracle/check.py
+[relational-rows-laws]: ../../../Silmaril/Formats/Parquet/FlatProjection/Composition/Ipc/Rows/Thms.lean
+[relational-rows-oracle]: ../../../scripts/parquet-flat-ipc-relational-rows-oracle/check.py
+[direct-agreement-laws]: ../../../Silmaril/Formats/Parquet/FlatProjection/ToScan/Thms.lean

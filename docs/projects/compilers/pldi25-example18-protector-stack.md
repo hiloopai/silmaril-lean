@@ -61,4 +61,4 @@ The fixed-pool scheduler uses selected-slot replacement from
 `simulation/language.v:506–522` and fair rounds from
 `simulation/fairness.v:127–162,202–207`.
 
-[Stack theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Protected/Stack/Thms.lean) · [Two-scope fixed-pool theorem](pldi25-example18-nested-adequacy.md)
+[Stack theorem header](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Callee/Read/Body/Scoped/Protected/Stack/Thms.lean) · [Two-scope fixed-pool theorem](pldi25-example18-nested-adequacy.md)

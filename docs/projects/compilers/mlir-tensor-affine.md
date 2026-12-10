@@ -10,8 +10,8 @@ The empty product is `Unit`, so a rank-zero tensor has one element. A zero
 extent at any axis makes the index domain empty. `eq_splat_rank_zero` and
 `eq_of_zero_dim` give the respective extensional equality laws, and
 `Index.false_of_zero_dim` rules out an admitted extract from an empty tensor.
-[Definitions](../../Silmaril/SSA/MLIR/Tensor/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/MLIR/Tensor/Thms.lean)
+[Definitions](../../../Silmaril/SSA/MLIR/Tensor/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/MLIR/Tensor/Thms.lean)
 
 | MLIR operation | Admitted denotation |
 | --- | --- |
@@ -26,8 +26,8 @@ typed straight-line scalar Arith block that takes those extracted elements as
 arguments. `lowerExtractBinary_eval_iff` characterizes the existing LambdaSSA
 lowering of that scalar block. It exits at label zero with exactly the demanded
 value. Tensor operands and the residual extracts stay in the source model.
-[Tensor theorems](../../Silmaril/SSA/MLIR/Tensor/Thms.lean) ·
-[Scalar Arith lowering](../../Silmaril/SSA/MLIR/Arith/Thms.lean)
+[Tensor theorems](../../../Silmaril/SSA/MLIR/Tensor/Thms.lean) ·
+[Scalar Arith lowering](../../../Silmaril/SSA/MLIR/Arith/Thms.lean)
 
 `reindex` pulls elements back along a typed map from output indices to input
 indices. It supplies a logical building block for operations such as transpose
@@ -51,9 +51,9 @@ every index. Its output can serve as input to another checked addition.
 result at each index to `roundedAdd`. Floating-point execution, physical
 layouts and proofs of particular adapters' observation laws are outside
 this slice.
-[Definitions](../../Silmaril/Languages/MLIR/TensorAdd/Defs.lean) ·
-[Theorems](../../Silmaril/Languages/MLIR/TensorAdd/Thms.lean) ·
-[Checked examples](../../Silmaril/Languages/MLIR/TensorAdd/Examples.lean)
+[Definitions](../../../Silmaril/Languages/MLIR/TensorAdd/Defs.lean) ·
+[Theorems](../../../Silmaril/Languages/MLIR/TensorAdd/Thms.lean) ·
+[Checked examples](../../../Silmaril/Languages/MLIR/TensorAdd/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Languages.MLIR.TensorAdd.Examples
@@ -65,7 +65,7 @@ lake build --wfail +Silmaril.Languages.MLIR.TensorAdd.Examples
 addition and multiplication by integer constants. `Map` gives an ordered tuple
 of results, and `apply` models the single-result `affine.apply` operation. Inputs
 are assignments of mathematical integers to the two operand classes.
-[Definitions](../../Silmaril/SSA/MLIR/Affine/Defs.lean)
+[Definitions](../../../Silmaril/SSA/MLIR/Affine/Defs.lean)
 
 `ForLoop` evaluates one affine expression for each bound. It takes a constant
 positive step and one pure block given by its denotation. The block consumes
@@ -79,7 +79,7 @@ of a left fold over its induction values. The enumeration terminates because
 `(upper - iv).toNat` strictly decreases at each entered iteration.
 `ForLoop.fold_of_ge` returns the initial tuple when the lower bound meets or
 exceeds the upper bound. The observation in both theorems is the final carried
-tuple. [Theorems](../../Silmaril/SSA/MLIR/Affine/Thms.lean)
+tuple. [Theorems](../../../Silmaril/SSA/MLIR/Affine/Thms.lean)
 
 The Affine slice excludes floor and ceiling division, remainder, multi-result
 min/max bounds, checks for MLIR dimension and symbol binding rules, and

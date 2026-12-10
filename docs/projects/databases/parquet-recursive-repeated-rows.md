@@ -57,5 +57,5 @@ schema-only file and a labeled explicit zero-row group. Five labeled
 edits keep every selected chunk valid while causing ancestor
 presence, list state, cardinality, element presence or nested
 Struct presence disagreement. Lean reports the original coordinates.
-[Fixture pins](../../scripts/parquet-recursive-repeated-rows-oracle/fixtures.json) ·
-[Predecessor chunk fixture pins](../../scripts/parquet-recursive-repeated-chunk-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-repeated-rows-oracle/fixtures.json) ·
+[Predecessor chunk fixture pins](../../../scripts/parquet-recursive-repeated-chunk-oracle/fixtures.json)

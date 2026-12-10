@@ -68,5 +68,5 @@ make check CHECK_TARGETS='+Silmaril.Calculi.BusyBeaver.BinaryLambda.Dagstuhl.Thm
 
 [doi]: https://doi.org/10.4230/DagSemProc.06051.4
 [pdf]: https://drops.dagstuhl.de/storage/16dagstuhl-seminar-proceedings/dsp-vol06051/DagSemProc.06051.4/DagSemProc.06051.4.pdf
-[defs]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Dagstuhl/Defs.lean
-[thms]: ../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Dagstuhl/Thms.lean
+[defs]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Dagstuhl/Defs.lean
+[thms]: ../../../Silmaril/Calculi/BusyBeaver/BinaryLambda/Dagstuhl/Thms.lean

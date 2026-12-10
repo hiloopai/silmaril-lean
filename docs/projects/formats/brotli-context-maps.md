@@ -74,8 +74,8 @@ header cursor, each prefix against the native stop and unchanged
 suffix, and the exact cap and one-bit-short rejection. Authored RFC
 guards cover RLE disabled and RLEMAX 16, the largest implicit literal
 extent, invalid counts and caps, and typed truncation.
-[Manifest](../../scripts/brotli-context-maps/fixtures.json)
-· [Replay](../../scripts/brotli-context-maps/check.py)
+[Manifest](../../../scripts/brotli-context-maps/fixtures.json)
+· [Replay](../../../scripts/brotli-context-maps/check.py)
 
 The full replay compares native traces of eight final vectors, their
 symbol counts and their end offsets. Lean starts at the checked header
@@ -86,7 +86,7 @@ zero-bit singleton termination, an oversized run, a missing tree and
 truncated fields are authored RFC controls. Each native case checks an
 exact and one-bit-short cap, and each coded case also checks a
 one-symbol-short cap.
-[Full manifest](../../scripts/brotli-context-maps/full-fixtures.json)
+[Full manifest](../../../scripts/brotli-context-maps/full-fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.ContextMap.Tests +Silmaril.Formats.Compression.Brotli.ContextMap.Decode.Tests +Silmaril.Formats.Compression.Brotli.ContextHeader.Tests

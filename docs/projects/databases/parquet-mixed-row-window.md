@@ -40,15 +40,15 @@ reader and its exact slice law. The mixed assembler here decodes all
 selected bodies and then reads their headers again.
 [Selective column prerequisite](parquet-selective-column-window.md)
 
-[Assembly API](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Defs.lean) ·
-[Lean laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Thms.lean) ·
+[Assembly API](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Defs.lean) ·
+[Lean laws](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Thms.lean) ·
 [Predicate page admission](parquet-column-index-pruning.md)
 
 ## Reproduction
 
-The 1,796-byte [PyArrow fixture](../../data/parquet-mixed-row-window/mixed-v1.parquet)
+The 1,796-byte [PyArrow fixture](../../../data/parquet-mixed-row-window/mixed-v1.parquet)
 has SHA-256 `031cabfa5fb776190b3dd1737d3cc58746748a5b290a1992befa45f5b721ee1b`.
-The oracle uses [PyArrow 26.0.1 and Thrift 0.25.0](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+The oracle uses [PyArrow 26.0.1 and Thrift 0.25.0](../../../tests/formats/columnar-timestamp-wire/requirements.txt)
 to regenerate the exact bytes, check both OffsetIndexes against the page
 headers, and read the rows. Int32 cuts are `[0,4,8,12]` and UTF-8 cuts are
 `[0,2,6,8,12]`. The predicate `number > 0` retains `[4,8)`, which starts
@@ -56,8 +56,8 @@ inside the UTF-8 page `[2,6)` and then crosses into `[6,8)`. Both the native
 test and the oracle compare the retained rows and the filter/project
 result after dropping the predicate field. The native test also checks an
 out-of-group endpoint, an original UTF-8 reader refusal, and the exact and
-one-under assembly caps. [Independent oracle](../../scripts/parquet-mixed-row-window/Oracle.py) ·
-[Native controls](../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Tests.lean)
+one-under assembly caps. [Independent oracle](../../../scripts/parquet-mixed-row-window/Oracle.py) ·
+[Native controls](../../../Silmaril/Formats/Parquet/FlatProjection/Events/RowWindow/Tests.lean)
 
 ```sh
 lake build --wfail arrow_ipc_metadata_tests +Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Axioms

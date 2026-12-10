@@ -96,7 +96,7 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.Hybrid.Examples
 
 [spec]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md#RLE
 [java]: https://github.com/apache/parquet-java/tree/402c3810c372d29603e181771acebfecc71bef61/parquet-column/src/main/java/org/apache/parquet/column/values/rle
-[oracle]: ../../scripts/parquet-hybrid/HybridOracle.java
-[vectors]: ../../tests/formats/parquet-hybrid/parquet-java-1.16.0.tsv
-[lean]: ../../Silmaril/Formats/Parquet/Hybrid/Examples.lean
+[oracle]: ../../../scripts/parquet-hybrid/HybridOracle.java
+[vectors]: ../../../tests/formats/parquet-hybrid/parquet-java-1.16.0.tsv
+[lean]: ../../../Silmaril/Formats/Parquet/Hybrid/Examples.lean
 [maven]: https://repo.maven.apache.org/maven2/

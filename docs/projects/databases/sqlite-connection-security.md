@@ -7,13 +7,13 @@ follows the advice in [SQLite's security guidance](https://www.sqlite.org/securi
 Each gate is a Boolean function transcribed from one source branch.
 `run` decides a finite client sequence in order, using the flags current at
 each position.
-[Definitions](../../Silmaril/Machine/SQLite/ConnectionSecurity/Defs.lean) ·
-[Theorems](../../Silmaril/Machine/SQLite/ConnectionSecurity/Thms.lean) ·
-[Checks](../../Silmaril/Machine/SQLite/ConnectionSecurity/Checks.lean)
+[Definitions](../../../Silmaril/Machine/SQLite/ConnectionSecurity/Defs.lean) ·
+[Theorems](../../../Silmaril/Machine/SQLite/ConnectionSecurity/Thms.lean) ·
+[Checks](../../../Silmaril/Machine/SQLite/ConnectionSecurity/Checks.lean)
 
 The source is the tracked amalgamation `sqlite3.c`, SHA-256
 `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52`. It is
-built with only `-DSQLITE_THREADSAFE=1` ([recipe](../../corpus/sqlite/build.sh)).
+built with only `-DSQLITE_THREADSAFE=1` ([recipe](../../../corpus/sqlite/build.sh)).
 On a fresh connection of the pinned x86-64 `libsqlite3.so`, a read of every
 modeled `sqlite3_db_config` option with `-1` returned the values of
 `Flags.atOpen Build.pinnedDefault`: trusted schema on, defensive off,
@@ -25,19 +25,19 @@ on, and enables both extension-loading paths before running any input.
 
 | Gate | Phase | Model | Source |
 |---|---|---|---|
-| Open-time flags | open | `Flags.atOpen` | [`openDatabase`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L191843) |
-| `sqlite3_db_config` flag table | when called | `DbConfigOption.apply` | [aFlagOp](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L189354) |
-| Flag PRAGMA | prepare of the PRAGMA | `ClientOp.apply (.pragma ..)` | [`PragTyp_FLAG`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L146474) |
-| INNOCUOUS ↔ `SQLITE_FUNC_UNSAFE` | registration | `FunctionFlags.ofCreate` | [`sqlite3CreateFunc`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L190346) |
-| Function usability | prepare | `functionUsable` | [`sqlite3ExprFunctionUsable`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L114161), [callers](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L111763) |
-| Schema origin (`EP_FromDDL`) | prepare | `Origin`, `Site.fromDdl` | [DbFixer](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126333), [`bTemp`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126412), [self-reference](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L112852) |
-| Virtual-table risk | `xConnect` | `VtabRisk.configure` | [default](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L163206), [`sqlite3_vtab_config`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L163974) |
-| Virtual-table read | prepare | `vtabReadUsable` | [`selectExpander`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L155727) |
-| Virtual-table write | prepare | `vtabWriteUsable` | [`vtabIsReadOnly`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L133303) |
-| C-API extension load | step | `loadExtensionPermitted .c` | [`sqlite3LoadExtension`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L144300) |
-| SQL `load_extension()` | step | `loadExtensionPermitted .sql` | [`loadExt`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L136111), [`sqlite3_enable_load_extension`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L144463) |
-| ATTACH slots and open flags | step | `attachSlotAvailable`, `attachOpenFlags` | [`attachFunc`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126023), [flag masking](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126064) |
-| Write-transaction refusal | step | `decideRequest .beginWrite` | [`OP_Transaction`](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100544) |
+| Open-time flags | open | `Flags.atOpen` | [`openDatabase`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L191843) |
+| `sqlite3_db_config` flag table | when called | `DbConfigOption.apply` | [aFlagOp](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L189354) |
+| Flag PRAGMA | prepare of the PRAGMA | `ClientOp.apply (.pragma ..)` | [`PragTyp_FLAG`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L146474) |
+| INNOCUOUS ↔ `SQLITE_FUNC_UNSAFE` | registration | `FunctionFlags.ofCreate` | [`sqlite3CreateFunc`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L190346) |
+| Function usability | prepare | `functionUsable` | [`sqlite3ExprFunctionUsable`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L114161), [callers](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L111763) |
+| Schema origin (`EP_FromDDL`) | prepare | `Origin`, `Site.fromDdl` | [DbFixer](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126333), [`bTemp`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126412), [self-reference](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L112852) |
+| Virtual-table risk | `xConnect` | `VtabRisk.configure` | [default](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L163206), [`sqlite3_vtab_config`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L163974) |
+| Virtual-table read | prepare | `vtabReadUsable` | [`selectExpander`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L155727) |
+| Virtual-table write | prepare | `vtabWriteUsable` | [`vtabIsReadOnly`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L133303) |
+| C-API extension load | step | `loadExtensionPermitted .c` | [`sqlite3LoadExtension`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L144300) |
+| SQL `load_extension()` | step | `loadExtensionPermitted .sql` | [`loadExt`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L136111), [`sqlite3_enable_load_extension`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L144463) |
+| ATTACH slots and open flags | step | `attachSlotAvailable`, `attachOpenFlags` | [`attachFunc`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126023), [flag masking](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L126064) |
+| Write-transaction refusal | step | `decideRequest .beginWrite` | [`OP_Transaction`](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100544) |
 
 ## Checked statements
 
@@ -83,6 +83,6 @@ remain obligations:
 - flags such as defensive, beyond carrying their bit.
 
 The model does not refer to the
-[VM isolation](../../Silmaril/Machine/SQLite/VirtualMachine/Isolation/Defs.lean)
-or [write-path](../../Silmaril/Machine/SqliteVfs/TrackA/Write/Defs.lean)
+[VM isolation](../../../Silmaril/Machine/SQLite/VirtualMachine/Isolation/Defs.lean)
+or [write-path](../../../Silmaril/Machine/SqliteVfs/TrackA/Write/Defs.lean)
 models.

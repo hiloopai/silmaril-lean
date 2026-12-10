@@ -8,8 +8,8 @@ offset selects the existing V2 dispatcher, which uses the original framed
 headers to choose dictionary-only or dictionary-to-PLAIN. The selected
 reader validates the column association, span, framing and payload. An
 error terminates that route and retains the original typed cause.
-[Definitions](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/WithPlain/Defs.lean) ·
-[Public laws](../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/WithPlain/Thms.lean)
+[Definitions](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/WithPlain/Defs.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Date/Leaf/Gzip/Dispatch/V2/WithPlain/Thms.lean)
 
 The PLAIN and dictionary paths share frame, scalar, row, and stored and
 expanded chunk limits. Dictionary and index caps apply to dictionary-backed
@@ -40,8 +40,8 @@ Labeled mutations cover CRC failures on all three routes, a wrong PLAIN
 compression flag, a PLAIN group falsely claiming a dictionary offset, a
 fallback reentry, and damaged groups on two different routes where the
 earlier failure wins.
-[Comparator](../../scripts/parquet-date-gzip-plain-dispatch-v2-oracle/check.py) ·
-[Fixture pins](../../scripts/parquet-date-gzip-plain-dispatch-v2-oracle/fixtures.json)
+[Comparator](../../../scripts/parquet-date-gzip-plain-dispatch-v2-oracle/check.py) ·
+[Fixture pins](../../../scripts/parquet-date-gzip-plain-dispatch-v2-oracle/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Date.Leaf.Gzip.Dispatch.V2.WithPlain.Thms \

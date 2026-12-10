@@ -105,6 +105,6 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.DeltaBinaryPacked.Examples
 [spec]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/Encodings.md#delta-encoding-delta_binary_packed--5
 [java]: https://github.com/apache/parquet-java/tree/402c3810c372d29603e181771acebfecc71bef61/parquet-column/src/main/java/org/apache/parquet/column/values/delta
 [plain]: parquet-plain.md#independent-fixtures
-[vectors]: ../../tests/formats/parquet-delta-binary-packed/parquet-java-1.16.0.tsv
-[oracle]: ../../scripts/parquet-delta-binary-packed/DeltaOracle.java
-[examples]: ../../Silmaril/Formats/Parquet/DeltaBinaryPacked/Examples.lean
+[vectors]: ../../../tests/formats/parquet-delta-binary-packed/parquet-java-1.16.0.tsv
+[oracle]: ../../../scripts/parquet-delta-binary-packed/DeltaOracle.java
+[examples]: ../../../Silmaril/Formats/Parquet/DeltaBinaryPacked/Examples.lean

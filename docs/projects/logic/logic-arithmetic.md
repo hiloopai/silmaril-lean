@@ -215,7 +215,7 @@ their own syntax and derivation constructors. `ZF.emptySetProof`,
 | Q and PA soundness use the standard ℕ model. | Generalize evaluation to arbitrary arithmetic structures and parameterize axiom soundness by the structure's Q/PA axioms. |
 
 The selected set.mm assertions and their exact source hashes are recorded in
-[data/metamath](../../data/metamath/README.md). Mathlib is pinned by the root Lake
+[data/metamath](../../../data/metamath/README.md). Mathlib is pinned by the root Lake
 manifest. Simpson's *Subsystems of Second Order Arithmetic* is a background
 reference for the conventional subsystem names; see
-[references.bib](../../references.bib).
+[references.bib](../../../references.bib).

@@ -7,8 +7,8 @@ header producer in table order. The builder uses the graph's actual
 opcodes and typed operands. It needs decidable equality of value sorts
 to look up source names. Opcode equality is needed only when running
 GVN refinement and the rewrite checkers.
-[Builder](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Defs.lean) ·
-[Native loop](../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
+[Builder](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Defs.lean) ·
+[Native loop](../../../Silmaril/SSA/SeaOfNodes/Loop/Defs.lean) ·
 [Activation certificate](sea-of-nodes-gvn-cyclic-activation.md)
 
 ## Admission and correspondence
@@ -35,7 +35,7 @@ the native origin of every source in the generated view. The theorems
 `Built.initial_agrees`, `Built.header_agrees`, and
 `Built.activation_agrees` apply the class invariant to the actual
 entry, evaluated header, and `Loop.Graph.step` of the supplied loop.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/Builder/Thms.lean)
 
 ## Fresh search after reindexing
 
@@ -51,7 +51,7 @@ incidence and finds no further shrinking step. A second fixture uses
 crossed Phi columns to check the ordering with distinct source
 positions. A Phi entry that reads a preheader producer is rejected.
 [Search step](sea-of-nodes-gvn-cyclic-pass.md) ·
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/Deletion/Regression.lean)
 
 Each call attempts one rewrite. A caller can rebuild for a subsequent
 call. `build?` can also be used separately to distinguish a failed

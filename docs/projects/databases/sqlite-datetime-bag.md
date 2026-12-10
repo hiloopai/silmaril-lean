@@ -3,12 +3,12 @@
 The one-member bag relates the retained x86-64 `validJulianDay` body to its
 checked register IR. The linked cut starts at `computeYMD+0x1d`, executes its
 relocated `CALL`, runs the leaf, and stops at the return to `computeYMD+0x22`.
-[Leaf adapter](../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Thms.lean) ·
-[Linked cut](../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Call/Thms.lean)
+[Leaf adapter](../../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Thms.lean) ·
+[Linked cut](../../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Call/Thms.lean)
 
 The integration uses the finite linking and validation API and the checked
 x86 leaf for the same artifact.
-[Function bags](function-bags.md) · [SQLite datetime assembly proof](sqlite-datetime-assembly.md)
+[Function bags](../compilers/function-bags.md) · [SQLite datetime assembly proof](sqlite-datetime-assembly.md)
 
 ## One-member bag
 
@@ -74,7 +74,7 @@ witness. An edge requires a wire in the flattened shape and both endpoints in
 its member list. The synthetic root admits one entrance, at the
 `computeYMD+0x1d` CALL cut. The exact dominator tree has the synthetic root as
 the parent of `computeYMD`, and `computeYMD` as the parent of `validJulianDay`.
-[Lean theorems](../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Call/Dominance/Thms.lean)
+[Lean theorems](../../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Call/Dominance/Thms.lean)
 
 The flat shape retains the `datetimeError` tail import and the ambient
 `validJulianDay` export. Admitting the retained export as an independent

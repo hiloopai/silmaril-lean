@@ -44,7 +44,7 @@ that `List A × X` is the initial algebra of `X + A × -`.
 `terminal` uses the head of the stream to make `(List A × X) ⊕ (ℕ → A)`
 the final coalgebra of the same functor. The productive coalgebra embeds in
 the hang coalgebra, and unfolding a total printing layer stays in the
-productive carrier. [Lean declarations](../../Silmaril/Semantics/Calco2019/Examples/Printing/WordResumptions/Thms.lean)
+productive carrier. [Lean declarations](../../../Silmaril/Semantics/Calco2019/Examples/Printing/WordResumptions/Thms.lean)
 
 ## Capretta delay
 
@@ -67,8 +67,8 @@ lake build --wfail +Silmaril.Papers.Calco2019.Examples.Delay
 
 [paper]: https://doi.org/10.4230/LIPIcs.CALCO.2019.13
 [examples]: calco2019-examples.md
-[delay]: ../../Silmaril/Semantics/Calco2019/Examples/Delay/Thms.lean
-[hangs]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/Hangs/Thms.lean
+[delay]: ../../../Silmaril/Semantics/Calco2019/Examples/Delay/Thms.lean
+[hangs]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/Hangs/Thms.lean
 [countable]: calco2019-introduction-countable.md
 [hang-traces]: calco2019-introduction-hang-traces.md
-[finite-writer]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/FiniteWriter/Thms.lean
+[finite-writer]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/FiniteWriter/Thms.lean

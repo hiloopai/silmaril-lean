@@ -13,7 +13,7 @@ extra UB policies are opt-in properties or transformations.
 
 ## Optional budgets and policies
 
-- [`Determinism.Fuel.Thms`](../../Silmaril/Semantics/Operational/Determinism/Fuel/Thms.lean)
+- [`Determinism.Fuel.Thms`](../../../Silmaril/Semantics/Operational/Determinism/Fuel/Thms.lean)
   is the optional import for bounds. `StepsN.reach_iff_exists` and
   `OpSem.may_iff_exists_stepsN` say that unfuelled finite reachability and
   outcomes are exactly those with a finite primitive-step count. The count
@@ -81,7 +81,7 @@ determinism claim about those open systems follows from `noHost`.
 
 ## Closed Strict invocations with immutable structs
 
-[`ClosedFunctional.Thms`](../../Silmaril/Wasm/Execution/Core/Entry/ClosedFunctional/Thms.lean)
+[`ClosedFunctional.Thms`](../../../Silmaril/Wasm/Execution/Core/Entry/ClosedFunctional/Thms.lean)
 proves a sufficient criterion at an actual ready Core invocation, not a new
 syntax admission test. `Bodies` certifies that each allocated function is a
 Wasm body with an erasure in the existing `FunctionalISA.Raw .immutable`
@@ -102,7 +102,7 @@ Core interpreter for some finite fuel. `export_may_iff_run` uses actual named
 export lookup and retains the final store in its witness. Neither theorem
 classifies runs without a finite result as divergent or UB.
 
-The [regression](../../tests/wasm/closed-functional/Regression.lean) checks
+The [regression](../../../tests/wasm/closed-functional/Regression.lean) checks
 admission, validation, and instantiation of a closed Strict module that
 allocates and reads an immutable struct, then either returns 42 through
 `br_if` or traps on division by zero, depending on a typed argument. Both

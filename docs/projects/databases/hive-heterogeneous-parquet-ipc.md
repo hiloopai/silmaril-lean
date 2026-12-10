@@ -37,7 +37,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/hive-heterogene
 python3 scripts/hive-heterogeneous-ipc-oracle/check.py
 ```
 
-The [SHA-256 pins](../../scripts/hive-heterogeneous-ipc-oracle/fixtures.json)
+The [SHA-256 pins](../../../scripts/hive-heterogeneous-ipc-oracle/fixtures.json)
 cover three genuine PyArrow 26.0.1 Parquet files, the labeled late dictionary
 mutation, and a separately labeled assembly using the existing explicit empty
 V2 group control. The genuine paths cover escaped Unicode, an explicit null

@@ -15,8 +15,8 @@ feeds its updated tuple to a fresh activation. A false predicate publishes
 that tuple on the outer output ports. The graph's local edges remain acyclic.
 Round trips preserve each representation exactly at its given numbering.
 The primitive/γ and whole-region θ embeddings preserve the old observations.
-[Definitions](../../../../Silmaril/SSA/RVSDG/NestedTheta/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/Thms.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Thms.lean)
 
 ## Operational correspondence
 
@@ -45,7 +45,7 @@ The fixture builds the root graph directly. A γ arm contains a θ, and a
 later θ consumes the γ state output through an ordinary wire. Its body
 contains another θ. The test exercises both selectors and different
 sufficient iteration bounds.
-[Fixture](../../../../tests/ssa/RVSDGNestedTheta.lean)
+[Fixture](../../../../../tests/ssa/RVSDGNestedTheta.lean)
 
 ## Categorical interpretation
 
@@ -57,7 +57,7 @@ Each child opens a fresh scope on its entry tuple. Primitives are the pure
 images of the total operations of a runtime model. The selector and payload
 form the finite coproduct of one payload type per tag, so a γ uses the
 Kleisli copair by indexing the arm with the tag. The branch's computation
-runs before the continuation. [Definitions](../../../../Silmaril/SSA/RVSDG/NestedTheta/Categorical/Defs.lean)
+runs before the continuation. [Definitions](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Categorical/Defs.lean)
 
 A θ first computes its recursively interpreted body, then sends tag zero
 to the left return summand and tag one to the right feedback summand. The
@@ -71,7 +71,7 @@ agreement with the term arrow at fixed numbering. The Elgot conventions use
 Ghalayini and Krishnaswami, *The Denotational Semantics of SSA* (2024),
 arXiv:2411.09347v1, §§5.1 and 5.3. The versioned PDF SHA-256 is
 `5194f35c8375fc1c2ffd88d62bdf1c19d961894d1cc518ad68b5bb673b4f4114`.
-[Theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/Categorical/Thms.lean) · [PDF](https://arxiv.org/pdf/2411.09347v1)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/Categorical/Thms.lean) · [PDF](https://arxiv.org/pdf/2411.09347v1)
 
 In deterministic `Part`, membership in the denotation is equivalent to
 `Term.Exec`, including at an open binding prefix. The proof uses `Part`'s
@@ -103,7 +103,7 @@ instance uses the structured runtime's `Instruction P E` dialect and lifts
 each `StateM σ` primitive into `StateT σ Part`. The typed ports carry values,
 selectors, and unit state slots. The live state stays in the computation, so
 reading or copying an in-scope port cannot recover a previous runtime.
-[Definitions](../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Defs.lean) · [Primitive lift](rvsdg-structured-runtime-lift.md)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Defs.lean) · [Primitive lift](rvsdg-structured-runtime-lift.md)
 
 The independent `OrderedState.exec` relation records a finite derivation in
 dependency and binding order. Each node receives the state left by its
@@ -113,13 +113,13 @@ body. Sequencing therefore fixes an order for the effects without a
 commutation assumption. `mem_denoteOpen` proves equivalence with membership
 in the stateful denotation at every prefix. `mem_observe` applies this to
 the typed graph decoder. Both observations identify the entire result tuple
-and final state together. [Theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Thms.lean)
+and final state together. [Theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/OrderedState/Thms.lean)
 
 The fixture has a θ inside another θ. The inner θ advances state twice per
 outer activation. The next outer node reads that state to choose whether to
 restart and to determine the returned payload. Choosing the uncharged γ arm
 returns payload 7 and state 15. Choosing the arm that adds 100 returns
-payload 102 and state 205. [Ordered fixture](../../../../tests/ssa/RVSDGNestedThetaOrderedState.lean)
+payload 102 and state 205. [Ordered fixture](../../../../../tests/ssa/RVSDGNestedThetaOrderedState.lean)
 
 ## Explicit runtime wires
 
@@ -131,7 +131,7 @@ The data signatures of instructions and regions exclude runtime ports. The
 selected γ arm gets the incoming token at its own boundary. A θ enters its
 body with the carried tuple and token. Each completed body routes its updated
 tuple and token together to the next activation or to the exit.
-[Admission and erasure](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Defs.lean)
+[Admission and erasure](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Defs.lean)
 
 Erasure retains the numbered port positions. Runtime slots in the erased
 value scope are unit, and the erased instructions use the same ordered
@@ -144,12 +144,12 @@ each data-only interface. `observe_eq_some` composes this result with
 theorem for the explicit graph evaluator. Both directions concern the
 entire result and final token. The theorem is for supplied admission
 witnesses and finite observations in this deterministic model.
-[Theorems](../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Thms.lean)
+[Theorems](../../../../../Silmaril/SSA/RVSDG/NestedTheta/ExplicitRuntime/Thms.lean)
 
 The state fixture also assembles and checks explicit versions of the two
 γ arms and the nested θ body. Both branch results agree with the implicit
 observations, including payload 7 and token 15 when the arm that adds 100 is
-skipped. [Fixture](../../../../tests/ssa/RVSDGNestedThetaOrderedState.lean)
+skipped. [Fixture](../../../../../tests/ssa/RVSDGNestedThetaOrderedState.lean)
 
 The partial-primitive bridge extends these observations to exact blocked
 attempts and productive divergence. [Partial explicit wires](rvsdg-nested-partial-wires.md)

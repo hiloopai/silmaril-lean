@@ -69,4 +69,4 @@ python3 -m venv /tmp/parquet-timestamp-fixtures
 
 [Parquet Thrift IDL]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/src/main/thrift/parquet.thrift
 [TIMESTAMP semantics]: https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#timestamp
-[pinned Python requirements]: ../../tests/formats/columnar-timestamp-wire/requirements.txt
+[pinned Python requirements]: ../../../tests/formats/columnar-timestamp-wire/requirements.txt

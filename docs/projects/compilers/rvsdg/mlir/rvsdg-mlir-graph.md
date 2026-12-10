@@ -50,9 +50,9 @@ applying `MLIR.Institution.Term.map`, including inside isolated arms.
 reduction along the same morphism. Extending these results to nested stateless
 equations would require a target observation for θ divergence and a matching
 reduct.
-[Definitions](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Defs.lean) ·
-[Theorems](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Thms.lean) ·
-[Examples](../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Examples.lean)
+[Definitions](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Defs.lean) ·
+[Theorems](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Thms.lean) ·
+[Examples](../../../../../Silmaril/SSA/RVSDG/MLIR/Graph/Examples.lean)
 
 ## Pinned interfaces
 

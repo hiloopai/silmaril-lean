@@ -4,8 +4,8 @@ These are **proposed Silmaril conventions** over expanded DASL values. The
 profile uses the repository’s string/list presentation and the sparse source
 problems in `LinArith.Optimization`. LP, MPS and SMT-LIB source parsing, name
 authentication, CID assignment and DRISL byte encoding are separate layers.
-[DASL logic syntax](../dasl-logic-syntax.md) · [ATProto DASL](../atproto-dasl.md) ·
-[Linear optimization](linear-optimization.md)
+[DASL logic syntax](../../dasl-logic-syntax.md) · [ATProto DASL](../../atproto-dasl.md) ·
+[Linear optimization](../numerics/linear-optimization.md)
 
 ## Expanded grammar
 
@@ -37,7 +37,7 @@ The writer can wrap any child beyond the inline prefix in an expanded object
 edge. The root is unwrapped. The reader opens already expanded wrappers,
 including around metadata, then checks the grammar. Successful recovery
 establishes a typed problem. Writer placement is specified separately by the
-inline prefixes and the selected policy. [Definitions](../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Defs.lean)
+inline prefixes and the selected policy. [Definitions](../../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Defs.lean)
 
 ## Checked interpretation
 
@@ -64,8 +64,8 @@ inline prefixes and the selected policy. [Definitions](../../Silmaril/ProofForma
   inspects the rows. Exact decoded equality additionally observes the
   objective and stored scales.
 
-[Theorem header](../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Thms.lean) ·
-[Problem representation API](problem-representations.md)
+[Theorem header](../../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Thms.lean) ·
+[Problem representation API](../computability/problem-representations.md)
 
 ## Example
 
@@ -81,11 +81,11 @@ check both decoded values and lift both minima to standard form at those same
 costs. The decoder checks cover malformed list shapes and scalar types,
 cross-domain rejection, bad numerals, zero denominators, and acceptance of
 indices and coefficients beyond 64 bits.
-[Lean examples](../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Examples.lean)
+[Lean examples](../../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Examples.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.ProofFormats.ProblemRepresentation.Dasl.Numeric.Audits'
 ```
 
 The audit checks transitive axioms against `propext`, `Classical.choice` and
-`Quot.sound`. [Audit root](../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Audits.lean)
+`Quot.sound`. [Audit root](../../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Numeric/Audits.lean)

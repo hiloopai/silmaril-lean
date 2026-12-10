@@ -29,7 +29,7 @@ remainder both identify their batch and preserve their underlying causes.
 record slices. `readBatches_iff` and `read_iff` characterize the ordered
 observation through exact EOS. `readBatches_error_iff` and
 `read_batch_error_iff` characterize indexed failures after the preceding
-batches have decoded. [Public theorems](../../Silmaril/Formats/Arrow/DateStream/Thms.lean)
+batches have decoded. [Public theorems](../../../Silmaril/Formats/Arrow/DateStream/Thms.lean)
 
 ## Verification
 
@@ -39,7 +39,7 @@ day, and the epoch. Fixtures also cover a schema-only stream, a batch
 budget, missing and trailing EOS bytes, repeated schema, invalid record
 metadata, a truncated body, and a late Date64 remainder. The legacy reader
 still rejects the DATE schema while its existing native regressions pass.
-[Fixture manifest](../../scripts/arrow-date-stream-oracle/fixtures.json)
+[Fixture manifest](../../../scripts/arrow-date-stream-oracle/fixtures.json)
 
 ```sh
 targets='+Silmaril.Formats.Arrow.DateStream.Thms +Silmaril.Formats.Arrow.DateStream.Tests +Silmaril.Formats.Arrow.DateBatch.Thms +Silmaril.Formats.Arrow.DateBatch.Tests +Silmaril.Formats.Arrow.Metadata.Tests +Silmaril.Formats.Arrow.DateValues.Tests arrow_ipc_metadata_tests'

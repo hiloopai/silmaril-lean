@@ -14,12 +14,12 @@ offset, a bounded range inside the selected buffer, and a four-byte prefix
 that must agree with the payload. References can overlap. The limit is
 checked before slicing or UTF-8 decoding. `BinaryView.readUtf8` reads the
 same payload and requires successful UTF-8 decoding.
-[Definitions](../../Silmaril/Formats/Arrow/BinaryView/Defs.lean)
+[Definitions](../../../Silmaril/Formats/Arrow/BinaryView/Defs.lean)
 
 `readBinary_iff` characterizes the exact inline or referenced window.
 `readBinary_extent` gives its well-formedness and exact bounded length.
 `readUtf8_iff` adds the UTF-8 observation to the checked wire relation.
-[Laws](../../Silmaril/Formats/Arrow/BinaryView/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/BinaryView/Thms.lean)
 
 The fixture uses PyArrow 26.0.1 to concatenate views from two input arrays.
 PyArrow's BinaryView and Utf8View buffers agree byte for byte. The compiled
@@ -28,8 +28,8 @@ sides of the inline boundary and both data buffers. Additional guards cover
 overlap, short carriers, malformed signed words, range and prefix errors,
 and invalid UTF-8. The pinned Linux x86-64 PyArrow wheel has SHA-256
 `7ae48ab53610b85e004b03bccff593fbdf22186d0ab48ed42c90797915dac814`.
-[Generator and buffer hashes](../../scripts/arrow-binary-view/fixtures.py) ·
-[Lean examples](../../Silmaril/Formats/Arrow/BinaryView/Examples.lean)
+[Generator and buffer hashes](../../../scripts/arrow-binary-view/fixtures.py) ·
+[Lean examples](../../../Silmaril/Formats/Arrow/BinaryView/Examples.lean)
 
 ## Nullable columns
 
@@ -58,9 +58,9 @@ views and data buffers. Lean checks all eight slots, including the null.
 Other examples cover omitted validity, an empty column, a null slot with
 an invalid view word, bad count and extent declarations, and the aggregate
 cost of overlapping references.
-[Column reader](../../Silmaril/Formats/Arrow/BinaryView/Column/Defs.lean) ·
-[Column laws](../../Silmaril/Formats/Arrow/BinaryView/Column/Thms.lean) ·
-[Column checks](../../Silmaril/Formats/Arrow/BinaryView/Column/Examples.lean)
+[Column reader](../../../Silmaril/Formats/Arrow/BinaryView/Column/Defs.lean) ·
+[Column laws](../../../Silmaril/Formats/Arrow/BinaryView/Column/Thms.lean) ·
+[Column checks](../../../Silmaril/Formats/Arrow/BinaryView/Column/Examples.lean)
 
 ## One-field V5 RecordBatch
 
@@ -82,7 +82,7 @@ descriptor cardinality. `Batch.frame_buffer_exact` and
 `Batch.frame_data_at` give exact windows in descriptor order.
 `Batch.readBinary_iff`, `Batch.readUtf8_iff`, and `Batch.readUtf8_counts`
 characterize the decoded observation and declared counts.
-[Batch laws](../../Silmaril/Formats/Arrow/BinaryView/Batch/Thms.lean)
+[Batch laws](../../../Silmaril/Formats/Arrow/BinaryView/Batch/Thms.lean)
 
 The standalone entry point leaves the primitive message AST and admission
 in place. The examples check the original Int32 admission and the legacy
@@ -116,8 +116,8 @@ for ordered bytes and strings. The RecordBatch does not encode a field
 name or kind, so a physically compatible batch can satisfy the supplied
 Schema even if it comes from another source. This standalone interface starts after framing. The primitive and normalized
 Schema readers still reject view tags.
-[Reader](../../Silmaril/Formats/Arrow/BinaryView/Schema/Defs.lean) ·
-[Laws](../../Silmaril/Formats/Arrow/BinaryView/Schema/Thms.lean)
+[Reader](../../../Silmaril/Formats/Arrow/BinaryView/Schema/Defs.lean) ·
+[Laws](../../../Silmaril/Formats/Arrow/BinaryView/Schema/Thms.lean)
 
 The pinned PyArrow wheel above emits both kinds. Lean checks the nullable
 BinaryView and Utf8View columns, a nonnullable Utf8View with a Unicode
@@ -125,8 +125,8 @@ field name, and a zero-row BinaryView. Rejections include an Int32 field,
 a view tag with an Int32 payload, big-endian metadata, a malformed name,
 wrong field counts, nulls under a nonnullable declaration and a binary
 value outside UTF-8 under a Utf8View declaration.
-[Fixture generator and hashes](../../scripts/arrow-binary-view/schema_fixtures.py) ·
-[Lean examples](../../Silmaril/Formats/Arrow/BinaryView/Schema/Examples.lean)
+[Fixture generator and hashes](../../../scripts/arrow-binary-view/schema_fixtures.py) ·
+[Lean examples](../../../Silmaril/Formats/Arrow/BinaryView/Schema/Examples.lean)
 
 ## One-field V5 streams
 
@@ -143,7 +143,7 @@ body length, then reuses the standalone binder over the checked body
 slice. The IPC batch limit applies to the entire stream, and the view row
 and value budgets apply to each batch. This profile reads flat one-field
 streams. File framing is separate.
-[Reader](../../Silmaril/Formats/Arrow/BinaryView/Stream/Defs.lean)
+[Reader](../../../Silmaril/Formats/Arrow/BinaryView/Stream/Defs.lean)
 
 `Stream.read_iff` and `Stream.readBatches_iff` characterize the schema and
 ordered batch observations through exact EOS. `Stream.readBatch_iff`
@@ -151,7 +151,7 @@ connects each record to the standalone field observation, and
 `Stream.batch_ranges` gives its exact carrier windows and bounded
 successor offset. `Stream.batches_length_le` bounds the number of
 observations by the batch budget.
-[Laws](../../Silmaril/Formats/Arrow/BinaryView/Stream/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/BinaryView/Stream/Thms.lean)
 
 The pinned PyArrow wheel produces separate three-batch streams for both
 view kinds, with nulls and both inline and referenced values. Lean checks
@@ -159,8 +159,8 @@ every observation and the empty middle batch. A schema-only fixture checks
 zero-budget EOS. Rejection cases include truncated body and metadata,
 missing EOS, trailing bytes, a repeated Schema, unsupported types and byte
 order, and exhausted budgets.
-[Fixture generator](../../scripts/arrow-binary-view/stream_fixtures.py) ·
-[Lean checks](../../Silmaril/Formats/Arrow/BinaryView/Stream/Examples.lean)
+[Fixture generator](../../../scripts/arrow-binary-view/stream_fixtures.py) ·
+[Lean checks](../../../Silmaril/Formats/Arrow/BinaryView/Stream/Examples.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Arrow.BinaryView.Thms +Silmaril.Formats.Arrow.BinaryView.Examples \
@@ -182,7 +182,7 @@ python3 -I scripts/arrow-binary-view/stream_fixtures.py
 nullability and the existing column limits. They return a `FieldNode`
 and the physical validity, views, and variadic data buffers. This is the
 body-buffer layer for one column.
-[Writer definitions](../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Defs.lean)
+[Writer definitions](../../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Defs.lean)
 
 The bitmap has `ceil(rows / 8)` bytes and the views buffer has exactly
 `16 * rows` bytes. A null has a cleared validity bit and a zero slot.
@@ -210,8 +210,8 @@ buffer index, and the exact prefix read at that offset.
 when the input and returned byte trees have different shapes.
 `utf8Bytes_valid` and `emitUtf8_roundtrip` give valid UTF-8 and exact
 string readback. The IPC stream writer below uses this physical column contract.
-[Writer theorems](../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Thms.lean) ·
-[Axiom audit](../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Axioms.lean)
+[Writer theorems](../../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Thms.lean) ·
+[Axiom audit](../../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Axioms.lean)
 
 The pinned PyArrow 26.0.1 oracle independently produces and validates
 eight physical column fixtures. The mixed columns are PyArrow slices
@@ -224,9 +224,9 @@ exercise null versus empty, exactly 12 and 13 bytes, multibyte UTF-8,
 arbitrary binary octets, multiple long values, and empty and all-null
 columns. The Lean writer emits zero data buffers for inline-only
 columns, while the pinned PyArrow builder can supply an empty buffer.
-[Oracle and fixture generator](../../scripts/arrow-binary-view/writer_fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Examples.lean) ·
-[Pinned wheel hashes](../../tests/formats/arrow-ipc/requirements.txt)
+[Oracle and fixture generator](../../../scripts/arrow-binary-view/writer_fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/BinaryView/Column/Writer/Examples.lean) ·
+[Pinned wheel hashes](../../../tests/formats/arrow-ipc/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.BinaryView.Column.Writer.Examples +Silmaril.Formats.Arrow.BinaryView.Column.Writer.Axioms'
@@ -248,7 +248,7 @@ V5 RecordBatch metadata describes one node and an ordered descriptor for
 each physical buffer. It records a singleton signed 64-bit variadic
 count of zero or one, even when the row count is zero. Each input batch
 writes one RecordBatch. An empty batch list writes just Schema and EOS.
-[Writer](../../Silmaril/Formats/Arrow/BinaryView/StreamWriter/Defs.lean) ·
+[Writer](../../../Silmaril/Formats/Arrow/BinaryView/StreamWriter/Defs.lean) ·
 [Pinned Message IDL](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Message.fbs)
 
 IPC field and batch limits apply to the stream. The IPC row and padded
@@ -265,7 +265,7 @@ and ordered batches through the existing reader. The specialized
 `emit_binary_readback` compares nullable octets in each batch,
 independent of byte-tree segmentation. `emit_utf8_readback` returns the
 exact nullable strings. These laws characterize successful emission.
-[Laws](../../Silmaril/Formats/Arrow/BinaryView/StreamWriter/Thms.lean)
+[Laws](../../../Silmaril/Formats/Arrow/BinaryView/StreamWriter/Thms.lean)
 
 Pinned PyArrow 26.0.1 opens five Lean-emitted streams and checks their
 descriptors, aligned framing, exact EOS, nullable values and variadic
@@ -274,9 +274,9 @@ Utf8View, 12- and 13-byte values, a middle empty batch, one empty batch
 on its own and a schema-only stream. Lean guards also exercise indexed
 null and limit failures. The existing PyArrow-produced reader fixtures
 remain the independent inbound control.
-[PyArrow oracle](../../scripts/arrow-binary-view/stream_writer_fixtures.py) ·
-[Lean guards](../../Silmaril/Formats/Arrow/BinaryView/StreamWriter/Examples.lean) ·
-[Pinned wheel hashes](../../tests/formats/arrow-ipc/requirements.txt)
+[PyArrow oracle](../../../scripts/arrow-binary-view/stream_writer_fixtures.py) ·
+[Lean guards](../../../Silmaril/Formats/Arrow/BinaryView/StreamWriter/Examples.lean) ·
+[Pinned wheel hashes](../../../tests/formats/arrow-ipc/requirements.txt)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Formats.Arrow.BinaryView.StreamWriter.Examples +Silmaril.Formats.Arrow.BinaryView.StreamWriter.Axioms'

@@ -48,6 +48,6 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 
 [source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/segmentation.lisp#L380-L427
 [rme]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/top-level-memory.lisp#L184-L207
-[proof]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/SegmentInterval/Thms.lean
-[fixture]: ../../corpus/acl2/x86-segment-interval/acl2-8.7.json
-[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[proof]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/SegmentInterval/Thms.lean
+[fixture]: ../../../corpus/acl2/x86-segment-interval/acl2-8.7.json
+[frontier]: ../../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

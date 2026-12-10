@@ -4,7 +4,7 @@
 accepted earlier representative throughout the remaining pure producer
 table and removes the candidate binding. It implements the replacement
 and deletion step in Click’s PLDI ’95 §3.1 for one supplied pair.
-[Definitions](../../../../Silmaril/SSA/SeaOfNodes/GVN/Elimination/Defs.lean) ·
+[Definitions](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Elimination/Defs.lean) ·
 [Representative checker](sea-of-nodes-gvn.md)
 
 ## Admission and routing
@@ -38,15 +38,15 @@ shorter table. Later producer numbers shift by one.
 - `eliminate_size` proves that a successful rewrite removes exactly one
   producer from the supplied table.
 
-[Public theorems](../../../../Silmaril/SSA/SeaOfNodes/GVN/Elimination/Thms.lean) ·
-[Representative soundness and transport](../../../../Silmaril/SSA/SeaOfNodes/GVN/Thms.lean)
+[Public theorems](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Elimination/Thms.lean) ·
+[Representative soundness and transport](../../../../../Silmaril/SSA/SeaOfNodes/GVN/Thms.lean)
 
 The regression starts with two identical subtractions. Two later bindings
 read the duplicate, and the final binding also reads a producer whose
 number shifts. The resulting three-binding table is checked against a
 concrete typed table with both uses visibly redirected. The mapped final
 wire still reads `-3` for inputs `10` and `3`. A same-sort prefix wire
-with the wrong address is rejected. [Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Elimination/Regression.lean)
+with the wrong address is rejected. [Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Elimination/Regression.lean)
 
 The result covers one deletion and its output routing in the pure
 acyclic table. Representative discovery, algebraic identities, and

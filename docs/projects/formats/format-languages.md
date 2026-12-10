@@ -7,7 +7,7 @@ readers, validators and Wasm components are checked against, and they say nothin
 correctness of any particular parser.
 
 Each module states its standard, dialect and every choice in its documentation. Sources are
-pinned in [`references.bib`](../../references.bib) with SHA-256.
+pinned in [`references.bib`](../../../references.bib) with SHA-256.
 
 ## Stable semantic APIs
 

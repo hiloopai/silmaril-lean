@@ -45,11 +45,11 @@ lake build --wfail \
 ```
 
 [paper]: https://doi.org/10.4230/LIPIcs.CALCO.2019.13
-[sets]: ../../Silmaril/Semantics/Calco2019/Examples/SetModels/Thms.lean
-[printing]: ../../Silmaril/Semantics/Calco2019/Examples/Printing/Thms.lean
-[exceptions]: ../../Silmaril/Semantics/Calco2019/Examples/Exceptions/Thms.lean
+[sets]: ../../../Silmaril/Semantics/Calco2019/Examples/SetModels/Thms.lean
+[printing]: ../../../Silmaril/Semantics/Calco2019/Examples/Printing/Thms.lean
+[exceptions]: ../../../Silmaril/Semantics/Calco2019/Examples/Exceptions/Thms.lean
 [prob]: calco2019-examples-probability.md
-[nonempty]: ../../Silmaril/Semantics/Calco2019/Examples/SetModels/Nonempty/Thms.lean
+[nonempty]: ../../../Silmaril/Semantics/Calco2019/Examples/SetModels/Nonempty/Thms.lean
 [writer]: calco2019-examples-writer.md
 [writer-draft]: https://github.com/hiloopai/silmaril-lean/actions/runs/45562378453
 [writer-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/45562460187

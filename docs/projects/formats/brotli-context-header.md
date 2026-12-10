@@ -47,8 +47,8 @@ value, with direct counts 15, 12, 60 and 120. These four streams use
 explicit native encoder parameters. MSB6 is covered by an authored
 RFC control in Lean. Every producer fixture checks both entry points,
 the exact remainder and rejection with one bit less.
-[Fixture manifest](../../scripts/brotli-context-header/fixtures.json)
-· [Oracle](../../scripts/brotli-context-header/check.py)
+[Fixture manifest](../../../scripts/brotli-context-header/fixtures.json)
+· [Oracle](../../../scripts/brotli-context-header/check.py)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Compression.Brotli.ContextHeader.Tests

@@ -31,7 +31,7 @@ budget (the number of children), with the closing brace start as field EOF.
 Module and header budgets are unchanged. `Frontend/UnionChecks.lean` has exact
 source, grouped-tree, suffix, fuel, contextual and diagnostic fixtures.
 
-Run `python3 docs/projects/rust-generic-union-probe.py` with Rust 1.85.0. It
+Run `python3 docs/projects/compilers/rust-generic-union-probe.py` with Rust 1.85.0. It
 observes root parse, `-Zno-analysis`, and stable metadata separately. The
 unbounded generic field passes the first two and fails metadata with E0740;
 an empty union passes root parse but fails the two later probes. Lean preserves

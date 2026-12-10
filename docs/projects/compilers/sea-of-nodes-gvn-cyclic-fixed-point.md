@@ -7,7 +7,7 @@ splitting round and stops on acceptance or when it runs out of fuel.
 per vertex. The keys and their occurrence order come from the one-round
 model, including distinct argument positions and separate entry and
 backedge positions for Phis.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/FixedPoint/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/FixedPoint/Defs.lean) ·
 [One-round model](sea-of-nodes-gvn-cyclic.md)
 
 ## Certified bound and fixed point
@@ -35,7 +35,7 @@ backedge positions for Phis.
   over the rounds preserves the pair. Together with stability and seed
   refinement, this makes the result unique up to the same-class relation.
 
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/FixedPoint/Thms.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/GVN/Cyclic/FixedPoint/Thms.lean)
 
 ## Regression and scope
 
@@ -46,7 +46,7 @@ Two rounds separate the user as well, taking the class count from one
 to two to three. Normalization keeps the two Phis of the uniform cycle together. The same fixed point with reversed
 numeric labels passes the checker and the driver returns those labels
 unchanged. A direct refinement round is free to renumber them.
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/FixedPoint/Regression.lean)
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/GVN/Cyclic/FixedPoint/Regression.lean)
 
 The result is the coarsest **structurally** stable refinement for this
 typed producer graph. Producer replacement and deletion are outside

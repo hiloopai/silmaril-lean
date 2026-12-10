@@ -81,9 +81,9 @@ python3 -I scripts/zstd-literal-oracle/check_frame.py
 
 [frame]: https://www.rfc-editor.org/rfc/rfc8878#section-3.1.1
 [literal]: zstd-literal-block.md
-[defs]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Thms.lean
-[tests]: ../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Tests.lean
-[matrix]: arrow-parquet-coverage.md
+[defs]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Thms.lean
+[tests]: ../../../Silmaril/Formats/Compression/Zstd/CheckedFrame/Tests.lean
+[matrix]: ../databases/arrow-parquet-coverage.md
 [zstd]: https://github.com/facebook/zstd/tree/f8745da6ff1ad1e7bab384bd1f9d742439278e99
-[oracle]: ../../scripts/zstd-literal-oracle/check_frame.py
+[oracle]: ../../../scripts/zstd-literal-oracle/check_frame.py

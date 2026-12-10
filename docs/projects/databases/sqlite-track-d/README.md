@@ -6,9 +6,9 @@ Import `Silmaril.Machine.SQLite.Relational.All` when the caller also needs the
 Pager/VFS bridge. Both expose declarations in `Silmaril.SQLite.Relational`.
 Machine can depend on Semantics, and the Semantics entry has no Track A or
 Machine dependency. Each entry has a consumer check that imports only that
-entry. [Core](../../../Silmaril/Semantics/SQLite/Relational/All.lean) ·
-[Bridge entry](../../../Silmaril/Machine/SQLite/Relational/All.lean) ·
-[Track E handoff v1](handoff-v1.md) · [Region map](../../../regions.toml)
+entry. [Core](../../../../Silmaril/Semantics/SQLite/Relational/All.lean) ·
+[Bridge entry](../../../../Silmaril/Machine/SQLite/Relational/All.lean) ·
+[Track E handoff v1](handoff-v1.md) · [Region map](../../../../regions.toml)
 
 ## SQLite 3.54.1 reference
 
@@ -40,10 +40,10 @@ with typed, normalized input and supplies a separate Lean model at selected cuts
 
 | Upstream cut | Representative Track D operation and boundary |
 | --- | --- |
-| C API, preparation and planning | `sqlite3_prepare_v2` sends SQL text to `sqlite3LockAndPrepare`. D2 receives resolved schema and object metadata. D3 `CatalogExecutor.classify` and `resolve` consume a typed one-column rowid point-read request over normalized names. The model has no SQL text, catalog decoding, code generation or plan search. [Prepare source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L149388) · [Schema table](https://sqlite.org/schematab.html) · [Query planner](https://sqlite.org/queryplanner.html) |
-| VDBE `Mem` and column writes | D1 `SqlValue`, `Value` and `ColumnType.apply` cover storage classes, selected API observations and bounded logical write/readback affinity. D2 `CheckedTable.check` validates supplied logical rows and `Snapshot.ForeignKeysValid` relates tables under the supplied `TableSemantics`. Register flags, encoding conversions, allocation, full numeric parsing and constraint bytecode are outside those models. [Datatype rules](https://sqlite.org/datatype3.html) · [Declaration source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L128492) · [STRICT check source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99714) · [Record construction source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99865) |
-| Bind, seek, project and return | `sqlite3_bind_int64` sets a parameter after checking its range. The integer `OP_SeekRowid` path uses `sqlite3BtreeTableMoveto` with a miss branch. `OP_Column` and `OP_ResultRow` illustrate the projection and return cuts. D3 `Executor.execute` returns a materialized zero-or-one row observation and complete post-connection. The model omits native step timing, cursor state and arbitrary bytecode. [Bind source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L95107) · [Seek source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L101908) · [Projection source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99323) · [Result source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L98083) · [Step API](https://sqlite.org/c3ref/step.html) |
-| B-tree, Pager and VFS | D4 `Bridge.execute` delegates to Track A's designated packed rowid-leaf reader. The pinned Pager main-file branch reads `pageSize` bytes at `(pgno - 1) * pageSize` through `sqlite3OsRead` and the VFS `xRead` method. The model observes the supplied handler, owned slot, actual backing/cache poststate and ordered completed exchanges. Tree descent, locking, WAL and native cache policies are outside this cut. [B-tree lookup source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L78564) · [Pager source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034) · [VFS dispatch source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L27753) · [VFS short-read contract](https://sqlite.org/c3ref/io_methods.html) |
+| C API, preparation and planning | `sqlite3_prepare_v2` sends SQL text to `sqlite3LockAndPrepare`. D2 receives resolved schema and object metadata. D3 `CatalogExecutor.classify` and `resolve` consume a typed one-column rowid point-read request over normalized names. The model has no SQL text, catalog decoding, code generation or plan search. [Prepare source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L149388) · [Schema table](https://sqlite.org/schematab.html) · [Query planner](https://sqlite.org/queryplanner.html) |
+| VDBE `Mem` and column writes | D1 `SqlValue`, `Value` and `ColumnType.apply` cover storage classes, selected API observations and bounded logical write/readback affinity. D2 `CheckedTable.check` validates supplied logical rows and `Snapshot.ForeignKeysValid` relates tables under the supplied `TableSemantics`. Register flags, encoding conversions, allocation, full numeric parsing and constraint bytecode are outside those models. [Datatype rules](https://sqlite.org/datatype3.html) · [Declaration source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L128492) · [STRICT check source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99714) · [Record construction source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99865) |
+| Bind, seek, project and return | `sqlite3_bind_int64` sets a parameter after checking its range. The integer `OP_SeekRowid` path uses `sqlite3BtreeTableMoveto` with a miss branch. `OP_Column` and `OP_ResultRow` illustrate the projection and return cuts. D3 `Executor.execute` returns a materialized zero-or-one row observation and complete post-connection. The model omits native step timing, cursor state and arbitrary bytecode. [Bind source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L95107) · [Seek source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L101908) · [Projection source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L99323) · [Result source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L98083) · [Step API](https://sqlite.org/c3ref/step.html) |
+| B-tree, Pager and VFS | D4 `Bridge.execute` delegates to Track A's designated packed rowid-leaf reader. The pinned Pager main-file branch reads `pageSize` bytes at `(pgno - 1) * pageSize` through `sqlite3OsRead` and the VFS `xRead` method. The model observes the supplied handler, owned slot, actual backing/cache poststate and ordered completed exchanges. Tree descent, locking, WAL and native cache policies are outside this cut. [B-tree lookup source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L78564) · [Pager source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62034) · [VFS dispatch source](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L27753) · [VFS short-read contract](https://sqlite.org/c3ref/io_methods.html) |
 
 ## Observation maps and their limits
 
@@ -99,8 +99,8 @@ threading the actual file, cache and history through two calls, and
 `pagerTwice_readOnly_cold_warm` for an admitted read-only repeat on the same
 leaf. `Silmaril.Machine.SQLite.TrackA.Read.Interaction.Thms` supplies
 `vfsTree_corresponds` for the open VFS tree.
-[Adapter theorems](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Thms.lean) ·
-[Open-tree theorem](../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Thms.lean)
+[Adapter theorems](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Thms.lean) ·
+[Open-tree theorem](../../../../Silmaril/Machine/SQLite/TrackA/Read/Interaction/Thms.lean)
 
 `Adapter.Observes` asserts membership of the finite typed VFS request/reply
 trace selected by the backing handler's actual replies. The trace ends at
@@ -111,7 +111,7 @@ handled poststates supply the backing file separately, and `Trace.Valid`
 validates the completed exchange suffix against the backing transition.
 Track A proves these properties of its Lean read models. The D3 executor
 equality requires the D4 hypotheses, and native refinement remains outside
-this scope. [Observation definition](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean)
+this scope. [Observation definition](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean)
 
 ## Admission and coverage
 
@@ -140,7 +140,7 @@ the original prefix. One catalog-only D3 invocation from `forgetStorage db`
 returns `(.statement (.ok result), forgetStorage after)` for that pair.
 This equality uses the successful-pair hypotheses. Physical location and
 catalog/leaf agreement are caller obligations. [Track A leaf admission](../sqlite-track-a/read-case.md) ·
-[Bridge definitions](../../../Silmaril/Machine/SQLite/Relational/Bridge/Defs.lean)
+[Bridge definitions](../../../../Silmaril/Machine/SQLite/Relational/Bridge/Defs.lean)
 
 The proof boundary is between Lean models. A concrete difference is that a
 D4 short read is a typed acquisition failure with its completed exchange,
@@ -152,4 +152,4 @@ locking and concurrency. The checked snapshot stores index, view, trigger,
 collation and function metadata without proving their execution. Any
 native simulation or expansion of the admitted fragment needs a separate
 contract and evidence. [Track A adapter](../sqlite-track-a/typed-read-adapter.md) ·
-[Pager short-read branch](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62052)
+[Pager short-read branch](../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L62052)

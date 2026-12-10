@@ -1,12 +1,12 @@
 # Checked state and operation sites in SQLite
 
-The [site syntax](../../Silmaril/Semantics/StateOps/Defs.lean) records accesses as
+The [site syntax](../../../Silmaril/Semantics/StateOps/Defs.lean) records accesses as
 declaration keys with byte offsets, widths and read/write direction. A layout
 supplies declaration extents and storage bindings independently. The caller's
 ABI belongs to the site. An optional imported operation has its own ABI, effect
 row, contract ID and capability ID. Its open port preserves the caller and site
 with `target := none` through the existing
-[CallComponent API](../../Silmaril/Semantics/CallComponent/Defs.lean).
+[CallComponent API](../../../Silmaril/Semantics/CallComponent/Defs.lean).
 
 An adapter chooses site keys and storage coordinates. An ELF adapter can use
 link-time virtual addresses and byte offsets. An IR with explicit globals can
@@ -18,11 +18,11 @@ by the model. Distinct declaration keys carry no disjointness guarantee.
 
 ## Pinned evidence
 
-The fixture uses the repository's [SQLite 3.54.1 default x86-64 O2 library](../../corpus/elf/sqlite/x86_64/libsqlite3.so).
+The fixture uses the repository's [SQLite 3.54.1 default x86-64 O2 library](../../../corpus/elf/sqlite/x86_64/libsqlite3.so).
 Its SHA-256 is `fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`.
-The [build receipt](../../corpus/elf/sqlite/x86_64/receipt.json) records GCC
+The [build receipt](../../../corpus/elf/sqlite/x86_64/receipt.json) records GCC
 14.2, `-fPIC` and `SQLITE_THREADSAFE=1`. This profile includes shared-cache and
-mutex support. The [ELF theorems](../../Silmaril/Elf/Corpus/SqliteStateOps/Thms.lean)
+mutex support. The [ELF theorems](../../../Silmaril/Elf/Corpus/SqliteStateOps/Thms.lean)
 check both function symbol rows and executable spans, and the local
 `sqlite3Config` object row at `0x10f5c0` with extent 440 in section 23 (`.data`).
 
@@ -31,7 +31,7 @@ check both function symbol rows and executable spans, and the local
 | `sqlite3_enable_shared_cache` at `0x11730` | `89 3d d6 df 0f 00` stores 4 bytes from `EDI` at next RIP plus `0xfdfd6`, or `0x10f70c` | `sqlite3Config.sharedCacheEnabled` at offset `0x14c`. Source ABI is SysV `int(int)`. The remaining instructions zero `EAX` and return. |
 | `sqlite3_mutex_enter` at `0xff55` | `ff 25 e5 f6 0f 00` reads 8 bytes at next RIP plus `0xff6e5`, or `0x10f640`, then tail-transfers to that value | The slot is `sqlite3Config.mutex.xMutexEnter` at offset `0x80`. The wrapper and callback use SysV `void(sqlite3_mutex*)`. The operation proposes the `mutex.acquire` effect, contract `sqlite/mutex-enter/v1` and capability `sqlite/live-mutex/enter`. |
 
-The [pinned C source](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c)
+The [pinned C source](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c)
 gives the member names and prototypes. The guards at `0xff50` and `0xff53`
 test `RDI` and branch to the return on null. The ELF has no relocation writing
 either field or either covered function span. The mutex slot is zero in the
@@ -47,7 +47,7 @@ and the [configuration method table](https://sqlite.org/c3ref/mutex_methods.html
 
 ## Executable interpretation
 
-[Conditional soundness](../../Silmaril/Semantics/StateOps/Thms.lean) composes two
+[Conditional soundness](../../../Silmaril/Semantics/StateOps/Thms.lean) composes two
 refinements in the existing `Function.Effects.Summary` relation. The first
 connects executable observations to a recognized footprint. The second
 interprets that footprint against the site's independently chosen contract.
@@ -77,7 +77,7 @@ coordinates. Relocated execution needs its own placement argument.
 
 ## DASL records and effects
 
-1. Keep the existing [call graph v1](../dasl-call-graph.md) for call coverage.
+1. Keep the existing [call graph v1](../../dasl-call-graph.md) for call coverage.
    For an x86 model projecting this tail site, its row has kind `tail`, site
    `000000000000ff55`, caller `va:000000000000ff50`, mode `open`, and an empty
    hint list. Bind the graph to the artifact digest, model and scope. Any
@@ -100,7 +100,7 @@ coordinates. Relocated execution needs its own placement argument.
    binding checker requires an exact target, so the open SQLite port needs
    resolution and coverage evidence before it can be supplied as an exact
    binding.
-4. Use the existing [effect envelope](../../Silmaril/Semantics/Region/Effects/Defs.lean)
+4. Use the existing [effect envelope](../../../Silmaril/Semantics/Region/Effects/Defs.lean)
    for may-effects. Map modeled observations to effect atoms and order sets
    by inclusion, with union for alternative-path upper bounds. A modeled
    unknown handler can contribute top until separately interpreted. The

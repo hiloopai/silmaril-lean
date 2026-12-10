@@ -8,7 +8,7 @@ left-operand frame retains the unevaluated right expression. The selector
 returns either an integer value or the uniquely positioned arithmetic
 redex. A successful contraction plugs its result back through the frames.
 A division error discards all pending arithmetic frames.
-[Context definitions](../../Silmaril/Languages/Python/Core/Context/Defs.lean)
+[Context definitions](../../../Silmaril/Languages/Python/Core/Context/Defs.lean)
 
 The proofs reconstruct the input expression from its decomposition, show
 that plugging any redex into a legal context identifies the same focus,
@@ -17,8 +17,8 @@ old expression steps. The executable selector agrees with the existing
 reducer. At the Core machine boundary it preserves the precise action and
 successor on every state. The fixture covers nested left and right
 positions, a signed quotient, and exception propagation through two frames.
-[Theorems](../../Silmaril/Languages/Python/Core/Context/Thms.lean)
-· [Regression](../../tests/languages/python/context/Regression.lean)
+[Theorems](../../../Silmaril/Languages/Python/Core/Context/Thms.lean)
+· [Regression](../../../tests/languages/python/context/Regression.lean)
 
 The compiler can continue to emit the existing `Core.Body`. Clients can
 select or replug the next arithmetic operation without changing entry

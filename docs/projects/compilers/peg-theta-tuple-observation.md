@@ -8,7 +8,7 @@ initial and feedback rows, parentless loop, and demand rank. Each result
 reference must name an `eval 0` with the θ reference for that exact carried
 position and the pass reference from that certificate. The check compares
 typed references, including across slots of the same sort.
-[Bundle checker](../../Silmaril/SSA/PEG/Bridge/Theta/Region/Tuple/Defs.lean) ·
+[Bundle checker](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/Tuple/Defs.lean) ·
 [Single-loop compiler](peg-checked-vector-theta.md)
 
 The scalar view changes only the graph's root tuple.
@@ -30,7 +30,7 @@ identifies the actual returned tuple with the requested tuple.
 all defined prefixes. The model must be pure and total, and the PEG exit
 opcode must implement Boolean negation so a true pass sample corresponds
 to the false RVSDG continuation test.
-[Preservation statements](../../Silmaril/SSA/PEG/Bridge/Theta/Region/Tuple/Thms.lean)
+[Preservation statements](../../../Silmaril/SSA/PEG/Bridge/Theta/Region/Tuple/Thms.lean)
 
 `defined_satisfaction_iff` equates agreement of two admitted graphs on
 all fully defined ordered observations with agreement of their numbered
@@ -61,4 +61,4 @@ regression checks both directions of the ordered observation theorem.
 Replacing the middle root with an eval that names a second pass row is
 rejected even though the rows test the same predicate. Repeating the last
 same-sort eval in the middle position is also rejected.
-[Regression](../../tests/ssa/PEGStructuredTheta.lean)
+[Regression](../../../tests/ssa/PEGStructuredTheta.lean)

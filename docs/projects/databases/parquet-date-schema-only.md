@@ -6,7 +6,7 @@ requires zero explicit record batches. One explicit zero-row batch gives
 `batchCount 1`. A Date64 schema gives the unit error. Original IPC reader
 errors take precedence over shape and output checks. The regular
 multibatch converter continues to return its zero-batch refusal.
-[Executable API](../../Silmaril/Formats/Parquet/Date/FromIpc/SchemaOnly/Defs.lean)
+[Executable API](../../../Silmaril/Formats/Parquet/Date/FromIpc/SchemaOnly/Defs.lean)
 · [Multibatch admission](date32-ipc-to-parquet-groups.md)
 
 The pinned Parquet IDL requires `FileMetaData.num_rows` and
@@ -28,14 +28,14 @@ the remaining whole-file budget after the 12 framing bytes. It checks
 the emitted file with the existing DATE binder and exact descriptor
 and count checks before releasing bytes.
 [DATE admission](parquet-date-binding.md)
-· [Checked logical observation](date-roundtrip.md)
+· [Checked logical observation](../numerics/date-roundtrip.md)
 
 `encode_extent` proves the exact framing, bounded byte length and
 empty group-list serializer input. `convert_readback` ties the original
 Date32 declaration to the checked output with zero rows and zero groups,
 the same logical observation, and a typed DATE EOF trace with zero batches.
 `convert_nonempty` and `convert_readError` fix the refusal results.
-[Public theorem header](../../Silmaril/Formats/Parquet/Date/FromIpc/SchemaOnly/Thms.lean)
+[Public theorem header](../../../Silmaril/Formats/Parquet/Date/FromIpc/SchemaOnly/Thms.lean)
 
 ## Native IPC and round trips
 
@@ -52,8 +52,8 @@ limits agree on the intermediate file or stream. The former uses the same
 IPC writer's `ObservationLimits.ipc`. The result is the full same logical
 descriptor with zero explicit batches. Both Parquet observations in
 `parquet_roundtrip` have zero checked footer groups by `parquet_at`.
-[Schema-only round-trip theorems](../../Silmaril/Formats/Parquet/Date/RoundTrip/SchemaOnly/Thms.lean)
-· [Shared observation laws](../../Silmaril/Formats/Parquet/Date/RoundTrip/Thms.lean)
+[Schema-only round-trip theorems](../../../Silmaril/Formats/Parquet/Date/RoundTrip/SchemaOnly/Thms.lean)
+· [Shared observation laws](../../../Silmaril/Formats/Parquet/Date/RoundTrip/Thms.lean)
 
 ## Pinned verification
 
@@ -66,8 +66,8 @@ checks exact footer consumption, the empty typed row-group list, both
 annotations, zero rows and placement immediately after PAR1. The controls
 cover one explicit zero-row batch, Date64, missing EOS and the exact file
 cap versus one byte below it.
-[Fixture and tool hashes](../../scripts/parquet-date-schema-only-oracle/fixtures.json)
-· [Oracle](../../scripts/parquet-date-schema-only-oracle/check.py)
+[Fixture and tool hashes](../../../scripts/parquet-date-schema-only-oracle/fixtures.json)
+· [Oracle](../../../scripts/parquet-date-schema-only-oracle/check.py)
 
 ```sh
 targets='+Silmaril.Formats.Parquet.Date.RoundTrip.SchemaOnly.Thms +Silmaril.Formats.Parquet.Date.FromIpc.SchemaOnly.Thms +Silmaril.Formats.Parquet.Date.FromIpc.SchemaOnly.Tests +Silmaril.Formats.Parquet.Date.RoundTrip.Thms +Silmaril.Formats.Parquet.Date.RoundTrip.Tests +Silmaril.Formats.Parquet.Date.FromIpc.Multi.Tests +Silmaril.Formats.Parquet.Date.Events.ToIpc.Tests parquet-flat-scan-regression arrow_ipc_metadata_tests'

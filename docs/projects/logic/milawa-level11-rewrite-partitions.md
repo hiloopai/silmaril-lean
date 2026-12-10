@@ -3,7 +3,7 @@
 This guide covers the local generalization and world-step witnesses, the
 rewrite argument partitions and their boundary with the Level 11 wrapper.
 The reference is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Skeleton compiler](milawa-level11.md) · [License](../../NOTICES/milawa/LICENSE.md)
+[Skeleton compiler](milawa-level11.md) · [License](../../../NOTICES/milawa/LICENSE.md)
 
 `Goals.Partitions.Thms` adds positional `GoalVector.split` and
 `GoalVector.append`. The split uses the length of the goal prefix,

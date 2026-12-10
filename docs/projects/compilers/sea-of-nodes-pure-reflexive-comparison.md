@@ -15,8 +15,8 @@ uses the operator's certified result on any repeated word value.
 Distinct sources fall through to the ordinary two-literal check.
 The shared scan installs each Boolean literal in the original slot,
 where a later operation can use it in the same scan.
-[Shared scan](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean) ·
-[Comparison profile](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean)
+[Shared scan](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Defs.lean) ·
+[Comparison profile](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Defs.lean)
 
 `fold_sigs`, `fold_locals_eq`, and `fold_eval_eq` preserve the typed
 layout, all producer values, and the return for every input. The
@@ -26,8 +26,8 @@ of distinct runtime wires even when a particular input makes their
 values equal. The producer also exercises signed maximum plus one,
 which wraps to the minimum signed word. The slice covers exact
 same-source comparisons in the pure table.
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean) ·
-[Lean regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/SameSourceRegression.lean)
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/Thms.lean) ·
+[Lean regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/Comparison/SameSourceRegression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Pure.ConstantFold.Comparison.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.Comparison.SameSourceRegression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.Comparison.NegationRegression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.Comparison.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Pure.ConstantFold.Regression'

@@ -43,7 +43,7 @@ single-call handled agreement, repeated-call file/cache/history threading and
 admitted read-only same-leaf cold/warm behavior. The D3 executor equality is
 a D4 result under its stated hypotheses. Native SQLite refinement and a
 Track C executor refinement from Track A alone are outside this seam.
-[Track A observation definition](../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean) ·
+[Track A observation definition](../../../../Silmaril/Machine/SQLite/TrackA/Read/Adapter/Defs.lean) ·
 [D4 correspondence](read-bridge.md)
 
 `CatalogExecutor.SqlSnapshot` contains individually checked tables and
@@ -87,7 +87,7 @@ pinned Lean nightly `nightly-2026-11-05` at
 `67dafde474fbaf278d6d7f822068549bf6e532fa`. The repository manifest pins
 Mathlib and CSLib at `569134c2fc750d92baa85d50cd925a7e20a93dd2`.
 Use the Covalence scoper installed by the repository's CI action.
-[Manifest](../../../lake-manifest.json) · [Scoper pin](../../../.github/actions/lake-cache-tool/action.yml)
+[Manifest](../../../../lake-manifest.json) · [Scoper pin](../../../../.github/actions/lake-cache-tool/action.yml)
 
 ```bash
 paths=(
@@ -114,4 +114,4 @@ are outside those commands.
 The local axiom audit covers the D public `Thms` headers and the Track A adapter
 and interaction `Thms` headers. Kernel replay covers the D proof modules and
 Track A adapter and interaction correspondence proofs over their imports.
-[Axiom policy](../../../policy.toml) · [Replay driver](../../../tools/compiler-explorer/Replay.lean)
+[Axiom policy](../../../../policy.toml) · [Replay driver](../../../../tools/compiler-explorer/Replay.lean)

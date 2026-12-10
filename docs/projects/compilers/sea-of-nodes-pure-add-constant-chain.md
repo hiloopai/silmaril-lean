@@ -24,8 +24,8 @@ producer and argument reads the same value under the returned routing,
 and `step_eval_eq` preserves the original return at every typed input.
 The original word operations and the combined literal use the same
 modular arithmetic.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddChain/Defs.lean) ·
-[Public theorems](../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddChain/Thms.lean)
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddChain/Defs.lean) ·
+[Public theorems](../../../Silmaril/SSA/SeaOfNodes/Pure/ConstantFold/AddChain/Thms.lean)
 
 ```lean
 module
@@ -49,7 +49,7 @@ The source slice covers one rewrite on explicit literals. The
 [right-spine rotation](sea-of-nodes-pure-right-spine.md) share the same
 insertion and routing with the [left-spine step](sea-of-nodes-pure-left-spine.md).
 Phi-of-constants push-through remains open.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/AddChain/Regression.lean) ·
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Pure/ConstantFold/AddChain/Regression.lean) ·
 [Chapter 8 coverage](sea-of-nodes-pure-sub-self.md#chapter-8-rule-coverage)
 
 ```sh

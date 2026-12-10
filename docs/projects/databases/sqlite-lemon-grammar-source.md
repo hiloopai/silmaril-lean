@@ -15,7 +15,7 @@ complete token list, an EOF payload, and a syntax trace, it equates:
   call. The derivation gives an occurrence-labeled syntax tree whose ordered
   token yield is the original list, including token names and payloads.
 
-[Public theorem](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/GrammarSource/Thms.lean) ·
+[Public theorem](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/GrammarSource/Thms.lean) ·
 [Source-loop contract](sqlite-lemon-source-loop.md)
 
 The derivation carries a `ReplayLineage` for its input. It identifies the

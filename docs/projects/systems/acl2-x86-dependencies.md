@@ -128,13 +128,13 @@ certificate used in both runs. Certificate bytes can vary across checkouts.
 | Local `machine/x86.cert` | `aaf5cb798f4dc09d56deff787a4e0b72f796f052122b8286e30fd4e029790011` |
 
 [source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/x86.lisp#L207
-[manifest]: ../../corpus/acl2/x86-dependencies/manifest.json
-[step-body]: ../../corpus/acl2/x86-dependencies/step-body.json
+[manifest]: ../../../corpus/acl2/x86-dependencies/manifest.json
+[step-body]: ../../../corpus/acl2/x86-dependencies/step-body.json
 [aliases]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L24783-L24797
-[exporter]: ../../tools/acl2-x86isa/dependencies.lisp
+[exporter]: ../../../tools/acl2-x86isa/dependencies.lisp
 [projection]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/translate.lisp#L6347
 [all-fnnames]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/translate.lisp#L4277
-[checker]: ../../tools/acl2-x86isa/check_dependencies.py
+[checker]: ../../../tools/acl2-x86isa/check_dependencies.py
 [primitives]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/basis-b.lisp#L630
-[run-lean]: ../../Silmaril/Logic/ACL2/X86Run/Source.lean
-[mutations]: ../../tests/acl2/check_dependencies.py
+[run-lean]: ../../../Silmaril/Logic/ACL2/X86Run/Source.lean
+[mutations]: ../../../tests/acl2/check_dependencies.py

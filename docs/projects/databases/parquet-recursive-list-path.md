@@ -47,7 +47,7 @@ readers. The depth-two comparison also checks each original slot.
 Eighteen typed controls cover genuine out-of-profile schemas and depth
 limits, plus authored logical traces with illegal continuation, wrong
 width, missing words, bad counts and budget failures.
-[Producer and fixture pins](../../scripts/parquet-recursive-list-path-oracle/fixtures.json)
+[Producer and fixture pins](../../../scripts/parquet-recursive-list-path-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Rows.Thms

@@ -61,5 +61,5 @@ lake build --wfail +Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Thms \
 [guards]: https://github.com/hiloopai/silmaril-lean/pull/3679
 [rows]: https://github.com/hiloopai/silmaril-lean/pull/3608
 [paired]: https://github.com/hiloopai/silmaril-lean/pull/3631
-[thms]: ../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Thms.lean
-[regression]: ../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Regression.lean
+[thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Thms.lean
+[regression]: ../../../Silmaril/Proofs/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Regression.lean

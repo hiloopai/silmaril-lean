@@ -6,7 +6,7 @@ addresses and words become value ports. The single canonical runtime sort,
 `.state PUnit.unit`, is interpreted as the whole finite heap. Start supplies
 the heap after the scalar arguments, and Return emits the word followed by
 the final heap.
-[Lowering definitions](../../../../Silmaril/SSA/SeaOfNodes/Memory/RVSDG/Defs.lean) ·
+[Lowering definitions](../../../../../Silmaril/SSA/SeaOfNodes/Memory/RVSDG/Defs.lean) ·
 [Ordered runtime interface](../../rvsdg/semantics/rvsdg-structured-runtime.md)
 
 A source Load reads the current memory version and produces a word. Its
@@ -25,8 +25,8 @@ It inspects the target heap at both cells, including an unaffected cell
 holding `7`. The theorem concerns one initialized heap and the specified
 table schedule. Alias rewrites, multiple state components, branches, and
 exceptions are outside the profile.
-[Theorems](../../../../Silmaril/SSA/SeaOfNodes/Memory/RVSDG/Thms.lean) ·
-[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/RVSDG/Regression.lean)
+[Theorems](../../../../../Silmaril/SSA/SeaOfNodes/Memory/RVSDG/Thms.lean) ·
+[Regression](../../../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/RVSDG/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.RVSDG.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.RVSDG.Regression'

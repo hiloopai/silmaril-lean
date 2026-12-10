@@ -6,8 +6,8 @@ by a single tested latch. `Quads.Loop.Tail.TwoBackedges.Program` adds a
 fixed five-block pure quad shape where both feedback blocks jump separately
 to the loop header. It uses `Tail.Source.runFrom` for native execution.
 [One-backedge analysis](rice-loop-sccp.md) ·
-[Checked quad diamond](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Defs.lean) ·
-[Two-backedge source](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Defs.lean)
+[Checked quad diamond](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/Diamond/Defs.lean) ·
+[Two-backedge source](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Defs.lean)
 
 Block 0 initializes the bank and jumps to header 1. The header runs its
 assignments and either returns or jumps to dispatch block 2. The dispatch
@@ -22,8 +22,8 @@ characterizes the join of the marked columns. The transfer is monotone in
 the optimistic-bottom order, the dual of Rice's optimistic top. The
 existing finite-height iterator computes its least fixed point with rank
 bound `4 + 2n + 2` for `n` carried fields. Analysis rounds and native block
-fuel are independent. [Equations](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Defs.lean) ·
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Thms.lean)
+fuel are independent. [Equations](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Defs.lean) ·
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Thms.lean)
 
 `Program.source_header` connects a labeled activation to the native source
 runner. `SCCP.solve_arrives` marks the exact incoming occurrence of every
@@ -31,7 +31,7 @@ finite header arrival and covers its complete latch, including prefixes
 that never return. `SCCP.solve_source_return` covers any actual return from
 block 0 at any native budget. A constant result fact therefore gives
 equality on covered returns.
-[Native step law](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Thms.lean)
+[Native step law](../../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Thms.lean)
 
 ## Run the example
 
@@ -55,7 +55,7 @@ from the true column never enters the join. When the dispatch fact is
 overdefined, both feedback occurrences are marked and the byte widens.
 The checks also instantiate return soundness to show that every native
 return for the known-false input equals `7`.
-[Checked regressions](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Regression.lean)
+[Checked regressions](../../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/SCCP/Regression.lean)
 
 Rice §3.6 Figure 3.7 (printed p. 26) supplies cyclic reachability, and
 §3.7 Figure 3.8 (p. 28) supplies the conditional gates for constant facts.

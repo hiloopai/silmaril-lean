@@ -1,7 +1,7 @@
 # Native V1: family-wide inversion and maximal native lengths
 
 Continuation of [the compositional prepared nop-list family](wasm-v1-nop-family.md).
-Public API: [FamilyInversion/Thms](../../Silmaril/Wasm/V1/SOS/FamilyInversion/Thms.lean).
+Public API: [FamilyInversion/Thms](../../../Silmaril/Wasm/V1/SOS/FamilyInversion/Thms.lean).
 
 ## Genuine prepared domain
 

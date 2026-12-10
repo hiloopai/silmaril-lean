@@ -140,9 +140,9 @@ The `leap-seconds.list` member of tzdata 2026a has SHA-256
 lake build --wfail +Silmaril.Numeric.TimeScale.Thms +Silmaril.Numeric.TimeScale.Tests
 ```
 
-[defs]: ../../Silmaril/Numeric/TimeScale/Defs.lean
-[thms]: ../../Silmaril/Numeric/TimeScale/Thms.lean
-[tests]: ../../Silmaril/Numeric/TimeScale/Tests.lean
+[defs]: ../../../Silmaril/Numeric/TimeScale/Defs.lean
+[thms]: ../../../Silmaril/Numeric/TimeScale/Thms.lean
+[tests]: ../../../Silmaril/Numeric/TimeScale/Tests.lean
 [gps]: https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
 [leap]: https://data.iana.org/time-zones/releases/tzdata2026a.tar.gz
 [bulc]: https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.71

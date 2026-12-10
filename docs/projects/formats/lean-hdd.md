@@ -1,8 +1,8 @@
 # Generate and verify a Lean HDD store
 
-The [generator](../../tools/lean-hdd/lean_hdd.py) reads a regular file in
+The [generator](../../../tools/lean-hdd/lean_hdd.py) reads a regular file in
 page order and writes a sparse, importable Lean store. It uses the public
-[`Silmaril.Machine.HDD.Thms`](../../Silmaril/Machine/HDD/Thms.lean) API. The
+[`Silmaril.Machine.HDD.Thms`](../../../Silmaril/Machine/HDD/Thms.lean) API. The
 same tool verifies the generated directory against a supplied byte source.
 Use Python 3.11 or later and the repository's pinned Lean toolchain. The
 verifier carries its small unkeyed BLAKE3 implementation, so no Python package
@@ -60,7 +60,7 @@ packed-tile laws to certify a cross-page or aligned read. The proof of each
 binding uses only the local binary splits and does not unfold child trees.
 
 `Registry.jsonl` lists artifacts in dependency order, so the listed Lean
-sources can be compiled in order. See the [kernel integration test](../../tests/tools/lean-hdd/test_lean_hdd.py)
+sources can be compiled in order. See the [kernel integration test](../../../tests/tools/lean-hdd/test_lean_hdd.py)
 for a runnable example using separate build output and independent imports.
 Keep binary input and Lean caches outside the generated source directory.
 

@@ -4,7 +4,7 @@
 `DatabaseQuery.institution` as instances of the library's `Inst` structure.
 Models are discrete categories on the native Lean data. Satisfaction means
 that evaluation returns `true`.
-[Public API](../../Silmaril/Logic/RelationalQuery/Thms.lean) · [Relational foundations](relational.md)
+[Public API](../../../Silmaril/Logic/RelationalQuery/Thms.lean) · [Relational foundations](relational.md)
 
 ## Signatures and models
 
@@ -16,7 +16,7 @@ maps. `QuerySchema.ofNamed` uses occupied names as indices and maps the
 existing name-preserving arrows. A `NamedPositionalSchema` can use either
 adapter via the existing `forgetNames` or `forgetPositions` functor. Only
 kind preservation is required for arrows in the general signature category.
-[Definitions](../../Silmaril/Logic/RelationalQuery/Defs.lean) · [Native schema APIs](../../Silmaril/Semantics/Relational/Table/Schema/Defs.lean)
+[Definitions](../../../Silmaril/Logic/RelationalQuery/Defs.lean) · [Native schema APIs](../../../Silmaril/Semantics/Relational/Table/Schema/Defs.lean)
 
 A `QueryCatalog Kind` assigns a table schema to each occupied index. Its
 model is a native `Database.Over` with one typed table at each such index.
@@ -34,7 +34,7 @@ can supply these when the caller gives a finite order of the row IDs using
 `orderRows` and `List.ofFn`. Constraint certificates and generated-column
 rules belong to the source models and their adapters. General signature maps
 preserve kinds and need no proof of preservation of those rules.
-[Column laws](../../Silmaril/Logic/RelationalQuery/Thms.lean) · [Native organization APIs](../../Silmaril/Semantics/Relational/Table/Organization/Defs.lean)
+[Column laws](../../../Silmaril/Logic/RelationalQuery/Thms.lean) · [Native organization APIs](../../../Silmaril/Semantics/Relational/Table/Organization/Defs.lean)
 
 ## Sentence grammar and reindexing
 
@@ -78,7 +78,7 @@ and projects out its model. `translate_select` and `reduct_component` show that
 both directions commute with reindexing. The singleton signature functor
 packages these corridors as `singletonComorphism`; its models are equivalent
 to native tables via `QueryCatalog.singletonModel`.
-[Institution laws](../../Silmaril/Logic/RelationalQuery/Thms.lean) · [Checked examples](../../Silmaril/Logic/RelationalQuery/Checks.lean)
+[Institution laws](../../../Silmaril/Logic/RelationalQuery/Thms.lean) · [Checked examples](../../../Silmaril/Logic/RelationalQuery/Checks.lean)
 
 Reducts preserve the order and multiplicity of rows, including repeated rows
 created by column projection. `eval_eq_of_mem_iff` proves that tables with the
@@ -88,7 +88,7 @@ the grammar. Row tests are typed Lean functions. A test can combine conditions
 on cells of a single row, and the grammar has no parser or SQL expression
 semantics. The existing `QueryRel` and `ResultRows` APIs remain available for
 richer observations.
-[Query result types](../../Silmaril/Semantics/Relational/Query/Result.lean)
+[Query result types](../../../Silmaril/Semantics/Relational/Query/Result.lean)
 
 ## SQLite point reads
 
@@ -104,7 +104,7 @@ tests for the rowid and applies a caller-supplied Boolean test to its projected
 `eval_sentence` relates the sentence's truth to `Option.any` on the resulting
 cell. `sat_iff_denote` gives the satisfaction equivalence directly for the
 reference relation, existentially hiding the final connection.
-[Adapter and laws](../../Silmaril/Logic/RelationalQuery/SQLite/Thms.lean) · [Existing point-read semantics](sqlite-relational-d2.md)
+[Adapter and laws](../../../Silmaril/Logic/RelationalQuery/SQLite/Thms.lean) · [Existing point-read semantics](sqlite-relational-d2.md)
 
 `CatalogPointRead` in the same header indexes the projection by the SQLite
 `TableCatalog`. Its table name, column and admission checks use only resolved
@@ -115,7 +115,7 @@ snapshot's checked rows at the same signature. This requires equality of the
 table declarations and permits different rows and other catalog objects.
 `CatalogPointRead.eval_sentence` and `CatalogPointRead.sat_iff_denote` relate
 evaluation in each such model to its own checked point-read result.
-[Cross-snapshot check](../../Silmaril/Logic/RelationalQuery/SQLite/Checks.lean)
+[Cross-snapshot check](../../../Silmaril/Logic/RelationalQuery/SQLite/Checks.lean)
 
 With a constant-true test, a result cell of `some .null` satisfies the sentence,
 as does `some (.integer 0)`. A result cell of `none` means no row and makes the
@@ -134,7 +134,7 @@ location of the resolved target. The VM table must match the checked rows in
 order, by signed rowid and by a present projected cell that transfers to the
 same `SqlValue`. Under these hypotheses, the sentence holds exactly when the
 compiled run with the same bound key returns a cell passing the test.
-[Modeled execution theorem](../../Silmaril/Machine/SQLite/CommandProcessor/Query/Thms.lean) · [Point-read compiler](sqlite-point-select.md)
+[Modeled execution theorem](../../../Silmaril/Machine/SQLite/CommandProcessor/Query/Thms.lean) · [Point-read compiler](sqlite-point-select.md)
 
 ## Verification
 

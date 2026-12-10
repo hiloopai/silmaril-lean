@@ -120,15 +120,15 @@ lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.SCCP.Reachability.Regres
 
 [thesis]: https://hdl.handle.net/1911/16807
 [coverage]: sea-of-nodes/coverage.md#rice-dissertation
-[heightbound]: ../../Silmaril/Semantics/Dataflow/FiniteHeight/Thms.lean
-[gcm-paths]: ../../Silmaril/SSA/SeaOfNodes/GCM/Defs.lean
-[cf]: ../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean
-[dominance]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Defs.lean
-[dominance-thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Thms.lean
-[defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Defs.lean
-[thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Thms.lean
-[execution-defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Defs.lean
-[execution-thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Thms.lean
-[execution-soundness]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Execution/Thms.lean
-[example]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Example/Defs.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/SCCP/Reachability/Regression.lean
+[heightbound]: ../../../Silmaril/Semantics/Dataflow/FiniteHeight/Thms.lean
+[gcm-paths]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Defs.lean
+[cf]: ../../../Silmaril/SSA/MLIR/CF/Basic/Defs.lean
+[dominance]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Defs.lean
+[dominance-thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Thms.lean
+[defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Defs.lean
+[thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Thms.lean
+[execution-defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Defs.lean
+[execution-thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Thms.lean
+[execution-soundness]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Execution/Thms.lean
+[example]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Example/Defs.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/SCCP/Reachability/Regression.lean

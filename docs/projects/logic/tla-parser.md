@@ -1,6 +1,6 @@
 # Native TLA+ source parser
 
-Import [the parser header](../../Silmaril/Logic/Temporal/TLA/Surface/Parser/Defs.lean)
+Import [the parser header](../../../Silmaril/Logic/Temporal/TLA/Surface/Parser/Defs.lean)
 and use the namespace `Silmaril.Logic.Temporal.TLA.Surface.Parser`.
 
 ~~~lean
@@ -209,8 +209,8 @@ v1 expressions for the unparenthesized cases and their parenthesized controls.
 The differential records SANY syntax verdicts, including accepts for which
 the SANY tree differs as described above. `make check` runs the native regression
 whenever a scoped target is in the parser namespace.
-[Fixture driver and hashes](../../tests/semantics/tla-parser/check.py) ·
-[Verdict cases](../../tests/semantics/tla-parser/cases.json) ·
+[Fixture driver and hashes](../../../tests/semantics/tla-parser/check.py) ·
+[Verdict cases](../../../tests/semantics/tla-parser/cases.json) ·
 [Pinned VoteProof](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/VoteProof/VoteProof.tla) ·
 [Pinned Quint export tree](https://github.com/hiloopai/silmaril-lean/tree/6606bd00bde1c71430aa254ce78a716dd6d59267/tests/semantics/tla-quint)
 

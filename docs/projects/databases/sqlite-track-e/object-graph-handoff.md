@@ -119,7 +119,7 @@ Run in Bash with Git, Elan and the repository's standard check prerequisites.
 Lake uses the committed manifest. The pinned toolchain for these checks is
 Lean `nightly-2026-11-05` at `67dafde474fbaf278d6d7f822068549bf6e532fa`,
 with Mathlib and CSLib at `569134c2fc750d92baa85d50cd925a7e20a93dd2`.
-[Toolchain](../../../lean-toolchain) · [Dependencies](../../../lake-manifest.json)
+[Toolchain](../../../../lean-toolchain) · [Dependencies](../../../../lake-manifest.json)
 
 For the integrated public import, set `revision` to the full final PR head
 listed on the PR. The landed SHAs above can be used to inspect or replay the
@@ -144,8 +144,8 @@ projection fixture checks private Vdbe omission, publication of a zombie
 parent and cleanup-only child, aliased bindings, a null slot, inconsistent
 field rejection and backing address reuse. The consumer smoke check also
 checks that the backing projection of `Ref` is private.
-[Read fixture](../../../Silmaril/Machine/SQLite/Storage/ObjectRead/Checks.lean) ·
-[Projection fixture](../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Checks.lean) · [Smoke check][smoke]
+[Read fixture](../../../../Silmaril/Machine/SQLite/Storage/ObjectRead/Checks.lean) ·
+[Projection fixture](../../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Checks.lean) · [Smoke check][smoke]
 
 ```bash
 set -euo pipefail
@@ -164,7 +164,7 @@ The replay driver checks one module's declarations against its imported
 oleans in each invocation, so the list includes the implementation proof
 modules explicitly. The fixture modules also emit their theorem axiom
 audits during elaboration. Compare those dependencies with the permitted
-axioms in [policy.toml](../../../policy.toml). [Replay driver](../../../tools/compiler-explorer/Replay.lean)
+axioms in [policy.toml](../../../../policy.toml). [Replay driver](../../../../tools/compiler-explorer/Replay.lean)
 
 ```bash
 set -euo pipefail
@@ -180,13 +180,13 @@ for module in "$graph" "$graph".{Defs,Thms,All,ImportChecks,Checks} \
 done
 ```
 
-[entrypoint]: ../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/All.lean
-[smoke]: ../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/ImportChecks.lean
-[graph-thms]: ../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/Thms.lean
-[storage-thms]: ../../../Silmaril/Machine/SQLite/Storage/Thms.lean
-[read-thms]: ../../../Silmaril/Machine/SQLite/Storage/ObjectRead/Thms.lean
-[public-thms]: ../../../Silmaril/Machine/SQLite/PublicHandle/Thms.lean
-[projection-thms]: ../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Thms.lean
+[entrypoint]: ../../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/All.lean
+[smoke]: ../../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/ImportChecks.lean
+[graph-thms]: ../../../../Silmaril/Machine/SQLite/GlobalState/ObjectGraph/Thms.lean
+[storage-thms]: ../../../../Silmaril/Machine/SQLite/Storage/Thms.lean
+[read-thms]: ../../../../Silmaril/Machine/SQLite/Storage/ObjectRead/Thms.lean
+[public-thms]: ../../../../Silmaril/Machine/SQLite/PublicHandle/Thms.lean
+[projection-thms]: ../../../../Silmaril/Machine/SQLite/PublicHandle/PointerProjection/Thms.lean
 [arch]: https://www.sqlite.org/arch.html
 [diagram]: https://sqlite.org/docsrc/raw/702a00612bfe17b8728e1e4cff7dd19a15d605095d78fb1994fd92f3b0b32015
 [source-id]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/manifest.uuid

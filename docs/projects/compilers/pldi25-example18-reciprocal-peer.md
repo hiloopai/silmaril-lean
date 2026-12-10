@@ -6,7 +6,7 @@ on both sides, and carries the peer write permits to the successors.
 `match_pool_step` combines this with the peer-selected step from #6322.
 It matches either index of the actual two-slot pools and decreases the
 total syntax rank whenever the source match is empty.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Reciprocal/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Reciprocal/Thms.lean)
 [Peer-selected proof](pldi25-example18-live-peer.md)
 
 ## Exact disjointness
@@ -19,7 +19,7 @@ is already public in the initial view. On each side it is allocated
 and a one-byte access at its tag must be a fixed point of the borrow
 write. All items in the peer tree are unprotected. This last condition
 makes that borrow write independent of the current call set.
-[Policies and permits](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Reciprocal/Defs.lean)
+[Policies and permits](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Reciprocal/Defs.lean)
 
 - The callee matcher records whether the selected match is pure or
   performs a single paired permitted heap overwrite. The source can

@@ -47,7 +47,7 @@ orders, signed extrema, renamed fields, both CRC settings, a
 physical zero-row group between populated groups, and a schema-only
 file. Twenty-one typed controls cover malformed declarations and
 rows, output bounds and exact readback mismatch.
-[Fixture pins](../../scripts/parquet-recursive-two-list-struct-writer-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-two-list-struct-writer-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Writer.Thms
@@ -62,7 +62,7 @@ settings, schema-only and physical zero-row groups. Twelve typed
 controls include required signed children, malformed Struct cells,
 per-column and total budgets, and readback with null Struct and
 present all-null Struct observations exchanged.
-[Optional-element writer fixture pins](../../scripts/parquet-recursive-two-list-struct-optional-element-writer-oracle/fixtures.json)
+[Optional-element writer fixture pins](../../../scripts/parquet-recursive-two-list-struct-optional-element-writer-oracle/fixtures.json)
 
 ~~~sh
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-two-list-struct-optional-element-writer-oracle/Axioms.lean

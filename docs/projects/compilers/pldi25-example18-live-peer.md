@@ -8,7 +8,7 @@ gives the same result at index one of the original two-slot
 sum of the two target ranks decreases. `match_pool_steps` transports any
 finite stretch of consecutive peer selections. A running peer is
 reducible, and a peer return is the empty value on both sides.
-[Lean statements](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Thms.lean)
+[Lean statements](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Thms.lean)
 
 ## Peer program and interference
 
@@ -23,7 +23,7 @@ value at the peer byte. The proof inverts the combined operational leaf,
 including its overlapping zero-store rule, and constructs the concrete
 source successor. Both heaps retain every other byte and both sides
 retain their block trees and call sets.
-[Peer syntax and permits](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Defs.lean)
+[Peer syntax and permits](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/PhaseScheduler/Peer/Defs.lean)
 
 The Reserved proof transports the allocation and frame through the paired
 overwrite. The Active and cleanup cases retain the protected scalar,
@@ -41,7 +41,7 @@ retain the overwrite too. The trace transport also preserves the peer's
 byte, tree, and call-set-dependent permit across activation. The change
 to the `Phase.activating` constructor records these actual trace
 witnesses. The singleton scheduler theorem still has its original statement.
-[Activation trace API](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Trace/Thms.lean)
+[Activation trace API](../../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Activation/Trace/Thms.lean)
 [Singleton proof](pldi25-example18-phase-scheduler.md)
 
 ## Remaining scheduler obligations

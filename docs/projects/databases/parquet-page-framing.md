@@ -2,7 +2,7 @@
 
 `Silmaril.Formats.Parquet.Page.Defs` reads a bounded plaintext column chunk
 from a finite file snapshot. It reuses the [footer reader](parquet-footer.md)
-for the column metadata and the [Thrift Compact readers](thrift-compact.md)
+for the column metadata and the [Thrift Compact readers](../formats/thrift-compact.md)
 for wire decoding. The IDL is Parquet format **2.14.0** at
 `04d56f291ff963e98bc37ab8100e2fc133ff583c`. The SHA-256 of the pinned
 `parquet.thrift` is `d1d9a663d5543789b63d7168179d9849db06958b02c70ba96ba46ffde9278f61`.
@@ -69,14 +69,14 @@ The page theorems are in `Silmaril.Formats.Parquet.Page`.
 
 The prefix proof uses `Silmaril.Formats.ThriftCompact.Traversal.readStruct_stop`.
 Typed field values and error cases are exercised by the native regression
-and the independent fixture comparison. [Page theorem header](../../Silmaril/Formats/Parquet/Page/Thms.lean) · [Compact theorem header](../../Silmaril/Formats/ThriftCompact/Traversal/Thms.lean)
+and the independent fixture comparison. [Page theorem header](../../../Silmaril/Formats/Parquet/Page/Thms.lean) · [Compact theorem header](../../../Silmaril/Formats/ThriftCompact/Traversal/Thms.lean)
 
 ## Pinned fixtures
 
 Both files are from Apache Parquet Testing at
 `0e00127a431f83388d38eebb22cf644d06e86a15`, under Apache-2.0. The producer
 strings are from their footers. The corpus supplies the file bytes.
-[Corpus][fixtures] · [License](../../tools/parquet-footer/fixtures/LICENSE.txt)
+[Corpus][fixtures] · [License](../../../tools/parquet-footer/fixtures/LICENSE.txt)
 
 | File | SHA-256 | Observation |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ boundaries and represented header fields. The native fixture test checks
 all offsets and representative typed headers. It also checks wrong and
 missing fields, negative lengths, invalid V2 counts and lengths, cut
 headers and payloads, bounds, page limits, and skipped kinds.
-[Native regressions](../../tools/parquet-page/ParquetPageRegression.lean)
+[Native regressions](../../../tools/parquet-page/ParquetPageRegression.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Page.Thms parquet-page-regression

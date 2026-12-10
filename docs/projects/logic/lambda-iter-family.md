@@ -12,16 +12,16 @@ comparisons.
 
 | Calculus or boundary | Syntax, semantics and models | Translations, institutions and missing comparisons |
 | --- | --- | --- |
-| LetSeq | [Locally nameless syntax](../../Silmaril/Raw/SSA/Isotope/LetSeq.lean), proof-relevant typed [monadic denotation](../../Silmaril/Raw/SSA/Isotope/LetSeq/Semantics/Monadic.lean), and [`eval_iff_denote`](../../Silmaril/Raw/SSA/Isotope/LetSeq/Semantics/OperationalDenotation.lean) for finite outcomes. The comparison uses `StateT σ SetM`, a compatible instruction relation and matching encoded free and bound environments. [`syntacticModelIsInitial`, `semantic_iff`](../../Silmaril/Raw/SSA/Isotope/Theory/Models/LetSeq.lean) concern operation algebras satisfying the base equations. | [`LetSeq.inst`](../../Silmaril/Raw/SSA/Isotope/Institution/LetSeq.lean) gives the equational institution. [`seqCaseCoHom`](../../Silmaril/Raw/SSA/Isotope/Institution/Inclusions.lean) has [unconditional borrowing](../../Silmaril/Raw/SSA/Isotope/Institution/Borrowing.lean). The inclusion preserves [typed monadic denotation](../../Silmaril/Raw/SSA/Isotope/Morphism/SeqCase/Monadic.lean) and preserves and reflects [operational evaluation](../../Silmaril/Raw/SSA/Isotope/Morphism/SeqCase/Operational.lean). Full Freyd categorical initiality and an ITree comparison were not audited. |
-| LetCase | [Locally nameless syntax](../../Silmaril/Raw/SSA/Isotope/LetCase.lean) with sums and case; proof-relevant typed [monadic denotation](../../Silmaril/Raw/SSA/Isotope/LetCase/Semantics/Monadic.lean). [`eval_iff_denote`](../../Silmaril/Raw/SSA/Isotope/LetCase/Semantics/OperationalDenotation.lean) has the same comparison hypotheses as LetSeq. [`syntacticModelIsInitial`, `semantic_iff`](../../Silmaril/Raw/SSA/Isotope/Theory/Models/LetCase.lean) concern the base equational algebras. | [`LetCase.inst`](../../Silmaril/Raw/SSA/Isotope/Institution/LetCase.lean), [`caseIterCoHom`](../../Silmaril/Raw/SSA/Isotope/Institution/Inclusions.lean) and [unconditional borrowing](../../Silmaril/Raw/SSA/Isotope/Institution/Borrowing.lean). The inclusion has [monadic](../../Silmaril/Raw/SSA/Isotope/Morphism/CaseIter/Monadic.lean) and [operational](../../Silmaril/Raw/SSA/Isotope/Morphism/CaseIter/Operational.lean) agreement. [`CaseSSA`](../../Silmaril/Raw/SSA/Isotope/Morphism/CaseSSA.lean) embeds expressions into Isotope λSSA with [operational agreement](../../Silmaril/Raw/SSA/Isotope/Morphism/CaseSSASemantics.lean). Full Freyd categorical initiality and an ITree comparison were not audited. |
-| LetIter | [Proof-relevant `sound` and `categorical_denote_eq`](../../Silmaril/SSA/Isotope/LetIter/Thms.lean) compare equations and their Kleisli arrows for lawful Elgot monads. [Thesis categorical models](../../Silmaril/SSA/Thesis/Categorical/Thms.lean) give initiality into their strong Elgot Freyd models with the thesis model laws and typing coherence. The two formulations have an [explicit bridge](../../Silmaril/SSA/Isotope/Bridge/Thms.lean). [Closed let-η counterexample](../../Silmaril/SSA/Isotope/LetIter/Counterexample/Thms.lean) limits soundness for the weaker unrestricted exact categorical interface. | [`LetIter.inst`](../../Silmaril/Raw/SSA/Isotope/Institution/LetIter.lean) is equational. [`iterSSAIso`](../../Silmaril/Raw/SSA/Isotope/Institution/Observational/Isomorphism.lean) is an isomorphism after the observational quotient, for single-exit λSSA. [`Silmaril.Semantics.ITree`](../../Silmaril/Semantics/ITree/Thms.lean) supplies a lawful Elgot model and [`ITree.Interpret.initial`](../../Silmaril/Semantics/ITreeInterpret/Thms.lean) gives unique interpretation for a handler into a lawful Elgot monad under the tree smallness hypothesis. The [written-source tree development](../../Silmaril/SSA/Isotope/LetIter/PaperExpression/Source/FreeTree/Response/Thms.lean) has its own hypotheses and observations. Its full coverage was not audited here. |
-| Acyclic λSSA and acyclic λRTL | The named [`Region`](../../Silmaril/SSA/LambdaRTL/Defs.lean) has lexical `evalSSA` and mutable `evalRTL`. The instruction `Model` is over one value carrier with monadic operations and total input stores. [`evalObs_eq_evalSSA` and `evalObs_eq_evalSSA_of_isSSA`](../../Silmaril/SSA/LambdaRTL/Thms.lean) drop the final store and assume `LawfulMonad` plus `NoClobber` or `IsSSA`, respectively. | [`ssaToRTL`](../../Silmaril/SSA/LambdaRTL/Institution/Defs.lean) goes from SSA to the observation-only RTL institution. `rtlFull` observes the final store as well. [`versionTop_evalSSA`](../../Silmaril/SSA/LambdaRTL/Version/Thms.lean) and [`versionCoHom`](../../Silmaril/SSA/LambdaRTL/Version/Institution/Defs.lean) go in the other direction using initial version zero and `unpair (pair a b) = pure (a, b)`. A typed store model and categorical interpretation are absent from these headers. |
-| λSSA with general CFGs | Isotope [`Region` and `Region.Eval`](../../Silmaril/SSA/Isotope/LambdaSSA/Defs.lean) use positional variables and jumps. [`Region.denote`](../../Silmaril/Raw/SSA/Isotope/LambdaSSA/Denotation/Monadic/Region.lean) uses exact typing, typed label coproducts and Elgot iteration. The [categorical graphs](../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Thms.lean) use distributive Freyd structure with strong Elgot iteration for regions. [`categoricalTermDenote_eq` and `categoricalRegionDenote_eq`](../../Silmaril/SSA/Isotope/LambdaSSA/Kleisli/Thms.lean) specialize to Kleisli models with the corresponding typing-coherence premises and a lawful Elgot monad for regions. | The [observational compilations](../../Silmaril/Raw/SSA/Isotope/Institution/Observational/Compilations.lean) and quotient isomorphism above use operational observations. [Machine RTL](../../Silmaril/Machine/RTL/Thms.lean) is a separate SSA-form register machine; `toLambdaSSA_eval_iff` assumes a matching call oracle, and [`ofLambdaSSA_eval_iff`](../../Silmaril/Machine/OfLambdaSSA/Thms.lean) is restricted to `RootFits`. A general typed operational-to-monadic adequacy theorem for this row was not audited. |
-| λRTL with loops | [`Loop.Region`](../../Silmaril/SSA/LambdaRTL/Loop/Defs.lean) extends the named syntax with a self-recursive handler. [`Loop.Region.evalObs_eq_evalSSA_of_isSSA`](../../Silmaril/SSA/LambdaRTL/Loop/Thms.lean) uses a lawful Elgot monad and the loop SSA judgment. | [`acyclicToLoopSSA` and `loopSSAToRTL`](../../Silmaril/SSA/LambdaRTL/Loop/Institution/Defs.lean) are comorphisms at the exit/payload observation. A lowering of those loops to the forward CFG is absent from these headers. |
-| Flat typed SSA | [`FiniteCFG.HasType` and `erase_hasType_iff`](../../Silmaril/Raw/SSA/Isotope/LambdaSSA/Flat.lean) relate heterogeneous block arguments and typed exits to ordinary λSSA CFG typing. [`encodeCFG_hasType`](../../Silmaril/Raw/SSA/Isotope/Morphism/SSAIter/Encode.lean) checks the finite-sum LetIter encoding. | [`encodeCFG_eval`](../../Silmaril/Raw/SSA/Isotope/Morphism/SSAIter/Correctness.lean) preserves finite evaluation under matching captured environments and the same primitive relation. [`encodeCFG_diverges`](../../Silmaril/Raw/SSA/Isotope/Morphism/SSAIter/Divergence.lean) is the forward divergence comparison. A translation between this representation and the named forward graph is absent from the cited modules. A separate flat institution and an ITree-specific adequacy result were not audited. |
-| Forward flat SSA / mutable RTL | [`CFG`, `flatten`, `toRegion`, `run`](../../Silmaril/SSA/LambdaRTL/CFG/Defs.lean) operate on explicit block arguments. [`run_flatten` and `run_eq_toRegion`](../../Silmaril/SSA/LambdaRTL/CFG/Thms.lean) preserve the full mutable result in a lawful monad. | [`validate_obs_eq_evalSSA`](../../Silmaril/SSA/LambdaRTL/CFG/Version/Thms.lean) requires validator acceptance and a dominance-scoped source region. `validate_versionTop_obs` replaces source SSA with the pair law and version-zero input. Both compare to the existing **region** semantics. At the audited baseline, a direct lexical runner for forward blocks was absent. Classical φ syntax, global name uniqueness and a flat CFG institution are outside this bridge. |
-| Cyclic named flat RTL and SSA | [`Cyclic.step` and `Cyclic.run`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Defs.lean) search the full table for each jump and iterate on the incoming label, payload and store. [`Versioning.compile`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean) generates a flat table with block-local SSA and packed edge arguments. | [`Cyclic.run_eq_forward`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Thms.lean) compares the full outcome when table and suffix lookup agree on every named block's syntactic targets. [`Versioning.run_commutes`](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean) compares exit and payload for the compiled graph, with version-zero inputs, a lawful Elgot monad and the pair law. |
-| Named compiler to typed Isotope | [`NamedFlat.compileTyped`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Thms.lean) elaborates the generated named table and checks exact capture, packet and exit types for the product and primitive fragment, including case on primitive sums. | [`entry_iff` and `step_iff`](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Thms.lean) compare finite entry and internal-step outcomes with numbered Isotope labels. The comparison uses shared stateless partial primitives and tagged values. [The whole-run bridge](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean) extends this to whole finite lexical runs, with an exact capture packet for the packed endpoint. |
+| LetSeq | [Locally nameless syntax](../../../Silmaril/Raw/SSA/Isotope/LetSeq.lean), proof-relevant typed [monadic denotation](../../../Silmaril/Raw/SSA/Isotope/LetSeq/Semantics/Monadic.lean), and [`eval_iff_denote`](../../../Silmaril/Raw/SSA/Isotope/LetSeq/Semantics/OperationalDenotation.lean) for finite outcomes. The comparison uses `StateT σ SetM`, a compatible instruction relation and matching encoded free and bound environments. [`syntacticModelIsInitial`, `semantic_iff`](../../../Silmaril/Raw/SSA/Isotope/Theory/Models/LetSeq.lean) concern operation algebras satisfying the base equations. | [`LetSeq.inst`](../../../Silmaril/Raw/SSA/Isotope/Institution/LetSeq.lean) gives the equational institution. [`seqCaseCoHom`](../../../Silmaril/Raw/SSA/Isotope/Institution/Inclusions.lean) has [unconditional borrowing](../../../Silmaril/Raw/SSA/Isotope/Institution/Borrowing.lean). The inclusion preserves [typed monadic denotation](../../../Silmaril/Raw/SSA/Isotope/Morphism/SeqCase/Monadic.lean) and preserves and reflects [operational evaluation](../../../Silmaril/Raw/SSA/Isotope/Morphism/SeqCase/Operational.lean). Full Freyd categorical initiality and an ITree comparison were not audited. |
+| LetCase | [Locally nameless syntax](../../../Silmaril/Raw/SSA/Isotope/LetCase.lean) with sums and case; proof-relevant typed [monadic denotation](../../../Silmaril/Raw/SSA/Isotope/LetCase/Semantics/Monadic.lean). [`eval_iff_denote`](../../../Silmaril/Raw/SSA/Isotope/LetCase/Semantics/OperationalDenotation.lean) has the same comparison hypotheses as LetSeq. [`syntacticModelIsInitial`, `semantic_iff`](../../../Silmaril/Raw/SSA/Isotope/Theory/Models/LetCase.lean) concern the base equational algebras. | [`LetCase.inst`](../../../Silmaril/Raw/SSA/Isotope/Institution/LetCase.lean), [`caseIterCoHom`](../../../Silmaril/Raw/SSA/Isotope/Institution/Inclusions.lean) and [unconditional borrowing](../../../Silmaril/Raw/SSA/Isotope/Institution/Borrowing.lean). The inclusion has [monadic](../../../Silmaril/Raw/SSA/Isotope/Morphism/CaseIter/Monadic.lean) and [operational](../../../Silmaril/Raw/SSA/Isotope/Morphism/CaseIter/Operational.lean) agreement. [`CaseSSA`](../../../Silmaril/Raw/SSA/Isotope/Morphism/CaseSSA.lean) embeds expressions into Isotope λSSA with [operational agreement](../../../Silmaril/Raw/SSA/Isotope/Morphism/CaseSSASemantics.lean). Full Freyd categorical initiality and an ITree comparison were not audited. |
+| LetIter | [Proof-relevant `sound` and `categorical_denote_eq`](../../../Silmaril/SSA/Isotope/LetIter/Thms.lean) compare equations and their Kleisli arrows for lawful Elgot monads. [Thesis categorical models](../../../Silmaril/SSA/Thesis/Categorical/Thms.lean) give initiality into their strong Elgot Freyd models with the thesis model laws and typing coherence. The two formulations have an [explicit bridge](../../../Silmaril/SSA/Isotope/Bridge/Thms.lean). [Closed let-η counterexample](../../../Silmaril/SSA/Isotope/LetIter/Counterexample/Thms.lean) limits soundness for the weaker unrestricted exact categorical interface. | [`LetIter.inst`](../../../Silmaril/Raw/SSA/Isotope/Institution/LetIter.lean) is equational. [`iterSSAIso`](../../../Silmaril/Raw/SSA/Isotope/Institution/Observational/Isomorphism.lean) is an isomorphism after the observational quotient, for single-exit λSSA. [`Silmaril.Semantics.ITree`](../../../Silmaril/Semantics/ITree/Thms.lean) supplies a lawful Elgot model and [`ITree.Interpret.initial`](../../../Silmaril/Semantics/ITreeInterpret/Thms.lean) gives unique interpretation for a handler into a lawful Elgot monad under the tree smallness hypothesis. The [written-source tree development](../../../Silmaril/SSA/Isotope/LetIter/PaperExpression/Source/FreeTree/Response/Thms.lean) has its own hypotheses and observations. Its full coverage was not audited here. |
+| Acyclic λSSA and acyclic λRTL | The named [`Region`](../../../Silmaril/SSA/LambdaRTL/Defs.lean) has lexical `evalSSA` and mutable `evalRTL`. The instruction `Model` is over one value carrier with monadic operations and total input stores. [`evalObs_eq_evalSSA` and `evalObs_eq_evalSSA_of_isSSA`](../../../Silmaril/SSA/LambdaRTL/Thms.lean) drop the final store and assume `LawfulMonad` plus `NoClobber` or `IsSSA`, respectively. | [`ssaToRTL`](../../../Silmaril/SSA/LambdaRTL/Institution/Defs.lean) goes from SSA to the observation-only RTL institution. `rtlFull` observes the final store as well. [`versionTop_evalSSA`](../../../Silmaril/SSA/LambdaRTL/Version/Thms.lean) and [`versionCoHom`](../../../Silmaril/SSA/LambdaRTL/Version/Institution/Defs.lean) go in the other direction using initial version zero and `unpair (pair a b) = pure (a, b)`. A typed store model and categorical interpretation are absent from these headers. |
+| λSSA with general CFGs | Isotope [`Region` and `Region.Eval`](../../../Silmaril/SSA/Isotope/LambdaSSA/Defs.lean) use positional variables and jumps. [`Region.denote`](../../../Silmaril/Raw/SSA/Isotope/LambdaSSA/Denotation/Monadic/Region.lean) uses exact typing, typed label coproducts and Elgot iteration. The [categorical graphs](../../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Thms.lean) use distributive Freyd structure with strong Elgot iteration for regions. [`categoricalTermDenote_eq` and `categoricalRegionDenote_eq`](../../../Silmaril/SSA/Isotope/LambdaSSA/Kleisli/Thms.lean) specialize to Kleisli models with the corresponding typing-coherence premises and a lawful Elgot monad for regions. | The [observational compilations](../../../Silmaril/Raw/SSA/Isotope/Institution/Observational/Compilations.lean) and quotient isomorphism above use operational observations. [Machine RTL](../../../Silmaril/Machine/RTL/Thms.lean) is a separate SSA-form register machine; `toLambdaSSA_eval_iff` assumes a matching call oracle, and [`ofLambdaSSA_eval_iff`](../../../Silmaril/Machine/OfLambdaSSA/Thms.lean) is restricted to `RootFits`. A general typed operational-to-monadic adequacy theorem for this row was not audited. |
+| λRTL with loops | [`Loop.Region`](../../../Silmaril/SSA/LambdaRTL/Loop/Defs.lean) extends the named syntax with a self-recursive handler. [`Loop.Region.evalObs_eq_evalSSA_of_isSSA`](../../../Silmaril/SSA/LambdaRTL/Loop/Thms.lean) uses a lawful Elgot monad and the loop SSA judgment. | [`acyclicToLoopSSA` and `loopSSAToRTL`](../../../Silmaril/SSA/LambdaRTL/Loop/Institution/Defs.lean) are comorphisms at the exit/payload observation. A lowering of those loops to the forward CFG is absent from these headers. |
+| Flat typed SSA | [`FiniteCFG.HasType` and `erase_hasType_iff`](../../../Silmaril/Raw/SSA/Isotope/LambdaSSA/Flat.lean) relate heterogeneous block arguments and typed exits to ordinary λSSA CFG typing. [`encodeCFG_hasType`](../../../Silmaril/Raw/SSA/Isotope/Morphism/SSAIter/Encode.lean) checks the finite-sum LetIter encoding. | [`encodeCFG_eval`](../../../Silmaril/Raw/SSA/Isotope/Morphism/SSAIter/Correctness.lean) preserves finite evaluation under matching captured environments and the same primitive relation. [`encodeCFG_diverges`](../../../Silmaril/Raw/SSA/Isotope/Morphism/SSAIter/Divergence.lean) is the forward divergence comparison. A translation between this representation and the named forward graph is absent from the cited modules. A separate flat institution and an ITree-specific adequacy result were not audited. |
+| Forward flat SSA / mutable RTL | [`CFG`, `flatten`, `toRegion`, `run`](../../../Silmaril/SSA/LambdaRTL/CFG/Defs.lean) operate on explicit block arguments. [`run_flatten` and `run_eq_toRegion`](../../../Silmaril/SSA/LambdaRTL/CFG/Thms.lean) preserve the full mutable result in a lawful monad. | [`validate_obs_eq_evalSSA`](../../../Silmaril/SSA/LambdaRTL/CFG/Version/Thms.lean) requires validator acceptance and a dominance-scoped source region. `validate_versionTop_obs` replaces source SSA with the pair law and version-zero input. Both compare to the existing **region** semantics. At the audited baseline, a direct lexical runner for forward blocks was absent. Classical φ syntax, global name uniqueness and a flat CFG institution are outside this bridge. |
+| Cyclic named flat RTL and SSA | [`Cyclic.step` and `Cyclic.run`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Defs.lean) search the full table for each jump and iterate on the incoming label, payload and store. [`Versioning.compile`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean) generates a flat table with block-local SSA and packed edge arguments. | [`Cyclic.run_eq_forward`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Thms.lean) compares the full outcome when table and suffix lookup agree on every named block's syntactic targets. [`Versioning.run_commutes`](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean) compares exit and payload for the compiled graph, with version-zero inputs, a lawful Elgot monad and the pair law. |
+| Named compiler to typed Isotope | [`NamedFlat.compileTyped`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Thms.lean) elaborates the generated named table and checks exact capture, packet and exit types for the product and primitive fragment, including case on primitive sums. | [`entry_iff` and `step_iff`](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Thms.lean) compare finite entry and internal-step outcomes with numbered Isotope labels. The comparison uses shared stateless partial primitives and tagged values. [The whole-run bridge](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean) extends this to whole finite lexical runs, with an exact capture packet for the packed endpoint. |
 
 The public thesis formalization provides a separate reference point. Its
 [`TypedDominanceWellFormedFlat`](https://github.com/imbrem/thesis/blob/69a8126f2d3eb6d32050e0bd9511251b33dbcea7/formalization/thesis/Isotope/TAC/Bridge/DomFlatSemantics.lean)
@@ -56,7 +56,7 @@ either path, assuming the pair law and source inputs at version zero.
 `CFG.versioned_isSSA` gives dominance-scoped SSA, and
 `CFG.versioned_blockLabels` preserves the ordered block-label list including
 repetitions.
-[Flat versioning header](../../Silmaril/SSA/LambdaRTL/CFG/Version/Flat/Thms.lean)
+[Flat versioning header](../../../Silmaril/SSA/LambdaRTL/CFG/Version/Flat/Thms.lean)
 
 `CFG.ofRegion?` recognizes precisely the image of `CFG.toRegion`. It peels
 outer joins to recover the block list and keeps conditional terminators inline.
@@ -65,11 +65,11 @@ At runtime the total `CFG.versioned` runs the structured versioner and the
 reifier, using an erased proof that the reifier succeeds. This preserves
 the original labels and the forward suffix lookup convention, including
 targets absent from the current suffix.
-[Reifier definitions](../../Silmaril/SSA/LambdaRTL/CFG/Version/Flat/Defs.lean)
+[Reifier definitions](../../../Silmaril/SSA/LambdaRTL/CFG/Version/Flat/Defs.lean)
 
 For running the **same** CFG in both modes,
 `CFG.runSSA_eq_obs_of_isSSA` uses the readback's `IsSSA` judgment with the same lawful monad.
-[Forward CFG theorem header](../../Silmaril/SSA/LambdaRTL/CFG/Lexical/Thms.lean)
+[Forward CFG theorem header](../../../Silmaril/SSA/LambdaRTL/CFG/Lexical/Thms.lean)
 
 The diamond regression has two named branch blocks and a shared join. The
 unversioned mutable graph returns 12 or 21 after overwriting a live-in, whereas
@@ -77,7 +77,7 @@ reading the same graph lexically leaves the original value 7 at the join. The
 generated flat graph passes the new value in its jump argument and gives
 the two mutable results. The regression checks that the generator returns
 the expected block list and both runs compute directly on that output.
-[Checked regression](../../Silmaril/SSA/LambdaRTL/CFG/Lexical/Examples/Thms.lean)
+[Checked regression](../../../Silmaril/SSA/LambdaRTL/CFG/Lexical/Examples/Thms.lean)
 
 ```sh
 lake build --wfail Silmaril.SSA.LambdaRTL.CFG.Version.Flat.Thms \
@@ -95,14 +95,14 @@ and store. The entry executes once, then `Cyclic.run` iterates the step.
 named block, using the suffix after that block. The entry searches the whole
 table in both modes. The agreement proof uses lawful monadic sequencing and
 the iteration fixpoint law.
-[Cyclic semantics and agreement](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Thms.lean)
+[Cyclic semantics and agreement](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Thms.lean)
 
 The `Part` regression counts down along `10 → 20 → 10`, incrementing a
 register on each visit to block 20. After two back-edge transfers, full-table
 lookup exits at label 99 with payload 2 and final registers `(0, 2)`. The forward
 runner exits on the first backward transfer at label 10 with payload 1 and
 final registers `(1, 1)`.
-[Finite back-edge trace](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
+[Finite back-edge trace](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
 
 ### Cyclic versioning
 
@@ -115,7 +115,7 @@ block decodes its packet into fresh local versions before executing its body.
 Reentry starts a new lexical scope with the block parameter as its only free
 variable. Version-zero inputs supply the entry context. Register and label
 names need decidable equality, and the support comes from the graph alone.
-[Compiler definitions](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean)
+[Compiler definitions](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean)
 
 `entry_commutes` and `step_commutes` are equalities of effectful computations
 in the same lawful monad. They reuse the same primitive interpretation and
@@ -125,7 +125,7 @@ preserve the exit and payload. The generated countdown uses the same back
 edges and returns payload 2 at exit 99. This result concerns the named flat
 table and its block-local SSA scopes. The typed Isotope dispatcher adapter
 has a separate syntax and interface.
-[Cyclic versioning theorems](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
+[Cyclic versioning theorems](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
 
 ```sh
 lake build --wfail Silmaril.SSA.LambdaRTL.CFG.Cyclic.Version.Thms \
@@ -146,7 +146,7 @@ The fragment accepts variables, unit, products, primitive applications,
 single and pair bindings, and cases on sum-valued operands. Explicit
 injections and abort are rejected by this adapter, and callers supply the
 profile for the checker.
-[Scoped elaboration and type checking](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Thms.lean)
+[Scoped elaboration and type checking](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Thms.lean)
 
 The finite semantic comparison uses tagged Isotope values for the named
 model, with ordinary partial pair and sum destructors. The primitive
@@ -161,7 +161,7 @@ discriminant type would have to be its own right summand. Exposing
 classification as a `num → num + num` primitive on the same source loop
 allows the generated table to check. Its entry and the `20 → 10`
 transfer agree at the numbered label and updated packet.
-[Countdown interface regression](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
+[Countdown interface regression](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
 
 ### Closing the generated entry for the dispatcher
 
@@ -175,7 +175,7 @@ typed incoming parameters. It returns an `Option` whose successful result
 carries `HasType .nil R E` and the erasure equations. Its execution proofs
 use those equations. Acceptance is checked for each supplied graph and packet
 producer.
-[Capture closure and finite execution](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/Thms.lean)
+[Capture closure and finite execution](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/Thms.lean)
 
 When the packet expression has exactly the original environment's packed
 values and the initial primitive state as its sole finite outcome,
@@ -186,7 +186,7 @@ graph, preserving the exit index in the packed sum, the payload, and the
 final primitive state. The classified countdown exercise closes the actual
 compiled graph over both captures, follows two back edges, and returns
 payload 2 at external slot zero.
-[Closed countdown regression](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
+[Closed countdown regression](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
 
 ### Whole finite runs from the named compiler
 
@@ -198,7 +198,7 @@ the entry environment agrees with the named store at every capture's
 version-zero name. Induction on `Part.Runs` and on Isotope's `Follow`
 constructs a finite exit witness in both directions. Successful named jump
 targets have a number because elaboration checks every branch target.
-[Finite execution correspondence](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean)
+[Finite execution correspondence](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean)
 
 The generated destination packet is already a tagged value and is passed
 unchanged to the Isotope block parameter. A named hit uses the first matching
@@ -218,7 +218,7 @@ constructed pair. The source starts with the version-zero store, and
 `obs` retains its exit label and payload. The Isotope hypotheses remain
 accepted elaboration, capture agreement, and the exact state-preserving
 capture packet.
-[Mutable source corollary](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean)
+[Mutable source corollary](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean)
 
 The classified countdown uses the actual compiled graph and both captures.
 The named runner exits at label 99 with payload 2, which the open graph reports
@@ -226,7 +226,7 @@ at external slot zero and the packed graph reports with its sum tag. Five
 named step calls leave the jump to 99 pending. The sixth call observes the
 exit because table lookup misses. The packed evaluation also reflects back
 to the mutable source's numbered exit with the same payload.
-[Checked named and packed countdown](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
+[Checked named and packed countdown](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
 
 ### Infinite internal paths
 
@@ -240,7 +240,7 @@ selected Isotope path to a named transfer at each position, preserving its
 label index and tagged payload. Atomic Isotope divergence on a flat table can
 only continue by completing successive internal block evaluations. Each
 individual flat body has finite syntax and contains no nested CFG.
-[Infinite execution correspondence](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Infinite/Thms.lean)
+[Infinite execution correspondence](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Infinite/Thms.lean)
 
 `Capture.diverges_iff` transports the path using entry and block evaluation
 under the exact state-preserving capture packet. `packed_infinite_run_iff`
@@ -254,7 +254,7 @@ The same two-capture table admits a primitive interpretation that repeats
 undefined at the first block. Both runners return `Part.none`. Only the
 repeating interpretation has an infinite transfer witness and packed
 divergence.
-[Repeated back edge and stuck-primitive regression](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
+[Repeated back edge and stuck-primitive regression](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Examples/Thms.lean)
 
 ### Visible requests on the generated named table
 
@@ -267,7 +267,7 @@ are successful elaboration and matching initial captures. Each side uses the
 same primitive evaluator, so a primitive's supplied tree determines its
 behavior. The proof preserves the existing erased semantics for structural
 shape mismatches.
-[Entry, step, and whole-run ITree theorems](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Thms.lean)
+[Entry, step, and whole-run ITree theorems](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Thms.lean)
 
 `compile_run_tree` consumes the elaboration equation carried by the actual
 `compileTyped` result. It lifts the local equations through weak ITree
@@ -282,7 +282,7 @@ agreement through local binders. The capture decoder uses this lemma with
 the actual product-field renaming. In feedback, the closed block's sole
 original slot is its incoming tagged packet. The closure's block erasure
 equation and agreement on that slot identify the block trees.
-[Scoped erased-tree transport](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Scoped/Thms.lean)
+[Scoped erased-tree transport](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Scoped/Thms.lean)
 
 `Capture.graph_tree` accepts an arbitrary producer tree. The typed capture
 expression must have the tree of that producer followed by `packEnv n` of
@@ -294,13 +294,13 @@ every reply, and `HasType .nil R E` and `Closes` for the closed graph.
 `Capture.close` checks the producer expression at the exact type
 `packedInputType β.toList`. The packed result uses the original external
 index and tagged payload to form the dispatcher's single exit value.
-[Effectful capture and packed execution](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Thms.lean)
+[Effectful capture and packed execution](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Thms.lean)
 
 The fixture checks `Interaction.Typed.Compatible` for typed `Nat` replies
 and the exact capture packet. The general corollary applies to its actual
 capture-closed table. The resulting packed tree feeds the capture reply
 into the seed request and each tick reply into the next tick's operand.
-[Typed capture and repeated back-edge requests](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Typed capture and repeated back-edge requests](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 ### Refinement through a common capture producer
 
@@ -313,7 +313,7 @@ relation must also be preserved by binding pointwise related continuations
 to the common producer. When the other continuation also has an accepted
 packed dispatcher, its `packed_run_tree` equation rewrites the specification
 side to that dispatcher.
-[Conditional refinement transport](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Thms.lean)
+[Conditional refinement transport](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Thms.lean)
 
 `TraceLE` instantiates the transport with inclusion of finite observations.
 Each completed exchange records a request and a reply of its actual reply
@@ -323,9 +323,9 @@ allows substitution on either side and `τ` is invisible. The proofs follow
 the same replies through the common producer and show that a pure return map
 changes only result endpoints. Literal inclusion of whole `Tree.observe`
 nodes fails this bind law because it compares their children by equality.
-[Trace definitions](../../Silmaril/Semantics/ITree/Trace/Defs.lean)
-· [Trace composition laws](../../Silmaril/Semantics/ITree/Trace/Thms.lean)
-· [Whole-node counterexample](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Examples/Thms.lean)
+[Trace definitions](../../../Silmaril/Semantics/ITree/Trace/Defs.lean)
+· [Trace composition laws](../../../Silmaril/Semantics/ITree/Trace/Thms.lean)
+· [Whole-node counterexample](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Examples/Thms.lean)
 
 `packed_run_tree_traceLE` uses the existing accepted elaboration, typed
 closure, capture packet equation and version-zero agreement at each value
@@ -334,8 +334,8 @@ capture fixture and makes seed reply `0` go silent. After capture reply `7`
 and seed reply `0`, the richer specification has a terminating trace with
 the tagged exit `(0, .inl (atom 0))`. The accepted packed run has no such
 trace, and its observations are included in the specification's.
-[Packed refinement theorem](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Trace/Thms.lean)
-· [Directed capture regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Packed refinement theorem](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Trace/Thms.lean)
+· [Directed capture regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 On deterministic weak trees, `eq_iff_traceLE` equates mutual finite
 inclusion with weak tree equality. A terminal observation fixes the return
@@ -347,9 +347,9 @@ the weakly equal representatives. `packed_run_tree_eq_iff_traceLE` compares
 a packed specification with the whole named run after capture and exit
 retagging. The visible capture fixture checks the equivalence and uses the
 partial order for its strict comparison.
-[Weak tree partial order](../../Silmaril/Semantics/ITree/Trace/Thms.lean)
-· [Packed comparison](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Trace/Thms.lean)
-· [Capture regressions](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Weak tree partial order](../../../Silmaril/Semantics/ITree/Trace/Thms.lean)
+· [Packed comparison](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Refinement/Trace/Thms.lean)
+· [Capture regressions](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 Silent divergence contributes only an empty prefix at the point where it
 occurs. Inclusion can replace it with further events or a return, so it
@@ -357,7 +357,7 @@ does not preserve may-divergence as a positive observation. The relation
 compares attainable finite progress and returns. It does not assert
 must-termination, fairness, or an infinite-path witness. The equality result
 concerns deterministic weak-tree denotations.
-[Silent divergence law](../../Silmaril/Semantics/ITree/Trace/Thms.lean)
+[Silent divergence law](../../../Silmaril/Semantics/ITree/Trace/Thms.lean)
 
 ### Ordered sequencing and feedback
 
@@ -370,7 +370,7 @@ continue at the same feedback state in both trees. A final return or
 request is preserved, and replies are compared by induction on the
 remaining finite trace. This gives pointwise body monotonicity
 `TraceLE.iter` for the existing iterator.
-[Ordered weak ITree laws](../../Silmaril/Semantics/ITree/Trace/Thms.lean)
+[Ordered weak ITree laws](../../../Silmaril/Semantics/ITree/Trace/Thms.lean)
 
 `packedExecution_traceLE` lifts entry and block comparisons to the actual
 packed CFG executions at a common positional interface. Each block
@@ -379,8 +379,8 @@ same outward tagging to the result. The primitive interpreters and
 ambient environments can differ. The captured back-edge fixture compares
 two interpretations that share the capture and seed requests and differ
 after tick reply `0`.
-[Packed CFG refinement](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/PackedTrace/Thms.lean)
-· [Capture and back-edge regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Packed CFG refinement](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/PackedTrace/Thms.lean)
+· [Capture and back-edge regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 These laws use finite observations of deterministic weak trees. They give
 no arbitrary suprema, preservation of may-divergence, or completeness for
@@ -392,7 +392,7 @@ syntactic rewrites.
 ITrees with pointwise `TraceLE` on arrows. Composition is monotone in both
 arguments, and the categorical iterator is monotone using its existing
 coproduct comparison and weak-tree implementation.
-[Ordered Kleisli category](../../Silmaril/Semantics/ITree/Kleisli/Thms.lean)
+[Ordered Kleisli category](../../../Silmaril/Semantics/ITree/Kleisli/Thms.lean)
 
 `Program.ofCFG` uses the literal typed singleton representative of packed
 execution. Its existing typed denotation agrees with the actual guarded
@@ -400,7 +400,7 @@ packed arrow. For two such programs at a common exit interface,
 `satisfies_ofCFG_iff` identifies the typed hom order with the comparison of
 their erased packed trees. The reflection uses injective pure result
 encoding in the same event family.
-[Packed semantics and satisfaction](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Thms.lean)
+[Packed semantics and satisfaction](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Thms.lean)
 
 `Model.reduct` accepts the existing primitive `SignatureMap` with identity
 type component and a bottom-preserving Boolean effect component. The value
@@ -412,8 +412,8 @@ relabelling the already packed representative with satisfaction in the
 reduct. The regression identifies two opcodes through a non-injective map
 and checks a strict comparison between a silent and a visible packed
 program.
-[Reduct definition](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Thms.lean)
-· [Packed relabelling regression](../../Silmaril/Proofs/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Regression.lean)
+[Reduct definition](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Thms.lean)
+· [Packed relabelling regression](../../../Silmaril/Proofs/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Regression.lean)
 
 This comparison uses a shared event family. Type-changing maps and
 reflection along event renaming are outside the checked law.
@@ -427,8 +427,8 @@ existing capture-closure algorithm on the mapped table and mapped producer.
 After projecting out the certificates, its result is the mapped original
 result, including failure. The decoder and position of each packed capture
 are unchanged.
-[Flat table typing](../../Silmaril/SSA/Isotope/LambdaSSA/Flat/InstructionMap/Thms.lean)
-· [Executable capture closure](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/InstructionMap/Thms.lean)
+[Flat table typing](../../../Silmaril/SSA/Isotope/LambdaSSA/Flat/InstructionMap/Thms.lean)
+· [Executable capture closure](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/InstructionMap/Thms.lean)
 
 The routed entry and the literal dispatcher commute with relabelling.
 `packedExecutionRegion_mapInstr` is a propositional equality of written
@@ -437,14 +437,14 @@ also identifies the exact typed singleton representatives using proof
 irrelevance for their typing certificates. `satisfies_ofCFG_map_iff` applies
 the ordered reduct law to the repacked tables, with an identity type map, a
 bottom-preserving Boolean effect map, and a shared event family.
-[Packed syntax](../../Silmaril/SSA/Isotope/LambdaSSA/Flat/InstructionMap/Packing/Thms.lean)
-· [Ordered satisfaction square](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Thms.lean)
+[Packed syntax](../../../Silmaril/SSA/Isotope/LambdaSSA/Flat/InstructionMap/Packing/Thms.lean)
+· [Ordered satisfaction square](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Thms.lean)
 
 The generated capture fixture maps seed and tick to the same opcode. It
 reruns capture closure on the mapped table, then checks the typed packed
 equality and strict satisfaction against a silent self-loop. The separating
 trace uses the capture reply and follows the back edge to the next tick.
-[Capture and back-edge regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Capture and back-edge regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 ### Institution of ordered flat comparisons
 
@@ -454,7 +454,7 @@ external payload profile and the unit entry of packed execution. Each side
 keeps its own internal labels and types. Sentence translation maps the
 actual tables, with identity and composition checked on the syntax and
 proof irrelevance for the typing witnesses.
-[Signatures and sentences](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Institution/Defs.lean)
+[Signatures and sentences](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Institution/Defs.lean)
 
 Models are discrete categories of the compatible typed and erased weak
 ITree interpretations with fixed atomic carriers and a shared event family.
@@ -465,14 +465,14 @@ recovers the typed computations from the erased primitive interpretation
 using injective result encoding, then recovers the pure functions on
 bottom-effect instructions. The corridor's satisfaction field is the
 ordered packed comparison square on the two written tables.
-[Institution and functor laws](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Institution/Thms.lean)
+[Institution and functor laws](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Institution/Thms.lean)
 
 An open table is input to the executable partial `Capture.close` front end.
 A successful result supplies a capture-free table for a sentence. In the
 cyclic non-injective fixture, the institution translates to the table
 returned by relabelling and rerunning closure. The corridor checks strict
 satisfaction using the existing visible back-edge trace.
-[Capture and back-edge regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Capture and back-edge regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 ### Edge arguments for a normalized φ port
 
@@ -487,15 +487,15 @@ interface. Its transfer proof needs to show that encoding the incoming
 predecessor's row before binding any destinations gives the same values
 as simultaneous φ assignment. Predecessor and parallel-edge conditions
 belong to that lowering, as described in the thesis crosswalk.
-[Edge encoding](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean)
-· [Step theorem](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
-· [Thesis crosswalk](lambdassa-theorem-crosswalk.md#conventional-φ-nodes-and-block-arguments)
+[Edge encoding](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean)
+· [Step theorem](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
+· [Thesis crosswalk](../compilers/lambdassa-theorem-crosswalk.md#conventional-φ-nodes-and-block-arguments)
 
 `NamedFlat.run_iff` applies to an accepted named lexical table with those
 packet arguments, with the same shared `Part` primitives and capture
 agreement. This endpoint is independent of which lowering produced the
 table.
-[Lexical whole-run theorem](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean)
+[Lexical whole-run theorem](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/WholeRun/Thms.lean)
 
 ```sh
 lake build --wfail Silmaril.SSA.Isotope.Bridge.NamedFlat.WholeRun.Thms \
@@ -517,7 +517,7 @@ from unit to the sum of one shared external payload profile. Packing
 preserves that profile and applies `Program.ofCFG` to each written table.
 The packed room evaluates both programs with the existing weak ITree
 order.
-[Packed rooms and sentence map](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Packed/Institution/Defs.lean)
+[Packed rooms and sentence map](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Packed/Institution/Defs.lean)
 
 `packSentence_map` is an equality of typed syntax. Its two program
 equalities come from `Program.ofCFG_mapInstr`. The model side of the
@@ -526,15 +526,15 @@ Packing preserves and reflects satisfaction in each model and semantic
 consequence between translated sentences. The relabelled cyclic
 capture fixture checks the bundled square against the program obtained
 by rerunning closure and checks strict satisfaction in the packed room.
-[Comorphism and laws](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Packed/Institution/Thms.lean)
-· [Cyclic regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Comorphism and laws](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Packed/Institution/Thms.lean)
+· [Cyclic regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 The sentence map is noninjective on typed flat syntax. A graph that exits
 immediately can have an unreachable self-loop carrying either a unit or an
 empty parameter. The two annotations give distinct flat sentences and
 the same written packed program. The witness concerns internal profile
 annotations.
-[Noninjectivity witness](../../Silmaril/Proofs/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Packed/Institution.lean)
+[Noninjectivity witness](../../../Silmaril/Proofs/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Packed/Institution.lean)
 
 ### Packing with a typed external entry
 
@@ -546,8 +546,8 @@ same context under its own local payload binder. `Program.ofCFGEntry`
 runs the existing one-label packed dispatcher under the pure decoder for
 `Region.packedInputType β.toList`. The context head is the right field
 and the product terminates in unit.
-[Entry representative](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Entry/Defs.lean)
-· [Institution data](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Entry/Institution/Thms.lean)
+[Entry representative](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Entry/Defs.lean)
+· [Institution data](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Entry/Institution/Thms.lean)
 
 `satisfies_ofCFGEntry_iff` compares weak traces at every value of the
 packed input type using the compatible typed and raw model. The
@@ -557,7 +557,7 @@ shared models give satisfaction and entailment in both directions. The
 signature maps still have identity type components and preserve bottom
 Boolean effect in a fixed event family. The original unit-entry
 `FlatInstitution` and its packing map remain available.
-[Pointwise satisfaction and relabelling](../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Entry/Thms.lean)
+[Pointwise satisfaction and relabelling](../../../Silmaril/SSA/Isotope/LambdaSSA/Semantics/ITree/Ordered/Flat/Entry/Thms.lean)
 
 `Capture.close` accepts a producer typed in the empty context and returns
 a capture-free graph. The supplied-entry path starts with the existing
@@ -568,8 +568,8 @@ uses the actual `compileTyped` back-edge graph with input `((), 7)`.
 The first mapped tick receives 7, and successive replies 3 and 5 become
 the next tick operands. A silent loop refines the relabelled cycle at
 every typed input, and that trace at 7 separates the reverse comparison.
-[Named supplied-entry theorem](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Thms.lean)
-· [Cyclic regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Named supplied-entry theorem](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Capture/Thms.lean)
+· [Cyclic regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 ### Admitted named comparisons at a typed entry
 
@@ -580,7 +580,7 @@ position. The product input is the same record as in `Program.ofCFGEntry`.
 lookup at each supplied name, and `store_version_zero` checks the
 projection to a mutable input store. Names outside the supplied profile
 have the default value unit.
-[Typed record and store](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Thms.lean)
+[Typed record and store](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Thms.lean)
 
 `Entry.SSA.admit` checks a named lexical table at its supplied internal
 profile. `Entry.RTL.admit` uses the actual `compileTyped` result of cyclic
@@ -591,9 +591,9 @@ the original block count, including failure of untyped elaboration.
 Sentence translation transports the certificate at its written internal
 profile, so both squares use literal syntax equality and proof
 irrelevance. They require no independent choice of a typing profile.
-[Elaboration law](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/InstructionMap/Thms.lean)
-· [Versioning law](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/InstructionMap/Thms.lean)
-· [Admission and translation](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Institution/Defs.lean)
+[Elaboration law](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/InstructionMap/Thms.lean)
+· [Versioning law](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/InstructionMap/Thms.lean)
+· [Admission and translation](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Institution/Defs.lean)
 
 The named rooms use the flat room's models and reducts. Their satisfaction
 compares finite weak traces of the actual named runners at every typed
@@ -605,14 +605,14 @@ same typed input. The two comorphisms compose with the open flat packing
 map and their satisfaction laws hold in both directions. Named lexical
 admission checks the supported table and its typed elaboration. Global
 φ certification, and named `Part` linking, have separate APIs.
-[Runner agreement and comorphisms](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Institution/Thms.lean)
+[Runner agreement and comorphisms](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Institution/Thms.lean)
 
 The generated cyclic example supplies `((), 7)` directly. The
 noninjective seed/tick map is tested against fresh execution of the
 admission checker at the same profile. The named mutable trace witnesses
 strict refinement from a silent self-loop, and the composed comorphism
 transports the comparison to packed satisfaction.
-[Cyclic regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
+[Cyclic regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Examples.lean)
 
 ### Typed live-outs at mutable exits
 
@@ -623,7 +623,7 @@ branch to a missing label it pairs the old argument with an ordered,
 right-nested register record ending in unit. The same lookup determines
 internal edges, and their arguments are preserved. The transformation
 uses only variables, pairs, and unit.
-[Exit transformation](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/LiveOut/Defs.lean)
+[Exit transformation](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/LiveOut/Defs.lean)
 
 `run_project` proves the whole-run equation with the projected original
 exit, including the same effects and final store in the underlying
@@ -632,7 +632,7 @@ mutable execution. It uses a step square and lawful Elgot iteration.
 transformed source. The new reads go through the versioner's existing
 register support and current-version calculation, including when a
 register was only written in the original CFG.
-[Mutable and lexical runner equations](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/LiveOut/Thms.lean)
+[Mutable and lexical runner equations](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/LiveOut/Thms.lean)
 
 The typed checker admits the actual versioned table at the supplied
 block profiles and the enlarged external payload types. The original
@@ -642,14 +642,14 @@ packed result with the original mutable runner's projected exit.
 `satisfies_iff` gives both directions of pointwise trace comparison at a
 common projection interface. This adds a separate observation with
 selected fields alongside the existing forgetful institution.
-[Typed admission and comparison](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/Thms.lean)
+[Typed admission and comparison](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/Thms.lean)
 
 The fixture picks one of two fields from the same supplied record, writes
 it to a register, then jumps to a block that exits with unit. The old
 exit observations agree for every input. The packed observations at
 `(((), 7), 9)` return the distinct live-outs 7 and 9. The checker also
 rejects a unit declaration for the numeric live-out.
-[Checked fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOutExamples.lean)
+[Checked fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOutExamples.lean)
 
 ### Relabelling typed live-out comparisons
 
@@ -660,8 +660,8 @@ preserves lookup hits and misses. `project_reduct` uses the same pair and
 unit operations for the caller's ordered register list. Together the laws
 give `observe_mapOp`, an equality of whole weak trees at the same typed
 input record, including the tagged old argument and ordered fields.
-[Runner reduct](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/InstructionMap/Thms.lean)
-· [Attachment and projection](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/LiveOut/InstructionMap/Thms.lean)
+[Runner reduct](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/InstructionMap/Thms.lean)
+· [Attachment and projection](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/LiveOut/InstructionMap/Thms.lean)
 
 `Admission.map` transports an existing certificate through the named
 versioning and elaboration maps at its supplied block profiles. The
@@ -673,7 +673,7 @@ and `toPacked_satisfies_map_iff` preserves and reflects pointwise
 satisfaction in the reduct. The signature maps fix types and the event
 family and preserve bottom Boolean effect. The admission law concerns
 certificate transport at those profiles.
-[Certificate transport and institution](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/Institution/Thms.lean)
+[Certificate transport and institution](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/Institution/Thms.lean)
 
 The fixture identifies two effectful opcodes. Both renamed sources can
 request the same operation with argument 7 and receive reply 11. One
@@ -682,7 +682,7 @@ internal jump. Their old unit results agree at that trace, while their
 ordered live-out records are `(11, 7)` and `(7, 7)`. The fixture also
 reruns admission of the renamed reply-carrying graph at the same
 profile.
-[Checked relabelling fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOutExamples.lean)
+[Checked relabelling fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOutExamples.lean)
 
 ### Structural captures under event relabelling
 
@@ -695,7 +695,7 @@ decoded packets. Feeding those dispatchers directly to the typed-entry room
 would require changing its common-record interface. It would also require
 expressing the joint store restriction and exposing the selected live-outs
 in the result type.
-[Typed-entry sentences](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Institution/Defs.lean)
+[Typed-entry sentences](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Institution/Defs.lean)
 
 The handled-trace institution compares the actual executions at the two
 independent checked packets, over a common primitive event signature and
@@ -707,13 +707,13 @@ aggregate verdict decides validity across all target policies at every
 jointly typed store. The comparison fixes the exit list, payload types and
 ordered selected live-outs. Label and register renaming belongs to a
 different signature action.
-[Structural satisfaction and witness transport](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Refinement/Institution/Thms.lean)
+[Structural satisfaction and witness transport](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Refinement/Institution/Thms.lean)
 
 The regression repeats a capture at two compatible types. A completed
 request leads to the same ordered exit on both sides, with distinct
 selected live-outs. The extracted directed witness still separates the
 actual packed runs after embedding the request key in a larger signature.
-[Repeated-capture fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
+[Repeated-capture fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
 
 ### Renaming registers in structural capture comparisons
 
@@ -722,7 +722,7 @@ block parameters. Live-out attachment uses the corresponding register at
 each position in the original field list. The packet-closed cyclic run
 theorems then give equality of the numbered exit and selected payload
 trees at corresponding stores, using the same primitive interpretation.
-[Mutable run theorem](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/RegisterRename/Thms.lean)
+[Mutable run theorem](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/RegisterRename/Thms.lean)
 
 Exact named elaboration produces the same positional table after
 an injective register map. `StructuralEntry.rename` carries its admission
@@ -732,15 +732,15 @@ each representative by inverse lookup. Repeated occurrences keep their
 types and continue to share one register value. The decoder, empty-domain
 flag, directed verdict, and extracted trace agree. The witness store moves
 to the corresponding register names.
-[Elaboration theorem](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/RegisterRename/Thms.lean)
-· [Structural decision and witness theorems](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/RegisterRename/Thms.lean)
+[Elaboration theorem](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/RegisterRename/Thms.lean)
+· [Structural decision and witness theorems](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/RegisterRename/Thms.lean)
 
 At the two checked seeds, register renaming composes with the handled-trace
 satisfaction square for a faithful event relabelling. The regression moves
 both the repeated capture and the selected live-out register and exercises
 the renamed extractor after a completed primitive request. The same ordered
 exit and encoded payload still distinguish the two runs.
-[Repeated-capture fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
+[Repeated-capture fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
 
 ### Structural comparisons on the original named SSA translations
 
@@ -760,7 +760,7 @@ original versioned endpoints for every jointly typed store and shared
 reply policy. An extracted directed trace refutes that sentence in the
 all-replies model, including when the separation occurs in the selected
 live-out after a completed request.
-[Named SSA refinement and witness](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Refinement/NamedSSA/Thms.lean)
+[Named SSA refinement and witness](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Refinement/NamedSSA/Thms.lean)
 
 The lexical certificate gives scoped named SSA. Exact typed admission for
 the independently supplied packets comes from the checked public entries.
@@ -769,7 +769,7 @@ different sum types with overlapping encodings. The ordinary open entry
 checker assigns one type to that slot and cannot type the pair at those
 two distinct types. Structural decoding establishes each packet from the
 same raw value instead.
-[Repeated-capture fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
+[Repeated-capture fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
 
 ### A typed named entry for individual capture occurrences
 
@@ -789,7 +789,7 @@ row and exit profiles. Successful admission relates the actual named
 runner to its exact flat code. With a checked source seed, that runner
 agrees with both the original mutable graph and its existing lexical SSA
 translation, with the same ordered exit, payload and selected live-outs.
-[Occurrence adapter and runner equations](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Thms.lean)
+[Occurrence adapter and runner equations](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Thms.lean)
 
 Exact admission of the compiled public dispatcher and agreement between its
 selected capture slot type and the structural packet type suffice to admit
@@ -798,7 +798,7 @@ with the exact type of each occurrence and targets the same label. The
 checker reuses the admitted rows under the new capture context, preserving
 their erased code and the ordered exit profile. A well-typed initial store
 is needed to decode a runtime seed.
-[Derived occurrence admission](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Thms.lean)
+[Derived occurrence admission](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Thms.lean)
 
 The existing directed verdict decides the handled-trace sentence on the
 two admitted occurrence-entry runners. Each side supplies its exact named
@@ -807,7 +807,7 @@ decoded from the same store. A failed decode yields no pointwise verdict.
 The aggregate quantifies over the jointly decoded domain and retains
 its separate empty-domain flag. The extracted representative and trace
 supply a counterexample in the all-replies model.
-[Occurrence-entry satisfaction and witness](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Refinement/Thms.lean)
+[Occurrence-entry satisfaction and witness](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Refinement/Thms.lean)
 
 `StructuralEntry.checkOccurrenceComparison?` takes two structural RTL
 entries and checks both dispatcher packet types. On success it derives both
@@ -819,7 +819,7 @@ finite verdict reports an empty domain separately. Each verdict concerns the
 same ordered exits and selected live-outs in the admitted occurrence runners.
 Register renaming preserves compatibility and the sentence at the
 transported seeds.
-[Checked structural comparison](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Thms.lean)
+[Checked structural comparison](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Thms.lean)
 
 For opcode changes, the occurrence comparison uses the existing trace
 signature arrows, with injective complete request keys and bijective typed
@@ -829,7 +829,7 @@ translated sentence. Satisfaction in a target reply policy then agrees
 with satisfaction in its reduct. At successfully decoded seeds the same
 square applies to the original named RTL sentences, including ordered
 exits and selected live-outs.
-[Opcode mapping and handler reduct](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/InstructionMap/Thms.lean)
+[Opcode mapping and handler reduct](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/InstructionMap/Thms.lean)
 
 A type-preserving opcode map can construct the renamed structural entries
 directly. The typed dispatcher keeps its argument and reply slots, the
@@ -838,7 +838,7 @@ the occurrence store. An independent successful recheck yields that same
 mapped code after erasing scope indices. The reduct square for this
 construction takes the primitive interpretation law for the supplied
 trace arrow as its remaining semantic premise.
-[Checked opcode compilation](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/InstructionMap/Compilation/Thms.lean)
+[Checked opcode compilation](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/InstructionMap/Compilation/Thms.lean)
 
 The checked fragment forms an institution of original RTL pairs at a common
 store, with fixed register names, ordered exits and selected live-outs.
@@ -849,7 +849,7 @@ Identity and composition act on the original graphs and store. Admission
 transports along each arrow, and the translated occurrence sentence is
 independent of the admission certificate. The comorphism into the existing
 handled-trace institution uses its discrete policy models and their reduct.
-[Checked occurrence institution](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Institution/Thms.lean)
+[Checked occurrence institution](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Institution/Thms.lean)
 
 The occurrence sentence is directed. Under a reduced reply policy, every
 finite handled observation of the original left runner must occur on the
@@ -859,7 +859,7 @@ The existing pointwise checker decides universal policy validity of the
 translated sentence. Reflection of finite trace inclusion uses injective
 complete keys and surjective backward replies. The per-model comparison
 uses the existing trace arrows with bijective typed replies.
-[Directed occurrence refinement](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Institution/Refinement/Thms.lean)
+[Directed occurrence refinement](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Institution/Refinement/Thms.lean)
 
 The occurrence comorphism also has a policy-poset version at a fixed state
 carrier and initial-state predicate. Policies are ordered by inclusion of
@@ -869,7 +869,7 @@ functor at each signature and keeps the same satisfaction iff.
 Satisfaction is antitone because adding allowed transitions adds finite
 replays. A checked cyclic pair with the same first request satisfies the
 sentence when replies are denied and fails when that request can complete.
-[Ordered reply policies](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Institution/Policy/Thms.lean)
+[Ordered reply policies](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/Comparison/Institution/Policy/Thms.lean)
 
 At fixed handler policy, finite handled-trace inclusion is a precongruence
 for sequencing with a common continuation on the complete typed return.
@@ -880,7 +880,7 @@ the arm. Replay reuses the exact typed exchanges and their state path.
 For a projected result, plugging applies when the continuation factors
 through that projection. A context that reads a discarded store field
 can separate two projected-equal computations.
-[Handled-trace sequencing](../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Thms.lean)
+[Handled-trace sequencing](../../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Thms.lean)
 
 For native LetCase with one typed input slot and no free names, this
 comparison gives a category with poset homs at a fixed primitive
@@ -890,7 +890,7 @@ typed input and every handler state. Composition uses a written let and
 the typed weakening of its continuation. Its denotation is ITree bind,
 which gives the category laws and joint monotonicity. The quotient is
 semantic in the chosen model.
-[Typed handled-trace category](../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Thms.lean)
+[Typed handled-trace category](../../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Thms.lean)
 
 Native sums give ordered binary coproducts in this category. The written
 injections are pure returns. The written case evaluates only the arm
@@ -898,19 +898,19 @@ selected by the typed tag. Restricting a sum arrow along its two
 injections is an order isomorphism to the pair of arm homs, with native
 copairing as its inverse. The native empty type is initial, with the
 written abort on its input slot as the chosen arrow.
-[Ordered native coproducts](../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Coproduct/Thms.lean)
+[Ordered native coproducts](../../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Coproduct/Thms.lean)
 
 Fixing either product component gives a native functor with monotone hom
 maps. Written projections and pairing preserve the fixed input value.
 Only the active program contributes exchanges, which replay from the
 original handler state. On a return, the trace records the active
 result paired with the retained value.
-[Fixed tensor functors](../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Tensor/Thms.lean)
+[Fixed tensor functors](../../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Tensor/Thms.lean)
 
 The pure associator is natural separately in each of its three
 arguments, and the two pure unitors give natural isomorphisms. These
 laws concern the individual actions and their pure structural maps.
-[Associator and unit naturality](../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Tensor/Coherence/Thms.lean)
+[Associator and unit naturality](../../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Tensor/Coherence/Thms.lean)
 
 A native representative that returns a pure value function is central
 against every program in either tensor position. Syntactic purity
@@ -919,7 +919,7 @@ declared bottom effect. The two written execution orders then agree
 as weak trees, with the same handler replay. The central associator and
 unitors, triangle, and pentagon give the ordered premonoidal instance.
 The designated tensor on a pair of arrows is left sequential.
-[Ordered native premonoidal structure](../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Tensor/Premonoidal/Thms.lean)
+[Ordered native premonoidal structure](../../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Tensor/Premonoidal/Thms.lean)
 
 Both fixed tensor functors preserve finite coproducts. The written
 split and merge maps are central inverse isomorphisms in both
@@ -928,7 +928,7 @@ whiskered sum with the product of its two arm homs in order. Tensor
 with empty is initial on either side. The chosen cocones give the
 canonical comparisons for the distributive premonoidal interface.
 Whiskering a native case or splitting first gives the same weak tree.
-[Distributive native premonoidal structure](../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Distributivity/Thms.lean)
+[Distributive native premonoidal structure](../../../Silmaril/SSA/Isotope/LetCase/HandledTrace/Category/Distributivity/Thms.lean)
 
 The repeated-capture fixture admits two distinct slots at different sum
 types and initializes both from the same value. The first compatible
@@ -936,7 +936,7 @@ capture assignment gives equal weak trees. The later compatible assignment
 changes the right live-out at the same ordered exit, and the extracted
 trace refutes the admitted comparison after a completed request. An
 injection accepted only by the wider type fails shared-store decoding.
-[Checked fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
+[Checked fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/StructuralRegression.lean)
 
 A bijection on the source registers also renames the selected live-outs.
 Rebuilding the occurrence adapter from the renamed structural certificate
@@ -945,7 +945,7 @@ agrees after erasing the scope indices from the checked code. Decoding the
 transported store gives the same packet, so the rebuilt named runner preserves
 ordered exits and live-out values. A directed trace witness keeps its trace
 and uses the transported initial store.
-[Occurrence adapter register-renaming laws](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/RegisterRename/Thms.lean)
+[Occurrence adapter register-renaming laws](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Public/Structural/Occurrences/RegisterRename/Thms.lean)
 
 ### Reverse lowering of open flat SSA to mutable RTL
 
@@ -993,10 +993,10 @@ values. Their packed tags still follow the declared exit order, which differs
 from the numeric label order. The fixture checks the actual lowerer and
 re-admission and proves the selected result for every input to either arm.
 
-[Lowerer and certificate](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Defs.lean)
-· [Weak-tree agreement](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Thms.lean)
-· [Checked swap](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Swap.lean)
-· [Checked sum case](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Lowerer and certificate](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Defs.lean)
+· [Weak-tree agreement](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Thms.lean)
+· [Checked swap](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Swap.lean)
+· [Checked sum case](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Reversion packet profile synthesis
 
@@ -1023,10 +1023,10 @@ admission from those conditions. The swap and two ordered sum exits run the
 actual checker with the synthesized profiles, then use the existing weak-tree
 round trip.
 
-[Profile synthesis](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Defs.lean)
-· [Scope and admission](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Thms.lean)
-· [Swap](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Swap.lean)
-· [Ordered sum exits](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Profile synthesis](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Defs.lean)
+· [Scope and admission](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Thms.lean)
+· [Swap](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Swap.lean)
+· [Ordered sum exits](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Checked re-admission with empty saved records
 
@@ -1057,10 +1057,10 @@ closed-entry fixture has an internal block with differently typed arms. One
 returns its binder at the second exit and the other passes the original sum
 back to the block.
 
-[Source checks](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Defs.lean)
-· [Admission theorem](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
-· [Ordered exits and nested case](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
-· [Case and back-edge fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Straight/Examples.lean)
+[Source checks](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Defs.lean)
+· [Admission theorem](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
+· [Ordered exits and nested case](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+· [Case and back-edge fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Straight/Examples.lean)
 
 ### Checked re-admission with a saved entry capture
 
@@ -1085,8 +1085,8 @@ agrees with the field. The original ordered-exit fixture now uses
 that slot. Its weak-tree round trip keeps the original input and both exits.
 The singleton constructor is a specialization of the uniform-list result.
 
-[Capture admission and packet equations](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
-· [Original ordered-exit fixture](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Capture admission and packet equations](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
+· [Original ordered-exit fixture](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Checked re-admission with a uniform list of saved entry captures
 
@@ -1113,8 +1113,8 @@ internal blocks, the live-out at both ordered exits, and the packed round
 trip on the same input. The projected admission below handles
 destination-varying layouts when each outgoing edge has the required slots.
 
-[Uniform admission and packet equations](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
-· [Two-capture regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Uniform admission and packet equations](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
+· [Two-capture regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Checked re-admission with destination-specific capture projections
 
@@ -1146,9 +1146,9 @@ round trip. Adding the reverse edge still passes the original source
 typing and scoped versioned readback, but the target checker rejects
 the unit argument used where the recovered atom would be required.
 
-[Projected admission](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
-· [Actual slot rule](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
-· [Projection and rejected back edge](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Projected admission](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/Straight/Thms.lean)
+· [Actual slot rule](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
+· [Projection and rejected back edge](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Backward capture demand and installed reference layouts
 
@@ -1183,9 +1183,9 @@ Its step and packed round trip still use the same caller record.
 `Straight.encode_capture` requires equality between the saved store slot
 and that record field at the transfer.
 
-[Backward analysis and reference admission](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/CaptureDemand/Thms.lean)
-· [Cycle and shadowing regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/CaptureDemand/Examples.lean)
-· [Certified reference regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Backward analysis and reference admission](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/CaptureDemand/Thms.lean)
+· [Cycle and shadowing regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/CaptureDemand/Examples.lean)
+· [Certified reference regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Opt-in versioning with the least packet-local capture layout
 
@@ -1221,10 +1221,10 @@ both ordered exit tags and the caller-dependent live-out. The opt-in path
 also admits the packet-local back-edge variant that previously failed target typing when
 the default layout requested the overwritten atom again.
 
-[Compiler and encoder](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean)
-· [Entry, step and run equations](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
-· [Typed admission and packed execution](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/Thms.lean)
-· [Packet and back-edge regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Compiler and encoder](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean)
+· [Entry, step and run equations](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
+· [Typed admission and packed execution](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/Thms.lean)
+· [Packet and back-edge regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Packet-local admission of a supplied named RTL table
 
@@ -1252,8 +1252,8 @@ returns the replacement sum's payload from the case-assigned live-out
 register. Lean checks the versioned entry and backward jump packets, the
 named and packed results, and rejection by the existing LetCase rank gate.
 
-[Named typed admission and packed agreement](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Thms.lean)
-· [Cyclic packet and live-out regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocalRegression.lean)
+[Named typed admission and packed agreement](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Thms.lean)
+· [Cyclic packet and live-out regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocalRegression.lean)
 
 ### Request-guarded transport for named packet-local RTL
 
@@ -1292,8 +1292,8 @@ changed bit, and reply tag two leads to the second ordered unit exit.
 Lean checks the two named register allocations, accepted certificate,
 successful search and the actual terminating weak trace.
 
-[Transport theorem](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/Thms.lean)
-· [Exact cyclic regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/GuardedRegression.lean)
+[Transport theorem](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/Thms.lean)
+· [Exact cyclic regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/GuardedRegression.lean)
 
 ### Exact readback recognition of the guarded request loop
 
@@ -1326,8 +1326,8 @@ after reply tags `[0, 1]`. A variant with a second primitive that changes
 the bit before the poll passes ordinary typed admission and fails this
 one-request recognition.
 
-[Executable recognizer and checked adapter](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/Recognize/Thms.lean)
-· [Extracted reply routes and exact search mismatch](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/GuardedRegression.lean)
+[Executable recognizer and checked adapter](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/Recognize/Thms.lean)
+· [Extracted reply routes and exact search mismatch](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/GuardedRegression.lean)
 
 #### Fixed-carrier decision at the named endpoints
 
@@ -1363,7 +1363,7 @@ witnesses failure in the reverse direction, with fresh top on the reroute
 and the ordinary exit at position zero in state one on the original.
 The forward proof uses the existing guarded product certificate. Separate
 runs check retained primitive faults and a state-changing cycle.
-[Named observation and decision](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Thms.lean)
+[Named observation and decision](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Thms.lean)
 
 #### One assigned live-out bit
 
@@ -1390,7 +1390,7 @@ The regression changes the bit packet at the backedge before both
 original named programs return unit at exit zero in machine state one.
 Their projected bits differ, yielding a negative verdict. Selecting
 that exit makes both observations fresh top under the same script.
-[Typed live-out decoder and decision](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/LiveBit/Thms.lean)
+[Typed live-out decoder and decision](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/LiveBit/Thms.lean)
 
 ### From the opt-in packet-local versioner to LetCase
 
@@ -1424,9 +1424,9 @@ passes the entry check and preserves both results. Redirecting a case arm
 to that self-loop is rejected. The original reachable back-edge fixture
 also fails the rank check.
 
-[Ranked expansion](../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Thms.lean)
-· [Typed interpreter square](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/LetCase/Thms.lean)
-· [Branch and cycle regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Ranked expansion](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/FlatLetCase/Thms.lean)
+· [Typed interpreter square](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/LetCase/Thms.lean)
+· [Branch and cycle regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### Exact equations at the ranked packet-local interface
 
@@ -1472,10 +1472,10 @@ admitted table, including the unexpanded rows. The earlier whole-table
 check remains sufficient, and the entire original table must still
 pass typed packet-local admission.
 
-[Weak-tree model and reduct](../../Silmaril/SSA/Isotope/Institution/LetCase/WeakITree/Thms.lean)
-· [Entry rank criterion](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Rank/Thms.lean)
-· [Exact satisfaction comparison](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/LetCase/Institution/Thms.lean)
-· [Ordered-exit regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
+[Weak-tree model and reduct](../../../Silmaril/SSA/Isotope/Institution/LetCase/WeakITree/Thms.lean)
+· [Entry rank criterion](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Rank/Thms.lean)
+· [Exact satisfaction comparison](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/LetCase/Institution/Thms.lean)
+· [Ordered-exit regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Case.lean)
 
 ### From witnessed LetCase to admitted named RTL
 
@@ -1608,10 +1608,10 @@ arguments. Both runners return the same selected fields at the second
 ordered exit. Omitting the sum or reversing the list with the same
 register plan fails admission.
 
-[Captured table adapter](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Tree/Thms.lean)
-· [Named and institutional round trip](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/LetCase/Witnessed/Thms.lean)
-· [Computed arm outlining and reverse admission](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Materialize/Outline/Admission/Thms.lean)
-· [Jump-operand materialization and admitted execution](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Materialize/Admission/Thms.lean)
-· [Exact capture inference and packet-only scope](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/Carry/Infer/Thms.lean)
-· [Internal packet typing and weak-tree preservation](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/Carry/Thms.lean)
-· [Visible branching, exact rejection and carried-slot admission](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocalLetCaseWitnessedRegression.lean)
+[Captured table adapter](../../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Reverse/Flat/Tree/Thms.lean)
+· [Named and institutional round trip](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocal/LetCase/Witnessed/Thms.lean)
+· [Computed arm outlining and reverse admission](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Materialize/Outline/Admission/Thms.lean)
+· [Jump-operand materialization and admitted execution](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Materialize/Admission/Thms.lean)
+· [Exact capture inference and packet-only scope](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/Carry/Infer/Thms.lean)
+· [Internal packet typing and weak-tree preservation](../../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Capture/Carry/Thms.lean)
+· [Visible branching, exact rejection and carried-slot admission](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/Reverse/Profile/PacketLocalLetCaseWitnessedRegression.lean)

@@ -5,7 +5,7 @@ lookahead set at every item of every reachable state in both SQLite profiles.
 The item address is the state number in kernel order paired with its index
 in the sorted LR(0) closure. Bit zero is EOF. Named terminal bits are
 given by `tokenIndex`, using the source grammar's declared terminal order.
-[Pinned theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Lookahead/Thms.lean) ·
+[Pinned theorems](../../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Lookahead/Thms.lean) ·
 [Checked LR(0) rows](sqlite-lemon-construction.md) ·
 [Exact nullable and FIRST](sqlite-lemon-first.md)
 
@@ -24,8 +24,8 @@ kernel items are seeded with EOF. Each item predicting a nonterminal seeds
 that nonterminal's dot-zero productions with FIRST of the following suffix.
 Whole-slot advance propagates lookaheads to the target items, and a nullable
 suffix also creates propagation links to the predicted productions.
-[Source graph and checker](../../Silmaril/Formats/Lemon/Table/Construction/Lookahead/Defs.lean) ·
-[Source soundness](../../Silmaril/Formats/Lemon/Table/Construction/Lookahead/Thms.lean)
+[Source graph and checker](../../../Silmaril/Formats/Lemon/Table/Construction/Lookahead/Defs.lean) ·
+[Source soundness](../../../Silmaril/Formats/Lemon/Table/Construction/Lookahead/Thms.lean)
 
 The propagation checker verifies that every seed bit occurs in its node and
 every propagated bit occurs at the target. It also checks that each node's
@@ -33,8 +33,8 @@ mask is the union of its provenance groups. Each group is contained in the
 local seed mask or in a strictly lower-ranked group on an incoming edge.
 Induction on rank gives a finite derivation for every listed bit. Induction
 on derivations proves that all reachable bits occur in the witness.
-[Propagation checker](../../Silmaril/Formats/Lemon/Table/Construction/Propagation/Defs.lean) ·
-[Least-propagation theorem](../../Silmaril/Formats/Lemon/Table/Construction/Propagation/Thms.lean)
+[Propagation checker](../../../Silmaril/Formats/Lemon/Table/Construction/Propagation/Defs.lean) ·
+[Least-propagation theorem](../../../Silmaril/Formats/Lemon/Table/Construction/Propagation/Thms.lean)
 
 ## Replay and regeneration
 
@@ -48,8 +48,8 @@ items, and transitions. It compares every proposed lookahead set with the
 complete native export and regenerates both Lean data modules byte for byte.
 The full SQLite Lemon check shares its exports across the construction
 certificates.
-[Generator](../../tools/sqlite-lemon/automaton-certificate.py) ·
-[Pin receipt](../../tools/sqlite-lemon/pins.json)
+[Generator](../../../tools/sqlite-lemon/automaton-certificate.py) ·
+[Pin receipt](../../../tools/sqlite-lemon/pins.json)
 
 To time a fresh kernel replay with the input modules already built, run the
 proof files directly. Each invocation rechecks all chunks for that profile.

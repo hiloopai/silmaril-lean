@@ -43,9 +43,9 @@ the earlier indexed error. The oracle also verifies that both strict
 V1 predecessors keep their refusals and that the V2 entry point
 refuses a genuine PLAIN fallback.
 
-[Public theorems](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Gzip/V2/Thms.lean) ·
-[Comparator](../../scripts/parquet-timestamp-gzip-dictionary-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-gzip-dictionary-v2-oracle/fixtures.json) ·
+[Public theorems](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/Dictionary/Gzip/V2/Thms.lean) ·
+[Comparator](../../../scripts/parquet-timestamp-gzip-dictionary-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-gzip-dictionary-v2-oracle/fixtures.json) ·
 [V1 profile and pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

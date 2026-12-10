@@ -17,7 +17,7 @@ intervening Load against the certificate and reconnects the surviving
 memory chain. `rewrite` checks the concrete inequalities on the
 invariant input tuple, and the resulting body must still admit a native
 `Loop.Graph`.
-[Definitions](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/DeadStore/Defs.lean) ·
+[Definitions](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/DeadStore/Defs.lean) ·
 [Straight-line verifier](sea-of-nodes-memory-dead-store.md)
 
 The checked body exports the same test word and heap from every
@@ -27,14 +27,14 @@ The native evaluator agrees at every exact backedge count, and
 explicit-edge finite returns agree on the word and whole final heap.
 The scope is one unconditional overwrite within the same activation
 of a tail-tested loop over initialized cells.
-[Theorems](../../Silmaril/SSA/SeaOfNodes/Memory/Loop/DeadStore/Thms.lean)
+[Theorems](../../../Silmaril/SSA/SeaOfNodes/Memory/Loop/DeadStore/Thms.lean)
 
 The fixture checks both repeated activation and a zero-backedge exit.
 The disjoint read loads a word used by the overwrite. When its port
 aliases the deleted Store's cell, deletion would change the next
 heap, and the invocation check rejects. A same-wire read, an overwrite
 to the wrong cell, and a missing overwrite also reject.
-[Regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/DeadStore/Regression.lean)
+[Regression](../../../Silmaril/Proofs/SSA/SeaOfNodes/Memory/Loop/DeadStore/Regression.lean)
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Memory.Loop.DeadStore.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Loop.DeadStore.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Memory.DeadStore.Regression +Silmaril.Proofs.SSA.SeaOfNodes.Memory.Loop.Regression'

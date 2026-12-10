@@ -102,7 +102,7 @@ and verification. A raw CID hashed over payload bytes alone is a different
 address. A Git-object CID can bridge the lanes only by an explicit checked
 conversion that specifies the exact framed bytes and kind. Agreement of digest
 bytes alone never authorizes that bridge. The existing Git views supply
-typed lanes and collision laws. [Git arena](../git-arena.md)
+typed lanes and collision laws. [Git arena](../../git-arena.md)
 
 A checked byte binding is immutable for its normalized key. A resident binding
 holds immutable bytes and verified evidence, such as a Covalence `Fact<Cid>`

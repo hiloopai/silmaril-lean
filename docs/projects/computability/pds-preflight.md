@@ -6,9 +6,9 @@ echo empty and every counter clear (`clReady`). This topic replaces that one hal
 into a **downstream machine**. The validator and the downstream machine are unchanged. The
 integration is a separate module.
 
-[`Preflight.Defs`](../../Silmaril/Computability/Pds/Preflight/Defs.lean) ·
-[`Thms`](../../Silmaril/Computability/Pds/Preflight/Thms.lean) ·
-[`Examples`](../../Silmaril/Computability/Pds/Preflight/Examples.lean)
+[`Preflight.Defs`](../../../Silmaril/Computability/Pds/Preflight/Defs.lean) ·
+[`Thms`](../../../Silmaril/Computability/Pds/Preflight/Thms.lean) ·
+[`Examples`](../../../Silmaril/Computability/Pds/Preflight/Examples.lean)
 
 ## The interface
 
@@ -62,7 +62,7 @@ runs are deterministic, so that run's count is the accepting count.
 
 ## Computed
 
-[`Examples`](../../Silmaril/Computability/Pds/Preflight/Examples.lean) runs the actual composite
+[`Examples`](../../../Silmaril/Computability/Pds/Preflight/Examples.lean) runs the actual composite
 `preflight packDown` in the kernel:
 
 | input | result |

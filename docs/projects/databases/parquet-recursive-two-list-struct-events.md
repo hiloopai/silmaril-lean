@@ -40,7 +40,7 @@ opening errors, original topology and ancestry errors, and a late CRC
 mismatch in the right original child. The oracle checks direct, full
 and empty events against PyArrow's group observations and the
 independently inspected original frames and error coordinates.
-[Fixture pins](../../scripts/parquet-recursive-two-list-struct-events-oracle/fixtures.json)
+[Fixture pins](../../../scripts/parquet-recursive-two-list-struct-events-oracle/fixtures.json)
 
 ~~~sh
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.TwoListStruct.Reader.Events.Thms

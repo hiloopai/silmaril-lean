@@ -55,12 +55,12 @@ lake env leanchecker Silmaril.SSA.SeaOfNodes.GCM.LoopHoist.Dominance.Thms
 lake env leanchecker Silmaril.Proofs.SSA.SeaOfNodes.GCM.LoopHoist.Dominance.Regression
 ```
 
-[thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Thms.lean
-[regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Regression.lean
-[lower]: ../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Defs.lean
-[digraph]: ../../Silmaril/Automata/Graph/Thms.lean
-[regions]: ../../regions.toml
-[checker]: sea-of-nodes-gcm-legality.md
+[thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Thms.lean
+[regression]: ../../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/LoopHoist/Dominance/Regression.lean
+[lower]: ../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Defs.lean
+[digraph]: ../../../Silmaril/Automata/Graph/Thms.lean
+[regions]: ../../../regions.toml
+[checker]: ../sea-of-nodes-gcm-legality.md
 [hoist]: sea-of-nodes-gcm-loop-hoist.md
 [paper]: https://doi.org/10.1145/207110.207154
 [pdf]: https://web.archive.org/web/20140908214434id_/https://courses.cs.washington.edu/courses/cse501/06wi/reading/click-pldi95.pdf

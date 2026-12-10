@@ -74,6 +74,6 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/formats/parquet-c
 [snapshot]: parquet-dictionary-snapshot.md
 [verifier]: parquet-page-crc32.md
 [pins]: parquet-flat-page.md#independent-page-fixtures
-[thms]: ../../Silmaril/Formats/Parquet/Page/Checksum/Scan/Thms.lean
-[oracle]: ../../scripts/parquet-crc-scan/Oracle.py
-[checks]: ../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Dictionary/CRCChecks.lean
+[thms]: ../../../Silmaril/Formats/Parquet/Page/Checksum/Scan/Thms.lean
+[oracle]: ../../../scripts/parquet-crc-scan/Oracle.py
+[checks]: ../../../Silmaril/Formats/Parquet/Snapshot/FlatInt32Dictionary/CRCChecks.lean

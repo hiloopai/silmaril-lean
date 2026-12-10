@@ -38,7 +38,7 @@ This does not assert that a loader mapped it or that any execution reaches it.
 A PIE's base-relative ELF VA is distinct from its runtime address after load
 bias; loading/relocation must be supplied before applying runtime results.
 
-These are certificates outside the [abstract positive-rule region lattice](region-lattices.md).
+These are certificates outside the [abstract positive-rule region lattice](../compilers/region-lattices.md).
 A CFG row does not assert structural single entry: incoming transfers from
 outside the selected window remain an independent boundary obligation.
 

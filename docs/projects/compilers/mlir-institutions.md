@@ -7,8 +7,8 @@ with ordered isolated single-block regions. In both, operand and result
 positions have specified sorts. Each region has its own ordered parameter and
 yield sorts. `Signature.Hom` maps sorts and operation symbols, preserving all
 positions and mapping the sorts of the corresponding profiles. The maps can
-identify sorts or symbols. [Definitions](../../Silmaril/SSA/MLIR/Institution/Defs.lean) ·
-[Institution laws](../../Silmaril/SSA/MLIR/Institution/Thms.lean)
+identify sorts or symbols. [Definitions](../../../Silmaril/SSA/MLIR/Institution/Defs.lean) ·
+[Institution laws](../../../Silmaril/SSA/MLIR/Institution/Thms.lean)
 
 ## Typed signature category
 
@@ -18,8 +18,8 @@ identify sorts or symbols. [Definitions](../../Silmaril/SSA/MLIR/Institution/Def
 region slots. `includeRegionless` gives a natural family of `Room` corridors
 along this functor. It translates equations forward and restricts models
 backward, preserving and reflecting satisfaction in each model.
-[Signature API](../../Silmaril/SSA/MLIR/Signature/Thms.lean) ·
-[Institution inclusion](../../Silmaril/SSA/MLIR/Institution/Regionless/Thms.lean)
+[Signature API](../../../Silmaril/SSA/MLIR/Signature/Thms.lean) ·
+[Institution inclusion](../../../Silmaril/SSA/MLIR/Institution/Regionless/Thms.lean)
 
 `Signature.disjointSum` is a binary coproduct for either choice of region
 policy. It tags sorts and operation symbols by dialect, including when both
@@ -33,7 +33,7 @@ Its arrows fix each sort and act on symbols at each complete profile.
 leaving one copy of the common sorts. `FixedSorts.sum.isColimit` proves the
 universal property in that category. `FixedSorts.toSignature` reads these
 arrows as renamings with identity sort maps. Both categories provide Mathlib's
-`HasBinaryCoproducts` instance. [Fixed-sort API](../../Silmaril/SSA/MLIR/Signature/FixedSorts/Thms.lean)
+`HasBinaryCoproducts` instance. [Fixed-sort API](../../../Silmaril/SSA/MLIR/Signature/FixedSorts/Thms.lean)
 
 `Signature.Hom` renames symbols one at a time. An `Interpretation` can expand
 a regionless primitive to a target block and can forward an operation with
@@ -60,7 +60,7 @@ declared parameter. Lean identifies the coproduct mediator that keeps old
 labels and maps the fresh one to Arith's existing isolated application. It
 checks the doubled result before and after renaming at every positive width,
 including `200 : i8` yielding `144` with an unused outer input.
-[Example and theorems](../../Silmaril/SSA/MLIR/Signature/FixedSorts/Examples/Thms.lean)
+[Example and theorems](../../../Silmaril/SSA/MLIR/Signature/FixedSorts/Examples/Thms.lean)
 
 The example uses the pure total expression model. Upstream `scf.execute_region`
 has no entry arguments and can access dominating captures and contain multiple
@@ -97,7 +97,7 @@ inner `C ⨿ S`, so the two copies choose the same generator labels. Mathlib's
 `Monad` checks naturality of the unit and multiplication, both unit laws,
 and associativity. The construction specifies chosen renamings of labels.
 Operational control still requires an execution semantics for the relevant syntax.
-[Adjunction and component laws](../../Silmaril/SSA/MLIR/Signature/FixedSorts/ChosenGenerators/Thms.lean)
+[Adjunction and component laws](../../../Silmaril/SSA/MLIR/Signature/FixedSorts/ChosenGenerators/Thms.lean)
 
 The fixed-sort coproduct shares the sort type and tags the labels of both
 summands. The disjoint-sort coproduct also tags the sorts. A shared-base pushout
@@ -125,7 +125,7 @@ covariance. `reductFunctor_id` and `reductFunctor_comp` prove the reduct laws.
 At each region slot the proof takes an arbitrary fresh parameter assignment and
 uses induction for every yield. Function extensionality then gives equality of
 the region arguments to the operation. `satisfaction` lifts the result to
-universal equations. [Proofs](../../Silmaril/Proofs/SSA/MLIR/Institution/Laws.lean)
+universal equations. [Proofs](../../../Silmaril/Proofs/SSA/MLIR/Institution/Laws.lean)
 
 ## Arithmetic and lowering
 
@@ -139,8 +139,8 @@ compose it with the existing single-exit semantics theorems.
 `Arith.Examples.squareAdd_tag_denote` tags the sorts and symbols of the scoped
 arithmetic example and computes 164 at width eight for an input of 20, with an
 independent width-one value still in the ambient context.
-[Arithmetic theorems](../../Silmaril/SSA/MLIR/Institution/Arith/Thms.lean) ·
-[Examples](../../Silmaril/SSA/MLIR/Institution/Arith/Examples/Thms.lean)
+[Arithmetic theorems](../../../Silmaril/SSA/MLIR/Institution/Arith/Thms.lean) ·
+[Examples](../../../Silmaril/SSA/MLIR/Institution/Arith/Examples/Thms.lean)
 
 `Arith.Examples.double_lowering_denote` transfers the scalar rewrite from
 addition-based doubling to multiplication by two to institution denotations
@@ -153,7 +153,7 @@ identities are projections, and composition is simultaneous substitution into
 the outer context. Isolated bodies retain their parameter contexts during this
 substitution. `Syntax.denote` interprets arrows as total functions in `Type`.
 `Syntax.map` acts on contexts and blocks and `Syntax.map_denote` proves the
-reindexing square. [Syntax category](../../Silmaril/SSA/MLIR/Institution/Syntax/Defs.lean)
+reindexing square. [Syntax category](../../../Silmaril/SSA/MLIR/Institution/Syntax/Defs.lean)
 
 The observational quotient identifies parallel arrows that agree in selected
 models. The empty context is terminal and concatenation gives binary products.
@@ -174,4 +174,4 @@ unflagged addition and multiplication, and unary scoped application.
 The Lean development is original and uses the existing Silmaril APIs. The
 [MLIR language reference](https://mlir.llvm.org/docs/LangRef/) describes blocks
 and regions. The institution interface documents its scholarly sources in
-[`Basic.lean`](../../Silmaril/Logic/Institution/Basic.lean).
+[`Basic.lean`](../../../Silmaril/Logic/Institution/Basic.lean).

@@ -46,11 +46,11 @@ tight codec budgets. The Lean driver checks 18 selected group reads,
 11 typed refusals and eight exact completed prefixes. PyArrow reads
 three emitted streams, including the unselected-damage control.
 
-[Public laws](../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/Thms.lean) ·
+[Public laws](../../../Silmaril/Formats/Parquet/Timestamp/Leaf/MixedCodec/V2/Thms.lean) ·
 [GZIP dispatcher](parquet-timestamp-gzip-dispatch-v2.md) ·
 [Zstandard dispatcher](parquet-timestamp-zstd-dispatch-v2.md) ·
-[Comparator](../../scripts/parquet-timestamp-mixed-codec-v2-oracle/check.py) ·
-[Fixture hashes](../../scripts/parquet-timestamp-mixed-codec-v2-oracle/fixtures.json) ·
+[Comparator](../../../scripts/parquet-timestamp-mixed-codec-v2-oracle/check.py) ·
+[Fixture hashes](../../../scripts/parquet-timestamp-mixed-codec-v2-oracle/fixtures.json) ·
 [Pinned Python setup](parquet-timestamp-gzip-dictionary-v1.md)
 
 ```sh

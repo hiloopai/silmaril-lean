@@ -58,9 +58,9 @@ python3 -m venv /tmp/brotli-raw-oracle
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc7932.html#section-9
-[defs]: ../../Silmaril/Formats/Compression/Brotli/Defs.lean
-[thms]: ../../Silmaril/Formats/Compression/Brotli/Thms.lean
-[bits]: ../../Silmaril/Formats/Compression/Bits/Thms.lean
-[fixture]: ../../scripts/brotli-raw-oracle/fixtures.json
-[oracle]: ../../scripts/brotli-raw-oracle/check.py
+[defs]: ../../../Silmaril/Formats/Compression/Brotli/Defs.lean
+[thms]: ../../../Silmaril/Formats/Compression/Brotli/Thms.lean
+[bits]: ../../../Silmaril/Formats/Compression/Bits/Thms.lean
+[fixture]: ../../../scripts/brotli-raw-oracle/fixtures.json
+[oracle]: ../../../scripts/brotli-raw-oracle/check.py
 [native]: https://github.com/google/brotli/tree/028fb5a23661f123017c060daa546b55cf4bde29

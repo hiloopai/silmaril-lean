@@ -6,7 +6,7 @@ is `2 × 2 × 2² = 16`. The prepared native tape starts the blank simulator and
 holds four counter bits encoding the cutoff fuel 15. The counter has markers
 at physical positions zero and five and starts at position one. The simulator
 cells share positions one and two on the second track.
-[`NativeController.Thms`](../../Silmaril/Computability/CappedSpace/NativeController/Thms.lean)
+[`NativeController.Thms`](../../../Silmaril/Computability/CappedSpace/NativeController/Thms.lean)
 
 At a simulator head the table first reads the simulator instruction. An
 undefined instruction produces the acceptance predicate's result even if
@@ -31,4 +31,4 @@ layout, including its markers. Native initialization of the prepared tape
 from raw input and a uniform controller for wider windows remain open.
 The executable examples exercise two successful rounds, an initial halt,
 overflow, and a simulator that runs until the counter is exhausted.
-[Examples](../../Silmaril/Computability/CappedSpace/NativeController/Examples.lean)
+[Examples](../../../Silmaril/Computability/CappedSpace/NativeController/Examples.lean)

@@ -11,9 +11,9 @@ branch conditions, alternative paths, and candidate dependent interfaces.
 | Artifact | Identity and provenance |
 | --- | --- |
 | SQLite 3.54.1 | `SQLITE_VERSION_NUMBER = 3054001`. `SQLITE_SOURCE_ID = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"`. [Vendored header at the corpus import][amalg-header] |
-| Upstream amalgamation | `sqlite-amalgamation-3540100.zip`, SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`. The archive's `sqlite3.h`, `sqlite3.c`, and `shell.c` match the vendored files byte for byte. [Archive][archive] · [Release manifest](../../../../corpus/sqlite/releases.toml) · [Vendored hashes](../../../../corpus/sqlite/upstream.sha256) |
+| Upstream amalgamation | `sqlite-amalgamation-3540100.zip`, SHA-256 `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`. The archive's `sqlite3.h`, `sqlite3.c`, and `shell.c` match the vendored files byte for byte. [Archive][archive] · [Release manifest](../../../../../corpus/sqlite/releases.toml) · [Vendored hashes](../../../../../corpus/sqlite/upstream.sha256) |
 | Split source | SQLite's GitHub mirror commit `57520227c95396ce39ba6ecaac8d475b78dd3964` is the `version-3.54.1` tag target. Its `manifest.uuid` matches the hash in `SQLITE_SOURCE_ID`. Split-source links below use that mirror commit. [Commit][mirror] · [Fossil identity in mirror][uuid] |
-| Corpus default configuration | The corpus compiles the amalgamation directly on Linux with `SQLITE_THREADSAFE=1` and defaults otherwise. The canonical objects use `-O2`. The shared object has soname `libsqlite3.so.0`. The CLI compiles from `shell.c` and dynamically links that library. [Package recipe](../../../../corpus/sqlite/package.toml) · [Build script](../../../../corpus/sqlite/build.sh) |
+| Corpus default configuration | The corpus compiles the amalgamation directly on Linux with `SQLITE_THREADSAFE=1` and defaults otherwise. The canonical objects use `-O2`. The shared object has soname `libsqlite3.so.0`. The CLI compiles from `shell.c` and dynamically links that library. [Package recipe](../../../../../corpus/sqlite/package.toml) · [Build script](../../../../../corpus/sqlite/build.sh) |
 
 The architecture diagram describes responsibilities. In the corpus library, the
 VM, B-Tree, Pager, WAL and OS dispatch are compiled together in `sqlite3.c`.
@@ -30,7 +30,7 @@ on the library shows `sqlite3_prepare_v2` and `sqlite3_step` among the dynamic
 exports. The selected internal symbols `sqlite3VdbeExec`,
 `sqlite3BtreeTableMoveto`, `sqlite3PagerGet` and `sqlite3OsRead` are absent
 from that table.
-[Corpus library](../../../../corpus/elf/sqlite/x86_64/libsqlite3.so) · [Corpus shell](../../../../corpus/elf/sqlite/x86_64/sqlite3)
+[Corpus library](../../../../../corpus/elf/sqlite/x86_64/libsqlite3.so) · [Corpus shell](../../../../../corpus/elf/sqlite/x86_64/sqlite3)
 
 Record compile-time options and runtime settings independently. Compile-time
 selectors include `SQLITE_THREADSAFE`, `SQLITE_OMIT_WAL`,
@@ -41,7 +41,7 @@ selection. The corpus `small` configuration sets `SQLITE_THREADSAFE=0`,
 `SQLITE_ENABLE_RTREE` in addition to `SQLITE_THREADSAFE=1`. Runtime selectors
 include VFS name and open flags, threading mode, journal and locking modes,
 synchronous level, mmap limit, page size, and registered methods.
-[Corpus build branches](../../../../corpus/sqlite/build.sh) · [Threading configuration][config] · [Pager acquisition dispatch][pager-getters]
+[Corpus build branches](../../../../../corpus/sqlite/build.sh) · [Threading configuration][config] · [Pager acquisition dispatch][pager-getters]
 
 ## Declaration extraction and contract review
 

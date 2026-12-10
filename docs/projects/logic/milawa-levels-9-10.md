@@ -158,7 +158,7 @@ audit the public theorems' axiom dependencies.
 ## Source pin
 
 ACL2 8.7 commit `bc6f4f49e81a0711214a8d91f0d06e0e084d2204` under
-`books/projects/milawa/ACL2`. [License notice](../../NOTICES/milawa/LICENSE.md)
+`books/projects/milawa/ACL2`. [License notice](../../../NOTICES/milawa/LICENSE.md)
 
 | File | SHA-256 |
 | --- | --- |

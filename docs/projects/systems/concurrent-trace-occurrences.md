@@ -62,5 +62,5 @@ make check CHECK_TARGETS='+Silmaril.Semantics.ConcurrentTrace.Occurrences.Observ
 ```
 
 [finite-traces]: concurrent-traces.md
-[occurrences]: ../../Silmaril/Semantics/ConcurrentTrace/Occurrences/Thms.lean
-[occurrence-observations]: ../../Silmaril/Semantics/ConcurrentTrace/Occurrences/Observations/Thms.lean
+[occurrences]: ../../../Silmaril/Semantics/ConcurrentTrace/Occurrences/Thms.lean
+[occurrence-observations]: ../../../Silmaril/Semantics/ConcurrentTrace/Occurrences/Observations/Thms.lean

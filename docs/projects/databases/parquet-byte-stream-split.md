@@ -92,7 +92,7 @@ make check CHECK_TARGETS=+Silmaril.Formats.Parquet.ByteStreamSplit.Examples
 [java]: https://github.com/apache/parquet-java/tree/402c3810c372d29603e181771acebfecc71bef61/parquet-column/src/main/java/org/apache/parquet/column/values/bytestreamsplit
 [plain]: parquet-plain.md#independent-fixtures
 [flat]: parquet-flat-page.md#independent-page-fixtures
-[vectors]: ../../tests/formats/parquet-byte-stream-split/pyarrow-26.0.1.tsv
-[python]: ../../scripts/parquet-byte-stream-split/PyArrowOracle.py
-[oracle-java]: ../../scripts/parquet-byte-stream-split/ByteStreamSplitOracle.java
-[lean]: ../../Silmaril/Formats/Parquet/ByteStreamSplit/Examples.lean
+[vectors]: ../../../tests/formats/parquet-byte-stream-split/pyarrow-26.0.1.tsv
+[python]: ../../../scripts/parquet-byte-stream-split/PyArrowOracle.py
+[oracle-java]: ../../../scripts/parquet-byte-stream-split/ByteStreamSplitOracle.java
+[lean]: ../../../Silmaril/Formats/Parquet/ByteStreamSplit/Examples.lean

@@ -1,6 +1,6 @@
 # Counted verifier for binary finite-model spectra
 
-[Verifier.Thms](../../Silmaril/Computability/FiniteSpectrum/Verifier/Thms.lean) gives a verifier for
+[Verifier.Thms](../../../Silmaril/Computability/FiniteSpectrum/Verifier/Thms.lean) gives a verifier for
 each fixed finite relational signature and closed first-order sentence with equality. The size word
 is the nonempty, most-significant-bit-first binary representation of a positive integer `n`. The
 certificate has one bit per relation and argument tuple on `Fin n`. Relations are laid out in symbol
@@ -13,8 +13,8 @@ a zero-length certificate.
 sentence satisfaction.
 `mem_binarySpectrum_iff` connects existence of an accepted certificate to the semantic binary
 spectrum. The two proofs compose with
-[finite relational model checking](../../Silmaril/Logic/FirstOrder/FiniteModelCheck/Thms.lean) and
-[the certificate bound](../../Silmaril/Computability/FiniteSpectrum/CertificateBounds/Thms.lean).
+[finite relational model checking](../../../Silmaril/Logic/FirstOrder/FiniteModelCheck/Thms.lean) and
+[the certificate bound](../../../Silmaril/Computability/FiniteSpectrum/CertificateBounds/Thms.lean).
 
 ## Word-cost convention
 

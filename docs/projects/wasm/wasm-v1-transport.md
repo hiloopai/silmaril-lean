@@ -6,7 +6,7 @@ import-free void starts with `n` nops followed by unreachable. The actual native
 prepare?/allocation, invocation, source and administrative reductions, exact
 trap result and Instantiation are predecessor proofs, not assumed execution.
 
-Public API: [Transport/Thms](../../Silmaril/Wasm/V1/SOS/Transport/Thms.lean).
+Public API: [Transport/Thms](../../../Silmaril/Wasm/V1/SOS/Transport/Thms.lean).
 
 ## Existing interfaces inspected and reused
 

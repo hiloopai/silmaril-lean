@@ -24,7 +24,7 @@ can report invalid text and valid but unsupported cases separately through
 `ε`. The result carries the parsed value and the complete original spelling,
 including the fraction and offset. The concrete parser admits leap labels for
 separate validation. The nominal Parquet bridge rejects second 60 at projection.
-[Datetime bridge](datetime-parquet-interop.md) · [RFC 8949 §3.4.1](https://www.rfc-editor.org/rfc/rfc8949.html#section-3.4.1) · [RFC 3339 §§5.6–8](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6) · [RFC 4287 §3.3](https://www.rfc-editor.org/rfc/rfc4287.html#section-3.3)
+[Datetime bridge](../databases/datetime-parquet-interop.md) · [RFC 8949 §3.4.1](https://www.rfc-editor.org/rfc/rfc8949.html#section-3.4.1) · [RFC 3339 §§5.6–8](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6) · [RFC 4287 §3.3](https://www.rfc-editor.org/rfc/rfc4287.html#section-3.3)
 
 An instant bridge should use the parsed offset and explicit calendar and
 leap-second policies. Retain the spelling or typed offset metadata when
@@ -54,14 +54,14 @@ to report destination range failures separately. In the reverse direction,
 check the CBOR integer range or exact representability as a finite
 binary16/32/64 fraction, and return a precision or range error at the chosen
 destination. For example, one nanosecond is an exact decimal fraction of a
-second with no exact binary floating-point representation. [Timestamp definitions](../../Silmaril/Numeric/Timestamp/Defs.lean) · [Word format definitions](../../Silmaril/Numeric/UnixRepresentation/Defs.lean)
+second with no exact binary floating-point representation. [Timestamp definitions](../../../Silmaril/Numeric/Timestamp/Defs.lean) · [Word format definitions](../../../Silmaril/Numeric/UnixRepresentation/Defs.lean)
 
 ## Coverage inventory
 
 | Tags | Coverage and follow-up |
 | --- | --- |
 | 0, 1 | Tag 0 parser handoff and tag 1 exact finite epoch values. [RFC 8949 §§3.4.1–2](https://www.rfc-editor.org/rfc/rfc8949.html#section-3.4.1) |
-| 100, 1004 | Follow-up for Gregorian date-only values. Tag 100 uses signed days from 1970-01-01 and can hand those days to the checked `DateInterop` adapters. Tag 1004 uses the distinct RFC 3339 `full-date` production. [RFC 8943 §§1, 2.1](https://www.rfc-editor.org/rfc/rfc8943.html#section-2.1) · [DateInterop definitions](../../Silmaril/Formats/DateInterop/Defs.lean) |
+| 100, 1004 | Follow-up for Gregorian date-only values. Tag 100 uses signed days from 1970-01-01 and can hand those days to the checked `DateInterop` adapters. Tag 1004 uses the distinct RFC 3339 `full-date` production. [RFC 8943 §§1, 2.1](https://www.rfc-editor.org/rfc/rfc8943.html#section-2.1) · [DateInterop definitions](../../../Silmaril/Formats/DateInterop/Defs.lean) |
 | 1001 | Follow-up for extended time. Map key 1 can use `parseEpoch` for its base value. The map also needs distinct keys, exactly one base-time key, decimal/bigfloat base types, fractional additions, a timescale/epoch and supplementary properties. Unknown elective keys can be ignored under the RFC, while unknown unsigned base/critical keys require an error. Zone hints and clock quality can carry meaning independently of the base number. [RFC 9581 §3](https://www.rfc-editor.org/rfc/rfc9581.html#section-3) |
 | 1002, 1003 | Follow-up for durations and periods. Tag 1002 uses the extended-time map shape for interval lengths. Tag 1003 uses an array with two endpoints or one endpoint and a duration. [RFC 9581 §§4–5](https://www.rfc-editor.org/rfc/rfc9581.html#section-4) |
 
@@ -69,7 +69,7 @@ These assignments are listed in the IANA CBOR Tags registry, revision
 2026-11-25. The retrieved `tags.csv` has SHA-256
 `f89f255d60610c6ea7b5f3a637cd461781f006e4b38e302373b8bf4d1a780f95`.
 The normative RFC text editions and hashes are in
-[`references.bib`](../../references.bib). [IANA CBOR Tags](https://www.iana.org/assignments/cbor-tags/cbor-tags.xhtml#tags) · [Registry CSV](https://www.iana.org/assignments/cbor-tags/tags.csv)
+[`references.bib`](../../../references.bib). [IANA CBOR Tags](https://www.iana.org/assignments/cbor-tags/cbor-tags.xhtml#tags) · [Registry CSV](https://www.iana.org/assignments/cbor-tags/tags.csv)
 
 ## Checks
 
@@ -77,7 +77,7 @@ The theorem header states the signed integer laws, the exact IEEE value
 and non-finite branch, the tag 0 success equivalence and the exact
 integer-nanosecond equivalence. Wire examples come from RFC 8949 Appendix A
 or are derived from the cited argument and field layouts. Text examples
-also use RFC 3339 §5.8 and RFC 4287 §3.3. [Theorem header](../../Silmaril/Formats/Cbor/Temporal/Thms.lean) · [Executable regression](../../tests/formats/CborTemporal.lean) · [RFC 8949 Appendix A](https://www.rfc-editor.org/rfc/rfc8949.html#appendix-A)
+also use RFC 3339 §5.8 and RFC 4287 §3.3. [Theorem header](../../../Silmaril/Formats/Cbor/Temporal/Thms.lean) · [Executable regression](../../../tests/formats/CborTemporal.lean) · [RFC 8949 Appendix A](https://www.rfc-editor.org/rfc/rfc8949.html#appendix-A)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Cbor.Temporal.Thms +Silmaril.Formats.Cbor.Deterministic.Defs
