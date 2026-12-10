@@ -49,6 +49,12 @@ structure Storage (t : Ty) (rs : List Range) where
 def storage (t : Ty) (rs : List Range) (st : Contract.State) : Storage t rs :=
   ⟨Registers.selected (bank.subset _) st, readMemory st⟩
 
+/-- The same cells, with the native output observer for indirect results.
+A write-only result buffer need not permit a load. -/
+def outputStorage (t : Ty) (rs : List Range) (st : Contract.State) : Storage t rs :=
+  ⟨Registers.selected (bank.subset _) st,
+    fun addr count => observeOutput st ⟨0, count, .memory addr⟩⟩
+
 def Storage.read {t : Ty} {rs : List Range} (x : Storage t rs) : Reader := fun r =>
   match r.source with
   | .memory addr => x.memory addr r.bytes

@@ -12,6 +12,7 @@ executable descriptions. The narrower imports below can be used independently.
 | Observe typed register slices or transport a contract through a codec | `Bridge.Thms` | [Register selections and client adapters](x86-abi-contract.md#read-a-typed-register-selection) |
 | Decode a Linux call or inspect its memory operands | `Linux.Contract.Thms` | [Linux syscall data](x86-abi-linux.md) |
 | Compute a System V type layout without a call | `SysV.Layout.Defs` | [LP64 types](x86-abi-sysv.md#types-and-representations) |
+| Use a checked example of an indirect result in write-only memory | `Examples` | [System V fixture](../../../Silmaril/X86/ABI/SysV/Examples/Defs.lean) |
 | Plan a fixed or variadic System V call | `SysV.Contract.Thms` | [System V AMD64 calls](x86-abi-sysv.md) |
 
 ## Ask where a value lives
@@ -87,6 +88,10 @@ after result` to check entry and return using the same context. Use
   `Linux.dispatchWith` for the memory tree. `Linux.Contract.bare` and
   `full` give the corresponding indexed relations. Inspect the tree's
   issues for unresolved layouts, effects or unavailable data.
+  The [optional frame](x86-abi-linux.md#opt-in-byte-preservation)
+  requires independent evidence of preservation outside all modeled
+  writes. Hiding both trees in `full.Step` leaves only the register
+  constraint.
 * System V uses `SysV.Signature` and the independent `SysV.Ty` language.
   Choose `SysV.Contract.fixed` or `variadic`. The latter indexes the
   extra arguments by their promoted types. The

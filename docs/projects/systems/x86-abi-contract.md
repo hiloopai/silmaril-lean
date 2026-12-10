@@ -181,7 +181,11 @@ The ST index is relative to TOP in that state's x87 stack.
 addressed memory. `read_slice` proves agreement with the native
 little-endian register reader, including nonzero vector offsets.
 When all register slices convert, `related_iff` recovers the native
-masked representation for the ordered object ranges. This yields
+masked input representation using `storage`. For returns,
+`output_related_iff` uses `outputStorage` and the native output observer.
+An indirect result can occupy a write-only mapping. Its observation
+checks final write permission and backing without requiring read
+permission. This yields
 `named_related`, `extra_related` and `result_related` at the call
 boundary. The relation respects padding and does not choose a union tag.
 
@@ -198,6 +202,8 @@ relation and exercise selector rejection and i386 return truncation.
 They also read a 16-byte System V vector, compare its two eightbyte
 slices with the native argument reader, and identify the upper slice
 with bits 64–127 of the architecture fragment's physical ZMM0 cell.
+The write-only result regression recovers three longs through
+`outputStorage` while the input reader fails on the same range.
 
 ## Reproduce
 

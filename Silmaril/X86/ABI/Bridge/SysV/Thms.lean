@@ -39,6 +39,18 @@ theorem related_iff (st : Contract.State) (t : Ty) (rs : List Range)
   change Encodes t v (gather _ rs) ↔ _
   rw [gather_congr _ _ rs (storage_read st t rs hc)]
 
+theorem outputStorage_read (st : Contract.State) (t : Ty) (rs : List Range)
+    (hc : (slices rs).registers.complete = true) (r : Range) (hr : r ∈ rs) :
+    (outputStorage t rs st).read r = observeOutput st r := by
+  obtain ⟨off, size, src⟩ := r
+  cases src <;> first | rfl | exact storage_read st t rs hc _ hr
+
+theorem output_related_iff (st : Contract.State) (t : Ty) (rs : List Range)
+    (hc : (slices rs).registers.complete = true) (v : t.Value) :
+    SimplyRepresented.Rel v (outputStorage t rs st) ↔ Encodes t v (gather (observeOutput st) rs) := by
+  change Encodes t v (gather _ rs) ↔ _
+  rw [gather_congr _ _ rs (outputStorage_read st t rs hc)]
+
 theorem al_location (s : Signature) (k : Contract.Context) (p : Plan)
     (hp : k.plan s = .ok p) (hv : p.variadic = true) :
     (Contract.locations s k .before ⟨.al, .read, .value⟩).registers = .exact [alRange] := by
@@ -88,10 +100,10 @@ theorem result_related (final : Contract.State) (v : ReturnValue (sig i))
     let fp := (adapter sig policy).outputs i k args v ⟨.result, .write, dataRole t⟩
     fp.registers.complete = true →
       ∃ rs, fp = slices rs ∧
-        SimplyRepresented.Rel (Ty := t.Value) (cast (congrArg ResultType eq) v.value) (storage t rs final) := by
+        SimplyRepresented.Rel (Ty := t.Value) (cast (congrArg ResultType eq) v.value) (outputStorage t rs final) := by
   intro fp hc
   obtain ⟨rs, he, hv⟩ := Contract.result_encodes sig policy i st final k args v ok t eq
-  exact ⟨rs, he, (related_iff final t rs (he ▸ hc) _).mpr hv⟩
+  exact ⟨rs, he, (output_related_iff final t rs (he ▸ hc) _).mpr hv⟩
 
 /-- This equality comes from the return predicate, independently of the queries. -/
 theorem saved_view (final : Contract.State) (v : ReturnValue (sig i))

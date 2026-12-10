@@ -1,6 +1,8 @@
 module
 
 import Silmaril.X86.ABI
+import Silmaril.X86.ABI.Examples
+meta import Silmaril.X86.ABI.SysV.Examples.Defs
 import Silmaril.X86.Registers.Fragment.Thms
 meta import Silmaril.X86.ABI.Bridge.Linux.Thms
 meta import Silmaril.X86.ABI.Bridge.SysV.Defs
@@ -98,3 +100,24 @@ example (s : Features.State) :
       (Silmaril.Machine.ArchFragment.X86.fields.get s (.zmm 0)).extractLsb' 64 64 := rfl
 
 end Silmaril.X86.ABI.SysV.Bridge.Examples
+
+namespace Silmaril.X86.ABI.SysV.Bridge
+
+open SysV.Examples.WriteOnly
+
+/-- Exercise the actual indirect-result plan, including the backing on a
+mapping that has write permission alone. -/
+def checkOutput : Option Bool := do
+  let final ← produce invocation
+  let plan ← (signature.atCall invocation).toOption
+  let rs ← (plan.resultRanges invocation.resultStorage).toOption
+  let input := storage triple rs final
+  let output := outputStorage triple rs final
+  let image ← gather output.read rs
+  let value ← triple.shape.decode (triple.shape.tagsOf answer.value) image
+  return (gather input.read rs).isNone &&
+    ((value.1.toNat, value.2.1.toNat, value.2.2.1.toNat) == (12, 34, 56))
+
+#guard checkOutput == some true
+
+end Silmaril.X86.ABI.SysV.Bridge

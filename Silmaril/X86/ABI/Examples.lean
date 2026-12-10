@@ -1,6 +1,7 @@
 module
 
 import Silmaril.X86.ABI
+public import Silmaril.X86.ABI.SysV.Examples.Thms
 meta import Silmaril.X86.ABI.Defs
 
 /-! The getting-started example uses the same byte query on two different register banks. -/

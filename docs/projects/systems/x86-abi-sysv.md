@@ -134,7 +134,7 @@ performs no callee load. `observeOutput_written` proves recovery after
 `Process.Memory.writeBytes` without requiring read permission or prior
 backing. `readReturn` uses this observation and still checks the RAX echo.
 
-The [write-only fixture](../Silmaril/X86/ABI/SysV/Examples/Defs.lean)
+The [write-only fixture](../../../Silmaril/X86/ABI/SysV/Examples/Defs.lean)
 has no explicit arguments. The link at RSP 4088 is readable. RDI is
 8192, the base of a disjoint write-only 24-byte buffer without initial
 backing. `Examples.WriteOnly.realizes` proves that every admitted entry

@@ -1,5 +1,6 @@
 module
 import Silmaril.X86.ABI
+import Silmaril.X86.ABI.Examples
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms
 
