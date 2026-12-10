@@ -30,7 +30,7 @@ See `sqlite3Vacuum`, `sqlite3RunVacuum` and `xferOptimization`.
 | Connection | Requires autocommit and no other active statements. DDL replay can require registered functions, modules and collations | No DDL replay or environment checks |
 | In-place | Rebuilds through a transaction on the source. Unindexed implicit rowids can change | Refused |
 | INTO | Reads a consistent snapshot. Accepts absent or empty targets. Output sync depends on pager settings | Immutable rollback snapshot only, no locking or durable sync |
-| WAL | Reads committed frames. In-place retains page size | WAL headers and sidecars refused |
+| WAL | Reads committed frames. In-place retains page size | Ordinary paths refuse WAL headers and sidecars. Detached capture adapter below |
 
 | Format boundary | Executable contract |
 | --- | --- |
@@ -110,3 +110,20 @@ statistics samples, full-text matches and bounding-box queries. They
 also run extension integrity commands and write through both modules.
 The Lean operation copies storage. It does not load modules, validate
 arbitrary virtual tables or account for state held outside the database.
+
+## Offline WAL captures
+
+`into-wal LOG [INTO options] BASE DEST` accepts two detached, immutable
+copies. The caller must establish that they belong to one consistent
+checkpoint and WAL generation. Use distinct ordinary filenames away
+from live files and sidecars. Copying a running database without
+synchronizing the capture does not establish this precondition.
+
+The adapter uses `Wal.recover` and `Wal.Snapshot.image?` at the last
+valid commit. It excludes uncommitted frames and stale tails, checks
+geometry and normalizes the journal bytes on a private copy. Damaged
+headers are refused even where SQLite may ignore the log. The existing
+INTO theorem applies to the normalized bytes. It does not establish
+capture provenance, live read marks or WAL-index and checkpoint behavior.
+Tests compare with SQLite opening separate copies of four
+[stock WAL captures](../../Silmaril/Formats/Sqlite/Wal/Fixtures/data/README.md).

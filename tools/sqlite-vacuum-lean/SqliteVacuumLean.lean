@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Sqlite.Vacuum.Defs
+import Silmaril.Formats.Sqlite.Vacuum.WalSnapshot
 import SqliteCreate.Session.Input
 
 open Silmaril.Formats
@@ -8,6 +9,7 @@ open Silmaril.Formats.Sqlite
 
 private def usage : String :=
   "sqlite_vacuum_lean into [--allow-empty-existing] [--page-size N] [--reserve N] SOURCE DEST\n" ++
+  "sqlite_vacuum_lean into-wal LOG [INTO options] BASE DEST    # detached copies only\n" ++
   "sqlite_vacuum_lean sql MAIN [--attach NAME PATH] [--bind TEXT] SQL\n" ++
   "sqlite_vacuum_lean check SOURCE\n" ++
   "sqlite_vacuum_lean in-place SOURCE    # unsupported in this deliverable; refuses\n\n" ++
@@ -96,23 +98,32 @@ private def parseInto (opt : Vacuum.Options) (allow : Bool) :
   | _ => none
 
 private def runIntoFiles (opt : Vacuum.Options) (allowEmptyExisting : Bool)
-    (sourceText destText : String) : IO UInt32 := do
+    (sourceText destText : String) (log? : Option System.FilePath := none) : IO UInt32 := do
   let source := System.FilePath.mk sourceText
   let dest := System.FilePath.mk destText
-  let input ← readSource source
+  let base ← readSource source
+  let input ← match log? with
+    | none => pure base
+    | some log => do
+        admitDestination log dest allowEmptyExisting
+        let wal ← readSource log
+        match Vacuum.walSource base wal with
+        | .ok bytes => pure bytes
+        | .error error => throw (IO.userError error.message)
   admitDestination source dest allowEmptyExisting
   let result ← match Vacuum.compactInto input opt with
     | .ok result => pure result
     | .error error => throw (IO.userError error.message)
   admitDestination source dest allowEmptyExisting
+  if let some log := log? then admitDestination log dest allowEmptyExisting
   writeDestination dest result.bytes allowEmptyExisting
   IO.println s!"vacuum-into ok: {source} -> {dest} ({result.bytes.length} bytes)"
   return 0
 
-private def runInto (args : List String) : IO UInt32 := do
+private def runInto (args : List String) (log? : Option System.FilePath := none) : IO UInt32 := do
   match parseInto {} false args with
   | some (opt, allowEmptyExisting, sourceText, destText) =>
-      runIntoFiles opt allowEmptyExisting sourceText destText
+      runIntoFiles opt allowEmptyExisting sourceText destText log?
   | _ =>
       IO.eprintln usage
       return 2
@@ -221,6 +232,7 @@ def execute (mainPath : String) (args : List String) : IO UInt32 := do
 end SnapshotSQL
 
 private def run : List String → IO UInt32
+  | "into-wal" :: log :: args => runInto args (some (System.FilePath.mk log))
   | "sql" :: path :: args => SnapshotSQL.execute path args
   | "into" :: args => runInto args
   | "check" :: args => runCheck args
