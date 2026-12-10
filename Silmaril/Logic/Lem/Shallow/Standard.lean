@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Shallow.Thms
 public import Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Shallow.Notation
+import all Init.Data.String.Defs
 import all Silmaril.Logic.Lem.Datatype.Thms
 import all Silmaril.Logic.Lem.Datatype.Source.Check
 import all Silmaril.Logic.Lem.Datatype.Source.Types.Check
