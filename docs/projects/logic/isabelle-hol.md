@@ -154,6 +154,11 @@ externals.
 | `defaultCompare`, `defaultLess`, `defaultLessEq`, `defaultGreater`, `defaultGreaterEq` | Explicitly undefined. These declarations do not denote Isabelle's `undefined` or specify an order. |
 | `pairEqualBy` | Unavailable for Isabelle. Only the OCaml and Coq targets have replacements. |
 
+Both kinds of signature remain available to the type checker.
+[Library.Basic.unavailableImport](../../../Silmaril/Logic/Lem/Library/Basic/Thms.lean)
+excludes a shallow value at any spelling that resolves to the key,
+provided the final runtime and the type-only registry are disjoint.
+
 [The equality bridge](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Equality.lean)
 proves an exact criterion for replacing a *curried* comparator by HOL
 equality. At the chosen type assignment, it must return true exactly on
@@ -283,6 +288,99 @@ with the same definitions and statements, use
 `by (simp add: ordering_cases_def)` for the ordering claims.
 `thm_oracles` then lists no dependencies. The `QualifiedAuxiliary` proof of the
 deliberately false `counter` fails with the remaining goal `False`.
+
+## Function equality in a linked definition
+
+[HOL.thy][hol] states `ext` with pointwise equality as its premise and
+equality of two lambda abstractions as its conclusion. The
+[client](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Functions/Defs.lean)
+compares exactly those abstractions.
+
+```lem
+open import Basic_classes
+val coincides : forall 'a 'b. ('a -> 'b) -> ('a -> 'b) -> bool
+let coincides f g = unsafe_structural_equality (fun x -> f x) (fun y -> g y)
+assert diagonal : coincides (fun (b : bool) -> if b then (true,b) else (false,b)) (fun (b : bool) -> (b,b))
+assert fails : coincides (fun (b : bool) -> (b,false)) (fun (b : bool) -> (b,b))
+```
+
+The Lean import selects the structural specification and Isabelle infix
+from [Basic_classes][basic]. `Functions.linked_ok` certifies the source
+link with the basis and quantifier map still abstract. The
+[shared compiler](lem-verified-targets.md) unfolds `coincides` up to the
+resolved printer sites. `syntax_eq` checks the entire typed body with
+`World.symbolEq`, including the type arguments.
+`retained` identifies the sole remaining reference, and `emitted`
+gives the checked HOL syntax including every binder index.
+
+The [Pure proof](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Extensionality.lean)
+uses one global premise. At a ground function type `C` it equates
+HOL equality with the retained constant at `C → C → bool`.
+`extProof` substitutes through the two function binders of `ext`.
+The pointwise premise remains inside the implication. This premise
+requires equality at every input, even when the domain is infinite.
+
+The [model checks](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Slots.lean)
+justify the global premise. They require the library realization, the
+lookup of the canonical key and an exact match of the instantiated
+reference in the frame. `equation_iff` checks a single constant in an
+independent model. `equation_valid` shows that **every** representation
+satisfies the equation. Given bijections for the ground carriers,
+`Functions.independent` makes its validity necessary and sufficient for a
+representation of this definition. Other frames may need more equations.
+The bijections can vary with the assignment. Surjectivity on the domain
+lets the source pointwise hypothesis cover every target input.
+
+The [transfer](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Functions/Thms.lean)
+gets the equality law from the actual installation. A model exists at
+every assignment. `coincides_iff` transfers the Pure conclusion and
+uses the law for the converse. The diagonal claim follows by Boolean
+cases. The other claim fails at `true` in the second component of the
+pair. `outcomes` gives both results in the pinned Isabelle room.
+
+```lean
+module
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Thms
+
+open Silmaril.Logic.Lem.ToIsabelle.Basic
+
+example : (Functions.diagonal Example.basis Example.full).Holds :=
+  Functions.diagonal_holds _ _
+
+example : ¬ (Functions.fails Example.basis Example.full).Holds :=
+  Functions.fails_false _ _
+```
+
+For an independent replay, save the client as `eta.lem` and generate its
+theory with `lem -isa -auxiliary_level auto eta.lem`. Use the complete
+Bool and Basic_classes imports as above. Isabelle2026 simplifies
+`coincides_def` to `coincides ?f ?g = (?f = ?g)`. The generated proof of
+`fails` leaves the goal `False`. In a separate theory importing `Eta`,
+the following proofs have no transitive oracle dependencies. The
+generated `diagonal` proof uses `normalization_by_evaluation`. Its
+`Thm.full_prop_of` is identical to that of the independent proof.
+
+```isabelle
+lemma comparison: "coincides f g \<longleftrightarrow> (\<forall>x. f x = g x)"
+  by (simp add: coincides_def fun_eq_iff)
+
+lemma applied: "(\<And>x. f x = g x) \<Longrightarrow> coincides f g"
+  unfolding coincides_def by (rule ext) simp
+
+lemma diagonal:
+  "coincides (\<lambda>b::bool. if b then (True,b) else (False,b)) (\<lambda>b. (b,b))"
+  by (rule applied) auto
+
+lemma failed:
+  "\<not> coincides (\<lambda>b::bool. (b, False)) (\<lambda>b. (b, b))"
+  by (simp add: comparison) (rule exI[of _ True], simp)
+
+thm_oracles coincides_def comparison applied diagonal failed
+```
+
+The Lean proof covers the checked definition and the linked judgments.
+It does not verify printing, Isabelle's tactic implementations or the
+full library in Lean.
 
 ## Optional results and partial maps
 
