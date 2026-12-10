@@ -1,4 +1,4 @@
-"""Check the complete Word and Machine_word output of Lem 3802cb0 in Isabelle or HOL4."""
+"""Check typed Lem word bindings in Lean or prove their printed claims in Isabelle or HOL4."""
 
 import argparse
 from hashlib import sha256
@@ -137,13 +137,30 @@ end
                     "-d", dest.parent / "Word_Lib", "-D", dest], check=True)
 
 
+def lean(src, tmp):
+    """Use Num's checked predicate supply for the unused three-way comparison."""
+    repo = HERE.parents[3]
+    library = HERE.parent.relative_to(repo)
+    supply = library / "numbers" / "Logical.lean"
+    out = tmp / supply.with_suffix(".olean")
+    out.parent.mkdir(parents=True)
+    run = ["lake", "env", "lean", "-DwarningAsError=true"]
+    subprocess.run([*run, "-o", out, supply], cwd=repo, check=True)
+    search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
+    subprocess.run([*run, "--run", library / "Word.lean", src], cwd=repo,
+                   env=dict(os.environ, LEAN_PATH=search), check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lem", type=Path, help="pinned Lem tree with bin/lem built")
-    parser.add_argument("target", choices=GENERATED)
+    parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
+    parser.add_argument("target", choices=[*GENERATED, "lean"])
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
+        if args.target == "lean":
+            lean(args.lem.resolve(), Path(tmp))
+            return
         dest = Path(tmp) / args.target
         dest.mkdir()
         labels = generate(args.lem.resolve(), args.target, dest)

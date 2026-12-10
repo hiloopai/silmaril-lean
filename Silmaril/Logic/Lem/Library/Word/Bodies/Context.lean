@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Library.Word.Representation
+public import Silmaril.Logic.Lem.Library.Word.Bodies.Symbols
 public import Silmaril.Logic.Lem.Library.Structural.Maybe.Thms
 public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
 import all Silmaril.Logic.Lem.Library.Structural.Source.Thms
@@ -122,9 +123,16 @@ def number (signed : Bool) : Body (root s t).frag (profile signed).builder.lower
     (Hom.left.comp (primitives s t).hom)
   .app (.app ((Data.pair _ _).map (root s t).data) cv) (.bool true)
 
+def rootIds : (root s t).frag.SymbolEq :=
+  let D := Scalar.types base
+  let prim := Basis.onWith (Library.Adapter.model base) (scalarIds.sum boolIds) D
+  let classes := (Classes.Adapter.rules t).basis D
+  let patterns := (Pattern.Linker.rulesWith (patterns s) t D).basis D
+  World.initial.symbolEq.sum ((prim.symbolEq.sum classes.symbolEq).sum patterns.symbolEq)
+
 def imports (signed : Bool) : World :=
   let r := root s t
-  let w := { r with bodyAt := fun _ => none, inlineAt := fun _ => none, lookup := fun k =>
+  let w := { r with symbolEq := rootIds s t, bodyAt := fun _ => none, inlineAt := fun _ => none, lookup := fun k =>
     match k with
     | ["Bool", "not"] => some (boolean s t .neg)
     | ["Bool", "<->"] => some (boolean s t (.bin .equiv))
@@ -151,6 +159,7 @@ def start (signed : Bool) : Site s t :=
   letI := Scalar.types base
   let w := (imports s t signed).batch (fun _ => none) (operators s)
     (fun [_] a _ δ => (a.body.denote δ).point)
+    (symbolEq := (groupIds (sg s)).sum (groupIds (mg s)))
   ⟨w, rfl, rfl, ⟨Hom.right, rfl⟩⟩
 
 def listNames := ["::","++","reverseAppend","reverse","length","map_tr","count_map","map","reverseMap",
