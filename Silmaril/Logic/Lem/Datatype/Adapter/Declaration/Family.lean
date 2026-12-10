@@ -53,5 +53,15 @@ theorem ctorFamily_symbol (ν : Sizes H.lengths) (ok : Numeric.Satisfies (G.ctor
     HEq ((G.ctorFamily i c).symbol ν ok) (Sym.op (G := G) ν i c .ctor) :=
   eqRec_heq (φ := fun a => G.Sym ⟨H.params, a⟩) (G.erase_ctorScheme i c ν).symm (Sym.op ν i c .ctor)
 
+private theorem model_congr {n} {D : TypeModel} {F : Fragment} (M : @Model D F) (δ : TyEnv n)
+    {a b : Ty n} (e : a = b) {u : F.Const ⟨n, a⟩} {v : F.Const ⟨n, b⟩} (eq : HEq u v) :
+    HEq (M _ u δ) (M _ v δ) := by cases e; cases eq; rfl
+
+theorem ctorFamily_eval {D : TypeModel} (h : G.Realizes D) (ν : Sizes H.lengths)
+    (ok : Numeric.Satisfies (G.ctorScheme i c).ranges ν) (δ : TyEnv H.params) :
+    HEq (h.model _ ((G.ctorFamily i c).symbol ν ok) δ)
+      (Curried.curry δ _ _ (h.make ν δ i c)) :=
+  model_congr h.model δ (G.erase_ctorScheme i c ν) (G.ctorFamily_symbol i c ν ok)
+
 end Group
 end Silmaril.Logic.Lem.Datatype

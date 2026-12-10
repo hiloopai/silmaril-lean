@@ -140,4 +140,34 @@ private def alternatives :=
   " -> false | <| Main.inner = <| Main.Q.subtree = Base.M.Fork <| Main.Q.item = true |> [] |> |>") true
   ).toOption == some (some true)
 
+-- A continuation cannot reuse a familiar nominal key with new fields
+-- or silently replace an abbreviation with a different expansion.
+private def reused (before after : String) : Bool :=
+  let one := fun s => parseSources [("same.lem", s)]
+  match one before, one after with
+  | .ok fs, .ok changed => match prepare .hol .unit fs with
+    | .ok P => (linkFilesWith _ P.types (P.adapter .hol).hooks changed).isOk
+    | .error _ => false
+  | _, _ => false
+
+#guard reused "type a = bool" "type a = bool"
+#guard !(reused "type a = bool" "type a = nat")
+#guard !(reused "type r = <| f : bool |>" "type r = <| f : nat |>")
+#guard !(reused "type a = | Tag" "type a = | Other")
+
+private def mixedFamily : Bool := Id.run do
+  let .ok ⟨P, file⟩ := Adapter.linkSources .hol .unit [("test.lem", sized)] | return false
+  let dev := file.development
+  let ns := publicNames dev.exports
+  let e := dev.files.extension
+  let inc := dev.world.includes e.rules_eq e.types_eq
+  let name := {root := ⟨default, "Test"⟩, rest := [⟨default, "Push"⟩] : Surface.Path}
+  let some f := P.family? ns inc name | return false
+  let node : Ty 1 := .named ⟨["Test"], "node", 1, 1⟩ (fun _ => 5) Ty.param
+  let expected : Scheme := ⟨1, .arr (.prod (.param 0) .bool) (.arr node node)⟩
+  return f.lengths == 1 && f.scheme.specialize? (fun _ => 5) == some expected &&
+    (P.family? ns inc {name with root := ⟨default, "Missing"⟩}).isNone
+
+#guard mixedFamily
+
 end Silmaril.Logic.Lem.Datatype.Adapter.Tests
