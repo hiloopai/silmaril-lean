@@ -37,6 +37,23 @@ def subst {A : Ty} {s t : Tm} {c : Formula}
     ⟨.imp (.trueprop (.equal A s t)) (.eq A s t), HasType.equal hs.wf hs ht, hs, ht⟩
   .substEq hc (.impE (.reuse (.extra law (i S (.eqReflection A s t)))) eq) d
 
+/-- The object rule `arg_cong`. A local equality premise suffices, including
+when the result of the application is itself a function. -/
+def argCong {A C : Ty} {f x y : Tm}
+    (hf : HasType S.sig [] f (.arr A C)) (hx : HasType S.sig [] x A) (hy : HasType S.sig [] y A)
+    (eq : Proof (B.obj S) E [] H (.trueprop (.equal A x y))) :
+    Proof (B.obj S) E [] H (.trueprop (.equal C (.app f x) (.app f y))) :=
+  let ax : Sentence S := ⟨.trueprop (.equal C (.app f x) (.app f x)),
+    HasType.equal hf.wf.2 (hf.app hx) (hf.app hx)⟩
+  let hole := Formula.trueprop (.equal C (Tm.app f x).weaken (.app f.weaken (.bvar 0)))
+  have opens (t : Tm) : hole.instantiate t = .trueprop (.equal C (.app f x) (.app f t)) :=
+    congrArg₂ (fun s g => Formula.trueprop (.equal C s (.app g t)))
+      (Tm.open_weaken (.app f x) t) (Tm.open_weaken f t)
+  let d := subst i (c := hole) hx hy
+    (HasType.equal hf.wf.2 ((hf.app hx).weaken _) ((hf.weaken _).app (.bvar rfl hx.wf))) eq
+    ((opens x).symm ▸ Proof.reuse (.extra ax (i S (.refl _ _))))
+  opens y ▸ d
+
 /-- Boolean equivalence and the left-hand judgment imply the right-hand one.
 Both premises are local, hence refer to the same valuation. -/
 def transport (hp : HasType S.sig [] p .bool) (hq : HasType S.sig [] q .bool) :

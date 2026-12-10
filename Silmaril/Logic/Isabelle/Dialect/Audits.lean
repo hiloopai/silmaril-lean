@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Isabelle.Dialect.Examples
+import Silmaril.Logic.Isabelle.Dialect.ILL
 meta import Lean.Util.CollectAxioms
 
 /-! Transitive Lean axiom audit of the two constructions and their comparisons. -/
@@ -31,7 +32,10 @@ run_elab do
   let examples := [``Examples.pure_to_hol, ``Examples.hol_strict, ``Examples.hol_required,
     ``Examples.truth_not_unconditional, ``Examples.same_ordinary, ``Examples.different_declarations,
     ``Examples.derived_not_declared, ``Examples.semantic_not_provable, ``Examples.incomplete,
-    ``Examples.ifol_to_zf]
+    ``Examples.ifol_to_zf, ``ILL.inclusion, ``ILL.proof_mono, ``ILL.entails_mono,
+    ``ILL.proof_separation, ``ILL.proof_not_conservative, ``ILL.resource_rejects,
+    ``ILL.model_separation, ``ILL.semantic_not_conservative, ``ILL.literal_inhabited,
+    ``ILL.resource_outside_range, ``ILL.not_modelExpansive, ``ILL.requirement_separation]
   for name in indexed ++ labelled ++ dialect ++ examples do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do

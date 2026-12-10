@@ -158,3 +158,7 @@ ML
   diff -u ocaml.out lean.out
 )
 echo "Three simultaneous bindings agree through the standard file linker."
+
+# Replay selected Basic_classes definitions with the complete Bool file.
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternTuples.lean "$lem/library"

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Resolver.Defs
+import all Silmaril.Logic.Lem.Pattern.Resolver.Defs
 
 public section
 
@@ -39,5 +40,60 @@ theorem arms_spec (h : R.arms l a r body rows = .ok cs) :
     change (body (p.val.scope l) rhs >>= fun t => pure ⟨p.val, p.property, t⟩) = .ok c at he
     cases hb : body (p.val.scope l) rhs <;> rw [hb] at he <;> cases he
     exact ⟨src, rhs, hr, hp, hb⟩
+
+variable (R l) (s : Surface.Span)
+
+private theorem check_tuple (ps : List Surface.Pattern) (a : Ty n) :
+    R.check l ⟨s, .tuple ps⟩ a = R.tuple s (ps.map (R.check l)) a := by
+  rw [Resolver.check]
+
+private theorem check_right (ps : List Surface.Pattern) (last : Surface.Pattern) (a : Ty n) :
+    R.tuple s ((ps ++ [last]).map (R.check l)) a =
+      R.check l (ps.foldr (fun p q => ⟨s, .tuple [p, q]⟩) last) a := by
+  induction ps generalizing a with
+  | nil => simp only [List.nil_append, List.map_cons, List.map_nil, Resolver.tuple, List.foldr_nil]
+  | cons p ps ih =>
+    rw [List.cons_append, List.map_cons, List.foldr_cons, check_tuple]
+    generalize he : (ps ++ [last]).map (R.check l) = checks at *
+    cases checks with
+    | nil => simp at he
+    | cons f fs =>
+      cases a <;> simp only [List.map_cons, List.map_nil, Resolver.tuple, ih]
+
+theorem resolve_tuple (p last : Surface.Pattern) (ps : List Surface.Pattern) (a : Ty n) :
+    R.resolve l ⟨s, .tuple ((p :: ps) ++ [last])⟩ a =
+      R.resolve l ((p :: ps).foldr (fun x y => ⟨s, .tuple [x, y]⟩) last) a := by
+  unfold Resolver.resolve
+  rw [check_tuple, check_right]
+  rfl
+
+variable {b : Ty n}
+
+private theorem resolve_iff (p : Surface.Pattern) (v : {t : Pat M a // t.Linear}) :
+    R.resolve l p a = .ok v ↔ R.check l p a = .ok v.val := by
+  unfold Resolver.resolve
+  cases R.check l p a with
+  | error err => simp [bind, Except.bind]
+  | ok t =>
+    by_cases h : t.Linear
+    · simp [bind, Except.bind, h, pure, Except.pure, Subtype.ext_iff]
+    · simp [bind, Except.bind, h, Resolver.fail, show t ≠ v.val from fun e => h (e.symm ▸ v.property)]
+
+theorem resolve_pair_iff (p q : Surface.Pattern) (v : {t : Pat M (.prod a b) // t.Linear}) :
+    R.resolve l ⟨s, .tuple [p, q]⟩ (.prod a b) = .ok v ↔
+      ∃ x y, R.resolve l p a = .ok x ∧ R.resolve l q b = .ok y ∧
+        v.val = Pat.pair R.data x.val y.val := by
+  simp only [resolve_iff, check_tuple, List.map_cons, List.map_nil, Resolver.tuple]
+  constructor
+  · intro e
+    cases hp : R.check l p a <;> cases hq : R.check l q b <;>
+      simp [hp, hq, bind, Except.bind, pure, Except.pure] at e
+    rename_i x y
+    have h := v.property
+    rw [← e, Pat.linear_pair_iff] at h
+    exact ⟨⟨x, h.1⟩, ⟨y, h.2.1⟩, rfl, rfl, e.symm⟩
+  · rintro ⟨x, y, hx, hy, hv⟩
+    rw [hx, hy, hv]
+    rfl
 
 end Silmaril.Logic.Lem.Pattern.Proofs

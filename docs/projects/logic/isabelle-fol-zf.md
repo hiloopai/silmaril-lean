@@ -176,6 +176,59 @@ For the predicate y = y on Inf, omitting functionality would imply that
 the resulting set contains itself. `not_unguarded` refutes that instance
 using the standard model.
 
+### Converse for semantic schemes
+
+[ZF.Reduct.Thms](../../../Silmaril/Logic/Isabelle/Logics/ZF/Reduct/Thms.lean)
+characterizes the nonempty membership structures that admit the named
+operations and their laws in
+[Algebra](../../../Silmaril/Logic/Isabelle/Logics/ZF/Algebra/Defs.lean).
+`algebra_iff` and `algebra_iff_all` give equivalence with native semantic ZF
+on four variables and on all finite scopes respectively. In fact
+`Algebra.toSetTheory` allows any variable type with decidable equality.
+Both sides of this characterization use **arbitrary predicates**. The
+finite object formulas alone are a narrower class of instances.
+
+In the converse proof, replacement yields separation. Foundation identifies
+the empty image with zero and rules out self-membership via singletons.
+The native infinity axiom `ax-inf` accepts an arbitrary starting set a.
+`Algebra.exists_inf` collects the successive von Neumann successors of a,
+indexed by the successive successors of zero inside Inf. Irreflexivity
+makes the index sequence injective. The proof uses semantic replacement
+on a relation quantified over the external natural numbers.
+
+There is also a [tree proof](../../../Silmaril/Logic/Isabelle/Logics/ZF/EmptySet.lean)
+using just the represented **syntactic** rules. The predicate False is
+functional, so its image has no members. Foundation and disjunction
+elimination identify the image with 0. Equality substitution and existential
+introduction prove the translation of the independent native statement
+`SetTheory.Inductive.ZF.emptySet`. This is an example of a common theorem
+with different proofs in the two calculi.
+
+## Structural quotations
+
+[ZF.Quotation.Thms](../../../Silmaril/Logic/Isabelle/Logics/ZF/Quotation/Thms.lean)
+contains checked examples. The scoped macros use the shared Isabelle
+inner grammar and expand to ordinary `FOL.Formula k` constructors.
+The number before the bar is the ambient variable count. Bound names
+can shadow earlier names. A splice of an ambient term or formula crosses
+each binder by a shift. Use `i` for the individual sort. The ZF backend
+recognizes membership, 0, Inf, Pow, Union, Upair, succ and Subset.
+Build parameterized replacement with `ZF.primReplace` and splice it as
+a term. For a Pure quotation, pass the local sequent to `FOL.sentence`.
+
+```lean
+import Silmaril.Logic.Isabelle.Logics.ZF.Quotation.Thms
+
+open Silmaril.Logic.Isabelle.Logics
+open scoped FOL.Quotation ZF.Quotation
+
+example {k} (t : FOL.Term k) :
+    isa_fol%[k | ∀ x :: i. x = ‹t›] = .all (.eq (.var 0) t.shift) := rfl
+
+example : ZF.system.derives [] ⟨0, [], isa_zf%[0 | ∀ x :: i. ¬ (x ∈ 0)]⟩ :=
+  ZF.no_mem_zero
+```
+
 ## Release sources and verification
 
 | Isabelle2026 source | SHA-256 |

@@ -10,6 +10,16 @@ open Silmaril.Logic.Isabelle.Logics.ZF Silmaril.Logic
 
 variable {M : Type*} [Membership M M] (h : SetTheory.ZF M (Fin 4))
 
+theorem not_mem_empty (A : Algebra M) (x : M) : x ∉ A.empty := by
+  let P : M → M → Prop := fun _ _ => False
+  have hn (y : M) : y ∉ A.image A.empty P := by
+    intro hy
+    obtain ⟨_, _, hf⟩ := (A.mem_image A.empty P (fun _ _ _ _ h => h.elim) y).1 hy
+    exact hf
+  rcases A.regular (A.image A.empty P) with he | ⟨y, hy, _⟩
+  · exact he ▸ hn x
+  · exact (hn y hy).elim
+
 include h
 
 private theorem ext (a b : M) : (∀ x : M, x ∈ a ↔ x ∈ b) → a = b := by
@@ -62,7 +72,7 @@ theorem algebra_nonempty : Nonempty (Algebra M) := by
     h.inf2 0 1 2 3 (by decide) (fun _ => Classical.arbitrary M)
   obtain ⟨I, ⟨e, he, he'⟩, hI⟩ := hi
   refine ⟨⟨e, I, fun a => (power h a).choose, fun a => (bigUnion h a).choose,
-    fun a P => (image h a P).choose, ext h, he', fun a b => (power h b).choose_spec a,
+    fun a P => (image h a P).choose, ext h, fun a b => (power h b).choose_spec a,
     fun a c => (bigUnion h c).choose_spec a, fun a P => (image h a P).choose_spec, he, hI, ?_⟩⟩
   intro a
   by_cases ha : ∃ x : M, x ∈ a

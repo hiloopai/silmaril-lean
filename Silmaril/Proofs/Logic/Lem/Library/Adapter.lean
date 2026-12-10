@@ -14,6 +14,20 @@ theorem realized (f : Extension w v) (h : e.Realized base w.frame) :
   refine ⟨f.types_eq.trans hd, f.hom _ c, f.lookup lookup, fun δ => ?_⟩
   exact (congrFun (congrFun (congrFun (f.runtimeAt_reduct hd) e.scheme) c) δ).trans (val δ)
 
+theorem imports_iff {t s span ts names p before after} :
+    Declaration t base before s ⟨span, .backendModules .openImport ts names⟩ p after ↔
+      selected t ts = true ∧ theoryImports t s.path = some names ∧ p = importSite ∧ after = before := by
+  constructor
+  · intro h
+    cases h with
+    | imports on site => exact ⟨on, site, rfl, rfl⟩
+    | symbol h _ _ =>
+      cases h with
+      | external bad _ => cases bad
+      | boolean bad => cases bad
+  · rintro ⟨on, site, rfl, rfl⟩
+    exact .imports on site
+
 theorem named {t before after s d p} (h : Declaration t base before s d p after)
     (named : p.values ≠ []) :
     ∃ e, Origin t before s d e ∧ p = e.publication ∧ e.Realized base after := by
