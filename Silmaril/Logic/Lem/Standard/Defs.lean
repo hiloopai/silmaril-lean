@@ -3,7 +3,6 @@ module
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
-public import Silmaril.Logic.Lem.Library.Lists.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Hooks
 public import Silmaril.Logic.Lem.Standard.Dispatch
 public import Silmaril.Logic.Lem.Standard.Views
@@ -17,13 +16,22 @@ open Core Elaboration
 variable {t : Surface.Target}
 
 def Prepared.realizer (p : Prepared t) : Indreln.Source.Adapter.Realizer p.types :=
-  fun b => p.results?.bind fun results => p.layouts.realizeIn base p.witnesses results b
+  fun b => p.results?.bind fun results => p.layouts.realizeIn (base p.size) p.witnesses results b
 
 def Prepared.coreRules (p : Prepared t) :=
   (Library.Adapter.rules t p.types).union ((Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
 
 def Prepared.termRules (p : Prepared t) :=
   p.syntaxRules.union (Classes.Adapter.rules t) rfl
+
+def Prepared.classPart (p : Prepared t) :
+    Component (Classes.Adapter.rules t) (p.coreRules.union p.termRules rfl) p.types :=
+  (Component.right (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl).trans
+    (Component.right (a := p.coreRules) (b := p.termRules) rfl)
+
+def Prepared.primitiveRules (p : Prepared t) :=
+  (p.numbers.rules.union p.wordRules p.selected.symm).union
+    ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl
 
 /-- A recognized form commits, including on an error. Library checks
 precede general jobs. Patterns and collections share constructor views. -/
@@ -32,9 +40,10 @@ def Prepared.sourceRules (p : Prepared t) : Rules :=
   let sites := (Directives.Linker.OrderingTokens.rules t).union (Directives.Linker.rules t) rfl
   let directives := sites.union tokens rfl
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
-  (p.coreRules.union p.termRules rfl).union declarations rfl
+  let exprs := (Library.Collections.rules p.collections t).union (p.coreRules.union p.termRules rfl) rfl
+  exprs.union declarations rfl
 
-def Prepared.rules (p : Prepared t) := p.numbers.rules.union p.sourceRules rfl
+def Prepared.rules (p : Prepared t) := p.primitiveRules.union p.sourceRules rfl
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
@@ -47,9 +56,7 @@ def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRul
     let h : p.coreRules.target = p.termRules.target := rfl
     let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
       Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
-    let cls : Component (Classes.Adapter.rules t) p.termRules p.types :=
-      Component.right (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl
-    let numbers := Classes.Adapter.numerals (cls.trans ((Component.right h).trans i))
+    let numbers := Classes.Adapter.numerals (p.classPart.trans i)
       (lib.trans ((Component.left h).trans i)) p.scalars.eq_types.symm
     numbers.orElse ((core.combine terms rfl) r i)
 
@@ -60,7 +67,10 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
   let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
   let directives := sites.combine tokens rfl
   let declarations := relations.combine directives rfl
-  p.numberAdapter.combine (p.expressions.combine declarations rfl) rfl
+  let exprs := Library.Collections.over p.collections p.expressions p.classPart
+  let basic := (Library.Basic.adapter t p.types).combine (Library.Structural.adapter t p.groups) rfl
+  let prim := (p.numberAdapter.combine p.wordDispatch p.selected.symm).combine basic rfl
+  prim.combine (exprs.combine declarations rfl) rfl
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
@@ -86,7 +96,7 @@ abbrev Linked.development (d : Linked t ss) := d.source.development
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 
 theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules := by
-  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inr (.inl (.inr (.inl (.inl (.inl (.inr (by assumption)))))))
+  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inr (.inl (.inr (.inr (.inl (.inl (.inl (.inr (by assumption))))))))
 
 /-- Resolve a public family even when a size cannot be inferred from its type. -/
 def Linked.specialize (d : Linked t ss) (path : Surface.Path) (sizes : List Nat) (args : List (Ty 0))

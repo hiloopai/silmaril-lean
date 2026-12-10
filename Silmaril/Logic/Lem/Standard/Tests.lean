@@ -274,4 +274,76 @@ private def ordering := "type ordering = LT | EQ | GT
 #guard rejects "basic_classes" (ordering.replace "`LESS`" "`EQUAL`") "constructor"
 #guard rejects "string" (lengthRep "= `LESS`") "constructor"
 
+-- A generated option uses the same constructors as a source match.
+private def maybe : Sources := [("maybe.lem", "type maybe 'a = Nothing | Just of 'a
+  declare hol target_rep type maybe 'a = `option` 'a
+  declare isabelle target_rep type maybe 'a = `option` 'a
+  declare hol target_rep function Nothing = `NONE`
+  declare isabelle target_rep function Just = `Some`")]
+
+private def mode : Sources := [("mode.lem", "open import Maybe Relations
+  let hit (x : bool) = match first x with Nothing -> false | Just y -> y end
+  assert yes : hit true
+  assert no : hit false")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t (mode ++ maybe ++ relations)).toOption.any fun d =>
+    d.development.claims.map Claim.run == [true, false] && d.foreignSites.length == 2
+
+#guard !(run .hol (relations ++ [("maybe.lem", "type maybe 'a = Just of 'a | Nothing")])).isOk
+
+private def nums := num.map fun (path, text) => (path, text ++ "
+    type integer type rational
+    val integerFromNat : nat -> integer
+    val rationalFromInteger : integer -> rational
+    val rationalDiv : rational -> rational -> rational
+    val rationalLess : rational -> rational -> bool")
+
+private def machine (w : String) : Sources := [
+  ("machine_word.lem", "open import Num
+    type mword 'a
+    type ty" ++ w ++ "
+    val proverWordFromInteger : forall 'a. integer -> mword 'a
+    val word_extract : forall 'a 'b. nat -> nat -> mword 'a -> mword 'b
+    declare hol target_rep function word_extract lo hi v = `words$word_extract` hi lo v
+    declare isabelle target_rep function word_extract lo hi v = `Word.slice` lo v
+    val getBit : forall 'a. mword 'a -> nat -> bool"),
+  ("use.lem", "open import Machine_word Num
+    type word = mword ty" ++ w ++ "
+    let full : word = proverWordFromInteger (integerFromNat 255)
+    let s : word = word_extract 1 2 full
+    let one = rationalFromInteger (integerFromNat 1)
+    let three = rationalFromInteger (integerFromNat 3)
+    assert fraction : rationalLess (rationalDiv one three) one
+    assert bitset : getBit s 3")]
+
+-- HOL masks the extracted field. Isabelle ignores its high endpoint.
+#guard (run .hol (machine "8" ++ nums)).toOption == some [true, false]
+#guard (run .isabelle (machine "8" ++ nums)).toOption == some [true, true]
+#guard (run .isabelle (machine "3" ++ nums)).toOption == some [true, false]
+#guard rejects "machine_word" "type mword 'a" "width"
+#guard !(run .hol [("machine_word.lem", "type ty8 type ty16")]).isOk
+
+private def sets : Sources := [
+  ("basic_classes.lem", "type ordering = LT | EQ | GT
+    class (SetType 'a) val setElemCompare : 'a -> 'a -> ordering end
+    instance (SetType bool) let setElemCompare x y = EQ end"),
+  ("set.lem", "open import Basic_classes
+    val empty : forall 'a. SetType 'a => set 'a
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool"),
+  ("set_extra.lem", "open import Basic_classes Set
+    val universal : forall 'a. SetType 'a => set 'a")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t (sets ++ [("client.lem", "open import Basic_classes Set Set_extra
+     assert yes : member true universal
+     assert no : Set.member false Set.empty")])).toOption == some [true, false]
+
+#guard !(run .hol (sets.map fun (k, s) => (k, s.replace "[`member`]" "[`other`]"))).isOk
+#guard rejects "set_helpers" "val fold : forall 'a 'b. ('a -> 'b -> 'b) -> set 'a -> 'b -> 'b"
+  "missing collection interpretation"
+
+#guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
+  "full predicate interpretation"
+
 end Silmaril.Logic.Lem.Standard.Tests

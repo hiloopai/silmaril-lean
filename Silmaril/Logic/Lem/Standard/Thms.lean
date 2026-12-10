@@ -6,7 +6,10 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Thms
+public import Silmaril.Logic.Lem.Library.Structural.Thms
+public import Silmaril.Logic.Lem.Library.Word.Correspondence
 public import Silmaril.Logic.Lem.Library.Numbers.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
@@ -78,14 +81,33 @@ theorem Linked.number (d : Linked t ss) {s l x ty e}
       e.Realized d.development.world.frame :=
   Proofs.number d job found
 
-/-- Except for the explicit opaque Num heads, every source group allocates
+/-- The enabled word primitive retains its target-specific interpretation
+at every type assignment. -/
+theorem Linked.word (d : Linked t ss) {s l x ty e}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
+    (found : Library.Word.find? t (s.key x.val) = some e) :
+    Library.Word.Origin t s e (.spec x none ty) ∧
+      e.Realized d.prepared.backend (wordProfile d.prepared.size) d.prepared.types d.development.world.frame :=
+  Proofs.word d job found
+
+/-- The exact qualified collection profile and supplied function survive
+later imports. Apply `Library.Collections.Realized.shallow` to a dictionary. -/
+theorem Linked.collection (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
+    (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)
+    (key : s.key x.val = o.slot.key) :
+    ∃ cs f, Library.Collections.Origin t s cs o (.spec x ascii ty) ∧
+      d.prepared.collections o = some f ∧ Library.Collections.Realized o f d.development.world.frame :=
+  Proofs.collection d job key
+
+/-- Except for the special Num and Machine_word opaque heads, every source group allocates
 its declared types and exports its constructors. The tail extension transports
 the equations to the final runtime, including all sizes of a family. -/
 theorem Linked.datatypes (d : Linked t ss) {k ds}
     (src : Elaboration.InSources d.source.inputs k (.types ds))
-    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares k x c) :
+    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares k x c)
+    (localWord : k = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile d.prepared.size) x = none) :
     Datatype.Adapter.Declared d.prepared.groups d.development.world k ds :=
-  Proofs.types d src localType
+  Proofs.types d src localType localWord
 
 /-- All admitted instances still denote the same symbolic source body.
 Use `Numeric.Adapter.Defines.eval_import` with the resolved key and a specialization. -/
@@ -101,8 +123,7 @@ apply `Library.Lists.Records.repAt` with the extension to the final world. -/
 theorem Linked.printer (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.foreignSites) :
     ∃ w : Elaboration.World, Nonempty (Elaboration.Extension w d.development.world) ∧
-      (Library.Adapter.Declaration t d.prepared.types w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub w.frame ∨
-        Library.Lists.Records t w.frame s (.directive (.termRep dst kind path xs rep)) pub) :=
+      d.prepared.Printer w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub :=
   Proofs.printer d job
 
 /-- Every term representation outside the explicitly reported foreign sites

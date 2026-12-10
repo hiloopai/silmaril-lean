@@ -3,7 +3,10 @@ module
 public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Check
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
 public import Silmaril.Logic.Lem.Library.Collections.Types.Defs
-public import Silmaril.Logic.Lem.Library.Numbers.FixedTypes
+public import Silmaril.Logic.Lem.Library.Numbers.Rational
+public import Silmaril.Logic.Lem.Library.Structural.Views
+public import Silmaril.Logic.Lem.Library.Word.Prepared
+public import Silmaril.Logic.Lem.Library.Word.Dimension
 public import Silmaril.Logic.Lem.Numeric.Source.Defs
 public import Silmaril.Logic.Lem.Numeric.Vector.Thms
 public import Silmaril.Logic.Lem.Sugar.Sets.Defs
@@ -19,20 +22,51 @@ open Library
 
 /-- No source spelling is introduced for a qualified head until its declaration. -/
 def builtins := Numeric.vectorHead :: Sugar.Sets.head :: scalarTypes
-def fixed := [Numeric.vectorHead, Sugar.Sets.head, Collections.mapHead] ++ Scalar.heads ++ Numbers.FixedTypes.heads
+def fixed := [Numeric.vectorHead, Sugar.Sets.head, Collections.mapHead,
+  Numbers.Rational.head, Word.wordHead, Word.itselfHead] ++ Scalar.heads ++ Numbers.FixedTypes.heads
 
-@[instance_reducible] def base : TypeModel :=
+/-- The executable word profile admits one declared phantom width. If
+there is no such name, only Word's fixed int32/int64 operations are used. -/
+abbrev Width := {n : Nat // 0 < n}
+
+def wordProfile : Option Width → Word.Profile
+  | some n => Word.fixed n.val n.property
+  | none => { Word.fixed 1 (by decide) with admits := fun _ => false, size := by simp }
+
+def widthHeads (size : Option Width) :=
+  size.toList.map fun n => Scalar.head ["Machine_word"] ("ty" ++ toString n.val)
+
+def wordSize (fs : List Surface.File) : Option Width := do
+  let f ← fs.find? fun f => moduleName f == some "Machine_word"
+  f.decls.findSome? fun d => do
+    let .types [⟨x, [], none, .opaque⟩] := d.val | none
+    let n ← (x.val.drop 2).toString.toNat?
+    if h : 0 < n then
+      guard ((Word.fixed n h).lookup x.val == some n)
+      return ⟨n, h⟩
+    else none
+
+theorem width_mem {size name n} (h : (wordProfile size).lookup name = some n) :
+    Scalar.head ["Machine_word"] name ∈ widthHeads size := by
+  obtain ⟨rfl, _, same⟩ := Word.Profile.lookup_some h
+  cases size <;> simp_all [wordProfile, Word.fixed, widthHeads]
+
+@[instance_reducible] def base (size : Option Width) : TypeModel :=
   let collections := (TypeModel.unit.bind Collections.mapHead Collections.mapMeaning).bind
     Sugar.Sets.head Sugar.Sets.meaning
-  Numbers.FixedTypes.types (Numeric.Vector.types
-    (collections.bind maybeHead (fun _ args => ⟨Option (args (0 : Fin 1)).carrier, none⟩)))
+  (wordProfile size).types (Numbers.Rational.extend (Numeric.Vector.types
+    (collections.bind maybeHead (fun _ args => ⟨Option (args (0 : Fin 1)).carrier, none⟩))))
 
 /-- Datatype and witness evidence refers to the *same* final carrier table. -/
 structure Prepared (target : Surface.Target) where
   groups : Datatype.Adapter.Prepared
   layouts : Layouts
-  retained : Datatype.Agrees fixed groups.types base
-  witnesses : Datatype.Agrees layouts.heads groups.types (layouts.extend base)
+  size : Option Width
+  backend : Word.Backend
+  selected : backend.target = target
+  retained : Datatype.Agrees fixed groups.types (base size)
+  widths : Datatype.Agrees (widthHeads size) groups.types (base size)
+  witnesses : Datatype.Agrees layouts.heads groups.types (layouts.extend (base size))
   results? : Option (Results groups.types)
 
 variable {t : Surface.Target} (p : Prepared t)
@@ -44,6 +78,13 @@ theorem Prepared.scalars : Scalar.Realizes p.types :=
 
 theorem Prepared.words : Numbers.FixedTypes.Realizes p.types :=
   fun c hc => (p.retained c (List.mem_append_right _ hc)).trans (Numbers.FixedTypes.realizes_types _ c hc)
+
+theorem Prepared.rationals : Numbers.Rational.Realizes p.types :=
+  ⟨⟨p.scalars, p.words⟩, p.retained Numbers.Rational.head (by decide)⟩
+
+theorem Prepared.machine : (wordProfile p.size).Realizes p.types :=
+  ⟨p.scalars, p.words, p.retained Word.wordHead (by decide), p.retained Word.itselfHead (by decide),
+    fun _ _ h => (p.widths _ (width_mem h)).trans ((wordProfile p.size).index_operator _ _ _ h)⟩
 
 theorem Prepared.maps : Collections.Maps p.types :=
   p.retained Collections.mapHead (by decide)
@@ -62,17 +103,25 @@ def reservedHeads (fs : List Surface.File) : List TypeCtor :=
       | .types ds => ds.any fun decl => decl.name.val == "maybe" && !(decl.body matches .opaque)
       | _ => false) then [] else [maybeHead]
 
-def resultCarriers {D : TypeModel} (u : D.interpret unitHead = base.interpret unitHead)
-    (m : D.interpret maybeHead = base.interpret maybeHead) : Results D where
+def resultCarriers {D : TypeModel} {size} (u : D.interpret unitHead = (base size).interpret unitHead)
+    (m : D.interpret maybeHead = (base size).interpret maybeHead) : Results D where
   unit := Equiv.cast (congrArg (fun f : unitHead.Meaning => (f Fin.elim0 Fin.elim0).carrier) u.symm)
   maybe a := Equiv.cast (congrArg (fun f : maybeHead.Meaning => (f Fin.elim0 (fun _ => a)).carrier) m.symm)
 
 /-- First propose witness layouts, then allocate datatype groups in file
 order. Neither pass installs any values or accepts a declaration for the linker. -/
 def prepare (target : Surface.Target) (fs : List Surface.File) : Check (Prepared target) :=
-  if !(target matches .hol | .isabelle) then reject default "expected a HOL or Isabelle target"
-  else (Layouts.prepare target fs).bind fun ls =>
-    let hs := fixed ++ reservedHeads fs
+  let backend? : Option {b : Word.Backend // b.target = target} :=
+    match target with
+    | .hol => some ⟨.hol ⟨fun _ _ => 0⟩, rfl⟩
+    | .isabelle => some ⟨.isabelle, rfl⟩
+    | _ => none
+  match backend? with
+  | none => reject default "expected a HOL or Isabelle target"
+  | some backend => (Layouts.prepare target fs).bind fun ls =>
+    let size := wordSize fs
+    let base := Standard.base size
+    let hs := fixed ++ (widthHeads size ++ reservedHeads fs)
     if fresh : ∀ c ∈ hs, (ls.lookup c).isNone then
       let initial := Datatype.Source.Env.initial.external [] "vector" Numeric.Source.vectorProfile
       (Datatype.Adapter.prepareOver target (ls.extend base) fs (hs ++ ls.heads) builtins initial).map
@@ -81,10 +130,15 @@ def prepare (target : Surface.Target) (fs : List Surface.File) : Check (Prepared
           (q.agrees c (List.mem_append_left _ hc)).trans
             (ls.extend_agrees base hs (fun k hk => Option.isNone_iff_eq_none.mp (fresh k hk)) c hc)
         have kept : Datatype.Agrees fixed q.plan.types base := fun c hc => same c (List.mem_append_left _ hc)
-        { groups := q.plan, layouts := ls, retained := kept
+        { groups := q.plan, layouts := ls, retained := kept, size, backend := backend.val, selected := backend.property
+          widths := fun c hc => same c (List.mem_append_right _ (List.mem_append_left _ hc))
           witnesses := fun c hc => q.agrees c (List.mem_append_right _ hc)
           results? := if h : maybeHead ∈ hs then
-            some (resultCarriers (kept unitHead (by decide)) (same maybeHead h)) else none }
+            some (resultCarriers (kept unitHead (by decide)) (same maybeHead h))
+          else (Structural.findGroup q.plan Structural.Maybe.schema).map fun g =>
+            Structural.Maybe.results g.property (Equiv.cast
+              (congrArg (fun f : unitHead.Meaning => (f Fin.elim0 Fin.elim0).carrier)
+                (kept unitHead (by decide)).symm)) }
     else reject default "relation witness conflicts with a protected library type"
 
 end Silmaril.Logic.Lem.Standard
