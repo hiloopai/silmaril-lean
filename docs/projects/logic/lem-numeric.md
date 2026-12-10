@@ -57,10 +57,16 @@ A scheme with inconsistent ranges has no admitted instance.
 ## File linking
 
 [Numeric.Adapter](../../../Silmaril/Logic/Lem/Numeric/Adapter/Defs.lean)
-is a component of the [standard linker](lem-elaboration.md). With
-`open Silmaril.Logic.Lem`, a caller can use
+is a component of the [standard linker](lem-elaboration.md). The following
+entry point runs it on named files.
 
 ```lean
+module
+import Silmaril.Logic.Lem.Elaboration.Defs
+import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+
+open Silmaril.Logic.Lem
+
 def checkVectors (sources : Elaboration.Sources) :=
   Elaboration.linkSourcesWith (Numeric.Adapter.rules .hol .unit)
     (Numeric.Vector.types .unit) (Numeric.Adapter.adapter .hol .unit).hooks sources
@@ -91,8 +97,8 @@ operation supplies its evaluation law in every type and local environment.
 
 A symbolic `val` retains its lexical scope, including the meanings of
 imported type names. A definition uses the value and type names in scope
-at its own site. Only the selected target supplies a body. Missing, late,
-conflicting or unmatched specifications are errors. With no `val`, the
+at its own site. Only the selected target supplies a body. Late, conflicting or
+unmatched specifications are errors. With no `val`, the
 adapter generalizes free parameters in explicit binder and result annotations
 and rechecks the resulting type with **no assumed ranges**. This does not
 infer missing annotations or infer additional bounds.
@@ -118,8 +124,8 @@ matches argument types and the expected result through arrows, products,
 lists and nominal arguments. The solver can propagate a known size through
 a declared equality and isolate a missing summand. For example, given
 `p = m + n`, an input of width 3 and a result of width 1 determine offset
-2. The returned `Match` proves the entire observed types agree and all
-callee ranges follow for every admitted caller. The extended search has
+2. The returned `Match` certifies equality of the observed types and
+admission of the callee for every admitted caller assignment. The extended search has
 no general uniqueness or completeness theorem. Missing information and
 inconsistent repeated slots are errors.
 
@@ -133,8 +139,8 @@ parameter that is absent from the type, such as the index in a polymorphic
 
 The [import laws](../../../Silmaril/Logic/Lem/Numeric/Adapter/Thms.lean)
 identify the canonical symbol and admitted assignment of a call.
-`Defines.later` transports the original binding and its all-size
-interpretation through any `Elaboration.Extension`. Given that binding
+`Defines.later` transports the original binding and its interpretation
+at every admitted size through any `Elaboration.Extension`. Given that binding
 and resolution of the client's public path to the same key,
 `Defines.eval_import` proves agreement with the original symbolic body
 at the exact arguments in the typed import.
