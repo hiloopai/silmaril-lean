@@ -289,10 +289,79 @@ retains the source type of a pending `val` and checks visible tuple
 literals against it and local type annotations. It catches direct arity
 clashes, including within a list, a grouped component or a function
 result. A flat triple and a pair ending in a pair have the same Core
-carrier. Arity can still be lost through aliases, inferred variables
-and applications. The fold theorems concern representation only.
-Full source type compatibility and class selection require preserving
-arity through those uses.
+carrier. The fold theorems concern representation only.
+
+#### Grouping across files and callbacks
+
+The [annotation reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Annotation.lean)
+records the grouping of an ordinary signed declaration at its `val`.
+`Namespace.schemeKey` looks up that key by canonical name and exact
+scheme, including through module and ASCII aliases. The key contains
+proofs of validity and equality of its lowering with the Core carrier.
+For example, `bool * bool * bool` has three immediate components,
+whereas `bool * (bool * bool)` has two. No tag enters the runtime type.
+
+The [expression reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean)
+is optional. In `Hooks.expressionKeys w hr hd ns ps go ls Γ δ e hint`,
+given a `Checked` term `c`, use `c.shape (Shape.read fuel) δ`. The
+result includes evidence about grouping at the original node. A binder
+inherits its key from the parameter annotation or the signed domain.
+A local binding uses its checked right-hand side. An unchanged suffix
+of the local names retains keys at matching carriers through `go`.
+A new binder shadows the old one even when both have the same carrier.
+
+Use `Hooks.expressionGroup w hr hd ns ps go ls Γ δ e hint group`
+to extend `δ` or forward a grouped result into children. Declaration
+hooks may use `Hooks.installKeys w hr hd s d p go` and call
+`go ps ls Γ δ rhs (some carrier) (some key.val)` on the original
+right-hand side. The recursive checker validates the key and its
+lowering to the synthesized carrier. The same lowering and installation
+premises apply to both kinds of hook.
+
+The ordinary checker compares known keys across parameters, arguments,
+branches, result annotations and tuple or list components. When an
+unsigned resolved tree contains a scheme with ambiguous products, the
+checker rechecks the body at the inferred scheme before admitting the
+principal Core witness. Adapter rules still need their own justification.
+The [source laws](../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean)
+give the following guarantees.
+
+- `Shape.TypeOf.lowers` derives `TypeIn` for the lowered key from any
+  annotation derivation. `Action.promised_shape` identifies the source
+  type and checking namespace of an ordinary specification with a key.
+- For a key whose grouping cannot be read from the carrier alone,
+  `TypeOf.tuple_iff` and `Grouping.tuple_iff` require evidence at every
+  original position. `Grouping.local_iff` and `Grouping.global_iff`
+  distinguish a bound spelling from a resolved canonical reference.
+  `Of.global_instance` relates the key substitution to the complete
+  Core type instance for an unshadowed path at an ambiguous carrier.
+- `Grouping.typed_iff` requires the same ambiguous key for the original
+  expression and its annotation. `Grouping.list_iff` requires all
+  elements of a nonempty list at the same ambiguous element key.
+- `Locals.forward_self` and `Locals.forward_push` characterize legacy
+  callbacks. `Hooks.runExpression_orElse`, `runGroup_orElse` and
+  `runInstallKeys_orElse` preserve component order, including a first
+  component's diagnostic.
+
+For a bare global, the entire expected key can determine a substitution
+into its original scheme. In a call, the reader gathers actual operand
+keys. [Rank-one specialization](../../../Silmaril/Logic/Lem/Elaboration/Shape/Instance/Thms.lean)
+solves their joint constraint without a result key hint. For example,
+`id nested` preserves the operand's grouping. An annotation cannot
+regroup its result or an unsigned export with missing evidence.
+
+When a signed result or an explicit type annotation requires ambiguous
+grouping, the checker requires independent evidence or an ordinary rule
+that checks the result positions recursively. A delegated lambda with
+grouped arguments and a uniquely grouped result leaves binder checking
+to the adapter. Ambiguous unsigned exports, type abbreviations without
+keys, unsupported adapter forms and undetermined type arguments can cause
+rejection of valid source. For instance, a triple constructor exported
+without a signature may need a `val` to pass its result to a signed
+consumer. There is no general source inference completeness or
+principality theorem for grouped types. The [hook regressions](../../../Silmaril/Logic/Lem/Elaboration/Shape/SourceTests.lean)
+cover checked installations, missing evidence, nested shadowing and
+competing callbacks.
 
 The parser fixes source grouping. Infix operators, including `::`, resolve
 as ordinary values applied twice. List literals use `Core.Lists` directly.
@@ -526,8 +595,8 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **31 assertion values
-across 11 developments**, including false results, and checks **25 matching
+It compiles Lem's generated OCaml and compares **35 assertion values
+across 12 developments**, including false results, and checks **40 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
 

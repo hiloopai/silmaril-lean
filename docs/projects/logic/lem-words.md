@@ -46,6 +46,37 @@ use it only at instances of that dimension.
   range for each finite width. Isabelle splices whole bit lists. The tests
   exhibit both a disagreement and dependence on the HOL4 choice.
 
+### Exact conditions for field agreement
+
+Import [Word.Agreement.Thms](../../../Silmaril/Logic/Lem/Library/Word/Agreement/Thms.lean).
+Let `w` be the width of the original word, `v` the width of the
+extraction result or replacement, and `lo` and `hi` the inclusive
+endpoints. Subtraction on these natural numbers stops at zero.
+The following conditions are necessary and sufficient. They cover
+reversed endpoints and fields that cross the end of the word.
+
+| Theorem | When the HOL4 and Isabelle interpretations agree |
+|---|---|
+| `extract_agree_iff` | On a given word, every bit at `lo+i > hi` for `i < v` is clear. |
+| `extract_uniform_iff` | On all words, `min v (w-lo) ≤ hi+1-lo`. |
+| `update_uniform_iff` | On all words and replacements of positive width, `min v (w-lo) = min (hi+1-lo) (w-lo)`. |
+
+For updates the proof tests an all-ones replacement in a zero word.
+Every HOL4 coordinate contains a one, whatever the index choice.
+Thus counting the visible ones detects either kind of length mismatch.
+When the lengths match, the suffix above the field stays in place.
+
+`standard_cross_target` compares **independently** linked Standard
+developments with the same width setting. It requires a specification
+job and scoped lookup for the same symbol in each. It recovers both
+symbols, reads the HOL4 value and transports the Isabelle value back
+through the carrier equivalence. Of 53 common primitives, 51 agree as
+whole functions at every parameter assignment. For extraction and
+update, agreement at **every** endpoint holds exactly when the
+original word has one bit. `Symbol.agree_iff` gives the same criterion
+for any shared positive length profile, including `dimindex`.
+Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Agreement.Tests`.
+
 ## Reference equations
 
 * [HOL4 words](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/wordsScript.sml),
@@ -180,6 +211,15 @@ at every bit. For output bit `j` within the result width, both read input
 bit `lo + j`, with one additional guard in HOL4, `lo + j ≤ hi`. For
 bits 1 through 0 of an all-ones byte with an eight-bit result,
 `narrow_field` gives 3 in HOL4 and 255 in Isabelle.
+
+The two `update_bit` laws describe the native insertion and splice.
+Writing an all-ones byte to positions 0 through 1 of a zero byte gives
+3 in HOL4 and 255 in Isabelle (`narrow_update`). HOL4's `coordinate`
+proves that for any index and fixed phantom type, a single in-range
+coordinate works for **all** replacement words, even for an
+out-of-range index. It does not identify this coordinate or relate the
+choices for different types of equal dimension. The Lean agreement
+results quantify over every choice and apply separately at each type.
 
 The runner replaces the HOL4 dynamic flag call with `HOLFlags.with_bflags`
 and installs a [proof checker](../../../tests/lem/library/words/Assertions.sml)

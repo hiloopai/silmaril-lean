@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Resolution.Thms
@@ -347,5 +348,19 @@ theorem Linked.entails_agree {D : TypeModel} {F : Fragment} (d : Linked ss manua
     (Development.isabelle.I.obj d.isa.signature).Entails
       (ToIsabelle.translate '' (Sentence.map g '' ps)) (ToIsabelle.translate (q.map g)) :=
   Proofs.entails d hu hv f g agree ps q V
+
+open Core Scheduling.Isolation in
+/-- A checked chain supplies maps that preserve the named symbols.
+The same maps work for all premise sets in the agreeing fragment. -/
+theorem Linked.entails_on (d : Linked ss manual) {u : World} (agree : AgreesOn u (world d.hol) (world d.isa)) :
+    ∃ (f : ScopeMap u (world d.hol)) (g : ScopeMap u (world d.isa)),
+      ∀ (ps : Set (Sentence u.frag)) (q : Sentence u.frag) (V : HOL4.FromLem.Family.Supply),
+        ((Development.hol4 V).I.obj d.hol.signature).Entails
+          (HOL4.FromLem.Family.sentence V '' (Sentence.map f.hom '' ps))
+          (HOL4.FromLem.Family.sentence V (q.map f.hom)) ↔
+        (Development.isabelle.I.obj d.isa.signature).Entails
+          (ToIsabelle.translate '' (Sentence.map g.hom '' ps)) (ToIsabelle.translate (q.map g.hom)) := by
+  obtain ⟨f, g, h⟩ := agree
+  exact ⟨f, g, Proofs.entails_reduct d f.hom g.hom h⟩
 
 end Silmaril.Logic.Lem.CrossTarget

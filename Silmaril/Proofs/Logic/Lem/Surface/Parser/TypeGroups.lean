@@ -160,12 +160,10 @@ private theorem ctor_covers {x} (h : ConstructorSyntax ts i x j) : ∃ s, Covers
 
 private theorem params_cover {xs s k} (hc : Covers ts i j s)
     (h : Series Eq (ParamSyntax ts) j xs k) : ∃ r, Covers ts i k r := by
-  induction h generalizing s with
-  | nil => exact ⟨_,hc⟩
-  | cons he hp _ ih =>
-    cases he
-    cases hp with
-    | ty ht | length ht => exact ih (covers_join hc (covers_one ht (by simp)) (by omega))
+  refine series_extend hc h ?_
+  intro _ _ _ hp
+  cases hp with
+  | ty ht | length ht => exact ⟨_,covers_one ht (by simp)⟩
 
 private theorem name_section_cover {x s k} (hc : Covers ts i j s)
     (h : NameSection ts j x k) : ∃ r, Covers ts i k r := by

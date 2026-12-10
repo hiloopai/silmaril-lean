@@ -81,7 +81,9 @@ private def restriction (d : Surface.TypeDef) (good bad : String) : IO Unit := d
   let some r := NameRestriction.rule? re | throw (IO.userError "unsupported fixture")
   unless decide (r.Admits good ∧ ¬r.Admits bad) do
     throw (IO.userError s!"wrong variable-name restriction for {d.name.val}")
-  rejected [[{d with nameSection := some (key, "[a-c]")}]] (some d.name)
+  let .ok _ := Source.elaborateGroups ["Test"] env [[{d with nameSection := some (key, "[a-c]")}]]
+    | throw (IO.userError "rejected a supported character class")
+  rejected [[{d with nameSection := some (key, "[a-c][0-9]")}]] (some d.name)
 
 public def main (args : List String) : IO Unit := do
   let root :: errors := args | throw (IO.userError "missing Lem source tree")

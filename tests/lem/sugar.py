@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Evaluate collections, quantifiers and do blocks from the shared Lem pin."""
 
+import argparse
 import json
+import os
 from pathlib import Path
 import re
-import sys
 import tempfile
 
 from check import URL, fetch, run
@@ -52,12 +53,56 @@ let (>) x y = natLess y x
     logical = {30, 38}  # The second binder ranges over a predicate on nat.
     executable = prelude + "val test71 : list (list nat) -> bool\n"
     executable += "".join(block for block, key in blocks if int(key) not in logical)
-    return executable, [prelude + block for block, key in blocks if int(key) in logical]
+    restricted = [block for block, key in blocks if int(key) in logical]
+    return executable, [prelude + block for block in restricted], "".join(restricted).rstrip("\n")
 
 
-def check(work, remote):
+def reference(work, src, certified, rows):
+    """Inspect both logical translations and run the separate OCaml backend."""
+    env = dict(os.environ, LEMLIB=str(src / "library"))
+    run("make", "ocaml-libs", cwd=src / "library", env=env)
+    run("make", "extract_zarith", cwd=src / "ocaml-lib")
+    for stem, text in [("pinned", certified), ("rows", rows)]:
+        (work / f"{stem}.lem").write_text("open import Pervasives_extra\n" + text, encoding="utf-8")
+    run(src / "lem", "-wl", "ign", "-hol", "-isa", "-ocaml", "-outdir", work,
+        "pinned.lem", "rows.lem", src / "tests/ident_backend/do_notation.lem", cwd=work, env=env)
+
+    # A mismatched row cannot falsify the universal in either logical translation.
+    for filename, implication in [
+        ("rowsScript.sml", "((T,a,b) IN LIST_TO_SET rows) ==> p n"),
+        ("Rows.thy", r"( Set.member (True,a,b) (set rows)) \<longrightarrow> p n"),
+    ]:
+        printed = " ".join((work / filename).read_text(encoding="utf-8").split())
+        if implication not in printed:
+            raise ValueError(f"missing pattern membership premise in {filename}")
+
+    # Normalize both levels of Pset before comparing. The original OCaml
+    # universal uses a partial pattern parameter, unlike the guarded formulas.
+    (work / "checks.ml").write_text("""
+let pairs s = Pset.elements s |>
+  List.map (fun (m,n) -> (List.sort compare (Pset.elements m),n)) |> List.sort compare
+let () =
+  assert (pairs Pinned.test30 = [([1;2],1); ([1;2],2); ([3;4],3); ([3;4],4)]);
+  assert (not Pinned.test38);
+  let rows = [(false,7,8);(true,1,2);(true,2,1);(true,3,3)] in
+  assert (pairs (Rows.graph (fun _ -> true) rows) = [([1;2],1);([1;2],2);([3],3)]);
+  assert (try ignore (Rows.bound (fun _ -> true) rows); false with Match_failure _ -> true);
+  let open Do_notation in
+  assert (test1 = Some 4 && test2 = None && test3 = None && test4 = Some 3);
+  assert (test5 = Some (1,1,1) && test6 M.return 3 = Some 10)
+""", encoding="utf-8")
+    lib = src / "ocaml-lib/_build_zarith"
+    run("ocamlfind", "ocamlopt", "-package", "zarith", "-linkpkg", "-I", lib,
+        "-I", lib / "num_impl_zarith", lib / "extract.cmxa", "pinned.ml", "rows.ml",
+        "do_notation.ml", "checks.ml", "-o", "checks", cwd=work)
+    run(work / "checks", cwd=work)
+    print("HOL4 and Isabelle guard the universal. OCaml raised Match_failure on the inactive row.")
+    print("Generated OCaml passed the two nested set examples and six Maybe blocks.")
+
+
+def check(work, remote, with_reference=False):
     src = fetch(work, remote)
-    collections, logical = backend_examples(src)
+    collections, logical, certified = backend_examples(src)
     text = (src / "tests/ident_backend/basic_exprs.lem").read_text(encoding="utf-8")
     lines = []
     for n in TESTS:
@@ -97,6 +142,8 @@ private def sample : String := {source}
 
 private def collections : String := {json.dumps(collections)}
 private def logical : List String := {json.dumps(logical)}
+#guard (Sugar.Standard.Logical.Backend.query.val.getLast?.map fun file =>
+  String.intercalate "\\n" ((file.source.splitOn "\\n").drop 2)) == some {json.dumps(certified)}
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (checkCollections t collections).toOption == some true && logical.all (needsFull t)
 
@@ -112,17 +159,27 @@ private def allSix : String := {json.dumps(blocks)}
     some [[4],[],[],[3],[1,1,1],[10]] &&
   (completed t (allSix.replace "1 <-" "2 <-") ["fifth"]).toOption == some [[]]
 """, encoding="utf-8")
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests", "+Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms")
-    run("lake", "env", "lean", "-DwarningAsError=true", driver)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests",
+        "+Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms", "+Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend",
+        "+Silmaril.Logic.Lem.Sugar.Standard.Logical.Thms")
+    if with_reference:
+        with driver.open("a", encoding="utf-8") as f:
+            f.write('\n#eval IO.println (String.intercalate "\\n" '
+                    '(Sugar.Standard.Logical.Rows.query.val.map Surface.File.source))\n')
+    output = run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
-    print("38 backend definitions passed on each target. Tests 30 and 38 explicitly require full quantification.")
+    print("38 backend definitions ran on each target. Tests 30 and 38 matched the typed logical certificates.")
     print("6 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
+    if with_reference:
+        reference(work, src, certified, output.decode("utf-8"))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
-        raise SystemExit("usage: python3 -B tests/lem/sugar.py [local Lem repository]")
-    remote = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", type=Path, nargs="?")
+    parser.add_argument("--reference", action="store_true", help="build Lem and run its OCaml output")
+    args = parser.parse_args()
+    remote = str(args.repository.resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as directory:
-        check(Path(directory), remote)
+        check(Path(directory), remote, args.reference)

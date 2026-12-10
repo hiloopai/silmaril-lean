@@ -233,14 +233,28 @@ name after a plain import. The two standalone clients also go through
 the upstream compiler with the original dependencies. Other clients
 run the upstream partition and natural-number assertions with their
 own list and nat equality instances. These clients do not exercise
-the omitted upstream instances. Isolated probes report the remaining
-assertions even if a whole link fails earlier. When a probe succeeds,
-its assertions must also pass.
+the omitted upstream instances. Isolated tests now require the remaining
+assertions to link and return the expected answers, including the unused
+lambda parameter in `bind_4` and all five `const` and `comb` assertions.
 
-The [recursive source theorem](../../../Silmaril/Logic/Lem/Recursion/Source/Standard.lean)
-applies to selected recursive declarations in a successful Standard
-link. Runtime tests of `partitionEither` do not themselves prove
-agreement with Isabelle's `sum_partition` on arbitrary lists.
+The [application tests](../../../Silmaril/Logic/Lem/Library/Structural/ApplicationTests.lean)
+exercise these forms with smaller imported declarations.
+`Classes.Adapter.hints` carries the same scoped type variables into
+a simple lambda and its body. A result annotation can determine a
+type parameter even when the lambda ignores its input. At a grouped
+inline call such as `(const (2:nat)) true`, the expected result and
+independently checked argument can constrain a partial application
+which did not synthesize alone. The children must still check through
+the original hooks. No dictionary, nominal type or numeric instance
+is inferred by default.
+
+The [partition proof](../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean)
+checks the recursive declaration and both selected printer sites in a
+Standard link of the original block. `Recursion.Spine.Partition.linked_sum`
+uses the named constructors at arbitrary payload types. `agrees_iff`
+characterizes agreement by the three [sum_partition clauses][sum-part].
+`after` transports the result through checked extensions. See the
+[recursion guide](lem-recursion.md) for the closed target interpretations.
 
 ## Checks in the two native kernels
 
@@ -262,6 +276,14 @@ comparison laws.
 | --- | --- | --- |
 | Isabelle2026 | 64 of 64 | 88 of 90 |
 | HOL4 | 64 of 64 | 86 of 89 |
+
+The table counts the six roots only. Both kernels also prove all 31
+imported assertions from Bool and Basic_classes. Together with the 23
+from Maybe, these are the 54 emitted assertions of Maybe's import
+closure. Function contributes none. The compiler's automatic auxiliary
+level suffices for the two imports. The [independent Bool
+replay](../../../tests/lem/cross_target.py) can also prove the original
+22 observations in Lean with `--kernel-bool`.
 
 Both kernels prove the emitted option map and bind equations.
 For [partitionEither][part], Isabelle proves the emitted equation
@@ -286,8 +308,8 @@ The limitations of the emitted propositions are reproducible.
   `THE_spec`.
 
 Isabelle checks the six declaration bodies in individual theories
-above the pinned `LemExtraDefs.thy` and the emitted ordering type
-and class record. Proof skipping is disabled. Every inspected theorem
+above the pinned `LemExtraDefs.thy` and the emitted ordering type,
+tag tests, case function and class record. Proof skipping is disabled. Every inspected theorem
 has no hidden hypotheses, extra sort hypotheses, pending unification
 pairs, premises or transitive oracles. HOL4 builds the emitted Bool,
 Basic_classes, Function, Tuple and Maybe scripts. It checks the three
@@ -297,8 +319,8 @@ Each checked theorem has no hypotheses and an empty or disk tag.
 
 These checks do not build the full upstream theory imports, run the
 generated proof suggestions, or identify the kernels with Lean.
-There is no specialized Lean theorem transporting the Standard
-partition export to either native implementation.
+The Lean partition theorem checks the translated body. Connecting a
+separately printed operation to that theorem requires its three equations.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [tags]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L102-L123

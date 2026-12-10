@@ -17,6 +17,17 @@ namespace Template
 
 variable {n l : Nat}
 
+/-- A unary type application uses a constant function. Substitution can
+then reduce under its binder without inspecting an unknown `Fin 1` index. -/
+def arguments : (xs : List (Template n l)) → Fin xs.length → Template n l
+  | [x] => fun _ => x
+  | xs => xs.get
+
+theorem arguments_eq (xs : List (Template n l)) : arguments xs = xs.get := by
+  match xs with
+  | [x] => funext i; simp [arguments]
+  | [] | _ :: _ :: _ => rfl
+
 /-- The old model suffices for these fields, including both sides of every arrow. -/
 def Uses (old : List TypeCtor) : Template n l → Prop
   | .param _ | .bool | .nat => True

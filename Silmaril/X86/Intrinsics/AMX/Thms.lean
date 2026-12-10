@@ -36,10 +36,20 @@ theorem zero_success (s t : State) (d : Name) :
       t = replace s d (fun _ => 0) := by
   by_cases h : 0 < (s.config.shape d).rows <;> simp [tilezero, h, eq_comm (a := t)]
 
+theorem canTransfer_iff (shape : Shape) (start : Nat) :
+    shape.canTransfer start = true ↔ start < shape.rows ∧ shape.colsb % 4 = 0 := by
+  simp [Shape.canTransfer]
+
+/-- All three transfer forms enforce the same shape and restart constraints. -/
+theorem transfer_guard (s : State) (d : Name) (src : Tile) :
+    let ok := (s.config.shape d).canTransfer s.config.start.toNat
+    (tileloadd s d src).isSome = ok ∧ (tilestored s d).isSome = ok := by
+  cases h : (s.config.shape d).canTransfer s.config.start.toNat <;> simp [tileloadd, tilestored, h]
+
 theorem load_success (s t : State) (d : Name) (src : Tile) :
-    tileloadd s d src = some t ↔ s.config.start.toNat < (s.config.shape d).rows ∧
+    tileloadd s d src = some t ↔ (s.config.shape d).canTransfer s.config.start.toNat = true ∧
       t = replace s d (loadRows (s.config.shape d) s.config.start.toNat (s.data d) src) := by
-  by_cases h : s.config.start.toNat < (s.config.shape d).rows <;>
+  by_cases h : (s.config.shape d).canTransfer s.config.start.toNat = true <;>
     simp [tileloadd, h, eq_comm (a := t)]
 
 theorem load_byte (shape : Shape) (start : Nat) (old src : Tile) (r : Index) (j : Fin 64) :

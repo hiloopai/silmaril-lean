@@ -2,6 +2,34 @@ theory NumberLaws
   imports Lem_num_extra
 begin
 
+lemma negative_root:
+  assumes "0 \<le> (k :: int)" "k ^ 2 < n" "n \<le> (k + 1) ^ 2"
+  shows "integerSqrt (-n) = -k - 1"
+proof -
+  have lo: "real_of_int k < sqrt (real_of_int n)"
+    by (rule real_less_rsqrt) (use assms in \<open>auto simp flip: of_int_power\<close>)
+  have hi: "sqrt (real_of_int n) \<le> real_of_int (k + 1)"
+    by (rule real_le_lsqrt) (use assms in \<open>auto simp flip: of_int_power of_int_add\<close>)
+  show ?thesis
+    unfolding integerSqrt_def
+    by (rule floor_unique) (use lo hi in \<open>simp_all add: real_sqrt_minus\<close>)
+qed
+
+lemma different_roots: "integerSqrt (-1) \<noteq> integerSqrt (-2)"
+  using negative_root[of 0 1] negative_root[of 1 2] by simp
+
+lemma nonnegative_root:
+  assumes "0 \<le> (k :: int)" "k ^ 2 \<le> n" "n < (k + 1) ^ 2"
+  shows "integerSqrt n = k"
+proof -
+  have lo: "real_of_int k \<le> sqrt (real_of_int n)"
+    by (rule real_le_rsqrt) (use assms in \<open>auto simp flip: of_int_power\<close>)
+  have hi: "sqrt (real_of_int n) < real_of_int (k + 1)"
+    by (rule real_less_lsqrt) (use assms in \<open>auto simp flip: of_int_power of_int_add\<close>)
+  show ?thesis
+    unfolding integerSqrt_def by (rule floor_unique) (use lo hi in simp_all)
+qed
+
 declare rationalPowInteger.simps [simp del]
 declare realPowInteger.simps [simp del]
 
@@ -82,7 +110,8 @@ lemma malformed:
 
 ML \<open>
   val laws = @{thms rational_power real_power binary_power word_power
-                     digit helper signed_decimal malformed}
+                     digit helper signed_decimal malformed
+                     nonnegative_root negative_root different_roots}
   val _ = if forall (null o Thm.hyps_of) laws andalso null (Thm_Deps.all_oracles laws)
           then () else error "hypothesis or oracle in number laws"
 \<close>

@@ -1,0 +1,97 @@
+module
+
+public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Defs
+import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Logical
+import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Sugar.Source.Names
+import all Init.Data.List.Sort.Basic
+
+/-! # Source equivalences for nested unrestricted and restricted quantifiers -/
+
+public section
+namespace Silmaril.Logic.Lem.Sugar.Standard.Logical
+open scoped Silmaril.Logic.Lem.Shallow
+open Core Elaboration
+
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : TypeModel) → Lem.Standard.Predicates D)
+
+theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) :=
+  query.standardWith_ok (checked t ok q)
+
+theorem continued_ok : Lem.Standard.linkAfter (linked t ok q) _ = .ok (continued t ok q) :=
+  client.resume_ok _ (by rcases ok with rfl | rfl <;> lem_rfl)
+
+include ok in
+theorem requiresFull :
+    (match Lem.Standard.linkFiles t query.val with
+      | .ok _ => none | .error d => some d.message) =
+      some "full quantification is unavailable at this type" := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem covers_spec (A B : HOL.Pointed) (r : A.carrier → B.carrier → Bool) :
+    covers t ok q A B r = true ↔ ∀ x, ∃ y, r x y = true :=
+  Proofs.covers_spec t ok q A B r
+
+theorem inside_spec (p f : Nat → Bool) :
+    inside t ok q p f = true ↔ ∀ n, p n = true → f n = true :=
+  Proofs.inside_spec t ok q p f
+
+theorem yes_eq :
+    (yes t ok q).claim.run = covers t ok q ⟨Nat, 0⟩ ⟨Bool, false⟩ (fun _ y => y) := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem no_eq :
+    (no t ok q).claim.run = covers t ok q ⟨Nat, 0⟩ ⟨Bool, false⟩ (fun _ _ => false) := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem proved : (yes t ok q).Holds := by
+  rw [Shallow.NamedClaim.Holds, yes_eq, covers_spec]
+  exact fun _ => ⟨true, rfl⟩
+
+theorem refuted : ¬(no t ok q).Holds := by
+  rw [Shallow.NamedClaim.Holds, no_eq, covers_spec]
+  exact fun h => (h (0 : Nat)).elim fun _ e => Bool.noConfusion e
+
+open Development
+
+/-- Validity of the translated assertion in each target room, relative
+to the single runtime of this development. -/
+abbrev TargetResults {r D fs k} {d : DevelopmentWith r D fs}
+    (n : Shallow.NamedClaim d k) (V : HOL4.FromLem.Family.Supply) (result : Bool) :=
+  (((hol4 V).I.obj (adapted d)).Entails ∅
+    (HOL4.FromLem.Family.sentence V (assertion n.claim)) ↔ result = true) ∧
+  ((isabelle.I.obj (adapted d)).Entails ∅
+    (ToIsabelle.translate (assertion n.claim)) ↔ result = true)
+
+private theorem transfer {r D fs k} {d : DevelopmentWith r D fs}
+    (n : Shallow.NamedClaim d k) (V : HOL4.FromLem.Family.Supply) {result : Bool}
+    (h : n.Holds ↔ result = true) : TargetResults n V result :=
+  ⟨(native_target_iff n ((toHOL4 V).ρ.app _) (hol4_expansive V _)).symm.trans h,
+    (native_target_iff n (toIsabelle.ρ.app _) (isabelle_expansive _)).symm.trans h⟩
+
+theorem targets (V : HOL4.FromLem.Family.Supply) :
+    TargetResults (yes t ok q) V true ∧ TargetResults (no t ok q) V false :=
+  ⟨transfer _ V (iff_of_true (proved t ok q) rfl),
+    transfer _ V (iff_of_false (refuted t ok q) (by decide))⟩
+
+namespace Rows
+
+theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) :=
+  query.standardWith_ok (checked t ok q)
+
+/-- Inactive rows impose no restriction. Each matching row requires
+the predicate at both endpoints. -/
+theorem bound_spec (p : Nat → Bool) (xs : List Row) :
+    bound t ok q p xs = true ↔ ∀ a b, (true,a,b) ∈ xs → p a = true ∧ p b = true :=
+  Proofs.Rows.bound_spec t ok q p xs
+
+/-- Exact membership for any queried predicate, even one with infinite
+support. Equality of the first components is extensional. -/
+theorem graph_spec (p : Nat → Bool) (xs : List Row) (m : Nat → Bool) (n : Nat) :
+    graph t ok q p xs m n = true ↔
+      ∃ a b, (true,a,b) ∈ xs ∧ m = two a b ∧ (n = a ∨ n = b) ∧ p n = true :=
+  Proofs.Rows.graph_spec t ok q p xs m n
+
+end Rows
+end Silmaril.Logic.Lem.Sugar.Standard.Logical
