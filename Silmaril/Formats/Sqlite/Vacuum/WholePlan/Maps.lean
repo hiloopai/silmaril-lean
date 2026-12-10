@@ -18,8 +18,13 @@ inductive Mode where
 def modeOf (h : File.Header) : Mode :=
   if !h.autoVacuum then .off else if h.incrementalVacuum then .incremental else .full
 
-def targetHeader (db : Supported) (mode : Mode) : File.Header :=
-  let h := { db.image.header with largestRoot := 1, incrementalVacuum := decide (mode = Mode.incremental) }
+def requestedSize (source : File.Header) : Option Nat → Nat
+  | none => source.pageSize
+  | some n => adjustedSize n source.reserved
+
+def targetHeader (db : Supported) (mode : Mode) (size : Nat) : File.Header :=
+  let h := { db.image.header with
+    pageSize := size, largestRoot := 1, incrementalVacuum := decide (mode = Mode.incremental) }
   let roots := db.objects.countP fun obj => obj.tree?.isSome
   { h with largestRoot := if mode = Mode.off then 0 else pageAddress h (1 + roots) }
 
@@ -52,24 +57,28 @@ def populateMaps (bytes : Bytes) (limits : Limits) : Except Failure Bytes := do
   pure ⟨data⟩
 
 structure ModeCandidate (schema : Report.Schema) (source : Bytes)
-    (mode : Mode) (limits : Limits) where
+    (mode : Mode) (limits : Limits) (pageSize? : Option Nat := none) where
   bytes : Bytes
   before : Verified schema source limits
   after : Verified schema bytes limits
-  preserved : InPlace.Transition before.db after.db
+  preserved : InPlace.TransitionAt before.db after.db (requestedSize before.db.image.header pageSize?)
   requested : modeOf after.db.image.header = mode
 
-/-- Request a resolved output mode at fixed geometry. This does not
+/-- Request a resolved output mode and optional page size at fixed reserve. This does not
 interpret connection pragmas or model their intermediate transactions. -/
 def prepareMode (schema : Report.Schema) (source : Bytes) (mode : Mode)
-    (limits : Limits := {}) : Except Failure (ModeCandidate schema source mode limits) := do
+    (limits : Limits := {}) (pageSize? : Option Nat := none) :
+    Except Failure (ModeCandidate schema source mode limits pageSize?) := do
   let before ← verify schema source limits
-  let target := targetHeader before.db mode
+  let options : Options := { pageSize? }
+  let (size, _) ← (options.geometry before.db.image.header).mapError Failure.rebuild
+  let target := targetHeader before.db mode size
   let draft ← (framePlan before.db target).mapError Failure.rebuild
   let draft ← if target.autoVacuum then populateMaps draft limits else pure draft
   let bytes := InPlace.advanceCounter before.db.image.header.changeCounter draft
   let after ← verify schema bytes limits
-  if h : InPlace.Transition before.db after.db ∧ modeOf after.db.image.header = mode then
+  if h : InPlace.TransitionAt before.db after.db (requestedSize before.db.image.header pageSize?) ∧
+      modeOf after.db.image.header = mode then
     return ⟨bytes, before, after, h.1, h.2⟩
   else throw .transition
 

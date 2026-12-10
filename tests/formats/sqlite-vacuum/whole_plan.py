@@ -98,3 +98,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert sql(path, "pragma integrity_check") == b"ok\n"
             assert sql(out, obs) == sql(ref, obs)
     print("nine mode transitions, three empty catalogs and roots crossing a map ok")
+
+    for label, reserve in (("wide", 16), ("reserve", 64)):
+        db = Path(tmp) / label
+        sql(db, "pragma page_size=4096;", f".filectrl reserve_bytes {reserve}",
+            ddl.replace("page_size=512", "page_size=4096").replace("auto_vacuum=NONE", "auto_vacuum=FULL"))
+        sources[db] = db.read_bytes()
+        assert sources[db][20] == reserve
+    subprocess.run([lake, "env", "lean", "-DwarningAsError=true", "--run",
+                    Path(__file__).with_name("WholePlan.lean"), tmp, "resize"], check=True)
+    for name, mode, size in (("0", 1, 4096), ("1", 2, 65536), ("2", 0, 1024),
+                             ("wide", 2, 512), ("reserve", 1, 512)):
+        src, out = Path(tmp) / name, Path(tmp) / (name + "-resized")
+        assert src.read_bytes() == sources[src]
+        ref.write_bytes(sources[src])
+        sql(ref, f"pragma page_size={size}; pragma auto_vacuum={mode}; vacuum;")
+        actual = 1024 if name == "reserve" else size
+        for path in (out, ref):
+            assert sql(path, "pragma integrity_check") == b"ok\n"
+            assert int(sql(path, "pragma page_size")) == actual
+            assert int(sql(path, "pragma auto_vacuum")) == mode
+            assert path.read_bytes()[20] == sources[src][20]
+        assert sql(out, "pragma schema_version;" + obs) == sql(ref, "pragma schema_version;" + obs)
+    print("five checked size and mode changes ok")
