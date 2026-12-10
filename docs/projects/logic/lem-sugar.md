@@ -9,10 +9,12 @@ make check CHECK_TARGETS="+Silmaril.Logic.Lem.Sugar +Silmaril.Logic.Lem.Sugar.Te
 python3 -B tests/lem/sugar.py
 ```
 
-The optional [pinned replay][replay] takes ten original definitions from
-[`basic_exprs.lem`][basic]. It supplies Boolean signatures where needed,
-a conjunction and eleven observations. It checks their values with the HOL
-and Isabelle target selections in the designated Core runtime.
+The optional [pinned replay][replay] links all fifteen original definitions
+from `test48` through `test62` in [`basic_exprs.lem`][basic]. It supplies
+Boolean signatures and conjunction. Its [fixture][fixture] interprets
+numerals only at a checked `nat` type and instantiates the unused binder
+in `test58` at `bool`. Twelve claims and sixteen membership probes check
+the designated Core runtime for each of the HOL and Isabelle targets.
 
 ## File linker
 
@@ -30,7 +32,9 @@ def checkInputs := (Elaboration.linkSourcesWith _ _ collections.hooks inputs).ma
 
 The [kernel-checked examples][proof] prove success and `[true]` for these files.
 They also prove that the exported definition `every p = forall n. p n` returns
-true exactly when `p n` is true for every natural number.
+true exactly when `p n` is true for every natural number. In the executable
+component, `Examples.bounded` proves that a parsed `forall (x IN {a;b;a}). p x`
+holds exactly when `p a` and `p b` hold, for arbitrary naturals and predicates.
 
 * [`Sugar.Adapter.standard` and `logical`][standard] are
   `Elaboration.Adapter` components. Use `Adapter.combine` at a common target
@@ -42,11 +46,15 @@ true exactly when `p n` is true for every natural number.
   codec converts between this type and the internal predicate `a → bool`.
   Function application to a set and an `IN` restriction over a function both
   fail. The adapter uses the world's existing data and list operators.
-* `standard` executes list iteration at any element type. It supports sets
-  and unrestricted quantification over Booleans and products of Booleans. `logical` adds full quantification
-  at arbitrary types. It is noncomputable. Both preserve the actual linked
-  definition of an ordinary Boolean call. Jointly inferable list literals
-  can use the native rules, including generalization of `[]`.
+* `standard` iterates lists and inline set literals at any element type.
+  It builds first-class sets over `bool`, `nat` and their nested lists and
+  products. A typed empty set works at any type. Unrestricted quantification
+  and `IN` over a set variable require `bool` or a product of Booleans,
+  since a characteristic predicate carries no enumeration of its members.
+  `logical` adds full quantification and equality at arbitrary types. It is
+  noncomputable. Both preserve the linked definition of ordinary Boolean calls.
+  Jointly inferable lists can use the native rules, including generalization of
+  `[]`. A later element can constrain an earlier empty or overloaded element.
 * `Profile.resolver` supplies the pattern resolver. The default supports
   built-in patterns and rejects constructors without a certified view.
   A combined policy can fix extra constructor evidence in `Profile.views`.
@@ -78,6 +86,16 @@ policy with any primitive basis. It recovers the original world, value
 relation and premises in the final world. `Meaning.transport` gives the
 same graph after any checked world extension, both in the designated
 runtime and in its induced sorted HOL model. See the [theorem headers][thms].
+
+An inline `IN {e₁; …; eₙ}` checks each element in the preceding scope.
+`Source.SetDisplay` permits parentheses, blocks and matching ascriptions.
+Each occurrence contributes its checked term. `Domain.finite` specifies
+membership by existence of such a term with the requested value. Its fold
+needs neither equality nor enumeration of the entire type.
+[`Expr.quant_finite_iff` and `Expr.image_finite_iff`][finite] identify the
+results with the independent quantifier and image rules on a characteristic
+set whenever that interpretation is available. They allow duplicate input
+values, failed patterns, arbitrary guards and dependent inner domains.
 
 ## Single-expression API
 
@@ -126,10 +144,12 @@ comprehensions require explicit `MEM` binders. See the reference
 The model must agree with the linked Core data and list operations. Pattern
 tests and selectors carry the existing resolver's laws. The general predicate
 representation uses the full universal quantifier from `Indreln.Compile`.
-Equality in singleton sets follows by quantifying over Boolean predicates.
-On Booleans both operations have executable truth tables. Products iterate
-over each component and compare both projections. List iteration
-requires no classical quantifier. The [unbounded example][proof] proves
+In the full model, equality also follows by quantifying over Boolean predicates.
+`EqualityAt` can instead use a certified binary test. The nominal set model
+provides natural equality. Booleans have truth tables, products compare
+both projections and lists use the existing fold and selectors to compare
+successive heads and check both lengths. `eval_singleton` proves the test
+at every environment. The [unbounded example][proof] proves
 successful parsing and lowering and membership of every natural number.
 
 The single-expression caller supplies the child judgment, name resolution
@@ -164,6 +184,8 @@ or acceptance by every [external backend][targets].
 [tests]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Tests.lean
 [rules]: ../../../Silmaril/Logic/Lem/Sugar/Source/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Thms.lean
+[finite]: ../../../Silmaril/Logic/Lem/Sugar/Thms.lean
 [setclass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L258-L269
 [replay]: ../../../tests/lem/sugar.py
+[fixture]: ../../../tests/lem/Sugar.lean
 [basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L86-L103

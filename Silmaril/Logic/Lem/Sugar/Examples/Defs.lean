@@ -109,4 +109,17 @@ def readEvery {r D inputs} (d : Elaboration.DevelopmentWith r D inputs) :
 noncomputable def linkedEvery : Result ((Nat → Bool) → Bool) :=
   (Elaboration.linkSourcesWith _ _ logicalHooks everySources).bind fun d => readEvery d.development
 
+def boundedSources : Elaboration.Sources :=
+  [("a.lem", "let f (a:nat) (b:nat) (p:nat->bool) = forall (x IN {a;b;a}). p x")]
+
+def readBounded {r D inputs} (d : Elaboration.DevelopmentWith r D inputs) :
+    Result (Nat → Nat → (Nat → Bool) → Bool) := do
+  let name := fun s => ({span := default, val := s} : Surface.Name)
+  let b ← d.exported ⟨name "A", [name "f"]⟩ (.arr .nat (.arr .nat (.arr (.arr .nat .bool) .bool)))
+  let _ := d.world.types
+  return b.term.value d.world.runtime Fin.elim0
+
+def linkedBounded : Result (Nat → Nat → (Nat → Bool) → Bool) :=
+  (Elaboration.linkSourcesWith _ _ fileHooks boundedSources).bind fun d => readBounded d.development
+
 end Silmaril.Logic.Lem.Sugar.Examples

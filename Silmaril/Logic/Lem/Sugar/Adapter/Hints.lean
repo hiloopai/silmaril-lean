@@ -16,8 +16,14 @@ private structure Constraints (n : Nat) where
 
 private abbrev rigid {n : Nat} := Inference.Pattern.encode Inference.Pattern.rigid (n := n)
 
-/-- Only the ordinary inferable fragment contributes constraints. An explicit
-annotation can still constrain the result when its operand needs another hook. -/
+private def collection {n : Nat} (isList : Bool) (a : Inference.Pattern n) : Inference.Pattern n :=
+  if isList then .con .list fun _ => a else .con (.named Sets.head Fin.elim0) fun _ => a
+
+private def determined {n : Nat} (a : Inference.Pattern n) : Option (Ty n) :=
+  if a.vars.isEmpty then some (Inference.Pattern.decode Ty.param (fun _ => .bool) a) else none
+
+/-- The enclosing type and each element constrain the same variable.
+An annotation contributes even if another hook must check its operand. -/
 private def constrain (w : World) (ns : Namespace) (ps ls : List String)
     (Γ : Fin ls.length → Inference.Pattern ps.length) (acc : Constraints ps.length)
     (src : Surface.Expr) (hint : Option (Inference.Pattern ps.length)) : Constraints ps.length :=
@@ -29,6 +35,11 @@ private def constrain (w : World) (ns : Namespace) (ps ls : List String)
       let eqs := hint.toList.map fun v => (v, rigid a.val)
       constrain w ns ps ls Γ {acc with equations := eqs ++ acc.equations} e (some (rigid a.val))
   | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => constrain w ns ps ls Γ acc e hint
+  | ⟨_, .list es⟩ | ⟨_, .set es⟩ =>
+    let a : Inference.Pattern ps.length := .var acc.next
+    let eqs := hint.toList.map fun v => (v, collection (src.val matches .list _) a)
+    es.foldl (fun s e => constrain w ns ps ls Γ s e (some a))
+      ⟨acc.next + 1, eqs ++ acc.equations⟩
   | _ =>
     match Elaboration.resolveExpr w ns 256 ls src with
     | none => acc
@@ -37,6 +48,13 @@ private def constrain (w : World) (ns : Namespace) (ps ls : List String)
       let eqs := hint.toList.map fun v => (v, g.type)
       ⟨g.next, eqs ++ g.constraints ++ acc.equations⟩
 termination_by sizeOf src
+
+/-- A later element can disambiguate an earlier empty or overloaded one. -/
+def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) : Option (Ty ps.length) := do
+  guard (src.val matches .list (_ :: _ :: _) | .set (_ :: _ :: _))
+  let acc := constrain w ns ps ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
+  determined ((← Inference.solve acc.equations) 0)
 
 /-- Reserve variables below the initial binder count. A domain sees precisely
 the preceding names. The final predicate and element see all of them. -/
@@ -52,9 +70,7 @@ private def inferNames (w : World) (ns : Namespace) (ps : List String) (body : S
     let μ ← Inference.solve acc.equations
     return fun x => do
       let i ← ls.finIdxOf? x.val
-      let a := (Γ i).subst μ
-      guard a.vars.isEmpty
-      return Inference.Pattern.decode Ty.param (fun _ => .bool) a
+      determined ((Γ i).subst μ)
   | b :: rest =>
     let a : Inference.Pattern ps.length := .var rest.length
     let (x, acc) ← match b with
@@ -63,10 +79,7 @@ private def inferNames (w : World) (ns : Namespace) (ps : List String) (body : S
         let (x, ann) ← Elaboration.simple p
         let ann := ann.bind fun t => (Elaboration.lowerTypeIn ns ps 256 t).toOption.map Subtype.val
         let acc := {acc with equations := ann.toList.map (fun t => (a, rigid t)) ++ acc.equations}
-        let acc := match b, e.val with
-          | .set .., .set es => es.foldl (fun s t => add s t (some a)) acc
-          | .set .., _ => add acc e (some (.con (.named Sets.head Fin.elim0) fun _ => a))
-          | _, _ => add acc e (some (.con .list fun _ => a))
+        let acc := add acc e (some (collection (b matches .list ..) a))
         pure (x, acc)
     inferNames w ns ps body elem ty (x.val :: ls) (Fin.cases a Γ) acc rest
 

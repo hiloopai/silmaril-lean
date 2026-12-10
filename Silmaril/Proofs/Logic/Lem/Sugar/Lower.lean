@@ -41,6 +41,7 @@ theorem lower_iff (e : Expr M l b) (ρ : Env δ l.ctx) (v : Val δ b) :
   | neg t => exact truth (eval_neg L δ ρ t)
   | binary op p q => exact truth (eval_binary L δ ρ op (p.eval M δ ρ) (q.eval M δ ρ))
   | list ts => simp only [Expr.lower, Expr.Denotes, eval_literal]; rfl
+  | empty a => exact eq_comm.trans funext_iff
   | set Q ts => exact extensional (eval_setLiteral L δ ρ Q ts)
   | box k inner ih => exact (k.write_iff δ ρ _ v).trans (ih ρ _)
   | guard g yes no iy in' =>
