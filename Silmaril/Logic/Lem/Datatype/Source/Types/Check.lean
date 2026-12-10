@@ -25,12 +25,6 @@ private def asType {x : Surface.Ty} : {a // Forms E p x.val a} →
   | ⟨.ty t, h⟩ => .ok ⟨t, h⟩
   | ⟨.length _, _⟩ => reject x.span "expected a type, got a length"
 
-private def fits (q : Profile) (xs : List (Arg p)) : Decidable (Arg.Fits xs q) :=
-  decidable_of_iff
-    (xs.map Arg.kind = q.order ∧ (Arg.types xs).length = q.types.length ∧
-      (Arg.lengths xs).length = q.lengths.length)
-    ⟨fun ⟨a,b,c⟩ => ⟨a,b,c⟩, fun h => ⟨h.order,h.types,h.lengths⟩⟩
-
 def lowerArg (E : Env) (p : Profile) :
     Nat → (x : Surface.Ty) → Check {a // Forms E p x.val a}
   | 0, x => reject x.span "type nesting limit reached"
@@ -64,7 +58,6 @@ def lowerArg (E : Env) (p : Profile) :
       | some e => do
         let actual ← collect fun i => lowerArg E p k (xs.get i)
         let args := List.ofFn fun i => (actual i).val
-        letI := fits e.params args
         if ok : Arg.Fits args e.params then
           return ⟨.ty (Arg.expand e args ok), .app h (fun i => (actual i).property) ok⟩
         else reject s s!"wrong argument kinds or arity for {repr (components path)}"

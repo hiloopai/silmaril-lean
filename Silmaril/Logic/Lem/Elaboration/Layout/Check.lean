@@ -94,7 +94,10 @@ def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span
   | 0, _, _ => reject origin "declaration depth exhausted"
   | _+1, s, [] =>
     match h : s.pending with
-    | [] => .ok ⟨(s, []), .done h⟩
+    | [] =>
+      match hf : s.pendingFamilies with
+      | [] => .ok ⟨(s, []), .done h hf⟩
+      | (x, _) :: _ => reject origin s!"no active numeric family definition for {repr (s.key x)}"
     | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
   | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>
     if fresh : x.val ∉ s.modules then do

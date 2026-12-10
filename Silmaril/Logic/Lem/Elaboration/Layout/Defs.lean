@@ -106,7 +106,7 @@ inductive Occurs (d : Surface.DeclNode) : Key → List Surface.Decl → Key → 
 /-- A complete block discharges every pending specification in its own scope.
 A nested module publishes only its exports. Labels are unique throughout a file. -/
 inductive Layout (target : Surface.Target) : Scope → List Surface.Decl → Scope → List Job → Prop where
-  | done {s} : s.pending = [] → Layout target s [] s []
+  | done {s} : s.pending = [] → s.pendingFamilies = [] → Layout target s [] s []
   | step {s d ds mid out xs ys} : Action target s d.val mid xs →
       Layout target mid ds out ys → Layout target s (d :: ds) out (xs ++ ys)
   | nest {s span x body ds inner out xs ys} : x.val ∉ s.modules →

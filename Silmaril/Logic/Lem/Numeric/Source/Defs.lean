@@ -23,37 +23,6 @@ def rangeHolds (env : String → Nat) : Surface.RangeConstraint → Prop
   | .fixed x y => lengthValue env x.val = lengthValue env y.val
   | .bounded x y => lengthValue env x.val ≥ lengthValue env y.val
 
-inductive LengthOf (ns : List String) : Surface.LengthNode → NumExpr ns.length → Prop
-  | var (i : Fin ns.length) : LengthOf ns (.var (ns.get i)) (.var i)
-  | lit (v) : LengthOf ns (.const v) (.lit v)
-  | paren {x a} : LengthOf ns x.val a → LengthOf ns (.paren x) a
-  | add {x y a b} : LengthOf ns x.val a → LengthOf ns y.val b → LengthOf ns (.plus x y) (.add a b)
-  | mul {x y a b} : LengthOf ns x.val a → LengthOf ns y.val b → LengthOf ns (.times x y) (.mul a b)
-
-def lengthNode (ns : List String) : Surface.Span → (x : Surface.LengthNode) → Check {a // LengthOf ns x a}
-  | sp, .var x =>
-    if h : ns.idxOf x < ns.length then
-      let i := (⟨ns.idxOf x, h⟩ : Fin ns.length)
-      have e : ns.get i = x := List.getElem_idxOf h
-      .ok ⟨.var i, e ▸ LengthOf.var i⟩
-    else reject sp s!"unbound length variable ''{x}"
-  | _, .const v => .ok ⟨.lit v, .lit v⟩
-  | _, .paren x => do
-    let ⟨a, ha⟩ ← lengthNode ns x.span x.val
-    return ⟨a, .paren ha⟩
-  | _, .plus x y => do
-    let ⟨a, ha⟩ ← lengthNode ns x.span x.val
-    let ⟨b, hb⟩ ← lengthNode ns y.span y.val
-    return ⟨.add a b, .add ha hb⟩
-  | _, .times x y => do
-    let ⟨a, ha⟩ ← lengthNode ns x.span x.val
-    let ⟨b, hb⟩ ← lengthNode ns y.span y.val
-    return ⟨.mul a b, .mul ha hb⟩
-termination_by structural _ node => node
-
-def length (ns : List String) (x : Surface.Length) : Check {a // LengthOf ns x.val a} :=
-  lengthNode ns x.span x.val
-
 inductive RangesOf (ns : List String) :
     List Surface.RangeConstraint → List (Constraint ns.length) → Prop
   | nil : RangesOf ns [] []
@@ -75,10 +44,6 @@ def ranges (ns : List String) :
     let ⟨b, hb⟩ ← length ns y
     let ⟨cs, hc⟩ ← ranges ns rs
     return ⟨.le b a :: cs, .bounded ha hb hc⟩
-
-structure Params where
-  types : List String
-  sizes : List String
 
 def partition (ps : List Surface.Param) : Params where
   types := ps.filterMap fun p => match p with | .ty x => some x.val | _ => none
@@ -167,10 +132,6 @@ def lowerTypeIn (ns : Elaboration.Namespace) (ps : Params) :
     | _ => reject sp "unsupported type, kind or arity"
 
 abbrev lowerType := lowerTypeIn initial
-
-structure Signature where
-  params : Params
-  scheme : Scheme params.types.length params.sizes.length
 
 def SpecifiesIn (ns : Elaboration.Namespace) (s : Surface.Scheme) (sig : Signature) : Prop :=
   let q := s.quant.getD ⟨[], [], []⟩

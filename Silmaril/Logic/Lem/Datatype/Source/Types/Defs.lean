@@ -12,37 +12,6 @@ namespace Silmaril.Logic.Lem.Datatype.Source
 open Core
 open Elaboration (Key components)
 
-inductive Kind where
-  | ty | length
-  deriving DecidableEq, Repr
-
-structure Profile where
-  order : List Kind
-  types : List String
-  lengths : List String
-
-def profile : List Surface.Param → Profile
-  | [] => ⟨[], [], []⟩
-  | .ty x :: ps =>
-    let p := profile ps
-    ⟨.ty :: p.order, x.val :: p.types, p.lengths⟩
-  | .length x :: ps =>
-    let p := profile ps
-    ⟨.length :: p.order, p.types, x.val :: p.lengths⟩
-
-abbrev Profile.Ty (p : Profile) := Template p.types.length p.lengths.length
-abbrev Profile.Num (p : Profile) := NumExpr p.lengths.length
-
-structure Entry where
-  params : Profile
-  body : params.Ty
-
-def Profile.head (p : Profile) (path : Key) (name : String) : TypeCtor :=
-  ⟨path, name, p.types.length, p.lengths.length⟩
-
-def Profile.nominal (p : Profile) (path : Key) (name : String) : Entry :=
-  ⟨p, .named (p.head path name) NumExpr.var Numeric.Ty.param⟩
-
 /-- The client supplies visible spellings and a ledger of canonical identities. -/
 structure Env where
   visible : List (Key × Entry)
@@ -63,41 +32,6 @@ def Env.bind (E : Env) (path : Key) (name : String) (entry : Entry) : Env :=
 
 def Env.external (E : Env) (path : Key) (name : String) (p : Profile) : Env :=
   { (E.bind path name (p.nominal path name)) with heads := p.head path name :: E.heads }
-
-inductive Arg (p : Profile) where
-  | ty (t : p.Ty)
-  | length (a : p.Num)
-
-namespace Arg
-variable {p : Profile}
-
-def kind : Arg p → Kind
-  | .ty _ => .ty
-  | .length _ => .length
-
-def types (xs : List (Arg p)) : List p.Ty :=
-  xs.filterMap fun a => match a with | .ty t => some t | _ => none
-
-def lengths (xs : List (Arg p)) : List p.Num :=
-  xs.filterMap fun a => match a with | .length n => some n | _ => none
-
-structure Fits (xs : List (Arg p)) (q : Profile) : Prop where
-  order : xs.map kind = q.order
-  types : (types xs).length = q.types.length
-  lengths : (lengths xs).length = q.lengths.length
-
-def expand (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params) : p.Ty :=
-  e.body.subst (fun i => (types xs).get (i.cast ok.types.symm))
-    (fun i => (lengths xs).get (i.cast ok.lengths.symm))
-
-theorem expand_erase (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params)
-    (ν : Sizes p.lengths.length) :
-    (expand e xs ok).erase ν =
-      (e.body.erase (fun i => ((lengths xs).get (i.cast ok.lengths.symm)).eval ν)).subst
-        (fun i => ((types xs).get (i.cast ok.types.symm)).erase ν) :=
-  Numeric.Ty.erase_subst _ _ _ _
-
-end Arg
 
 /-- A right-associated product with at least two components. -/
 def product {p : Profile} (a b : p.Ty) : List p.Ty → p.Ty
