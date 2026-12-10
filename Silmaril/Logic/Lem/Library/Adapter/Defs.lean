@@ -1,0 +1,209 @@
+module
+
+public import Silmaril.Logic.Lem.Library.Adapter.Equations
+public import Silmaril.Logic.Lem.Library.Adapter.Source
+public import Silmaril.Logic.Lem.Directives.Elaborate
+
+/-! # Standard library policy for the extensible source linker -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Library.Adapter
+open Core Elaboration
+
+def prover (t : Surface.Target) : Bool := t matches .hol | .isabelle
+
+def symbols : List Symbol :=
+  externals ++ Boolean.ops.map .boolean
+
+def Symbol.name (e : Symbol) : String := e.key.getLastD ""
+
+def Symbol.publication (e : Symbol) : Publication := {values := [e.name]}
+
+def booleanAlias (s : Scope) (o : Boolean.Op) :=
+  s.aliases.find? fun x => s.exports.values.lookup x == some o.key
+
+/-- An external symbol is an explicit interpretation of a scoped val. A Boolean
+definition has the additional obligation to justify its own selected body. -/
+inductive Origin (t : Surface.Target) (w : Frame) (s : Scope) (d : Surface.Decl) : Symbol → Prop
+  | external {e} : SpecifiesExternal s.visible s.path e d.val →
+      s.available e.name = true → Origin t w s d e
+  | boolean {o x rhs} : Boolean.binding? t d.val = some (x, rhs) → s.key x.val = o.key →
+      booleanAlias s o = o.names.2 → (s.pending.lookup x.val).map Signature.scheme = some ⟨0, o.ty⟩ →
+      Equation s.visible o rhs w → Origin t w s d (.boolean o)
+
+/-- Record only presentation and replacement sites for these library modules.
+The full node remains in the installation job. No foreign text acquires a meaning. -/
+def libraryModule (path : Key) : Bool :=
+  [["Assert_extra"], ["Bool"], ["Debug"], ["Num"], ["String"]].contains path
+
+/-- These theory imports remain obligations. They add no keys to the runtime. -/
+def failureImports : Surface.Target → Option (List String)
+  | .hol => some ["stringTheory", "lemTheory"]
+  | .isabelle => some ["$LIB_DIR/Lem"]
+  | _ => none
+
+def importSite : Publication := {metadata := ["backend imports"]}
+def renameSite : Publication := {metadata := ["module rename"]}
+def repSite (e : Symbol) : Publication := {metadata := ["target_rep " ++ e.name]}
+
+inductive Declaration (t : Surface.Target) (base : TypeModel) (w : Frame) (s : Scope) :
+    Surface.Decl → Publication → Frame → Prop where
+  | symbol {e d v} : Origin t w s d e → w.lookup e.key = none →
+      e.Realized base v → Declaration t base w s d e.publication v
+  | opaqueType {span decl c} : Scalar.Declares s.path decl c →
+      Declaration t base w s ⟨span, .types [decl]⟩ {types := [c]} w
+  | imports {span ts names} : s.path = ["Assert_extra"] → selected t ts = true →
+      failureImports t = some names →
+      Declaration t base w s ⟨span, .backendModules .openImport ts names⟩ importSite w
+  | rename {span ts name} : libraryModule s.path = true → selected t ts = true →
+      Declaration t base w s ⟨span, .directive (.renameModule ts name)⟩ renameSite w
+  | representation {span dst id xs rhs} (e : Symbol) : selected t (.only [dst]) = true →
+      s.key e.name = e.key → s.visible.Resolves (components id) e.key → (w.lookup e.key).map Sigma.fst = some e.scheme →
+      Directives.operandsOK .function (Directives.arity e.scheme.body) xs rhs →
+      Declaration t base w s ⟨span, .directive (.termRep dst .function id xs rhs)⟩ (repSite e) w
+
+def rules (target : Surface.Target) (base : TypeModel) : Rules where
+  target := target
+  basis := Basis.on (model base)
+  reserved _ node := reserved node
+  expression fr _ _ _ Γ node a b :=
+    ∃ h : fr.types = Scalar.types base, Literal (fr.runtimeAt h) Γ node a b
+  declaration w s d p v := prover target = true ∧ Declaration target base w s d p v
+
+/-- A combined policy must include both the permitted rules and the
+library interpretation. Rule inclusion alone supplies no symbol meanings. -/
+abbrev BasisIn (base : TypeModel) (r : Rules) :=
+  @Pattern.Includes (Scalar.types base) _ _ (r.basis (Scalar.types base)).reference (model base)
+
+def ownBasis (target : Surface.Target) (base : TypeModel) : BasisIn base (rules target base) :=
+  Basis.onSelf (model base)
+
+variable {t : Surface.Target} {base : TypeModel} {r : Rules}
+  (inc : (rules t base).Included r) (basis : BasisIn base r)
+
+def expression (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :
+    ExpressionHook w := fun ns ps _ ls Γ e _ =>
+  if !reserved e.val then none else some do
+    let i := includeThrough (w.includes hr hd) basis
+    let ⟨⟨a, u⟩, hu⟩ ← lowerLiteral w i Γ e
+    let proof := inc.2.1 w.frame ns ps ls Γ e.val a u ⟨hd, hu⟩
+    return ⟨a, Checked.adapt u hr proof⟩
+
+def representation? (s : Scope) (p : Surface.Path) : Option Symbol := do
+  let k ← (s.visible.resolve p.root.span (components p)).toOption
+  symbols.find? fun e => e.key == k.val && e.key == s.key e.name
+
+def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Publication := do
+  guard (prover t && active t d.val)
+  match d.val with
+  | .types [decl] => return {types := [(← Scalar.opaque? s.path decl).val]}
+  | .spec x .. =>
+    let e ← externals.find? fun e => e.key == s.key x.val
+    return e.publication
+  | .value _ =>
+    let (x, _) ← Boolean.binding? t d.val
+    let o ← Boolean.ops.find? fun o => o.key == s.key x.val
+    return (Symbol.boolean o).publication
+  | .backendModules .openImport _ names =>
+    guard (s.path == ["Assert_extra"] && failureImports t == some names)
+    return importSite
+  | .directive (.renameModule ..) =>
+    guard (libraryModule s.path)
+    return renameSite
+  | .directive (.termRep _ .function p ..) => return repSite (← representation? s p)
+  | _ => none
+
+/-- Install by definition over the unnamed basis. Ordinary linker freshness
+and publication checks apply to every newly named symbol. -/
+def exportSymbol (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+    (s : Scope) (d : Surface.Decl) (p : Publication) (ht : prover t = true)
+    (e : Symbol) (source : Origin t w.frame s d e) : Check (Installation w s d p) :=
+  letI := Scalar.types base
+  if pub : p = e.publication then
+    match fresh : w.lookup e.key with
+    | some _ => reject d.span "duplicate library symbol"
+    | none =>
+      let i := includeThrough (w.includes hr hd) basis
+      let u := e.body.map i.hom
+      let v := w.extend e.key e.scheme u
+      have law : Declaration t base w.frame s d p v.frame :=
+        pub.symm ▸ .symbol source fresh (e.realize i)
+      .ok ⟨v, .add w e.key e.scheme u fresh, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, law⟩⟩
+  else reject d.span "wrong library publication"
+
+def unchanged (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl)
+    (p : Publication) (ht : prover t = true) (h : Declaration t base w.frame s d p w.frame) :
+    Check (Installation w s d p) :=
+  if p.metadata.any (fun name => (s.exports.symbols.sources.lookup (s.key name)).isSome) then
+    reject d.span "duplicate library metadata"
+  else .ok ⟨w, .id _, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, h⟩⟩
+
+def install (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+    (s : Scope) (d : Surface.Decl) (p : Publication) (ht : prover t = true)
+    (go : Recur w s.visible []) : Check (Installation w s d p) :=
+  match d with
+  | ⟨span, .types [decl]⟩ =>
+    match Scalar.opaque? s.path decl with
+    | some ⟨c, h⟩ =>
+      if pub : p = {types := [c]} then
+        unchanged inc w hr s _ p ht (pub.symm ▸ .opaqueType h)
+      else reject span "wrong type publication"
+    | none => reject span "unknown opaque scalar type"
+  | ⟨span, .backendModules .openImport ts names⟩ =>
+    if ok : s.path = ["Assert_extra"] ∧ selected t ts = true ∧
+        failureImports t = some names ∧ p = importSite then
+      unchanged inc w hr s _ p ht (ok.2.2.2.symm ▸ .imports ok.1 ok.2.1 ok.2.2.1)
+    else reject span "unexpected external theory import"
+  | ⟨span, .directive (.renameModule ts name)⟩ =>
+    if ok : libraryModule s.path = true ∧ selected t ts = true ∧ p = renameSite then
+      unchanged inc w hr s ⟨span, .directive (.renameModule ts name)⟩ p ht
+        (ok.2.2.symm ▸ .rename ok.1 ok.2.1)
+    else reject span "wrong library rename"
+  | ⟨span, .directive (.termRep dst .function id xs rhs)⟩ =>
+    match representation? s id, s.visible.resolve span (components id) with
+    | some e, .ok ⟨k, resolves⟩ =>
+      if ok : selected t (.only [dst]) = true ∧ s.key e.name = e.key ∧ k = e.key ∧ p = repSite e ∧
+          (w.lookup e.key).map Sigma.fst = some e.scheme ∧
+          Directives.operandsOK .function (Directives.arity e.scheme.body) xs rhs then
+        unchanged inc w hr s _ p ht (by
+          obtain ⟨on, owner, key, pub, found, operands⟩ := ok
+          exact pub.symm ▸ .representation e on owner (key ▸ resolves) found operands)
+      else reject span "invalid library representation"
+    | _, _ => reject span "unresolved library representation"
+  | d =>
+    if d.val matches .spec .. then
+      (checkSpec s.visible s.path (1 + (d.span.stop.offset - d.span.start.offset)) d).bind fun ⟨e, h⟩ =>
+        if free : s.available e.name then
+          exportSymbol inc basis w hr hd s d p ht e (.external h free)
+        else reject d.span "conflicting external specification"
+    else
+      match hb : Boolean.binding? t d.val with
+      | none => reject d.span "expected a selected Bool definition"
+      | some (x, rhs) =>
+        match Boolean.ops.find? (fun o => o.key == s.key x.val) with
+        | none => reject d.span "unknown Bool definition"
+        | some o =>
+          if ok : s.key x.val = o.key ∧ booleanAlias s o = o.names.2 ∧
+              (s.pending.lookup x.val).map Signature.scheme = some ⟨0, o.ty⟩ then
+            (equation w s.visible o rhs go).bind fun h =>
+              exportSymbol inc basis w hr hd s d p ht (.boolean o) (.boolean hb ok.1 ok.2.1 ok.2.2 h.down)
+          else reject x.span "missing or incorrect Bool specification"
+
+def hooks : Hooks (some r) (Scalar.types base) where
+  expression := expression inc basis
+  plan target s d := (proposal target s d).map Except.ok
+  install w hr hd s d p go :=
+    if ht : prover t then
+      if proposal t s d == some p then some (install inc basis w hr hd s d p ht (go []))
+      else none
+    else none
+
+/-- Composes by the common linker's `Adapter.combine`. -/
+def adapter (target : Surface.Target) (base : TypeModel) :
+    Elaboration.Adapter (rules target base) (Scalar.types base) :=
+  fun _ c => hooks c.rules (includeThrough c.primitives (ownBasis target base))
+
+def standard (target : Surface.Target) (base : TypeModel) :=
+  (adapter target base).hooks
+
+end Silmaril.Logic.Lem.Library.Adapter

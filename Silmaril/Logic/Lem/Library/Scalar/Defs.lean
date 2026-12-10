@@ -120,7 +120,12 @@ def External.meaning (base : TypeModel) (δ : TyEnv n) :
   | .toCharList | .toString => id
   | .stringLength => List.length
 
+/-- The prover interpretation of Assert_extra.failwith chooses the distinguished
+point of the result type. OCaml raises an exception instead. -/
+abbrev failScheme : Scheme := ⟨1, .arr string (.param 0)⟩
+
 inductive Sym : Scheme → Type where
+  | failwith : Sym failScheme
   | external (e : External) : Sym e.scheme
   | unit : Sym ⟨0, Scalar.unit⟩
   | bit (b : Bool) : Sym ⟨0, Scalar.bit⟩
@@ -131,6 +136,7 @@ inductive Sym : Scheme → Type where
 def fragment : Fragment := ⟨Sym⟩
 
 def model (base : TypeModel) : @Model (types base) fragment
+  | _, .failwith, δ => fun _ => (δ 0).point
   | _, .external e, δ => e.meaning base δ
   | _, .unit, _ => ()
   | _, .bit b, _ => b

@@ -5,10 +5,52 @@ linking its imports, evaluating its claims and proving them in a target
 theory are separate tasks. The [coverage audit][audit] runs the file linker
 and the pinned compiler on the same roots for HOL4 and Isabelle/HOL.
 
+## Link sources with the library policy
+
+Import [Library.Adapter.Defs][adapter] and select the intended target.
+The following example checks two external signatures and uses
+them with string literals in a client.
+
+```lean
+module
+import Silmaril.Logic.Lem.Library.Adapter.Defs
+meta import Silmaril.Logic.Lem.Library.Adapter.Defs
+
+open Silmaril.Logic.Lem Elaboration Library
+
+def exampleClient (t : Surface.Target) : Check (List Bool) :=
+  (linkSourcesWith (Library.Adapter.rules t .unit) (Scalar.types .unit)
+    (Library.Adapter.standard t .unit) [
+      ("use.lem", "open import String Num assert p : natLess (stringLength \"a\") (stringLength \"é\")"),
+      ("num.lem", "val natLess : nat -> nat -> bool"),
+      ("string.lem", "val stringLength : string -> nat")
+    ]).map fun b => b.development.claims.map Claim.run
+
+#guard (exampleClient .hol).toOption == some [true]
+#guard (exampleClient .isabelle).toOption == some [true]
+```
+
+The basis has no public names. Each specification must resolve in its
+source scope before its canonical key becomes available. A client needs a
+visible import. Use `Claim.run` for the designated runtime. `Claim.value`
+uses the generic model, whose interpretation of the basis can differ.
+
+Use `Library.Adapter.adapter target base` with `Elaboration.Adapter.combine`
+on the common carriers `Scalar.types base`. The lower-level `hooks` takes
+`Rules.Included` and a faithful `BasisIn` embedding. `Basis.on` fixes
+the interpretation before elaboration. Put a comprehensive directive
+adapter first if it also handles the library's metadata sites. Keep
+the library installer ahead of a general definition adapter for Bool
+equations and the three opaque Num heads. [Offline examples][ex] show
+composition, typed import continuation with `linkAfter` and rejections.
+A class handler can use [applyNumeral][lit] once it has justified a
+method of type `numeral -> a`. Its evaluation theorem holds for every
+method and payload. The library hooks leave numeric syntax to that handler.
+
 ## Reproduce the audit
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Thms +Silmaril.Logic.Lem.Library.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Thms +Silmaril.Logic.Lem.Library.Tests +Silmaril.Logic.Lem.Library.Adapter.Tests'
 python3 -B tests/lem/check.py
 python3 -B tests/lem/link.py
 python3 -B tests/lem/coverage.py --out /tmp/lem-coverage.json
@@ -27,8 +69,8 @@ next blocking dependency for every library root, run
 
 ```sh
 jq -r '.roots[] | select(.group=="library") |
-  [.path, (.hol.upstream.phase), ((.hol.withBool // .hol.plain) |
-    [.phase, .file, .line, .message] | @tsv)] | @tsv' /tmp/lem-coverage.json
+  [.path, .hol.upstream.phase, .hol.standard.phase, .hol.standard.file,
+   .hol.standard.line, .hol.standard.message] | @tsv' /tmp/lem-coverage.json
 ```
 
 - The [driver][driver] reads each original file once. For each root it follows
@@ -37,11 +79,12 @@ jq -r '.roots[] | select(.group=="library") |
   import is added to a file. The ordinary linker validates the inputs,
   schedules the closure and returns the first diagnostic or typed jobs and
   evaluated claims. Zero jobs can mean every declaration was inactive.
-- `withBool` first checks the actual Bool source as described below and
-  passes its interface and interpretation to `Elaboration.build` on the
-  remaining original files. `imported` denotes Bool itself. The ordinary
-  `plain` result is always retained. An error in a dependency does not
-  determine whether the root body would check.
+- `standard` runs the same closure as `plain` with the library hooks.
+  It replaces the earlier `withBool` mode, which removed Bool from the
+  file chain. `installations` records the original file, line, scope,
+  values, types and metadata of each successful adapter job. The summary
+  distinguishes zero-job successes, successes rejected upstream and first
+  errors in dependencies. A blocked dependency leaves the root untested.
 - The reference runs the unmodified compiler with `-hol` or `-isa` and
   `-print_env`. The [driver prints the resolved environment][main] after
   typechecking and before transformation. The replay checks the module set
@@ -67,54 +110,95 @@ Counts below are per root. The two numbers in each cell are HOL4 / Isabelle.
 The parser replay separately checks 7,213 declarations and all 369 reachable
 source productions. This table measures file checking.
 
-| Inputs | Roots | Reference typechecks | Of those, emission fails | Plain linker succeeds |
-| --- | ---: | ---: | ---: | ---: |
-| Library | 30 | 29 / 29 | 0 / 0 | 0 / 0 |
-| Examples | 12 | 5 / 12 | 0 / 1 | 0 / 0 |
-| Other tracked .lem tests | 33 | 16 / 16 | 3 / 2 | 0 / 0 |
-| Manual displays | 26 | 12 / 12 | 0 / 0 | 4 / 6 |
-| Templates | 3 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Manual with context | 8 | 6 / 6 | 0 / 0 | 0 / 0 |
-| Type-error snippets | 171 | 0 / 1 | 0 / 0 | 0 / 0 |
+| Inputs | Roots | Reference typechecks | Of those, emission fails | Plain linker | Standard linker |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Library | 30 | 29 / 29 | 0 / 0 | 0 / 0 | 3 / 3 |
+| Examples | 12 | 5 / 12 | 0 / 1 | 0 / 0 | 0 / 0 |
+| Other tracked .lem tests | 33 | 16 / 16 | 3 / 2 | 0 / 0 | 0 / 0 |
+| Manual displays | 26 | 12 / 12 | 0 / 0 | 4 / 6 | 4 / 6 |
+| Templates | 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Manual with context | 8 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Type-error snippets | 171 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
 
-All plain successes have zero jobs. Several inactive directives refer to
-names the upstream checker rejects. Both parsers reject `renames.lem`,
+All standalone manual successes have zero jobs, including 2 / 4 with
+inactive directives that the upstream checker rejects. Both parsers reject `renames.lem`,
 `val_spec.lem` and snippet 143. Only Isabelle accepts snippet 108.
 The upstream library failure is `transform.lem:213` (`find_non_pure`).
 Seven HOL4 examples fail at `machineDefValue.lem:117` (`lxor`).
 Isabelle checks `cmm.lem` but cannot emit its unrestricted comprehension.
 
-With the checked Bool import, 25 library roots next stop at
-`basic_classes.lem:7`, three at `assert_extra.lem:7` and one at
-`debug.lem:1`. All three sites rename modules. Further obstacles include
-class dictionaries, bodyless backend primitives and recursive definitions.
+On each target the standard linker checks the full [Bool][upbool] (34 jobs),
+[Debug][debug] (3) and [Assert_extra][failure] (6) sources. Every other
+library root stops at the module rename in [Basic_classes][basic] on line 7.
+This is a dependency failure for 26 roots. All 12 examples and the
+170 parsed negative snippets also stop in dependencies. Those failures
+do not test the invalid forms in the snippets. The Basic_classes HOL4
+import and Eq class come next. The declaration and instance
+checks in the related developments still need to run together on these files.
 The library inventory contains 251 / 247 candidate bodyless specifications,
 328 / 326 term representations and 35 / 14 backend imports.
 
+## Client replays
+
+The [replay][replay] compiles each client for both prover targets.
+The [Lean driver][consumer] links the imports first and continues from
+their typed interfaces. These additional experiments have their own
+`clients` field and do not contribute to the whole-root counts.
+
+- `facade` re-exports unmodified Bool and Debug. Compiled OCaml checks
+  all 22 Bool assertions and a client with one true and one false claim.
+  The chosen prover bodies of Debug return unit.
+- `manual` combines displays 42 and 44 under the module name Bool.
+  The dependent assertions are checked against OCaml. The ordinary display
+  filenames and their original outcomes remain in `roots`.
+- `scalar` selects original lines from [Num][num] and [String][str].
+  Each of the 37 bodyless specifications must have a unique selected
+  representation and a signature matching the reference environment.
+  The report records original line numbers, slice hashes, installed keys,
+  metadata and probe results. Four exported functions take two `numeral`
+  parameters each. Six input pairs exercise all 34 numeric operations.
+  There are 156 Boolean results per target. The other three primitives
+  round-trip bytes and measure lengths. The replay compares the designated
+  runtime to the generated OCaml functions with the pinned Zarith and
+  string helpers and to independently computed expectations. Inputs stay
+  within the machine integer range. These slices omit other declarations
+  and imports. In particular they do not test source number syntax.
+- `failure` uses unmodified Assert_extra at two result types. The
+  [HOL4 helper][hol-fail] returns `ARB`, the [Isabelle helper][isa-fail]
+  declares a constant, and OCaml raises. The replay checks OCaml emission
+  only for this client. The chosen total interpretation returns the
+  distinguished point of the result type for every message. For example,
+  the two client claims at type `bool` evaluate to false. This choice
+  does not establish what a particular external interpretation returns.
+
 ## Library contracts
 
-[Boolean.load][bool] checks the six ordered pairs of specifications and
-selected definitions in [bool.lem][upbool]. Each operation is checked on
-every Boolean input. For a table, the scrutinee must be the distinct formals
-in order. The existing pattern resolver compiles the original rows and
-checks for a hit, including on inputs returning false. For a conventional
-body such as `xor`, the expression checker uses only earlier operations.
-The check uses `TypeModel.unit`. The Boolean terms need no nominal types.
-
-- [Import.source and Import.resolves][bool-laws] give the adjacent source
-  declarations, preceding scope and canonical key for both spellings.
-  `Equation.realizes` gives either the unique first-match result or an
-  independent lowering with the same equation. `Op.hol_iff` characterizes
-  evaluation in the induced sorted HOL model.
-- The replay checks all 22 assertions on each target against compiled OCaml,
-  exercises a re-export and a false client assertion, and checks the
-  two manual truth tables (displays 42 and 44). Five replacements and the
-  module rename remain recorded on each target. A label supplies no proof.
-- [Scalar.lookup][scalar] requires the exact canonical key and scheme.
-  The replay matches 34 [Num][num] and three [String][str] operations to
-  unique bodyless declarations, selected representations and resolved
-  upstream signatures. These are supplied mathematical interpretations.
-  A backend quotation cannot establish agreement with an external constant.
+- [Source rules][source] require exact owner, spelling and scoped scheme
+  for every external. [Bool equations][equations] require the pending
+  signature, matching alias and selected body. For a table with distinct
+  formals and no ambient constructors, each input must hit a winning
+  source row with the expected result. The other path checks lowering in
+  the preceding runtime and tests every Boolean input.
+  [Boolean.load][bool] additionally checks the ordered adjacent spec/body
+  pairs of the standalone Bool file. Its [source and resolution
+  theorems][bool-laws] apply to that separate checker.
+- [Adapter.installed][adapter-laws] takes a development with the standalone
+  library rules and a named installation in its file jobs. It gives the
+  origin and exact interpretation of the key in the final runtime.
+  `Declaration.named_after` works for library derivations under combined
+  policies. `checked_literal` recovers the [literal equations][lit]
+  for any checked scalar literal under the standalone policy, in every
+  environment. `Literal.map` and `Symbol.Realized.map` preserve these
+  facts across arbitrary linker extensions.
+- `Symbol.hol_iff` takes realization and lookup at that key. It
+  characterizes the sorted HOL value at every type instance.
+  [Adapter.hol4_run_iff and Adapter.isabelle_run_iff][targets] identify
+  satisfaction of a closed linked claim in the induced target models with
+  its runtime Boolean result. No premise asserts the claim is true.
+- Module renames, selected library replacements and Assert_extra's
+  backend imports are retained as metadata jobs. Replacement checks use
+  the resolved key, scheme and directive operand rules. Foreign text
+  supplies no evidence of a definition or of backend agreement.
 - The [initial scalar heads][initial] are unqualified. `Num.natural`,
   `Num.int` and `Num.integer` are distinct opaque heads. Naturals subtract
   with truncation. Both signed types are unbounded in this prover profile.
@@ -135,7 +219,7 @@ The check uses `TypeModel.unit`. The Boolean terms need no nominal types.
 | --- | --- |
 | File order, names and rank-one schemes | [Surface](lem-surface.md), [linker](lem-elaboration.md), [inference](lem-inference.md) |
 | Pervasives, overloads and foreign definitions | [Classes](lem-classes.md), [directives](lem-directives.md), explicit model agreement for replacements |
-| Constructors, records, lists, vectors, lengths and cases | [Core](lem-core.md), [pattern coverage](lem-patterns.md), further scoped lowering and sugar |
+| Constructors, records, lists, vectors, lengths and cases | [Core](lem-core.md), [datatypes](lem-datatypes.md), [patterns](lem-patterns.md), [lengths](lem-numeric.md), [sugar](lem-sugar.md) |
 | Recursive and relational source groups | [Recursion](lem-recursion.md), [indreln](lem-indreln.md), group admission and termination or monotonicity evidence |
 | Consequence and models | [HOL specialization](lem-targets.md), [HOL4](logic-hol4.md), [Isabelle/HOL](lem-isabelle.md) |
 
@@ -143,7 +227,6 @@ The check uses `TypeModel.unit`. The Boolean terms need no nominal types.
 [driver]: ../../../tests/lem/Coverage.lean
 [bool]: ../../../Silmaril/Logic/Lem/Library/Boolean/Defs.lean
 [bool-laws]: ../../../Silmaril/Logic/Lem/Library/Boolean/Thms.lean
-[scalar]: ../../../Silmaril/Logic/Lem/Library/Scalar/Defs.lean
 [scalar-laws]: ../../../Silmaril/Logic/Lem/Library/Scalar/Thms.lean
 [targets]: ../../../Silmaril/Logic/Lem/Library/Thms.lean
 [cambridge]: https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html
@@ -155,3 +238,17 @@ The check uses `TypeModel.unit`. The Boolean terms need no nominal types.
 [str]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string.lem
 [initial]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/initial_env.ml#L65-L93
 [literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L907-L938
+
+[adapter]: ../../../Silmaril/Logic/Lem/Library/Adapter/Defs.lean
+[ex]: ../../../Silmaril/Logic/Lem/Library/Adapter/Tests.lean
+[adapter-laws]: ../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean
+[equations]: ../../../Silmaril/Logic/Lem/Library/Adapter/Equations.lean
+[source]: ../../../Silmaril/Logic/Lem/Library/Adapter/Source.lean
+[lit]: ../../../Silmaril/Logic/Lem/Library/Adapter/Literals.lean
+[replay]: ../../../tests/lem/library/consumer.py
+[consumer]: ../../../tests/lem/library/Consumer.lean
+[debug]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/debug.lem
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L7-L24
+[failure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/assert_extra.lem
+[hol-fail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L62
+[isa-fail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69
