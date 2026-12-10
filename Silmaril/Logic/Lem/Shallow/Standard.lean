@@ -4,8 +4,17 @@ public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Shallow.Thms
 public import Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Shallow.Notation
+import all Silmaril.Logic.Lem.Datatype.Source.Check
+import all Silmaril.Logic.Lem.Datatype.Source.Types.Check
+import all Silmaril.Logic.Lem.Datatype.Adapter.Setup.Compare
+import all Silmaril.Logic.Lem.Datatype.Adapter.Defs
+import all Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Constructor
+import all Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
 import all Silmaril.Logic.Lem.Pattern.Resolver.Defs
 import all Silmaril.Logic.Lem.Sugar.Adapter.Check
+import all Silmaril.Logic.Lem.Sugar.Adapter.Hints
+import all Silmaril.Logic.Lem.Sugar.Source.Check
 
 /-! # Literal Lem developments under the standard combined policy -/
 
@@ -37,8 +46,9 @@ def Parsed.start (p : Parsed ss) (plan : Standard.Prepared t)
 alone could select different carriers. -/
 theorem Parsed.start_ok (p : Parsed ss) (plan : Standard.Prepared t)
     (h : (linkFilesWith plan.rules plan.types plan.hooks p.val).toOption.isSome) :
-    linkSourcesWith plan.rules plan.types plan.hooks ss = .ok (p.start plan h).source :=
-  p.link_ok h
+    plan.start ss = .ok (p.start plan h) := by
+  unfold Standard.Prepared.start
+  rw [p.link_ok h]; rfl
 
 def Parsed.resume (p : Parsed ss) (imports : Standard.Linked t prev)
     (h : (linkAfter imports.prepared.hooks imports.development p.val).toOption.isSome) :

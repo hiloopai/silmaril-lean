@@ -61,13 +61,15 @@ Use `lem_standard%` once for a complete development. To resume when
 later files introduce new carriers, prepare **all** the parsed inputs
 first, start the prefix with that table, then resume with the remaining
 batch. Preparation alone does not import a module. Source dependencies
-must still be available at each link.
+must still be available at each link. The example checks that a later
+`Flags.flag` declaration and its `selected` binding link only after
+preparing both files. It proves the later Boolean assertion separately.
 
 `Parsed.standard_ok` proves equality with `Standard.linkSources` given
 successful `Standard.linkFiles` on the exact parse. `Parsed.resume_ok`
 proves equality with `Standard.linkAfter` given success of the underlying
 continuation. `Parsed.start_ok` identifies the prefix with
-`Elaboration.linkSourcesWith` under the supplied plan. Preparing only the
+`Standard.Prepared.start` under the supplied plan. Preparing only the
 prefix could choose different carriers. Each linked result exposes
 `.source.parsed`, `.prepared` and `.development`.
 
@@ -75,7 +77,10 @@ The value and claim theorems below apply under the **combined** rules
 and designated runtime. Membership of a component in the policy does
 not establish that the component governs every accepted occurrence.
 To invoke a component theorem, discharge its own hypotheses for that
-node, such as `Recursion.Source.Governed` when required.
+node. [Standard.Thms][standard-thms] provides `Prepared.ownsRelations`,
+`governsRecursion`, `governsClass` and `governsInstance` for the
+corresponding declarations. Source occurrence and target selection
+remain hypotheses wherever the component theorem requires them.
 
 ## Selection and explicit policies
 
@@ -129,8 +134,17 @@ remain available.
 The result concerns the designated runtime and the chosen source rules.
 An adapter's justification is relative to those rules. The shorthand `lem_link% files`
 installs no extensions. A successful link supplies no claim proof, and
-truth in this implementation alone does not establish institutional
-entailment or a backend theorem.
+truth in one runtime alone does not establish validity over arbitrary
+primitive interpretations.
+
+For the pinned development contract, [`Development.native_iff`][development]
+gives the exact named sentence and an equivalence between `.Holds` and
+entailment from the empty theory. `Development.adapted_models` proves
+that this contract admits precisely the designated runtime. The list
+example applies the equivalence in both directions. The original closed
+contract instead requires truth for every type interpretation
+(`Development.closed_valid`). Neither result validates foreign backend
+implementations.
 
 ## Replay and limits
 
@@ -146,7 +160,9 @@ For linker diagnostics inspect the `.error` of `linkFilesWith` or
 `linkAfter` on the parsed inputs.
 
 The macros require closed checks that reduce in the kernel. Large files,
-opaque adapters and non-definitional equations can exceed those limits.
+hidden definitions and non-definitional transports can block automatic
+replay. In particular, checking a new datatype declaration need not
+make every observation of its constructors reducible by `lem_rfl`.
 The explicit functions accept separately proved success witnesses.
 Use ordinary Lean proofs for equations that need reasoning. Literal
 imports read no ambient files. The examples exercise small batches with
@@ -169,3 +185,5 @@ done
 [standard-client]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
 [standard-examples]: ../../../Silmaril/Logic/Lem/Shallow/StandardExamples.lean
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
+[development]: ../../../Silmaril/Logic/Lem/Development/Source/Thms.lean
+[standard-thms]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean

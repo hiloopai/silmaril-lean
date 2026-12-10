@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Shallow.Standard
+public import Silmaril.Logic.Lem.Development.Source.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 /-! # Proving equations and imported assertions under the standard Lem policy -/
@@ -42,6 +43,15 @@ theorem yes_proved : yes.Holds := by rw [NamedClaim.Holds, yes_eq, first_cons]
 theorem no_eq : no.claim.run = first ⟨Bool, false⟩ false [] := by lem_rfl
 theorem no_refuted : ¬no.Holds := by rw [NamedClaim.Holds, no_eq, first_nil]; decide
 
+-- Exactly the named assertion in the institution pinned to the prepared runtime.
+theorem yes_valid : (Development.plain.room (Development.adapted d.development)).Entails ∅
+    (Development.assertion yes.claim) :=
+  (Development.native_iff yes).2.mp yes_proved
+
+theorem no_invalid : ¬(Development.plain.room (Development.adapted d.development)).Entails ∅
+    (Development.assertion no.claim) :=
+  fun h => no_refuted ((Development.native_iff no).2.mpr h)
+
 example : Standard.linkSources .hol _ = .ok base := lib.standard_ok (by decide +kernel)
 example : Standard.linkAfter base _ = .ok d := client.resume_ok base (by decide +kernel)
 example : (Standard.linkFiles .hol client.val).isOk = false := by decide +kernel
@@ -53,15 +63,25 @@ let first xs = match xs with x :: _ -> x end"]
 
 example : (Standard.linkFiles .hol partialFile.val).isOk = false := by decide +kernel
 
--- Prepare both batches together before checking the first one.
-def prepared := lem_prepare% .isabelle (lib.val ++ client.val)
-def initial := lem_start% lib prepared.val
-def continued := lem_resume% initial client
+-- A new carrier in a later batch must be allocated before starting the prefix.
+def later := lem_files% ["flags.lem" =>
+"import Sequence
+type flag = | On | Off
+let selected = Sequence.first Off [On]
+assert ready : Sequence.first false [true]"]
 
-example : Standard.prepare .isabelle (lib.val ++ client.val) = .ok prepared.val :=
+def prepared := lem_prepare% .isabelle (lib.val ++ later.val)
+def initial := lem_start% lib prepared.val
+def continued := lem_resume% initial later
+
+example : Standard.prepare .isabelle (lib.val ++ later.val) = .ok prepared.val :=
   prepared.property
-example : Elaboration.linkSourcesWith prepared.val.rules prepared.val.types prepared.val.hooks _ =
-    .ok initial.source := lib.start_ok prepared.val (by decide +kernel)
-example : (lem_claim% continued.development ["Client", "nonempty"]).Holds := by lem_rfl
+example : prepared.val.start _ = .ok initial := lib.start_ok prepared.val (by decide +kernel)
+example : (continued.development.world.lookup ["Flags", "selected"]).isSome := by decide +kernel
+example : (lem_claim% continued.development ["Flags", "ready"]).Holds := by lem_rfl
+
+def narrow := lem_standard% lib .isabelle
+example : (Elaboration.linkAfter narrow.prepared.hooks narrow.development later.val).isOk =
+    false := by decide +kernel
 
 end Silmaril.Logic.Lem.Shallow.StandardExamples
