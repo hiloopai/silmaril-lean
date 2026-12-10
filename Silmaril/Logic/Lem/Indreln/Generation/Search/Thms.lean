@@ -15,6 +15,10 @@ open Core
 variable {F : Fragment} {n m d : Nat} {σ : Signature n m} {Γ : Ctx n d}
   {T : TypeModel} {δ : TyEnv n} {B : Block F σ} {i : Fin m} (M : Model F)
 
+theorem mem_combinations {k : Nat} {α : Fin k → Type}
+    (f : ∀ j, List (α j)) (x : ∀ j, α j) : x ∈ combinations f ↔ ∀ j, x j ∈ f j :=
+  Proofs.mem_combinations f x
+
 theorem bindings_unique (r : Rule F σ) {q : Inputs T σ δ r.head.rel} {ρ η : Env δ r.locals.types}
     (h : bindings r q = .ok ρ) (fits : Fits q (r.head.fact M δ η).2) : η = ρ :=
   Proofs.bindings_unique M r h fits
@@ -40,6 +44,12 @@ variable (eqs : EqualArgs T σ δ)
 theorem run_iff {k : Nat} {q : Inputs T σ δ i} {ws} (h : run M eqs B k i q = .ok ws)
     (w : Witness T δ B i) : w ∈ ws ↔ ∃ xs, check M eqs w = some xs ∧ Fits q xs :=
   Proofs.run_iff M eqs h w
+
+/-- On success all larger heights denote the very same ordered list. -/
+theorem run_derivations {fuel : Nat} {q : Inputs T σ δ i} {ws}
+    (h : run M eqs B fuel i q = .ok ws) {d : Nat} (hd : fuel ≤ d) :
+    derivations M B d i q = ws :=
+  Proofs.run_derivations M eqs h hd
 
 theorem terminates (R : Ranking (δ := δ) M B) (fuel : Nat) (q : Inputs T σ δ i)
     (hq : R.domain i q) (hf : R.rank i q < fuel) : ∃ ws, run M eqs B fuel i q = .ok ws :=
