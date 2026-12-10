@@ -591,11 +591,12 @@ example : h.development.world.vacant ["Fallback", "missing"] = true := by lem_rf
 private def stale (t : Surface.Target) (override : String) : Check Bool := do
   let src := "val x : bool val y : bool
     declare hol target_rep function x =
-    declare isabelle target_rep function x =
+    declare isabelle target_rep function x = ;;
     let inline y = x\n"
   let file := fun suffix => [("a.lem", src ++ suffix)]
   let fs ← Elaboration.parseSources (file "let inline {hol;isabelle} y = true")
-  (prepare t fs).map fun p => !(p.start (file override)).isOk
+  (prepare t fs).map fun p => (p.start (file "let inline {hol;isabelle} y = true")).isOk &&
+    !(p.start (file override)).isOk
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   ["", "let intermediate = true let inline {hol;isabelle} y = true",
