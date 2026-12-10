@@ -84,6 +84,33 @@ is at offset 31, 63 or 15 within the lane. `read_bits`, `read_pack` and
   `read_arith` and `flags_arith`. `ofOutcome_runOp` relates the scalar
   profile to canonical IEEE delivery off NaN results.
 
+## Portable lane correspondence
+
+Import [VecBridge.Thms](../../../../Silmaril/X86/Intrinsics/VecBridge/Thms.lean)
+to connect the register operations to [Numeric.Vec](vec.md).
+The arithmetic and integer definitions do not import this optional bridge.
+
+* `run_observe` equates the entire output with `Vec.IEEE.masked`
+  followed by `Packed.packVec` of the values and projection of the flags.
+  This holds for any lane kernel, including x86 NaN propagation.
+* `arith_portable` replaces the five scalar kernels by portable IEEE
+  vector operations with the same rounding direction. It requires
+  non-NaN delivery only on lanes that are evaluated. Canonical and
+  x86 NaNs need not agree, even when the input operands are finite.
+  Embedded rounding discards the portable flags. Upper scalar slots
+  still copy x. The remaining inactive lanes merge old or become zero.
+* `words_select` equates packed integer arithmetic with portable
+  `zipWith`, `select` and `packVec` on every bit pattern.
+
+Importing this header adds register projections to the opt-in
+`devectorize` simp set. The [examples](../../../../Silmaril/X86/Intrinsics/VecBridge/Examples.lean)
+scalarize a reindexed composition without asserting FMA equivalence.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.VecBridge.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.VecBridge.Examples
+```
+
 ## Checks
 
 ```sh
@@ -164,6 +191,34 @@ There is no implied instruction for every mathematical parameter tuple.
 ```sh
 lake build --wfail +Silmaril.X86.Intrinsics.Words.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Words.Examples
+```
+
+## Integer products and distances
+
+[Products.Defs](../../../../Silmaril/X86/Intrinsics/Products/Defs.lean)
+and [Products.Thms](../../../../Silmaril/X86/Intrinsics/Products/Thms.lean)
+group narrow lanes and apply the writemask to the wide result.
+Use two `Words` witnesses on the same image.
+
+| Register form | Entry | Elements and order |
+| --- | --- | --- |
+| PMULUDQ, PMULDQ | `mulEven` | Unsigned or signed even dwords to qword products |
+| PMADDWD | `dot` | Signed word pairs to wrapping dword, zero accumulator |
+| PMADDUBSW | `dot` | Unsigned x and signed y byte pairs to saturating signed word, zero accumulator |
+| VPDPBUSD/S, VPDPWSSD/S | `dot` | Four unsigned × signed bytes or two signed × signed words. Add to signed dword destination, saturate only for S suffix |
+| VPMADD52LUQ/HUQ | `madd52` | Add low or high 52 product bits to the full qword modulo 2⁶⁴ |
+| PSADBW, MPSADBW, VDBPSADBW | `sad`, `multiSad`, `doubleSad` | Unsigned byte distances. MPSADBW slides the first source, DBPSADBW shuffles and slides the second |
+
+PMULUDQ, PMADDWD and PSADBW use SSE2, PMADDUBSW SSSE3, PMULDQ
+and MPSADBW SSE4.1. VEX XMM/YMM use AVX/AVX2. EVEX uses F for
+dword multiplication and BW for word multiply-add and byte distances.
+The accumulating forms require AVX512_VNNI or AVX512_IFMA (plus VL
+for shorter vectors), or their respective AVX_VNNI and AVX_IFMA
+VEX extensions. Extra VNNI signedness variants are outside this table.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Products.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Products.Examples
 ```
 
 ## Selection and permutation

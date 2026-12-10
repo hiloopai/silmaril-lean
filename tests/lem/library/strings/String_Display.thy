@@ -21,6 +21,15 @@ next
   then show ?case by (cases xs) simp_all
 qed
 
+lemma concat_boundary:
+  "Lem_string.concat sep ((x # xs) @ y # ys) =
+    Lem_string.concat sep (x # xs) @ sep @ Lem_string.concat sep (y # ys)"
+  by (induction xs arbitrary: x) simp_all
+
+lemma byte_offset:
+  "Lem_string_extra.nth (a @ c # b) (length a) = c"
+  by (simp add: Lem_string_extra.nth_def)
+
 lemma comparisons:
   "compare_method instance_Basic_classes_Ord_string_dict x y = EQ"
   "\<not> stringLess x y" "stringLessEq x y"
@@ -132,7 +141,7 @@ lemma display_relation:
   by (auto simp add: stringFromRelation_def Let_def)
 
 ML \<open>
-  val proofs = @{thms byte_codes empty_separator comparisons decimal_helpers decimal_dictionaries
+  val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
     quote_bytes display_list display_set display_relation}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)

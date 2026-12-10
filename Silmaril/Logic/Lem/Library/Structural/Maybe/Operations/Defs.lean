@@ -26,7 +26,8 @@ let bind mb f = maybe Nothing f mb"]
 
 variable {D : TypeModel} (h : (group old).Realizes D)
 
-def resultArg (i : Fin 1) : Ty 2 := (([.param 1] : List (Numeric.Ty 2 0)).get i).erase Fin.elim0
+def resultArg (i : Fin 1) : Ty 2 :=
+  (Datatype.Template.arguments ([.param 1] : List (Numeric.Ty 2 0)) i).erase Fin.elim0
 def resultTy : Ty 2 := .named Maybe.head sizes resultArg
 
 def resultParams (D : TypeModel) (δ : TyEnv 2) : TyEnv 1 := fun i => @Ty.denote _ D δ (resultArg i)

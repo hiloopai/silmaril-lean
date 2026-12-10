@@ -19,6 +19,13 @@ theorem following_iff {ds} : (following t a ds).map Subtype.val = some o ↔ Fol
 
 theorem Defers.frame_eq {w s d p v} (h : Defers t w s d p v) : v = w := by cases h; rfl
 
+/-- For a fresh primary, a realized bare inline must publish its name.
+This distinguishes implementation from deferral at the original job. -/
+theorem fresh_values {v s p} (h : Realized t s a.node p v)
+    (primary : a.name.val ∉ s.aliases) (new : a.name.val ∉ s.defined) :
+    p.values = [a.name.val] :=
+  Proofs.fresh_values h primary new
+
 /-- Adding this policy preserves inversion for every other source form,
 including representations and ASCII declarations. -/
 theorem accounts_other {d} (other : ∀ a : Bare, d ≠ a.node) : Accounts t (rules t) d := by

@@ -78,7 +78,9 @@ run_elab do
       ``typeDef_iff, ``TypeDefSyntax.covers,
       ``quantification_sound, ``scheme_iff, ``SchemeSyntax.covers, ``instanceArg_iff,
       ``RelationSyntax.covers, ``RuleSyntax.covers, ``RelationSyntax.unique, ``RuleSyntax.unique,
+      ``directive_iff, ``DirectiveSyntax.covers,
       ``targets_sound, ``targets_complete, ``ValueSyntax.covers, ``Series.program_ordered,
+      ``file_sound, ``parseFileNamed_grammar, ``parseFileNamed_iff, ``parseFileNamed_error_iff,
       ``file_program, ``file_program_complete, ``parseFileNamed_complete, ``parseFileNamed_program_iff,
       ``parseFileNamed_modules_iff, ``identity_file, ``nested] do
     for ax in ← Lean.collectAxioms name do

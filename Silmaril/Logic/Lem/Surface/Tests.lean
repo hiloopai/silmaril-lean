@@ -46,6 +46,7 @@ public def positive : List String := [
   "declare hol target_rep field f = infix left_assoc 5 `+`",
   "declare hol target_rep function g = infix non_assoc 6 `=`",
   "declare hol target_rep function f = infix right_assoc 4611686018427387903 `x`",
+  "module A = struct declare hol target_rep function M.f x = let y = x in y let z = f 0 end",
   "declare hol target_rep function h = ;; let y = y",
   "declare ocaml target_rep function f x = special \"fmt %e\" (g x)",
   "let f = ( * ) ( ** ) (+) (>=+) (IN) (MEM) (union) (div) (lsl)",
@@ -93,6 +94,8 @@ public def negative : List String := [
   "indreln [r : t; f : u;] rr : forall. true ==> r",
   "indreln [r : t]", "indreln [r : t check k;] r0 : forall. true ==> r",
   "declare hol target_rep function f = let g x = x", "declare {hol} target_rep type t = u",
+  "declare hol target_rep function f (+) = true",
+  "declare hol target_rep field f = infix left_assoc 0x1 `+`",
   "declare coq target_rep module M = `m`", "declare rename f = g", "lemma p = false"
 ]
 

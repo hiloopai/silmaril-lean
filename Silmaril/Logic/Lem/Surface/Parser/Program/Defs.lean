@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Surface.Parser.Modules.Defs
+public import Silmaril.Logic.Lem.Surface.Parser.Directives.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Relations.Defs
 
 /-! # Lem declarations and mixed files -/
@@ -8,22 +8,6 @@ public import Silmaril.Logic.Lem.Surface.Parser.Relations.Defs
 @[expose] public section
 namespace Silmaril.Logic.Lem.Surface.Parser
 open Lexer
-
-def targetWord : Target → String
-  | .hol => "hol" | .ocaml => "ocaml" | .coq => "coq" | .isabelle => "isabelle"
-  | .tex => "tex" | .html => "html" | .lem => "lem"
-
-def TargetSyntax (ts : Array Token) (i : Nat) (t : Target) (j : Nat) : Prop :=
-  (∃ s, At ts i (.name (targetWord t)) s) ∧ j = i+1
-
-inductive TargetsSyntax (ts : Array Token) : Nat → Targets → Nat → Prop where
-  | all {i} : TargetsSyntax ts i .all i
-  | nonExec {i} : SymbolAt ts i "non_exec" → TargetsSyntax ts i .nonExec (i+1)
-  | empty {i} : SymbolAt ts i "{" → SymbolAt ts (i+1) "}" → TargetsSyntax ts i (.only []) (i+2)
-  | only {i j xs} : SymbolAt ts i "{" → Separated ts ";" (TargetSyntax ts) (i+1) xs j →
-      SymbolAt ts j "}" → TargetsSyntax ts i (.only xs) (j+1)
-  | except {i j xs} : SymbolAt ts i "~{" → Separated ts ";" (TargetSyntax ts) (i+1) xs j →
-      SymbolAt ts j "}" → TargetsSyntax ts i (.except xs) (j+1)
 
 abbrev ClauseSyntax (ts : Array Token) := BindingSyntax ts (ExprSyntax ts .full)
 
@@ -64,6 +48,8 @@ def claimWord : ClaimKind → String
 /-- Mix declaration forms at any depth of module nesting. The old module productions remain usable without conversion. -/
 inductive ProgramItem (ts : Array Token) : Nat → Decl → Nat → Prop where
   | moduleItem {i d j} : ModuleItem ts i d j → ProgramItem ts i d j
+  | directive {i j k s d} : SymbolAt ts i "declare" → DirectiveSyntax ts (i+1) d j →
+      DeclRange ts i j k s → ProgramItem ts i ⟨s,.directive d⟩ k
   | spec {i j k l m s x a t} : SymbolAt ts i "val" → NameSyntax ts (i+1) x j → AsciiSyntax ts j a k →
       SymbolAt ts k ":" → SchemeSyntax ts (k+1) t l → DeclRange ts i l m s → ProgramItem ts i ⟨s,.spec x a t⟩ m
   | relations {i j k l m s f rs cs} : SymbolAt ts i "indreln" → TargetsSyntax ts (i+1) f j →
@@ -84,8 +70,8 @@ inductive ProgramItem (ts : Array Token) : Nat → Decl → Nat → Prop where
       SymbolAt ts (j+1) "struct" → ds ≠ [] → Series Eq (ProgramItem ts) (j+2) ds k →
       SymbolAt ts k "end" → DeclRange ts i (k+1) l s → ProgramItem ts i ⟨s,.moduleDef x ds⟩ l
 
-/-- Constructor restriction on candidate files. It imposes no conditions on
-expression, pattern, type or target payloads, names, spans or source tokens. -/
+/-- The earlier directive-free fragment, kept for clients of
+`parseFileNamed_program_iff`. The whole-file grammar has no such restriction. -/
 inductive ProgramDecl : DeclNode → Prop where
   | types {ds} : ProgramDecl (.types ds)
   | value {v} : ProgramDecl (.value v)
