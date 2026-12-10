@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Adapter.Defs
+public import Silmaril.Logic.Lem.Shallow.Defs
 import Silmaril.Proofs.Logic.Lem.Library.Adapter
 
 /-! # Exact library values after linker extensions -/
@@ -29,13 +30,52 @@ theorem Declaration.named_after {t before s d p} (h : Declaration t base before 
   obtain ⟨e, source, pub, value⟩ := Proofs.named h named
   exact ⟨e, source, pub, value.map tail⟩
 
+theorem Governed.self {t s d p} : Governed (rules t base) base s d p :=
+  fun _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad
+
+theorem Governed.union {a b : Rules} {s d p}
+    (ha : Governed a base s d p) (hb : Governed b base s d p) (same : a.target = b.target) :
+    Governed (a.union b same) base s d p :=
+  Proofs.governedUnion same ha hb
+
+/-- Only the rules for this installation need to be governed.
+The rest of the file chain can use any components of the policy. -/
+theorem installedIn {r D inputs s d p} (b : DevelopmentWith r D inputs)
+    (only : Governed r base s d p)
+    (job : Job.install s d p ∈ b.files.jobs) (namedValue : p.values ≠ []) :
+    ∃ before e, Origin r.target before s d e ∧ p = e.publication ∧ e.Realized base b.world.frame :=
+  Proofs.installedIn b only job namedValue
+
+/-- Canonical keys are unique in the library catalog. Identify the
+particular installed operation from its owner and publication. -/
+theorem installedSymbol {r D inputs s d} (b : DevelopmentWith r D inputs)
+    (only : Governed r base s d e.publication)
+    (job : Job.install s d e.publication ∈ b.files.jobs)
+    (owner : s.key e.name = e.key) :
+    (∃ before, Origin r.target before s d e) ∧ e.Realized base b.world.frame :=
+  Proofs.installedSymbol b only job owner
+
 /-- Under this policy every named adapter job has a justified source
 and that same canonical key and interpretation in the final runtime.
 Metadata jobs never establish equations. -/
 theorem installed {t inputs s d p} (b : DevelopmentWith (rules t base) (Scalar.types base) inputs)
     (job : Job.install s d p ∈ b.files.jobs) (namedValue : p.values ≠ []) :
     ∃ before e, Origin t before s d e ∧ p = e.publication ∧ e.Realized base b.world.frame :=
-  Proofs.installed b job namedValue
+  installedIn b Governed.self job namedValue
+
+theorem GovernedLiteral.self {t node} : GovernedLiteral (rules t base) base node :=
+  fun _ _ _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad
+
+theorem GovernedLiteral.union {a b : Rules} {node}
+    (ha : GovernedLiteral a base node) (hb : GovernedLiteral b base node) (same : a.target = b.target) :
+    GovernedLiteral (a.union b same) base node :=
+  Proofs.literalUnion same ha hb
+
+theorem checkedLiteralIn {w : World} {r} (hr : w.rules = some r)
+    (hd : w.types = Scalar.types base) {ns ps ls Γ node a}
+    (u : Checked w ns ps ls Γ node a) (h : reserved node = true) (only : GovernedLiteral r base node) :
+    Literal (w.runtimeAt hd) Γ node a u.term :=
+  Proofs.checkedLiteralIn hr hd u h only
 
 /-- Every checked literal in the standalone policy has its exact scalar value,
 even if lowering took place in an earlier world. -/
@@ -43,11 +83,29 @@ theorem checked_literal {w : World} {base : TypeModel} {t} (hr : w.rules = some 
     (hd : w.types = Scalar.types base) {ns ps ls Γ node a}
     (u : Checked w ns ps ls Γ node a) (h : reserved node = true) :
     Literal (w.runtimeAt hd) Γ node a u.term :=
-  Proofs.checked_literal hr hd u h
+  checkedLiteralIn hr hd u h GovernedLiteral.self
 
 namespace Symbol
 
 variable {v : Frame} {base : TypeModel} {e : Symbol}
+
+/-- Applies to public re-exports too. Use `installedSymbol` to obtain
+realization from the job without assuming a native equation. -/
+theorem shallow_eq {r inputs path} {b : DevelopmentWith r (Scalar.types base) inputs}
+    (u : Shallow.Value b path e.scheme) (key : u.key = e.key) (h : e.Realized base b.world.frame)
+    (δ : TyEnv e.scheme.arity) : u.apply δ = e.meaning base δ := by
+  obtain ⟨_, c, found, law⟩ := h
+  have eq := Option.some.inj (u.found.symm.trans ((congrArg b.world.lookup key).trans found))
+  cases eq_of_heq (Sigma.mk.inj eq).2; exact law δ
+
+/-- On a prepared table `D`, take `base := D` and
+`hd := (Scalar.Realizes.eq_types kept).symm`. -/
+theorem shallow_eq_at {r D inputs path} {b : DevelopmentWith r D inputs}
+    (u : Shallow.Value b path e.scheme) (key : u.key = e.key) (h : e.Realized base b.world.frame)
+    (hd : D = Scalar.types base) (δ : TyEnv e.scheme.arity) :
+    cast (congrArg (fun T => @Val _ T δ e.scheme.body) hd) (u.apply δ) = e.meaning base δ := by
+  subst D
+  exact shallow_eq u key h δ
 
 theorem reference_value {n} (hd : v.types = Scalar.types base)
     (c : v.frag.Const e.scheme) (h : e.Realized base v) (lookup : v.lookup e.key = some ⟨e.scheme, c⟩)

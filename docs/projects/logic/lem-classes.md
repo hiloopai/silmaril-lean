@@ -259,8 +259,7 @@ can obtain an argument from another component and use its type to check
 an overloaded head. The library test exercises this path on UTF-8 strings
 at both prover targets. Qualified bodies and factories currently use the
 built-in checker in the tagged source view. Syntax requiring another
-component there, recursive constrained definitions, numeric constraints
-and backend-specific method replacements are outside this implementation.
+component there, recursive constrained definitions, and numeric constraints are outside this implementation.
 The adapter inserts dictionaries eagerly, as described below.
 
 ## Examples
@@ -298,13 +297,47 @@ For a concrete method use on each side of a later conditional default,
 the pinned OCaml output can use the default at **both** sites.
 Ending the file before the default can change the earlier result.
 
+A target-selected inline binding of an existing local method or qualified
+function installs a private, separately checked body at the original
+qualified scheme. Put the class hook before the generic replacement hook.
+Both source spellings resolve through the same canonical key. A second
+replacement on the same target is rejected. In tests with deliberately
+conflicting instance and inline bodies, pinned Lem emits the following
+choices for HOL, Isabelle and OCaml.
+
+| Use | Choice |
+| --- | --- |
+| Method at a concrete type | Project the selected instance |
+| Method at a bare parameter with an inline replacement | Call the replacement |
+| Constrained function with an inline replacement | Call the replacement |
+
+The adapter implements these choices, including the parameter test in
+`Symbol.meaning`. Checking still requires the original dictionaries.
+A new choice affects later jobs. In the pinned compiler it can also
+affect earlier jobs. In particular, a replacement of a constrained
+function changed the earlier call in the emitted OCaml program from
+false to true when comparing the prefix with the full file.
+
+For an earlier value job `Job.install s d p`, call
+`Classes.Adapter.retranslate w info s d` with the later world and
+inventory visible at the desired cutoff. This checks the original syntax
+at its original qualified scheme, using the job's lexical namespace for
+names and the supplied inventory for dictionary and replacement choices.
+The result contains a `Retranslated` certificate and satisfies
+`Defines.denotes`. It leaves installed symbols intact. Retranslation is
+local to this body. Transitive dependencies and instance factories
+already compiled in the world keep their original implementations.
+
 The caller chooses the table at translation time. To defer insertion,
 retain the typed expression over `source F`. Across a signature extension
 `f`, use `t.map (Symbol.map f)` and call `Backend.close` with the desired
 table and prefix. The new prerequisites must still be checked. Mapping a
 previously closed term by `f` preserves the factory references already
-chosen. The example installs definitions as it goes. It makes no claim
-of equivalence with every target's whole-file pass.
+chosen. For a fixed resolved term, `Translates.agree` proves equal evaluation
+of two translations in a model interpreting Core data, provided the later
+table retains the earlier selected trees at each specialized use site.
+This condition concerns just the goals occurring in the term. It excludes
+a change of resolved function or a conflicting choice at such a site.
 
 ## Build
 

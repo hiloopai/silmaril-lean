@@ -8,9 +8,6 @@ public import Silmaril.Logic.Lem.Classes.Link.Defs
 namespace Silmaril.Logic.Lem.Classes
 open Core
 
-def Class.signature (c : Class) (i : c.Field) : Qualified :=
-  ⟨⟨1, (c.methods.get i).2⟩, [⟨c, 0⟩]⟩
-
 theorem Class.field_param (c : Class) (i : c.Field) :
     c.field (.param 0) i = (c.methods.get i).2 :=
   (c.field_at i Ty.param).trans (Ty.subst_id _)

@@ -109,7 +109,7 @@ def Commutes (h : ListHandler S D P W) (j : ListHandler S' D' P' W') : Prop :=
   ∀ p st, j (f.prim p) (f.store st) = f.reply (h p st)
 
 /-- The same external effects, with the returned action and store mapped. -/
-def CommutesM {m : Type → Type} [Functor m]
+def CommutesM {m : Type → Type _} [Functor m]
     (h : HandlerM m S D P (Env S D P) (Stack S D P) W)
     (j : HandlerM m S' D' P' (Env S' D' P') (Stack S' D' P') W') : Prop :=
   ∀ p st, j (f.prim p) (f.store st) = f.reply <$> h p st

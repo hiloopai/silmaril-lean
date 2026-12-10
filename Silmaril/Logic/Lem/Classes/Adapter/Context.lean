@@ -16,6 +16,10 @@ structure Context where
   methods : List (Key × (Σ c : Class, c.Field)) := []
   qualified : List (Key × Qualified) := []
   factories : List (Key × Profile) := []
+  replacements : List (Key × Key) := []
+
+def Context.preferred (ctx : Context) (k : Key) : Key :=
+  (ctx.replacements.lookup k).getD k
 
 /-- Inference may see a plain symbol only when its key has no overload
 metadata. Both kinds of overload require the exact lowered global. -/
@@ -25,22 +29,30 @@ inductive Exposes (w : World) (ctx : Context) (k : Key) : Elaboration.Entry (sou
       Exposes w ctx k ⟨_, .plain c⟩
   | qualified (q : Qualified) (c : w.frag.Const q.lower) :
       ctx.methods.lookup k = none → ctx.qualified.lookup k = some q →
-      w.lookup k = some ⟨q.lower, c⟩ → Exposes w ctx k ⟨_, .qualified q c⟩
+      w.lookup (ctx.preferred k) = some ⟨q.lower, c⟩ → Exposes w ctx k ⟨_, .qualified q c⟩
   | method (c : Class) (i : c.Field) (sym : w.frag.Const (c.signature i).lower) :
       ctx.methods.lookup k = some ⟨c, i⟩ → k = methodKey c i →
-      w.lookup k = some ⟨_, sym⟩ → Exposes w ctx k ⟨_, .method c i⟩
+      ctx.replacements.lookup k = none → w.lookup k = some ⟨_, sym⟩ → Exposes w ctx k ⟨_, .method c i⟩
+  | inlineMethod (c : Class) (i : c.Field) (alt : w.frag.Const (c.signature i).lower) {dest} :
+      ctx.methods.lookup k = some ⟨c, i⟩ → k = methodKey c i → ctx.replacements.lookup k = some dest →
+      w.lookup dest = some ⟨_, alt⟩ → Exposes w ctx k ⟨_, .inlineMethod c i alt⟩
 
 def expose (w : World) (ctx : Context) (k : Key) : Option {g // Exposes w ctx k g} :=
   match hm : ctx.methods.lookup k with
   | some ⟨c, i⟩ =>
     if hk : k = methodKey c i then do
-      let sym ← Link.qualified? w k (c.signature i)
-      return ⟨_, .method c i sym.val hm hk sym.property⟩
+      match h : ctx.replacements.lookup k with
+      | none =>
+        let sym ← Link.qualified? w k (c.signature i)
+        return ⟨_, .method c i sym.val hm hk h sym.property⟩
+      | some dest =>
+        let sym ← Link.qualified? w dest (c.signature i)
+        return ⟨_, .inlineMethod c i sym.val hm hk h sym.property⟩
     else none
   | none =>
     match hq : ctx.qualified.lookup k with
     | some q => do
-      let sym ← Link.qualified? w k q
+      let sym ← Link.qualified? w (ctx.preferred k) q
       return ⟨_, .qualified q sym.val hm hq sym.property⟩
     | none =>
       match hs : w.lookup k with
