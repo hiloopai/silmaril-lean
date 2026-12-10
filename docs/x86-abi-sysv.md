@@ -96,7 +96,7 @@ over x86 machine state and `Process.Memory`. `Precondition` requires a
 successful plan, RIP, return link, stack alignment and bounds, arguments,
 direction flag, x87 mode, consistent FS base and applicable AL. Indirect
 storage must be writable, aligned, in bounds and disjoint from the link and
-spilled arguments. The caller supplies an additional predicate for other
+spilled arguments. The backing bytes may be absent on entry. The caller supplies an additional predicate for other
 visible aliases. Pointer targets are outside the ABI observation even when
 the pointer itself spills.
 
@@ -104,9 +104,19 @@ the pointer itself spills.
 preserved GPRs, FS base, MXCSR control bits, x87 control word, x87 mode and
 clear direction flag. `mayClobber` queries GP, vector and x87 data registers.
 `Ffi.Frame` preserves mappings and bytes outside indirect storage and the
-client's write footprint. Include any permitted stack scratch, red-zone use
-or application writes in that footprint. The psABI's 128-byte red zone
+client's write footprint. By default, `unrestrictedWrites` leaves every
+body write unspecified, including writes through pointer arguments.
+`unrestricted_frame` shows that only the region map (including permissions)
+must stay fixed in this default frame. When choosing a smaller footprint,
+include any permitted stack scratch, red-zone use or application writes. The psABI's 128-byte red zone
 does not grant a function arbitrary writes to caller memory.
+
+Input observations use read permission. For an indirect return,
+`observeOutput` examines the final backing bytes using the same write
+permission as the entry check. This is a specification observation and
+performs no callee load. `observeOutput_written` proves recovery after
+`Process.Memory.writeBytes` without requiring read permission or prior
+backing. `readReturn` uses this observation and still checks the RAX echo.
 
 ## Variadic calls
 
@@ -157,7 +167,8 @@ to the corresponding signature subtype. All three use the same
 
 `Context.ofCall` extracts the entry and exit PCs, entry RSP and optional
 result storage. Both relations check RSP against the initial machine.
-Supply the alias predicate and allowed body writes in `Policy`. They
+Supply the alias predicate in `Policy`. The optional `writes` field defaults
+to `unrestrictedWrites`. Both
 remain fixed when `ABI.Contract.Relates` hides the call context.
 
 For inputs use the read direction, for outputs the write direction.

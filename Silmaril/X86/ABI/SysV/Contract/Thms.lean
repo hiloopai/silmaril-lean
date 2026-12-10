@@ -94,7 +94,7 @@ theorem result_encodes {I : Type} (sig : I → Signature) (policy : Policy) (i :
     (ok : (adapter sig policy).post i initial k args final v)
     (t : Ty) (eq : (sig i).result = some t) :
     ∃ rs, (adapter sig policy).outputs i k args v ⟨.result, .write, dataRole t⟩ = slices rs ∧
-      Encodes t (cast (congrArg ResultType eq) v.value) (gather (readState final) rs) :=
+      Encodes t (cast (congrArg ResultType eq) v.value) (gather (observeOutput final) rs) :=
   @Silmaril.Proofs.X86.ABI.SysV.Contract.result_encodes
     I sig policy i initial final k args v ok t eq
 

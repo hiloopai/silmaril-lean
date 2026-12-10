@@ -8,7 +8,9 @@ ranges, aliasing, unspecified targets and indirect storage. -/
 
 namespace Silmaril.X86.ABI.SysV.Contract.Examples
 
-def policy : Policy := ⟨fun _ _ => True, fun _ => False⟩
+def policy : Policy := { unaliased := fun _ _ => True }
+
+example (addr : Nat) : policy.writes addr := True.intro
 def ctx : Context := ⟨0x1000, 0x2000, 1016, none⟩
 
 def regs (fp : Locations) := fp.registers.known.map (fun r => (r.reg, r.bits.base, r.bits.size))

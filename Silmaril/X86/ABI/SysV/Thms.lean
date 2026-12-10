@@ -86,6 +86,18 @@ theorem plan_traversal (s : Signature) (base : Nat) (p : Plan) (ok : s.plan base
       p.start.allocate false os = (p.extras, p.finish) :=
   @Silmaril.Proofs.X86.ABI.SysV.plan_traversal s base p ok
 
+theorem observeOutput_written (s : Ffi.State) (before : Silmaril.Process.Memory)
+    (addr off : Nat) (bs : List Silmaril.Process.Byte)
+    (written : before.writeBytes addr bs = some s.machine.memory) :
+    observeOutput s ⟨off, bs.length, .memory addr⟩ =
+      some (bs.foldr (fun b n => b.toNat + 256 * n) 0) :=
+  @Silmaril.Proofs.X86.ABI.SysV.observeOutput_written s before addr off bs written
+
+theorem unrestricted_frame (call : Ffi.Call) (final : Ffi.State) (extra : Ffi.Footprint) :
+    Ffi.Frame (fun x => unrestrictedWrites x ∨ extra x) call final ↔
+      final.machine.memory.regions = call.initial.machine.memory.regions :=
+  @Silmaril.Proofs.X86.ABI.SysV.unrestricted_frame call final extra
+
 theorem post_preserves (s : Signature) (v : ReturnValue s) (call : Ffi.Call)
     (final : Ffi.State) (writes : Ffi.Footprint) (ok : Postcondition s v call final writes)
     (reg : Silmaril.X86.Reg) (sp : reg ≠ .rsp) (h : mayClobber (.gp reg) = false) :

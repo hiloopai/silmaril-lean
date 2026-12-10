@@ -160,7 +160,7 @@ private theorem result_at_encodes (p : Plan) (c : Call) (final : State)
     (r : Option Ty) (v : ResultType r) (ok : ResultAt p c final r v)
     (t : Ty) (eq : r = some t) :
     ∃ rs, p.resultRanges c.resultStorage = .ok rs ∧
-      Encodes t (cast (congrArg ResultType eq) v) (gather (readState final) rs) := by
+      Encodes t (cast (congrArg ResultType eq) v) (gather (observeOutput final) rs) := by
   subst r
   have enc := ok.1
   cases hr : p.resultRanges c.resultStorage with
@@ -172,7 +172,7 @@ theorem result_encodes {I : Type} (sig : I → Signature) (policy : Policy) (i :
     (ok : (adapter sig policy).post i initial k args final v)
     (t : Ty) (eq : (sig i).result = some t) :
     ∃ rs, (adapter sig policy).outputs i k args v ⟨.result, .write, dataRole t⟩ = slices rs ∧
-      Encodes t (cast (congrArg ResultType eq) v.value) (gather (readState final) rs) := by
+      Encodes t (cast (congrArg ResultType eq) v.value) (gather (observeOutput final) rs) := by
   obtain ⟨sp, p, plan, _, _, result, _⟩ := ok
   have planned := (context_plan (sig i) k initial sp).trans plan
   obtain ⟨rs, hr, enc⟩ := result_at_encodes _ _ _ _ _ result t eq

@@ -213,14 +213,20 @@ def call : Ffi.Call := ⟨0, 0, directState, none⟩
 #guard (readReturn fixed call directState tags).map
   (fun r => (r.value.1.toNat, r.value.2.1.toNat)) == some (0x4000000000000000, 37)
 
-def indirect (echo : Word) : Option Nat := do
+def indirect (echo : Word) (readable : Bool := true) : Option Nat := do
   let bytes := Silmaril.Machine.LittleEndian.encodeWords [12, 34, 56]
-  let m ← state.machine.memory.writeBytes 4096 bytes
-  let s := withReg { state with machine := { state.machine with memory := m } } .rax echo
-  let v ← readReturn hidden { call with resultStorage := some 4096 } s ((), (), (), ())
+  let mem : Silmaril.Process.Memory := ⟨[⟨4096, 24, ⟨readable, true, false⟩⟩], ∅⟩
+  let initial := withReg { state with machine := { state.machine with memory := mem } } .rdi 4096
+  let m ← mem.writeBytes 4096 bytes
+  let s := withReg { initial with machine := { initial.machine with memory := m } } .rax echo
+  guard ((readState s ⟨0, 24, .memory 4096⟩).isSome == readable)
+  let v ← readReturn hidden { call with initial, resultStorage := some 4096 } s ((), (), (), ())
   return v.value.2.2.1.toNat
 
 #guard indirect 4096 == some 56
+#guard indirect 4096 false == some 56
+#guard (observeOutput state ⟨0, 8, .memory 4096⟩).isNone
+#guard (observeOutput state ⟨0, 1, .memory 0xdead⟩).isNone
 #guard (indirect 4097).isNone
 
 def allExtras : Option (Nat × VaList) := do
