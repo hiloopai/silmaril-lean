@@ -1,0 +1,181 @@
+module
+
+public import Silmaril.Logic.Lem.Directives.Linker.Hooks
+public import Silmaril.Logic.Lem.Directives.Linker.Combinators
+public import Silmaril.Logic.Lem.Elaboration.Defs
+meta import Silmaril.Logic.Lem.Directives.Linker.Hooks
+meta import Silmaril.Logic.Lem.Directives.Linker.Combinators
+import Silmaril.Logic.Lem.ToHOL.Defs
+meta import Silmaril.Logic.Lem.ToHOL.Defs
+meta import Silmaril.Logic.Lem.Elaboration.Defs
+
+/-! # Directives through the common parser, scheduler, checker and runtime -/
+
+namespace Silmaril.Logic.Lem.Directives.Linker.Tests
+open Core Elaboration
+
+private def link (ss : Sources) (t : Surface.Target := .hol) :=
+  linkSourcesWith (rules t) TypeModel.unit (adapter t TypeModel.unit).hooks ss
+
+private def results (text : String) (t : Surface.Target := .hol) : Option (List Bool) :=
+  (link [("test.lem", text)] t).toOption.map fun b => b.development.claims.map (·.run)
+
+private def fails (text why : String) : Bool :=
+  match link [("test.lem", text)] with
+  | .ok _ => false
+  | .error e => e.message.contains why
+
+private def base := ("base.lem", "declare rename module = renamed
+  module N = struct
+    val const : forall 'a 'b. 'a -> 'b -> 'a
+    let inline const x y = x
+    declare ascii_rep function const = `keep`
+    declare {hol} ascii_rep function const = `printer`
+    declare {hol} rename function const = named
+    declare compile_message const = \"earlier\"
+    declare compile_message const = \"latest\"
+    declare non_exec termination_argument const = manual
+    declare set_flag flag = ignored
+  end")
+
+private def client := ("client.lem", "import Base module Q = Base.N
+  declare ascii_rep function Q.keep = `localKeep`
+  val partial : bool -> bool -> bool
+  let partial x = Q.keep x
+  assert captured : partial true false
+  assert direct : localKeep false true
+  assert shadow : let localKeep = true in localKeep
+  assert over : Q.const (fun x -> x) false true")
+
+private def inspect {inputs} (b : DevelopmentWith (rules .hol) TypeModel.unit inputs) : Bool := Id.run do
+  let names := publicNames b.exports
+  let some n := names.moduleAt ["Base", "N"] | return false
+  let some m := names.moduleAt ["Base"] | return false
+  let key := ["Base", "N", "const"]
+  let pres := presentation n.val .hol ⟨.function, key⟩
+  let modPres := presentation m.val .hol ⟨.mod, ["Base"]⟩
+  let some c := b.claim? ["Client", "direct"] | return false
+  let .bool false := c.term.erase | return false
+  return b.claims.map (·.run) == [true, false, true, true] &&
+    modPres.renamed == some "Renamed" && pres.ascii == some "printer" &&
+    pres.renamed == some "named" && pres.message == some "latest" && pres.automatic == some false &&
+    n.val.values.lookup "keep" == some key && (n.val.values.lookup "printer").isNone &&
+    (n.val.values.lookup "named").isNone && (b.world.lookup ["Client", "localKeep"]).isNone
+
+#guard ((link [client, base]).toOption.map fun b => inspect b.development) == some true
+
+private def continuation : Bool := Id.run do
+  let .ok seed := link [base] | return false
+  let .ok next := parseSources [client] | return false
+  let .ok all := linkAfter (adapter .hol TypeModel.unit).hooks seed.development next | return false
+  return inspect all
+
+#guard continuation
+
+private def choices := "let inline {hol} select x = x
+  let inline {isabelle} select x = false
+  assert p : select true"
+
+#guard results "let lem_transform f x = x declare ascii_rep function f = `g`
+  declare rename module = trans assert {lem} p : g true" .lem == some [true]
+#guard results "val f : bool -> bool declare {hol} ascii_rep function f = `g`
+  let inline f x = x assert p : f true" == some [true]
+#guard match link [("a.lem", "val f [`name`] : bool let name = true")] with
+  | .error _ => false
+  | .ok d => (d.development.exports.lookup "A").any fun m =>
+    (presentation m.exports .hol ⟨.function, ["A", "f"]⟩).ascii == some "name"
+#guard results choices == some [true]
+#guard results choices .isabelle == some [false]
+#guard results "let lem_transform id x = x let inline wrap x = id x assert one : wrap true" == some [true]
+#guard results "let a = true let inline f x = a module M = struct let a = false
+  assert frozen : f a end" == some [true]
+#guard results "val (++) [`append`] : bool -> bool -> bool let inline append x y = x
+  assert alias : true ++ false" == some [true]
+
+-- The chosen representation really replaces the body. An unchanged call
+-- to f would still contain the conditional and its Data primitive.
+private def overrideUsed : Bool := Id.run do
+  let text := "val f : bool -> bool let inline f x = if x then true else false
+    declare hol target_rep function f a = a assert changed : f false"
+  let .ok b := link [("test.lem", text)] | return false
+  let some c := b.development.claim? ["Test", "changed"] | return false
+  return c.term.erase matches .bool false
+
+#guard overrideUsed
+#guard fails "let f = true declare hol target_rep function f = false" "no checked equation"
+#guard fails "val f : bool -> bool let f x = x
+  declare hol target_rep function f x = true" "no checked equation"
+#guard fails "let f x y = x declare hol target_rep function f x y = y" "mismatch"
+#guard fails "let f x = x declare hol target_rep function f a b = a" "too many"
+#guard fails "let f x = x declare hol target_rep function f a a = a" "distinct"
+#guard fails "let inline f x x = x" "distinct"
+#guard fails "let lem_transform {hol} f x = x" "target options"
+#guard fails "let inline {hol} f x = x let inline f x = x" "duplicate"
+#guard fails "let f x = x declare hol target_rep function f x = x
+  declare hol target_rep function f y = y" "duplicate"
+#guard fails "declare rename module = a declare {hol} rename module = b" "duplicate"
+#guard fails "declare compile_message missing = \"warning\"" "unbound"
+#guard fails "let f = true declare ascii_rep function f = `bad-name`" "invalid ASCII"
+#guard fails "let a = true let f = false declare ascii_rep function f = `a`" "publication"
+#guard fails "let f x = x declare hol target_rep function f = `I`" "backend expression"
+#guard fails "let f x = x declare hol target_rep function f = infix `+`" "backend expression"
+#guard fails "let f x = x declare hol target_rep function f y = infix `+`" "bind arguments"
+#guard fails "let f x = x declare hol target_rep function f x = special \"%e%e\" x" "invalid special"
+#guard fails "let f x = x declare hol target_rep function f x = special \"%e\" x" "interpretation"
+#guard fails "let f = true declare hol target_rep function f =" "undefined"
+#guard fails "open import {hol} `BogusTheory`" "unsupported active"
+#guard results "declare hol target_rep type list 'a = (list 'a)" == some []
+#guard fails "declare hol target_rep type list 'a = list 'b" "unbound type"
+#guard fails "declare hol target_rep type bool = nat" "carrier"
+#guard fails "declare hol target_rep type bool = `Bool`" "carrier"
+
+private def policy (t : Surface.Target) := (rules t).union (Examples.combinators t) rfl
+
+private def withCombinators (t : Surface.Target) : Hooks (some (policy t)) TypeModel.unit :=
+  ((adapter t TypeModel.unit).combine (Examples.quotations t TypeModel.unit) rfl).hooks
+
+-- A recognized token of the right type is still insufficient.
+#guard match linkSourcesWith (policy .hol) TypeModel.unit (withCombinators .hol)
+    [("test.lem", "val project : forall 'a. 'a -> 'a -> 'a let project x y = y
+      declare hol target_rep function project = `K`")] with
+  | .ok _ => false
+  | .error e => e.message.contains "no checked equation"
+
+/-- Called on the original Function.lem text by the pinned replay. The input
+is a contiguous declaration block, without imports or the uncurry pattern. -/
+public def checkFunction (t : Surface.Target) (block : String) : Check Bool := do
+  let use := ("client.lem", "open import Function
+    val captured : bool -> bool -> bool
+    let captured x = const x
+    assert a : captured true false
+    assert b : flip const true false
+    assert c : comb id id true
+    assert d : apply id false
+    assert e : rev_apply true id")
+  let ss := [use, ("function.lem", block)]
+  (linkSourcesWith (policy t) TypeModel.unit (withCombinators t) ss).map fun b =>
+    let values := b.development.claims.map (·.run)
+    let expanded := (b.development.claims.drop 1).all fun c => (ToHOL.refs c.term).isEmpty
+    values == [true, false, true, false, true] && expanded && !(link ss t).isOk
+
+private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
+  let inline const x y = x
+  declare hol target_rep function const = `K`
+  let id x = x
+  declare hol target_rep function id = `I`
+  declare isabelle target_rep function id = `id`
+  let comb f g x = f (g x)
+  declare hol target_rep function comb = infix `o`
+  declare isabelle target_rep function comb = infix `o`
+  let flip f x y = f y x
+  declare hol target_rep function flip = `combin$C`
+  let inline {isabelle} flip f x y = f y x
+  val ($) [`apply`] : forall 'a 'b. ('a -> 'b) -> ('a -> 'b)
+  let apply f = (fun x -> f x)
+  let inline {isabelle;ocaml;hol} apply f x = f x
+  let inline rev_apply x f = f x"
+
+#guard (checkFunction .hol combinatorBlock).toOption == some true
+#guard (checkFunction .isabelle combinatorBlock).toOption == some true
+
+end Silmaril.Logic.Lem.Directives.Linker.Tests

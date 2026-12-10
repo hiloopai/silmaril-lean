@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Check
+public import Silmaril.Logic.Lem.Indreln.Source.Types.Defs
+public import Silmaril.Logic.Lem.Datatype.Source.Check
 public import Silmaril.Logic.Lem.Surface.Defs
 
 /-! # Testing the generated witness interface of Ott's reduce example
@@ -38,24 +40,12 @@ abbrev stringCtor : TypeCtor := ⟨[], "string", 0, 0⟩
 abbrev term {n : Nat} : Ty n := .named termCtor Fin.elim0 Fin.elim0
 abbrev str {n : Nat} : Ty n := .named stringCtor Fin.elim0 Fin.elim0
 
-/-- This fixture has a single monomorphic header. Check its complete
-syntax against the externally supplied nominal identity. -/
-inductive HeaderType (ps : List String) : Surface.TypeNode → Ty ps.length → Prop where
-  | mk {a b c rest} : Token a.val "term" → Token b.val "term" → Token c.val "bool" →
-      HeaderType ps (.arrow a ⟨rest, .arrow b c⟩) (.arr term (.arr term .bool))
+def prelude : Datatype.Source.Env :=
+  Datatype.Source.Env.initial.external [] "string" ⟨[], [], []⟩
 
-def headerType : Types where
-  forms := HeaderType
-  lower ps _ t :=
-    match t with
-    | ⟨span, .arrow a ⟨_, .arrow b c⟩⟩ => do
-      let ⟨x, hx⟩ ← token a
-      let ⟨y, hy⟩ ← token b
-      let ⟨z, hz⟩ ← token c
-      if h : x = "term" ∧ y = "term" ∧ z = "bool" then
-        return ⟨_, HeaderType.mk (ps := ps) (h.1 ▸ hx) (h.2.1 ▸ hy) (h.2.2 ▸ hz)⟩
-      else reject span "unexpected reduction header"
-    | t => reject t.span "expected term -> term -> bool"
+/-- Standalone callers supplying the declaration without its preamble. -/
+def headerType : Types :=
+  .datatypes (prelude.external ["Out10"] "term" ⟨[], [], []⟩)
 
 inductive Sym : Scheme → Type where
   | lam : Sym ⟨0, .arr str (.arr term term)⟩
@@ -161,5 +151,21 @@ def testReduce (resolver : Types) (d : Surface.Decl) : Except String Bool := do
       inspect r == some [.app id red, .app id v] &&
       (inspect bad).isNone && (inspect mismatch).isNone
   else throw "incorrect reduction types"
+
+/-- Check the preceding type declarations in the actual file. The
+imported string type and the term operations remain client-supplied. -/
+def testFile (f : Surface.File) : Except String Bool := do
+  let mut env := prelude
+  let mut checked := 0
+  for d in f.decls do
+    match d.val with
+    | .types ds =>
+      let b ← (Datatype.Source.elaborate ["Out10"] env ds).mapError toString
+      env := b.env
+    | .relations .. =>
+      unless ← testReduce (.datatypes env) d do return false
+      checked := checked + 1
+    | _ => pure ()
+  return checked == 1
 
 end Silmaril.Logic.Lem.Indreln.Source.Examples

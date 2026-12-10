@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Thms
 import Silmaril.Proofs.Logic.Lem.Indreln.Source.Expression
 
 /-! # Recovery against the shared declarative lowering rules -/
@@ -14,9 +15,12 @@ open Core Elaboration
 variable {w : World} {ns : Namespace} {blocked : List Key} {names ps ls : List String} {Γ : Ctx ps.length ls.length}
   {a : Ty ps.length} {e : Surface.ExprNode} {x : Inference.Expr w.frag ls.length}
 
+theorem Resolved.shared (r : Resolved w ns blocked ls e x) : Elaboration.Resolved w ns ls e x :=
+  Proofs.shared r
+
 theorem Resolved.lowers (r : Resolved w ns blocked ls e x) (t : Term w.frag Γ a)
     (ht : Inference.forget t.erase = x) : Lowers w ns ps ls Γ e a t.erase :=
-  Proofs.lowers r t ht
+  r.shared.lowers t.erase_typed ht
 
 def Draft.check (draft : Draft w ns blocked names ls e) (Γ : Ctx ps.length ls.length)
     (span : Surface.Span) (a : Ty ps.length) :

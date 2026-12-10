@@ -191,11 +191,26 @@ their typed interfaces. These additional experiments have their own
 - [Adapter.installed][adapter-laws] takes a development with the standalone
   library rules and a named installation in its file jobs. It gives the
   origin and exact interpretation of the key in the final runtime.
-  `Declaration.named_after` works for library derivations under combined
-  policies. `checked_literal` recovers the [literal equations][lit]
-  for any checked scalar literal under the standalone policy, in every
-  environment. `Literal.map` and `Symbol.Realized.map` preserve these
-  facts across arbitrary linker extensions.
+  Under a combined policy, `installedIn` requires `Governed` for that
+  scope, declaration and publication. Every applicable declaration rule,
+  including those with premises, must entail the library rule there.
+  `Rules.Included` alone works in the other direction. When the library
+  derivation itself is available, use `Declaration.named_after` with
+  the extension from its result to the final world.
+- `installedSymbol` takes that same governance proof, membership of the
+  installation job for the expected publication and the canonical owner
+  and spelling. Catalog keys are provably unique. The result supplies the
+  origin and realization of that specific symbol. With a [shallow][shallow]
+  value at its scheme and key, `Symbol.shallow_eq` gives the native
+  equation at every type assignment. Use `shallow_eq_at` with the carrier
+  equality for a prepared table. The [offline examples][ex] prove that a
+  re-export and a separately linked call of `String.stringLength` compute
+  byte-list length on arbitrary inputs.
+- `checked_literal` recovers the [literal equations][lit] in every
+  environment under the library policy. `checkedLiteralIn` additionally
+  requires `GovernedLiteral` for the reserved node under a shared policy.
+  Both governance conditions compose by `union`. `Literal.map` and
+  `Symbol.Realized.map` preserve the equations across linker extensions.
 - `Symbol.hol_iff` takes realization and lookup at that key. It
   characterizes the sorted HOL value at every type instance.
   [Adapter.hol4_run_iff and Adapter.isabelle_run_iff][targets] identify
@@ -246,6 +261,7 @@ their typed interfaces. These additional experiments have their own
 [literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L907-L938
 
 [adapter]: ../../../Silmaril/Logic/Lem/Library/Adapter/Defs.lean
+[shallow]: ../../../Silmaril/Logic/Lem/Shallow/Defs.lean
 [ex]: ../../../Silmaril/Logic/Lem/Library/Adapter/Tests.lean
 [adapter-laws]: ../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean
 [equations]: ../../../Silmaril/Logic/Lem/Library/Adapter/Equations.lean

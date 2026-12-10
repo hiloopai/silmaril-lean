@@ -109,6 +109,36 @@ def run (B : Block F σ) : Nat → Search T δ B
     let bs ← gather fun j => branch M eqs (run B k) j q
     return (List.finRange B.rules.length).reverse.flatMap bs
 
+/-- Applicability does not prescribe how to find an assignment. Calls
+are justified separately by the finite derivations of the children. -/
+def Applicable (r : Rule F σ) (q : Inputs T σ δ r.head.rel) (ρ : Env δ r.locals.types) : Prop :=
+  (conjunctive r.premise = true ∧ r.premise.holds M δ (fun _ => Set.univ) ρ) ∧
+    Fits q (r.head.fact M δ ρ).2
+
+abbrev Forest (T : TypeModel) (δ : TyEnv n) (B : Block F σ) :=
+  (i : Fin m) → Inputs T σ δ i → List (Witness T δ B i)
+
+/-- Rule instances for modes that determine the assignment uniquely.
+For each constructor enumerate the Cartesian product of the lists of
+its children's derivations, leftmost child first. -/
+noncomputable def instances (prev : Forest T δ B) (k : Slot B) (q : Inputs T σ δ (clause B k).head.rel) :
+    List (Witness T δ B (clause B k).head.rel) := by
+  classical
+  let r := clause B k
+  exact if h : ∃! ρ, Applicable M r q ρ then
+    let ρ := h.choose
+    let sub := fun j : Child r => prev (child r j).rel (ground ((child r j).fact M δ ρ).2)
+    (combinations sub).map (.node k ρ)
+  else []
+
+/-- Ordered clause semantics bounded by derivation height. The empty
+forest at height zero contributes no derivations. -/
+noncomputable def derivations (B : Block F σ) : Nat → Forest T δ B
+  | 0, _, _ => []
+  | d+1, i, q => (List.finRange B.rules.length).reverse.flatMap fun k =>
+    if h : (clause B k).head.rel = i then h ▸ instances M (derivations B d) k (h.symm ▸ q)
+    else []
+
 /-- A sufficient termination condition on the chosen calls. It only
 inspects rule heads, tests and immediate subgoals. -/
 structure Ranking (B : Block F σ) where
