@@ -4,13 +4,18 @@ import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
-import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
-meta import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
 
 /-! # Check original Num declarations in the mathematical interpretation -/
 
 open Silmaril.Logic.Lem Core Elaboration Library Library.Numbers
 open Tests.Numbers (reals predicates)
+
+private def link (t : Surface.Target) (fs : List Surface.File) :=
+  Standard.linkFiles t fs (some predicates) (some (reals t))
+
+private theorem link_eq (t : Surface.Target) (fs : List Surface.File) :
+    link t fs = Standard.linkFiles t fs (some Standard.fullPredicates) (some (Standard.fullReals t)) := by
+  rw [link, Tests.Numbers.predicates_eq, Tests.Numbers.reals_eq]
 
 -- Only the three recursive powers and their dependent declarations
 -- are left out. Isabelle's word powers do not use gen_pow.
@@ -61,9 +66,7 @@ private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : S
     Check (Nat × Nat × Nat) :=
   let f := { num with decls := num.decls.filter fun d => !omitted t keep d }
   let fs := [bool, cls, f]
-  (Standard.prepare t fs (some predicates) (some (reals t))).bind fun p =>
-  let hooks := ((Directives.Linker.Fallback.adapter t p.types).combine p.adapter rfl).hooks
-  (linkFilesWith _ _ hooks fs).bind fun d => do
+  (link t fs).bind fun ⟨p, d⟩ => do
     unless d.separated do reject default "overlapping registry"
     let claims := d.claims.filter (fun c => c.key.head? == some "Num")
     let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)

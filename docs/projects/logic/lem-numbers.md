@@ -327,14 +327,14 @@ and upstream assertions also remain outside the executable Num replay.
 ### Checking the mathematical interpretation
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Standard.Defs +Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+lake build --wfail +Silmaril.Logic.Lem.Standard.Defs
 python3 tests/lem/library/numbers/replay.py /path/to/lem lean
 ```
 
 This mode needs only the pinned source files. It checks the digest of
 the ten-file bundle, loads the complete Bool and Basic_classes files
-and checks Num with the standard adapter and the [adjacent inline
-override policy](lem-directives.md#an-unavailable-inline-default).
+and checks Num with `Standard.linkFiles`, which includes the
+[adjacent inline override policy](lem-directives.md#an-unavailable-inline-default).
 The [test driver](../../../tests/lem/library/numbers/Link.lean) omits
 the three recursive powers, their dependent functions, instances,
 directives and tests. Isabelle's two primitive word powers stay in.
@@ -371,6 +371,7 @@ The test-only [Logical](../../../tests/lem/library/numbers/Logical.lean)
 module exports `Silmaril.Logic.Lem.Tests.Numbers.reals t` and
 `predicates`. The kernel verifies `reals_eq` and `predicates_eq`
 against `Standard.fullReals t` and `Standard.fullPredicates`.
+The driver's `link_eq` covers the entire result on any list of files.
 Every real function comes from the published list at a checked index
 and type. The equality includes the function, key and observation.
 The interpreter can construct these tables without calling a real
