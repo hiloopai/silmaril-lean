@@ -8,7 +8,7 @@ namespace Silmaril.Logic.Lem.Pattern.Proofs
 
 open Core
 
-private theorem mapM_ok {α β : Type} (f : α → Result β) (xs : List α) {ys : List β}
+theorem mapM_ok {α β : Type} (f : α → Result β) (xs : List α) {ys : List β}
     (h : xs.mapM f = .ok ys) : xs.map f = ys.map Except.ok := by
   induction xs generalizing ys with
   | nil => cases h; rfl

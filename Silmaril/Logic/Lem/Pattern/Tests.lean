@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Pattern.Examples
+import Silmaril.Logic.Lem.Pattern.Expression.Tests
 meta import Silmaril.Logic.Lem.Pattern.Examples
 import Silmaril.Logic.Lem.Pattern.Optional.Examples
 meta import Silmaril.Logic.Lem.Pattern.Optional.Examples
@@ -114,5 +115,13 @@ private def optionalRows := "Absent -> false | Present false -> true | Present t
 #guard (Optional.Examples.run optionalRows (some true)).toOption == some false
 #guard (Optional.Examples.run "Present x -> x | Absent -> false" (some true)).toOption == some true
 #guard (Optional.Examples.run "Absent -> false | Present true -> false" none).toOption.isNone
+
+#guard (Optional.Examples.eval "let ok = match Demo.Present [true] with
+  Absent -> false | Present [] -> false | Present (x :: _) -> x end").toOption == some true
+#guard (Optional.Examples.eval "let ok = match Present (Present false) with
+  Absent -> false | Present Absent -> false
+  | Present (Present x) -> match x with false -> true | true -> false end end").toOption == some true
+#guard (Optional.Examples.eval "let ok = match Present true with
+  Present x -> x end").toOption.isNone
 
 end Silmaril.Logic.Lem.Pattern.Tests
