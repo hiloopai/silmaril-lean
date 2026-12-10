@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Model.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
@@ -578,6 +578,87 @@ private def printerForms (name : String) : IO (List SE) := do
   let some xs := Skeleton.Installed.read f.stdout | throw (IO.userError s!"printer grammar: {name}")
   return xs
 
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
+private def queueSample (m : Observed.Projection.Model.Sample) : IO Unit := do
+  -- The observer's scoped Event result is resolved in its own carrier.
+  -- Compare via evaluated aids, independently of constructor order.
+  let sample ← m.rows.mapM fun r => do
+    let cell ← match r.cell with
+      | none => pure none
+      | some c => do
+        let writer ← match c.selector with
+          | none => pure none
+          | some s => do
+            let some w := m.rows.find? (·.event == s.result) | throw (IO.userError "unknown Event")
+            pure (some (Int.ofNat w.aid))
+        pure (some (⟨c.prov,c.index,c.offset,c.base,c.last,writer⟩ : Cell))
+    return (⟨r.aid,r.tid,r.read,r.clock,cell⟩ : Packet.Row)
+  let some view := readout table chosen | throw (IO.userError "printed readout")
+  unless sample.Perm view && view == observed && readout table counter == some view do
+    throw (IO.userError "Event readout or inactive selector")
+  let mut matrix := []
+  let live := (events.zip view).filter (·.2.cell.isSome)
+  for (i,a) in live do
+    for (j,b) in live do
+      let some sameLoc := value table chosen .bool (loc (ev i) (ev j)) |
+        throw (IO.userError "location application")
+      let rf := (b.cell.bind Cell.writer) == some a.aid
+      matrix := ((a.aid,b.aid),sameLoc,rf) :: matrix
+  let sampled := m.pairs.map fun p => ((Int.ofNat p.ends.1,Int.ofNat p.ends.2),p.loc,p.rf)
+  unless matrix.length == 36 && matrix.Perm sampled do throw (IO.userError "active matrix")
+
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
+private def queueTests (ins gen defs : List Silmaril.Logic.Smt.SE) : IO Unit := do
+  unless display.length == 28 && table.length == 29 && check table chosen roots &&
+      (roots.filter fun r => !checkRoot table counter r.2).map Prod.fst == [490,497] &&
+      check table {chosen with sc := fun _ => 9} sc do
+    throw (IO.userError "shared completion")
+  let some x := ins[179]? | throw (IO.userError "first dependency")
+  let some y := ins[180]? | throw (IO.userError "second dependency")
+  let taut := eqn (ev .e6) (ev .e6)
+  unless x != y && checkRoot table chosen taut do throw (IO.userError "substitution preconditions")
+  -- Synchronize both streams. The swap and duplicate are still true.
+  for (a,b) in [(y,x),(x,x),(taut,y)] do
+    if (attach ((ins.set 179 a).set 180 b) ((gen.set 0 a).set 1 b) defs).isSome then
+      throw (IO.userError "wrong ordered occurrence")
+  unless ins[101]? == some (bit true) && ins[114]? == ins[101]? &&
+      (attach (ins.eraseIdx 101) gen defs).isNone &&
+      (attach (ins.set 112 taut) gen defs).isNone &&
+      (attach (ins.set 114 taut) gen defs).isNone do
+    throw (IO.userError "omitted duplicate")
+  for text in ["(= a!1 true)", "(= x!0 |#E_0|)", "(= 0 false)", "(aid!164 |#E_0|)",
+      "(guard!162 1)", "(guard!162 |#E_0| |#E_1|)", "(same_loc!154 |#E_0|)",
+      "(let ((a!1 true) (a!2 a!1)) a!2)", "(let ((a!1 true) (a!1 false)) a!1)",
+      "(let ((a!1 (get_addr 1))) true)", "(ite true true 1)"] do
+    let some r := one text | throw (IO.userError "malformed regression")
+    if (formula table r).isSome then throw (IO.userError s!"scope, arity or sort: {text}")
+  let some shadow := one "(let ((a!1 true)) (let ((a!1 false) (a!2 a!1)) (and (not a!1) a!2)))" |
+    throw (IO.userError "shadowing syntax")
+  unless checkRoot table chosen shadow do throw (IO.userError "captured outer binding")
+  let bad := eqn (ev .e0) (ev .e1)
+  unless (formula table bad).isSome && !checkRoot table chosen bad do
+    throw (IO.userError "well-typed false assertion")
+  for text in ["(define-fun asw!151 ((x!0 Event)) Bool true)",
+      "(define-fun aid!164 ((x!0 Event)) Bool false)",
+      "(define-fun aid!164 ((x!0 Event)) Int (ite true 0 x!1))",
+      "(define-fun aid!164 ((x!0 Event)) Int (sc!185 x!0))"] do
+    let some r := one text | throw (IO.userError "definition syntax")
+    if (definition r).isSome then throw (IO.userError "bad declaration or body")
+  -- Same inverse on both Loads, different on E0. Compare the entire body.
+  let inverse := onEvent "rf_inv!155" "Event" (cases1 [(.e6,ev .e5),(.e0,ev .e0)] (ev .e2))
+  let some other := interpret (display.map fun (i,d) => (i,if i == 112 then inverse else d)) |
+    throw (IO.userError "changed inverse syntax")
+  unless readout other chosen == some observed && (attach ins gen (defs.set 112 inverse)).isNone do
+    throw (IO.userError "missed unobserved case")
+  let psc := relation "psc!167" (bit true)
+  let some altered := interpret (display.map fun (i,d) => (i,if i == 114 then psc else d)) |
+    throw (IO.userError "typed alternative")
+  if check altered chosen sc || (attach ins gen (defs.set 114 psc)).isSome ||
+      (interpret (display ++ display)).isSome then throw (IO.userError "changed or shadowed display")
+  for name in ["sc!185","|sc!185|","|NA|","RMW"] do
+    if (attach ins gen (defs.set 0 (onEvent name "Int" (.atom "0")))).isSome then
+      throw (IO.userError "missing declaration or constructor collision")
+
 open Skeleton.Installed Observed.Projection.Model in
 private def installedTests (m : Sample) : IO Unit := do
   let ins ← printerForms "installed"
@@ -585,13 +666,15 @@ private def installedTests (m : Sample) : IO Unit := do
   let defs ← printerForms "interpretation"
   unless m.session == "0114c17a-09a0-40c5-954c-c77d76dd4ea2" && m.count == ins.length do
     throw (IO.userError "installed scope")
-  let t ← match ok : connect ins gen defs with
+  let t ← match ok : Queue.Packet.attach ins gen defs with
     | none => throw (IO.userError "ordered installed packet")
     | some t =>
-      have h := (connected ok).1
+      have h := (connected (Queue.accepted ok).earlier).1
       have _ := base_iff h
       have _ := max_iff h
       pure t
+  queueTests ins gen defs
+  queueSample m
   let some r490 := ins[490]? | throw (IO.userError "short installed")
   let some r497 := ins[497]? | throw (IO.userError "short installed")
   let some f96 := defs[96]? | throw (IO.userError "short display")

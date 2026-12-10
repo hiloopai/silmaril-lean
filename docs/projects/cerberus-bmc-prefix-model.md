@@ -52,7 +52,8 @@ relies on initial-first order in this profile.
 tools/cerberus-bmc/capture-prefix.sh /tmp/cerb-pin /tmp/prefix-observed --model
 T=Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded
 lake build --wfail +$T.Observed.Projection.Model.Audits +$T.Observed.Projection.Audits +$T.Observed.Audits +$T.Calls.Thms
-lake build --wfail +Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Audits +tests.cerberus.BmcObservedPrefix
+I=Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed
+lake build --wfail +$I.Audits +$I.Queue.Audits +tests.cerberus.BmcObservedPrefix
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean
 ```
 
@@ -74,8 +75,8 @@ about uniqueness or the status of the final non-SAT check follows.
 * The gzip files preserve the observer's raw text dumps of the Generic
   assertion list, the 1714 installed solver assertions and the model.
   The [manifest][hash] covers uncompressed bytes. These are Z3 printer
-  outputs. The [two-root check](#two-installed-address-roots) interprets
-  a slice of these dumps. Queue installation remains an observation.
+  outputs. The [ordered certificate](#ordered-certificate-for-525-assertions)
+  interprets a slice of these dumps. Queue installation remains an observation.
 * The [input hashes][inputs] cover C, CAT and the executable. The observer
   has a [separate digest][patchhash]. The [original manifests][base]
   also describe the matching versions, runtime, shared libraries, preceding
@@ -196,12 +197,97 @@ matching the transcription to the complete files and comparing the observer
 rows run outside the kernel. Following the [earlier seven-root certificate][seven],
 the occurrence check is separate from satisfaction under a single shared
 interpretation. That earlier six-Event receipt has different ordinals and
-cannot supply this selector. The remaining 1,712 installed positions
-(0–489, 491–496, 498–1713) have no satisfaction proof here. A future
-extension can reuse the ordered lookups and check additional typed roots
-against the same completion. A diagnostic count of simplified terms
-cannot establish satisfaction of the entire queue.
+cannot supply this selector.
 
+## Ordered certificate for 525 assertions
+
+[Queue.certified][queue-thms] checks one explicit interpretation of the
+selected signature. It proves successful interpretation of 28 complete
+displayed definitions, preservation of their bodies on **all** argument
+tuples and truth of every selected assertion. [Queue.coverage][queue-thms]
+proves that the indices are exactly the following increasing list and that
+the other 1,189 indices form its complement in the 1,714 installed positions.
+
+| Installed slots, inclusive | Count | Checked trees |
+|---|---:|---|
+| 179–423 | 245 | address, data and control dependencies, PO and asw |
+| 426–457 | 32 | guarded coherence clock inequalities and clock facts |
+| 458–506 | 49 | aid, tid, guard, action kind, base, maximum and memory order |
+| 514–562 | 49 | same location, including inactive pairs |
+| 563–611 | 49 | critical section relation |
+| 612–660 | 49 | sb-or-RF clock implications with inverse applications |
+| 661–709 | 49 | SC clock implications |
+| 1711–1713 | 3 | alignment and bounds |
+
+Slots 490 and 497 are evaluated again using the same PNVI completion and
+counted once. Open positions are 0–178 (scalar prefix), 424–425 (RF
+payload implications), 507–513 (loaded values) and 710–1710 (relation
+checks and matrices). No truth claim extends to these positions.
+
+### Signature, interpretation and proof
+
+The [reifier][queue-defs] accepts the fixed printer fragment over Bool,
+unbounded Int, seven Events, the [six action kinds and sixteen memory
+orders][kinds], Addr_PNVI and Ptr_PNVI. It admits only the enumeration
+constants needed here. NA has ordinal zero. The symbol profiles are
+reconstructed from the printed declarations, applications and pinned
+datatypes. Each definition takes zero, one or two Event arguments. Its
+body sees only its own formals and builtins. Other declarations, recursive
+references, duplicate names, malformed calls and missing ordinary names
+fail. Simultaneous let bindings use the outer scope for every right-hand
+side. Both arms of each ite and unused bindings must typecheck. The depth
+limits are 24 for roots and 40 for bodies.
+
+The selected [display][display] indices are 4, 7, 8, 34, 37, 38, 40, 53,
+81, 93–96, 102–105, 112, 114, 119, 123, 126, 129 and 131–134, 137.
+The other 110 bodies stay outside this signature. Calls retain the
+elaborated body with a fresh argument frame. `preserves` proves lookup
+and application agree with body denotation at every declared tuple.
+`Term.eval` interprets the sorted syntax independently of the truth check.
+`sound` turns a successful check into elaboration and true denotation for
+each occurrence. The [closed proof][queue-proof] uses kernel reduction
+on the [expanded printer trees][queue-packet], with no solver, diagnostic
+truth values or native decision procedure.
+
+The one unprinted ordinary function, [sc!185][sc-clock], is Event → Int
+and is set to constant zero. The printed psc function is always false.
+For `get_addr`, allocated pointers project their own address, null gets
+67484 and the function constructor gets 0. These choices complete this
+signature only. The hidden native values are unknown. `observations`
+proves that changing just the null index to zero preserves the same
+seven readout rows while invalidating the field block. The executable
+checks that precisely 490 and 497 fail among the selected roots.
+
+### Attachment and sample agreement
+
+`accepted` transports the proof to the original installed lookups of any
+successful `Packet.attach`. It retains the earlier ordered check, compares
+every selected tree and definition at its exact slot before let elimination,
+and checks that the display leaves sc!185 unprinted. It also pins the twelve
+literal true occurrences and the repeated tester pairs 106/112 and 121/127
+in the scalar prefix by syntax only. The attachment does not freeze every
+unselected tree. Exact file identity relies on the [manifest][hash].
+Decompression, parsing the files and running the comparison are executable
+checks outside the closed theorem.
+
+The kernel readout covers aids, thread IDs, Load/Store kinds, NA, guards,
+clocks, active pointer provenance, indices, offsets, endpoints and the
+evaluated writer aid on each active Load. E4 has no sampled cell. The
+[packet test][test] matches the rows by evaluated aid against the scoped
+observer sample, resolving returned Event identities in that sample.
+It compares all 36 ordered active pairs using the printed same-location
+function and the read test with inverse result. It checks both selections
+2→3 and 5→6 without using payload equality. These comparisons are external
+to the kernel readout proof. Loaded payloads and the returned integer
+remain outside the ordered certificate. This gives no full-queue, native
+solver, scheduling or arbitrary-model guarantee.
+
+[queue-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Defs.lean
+[queue-packet]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Packet.lean
+[queue-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue.lean
+[queue-thms]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Thms.lean
+[kinds]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L447-L495
+[sc-clock]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L2417-L2429
 [installed-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Defs.lean
 [installed-thms]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Thms.lean
 [installed-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed.lean
