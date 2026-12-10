@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Numeric.Ieee754.Decimal.Defs
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Conversion
+import Silmaril.Proofs.Numeric.Ieee754.Decimal.Error
 import Silmaril.Numeric.Exact.Thms
 
 /-! # Decimal conversions, with separate numerical and cohort guarantees -/
@@ -62,6 +63,60 @@ theorem RoundSpec.exact_of_fits {mode : RoundingMode} {neg : Bool} {x : ℚ}
     (n : Number) (hn : F.Fits n) (he : n.value = x) :
     out.value.datum = .fin neg x ∧ out.flags = Flags.empty :=
   Proofs.Numeric.Ieee754.Decimal.exact_of_fits F spec n hn he
+
+@[simp] theorem datum_neg (y : Decimal F) : (-y).datum = y.datum.neg := by
+  cases y <;> rfl
+
+/-- Both nearest directions have half-quantum error. Directed errors are strictly
+less than one quantum, with the signed direction specified by `ErrorBound`. -/
+theorem RoundSpec.error {mode : RoundingMode} {neg : Bool} {x : ℚ} {out : Result (Decimal F)}
+    (spec : RoundSpec F mode neg x out) (hx : x ≤ F.maxFinite.value) :
+    ∃ r, out.value.datum = .fin neg r ∧ 0 ≤ r ∧ ErrorBound F mode neg x r :=
+  Proofs.Numeric.Ieee754.Decimal.error spec hx
+
+/-- Even for zero the supplied operand sign is independent of the exponent sign. -/
+theorem ofScientificWith_spec (mode : RoundingMode) (neg : Bool) (m : Nat) (s : Bool) (e : Nat) :
+    RoundSpec F mode neg ((m : ℚ) * 10 ^ (if s then -(e : Int) else e))
+      (ofScientificWith mode neg m s e) :=
+  ofNumberWith_spec mode neg ⟨m, if s then -(e : Int) else e⟩
+
+/-- Agreement with direct rounding of the rational magnitude, up to cohort. -/
+theorem ofScientificWith_round (mode : RoundingMode) (neg : Bool) (m : Nat) (s : Bool) (e : Nat) :
+    let x := (m : ℚ) * 10 ^ (if s then -(e : Int) else e)
+    let a := ofScientificWith (F := F) mode neg m s e
+    let b := roundWith F mode neg x
+    a.value.datum = b.value.datum ∧ a.flags = b.flags :=
+  (ofScientificWith_spec mode neg m s e).unique (roundWith_spec mode neg _ (by positivity))
+
+theorem ofScientificWith_error (mode : RoundingMode) (neg : Bool) (m : Nat) (s : Bool) (e : Nat)
+    (hx : (m : ℚ) * 10 ^ (if s then -(e : Int) else e) ≤ F.maxFinite.value) :
+    let x := (m : ℚ) * 10 ^ (if s then -(e : Int) else e)
+    ∃ r, (ofScientificWith (F := F) mode neg m s e).value.datum = .fin neg r ∧
+      0 ≤ r ∧ ErrorBound F mode neg x r :=
+  (ofScientificWith_spec mode neg m s e).error hx
+
+/-- No lower normal-range hypothesis is needed. At zero the spacing is `10 ^ F.qmin`. -/
+theorem ofScientific_error (m : Nat) (s : Bool) (e : Nat)
+    (hx : (m : ℚ) * 10 ^ (if s then -(e : Int) else e) ≤ F.maxFinite.value) :
+    let x := (m : ℚ) * 10 ^ (if s then -(e : Int) else e)
+    ∃ r, (OfScientific.ofScientific m s e : Decimal F).datum = .fin false r ∧
+      0 ≤ r ∧ |r - x| ≤ power (qexp F x) / 2 :=
+  ofScientificWith_error .nearestTiesToEven false m s e hx
+
+theorem neg_ofScientific_error (m : Nat) (s : Bool) (e : Nat)
+    (hx : (m : ℚ) * 10 ^ (if s then -(e : Int) else e) ≤ F.maxFinite.value) :
+    let x := (m : ℚ) * 10 ^ (if s then -(e : Int) else e)
+    ∃ r, (-(OfScientific.ofScientific m s e : Decimal F)).datum = .fin true r ∧
+      0 ≤ r ∧ |-r - -x| ≤ power (qexp F x) / 2 := by
+  obtain ⟨r, hd, hr, he⟩ := ofScientific_error m s e hx
+  exact ⟨r, by rw [datum_neg, hd]; rfl, hr, by rwa [neg_sub_neg, abs_sub_comm]⟩
+
+theorem ofScientificWith_zero (mode : RoundingMode) (neg s : Bool) (e : Nat) :
+    let out := ofScientificWith (F := F) mode neg 0 s e
+    out.value.datum = .fin neg 0 ∧ out.flags = Flags.empty := by
+  have spec := ofScientificWith_spec (F := F) mode neg 0 s e
+  simp only [Nat.cast_zero, zero_mul] at spec
+  exact spec.exact_of_fits ⟨0, 0⟩ (by cases F <;> decide +kernel) (by simp [Number.value])
 
 /-- Success preserves the signed rational. Failure rules out every finite cohort member. -/
 theorem ofRat?_spec (x : ℚ) :

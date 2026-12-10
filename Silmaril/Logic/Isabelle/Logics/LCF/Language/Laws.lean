@@ -59,6 +59,9 @@ inductive Law {g : Ty} : Form g → Prop where
       Law (.imp (.adm p.neg) (.imp (.adm q) (.adm (.imp p q))))
   | adm_all {a b} (p : Form (.prod (.prod g a) b)) :
       Law (.imp (.all (.adm p.swap)) (.adm (.all p)))
+  -- Conversion of explicit environment substitutions (identity on either side).
+  | input_sub {a} (t : Tm g a) : Law (.eq (Tm.input.sub t) t)
+  | sub_input {a} (t : Tm g a) : Law (.eq (t.sub .input) t)
   | beta {a b} (t : Tm (.prod g a) b) (x : Tm g a) :
       Law (.eq (.app (.lam t) x) (t.sub (.pair .input x)))
   | eta {a b} (f : Tm g (.arr a b)) : Law (.eq (.lam (.app f.up .arg)) f)

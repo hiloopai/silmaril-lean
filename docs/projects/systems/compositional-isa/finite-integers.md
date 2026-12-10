@@ -23,6 +23,13 @@ of the inexact flag in `Binary.ofRatWith`. For an exact integer the packed
 value decodes to its sign and magnitude with all flags clear. Zero converts
 to positive zero. Conversion is injective on the entire set of exact integers.
 
+The optional [packed integer header][packed] uses
+[`Precision.datum_finite`][precision] for the converse. In every interchange
+format, `Binary.integerExact_iff_exists` equates exactness with the existence
+of a word decoding to the integer's sign and magnitude (positive sign for
+zero). `Binary.integerExact_iff_datum` uses the actual result of conversion
+in any chosen rounding direction. Neither law assumes `p ≤ emax`.
+
 ## Contiguous ranges
 
 Assume **`p ≤ emax`** so the binade starting at `2^p` is in range.
@@ -53,7 +60,7 @@ conformance claim and does not verify hardware casts or JSON parsers.
 ## Verification
 
 ```sh
-lake build --wfail +Silmaril.Numeric.Ieee754.Integers.Examples
+lake build --wfail +Silmaril.Numeric.Ieee754.Integers.Examples +Silmaril.Numeric.Ieee754.Integers.Binary.Examples
 ```
 
 The [examples][examples] check the exponent condition for six interchange
@@ -61,10 +68,16 @@ formats, a short exponent range, signed binary64 boundaries, spacing four
 and `2^100`. Separate kernel evaluations check bits and flags for both
 signs of the first midpoint, upward rounding, exact neighbors, the binary16
 finite maximum and overflow.
+The [packed examples][packed-tests] exclude every binary64 encoding of
+`2^53 + 1`, establish existence for `−(2^53 + 2)` and rule out exact
+binary16 conversion of 65536 on overflow toward zero.
 
 [defs]: ../../../../Silmaril/Numeric/Ieee754/Integers/Defs.lean
 [thms]: ../../../../Silmaril/Numeric/Ieee754/Integers/Thms.lean
 [examples]: ../../../../Silmaril/Numeric/Ieee754/Integers/Examples.lean
+[packed]: ../../../../Silmaril/Numeric/Ieee754/Integers/Binary/Thms.lean
+[packed-tests]: ../../../../Silmaril/Numeric/Ieee754/Integers/Binary/Examples.lean
+[precision]: ../../../../Silmaril/Numeric/Ieee754/Precision/Binary/Thms.lean
 [format]: ../../../../Silmaril/Numeric/Ieee754/Std/Format.lean
 [grid]: ../../../../Silmaril/Numeric/Ieee754/Std/Round.lean
 [binary]: floating-point.md
