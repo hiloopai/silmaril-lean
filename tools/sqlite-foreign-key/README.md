@@ -180,13 +180,61 @@ allocation. The model explicitly refuses both. No triggers, recursive
 edges, multirow statements, other constraints or conflict clauses are
 modeled by this editor.
 
+## Two overlapping composite references
+
+[IntegerWrites.Composite](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Thms.lean)
+uses two rowid tables in a fixed catalog. For example, the tested mixed
+timing cascade configuration has these declarations.
+
+```sql
+CREATE TABLE p(a INTEGER, b INTEGER, UNIQUE(a,b)) STRICT;
+CREATE TABLE c(x INTEGER, y INTEGER,
+  FOREIGN KEY(x,y) REFERENCES p(b,a) ON UPDATE CASCADE ON DELETE CASCADE,
+  FOREIGN KEY(x,y) REFERENCES p(a,b) DEFERRABLE INITIALLY DEFERRED) STRICT;
+```
+
+`(Composite.engine cfg).write connection op` uses the same
+[editor and executor](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Engine.lean)
+as the single-column profile. Both accept single-row inserts, updates and
+deletes. The composite inputs are explicit rowids and pairs of nullable
+stored integers. A `Patch` preserves one pair of endpoints. Its occurrence
+edits, including child action writes, can be observed under each covered
+relation. The plan produces one signed event per FK. `Engine.write_iff`
+and `Engine.writeAll_local` apply to both profiles.
+
+* `resolved` checks the two named orders against one UNIQUE key.
+  `scan`, `agrees` and `checked_delta` connect both deltas to scalar
+  recounts. `partial_null` exempts a child with either component NULL.
+  NULL-bearing parent keys may repeat. The legacy ordered D2 FK checker
+  is insufficient here, so `commit_clean` uses the permutation-aware
+  diagnostics.
+* Only the reversed edge may act. `cascade_order` proves the UPDATE
+  assignment order. The other edge observes every change even when it
+  names the same child columns or the same old parent. `unsupported`
+  proves refusal of **all** writes if the second FK declares an action
+  other than NO ACTION. This is a profile restriction, including when
+  enforcement is off. SQLite supports a wider set of declarations.
+* `statement_gate` characterizes acceptance after successful generation,
+  with enforcement on, an open transaction and a fresh immediate counter.
+  Absent forced deferral only the immediate deltas enter the gate.
+  `passive_gate` proves that repairing the acting FK does not excuse
+  a new violation of the other immediate FK.
+  `mixed_transfer` proves that moving a violation from a deferred FK to
+  an immediate FK requires the override even though the total is unchanged.
+  The executable example swaps child (2,1) to (1,2) with only parent
+  (1,2) present. Commit still needs repair.
+* `commit_clean` proves empty diagnostics for both FKs after enabled
+  writes and a successful commit, assuming initial tracking and fixed
+  configuration. `empty_tracks` supplies the empty initial case.
+  Interleaved savepoint operations and PRAGMA changes are outside this proof.
+
 ## Reproduce
 
 From the project root on Linux with the pinned Lean toolchain, a C compiler,
 sha256sum and CPython 3.11+ dynamically linked to libsqlite3.so.0, run
 
 ```sh
-lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Examples
+lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Examples
 tools/sqlite-foreign-key/check.sh
 ```
 
@@ -202,7 +250,10 @@ observes failed and successful commits. A further 41 generated write traces
 compare 732 observations per build, including rowids, key values, failure
 classes, transaction state, deferral and the rowids reported by
 foreign_key_check. Pending counts are compared to the diagnostic recount
-on these clean traces. Additional SQLite-only
+on these clean traces. The composite suite adds 83 traces with 1,463
+observations per build. It recovers the diagnostic FK ids from
+foreign_key_list, compares both edges separately and includes savepoint
+rollback, failed commits and repair. Additional SQLite-only
 controls cover diagnostics, transaction repair, resets, dirty data, trigger
 timing and recursive cascade rollback. The script is opt-in.
 
@@ -222,8 +273,8 @@ The statement model accepts completed candidate writes. It omits VDBE fast
 paths, zero-counter skips, error-code selection, prepared statement lifetime,
 DDL, conflict handling and exact trigger-stack accounting.
 
-Next, extend generation to composite keys and multiple edges sharing
-a write, with per-component comparison proofs. SQLite parent scans and action matching
+Next, extend the fixed profiles to references across different parent
+tables and justify action order before allowing multiple rewrites. SQLite parent scans and action matching
 require their own correspondence to child lookup, especially with mixed
 affinities.
 
