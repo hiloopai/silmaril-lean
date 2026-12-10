@@ -178,6 +178,22 @@ world where each import or literal was lowered. The kernel checks
 both fold equations for both targets. Induction on the input list
 then handles the singleton branch and the actual imported right fold.
 
+### Repetition of a byte
+
+[Strings.Make.linked_ok][makebatch] continues the
+[polymorphic List.replicate link][repeatlaw] with the original
+[conversion and makeString declarations][string]. Set `isa` to
+`false` for HOL4 and `true` for Isabelle.
+[`make_eq`][makelaw] proves that the linked body returns
+`List.replicate n c` for every natural number and every byte.
+`length` gives the exact size and `offset` gives optional lookup
+both inside and outside the list. `same_iff` says that two different
+bytes give the same string at a common length only when it is zero.
+`realized` provides the same typed observation and extension laws as
+for concatenation. The proof reads the conversion in the original
+List world and specializes the imported replication theorem at
+`UInt8`. No printer replaces the body in this link.
+
 ### Transform's right fold
 
 [Transform.Fold.linked_ok][migrationdefs] checks a Standard batch
@@ -202,6 +218,7 @@ separately check the printer's choice of argument order.
 make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.Concat.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
++Silmaril.Logic.Lem.Library.Strings.Make.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests \
 +Silmaril.Logic.Lem.Library.Strings.Signed.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Source.Display \
@@ -223,7 +240,7 @@ link failure for each selection. [Separate fixtures][fixtures] replay
 unaltered declaration ranges with imports cut down to their dependencies.
 Transform's import facade re-exports the needed original declarations.
 The runner checks option and pair display, concatenation, the comparison
-counterexample, nested option patterns, the reordered fold and all four
+counterexample, repetition of byte 255 and of a matched head, nested option patterns, the reordered fold and all four
 HOL4 numeric display instances. The numeric fixture retains just the
 less-than field of the imported signed orderings. It exercises zero,
 positive and negative inputs. The same reduced imports omit equality,
@@ -231,18 +248,17 @@ which the live Isabelle wrappers require. A separate probe retains the
 original Basic_classes equality section, Num instances, both helpers,
 all four wrappers and their 14 assertions. The executable profile rejects
 the polymorphic equality specification at Basic_classes line 55.
-The five complete closures and the probes for list display, decimal
-recursion and replication are diagnostic.
+The five complete closures and the probes for list display and decimal
+recursion are diagnostic.
 
 The same command runs a [second link][full] with the
 [certified full predicate interpretation][fullnum]. It takes declaration
 ranges from the original parse and keeps all of Basic_classes, Bool,
-Function, Maybe and Tuple. It includes the original Num equality and
-ordering instances, List's index recursion, List_extra's partial lookup,
-String_extra's byte offset, the option and pair displays and the
-migration client. Standard checks 24 of the 28 original String assertions
-on each target. The four omitted assertions use `makeString`, which
-depends on List replication. The HOL4 slice also checks all 14
+Function, Maybe, Tuple and String. It includes the original Num equality
+and ordering instances, List's index and replication recursions,
+List_extra's partial lookup, String_extra's byte offset, the option and
+pair displays and the migration client. Standard elaborates all 28
+original String assertions on each target. The HOL4 slice also checks all 14
 String_extra assertions. It exercises all four numeric display
 dictionaries through Show_extra, including both signs of `10^40 + 9`.
 
@@ -275,7 +291,7 @@ runner. The generated definitions and assertion terms stay unchanged.
 
 The [HOL4][hdisplay] and [Isabelle][idisplay] proofs cover character
 codes, the empty separator, the boundary between nonempty lists,
-valid byte offsets, comparisons, list and string display,
+repetition and valid byte offsets, comparisons, list and string display,
 numeric dictionary agreement and the relation formatter. Set display
 has a distinct enumeration witness for finite sets. Its order is
 unspecified. HOL4 discharges the two helper termination conditions by
@@ -353,3 +369,6 @@ cover the selected declarations and do not verify the compiler.
 [client]: ../../../tests/lem/library/strings/migration_client.lem
 [full]: ../../../tests/lem/library/strings/Logical.lean
 [fullnum]: ../../../tests/lem/library/numbers/Logical.lean
+[makebatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Defs.lean
+[makelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Thms.lean
+[repeatlaw]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean
