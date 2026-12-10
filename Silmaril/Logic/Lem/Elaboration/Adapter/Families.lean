@@ -143,6 +143,18 @@ private def fails (src msg : String) : Bool :=
 #guard fails "type t 'a = 'a type t 'b = list 'b" "publication"
 #guard fails "type t 'a 'a = 'a" "publication"
 
+-- A fabricated pending declaration must not attribute another name to
+-- the val seen by imported clients.
+private def forged (p : Publication) : Bool :=
+  let h := {hooks with plan := fun _ _ _ => some (.ok p)}
+  match linkSourcesWith _ _ h [("base.lem", "val size [`count`] : forall ''n. nat")] with
+  | .error err => err.message.contains "pending signature changes"
+  | .ok _ => false
+
+#guard forged {pendingFamily := some ("other", some "count", ⟨⟨[], ["n"]⟩, width⟩)}
+#guard forged {pendingFamily := some ("size", none, ⟨⟨[], ["n"]⟩, width⟩)}
+#guard forged {pending := some ("size", some "other", ⟨[], .nat⟩)}
+
 -- The same nominal head is exposed at two different argument orders.
 -- Expanding "plus" adds one to its first argument before specialization.
 private def params : Datatype.Source.Profile := ⟨[.ty, .length], ["a"], ["n"]⟩
@@ -178,7 +190,8 @@ private def collision : Bool :=
   let v := w.install (batch w k)
   let dup := v.install (batch v k)
   let both := v.extend k ⟨0, .bool⟩ (.bool true)
-  !({} : Publication).provided s v dup && !({} : Publication).provided s v both &&
+  v.compatibleNames w.lookup && !v.compatibleNames both.lookup &&
+    !({} : Publication).provided s v dup && !({} : Publication).provided s v both &&
     !({values := ["x"]} : Publication).provided s w v &&
     !({families := ["x"], values := ["x"]} : Publication).valid s
 

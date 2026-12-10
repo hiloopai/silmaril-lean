@@ -203,12 +203,15 @@ structure Batch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) 
   group : Export (environment s) w s t d
   published : pub = publication s group.members group.rules
   advertised : Advertised group.linked
+  compatible : w.compatibleNames (lookup group.linked)
 
 def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication) :
     Elaboration.Check (Batch t w s d pub) := do
   let a ← linkDecl (environment s) w s t d
   if he : pub = publication s a.members a.rules then
-    if ha : Advertised a.linked then return ⟨a, he, ha⟩
+    if ha : Advertised a.linked then
+      if hc : w.compatibleNames (lookup a.linked) then return ⟨a, he, ha, hc⟩
+      else Elaboration.reject d.span "inductive symbols conflict with numeric families"
     else Elaboration.reject d.span "missing or conflicting generated symbols"
   else Elaboration.reject d.span "incorrect inductive publication"
 

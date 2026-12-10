@@ -46,14 +46,25 @@ def holds (M : Model) : {k : ℕ} → (Fin k → M.carrier) → Formula k → Pr
 def Seq.ValidIn (M : Model) (j : Seq) : Prop :=
   ∀ η, (∀ P ∈ j.ctx, holds M η P) → holds M η j.goal
 
-/-- Classical expansion into UFOL's smaller primitive basis. -/
+/-- Detect the object constant False, independently of the free variables. -/
+def Formula.isBot {k} : Formula k → Bool
+  | .bot => true
+  | _ => false
+
+theorem Formula.isBot_iff {k} (P : Formula k) : P.isBot = true ↔ P = .bot := by
+  cases P <;> simp [isBot]
+
+/-- Classical expansion into UFOL's smaller primitive basis. Contract the
+source definitions of truth and negation so UFOL syntax round-trips exactly. -/
 def Formula.toUFOL : {k : ℕ} → Formula k → UFOL.Formula signature k
   | _, .eq a b => .eq a b
   | _, .rel r ts => .rel r ts
   | _, .bot => .not .tt
   | _, .conj P Q => .and P.toUFOL Q.toUFOL
   | _, .disj P Q => .not (.and (.not P.toUFOL) (.not Q.toUFOL))
-  | _, .imp P Q => .not (.and P.toUFOL (.not Q.toUFOL))
+  | _, .imp P Q =>
+    if Q.isBot then (if P.isBot then .tt else .not P.toUFOL)
+    else .not (.and P.toUFOL (.not Q.toUFOL))
   | _, .all P => .all P.toUFOL
   | _, .ex P => .not (.all (.not P.toUFOL))
 

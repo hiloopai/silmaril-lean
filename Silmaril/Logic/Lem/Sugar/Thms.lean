@@ -20,6 +20,26 @@ variable {T : TypeModel} [O : @Observations T] {F : Fragment} {M : Model F} {n :
 theorem lower_iff (v : Val δ b) : (e.lower L).eval M δ ρ = v ↔ e.Denotes δ ρ v :=
   Proofs.lower_iff L δ e ρ v
 
+/-- The finite fold implements quantification over the characteristic set.
+The comparison domain can use a classical full quantifier. -/
+theorem quant_finite_iff {a : Ty n} (u : Bool) (ts : List (Term F l.ctx a))
+    (p : Pat M a) (k : Expr M (p.scope l) .bool) (Q : LogicAt M a) (E : EqualityAt M a)
+    (v : Val δ .bool) :
+    ((quant u (.finite ts) p k).lower L).eval M δ ρ = v ↔
+      (quant u (.set Q (L.setLiteral E ts)) p k).Denotes δ ρ v := by
+  rw [lower_iff]
+  simp only [Denotes, Domain.mem, eval_setLiteral]
+
+/-- Repeated occurrences give the same existential image as set membership,
+including when the pattern rejects an element. -/
+theorem image_finite_iff {a : Ty n} (ts : List (Term F l.ctx a))
+    (p : Pat M a) (k : Expr M (p.scope l) (setTy b)) (Q : LogicAt M a) (E : EqualityAt M a)
+    (v : Val δ (setTy b)) :
+    ((image (.finite ts) p k).lower L).eval M δ ρ = v ↔
+      (image (.set Q (L.setLiteral E ts)) p k).Denotes δ ρ v := by
+  rw [lower_iff]
+  simp only [Denotes, Domain.mem, eval_setLiteral]
+
 /-- Only unambiguous elaborations can be reconstructed after type erasure. -/
 theorem recheck_iff :
     Inference.check l.ctx (Inference.forget (e.lower L).erase) b = some (e.lower L) ↔

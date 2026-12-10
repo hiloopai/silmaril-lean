@@ -33,6 +33,25 @@ theorem consequence : (plain.room env).Entails {premise} conclusion := by
 theorem premise_needed : ¬ (plain.room env).Entails ∅ conclusion :=
   fun h => Bool.false_ne_true ((output_iff false).mp (h (witness false) (fun _ hp => hp.elim)))
 
+/-- A later pinned primitive discards the identity implementation. The
+extended room is inhabited but validates the old conclusion without its premise. -/
+theorem pin_strengthens {v : Elaboration.World} (e : Elaboration.Extension env.world v)
+    (h : installs e = true) :
+    let S := Signature.mk v (follow pinned e env.contract)
+    Nonempty S.Model ∧ (plain.room S).Entails ∅ (conclusion.map e.hom) := by
+  refine ⟨⟨⟨runtime v, (runtime_admitted e _).mpr (witness true).property⟩⟩, fun N _ => ?_⟩
+  exact (conclusion.holds_map _ _).mpr (((installed_models e _ h _).mp N.property).2.symm ▸
+    (runtime_reduct e).symm ▸ (output_iff true).mpr rfl)
+
+/-- Pinning just one private slot already gives a nonconservative extension. -/
+theorem pin_not_conservative :
+    let e := Elaboration.Extension.install env.world auxiliary rfl
+    let S := Signature.mk _ (follow pinned e env.contract)
+    Nonempty S.Model ∧ (plain.room S).Entails ∅ (conclusion.map e.hom) ∧
+      ¬ (plain.room env).Entails ∅ conclusion := by
+  obtain ⟨h, holds⟩ := pin_strengthens (.install env.world auxiliary rfl) rfl
+  exact ⟨h, holds, premise_needed⟩
+
 /-- Keeping the input true but assigning the identity independently to
 the defined symbol violates its implementation obligation. -/
 def independent : Interpretation env.frag := join (join (runtime base) (table true)) (table false)

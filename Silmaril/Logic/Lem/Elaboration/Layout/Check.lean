@@ -84,7 +84,9 @@ def actionWith (plan : Planner) (fuel : Nat) (t : Surface.Target) (s : Scope)
         if let some result := plan t s d then
           let p ← result
           if valid : p.valid s then
-            return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid⟩
+            if names : p.matchesSpec d.val then
+              return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid names⟩
+            else reject d.span "pending signature changes a source name or ASCII spelling"
           else reject d.span "conflicting or malformed adapter publication"
   action fuel t s d.span d.val
 
