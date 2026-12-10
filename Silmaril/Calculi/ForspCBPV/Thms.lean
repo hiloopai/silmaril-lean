@@ -15,6 +15,38 @@ namespace Silmaril.Calculi.ForspCBPV
 
 variable {D P W : Type} {M : Model D P W} {δ : Ops D}
 
+/-! ## Source equations -/
+
+theorem fix_iff {ρ x m t} : Eval δ ρ (.fix x m) t ↔ Eval δ (ρ.unfold x m) m t :=
+  ⟨fun h => by cases h; assumption, Eval.fix⟩
+
+/-- A forced thunk uses its capture even in a different scope. -/
+theorem force_closure_iff {ρ v m σ t} (hv : Value.eval ρ v = some (.thunk m σ)) :
+    Eval δ ρ (.force v) t ↔ Eval δ σ m t := by
+  refine ⟨fun h => ?_, Eval.force hv⟩
+  cases h <;> grind
+
+theorem force_thunk_iff {ρ m t} : Eval δ ρ (.force (.thunk m)) t ↔ Eval δ ρ m t :=
+  force_closure_iff rfl
+
+theorem force_self_iff {ρ v x m σ t} (hv : Value.eval ρ v = some (.self x m σ)) :
+    Eval δ ρ (.force v) t ↔ Eval δ σ (.fix x m) t := by
+  rw [fix_iff]
+  refine ⟨fun h => ?_, Eval.recur hv⟩
+  cases h <;> grind
+
+theorem app_lam_iff {ρ x m v a t} (hv : Value.eval ρ v = some a) :
+    Eval δ ρ (.app (.lam x m) v) t ↔ Eval δ (.bind x a ρ) m t := by
+  refine ⟨fun h => ?_, Eval.app hv .lam⟩
+  cases h with | app ha hl _ => cases hl; grind
+
+theorem bind_ret_iff {ρ x n v a t} (hv : Value.eval ρ v = some a) :
+    Eval δ ρ (.bind (.ret v) x n) t ↔ Eval δ (.bind x a ρ) n t := by
+  refine ⟨fun h => ?_, Eval.bind (.ret hv)⟩
+  cases h with | bind hm _ => cases hm; grind
+
+/-! ## Machine embeddings -/
+
 theorem Ident.key_injective {x y : Ident} (h : x.key = y.key) : x = y :=
   Proofs.key_injective h
 
@@ -60,9 +92,18 @@ theorem compile_sound {m t} (h : Eval M.ops .nil m t) (s : List (Object D P)) (w
     ∃ o, Encodes M t o ∧ Returns M (compile m) s w o :=
   Proofs.sound h s w
 
+/-- On ground results the representation fixes the object exactly. -/
+theorem compile_literal {m d} (h : Eval M.ops .nil m (.ret (.lit d))) (s : List (Object D P))
+    (w : W) : Returns M (compile m) s w (.data d) := by
+  obtain ⟨_, ho, run⟩ := compile_sound h s w
+  cases ho with
+  | ret hv => cases hv; exact run
+
 theorem compile_diverges {m} (h : Diverges M.ops .nil m) (s : List (Object D P)) (w : W) :
     Forsp.Diverges M.rules M.rel (.start (compile m) M.base s w) :=
   Proofs.compile_diverges h s w
+
+/-! ## Lambda embeddings -/
 
 theorem CBV.translate_sound {ρ m v σ} (h : CBV.Eval ρ m v) (he : CBV.Matches ρ σ) :
     ∃ w, CBV.Represents v w ∧ ForspCBPV.Eval δ σ (CBV.translate m) (.ret w) :=
@@ -97,6 +138,15 @@ theorem CBV.compile_diverges {m} (h : CBV.Diverges .nil m) (s : List (Object D P
 theorem CBN.compile_diverges {m} (h : CBN.Diverges .nil m) (s : List (Object D P)) (w : W) :
     Forsp.Diverges M.rules M.rel (.start (CBN.compile m) M.base s w) :=
   ForspCBPV.compile_diverges (CBN.translate_diverges h) s w
+
+/-! ## Reference executions -/
+
+/-- Reference allocation does not perform input or output. -/
+theorem Allocations.reference_io {w u} (h : Allocations reference w u) :
+    w.input = u.input ∧ w.output = u.output := by
+  induction h with
+  | refl => exact ⟨rfl, rfl⟩
+  | step _ ih => exact ih
 
 /-- In the reference instance each relational return determines the exact
 executable result for every sufficiently large budget. -/

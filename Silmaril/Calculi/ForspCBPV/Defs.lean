@@ -135,7 +135,7 @@ inductive Encodes : Terminal D → Object D P → Prop where
   | lam {ρ e} (x m i) : Matches M ρ e →
       Encodes (.lam x m ρ) (.closure (Code.pop x.key (Code.comp m .nil)) e i)
 
-/-- Allocation is the only change to the world along the witnessing run. -/
+/-- The final world can be obtained by zero or more allocations. -/
 inductive Allocations : W → W → Prop where
   | refl (w) : Allocations w w
   | step {w u} : Allocations (M.alloc w).2 u → Allocations w u
