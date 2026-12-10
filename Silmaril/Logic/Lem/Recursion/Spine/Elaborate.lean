@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.Spine.Source
+public import Silmaril.Logic.Lem.Recursion.Spine.Local
 
 /-! # Checking curried list matches and their typed recursive references -/
 
@@ -58,6 +58,21 @@ def split (w : World) (s : Scope) (b : Source.Binding) (sig : Elaboration.Signat
     | _, _, _ => reject span "expected a parameter match with nil then cons"
   | _, _ => reject span "expected an exhaustive outer list match"
 
+/-- Keep the exact domains of generated variable lambdas. Re-inferring
+a nominal domain can introduce a cast between propositionally equal
+argument vectors. Leave annotated or reserved binders and the original
+arm to the active checker. -/
+def bindParameters {w : World} {ns : Elaboration.Namespace} {ps : List String}
+    (go : Elaboration.Recur w ns ps) : Nat → Elaboration.Recur w ns ps
+  | 0 => go
+  | n + 1 => fun ls Γ e hint =>
+    let simple := match e.val, hint with
+      | .lambda (p :: _) _, some (.arr ..) => (Elaboration.simple p).any (·.2.isNone)
+      | _, _ => false
+    if simple && !(w.rules.any fun r => r.reserved ns e.val) then
+      Elaboration.synthNode w ns ps n (bindParameters go n) ls Γ e hint
+    else go ls Γ e hint
+
 /-- Use the surrounding linker's checker for both original arms. It
 sees the unchanged predecessor, including its typed imports and notes. -/
 def elaborateWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps)
@@ -68,11 +83,13 @@ def elaborateWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.vi
     if vis : s.visible.values.lookup x = some (s.key x) then
       let ⟨a, pos, d⟩ ← split w s b sig
       if sep : x ≠ d.tl ∧ ∀ arm ∈ d.rows, x ∉ Lem.Pattern.Linker.names s.visible arm.pat then
+        let check := bindParameters (go sig.params)
         let nil ← Elaboration.requireType d.base.span sig.result
-          (← go sig.params [x] (one sig.result) (d.rhs d.base) (some sig.result))
+          (← check d.args.length [x] (one sig.result) (d.rhs d.base) (some sig.result))
         let t := Ty.arr a (pos.stepType d.reuses)
+        let count := 1 + (stepArgs d.args pos.index d.tl).length
         let cons ← Elaboration.requireType b.body.span t
-          (← go sig.params [x, d.tl] ((one (.list a)).push sig.result) d.stepRhs (some t))
+          (← check count [x, d.tl] ((one (.list a)).push sig.result) d.stepRhs (some t))
         return ⟨⟨sig, spec, fresh, vis, a, pos, d, sep, nil.term, cons.term⟩, nil.lowers, cons.lowers⟩
       else reject b.body.span "list pattern shadows recursive name"
     else reject b.body.span "conflicting recursive name"
@@ -81,7 +98,7 @@ def elaborateWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.vi
 def lowerWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps)
     (b : Source.Binding) : Check (Σ o : Origin w s b, Compiled o.arms) := do
   let o ← elaborateWith w s go b
-  let some q := compile o.arms | reject b.body.span "cannot prove a decrease at the same type instance"
+  let some q := o.toPlan.compile | reject b.body.span "cannot prove a decrease at the same type instance"
   return ⟨o, q⟩
 
 /-- Without a surrounding linker, do not adjudicate reserved forms. -/
