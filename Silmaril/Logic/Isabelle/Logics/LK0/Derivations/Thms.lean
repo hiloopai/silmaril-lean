@@ -19,6 +19,10 @@ theorem of_nd {γ : List (Consequence.FirstOrder.ND.Seq signature)} {j}
     FirstOrder.system.derives (γ.map Native.judgment) (Native.judgment j) :=
   Proofs.Logic.Isabelle.Logics.LK0.Derivations.of_nd d
 
+/-- A nullary function supplies a term even at empty scope. -/
+theorem all_ex (p : Formula (k + 1)) : proves [] [.all p] [.ex p] :=
+  Proofs.Logic.Isabelle.Logics.LK0.Derivations.all_ex p
+
 theorem equality_symmetry (a b : Term k) : proves [] [] [.imp (.eq a b) (.eq b a)] :=
   Proofs.Logic.Isabelle.Logics.LK0.Derivations.equality_symmetry a b
 

@@ -60,7 +60,5 @@ def eval (M : Model) {k} (ρ : Fin k → M.carrier) : {t : Kind} → Object t k 
   | .term, a => FOL.eval (FOL.models M) ρ a
   | .form, p => FOL.holds (FOL.models M) ρ p
 
-instance (n : ℕ) : DecidableEq (signature.Op n) := inferInstanceAs (DecidableEq ℕ)
-instance (n : ℕ) : DecidableEq (signature.Rel n) := inferInstanceAs (DecidableEq ℕ)
 
 end Silmaril.Logic.Isabelle.Logics.LK0.Native

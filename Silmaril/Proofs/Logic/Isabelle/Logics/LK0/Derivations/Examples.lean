@@ -10,6 +10,14 @@ open Silmaril.Logic.Isabelle.Logics.LK0
 
 variable {k : ℕ}
 
+theorem all_ex (p : Formula (k + 1)) : proves [] [.all p] [.ex p] := by
+  let a : Term k := .app 0 Fin.elim0
+  have h : proves [] [.all p] [p.inst a] :=
+    spec a (basic (a := .all p) (by simp) (by simp))
+  apply infer (.exR [] [.all p] [] p [] a)
+  rw [List.forall_mem_singleton]
+  exact weakR (by simp) h
+
 theorem equality_symmetry (a b : Term k) : proves [] [] [.imp (.eq a b) (.eq b a)] := by
   have he : proves [] [.eq a b] [.eq a b] := basic (a := .eq a b) (by simp) (by simp)
   have ha : proves [] [.eq a b] [.eq a a] := infer (.refl [] _ [] a []) (by simp)
