@@ -101,6 +101,7 @@ structure Rules where
   target : Surface.Target
   Note : Type := Empty
   builtins : List TypeCtor := scalarTypes
+  typeBindings : List (String × Datatype.Source.Entry) := []
   basis : (D : TypeModel) → Basis D := Basis.empty
   /-- Reserve overlapping forms (such as overloaded names) for recursive
   hook dispatch even when a surrounding tree could be inferred in one pass. -/
@@ -115,6 +116,12 @@ structure Rules where
     fun _ _ _ _ _ => False
   declarationStep : (w : Frame) → Scope → Surface.Decl → Publication → Frame →
     List (DeclPremise w.frag) → Prop := fun _ _ _ _ _ _ => False
+
+def Rules.initialTypes (r : Rules) : Publication :=
+  {types := r.builtins, typeBindings := r.typeBindings}
+
+def Rules.validTypes (r : Rules) : Bool :=
+  validBuiltins r.builtins && r.initialTypes.valid {path := [], visible := .mk [] [] []}
 
 def NoteType : Option Rules → Type
   | none => Empty

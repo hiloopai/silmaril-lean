@@ -88,7 +88,7 @@ without re-running any of their adapters. -/
 def linkAfter {r D prev} (hooks : Hooks (some r) D)
     (imports : DevelopmentWith r D prev) (inputs : List Surface.File) :
     Check (DevelopmentWith r D (prev ++ inputs)) :=
-  if !validBuiltins r.builtins then reject default "conflicting or malformed built-in type namespace"
+  if !r.validTypes then reject default "conflicting or malformed built-in type namespace"
   else
   if r.target matches .hol | .isabelle | .ocaml | .coq | .lem then
     (validateAgainst imports.exports inputs).bind fun _ => do

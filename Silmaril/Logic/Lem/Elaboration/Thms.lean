@@ -119,6 +119,13 @@ theorem Build.pending (b : Build t reg w inputs) {s d p x ascii sig}
     ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ :=
   Proofs.adapter_pending b h pending
 
+/-- A registered numeric scheme survives at both arities, with its
+exact constraints and open body. No representative size is chosen. -/
+theorem Build.pendingFamily (b : Build t reg w inputs) {s d p x ascii sig}
+    (h : Job.install s d p ∈ b.files.jobs) (pending : p.pendingFamily = some (x, ascii, sig)) :
+    ∃ a, b.world.familyAt (s.key x) = some a ∧ sig.profile = a.profile :=
+  Proofs.family_pending b h pending
+
 /-- Active declarations from extension-only families reach a justified installation. -/
 theorem Build.adapted (b : Build t reg w inputs) {k d} (h : InSources inputs k d)
     (on : active t d = true) (needs : requiresAdapter d = true) : Adapted b.world k d :=

@@ -80,20 +80,39 @@ private theorem discharged (b : Build t reg w inputs) {sig}
     cases agree sig pending
     exact ⟨f.hom _ c, found⟩
 
-private theorem registered_files {s d p x ascii sig fs out v} (files : Files t reg w fs out v)
-    (h : Job.install s d p ∈ files.jobs) (pending : p.pending = some (x, ascii, sig)) :
-    Discharges s.adapted files.jobs (s.key x) sig := by
+private theorem following_files {s d p fs out v} (files : Files t reg w fs out v)
+    (h : Job.install s d p ∈ files.jobs) :
+    ∃ ds u js, Layout t (s.install p d.val) ds u js ∧ js ⊆ files.jobs := by
   induction files with
   | nil => cases h
   | cons a tail ih =>
     rcases List.mem_append.mp h with h | h
-    · exact (registered a.layout h pending).widen (fun _ m => List.mem_append_left _ m)
-    · exact (ih h).widen (fun _ m => List.mem_append_right _ m)
+    · obtain ⟨_, _, _, g, sub⟩ := after_install a.layout h
+      exact ⟨_, _, _, g, fun _ m => List.mem_append_left _ (sub m)⟩
+    · obtain ⟨_, _, _, g, sub⟩ := ih h
+      exact ⟨_, _, _, g, fun _ m => List.mem_append_right _ (sub m)⟩
 
 theorem adapter_pending (b : Build t reg w inputs) {s d p x ascii sig}
     (h : Job.install s d p ∈ b.files.jobs) (pending : p.pending = some (x, ascii, sig)) :
-    ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ :=
-  discharged b (registered_files b.files h pending) (fun _ m => m)
+    ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ := by
+  obtain ⟨_, _, _, block, sub⟩ := following_files b.files h
+  have found : (s.install p d.val).pending.lookup x = some sig := by
+    simp [Scope.install, pending, Scope.specify]
+  have hg := discharge block found
+  exact discharged b hg sub
+
+theorem family_pending (b : Build t reg w inputs) {s d p x ascii sig}
+    (h : Job.install s d p ∈ b.files.jobs) (pending : p.pendingFamily = some (x, ascii, sig)) :
+    ∃ a, b.world.familyAt (s.key x) = some a ∧ sig.profile = a.profile := by
+  obtain ⟨_, _, _, block, sub⟩ := following_files b.files h
+  have found : (s.install p d.val).pendingFamilies.lookup x = some sig := by
+    simp [Scope.install, pending]
+  obtain ⟨sc, _, _, mem, hx, path, hp⟩ := discharge_family block found
+  obtain ⟨_, _, f, _, provided, _⟩ := installs b.files (sub mem)
+  obtain ⟨_, a, _, hk, agrees⟩ := provided x hx
+  change sc.path = s.path at path
+  rw [Scope.key, path] at hk
+  exact ⟨a.map f.hom, hk, agrees sig hp⟩
 
 theorem scoped_spec (b : Build t reg w inputs) {n ascii ty}
     (h : InSources inputs k (.spec n ascii ty)) :

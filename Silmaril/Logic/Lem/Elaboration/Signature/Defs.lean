@@ -16,6 +16,13 @@ def sizeArg : Surface.TypeNode → Option Surface.Length
   | .paren x => sizeArg x.val
   | _ => none
 
+/-- The declarative specialization substitutes evaluated lengths first,
+then instantiates the resulting Core scheme. -/
+def bindingType {ps} (e : Datatype.Source.Entry) (args : List (Datatype.Source.Arg (rigidProfile ps)))
+    (ok : Datatype.Source.Arg.Fits args e.params) : Ty ps.length :=
+  (e.body.erase (fun i => ((Datatype.Source.Arg.lengths args).get (i.cast ok.lengths.symm)).eval Fin.elim0)).subst
+    (fun i => ((Datatype.Source.Arg.types args).get (i.cast ok.types.symm)).erase Fin.elim0)
+
 mutual
 /-- Type formation in the visible Lem type namespace. Variables are rigid. -/
 inductive TypeIn (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty ps.length → Prop where
@@ -37,7 +44,7 @@ inductive TypeIn (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty p
 
   | binding {p ts e args} : ns.typeBindingAt (components p) = some e → TypeArgs ns ps ts args →
       (ok : Datatype.Source.Arg.Fits args e.params) →
-      TypeIn ns ps (.app p ts) ((Datatype.Source.Arg.expand e args ok).erase Fin.elim0)
+      TypeIn ns ps (.app p ts) (bindingType e args ok)
 
 /-- Keep the interleaving of numeric and ordinary arguments until the
 entry's declared profile is checked. -/
@@ -100,7 +107,9 @@ def namedType (ns : Namespace) (ps : List String)
   | some e => do
     let ⟨args, hs⟩ ← typeArguments ns ps go ts
     if ok : Datatype.Source.Arg.Fits args e.params then
-      return ⟨_, .binding found hs ok⟩
+      let a := (Datatype.Source.Arg.expand e args ok).erase Fin.elim0
+      have eq : a = bindingType e args ok := Datatype.Source.Arg.expand_erase e args ok Fin.elim0
+      return ⟨a, eq.symm ▸ TypeIn.binding found hs ok⟩
     else reject p.root.span s!"wrong argument kinds or arity for {repr (components p)}"
 
 def lowerTypeIn (ns : Namespace) (ps : List String) :
