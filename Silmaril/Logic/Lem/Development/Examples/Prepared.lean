@@ -62,23 +62,18 @@ theorem changed_ne : Core.Interpretation.mk start.types changed ≠ runtime star
 
 /-- On the prepared carriers require agreement only at the recorded
 instances. Different occurrences can use the same primitive. -/
-def contract : Contract start.frag :=
-  ⟨{N | ∃ M : @Core.Model start.types start.frag, N = ⟨start.types, M⟩ ∧
-      letI := start.types
-      ∀ δ r, r ∈ uses → r.eval start.runtime δ = r.eval M δ}, ∅⟩
+def contract := matchingSlots (runtime start) residual
 
 theorem admitted : runtime start ∈ contract.admitted :=
-  ⟨⟨_, rfl, fun _ _ _ => rfl⟩, fun _ h => h.elim⟩
+  matchingSlots_self (runtime start) residual
 
 theorem changed_admitted : Core.Interpretation.mk start.types changed ∈ contract.admitted := by
   refine ⟨⟨changed, rfl, fun δ r hr => ?_⟩, fun _ h => h.elim⟩
   have pos := bne_iff_ne.mp (List.all_eq_true.mp polymorphic_slots r hr)
-  simp only [Core.Ref.eval, changed, ite_eq_right pos]
+  simp only [Core.Ref.eval, changed, ite_eq_right pos, runtime]
 
 theorem open_yes : (plain.room (linked d.development pinned contract)).Entails ∅ (assertion yes.claim) :=
-  (native_open_iff yes contract list_only admitted (by
-    rintro _ ⟨⟨M, rfl, check⟩, _⟩
-    exact CoversInstances.of_slots residual start.runtime M check)).mp yes_proved
+  (native_open_iff yes contract list_only admitted (fun _ h => CoversInstances.of_matchingSlots h)).mp yes_proved
 
 /-! The second client declares a new datatype and installs a primitive batch. -/
 
@@ -90,12 +85,40 @@ theorem flags_install : installs continued.development.files.extension = true :=
 def ready := lem_claim% continued.development ["Flags", "ready"]
 theorem ready_proved : ready.Holds := by lem_rfl
 
+abbrev flagsStart := Elaboration.World.start continued.prepared.rules continued.prepared.types
+
+/-- The new constructors are in the history but absent from the
+residual of this particular assertion. -/
+def flagsResidual : Core.Sentence flagsStart.frag :=
+  (eliminate? continued.development.files.extension (assertion ready.claim)).get (by lem_rfl)
+
+theorem ready_projects :
+    eliminate? continued.development.files.extension (assertion ready.claim) = some flagsResidual :=
+  (Option.some_get _).symm
+
+theorem ready_slots : (ToHOL.refs flagsResidual.body).length = 17 := by lem_rfl
+
+theorem ready_polymorphic : (ToHOL.refs flagsResidual.body).all (·.scheme.arity != 0) := by lem_rfl
+
 attribute [local irreducible] continued
 
-theorem flags_models (C : Contract (Elaboration.World.start continued.prepared.rules continued.prepared.types).frag)
+def flagsContract := matchingSlots (runtime flagsStart) flagsResidual
+
+/-- Agreement at the residual import instances suffices for any
+installation policy, including relations with multiple solutions. -/
+theorem open_ready (P : InstallPolicy) :
+    (plain.room (linked continued.development P flagsContract)).Entails ∅ (assertion ready.claim) :=
+  valid_of_eliminate? P flagsContract ready ready_projects
+    (fun _ h => CoversInstances.of_matchingSlots (reachable_subset _ _ _ h)) ready_proved
+
+theorem flags_expansion :
+    Function.Bijective (inclusion freshReference continued.development.files.extension flagsContract).reduct :=
+  fresh_bijective _ _ (fun _ ⟨⟨_, eq, _⟩, _⟩ => congrArg Core.Interpretation.types eq.symm)
+
+theorem flags_models (C : Contract flagsStart.frag)
     (N : Core.Interpretation continued.development.world.frag) :
     N ∈ (linked continued.development pinned C).contract.admitted ↔
-      runtime (Elaboration.World.start continued.prepared.rules continued.prepared.types) ∈ C.admitted ∧
+      runtime flagsStart ∈ C.admitted ∧
       N = runtime continued.development.world :=
   installed_models _ _ flags_install N
 

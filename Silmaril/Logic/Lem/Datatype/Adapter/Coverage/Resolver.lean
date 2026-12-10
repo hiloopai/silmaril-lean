@@ -49,12 +49,11 @@ variable {P : Prepared} {v : Frame} (V : Views P v)
 @[instance_reducible] def observations : @Pattern.Observations v.types :=
   Coverage.observations (Coverage.table P V.types)
 
-def covered (ns : Namespace) {n : Nat}
-    (R : @Pattern.Resolver v.types V.observations _ v.runtime n) :
-    @Pattern.Resolver v.types V.observations _ v.runtime n :=
+def coveredWith (T : Coverage.Table v.types) (ns : Namespace) {n : Nat}
+    (R : @Pattern.Resolver v.types (Coverage.observations T) _ v.runtime n) :
+    @Pattern.Resolver v.types (Coverage.observations T) _ v.runtime n :=
   letI := v.types
-  letI := V.observations
-  let T := Coverage.table P V.types
+  letI := Coverage.observations T
   let ops := fun (g : P.Member) => includeThrough V.includes
     (inclusion (V.types.symm ▸ P.realizes _ g.property))
   { R with
@@ -64,6 +63,11 @@ def covered (ns : Namespace) {n : Nat}
     member? p t := match fieldKey ns p >>= P.field? with
       | some ⟨g, id⟩ => Coverage.field T (ops g) id t
       | none => R.member? p t }
+
+def covered (ns : Namespace) {n : Nat}
+    (R : @Pattern.Resolver v.types V.observations _ v.runtime n) :
+    @Pattern.Resolver v.types V.observations _ v.runtime n :=
+  V.coveredWith (Coverage.table P V.types) ns R
 
 end Views
 end Silmaril.Logic.Lem.Datatype.Adapter

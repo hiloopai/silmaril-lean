@@ -138,6 +138,17 @@ apply to the actual `d.development.files.extension` of a standard client.
   a final model satisfying all premises and falsifying the goal.
   Separate successful expansions for different premises do not suffice.
 
+For batches specified independently of the old symbol values,
+`freshReference` fixes the new tables and the preceding carriers
+at each installation. By `fresh_bijective`, a starting contract on
+the prepared carriers gives unique expansion even if the old symbols
+vary. This is an opt-in contract for **lowered** interpretations.
+If a reference was computed from a particular preceding runtime,
+using it at another interpretation requires separate validation of the
+source rule. For example, a recursive group can require a different
+solution when an imported function changes. Use its clause relation
+to express that dependency.
+
 In the [mixed example](../../../Silmaril/Logic/Lem/Development/Examples/Mixed/Thms.lean),
 the first installation admits any Boolean function for `A.input`.
 An ordinary definition makes `B.f` call it. The last installation
@@ -207,6 +218,41 @@ this instance occurs twice and there are no opaque types to represent.
 `native_open_iff` lifts the proof of `Client.yes` to the open contract.
 For the refutation of `Client.no`, `native_of_valid` needs only admission
 of the designated runtime. This weaker check works even with pinned batches.
+
+### When a sentence avoids an installed batch
+
+Try [`eliminate? e p`](../../../Silmaril/Logic/Lem/Development/Elimination/Defs.lean)
+on each final assertion. At an ordinary definition it uses the same
+substitution as `eliminate`. At a primitive batch it invokes
+[`Recursion.Reify.oldTerm`](../../../Silmaril/Logic/Lem/Recursion/Reify/Defs.lean).
+By `eliminate?_install`, that step succeeds exactly when the term,
+including its binders and type arguments, comes from the old fragment.
+Failure is syntactic. For instance, the mixed example's valid
+assertion about `B.f` still mentions `A.input` after substitution.
+
+The [transfer theorems](../../../Silmaril/Logic/Lem/Development/Elimination/Thms.lean)
+give the following guarantees.
+
+* `eliminate?_iff` identifies truth in each admitted final model
+  with truth of the residual in its reduct. By `eliminate?_append`,
+  project through the suffix first, then through the prefix.
+* `entails_eliminate?` applies when the goal and **all** premises
+  successfully project. The resulting consequence is equivalent in
+  the initial room with contract `reachable P e C`. This retains
+  the original laws and admits exactly the reduct image. A proof
+  over all initial models also suffices. In the reverse direction
+  the initial models lost during linking may falsify the consequence.
+* For a named claim, `native_eliminate?` identifies its runtime result
+  with truth of the residual at the initial runtime.
+  `valid_of_eliminate?` lifts a native proof given representation
+  of the residual instances at each reachable import.
+  `native_of_eliminate?` reflects validity if the initial runtime
+  has some admitted continuation, even if the final runtime is excluded.
+
+Projection is partial, so the reverse graph corridor still requires a
+history with no installations. In that case `eliminate?_eq` identifies
+the two operations. For other sentences use the full model criterion
+`entails_iff_no_countermodel`.
 
 ## Recursive installations
 
@@ -313,6 +359,13 @@ reuse the named files from the [shallow client](../../../Silmaril/Logic/Lem/Shal
   `flags_models` gives the exact final model class for any initial
   contract with this pinned batch. A native proof of `Flags.ready`
   validates the translated assertion in the restricted HOL room.
+  `ready_projects` shows that the definitions in this claim reduce
+  to 17 polymorphic import occurrences. The fresh flag operations
+  are absent. `flagsContract` uses `matchingSlots` at these occurrences
+  on the prepared carriers. `open_ready` proves validity under **any**
+  installation policy on this contract. For `freshReference`,
+  `flags_expansion` gives unique expansion of every admitted import,
+  including the initial runtime by `matchingSlots_self`.
   `Linked.named_targets` takes a proved lookup in the runtime results
   and covers the HOL4 and Isabelle/HOL rooms at `Linked.signature`.
 

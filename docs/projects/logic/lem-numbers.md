@@ -122,8 +122,13 @@ The ordinary Lem body divides two embedded integers and gives `n * z`.
 with the interpretation of the signed pair in `rat_cons_def` exactly
 when `d ≠ 0`, `z = 0` or `n = 1`. `Rational.isabelle_fraction`
 gives unconditional agreement with Isabelle's `Fract_of_int_quotient`.
-The pinned replay executes the ordinary body with its `NumDivision`
-instance and original printers. With `z = 3`, the linked value of
+[Fields.Fractions][fractions] checks the ordinary body, its actual
+`NumDivision` instance and the selected printers in the Lean kernel.
+In `Rational.Examples`, `hol_printer_iff` and `isabelle_printer`
+prove these same agreements directly for the exported function.
+`hol_printer_all_iff` characterizes agreement on all inputs by
+`z = 0`. `reconstruct` applies the parsed function to the imported
+numerator and denominator and returns the original fraction. With `z = 3`, the linked value of
 `rationalFromFrac 5 0` is 15. Its HOL4 printer would give 3.
 
 Import `Numbers.Fields.Thms` for `Fields.catalogue p z empty base`.
@@ -147,9 +152,8 @@ prints unresolved `XXX` and `???` for those heads.
   `realFromFrac` bodies with symbolic choices for both targets.
   `root_iff` proves the square
   bounds for nonnegative input and candidate. `root_five` proves the value
-  in Num's `integer_test29`. The two ordinary functions currently use
-  inferred types checked at export because a separate nominal `val` can
-  prevent kernel reduction.
+  in Num's `integer_test29`. Both ordinary functions retain their
+  original `val` declarations and are exported at the declared schemes.
 
 ## Printer sites and absent operations
 
@@ -194,7 +198,7 @@ printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
 the four unmapped Isabelle declarations. It compares the kernel
-examples' real and HOL4 Num_extra declarations against the original
+examples' fractional, real and HOL4 Num_extra declarations against the original
 source spans.
 `Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
 and 16 Num_extra nodes on each target. These counts include nodes
@@ -205,7 +209,9 @@ specifications. Deliberately false assertions distinguish unsigned
 division, floor division and a selected inverse of zero.
 
 The complete import closures currently stop at the empty
-`Basic_classes.defaultCompare` representations. A smaller Num_extra
+`Basic_classes.defaultCompare` representations in the standard policy.
+Adding `Elaboration.Unavailable.adapter` advances both targets to
+structural equality, which requires full predicate quantification. A smaller Num_extra
 replay reaches unsupported character patterns. The signed string
 parser, recursive powers, full ordering instances, mathematical
 reals in the standard policy and upstream assertions remain outside
@@ -294,3 +300,4 @@ the compiler or equate its printer choices with the ordinary source bodies.
 [ifields]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Fields.thy
 [iroot]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/NthRoot.thy
 [roots]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Examples.lean
+[fractions]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Fractions.lean

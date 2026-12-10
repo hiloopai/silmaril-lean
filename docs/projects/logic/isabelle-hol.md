@@ -284,6 +284,92 @@ with the same definitions and statements, use
 `thm_oracles` then lists no dependencies. The `QualifiedAuxiliary` proof of the
 deliberately false `counter` fails with the remaining goal `False`.
 
+## Optional results and partial maps
+
+[Isabelle's Option.thy][option] declares a datatype. In the checked HOL
+term language, [`Native.Optional`][optional] represents `None` by the empty
+predicate and `Some x` by the singleton predicate of `x`. This is an
+injective implementation of the constructor and case equations. It
+doesn't replay the Isabelle datatype package. A predicate true at two
+distinct points is outside the image. Quantification over options would
+have to exclude such predicates.
+
+| Isabelle operation | Executable quotation | Agreement |
+| --- | --- | --- |
+| `None`, `Some` | `noneQuote`, `justQuote` | `Maybe.nothing_eval`, `Maybe.just_eval` compose the checked nominal layout with an injection of payloads. |
+| `case_option d f o` | `caseQuote` | `cases_rep` gives the two branches. `cases_map` and `cases_bind` give the corresponding map and bind equations. |
+| `Option.the` | object selection | `selector_some` recovers the payload. No equation on `None` is used. |
+| [`Function_extra.THE`][the] | `uniqueQuote` | `theOpt_rep` implements [`The_opt`][description] for every description operator with the singleton law. |
+| [`Map.lookup` and `Map.union`][map-lem] | application and `addQuote` | Lookup applies the map to the key. Addition uses the second map on a conflict, as in [Map.thy][maps]. |
+
+The [parsed client][parsed-maybe] relinks the shared, unmodified
+[Maybe declaration pairs][maybe-slices] with Isabelle selected, using
+the checked allocation and pattern linker. `cases_eq`, `isJust_eq` and
+`isNothing_eq` identify the entire functions with the previously checked
+HOL-selected exports. The three evaluation theorems justify
+`case_option`, inequality with `None` and equality with `None` for
+arbitrary payloads. They require only agreement of the case function
+on the encoded inputs. This link covers a source slice.
+
+### Unique description
+
+[`Maybe.installed_eval`][maybe-native] uses a realized declaration and
+canonical symbol lookup. Its target term represents the set of unique
+witnesses. This set is empty when there are no witnesses or several.
+For a proper embedding of the input type, the predicate must agree on
+the image and every target witness must be in that image. A bijection
+discharges the second condition. `Maybe.extra_witness` shows why
+agreement alone fails for the constantly true predicates on unit and
+bool. No search or decidable equality on the payload type is required.
+
+### Linked map operations
+
+[`Maps.table`][map-native] represents a partial function by its graph.
+The key representation is a bijection and the value representation an
+injection, chosen per type assignment. `table_injective` also lets
+`Basic.equal_eval` compare entire maps extensionally.
+
+[`Client.lookup_realized`][collection-client] supplies the actual option
+codec and realization from a Standard job check. `Maps.lookup_eval`
+identifies the result of the resolved export after applying its dictionary
+and decoding the option. `Maps.union_eval` takes the checked installation
+and canonical key of the export directly in any Standard Isabelle link.
+Both proofs use operand evaluations. Neither grants arbitrary printer
+text a meaning. These are pointwise semantic comparisons. They do not
+generate Pure derivations or assert successful linkage of a whole library.
+
+### Independent Isabelle check
+
+With [Lem at the pinned revision][maybe-lem] and Isabelle2026 on PATH, run
+
+```sh
+sh tests/isabelle/lem-options/replay.sh /path/to/lem
+```
+
+The [test][option-test] imports the unchanged LemExtraDefs theory and
+checks the option representation, choice on a singleton, map addition
+on overlapping domains and the three cases of unique description. It
+checks all 15 theorem objects for premises, hidden hypotheses, extra
+sorts, pending unification pairs and transitive oracles, and prints
+the full typed propositions. The script verifies the helper's hash and
+release revision and disables quick mode and proof skipping. It needs
+no AFP session. This replay supplies independent evidence for the
+equations. The Lean and Isabelle kernels are separate.
+
+[optional]: ../../../Silmaril/Logic/Isabelle/HOL/Native/Optional/Thms.lean
+[maybe-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean
+[map-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maps.lean
+[parsed-maybe]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe/Parsed.lean
+[maybe-slices]: ../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Defs.lean
+[collection-client]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Thms.lean
+[option-test]: ../../../tests/isabelle/lem-options/OptionWitness.thy
+[option]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Option.thy
+[maps]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Map.thy
+[maybe-lem]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem
+[map-lem]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
+[the]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L38-L44
+[description]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L1115-L1143
+
 ## Reproduce the checks
 
 ```sh

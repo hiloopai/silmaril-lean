@@ -39,6 +39,7 @@ The repository also contains a [versioned manual][manual].
 | Versioned HTML | `8932a4e60d2b1bb09fbd2d8f0f40494972cad80ceb968b776e1e814ea565e567` |
 | [`src/lexer.mll`][lex] | `7831578006728b1b69098929ad0aa84c0ef47b43424e62cf233e94854f130b36` |
 | [`src/parser.mly`][grammar] | `e1865296519cacf6910af933b391868a15cb49e6a219bd96a188a3f06d8b916e` |
+| [`src/util.ml`][unescaped] | `7b7199effa0ed58eb8e2f1262b678d8d170c0aff1bd69c935bd4527bbaf49459` |
 | [`src/ast.ml`][ast] | `a8c94ecda0181551705ff05b9ff98479278e180c8c65376b6fabeebe377c2184` |
 | [`tests/backends/let_rec.lem`][fixture] | `203d09e29cb37cbbf5077acd1261059571c5a83af6e6419c47d4bc8785ce9c1a` |
 
@@ -96,7 +97,7 @@ no production here.
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests \
-  +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
+  +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
 python3 tests/lem/check.py
 ```
 
@@ -111,7 +112,7 @@ before typechecking and records reductions with `OCAMLRUNPARAM=p`.
 | --- | ---: | ---: |
 | All tracked `.lem` files | 73 | 2 |
 | [Upstream type-error suite][errors] with its prelude | 170 | 1 |
-| Local cases | 54 | 69 |
+| Local cases | 56 | 73 |
 
 The 73 files have 7,213 top-level declarations and cover 321 source rules.
 The local positives bring coverage to **369 of 369**. The two rejected files
@@ -161,10 +162,68 @@ example {filename source ts t op} (h : tokenize filename source = .ok ts)
 The [source relations](../../../Silmaril/Logic/Lem/Surface/Lexer/Source/Defs.lean)
 also give identifier spellings, variable syntax, numeric spelling and decimal
 value. They check delimiters for skipped comments and directives. They do
-not specify longest match, escape decoding, nondecimal values, logical line
+not specify longest match, nondecimal numeral values, logical line
 and column numbers or the choice of diagnostic. The token stream theorem
 is one-way. Whole-file parser budget sufficiency and equivalence with
 the external parser remain open.
+
+### String and character bytes
+
+The pinned [string rules][str-rules] splice a backslash followed by LF and
+one or more spaces or tabs. They retain escape spelling and validate the
+bytes produced by [Util.unescaped][unescaped]. For a string token
+`.str spelling decoded`, use `Literal.stringBytes decoded` to obtain the
+`List UInt8` payload. This accessor only needs `Surface.Syntax.Defs`.
+
+| Lem text | Byte values in hex | Source lexer |
+| --- | --- | --- |
+| `"ÿ"` or `"\xC3\191"` | `c3 bf` | Accepts both, with different spellings |
+| `"\xFF"` or `"\255"` | `ff` | Rejects invalid UTF-8 |
+| `#'\xFF'` | `ff` | Accepts character code 255 |
+
+The [lexer](../../../Silmaril/Logic/Lem/Surface/Lexer/Defs.lean) also exposes
+`readStringBytes?` for **unquoted** bodies before validation. It returns
+`Option ByteArray`. Plain Unicode characters contribute their UTF-8 bytes.
+Each escape contributes exactly one byte. Use `\"`, `\'`, `\\`, `\n`, `\r`,
+`\t`, `\b`, `\x` with two hex digits, or `\` with three decimal digits.
+A line splice consumes the full indentation and contributes no bytes.
+An unescaped quote, malformed escape or numeric value above 255 fails.
+
+- `readStringBytes?_iff` characterizes the reader by the independent
+  `StringBody physical spelling bytes` grammar. `readStringBytes?_escape`
+  gives a round trip through `escapeStringBytes` for every byte list.
+- `Stream.string_bytes` applies to any string token in a successful file
+  tokenization. It recovers the quoted physical slice and proves that
+  rereading either the physical body or the stored spelling returns
+  exactly `decoded.toUTF8`. This guarantee requires a token from the
+  stream. Arbitrary hand-built `Literal.str` fields can disagree.
+  `Stream.char_code` recovers a character's spelling and numeric value.
+- For a body satisfying the grammar, `StringBody.tokenize` gives the
+  exact string token and EOF on successful `String.fromUTF8?` and lexer
+  failure otherwise. The [parser theorem][literal-thms] `string_literal`
+  produces the expression and pattern ASTs for that standalone source.
+  It also proves that `stringVal` reads the spliced spelling. These results
+  use Lean's UTF-8 predicate. Equivalence with the OCaml validator and
+  correctness of arbitrary enclosing expressions remain open.
+
+For any Lean string, the hexadecimal printer supplies the grammar
+derivation needed to recover the original payload from source.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Literals.Thms
+
+open Silmaril.Logic.Lem.Surface Lexer Parser
+
+example (text : String) :
+    let body := escapeStringBytes (Literal.stringBytes text)
+    ∃ ts span, tokenize "demo" ("\"" ++ body ++ "\"") = .ok ts ∧
+      Reads expr ts 0 ⟨span, .lit (.str body text)⟩ 1 := by
+  obtain ⟨ts, span, ht, _, _, _, he, _⟩ :=
+    string_literal (escapeStringBytes_spec (Literal.stringBytes text)) "demo"
+  refine ⟨ts, span, ?_, by simpa using he⟩
+  simpa [String.ofList_append, String.ofList_cons, String.append_assoc] using ht
+```
 
 ### Numeric expressions
 
@@ -329,3 +388,6 @@ soundness result. Source assertions and theorems are data.
 [module-test]: ../../../Silmaril/Proofs/Logic/Lem/Surface/Parser/Examples.lean
 [modules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1047-L1074
 [file]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1189-L1205
+[str-rules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L276-L291
+[unescaped]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/util.ml#L485
+[literal-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Literals/Thms.lean

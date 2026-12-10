@@ -99,6 +99,10 @@ inductive Literal where
   | bit (b : Bool)
   deriving Repr, BEq
 
+/-- Payload of a validated string literal. The spelling in `Literal.str`
+is for printing and directives. The second field preserves the decoded bytes. -/
+def Literal.stringBytes (decoded : String) : List UInt8 := decoded.toUTF8.data.toList
+
 inductive PatternNode where
   | wild
   | app (head : Path) (args : List (Located PatternNode))
