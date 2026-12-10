@@ -89,6 +89,9 @@ type, [`Frame.Fits.equal_iff`](../../../Silmaril/Logic/Lem/ToIsabelle/Assertions
 reflects HOL equality even at function types. Replacing a resolved Lem
 comparator by built-in equality requires the instance law in
 `equal_application_iff` that its Boolean result recognizes equality.
+The [native equality and product laws](isabelle-hol.md#equality-and-products)
+characterize this obligation for a selected class method and for a
+comparison using separate methods on the two components of a pair.
 
 ## Two ways to close the same assertion
 
