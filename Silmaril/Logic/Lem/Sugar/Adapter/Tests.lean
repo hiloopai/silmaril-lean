@@ -52,6 +52,13 @@ private def user := ("use.lem", "open import Base module B = Base
   let empty = [x | forall (x MEM []) | x]
   assert f : exists (x MEM empty). x")]).toOption == some [true, true, true, false, false, false]
 
+-- The recursive truth table observes both components at every depth.
+#guard (results [("pairs.lem",
+  "let triples = {((a,b),c) | forall (a MEM [true;true]) (b IN {false}) (c IN {true}) | true}
+   assert hit : exists (((true,false),true) IN triples). true
+   assert miss : exists (((false,false),true) IN triples). true
+   assert tail : exists (((true,false),false) IN triples). true")]).toOption == some [true, false, false]
+
 -- The spelling of a Bool operator alone cannot certify its truth table.
 #guard (results [("bool.lem", "let not x = x"),
   ("use.lem", "open import Bool assert a : exists (x MEM [false]). not x")]).toOption == some [false]

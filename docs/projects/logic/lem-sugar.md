@@ -6,7 +6,13 @@ and open `Silmaril.Logic.Lem`.
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.Logic.Lem.Sugar +Silmaril.Logic.Lem.Sugar.Tests +Silmaril.Logic.Lem.Sugar.Adapter.Tests +Silmaril.Logic.Lem.Sugar.Examples.Thms"
+python3 -B tests/lem/sugar.py
 ```
+
+The optional [pinned replay][replay] takes ten original definitions from
+[`basic_exprs.lem`][basic]. It supplies Boolean signatures where needed,
+a conjunction and eleven observations. It checks their values with the HOL
+and Isabelle target selections in the designated Core runtime.
 
 ## File linker
 
@@ -36,8 +42,8 @@ true exactly when `p n` is true for every natural number.
   codec converts between this type and the internal predicate `a → bool`.
   Function application to a set and an `IN` restriction over a function both
   fail. The adapter uses the world's existing data and list operators.
-* `standard` executes list iteration at any element type, Boolean sets and
-  unrestricted Boolean quantification. `logical` adds full quantification
+* `standard` executes list iteration at any element type. It supports sets
+  and unrestricted quantification over Booleans and products of Booleans. `logical` adds full quantification
   at arbitrary types. It is noncomputable. Both preserve the actual linked
   definition of an ordinary Boolean call. Jointly inferable list literals
   can use the native rules, including generalization of `[]`.
@@ -121,7 +127,8 @@ The model must agree with the linked Core data and list operations. Pattern
 tests and selectors carry the existing resolver's laws. The general predicate
 representation uses the full universal quantifier from `Indreln.Compile`.
 Equality in singleton sets follows by quantifying over Boolean predicates.
-On Booleans both operations have executable truth tables. List iteration
+On Booleans both operations have executable truth tables. Products iterate
+over each component and compare both projections. List iteration
 requires no classical quantifier. The [unbounded example][proof] proves
 successful parsing and lowering and membership of every natural number.
 
@@ -158,3 +165,5 @@ or acceptance by every [external backend][targets].
 [rules]: ../../../Silmaril/Logic/Lem/Sugar/Source/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Thms.lean
 [setclass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L258-L269
+[replay]: ../../../tests/lem/sugar.py
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L86-L103

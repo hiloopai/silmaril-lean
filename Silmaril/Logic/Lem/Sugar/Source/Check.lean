@@ -32,9 +32,10 @@ private def items (l : Locals n) (a : Ty n) : (es : List Surface.Expr) →
     let ⟨ts, hs⟩ ← items l a es
     return ⟨t :: ts, .cons ht hs⟩
 
-private def logicAt (span : Surface.Span) (a : Ty n) : Result (LogicAt M a) :=
-  if h : a = .bool then .ok (h.symm ▸ LogicAt.bool)
-  else match R.full? with
+private def logicAt (span : Surface.Span) : (a : Ty n) → Result (LogicAt M a)
+  | .bool => .ok .bool
+  | .prod a b => do return .prod (← logicAt span a) (← logicAt span b)
+  | _ => match R.full? with
     | some Q => .ok (.full Q)
     | none => reject span "full quantification is unavailable at this type"
 

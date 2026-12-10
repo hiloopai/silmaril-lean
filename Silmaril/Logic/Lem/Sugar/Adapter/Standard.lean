@@ -34,7 +34,7 @@ def worldKit {views : ViewLaws} {r : Rules} (w : World) (hr : w.rules = some r) 
       sets := ⟨h, includeThrough i ⟨Hom.right, rfl⟩⟩
       full? := q }
 
-/-- Executable list iteration at any type and predicate operations on Booleans. -/
+/-- Executable list iteration at any type and predicates on Boolean products. -/
 def standard (target : Surface.Target) (h : Sets.Realizes D) (p : Profile := {}) :
     Elaboration.Adapter (standardRules target h p) D := fun _ part =>
   hooks (target := target) (p := p) part.rules fun w hr hd =>
