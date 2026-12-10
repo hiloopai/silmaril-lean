@@ -174,6 +174,24 @@ prints unresolved `XXX` and `???` for those heads.
   in Num's `integer_test29`. Both ordinary functions retain their
   original `val` declarations and are exported at the declared schemes.
 
+### Integer square roots on all inputs
+
+`Fields.Examples.root_eq` identifies the parsed `integerSqrt` with
+`Fields.integerRoot`. This computable function uses `Nat.sqrt` and takes
+the floor of HOL4's empty real choice as a parameter. It has no installation
+rule. Both profiles give the floor of the square root on nonnegative input.
+Isabelle at `-(n + 1)` gives `-(Nat.sqrt n + 1)`. HOL4 gives the same
+integer `k` for every negative input.
+
+`root_agrees_iff` gives the exact interval of agreement. At a negative
+input `i` it requires `k < 0` and `(k + 1)^2 < -i ≤ k^2`.
+`root_distinct` proves inequality of the imported functions for every
+choice of the parameters. Isabelle distinguishes −1 from −2.
+The [HOL4 proofs](../../../tests/lem/library/numbers/Roots.sml)
+and [Isabelle proofs](../../../tests/lem/library/numbers/NumberLaws.thy)
+check the square bounds, the behavior on negative inputs and the resulting
+discrepancy directly on the generated definitions.
+
 ## Powers
 
 [Powers.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/Thms.lean)
