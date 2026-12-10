@@ -11,6 +11,8 @@ import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
+import Silmaril.Logic.Lem.Directives.Linker.Output.Check
+meta import Silmaril.Logic.Lem.Directives.Linker.Output.Check
 import Silmaril.Logic.Lem.Recursion.Source.Hooks
 meta import Silmaril.Logic.Lem.Recursion.Source.Hooks
 
@@ -104,7 +106,9 @@ private def checkDebug (t : Surface.Target) (src : String) : Check Bool :=
   (linkSourcesWith _ D combo.hooks [("probe.lem", client), ("debug.lem", src)]).map fun b => Id.run do
     let some file := b.development.exports.lookup "Debug" | return false
     let settings := presentation file.exports t ⟨.mod, ["Debug"]⟩
-    return settings.renamed == some "Lem_debug" &&
+    let .ok h := Output.ofBuild b.development | return false
+    let theory := if t == .hol then "lem_debugTheory" else "Lem_debug"
+    return settings.renamed == some "Lem_debug" && Output.openName h.val t ["Debug"] == some theory &&
       b.development.claims.map (·.run) == [true, false] &&
       b.development.claims.all fun c => c.term.erase matches .bool _
 
