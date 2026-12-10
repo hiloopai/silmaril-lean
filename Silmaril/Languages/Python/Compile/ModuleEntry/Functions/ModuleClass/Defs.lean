@@ -412,6 +412,15 @@ def use? (scope : Scope) (classes : List String) : Stmt → Option Use
       else none
   | _ => none
 
+/-- An ordinary named call other than stock `type` is not a module-class use.
+This equation lets checked clients reject that alternative without importing
+private stock-type recognition implementations. -/
+public theorem use_assignTargets_callWith (scope : Scope) (classes : List String)
+    (target callee : String) (arguments : List (Source.ArgumentKind × Expr)) (ordinary : callee ≠ "type") :
+    use? scope classes (.assignTargets [.name target] (.callWith (.name callee) arguments)) = none := by
+  cases found : globalReference? scope target <;>
+    simp [use?, bindType?, stockTypeCall?, ordinary, found]
+
 theorem use_if (scope : Scope) (classes : List String) (test : Expr) (yes no : List Stmt) :
     use? scope classes (.if_ test yes no) = none := by
   simp [use?]
