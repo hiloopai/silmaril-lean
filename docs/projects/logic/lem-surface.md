@@ -521,10 +521,45 @@ example][module-test] proves success and fragment membership for
 The [module][modules] and [file][file] productions specify syntax only.
 Module resolution and typing remain outside the file theorems.
 
+### Type definition groups
+
+The [type declaration grammar](../../../Silmaril/Logic/Lem/Surface/Parser/TypeGroups/Defs.lean)
+covers the [pinned productions for type bodies and groups](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1089-L1148).
+Type and length parameters may be mixed. An optional name section keeps
+the raw string spelling. A body may be opaque, a type abbreviation, a
+nonempty record with an optional final semicolon, or a nonempty variant.
+Stars separate constructor arguments. An argument containing a product
+or arrow needs parentheses.
+
+The leading bar matters. `type t = C` abbreviates a named type.
+`type t = | C` declares one nullary constructor. Without a leading
+bar, variants require multiple constructors or a constructor with
+arguments. The following example works for any two grammatical names.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k t c} (ht : NameSyntax ts i t j)
+    (eqn : SymbolAt ts j "=") (bar : SymbolAt ts (j+1) "|")
+    (hc : NameSyntax ts (j+2) c k) (stop : TypeDefEnd ts k) :
+    Reads typeDef ts i ⟨t,[],none,.variant [(c,[])]⟩ k := by
+  apply typeDef_complete _ stop
+  exact .decl ht .nil .none (.marked eqn bar ⟨_,[],k,rfl,.nullary hc,.nil⟩)
+```
+
+[`typeDef_sound`](../../../Silmaril/Logic/Lem/Surface/Parser/TypeGroups/Thms.lean)
+needs no stopping hypothesis. For `typeDef_iff`, `TypeDefEnd` requires
+`TypeEnd` and excludes `of`, `|`, `=` and `[` at the end of the
+interval. These suffice to rule out continuations of the body or
+header. Within a group, `and` supplies this boundary.
+
 ### Mixed files and whole-source equivalence
 
 The [program grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Defs.lean)
-extends `ModuleItem` with the four [value definitions][values], the
+extends `ModuleItem` with type groups, the four [value definitions][values], the
 three claim keywords, and [target restrictions][targets] on values,
 claims and backend imports. New forms can occur throughout nested
 modules. Source imports still take paths. Positive target lists can be
@@ -569,7 +604,7 @@ The [identity function example][module-test] computes the lexer for
 `let f x = x` and derives the entire located AST without evaluating
 the parser. `Series.program_ordered` gives source order for every
 grammatical block in a lexed file. `ProgramDecl` excludes quantified
-specifications, type groups, classes, instances, inductive relations
+specifications, classes, instances, inductive relations
 and directives. The parser supports those forms, but the mixed-file
 equivalence does not characterize them or prescribe diagnostics.
 

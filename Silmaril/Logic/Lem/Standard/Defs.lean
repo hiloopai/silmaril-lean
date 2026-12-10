@@ -107,10 +107,11 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
   let j : Component p.catalogues p.externalRules p.types := {
     rules := p.catalogues_included
     declarationStep := by
-      intros; rcases ‹_ ∨ _› with (no | no) | ((no | no | no) | no) | no <;> contradiction
+      intros; rcases ‹_ ∨ _› with (no | no | no) | ((no | no | no) | no) | no <;> contradiction
     notes := .id
-    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim Empty.elim) id, by
-      funext s x; rcases x with (e | e) | x
+    primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim (Sum.elim Empty.elim Empty.elim)) id, by
+      funext s x; rcases x with (e | e | e) | x
+      · exact Empty.elim e
       · exact Empty.elim e
       · exact Empty.elim e
       · rfl⟩ }
@@ -162,8 +163,11 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
     let catalogues := p.cataloguePart.trans i
     let same : (unavailableRules t).target = p.libraryRules.target := rfl
-    let absent := (Component.left same).trans catalogues
+    let unavailablePart := (Component.left same).trans catalogues
     let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.rules t).target := rfl
+    let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.rules t).union _ targets).target := rfl
+    let wait := Directives.Linker.Fallback.adapter t p.types r ((Component.left fallback).trans unavailablePart)
+    let absent := (Component.right fallback).trans unavailablePart
     let missing := Unavailable.adapter t p.types r ((Component.left targets).trans absent)
     let unavailable := Library.Collections.Unavailable.adapter t p.types p.collections r
       ((Component.right targets).trans absent)
@@ -181,7 +185,10 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
     -- Dedicated profiles check their own keys before a selected empty
     -- directive can mark an ordinary specification as unavailable.
-    let source := bindings.orElse (missing.orElse (declarations r ((dec.trans p.sourcePart).trans i)))
+    -- Only an ordinary unavailable default may defer. Bool and qualified
+    -- bindings keep their dedicated checks ahead of the inline rules.
+    let directives := wait.orElse (declarations r ((dec.trans p.sourcePart).trans i))
+    let source := bindings.orElse (missing.orElse directives)
     let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
     protectSites (imports.orElse source)
 
@@ -212,6 +219,11 @@ end
 variable {ss : Sources}
 
 abbrev Linked.development (d : Linked t ss) := d.source.development
+
+/-- At this job neither a dedicated Bool body nor a class-qualified
+definition or replacement can compete with the ordinary inline rules. -/
+abbrev OrdinaryInline (s : Scope) (node : Surface.DeclNode) (pub : Publication) : Prop :=
+  s.path ≠ ["Bool"] ∧ pub.metadata = [] ∧ Classes.Adapter.replacement s node = none
 
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 

@@ -3,12 +3,13 @@ module
 public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Program
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.ProgramComplete
 
-/-! # Source and AST equivalence for Lem modules, values and claims -/
+/-! # Source and AST equivalence for Lem modules, type definitions, values and claims -/
 
 public section
 namespace Silmaril.Logic.Lem.Surface

@@ -123,11 +123,11 @@ private theorem length_atom {x} (h : LengthSyntax (At ts) .atom i x j) : Reads (
       hl,Option.getD_some,pure_bind,run_bind_ok next_run,run_bind_ok hv,
       run_bind_ok (expect_yes ⟨_,b,hr⟩),finish_run _ _ hr]
 
-private abbrev Nested (ts : Array Token) (n : Nat) := ∀ i x j, TypeSyntax ts .ty i x j →
-  j-i ≤ n → TypeEnd ts j → Reads (typeP n) ts i x j
+private abbrev Nested (ts : Array Token) (nested : P Ty) (n : Nat) := ∀ i x j, TypeSyntax ts .ty i x j →
+  j-i ≤ n → TypeEnd ts j → Reads nested ts i x j
 
-private theorem type_atom {x n} (ih : Nested ts n) (h : TypeSyntax ts .atom i x j)
-    (hn : j-i ≤ n+1) (hf : AtomEnd ts j) : Reads (typeAtom (typeP n)) ts i x j := by
+private theorem type_atom {x n nested} (ih : Nested ts nested n) (h : TypeSyntax ts .atom i x j)
+    (hn : j-i ≤ n+1) (hf : AtomEnd ts j) : Reads (typeAtom nested) ts i x j := by
   cases h with
   | named hp hc =>
     have hb := nameStart_yes hp.choose_spec.1
@@ -147,8 +147,8 @@ private theorem type_atom {x n} (ih : Nested ts n) (h : TypeSyntax ts .atom i x 
       ↓reduceIte,run_bind_ok peek_run,hl,Option.getD_some,run_bind_ok next_run,pure_bind,run_bind_ok hv,
       run_bind_ok (expect_yes ⟨_,b,hr⟩),finish_run _ _ hr]
 
-private theorem type_arg {x n} (ih : Nested ts n) (h : TypeSyntax ts .arg i x j)
-    (hn : j-i ≤ n+1) (hf : AtomEnd ts j) : Reads (typeArg (typeP n)) ts i x j := by
+private theorem type_arg {x n nested} (ih : Nested ts nested n) (h : TypeSyntax ts .arg i x j)
+    (hn : j-i ≤ n+1) (hf : AtomEnd ts j) : Reads (typeArg nested) ts i x j := by
   rw [Reads,typeArg,run_bind_ok (show Reads isLength ts i (startsLength ts i (ts.size-i)) i from rfl)]
   cases h with
   | typeArg hx =>
@@ -158,18 +158,18 @@ private theorem type_arg {x n} (ih : Nested ts n) (h : TypeSyntax ts .arg i x j)
     simp only [(length_first hx).2 (ts.size-i) (by have := hf.1; omega),↓reduceIte,run_bind_ok (length_atom hx)]
     rfl
 
-private theorem type_args {xs n} (ih : Nested ts n) (h : Series Eq (TypeSyntax ts .arg) i xs j)
+private theorem type_args {xs n nested} (ih : Nested ts nested n) (h : Series Eq (TypeSyntax ts .arg) i xs j)
     (hn : j-i ≤ n+1) (hf : AppEnd ts j) :
-    i ≤ j ∧ AtomEnd ts i ∧ Reads (many typeArgStart (typeArg (typeP n))) ts i xs j := by
+    i ≤ j ∧ AtomEnd ts i ∧ Reads (many typeArgStart (typeArg nested)) ts i xs j := by
   obtain ⟨hi,ht,hs⟩ := series_context (boundary := AtomEnd ts)
-    (next := fun a x b => a < b ∧ Reads typeArgStart ts a true a ∧ Reads (typeArg (typeP n)) ts a x b)
+    (next := fun a x b => a < b ∧ Reads typeArgStart ts a true a ∧ Reads (typeArg nested) ts a x b)
     h (by rintro _ _ _ _ rfl hx; exact ⟨by omega,hx.covers.1,starts_arg hx⟩) hf.1
     (fun _ _ _ hx ha hb he =>
       ⟨hx.covers.1,(type_first hx).1 ▸ argStart_eq,type_arg ih hx (by omega) he⟩)
   exact ⟨hi,ht,many_complete (by rintro _ _ _ _ rfl h; exact h) hs hf.1.1 (hf.2 ▸ argStart_eq)⟩
 
-private theorem type_app {x n} (ih : Nested ts n) (h : TypeSyntax ts .app i x j)
-    (hn : j-i ≤ n+1) (hf : AppEnd ts j) : Reads (typeApp (typeP n)) ts i x j := by
+private theorem type_app {x n nested} (ih : Nested ts nested n) (h : TypeSyntax ts .app i x j)
+    (hn : j-i ≤ n+1) (hf : AppEnd ts j) : Reads (typeApp nested) ts i x j := by
   cases h with
   | simple hx =>
     have he := type_atom ih hx hn hf.1
@@ -189,7 +189,7 @@ private theorem type_app {x n} (ih : Nested ts n) (h : TypeSyntax ts .app i x j)
     simp only [Reads,typeApp,run_bind_ok hv,run_bind_ok hs]
     rw [← current_start (covers_one ht (by simp)),current_start hc,finish_cover hc]
 
-private theorem type_prod {x n} (ih : Nested ts n) (h : TypeSyntax ts .product i x j)
+private theorem type_prod {x n} (ih : Nested ts (typeP n) n) (h : TypeSyntax ts .product i x j)
     (hn : j-i ≤ n+1) (hf : ProdEnd ts j) : Reads (typeProduct (typeP n)) ts i x j := by
   cases h with
   | product hx =>
@@ -219,7 +219,7 @@ private theorem type_prod {x n} (ih : Nested ts n) (h : TypeSyntax ts .product i
     simp only [sym_test _ _ |>.mpr (here_at ht.choose_spec),Bool.not_true,Bool.false_eq_true,↓reduceIte,run_bind_ok hr]
     rw [← current_start hx.covers,current_start hc,finish_cover hc]
 
-private theorem type_chain {i x n} (ih : Nested ts n) (h : TypeSyntax ts .ty i x j)
+private theorem type_chain {i x n} (ih : Nested ts (typeP n) n) (h : TypeSyntax ts .ty i x j)
     (hn : j-i ≤ n+1) (hf : TypeEnd ts j) :
     RightChain ts (fun a y b => a < b ∧ Reads (typeProduct (typeP n)) ts a y b)
       "->" TypeNode.arrow i x j := by
@@ -235,7 +235,7 @@ private theorem type_chain {i x n} (ih : Nested ts n) (h : TypeSyntax ts .ty i x
 termination_by j-i
 decreasing_by omega
 
-private theorem type_fuel (n : Nat) : Nested ts n := by
+private theorem type_fuel (n : Nat) : Nested ts (typeP n) n := by
   induction n with
   | zero => intro i x j h hn _; have := h.covers.1; omega
   | succ n ih =>

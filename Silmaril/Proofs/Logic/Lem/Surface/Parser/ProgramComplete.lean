@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
 import all Silmaril.Logic.Lem.Surface.Defs
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic
@@ -102,6 +103,18 @@ private theorem program_read {d n} (ih : BlockReader ts n) (h : ProgramItem ts i
   | moduleItem h => exact old_read ih h hn hf
   | body ht hx hu he hb hne hs hr hd => exact module_read ih ht hx hu he hb hne hs hr hd hn hf
   | backends ha ht hne hs hd => exact backend_item ha ht hne hs hd hf
+  | types ht hs hd =>
+    refine finish_item hf hd (fun he => ?_)
+    have hr := separated_read (p := typeDef) hs (delimited_bound (decl_end he).2.1) (decl_end he).2.2
+      (fun _ _ _ hx => hx.covers.choose_spec.1) (by
+        rintro _ _ _ hx (ha | rfl)
+        · apply typeDef_complete hx
+          exact ⟨.inr ⟨_,ha,by simp⟩,excludes ha.choose_spec (by simp),excludes ha.choose_spec (by simp),
+            excludes ha.choose_spec (by simp),excludes ha.choose_spec (by simp)⟩
+        · exact typeDef_complete hx (group_end he))
+    simp only [Reads,declaration,located,bind_assoc,run_bind_ok current_run,current_start hd.1,run_bind_ok peek_run]
+    obtain ⟨_,_,ht⟩ := ht
+    simp only [ht,Option.getD_some,bind_assoc,run_bind_ok next_run,run_bind_ok hr,pure_bind,finish_cover hd.1]
   | value hv hd =>
     refine finish_item hf hd (fun he => ?_)
     have hr := value_read hv (decl_end he).1 (decl_end he).2.2

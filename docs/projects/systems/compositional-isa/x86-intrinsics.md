@@ -90,3 +90,38 @@ is at offset 31, 63 or 15 within the lane. `read_bits`, `read_pack` and
 lake build --wfail +Silmaril.X86.Intrinsics.FP.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.FP.Examples
 ```
+
+## Comparison and classification
+
+[Compare.Defs](../../../../Silmaril/X86/Intrinsics/Compare/Defs.lean) and
+[Compare.Thms](../../../../Silmaril/X86/Intrinsics/Compare/Thms.lean)
+extend the arithmetic table as follows. The same scalar upper-slot,
+VL, feature and gradual-underflow assumptions apply.
+
+| Register forms | Feature | Entry |
+| --- | --- | --- |
+| [V]MIN/MAX, [V]CMP × {PS,SS,PD,SD} | SSE single, SSE2 double, AVX, AVX512F | `minMax`, `cmp` (legacy/VEX), `cmpK` (EVEX) |
+| [V]COMI/UCOMI × {SS,SD} | Same | `comi` on slot 0 |
+| VFPCLASS × {PS,SS,PD,SD} | AVX512DQ | `classK` |
+| EVEX half forms of the above | AVX512_FP16 | Same entries |
+
+`extremum_second` proves bitwise selection of the second operand on
+equality or unordered comparison. This includes opposite signed zeros and
+an unchanged signaling NaN. Either NaN raises invalid. Compare predicates
+follow the SDM CMPPD table, with bits 2–0 for legacy and 4–0 for VEX/EVEX.
+Only signaling predicates raise invalid on a quiet NaN. A signaling NaN
+raises invalid for either kind. SAE suppresses exceptions on supporting
+EVEX forms.
+
+True vector results fill the lane with ones. A k result has one bit per
+slot, zero-extended by the caller if needed. `writeK_inactive` proves
+that scalar upper slots and masked-off bits clear and raise no flags,
+including under `.merge`. FPCLASS uses all eight immediate bits.
+COMI/UCOMI return an optional order and IEEE flags. With exceptions masked,
+the ZF/PF/CF triples for greater, less, equal and unordered are 000, 001,
+100 and 111 respectively. No mutable EFLAGS state is included.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Compare.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Compare.Examples
+```

@@ -23,6 +23,11 @@ inductive Series {α} (sep : Nat → Nat → Prop) (item : Nat → α → Nat �
 def Separator (ts : Array Token) (op : String) (i j : Nat) : Prop :=
   SymbolAt ts i op ∧ j = i+1
 
+/-- Nonempty separated items without a trailing separator. -/
+def Separated {α} (ts : Array Token) (op : String) (r : Nat → α → Nat → Prop)
+    (i : Nat) (xs : List α) (j : Nat) : Prop :=
+  ∃ x ys k, xs = x::ys ∧ r i x k ∧ Series (Separator ts op) r k ys j
+
 /-- The gap rule for prefix operators, including the special spacing of stars. -/
 def PrefixSpacing (op : String) (l r : Gap) : Prop :=
   (l = .adjacent ∧ r = .adjacent) ∨

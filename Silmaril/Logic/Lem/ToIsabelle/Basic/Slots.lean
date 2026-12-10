@@ -27,6 +27,16 @@ theorem slotType : HasType l.sig [] (.const (.user k [])) (cmpTy (ty l.types (σ
 variable (h : Op.structural.Realized v) (found : v.lookup Op.structural.key = some ⟨_, c⟩)
 
 include h found in
+/-- Representation of the other globals suffices. The comparator itself
+need not occur in the binding. -/
+theorem encoded_eq {N : HOLLight.Model.{u} l.sig} (R : Lem.ToHOL.Representation b v.runtime δ N)
+    (ρ : HOLLight.TypeValuation.{u}) (cover : Lem.ToHOL.Covers l.types (Library.Basic.cmpTy (σ 0))) :
+    letI := v.types
+    let r : Ref v.frag n := ⟨Op.structural.scheme, c, σ⟩
+    R.encode ρ cover (r.eval v.runtime δ) = HOLLight.Carrier.eq (HOLLight.Value N ρ (ty l.types (σ 0))) :=
+  Proofs.encoded R ρ cover _ (atSymbol h found (fun j => @Ty.denote _ v.types δ (σ j)))
+
+include h found in
 /-- Check an independent interpretation, one slot at a time. No
 assumption about the other constants or the judgment map is needed. -/
 theorem equation_iff (e : Lem.ToHOL.AtomEquiv v.types l δ Q.object)
@@ -46,8 +56,7 @@ The induced model therefore realizes all such premises simultaneously. -/
 theorem equation_valid (R : Lem.ToHOL.Representation b v.runtime δ Q.object) :
     Isabelle.Pure.Valid Q (equation (S := l.sign) (slotType hr)) := by
   intro ρ ν π
-  have eqn := Proofs.encoded R ρ (b.covers (List.mem_of_getElem? hr)) _
-    (atSymbol h found (fun j => @Ty.denote _ v.types δ (σ j)))
+  have eqn := encoded_eq (σ := σ) h found R ρ (b.covers (List.mem_of_getElem? hr))
   exact ⟨_, eqn.symm ▸ Eval.const _ (.eq (slotType hr).wf.1), Eval.const _ (R.slot ρ hr)⟩
 
 variable (only : b.refs = [⟨Op.structural.scheme, c, σ⟩])

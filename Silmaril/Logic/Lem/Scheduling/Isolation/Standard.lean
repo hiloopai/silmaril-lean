@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Scheduling.Isolation.Thms
+public import Silmaril.Logic.Lem.Scheduling.Isolation.Chains
 public import Silmaril.Logic.Lem.Standard.Defs
 
 import Silmaril.Proofs.Logic.Lem.Scheduling.Isolation.Standard
@@ -41,5 +41,27 @@ theorem linkAfter_run_eq (ok : Standard.linkAfter a l = .ok b) (ok' : Standard.l
     (det : Determined a.development.world h.claim.job) (p₁ : Ordinary h.claim) (p₂ : Ordinary g.claim) :
     h.claim.run = g.claim.run :=
   Scheduling.Isolation.Proofs.standard_run ok ok' parsed ind perm un h g det p₁ p₂
+
+variable {u : World} {px py : Key} {s : Core.Scheme}
+
+/-- Compare the complete value functions at the same canonical key. Their types
+depend on the prepared carriers, which both continuations inherit from the imports. -/
+theorem linkAfter_value_heq (ok : Standard.linkAfter a l = .ok b) (ok' : Standard.linkAfter a r = .ok c)
+    (parsed : parseSources l = .ok xs) (ind : Independent xs) (perm : l.Perm r)
+    (chain : Shared a.development.world b.development.files.jobs b.development.world c.development.world u)
+    (x : Shallow.Value b.development px s) (y : Shallow.Value c.development py s) (key : x.key = y.key)
+    {sym : u.frag.Const s} (found : u.lookup x.key = some ⟨s, sym⟩) :
+    HEq x.apply y.apply :=
+  Scheduling.Isolation.Proofs.standard_value ok ok' parsed ind perm chain x y key found
+
+/-- Concrete lookup after arbitrary allocation of an ordinary chain of local definitions. -/
+theorem linkAfter_shared_run_eq (ok : Standard.linkAfter a l = .ok b) (ok' : Standard.linkAfter a r = .ok c)
+    (parsed : parseSources l = .ok xs) (ind : Independent xs) (perm : l.Perm r)
+    (chain : Shared a.development.world b.development.files.jobs b.development.world c.development.world u)
+    (un : UniqueJob b.development.files.jobs k)
+    (x : Shallow.NamedClaim b.development k) (y : Shallow.NamedClaim c.development k)
+    (det : Determined u x.claim.job) (p₁ : Ordinary x.claim) (p₂ : Ordinary y.claim) :
+    x.claim.run = y.claim.run :=
+  Scheduling.Isolation.Proofs.standard_shared_run ok ok' parsed ind perm chain un x y det p₁ p₂
 
 end Silmaril.Logic.Lem.Standard

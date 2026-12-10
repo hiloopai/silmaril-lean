@@ -85,6 +85,8 @@ def length (ns : List String) : (x : Surface.Length) → Check {a // LengthOf ns
     let ⟨a, ha⟩ ← length ns x
     let ⟨b, hb⟩ ← length ns y
     return ⟨.mul a b, .mul ha hb⟩
+-- A natural measure lets the kernel reduce length checks on parsed literals.
+termination_by x => sizeOf x
 
 structure Params where
   types : List String
