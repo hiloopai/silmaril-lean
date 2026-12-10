@@ -227,6 +227,68 @@ in `Names.signature`. Supply lexical stems suitable for the intended tool.
 The generated constants are private to their layout. This allocator does
 not determine the identity of an imported symbol or reproduce Lem's printer.
 
+## Checking named library uses
+
+[Mapping.fromUpdates](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Directives.lean)
+reads the shared Lem processor's final HOL function slot for each requested
+canonical key. Supply the current theory, the parent's occupied qualified
+keys, the updates in source order and pairs of source keys and preferred
+local spellings. The result certifies the slot selections and the plan.
+
+| Active function directive | Origin and check |
+| --- | --- |
+| Direct, parameterless `target_rep` with one backend quotation of the form `thy$name` | Import that exact occupied identity. Never allocate or define it. |
+| `rename` only | Keep the requested name in the current theory. Reject a collision. |
+| Neither | Allocate a fresh local after reserving all fixed names. |
+
+[The planner](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Defs.lean)
+rejects duplicate source or target keys, invalid spellings, unsupported
+term templates and combined replacement and rename requests.
+`Planned.origin` distinguishes imports from locals relative to the supplied
+inventory. `QName.external` means the name is outside the reserved kernel
+vocabulary. It does **not** determine which library owns a declaration.
+The inventory, keyword rules, ancestry and active modules must come from
+the caller. This is a restricted policy for resolved functions. It does
+not simulate [Lem's printer and collision handling][renames] or discharge
+type, class, infix, inline or module obligations.
+
+[The checker](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Check.lean)
+traverses the typed linker term. For each occurrence it checks the source
+identity and the visible HOL4 scheme, including parameter order and coverage.
+Forgetting the annotations recovers the input term exactly.
+[`checkClaim`](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Source.lean)
+tracks canonical names through the linker's definitions. A client with
+additional primitives can pass its own certified identities to `lookup`.
+A missing name or wrong scheme fails at the use. `newLocal` checks freshness
+in both signatures. `Fresh.define` installs a checked body and
+`Fresh.installed_agrees` uses its equation at the instance of a later call.
+
+[The semantic theorems](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Thms.lean)
+require standard type carriers and `Compatible` at the chosen ground
+assignment. By `onUses_iff` the latter ranges over precisely the occurrence
+list, with each reference's type arguments composed with that assignment.
+`value`, `sat` and `family_iff` give the original closed value, open Boolean
+satisfaction and agreement with the induced HOL4 family component.
+`realizable` constructs interpretations for the checked names. It makes no
+claim that arbitrary imported library laws hold in those interpretations.
+
+[The examples](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Examples/Thms.lean)
+parse the library directive for `Function.flip` and a rename for the local
+wrapper, using explicitly constructed declaration scopes and typed bodies.
+The checked definition equals the independent HOL4 quotation.
+`used_import` derives compatibility from the instance of `C_DEF`.
+`needs_equation` refutes compatibility in a well-typed model interpreting
+`C` by the default function. `realized` witnesses both defining equations
+simultaneously for any separated type library and Lem type model.
+A separate regression links the elaborator's two original source files,
+checks the exact named term for `B.q` and proves it from the equation for
+`a$x`.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Mapping.Examples.Thms \
+  Silmaril.Logic.HOL4.FromLem.Indreln.Source
+```
+
 ## Inductive predicates
 
 The [positive-block translation](../../../Silmaril/Logic/HOL4/FromLem/Indreln/Thms.lean)
@@ -251,6 +313,12 @@ both generated predicates. Members have separate specialized signatures
 and share their source interpretation. These are semantic laws of
 generated definitions. They do not certify the implementation of
 [`Hol_reln`][backend], datatype construction or arbitrary recursive equations.
+[For a parsed and linked block](../../../Silmaril/Logic/HOL4/FromLem/Indreln/Source.lean),
+`Positive.check_iff` identifies true tuples of the generated HOL4 predicate
+with the existence of an accepted Lem witness, given tuple equality.
+`linked_value` identifies the canonical source key and its value.
+`representation_iff` characterizes the obligation for a named relation by
+comparing its interpretation with the generated predicate at that instance.
 See also the [certified function-group bridge](lem-recursion.md).
 
 ## Replaying the backend example
@@ -310,6 +378,19 @@ Lean proof identifies the translation of a manually linked Lem body with
 a hand-transcribed lambda closure of the script equation. It does not parse
 the script, consume HOL4 theorem files or establish implementation fidelity.
 
+To also check the renamed theory, append
+`declare {hol} rename function swap_args = reverse_args` to the Lem input,
+replace `swap_args` with `reverse_args` in the verification script and
+use the generated script SHA-256
+`bf8b82403641d80cd4ba6e38ffd71c8575e112a8c17e17e05b274f094bd99132`.
+For the relation example use [the upstream clauses][indreln2] with just
+the first import changed from `Pervasives_extra` to `Bool`. The resulting
+`indreln2Script.sml` has SHA-256
+`3b0702e1f2504cc91e4e5538cc94bcebd1e60d43a43ef6561244c853ab901aae`.
+HOL4 names the successor `S0`. Rewriting the left side with `mul_cases`
+and simplifying with `nat_11` and `nat_distinct` proves the same successor
+law as `times_succ`. These script checks are independent of the Lean proofs.
+
 ## Remaining obligations
 
 The linked input must account for imported symbols and target renamings.
@@ -342,3 +423,5 @@ separate evidence before using their equations.
 [num]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/numScript.sml#L60
 [list]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L67
 [pair]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/pairScript.sml#L42-L58
+[renames]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/rename_top_level.ml#L118-L180
+[indreln2]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/indreln2.lem
