@@ -12,6 +12,7 @@ import all Silmaril.Logic.Lem.Datatype.Source.Check
 import all Silmaril.Logic.Lem.Datatype.Source.Types.Check
 import all Silmaril.Logic.Lem.Datatype.Thms
 import Mathlib.Data.List.Nodup
+import Silmaril.Proofs.Logic.HOL4.FromLem.Datatype.Shape
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Maybe.Source
 
 namespace Silmaril.Proofs.Logic.HOL4.FromLem.Datatype
@@ -20,39 +21,7 @@ open Silmaril.Logic Silmaril.Logic.Lem
 open Silmaril.Logic.HOL4.FromLem
 open Silmaril.Logic.HOL4.FromLem.Datatype (Binding Bindings)
 open Silmaril.Logic.HOL4.FromLem.Datatype.Maybe
-open Lem.Datatype (Header Layout Body Group Field)
-
-private def entries {H} (l : Layout H) := List.ofFn l.field
-
-private theorem layout_inj {H} : Function.Injective (entries (H := H)) := by
-  rintro ⟨n, f⟩ ⟨m, h⟩ eq
-  have e : n = m := by simpa [entries] using congrArg List.length eq
-  subst m
-  cases List.ofFn_inj.mp eq
-  rfl
-
-private def shape {H} : Body H → Option (List String × List (List (Field H)))
-  | .variant ns bs => some (ns, List.ofFn (fun i => entries (bs i)))
-  | .record .. => none
-
-private theorem same_group (g : Group (Lem.Datatype.Simple.header decl))
-    (eq : shape (g.body (Lem.Datatype.Simple.root decl)) =
-      shape (group.body (Lem.Datatype.Simple.root decl))) : g = group := by
-  cases g with
-  | mk body =>
-    apply congrArg Lem.Datatype.Group.mk
-    funext i
-    have : i = Lem.Datatype.Simple.root decl := Fin.eq_zero i
-    subst i
-    change shape (body _) = _ at eq
-    cases h : body (Lem.Datatype.Simple.root decl) with
-    | record => rw [h] at eq; cases eq
-    | variant ns bs =>
-      rw [h] at eq
-      have ⟨names, fields⟩ := Prod.mk.inj (Option.some.inj eq)
-      subst ns
-      apply congrArg (Body.variant _)
-      exact funext fun j => layout_inj (congrFun (List.ofFn_inj.mp fields) j)
+open Lem.Datatype (Group)
 
 variable {O : HOL4.TypeOps} (B : Library O) (fresh : O head = none)
 
@@ -87,7 +56,7 @@ public theorem parsed : Verified B fresh := by
   conv at u => rhs; cbv
   refine ⟨_, _, u, (Option.some_get ?_).symm, ?_⟩
   · rfl
-  · exact same B fresh g.batch.group _ (same_group g.batch.group rfl)
+  · exact same B fresh g.batch.group _ (same_group decl g.batch.group rfl)
 
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 5000 in

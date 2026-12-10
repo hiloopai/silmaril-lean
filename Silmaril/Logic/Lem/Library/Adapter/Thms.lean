@@ -22,6 +22,12 @@ theorem Literal.map {n d : Nat} {Γ : Ctx n d} {node a} {u : Term w.frag Γ a}
     Literal (v.runtimeAt (f.types_eq.trans hd)) Γ node a (u.map f.hom) :=
   Proofs.literal f hd h
 
+/-- A permitted library theory import publishes metadata only and preserves the frame. -/
+theorem Declaration.imports_iff {t s span ts names p before after} :
+    Declaration t base before s ⟨span, .backendModules .openImport ts names⟩ p after ↔
+      selected t ts = true ∧ theoryImports t s.path = some names ∧ p = importSite ∧ after = before :=
+  Proofs.imports_iff
+
 /-- Use this when the installation came from the library component
 of a larger policy. The tail can include jobs of any component. -/
 theorem Declaration.named_after {t before s d p} (h : Declaration t base before s d p w.frame)

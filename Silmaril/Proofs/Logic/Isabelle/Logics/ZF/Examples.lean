@@ -13,18 +13,12 @@ theorem inhabited_infinite : system.derives [] ⟨0, [], .ex (mem (.var 0) inf)�
   let t : system.Proof := .infer .infinity ⟨0, [], infinity⟩ []
   let u : system.Proof := .infer (.fol .conjunct1) ⟨0, [], mem zero inf⟩ [t]
   have hi : P.inst zero = mem zero inf := by
-    unfold P mem FOL.Formula.inst
-    simp only [FOL.Formula.subst]
+    rw [FOL.Formula.inst, show P = mem (.var 0) inf from rfl, subst_mem]
+    apply congrArg (mem zero)
+    unfold inf
+    simp only [Silmaril.Logic.Institution.Examples.UFOL.Term.subst]
     congr 1
-    funext i
-    have : i = 0 ∨ i = 1 := (show ∀ j : Fin 2, j = 0 ∨ j = 1 by decide) i
-    rcases this with rfl | rfl
-    · rfl
-    · change (inf (k := 1)).subst _ = inf
-      unfold inf
-      simp only [Silmaril.Logic.Institution.Examples.UFOL.Term.subst]
-      congr 1
-      exact Subsingleton.elim _ _
+    exact Subsingleton.elim _ _
   refine ⟨.infer (.fol .exI) ⟨0, [], .ex P⟩ [u], .infer ?_ ?_, rfl⟩
   · change Step _ [⟨0, [], mem zero inf⟩] _
     rw [← hi]

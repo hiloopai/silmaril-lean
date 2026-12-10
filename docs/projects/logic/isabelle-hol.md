@@ -1,4 +1,4 @@
-# Isabelle/HOL object logic and Lem's Bool library
+# Isabelle/HOL object logic and Lem library primitives
 
 The [native theory](../../../Silmaril/Logic/Isabelle/HOL/Native/Defs.lean)
 interprets Isabelle object operations in the shared HOL term language.
@@ -6,7 +6,7 @@ The [Boolean compiler](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Inline.lea
 uses these terms to eliminate resolved Lem primitives. Its output can
 be proved in the initial HOL signature, which has no user constants.
 
-## A parsed proof
+## A parsed Boolean proof
 
 ```lem
 open import Bool
@@ -135,13 +135,65 @@ defines xor inline by negated equivalence. The [Eq bool instance][eq]
 uses `equiv`. An arbitrary overloaded comparator still needs its own
 equality law. No spelling or backend quotation proves that law.
 
-The executable pass handles the monomorphic Bool world. It rejects
+The executable Boolean pass handles the monomorphic Bool world. It rejects
 partial applications, other references and wrong instances. Curried
 quotations and the quantifier laws are separate compositional APIs.
 The [general compiler](lem-isabelle.md) still handles remaining primitives
 through checked linkage. Ground equivalences can vary with nominal
-arguments and type assignments. Integrating these replacements with
-general dictionary resolution and mixed-signature compilation remains open.
+arguments and type assignments.
+
+## Equality and products
+
+[Basic_classes][basic] selects structural equality for `(=)`, `pairEqual`
+and the tuple equalities on Isabelle. Structural inequality negates this
+equality. There are two distinct reasons to reject a direct use of other
+externals.
+
+| Source names | Pinned Isabelle backend |
+| --- | --- |
+| `defaultCompare`, `defaultLess`, `defaultLessEq`, `defaultGreater`, `defaultGreaterEq` | Explicitly undefined. These declarations do not denote Isabelle's `undefined` or specify an order. |
+| `pairEqualBy` | Unavailable for Isabelle. Only the OCaml and Coq targets have replacements. |
+
+[The equality bridge](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Equality.lean)
+proves an exact criterion for replacing a *curried* comparator by HOL
+equality. At the chosen type assignment, it must return true exactly on
+equal inputs. `selected_iff` applies this test to the dictionary selected
+by the [class compiler](lem-classes.md), assuming the standard data
+operations. A method's spelling does not imply this law. For a lawful
+comparator, `compare_iff` compares the original translation with the
+equation compiled in a frame containing only the two operands' references.
+
+Isabelle defines [`Pair_Rep a b`][product] by
+`λx y. x = a ∧ y = b`. The [object quotations](../../../Silmaril/Logic/Isabelle/HOL/Native/Product/Defs.lean)
+include that term, its range predicate and two choice-based projections.
+The [product laws](../../../Silmaril/Logic/Isabelle/HOL/Native/Product/Thms.lean)
+give a bijection with the shared HOL predicate carrier. Under that
+bijection the constructor is `Abs_prod (Pair_Rep a b)`. Both projections
+recover their input coordinate. This interprets the typedef semantically.
+The projections agree with Isabelle's selectors on pairs.
+
+[Pair construction and projection](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Product.lean)
+commute with injective encodings of the components. Product equality can
+therefore use equality at a function type. The constantly false predicate
+lies outside the representing subset, so unrestricted quantification over
+that function type would be unsound. The general compiler continues to
+represent each fully instantiated product by a ground type operator.
+`Product.all_iff` and `Product.ex_iff` justify restricting each quantifier
+to the range using the quoted domain predicate.
+
+[`pairByQuote`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/PairBy.lean)
+implements the [componentwise algorithm][pairby] explicitly. On represented
+pairs it agrees with object equality for all inputs **if and only if**
+both supplied comparators are equality. Necessity uses nonemptiness of
+both factors. This construction does not enable an upstream Isabelle
+replacement for `pairEqualBy`.
+
+[The congruence proof](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Congruence.lean)
+uses HOL type variables for the two components. Its one local premise
+is `Trueprop (y = z)`. Apply `Native.argCong` to `Pair_Rep x` to
+derive `Trueprop (Pair_Rep x y = Pair_Rep x z)`. Reflexivity, equality
+reflection and Pure substitution suffice. `result_iff` identifies the
+conclusion at each assignment with equality of the two pairs.
 
 ## Reproduce the checks
 
@@ -191,3 +243,6 @@ generated theories, Pure conversion, sorts or Isabelle proof-term replay.
 [eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L275-L278
 [backend]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3052-L3068
 [checker]: ../../../Silmaril/Logic/Lem/Library/Boolean/Thms.lean
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem
+[product]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Product_Type.thy
+[pairby]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/ocaml-lib/lem.ml#L6-L7

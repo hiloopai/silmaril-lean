@@ -12,6 +12,10 @@ namespace Silmaril.Logic.Isabelle.Logics.ZF
 open FOL (Term Formula eval holds)
 variable {M : Type*} [Membership M M] (A : Algebra M) {k l : ℕ} (η : Fin k → M)
 
+theorem subst_mem (a b : Term k) (σ : Fin k → Term l) :
+    (mem a b).subst σ = mem (a.subst σ) (b.subst σ) :=
+  Proofs.Logic.Isabelle.Logics.ZF.Semantics.subst_mem a b σ
+
 theorem holds_mem (a b : Term k) :
     holds (model A) η (mem a b) ↔ eval (model A) η a ∈ eval (model A) η b :=
   Proofs.Logic.Isabelle.Logics.ZF.Semantics.holds_mem A η a b
