@@ -1,0 +1,207 @@
+# System V AMD64 calls on LP64
+
+Import [SysV.Defs](../Silmaril/X86/ABI/SysV/Defs.lean) for executable operations
+or [SysV.Thms](../Silmaril/X86/ABI/SysV/Thms.lean) for the public proof interface.
+The namespace is `Silmaril.X86.ABI.SysV`. The model covers prototyped fixed
+and variadic calls. An entry contract determines the explicit argument values
+up to application-supplied union choices. Under the save-area and address
+hypotheses in `entry_reads`, the callee's executable traversal recovers every
+promoted extra and ends at the caller's predicted cursor.
+
+## A mixed argument
+
+```lean
+import Silmaril.X86.ABI.SysV.Defs
+
+open Silmaril.X86.ABI.SysV
+
+def pairType : Ty := .struct [.double, .int]
+def sig : Signature :=
+  { named := [.pointer], result := some pairType, mode := .variadic [pairType] }
+def pairValue : pairType.Value := (BitVec.ofNat 64 0x4000000000000000, BitVec.ofNat 32 37, ())
+def args : Arguments sig := ⟨(BitVec.ofNat 64 0xdead, ()), (pairValue, ())⟩
+def answer : ReturnValue sig := ⟨pairValue⟩
+```
+
+`args.ranges` assigns the pointer to RDI, the double to XMM0 and the
+integer to RSI. The integer's eightbyte mask is `0xffffffff`.
+`answer.ranges` uses XMM0 and RAX. With save base 4096,
+`vaRanges` reports eight bytes at 4144 followed by eight at 4104, in
+object order. The [executable example](../Silmaril/X86/ABI/SysV/Examples/Thms.lean)
+reads these slices with nonzero padding and advances the GP/FP offsets from
+8/48 to 16/64. The address 0xdead can remain unmapped.
+
+## Types and representations
+
+[Layout.Defs](../Silmaril/X86/ABI/SysV/Layout/Defs.lean) works independently
+of a signature, memory, tag lookup or machine execution. `Ty.layout` returns
+size and alignment in bytes, cleaned classes, immediate member offsets in
+bits, a value shape and leaf positions for enclosing aggregates. Keeping
+leaf positions matters when a nested record begins partway through an
+eightbyte. A layout error precludes planning.
+
+| Object | Value and layout |
+| --- | --- |
+| Boolean, signed/unsigned integers through `__int128`, `_BitInt(N)` | Bool or precision-sized bit vector. Signed values use two's-complement bits. Above 64 bits, bit-precise integers use 8-byte chunks and alignment 8. `__int128` has alignment 16. |
+| Data and function pointers | 64-bit address. Null is zero. No pointee or implicit memory access. |
+| Binary16, bfloat16, binary32/64/128, decimal32/64/128, x87 | Format bits. Select x87 or binary128 explicitly for the target's `long double`. An x87 component has 80 meaningful bits in 16 bytes. |
+| Vectors and complex | Vectors of 8/16/32/64 bytes. Complex binary16/32/64/128 or x87 in real, imaginary order. |
+| Arrays, structs and unions | Finite indexed elements, nested products and nested sums respectively. `Ty.variableAlignment` includes the special alignment of standalone arrays and VLAs. Element stride and member alignment use the object layout. |
+| Bit-fields | Explicit signedness, integral storage unit up to 64 bits, width and visibility. Low bits first, shared units, unnamed holes and zero-width barriers. Unnamed fields do not raise record alignment. |
+
+Natural records round up to their most restrictive alignment. `RecordStyle`
+also supports power-of-two over-alignment and GNU-style packing. Packed
+nonzero bit-fields may cross unit boundaries. Unaligned ordinary fields
+force MEMORY. Unions overlay their members at zero and classify all arms.
+The value selects just one arm. The terminal product is Unit and the
+terminal sum is Empty.
+
+`Shape.encode` produces a mask and payload. `Pattern.canonical` clears
+unspecified bits. `Shape.Represents` requires coverage of the mask, agreement
+on those bits and agreement of each constituent with the image.
+`Shape.decode` takes the union choices separately. No discriminant is
+invented in memory. Padding, high bits outside an integer's representation,
+unused bits of a bit-precise integer and unused vector lanes remain free.
+All eight low bits of a Boolean must represent 0 or 1. `decode_sound` and
+`decode_complete` relate projection and the representation predicate.
+
+## Planning and observing a call
+
+[Plan.Defs](../Silmaril/X86/ABI/SysV/Plan/Defs.lean) reuses the native
+[merge, cleanup, aggregate, chunks and planReturn](../Silmaril/Machine/SystemV/Abi/Defs.lean)
+and the [integer convention](../Silmaril/X86/CallingConvention.lean).
+It exposes the allocation cursor between arguments. Both register demands
+are checked before either bank advances. SSEUP continues in the previous
+vector register. x87 arguments spill, while x87 results use ST0 and, for
+complex x87, ST1. Direct mixed results use independent GP and vector
+indices. MEMORY results reserve RDI before all explicit arguments.
+
+| Query | Meaning |
+| --- | --- |
+| `s.plan`, `s.plan base`, `s.atCall call` | Stack offsets relative to zero, absolute addresses at pre-CALL RSP, or addresses at entry RSP + 8. |
+| `p.argumentRanges`, `p.controlRanges sp` | Explicit arguments in source order, then separately the stack pointer, return link, optional AL and hidden RDI. |
+| `p.resultRanges storage`, `p.echoRanges` | Result slices and separate RAX echo for indirect returns. |
+| `args.ranges base`, `answer.ranges storage` | Each value slice paired with its significance mask and canonical bits. |
+| `readArguments`, `readReturn` | Partial typed readers. They check the value representation, including the return echo, without checking every control or ownership obligation. |
+
+A `Range` gives the byte offset in the object, byte count and either an
+absolute memory start or a native register location. A vector location
+includes its byte offset. Memory intervals are half-open. The queried
+storage may include padding. `gather` scatters observations into the
+original object positions and tracks which bits were supplied.
+
+[Call.Defs](../Silmaril/X86/ABI/SysV/Call/Defs.lean) uses
+[the native FFI state, return and frame](../Silmaril/Machine/SystemV/Abi/Ffi/Defs.lean)
+over x86 machine state and `Process.Memory`. `Precondition` requires a
+successful plan, RIP, return link, stack alignment and bounds, arguments,
+direction flag, x87 mode, consistent FS base and applicable AL. Indirect
+storage must be writable, aligned, in bounds and disjoint from the link and
+spilled arguments. The caller supplies an additional predicate for other
+visible aliases. Pointer targets are outside the ABI observation even when
+the pointer itself spills.
+
+`Postcondition` checks the result, return RIP, restored RSP after RET,
+preserved GPRs, FS base, MXCSR control bits, x87 control word, x87 mode and
+clear direction flag. `mayClobber` queries GP, vector and x87 data registers.
+`Ffi.Frame` preserves mappings and bytes outside indirect storage and the
+client's write footprint. Include any permitted stack scratch, red-zone use
+or application writes in that footprint. The psABI's 128-byte red zone
+does not grant a function arbitrary writes to caller memory.
+
+## Variadic calls
+
+[Varargs.Defs](../Silmaril/X86/ABI/SysV/Varargs/Defs.lean) uses the native
+`VaList.next` byte-offset algorithm. The signature separates named formals
+from a list of promoted actual types. This list indexes the verification
+and traversal APIs. It is absent from the physical cursor.
+`plan_prefix` proves that planning only the named prefix yields the same
+initial cursor, including hidden RDI and named stack arguments. The
+overflow pointer excludes high-address frame padding.
+
+* `Ty.parameter` adjusts outer array parameters to pointers.
+  `Ty.promote` also maps Boolean, char and short to signed int on LP64
+  and ordinary float to double. It does not descend into records, complex
+  values or other aggregates. Bit-precise integers and extended floating
+  formats retain their types. `extra_promoted` proves that the planner
+  accepts only fixed points of the promotion operation. Supply the
+  **converted values** in `Arguments.extras`.
+* Named wide vectors may use YMM/ZMM with the matching profile. Unnamed
+  wide vector-class objects spill. AL bounds the total number of vector
+  registers used, including named ones, from above and is at most 8.
+  The other bits of RAX are free. `Cursor.saveRanges` queries candidate
+  register reads and memory writes from the named cursor and AL.
+* `vaListType` is a one-element array of a 24-byte, 8-aligned record.
+  GP/FP offsets at bytes 0/4 are unsigned 32-bit integers. Overflow/save
+  pointers at bytes 8/16 are 64-bit addresses. `vaRecordRange`, `vaRecord`,
+  `VaStored`, `vaLoad` and `vaStore` expose its memory representation.
+* GP slots occupy bytes [0,48) in steps of 8. XMM slots occupy [48,176)
+  in steps of 16. Only needed slots require initialized bytes.
+  `vaStart`, `vaLocate`, `vaRanges` and `vaArg` initialize, advance,
+  query and fetch. A mixed value or two-register integer is reconstructed
+  without assuming contiguous or suitably aligned save slots.
+* `vaCopy` duplicates the cursor and shares its backing storage.
+  `vaEnd` returns a dead handle. A dead handle cannot fetch or copy.
+  Exhaustion and the next requested type are tracked by the remaining list.
+  These are pure state transitions. C object lifetime, linear use of the
+  updated handle and storage for distinct copies are client obligations.
+
+## Evidence and scope
+
+The [public theorems](../Silmaril/X86/ABI/SysV/Thms.lean) establish bank
+limits, rollback, stack alignment, ordered nonoverlapping spills,
+prefix independence and exact caller/callee agreement for one step and
+arbitrary lists. `vaArg_ranges` connects the queried memory slices to the
+relational value. `precondition_reads` and `postcondition_reads` recover
+the indexed arguments and result. `entry_traversal` and `entry_reads`
+connect entry to relational and executable traversal. The latter requires
+the correct union choices, a representable save base and final overflow
+pointer, and `SavedFor`. This sufficient prologue hypothesis equates just
+the queried register slices and live stack slices before and after saving.
+It can include padding within a slice.
+
+These results concern the specified call boundary. They do not certify a
+compiler, generated prologue, instruction trace, or all layouts against an
+external implementation. Floating arithmetic, C expression conversions,
+provenance, enum selection, C++ nontrivial object lowering, prototype-less
+calls, x32, APX and AMX state are outside the model. Lower language-specific
+types before planning. An array in a named signature is a by-value ABI
+object unless the frontend applies parameter adjustment. The profile
+rejects unsupported wide vector calls. The packed policy is an explicit
+extension. Arbitrary compiler attributes and flexible array tails require
+separate layout rules.
+
+## Sources and discrepancies
+
+* [AMD64 psABI, Low Level System Information](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/e1ce098331da5dbd66e1ffc74162380bcc213236/x86-64-ABI/low-level-sys-info.tex),
+  §§3.1.2, 3.2 and 3.5.7, revision `e1ce098331da5dbd66e1ffc74162380bcc213236`.
+  Source SHA-256 `2d42f2ab76b99a3b8456e6bc07e18314e85991119f72db90ca1175328e27b705`.
+* [Upstream correction of the FP limit](https://gitlab.com/x86-psABIs/x86-64-ABI/-/commit/ab2062ad5653913c39124548943b1177330e34c8).
+  The historical 304 assumed 16 vector argument registers. The current
+  last slot is XMM7 at 160 and the exhausted offset is 176.
+* Section 3.5.7 describes an exact count and its example table prints 3
+  while showing four occupied vector registers and omitting the unnamed
+  512-bit vector. We follow §3.2.3's explicit upper-bound rule. The
+  `wide` regression uses four registers and stack offsets 0, 32 and 64.
+  For stack traversal we use the actual required alignment, including
+  32/64 and over-aligned records, following §3.2.2 and the wide-vector
+  rule. The generic macro text only describes rounding to 16 above 8.
+* [WG14 C23 draft N3096](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3096.pdf),
+  integer promotions, function calls and variable arguments.
+
+## Reproduce
+
+Run these commands from the repository root with its pinned Lean toolchain and Lake manifest.
+
+```sh
+lake build --wfail Silmaril.X86.ABI.SysV.Defs Silmaril.X86.ABI.SysV.Thms Silmaril.X86.ABI.SysV.Examples.Thms
+bash scripts/check-layout.sh
+gcc -std=c11 -O0 -Wall -Wextra -Werror tests/x86/abi-sysv/crosscheck.c -o /tmp/sysv
+/tmp/sysv
+```
+
+On a host supporting AVX-512F, repeat the GCC command with `-mavx512f`
+and run the resulting binary. The [native probe](../tests/x86/abi-sysv/crosscheck.c)
+passed with GCC 14.2.0 on x86-64, both with and without that option.
+Disassembly of the wide call showed EAX set to 4. The probe checks selected
+layouts, materialized offsets, stack advancement, copy independence and values.
+The Lean examples distinguish executable guards from kernel-checked examples.
