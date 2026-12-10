@@ -35,23 +35,19 @@ namespace Payload12
 def toList (p : Payload12) : List UInt8 :=
   [p.b0, p.b1, p.b2, p.b3, p.b4, p.b5, p.b6, p.b7, p.b8, p.b9, p.b10, p.b11]
 
-def nthByte (s : String) (n : Nat) : UInt8 :=
-  if h : n < s.toUTF8.size then s.toUTF8[n]'h else 0
-
-/-- Construct a payload from a string literal.  The default proof checks its
-length while elaborating the literal; arbitrary non-ASCII bytes remain possible
-through the structure constructor. -/
+/-- UTF-8 bytes in wire order. The premise makes every index total. -/
 def ofString! (s : String) (h : s.toUTF8.size = 12 := by decide) : Payload12 :=
-  if _h : s.toUTF8.size = 12 then
-    ⟨nthByte s 0, nthByte s 1, nthByte s 2, nthByte s 3,
-      nthByte s 4, nthByte s 5, nthByte s 6, nthByte s 7,
-      nthByte s 8, nthByte s 9, nthByte s 10, nthByte s 11⟩
-  else
-    False.elim (_h h)
+  let bytes := s.toUTF8
+  have bound : bytes.size = 12 := h
+  ⟨bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5],
+    bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11]⟩
 
-syntax "cpuid_string! " str : term
-macro_rules
-  | `(cpuid_string! $s:str) => `(Payload12.ofString! $s)
+/-- Check the decoded literal at expansion time, then discharge the independent
+    byte-array length obligation when elaborating the constructor. -/
+macro "cpuid_string! " s:str : term => do
+  unless s.getString.utf8ByteSize == 12 do
+    Lean.Macro.throwErrorAt s "expected exactly 12 UTF-8 bytes"
+  `(Payload12.ofString! $s)
 
 def pack (p : Payload12) : CPUID.VendorTriple :=
   ⟨packUInt32LE p.b0 p.b1 p.b2 p.b3,
@@ -65,12 +61,11 @@ def unpack (v : CPUID.VendorTriple) : Payload12 :=
 
 @[simp] theorem unpack_pack (p : Payload12) : unpack (pack p) = p := by
   cases p
-  simp [pack, unpack, packUInt32LE_lowByte, packUInt32LE_byte1,
-    packUInt32LE_byte2, packUInt32LE_byte3]
+  simp [pack, unpack]
 
 @[simp] theorem pack_unpack (v : CPUID.VendorTriple) : pack (unpack v) = v := by
   cases v
-  simp [pack, unpack, packUInt32LE_bytes]
+  simp [pack, unpack]
 
 /-- The vendor values traditionally shown by CPUID tooling. -/
 def genuineIntel : Payload12 := cpuid_string! "GenuineIntel"
@@ -109,22 +104,14 @@ def ofLeaf0 (x : CPUID.Leaf0) : Leaf0Page :=
   ⟨x.maximum, Payload12.unpack x.vendor⟩
 
 @[simp] theorem of_to (x : Leaf0Page) : ofWords (toWords x) = x := by
-  cases x with
-  | mk maximum vendor =>
-    simp only [toWords, ofWords]
-    congr
-    exact Payload12.unpack_pack vendor
+  exact congrArg (Leaf0Page.mk x.maximum) (Payload12.unpack_pack x.vendor)
 
 @[simp] theorem to_of (w : CPUIDWords) : toWords (ofWords w) = w := by
   cases w
   simp [toWords, ofWords]
 
 @[simp] theorem ofLeaf0_toLeaf0 (x : Leaf0Page) : ofLeaf0 (toLeaf0 x) = x := by
-  cases x with
-  | mk maximum vendor =>
-    simp only [toLeaf0, ofLeaf0]
-    congr
-    exact Payload12.unpack_pack vendor
+  exact congrArg (Leaf0Page.mk x.maximum) (Payload12.unpack_pack x.vendor)
 
 @[simp] theorem toLeaf0_ofLeaf0 (x : CPUID.Leaf0) : toLeaf0 (ofLeaf0 x) = x := by
   cases x

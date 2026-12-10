@@ -13,158 +13,103 @@ words, so reserved and unrecognized bits are never discarded.
 
 namespace Silmaril.X86.CPUID.Pages
 
-namespace Leaf1Eax
+bitset_decl Leaf1Eax : 32 {
+  stepping : 0 + 4, model : 4 + 4, family : 8 + 4 { extended = 15 },
+  processorType : 12 + 2 { oem = 0, overdrive = 1, dual = 2 },
+  _ : 14 + 2, extendedModel : 16 + 4, extendedFamily : 20 + 8, _ : 28 + 4
+}
 
-def field (x : Word32) (lo width : Nat) : UInt32 :=
-  UInt32.ofBitVec (x.value.extractLsb' lo width |>.setWidth 32)
-def bit (x : Word32) (n : Nat) : Bool := x.bit n
+bitset_decl Leaf1Ebx : 32 {
+  brandIndex : 0 + 8, clflushUnits : 8 + 8, apicIdSpace : 16 + 8, initialApicId : 24 + 8
+}
 
-def stepping (x : Word32) : UInt32 := field x 0 4
-def model (x : Word32) : UInt32 := field x 4 4
-def family (x : Word32) : UInt32 := field x 8 4
-def processorType (x : Word32) : UInt32 := field x 12 2
-def extendedModel (x : Word32) : UInt32 := field x 16 4
-def extendedFamily (x : Word32) : UInt32 := field x 20 8
+/-- Encoded in units of eight bytes. Check CLFSH before using it. -/
+def Leaf1Ebx.clflushBytes (x : Leaf1Ebx) : Nat := 8 * x.clflushUnits.bits.toNat
 
-def knownMask : Word32 := BitSet.ofNat 32 (0x0fff3fff)
-def reserved (x : Word32) : Word32 := x.and knownMask.not
+bitset_decl Leaf1Ecx : 32 {
+  sse3 @ 0, pclmulqdq @ 1, dtes64 @ 2, monitor @ 3,
+  dsCpl @ 4, vmx @ 5, smx @ 6, eist @ 7,
+  tm2 @ 8, ssse3 @ 9, cnxtId @ 10, sdbg @ 11,
+  fma @ 12, cmpxchg16b @ 13, xtpr @ 14, pdcm @ 15,
+  _ : 16 + 1, pcid @ 17, dca @ 18, sse41 @ 19,
+  sse42 @ 20, x2apic @ 21, movbe @ 22, popcnt @ 23,
+  tscDeadline @ 24, aesni @ 25, xsave @ 26, osxsave @ 27,
+  avx @ 28, f16c @ 29, rdrand @ 30, hypervisor @ 31
+}
 
-end Leaf1Eax
+bitset_decl Leaf1Edx : 32 {
+  fpu @ 0, vme @ 1, de @ 2, pse @ 3,
+  tsc @ 4, msr @ 5, pae @ 6, mce @ 7,
+  cx8 @ 8, apic @ 9, _ : 10 + 1, sep @ 11,
+  mtrr @ 12, pge @ 13, mca @ 14, cmov @ 15,
+  pat @ 16, pse36 @ 17, psn @ 18, clfsh @ 19,
+  _ : 20 + 1, ds @ 21, acpi @ 22, mmx @ 23,
+  fxsr @ 24, sse @ 25, sse2 @ 26, ss @ 27,
+  htt @ 28, tm @ 29, _ : 30 + 1, pbe @ 31
+}
 
-namespace Leaf1Ebx
+/-- Display family/model rules in Intel SDM chapter 21 (base family 6 or 15).
+    AMD extends the model only for base family 15. -/
+structure Signature where
+  family : Nat
+  model : Nat
+  stepping : Nat
+  deriving DecidableEq, Repr
 
-def field (x : Word32) (lo width : Nat) : UInt32 :=
-  UInt32.ofBitVec (x.value.extractLsb' lo width |>.setWidth 32)
-def bit (x : Word32) (n : Nat) : Bool := x.bit n
+def Leaf1Eax.signature (x : Leaf1Eax) (profile : Profile := .intel) : Signature :=
+  let f := x.family.bits.toNat
+  let family := if f = 15 then f + x.extendedFamily.bits.toNat else f
+  let high := if f == 15 || (profile == .intel && f == 6) then x.extendedModel.bits.toNat else 0
+  ⟨family, 16 * high + x.model.bits.toNat, x.stepping.bits.toNat⟩
 
-def brandIndex (x : Word32) : UInt32 := field x 0 8
-def clflushLineSize (x : Word32) : UInt32 := field x 8 8
-def logicalProcessors (x : Word32) : UInt32 := field x 16 8
-def initialApicId (x : Word32) : UInt32 := field x 24 8
-
-def knownMask : Word32 := BitSet.ofNat 32 0xffffffff
-def reserved (x : Word32) : Word32 := x.and knownMask.not
-
-end Leaf1Ebx
-
-namespace Leaf1Ecx
-
-def bit (x : Word32) (n : Nat) : Bool := x.bit n
-
-def sse3 (x : Word32) := bit x 0
-def pclmulqdq (x : Word32) := bit x 1
-def dtes64 (x : Word32) := bit x 2
-def monitor (x : Word32) := bit x 3
-def dsCpl (x : Word32) := bit x 4
-def vmx (x : Word32) := bit x 5
-def smx (x : Word32) := bit x 6
-def est (x : Word32) := bit x 7
-def tm2 (x : Word32) := bit x 8
-def ssse3 (x : Word32) := bit x 9
-def cnxtId (x : Word32) := bit x 10
-def sdbg (x : Word32) := bit x 11
-def fma (x : Word32) := bit x 12
-def cmpxchg16b (x : Word32) := bit x 13
-def xtpr (x : Word32) := bit x 14
-def pdcm (x : Word32) := bit x 15
-def pcid (x : Word32) := bit x 17
-def dca (x : Word32) := bit x 18
-def sse41 (x : Word32) := bit x 19
-def sse42 (x : Word32) := bit x 20
-def x2apic (x : Word32) := bit x 21
-def movbe (x : Word32) := bit x 22
-def popcnt (x : Word32) := bit x 23
-def tscDeadline (x : Word32) := bit x 24
-def aesni (x : Word32) := bit x 25
-def xsave (x : Word32) := bit x 26
-def osxsave (x : Word32) := bit x 27
-def avx (x : Word32) := bit x 28
-def f16c (x : Word32) := bit x 29
-def rdrand (x : Word32) := bit x 30
-def hypervisor (x : Word32) := bit x 31
-
-def knownMask : Word32 := BitSet.ofNat 32 0xfffeffff
-def reserved (x : Word32) : Word32 := x.and knownMask.not
-
-end Leaf1Ecx
-
-namespace Leaf1Edx
-
-def bit (x : Word32) (n : Nat) : Bool := x.bit n
-
-def fpu (x : Word32) := bit x 0
-def vme (x : Word32) := bit x 1
-def de (x : Word32) := bit x 2
-def pse (x : Word32) := bit x 3
-def tsc (x : Word32) := bit x 4
-def msr (x : Word32) := bit x 5
-def pae (x : Word32) := bit x 6
-def mce (x : Word32) := bit x 7
-def cx8 (x : Word32) := bit x 8
-def apic (x : Word32) := bit x 9
-def sep (x : Word32) := bit x 11
-def mtrr (x : Word32) := bit x 12
-def pge (x : Word32) := bit x 13
-def mca (x : Word32) := bit x 14
-def cmov (x : Word32) := bit x 15
-def pat (x : Word32) := bit x 16
-def pse36 (x : Word32) := bit x 17
-def psn (x : Word32) := bit x 18
-def clfsh (x : Word32) := bit x 19
-def ds (x : Word32) := bit x 21
-def acpi (x : Word32) := bit x 22
-def mmx (x : Word32) := bit x 23
-def fxsr (x : Word32) := bit x 24
-def sse (x : Word32) := bit x 25
-def sse2 (x : Word32) := bit x 26
-def ss (x : Word32) := bit x 27
-def htt (x : Word32) := bit x 28
-def tm (x : Word32) := bit x 29
-def pbe (x : Word32) := bit x 31
-
-def knownMask : Word32 := BitSet.ofNat 32 0xebdffbff
-def reserved (x : Word32) : Word32 := x.and knownMask.not
-
-end Leaf1Edx
-
-/-- A typed leaf-1 result. -/
 structure Leaf1Page where
-  eax : Word32
-  ebx : Word32
-  ecx : Word32
-  edx : Word32
+  eax : Leaf1Eax
+  ebx : Leaf1Ebx
+  ecx : Leaf1Ecx
+  edx : Leaf1Edx
   deriving DecidableEq, Repr
 
 namespace Leaf1Page
 
 def toWords (x : Leaf1Page) : CPUIDWords :=
-  ⟨UInt32.ofBitSet x.eax, UInt32.ofBitSet x.ebx,
-    UInt32.ofBitSet x.ecx, UInt32.ofBitSet x.edx⟩
+  ⟨x.eax.toWord, x.ebx.toWord, x.ecx.toWord, x.edx.toWord⟩
+
 def ofWords (w : CPUIDWords) : Leaf1Page :=
-  ⟨UInt32.toBitSet w.eax, UInt32.toBitSet w.ebx,
-    UInt32.toBitSet w.ecx, UInt32.toBitSet w.edx⟩
-def toLeaf1 (x : Leaf1Page) : CPUID.Leaf1 :=
-  ⟨UInt32.ofBitSet x.eax, UInt32.ofBitSet x.ebx,
-    UInt32.ofBitSet x.ecx, UInt32.ofBitSet x.edx⟩
-def ofLeaf1 (x : CPUID.Leaf1) : Leaf1Page :=
-  ⟨UInt32.toBitSet x.eax, UInt32.toBitSet x.ebx,
-    UInt32.toBitSet x.ecx, UInt32.toBitSet x.edx⟩
+  ⟨.ofWord w.eax, .ofWord w.ebx, .ofWord w.ecx, .ofWord w.edx⟩
 
-@[simp] theorem of_to (x : Leaf1Page) : ofWords (toWords x) = x := by
-  cases x
-  simp only [ofWords, toWords, UInt32.to_ofBitSet]
+def toLeaf1 (x : Leaf1Page) : Leaf1 := Leaf1.ofWords x.toWords
+def ofLeaf1 (x : Leaf1) : Leaf1Page := ofWords x.toWords
 
-@[simp] theorem to_of (w : CPUIDWords) : toWords (ofWords w) = w := by
-  cases w
-  simp only [ofWords, toWords, UInt32.of_toBitSet]
+@[simp] theorem of_to (x : Leaf1Page) : ofWords (toWords x) = x := rfl
+@[simp] theorem to_of (w : CPUIDWords) : toWords (ofWords w) = w := rfl
+@[simp] theorem ofLeaf1_toLeaf1 (x : Leaf1Page) : ofLeaf1 (toLeaf1 x) = x := rfl
+@[simp] theorem toLeaf1_ofLeaf1 (x : Leaf1) : toLeaf1 (ofLeaf1 x) = x := rfl
 
-@[simp] theorem ofLeaf1_toLeaf1 (x : Leaf1Page) : ofLeaf1 (toLeaf1 x) = x := by
-  cases x
-  simp only [ofLeaf1, toLeaf1, UInt32.to_ofBitSet]
+theorem stepping_eq (x : Leaf1Page) :
+    UInt32.ofNat x.eax.stepping.bits.toNat = x.toLeaf1.stepping := by
+  simp [Leaf1Eax.stepping, Leaf1Eax.stepping.range, Bitfield.Slice.read, Leaf1.stepping,
+    toLeaf1, Leaf1.ofWords, toWords, Nat.shiftRight_eq_div_pow]
+  rfl
 
-@[simp] theorem toLeaf1_ofLeaf1 (x : CPUID.Leaf1) : toLeaf1 (ofLeaf1 x) = x := by
-  cases x
-  simp only [ofLeaf1, toLeaf1, UInt32.of_toBitSet]
+theorem model_eq (x : Leaf1Page) :
+    UInt32.ofNat x.eax.model.bits.toNat = x.toLeaf1.model := by
+  simp [Leaf1Eax.model, Leaf1Eax.model.range, Bitfield.Slice.read, Leaf1.model,
+    toLeaf1, Leaf1.ofWords, toWords, Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem family_eq (x : Leaf1Page) :
+    UInt32.ofNat x.eax.family.bits.toNat = x.toLeaf1.family := by
+  simp [Leaf1Eax.family, Leaf1Eax.family.range, Bitfield.Slice.read, Leaf1.family,
+    toLeaf1, Leaf1.ofWords, toWords, Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem fpu_eq (x : Leaf1Page) : x.edx.fpu = x.toLeaf1.hasFpu := rfl
+theorem vme_eq (x : Leaf1Page) : x.edx.vme = x.toLeaf1.hasVme := rfl
+theorem apic_eq (x : Leaf1Page) : x.edx.apic = x.toLeaf1.hasApic := rfl
+theorem sse_eq (x : Leaf1Page) : x.edx.sse = x.toLeaf1.hasSse := rfl
+theorem sse2_eq (x : Leaf1Page) : x.edx.sse2 = x.toLeaf1.hasSse2 := rfl
+theorem sse3_eq (x : Leaf1Page) : x.ecx.sse3 = x.toLeaf1.hasSse3 := rfl
+theorem avx_eq (x : Leaf1Page) : x.ecx.avx = x.toLeaf1.hasAvx := rfl
 
 end Leaf1Page
 
