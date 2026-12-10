@@ -172,15 +172,23 @@ and refutes it with the Boolean identity function.
   per claim in order of first occurrence. The whole Boolean expression
   must check at those parameters. For an unannotated theorem or lemma
   with a leading unrestricted `forall`, the solver can infer parameters
-  visible in the domains of distinct names. The [certificate][closure]
+  visible in the domains of distinct names. Parentheses and
+  `begin … end` may enclose the quantifier. The [certificate][closure]
   retains source order, resolution and domain inference. The matrix
-  must lower at those rigid domains. Inspect `goal.claim.body.params`
+  must lower at those rigid domains under the original policy.
+  Registered schemes, including inline definitions, can propose domains.
+  A hook refusal during checking still rejects the claim. Inspect `goal.claim.body.params`
   and `.locals` for the two lists.
 * This inference requires an annotation-free resolvable matrix and
   rejects ambiguous hidden instances. Monomorphic quantifiers,
   existentials, restricted binders and expressions requiring adapters
   remain subject to the ordinary expression policy. There is no general
   inference across arbitrary nested quantifiers or class constraints.
+  The [Tuple example][tuple-claims] proves the original parenthesized
+  [`fst_snd`][fst-snd] for every pair of pointed carriers. It links
+  the two projection definitions and the [prover-specific inline
+  comparator][inline-comparator] using the manual client's predicate
+  model and the pattern and inline adapters.
 * `Development.obligation_origin` preserves satisfaction in the original
   runtime. `adapted_sentence` identifies universal truth with validity
   under the pinned contract. `closed_sentence` also varies the nominal
@@ -263,8 +271,8 @@ imports read no ambient files. The examples exercise small batches with
 default heartbeat and recursion limits.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.Manual
-for part in Defs Notation Thms Examples Standard StandardExamples Manual; do
+lake build --wfail +Silmaril.Logic.Lem.Shallow.Examples +Silmaril.Logic.Lem.Shallow.StandardExamples +Silmaril.Logic.Lem.Shallow.Manual +Silmaril.Logic.Lem.Shallow.TupleClaims
+for part in Defs Notation Thms Examples Standard StandardExamples Manual TupleClaims; do
   lake env leanchecker "Silmaril.Logic.Lem.Shallow.$part" || exit 1
 done
 ```
@@ -289,3 +297,6 @@ done
 [closure]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Claims.lean
 [claim-check]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean
 [joint]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
+[tuple-claims]: ../../../Silmaril/Logic/Lem/Shallow/TupleClaims.lean
+[fst-snd]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L38
+[inline-comparator]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L77

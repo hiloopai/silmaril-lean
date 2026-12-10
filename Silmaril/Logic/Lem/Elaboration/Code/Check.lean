@@ -40,23 +40,24 @@ def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns :
 
 /-- Infer a polymorphic context only at the outermost unrestricted
 universal of a logical claim. Recheck the matrix at the rigid domains. -/
-def universalClaim? (fuel : Nat) (w : World) (ns : Namespace) :
-    (e : Surface.ExprNode) → Option (Check (ClaimBody w ns e))
-  | .quant true bs body =>
+def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Namespace)
+    (e : Surface.ExprNode) :
+    Option (Check (ClaimBody w ns e)) :=
+  match head : leadingUniversal e with
+  | none => none
+  | some (bs, body) =>
     match names : universalNames bs with
     | none => none
     | some ls =>
       if ok : ls.Nodup ∧ ∀ x ∈ ls, ns.constructorAt [x] = none then do
-        let u ← resolveExpr w ns fuel ls body
+        let u ← resolveExpr w.signatures ns fuel ls body
         match domains : inferDomains u.val with
         | none => none
-        | some ds =>
-          match typed : Inference.check ds.ctx u.val .bool with
-          | none => some (reject body.span "ambiguous or ill-typed universal claim")
-          | some t => some (.ok (.schema ls ds body.val
-              (.universal names ok.1 ok.2 u.property domains) ⟨t, (u.property.checked typed).1⟩))
+        | some ds => some do
+          let t ← requireType body.span .bool
+            (← synthWith w hook ns ds.params fuel ls ds.ctx body (some .bool))
+          return .schema ls ds body.val (.universal head names ok.1 ok.2 u.property domains) t
       else some (reject body.span "duplicate or constructor name in universal claim")
-  | _ => none
 
 def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
     (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) : Check (ClaimBody w ns e.val) := do
@@ -65,7 +66,7 @@ def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
     let t ← checkBodyWith fuel w hook ns ⟨ps, .bool⟩ e
     return .schema [] ⟨ps, Fin.elim0⟩ e.val .rigid t
   unless kind matches .assertion do
-    if let some result := universalClaim? fuel w ns e.val then return ← result
+    if let some result := universalClaim? fuel w hook ns e.val then return ← result
   return .concrete (← checkBodyWith fuel w hook ns ⟨[], .bool⟩ e)
 
 def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
