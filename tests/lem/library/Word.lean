@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Logic.Lem.Library.Word.Bodies.Text
+meta import Silmaril.Logic.Lem.Library.Word.Bodies.Text
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Word.Canonical
@@ -199,17 +201,21 @@ private def bodyFiles (boolFile basic maybeFile tuple num ls word : Surface.File
     ["Numeral", "natFromNumeral", "NumAdd", "natAdd", "NumMinus", "natMinus",
      "Ord", "natLess", "natLessEqual", "natGreater", "natGreaterEqual"] ["nat"]
   let ls := bodySlice ls ["Maybe", "Num", "Basic_classes", "Tuple"]
-    ["::", "reverseAppend", "reverse", "map_tr", "count_map", "map", "length",
+    ["::", "++", "reverseAppend", "reverse", "map_tr", "count_map", "map", "length",
      "dest_init_aux", "dest_init", "splitAtAcc", "splitAt", "take", "drop", "splitWhile_tr", "splitWhile", "dropWhile"] []
   let aux ← Surface.parseFileNamed "list.lem"
     "val dest_init_aux : forall 'a. list 'a -> 'a -> list 'a -> list 'a * 'a"
   let word := bodySlice word ["Maybe", "Bool", "List", "Num", "Basic_classes"]
-    ["bitSequence", "bitSeqNot", "WordNot", "bitSeqFromBoolList", "cleanBitSeq", "bitSeqArithmeticShiftRight",
+    ["bitSequence", "bitSeqNot", "WordNot", "bitSeqFromBoolList", "resizeBitSeq", "cleanBitSeq", "bitSeqArithmeticShiftRight",
      "WordAsr"] ["bitSequence"]
   let client ← Surface.parseFileNamed "client.lem" "
 open import Word Maybe
 val invert : bitSequence -> bitSequence
 let invert x = lnot x
+val finite : nat -> bitSequence -> bitSequence
+let finite n x = resizeBitSeq (Just n) x
+val unlimited : bitSequence -> bitSequence
+let unlimited x = resizeBitSeq Nothing x
 val shift : bitSequence -> nat -> bitSequence
 let shift x n = x asr n
 val empty : list bool -> bool
@@ -220,8 +226,15 @@ let fromBits xs = match bitSeqFromBoolList xs with
   | Just x -> x end"
   return [boolean, classes, maybeFile, tuple, num, {ls with decls := aux.decls ++ ls.decls}, word, client]
 
+private def withWidths (t : Surface.Target) (files : List Surface.File) :
+    Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types files) := do
+  let p ← Standard.prepare t files
+  let hooks := {p.hooks with
+    expression := fun w hr hd => Bodies.Site.resizeHint (p.hooks.expression w hr hd)}
+  return ⟨p, ← linkFilesWith p.rules p.types hooks files⟩
+
 private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
-  (Standard.linkFiles t files).bind fun ⟨plan, dev⟩ => do
+  (withWidths t files).bind fun ⟨plan, dev⟩ => do
     let some s := Representation.discover? plan.groups | reject default "wrong BitSeq schemas"
     let a := Representation.bitSequence
     let some f := Shallow.value? dev ["Client", "invert"] ⟨0, .arr a a⟩ | reject default "missing invert"
@@ -229,6 +242,10 @@ private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check
     let some h := Shallow.value? dev ["Word", "cleanBitSeq"] ⟨0, .arr a a⟩ | reject default "missing clean"
     let some r := Shallow.value? dev ["Client", "shift"] ⟨0, .arr a (.arr .nat a)⟩ | reject default "missing shift"
     let some e := Shallow.value? dev ["Client", "empty"] ⟨0, .arr (.list .bool) .bool⟩ | reject default "missing empty"
+    let some u := Shallow.value? dev ["Client", "unlimited"] ⟨0, .arr a a⟩ | reject default "missing unlimited"
+    let some z := Shallow.value? dev ["Client", "finite"] ⟨0, .arr .nat (.arr a a)⟩ | reject default "missing finite"
+    let unlimited := u.apply Fin.elim0
+    let finite := z.apply Fin.elim0
     let invert := f.apply Fin.elim0
     let fromBits := g.apply Fin.elim0
     let clean := h.apply Fin.elim0
@@ -245,14 +262,20 @@ private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check
           let v := s.iso x
           must (s.iso.symm (invert v) == x.complement) s!"lnot on {repr x}"
           must (s.iso.symm (clean v) == x.clean) s!"cleanBitSeq on {repr x}"
+          must (s.iso.symm (unlimited v) == BitSeq.resize none x) s!"unbounded resize on {repr x}"
           for k in ([0, 1, 2, 7] : List Nat) do
+            must (s.iso.symm (finite k v) == BitSeq.resize (some k) x) s!"resize to {k} on {repr x}"
             must (s.iso.symm (shift v k) == x.shiftArithmetic k) s!"asr by {k} on {repr x}"
 
 private def source (dir name hash : String) : IO Surface.File := do
   let path := System.FilePath.mk dir / "library" / name
   let result ← IO.Process.run {cmd := "sha256sum", args := #[path.toString]}
   unless result.startsWith (hash ++ " ") do throw (IO.userError ("wrong pin for " ++ name))
-  IO.ofExcept ((Surface.parseFileNamed name (← IO.FS.readFile path)).mapError toString)
+  let input ← IO.FS.readFile path
+  for (file, literal) in Bodies.Text.excerpts do
+    if file == name && !input.contains literal then
+      throw (IO.userError s!"missing literal in {name}: {literal.take 64}")
+  IO.ofExcept ((Surface.parseFileNamed name input).mapError toString)
 
 public def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a pinned Lem checkout")

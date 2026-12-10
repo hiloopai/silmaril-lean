@@ -144,7 +144,8 @@ With a checkout of Lem at the revision linked above, run
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
-  +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests
+  +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
+  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples
 lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
 ```
 
@@ -186,12 +187,14 @@ It recovers finite, unbounded and zero-length payloads, including redundant
 sign bits. Structural equality keeps those distinctions.
 
 The third slice runs the original `bitSeqFromBoolList`, `cleanBitSeq`,
-`bitSeqNot` and `bitSeqArithmeticShiftRight` bodies through Standard.
+`bitSeqNot`, `bitSeqArithmeticShiftRight` and `resizeBitSeq` bodies through
+Standard.
 Complement and arithmetic shift use the release's instance bodies.
 The client compares the option tag and payload for every Boolean list
 through length three. It checks both signs, five length tags
 (unbounded, 0, 1, 3 and 5) and shift counts 0, 1, 2 and 7. This
-gives 150 raw sequences per target. The comparisons use structural
+gives 150 raw sequences per target. Each is resized to unbounded
+length and to lengths 0, 1, 2 and 7. The comparisons use structural
 equality after reading the allocated constructor fields.
 
 This slice restricts [Basic_classes.Ord](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L142)
@@ -201,9 +204,46 @@ it supplies the missing signature of `dest_init_aux`, removes the unused
 `rec` marker from the `splitAt` wrapper, and keeps the ordinary bodies
 without target-specific inline replacements and printer directives.
 The checker validates the bodies, including descent in the recursive
-list helpers. No Word bodies are rewritten. These comparisons are
-finite regressions. A general correspondence proof for the compiled
-bodies is still open.
+list helpers. The optional length match in `resizeBitSeq` begins with
+polymorphic `Nothing`. `Bodies.Site.resizeHint` supplies the expected
+`maybe nat` type for the match on `(new_len, len)`. Both checkers use
+this hint and check all the original branches.
+
+## Certified sequence definitions
+
+[Word.Bodies.Thms](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Thms.lean)
+proves `from_eq`, `clean_eq`, `invert_eq`, `shift_eq` and `resize_eq` for
+the compiled bindings on **all** inputs. The argument `s` witnesses
+allocation of the Maybe and BitSeq schemas on the scalar carriers.
+[Examples](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Examples.lean)
+constructs one such allocation and adapts any recognized Standard
+preparation. No normalization or bound on the input is required.
+`resize_zero`, `resize_finite` and `shift_machine` transport the
+zero-width, positive-width and arithmetic shift laws to the source.
+
+[Text](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Text.lean) quotes
+the release bindings with `lem_files%`. The pinned replay checks the
+literal bytes in the original files. `Operation.declared_eq` checks
+each operation's source signature. The proof uses a specialized import
+context with explicit scalar and Boolean methods, the Numeral selector
+and actual datatype operators. Seventeen List bindings are compiled at
+the required Boolean instance. `Site.check` checks their nonrecursive
+right-hand sides, including the `splitAt` wrapper. `Loop.valid` obtains
+equations of the recursive bodies from the spine compiler's descent
+proof. List induction covers the switch to tail recursion in
+`count_map` at 5000. `Site.publish_eq` identifies the cached evaluation
+with an ordinary definition extension.
+
+[Operation.meaning](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Targets.lean)
+gives equality of whole functions. For any HOL4 model or Isabelle/HOL
+table whose reduct agrees with the translated imports, `hol4_iff` and
+`isabelle_iff` characterize satisfaction of the translated defining
+equation by the new symbol having the reference meaning. They leave
+the new symbol unconstrained in the hypotheses. These results concern
+the displayed specializations. Equality with terms from an arbitrary
+whole-file Standard run or with pre-existing foreign symbols is open.
+
+## Reference conversions
 
 The reference functions in `BitSeq` give the equations of the Lem
 definitions independently of the linker. They do not replace source
@@ -234,8 +274,8 @@ the [Num profile](lem-numbers.md), including the unspecified HOL4 integer
 zero-divisor functions. For −11 divided by 4 the sequence quotient is −3
 and the machine quotient is −2. `SequenceTests` also checks the source's
 padding for an empty prefix in `setBit` and an oversized logical shift.
-These results concern the reference functions. Correspondence for the
-recursive Lem bodies and their overloaded library instances remains open.
+These arithmetic comparisons concern the reference functions.
+Correspondence for the full collection of overloaded instances remains open.
 
 ## When do sequence and machine operations agree?
 
