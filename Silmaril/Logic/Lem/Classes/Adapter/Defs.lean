@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
-public import Silmaril.Logic.Lem.Classes.Adapter.Grouped
+public import Silmaril.Logic.Lem.Classes.Adapter.Keys
 public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 
 /-! # Type classes in the standard Lem file linker -/
@@ -59,8 +59,9 @@ inductive ApplicationRule :
     (f : Frame) → Namespace → (ps ls : List String) → (Γ : Core.Ctx ps.length ls.length) →
     Surface.ExprNode → (a : Core.Ty ps.length) → Core.Term f.frag Γ a → List (Elaboration.Premise f.frag ps) → Prop where
   | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
-      {ns ps ls Γ f x a t cs} :
-      Application w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ (.app f x) t cs →
+      {ns ps ls Γ δ f x a key t cs} :
+      KeyedApplication w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ
+        (Input w ns ps ls Γ) δ (.app f x) key t cs →
       ApplicationRule w.frame ns ps ls Γ (.app f x) a t cs
 
 /-- The typed log must grow by the very note whose publication and
@@ -126,14 +127,16 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
           return Elaboration.Installation.step (f.comp (.note v n)) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
         else reject d.span "publication disagrees with the checked class body"
     else none
+  expressionKeys w hr _ ns _ go _ _ δ e hint :=
+    match e with
+    | ⟨_, .app f x⟩ =>
+      let ctx := (inventory (inc.readNotes hr) ns).context
+      keyedApp ctx go (inputReader fuel) δ fuel hr f x
+        (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint
+    | _ => none
   expression w hr _ ns ps go ls Γ e hint :=
     let ctx := (inventory (inc.readNotes hr) ns).context
-    let grouped : Option (Elaboration.Check (Elaboration.Synth w ns ps ls Γ e.val)) :=
-      match e with
-      | ⟨_, .app f x⟩ => groupedApp ctx go ls Γ fuel hr f x
-          (fun _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint
-      | _ => none
-    grouped <|> expressionWith w ctx ns ps ls Γ e hr
+    expressionWith w ctx ns ps ls Γ e hr
       (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint
 
 /-- Compose with the regular hooks in a policy containing both

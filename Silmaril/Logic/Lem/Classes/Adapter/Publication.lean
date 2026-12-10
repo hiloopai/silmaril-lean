@@ -26,9 +26,28 @@ def activeMethods (t : Surface.Target) (ms : List Surface.Method) : List Surface
 def clearMethods (s : Scope) (ms : List Surface.Method) : Bool :=
   ms.all (fun m => s.available m.name.val && s.validAlias m.name.val m.ascii)
 
+/-- A stored key describes the plain type of this very method in
+the namespace preceding the class, with its one rigid parameter. -/
+def MethodKey (ns : Namespace) (param : Surface.Param) (ms : List Surface.Method)
+    (slot : String × Elaboration.Shape.Binding) : Prop :=
+  ∃ x m, param = .ty x ∧ m ∈ ms ∧ ∃ (a : Core.Ty 1) (k : TupleShape.Key a),
+    Elaboration.TypeIn ns [x.val] m.ty.val a ∧ Elaboration.Shape.TypeOf ns [x.val] m.ty.val k.val ∧
+    slot = (m.name.val, ⟨⟨1, a⟩, k⟩)
+
+def methodKeys (ns : Namespace) (arg : Surface.Param) (ms : List Surface.Method) (fuel : Nat) :
+    List {slot // MethodKey ns arg ms slot} :=
+  match arg with
+  | .ty x => ms.attach.filterMap fun ⟨m, hm⟩ => do
+    let ⟨a, ha⟩ ← (Elaboration.lowerTypeIn ns [x.val] fuel m.ty).toOption
+    let ⟨key, hk⟩ ← Elaboration.Shape.annotation ns [x.val] fuel m.ty a
+    return ⟨_, x, m, rfl, hm, a, key, ha, hk, rfl⟩
+  | .length _ => []
+
 /-- A class occupies a type name but introduces no type constructor.
 Both spellings of each active method share a single selector. -/
-def classNames (s : Scope) (x : String) (ms : List Surface.Method) : Publication where
+def classNames (s : Scope) (x : String) (ms : List Surface.Method)
+    (keys : List (String × Elaboration.Shape.Binding) := []) : Publication where
+  schemeKeys := keys
   typeReservations := [x]
   values := ms.map (·.name.val)
   aliases := ms.filterMap fun m => m.ascii.map (fun y => (y, s.key m.name.val))
@@ -40,6 +59,7 @@ def signatureNames {ns lookup ty} (x : String) (ascii : Option String)
     (a : Source.SignatureIn ns lookup ty) : Publication where
   metadata := [qualifiedTag x]
   pending := some (x, ascii, ⟨a.sig.params, a.qualified.lower.body⟩)
+  schemeKeys := a.shape.toList.map fun z => (x, ⟨a.sig.scheme, z.val⟩)
 
 def definitionNames (x : String) : Publication := { values := [x], metadata := [qualifiedTag x] }
 
@@ -107,9 +127,10 @@ def handles (s : Scope) (d : Surface.Decl) (fuel : Nat) : Bool :=
 
 def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) (fuel : Nat) : Check Publication :=
   match d.val with
-  | .classDef _ x _ ms =>
+  | .classDef _ x arg ms =>
     let active := activeMethods t ms
-    if clearMethods s active then .ok (classNames s x.val active)
+    if clearMethods s active then
+      .ok (classNames s x.val active ((methodKeys s.visible arg active fuel).map Subtype.val))
     else reject d.span "duplicate or invalid method name"
   | .instanceDef .. => .ok (instanceNames d.span)
   | .spec x ascii ty => do

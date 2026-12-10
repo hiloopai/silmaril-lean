@@ -24,9 +24,16 @@ Use it only when the grouping of every dictionary goal is recoverable. -/
 def clearUse {F : Fragment} {s : Scheme} {n : Nat} (u : Symbol F s) (σ : Fin s.arity → Ty n) : Bool :=
   u.needs.all fun p => Grouping.clear (σ p.param)
 
+/-- A formal product domain can itself collide after specialization,
+even if the individual dictionary parameter is just a binary pair.
+Abstract obligations use the supplied locals and select no factory. -/
+def clearCall {F : Fragment} {s : Scheme} {n : Nat} (u : Symbol F s) (σ : Fin s.arity → Ty n) : Bool :=
+  u.needs.isEmpty || (clearUse u σ &&
+    (Grouping.clear (s.body.subst σ) || u.needs.all (fun r => isParam (σ r.param))))
+
 def clearUses {F : Fragment} {n : Nat} :
     {d : Nat} → {Γ : Ctx n d} → {a : Ty n} → Term (source F) Γ a → Bool
-  | _, _, _, .global r => clearUse r.sym r.args
+  | _, _, _, .global r => clearCall r.sym r.args
   | _, _, _, .lam t => clearUses t
   | _, _, _, .app f x => clearUses f && clearUses x
   | _, _, _, _ => true

@@ -46,6 +46,24 @@ theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
     ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
   Proofs.application h enabled δ ρ
 
+theorem SchemeAt.unique {k s} {x y : Elaboration.Shape.Scheme s}
+    (h : SchemeAt ctx ns k x) (j : SchemeAt ctx ns k y) : x = y :=
+  Proofs.scheme_unique h j
+
+theorem ChosenAt.eval_iff {n d} {Γ : Ctx n d} {env : Given F Γ} {rs g k t} (h : ChosenAt env rs g k t)
+    (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (x) :
+    ValueAt M δ ρ env rs g k x ↔ x = t.eval M δ ρ :=
+  Proofs.chosen_eval h M δ ρ x
+
+/-- Every source operand agrees with the same grouped substitution.
+The selected dictionaries determine the checked term's denotation. -/
+theorem KeyedApplication.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    {R locals e cs a key} {t : Term w.frag Γ a} (h : KeyedApplication w ctx ns ps ls Γ R locals e key t cs)
+    (enabled : w.rules.isSome) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    KeyedValue w ctx ns ps ls Γ R locals e cs δ ρ key (t.eval w.runtime δ ρ) :=
+  Proofs.keyed h enabled δ ρ
+
 /-- A different binding name discharges exactly the pending local
 key selected by the visible ASCII alias. -/
 theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (ne : x.val ≠ y) :

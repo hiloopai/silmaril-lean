@@ -14,7 +14,7 @@ inductive Note where
   | cls (c : Class) (fields : List c.Field)
   | factory (k : Key) (r : Profile) (overridden : Option Profile)
   | specification (k : Key) (q : Spec)
-  | definition (k : Key) (q : Qualified)
+  | definition (k : Key) (q : Qualified) (formals : List Surface.Pattern := [])
   | replacement (k : Key)
 
 /-- Freeze identities at their declarations. Subsequent definitions
@@ -35,7 +35,9 @@ def Inventory.add (info : Inventory) : Note → Inventory
                 context.erased := if is.isEmpty then c :: info.context.erased else info.context.erased }
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
-  | .definition k q => { info with context.qualified := (k, q) :: info.context.qualified }
+  | .definition k q ps =>
+    { info with context.qualified := (k, q) :: info.context.qualified
+                context.formals := (k, ps) :: info.context.formals }
   | .replacement k => { info with context.replacements := (k, alternative k) :: info.context.replacements }
 
 def Inventory.visible (info : Inventory) (ns : Namespace) : Inventory :=
@@ -54,6 +56,14 @@ abbrev Inventory.readInstance (info : Inventory) (ns : Namespace) :=
 has an empty dictionary prefix. -/
 def Inventory.spec (info : Inventory) (s : Scope) (x : String) : Option Spec :=
   info.specs.lookup (s.key x) <|> (s.pending.lookup x).map fun sig => (sig.params, ⟨sig.scheme, []⟩)
+
+/-- Mixed inference flattens tuple binders. Retain their original
+patterns for later calls, only if there was no specification. -/
+def Inventory.valueNote (info : Inventory) (s : Scope) (x : String) (rhs : Surface.Expr) (q : Qualified) : Note :=
+  let ps := match info.spec s x, rhs.val with
+    | none, .lambda ps _ => ps
+    | _, _ => []
+  .definition (s.key x) q ps
 
 /-- The alternate body must have exactly the original qualified scheme.
 Retain declared names for annotations and use hidden names for inference. -/
@@ -111,10 +121,12 @@ def overrides (notes : List Note) : List (Key × Profile) :=
 to the preceding world and the frozen metadata for subsequent uses. -/
 inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     (info : Inventory) : Elaboration.Publication → World → Note → Prop where
-  | cls (c : Class) {flag x arg ms v} :
+  | cls (c : Class) {flag x arg ms v}
+      {keys : List {slot // MethodKey s.visible arg (activeMethods target ms) slot}} :
       d.val = .classDef flag x arg ms → clearMethods s (activeMethods target ms) →
       Source.ClassIn s.visible s.path d.val c → Projections c w (activeFields target d.val c) v →
-      Installs target w s d info (classNames s x.val (activeMethods target ms)) v (.cls c (activeFields target d.val c))
+      Installs target w s d info (classNames s x.val (activeMethods target ms) (keys.map Subtype.val))
+        v (.cls c (activeFields target d.val c))
   | instanceDef (a : Source.ParsedInstance) (body : Body w.frag a.profile.builder.lower) {old} :
       info.Instance s.visible d.val a →
       a.profile.cls ∉ info.context.erased → freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
@@ -141,7 +153,7 @@ inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surfac
       binding d.val = some (x, e) → w.lookup (s.key (primary s x)) = none →
       Defines w info.context s.visible e (info.spec s (primary s x)) out →
       Installs target w s d info (definitionNames (primary s x))
-        (w.extend (s.key (primary s x)) _ out.2) (.definition (s.key (primary s x)) out.1)
+        (w.extend (s.key (primary s x)) _ out.2) (info.valueNote s (primary s x) e out.1)
 
 structure Change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) where
   world : World
@@ -154,11 +166,12 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     (info : Inventory) (fuel : Nat) : Check (Change target w s d info) := do
   let lookup := info.constraints s.visible
   match hd : d.val with
-  | .classDef _ _ _ ms =>
+  | .classDef _ _ arg ms =>
     if h : clearMethods s (activeMethods target ms) then
       (Source.readClassIn s.visible fuel s.path d).bind fun ⟨c, hc⟩ => do
         let ⟨v, f, hf⟩ ← project d.span c w (activeFields target d.val c)
-        return ⟨v, f, _, _, .cls c hd h hc hf⟩
+        let keys := methodKeys s.visible arg (activeMethods target ms) fuel
+        return ⟨v, f, _, _, .cls c (keys := keys) hd h hc hf⟩
     else reject d.span "duplicate or invalid method name"
   | .instanceDef .. =>
     (info.readInstance s.visible fuel d).bind fun ⟨v, hv⟩ =>

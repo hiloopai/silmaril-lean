@@ -43,7 +43,7 @@ inductive Destination (w : World) (s : Scope) (info : Inventory) (node : Surface
       (info.spec s (primary s x) = some (ps, q) ∨
         info.spec s (primary s x) = none ∧ ps = Elaboration.inferredNames q.plain.arity) →
       Destination w s info node rhs (ps, q) (s.key (primary s x))
-        (definitionNames (primary s x)) (.definition (s.key (primary s x)) q)
+        (definitionNames (primary s x)) (info.valueNote s (primary s x) rhs q)
   | replacement (k rhs req) (sym : w.frag.Const req.2.lower) :
       replacement s node = some (k, rhs) → info.original s k = some req → w.lookup k = some ⟨_, sym⟩ →
       Destination w s info node rhs req (alternative k) (replacementNames k) (.replacement k)

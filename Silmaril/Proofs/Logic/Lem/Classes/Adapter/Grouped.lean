@@ -23,6 +23,37 @@ theorem argument_eval {env : Given F Γ} {rs args} {u : Symbol F s} {σ : Fin s.
   · rintro rfl
     exact ⟨a, ha, e, he, value⟩
 
+private theorem formals_unique {n ps} {a b c : Ty n} (h : Formals ps a b)
+    (j : Formals ps a c) : b = c := by
+  induction h generalizing c <;> cases j <;> first | rfl | contradiction | congr 1; apply_assumption; assumption
+
+theorem scheme_unique {ctx ns k s} {x y : Elaboration.Shape.Scheme s}
+    (h : SchemeAt ctx ns k x) (j : SchemeAt ctx ns k y) : x = y := by
+  by_cases hc : TupleShape.clear s.body
+  · exact (x.eq_of_clear hc).trans (y.eq_of_clear hc).symm
+  rcases h with h | ⟨h, h' | ⟨_, _, hs, _, _, a⟩⟩
+  · rcases j with j | ⟨j, _⟩
+    · simpa using h.symm.trans j
+    · simp [j] at h
+  · contradiction
+  · rcases j with j | ⟨_, j' | ⟨_, _, js, _, _, b⟩⟩
+    · simp [h] at j
+    · contradiction
+    · cases Option.some.inj (hs.symm.trans js)
+      exact Subtype.ext (formals_unique a b)
+
+theorem chosen_eval {env : Given F Γ} {rs g k t} (h : ChosenAt env rs g k t)
+    (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (x) :
+    ValueAt M δ ρ env rs g k x ↔ x = t.eval M δ ρ := by
+  obtain ⟨e, chose, hb⟩ := h
+  have value := hb.interpret (M := M) ρ
+  constructor
+  · rintro ⟨p, hp, hv⟩
+    cases chose.unique hp
+    exact Option.some.inj (hv.symm.trans value)
+  · rintro rfl
+    exact ⟨e, chose, value⟩
+
 variable {w : Elaboration.World} {ps ls : List String} {Γ : Ctx ps.length ls.length}
 
 private theorem applied {a b} {f : Term F Γ a} {v : Term F Γ b} {xs cs}
@@ -40,6 +71,19 @@ theorem application {ctx ns e cs a} {t : Term w.frag Γ a} (h : Application w ct
   | intro u σ ts origin free name found installed chosen operands =>
     refine ⟨_, _, _, _, u, σ, _, fun i => (ts i).eval w.runtime δ ρ,
       origin, free, name, found, installed, fun i x => argument_eval (chosen i) _ _ ρ x, ?_⟩
+    rw [← Symbol.eval_lower (w.dataLaw enabled) u σ ts ρ]
+    exact applied operands _ _ ρ
+
+theorem keyed {ctx ns R locals e cs a key} {t : Term w.frag Γ a}
+    (h : KeyedApplication w ctx ns ps ls Γ R locals e key t cs)
+    (enabled : w.rules.isSome) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    KeyedValue w ctx ns ps ls Γ R locals e cs δ ρ key (t.eval w.runtime δ ρ) := by
+  let _ := w.types
+  cases h with
+  | intro u σ body inst ts origin free name found declared installed seen chosen operands =>
+    refine ⟨_, _, _, _, u, σ, _, body, _, inst, fun i => (ts i).eval w.runtime δ ρ,
+      origin, free, name, found, declared, installed, seen, rfl, fun i x => chosen_eval (chosen i) _ _ ρ x, ?_⟩
     rw [← Symbol.eval_lower (w.dataLaw enabled) u σ ts ρ]
     exact applied operands _ _ ρ
 

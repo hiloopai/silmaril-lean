@@ -20,6 +20,10 @@ theorem Observed.unique {es : List Surface.Expr} {a b c : Ty n} (h : Observed es
     (j : Observed es a c) : b = c :=
   Proofs.observed_unique h j
 
+theorem Marks.carrier {e : Surface.ExprNode} {a b : Ty n} (h : Marks e a b) :
+    TupleShape.Valid b ∧ TupleShape.lower b = a :=
+  Proofs.marks_carrier h
+
 /-- Both sides of instance matching have certified type keys. -/
 theorem Observed.carrier {es : List Surface.Expr} {a b : Ty n} (h : Observed es a b) :
     TupleShape.Valid b ∧ TupleShape.lower b = a :=
