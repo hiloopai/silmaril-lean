@@ -62,4 +62,13 @@ def annotation (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty)
   let ⟨k, h⟩ ← typeKeys ns ps fuel t
   pack a k h
 
+/-- Reuse the type derivation from the signature check whenever grouping
+is uniquely determined. Avoid a second pass over ordinary library types. -/
+def specification {ns : Namespace} {s : Surface.Scheme} {sig : Signature} (fuel : Nat)
+    (h : SpecifiesIn ns s sig) :
+    Option {x : Scheme sig.scheme // TypeOf ns sig.params s.body.val x.val} :=
+  if clear : TupleShape.clear sig.result then
+    some ⟨TupleShape.ofClear _ clear, .clear h.2.2 clear⟩
+  else annotation ns sig.params fuel s.body sig.result
+
 end Silmaril.Logic.Lem.Elaboration.Shape

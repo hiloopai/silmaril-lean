@@ -195,10 +195,10 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
 def synthKeys (w : World) (hook : KeyExpressionHook w) (ns : Namespace) (ps : List String) :
     Nat → KeyRecur w ns ps
   | 0, _, _, _, e, _, _ => reject e.span "expression depth exhausted"
-  | fuel+1, ls, Γ, δ, e, hint, group => do
+  | fuel+1, ls, Γ, δ, e, hint, group =>
     let recur := synthKeys w hook ns ps fuel
     let go : Recur w ns ps := fun xs ctx t h => recur xs ctx (δ.forward (ls := ls) xs ctx) t h none
-    let t ← match hook ns ps go ls Γ δ e hint with
+    let result := match hook ns ps go ls Γ δ e hint with
       | some result => result
       | none =>
         -- A grouped signature supplies binder keys which the erased
@@ -212,11 +212,14 @@ def synthKeys (w : World) (hook : KeyExpressionHook w) (ns : Namespace) (ps : Li
         match inferred with
         | some v => .ok v
         | none => synthNodeKeys w ns ps fuel recur ls Γ δ e hint group
-    if let some expected := group then
+    match group with
+    | none => result
+    | some expected => do
+      let t ← result
       unless TupleShape.clear t.1 do
         if let some actual := t.2.shape (Shape.read (fuel+1)) δ then
           if actual.val.val ≠ expected then reject e.span "conflicting source tuple grouping"
-    return t
+      return t
 
 def synthUsing (w : World) (hook : KeyExpressionHook w) (ns : Namespace) (ps : List String)
     (fuel : Nat) : Recur w ns ps := fun ls Γ e hint =>

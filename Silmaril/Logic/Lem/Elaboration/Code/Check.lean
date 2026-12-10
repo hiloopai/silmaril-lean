@@ -32,7 +32,7 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : KeyExp
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
   | some sig => do
-    let key := k.bind (ns.schemeKey · sig.scheme)
+    let key := if TupleShape.clear sig.result then none else k.bind (ns.schemeKey · sig.scheme)
     return ⟨sig, ← checkBodyKeys fuel w hook ns sig e key, .inl rfl⟩
   | none => do
     let mono := fun (t : Synth w ns [] [] Fin.elim0 e.val) =>
