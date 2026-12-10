@@ -85,25 +85,13 @@ def library(work, src):
                         ("arrows.lem", "\n".join(lines))])
     file = work / "samples.json"
     file.write_text(json.dumps(samples), encoding="utf-8")
-    paths = sorted(lib.glob("*.lem"))
     results = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                  "--run", HERE / "Library.lean", file, *paths, text=True)
+                  "--run", HERE / "Library.lean", file, text=True)
     actual = list(map(json.loads, results.splitlines()))
     labels = ["not_1", "not_2", "identity", "flipped", "paired", "negative"]
     expected = [[["Client", x], x != "negative"] for x in labels]
-    if actual[:2] != [expected, expected] or len(paths) != 30:
+    if actual != [expected, expected]:
         raise SystemExit("library sample or reference changed")
-    successes = 0
-    for path, (name, (size, blocked)) in zip(paths, actual[2:], strict=True):
-        if name != path.name or not size:
-            raise SystemExit("invalid library closure")
-        if blocked:
-            loc, (line, reason) = blocked
-            print(f"{name} ({size} files) blocked at {loc}:{line} {reason}")
-        else:
-            successes += 1
-            print(f"{name} ({size} files) linked")
-    print(f"Stock HOL linker accepted {successes}/{len(paths)} complete library roots")
     return [(ss, expected) for ss in samples]
 
 

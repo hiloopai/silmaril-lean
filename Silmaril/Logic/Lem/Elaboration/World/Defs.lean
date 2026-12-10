@@ -73,6 +73,10 @@ structure World where
   types : TypeModel := TypeModel.unit
   runtime : @Model types frag := @model types
   rules : Option Rules := none
+  dataLaw : rules.isSome → @Model.reduct types _ _ data runtime = @Data.model types :=
+    by intro h; cases h
+  listsLaw : rules.isSome → @Model.reduct types _ _ lists runtime = @Lists.model types :=
+    by intro h; cases h
   basis : (r : Rules) → rules = some r →
     @Pattern.Includes types _ _ runtime (r.basis types).reference := by intro r h; cases h
 
@@ -89,6 +93,16 @@ def World.includes (w : World) {r D} (hr : w.rules = some r) (hd : w.types = D) 
   match D, hd with
   | _, rfl => w.basis r hr
 
+def World.dataIncludes (w : World) {r D} (hr : w.rules = some r) (hd : w.types = D) :
+    @Pattern.Includes D _ _ (w.runtimeAt hd) (@Data.model D) :=
+  match D, hd with
+  | _, rfl => @Pattern.Includes.mk w.types _ _ w.runtime (@Data.model w.types) w.data (w.dataLaw (by simp [hr]))
+
+def World.listsIncludes (w : World) {r D} (hr : w.rules = some r) (hd : w.types = D) :
+    @Pattern.Includes D _ _ (w.runtimeAt hd) (@Lists.model D) :=
+  match D, hd with
+  | _, rfl => @Pattern.Includes.mk w.types _ _ w.runtime (@Lists.model w.types) w.lists (w.listsLaw (by simp [hr]))
+
 def World.initial : World where
   frag := Data.fragment.sum Lists.fragment
   data := Hom.left
@@ -103,6 +117,8 @@ def World.start (r : Rules) (D : TypeModel) : World where
   lookup _ := none
   types := D
   rules := some r
+  listsLaw _ := rfl
+  dataLaw _ := rfl
   model := fun [_] => World.initial.model.sum (r.basis D).abstractModel
   runtime := @Model.sum D _ _ (@World.initial.model D) (r.basis D).implementation
   basis _ h := (Option.some.inj h) ▸ ⟨Hom.right, (r.basis D).correct⟩
@@ -116,6 +132,8 @@ def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World 
   types := w.types
   runtime := @Definitions.extend w.types _ _ (define t) w.runtime
   rules := w.rules
+  listsLaw := w.listsLaw
+  dataLaw := w.dataLaw
   basis r hr :=
     letI := w.types
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
@@ -146,6 +164,8 @@ def World.install (w : World) (p : Primitives w) : World where
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime p.implementation
   rules := w.rules
+  listsLaw := w.listsLaw
+  dataLaw := w.dataLaw
   basis r hr :=
     letI := w.types
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
