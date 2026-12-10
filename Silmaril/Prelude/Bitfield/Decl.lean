@@ -29,11 +29,23 @@ private meta def child (parent : Ident) (name : Name) : Ident :=
 macro_rules
   | `(bitset_decl $ty:ident : $width:num { $entries:bitEntry,* }) => do
     let w := width.getNat
-    unless [8, 16, 32, 64].contains w do
-      Macro.throwErrorAt width "expected width 8, 16, 32 or 64"
+    let uint ← match w with
+      | 8 => `(UInt8)
+      | 16 => `(UInt16)
+      | 32 => `(UInt32)
+      | 64 => `(UInt64)
+      | _ => Macro.throwErrorAt width "expected width 8, 16, 32 or 64"
     let mut cmds := #[← `(command| structure $ty where
       bits : BitVec $width
       deriving DecidableEq, Repr)]
+    let toWord := child ty `toWord
+    let ofWord := child ty `ofWord
+    cmds := cmds.push (← `(command| def $toWord (x : $ty) : $uint := Native.word x.bits))
+    cmds := cmds.push (← `(command| def $ofWord (x : $uint) : $ty := ⟨Native.bits x⟩))
+    cmds := cmds.push (← `(command|
+      @[simp] theorem $(child ty `to_ofWord) (x : $uint) : $toWord ($ofWord x) = x := rfl))
+    cmds := cmds.push (← `(command|
+      @[simp] theorem $(child ty `of_toWord) (x : $ty) : $ofWord ($toWord x) = x := rfl))
     let mut spans := #[]
     let mut next := 0
     let mut names := []

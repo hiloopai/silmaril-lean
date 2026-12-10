@@ -6,6 +6,8 @@ namespace Silmaril.Bitfield.Examples
 
 bitset_decl Control : 8 { mode : 0 + 2 { off = 0, on = 2 }, ready @ 2, _ : 3 + 5 }
 
+example (x : UInt8) : (Control.ofWord x).toWord = x := by simp
+example : (Control.mode (Control.ofWord 3)).bits = 3 := by decide
 example : Control.mode ⟨0xfe⟩ = .on := by decide
 example : Control.reserved (Control.mode.set ⟨0xff⟩ .off) = 0xf8 := by decide
 example : Control.ready (Control.ready.set ⟨0xff⟩ false) = false := by decide
@@ -56,8 +58,8 @@ bitset_decl Bad : 8 { a @ 0, a @ 1, _ : 2 + 6 }
 #guard_msgs in
 bitset_decl Bad : 8 { mode : 0 + 2 { overflow = 4 }, _ : 2 + 6 }
 
-end Silmaril.Bitfield.Examples
-
 /-- error: overlapping, empty or out-of-bounds span -/
 #guard_msgs in
 example : Silmaril.Bitfield.Layout 16 := bit_layout% 16 { a @ 3, b @ 3 }
+
+end Silmaril.Bitfield.Examples

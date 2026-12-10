@@ -92,7 +92,11 @@ variable {α : Type} {w n : Nat} [Native α w]
 def start (s : Slice w n) : Fin w :=
   ⟨s.lo, by have := s.positive; have := s.fits; omega⟩
 
-def lowMask (_s : Slice w n) : α := word ((BitVec.allOnes n).setWidth w)
+/-- Shift all ones by w - n, which is zero for a full-width slice.
+    This avoids shifting by the word width or computing a power in Nat. -/
+def lowMask (s : Slice w n) : α :=
+  shr (bnot (word 0)) ⟨w - n, by have := s.positive; have := s.fits; omega⟩
+
 def mask (s : Slice w n) : α := shl (lowMask s) (start s)
 
 /-- Right-aligned zero-extended field, in the same machine type as the input. -/

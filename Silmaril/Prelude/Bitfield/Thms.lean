@@ -3,6 +3,7 @@ module
 public import Silmaril.Prelude.Bitfield.Defs
 import Silmaril.Proofs.Prelude.Bitfield.Slice
 import Silmaril.Proofs.Prelude.Bitfield.Native
+import Silmaril.Proofs.Prelude.Bitfield.Layout
 
 /-! # Bit-level specifications and field update laws -/
 
@@ -41,6 +42,9 @@ namespace Silmaril.Bitfield.Native
 
 variable {α : Type} {w n m : Nat} [Native α w] (s : Slice w n)
 
+theorem lowMask_eq : bits (lowMask s : α) = (BitVec.allOnes n).setWidth w :=
+  Proofs.Prelude.Bitfield.lowMask_eq s
+
 theorem mask_eq : bits (mask s : α) = s.mask :=
   Proofs.Prelude.Bitfield.mask_eq s
 
@@ -64,8 +68,31 @@ theorem extract_replace_disjoint (t : Slice w m) (h : s.Disjoint t) (x v : α) :
 theorem test_eq (x : α) (i : Fin w) : test x i = (bits x).getLsbD i.val :=
   Proofs.Prelude.Bitfield.test_eq x i
 
+/-- Preserves every bit outside the slice, including reserved bits. -/
+theorem test_replace_other (x v : α) (i : Fin w)
+    (h : ¬ (s.lo ≤ i.val ∧ i.val < s.lo + n)) :
+    test (replace x s v) i = test x i := by
+  rw [test_eq, test_eq, replace_eq, Slice.write_bit, ite_eq_right h]
+
 theorem test_put (x : α) (i j : Fin w) (v : Bool) :
     test (put x i v) j = if i = j then v else test x j :=
   Proofs.Prelude.Bitfield.test_put x i j v
 
 end Silmaril.Bitfield.Native
+
+namespace Silmaril.Bitfield.Layout
+
+variable {w : Nat} (l : Layout w)
+
+theorem bounds (s : Span) (h : s ∈ l.spans) : 0 < s.size ∧ s.lo + s.size ≤ w :=
+  (Proofs.Prelude.Bitfield.bounds l.complete s h).2
+
+theorem disjoint (a b : Span) (ha : a ∈ l.spans) (hb : b ∈ l.spans) (hne : a ≠ b) :
+    a.lo + a.size ≤ b.lo ∨ b.lo + b.size ≤ a.lo :=
+  Proofs.Prelude.Bitfield.disjoint l.complete a b ha hb hne
+
+theorem contains (i : Fin w) :
+    ∃ s ∈ l.spans, s.lo ≤ i.val ∧ i.val < s.lo + s.size :=
+  Proofs.Prelude.Bitfield.contains l.complete (Nat.zero_le _) i.isLt
+
+end Silmaril.Bitfield.Layout

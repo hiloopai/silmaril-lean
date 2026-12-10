@@ -10,21 +10,29 @@ namespace Silmaril.Proofs.Prelude.Bitfield
 open Silmaril.Bitfield Silmaril.Bitfield.Native
 variable {α : Type} {w n m : Nat} [Native α w] (s : Slice w n)
 
+theorem lowMask_eq : bits (lowMask s : α) = (BitVec.allOnes n).setWidth w := by
+  have := s.fits
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [lowMask, bits_shr, bits_not, bits_word, BitVec.getLsbD_ushiftRight,
+    BitVec.getLsbD_not, BitVec.getLsbD_setWidth, BitVec.getLsbD_allOnes]
+  grind
+
 theorem mask_eq : bits (mask s : α) = s.mask := by
-  simp [mask, start, Slice.mask, lowMask]
+  simp [mask, start, Slice.mask, lowMask_eq]
 
 theorem extract_eq (x : α) : bits (extract x s) = (s.read (bits x)).setWidth w := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp only [extract, start, lowMask, Slice.read, bits_and, bits_word, bits_shr,
+  simp only [extract, start, lowMask_eq, Slice.read, bits_and, bits_shr,
     BitVec.getLsbD_and, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_extractLsb',
     BitVec.getLsbD_setWidth, BitVec.getLsbD_allOnes, hi, decide_true, Bool.true_and]
   exact Bool.and_comm _ _
 
 theorem replace_eq (x v : α) :
     bits (replace x s v) = s.write (bits x) ((bits v).setWidth n) := by
-  simp only [replace, bits_or, bits_and, bits_not, bits_shl, bits_word, mask_eq,
-    Slice.write, start, lowMask]
+  simp only [replace, bits_or, bits_and, bits_not, bits_shl, mask_eq,
+    Slice.write, start, lowMask_eq]
   congr 2
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
@@ -37,7 +45,7 @@ private theorem inj {x y : α} (h : bits x = bits y) : x = y := by
 
 theorem extract_replace (x v : α) : extract (replace x s v) s = band v (lowMask s) := by
   apply inj
-  rw [extract_eq, replace_eq, read_write, bits_and, lowMask, bits_word]
+  rw [extract_eq, replace_eq, read_write, bits_and, lowMask_eq]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [BitVec.getLsbD_and, BitVec.getLsbD_setWidth, BitVec.getLsbD_allOnes,
