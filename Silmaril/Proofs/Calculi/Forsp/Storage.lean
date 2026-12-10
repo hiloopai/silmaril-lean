@@ -65,7 +65,8 @@ theorem dispatchView (rules : Rules S W) (target : Rules S X)
     (hq : rules.quote = target.quote)
     (ha : ∀ w, target.alloc (world w) = ((rules.alloc w).1, world (rules.alloc w).2))
     (c : Config S D P E K W) :
-    dispatch target (c.view world) = (dispatch rules c).map (fun r => r.view world) id := by
+    dispatch target (c.view world) =
+      (dispatch rules c).map (B := .lists S D P X) (fun r => r.view world) id id := by
   obtain ⟨ctrl, st, k⟩ := c
   cases ctrl with
   | force v rest =>
@@ -97,9 +98,8 @@ theorem stepView (impl : Implements h f) (c : Config S D P E K W) :
   unfold step
   rw [dispatchView id rules rules rfl (fun _ => rfl)]
   cases dispatch rules c with
-  | inl => rfl
-  | inr req =>
-    obtain ⟨p, rest⟩ := req
+  | transition => rfl
+  | request p rest =>
     change (resume rest c.kont (h p c.store)).view id =
       resume rest (c.view id).kont (f p (c.store.view id))
     rw [resumeView, impl]

@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Sugar.Examples.Defs
 import Silmaril.Proofs.Logic.Lem.Sugar.Examples
 
-/-! # Successful source lowering on an infinite domain -/
+/-! # Verified Lem expression and file examples -/
 
 public section
 namespace Silmaril.Logic.Lem.Sugar.Examples
@@ -14,5 +14,18 @@ theorem unbounded :
     ∃ t, logicalTerm "{x | forall x | true}" (setTy .nat) = .ok t ∧
       ∀ y : Nat, t.value logicalModel Fin.elim0 y = true :=
   Proofs.unbounded
+
+/-- The actual two-file parser and linker succeed, and the assertion runs
+to true in the designated model. No hypothesis about the checker is needed. -/
+theorem linked :
+    ∃ d, Elaboration.linkSourcesWith _ _ fileHooks files = .ok d ∧
+      d.development.claims.map Elaboration.Claim.run = [true] :=
+  Proofs.linked
+
+/-- Source inference determines the unrestricted variable's type from the
+higher-order parameter. The linked function tests the entire infinite domain. -/
+theorem every :
+    ∃ f, linkedEvery = .ok f ∧ ∀ p, f p = true ↔ ∀ n : Nat, p n = true :=
+  Proofs.every
 
 end Silmaril.Logic.Lem.Sugar.Examples

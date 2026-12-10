@@ -35,8 +35,8 @@ def interact (rules : Rules S W) : Nat → Result S D P E K W → Interaction S 
   | 0, r => .stop r
   | n + 1, .more c =>
     match dispatch rules c with
-    | .inl r => interact rules n r
-    | .inr (p, rest) => .ask p c.store fun a => interact rules n (resume rest c.kont a)
+    | .transition r => interact rules n r
+    | .request p rest => .ask p c.store fun a => interact rules n (resume rest c.kont a)
   | _ + 1, r => .stop r
 
 def runInteraction [Monad m] (rules : Rules S W) (h : HandlerM m S D P E K W)
