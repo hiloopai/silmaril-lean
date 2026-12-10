@@ -28,7 +28,9 @@ theorem Governed.self {t s d p} : Governed (rules t) s d p :=
 theorem Declaration.pair_iff {t s x ty before after sig} :
     Declaration t before s (.spec x none ty) (pairSite sig) after ↔
       Specifies s .pairBy (.spec x none ty) ∧
-      (sig.scheme = Op.pairBy.scheme ∧ before.lookup Op.pairBy.key = none) ∧ after = before := by
+      (Unavailable.Effect t s (.spec x none ty) (pairSite sig) ∧
+        sig.scheme = Op.pairBy.scheme ∧ before.lookup Op.pairBy.key = none) ∧
+      after = before := by
   constructor
   · intro h; cases h with | unavailable spec absent => exact ⟨spec, absent, rfl⟩
   · rintro ⟨spec, absent, rfl⟩; exact .unavailable spec absent

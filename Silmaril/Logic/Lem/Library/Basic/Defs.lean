@@ -45,7 +45,8 @@ inductive Declaration (t : Surface.Target) (w : Frame) (s : Scope) :
     Surface.DeclNode → Publication → Frame → Prop where
   | value {d v} : Specifies s .structural d → w.lookup Op.structural.key = none →
       Op.structural.Realized v → Declaration t w s d structuralSite v
-  | unavailable {d sig} : Specifies s .pairBy d → sig.scheme = Op.pairBy.scheme ∧ w.lookup Op.pairBy.key = none →
+  | unavailable {d sig} : Specifies s .pairBy d →
+      Unavailable.Effect t s d (pairSite sig) ∧ sig.scheme = Op.pairBy.scheme ∧ w.lookup Op.pairBy.key = none →
       Declaration t w s d (pairSite sig) w
   | printer {id token dst} : (t == dst) = true → s.path = ["Basic_classes"] → infixToken t id.val = some token →
       s.visible.Resolves [id.val] (s.key id.val) → Directives.Linker.locked t s.visible ⟨id, []⟩ (s.key id.val) = false →
@@ -75,14 +76,16 @@ variable {t : Surface.Target} {r : Rules} {D : TypeModel}
 
 def installOp (inc : (rules t).Included r) (ht : Adapter.prover t = true)
     (w : World) (hr : w.rules = some r) (q : Option (@Sugar.Full w.types _ w.runtime))
-    (s : Scope) (d : Surface.Decl) (p : Publication) (sig : Signature) :
-    (o : Op) → w.lookup o.key = none → Specifies s o d.val → sig.scheme = o.scheme →
-      p = o.publication sig → Check (Installation w s d p)
-  | .pairBy, fresh, origin, ty, pub =>
-    .ok ⟨w, .id w, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, pub.symm ▸ .unavailable origin ⟨ty, fresh⟩⟩⟩
+    (s : Scope) (span : Surface.Span) (p : Publication) {x ty sig} (checked : SpecifiesIn s.visible ty sig) :
+    (o : Op) → w.lookup o.key = none → Specifies s o (.spec x none ty) → sig.scheme = o.scheme →
+      p = o.publication sig → Check (Installation w s ⟨span, .spec x none ty⟩ p)
+  | .pairBy, fresh, origin, shape, pub =>
+    have effect : Unavailable.Effect t s (.spec x none ty) (pairSite sig) := by
+      cases origin with | intro _ name _ _ _ => rw [pairSite, ← name]; exact .spec checked
+    .ok ⟨w, .id w, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, pub.symm ▸ .unavailable origin ⟨effect, shape, fresh⟩⟩⟩
   | .structural, fresh, origin, _, pub => do
     let L := Sugar.Library.mk (w.dataIncludes hr rfl) (w.listsIncludes hr rfl)
-    let some q := q | reject d.span "structural equality needs a full predicate interpretation"
+    let some q := q | reject span "structural equality needs a full predicate interpretation"
     let u := structural L q
     let v := w.extend Op.structural.key Op.structural.scheme u
     have value : Op.structural.Realized v.frame := ⟨.inr .fresh, rfl, structural_law L q⟩
@@ -104,7 +107,7 @@ def install (inc : (rules t).Included r) (ht : Adapter.prover t = true)
         | some _ => reject span "duplicate Basic_classes comparison"
         | none => do
           have origin : Specifies s o (.spec x none ty) := .intro h.1 h.2.1 h.2.2.1 hsig h.2.2.2.1
-          installOp inc ht w hr q s _ p sig o fresh origin h.2.2.2.1 h.2.2.2.2
+          installOp inc ht w hr q s span p hsig o fresh origin h.2.2.2.1 h.2.2.2.2
       else reject span "invalid Basic_classes comparison specification"
   | ⟨span, .directive (.termRep dst .function ⟨id, []⟩ [] (.operator .default token))⟩ => do
     (s.visible.resolve span [id.val]).bind fun ⟨k, resolved⟩ => do
