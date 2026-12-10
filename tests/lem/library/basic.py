@@ -23,6 +23,14 @@ assert last : (match cmp false false with GT -> true | _ -> false end)
 """
 
 
+def write_slice(src, original, name, ranges):
+    """Retain original bytes at selected lines, so diagnostics use upstream line numbers."""
+    lines = (src / original).read_bytes().splitlines(keepends=True)
+    selected = {i for lo, hi in ranges for i in range(lo, hi + 1)}
+    (src / name).write_bytes(b"".join(lines[i - 1] if i in selected else b"\n"
+                                      for i in range(1, max(selected) + 1)))
+
+
 def clients(src):
     """Only the sliced clients have a sibling Basic_classes shadowing the original."""
     roots = {}
@@ -36,10 +44,7 @@ def clients(src):
             module = "Facade"
             for x in (PAIR, ALIAS):
                 calls[x] = x + " (fun x y -> x) (fun x y -> x) (true, true) (true, false)"
-            lines = (src / ORIGINAL).read_bytes().splitlines(keepends=True)
-            selected = {i for lo, hi in RANGES for i in range(lo, hi + 1)}
-            (src / SLICE).write_bytes(b"".join(lines[i - 1] if i in selected else b"\n"
-                                               for i in range(1, max(selected) + 1)))
+            write_slice(src, ORIGINAL, SLICE, RANGES)
             roots[SLICE] = dict(group=group, case="slice", original=ORIGINAL, ranges=RANGES)
         bodies = {x: "let used = " + call for x, call in calls.items()}
         bodies["inactive"] = "\n".join(f"let {{ocaml}} off{i} = {call}" for i, call in enumerate(calls.values()))

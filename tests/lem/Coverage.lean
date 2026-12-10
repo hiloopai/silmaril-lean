@@ -1,6 +1,7 @@
 module
 
 import Lean.Data.Json
+import all Silmaril.Logic.Lem.Standard.Carriers
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Tests
@@ -21,7 +22,7 @@ private def dependencyFile (corpus : Corpus) (fromFile name : String) : Option S
   [(dir / file).toString, "library/" ++ file].find? fun p => (corpus.lookup p).isSome
 
 -- Visit each path once. Leave missing names and cycles for the actual linker to diagnose.
-private def closure (corpus : Corpus) (root : String) : List String := Id.run do
+private def sourceClosure (corpus : Corpus) (root : String) : List String := Id.run do
   let mut queue := #[root]
   for i in [:corpus.length] do
     let some path := queue[i]? | break
@@ -131,21 +132,73 @@ private abbrev Full := (D : Core.TypeModel) → Standard.Predicates D
 private def predicates : Full :=
   fun D => ⟨quantifier D, by funext _ op; cases op; rfl⟩
 
+-- Keep the real catalogue's names and schemes available to the interpreter.
+-- Every value calls the corresponding entry of Standard.realOperations.
+-- The proof in model compares the entire list, including the observations.
+-- As with universal, there is deliberately no runtime evaluator.
+namespace LogicalReals
+open Core
+
+private abbrev table (D : TypeModel) := Numbers.Rational.types (Standard.realBase D)
+private def prover (isa : Bool) : Surface.Target := if isa then .isabelle else .hol
+
+private theorem inside (D : TypeModel) (isa : Bool) (i : Fin 13) :
+    i.val < (Standard.realOperations (prover isa) D).length := by cases isa <;> exact i.isLt
+
+private noncomputable def field (D : TypeModel) (isa : Bool) (i : Fin 13) :=
+  (Standard.realOperations (prover isa) D)[i.val]'(inside D isa i)
+
+@[extern "lem_audit_no_real_evaluator"]
+private def realApply (D : TypeModel) (isa : Bool) (i : Fin 13) (a b : Ty 0)
+    (h : (field D isa i).ty = .arr a b) (x : @Val 0 (table D) Fin.elim0 a) :
+    @Val 0 (table D) Fin.elim0 b :=
+  (cast (congrArg (fun ty => @Val 0 (table D) Fin.elim0 ty) h) (field D isa i).value) x
+
+private def wrap (D : TypeModel) (isa : Bool) (i : Fin 13) (name : String) (a b : Ty 0)
+    (h : (field D isa i).ty = .arr a b := by cases ‹Bool› <;> rfl) :
+    Numbers.Op (table D) :=
+  ⟨"Num", "real" ++ name, .arr a b, realApply D isa i a b h⟩
+
+private def operations (D : TypeModel) (isa : Bool) : List (Numbers.Op (table D)) :=
+  let r := Numbers.Fields.ty
+  let f := Ty.arr r r
+  let p := Ty.arr r .bool
+  [wrap D isa 0 "FromNumeral" Scalar.numeral r, wrap D isa 1 "FromInteger" Scalar.integer r,
+   wrap D isa 2 "Div" r f, wrap D isa 3 "Sqrt" r r,
+   wrap D isa 4 "Floor" r Scalar.integer, wrap D isa 5 "Ceiling" r Scalar.integer,
+   wrap D isa 6 "Add" r f, wrap D isa 7 "Minus" r f, wrap D isa 8 "Mult" r f,
+   wrap D isa 9 "Less" r p, wrap D isa 10 "LessEqual" r p,
+   wrap D isa 11 "Greater" r p, wrap D isa 12 "GreaterEqual" r p]
+
+private def model (t : Surface.Target) : Standard.RealModel t := fun D =>
+  match t with
+  | .hol => ⟨operations D false, rfl⟩
+  | .isabelle => ⟨operations D true, rfl⟩
+  | .ocaml | .coq | .tex | .html | .lem => ⟨[], rfl⟩
+
+end LogicalReals
+
+private def hasNum (fs : List Surface.File) := fs.any fun f => moduleName f == some "Num"
+
 -- Report the failing stage without allocating carriers again on rejection.
-private def staged (t : Surface.Target) (fs : List Surface.File) (q : Option Full) :
+private def staged (t : Surface.Target) (fs : List Surface.File) (q : Option Full)
+    (rr : Option (Standard.RealModel t)) :
     String × Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs) :=
-  let plan := Standard.prepare t fs q
+  let plan := Standard.prepare t fs q rr
   (if plan.isOk then "link" else "prepare", do
     let p ← plan
     return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩)
 
-private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) (q : Option Full) :
-    (staged t fs q).2 = Standard.linkFiles t fs q := rfl
+private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) (q : Option Full)
+    (rr : Option (Standard.RealModel t)) :
+    (staged t fs q rr).2 = Standard.linkFiles t fs q rr := rfl
 
 private theorem logical_eq (t : Surface.Target) (fs : List Surface.File) :
-    (staged t fs (some predicates)).2 = Standard.linkFiles t fs (some Standard.fullPredicates) := by
-  have eq : predicates = Standard.fullPredicates := funext fun D => Subtype.ext (predicates D).property
-  rw [eq, staged_eq]
+    (staged t fs (some predicates) (if hasNum fs then some (LogicalReals.model t) else none)).2 =
+      Standard.linkFiles t fs (some Standard.fullPredicates)
+        (if hasNum fs then some (Standard.fullReals t) else none) := by
+  have eq : predicates = Standard.fullPredicates := funext fun D => (predicates D).eq_full
+  rw [eq, Standard.RealModel.eq_full (LogicalReals.model t), staged_eq]
 
 private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String) : Json := Id.run do
   let blocked := fun phase err =>
@@ -158,12 +211,14 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
     | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
-  let report := fun q =>
-    let (stage, result) := staged target files q
+  let report := fun q rr =>
+    let (stage, result) := staged target files q rr
     match result with
     | .error e => failure stage e
     | .ok ⟨_, b⟩ => outcome root (.ok b) q.isNone
-  let standard := Json.mkObj [("standard", report none), ("logical", report (some predicates))]
+  let rr := if hasNum files then some (LogicalReals.model target) else none
+  let logical := (report (some predicates) rr).mergeObj (Json.mkObj [("mathematicalReals", toJson rr.isSome)])
+  let standard := Json.mkObj [("standard", report none none), ("logical", logical)]
   if let .error e := validateInputs files then
     return (blocked "inputs" e).mergeObj standard
   return standard.mergeObj <| Json.mkObj [
@@ -223,10 +278,12 @@ private def profile (t : Surface.Target) (f : Surface.File) : Json :=
     | .error e => failure "equation" e
     | .ok b => Json.mkObj [("equation", toJson op.key),
         ("obligations", toJson (b.obligations.map (·.span.start.line)))]
+  else if f.filename == "real_slice/num.lem" then
+    toJson ((LogicalReals.model t .unit).val.map fun e => (e.key, typeText [] e.ty))
   else Json.null
 
 private def record (corpus : Corpus) (path : String) (r : Check Surface.File) : Json :=
-  let paths := closure corpus path
+  let paths := sourceClosure corpus path
   let target := fun t =>
     let result := link corpus t path paths
     match r with

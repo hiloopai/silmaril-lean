@@ -19,6 +19,7 @@ from library import basic
 from library.consumer import replay
 
 TARGETS = {"hol": "-hol", "isabelle": "-isa"}
+REAL_SLICE = "real_slice/num.lem"
 MANUAL = "doc/built-doc/lem-manual.html"
 MANUAL_SHA = "8932a4e60d2b1bb09fbd2d8f0f40494972cad80ceb968b776e1e814ea565e567"
 
@@ -81,6 +82,13 @@ def inputs(src, work):
         (src / name).write_bytes(b"".join(lines[:last]))
         roots[name] = dict(group="prefix", original=original, lastLine=last)
     roots.update(basic.clients(src))
+    # Thirteen primitive specifications and the two ordinary bodies in
+    # Numbers.Fields.Examples, with the selected printer sites intact.
+    ranges = ((150, 155), (198, 202), (1545, 1549), (1555, 1559), (1569, 1592), (1610, 1614),
+              (1620, 1624), (1662, 1666), (1672, 1676), (1682, 1684), (1705, 1709), (1730, 1746))
+    (src / REAL_SLICE).parent.mkdir()
+    basic.write_slice(src, "library/num.lem", REAL_SLICE, ranges)
+    roots[REAL_SLICE] = dict(group="real_slice", original="library/num.lem", ranges=ranges)
     # The first claim is refuted by a constantly false predicate. Neither
     # typechecking nor successful emission should turn it into evidence.
     path = "obligations/refutable.lem"
@@ -118,7 +126,7 @@ def reference(src, name, target):
         raise SystemExit(f"unexpected compiler exit {r.returncode}: {name} {target} {message}")
     if name in (basic.ORIGINAL, basic.SLICE) and modules:
         result["signatures"] = basic.signatures(r.stdout)
-    return result, r.stdout if name in ("library/num.lem", "library/string.lem") else ""
+    return result, r.stdout if name in ("library/num.lem", "library/string.lem", REAL_SLICE) else ""
 
 
 def scalar_bindings(name, data, printed, catalog):
@@ -136,6 +144,23 @@ def scalar_bindings(name, data, printed, catalog):
             raise SystemExit(f"missing or mismatched external {key}: {actual} vs {ty}")
         values[key[1]] = dict(signature=ty, val=specs[0]["line"], representation=reps[0]["line"])
     return values
+
+
+def check_reals(data, original, target):
+    """Use the exact real model only to check terms. No floating-point proxy."""
+    result, default = data["logical"], data["standard"]
+    bindings = data["realBindings"]
+    if (not data["upstream"].get("emitted") or bindings != original["realBindings"] or len(bindings) != 13
+            or result["phase"] != "ok" or not result["mathematicalReals"] or default.get("line") != 1545
+            or "mathematical interpretation" not in default.get("message", "")):
+        raise SystemExit(f"unexpected mathematical real profile on {target}")
+    sites = result["installations"]
+    observed = [(name, site["line"]) for site in sites for name in site["values"]]
+    expected = [(name, binding["val"]) for name, binding in bindings.items()]
+    printers = [s["line"] for s in data["inventory"] if s["kind"] in ("typeRep", "termRep")]
+    if (sorted(observed) != sorted(expected) or [s["line"] for s in sites if s["foreign"]] != printers
+            or result["definitions"] != [["Num", "realFromFrac"], ["Num", "integerSqrt"]]):
+        raise SystemExit(f"missing Num.real value, printer or body on {target}")
 
 
 def check_obligations(data, target):
@@ -261,6 +286,7 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
     catalog, *rows = map(json.loads, output.splitlines())
     if [r["path"] for r in rows] != list(roots) or len(catalog) != 37:
         raise SystemExit("incomplete Lean audit")
+    by_path = {row["path"]: row for row in rows}
     tasks = [(row, target) for row in rows for target in TARGETS]
     with ThreadPoolExecutor(jobs) as pool:
         refs = pool.map(lambda pair: reference(src, pair[0]["path"], pair[1]), tasks)
@@ -274,6 +300,9 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
                     raise SystemExit(f"reference module closure differs for {name} {target}")
             if name in ("library/num.lem", "library/string.lem"):
                 data["scalarBindings"] = scalar_bindings(name, data, printed, catalog)
+            if name in ("library/num.lem", REAL_SLICE):
+                reals = by_path[REAL_SLICE][target]["import"]
+                data["realBindings"] = scalar_bindings(name, data, printed, reals)
     for row in rows:
         name = row["path"]
         row.update(roots[name])
@@ -282,6 +311,8 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
         if name == "library/bool.lem":
             replay_bool(src, work, row)
         for t in TARGETS:
+            if name == REAL_SLICE:
+                check_reals(row[t], by_path["library/num.lem"][t], t)
             if row["group"] == "obligations":
                 check_obligations(row[t], t)
             if name == basic.ORIGINAL:
