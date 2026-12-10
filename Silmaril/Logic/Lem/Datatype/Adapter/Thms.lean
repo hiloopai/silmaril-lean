@@ -19,6 +19,20 @@ previously protected interpretations stay the same. -/
       (P.realizes g mem).congr (fun c hc => same c (P.covers g mem (List.mem_append_right _ hc)))
         (fun i => same _ (P.covers g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))) }
 
+/-- A use of an installed type specializes the original body by
+simultaneous substitution in its separate numeric and ordinary slots. -/
+theorem Allocation.instantiates {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
+    (a : Allocation P s ds) {d : Surface.TypeDef} (mem : d ∈ ds) {e : Source.Entry}
+    (binding : a.batch.scope.visible.lookup (s.key d.name.val) = some e)
+    {ps : List String} {ts : List Surface.Ty} {args : List (Source.Arg (rigidProfile ps))}
+    (children : TypeArgs (s.install (publication a.batch) (.types ds)).visible ps ts args)
+    (ok : Source.Arg.Fits args e.params) :
+    TypeIn (s.install (publication a.batch) (.types ds)).visible ps (.app ⟨d.name, []⟩ ts)
+      (bindingType e args ok) := by
+  obtain ⟨_, _, same, lookup, _⟩ := a.binding d mem
+  cases Option.some.inj (same.symm.trans binding)
+  exact TypeIn.binding lookup children ok
+
 variable {P} {w v : World} (e : Extension w v) {H : Header} {G : Group H}
 
 /-- A public constructor retains both its canonical identity and its
@@ -44,6 +58,18 @@ theorem family_after {D : TypeModel} (hd : w.types = D) (h : G.Realizes D)
   let g := e.includes hd f
   exact (heq_of_eq ((G.ctorFamily i c).eval_map g.hom _ _ g.agrees ν ok δ)).trans
     (G.ctorFamily_eval i c h ν ok δ)
+
+/-- The canonical family survives later imports at *all* numeric assignments.
+Its symbols denote the corresponding curried injections. -/
+theorem ExposesFamily.after {h : G.Realizes w.types} {i : H.Index} {c : G.Tag i} {name : String}
+    (hc : ExposesFamily w.frame h i c name) :
+    letI := w.types
+    ∃ f : Pattern.Includes (v.runtimeAt e.types_eq) h.model,
+      v.familyAt (H.modulePath ++ [name]) = some ((G.ctorFamily i c).map f.hom) ∧
+      ∀ ν ok δ, HEq (v.runtimeAt e.types_eq _ (((G.ctorFamily i c).map f.hom).symbol ν ok) δ)
+        (Curried.curry δ _ _ (h.make ν δ i c)) := by
+  obtain ⟨f, found⟩ := hc
+  exact ⟨e.includes rfl f, e.family found, family_after e rfl h f i c⟩
 
 variable {ps ls : List String} {Γ : Ctx ps.length ls.length} {ns : Namespace} {fs : Fields}
   {R : Record P w.types ps.length} {base : Option (Child w.frag Γ R.branch.self)}

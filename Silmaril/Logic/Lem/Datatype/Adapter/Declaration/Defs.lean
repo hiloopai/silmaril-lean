@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Scope
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Family
 
 /-! # Independent obligations at a datatype declaration -/
 
@@ -22,8 +23,7 @@ theorem Allocation.realizes (a : Allocation P s ds) : a.batch.group.Realizes P.t
   change (schema a.batch).group.Realizes P.types
   rw [a.same]; exact P.realizes _ a.allocated
 
-/-- Ordinary Core entries have a single numeric instance. Size-dependent
-identifiers are reserved for the hook, which takes their sizes from the type. -/
+/-- An ordinary entry has no length slots and hence only one instance. -/
 def anchor {k : Nat} : Sizes k := fun _ => 0
 
 variable {H : Header} {G : Group H}
@@ -38,12 +38,24 @@ def Exposes (v : Frame) (h : G.Realizes v.types) (i : H.Index) (c : G.Tag i) (x 
   ∃ z : v.frag.Const (scheme G i c), v.lookup (H.modulePath ++ [x]) = some ⟨_, z⟩ ∧
     ∀ δ xs, Curried.uncurry δ _ _ (v.runtime _ z δ) xs = h.make anchor δ i c xs
 
+/-- At a sized constructor the actual file namespace must provide the
+whole scheme through a model-preserving inclusion. -/
+def ExposesFamily (v : Frame) (h : G.Realizes v.types) (i : H.Index) (c : G.Tag i)
+    (x : String) : Prop :=
+  letI := v.types
+  ∃ f : @Pattern.Includes v.types _ _ v.runtime h.model,
+    v.familyAt (H.modulePath ++ [x]) = some ((G.ctorFamily i c).map f.hom)
+
+/-- The header, not the caller, determines the required lookup channel. -/
+def Exports (v : Frame) (h : G.Realizes v.types) (i : H.Index) (c : G.Tag i) (x : String) : Prop :=
+  if H.lengths = 0 then Exposes v h i c x else ExposesFamily v h i c x
+
 def Declaration (P : Prepared) (w : Frame) (s : Scope) (d : Surface.Decl)
     (pub : Publication) (v : Frame) : Prop :=
   w.types = P.types ∧ v.types = w.types ∧
   ∃ ds, d.val = .types ds ∧ ∃ a : Allocation P s ds,
     pub = publication a.batch ∧ ∃ h : a.batch.group.Realizes v.types,
-      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exposes v h i c x
+      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exports v h i c x
 
 /-- Distinct exported identities also stay distinct as Core symbols. -/
 def named (G : Group H) : Fragment := ⟨fun t => Key × G.Sym t⟩
