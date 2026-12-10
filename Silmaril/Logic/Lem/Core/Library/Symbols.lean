@@ -26,6 +26,19 @@ def sum (a : F.SymbolEq) (b : G.SymbolEq) : (F.sum G).SymbolEq
   | s, .inr x, .inr y => (b s x y).map fun e => ⟨congrArg Sum.inr e.down⟩
   | _, _, _ => none
 
+theorem ofDecidable_iff (eq : ∀ s, DecidableEq (F.Const s)) (s : Scheme) (x y : F.Const s) :
+    (ofDecidable eq s x y).isSome ↔ x = y := by
+  unfold ofDecidable
+  split <;> simp [*]
+
+theorem sum_left (a : F.SymbolEq) (b : G.SymbolEq) (s : Scheme) (x y : F.Const s) :
+    (a.sum b s (.inl x) (.inl y)).isSome = (a s x y).isSome := by
+  simp [sum]
+
+theorem sum_right (a : F.SymbolEq) (b : G.SymbolEq) (s : Scheme) (x y : G.Const s) :
+    (a.sum b s (.inr x) (.inr y)).isSome = (b s x y).isSome := by
+  simp [sum]
+
 end Fragment.SymbolEq
 
 deriving instance DecidableEq for Data.Sym, Lists.Sym

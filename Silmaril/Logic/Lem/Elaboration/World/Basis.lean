@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Defs
-public import Silmaril.Logic.Lem.Elaboration.World.Symbols
+public import Silmaril.Logic.Lem.Core.Library.Symbols
 
 /-! # Initial unnamed primitives on designated type carriers -/
 
