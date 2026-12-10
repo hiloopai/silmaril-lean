@@ -23,6 +23,21 @@ theorem Pattern.decode_rigid (a : Core.Ty n) (δ : Fin n → Core.Ty m) (ρ : Na
     Pattern.decode δ ρ (Pattern.encode Pattern.rigid a) = a.subst δ :=
   Proofs.decode_rigid δ ρ a
 
+theorem Pattern.decode_eq_iff (p : Pattern n) (δ : Fin n → Core.Ty m)
+    (ρ τ : Nat → Core.Ty m) :
+    Pattern.decode δ ρ p = Pattern.decode δ τ p ↔ ∀ x ∈ p.vars, ρ x = τ x :=
+  Proofs.decode_eq_iff δ ρ τ p
+
+theorem Pattern.subst_rigid (a : Core.Ty n) (μ : Subst (@Head.arity n)) :
+    (Pattern.encode Pattern.rigid a).subst μ = Pattern.encode Pattern.rigid a :=
+  Proofs.subst_rigid μ a
+
+theorem subst_instantiate (s : Core.Scheme) (start : Nat) (args : Fin s.arity → Core.Ty n)
+    (μ : Subst (@Head.arity n))
+    (h : ∀ i, μ (start + i.val) = Pattern.encode Pattern.rigid (args i)) :
+    (instantiate s start).subst μ = Pattern.encode Pattern.rigid (s.body.subst args) := by
+  simp only [instantiate, Proofs.subst_encode, Mono.subst, h, Proofs.encode_subst]
+
 theorem decode_instantiate (s : Core.Scheme) (start : Nat)
     (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
     Pattern.decode δ ρ (instantiate s start) = s.body.subst (fun i => ρ (start + i.val)) :=
