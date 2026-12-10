@@ -317,6 +317,45 @@ length and type arguments depends on the first token inside the
 parentheses. Type completeness and agreement with upstream conflict
 resolution remain open.
 
+### Patterns and binding heads
+
+The [pattern grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Patterns/Defs.lean)
+follows [atomic patterns, application and cons][pats]. It also specifies
+tuple and vector arities, record assignments, optional final semicolons,
+aliases, type annotations, unit, literals and decimal offsets. The span
+on each node covers the first through last terminal of its production.
+
+The [pattern theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Patterns/Thms.lean)
+apply at any token index. On success, `pat_sound` derives the returned
+tree and excludes another `::` at the stopping position. No input size
+restriction or lexical filter is needed. The following proof rules out
+a left-associated chain. Explicit grouping would give a `paren` node.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Patterns.Thms
+
+open Silmaril.Logic.Lem.Surface Parser
+
+example {ts i j s t a b c} :
+    ¬ Reads pat ts i ⟨s, .cons ⟨t, .cons a b⟩ c⟩ j := by
+  intro h
+  have hd := (pat_sound h).2.1
+  cases hd with
+  | pat hp => cases hp with | simple ha => cases ha
+  | cons hp _ _ => cases hp with | simple ha => cases ha
+```
+
+`atomicPats_sound` requires at least one atomic parameter.
+`binding_sound` lifts an arbitrary right-hand side grammar through
+[Lem binding heads][letbind] when the expression parser obeys that
+grammar. A bare, unqualified application with arguments binds a
+function. A grouped or qualified head remains a value pattern.
+Recursive clauses require a function name and at least one parameter.
+The positive grammar alone does not enforce greedy name and argument
+consumption. It does not establish typing, binding scope or equivalence
+with OCaml error behavior.
+
 ### Whole module files
 
 For any successful `parseFileNamed` call,
@@ -391,3 +430,5 @@ soundness result. Source assertions and theorems are data.
 [str-rules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L276-L291
 [unescaped]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/util.ml#L485
 [literal-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Literals/Thms.lean
+[pats]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L341-L425
+[letbind]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L721-L739
