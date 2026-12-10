@@ -27,7 +27,7 @@ theorem gather_ok {k : Nat} {E : Type} {α : Fin k → Type} {f : ∀ j, Except 
       | zero => exact hb
       | succ i => exact ih hbs i
 
-private theorem mem_combinations {k : Nat} {α : Fin k → Type}
+theorem mem_combinations {k : Nat} {α : Fin k → Type}
     (f : ∀ j, List (α j)) (x : ∀ j, α j) : x ∈ combinations f ↔ ∀ j, x j ∈ f j := by
   induction k with
   | zero =>
@@ -161,6 +161,65 @@ private theorem run_exact (fuel : Nat) : Exact M eqs (run M eqs B fuel) := by
 theorem run_iff {k : Nat} {q : Inputs T σ δ i} {ws} (h : run M eqs B k i q = .ok ws)
     (w : Witness T δ B i) : w ∈ ws ↔ ∃ xs, check M eqs w = some xs ∧ Fits q xs :=
   run_exact M eqs k i q ws h w
+
+private theorem step_instances {rec : Search T δ B} {prev : Forest T δ B}
+    (ok : ∀ i q ws, rec i q = .ok ws → prev i q = ws)
+    (k : Slot B) (q : Inputs T σ δ (clause B k).head.rel) {ws}
+    (h : step M eqs rec k q = .ok ws) : instances M prev k q = ws := by
+  unfold step at h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨ρ, hb, hs⟩ := bind_ok h
+  let r := clause B k
+  let xs := (r.head.fact M δ ρ).2
+  have hf : agrees eqs (some (fun j => (q j).getD (xs j))) xs = true ↔ Fits q xs :=
+    decide_eq_true_iff.trans ⟨Option.some.inj, congrArg some⟩
+  have ha : (guards M δ ρ r.premise = true ∧ agrees eqs (some (fun j => (q j).getD (xs j))) xs = true) ↔
+      Applicable M r q ρ := by
+    rw [Applicable, ← rule_iff, hf]
+    exact and_congr ⟨fun hg => ⟨hg, fun _ => Set.mem_univ _⟩, And.left⟩ Iff.rfl
+  have unique (η) (he : Applicable M r q η) : η = ρ := bindings_unique M _ hb he.2
+  unfold instances
+  dsimp only
+  split at hs
+  · rename_i enabled
+    obtain ⟨choices, hall, he⟩ := bind_ok hs
+    cases Except.ok.inj he
+    have existsOne : ∃! η, Applicable M (clause B k) q η := ⟨ρ, ha.mp enabled, unique⟩
+    rw [dite_eq_left existsOne, unique _ existsOne.choose_spec.1]
+    congr 2
+    funext j
+    exact ok _ _ _ (gather_ok hall j)
+  · rename_i disabled
+    cases Except.ok.inj hs
+    apply dite_eq_right
+    rintro ⟨η, he, _⟩
+    exact disabled (ha.mpr (unique η he ▸ he))
+
+theorem run_derivations {fuel : Nat} {q : Inputs T σ δ i} {ws}
+    (h : run M eqs B fuel i q = .ok ws) {d : Nat} (hd : fuel ≤ d) :
+    derivations M B d i q = ws := by
+  induction fuel generalizing i d with
+  | zero => cases h
+  | succ fuel ih =>
+    cases d with
+    | zero => cases hd
+    | succ d =>
+      obtain ⟨bs, hall, he⟩ := bind_ok h
+      cases Except.ok.inj he
+      rw [derivations]
+      congr 1
+      funext k
+      have hk := gather_ok hall k
+      unfold branch at hk
+      split at hk
+      · subst i
+        simp only [↓reduceDIte]
+        exact step_instances M eqs (fun _ _ _ hp => ih hp (Nat.le_of_succ_le_succ hd)) k q hk
+      · rename_i hne
+        rw [dite_eq_right hne]
+        exact Except.ok.inj hk
 
 private theorem gather_succeeds {k : Nat} {E : Type} {α : Fin k → Type}
     {f : ∀ j, Except E (α j)} (h : ∀ j, ∃ a, f j = .ok a) : ∃ xs, gather f = .ok xs := by
