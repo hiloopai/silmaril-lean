@@ -414,6 +414,23 @@ Isabelle selection. These theorems concern the linked interpretation.
 The selected name `List.zip` in an external Isabelle installation
 still requires its own library contract.
 
+The [List_extra replay][literalextra] uses the same literal declarations
+in the executable regression and the kernel proof, with two signature
+imports. `ListExtra.targets_iff` fixes the data and list primitives,
+the constructor and the string literals in the small frame. It leaves
+the interpretation of the named `failwith` open. The unique solution
+uses the [existing library functions][extraeq] with the original UTF-8
+message at the result type. `zip_failure` describes the mismatched suffix.
+
+`ListExtra.linked_ok` and `linked` identify the three Standard exports
+for both selections. The proof uses the scalar adapter's realization
+of the imported `failwith`. Here `last []` returns the element type's
+distinguished point, `init` is `List.dropLast` and `zipSameLength`
+is `List.zip`. `hol4_model` realizes all three exports together under
+the same naming hypotheses as for zip. `isabelle` computes their
+encoded values. These choices do not establish external printer
+agreement on empty lists or mismatched lengths.
+
 ### Well-founded descent on user datatypes
 
 For a linked group use [`Nominal.order`][nominal] with a realization of the
@@ -642,7 +659,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
 
@@ -759,3 +776,4 @@ This replay inspects generated scripts without running either prover.
 [lastinit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L58-L81
 [reconstruct]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Reconstruct.lean
 [literalzip]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Zip/Thms.lean
+[literalextra]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/ListExtra/Thms.lean
