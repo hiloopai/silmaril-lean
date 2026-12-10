@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
 public import Silmaril.Logic.Lem.Classes.Link.Thms
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
+public import Silmaril.Logic.Lem.Directives.Linker.Expression
 
 /-! # Lower an overload without exposing dictionary arguments in Lem syntax -/
 
@@ -63,33 +64,39 @@ def checkExpr (depth : Nat)
       have he := ((Inference.check_eq_some_iff t).mp h).1
       return ⟨a, result, rs, t, hr, he.symm ▸ u.property, B.translate_sound ht⟩
 
+/-- Ordinary and overloaded schemes remain available for inference
+when another component reserves a name, for example an inline Boolean
+operator. No derivation from this view may justify an original child. -/
+def hintWorld (w : World) (ctx : Context) : World :=
+  Directives.Linker.ordinaryWorld (Link.view w (ctx.names w))
+
 /-- Type information for a mixed application. Unhandled children receive
 fresh variables. This pass generates no terms or typing certificates. -/
 structure Hints (n : Nat) where
   next : Nat
   type : Inference.Pattern n
   equations : Inference.Equations (@Inference.Head.arity n)
-  numeral : Bool
+  hasOverload : Bool
 
-def hints (v : Elaboration.World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+def hints (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (fuel start : Nat) (e : Surface.Expr) : Hints ps.length :=
   let unknown := Hints.mk (start+1) (.var start) [] (e.val matches .lit (.num ..))
   match fuel with
   | 0 => unknown
   | depth+1 =>
     let rigid := Inference.Pattern.encode Inference.Pattern.rigid (n := ps.length)
-    let go := hints v ns ps ls Γ depth
-    match Elaboration.resolveExpr v ns fuel ls e with
+    let go := hints w ctx ns ps ls Γ depth
+    match Elaboration.resolveExpr (hintWorld w ctx) ns fuel ls e with
     | some u =>
       let g := Inference.generate (fun i => rigid (Γ i)) start u.val
-      ⟨g.next, g.type, g.constraints, false⟩
+      ⟨g.next, g.type, g.constraints, usesOverload u.val⟩
     | none =>
       match e.val with
       | .app f x =>
         let l := go (start+1) f
         let r := go l.next x
         ⟨r.next, .var start, (l.type, Inference.Pattern.arrow r.type (.var start)) ::
-          (l.equations ++ r.equations), l.numeral || r.numeral⟩
+          (l.equations ++ r.equations), l.hasOverload || r.hasOverload⟩
       | .binop a op b => go start ⟨e.span, Elaboration.operatorApp a op b⟩
       | .paren x | .block x => go start x
       | .typed _ t =>
@@ -103,10 +110,9 @@ operator or under a nested application. Both original children must
 check at the resulting rigid types. -/
 def mixedApp (ctx : Context) (go : Elaboration.Recur w ns ps) (fuel : Nat) (f x : Surface.Expr)
     (hint : Option (Ty ps.length)) : Option (Check (Elaboration.Synth w ns ps ls Γ (.app f x))) := do
-  let v := Link.view w (ctx.names w)
-  let l := hints v ns ps ls Γ fuel 1 f
-  let r := hints v ns ps ls Γ fuel l.next x
-  guard (l.numeral || r.numeral)
+  let l := hints w ctx ns ps ls Γ fuel 1 f
+  let r := hints w ctx ns ps ls Γ fuel l.next x
+  guard (l.hasOverload || r.hasOverload)
   let b := (hint.map (Inference.Pattern.encode Inference.Pattern.rigid)).getD (.var 0)
   let μ ← Inference.solve ((l.type, Inference.Pattern.arrow r.type b) :: (l.equations ++ r.equations))
   let fn := l.type.subst μ

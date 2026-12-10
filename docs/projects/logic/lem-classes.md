@@ -281,7 +281,12 @@ linker, an enabled data model and any subsequent extension.
 
 To infer definitions like `pairLess`, `propose` splits tuple formals,
 uses the existing unifier and class requirements, and groups the
-resulting argument types again. The shared checker checks the
+resulting argument types again. For a partial application such as
+`let indirect = via (<)`, the formal list is empty. The inference-only
+`hintWorld` also exposes the schemes of ordinary names reserved by
+other components. This lets the unifier see the types of the Boolean
+operators in `pairLess` even when their uses require checked expansion
+of the target replacements from `Bool`. The shared checker checks the
 **original** syntax under that proposal. The principal and minimal
 scheme results apply to the direct resolver fragment. For the mixed
 fragment the guarantee is checking and evaluation at the proposed

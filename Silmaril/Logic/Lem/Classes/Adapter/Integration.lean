@@ -3,7 +3,9 @@ module
 import Silmaril.Logic.Lem.Classes.Adapter.Thms
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 import Silmaril.Logic.Lem.Pattern.Linker.Defs
+import Silmaril.Logic.Lem.Directives.Linker.Hooks
 meta import Silmaril.Logic.Lem.Pattern.Linker.Defs
+meta import Silmaril.Logic.Lem.Directives.Linker.Hooks
 meta import Silmaril.Logic.Lem.Classes.Adapter.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 
@@ -37,6 +39,7 @@ private def mixedRun (target : Surface.Target) (src : String) : Elaboration.Chec
   let D := Library.Scalar.types .unit
   let a := ((Library.Adapter.adapter target .unit).combine (Pattern.Linker.adapter target D) rfl).combine
     (adapter target D) rfl
+  let a := a.combine (Directives.Linker.adapter target D) rfl
   (Elaboration.linkSourcesWith _ D a.hooks [("client.lem", src)]).map fun b =>
     b.development.claims.map Elaboration.Claim.run
 
@@ -49,8 +52,8 @@ instance (Ord bool)
   let (<) x y = match x with true -> false | false -> y end
   let (<=) x y = if x then y else true
 end
-let (&&) x y = if x then y else false
-let (||) x y = if x then true else y
+let inline (&&) x y = if x then y else false
+let inline (||) x y = if x then true else y
 let pairLess (x1, x2) (y1, y2) = (x1 < y1) || ((x1 <= y1) && (x2 < y2))
 val pairLessEq : forall 'a 'b. Ord 'b, Ord 'a => ('a * 'b) -> ('a * 'b) -> bool
 let pairLessEq (x1, x2) (y1, y2) = (x1 < y1) || ((x1 <= y1) && (x2 <= y2))
@@ -62,6 +65,12 @@ assert first : (false, true) < (true, false)
 assert second : (true, false) < (true, true)
 assert equal : (true, true) <= (true, true)
 assert reversed : (true, false) < (false, true)
+let inline via f = f
+let indirect = via (<)
+assert partial : indirect false true
+let tripleLess (x1, x2, x3) (y1, y2, y3) = (x1, (x2, x3)) < (y1, (y2, y3))
+assert last : tripleLess (true, (true, false)) (true, (true, true))
+assert tie : tripleLess (true, (true, false)) (true, (true, false))
 "
 
 private def inactive := "
@@ -82,7 +91,7 @@ assert second : both false
 "
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (mixedRun t pairs).toOption == some [true, true, true, false] &&
+  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false] &&
   (mixedRun t twins).toOption == some [false, true] &&
   (mixedRun t inactive).isOk &&
   !(mixedRun t (inactive ++ "assert no : hidden true")).isOk &&
