@@ -137,6 +137,31 @@ The proofs [simulate blocks](../../Proofs/Calculi/ForspLisp/Blocks.lean),
 modules import none of these proofs. The theorems are about the Lean machines
 and the specified reader. They assume no external Lisp or C implementation.
 
+## Lisp in Forsp in Forsp
+
+The optional [composition header](Composition.lean) connects both
+interpreters. `realizes` instantiates the [self-interpreter's](../ForspMeta/README.md)
+general relation. `realizes_nested` composes it with the Forsp realization
+using `Realizes.comp`. The outer budget is `ForspMeta.budget (Host.budget n)`.
+`interpret_nested` gives the executable equality for every profile, datum
+and guest budget. The Lisp runtime and its main theorem header remain
+independent of the self-interpreter.
+
+After the build above, this returns `42` via both interpreters.
+
+```sh
+lake env lean --stdin <<'LEAN'
+module
+import Silmaril.Calculi.ForspLisp.Composition
+meta import Silmaril.Calculi.ForspLisp.Demo
+meta import Silmaril.Calculi.ForspMeta.Program
+open Silmaril.Calculi Silmaril.Calculi.ForspLisp
+
+#eval (ForspMeta.interpret Host.rules (Host.handler Profiles.extended) (Host.budget 11)
+  (Host.start 11 (.list [.sym "+", .num 19, .num 23]))).bind Host.observe
+LEAN
+```
+
 ## References
 
 Anthony Bonkoski, [Forsp](https://xorvoid.com/forsp.html), including the

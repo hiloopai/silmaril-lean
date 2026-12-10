@@ -1,6 +1,7 @@
 module
 
-import Silmaril.Calculi.ForspLisp.Thms
+import Silmaril.Calculi.ForspLisp.Composition
+meta import Silmaril.Calculi.ForspMeta.Program
 meta import Silmaril.Calculi.ForspLisp.Demo
 
 /-! # Regressions through the Forsp source reader and the core machine -/
@@ -74,5 +75,9 @@ private def prefixes (text : String) : Bool :=
   | _ => false
 
 #guard [Demo.spin, Demo.capture, "(- 9 2)", "(if (car ()) 1 2)"].all prefixes
+
+-- The outer program is the generic Forsp self-interpreter.
+#guard (ForspMeta.interpret Host.rules (Host.handler extended) (Host.budget 11)
+  (Host.start 11 (.list [.sym "+", .num 19, .num 23]))).bind Host.observe == some (number 42)
 
 end Silmaril.Calculi.ForspLisp.Checks
