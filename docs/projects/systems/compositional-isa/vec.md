@@ -61,3 +61,15 @@ of an inactive signaling NaN payload.
 lake build --wfail +Silmaril.Numeric.Vec.IEEE.Examples
 lake env leanchecker --fresh Silmaril.Numeric.Vec.IEEE.Examples
 ```
+
+The same imports supply `sqrt`, single-rounding `fma`, `convert`, `ofInt`
+and `toInt`, each with projection and scalar specification theorems.
+`convert` is a numeric operation with a destination format inferred from
+the result type. It can canonicalize NaNs even when the formats agree.
+`toInt` also requires an overflow policy, a destination range and a
+Boolean controlling inexact signaling.
+
+The examples distinguish FMA from two rounded operations, retain both
+stages' flags, widen negative zero, narrow a subnormal midpoint and
+exercise an out-of-range integer conversion. The rewrite set never
+contracts a multiply followed by an add.
