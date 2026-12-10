@@ -19,6 +19,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
   rooms and corridors over the library's Lean declarations (types and edge endpoints checked by
   Lean, facts with their axioms), an audit of what the registry omits, the pinned Hets logic
   graph the records relate to, and the explorer's graph, table, registry and coverage pages.
+- **[Defined Lem developments](lem-development.md)** — Linked names, defining
+  equations, import contracts and proof transfer for HOL, HOL4 and Isabelle/HOL.
 - **[Lem to HOL sequents](lem-targets.md)** — Specialization, shallow interpretation,
   proof borrowing and model coverage for the HOL sequent institution.
 - **[Lem to Isabelle/HOL](lem-isabelle.md)** — Pure binders, the HOL sequent bridge,
