@@ -43,6 +43,10 @@ def scalar_slice(src, name, row):
                 or re.match(r"^type (natural|int|integer)\s*$", text)
                 or re.match(r"^declare ocaml +target_rep type (numeral|nat|natural|int|integer|char|string) ", text)):
             numbers.add(i)
+        if text.startswith("class inline ( Numeral ") or text.strip() in {f"instance (Numeral {k})" for k in KINDS}:
+            if lines[i + 1].strip() != b"end":
+                raise SystemExit(f"unexpected numeral block at {name}:{i}")
+            numbers.update((i, i + 1, i + 2))
         m = re.match(r"^declare ocaml +target_rep function (\w+) ", text)
         if m and m[1] in names:
             numbers.add(i)
@@ -50,8 +54,15 @@ def scalar_slice(src, name, row):
     return (Path(name).name, data.decode()), {"lines": sorted(numbers), "sha256": sha256(data).hexdigest()}
 
 
+def backend_lines(data):
+    # One source import can name several theories.
+    return {s["line"] for s in data["inventory"] if s["kind"] in {"termRep", "backendImport"}}
+
+
 def scalar_client():
     text = r"""open import Num String
+let numbers = [natLess (2 : nat) (3 : nat); naturalLess (3 : natural) (2 : natural);
+  intLess (0 : int) (19 : int); integerLess (23 : integer) (7 : integer)]
 let bytes = toString [#'\xFF'; #'\x00']
 let len s = stringLength (toString (toCharList s))
 let sizes = [len "é"; len "ab\n"; len ""; len bytes]
@@ -74,12 +85,12 @@ def ocaml_probes(src, d):
     files = ["num_impl_zarith/big_int_impl.ml", "nat_big_num.ml", "nat_num.ml", "xstring.ml"]
     for f in files:
         shutil.copy(lib / f, d)
-    # Supply numeral *parameters* to the translated functions. The source
-    # contains no numeric expression and needs no ambient Numeral instance.
+    # Probe the installed numeral dictionaries separately from direct conversions.
     main = """let array f xs = "[" ^ String.concat "," (List.map f xs) ^ "]"
 let sample probe (x,y) = array string_of_bool (probe (Nat_big_num.of_int x) (Nat_big_num.of_int y))
 let () = print_endline (array string_of_int (List.map Char.code (Xstring.explode Consumer.bytes)))
 let () = print_endline (array string_of_int Consumer.sizes)
+let () = print_endline (array string_of_bool Consumer.numbers)
 """
     main += "let inputs = [" + ";".join(f"({x},{y})" for x, y in SAMPLES) + "]\n"
     for k in KINDS:
@@ -88,11 +99,11 @@ let () = print_endline (array string_of_int Consumer.sizes)
     run("ocamlfind", "ocamlc", "-package", "zarith", "-linkpkg", "-o", "replay",
         *(Path(f).name for f in files), "lem_num.ml", "lem_string.ml", "consumer.ml", "main.ml", cwd=d)
     result = map(json.loads, run(d / "replay", cwd=d).splitlines())
-    return dict(zip(("bytes", "sizes", *KINDS), result, strict=True))
+    return dict(zip(("bytes", "sizes", "literals", *KINDS), result, strict=True))
 
 
 def expected_probes():
-    result = {"bytes": [255, 0], "sizes": [2, 3, 0, 2]}
+    result = {"bytes": [255, 0], "sizes": [2, 3, 0, 2], "literals": [True, False, True, False]}
     for k in KINDS:
         signed = k.startswith("int")
         result[k] = [[x < y, x <= y, x > y, x >= y, signed and x < y, x + y < x * y]
@@ -128,6 +139,28 @@ def replay(src, work, rows, targets, catalog):
             if r.returncode:
                 raise SystemExit(f"{name} {flag} translation failed: {r.stderr}")
         result[name] = {"hol": hol, "isabelle": isa}
+        for target, data in result[name].items():
+            # Translate the original inventory into source coordinates of
+            # the linked inputs, independently of the chosen hook.
+            expected = []
+            if name == "scalar":
+                for path, cut in slices.items():
+                    lines = backend_lines(by_path[path][target])
+                    expected.extend([Path(path).name, i] for i, original in enumerate(cut["lines"], 1)
+                                    if original in lines)
+            elif name == "manual":
+                shift = (src / "manual/display42.lem").read_bytes().count(b"\n") + 1
+                for block, start in ((42, 0), (44, shift)):
+                    lines = backend_lines(by_path[f"manual/display{block}.lem"][target])
+                    expected.extend(["bool.lem", n + start] for n in lines)
+            else:
+                for file, _ in imports:
+                    if file != "facade.lem":
+                        expected.extend([file, n] for n in backend_lines(by_path["library/" + file][target]))
+            typed = sorted(site for site in expected if site[0] == "bool.lem")
+            foreign = sorted(site for site in expected if site[0] != "bool.lem")
+            if sorted(data["typedReplacements"]) != typed or sorted(data["foreignSites"]) != foreign:
+                raise SystemExit(f"{name} backend sites disagree with the selected source for {target}")
         if name in ("facade", "manual"):
             if name == "facade":
                 # The original Bool auxiliary assertions have their own full replay.
@@ -152,6 +185,12 @@ def replay(src, work, rows, targets, catalog):
                 raise SystemExit("OCaml scalar results disagree with the mathematical profile")
             keys = sorted(k for k, _ in catalog)
             metadata = [[k, "target_rep " + v] for k, v in keys]
+            keys = sorted(keys + [["Num", "fromNumeral"]])
+            metadata.append(["Num", "#qualified:fromNumeral"])
+            text = dict(imports)["num.lem"].encode()
+            for k in KINDS:
+                start = text.index(f"instance (Numeral {k})".encode())
+                metadata.append(["Num", f"#instance:{start}"])
             metadata.extend([[m, "module rename"] for m in ("Num", "String")])
             for target, data in result[name].items():
                 theory = [[m, "backend imports"] for m in (["Num", "String"] if target == "hol" else ["Num"])]

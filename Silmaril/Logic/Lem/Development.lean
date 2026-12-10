@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Development.Continuation.Thms
+public import Silmaril.Logic.Lem.Development.Coverage.Thms
 public import Silmaril.Logic.Lem.Development.Elimination.Thms
 public import Silmaril.Logic.Lem.Development.Recursive.Thms
 public import Silmaril.Logic.Lem.Development.Targets.Certificates

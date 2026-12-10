@@ -12,7 +12,7 @@ public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
 public import Silmaril.Logic.Lem.Library.Structural.Adapter
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Defs
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
-public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Import
 
 /-! # Shared carriers and precedence of typed replacements over printer metadata -/
 
@@ -79,28 +79,8 @@ def Prepared.numeric (p : Prepared t) :
     {a : Adapter (Numeric.Adapter.rules t p.types) p.types // a = Numeric.Adapter.adapterAt t p.types p.vectors} :=
   atCarriers (Numeric.Adapter.adapter t p.types) p.vectors
 
-/-- Symbolic bodies resolve against a frame, without the policy's dictionary
-insertion. Check free references in that fragment before publishing a family.
-A method's lowered dictionary parameter cannot be supplied as a source argument. -/
-def numericNamesOK (ns : Namespace) : Nat → List String → Surface.ExprNode → Bool
-  | 0, _, _ => false
-  | fuel+1, locals, node =>
-    let go := numericNamesOK ns fuel locals
-    match node with
-    | .ident path => locals.contains path.root.val || !Classes.Adapter.reserved ns node
-    | .lit .. | .lengthVar .. => true
-    | .typed x _ | .block x | .paren x | .access x .. => go x.val
-    | .app f x => go f.val && go x.val
-    | .binop x op y => go (operatorApp x op y)
-    | .vector xs | .tuple xs => xs.all fun x => go x.val
-    | .ite c x y => go c.val && go x.val && go y.val
-    | .lambda ps body =>
-      let names := ps.filterMap fun pat => (simple pat).map (fun x => x.1.val)
-      numericNamesOK ns fuel (names ++ locals) body.val
-    | .letIn b body => (bindingRhs b).any fun (x, rhs) =>
-      go rhs.val && numericNamesOK ns fuel (x.val :: locals) body.val
-    | _ => false
-
+/-- Require dictionary translation for every free overloaded reference,
+even in clients of the ordinary expression adapter on its own. -/
 def Prepared.numericDispatch (p : Prepared t) : Adapter (Numeric.Adapter.rules t p.types) p.types :=
   fun r i =>
     let hooks := p.numeric.val r i
@@ -108,7 +88,7 @@ def Prepared.numericDispatch (p : Prepared t) : Adapter (Numeric.Adapter.rules t
         let proposal ← hooks.plan target s d
         if let .value (.plain _ b) := d.val then
           unless (bindingRhs b).any (fun (_, rhs) =>
-              numericNamesOK s.visible (4 * d.span.stop.offset + 1) [] rhs.val) do
+              !Numeric.Adapter.Constrained.uses s.visible (4 * d.span.stop.offset + 1) [] rhs.val) do
             return reject d.span "overload or unsupported syntax in a symbolic numeric definition"
         return proposal }
 
@@ -171,6 +151,9 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
             | .scalar (.fromNumeral _) => Library.Adapter.numeralPrinter target s d e
             | _ => libraryPrinter xs rhs
           guard printer
+          if let some rep := Library.Lists.scalarPrinter? target e.key then
+            unless components id == [e.name] && rep.accepts (xs.map (·.val)) rhs do
+              return reject d.span "unexpected string backend representation"
           unless Directives.Linker.formalsOK s.visible (xs.map Directives.variablePattern) do
             return reject d.span "invalid library representation formals"
         return proposal }
@@ -207,5 +190,10 @@ abbrev Prepared.externalRules (p : Prepared t) : Rules :=
     declarationStep := fun _ _ _ _ _ _ => False
     declaration w s d pub v :=
       if d.val matches .value .. then False else p.catalogues.declaration w s d pub v }
+
+/-- Imports and qualified calls share a stable boundary with structural
+syntax. Only a free global or a named family can originate here. -/
+def Prepared.importRules (p : Prepared t) :=
+  (p.numbers.rules.union p.externalRules rfl).union (Numeric.Adapter.Constrained.rules t p.types) rfl
 
 end Silmaril.Logic.Lem.Standard

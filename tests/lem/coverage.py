@@ -15,6 +15,7 @@ import tempfile
 
 from check import HERE, REV, URL, fetch, run, type_errors
 from link import assertions
+from library import basic
 from library.consumer import replay
 
 TARGETS = {"hol": "-hol", "isabelle": "-isa"}
@@ -70,6 +71,16 @@ def inputs(src, work):
         name = f"negative/test{i:03d}.lem"
         file.rename(src / name)
         roots[name] = dict(group="negative", test=i)
+    # Preserve the canonical module name and every line up to an
+    # independently meaningful boundary. Never count these as full modules.
+    original = "library/basic_classes.lem"
+    lines = (src / original).read_bytes().splitlines(keepends=True)
+    for last in (25, 60):
+        name = f"prefix/{last}/basic_classes.lem"
+        (src / name).parent.mkdir(parents=True)
+        (src / name).write_bytes(b"".join(lines[:last]))
+        roots[name] = dict(group="prefix", original=original, lastLine=last)
+    roots.update(basic.clients(src))
     return roots
 
 
@@ -127,12 +138,16 @@ def replay_bool(src, work, row):
         checked = row[target]["import"]
         standard = row[target]["standard"]
         expected = standard.get("claims", [])
-        if standard["phase"] != "ok" or expected != checked.get("claims"):
+        if (standard["phase"] != "ok" or expected != checked.get("claims")
+                or expected != row[target]["library"].get("claims")):
             raise SystemExit(f"incomplete standard Bool link for {target}")
         sites = standard["installations"]
         keys = [x for s in sites for x in s["values"]]
-        metadata = [s["line"] for s in sites if s["metadata"]]
-        if keys != ["not", "&&", "||", "-->", "<->", "xor"] or metadata != checked["obligations"]:
+        representations = [s for s in sites if s["subjects"]]
+        lines = [s["line"] for s in sites if s["subjects"] or "module rename" in s["metadata"]]
+        if (keys != ["not", "&&", "||", "-->", "<->", "xor"] or lines != checked["obligations"]
+                or [s["subjects"] for s in representations] != [[["Bool", k]] for k in keys[:-1]]
+                or any(s["foreign"] for s in sites)):
             raise SystemExit(f"incorrect Bool installation sites for {target}")
         if len(expected) != 22 or not all(x[1] for x in expected) or len(checked["obligations"]) != 6:
             raise SystemExit(f"incomplete Bool import for {target}")
@@ -151,19 +166,25 @@ def summarize(rows):
             counts["roots"] += 1
             counts["upstream-" + data["upstream"]["phase"]] += 1
             counts["backend-failure"] += data["upstream"].get("emitted") is False
-            for mode in ("plain", "standard"):
+            for mode in ("plain", "library", "standard"):
                 result = data[mode]
                 counts[mode + "-" + result["phase"]] += 1
                 if result.get("file") in row["closure"][1:]:
                     counts[mode + "-blocked-in-dependency"] += 1
+                if result.get("rootJobs") == 0:
+                    counts[mode + "-no-root-jobs"] += 1
                 if result.get("jobs") == 0:
                     counts[mode + "-no-jobs"] += 1
+                if result["phase"] == "ok" and data["upstream"].get("emitted") is False:
+                    counts[mode + "-reference-emission-failed"] += 1
                 if result["phase"] == "ok" and data["upstream"]["phase"] != "checked":
                     counts[mode + "-reference-rejected"] += 1
     return {group + "/" + t: dict(c) for (group, t), c in sorted(totals.items())}
 
 
 def audit(src, work, jobs):
+    revision = run("git", "rev-parse", "HEAD", text=True).strip()
+    dirty = bool(run("git", "status", "--porcelain"))
     roots = inputs(src, work)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  "--run", HERE / "Coverage.lean", src, *roots)
@@ -191,6 +212,16 @@ def audit(src, work, jobs):
         if name == "library/bool.lem":
             replay_bool(src, work, row)
         for t in TARGETS:
+            if row["group"] == "availability":
+                basic.verify(row, t)
+            if row.get("lastLine") == 25:
+                eq_sites = [s for s in row[t]["standard"].get("installations", []) if s["file"] == name]
+                aliases = [["isEqual", ["Basic_classes", "="]], ["isInequal", ["Basic_classes", "<>"]]]
+                if not any(s["line"] == 22 and s["values"] == ["=", "<>"] and s["aliases"] == aliases
+                           for s in eq_sites):
+                    raise SystemExit(f"incomplete Eq class prefix for {t}")
+                if [s["line"] for s in eq_sites if s["foreign"]] != ([10] if t == "hol" else []):
+                    raise SystemExit(f"missing or misselected Eq import for {t}")
             if name == "library/assert_extra.lem" and row[t]["standard"].get("jobs") != 6:
                 raise SystemExit(f"incomplete standard Assert_extra link for {t}")
             if name == "library/debug.lem" and row[t]["standard"].get("jobs") != 3:
@@ -201,8 +232,12 @@ def audit(src, work, jobs):
                 if site["kind"] in ("termRep", "typeRep"):
                     text = source[site["start"]:site["end"]].decode()
                     site["quoted"] = re.findall(r"`([^`]*)`", text)
-    return dict(lem=REV, manual=MANUAL_SHA, silmaril=run("git", "rev-parse", "HEAD", text=True).strip(),
-                summary=summarize(rows), roots=rows, clients=replay(src, work, rows, TARGETS, catalog))
+    clients = replay(src, work, rows, TARGETS, catalog)
+    if revision != run("git", "rev-parse", "HEAD", text=True).strip():
+        raise SystemExit("Silmaril revision changed during the audit")
+    return dict(schema=2, lem=REV, manual=MANUAL_SHA, silmaril=revision,
+                dirty=dirty or bool(run("git", "status", "--porcelain")),
+                summary=summarize(rows), roots=rows, clients=clients)
 
 
 if __name__ == "__main__":
@@ -217,7 +252,7 @@ if __name__ == "__main__":
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Tests",
-            "+Silmaril.Logic.Lem.Library.Adapter.Tests")
+            "+Silmaril.Logic.Lem.Library.Adapter.Tests", "+Silmaril.Logic.Lem.Library.Standard.Tests")
         report = audit(src, work, args.jobs)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for group, counts in report["summary"].items():

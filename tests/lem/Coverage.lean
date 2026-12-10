@@ -1,8 +1,8 @@
 module
 
 import Lean.Data.Json
-import Silmaril.Logic.Lem.Library.Adapter.Defs
-meta import Silmaril.Logic.Lem.Library.Adapter.Defs
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Tests
 meta import Silmaril.Logic.Lem.Library.Tests
 
@@ -44,21 +44,49 @@ private def values {w : World} (claims : List (Claim w)) : List (Key × Bool) :=
 private def installation : Job → Option Json
   | .install s d p => some (Json.mkObj [
       ("file", toJson d.span.start.file), ("line", toJson d.span.start.line),
+      ("foreign", toJson (Standard.foreignSite (.install s d p))),
       ("scope", toJson s.path), ("values", toJson p.values),
-      ("types", toJson (p.types.map (·.name))), ("metadata", toJson p.metadata)])
+      ("types", toJson (p.types.map (·.name))), ("metadata", toJson p.metadata),
+      ("subjects", toJson p.subjects), ("aliases", toJson p.aliases), ("pendingAliases", toJson p.pendingAliases),
+      ("constructors", toJson p.constructors), ("reservedTypes", toJson p.typeReservations),
+      ("pending", toJson (p.pending.map Prod.fst)), ("families", toJson p.families),
+      ("typeBindings", toJson (p.typeBindings.map Prod.fst)), ("pendingFamily", toJson (p.pendingFamily.map Prod.fst))])
   | _ => none
 
-private def outcome {t reg w inputs} (r : Check (Build t reg w inputs)) : Json :=
+private def jobFile : Job → String
+  | .install _ d _ => d.span.start.file
+  | .definition _ _ _ e | .claim _ _ _ e => e.span.start.file
+
+private def definition : Job → Option Key
+  | .definition k .. => some k
+  | _ => none
+
+private def outcome {t reg w inputs} (root : String) (r : Check (Build t reg w inputs)) : Json :=
   match r with
   | .error e => failure "link" e
   | .ok b => Json.mkObj [("phase", toJson "ok"), ("order", toJson (b.order.map (·.filename))),
+      ("rootJobs", toJson (b.files.jobs.countP fun j => jobFile j == root)),
+      ("definitions", toJson (b.files.jobs.filterMap definition)),
       ("jobs", toJson b.files.jobs.length), ("claims", toJson (values b.claims)),
       ("installations", toJson (b.files.jobs.filterMap installation))]
 
-private def link (corpus : Corpus) (target : Surface.Target) (paths : List String) : Json := Id.run do
+-- Tag the stage without re-running carrier allocation on every rejected root.
+private def staged (t : Surface.Target) (fs : List Surface.File) :
+    String × Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs) :=
+  match Standard.prepare t fs with
+  | .error e => ("prepare", .error e)
+  | .ok p => ("link", do return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩)
+
+-- Includes the diagnostic on failure and the full development on success.
+private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) :
+    (staged t fs).2 = Standard.linkFiles t fs := by
+  unfold staged Standard.linkFiles
+  cases Standard.prepare t fs <;> rfl
+
+private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String) : Json := Id.run do
   let blocked := fun phase err =>
     let diagnostic := failure phase err
-    Json.mkObj [("plain", diagnostic), ("standard", diagnostic)]
+    Json.mkObj [("plain", diagnostic), ("library", diagnostic), ("standard", diagnostic)]
   let mut files := []
   for path in paths do
     match corpus.lookup path with
@@ -66,11 +94,16 @@ private def link (corpus : Corpus) (target : Surface.Target) (paths : List Strin
     | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
+  let (stage, checked) := staged target files
+  let standard := match checked with
+    | .error e => failure stage e
+    | .ok ⟨_, b⟩ => outcome root (.ok b)
   if let .error e := validateInputs files then
-    return blocked "inputs" e
+    return (blocked "inputs" e).mergeObj (Json.mkObj [("standard", standard)])
   return Json.mkObj [
-    ("plain", outcome (linkFiles target files)),
-    ("standard", outcome (linkFilesWith (Library.Adapter.rules target .unit)
+    ("plain", outcome root (linkFiles target files)),
+    ("standard", standard),
+    ("library", outcome root (linkFilesWith (Library.Adapter.rules target .unit)
       (Scalar.types .unit) (Library.Adapter.standard target .unit) files))]
 
 private def kind : Surface.ClaimKind → String
@@ -97,8 +130,13 @@ private partial def inventory (t : Surface.Target) (scope : Key) (ds : List Surf
     match d.val with
     | .moduleDef x body => rows := rows ++ (inventory t (scope ++ [x.val]) body).toArray
     | .backendModules _ _ names => for x in names do rows := rows.push (site "backendImport" [x])
+    | .directive (.termRep _ _ p _ .undefined) => rows := rows.push (site "undefined" (components p))
     | .directive (.termRep _ _ p ..) => rows := rows.push (site "termRep" (components p))
     | .directive (.typeRep _ p ..) => rows := rows.push (site "typeRep" (components p))
+    | .directive (.sorts _ p sorts) => rows := rows.push ((site "sorts" (components p)).mergeObj
+        (Json.mkObj [("sorts", toJson sorts)]))
+    | .directive (.compileMessage _ p msg) => rows := rows.push ((site "compileMessage" (components p)).mergeObj
+        (Json.mkObj [("message", toJson msg)]))
     | .directive (.termination _ p _) => rows := rows.push (site "termination" (components p))
     | .directive (.patternMatch _ _ p ..) => rows := rows.push (site "patternMatch" (components p))
     | .types defs => for x in defs do
@@ -136,7 +174,7 @@ private def profile (t : Surface.Target) (f : Surface.File) : Json :=
 private def record (corpus : Corpus) (path : String) (r : Check Surface.File) : Json :=
   let paths := closure corpus path
   let target := fun t =>
-    let result := link corpus t paths
+    let result := link corpus t path paths
     match r with
     | .error _ => result
     | .ok f => result.mergeObj (Json.mkObj [
@@ -152,4 +190,6 @@ public def main (args : List String) : IO Unit := do
     let text ← IO.FS.readFile (System.FilePath.mk dir / path)
     return (path, Surface.parseFileNamed path text)
   IO.println (toJson (Scalar.externals.map fun e => (e.key, typeText e.ty))).compress
-  for (path, r) in corpus do IO.println (record corpus path r).compress
+  let tasks := corpus.toArray.map fun (path, r) =>
+    Task.spawn fun _ => (record corpus path r).compress
+  for task in tasks do IO.println task.get

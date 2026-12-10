@@ -187,12 +187,49 @@ private def imports (t : Surface.Target) : Bool :=
 
 #guard rejects "bad" "class (C 'a) val f : 'a -> bool end
   val g : forall ''n. ((bool -> bool) * bool) -> bool -> bool
-  let g x y = f x y" "overload"
+  let g x y = f x y" "no instance"
 #guard (run .hol [("shadow.lem", "class (C 'a) val f : 'a -> bool end
   let echo (f : vector bool ''n) = f
   assert ok : (echo [|true|]).[0]")]).toOption == some [true]
 #guard !(run .hol (family ++ [("bad.lem", "open import Families
   let id x = x assert p : id (first ([||] : vector bool 0))")])).isOk
+
+-- Calls through a re-export use the final class inventory. Both
+-- dictionaries have the same type, so their order is observable.
+private def selectors : Sources := [("selectors.lem", "
+  class (P 'a) val keep : 'a -> bool end
+  class (Q 'a) val drop : 'a -> bool end
+  instance (P bool) let keep b = b end
+  instance (Q bool) let drop b = false end
+  val front [`select`] : forall 'a ''n. Q 'a, P 'a; ''n >= 1 => vector 'a ''n -> bool
+  let front xs = if drop xs.[0] then false else keep xs.[0]
+  val phantom [`hidden`] : forall 'a ''w. P 'a; ''w >= 2 => 'a -> bool
+  let phantom x = keep x")]
+
+private def selection : Sources := [("read.lem", "
+  include import Selectors
+  assert yes : select [|true; false|]
+  assert no : front [|false|]")]
+
+private def qualified (t : Surface.Target) : Bool :=
+  match (linkSources t selectors).bind fun d => linkAfter d selection with
+  | .error _ => false
+  | .ok d =>
+    let path : Surface.Path := ⟨⟨default, "Read"⟩, [⟨default, "hidden"⟩]⟩
+    let w := d.development.world
+    let ty := Core.Ty.arr (n := 0) .bool .bool
+    let value := fun (k : Nat) =>
+      (d.specializeQualified path [k] [.bool] ty).toOption.map fun b =>
+        (show Bool → Bool from @Core.Term.value 0 w.types w.frag ty w.runtime b.term Fin.elim0) true
+    d.development.claims.map Claim.run == [true, false] && value 2 == some true && (value 1).isNone &&
+      !(d.specialize path [2] [.bool] (.arr (.prod ty .bool) ty)).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  qualified t && (run t (selection ++ selectors)).toOption == some [true, false] &&
+  !(run t (selection ++ selectors.map fun (k, src) =>
+    (k, src.replace "instance (Q bool) let drop b = false end" ""))).isOk &&
+  !(run t (selectors ++ [("bad.lem", "open import Selectors
+    assert bad : select ([||] : vector bool 0)")])).isOk
 
 private def num : Sources := [("num.lem", "
   class inline (Numeral 'a) val fromNumeral : numeral -> 'a end

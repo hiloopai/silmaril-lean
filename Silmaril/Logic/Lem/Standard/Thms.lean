@@ -12,6 +12,7 @@ public import Silmaril.Logic.Lem.Library.Structural.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
 public import Silmaril.Logic.Lem.Library.Numbers.Sites.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Recursion.Source
 public import Silmaril.Logic.Lem.Sugar.Adapter.Thms
@@ -110,13 +111,23 @@ theorem Linked.datatypes (d : Linked t ss) {k ds}
   Proofs.types d src localType localWord
 
 /-- All admitted instances still denote the same symbolic source body.
-Use `Numeric.Adapter.Defines.eval_import` with the resolved key and a specialization. -/
+A symbolic body can use either ordinary or dictionary-passing translation. -/
 theorem Linked.numeric (d : Linked t ss) {s l ts b p}
     (job : Elaboration.Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
     (family : p.families ≠ []) :
-    ∃ before x rhs, Elaboration.bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
-      Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame :=
+    ∃ x rhs, Elaboration.bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
+      ((∃ before, Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame) ∨
+       ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame) :=
   Proofs.numeric d job family
+
+/-- A written class constraint forces the dictionary-passing realization.
+Apply `Numeric.Adapter.Constrained.Body.eval` at any admitted sizes and dictionary arguments. -/
+theorem Linked.qualifiedNumeric (d : Linked t ss) {s l ts b p x rhs ns ty}
+    (job : Elaboration.Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
+    (family : p.families ≠ []) (shape : Elaboration.bindingRhs b = some (x, rhs))
+    (spec : s.familySpecs.lookup x.val = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
+    ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame :=
+  Proofs.qualifiedNumeric d job family shape spec needs
 
 /-- A foreign term site retains a checked library subject. For list sites
 apply `Library.Lists.Records.repAt` with the extension to the final world. -/

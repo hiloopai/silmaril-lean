@@ -1,5 +1,9 @@
 module
 
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Library.Word.Canonical
+meta import Silmaril.Logic.Lem.Library.Word.Canonical
 import Silmaril.Logic.Lem.Library.Word.SizeTests
 meta import Silmaril.Logic.Lem.Library.Word.SizeTests
 import Silmaril.Logic.Lem.Library.Word.SequenceTests
@@ -60,8 +64,8 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
     if !active t d.val then continue
     match d.val with
     | .modules .openImport paths =>
-      let deps := paths.filter (fun p => components p == ["Num"] || components p == ["Bool"])
-      must (deps.length == 2) "missing Bool or Num import"
+      let deps := paths.filter (fun p => ["Num", "Bool", "Maybe"].contains p.root.val)
+      must (deps.length == if owner == "Word" then 3 else 2) "missing slice import"
       keep := {d with val := .modules .openImport deps} :: keep
     | .classDef _ x .. =>
       if (owner == "Machine_word" && x.val == "Size") || (owner == "Word" && x.val.startsWith "Word") then
@@ -73,7 +77,8 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
       if owner == "Word" && cls.root.val.startsWith "Word" then
         if let .app x [] := ty.val then
           if ["int32", "int64"].contains x.root.val then keep := d :: keep
-    | .types [decl] => if (opaque? Clients.byte decl).isSome then keep := d :: keep
+    | .types [decl] =>
+      if (opaque? Clients.byte decl).isSome || decl.name.val == "bitSequence" then keep := d :: keep
     | .backendModules .. | .directive (.renameModule ..) => keep := d :: keep
     | .directive (.sorts _ id ..) | .directive (.typeRep _ id ..) =>
       if ["mword", "itself", "ty8"].contains id.root.val then keep := d :: keep
@@ -109,7 +114,7 @@ assert signed64 : int64Less (y asr 64) (y lsr 64)
 assert bits32 : int32Less (x land (lnot x)) ((x lxor x) lor ((1 : int32) lsl 1))
 assert bits64 : int64Less (y land (lnot y)) ((y lxor y) lor ((1 : int64) lsl 1))"
 
-private def audit (b : Backend) (word mw num boolFile : Surface.File) : Check Unit := do
+private def audit (b : Backend) (word mw num boolFile maybeFile : Surface.File) : Check Unit := do
   sizes b.target mw
   let a ← slice b "Word" word
   let m ← slice b "Machine_word" mw
@@ -122,7 +127,20 @@ assert casts : signedLess signed naturalVal")]
     | .spec x .. => x.val == "not"
     | .value _ => inactiveBindings d.val == some ["not"]
     | _ => false }
-  let out ← Clients.run b (boolSlice :: numSlice num :: a :: m :: clients)
+  let maybeFile := {maybeFile with decls := maybeFile.decls.filter fun d => match d.val with
+    | .types [x] => x.name.val == "maybe"
+    | _ => false }
+  let files := boolSlice :: numSlice num :: maybeFile :: a :: m :: clients
+  let out ← (Standard.linkFiles b.target files).bind fun ⟨p, dev⟩ => do
+    let some shape := Representation.discover? p.groups | reject default "missing BitSeq schemas"
+    let some x := Shallow.value? dev ["Client", "x"] ⟨0, mword (indexTy "ty8")⟩
+      | reject default "missing nominal word"
+    if width : (Standard.wordProfile p.size).lookup "ty8" = some 8 then
+      let e := shape.toShapes.machine p.machine width
+      let y := shape.iso.symm (e.symm (x.apply Fin.elim0)).val
+      must (y == ⟨some 8, true, []⟩) "wrong canonical representation of the linked byte 255"
+      return dev.claims.map Claim.run
+    else reject default "wrong prepared width"
   let fields := [true, false, true, b.target == .isabelle]
   let fixed := [true, true, true, true]
   let sized := [true, true, false, true, true, true]
@@ -139,6 +157,97 @@ private def sequenceSlice (t : Surface.Target) (maybeFile word : Surface.File) :
   must (← SequenceTests.run t [typeOnly maybeFile "maybe", typeOnly word "bitSequence"])
     "wrong BitSeq constructor or pattern value"
 
+/-- Keep source bodies and narrow the ordinary imports. The recursive list
+checker needs a type for dest_init_aux and cannot take a non-recursive
+wrapper marked rec. Only splitAt's marker is removed. No Word body changes. -/
+private def bodySlice (f : Surface.File) (uses names carriers : List String) : Surface.File :=
+  { f with decls := f.decls.filterMap fun d => match d.val with
+    | .modules .openImport paths =>
+      let kept := paths.filter fun p => uses.contains p.root.val
+      if kept.isEmpty then none else some {d with val := .modules .openImport kept}
+    | .types [decl] => if names.contains decl.name.val then some d else none
+    | .spec x .. => if names.contains x.val then some d else none
+    | .classDef flag x p methods =>
+      if !names.contains x.val then none else if x.val == "Ord" then
+        some {d with val := .classDef flag x p (methods.filter (·.name.val != "compare"))}
+      else some d
+    | .instanceDef df q cls ty fields => do
+      let .app x [] := ty.val | none
+      guard (names.contains cls.root.val && carriers.contains x.root.val)
+      -- Drop only the three-way comparison from Basic_classes.Ord and
+      -- Num's nat instance. Keep the exact four Boolean comparisons.
+      if cls.root.val == "Ord" then
+        guard (components x == ["nat"])
+        let kept := fields.filter fun v => inactiveBindings (.value v) != some ["compare"]
+        return {d with val := .instanceDef df q cls ty kept}
+      return d
+    | .value (.inline ..) => none
+    | .value v => do
+      guard ((inactiveBindings d.val).any (·.any names.contains))
+      if let .recursive ts [b] := v then
+        if inactiveBindings d.val == some ["splitAt"] then
+          return {d with val := .value (.plain ts b)}
+      return d
+    | _ => none }
+
+private def bodyFiles (boolFile basic maybeFile tuple num ls word : Surface.File) : Check (List Surface.File) := do
+  let boolean := bodySlice boolFile [] ["not", "<->"] []
+  let classes := bodySlice basic ["Bool"] ["Eq", "Ord"] ["bool"]
+  let maybeFile := bodySlice maybeFile [] ["maybe", "isNothing"] []
+  let tuple := bodySlice tuple [] ["fst", "snd"] []
+  let num := bodySlice num ["Basic_classes"]
+    ["Numeral", "natFromNumeral", "NumAdd", "natAdd", "NumMinus", "natMinus",
+     "Ord", "natLess", "natLessEqual", "natGreater", "natGreaterEqual"] ["nat"]
+  let ls := bodySlice ls ["Maybe", "Num", "Basic_classes", "Tuple"]
+    ["::", "reverseAppend", "reverse", "map_tr", "count_map", "map", "length",
+     "dest_init_aux", "dest_init", "splitAtAcc", "splitAt", "take", "drop", "splitWhile_tr", "splitWhile", "dropWhile"] []
+  let aux ← Surface.parseFileNamed "list.lem"
+    "val dest_init_aux : forall 'a. list 'a -> 'a -> list 'a -> list 'a * 'a"
+  let word := bodySlice word ["Maybe", "Bool", "List", "Num", "Basic_classes"]
+    ["bitSequence", "bitSeqNot", "WordNot", "bitSeqFromBoolList", "cleanBitSeq", "bitSeqArithmeticShiftRight",
+     "WordAsr"] ["bitSequence"]
+  let client ← Surface.parseFileNamed "client.lem" "
+open import Word Maybe
+val invert : bitSequence -> bitSequence
+let invert x = lnot x
+val shift : bitSequence -> nat -> bitSequence
+let shift x n = x asr n
+val empty : list bool -> bool
+let empty xs = isNothing (bitSeqFromBoolList xs)
+val fromBits : list bool -> bitSequence
+let fromBits xs = match bitSeqFromBoolList xs with
+  | Nothing -> BitSeq Nothing false []
+  | Just x -> x end"
+  return [boolean, classes, maybeFile, tuple, num, {ls with decls := aux.decls ++ ls.decls}, word, client]
+
+private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
+  (Standard.linkFiles t files).bind fun ⟨plan, dev⟩ => do
+    let some s := Representation.discover? plan.groups | reject default "wrong BitSeq schemas"
+    let a := Representation.bitSequence
+    let some f := Shallow.value? dev ["Client", "invert"] ⟨0, .arr a a⟩ | reject default "missing invert"
+    let some g := Shallow.value? dev ["Client", "fromBits"] ⟨0, .arr (.list .bool) a⟩ | reject default "missing fromBits"
+    let some h := Shallow.value? dev ["Word", "cleanBitSeq"] ⟨0, .arr a a⟩ | reject default "missing clean"
+    let some r := Shallow.value? dev ["Client", "shift"] ⟨0, .arr a (.arr .nat a)⟩ | reject default "missing shift"
+    let some e := Shallow.value? dev ["Client", "empty"] ⟨0, .arr (.list .bool) .bool⟩ | reject default "missing empty"
+    let invert := f.apply Fin.elim0
+    let fromBits := g.apply Fin.elim0
+    let clean := h.apply Fin.elim0
+    let shift := r.apply Fin.elim0
+    let empty : List Bool → Bool := e.apply Fin.elim0
+    let samples := (List.range 4).flatMap fun n => (List.range (2^n)).map fun k => toBl (BitVec.ofNat n k)
+    for bs in samples do
+      must (empty bs == bs.isEmpty) "wrong option tag"
+      if let some x := BitSeq.fromBoolList bs then
+        must (s.iso.symm (fromBits bs) == x) "wrong sign or prefix"
+      for n in [none, some 0, some 1, some 3, some 5] do
+        for sign in [false, true] do
+          let x : BitSeq := ⟨n, sign, bs⟩
+          let v := s.iso x
+          must (s.iso.symm (invert v) == x.complement) s!"lnot on {repr x}"
+          must (s.iso.symm (clean v) == x.clean) s!"cleanBitSeq on {repr x}"
+          for k in ([0, 1, 2, 7] : List Nat) do
+            must (s.iso.symm (shift v k) == x.shiftArithmetic k) s!"asr by {k} on {repr x}"
+
 private def source (dir name hash : String) : IO Surface.File := do
   let path := System.FilePath.mk dir / "library" / name
   let result ← IO.Process.run {cmd := "sha256sum", args := #[path.toString]}
@@ -152,8 +261,14 @@ public def main (args : List String) : IO Unit := do
   let w ← source path "word.lem" "b6a39bdffa03da1e32ca4b9e74fec97bbeee36049dd7bf356872ce4c09fd415a"
   let m ← source path "machine_word.lem" "26b102c08b60002a26aa6443024a39aab900c23b5b02f7a26d00105cd8a730dd"
   let maybeFile ← source path "maybe.lem" "c77455792cf7a2f999809105126e886b3b79847ece2e6b9b7c069f11ec0e3340"
+  let basic ← source path "basic_classes.lem" "5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79"
+  let tuple ← source path "tuple.lem" "fe6161fbc2c10a93e14a6cc2fd88270fd491cd95a17d743cb746bbdd2df19ad3"
+  let ls ← source path "list.lem" "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e"
+  let files ← IO.ofExcept ((bodyFiles boolFile basic maybeFile tuple num ls w).mapError toString)
   IO.println s!"Parsed {w.decls.length} Word and {m.decls.length} Machine_word declarations"
   for b in [Clients.hol, .isabelle] do
-    IO.ofExcept ((audit b w m num boolFile).mapError toString)
+    IO.ofExcept ((audit b w m num boolFile maybeFile).mapError toString)
     IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
     IO.println s!"{repr b.target} checked BitSeq, 312 widths, {(catalogue.filter (·.enabled b.target)).length} externals, twelve release assertions and fourteen client assertions"
+    IO.ofExcept ((checkBodies b.target files).mapError toString)
+    IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"
