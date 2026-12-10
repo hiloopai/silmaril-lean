@@ -43,6 +43,10 @@ The [generated-column profile](../Generated/README.md) derives the scalar
 reads from `SelectWhere.Expr` and proves their exactness. Other languages
 need their own read coverage evidence.
 
+The [single-table view profile](../ViewOutput/README.md) checks the source
+and its ordered column names, derives view outputs from SELECT projections
+and gives INSTEAD OF triggers a target with that output width.
+
 ## Coverage against SQLite 3.54.1
 
 Reference build [3540100](../../../../../../corpus/sqlite/releases.toml),
