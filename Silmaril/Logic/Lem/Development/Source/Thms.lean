@@ -45,6 +45,12 @@ theorem no_laws {F : Fragment} (A : Set (Interpretation F)) :
 variable {t : Surface.Target} {fs : List Surface.File} {reg : Elaboration.Registry}
   {r : Elaboration.Rules} {I : TypeModel}
 
+/-- A saved expansion is certified at the designated runtime. On a wider
+contract, check this same equation on its admitted models before inlining. -/
+theorem saved_holds {k : Key} (b : Elaboration.SavedBody u.runtime u.lookup k) :
+    Lem.ToHOL.family.holds (runtime u) (Lem.ToHOL.equation (Indreln.Binders.global b.sym) b.term) :=
+  (body_equation_iff (runtime u) b.sym b.term).mpr b.agrees
+
 /-- Pinning an installation covers only the designated old runtime. -/
 theorem pinned_image (p : Primitives u) :
     Interpretation.reduct Hom.left '' (C.extend Hom.left (pinned p)).admitted =

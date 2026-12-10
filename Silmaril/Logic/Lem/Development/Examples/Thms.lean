@@ -42,4 +42,13 @@ theorem definition_needed : ¬ (Core.plain.room env.frag).Entails {premise} conc
   have ht : premise.holds independent := fun _ _ => rfl
   exact Bool.false_ne_true (h independent (fun _ hp => hp ▸ ht) Fin.elim0 (fun _ => false))
 
+theorem alternate_at_runtime : Lem.ToHOL.family.holds (runtime imports) alternateLaw :=
+  saved_holds alternate
+
+/-- The saved inline expansion fails for the identity implementation. -/
+theorem alternate_fails : ∃ M ∈ imported.admitted, ¬ Lem.ToHOL.family.holds M alternateLaw := by
+  let M := join (runtime base) (table false)
+  refine ⟨M, imported_models.symm ▸ Set.mem_range_self _, fun h => ?_⟩
+  exact Bool.false_ne_true (congrFun ((body_equation_iff M alternate.sym alternate.term).mp h Fin.elim0) false)
+
 end Silmaril.Logic.Lem.Development.Examples.Open

@@ -22,15 +22,16 @@ structure Accepted (w : World) (s : Scope) (bs : List Binding) where
   checked : group.structural = true
 
 def Accepted.world (q : Accepted w s bs) : World :=
-  {q.header.declarations with
-    model := fun [_] => q.group.checkedExtend q.checked w.model
-    runtime := @Group.checkedExtend w.types _ _ _ _ q.group q.checked w.runtime
-    rules := w.rules
-    dataLaw := w.dataLaw
-    listsLaw := w.listsLaw
-    basis := fun r hr =>
-      letI := w.types
-      Elaboration.includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)}
+  letI := w.types
+  w.batch q.header.lookup (q.header.sig.model (q.group.evalStructural q.checked w.runtime))
+    (fun [_] => q.header.sig.model (q.group.evalStructural q.checked w.model))
+
+/-- Frame of a table extending the predecessor runtime. The embedding
+also transports original bodies, alternate expansions and typed notes. -/
+def Header.interpreted (h : Header w s bs) (N : @Model w.types (w.frag.sum h.sig.fragment)) :
+    Elaboration.Frame :=
+  letI := w.types
+  (w.batch h.lookup (N.reduct Hom.right) (fun [_] ty _ δ => (ty.body.denote δ).point)).frame
 
 /-- A source clause gives an equation for its own named symbol in the
 installed world. The RHS is the linker's original term, before reification. -/

@@ -59,4 +59,14 @@ def conclusion : Sentence env.frag :=
   (Term.app (Γ := (fun _ : Fin 1 => .bool : Ctx 0 1))
     (Indreln.Binders.global (F := env.frag) (Sum.inr (@Single.fresh unary))) (.var 0)).close
 
+/-- The designated implementation supports this inline expansion. -/
+def alternate : Elaboration.SavedBody imports.runtime imports.lookup ["A", "input"] where
+  scheme := unary
+  sym := .inr .fresh
+  found := rfl
+  term := .lam (.bool true)
+  agrees _ := rfl
+
+def alternateLaw := Lem.ToHOL.equation (Indreln.Binders.global alternate.sym) alternate.term
+
 end Silmaril.Logic.Lem.Development.Examples.Open

@@ -14,6 +14,13 @@ open Directives.Inline (extend)
 
 variable {F G : Fragment} (ds : Definitions F G)
 
+theorem body_equation_iff (M : Interpretation F) {s : Scheme} (c : F.Const s)
+    (t : Elaboration.Body F s) :
+    letI := M.types
+    Lem.ToHOL.family.holds M (Lem.ToHOL.equation (Indreln.Binders.global c) t) ↔
+      ∀ δ, M.terms s c δ = t.value M.terms δ :=
+  Proofs.body_equation_iff M c t
+
 theorem definition_iff (N : Interpretation (F.sum G)) (s : Scheme) (c : G.Const s) :
     letI := N.types
     Lem.ToHOL.family.holds N (definition ds s c) ↔

@@ -10,27 +10,28 @@ open Core
 
 variable {F G : Fragment} (ds : Definitions F G)
 
-private theorem eval_name {I : TypeModel} (M : Model (F.sum G)) (s : Scheme) (c : G.Const s)
-    (δ : TyEnv s.arity) (ξ : Env δ (Fin.elim0 : Ctx s.arity 0)) :
-    (Indreln.Binders.global (F := F.sum G) (.inr c)).eval M δ ξ = M s (.inr c) δ :=
-  eq_of_heq ((Ref.mk (F := F.sum G) s (Sum.inr c) Ty.param).eval_term s.body.subst_id M δ ξ)
+theorem body_equation_iff (M : Interpretation F) {s : Scheme} (c : F.Const s)
+    (t : Elaboration.Body F s) :
+    letI := M.types
+    Lem.ToHOL.family.holds M (Lem.ToHOL.equation (Indreln.Binders.global c) t) ↔
+      ∀ δ, M.terms s c δ = t.value M.terms δ := by
+  let _ := M.types
+  rw [Lem.ToHOL.equation_holds_iff]
+  have name (δ : TyEnv s.arity) (ξ : Env δ (Fin.elim0 : Ctx s.arity 0)) :
+      (Indreln.Binders.global c).eval M.terms δ ξ = M.terms s c δ :=
+    eq_of_heq ((Ref.mk s c Ty.param).eval_term s.body.subst_id M.terms δ ξ)
+  simp only [name]
+  exact ⟨fun h δ => h δ (fun i => i.elim0), fun h δ ξ =>
+    (h δ).trans (congrArg (t.eval M.terms δ) (funext fun i => i.elim0))⟩
 
 theorem definition_iff (N : Interpretation (F.sum G)) (s : Scheme) (c : G.Const s) :
     letI := N.types
     Lem.ToHOL.family.holds N (definition ds s c) ↔
       N.terms s (.inr c) = ds.model (N.terms.reduct Hom.left) s c := by
   let _ := N.types
-  rw [definition, Lem.ToHOL.equation_holds_iff]
-  constructor
-  · intro h
-    funext δ
-    have e := h δ (fun i => i.elim0)
-    rw [eval_name, Term.eval_map] at e
-    exact e
-  · intro h δ ξ
-    rw [eval_name, Term.eval_map, h]
-    apply congrArg ((ds s c).eval (N.terms.reduct Hom.left) δ)
-    exact funext fun i => i.elim0
+  refine (body_equation_iff N (s := s) (.inr c) ((ds s c).map Hom.left)).trans ?_
+  simp only [Term.value, Term.eval_map]
+  exact ⟨fun h => funext h, fun h => congrFun h⟩
 
 theorem definitions_iff (N : Interpretation (F.sum G)) :
     N ∈ (definitions ds).admitted ↔ N = Directives.Inline.extend ds (N.reduct Hom.left) := by

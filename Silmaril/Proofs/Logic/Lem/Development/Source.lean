@@ -13,12 +13,12 @@ variable {u v : World} (P : InstallPolicy) (e : Extension u v) (C : Contract u.f
 
 theorem inclusion_hom : (inclusion P e C).hom = e.hom := by
   induction e with
-  | id | add | install => rfl
+  | id | note | replace | add | install => rfl
   | comp a b ia ib => exact congrArg₂ Hom.comp (ia C) (ib _)
 
 theorem surjective (h : Covers P e C) : Function.Surjective (inclusion P e C).reduct := by
   induction e with
-  | id => exact fun M => ⟨M, rfl⟩
+  | id | note | replace => exact fun M => ⟨M, rfl⟩
   | add w k s t fresh =>
     intro M
     obtain ⟨N, ⟨hn, eq⟩, _⟩ := define_unique (Elaboration.define t) C M.val M.property
@@ -34,7 +34,7 @@ theorem surjective (h : Covers P e C) : Function.Surjective (inclusion P e C).re
 
 theorem stock_bijective (h : u.rules = none) : Function.Bijective (inclusion P e C).reduct := by
   induction e with
-  | id => exact ⟨fun _ _ e => e, fun M => ⟨M, rfl⟩⟩
+  | id | note | replace => exact ⟨fun _ _ e => e, fun M => ⟨M, rfl⟩⟩
   | add w k s t fresh =>
     exact (inclusion P (.add w k s t fresh) C).bijective_of_unique (define_unique (Elaboration.define t) C)
   | install _ _ enabled => simp [h] at enabled
@@ -43,7 +43,7 @@ theorem stock_bijective (h : u.rules = none) : Function.Bijective (inclusion P e
 theorem stock_models (h : u.rules = none) (base : C.admitted = Set.range (generic u)) :
     (follow P e C).admitted = Set.range (generic v) := by
   induction e with
-  | id => exact base
+  | id | note | replace => exact base
   | add w k s t fresh =>
     change (C.define _).admitted = _
     rw [define_image, base, ← Set.range_comp]
@@ -54,7 +54,7 @@ theorem stock_models (h : u.rules = none) (base : C.admitted = Set.range (generi
 theorem pinned_models (base : C.admitted = {runtime u}) :
     (follow pinned e C).admitted = {runtime v} := by
   induction e with
-  | id => exact base
+  | id | note | replace => exact base
   | add w k s t fresh =>
     change (C.define _).admitted = _
     rw [define_image, base, Set.image_singleton]

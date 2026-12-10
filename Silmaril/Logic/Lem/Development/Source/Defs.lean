@@ -39,7 +39,7 @@ batches, in order. There is no parsing or inference in this fold. -/
 def follow (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contract u.frag) :
     Contract v.frag :=
   match e with
-  | .id _ => C
+  | .id _ | .note .. | .replace .. => C
   | .add _ _ _ t _ => C.define (Elaboration.define t)
   | .install _ p _ => C.extend Hom.left (P p)
   | .comp a b => follow P b (follow P a C)
@@ -59,6 +59,9 @@ def inclusion (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contrac
     Embedding ⟨u, C⟩ ⟨v, follow P e C⟩ :=
   match u, v, e with
   | _, _, .id _ => .id _
+  | _, _, .note w _ | _, _, .replace w _ _ =>
+    ⟨Hom.id _, fun _ => Function.injective_id, fun _ _ h => h, rfl, rfl,
+      (Embedding.id ⟨w, C⟩).laws, fun _ h => h⟩
   | _, _, .add w k s t h => step (.add w k s t h) C (definitions (Elaboration.define t)) rfl rfl
   | _, _, .install w p h => step (.install w p h) C (P p) rfl rfl
   | _, _, .comp a b => (inclusion P a C).comp (inclusion P b (follow P a C))
@@ -67,7 +70,7 @@ def inclusion (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contrac
 a fresh table at the carriers of each admitted preceding interpretation. -/
 def Covers (P : InstallPolicy) {u v : World} (e : Extension u v) (C : Contract u.frag) : Prop :=
   match e with
-  | .id _ | .add .. => True
+  | .id _ | .note .. | .replace .. | .add .. => True
   | .install _ p _ => ∀ M ∈ C.admitted, ∃ a, join M a ∈ (P p).admitted
   | .comp a b => Covers P a C ∧ Covers P b (follow P a C)
 

@@ -46,6 +46,13 @@ the checked extension history of an existing [file build](lem-elaboration.md).
 It pushes old laws forward, pulls import predicates back, and adds the equation
 of each fresh definition or the contract of each installed primitive batch.
 `append_contract` permits continuing from checked imports without replay.
+Notes and changes to a preferred inline expansion leave the original
+definitions, contracts and canonical symbols intact. `saved_holds` validates
+a saved body at the designated runtime. For a broader contract,
+`body_equation_iff` gives the separate equality to check in each model
+before using that replacement. In `Examples.Open.alternate_fails`, an
+inline body returning true agrees with the designated input but disagrees
+with the admitted identity function at false.
 `named` closes precisely the term of the claim returned by `Build.claim?`.
 `named_origin` locates it in an active declaration of the input files.
 `Claim.lowers` supplies the derivation in the claim's frozen scope. An

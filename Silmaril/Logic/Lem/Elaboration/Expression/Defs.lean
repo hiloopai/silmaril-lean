@@ -103,4 +103,30 @@ abbrev Synth (w : World) (ns : Namespace) (ps ls : List String)
     (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode) :=
   Σ a, Checked w ns ps ls Γ e a
 
+def DeclPremise.Lowered {w : World} (c : DeclPremise w.frag) : Prop :=
+  Lowers w c.scope c.params c.child.locals c.child.ctx c.child.node c.child.type c.child.term.erase
+
+def Checked.declPremise {w ns ps ls Γ e a} (b : Checked w ns ps ls Γ e a) : DeclPremise w.frag :=
+  ⟨ns, ps, ls, Γ, e, a, b.term⟩
+
+/-- A declaration can use a direct rule or a rule requiring child
+derivations in the preceding world. The policy cannot assume those
+derivations for the resulting world or itself establish them. -/
+structure CheckedInstallation (w : World) (s : Scope) (d : Surface.Decl) (p : Publication) where
+  world : World
+  extension : Extension w world
+  justified : ∃ r, w.rules = some r ∧
+    (r.declaration w.frame s d p world.frame ∨ ∃ cs,
+      r.declarationStep w.frame s d p world.frame cs ∧ ∀ c ∈ cs, DeclPremise.Lowered (w := w) c)
+
+def Installation.checked {w s d p} (i : Installation w s d p) : CheckedInstallation w s d p :=
+  ⟨i.world, i.extension, by
+    obtain ⟨r, h, rule⟩ := i.justified
+    exact ⟨r, h, .inl rule⟩⟩
+
+def Installation.step {w v s d p r} (f : Extension w v) (hr : w.rules = some r)
+    (cs : List (DeclPremise w.frag)) (rule : r.declarationStep w.frame s d p v.frame cs)
+    (children : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c) : CheckedInstallation w s d p :=
+  ⟨v, f, r, hr, .inr ⟨cs, rule, children⟩⟩
+
 end Silmaril.Logic.Lem.Elaboration
