@@ -56,4 +56,13 @@ theorem identified :
   rw [Profile.satisfaction]
   exact (choices.satisfaction (fun _ => true) (.eq (tick false) (tick true))).mp rfl
 
+/-- Collapsing exit numbers can turn a false RTL equation into a true
+Forsp equation. This example works in every model of the value algebra. -/
+theorem numbering_matters (m : SSA.LambdaRTL.Model Unit Option α) :
+    ¬ (RTL.profile m).model.Sat (RTL.translateGraph id (.eq (jump 0) (jump 1))) ∧
+      (RTL.profile m).model.Sat (RTL.translateGraph (fun _ => 0) (.eq (jump 0) (jump 1))) := by
+  refine ⟨?_, rfl⟩
+  rw [RTL.graph_sat m id Function.injective_id]
+  exact Proofs.distinct_exits m
+
 end Silmaril.Calculi.ForspControlCategory.Examples

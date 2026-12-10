@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.ForspControlCategory.Institution.Thms
+public import Silmaril.Calculi.ForspControlCategory.RTL.Thms
 public import Silmaril.Calculi.ForspControlCategory.ITree.Thms
 
 /-! # Programs that distinguish labels, arguments, ambient inputs and worlds -/
@@ -43,5 +43,8 @@ def choices : Native Nat Bool where
   instr f x s y t := x = y ∧ (s = t ∨ (f = true ∧ t = s + 1))
 
 def tick (f : Bool) : Region Bool := .br 1 (.op f (.var 0))
+
+/-- Two graphs can return the same argument and store via distinct exits. -/
+def jump (j : Nat) : SSA.LambdaRTL.CFG Unit Nat Unit := ⟨.term (.br j .unit), []⟩
 
 end Silmaril.Calculi.ForspControlCategory.Examples

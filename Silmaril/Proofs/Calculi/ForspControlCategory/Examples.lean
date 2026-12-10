@@ -63,4 +63,13 @@ theorem strict_refinement :
     rw [← eq] at h
     obtain ⟨_, _, bad | ⟨bad, _⟩⟩ := (tick_iff false ..).mp h <;> cases bad
 
+theorem distinct_exits (m : SSA.LambdaRTL.Model Unit Option α) :
+    RTL.outcomes m (jump 0) ≠ RTL.outcomes m (jump 1) := by
+  intro h
+  let σ := fun _ : Unit => m.unit
+  have mem : (σ, (0, m.unit, σ)) ∈ RTL.outcomes m (jump 0) :=
+    (RTL.mem_outcomes m _ _).mpr ⟨1, rfl⟩
+  rw [h] at mem
+  obtain ⟨(_ | _), run⟩ := (RTL.mem_outcomes m _ _).mp mem <;> cases run
+
 end Silmaril.Calculi.ForspControlCategory.Examples.Proofs
