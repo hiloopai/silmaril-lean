@@ -144,6 +144,7 @@ hypotheses and conclusions.
 - `read_expand` preserves the entire object stream for any replacement
   spelling of the quote marker. `runs_expand` preserves exact relational
   core runs even for partial or nondeterministic primitive interpretations.
+  `tick_step` gives the single-operand and missing-operand cases.
   `macro_resolves` proves the two labelled transitions up to forcing the
   current binding of the generated name.
 - `runFile_iff` characterizes a returned core result by lexing to a
@@ -153,6 +154,7 @@ hypotheses and conclusions.
 - `read_typed_modes_iff` characterizes equality of the two typed
   **object streams** by absence of the scalar spelling `quote`, even
   inside nested data and macro operands. String literals do not count.
+  `primitive_quote_resolves` proves ordinary lookup of the word in primitive mode.
   `runTyped_modes` gives a sufficient condition for equality of runs.
 - `Forth.bound` and `Forth.recognized` describe the binding and
   fallback cases. `Forth.run_eq` preserves any ordinary run on the

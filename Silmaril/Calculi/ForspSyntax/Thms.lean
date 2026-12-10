@@ -74,6 +74,30 @@ theorem runs_expand [DecidableEq S] (rules : Rules S W) (rel : PrimSpec S D P W)
       Runs rules rel fuel ⟨.code (Obj.list (xs.read a)), st, k⟩ r := by
   rw [read_expand a xs q hq]
 
+/-- An executed tick takes exactly one expanded sibling. This also covers
+a tick followed by another macro, and a trailing tick. -/
+theorem tick_step [DecidableEq S] (rules : Rules S W) (rel : PrimSpec S D P W)
+    (a : Alphabet S D) (hq : a.quote = rules.quote) (xs : Forms)
+    (st : ListStore S D P W) (k : List (Obj S D P × Env S D P)) :
+    Step rules rel ⟨.code (Obj.list ((Forms.leaf .tick xs).read a)), st, k⟩
+      (match xs.read a with
+       | [] => .error .missingQuote st
+       | v :: rest => .more ⟨.code (Obj.list rest), { st with stack := v :: st.stack }, k⟩) := by
+  simp only [Forms.read, Leaf.objects, hq]
+  cases xs.read (P := P) a with
+  | nil => exact .missingQuote
+  | cons => exact .quote
+
+/-- In primitive mode even a final ordinary `quote` resolves as a name.
+The value to force can be any binding, including a closure or a primitive. -/
+theorem primitive_quote_resolves (rel : PrimSpec Name Literal P W) (xs : Forms)
+    (st : ListStore Name Literal P W) (k : List (Obj Name Literal P × Env Name Literal P))
+    (v : Obj Name Literal P) (hv : lookup (.word "quote") st.env = some v) :
+    Step { quote := .quote } rel
+      ⟨.code (Obj.list ((Forms.leaf (.scalar .plain "quote") xs).read (typed .primitive))), st, k⟩
+      (.more ⟨.force v (Obj.list (xs.read (typed .primitive))), st, k⟩) :=
+  .resolve (fun h => Name.noConfusion h) hv
+
 /-- Starting at a labelled `$` or `^`, two transitions push the key and
 resolve the current binding, whether primitive, ordinary value or closure.
 No assumption about the handler or the binding of `quote` is needed. -/

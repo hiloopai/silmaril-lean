@@ -110,8 +110,8 @@ inductive Literal where
   | number (value : Int64)
   deriving Repr, DecidableEq
 
-/-- In primitive mode only the tick emits the reserved tag. In symbol mode
-the ordinary spelling `quote` also emits that tag, even in quoted data. -/
+/-- A tick, including the tick in a prefix expansion, emits the reserved tag.
+In symbol mode the spelling `quote` also emits that tag, even in quoted data. -/
 def typed (m : QuoteMode) : Alphabet Name Literal where
   quote := .quote
   word s := match Number.whole s with
