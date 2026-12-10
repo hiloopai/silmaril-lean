@@ -22,6 +22,17 @@ theorem admit_sound (allowed : List Sym) (n : Nat) (e : Pexpr Codec.wireModel Ba
       evalUpdate ∅ fuel file e' env = .ok (boolean (g v)) :=
   Proofs.Cerberus.Bmc.CoreBoolSpine.admit_sound allowed n e xs g h
 
+/-- Realize a specified valuation at every key in a single local environment.
+The same environment evaluates the erased guard for every program at sufficient fuel. -/
+theorem admit_realizes {allowed : List Sym} {n : Nat} {e : Pexpr Codec.wireModel BaseType Sym}
+    {xs : List Sym} {g : Preexec.Guard (Fin xs.length → Bool)} (h : admit allowed n e = some ⟨xs, g⟩)
+    (v : Fin xs.length → Bool) :
+    ∃ (env : Env) (guard : PE) (depth : Nat), Lowers (bindings xs) e guard g ∧
+      (∀ i : Fin xs.length, env.lookup (xs.get i) = some (boolean (v i))) ∧
+      ∀ (file : Program) (fuel : Nat), depth ≤ fuel →
+        evalUpdate ∅ fuel file guard env = .ok (boolean (g v)) :=
+  Proofs.Cerberus.Bmc.CoreBoolSpine.admit_realizes h v
+
 /-- The generated carrier has exactly the output range of the admitted local
 expression over environments with Boolean values at the generated keys.
 Every carrier valuation can be realized by a local environment. -/

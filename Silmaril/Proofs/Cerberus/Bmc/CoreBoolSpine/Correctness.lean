@@ -139,6 +139,17 @@ private theorem realizes (xs : List Sym) (h : (xs.map Sym.key).Nodup) (v : Fin x
       exact eq ▸ List.mem_map_of_mem (List.mem_iff_get.mpr ⟨j, rfl⟩)
     exact (Map.lookup_insert_of_key_ne _ _ hk).trans (he j)
 
+theorem admit_realizes {allowed : List Sym} {n : Nat} {e : Pexpr Codec.wireModel BaseType Sym}
+    {xs : List Sym} {g : Bmc.Preexec.Guard (Fin xs.length → Bool)} (h : admit allowed n e = some ⟨xs, g⟩)
+    (v : Fin xs.length → Bool) :
+    ∃ (env : Env) (guard : PE) (depth : Nat), Lowers (bindings xs) e guard g ∧
+      (∀ i : Fin xs.length, env.lookup (xs.get i) = some (boolean (v i))) ∧
+      ∀ (file : Program) (fuel : Nat), depth ≤ fuel →
+        evalUpdate ∅ fuel file guard env = .ok (boolean (g v)) := by
+  obtain ⟨env, he⟩ := realizes xs (admit_keys_nodup allowed n e xs g h) v
+  obtain ⟨guard, depth, hl, eval⟩ := admit_sound allowed n e xs g h
+  exact ⟨env, guard, depth, hl, he, fun file fuel hf => eval file env v fuel hf he⟩
+
 theorem admit_output_iff (allowed : List Sym) (n : Nat) (e : Pexpr Codec.wireModel BaseType Sym)
     (xs : List Sym) (g : Bmc.Preexec.Guard (Fin xs.length → Bool)) (h : admit allowed n e = some ⟨xs, g⟩) :
     ∃ (e' : PE) (depth : Nat), Lowers (bindings xs) e e' g ∧

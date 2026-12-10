@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.SelectedRead.Defs
 public import Silmaril.Logic.Smt.FiniteGuarded.Staged.Defs
+import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Metadata.Thms
 import Silmaril.Cerberus.Bmc.InitializedGuardReadout.Trace.Thms
 import Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Selected.Thms
 import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
@@ -176,5 +177,30 @@ theorem no_writer (h : CheckedMetadata.generate [s.input] 0 s.expr deps = some r
   change (x.kind (w.rf i)).isWrite = true at src
   rw [kind] at src
   contradiction
+
+theorem realizes (h : CheckedMetadata.generate [s.input] 0 s.expr deps = some r)
+    {ρ : Model} (hm : (Selected.script (r.metadata loc val)).Holds ρ) :
+    ρ (Selected.tagName 0) = .bool false ∧
+    ∃ env : Env, env.lookup s.input = some (boolean false) ∧
+      ∀ file fuel, Readout s r file env (fuel + 1) false ρ := by
+  have lower := (CheckedMetadata.generate_exact _ _ _ _ _ h).1
+  obtain ⟨_, env, _, _, _, bound, _⟩ := selected_guard_realizes lower (r.metadata loc val) hm
+  have keys := (facts h).keys
+  have hk : r.plan.keys.length = 1 := congrArg List.length keys
+  let i : Fin r.plan.keys.length := ⟨0, by omega⟩
+  have hs := ((Selected.holds_iff _ _).mp hm).1
+  have sort := hs (Selected.tagName 0, .bool) (List.mem_ofFn.mpr ⟨i, rfl⟩)
+  have ht : ρ (Selected.tagName 0) = .bool false := by
+    cases hc : ρ (Selected.tagName 0) with
+    | bool b =>
+      cases b
+      · rfl
+      · exact (no_writer loc val h ⟨ρ, hm, hc⟩).elim
+    | int _ | bv _ _ => simp [hc, Silmaril.Logic.Smt.Val.hasSort] at sort
+  have key : r.plan.keys.get i = s.input :=
+    List.mem_singleton.mp (keys ▸ List.get_mem r.plan.keys i)
+  have he := bound i
+  rw [key, ((tag_iff hk ρ false).mp ht).2] at he
+  exact ⟨ht, env, he, fun file fuel => readout h file env fuel he ht⟩
 
 end Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.SelectedRead.Proofs

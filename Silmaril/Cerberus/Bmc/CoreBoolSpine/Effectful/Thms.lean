@@ -4,6 +4,7 @@ public import Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.Defs
 public import Silmaril.Cerberus.Bmc.CoreBoolSpine.Thms
 public import Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Thms
 public import Silmaril.Cerberus.Bmc.WitnessSmt.Thms
+public import Silmaril.Cerberus.Bmc.PreexecSmt.FiniteValuations.Selected.Thms
 import Silmaril.Proofs.Cerberus.Bmc.CoreBoolSpine.Effectful.Correctness
 
 public section
@@ -37,6 +38,23 @@ theorem plan_of_lower {M : MemoryModel} {a : Type} {allowed : List Sym} {n : Nat
       ∀ side, arm leaf (plan.shape.armPath side) (plan.shape.arm side) = some (plan.actions side) :=
   Proofs.Cerberus.Bmc.CoreBoolSpine.Effectful.prepare_sound
     (Proofs.Cerberus.Bmc.CoreBoolSpine.Effectful.lower_sound h).1
+
+open PreexecSmt.FiniteValuations in
+/-- A tagged model realizes its decoded assignment in a local Core environment.
+This constructs bindings for the projected guard only. It makes no claim that
+a particular program execution reaches them. -/
+theorem selected_guard_realizes {a : Type} {allowed : List Sym} {n : Nat}
+    {leaf : Path → Core.Action Codec.wireModel a BaseType Sym → Option Leaf}
+    {e : Expr Codec.wireModel a BaseType Sym} {deps : DependencyCandidates} {plan : Plan Codec.wireModel a}
+    {p : Preexecution (Fin plan.keys.length → Bool)} (h : lower allowed n leaf e deps = some ⟨plan, p⟩)
+    (m : PreexecSmt.Metadata p) {ρ : Model} (hm : (Selected.script m).Holds ρ) :
+    let v := Selected.decodeTags plan.keys.length ρ
+    (m.script v).Holds ρ ∧
+    ∃ (env : Env) (guard : PE) (depth : Nat), Lowers (bindings plan.keys) plan.shape.guard guard plan.guard ∧
+      (∀ i : Fin plan.keys.length, env.lookup (plan.keys.get i) = some (boolean (v i))) ∧
+      ∀ (file : Program) (fuel : Nat), depth ≤ fuel →
+        evalUpdate ∅ fuel file guard env = .ok (boolean (plan.guard v)) :=
+  ⟨((Selected.holds_iff m ρ).mp hm).2, admit_realizes (plan_of_lower h).2.1 _⟩
 
 variable {M : MemoryModel} {a : Type} {plan : Plan M a} {p : Preexecution (Fin plan.keys.length → Bool)}
 

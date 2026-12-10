@@ -59,4 +59,13 @@ theorem no_writer (h : CheckedMetadata.generate [s.input] 0 s.expr deps = some r
     ¬ ∃ ρ, AtInput r loc val true ρ :=
   Proofs.no_writer loc val h
 
+/-- Without a supplied input, every satisfying model selects the inactive arm
+and gives a local environment realizing its exact empty trace. -/
+theorem realizes (h : CheckedMetadata.generate [s.input] 0 s.expr deps = some r)
+    {ρ : Model} (hm : (Selected.script (r.metadata loc val)).Holds ρ) :
+    ρ (Selected.tagName 0) = .bool false ∧
+    ∃ env : Env, env.lookup s.input = some (boolean false) ∧
+      ∀ file fuel, Readout s r file env (fuel + 1) false ρ :=
+  Proofs.realizes loc val h hm
+
 end Silmaril.Cerberus.Bmc.CoreBoolSpine.Effectful.SelectedRead

@@ -62,13 +62,16 @@ example (file : Program) : ∃ ρ, AtInput r loc val false ρ ∧
   exact ⟨ρ, hm, (t.trace _).mpr rfl, t.active⟩
 
 -- The unrestricted script can hold while a supplied environment takes the opposite arm.
-example (file : Program) : ∃ ρ, (Selected.script (r.metadata loc val)).Holds ρ ∧
+example (file : Program) : ∃ (ρ : Model) (localEnv : Env), (Selected.script (r.metadata loc val)).Holds ρ ∧
+    localEnv.lookup s.input = some (boolean false) ∧
+    InitializedGuardReadout.Trace file 1 (fun _ => none) localEnv [] s.expr [] ∧
     Selected.decodeTags r.plan.keys.length ρ = (fun _ => false) ∧
     evalUpdate ∅ 1 file (.mk s.guardAnn () (.sym s.input)) (env true) = .ok (boolean true) ∧
     ¬ AtInput r loc val true ρ := by
   obtain ⟨ρ, hm⟩ := off
-  have t := readout generated file _ 0 (binding false) hm.2
-  refine ⟨ρ, hm.1, t.decoded, ?_, fun h => no_writer loc val generated ⟨ρ, h⟩⟩
+  obtain ⟨_, localEnv, he, realize⟩ := realizes loc val generated hm.1
+  have t := realize file 0
+  refine ⟨ρ, localEnv, hm.1, he, (t.trace _).mpr rfl, t.decoded, ?_, fun h => no_writer loc val generated ⟨ρ, h⟩⟩
   simp [evalUpdate, binding]
   rfl
 

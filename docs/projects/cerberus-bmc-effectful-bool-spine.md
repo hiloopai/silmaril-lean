@@ -83,6 +83,23 @@ pointer, memory order and pure alternative. `succeeds` proves that
 `CheckedMetadata.generate [s.input] 0 s.expr deps` returns a result for
 every instance. `partition` proves the corresponding partition check.
 
+### Local realization from a model
+
+For any successful Effectful lowering and satisfying tagged model,
+[`Effectful.selected_guard_realizes`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Effectful/Thms.lean)
+takes `v := Selected.decodeTags plan.keys.length ρ`. The same model satisfies
+the fixed script at `v`. [`admit_realizes`](../../Silmaril/Cerberus/Bmc/CoreBoolSpine/Thms.lean)
+constructs one local environment binding every generated key to its own
+decoded bit. For every program and all sufficient pure fuel, evaluating
+the erased projection there returns `boolean (plan.guard v)`.
+
+For this one-read shape, `SelectedRead.realizes` proves the tag must be
+false and supplies that local binding and the empty trace at every positive
+fuel. No caller environment is needed. Whether a program reaches the
+constructed environment is a separate question.
+
+### Agreement with an external input
+
 For any program and positive pure fuel, `readout` assumes a Boolean binding
 `env.lookup s.input = some (boolean b)` and a matching model cell
 `ρ (Selected.tagName 0) = .bool b`. It proves that `Dynamics.evalUpdate`,
