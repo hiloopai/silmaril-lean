@@ -283,7 +283,9 @@ grouping. `Shape.specialize` requires one substitution for **all**
 operand domains. The parameter may occur directly, inside a constructor,
 or in several domains. Lowering each parameter and the residual result
 must agree with the Core instance. For example, specializing `bool * 'a`
-at a pair still requires two operands inside the tuple.
+at a pair still gives a tuple with two components. If an ordinary
+function consumes a qualified expression, `DomainAgrees` checks
+the argument against the original arrow in the same source view.
 
 Signed definitions and factory fields pass the expected key to the
 composed checker. For a bare alias or partially applied comparator,

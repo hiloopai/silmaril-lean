@@ -145,17 +145,16 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
           return Elaboration.Installation.step (f.comp ext) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
         else reject d.span "publication disagrees with the checked class body"
     else none
-  expressionKeys w hr _ ns _ go _ _ δ e hint :=
-    match e with
-    | ⟨_, .app f x⟩ =>
-      let ctx := (inventory (inc.readNotes hr) ns).context
-      keyedApp ctx go (inputReader ctx fuel) δ fuel hr f x
-        (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint
-    | _ => none
-  expression w hr _ ns ps go ls Γ e hint :=
+  expressionKeys w hr _ ns ps go ls Γ δ e hint :=
     let ctx := (inventory (inc.readNotes hr) ns).context
-    expressionWith w ctx ns ps ls Γ e hr
-      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint
+    let ordinary := fun (t : Surface.Expr) => expressionWith w ctx ns ps ls Γ t hr
+      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint δ
+    match e with
+    | ⟨span, .app f x⟩ =>
+      keyedApp ctx go (inputReader ctx fuel) δ fuel hr f x
+        (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint <|>
+      ordinary ⟨span, .app f x⟩
+    | t => ordinary t
 
 /-- Compose with the regular hooks in a policy containing both
 components. The scalar inclusion identifies the payload's exact model. -/

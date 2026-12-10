@@ -78,6 +78,8 @@ assert q : tag (forward nested)
 assert r : tag (forward flat)
 assert s : headTag (flat,true,true)
 assert t : headTag (nested,true,true)
+assert u : use (forward nested)
+assert v : tag (id (forward flat))
 "
 
 private def conflicts := [
@@ -92,6 +94,8 @@ private def conflicts := [
   "let x = nested in tag (x : bool * bool * bool)",
   "let x = id nested in tag (x : bool * bool * bool)",
   "withTriple flat nested",
+  "use (forward flat)",
+  "use (if tag nested then flat else flat)",
   "if tag (true,true) then use flat else true",
   "fixed true nested",
   "tag ((forward nested) : bool * bool * bool)"]
@@ -108,7 +112,7 @@ private def badJobs := [
   "class (Emit 'a) val emit : 'a -> (bool * bool * bool) end instance (Emit bool) let emit x = nested end"]
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (run t calls).toOption == some [true,false,true,false,true,false,false,true,false,false,false,true,false,true,false,true,false,true,true,false] &&
+  (run t calls).toOption == some [true,false,true,false,true,false,false,true,false,false,false,true,false,true,false,true,false,true,true,false,false,true] &&
   conflicts.all (fun c => !(run t ("assert bad : " ++ c)).isOk) &&
   badJobs.all fun job => !(run t job).isOk
 
