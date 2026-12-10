@@ -1,0 +1,43 @@
+module
+
+import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+import all Silmaril.Logic.Lem.Surface.Defs
+import all Silmaril.Logic.Lem.Surface.Lexer.Defs
+import all Silmaril.Logic.Lem.Surface.Parser.Basic
+import all Silmaril.Logic.Lem.Surface.Parser.Types
+import all Silmaril.Logic.Lem.Surface.Parser.Declarations
+meta import Lean.Elab.Term
+meta import Lean.Util.CollectAxioms
+
+/-! # A checked whole-file example and transitive axiom audit -/
+
+namespace Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+private def src := "module M = struct val x : v (1 + 2) ;; end import M"
+
+/-- Discharge both premises on a concrete file, then obtain a derivation
+for the resulting tree without implementing a second parser. -/
+private theorem nested : ∃ ts f, Lexer.tokenize "demo.lem" src = .ok ts ∧
+    parseFileNamed "demo.lem" src = .ok f ∧ Series Eq (ModuleItem ts) 0 f.decls (ts.size-1) := by
+  have parsed : (parseFileNamed "demo.lem" src).toOption.isSome = true := by cbv
+  have fragment : (Lexer.tokenize "demo.lem" src).toOption.any moduleFragment = true := by cbv
+  cases h : parseFileNamed "demo.lem" src with
+  | error => rw [h] at parsed; cases parsed
+  | ok f =>
+    obtain ⟨_,_,_,ts,_,hl,_⟩ := parseFileNamed_output h
+    rw [hl] at fragment
+    exact ⟨ts, f, hl, rfl, (parseFileNamed_modules hl fragment h).2.2.2⟩
+
+run_elab do
+  for name in [``Lexer.tokenize_stream, ``Lexer.tokenize_error, ``Lexer.Slice.extract,
+      ``chainRight_sound, ``chainRight_complete, ``length_source_iff, ``length_whole_iff,
+      ``many_series, ``name_sound, ``path_sound, ``ty_sound, ``Covers.bounds,
+      ``file_modules, ``parseFileNamed_output, ``parseFileNamed_modules, ``Series.modules_ordered,
+      ``nested] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on unapproved axiom {ax}"
+
+end Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples
