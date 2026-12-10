@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Source
+public import Silmaril.Logic.Lem.Development.Recursive.Source
 public import Silmaril.Logic.Lem.Recursion.Spine.Targets
 public import Silmaril.Logic.Lem.Recursion.Targets.Thms
 public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
@@ -15,6 +16,16 @@ open Core
 open Elaboration (Scope World)
 open HOL4.FromLem (Library Link Agrees)
 
+/-- Simultaneous realization at arbitrary carriers and old imports. -/
+def GroupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}
+    (g : Group F S) (N : Model (F.sum S.fragment)) : Prop :=
+  (∀ e ∈ ToHOL.Recursive.equations g, ToHOL.family.holds ⟨I, N.sum builtinModel⟩ e) ∧
+  (∀ e ∈ g.isabelleEquations, e.holds (ToIsabelle.expand ⟨I, N.sum builtinModel⟩)) ∧
+  ∀ (O : HOL4.TypeOps) (H : HOL4.Signature O) (B : Library O) (L : Link B (target F S) H),
+    B.Separated → Function.Injective L.name →
+    ∃ A : HOL4.Model H, HOL4.FromLem.Standard B A.families ∧ Agrees L (N.sum builtinModel) A ∧
+      ∀ e ∈ g.hol4Equations L, (HOL4.room H).Sat (.mk A) e
+
 /-- Keep the original source bindings, their order within each function
 and the designated interpretation. HOL4 needs a separated type library
 and distinct names for the constants of the enlarged fragment. -/
@@ -24,13 +35,7 @@ def GroupRealized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : 
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
     ∃ N : Model (w.frag.sum h.sig.fragment),
-      after = h.interpreted N ∧ N.reduct Hom.left = w.runtime ∧
-      (∀ e ∈ ToHOL.Recursive.equations g, ToHOL.family.holds ⟨w.types, N.sum builtinModel⟩ e) ∧
-      (∀ e ∈ g.isabelleEquations, e.holds (ToIsabelle.expand ⟨w.types, N.sum builtinModel⟩)) ∧
-      ∀ (O : HOL4.TypeOps) (H : HOL4.Signature O) (B : Library O) (L : Link B (target w.frag h.sig) H),
-        B.Separated → Function.Injective L.name →
-        ∃ A : HOL4.Model H, HOL4.FromLem.Standard B A.families ∧ Agrees L (N.sum builtinModel) A ∧
-          ∀ e ∈ g.hol4Equations L, (HOL4.room H).Sat (.mk A) e
+      after = h.interpreted N ∧ N.reduct Hom.left = w.runtime ∧ GroupTargets g N
 
 /-- The same source declaration, with witnesses in all three targets.
 Curried definitions retain their portable Core body. -/
