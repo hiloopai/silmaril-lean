@@ -42,4 +42,12 @@ theorem stable : ∃ d, linkSources sources true = .ok d ∧
     (x := true) (y := true) (by rw [h]; rfl) (by rw [i]; rfl)
   exact ⟨d, ok, p, q, hp, hq, fun V => (hol V).mpr rfl, isa.mpr rfl⟩
 
+/-- These different original claims pass the two beta comparisons.
+The shared conditional has its intrinsic interpretation on both targets. -/
+theorem checked :
+    ∃ d, linkSources shared true = .ok d ∧
+    ∃ a ∈ d.hol.development.claims, ∃ b ∈ d.isa.development.claims,
+      a.key = ["Common", "left"] ∧ b.key = ["Common", "right"] ∧ a.run = b.run :=
+  Proofs.Common.checked
+
 end Silmaril.Logic.Lem.CrossTarget.Examples

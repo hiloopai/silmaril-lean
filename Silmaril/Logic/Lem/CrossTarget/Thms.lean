@@ -255,6 +255,42 @@ theorem run_agree {D : Core.TypeModel} {u v : World} {F : Core.Fragment}
   rw [a.run_at hu, b.run_at hv, hl, hr]
   exact @eval_agree D _ _ _ _ _ _ _ _ _ f g agree t _ _
 
+section
+open Core
+open Directives.Linker (compareBodiesWith)
+
+/-- Verify both images with the existing beta and typed-symbol checker.
+Only primitives of the shared fragment require semantic agreement. -/
+theorem checked_agree {u v : World} {D : TypeModel} {F : Fragment}
+    (hu : u.types = D) (hv : v.types = D)
+    (f : Hom F u.frag) (g : Hom F v.frag)
+    (agree : ∀ s c δ, u.runtimeAt hu s (f s c) δ = v.runtimeAt hv s (g s c) δ)
+    {s : Scheme} (x : Body u.frag s) (y : Body v.frag s) (t : Body F s)
+    (left : (compareBodiesWith u.symbolEq x (t.map f)).isSome)
+    (right : (compareBodiesWith v.symbolEq y (t.map g)).isSome) :
+    letI := D
+    x.value (u.runtimeAt hu) = y.value (v.runtimeAt hv) := by
+  let _ := D
+  rw [((compareBodiesWith u.symbolEq x (t.map f)).get left).down D,
+      ((compareBodiesWith v.symbolEq y (t.map g)).get right).down D]
+  exact funext fun δ => eval_agree (u.runtimeAt hu) (v.runtimeAt hv) f g agree t δ _
+
+/-- A pair of inclusions supplies the agreement premise for actual
+linked claims. Only their syntax relative to the common term is tested. -/
+theorem run_checked {u v : World} {D : TypeModel} {F : Fragment}
+    (hu : u.types = D) (hv : v.types = D) (a : Claim u) (b : Claim v)
+    (M : @Model D F) (f : @Pattern.Includes D _ _ (u.runtimeAt hu) M)
+    (g : @Pattern.Includes D _ _ (v.runtimeAt hv) M) (t : ClosedBool F)
+    (left : (compareBodiesWith u.symbolEq (s := ⟨0, .bool⟩) a.term (t.map f.hom)).isSome)
+    (right : (compareBodiesWith v.symbolEq (s := ⟨0, .bool⟩) b.term (t.map g.hom)).isSome) :
+    a.run = b.run := by
+  rw [a.run_at hu, b.run_at hv]
+  have eq := f.agrees.trans g.agrees.symm
+  exact congrFun (checked_agree hu hv f.hom g.hom (fun s c => congrFun (congrFun (congrFun eq s) c))
+    (s := ⟨0, .bool⟩) a.term b.term t left right) Fin.elim0
+
+end
+
 /-- Each prover receives its own selection and its own linked contract. -/
 theorem Linked.named (d : Linked ss manual) {k x y}
     (h : (observations d.hol).lookup k = some x) (i : (observations d.isa).lookup k = some y) :

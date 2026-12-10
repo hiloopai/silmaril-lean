@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Examples.Defs
+import Silmaril.Logic.Lem.CrossTarget.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 namespace Silmaril.Logic.Lem.CrossTarget.Examples.Proofs
@@ -12,12 +13,8 @@ private def cert := Shallow.success (compare h i true) (by decide +kernel)
 
 private def both : Linked sources true := ⟨h, i, cert.val.down⟩
 
-private theorem both_ok : linkSources sources true = .ok both := by
-  have hh : Standard.linkSources .hol sources = .ok h := parsed.standard_ok _
-  have hi : Standard.linkSources .isabelle sources = .ok i := parsed.standard_ok _
-  unfold linkSources both
-  rw [hh, hi]
-  simp only [Except.mapError, bind, Except.bind, cert.property]
+private theorem both_ok : linkSources sources true = .ok both :=
+  (linkSources_iff both).mpr ⟨parsed.standard_ok _, parsed.standard_ok _⟩
 
 public theorem linked : ∃ d, linkSources sources true = .ok d ∧
     observations d.hol = [(["Branch", "probe"], true), (["Branch", "stable"], true)] ∧
@@ -34,5 +31,59 @@ public theorem flag : ∃ d, linkSources sources true = .ok d ∧
         h.apply Fin.elim0 = true ∧ i.apply Fin.elim0 = false := by
   refine ⟨both, both_ok, ?_⟩
   exact ⟨holFlag, isaFlag, by lem_rfl, by lem_rfl, by lem_rfl, by lem_rfl⟩
+
+namespace Common
+
+open Core Elaboration
+open Directives.Linker (compareBodiesWith)
+
+private theorem data_checked {ss m} (d : Linked ss m)
+    (e : (world d.hol).types = (world d.isa).types)
+    (a : Claim (world d.hol)) (b : Claim (world d.isa)) (t : ClosedBool Data.fragment)
+    (left : (compareBodiesWith (world d.hol).symbolEq (s := ⟨0, .bool⟩) a.term
+      (t.map (world d.hol).data)).isSome)
+    (right : (compareBodiesWith (world d.isa).symbolEq (s := ⟨0, .bool⟩) b.term
+      (t.map (world d.isa).data)).isSome) : a.run = b.run := by
+  have hom : ∀ (w : World) {r D} (hr : w.rules = some r) (hd : w.types = D),
+      @Pattern.Includes.hom D _ _ _ _ (w.dataIncludes hr hd) = w.data := by intros w r D hr hd; cases hd; rfl
+  refine run_checked e rfl a b (@Data.model (world d.isa).types)
+    ((world d.hol).dataIncludes d.hol.development.files.extension.rules_eq e)
+    ((world d.isa).dataIncludes d.isa.development.files.extension.rules_eq rfl) t ?_ ?_
+  · rwa [hom (world d.hol) d.hol.development.files.extension.rules_eq e]
+  · exact right
+
+private def cond : ClosedBool Data.fragment :=
+  .app (.app (.app (Data.cond .bool) (.bool true)) (.bool true)) (.bool false)
+
+private def h : Standard.Linked .hol shared := lem_standard% common .hol
+private def i : Standard.Linked .isabelle shared := lem_standard% common .isabelle
+private def cert := Shallow.success (compare h i true) (by decide +kernel)
+private def pair : Linked shared true := ⟨h, i, cert.val.down⟩
+private theorem ok : linkSources shared true = .ok pair :=
+  (linkSources_iff pair).mpr ⟨common.standard_ok _, common.standard_ok _⟩
+
+private def a := pair.hol.development.claims[0]'(by decide +kernel)
+private def b := pair.isa.development.claims[0]'(by decide +kernel)
+set_option maxRecDepth 8192 in
+private theorem carriers : (world pair.hol).types = (world pair.isa).types := by lem_rfl
+
+set_option maxRecDepth 8192 in
+private theorem ca : (compareBodiesWith (world pair.hol).symbolEq (s := ⟨0, .bool⟩) a.term
+    (cond.map (world pair.hol).data)).isSome := by decide +kernel
+set_option maxRecDepth 8192 in
+private theorem cb : (compareBodiesWith (world pair.isa).symbolEq (s := ⟨0, .bool⟩) b.term
+    (cond.map (world pair.isa).data)).isSome := by decide +kernel
+
+private theorem am : a ∈ pair.hol.development.claims := List.getElem_mem (l := pair.hol.development.claims) (n := 0) _
+private theorem bm : b ∈ pair.isa.development.claims := List.getElem_mem (l := pair.isa.development.claims) (n := 0) _
+
+public theorem checked :
+    ∃ d, linkSources shared true = .ok d ∧
+    ∃ a ∈ d.hol.development.claims, ∃ b ∈ d.isa.development.claims,
+      a.key = ["Common", "left"] ∧ b.key = ["Common", "right"] ∧ a.run = b.run := by
+  refine ⟨pair, ok, a, am, b, bm, by lem_rfl, by lem_rfl, ?_⟩
+  exact data_checked pair carriers a b cond ca cb
+
+end Common
 
 end Silmaril.Logic.Lem.CrossTarget.Examples.Proofs

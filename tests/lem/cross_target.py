@@ -31,14 +31,21 @@ def replay(work, src):
         if result.returncode != int(bool(diagnostic)) or diagnostic not in result.stderr:
             raise SystemExit(f"unexpected reference result for case {i}\n{result.stderr}")
         failures += bool(diagnostic)
-        if len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem"}:
+        if not diagnostic and len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem", "prereq.lem"}:
             stem = Path(ss[0][0]).stem
             hol = (directory / f"{stem}Script.sml").read_text(encoding="utf-8")
             isa = (directory / f"{stem.capitalize()}.thy").read_text(encoding="utf-8")
-            if not re.search(r"flag:bool\)\s*=\s*T\b", hol) or not re.search(r"flag\s*=\s*\(\s*False\b", isa):
+            if stem == "prereq":
+                # Look at the nonempty branch of the actual flag definition.
+                h = r"flag:bool\)\s*=\s*\(\(case\s+\[\(T, T, T\)\].*x :: _ => T\b"
+                i_pattern = r"flag\s*=\s*\(\s*\(case\s+\[\(True, \(True, True\)\)\].*x # _ => False\b"
+            else:
+                h = r"flag:bool\)\s*=\s*T\b"
+                i_pattern = r"flag\s*=\s*\(\s*False\b"
+            if not re.search(h, hol) or not re.search(i_pattern, isa):
                 raise SystemExit(f"expected the two different definitions of {stem}.flag")
     print(f"Lem {REV}: {len(cases) - failures} accepted batches, {failures} expected errors")
-    print("Checked emitted Branch.flag and Dispatch.flag and all 22 linked Bool claims on each target")
+    print("Checked both emissions of Branch.flag, Dispatch.flag and Prereq.flag and 22 linked Bool claims per target")
 
 
 if __name__ == "__main__":
