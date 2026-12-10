@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Check the paired Lem examples against a single -hol -isa invocation per batch."""
 
+import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 
-from check import HERE, REV, URL, fetch, run
+from check import HERE, REV, ROOT, URL, fetch, run
 
 
 def check_prefix(directory):
@@ -76,12 +76,58 @@ def replay(work, src):
     print("Checked both emissions of Branch.flag, Dispatch.flag and Prereq.flag and 22 linked Bool claims per target")
 
 
+def kernel_bool(work, src):
+    """Prove the joint link and all designated Boolean observations from the original bytes."""
+    original = (src / "library/bool.lem").read_bytes().decode("utf-8")
+    path = work / "JointBool.lean"
+    proof = """module
+import Silmaril.Logic.Lem.CrossTarget.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
+meta import Lean.Util.CollectAxioms
+
+namespace Silmaril.Logic.Lem.CrossTarget
+open scoped Shallow
+set_option maxRecDepth 65536
+
+private def parsed := lem_files% ["bool.lem" => BOOL_TEXT]
+private def sources := (fun {ss} (_ : Shallow.Parsed ss) => ss) parsed
+private def h : Standard.Linked .hol sources := lem_standard% parsed .hol
+private def i : Standard.Linked .isabelle sources := lem_standard% parsed .isabelle
+private def pair : Linked sources true :=
+  ⟨h, i, (Shallow.success (compare h i true) (by lem_rfl)).val.down⟩
+
+private theorem ok : linkSources sources true = .ok pair :=
+  (linkSources_iff pair).mpr ⟨parsed.standard_ok _, parsed.standard_ok _⟩
+
+private def good {t ss} (d : Standard.Linked t ss) : Bool :=
+  let xs := observations d
+  xs.length == 22 && xs.all Prod.snd
+
+theorem original : ∃ d, linkSources sources true = .ok d ∧ good d.hol ∧ good d.isa :=
+  ⟨pair, ok, by lem_rfl, by lem_rfl⟩
+run_elab do
+  for ax in ← Lean.collectAxioms ``original do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "unapproved axiom {ax}"
+
+end Silmaril.Logic.Lem.CrossTarget
+"""
+    path.write_text(proof.replace("BOOL_TEXT", json.dumps(original, ensure_ascii=False)), encoding="utf-8")
+    subprocess.run(["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false",
+                    "-DwarningAsError=true", str(path)], cwd=ROOT, check=True)
+    print("Kernel checked the original Bool joint link, 22 true claims per selection and their axiom audit")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
-        raise SystemExit("usage: python3 tests/lem/cross_target.py [path-to-local-lem-repository]")
-    remote = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
+    parser.add_argument("--kernel-bool", action="store_true", help="also certify the entire Bool file in Lean")
+    args = parser.parse_args()
+    remote = str(args.repository.resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
         replay(work, src)
+        if args.kernel_bool:
+            kernel_bool(work, src)

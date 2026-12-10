@@ -100,8 +100,8 @@ The [proof API][thms] separates four questions.
 
 Lem checks that a later body’s constraints are a [subset][subset] of
 the established prefix. It compares each class path and constrained
-type variable. For example, if the method `first` of `A` and the method `second` of `B` each have type
-`'a -> bool`, the inferred HOL4 definition `let {hol} foo x = first x`
+type variable. Suppose the methods `first` of `A` and `second` of `B`
+each have type `'a -> bool`. The inferred definition `let {hol} foo x = first x`
 cannot be extended by `let {isabelle} foo x = second x`. The dictionary
 types can be identical. Both separate Standard links succeed. The joint
 check rejects the change of class at the second definition.
@@ -304,6 +304,13 @@ the four instance orders, the expected diagnostics and the original `library/boo
 with all 22 true claims in each linked runtime. [Lean regressions][tests]
 include cases where both single-target runs succeed and the joint check
 fails. The proof audit permits only the repository's three standard axioms.
+
+Pass `--kernel-bool` to additionally prove the joint link and the 22
+true observations per selection from the exact pinned [Bool file][bool].
+The runner quotes the UTF-8 source in a temporary Lean module, certifies
+the parse and both links, checks the observations by kernel conversion
+and audits the theorem's axioms. This step needs substantially more
+memory than the ordinary replay. It leaves the repository unchanged.
 
 [defs]: ../../../Silmaril/Logic/Lem/CrossTarget/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
