@@ -37,7 +37,7 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 | Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. `Surface.parseFileNamed` returns a located `File`. [`parseFileNamed_modules`][modparse] covers successful files in the lexical module fragment. The [parser replay](lem-surface.md#verification) compares normalized trees or rejection on test inputs. | Agreement on longest match, escapes, precedence, ambiguous productions and parser fuel for arbitrary input. Production coverage gives no such equivalence. |
 | Tokens → types (§§7.1, 7.3) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`length_whole_iff`][parse-length] characterizes complete length expressions after successful tokenization. | Prove completeness for types and agreement of these grammars with the pinned parser. Track source grouping through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. Grouped actions resolve in the incoming scope. `open` adds visibility and `include` also re-exports. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
-| File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `claims_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
+| File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
 | Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. Full source typing, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
 
 [Standard.linkSources][stddefs] retains the parse equation, inputs and
@@ -83,6 +83,22 @@ example, let the client import only `Left`, with `Right` still in the
 batch. Standard [filters factories by visibility][factory] and gets
 `true`. The pinned compiler [transforms using the final environment][final]
 and can emit `false` even when `Right` comes *after* the client.
+
+An [unimported prefix][isolate] leaves the client's initial scope and
+executable layout unchanged. With common prepared carriers, policy and
+imports, [`Standard.linkAfter_jobs_perm`][iso-standard] permits different
+schedules. Both continuations must succeed and none of the new files
+may request another by its full file name. All jobs, including the scopes
+of polymorphic obligations, agree up to permutation.
+
+`linkAfter_run_eq` compares a concrete claim found under both orders.
+It needs a unique job at the key, resolution and rigid checking against
+the common imports, and ordinary resolution of both actual lowerings.
+`claim_term` identifies the renaming of symbols into each world.
+The [two clients][iso-test] allocate globals and use an open and an
+alias. Switching the target changes the answers. General commutation
+of carrier allocation, adapted jobs and bodies using new definitions
+remains open.
 
 ### Where uniqueness holds
 
@@ -138,13 +154,16 @@ let nested = tag (true, (true, true))
 ```
 
 The pinned compiler gives `true` for `flat` and `false` for `nested`.
-[Search on the erased type](lem-classes.md#standard-file-linker) can
-give `true` for both. With only the pair instance, Lem rejects `flat`
-while Core search still finds a dictionary. Even a unique outer list
-instance can repeat the mistake when it [requires a dictionary][prereqs]
-for the element. Carry source grouping through type instantiation and
-every prerequisite, or reject a call when the lost information could
-change selection or turn a missing instance into a match.
+Bare Core search can give `true` for both. With only the pair instance
+it can find a dictionary even for `flat`. The same ambiguity occurs in
+[prerequisites][prereqs] of a unique outer list instance.
+
+The [file adapter](lem-classes.md#standard-file-linker) reads direct
+operand shapes and rejects ambiguous erased calls. [`matching_arity`
+and `Choice.unique`][grouping] cover shape-indexed search and restoration
+of the original factories throughout the evidence tree. Extending this
+agreement across bindings, annotations and arbitrary expressions needs
+source type information beyond the operand itself.
 
 ### Variable names on nominal types (§7.7)
 
@@ -254,6 +273,9 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [layout]: ../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean
 [code]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Defs.lean
 [elab]: ../../../Silmaril/Logic/Lem/Elaboration/Thms.lean
+[isolate]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Thms.lean
+[iso-standard]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Standard.lean
+[iso-test]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Tests.lean
 [priority]: ../../../Silmaril/Logic/Lem/Scheduling/Priority/Defs.lean
 [factory]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Declaration.lean
 [final]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L467-L476
@@ -270,6 +292,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [hidden]: ../../../Silmaril/Logic/Lem/Resolution/Examples.lean
 [infer]: ../../../Silmaril/Logic/Lem/Inference/Thms.lean
 [class]: ../../../Silmaril/Logic/Lem/Classes/Resolution/Thms.lean
+[grouping]: ../../../Silmaril/Logic/Lem/Classes/Grouping/Thms.lean
 [tuples]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Thms.lean
 [match]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L969-L999
 [reports]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Thms.lean
