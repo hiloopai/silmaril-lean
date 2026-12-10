@@ -454,11 +454,11 @@ public theorem instanceDef (a : Prepared t) (flag q c arg ds) :
 
 public theorem filesSeparated {fs p b full} (ok : linkFiles t fs full = .ok ⟨p, b⟩) : b.separated := by
   unfold linkFiles at ok
-  cases hp : prepare t fs with
+  cases hp : prepare t fs full with
   | error => rw [hp] at ok; cases ok
   | ok q =>
     rw [hp] at ok
-    cases hb : linkFilesWith (q.withPredicates full).rules (q.withPredicates full).types (q.withPredicates full).hooks fs with
+    cases hb : linkFilesWith q.rules q.types q.hooks fs with
     | error => simp [bind, Except.bind, hb] at ok
     | ok v =>
       simp only [bind, Except.bind, hb] at ok

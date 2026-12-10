@@ -128,7 +128,8 @@ def resultCarriers {D : TypeModel} {size} (u : D.interpret unitHead = (base size
 
 /-- First propose witness layouts, then allocate datatype groups in file
 order. Neither pass installs any values or accepts a declaration for the linker. -/
-def prepare (target : Surface.Target) (fs : List Surface.File) : Check (Prepared target) :=
+def prepare (target : Surface.Target) (fs : List Surface.File)
+    (full? : Option ((D : TypeModel) → Predicates D) := none) : Check (Prepared target) :=
   let backend? : Option {b : Word.Backend // b.target = target} :=
     match target with
     | .hol => some ⟨.hol ⟨fun _ _ => 0⟩, rfl⟩
@@ -149,6 +150,7 @@ def prepare (target : Surface.Target) (fs : List Surface.File) : Check (Prepared
             (ls.extend_agrees base hs (fun k hk => Option.isNone_iff_eq_none.mp (fresh k hk)) c hc)
         have kept : Datatype.Agrees fixed q.plan.types base := fun c hc => same c (List.mem_append_left _ hc)
         { groups := q.plan, layouts := ls, retained := kept, size, backend := backend.val, selected := backend.property
+          predicates? := full?.map (fun model => model q.plan.types)
           widths := fun c hc => same c (List.mem_append_right _ (List.mem_append_left _ hc))
           witnesses := fun c hc => q.agrees c (List.mem_append_right _ hc)
           results? := if h : maybeHead ∈ hs then

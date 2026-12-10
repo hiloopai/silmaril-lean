@@ -189,8 +189,7 @@ def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 def linkFiles (target : Surface.Target) (fs : List Surface.File)
     (full? : Option ((D : TypeModel) → Predicates D) := none) :
     Check (Σ p : Prepared target, DevelopmentWith p.rules p.types fs) := do
-  let original ← prepare target fs
-  let p := original.withPredicates full?
+  let p ← prepare target fs full?
   return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩
 
 section

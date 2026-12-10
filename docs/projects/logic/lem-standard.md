@@ -70,9 +70,10 @@ arbitrary carrier. In proofs, use `some Standard.fullPredicates`. To stage
 a check, leave `q : (D : Core.TypeModel) → Standard.Predicates D` abstract
 and pass `some q`. Its proof identifies the interpretation with universal
 quantification over **all** elements. Both the equality installer and the
-quantifier checker use the same primitive in the current world. For an
-incremental link, start with `p.withPredicates (some q)`. Continuations
-inherit that choice.
+quantifier checker use the same primitive in the current world. It can
+be compared at a fixed scheme without evaluating a predicate. For an
+incremental link, use `prepare target files (some q)` or start with
+`p.withPredicates (some q)`. Continuations inherit that choice.
 
 A proof of `(Standard.linkFiles t files (some q)).isOk = true` can reduce
 even when the values of the exported functions cannot. Given certified
@@ -259,8 +260,9 @@ Bool supplies 22 true observations. Both targets stop in Basic_classes at
 [structural equality][structural] with the executable default.
 A checking-only replay with full predicates links the complete
 Basic_classes and Function closures on both selections. Basic_classes
-retains the five [unavailable defaults][undefined] and 31 claims including
-the 22 imported ones. This replay counts claims without running them. See the [library guide](lem.md)
+retains the five [unavailable defaults][undefined] and `pairEqualBy`
+as type-only names. Its 31 claims include the 22 from Bool. The replay
+counts claims without running them. See the [library guide](lem.md)
 for the pinned compiler audit and its policy.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard.lean

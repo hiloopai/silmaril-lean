@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Defs
+public import Silmaril.Logic.Lem.Indreln.Compile.Symbols
 public import Silmaril.Logic.Lem.Library.Basic.Defs
 public import Silmaril.Logic.Lem.Library.Lists.Defs
 public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
@@ -179,7 +180,7 @@ def foreignSite : Job → Bool
 
 def predicateBasis {D : TypeModel} : Option (Predicates D) → (T : TypeModel) → Basis T
   | none => Basis.empty
-  | some q => Basis.on q.val
+  | some q => Basis.onWith q.val Indreln.Compile.quantifierEq
 
 def predicateMap {D : TypeModel} (q : Option (Predicates D)) :
     Option (@Sugar.Full D _ (predicateBasis q D).reference) :=
