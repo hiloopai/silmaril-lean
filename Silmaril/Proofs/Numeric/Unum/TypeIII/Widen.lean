@@ -63,7 +63,7 @@ private theorem scan_step (ones : Bool) (b u : Nat) (hu : u < 2 ^ b)
       · exact .inr rfl
       · rcases ih (u - 2 ^ b) (by omega) (.inl rfl) with hg | hg <;> simp [hg, pad]
 
-private theorem read_step (b u : Nat) (hu : u < 2 ^ (b + 1)) (h : u ≠ 0) (s : Bool) :
+theorem read_step (b u : Nat) (hu : u < 2 ^ (b + 1)) (h : u ≠ 0) (s : Bool) :
     (Fields.read (b + 1) (u * 2)).value s = (Fields.read b u).value s := by
   rw [Nat.pow_succ] at hu
   unfold Fields.read
