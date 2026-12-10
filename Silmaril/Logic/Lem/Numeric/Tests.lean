@@ -190,6 +190,49 @@ example : Satisfies ranges (fun j => [2,3,5].get j) ∧ Entails ranges (.le (.ad
 
 end Combined
 
+namespace Stride
+open Solver
+
+private def s : Core.NumExpr 4 := .var 0
+private def w : Core.NumExpr 4 := .var 1
+private def i : Core.NumExpr 4 := .var 2
+private def j : Core.NumExpr 4 := .var 3
+private def ranges : List (Constraint 4) := [.le (.add i (.lit 1)) w, .le (.add j (.lit 1)) s]
+private def bound : Constraint 4 := .le (.add (.add (.mul s i) j) (.lit 1)) (.mul s w)
+
+set_option maxRecDepth 9000 in
+example : Satisfies ranges (fun p => [2,3,2,1].get p) ∧ Entails ranges bound :=
+  ⟨by decide +kernel, sound (by decide +kernel)⟩
+
+-- Either missing range admits bad indices. Multiplying by a possibly
+-- zero stride preserves a weak bound but cannot make it strict.
+#guard !(proves (ranges.take 1) bound)
+#guard !(proves (ranges.drop 1) bound)
+#guard proves (ranges.take 1) (.le (.mul s (.add i (.lit 1))) (.mul s w))
+#guard !(proves (ranges.take 1) (.le (.add (.mul s i) (.lit 1)) (.mul s w)))
+#guard !(proves [.le (.mul s i) (.mul s w)] (.le i w))
+#guard (width? [.eq w (.add i j)] (.mul s i) (.mul s w)).any fun q =>
+  proves [] (.eq q (.mul s j))
+
+-- Require an exact product and a positive divisor, even when the
+-- total is zero. A caller equation can name a distributed product.
+#guard (factor? [] s (.mul s w)).isNone
+#guard (factor? ranges s (.lit 0)).any fun q => proves [] (.eq q (.lit 0))
+#guard (factor? ranges (.mul (.lit 2) s) (.mul s w)).isNone
+#guard (factor? ranges s (.add (.mul s w) (.lit 1))).isNone
+#guard (factor? [] (.add s (.lit 1)) (.mul (.add s (.lit 1)) (.add w i))).any fun q =>
+  proves [] (.eq q (.add w i))
+
+set_option maxRecDepth 9000 in
+example : ∃ q, factor? [.eq j (.add (.mul s w) w)] (.add s (.lit 1)) j = some q ∧
+    Entails [] (.eq q w) := by
+  have h : (factor? [.eq j (.add (.mul s w) w)] (.add s (.lit 1)) j).any (fun q => proves [] (.eq q w)) :=
+    by decide +kernel
+  obtain ⟨q, e, same⟩ := (Option.any_eq_true _ _).mp h
+  exact ⟨q, e, sound same⟩
+
+end Stride
+
 -- Ordinary Core identities can also be instantiated at open sizes.
 private def cond : Global F 0 ([] : List (Constraint 1)) :=
   Global.ofEntry ⟨_, .inl Core.Data.Sym.cond⟩ (fun _ => .vector .bit (.var 0))

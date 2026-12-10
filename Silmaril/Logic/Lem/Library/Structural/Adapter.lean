@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Structural.Printers
+public import Silmaril.Logic.Lem.Library.Adapter.Source
 
 /-! # Retain selected library representations as checked foreign sites -/
 
@@ -23,6 +24,7 @@ def Site.Typed (w : Frame) : Site → Prop
   | _ => True
 
 instance (w : Frame) (site : Site) : Decidable (site.Typed w) := by
+  letI := Library.Adapter.sameScheme
   cases site <;> unfold Site.Typed <;> infer_instance
 
 def siteKind : Surface.DeclNode → Bool

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kernel-check the primitive declarations of six pinned Lem collection modules."""
+"""Kernel-check pinned Lem collection primitives and the ordinary comparison sources."""
 
 import json
 from pathlib import Path
@@ -94,10 +94,37 @@ end Silmaril.Logic.Lem.Library.Collections.Replay
 """
 
 
+def check_equality(work, library):
+    # Include both inline alternatives. Apart from imports and blank lines
+    # between declarations, these are the bytes in the public proof literal.
+    parts = {
+        "basic_classes.lem": ("", [(22, 25), (55, 60), (86, 86), (263, 265)]),
+        "set.lem": ("open import Basic_classes\n", [(48, 54)]),
+        "map.lem": ("open import Basic_classes Set\n", [(14, 14), (26, 32)]),
+    }
+    batch = []
+    for name, (prefix, ranges) in parts.items():
+        lines = (library / name).read_bytes().decode().splitlines()
+        text = prefix + "\n".join(
+            line for start, end in ranges for line in lines[start - 1:end] if line
+        )
+        batch.append(f"({json.dumps(name)}, {json.dumps(text, ensure_ascii=False)})")
+    path = work / "Equality.lean"
+    path.write_text(f"""module
+import Silmaril.Logic.Lem.Library.Collections.Client.Equality
+
+open Silmaril.Logic.Lem
+example : Shallow.Parsed [{", ".join(batch)}] := Library.Collections.Client.Equality.files
+""", encoding="utf-8")
+    run(*LEAN, path)
+    print("Verified the source text of the linked Set and Map comparison blocks", flush=True)
+
+
 def replay(work, library):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Standard",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Primitives",
-        "+Silmaril.Logic.Lem.Library.Collections.Client.Defs")
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Equality")
+    check_equality(work, library)
     sites = select(library)
     for t in TARGETS:
         for root in ROOTS:

@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
@@ -157,6 +158,19 @@ theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
     Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
   apply Proofs.replacement d job defined
   simpa [Linked.foreignSites, job, foreignSite] using internal
+
+open Elaboration Directives.Linker in
+/-- An ordinary unrestricted reference either has a checked equation or
+defers to its selected sibling. The latter implements the full local
+promise. Coverage is required only at the actual installation jobs. -/
+theorem Linked.inlineDefault (b : Linked t ss) {s l p} {a : Fallback.Bare}
+    (job : Job.install s ⟨l, a.node⟩ p ∈ b.development.files.jobs)
+    (first : OrdinaryInline s a.node p)
+    (second : ∀ m o q, Fallback.Site t b.source.inputs s l a m o →
+      Job.install (s.install p a.node) ⟨m, o.node⟩ q ∈ b.development.files.jobs →
+      OrdinaryInline (s.install p a.node) o.node q) :
+    Realized t s a.node p b.development.world ∨ Fallback.Discharged b.development s l a p :=
+  Proofs.inlineDefault b job first second
 
 /-- An active relation group retains its least predicates and all requested
 generated meanings in the final runtime, even after unrelated installations. -/

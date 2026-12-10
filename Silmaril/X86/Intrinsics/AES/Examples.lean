@@ -18,6 +18,8 @@ private def cipher : Block := 0x5ac5b47080b7cdd830047b6ad8e0c469
 #guard aesenclast after9 key10 == cipher
 #guard aesdeclast (cipher ^^^ key10) 0 == after9
 #guard aesdec (cipher ^^^ key10) (aesimc key9) == 0x2f7011a10ef4bb96b59aa06ba190d954
+-- FIPS 197 §5.3.5. The untransformed key goes before inverse mixing.
+#guard aesimc (aesdeclast (cipher ^^^ key10) key9) == 0x2f7011a10ef4bb96b59aa06ba190d954
 #guard aeskeygenassist 0x0f0e0d0c0b0a09080706050403020100 1 ==
   0xfe76abd676abd7fef2c56f6ac56f6bf2
 

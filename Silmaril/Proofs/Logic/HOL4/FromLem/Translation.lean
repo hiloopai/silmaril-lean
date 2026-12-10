@@ -114,10 +114,10 @@ theorem denote_cast {Δ : List (Ty O 0)} {A C : Ty O 0} (e : A = C)
   cases e
   rfl
 
-private theorem eval_global (std : Standard B N.families)
-    (σ : Fin n → Ty O 0) (v : Slots B Γ Δ) (η : Env N.families (Δ.map (Fam.subst σ)))
-    (r : Core.Ref F n) (agrees : AgreesAt L M N σ r) :
-    HEq (((translate L (.global r) v).subst σ).denote N η) (r.eval M (params N.families σ)) := by
+theorem eval_global (std : Standard B N.families)
+    (σ : Fin n → Ty O 0) (r : Core.Ref F n) (agrees : AgreesAt L M N σ r) :
+    Globals.AgreesAt L.globals M N σ r := by
+  intro Δ η
   let c := reference L r
   let τ := fun i => (ty B (r.args i)).subst σ
   have eq : params N.families τ = fun i => (r.args i).denote (params N.families σ) :=
@@ -141,16 +141,16 @@ theorem lambda_heq {A B C D : Type} (ha : A = C) (hb : B = D)
   cases hb
   exact heq_of_eq (funext fun x => eq_of_heq (h x x (.refl _)))
 
-theorem eval_uses {a : Core.Ty n} (std : Standard B N.families)
-    (σ : Fin n → Ty O 0) (t : Core.Term F Γ a) (ok : OnUses (AgreesAt L M N σ) t)
+theorem eval_with {a : Core.Ty n} {g : Globals B F S n} (std : Standard B N.families)
+    (σ : Fin n → Ty O 0) (t : Core.Term F Γ a) (ok : OnUses (Globals.AgreesAt g M N σ) t)
     (v : Slots B Γ Δ)
     (ρ : Core.Env (params N.families σ) Γ) (η : Env N.families (Δ.map (Fam.subst σ)))
     (vars : ∀ i, HEq ((Term.var ((v i).subst σ)).denote N η) (ρ i)) :
-    HEq (((translate L t v).subst σ).denote N η) (t.eval M (params N.families σ) ρ) := by
+    HEq (((translateWith g t v).subst σ).denote N η) (t.eval M (params N.families σ) ρ) := by
   induction t generalizing Δ with
   | bool => rfl
   | var i => exact vars i
-  | global r => exact eval_global std σ v η r ok
+  | global r => exact ok _ η
   | @app d Γ a b f x hf hx =>
       exact apply_heq (value_ty std σ a) (value_ty std σ b) (hf ok.1 v ρ η vars) (hx ok.2 v ρ η vars)
   | @lam d Γ a b body ih =>

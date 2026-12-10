@@ -76,6 +76,8 @@ run_elab do
       ``infix_tiers, ``ExprSyntax.covers, ``expr_sound, ``fieldArgs_sound, ``binding_expr_sound,
       ``exprP_complete, ``fieldArgs_complete, ``expr_whole_iff, ``binding_expr_iff,
       ``typeDef_iff, ``TypeDefSyntax.covers,
+      ``quantification_sound, ``scheme_iff, ``SchemeSyntax.covers, ``instanceArg_iff,
+      ``RelationSyntax.covers, ``RuleSyntax.covers, ``RelationSyntax.unique, ``RuleSyntax.unique,
       ``targets_sound, ``targets_complete, ``ValueSyntax.covers, ``Series.program_ordered,
       ``file_program, ``file_program_complete, ``parseFileNamed_complete, ``parseFileNamed_program_iff,
       ``parseFileNamed_modules_iff, ``identity_file, ``nested] do
