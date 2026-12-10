@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Extra.Tests +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Extra.Tests +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -184,10 +184,42 @@ uses the standard natural number operations.
 | zip, unzip | Truncating zip and the pair of maps in [list_unzip][unzip] |
 
 `map_solution` and `split_solution` exhibit solutions of both systems
-of accumulator equations. Outside the literal fold results, using these
+of accumulator equations. Outside the literal results, using these
 uniqueness theorems for an arbitrary linked body still requires
 identifying its operational equations. The exact printer inventory
 does not supply that evidence.
 
 [equations]: ../../../Silmaril/Logic/Lem/Library/Lists/Equations/Thms.lean
 [unzip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/Lem.thy#L79
+
+## Selected inline equations
+
+[Inline.Evidence][inline] describes the four replacements in List whose
+right sides differ from the preceding definitions. [Evidence.same][same]
+proves equality in the designated frame at every assignment.
+`Evidence.after` transports both typed terms along any checked extension.
+`Same.isabelle` and `Same.hol` apply under the respective target
+representation conditions. The input equations concern the meanings of
+the referenced terms. They need to hold at every assignment.
+
+| Replacement | Equations used |
+|---|---|
+| Isabelle null | The two source cases, standard nil and an exact test against the empty list. Lifted list equality needs no law on element comparison for this test. |
+| Isabelle reverseAppend | Both recursive clauses of append and reverseAppend, and the call defining reverse. |
+| HOL4 splitAt | Standard pair construction. Take and drop must project the first and second results of the original splitAt. No bound on the index is needed. |
+| HOL4 partition | The clause for reversePartition and involutivity of reverse. The two reversals cancel for any original partition function. |
+
+[Inline.Literal.certificate][icert] discharges the reverseAppend case
+on the [parsed bindings][isource]. It imports the scoped constructor,
+compiles both recursions in that scope, transports the second body
+through the first extension and checks reverse and the selected inline
+at their respective sites. `compiles`, `value` and `agrees` need
+no assumed equations. `after` gives the directive linker's denotation
+in any checked continuation, including open instances via
+`Denotes.instances`. This certificate is for the indicated excerpt.
+Standard's default automatic verifier is a separate procedure.
+
+[inline]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Defs.lean
+[same]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Thms.lean
+[isource]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Literal/Defs.lean
+[icert]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Literal/Thms.lean
