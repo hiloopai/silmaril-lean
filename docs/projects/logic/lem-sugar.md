@@ -169,6 +169,22 @@ let graph (p:nat -> bool) (rows:list (bool * nat * nat)) =
   { (m,n) | forall ((true,a,b) MEM rows) (m IN {{a;b}}) (n IN m) | p n }
 ```
 
+With OCaml, ocamlbuild, findlib and Zarith installed, run
+`python3 -B tests/lem/sugar.py --reference`. It builds the pinned Lem
+compiler and checks that the HOL4 and Isabelle printers make membership
+of `(true,a,b)` a premise of the universal. It also compiles and runs
+the OCaml output. In that run, `test30` contains exactly the four
+pairs `({1;2},1)`, `({1;2},2)`, `({3;4},3)` and `({3;4},4)`.
+`test38` is false, and all six Maybe results agree with the replay.
+
+The [OCaml quantifier expansion][iteration] passes the pattern directly
+to the iterator. For the first row `(false,7,8)` the generated
+comprehension skips the row, but the generated universal raises
+`Match_failure`. The reference test checks that distinction. Expect
+partial-match warnings from OCaml for the universal and the fifth do
+block. The logical value theorems concern the two prover selections.
+The reference test does not invoke either external prover.
+
 ### Refutable do patterns
 
 Lem's [do expansion][do] constructs a continuation with a pattern
@@ -324,6 +340,7 @@ or acceptance by every [external backend][targets].
 [bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
 [fold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L252-L386
 [restr]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L677-L722
+[iteration]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L450-L474
 [do]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L1099-L1115
 [targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target_trans.ml
 [collections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L55-L98
