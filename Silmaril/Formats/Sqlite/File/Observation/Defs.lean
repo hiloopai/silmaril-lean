@@ -32,7 +32,7 @@ open Silmaril.Formats.Sqlite.File
 universe u v
 
 /-- A morphism between production `File.View.Ops` views: exactly preservation of extent and every
-byte observation.  This is observation theory over the #10338 API, not a replacement view API. -/
+byte observation. -/
 @[ext] structure ViewHom (V : Type u) (W : Type v) [opsV : View.Ops V] [opsW : View.Ops W] where
   map : V → W
   extent_eq : ∀ view, opsW.extent (map view) = opsV.extent view
@@ -120,17 +120,11 @@ def toBytesHom (A : ObservableBytes) : Hom A bytesModel where
   logicalLen_eq := by
     intro x
     simp [snapshotBytes, snapshotList, bytesModel, Bytes.length_ofList]
-  byte_eq := by
-    intro x i
+  byte_eq x i := by
     by_cases h : i < A.logicalLen x
     · obtain ⟨b, hb⟩ := A.byte?_in x i h
-      simp [snapshotBytes, snapshotList, bytesModel, Bytes.toList_ofList, h, hb]
-    · have hout : A.logicalLen x ≤ i := Nat.le_of_not_gt h
-      have hlen : (A.snapshotList x).length ≤ i := by
-        simp [snapshotList, hout]
-      change (A.snapshotBytes x).toList[i]? = A.byte? x i
-      rw [snapshotBytes, Bytes.toList_ofList, List.getElem?_eq_none hlen,
-        A.byte?_out x i hout]
+      simp [snapshotBytes, snapshotList, bytesModel, h, hb]
+    · simp [snapshotBytes, snapshotList, bytesModel, h, A.byte?_out x i (Nat.le_of_not_gt h)]
 
 /-- Read a bounded slice.  Unlike clamping APIs, an out-of-bounds slice is `none`. -/
 def readSlice? (A : ObservableBytes) (x : A.Carrier) (offset count : Nat) : Option (List UInt8) :=
@@ -144,7 +138,7 @@ def readBE? (A : ObservableBytes) (x : A.Carrier) (offset width : Nat) : Option 
   (List.range width).foldlM (fun acc i => do
     pure (acc * 256 + (← A.byte? x (offset + i)).toNat)) 0
 
-/-- Little-endian bounded natural byte for callers whose formats need it. -/
+/-- Little-endian bounded natural read for callers whose formats need it. -/
 def readLE? (A : ObservableBytes) (x : A.Carrier) (offset width : Nat) : Option Nat :=
   (List.range width).foldlM (fun acc i => do
     pure (acc + (← A.byte? x (offset + i)).toNat * 256^i)) 0
@@ -174,8 +168,7 @@ def readBtreePageKind? (A : ObservableBytes) (x : A.Carrier) (pageOne : Bool) :
     Option BtreePageKind := do
   BtreePageKind.ofByte? (← A.byte? x (btreeHeaderOffset pageOne))
 
-/-- A second generic decoder used by b-tree and freelist-style callers: byte a
-4-byte big-endian page pointer from a bounded byte implementation. -/
+/-- Read a four-byte big-endian page pointer. -/
 def readPagePointer? (A : ObservableBytes) (x : A.Carrier) (offset : Nat) : Option Nat :=
   A.readBE? x offset 4
 
