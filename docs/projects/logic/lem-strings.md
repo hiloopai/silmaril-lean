@@ -75,6 +75,23 @@ resolves the canonical key. Transform's option patterns reuse the same
 datatype tags, payloads and selectors as `Maybe.Nothing` and
 `Maybe.Just`.
 
+The [option proofs][option] use Standard on [Maybe's datatype][maybe]
+and [Transform's type, aliases and pattern declaration][optionbody].
+Only the `Pervasives_extra` facade is reduced to a re-export of Maybe.
+`linked_ok` certifies the entire link of that batch under either
+selection. `none_eq` and `some_eq` identify both bindings with their
+imported constructors at every type assignment. The proof reads the
+actual scope where each identifier was checked and identifies its
+inferred and checked substitutions with the identity.
+
+`represents` checks the allocated fields and gives a bijection from
+Lean's `Option` preserving both constructors. In particular
+`none_ne_some` separates the two patterns for every payload.
+`none_targets` and `some_targets` prove the typed HOL4 and Isabelle/HOL
+equations between the linked globals for any common type substitution
+and HOL4 vocabulary. These are comparisons in the models induced by
+the linked runtime.
+
 For [String][string] the [pattern kit][kit] uses only the existing
 scalar conversions, list operations, pair operations and pattern tests.
 `Kit.empty_test` and `Kit.cons_test` prove inversion at every assignment
@@ -122,7 +139,7 @@ links. The following replay exercises the combined Standard policy.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Strings.Source.Display +Silmaril.Logic.Lem.Library.Strings.Linked.Thms +Silmaril.Logic.Lem.Library.Strings.Tests +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests +Silmaril.Logic.Lem.Library.Transform.Thms +Silmaril.Logic.Lem.Standard.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Strings.Source.Display +Silmaril.Logic.Lem.Library.Strings.Linked.Thms +Silmaril.Logic.Lem.Library.Strings.Tests +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests +Silmaril.Logic.Lem.Library.Transform.Thms +Silmaril.Logic.Lem.Library.Transform.Options.Thms +Silmaril.Logic.Lem.Standard.Tests'
 python3 -B tests/lem/library/strings/verify.py /path/to/lem standard
 ```
 
@@ -203,3 +220,6 @@ check individual printed statements and do not verify the compiler.
 [hdisplay]: ../../../tests/lem/library/strings/StringDisplayScript.sml
 [idisplay]: ../../../tests/lem/library/strings/String_Display.thy
 [find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213
+[option]: ../../../Silmaril/Logic/Lem/Library/Transform/Options/Thms.lean
+[maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17
+[optionbody]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L34-L40

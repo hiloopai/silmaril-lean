@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Library.Adapter.Source
 public import Silmaril.Logic.Lem.Library.Lists.Sites
 public import Silmaril.Logic.Lem.Directives.Linker.Declaration
 
@@ -57,6 +58,7 @@ def importsOK (s : Scope) (d : Surface.DeclNode) : Bool :=
   | _ => true
 
 def live (w : Frame) (s : Scope) (x : String) (scheme : Scheme) : Bool :=
+  letI := Library.Adapter.sameScheme
   s.visible.values.lookup x == some (s.key x) &&
     (w.lookup (s.key x)).map Sigma.fst == some scheme && (w.bodyAt (s.key x)).isSome
 
