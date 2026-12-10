@@ -48,4 +48,47 @@ theorem contains_iff [GeneralView C] [GeneralExactView C ℚ] [GeneralView R] [G
     rw [Real.dist_eq] at hz
     exact_mod_cast hz
 
+private theorem exact_finite_iff [GeneralView X] [GeneralExactView X ℚ] (x : X) (q : ℚ) :
+    toGeneralExact (κ := ℚ) x = .num (Extended.finite q) ↔ toValue x = Value.finite q := by
+  rw [← GeneralExactView.coherent (κ := ℚ) x]
+  constructor
+  · intro h
+    rw [h]
+    rfl
+  · intro h
+    obtain ⟨p, hp, he⟩ := finite_rat h
+    exact (Rat.cast_injective he) ▸ hp
+
+theorem ratRadius?_eq_some_iff [GeneralView R] [GeneralExactView R ℚ] (r : R) (q : ℚ) :
+    Ball.ratRadius? r = some q ↔ toValue r = Value.finite q ∧ 0 ≤ q := by
+  rw [← exact_finite_iff]
+  unfold Ball.ratRadius?
+  constructor
+  · split
+    · rename_i p hp
+      split
+      · rename_i h
+        intro he
+        exact (Option.some.inj he) ▸ ⟨hp, h⟩
+      · simp
+    · simp
+  · rintro ⟨h, hq⟩
+    simp [h, Extended.finite, hq]
+
+theorem toRat?_eq_some_iff [GeneralView C] [GeneralExactView C ℚ]
+    [GeneralView R] [GeneralExactView R ℚ] (b : Ball C R) (a : Ball ℚ ℚ) :
+    b.toRat? = some a ↔ toValue b.center = Value.finite a.center ∧
+      toValue b.radius = Value.finite a.radius ∧ 0 ≤ a.radius := by
+  rw [← exact_finite_iff b.center, ← ratRadius?_eq_some_iff]
+  unfold Ball.toRat?
+  constructor
+  · split
+    · rename_i c r hc hr
+      intro h
+      exact (Option.some.inj h) ▸ ⟨hc, hr⟩
+    · simp
+  · rintro ⟨hc, hr⟩
+    rw [hc, hr]
+    rfl
+
 end Silmaril.Proofs.Numeric.Approx.Ball
