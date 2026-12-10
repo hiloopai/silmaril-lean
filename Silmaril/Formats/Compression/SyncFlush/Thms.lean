@@ -19,7 +19,7 @@ message), and the rejection of a back-reference when context takeover is off.
 
 Not proved yet: a round trip against a sync-flushing encoder, and agreement with
 `Deflate.decoder` on `BFINAL`-terminated streams (both are planned in
-`docs/projects/content-coding.md`).
+`docs/projects/formats/content-coding.md`).
 -/
 
 @[expose] public section

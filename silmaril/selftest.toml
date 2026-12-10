@@ -75,7 +75,7 @@ children = ["silmaril.shapes.containers.vpre", "silmaril.shapes.containers.wlp",
   "containers.mini.raw_sound_vsys", "containers.mini.check_sound_vsys", "containers.noop.oci_wp",
   "containers.http_once.oci_wp", "containers.http_serve.oci_wlp", "containers.examples"]
 
-# The worked examples, in the order of docs/projects/containers-examples.md and the explorer's
+# The worked examples, in the order of docs/projects/systems/containers-examples.md and the explorer's
 # Containers tab.
 [[group]]
 name = "containers.examples"

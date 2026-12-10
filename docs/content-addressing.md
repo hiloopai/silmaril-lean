@@ -1,9 +1,9 @@
 # Content addressing
 
-[Documentation home](README.md) · [Data formats and storage](projects/topics/formats.md)
+[Documentation home](README.md) · [Data formats and storage](projects/formats/README.md)
 
 Start with [DASL and content-addressed storage](atproto-dasl.md) for the abstract model.
-The [content arenas guide](projects/content-arenas.md) explains how maps, trees and Git share a store.
+The [content arenas guide](projects/formats/content-arenas.md) explains how maps, trees and Git share a store.
 
 ## Names and encodings
 

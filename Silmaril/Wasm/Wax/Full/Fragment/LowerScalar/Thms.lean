@@ -27,7 +27,7 @@ These are universal on the subprofile. They take as hypotheses only:
 
 They do not assume equal outputs or a checker's acceptance. That the full elaborator
 produces a `TypedAs` tree, and that function-level locals agree, are the next obligations
-(`docs/projects/wasm-wax-fragment-inclusion.md`).
+(`docs/projects/wasm/wasm-wax-fragment-inclusion.md`).
 -/
 
 namespace Silmaril.Wasm.Wax.Full.Fragment

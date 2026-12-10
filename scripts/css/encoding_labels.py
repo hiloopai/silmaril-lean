@@ -2,7 +2,7 @@
 """Generate Silmaril/Formats/Css/Decode/Labels/Defs.lean from the WHATWG Encoding Standard.
 
 The label table is `encodings.json` of https://github.com/whatwg/encoding at the commit
-pinned below (docs/projects/css-syntax.md).
+pinned below (docs/projects/formats/css-syntax.md).
 
     python3 -I scripts/css/encoding_labels.py ENCODINGS_JSON           # rewrite the file
     python3 -I scripts/css/encoding_labels.py ENCODINGS_JSON --check   # fail if out of date

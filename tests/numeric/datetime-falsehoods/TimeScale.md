@@ -146,9 +146,9 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/datetime-
 [time-ns]: https://www.man7.org/linux/man-pages/man7/time_namespaces.7.html
 [chou]: https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=905055
 [chou-doi]: https://doi.org/10.1126/science.1192720
-[leap-guide]: ../../../docs/projects/leap-adjustments.md
-[unix-guide]: ../../../docs/projects/unix-clock.md#signed-leap-schedule-and-published-support
-[scales-guide]: ../../../docs/projects/time-scales.md#source-pins-and-check
+[leap-guide]: ../../../docs/projects/numerics/leap-adjustments.md
+[unix-guide]: ../../../docs/projects/numerics/unix-clock.md#signed-leap-schedule-and-published-support
+[scales-guide]: ../../../docs/projects/numerics/time-scales.md#source-pins-and-check
 [unix-tests]: ../../../Silmaril/Numeric/UnixClock/Tests.lean
 [scale-tests]: ../../../Silmaril/Numeric/TimeScale/Tests.lean
 [leap-tests]: ../../../Silmaril/Numeric/LeapAdjustment/Tests.lean

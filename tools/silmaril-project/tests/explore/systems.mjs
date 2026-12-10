@@ -1,4 +1,4 @@
-// The Systems view (docs/projects/consequence-systems.md), in Chromium, on a site built from the
+// The Systems view (docs/projects/logic/consequence-systems.md), in Chromium, on a site built from the
 // self-test database (`make project-check`, then `sil project explore`, or `make pages`):
 // * #/systems lists the self-test's consequence systems with their constructions, and the table
 //   of what each status of each standard shape means;

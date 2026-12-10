@@ -4,7 +4,7 @@ public import Silmaril.Science.GNSS.Hardware.Defs
 
 /-! # MAX-M10S-00B-01 module pads and Adafruit Ultimate GPS v3 PA6H header
 
-Source revisions and operating conditions are in `docs/projects/gnss-platform-interfaces.md`.
+Source revisions and operating conditions are in `docs/projects/numerics/gnss-platform-interfaces.md`.
 -/
 
 @[expose] public section

@@ -43,7 +43,7 @@ This file imports only the annotated-tree core, by design. A thin witness relati
 the packed form to the generic syntax-relation lane (`Silmaril.Formats.SyntaxRel.*`
 over `Tokenization.Family`/`lift`, pending in `#6673`) is deferred to a later leaf
 module and must not be imported here; see
-[docs/projects/packed-node-sequences.md](../../../../docs/projects/packed-node-sequences.md).
+[docs/projects/formats/packed-node-sequences.md](../../../../docs/projects/formats/packed-node-sequences.md).
 
 New definitions (no source).
 -/

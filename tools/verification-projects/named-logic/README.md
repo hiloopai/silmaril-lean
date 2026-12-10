@@ -112,5 +112,5 @@ v1. Run `node tools/silmaril-project/tests/explore/named_logic.mjs "$SITE"`
 against either version to exercise it in Chromium. The site and fixtures are
 local inputs.
 
-The [interpretation manifest contract](../../../docs/projects/named-logic-interpretations.md)
+The [interpretation manifest contract](../../../docs/projects/logic/named-logic-interpretations.md)
 describes the schema, checked theorem, and verification boundaries.

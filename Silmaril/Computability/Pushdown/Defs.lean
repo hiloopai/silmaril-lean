@@ -82,7 +82,7 @@ automaton, and no closure property. There is also no alternating or conjunctive 
 no connection to `Silmaril.Computability.Complexity`: the generalized transition shape and
 the separation of the final condition from the machine are meant to be reused by a later
 alternating automaton, but nothing here asserts a characterization of any complexity
-class. See [docs/projects/pushdown.md](../../../docs/projects/pushdown.md) for the
+class. See [docs/projects/computability/pushdown.md](../../../docs/projects/computability/pushdown.md) for the
 intended targets and their literature.
 -/
 

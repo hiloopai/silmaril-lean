@@ -1,5 +1,5 @@
 //! `silmaril-project`, run as `sil project …`: silmaril projects (init, artifacts, lock, lint,
-//! dump, check, sqlite, explore, schema). The guide is `docs/projects/silmaril-projects.md`.
+//! dump, check, sqlite, explore, schema). The guide is `docs/projects/tools/silmaril-projects.md`.
 
 use clap::Parser;
 

@@ -6,7 +6,7 @@ public import Silmaril.Wasm.Component.Lime1Ref.Defs
 # The Lime1 instantiation bridge, restated at the level of stores
 
 The former frozen target `Lime1Ref.Task.instBridge` (#816, removed in the round 2 cleanup; see
-docs/projects/logic-inst.md) asked, for the Lime1 instance `I` of a component's module, for a
+docs/projects/logic/logic-inst.md) asked, for the Lime1 instance `I` of a component's module, for a
 Core 3.0 instance `I'` such that every Core behaviour of calling an export in the **image store**
 `I.store.toCore` is a Core behaviour in `I'.store`. That is a Core-to-Core inclusion of behaviours
 between two different stores, so proving it would need a simulation of Core by Core.

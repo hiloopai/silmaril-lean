@@ -71,7 +71,7 @@ Working rules for agents in silmaril-lean. The design is in [docs/design.md](doc
   rebuilt `dist/`) or a registered view (`Explorer.registerView`). They must pass the Playwright
   gates in `tools/silmaril-project/tests/explore`: `walkthrough.mjs`, `perf.mjs` (≤300 ms at
   30 ms per request), `theme.mjs` (both themes, WCAG AA) and `entry.mjs`.
-  See [docs/projects/silmaril-projects-explore.md](docs/projects/silmaril-projects-explore.md).
+  See [docs/projects/tools/silmaril-projects-explore.md](docs/projects/tools/silmaril-projects-explore.md).
 
 ## Main stays strict
 - **Nothing incomplete on main:** no `sorry`, no new `axiom`, and no warnings

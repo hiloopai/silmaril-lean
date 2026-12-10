@@ -6,7 +6,7 @@ public import Silmaril.Formats.InternetDate.Defs
 
 `modern` accepts numeric zones. `namedZoneInterop` also accepts the named fixed
 offsets of §4.3 as amended by verified erratum 6639. See the coverage of FWS,
-comments and obsolete productions in `docs/projects/http-mail-dates.md`.
+comments and obsolete productions in `docs/projects/numerics/http-mail-dates.md`.
 -/
 
 @[expose] public section

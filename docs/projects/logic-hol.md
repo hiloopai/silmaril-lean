@@ -136,7 +136,7 @@ truth of `p` there. `logic_sound_shallow` assumes institutional derivability
 from a set of sequents and satisfaction of those sequents in the given model.
 
 At the proposition level, `HOLProp.ofQuote` enters the existing
-[consequence systems](consequence.md#hol-hol). `meaning_ofQuote` gives truth
+[consequence systems](logic/consequence.md#hol-hol). `meaning_ofQuote` gives truth
 at one point. `seq` quantifies over all points, while `globalSeq` takes
 premises valid at all valuations in a model. Object axioms must be valid in
 this latter sense because kernel instantiation can change their variables.

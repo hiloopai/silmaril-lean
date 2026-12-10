@@ -7,7 +7,7 @@ public import Silmaril.Servers.State.Defs
 /-!
 # Reducts of servers: requests and responses read through maps
 
-See `docs/projects/http-servers.md` (section "State models"). A server over requests `Req'`
+See `docs/projects/systems/http-servers.md` (section "State models"). A server over requests `Req'`
 and responses `Resp'` can be read as a server over `Req` and `Resp` through a map of requests
 `f : Req → Req'` and a map of responses `g : Resp' → Resp`: a request `r` is handled as `f r`,
 and a response `x` is observed as `g x` (`Atomic.comap`, `Server.comap`). Two instances:
