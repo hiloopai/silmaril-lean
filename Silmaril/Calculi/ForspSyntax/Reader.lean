@@ -49,6 +49,7 @@ inductive Forms where
   deriving DecidableEq, Repr
 
 inductive ReadError where
+  | emptyProgram
   | unclosedList
   | unexpectedClose
   | unclosedString
@@ -171,5 +172,14 @@ end Lexer
 
 @[expose] def Forms.Printable (r : Reader) (xs : Forms) : Prop :=
   ∀ t ∈ xs.tokens, t.Printable r
+
+instance (r : Reader) : (t : Token) → Decidable (t.Printable r)
+  | .left | .right => isTrue trivial
+  | .leaf .tick => inferInstanceAs (Decidable (r.macros ≠ .none))
+  | .leaf (.scalar k s) => by unfold Token.Printable; dsimp; infer_instance
+  | .leaf (.string s) => by unfold Token.Printable; dsimp; infer_instance
+
+instance (r : Reader) (xs : Forms) : Decidable (xs.Printable r) :=
+  inferInstanceAs (Decidable (∀ t ∈ xs.tokens, t.Printable r))
 
 end Silmaril.Calculi.ForspSyntax

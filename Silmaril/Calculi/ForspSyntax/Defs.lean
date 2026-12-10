@@ -31,6 +31,13 @@ def Forms.expand (q : Leaf) : Forms → Forms
     .leaf q (.leaf (.scalar .plain s) (.leaf (.scalar .plain "push") (xs.expand q)))
   | .leaf a xs => .leaf a (xs.expand q)
 
+/-- Compile a reference file to tick-only text. Reject invalid input and
+unprintable expansions, such as a standalone empty name. -/
+def quoteOnlyText? (text : String) : Option String := do
+  let xs ← (parse {} text).toOption
+  let ys := xs.expand .tick
+  if ys.Printable { macros := .quoteOnly } then some ys.render else none
+
 namespace Number
 
 /-- Interpret a signed sequence of decimal digits within the core's signed range. -/

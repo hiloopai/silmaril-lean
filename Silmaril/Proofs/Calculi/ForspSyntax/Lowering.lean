@@ -38,4 +38,42 @@ public theorem read_typed_modes (xs : Forms) (h : xs.avoidsQuoteName) :
     | scalar k s =>
       cases k <;> simp only [Forms.read, ih h.2, Leaf.objects, word_agree h.1] <;> rfl
 
+private theorem list_inj (xs ys : List (Obj S D P)) (h : Obj.list xs = Obj.list ys) :
+    xs = ys := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> cases h; rfl
+  | cons x xs ih =>
+    cases ys with
+    | nil => cases h
+    | cons y ys =>
+      have eq := Obj.pair.inj h
+      rw [eq.1, ih ys eq.2.1]
+
+private theorem spelling {s : String} (h :
+    object (P := P) ((typed .primitive).word s) = object ((typed .symbol).word s)) :
+    s ≠ "quote" := by
+  rintro rfl
+  change Obj.sym (Name.word "quote") = Obj.sym Name.quote at h
+  cases h
+
+public theorem avoids_of_read_eq (xs : Forms)
+    (h : xs.read (P := P) (typed .primitive) = xs.read (typed .symbol)) :
+    xs.avoidsQuoteName := by
+  induction xs with
+  | nil => trivial
+  | list body xs hb hx =>
+    have eq := List.cons.inj h
+    exact ⟨hb (list_inj _ _ eq.1), hx eq.2⟩
+  | leaf t xs ih =>
+    cases t with
+    | tick | string _ => exact ih (List.cons.inj h).2
+    | scalar k s =>
+      cases k with
+      | plain =>
+        have eq := List.cons.inj h
+        exact ⟨spelling eq.1, ih eq.2⟩
+      | pop | push =>
+        have eq := List.cons.inj (List.cons.inj h).2
+        exact ⟨spelling eq.1, ih (List.cons.inj eq.2).2⟩
+
 end Silmaril.Calculi.ForspSyntax.Proofs

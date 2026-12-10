@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Calculi.Forsp.Thms
-public import Silmaril.Calculi.ForspSyntax.Forth
+public import Silmaril.Calculi.ForspSyntax.Eval
+import Silmaril.Proofs.Calculi.ForspSyntax.Eval
 import Silmaril.Proofs.Calculi.ForspSyntax.Forth
 import Silmaril.Proofs.Calculi.ForspSyntax.Lowering
 import Silmaril.Proofs.Calculi.ForspSyntax.Reader
@@ -16,6 +17,10 @@ namespace Silmaril.Calculi.ForspSyntax
 theorem parseTokens_iff (ts : List Token) (xs : Forms) :
     parseTokens ts = .ok xs ↔ xs.tokens = ts :=
   ⟨Proofs.tokens_of_parseTokens ts xs, fun h => h ▸ Proofs.parseTokens_tokens xs⟩
+
+theorem parse_iff (r : Reader) (text : String) (xs : Forms) :
+    parse r text = .ok xs ↔ lex r text = .ok xs.tokens :=
+  Proofs.parse_iff r text xs
 
 theorem lex_renderTokens (r : Reader) (ts : List Token) (h : ∀ t ∈ ts, t.Printable r) :
     lex r (renderTokens ts) = .ok ts :=
@@ -53,10 +58,11 @@ theorem readText_expand (r : Reader) (a : Alphabet S D) (xs : Forms) (q : Leaf)
   rw [readText, parse_render r _ h]
   exact congrArg Except.ok (read_expand a xs q hq)
 
-/-- With a separate quote instruction, an ordinary word named `quote` may be rebound. -/
-theorem read_typed_modes (xs : Forms) (h : xs.avoidsQuoteName) :
-    xs.read (P := P) (typed .primitive) = xs.read (typed .symbol) :=
-  Proofs.read_typed_modes xs h
+/-- Exact criterion for agreement between a distinguished quote instruction
+and a reserved symbol. This compares read objects, including quoted data. -/
+theorem read_typed_modes_iff (xs : Forms) :
+    xs.read (P := P) (typed .primitive) = xs.read (typed .symbol) ↔ xs.avoidsQuoteName :=
+  ⟨Proofs.avoids_of_read_eq xs, Proofs.read_typed_modes xs⟩
 
 /-- Any two readings with identical objects have the same exact
 core runs. In particular, expansion preserves every outcome and prefix. -/
@@ -67,6 +73,47 @@ theorem runs_expand [DecidableEq S] (rules : Rules S W) (rel : PrimSpec S D P W)
     Runs rules rel fuel ⟨.code (Obj.list ((xs.expand q).read a)), st, k⟩ r ↔
       Runs rules rel fuel ⟨.code (Obj.list (xs.read a)), st, k⟩ r := by
   rw [read_expand a xs q hq]
+
+/-- Starting at a labelled `$` or `^`, two transitions push the key and
+resolve the current binding, whether primitive, ordinary value or closure.
+No assumption about the handler or the binding of `quote` is needed. -/
+theorem macro_resolves (b : Binding) (key : String) (xs : Forms) (i : Nat)
+    (rel : PrimSpec String Int64 Reference.Prim Reference.World) (st : Reference.State)
+    (k : List (Reference.Value × Env String Int64 Reference.Prim)) (v : Reference.Value)
+    (hv : lookup b.name st.env = some v) :
+    Runs Reference.rules rel 2
+      ⟨.code (Reference.label (Obj.list ((Forms.leaf (b.leaf key) xs).read reference)) i).1, st, k⟩
+      (.more ⟨.force v (Reference.label (Obj.list (xs.read reference)) (i + 3)).1,
+        { st with stack := object (reference.word key) :: st.stack }, k⟩) :=
+  Proofs.macro_resolves b key xs i rel st k v hv
+
+/-- End-to-end soundness and completeness for the reference file runner,
+including input to `read`, terminal faults and resumable prefixes. -/
+theorem runFile_iff (fuel : Nat) (text : String) (macros : Macros) (out : FileResult) :
+    runFile fuel text macros = .ok out ↔ ∃ xs : Forms, ∃ body input,
+      lex { macros } text = .ok xs.tokens ∧ xs.read reference = body :: input ∧
+      Within Reference.rules (graph Reference.handler) fuel (Reference.start body input) out := by
+  simp only [runFile, Proofs.evalFile_iff, Reference.run, Forsp.run_iff]
+
+/-- Compile an entire parsed file, including its input, to tick-only text
+for the core reference machine. Equality includes the full store and continuation. -/
+theorem runFile_quoteOnly (fuel : Nat) (text : String) (xs : Forms)
+    (source : parse {} text = .ok xs)
+    (target : (xs.expand .tick).Printable { macros := .quoteOnly }) :
+    runFile fuel (xs.expand .tick).render .quoteOnly = runFile fuel text := by
+  simp only [runFile, evalFile, readText, parse_render _ _ target, source, Except.map, read_quoteOnly]
+
+/-- Every successful text conversion preserves the entire result at every budget. -/
+theorem quoteOnlyText?_correct {text target : String} (h : quoteOnlyText? text = some target)
+    (fuel : Nat) : runFile fuel target .quoteOnly = runFile fuel text := by
+  obtain ⟨xs, hs, ht, rfl⟩ := Proofs.quoteOnlyText?_spec text target h
+  exact runFile_quoteOnly fuel text xs hs ht
+
+/-- The two quote modes also have identical full runs on the guarded text. -/
+theorem runTyped_modes (fuel : Nat) (text : String) (macros : Macros) (xs : Forms)
+    (h : parse { macros, strings := true } text = .ok xs) (ha : xs.avoidsQuoteName) :
+    runTyped .primitive fuel text macros = runTyped .symbol fuel text macros := by
+  simp only [runTyped, evalFile, readText, h, Except.map, (read_typed_modes_iff xs).mpr ha]
 
 namespace Forth
 
