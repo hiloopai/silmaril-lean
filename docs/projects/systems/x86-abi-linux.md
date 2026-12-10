@@ -1,0 +1,268 @@
+# Linux syscall data on x86
+
+[Defs](../../../Silmaril/X86/ABI/Linux/Defs.lean) exports the executable API in
+`Silmaril.X86.ABI.Linux`. [Thms](../../../Silmaril/X86/ABI/Linux/Thms.lean)
+adds the laws. This describes the **user/kernel data boundary** of a Linux
+v6.18 x86-64 kernel with IA32 emulation and x32 enabled. It specifies neither
+kernel execution nor a C library calling convention.
+
+## Using the model
+
+1. Pick a [named signature](../../../Silmaril/X86/ABI/Linux/Catalogue.lean),
+   e.g. `Native.openat`, `I386.pread64` or `X32.readv`. Each has a mode,
+   untagged number, EAX selector, availability, entry symbol, source location,
+   ordered C fields, continuation policy and result kind.
+   `lookup m n` takes an **untagged** number. `select entry eax` takes the
+   instruction family and a **wire** selector.
+2. `observe entry state` takes a lossless packet of seven 64-bit register
+   cells. `decode s packet` projects the operands at a known signature.
+   `dispatch entry packet` also checks EAX and returns an existential
+   `Call Arguments`. Its unknown alternative retains the entire packet.
+   `dispatchWith` does the same with an optional input snapshot.
+3. `Arguments s` is a dependent product over six slots. For example,
+   `a.named "mode"` at `Native.openat` has type `BitVec 16`.
+   `s.slot?` accepts runtime names. `a.integer` uses the field's signedness.
+   `s.inputs` and `s.outputs` enumerate register names and low-bit widths.
+4. `a.pre` and `a.post r` compute indexed syntax trees even with no
+   snapshots. For payloads supply `a.pre before` or `a.post r before after`.
+   Both expose `objects`. Inspect **all four** projections
+   `reads`, `writes`, `mappings`, and `issues`. An empty list of ranges
+   with an outstanding issue is unresolved.
+5. On an existential register request use `req.ranges`, `req.reply? rax`
+   and `req.replyRanges reply`. On an enriched request use `req.objects`,
+   `req.replyWith? rax before after` and `req.replyObjects reply`.
+   Replies have the type selected by the original request. An unknown call
+   retains the raw result and emits an unknown-selector obligation.
+
+The [regressions](../../../tests/x86/abi-linux/Regression.lean) exercise both
+interfaces. Here is a fixed-signature query.
+
+```lean
+open Silmaril.X86.ABI.Linux
+
+def shortRead (raw : RawEntry) (pre post : Snapshot) : Option (Postcondition Native.read) := do
+  let r ← decodeReturn Native.read 2
+  return (decode Native.read raw).post r pre post
+```
+
+For a buffer at 100 and count 5 the entry write envelope is [100,105).
+The successful result 2 gives [100,102). Its `Area.after` can contain exactly
+two bytes. A missing byte snapshot leaves that span available. When the
+**extent** depends on missing bytes, such as a path or an iovec child, the
+tree records an obligation.
+
+## Shared ABI contracts
+
+Import [Linux.Contract](../../../Silmaril/X86/ABI/Linux/Contract.lean) for
+two instances of the [indexed contract](../../../Silmaril/X86/ABI/Contract/Defs.lean).
+Both use a Linux signature as the index and traversal limits as context.
+
+* `Linux.Contract.bare` on `X86.State` checks the selector and all typed
+  operands at entry and decodes the result register on return. It computes
+  memory ranges with no snapshots.
+* `Linux.Contract.full` on `X86.MState` additionally requires the entire
+  submitted pre and post trees to equal the checked memory observations.
+  The post tree uses the original arguments and entry memory for pointer
+  discovery and write permission, and the final backing for output values.
+
+For a concrete `s`, call `bare.inputs s limits args query` or
+`full.outputs s limits pre post query`. Fields are `.selector`,
+`.operand slot`, `.result` and `.clobber reg`. The value role includes
+all occupied register slots. The address role additionally identifies
+pointer and virtual base operands, and successful address results.
+Unclassified integer addresses remain unresolved. For example,
+`⟨.operand 1, .read, .address⟩` selects the buffer pointer of read.
+`⟨.operand 1, .write, .pointee⟩` gives the buffer capacity on entry
+and the logical write range on return.
+
+The generic answer has separate register and memory completeness flags.
+Pointee queries filter by originating slot and direction, retaining nested
+objects and their order. Any residual in the tree makes the pointee answer
+incomplete across slots because one operand can determine another's size.
+Use the Linux tree directly for payloads, issue reasons and virtual mappings.
+`selector entry st` returns an optional signature. For an unknown selector
+use `dispatch` to retain the raw packet.
+
+The [contract laws](../../../Silmaril/X86/ABI/Linux/Contract/Thms.lean)
+cover register observations, installation, lifting and forgetting payloads,
+uniqueness at fixed states and limits, and lossless conversion of operand
+ranges. The [checked examples](../../../tests/x86/abi-linux/Contract.lean)
+prove an i386 readv observation and query its descriptor, nested buffer
+and short return. These are relations on data at an ordinary continuation.
+They assert neither that the kernel took that step nor that missing payloads
+are accessible.
+
+## Register profile
+
+| Mode | Entry and selector | Operands, in order | Result | Ordinary instruction clobbers |
+|---|---|---|---|---|
+| Native | SYSCALL, EAX | RDI, RSI, RDX, R10, R8, R9 | RAX | RCX, R11 |
+| i386 | INT 0x80, EAX | EBX, ECX, EDX, ESI, EDI, EBP | EAX | none in this profile |
+| x32 | SYSCALL, EAX with bit 30 set | RDI, RSI, RDX, R10, R8, R9 | RAX | RCX, R11 |
+
+[Registers](../../../Silmaril/X86/ABI/Linux/Registers.lean) uses the existing
+`X86.Reg`, `Word` and `State`. Clobbers describe conventional storage
+locations. They impose no preservation property on special calls, the saved
+context, flags, or upper bits of i386 registers. `install` writes a packet
+representative to those seven cells. It does not execute the entry instruction.
+The optional `mmapFlags` view uses the existing
+[Linux v6.16 flag codec](../../../Silmaril/Machine/Abi/Linux/Mmap/Defs.lean),
+which retains residual bits.
+
+[Wire types](../../../Silmaril/X86/ABI/Linux/Types.lean) describe **entry
+declarations** after wrapper casts. Explicit split operands keep their names
+and order. For instance i386 pread64 splits the position, while x32 preadv
+takes a single loff_t. The x32 common entries use 64-bit kernel longs and
+ordinary pointer slots even though pointers embedded in compat user records
+are four bytes. High bits in such slots survive register decoding. The
+memory profile checks the 32-bit address limit. A compat_uptr_t slot itself
+is 32 bits. `encode` zero-extends field bit patterns and sets unused slots to
+zero. This choice also applies to negative narrow integers. Later conversions
+inside a handler, ignored flags and redundant declared operands do not change
+the codec. Keep `observe`'s raw packet if those discarded bits matter.
+
+`ReturnValue s` retains a full-width word and evidence of an ordinary
+continuation. `errno?` recognizes signed values from -4095 through -1.
+`success?` gives the unsigned bits outside that interval, and `signed`
+gives the signed view. Result kinds are descriptive hints, defaulting to
+kernel long. Success, validity of a descriptor, and consistency with the
+request are not inferred from the machine state. Exit and exit_group have
+no `ReturnValue`. Exec resumes only on error. Sigreturn restores context.
+`Completion` distinguishes these transfers. Tracing, filtering, restarts,
+signals, multiple clone continuations and intervening kernel state are
+outside the continuation model.
+
+## Memory and evidence
+
+[Rules](../../../Silmaril/X86/ABI/Linux/Rules.lean) describes the operand
+envelopes. [Effects](../../../Silmaril/X86/ABI/Linux/Effects.lean) interprets
+them with the [memory API](../../../Silmaril/X86/ABI/Linux/Memory.lean).
+Read and write are from the kernel's perspective. An in/out object appears
+in both lists. Each object carries its originating slot, layout, nonempty
+bounded span, optional length-indexed input and output bytes, and child
+effects. Aliases and ordering are retained. Fixed records may include padding.
+Many records are opaque bytes with a C type or array stride. The evaluator
+decodes fields needed to follow pointers or determine lengths.
+
+* Counts, strides, page counts, NUL terminators, nested pointer arrays,
+  iovecs, msghdr and mmsghdr, socket length cells, file handles, xattr_args
+  and size/version headers can determine spans. A short transfer is clamped
+  to capacity. A message batch uses the returned message count and the
+  per-message byte counts separately. Pointer discovery uses the entry
+  snapshot. Supply the same entry snapshot for post queries.
+* Before return, outputs describe capacity and possible conditional stores.
+  After success, transfer rules describe the logical bytes or records
+  transferred. Some operations can inspect additional input or update only
+  selected fields. On error the rules retain possible effects and flag
+  partial effects. They provide no general bound on actual kernel accesses.
+* Optional nulls and zero extents can omit objects. Required nulls,
+  overflowing spans, negative signed sizes and unresolved commands have
+  distinct reasons. Traversal defaults are 4,096 bytes per string, 1,024
+  elements per array, and 65,536 materialized bytes per object. Limits are
+  configurable. A payload can be absent even with a known extent.
+* Virtual operations describe requested byte intervals. A successful mmap
+  uses the returned base. Old i386 mmap additionally reads a packed six-word
+  block. The model does not round mappings to huge pages, model replacement
+  or backing, or classify mappings as buffer copies.
+* `Snapshot.ofReader` checks lengths. Arbitrary readers must supply
+  consistent slices if they are to describe one memory image.
+  `Snapshot.ofMemory mem .read` uses checked process memory reads.
+  `Snapshot.written before after` checks entry write permission and inspects
+  the final backing bytes. An absent payload makes no assertion of
+  accessibility. `Represents` on each indexed structure relates it to
+  register or register-and-memory observations.
+
+The request/reply families `registers` and `memory` fill
+[`Process.TypedSyscall.Signature`](../../../Silmaril/Process/TypedSyscall/Defs.lean).
+`withMemory` translates requests and projects their replies. These relations
+do not require a particular kernel step or assert a frame outside the queried
+locations. The existing [allocator syscall model](../../../Silmaril/X86/Sys/Defs.lean)
+has its own execution assumptions.
+
+## Coverage at v6.18
+
+| Profile | Allocated | No vector | Stub | Scalar only | Object or virtual rules | Static residual |
+|---|---:|---:|---:|---:|---:|---:|
+| Native | 383 | 16 | 1 | 92 | 213 | 61 |
+| i386 | 459 | 19 | 5 | 111 | 258 | 66 |
+| x32 | 372 | 6 | 0 | 92 | 213 | 61 |
+
+Each allocated entry belongs to exactly one of the last five columns.
+A missing row is a hole. An allocated empty vector is `reserved`.
+`sys_ni_syscall` and the remaining i386 `sys_uselib` fallback are `stub`.
+Those rows have no active operands. Historical prototypes are outside this
+profile. A named vector can still be unavailable in a configured kernel.
+The x32 catalog includes common entries and 512–547, excluding native-only
+rows. The i386 profile selects the compat override when present, including
+the unavailable vm86 variants.
+
+The regression computes the partition and prints every static residual.
+These include command-specific layouts, saved frames, registered or remote
+memory and other external state. Some already have computable subranges.
+Unlisted calls default to a symbolic effect, including commands whose C
+operands are integers. Uncovered declared pointers always emit obligations.
+`Query.evaluate` accepts replacement rules. Dynamic queries can have issues
+even in the object column. The table measures rule coverage. It makes no claim of
+completeness of kernel semantics. Device-specific transfers, effects of
+previously registered buffers and asynchronous state changes can occur
+outside these operands.
+
+The kernel checks catalog cardinalities and validates every index, mode,
+arity and selector round trip. General laws cover register overlay and
+observation, canonicalization, errno bounds and encoding, existential
+dispatch, erasure and reply projection, first-NUL discovery, iovec bases
+and total transfer length, checked memory permissions and uncovered
+pointers. The extractor, C type classification, record sizes and
+correspondence of the hand-authored rules with Linux are outside the proof.
+
+## Reproduction and sources
+
+Linux [v6.18 commit](https://github.com/torvalds/linux/commit/7d0a66e4bb9081d75c82ec4957c50034cb0ea449).
+The [generator](../../../scripts/x86/linux-syscalls.py) takes the official
+release archive, verifies its SHA-256 and reads it without installing
+headers. It extracts names, types, numbers, arities and source coordinates
+from the two tables and syscall declaration macros. It selects the default
+x86-64 clone order, OLD_SIGSUSPEND3 and little-endian SC_ARG64 expansion.
+It rejects unknown types, ambiguous declarations and duplicate keys.
+Generated Lean data contains interface facts only. Linux source, macro bodies
+and kernel implementations are not redistributed. Upstream files retain
+their own licenses, including the Linux syscall note on the tables.
+
+| Artifact | SHA-256 |
+|---|---|
+| [linux-6.18.tar.xz](https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz) | `9106a4605da9e31ff17659d958782b815f9591ab308d03b0ee21aad6c7dced4b` |
+| [syscall_64.tbl][t64] | `ae37c49896f869681c077b14a4722b7ea3909c1906de31a2e273eacdd496102b` |
+| [syscall_32.tbl][t32] | `a3dc4002329bb8624cdaeedfad27b4d337ecd0a810e5710da1ff8cdcc52cd141` |
+
+Key references include the [register wrappers][wrap], [EAX dispatch][dispatch],
+[error convention][error], [compat layouts][compat], [IA32 wrappers][ia32],
+[vector transfers][rw], [socket records][socket], [compat socket records][csock],
+[stat layouts][stat], [waitid and x32 rusage][wait], and
+[unimplemented calls][ni]. Each prototype's `source` identifies its own
+declaration in the same revision.
+
+Use the repository's pinned Lean toolchain. Python 3.11+ and the archive are
+needed only to reproduce the catalog. Omit `--check` to regenerate.
+
+```sh
+curl -fL https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz -o /tmp/linux-6.18.tar.xz
+python3 scripts/x86/linux-syscalls.py /tmp/linux-6.18.tar.xz --check
+lake build --wfail +Silmaril.X86.ABI.Linux.Thms +Silmaril.X86.ABI.Linux.Contract.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-linux/Contract.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/x86/abi-linux/Regression.lean
+scripts/check-layout.sh
+```
+
+[t64]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/entry/syscalls/syscall_64.tbl
+[t32]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/entry/syscalls/syscall_32.tbl
+[wrap]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/include/asm/syscall_wrapper.h
+[dispatch]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/entry/syscall_64.c
+[error]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/include/asm/syscall.h
+[compat]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/include/asm/compat.h
+[ia32]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/kernel/sys_ia32.c
+[rw]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/fs/read_write.c
+[socket]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/include/linux/socket.h
+[csock]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/include/net/compat.h
+[stat]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/include/uapi/asm/stat.h
+[wait]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/exit.c
+[ni]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/sys_ni.c
