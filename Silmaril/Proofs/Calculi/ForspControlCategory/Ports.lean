@@ -44,12 +44,7 @@ theorem compile_realizes (H : Exact rel input instr) (ha : Bounded input instr a
 
 theorem frame_injective (xs : Code α Φ) : Function.Injective (frame (m := m) (W := W) xs) := by
   rintro ⟨⟨i, _⟩, x, s⟩ ⟨⟨j, _⟩, y, t⟩ eq
-  simp only [frame, Forsp.Store.mk.injEq, List.cons.injEq, box, Forsp.Obj.data.injEq,
-    Data.val.injEq, true_and, and_true] at eq
-  obtain ⟨h, rfl⟩ := eq
-  have := congrArg decode h
-  simp only [decode_transfer, Option.some.injEq, Prod.mk.injEq] at this
-  obtain ⟨rfl, rfl⟩ := this
+  obtain ⟨rfl, rfl, rfl⟩ := output_inj eq
   rfl
 
 theorem realizes_eq (h : Realizes rel p f) : targetRel rel p m n = f := by

@@ -81,6 +81,35 @@ theorem correct (r : Region Φ) : Correct rel input instr r := by
       · rintro ⟨_, _, h, z, k, rfl⟩; exact ⟨z, .cfg h k, rfl⟩
       · rintro ⟨z, h, rfl⟩; cases h with | cfg h k => exact ⟨(_, _), _, h, z, k, rfl⟩
 
+private theorem define_word (hp : Forsp.lookup (.op .pop) e = some (.prim .pop))
+    (x : Name) (body : Code α Φ) :
+    To A (defineWord x body) ⟨e, xs, s⟩ ⟨(x, clos body e) :: e, xs, s⟩ :=
+  (thunk body).seq ((quoted (.sym x)).seq (op H hp (fun _ => Iff.rfl)))
+
+theorem prelude_iff (a : Code α Φ) :
+    denote rules rel (.list (prelude ++ a)) ⟨primitives, xs, s⟩ (.ok out) ↔
+      denote rules rel (.list a) ⟨library, xs, s⟩ (.ok out) := by
+  have h : To (full rel) prelude ⟨primitives, xs, s⟩ ⟨library, xs, s⟩ :=
+    ((define_word H (e := primitives) rfl .force forceBody).seq
+      (define_word H (e := withForce) rfl .ifWord ifBody)).seq
+      (define_word H (e := withIf) rfl .endif endifBody)
+  constructor
+  · intro run
+    obtain ⟨_, rfl, run⟩ := h.split run
+    exact run
+  · exact h.join rfl
+
+omit H in
+theorem output_inj {j : Nat}
+    (eq : (⟨library, box (transfer j x) :: xs, s⟩ : Store α Φ W) =
+      ⟨library, box (transfer k v) :: xs, t⟩) :
+    j = k ∧ x = v ∧ s = t := by
+  simp only [Forsp.Store.mk.injEq, List.cons.injEq, box, Forsp.Obj.data.injEq,
+    Data.val.injEq, true_and, and_true] at eq
+  have tag := congrArg decode eq.1
+  simp only [decode_transfer, Option.some.injEq, Prod.mk.injEq] at tag
+  exact ⟨tag.1, tag.2, eq.2⟩
+
 theorem term_iff (a : Tm Φ) :
     denote rules rel (.list (term 0 a)) ⟨library, xs, s⟩ (.ok out) ↔
       ∃ v t, Isotope.LambdaSSA.Semantics.Tm.Eval instr input a s v t ∧
@@ -101,6 +130,15 @@ theorem region_iff (r : Region Φ) :
     exact ⟨k, v, _, hv, by cases out; cases he; cases eq; rfl⟩
   · rintro ⟨k, v, t, h, rfl⟩
     exact adequacy.mpr (region_sound H.supports h xs)
+
+theorem returns_region (r : Region Φ) :
+    Returns rel (region 0 r) s (transfer k v) t ↔ Eval instr input r s k v t := by
+  constructor
+  · intro h
+    obtain ⟨_, _, _, run, eq⟩ := (region_iff H r).mp (adequacy.mpr (h []))
+    obtain ⟨rfl, rfl, rfl⟩ := output_inj eq
+    exact run
+  · exact region_sound H.supports
 
 theorem entry_iff (r : Region Φ) :
     denote rules rel (.list (entry r)) ⟨library, box x :: xs, s⟩ (.ok out) ↔

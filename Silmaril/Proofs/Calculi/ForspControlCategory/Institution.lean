@@ -37,12 +37,7 @@ theorem behavior_entry (M : Profile α Φ) (r : Region Φ) :
   constructor
   · rintro ⟨_, _, rfl, h, rfl⟩
     obtain ⟨l, y, u, run, eq⟩ := (entry_iff M.exact _).mp h
-    simp only [Forsp.Store.mk.injEq, List.cons.injEq, box, Forsp.Obj.data.injEq,
-      Data.val.injEq, true_and, and_true] at eq
-    obtain ⟨h, rfl⟩ := eq
-    have h' := congrArg decode h
-    simp only [decode_transfer, Option.some.injEq, Prod.mk.injEq] at h'
-    obtain ⟨rfl, rfl⟩ := h'
+    obtain ⟨rfl, rfl, rfl⟩ := output_inj eq
     exact run
   · intro h
     exact ⟨_, _, rfl, (entry_iff (xs := []) M.exact _).mpr ⟨k, v, t, h, rfl⟩, rfl⟩
