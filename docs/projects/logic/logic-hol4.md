@@ -477,7 +477,7 @@ wrapper equation and three pair equations at the Boolean instance
 suffice for `kernel` and `room_iff`. Here the tuple is only observed
 by equality, so injectivity suffices.
 
-### Two linked claims
+### Comparing pairs of functions and Booleans
 
 The client also compares pairs of type `(bool -> bool) * bool`. The
 first coordinates are the identity and its beta expansion. The second
@@ -493,6 +493,52 @@ separated vocabulary to rule out inconsistent premises. The three
 pair equations at this instance entail `yes`, and a product model
 refutes `no`. The original `Source` theorems specialize these results
 to the classical interpretation.
+
+### Checking native assertions after Standard expands equality
+
+The combined [Standard linker](../../../Silmaril/Logic/Lem/Standard/Defs.lean)
+expands the HOL replacement of structural equality at these uses. The
+result contains anonymous logical operations. The name of the generated
+wrapper is still present. There are two ways to supply the spelling
+before expansion.
+
+- For a typed candidate, use
+  [`Lowering.checkExpanded`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Expansion.lean).
+  It annotates the candidate, unfolds only the canonical comparator
+  using the checked definition history, then compares both sides after
+  one beta pass. `ExpandsTo.eval` proves equality for all environments
+  in every source model admitted by the history. `ExpandsTo.kernel`
+  transfers open terms in the designated runtime under the carrier,
+  variable and occurrence conditions above.
+- For a closed assertion from HOL4, use
+  [`Lowering.readClaim`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback.lean)
+  with the named claim, a finite list of source instances and the native
+  fields. The [shared decoder](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Defs.lean)
+  checks the assertion header, reads the expression and typechecks it
+  before comparing with the source. Each constant needs a unique match
+  for its theory, name and ground type. The routes give the names of
+  ordinary declarations. Kernel equality uses `min$=`. The source tuple
+  constructor requires an import of `pair$,`. Unresolved entries are
+  omitted and cannot satisfy a use.
+
+`ReadClaim.native` translates the decoded term with curried equality
+and retains the original application and binder structure.
+`ReadClaim.iff` relates kernel satisfaction to the linked claim in the
+source family under `Standard` and `OnUses (Required …)`.
+Failed identity or expansion checks are inconclusive. The shared input
+format covers ground Booleans, naturals, lists, products and functions.
+
+The [combined batch](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Source.lean)
+checks all four original assertions with the full predicate interpretation
+as a parameter. The [results](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Thms.lean)
+identify the exact target terms. `observe_kernel` needs just the three
+product laws at `(bool → bool) × bool`. `client_kernel` uses those laws
+at `bool × bool` and the wrapper equation at Boolean arguments.
+`wrapper_iff` characterizes agreement of the exported function at any
+ground substitution. For separated type names, `kernel_models` supplies
+one model of all instances of these equations.
+The [rejection tests](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Examples.lean)
+include a well-typed change to a literal under a binder.
 
 ### Omitting the Eq dictionary
 
@@ -534,7 +580,8 @@ use fails. These tests do not assume that matching schemes or printer
 spellings imply matching implementations.
 
 ```sh
-lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Examples \
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Thms \
+  Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Examples \
   Silmaril.Logic.HOL4.FromLem.Basic.Overrides.Thms
 # Optional, with HOL and LEM set to built checkouts at the cited revisions
 bash tests/hol4/basic-classes.sh
@@ -548,9 +595,24 @@ beta reduction of the expanded equality gives the emitted term up
 to binder names. It checks the class and pair examples, the qualified name,
 scheme and operands of the generated function, and the different
 diagnostics for five undefined operations and one unavailable
-operation. The Lean certificates cover the selected declarations and
+operation. It also runs the original quotations in their auxiliary
+theories with the assertion callback replaced by the
+[shared HOL4 reader](../../../tests/lem/emitted/observe.sml).
+The [test driver](../../../tests/hol4/Readback.lean) compares every field
+with the inputs accepted in Lean. It also links the complete pinned
+`bool.lem`, `basic_classes.lem`, `observe.lem` and `client.lem` with
+Standard, checks each readback against that build and rejects the
+opposite body with the same header. The
+[test predicate supply](../../../tests/lem/library/numbers/Logical.lean)
+equals full quantification. The driver's library equals the separated
+vocabulary from `Family.supply`. Neither the predicate nor the
+nominal name and arity lookups have external evaluators. This run
+needs only the ground types in the readbacks and does not run claims.
+
+The complete-file link and comparison are executable tests. The
+Lean kernel proofs of the four results use selected declarations and
 their clients. They do not certify full-file class dispatch, arbitrary
-instances, the printer or the SML proofs.
+class instances, the printer, the field transport or the SML proofs.
 
 ## Named datatypes and imported options
 

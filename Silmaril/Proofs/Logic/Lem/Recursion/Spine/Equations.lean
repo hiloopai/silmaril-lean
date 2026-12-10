@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Equations
+import Silmaril.Logic.Lem.Recursion.Targets.Thms
 import Silmaril.Logic.Lem.Core.Library.Thms
 import Silmaril.Logic.Lem.Directives.Inline.Thms
 
@@ -66,25 +67,8 @@ theorem sides_iff :
     · exact (nil_iff e l N std δ).mpr (h δ [])
     · exact (cons_iff e l N std δ).mpr (fun x xs => h δ (x :: xs))
 
-theorem targets_iff : e.Targets l N ↔ e.Valid N := by
-  rw [← sides_iff e l N std]
-  constructor
-  · intro h j δ
-    exact (ToHOL.equation_holds_iff _ _ _).mp (h.1 j) δ (emptyEnv δ)
-  · intro h
-    have ev (j : Arm) (δ : TyEnv n) (ρ : Env δ Fin.elim0) :
-        (e.sides l j).1.eval N δ ρ = (e.sides l j).2.eval N δ ρ := by
-      rw [show ρ = emptyEnv δ from funext fun i => i.elim0]
-      exact h j δ
-    refine ⟨fun j => (ToHOL.equation_holds_iff _ _ _).mpr (ev j),
-      fun j => (ToIsabelle.comparison_iff _ _ N).mpr (ev j), ?_⟩
-    intro O H B L sep inj
-    obtain ⟨_, st⟩ := HOL4.FromLem.realize_types sep I
-    obtain ⟨X, rfl, agree⟩ := HOL4.FromLem.realize st inj N
-    refine ⟨X, st, agree, fun j σ => (HOL4.Term.denote_eq_iff _ _ X _).mpr ?_⟩
-    have lhs := HOL4.FromLem.closed_agrees st agree σ (e.sides l j).1
-    have rhs := HOL4.FromLem.closed_agrees st agree σ (e.sides l j).2
-    exact eq_of_heq (lhs.trans ((heq_of_eq (h j _)).trans rhs.symm))
+theorem targets_iff : e.Targets l N ↔ e.Valid N :=
+  (closedTargets_iff (e.sides l) N).trans (sides_iff e l N std)
 
 omit std
 

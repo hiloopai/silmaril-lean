@@ -22,7 +22,9 @@ open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser Lexer
 
 variable {ts : Array Token} {i j : Nat} {u : Cursor}
 
-private abbrev keywords := ["indreln","class","instance","default_instance","let","val","type","module","open","include","import","assert","lemma","theorem"]
+private abbrev keywords :=
+  ["declare","indreln","class","instance","default_instance","let","val","type",
+   "module","open","include","import","assert","lemma","theorem"]
 private def DeclStart (ts : Array Token) (i : Nat) := ∃ s ∈ keywords, SymbolAt ts i s
 
 private theorem action_first {a} (h : ActionSyntax ts i a j) : DeclStart ts i := by
@@ -45,7 +47,7 @@ private theorem program_first {d} (h : ProgramItem ts i d j) : DeclStart ts i :=
     | inst ht =>
       have hc (b : Bool) : instanceWord b ∈ keywords := by cases b <;> decide
       exact ⟨_,hc _,ht⟩
-  | relations ht | spec ht | types ht | body ht => exact ⟨_,by decide,ht⟩
+  | directive ht | relations ht | spec ht | types ht | body ht => exact ⟨_,by decide,ht⟩
   | backends h => exact action_first h
 
 private abbrev BlockEnd (ts : Array Token) (i : Nat) := (∃ s, At ts i .eof s) ∨ SymbolAt ts i "end"
@@ -92,6 +94,16 @@ private theorem group_end (h : DeclEnd ts i) : TypeDefEnd ts i := by
     rcases h with ((⟨_,ht⟩ | ⟨_,ht⟩) | ⟨_,hm,_,ht⟩) | ⟨_,ht⟩
     all_goals exact excludes ht (by intro e; cases e <;> simp_all)
   exact ⟨(decl_end h).2.1,no (by decide),no (by decide),no (by decide),no (by decide)⟩
+
+private theorem directive_end (h : DeclEnd ts i) : DirectiveEnd ts i := by
+  refine ⟨(decl_end h).2.1,(decl_end h).1,?_⟩
+  rcases h with ((he | he) | ⟨op,hm,he⟩) | he
+  · exact .inl he
+  · exact .inr ⟨_,he,by decide⟩
+  · refine .inr ⟨op,he,?_⟩
+    simp only [keywords,List.mem_cons,List.not_mem_nil,or_false] at hm
+    repeat' first | subst op; decide | rcases hm with hm|hm
+  · exact .inr ⟨_,he,by decide⟩
 
 private theorem finish_item {k n d} (he : NextDecl ts k) (hh : DeclRange ts i j k d.span)
     (hp : DeclEnd ts j → Reads (declaration (declarations n)) ts i d j) : Reads (itemP n) ts i d k := by

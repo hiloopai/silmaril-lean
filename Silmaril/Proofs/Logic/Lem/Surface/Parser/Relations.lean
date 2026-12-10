@@ -168,16 +168,11 @@ private theorem ruleBinder_lt {b} (h : RuleBinder ts i b j) : i < j := by
   | plain hx => exact hx.covers.1
   | typed _ ht => have := typed_field_lt ht; omega
 
-private theorem args_cover {s xs k} (hc : Covers ts i j s) (hs : Series Eq (ExprSyntax ts .field) j xs k) :
-    ∃ r, Covers ts i k r := by
-  induction hs generalizing s with
-  | nil => exact ⟨_,hc⟩
-  | cons he hx _ ih => cases he; exact ih (covers_join hc hx.covers (by omega))
-
 theorem rule_covers {x} (h : RuleSyntax ts i x j) : ∃ s, Covers ts i j s := by
   cases h with
   | clause hn _ _ hs _ he _ hr hx =>
     have := series_le hs (fun _ _ => Nat.le_of_eq) (fun _ _ _ hx => Nat.le_of_lt (ruleBinder_lt hx))
-    exact args_cover (covers_join hn.covers hr.covers (by have := he.covers.1; omega)) hx
+    exact series_extend (covers_join hn.covers hr.covers (by have := he.covers.1; omega)) hx
+      (fun _ _ _ h => ⟨_,h.covers⟩)
 
 end Silmaril.Proofs.Logic.Lem.Surface.Parser

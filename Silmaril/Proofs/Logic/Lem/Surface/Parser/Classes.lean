@@ -32,10 +32,6 @@ open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser Lexer
 
 variable {ts : Array Token} {i j : Nat} {u : Cursor}
 
-private theorem backend_read {x} (h : BackendSyntax ts i x j) : Reads backend ts i x j := by
-  obtain ⟨⟨_,_,ht⟩,rfl⟩ := h
-  simp only [Reads,backend,run_bind_ok peek_run,ht,Option.getD_some,run_bind_ok next_run]; rfl
-
 private theorem spec_read {x a k} (hn : NameSyntax ts i x j) (ha : AsciiSyntax ts j a k)
     (hc : SymbolAt ts k ":") : Reads specName ts i (x,a) (k+1) := by
   rw [Reads,specName,run_bind_ok (name_complete hn)]
