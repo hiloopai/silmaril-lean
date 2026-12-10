@@ -53,6 +53,7 @@ and a false assertion.
 | Scoped notation | Result |
 | --- | --- |
 | `lem_standard% files target` | A `Standard.Linked` from `Standard.linkFiles` on the certified syntax trees. |
+| `lem_standard% files target with Standard.fullPredicates` | Logical link with classical quantification and structural comparison. Use in a `noncomputable` section. |
 | `lem_resume% imports more` | A `Standard.Linked` on the original carriers, indexed by both batches of filename/text pairs. |
 | `lem_prepare% target (files.val ++ more.val)` | The entire batch's prepared table and policy in `.val`, with the exact successful preparation equation in `.property`. |
 | `lem_start% files prepared.val` | A prefix checked with the already prepared policy, carriers and hooks. |
@@ -76,7 +77,10 @@ compares finite field layouts with the [structural library](lem-structural.md)
 and uses the allocator's own prior type heads.
 
 `Parsed.standard_ok` proves equality with `Standard.linkSources` given
-successful `Standard.linkFiles` on the exact parse. `Parsed.resume_ok`
+successful `Standard.linkFiles` on the exact parse. `Parsed.standardWith_ok`
+gives the equation for the explicit predicate model. Use
+`prepared.val.withPredicates (some Standard.fullPredicates)` to start
+a logical prefix with carriers prepared for a larger batch. `Parsed.resume_ok`
 proves equality with `Standard.linkAfter` given success of the underlying
 continuation. `Parsed.start_ok` identifies the prefix with
 `Standard.Prepared.start` under the supplied plan. Preparing only the
@@ -177,8 +181,26 @@ and refutes it with the Boolean identity function.
   retains source order, resolution and domain inference. The matrix
   must lower at those rigid domains under the original policy.
   Registered schemes, including inline definitions, can propose domains.
-  A hook refusal during checking still rejects the claim. Inspect `goal.claim.body.params`
-  and `.locals` for the two lists.
+  A hook refusal during checking still rejects the claim. Inspect
+  `goal.claim.body.params` and `.locals` for the two lists.
+* A class overload can propose its plain scheme when the declaration
+  at the resolved key agrees with the installed dictionary-taking
+  scheme. For each constrained argument the class adapter offers
+  dictionaries for the type parameters occurring in that argument.
+  These private inputs precede any source locals. Ordered instance search
+  checks each use. Truth quantifies over **all** such dictionaries.
+  The proposal can include unused inputs. A prerequisite from a
+  different class can still be missing. No dictionary laws are assumed.
+* Under a monomorphic Boolean binary operator, independent closed
+  universals can introduce fresh parameters. Occurrences are distinguished
+  by source offset. A predicate applied to a constructor can introduce
+  parameters visible in the constructor's type. The entire expression
+  checks again, including the operator and each quantifier. Full predicate
+  quantification is needed for unbounded domains. The
+  [Standard claims client](../../../Silmaril/Logic/Lem/Shallow/StandardClaims.lean)
+  proves `Tuple.fst_snd` on both selections with the original pair instance, checks the
+  three independent payload types of `Maybe.isJustNothing` and refutes
+  a claim with a user-defined `(&&)` that returns false.
 * This inference requires an annotation-free resolvable matrix and
   rejects ambiguous hidden instances. Monomorphic quantifiers,
   existentials, restricted binders and expressions requiring adapters

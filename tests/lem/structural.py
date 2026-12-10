@@ -54,6 +54,8 @@ def literals(src):
         [[take("function", (i, i + 1))] for i in (15, 27, 38, 50, 56, 64, 74, 77)]
         + [[take("tuple", (i, i + 1))] for i in (15, 30, 48, 62, 80)]
         + [[take("tuple", (80, 80), (83, 83))],
+           [take("bool", (15, 19)), take("basic_classes", (55, 55)), take("function", (5, 5)),
+            take("maybe", (9, 9), (15, 17), (102, 106), (110, 110), (115, 119), (123, 123))],
            [take("maybe", (15, 17), (83, 87), (102, 106), (115, 119), (137, 141))],
            [take("either", (16, 18), (89, 93), (100, 104), (112, 116))],
            [take("maybe", (15, 17), (36, 43))],
@@ -157,7 +159,7 @@ def check(work, remote, report):
     path = work / "batches.json"
     path.write_text(json.dumps([[name, [not name.startswith("whole/"), ss]] for name, ss in cases.items()]))
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs",
-        *("+" + BASE + mod for mod in ("Combinators", "Tuple", "Equality.Thms", "Maybe.Operations.Thms", "Maybe.Selector", "FunctionExtra")))
+        *("+" + BASE + mod for mod in ("Combinators", "Tuple", "Equality.Thms", "Maybe.Operations.Thms", "Maybe.Tags.Thms", "Maybe.Selector", "FunctionExtra")))
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                  HERE / "library" / "Structural.lean", path, text=True)
     inputs, *rows = map(json.loads, output.splitlines())

@@ -234,10 +234,13 @@ private def certifyPlain (t : Surface.Target) (ss : Sources) :
         let ⟨(endScope, jobs), layout⟩ ← layoutWith plan t (origin f) fuel (fileScope [] w f name) f.decls
         match jobs, layout with
         | [.install s d p], h => do
+          let .isTrue bare := (inferInstance : Decidable (nameRules [] f [.install s d p] = []))
+            | reject d.span "unexpected variable name restriction"
           let ⟨success⟩ ← checkPlainJob (Component.refl (D := .unit) (policy t)).rules (.id w) s d p
           return ⟨by
             obtain ⟨⟨v, code⟩, _⟩ := success (fun _ => none) fuel
-            let tf : TypedFile t [] w f v := ⟨name, named, rfl, ready, endScope, _, h, code⟩
+            let tf : TypedFile t [] w f v :=
+              ⟨name, named, rfl, ready, endScope, _, h, code, fun ne => (ne bare).elim⟩
             exact ⟨[f], parsed, [f], .refl _, tf.register, v, .cons tf (.nil _ _)⟩⟩
         | _, _ => reject (origin f) "expected one installation"
       else reject (origin f) "unexpected dependencies"

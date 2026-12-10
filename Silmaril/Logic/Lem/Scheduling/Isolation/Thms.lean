@@ -70,6 +70,12 @@ theorem hidden_scope (h : reg.Closed) (chain : Files t reg w fs out v)
     fileScope out v f name = fileScope reg w f name :=
   Proofs.hidden_scope h chain hidden
 
+/-- A hidden prefix cannot impose a variable-name restriction. -/
+theorem hidden_nameRules (h : reg.Closed) (chain : Files t reg w fs out v)
+    (hidden : Hidden fs f) (jobs : List Job) :
+    nameRules out f jobs = nameRules reg f jobs :=
+  Proofs.hidden_nameRules h chain hidden jobs
+
 /-- The executable layout yields the same scope and jobs or the same diagnostic. -/
 theorem hidden_layout (h : reg.Closed) (chain : Files t reg w fs out v)
     (hidden : Hidden fs f)

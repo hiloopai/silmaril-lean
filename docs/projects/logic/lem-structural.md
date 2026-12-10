@@ -95,6 +95,22 @@ the same source branches underlie the case operators.
   tests by equality to Nothing even when payload equality is undecidable.
   `Either.Source.isLeft_rep` and `isRight_rep` cover both inline tests.
 
+[Maybe.Tags.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Tags/Thms.lean)
+links the [Isabelle tag directives][tags] together with their declarations,
+the original `Bool.not` match and the full-predicate equality specification.
+`Maybe.Source.Tags.sites` checks the two jobs and their order.
+`Tags.original` compares the named functions with the HOL-selected
+matches. `Tags.agrees` proves function equality with the two comparison
+forms evaluated using the same world's named negation, equality and
+Nothing. The group realization is witnessed by `Tags.check.law`.
+
+The generic adapter accepts these two forms only as foreign sites.
+It checks free names, constructor status, binder capture, operand order,
+the presence of the preceding body and all referenced schemes.
+It preserves the original functions and never installs a rewrite.
+The proof applies to the linked slice. A different match or dependency
+under the same name would need its own proof.
+
 [Maybe.Selector](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Selector.lean)
 links the original `fromJust` match and failure specification.
 `Maybe.Source.Selector.selected` proves the designated runtime equation.
@@ -172,7 +188,7 @@ emitted backend code.
 
 ```sh
 base=Silmaril.Logic.Lem.Library.Structural
-make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Operations.Thms +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Operations.Thms +$base.Maybe.Tags.Thms +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
 python3 tests/lem/structural.py --report /tmp/structural.json
 ```
 
@@ -184,7 +200,7 @@ It does not certify a link of the upstream library closure.
 The [pinned replay](../../../tests/lem/structural.py) requires the
 upstream OCaml build tools. An optional positional argument supplies a
 local Git repository from which to fetch the same pin. The driver
-compares the strings indexed by 21 parse certificates with the
+compares the strings indexed by the parse certificates with the
 specified original lines, including trailing whitespace.
 
 For each of the six roots and each prover, the script checks emission
@@ -273,6 +289,7 @@ There is no specialized Lean theorem transporting the Standard
 partition export to either native implementation.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[tags]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L102-L123
 [meq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L35-L52
 [eeq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L39-L57
 [part]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L128-L158

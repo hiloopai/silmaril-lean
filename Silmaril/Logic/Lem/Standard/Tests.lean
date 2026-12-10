@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Standard.Thms
+import all Silmaril.Logic.Lem.Standard.Carriers
+import Silmaril.Logic.Lem.Library.Numbers.Fields.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.Standard.Defs
 
@@ -552,4 +554,46 @@ example (f g : Nat → Bool) :
   (law d (by lem_rfl)).shallow ref (by lem_rfl) (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g
 
 end Logical
+
+namespace Mathematical
+open scoped Shallow
+open Library.Numbers
+
+private def fs := lem_files% [
+  "use.lem" => "include import Num let lower x = realFloor (realSqrt x)",
+  "num.lem" => "type real
+    type integer
+    val realSqrt : real -> real
+    declare hol target_rep function realSqrt = `sqrt`
+    declare isabelle target_rep function realSqrt = `sqrt`
+    val realFloor : real -> integer
+    declare hol target_rep function realFloor = `flr`
+    declare isabelle target_rep function realFloor = `floor`"]
+
+#guard !(linkFiles .hol fs.val).isOk
+
+#guard !(linkSources .hol [("num.lem", "val realFloor : bool declare hol target_rep function realFloor =")]).isOk
+#guard !(linkSources .hol [("num.lem", "type real = bool")]).isOk
+#guard !(linkSources .isabelle [("num.lem", "type float64 declare isabelle target_rep type float64 = `int`")]).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t [("num.lem", "type float32
+    declare hol target_rep type float32 = `XXX`
+    declare isabelle target_rep type float32 = `???`")]).toOption.any fun d =>
+    d.foreignSites.length == 1
+
+private noncomputable def client (t : Surface.Target) (on : t = .hol ∨ t = .isabelle) :=
+  Shallow.success (linkFiles t fs.val none (some (fullReals t))) (by rcases on with rfl | rfl <;> lem_rfl)
+
+private abbrev scheme : Core.Scheme := ⟨0, .arr Fields.ty Library.Scalar.integer⟩
+private noncomputable def lower (t : Surface.Target) (on : t = .hol ∨ t = .isabelle) : ℝ → Int :=
+  let batch := (client t on).val
+  let x := (Shallow.value? batch.2 ["Use", "lower"] scheme).get (by rcases on with rfl | rfl <;> lem_rfl)
+  let lift := fun D => @Core.Val 0 D Fin.elim0 scheme.body
+  cast (congrArg lift batch.1.realTypes.symm) (x.apply Fin.elim0)
+
+example (x : ℝ) : lower .hol (.inl rfl) x = ⌊Fields.sqrt holNumbers (0 : ℝ) x⌋ := by lem_rfl
+example (x : ℝ) : lower .isabelle (.inr rfl) x = ⌊Fields.sqrt .isabelle () x⌋ := by lem_rfl
+
+end Mathematical
 end Silmaril.Logic.Lem.Standard.Tests

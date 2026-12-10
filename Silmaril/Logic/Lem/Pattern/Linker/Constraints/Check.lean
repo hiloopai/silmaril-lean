@@ -132,16 +132,23 @@ def Table.generalize {ns : Namespace} {rows : Expression.Rows}
   guard (s.visible a)
   return Inference.Pattern.scheme (a.subst s.subst)
 
-/-- A plain patterned lambda has one row over the packed arguments.
-Use the same parameter grouping as the subsequent pattern check. -/
+/-- Solve for curried parameters using the packed input shared by all rows.
+Reserve one variable per parameter before visiting any arms. -/
+def parameterType (l : Locals n) (arity : Nat) (rows : Expression.Rows) : Option (TypeExpr n) := do
+  let ts : List (TypeExpr n) := (List.range arity).map fun i => .var (2 + i)
+  let packed ← product ts
+  let t ← collect R ns (l.map fun (x, a) => (x, encode rigid a)) (2 + arity) rows
+  let s ← t.solve [(input, packed)]
+  let a := ts.foldr arrow result
+  guard (s.visible a)
+  return a.subst s.subst
+
+/-- A file-level lambda may quantify residual type variables. -/
 def formals (R : @Resolver w.types obs _ w.runtime 0) (ns : Namespace)
     (params : List Surface.Pattern) (body : Surface.Expr) : Option Scheme := do
   let p :: qs := params | none
   guard (params.any (needsPattern ns))
-  let ts : List (TypeExpr 0) := (List.range params.length).map fun i => .var (2 + i)
-  let packed ← product ts
-  let t ← collect R ns [] (2 + params.length) [(Expression.params p qs, body)]
-  t.generalize [(input, packed)] (ts.foldr arrow result)
+  return Inference.Pattern.scheme (← parameterType R ns [] params.length [(Expression.params p qs, body)])
 
 /-- Propose a closed scheme for a patterned lambda, match or function.
 No lowering evidence is obtained from this pass. -/

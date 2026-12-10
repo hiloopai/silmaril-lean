@@ -10,7 +10,7 @@ public import Silmaril.Logic.Lem.Development.Targets.Certificates
 namespace Silmaril.Logic.Lem.Development.Examples.Linked
 
 def registry : Elaboration.Registry :=
-  [("A", ⟨.mk ["A"] [("input", ["A", "input"])] [], []⟩)]
+  [("A", {exports := .mk ["A"] [("input", ["A", "input"])] [], requires := []})]
 
 def sources : Elaboration.Sources :=
   [("b.lem", "import A\nval x : bool\nlet x = A.input false\nassert p : A.input false\nassert q : x")]

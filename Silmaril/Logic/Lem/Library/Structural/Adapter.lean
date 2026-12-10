@@ -19,6 +19,7 @@ def allocated? (p : Datatype.Adapter.Prepared) (v : Option Variant) : Option (PL
 
 def Site.Typed (w : Frame) : Site → Prop
   | .term k p => (w.lookup k).map Sigma.fst = some p.scheme
+  | .comparison r => r.typed w
   | _ => True
 
 instance (w : Frame) (site : Site) : Decidable (site.Typed w) := by

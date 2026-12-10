@@ -1,7 +1,7 @@
 Theory StringDisplay
 Ancestors
   lem_show_extra lem_show lem_string_extra lem_relation lem_basic_classes string list pred_set lem_string
-  arithmetic ASCIInumbers numposrep
+  arithmetic ASCIInumbers numposrep integer lem_num_extra
 
 Theorem byte_codes:
   (!c. CHR (ORD c) = c) /\
@@ -69,6 +69,37 @@ Proof
         stringFromInt_def, stringFromInteger_def]
 QED
 
+Theorem decimal_unsigned:
+  !n. toNum (num_to_dec_string n) = n /\
+      ~MEM #"-" (num_to_dec_string n)
+Proof
+  gen_tac >> conj_tac
+  >- (mp_tac num_dec_string >> simp [FUN_EQ_THM]) >>
+  ‘~isDigit #"-"’ by EVAL_TAC >>
+  metis_tac [EVERY_isDigit_num_to_dec_string, EVERY_MEM]
+QED
+
+Theorem read_unsigned:
+  !n. integerOfString (num_to_dec_string n) = &n
+Proof
+  gen_tac >> mp_tac (Q.SPEC ‘n’ decimal_unsigned) >>
+  Cases_on ‘num_to_dec_string n’ >> simp [integerOfString_def]
+QED
+
+Theorem signed_roundtrip:
+  !i. integerOfString (instance_Show_Show_Num_int_dict.show_method i) = i
+Proof
+  rw [instance_Show_Show_Num_int_dict_def, stringFromInt_def] >>
+  simp [read_unsigned, integerOfString_def, decimal_unsigned] >>
+  intLib.ARITH_TAC
+QED
+
+Theorem integer_roundtrip:
+  !i. integerOfString (instance_Show_Show_Num_integer_dict.show_method i) = i
+Proof
+  metis_tac [decimal_dictionaries, signed_roundtrip]
+QED
+
 Theorem quote_bytes:
   !s. instance_Show_Show_string_dict.show_method s = [CHR 34] ++ s ++ [CHR 34]
 Proof
@@ -106,4 +137,6 @@ val _ = List.app (fn th =>
   if null (hyp th) andalso null (free_vars (concl th)) andalso
      List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
   then () else raise Fail "unexpected free name, hypothesis or oracle")
-  [byte_codes, empty_separator, comparisons, decimal_helper, decimal_helpers, decimal_printed, decimal_dictionaries, quote_bytes, display_list, display_set, display_relation]
+  [byte_codes, empty_separator, comparisons, decimal_helper, decimal_helpers, decimal_printed,
+   decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
+   quote_bytes, display_list, display_set, display_relation]

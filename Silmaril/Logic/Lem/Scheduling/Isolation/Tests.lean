@@ -37,7 +37,7 @@ private def run (t : Surface.Target) (ss : Sources) : Option (List String × Boo
 run_elab do
   for name in [``Inference.forget_map, ``Inference.recover_map, ``Inference.check_map, ``Inference.check_map_eq,
       ``Resolved.embedding, ``Resolved.map, ``Resolved.check_extension, ``closed_files,
-      ``hidden_scope, ``hidden_layout, ``same_layout, ``jobs_perm, ``claim_term, ``claim_run, ``claim_same,
+      ``hidden_scope, ``hidden_nameRules, ``hidden_layout, ``same_layout, ``jobs_perm, ``claim_term, ``claim_run, ``claim_same,
       ``Determined.global, ``after_jobs_perm, ``after_obligations_perm, ``after_run, ``parsed_perm,
       ``Standard.linkAfter_jobs_perm, ``Standard.linkAfter_run_eq] do
     for ax in ← Lean.collectAxioms name do

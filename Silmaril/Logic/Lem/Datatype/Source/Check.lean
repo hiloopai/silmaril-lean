@@ -20,7 +20,7 @@ private def declare (path : Key) (E : Env) (d : Surface.TypeDef) :
     | reject span s!"duplicate type {x}"
   let .isTrue ps := (inferInstance : Decidable (p.types.Nodup ∧ p.lengths.Nodup))
     | reject span s!"duplicate parameter in {x}"
-  let .isTrue names := (inferInstance : Decidable (Unrestricted d)) | do
+  let .isTrue names := (inferInstance : Decidable (SupportedSection d)) | do
     if let some (key, _) := d.nameSection then
       if key.val != "name" then reject key.span "expected a name restriction"
     if d.body matches .abbrev _ then reject span "name restriction on a type abbreviation"

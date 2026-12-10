@@ -311,18 +311,18 @@ python3 -B tests/lem/datatypes.py
 
 The [replay](../../../tests/lem/datatypes.py) fetches Lem at
 [`3802cb04b5`](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
-and accepts a local checkout as its optional argument. It accepts 161 groups
-with 176 declarations from eight files, including the entire top-level type
+and accepts a local checkout as its optional argument. It accepts 163 groups
+with 178 declarations from eight files, including the entire top-level type
 projection of [OCaml Light](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem).
-It constructs a value and checks its tag for each of 475 introductions, using
+It constructs a value and checks its tag for each of 478 introductions, using
 Boolean type arguments, width four and the field points.
 
 The first four groups of
 [`basic_type.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L3-L13)
-exercise mixed parameters and nested applications. The full type projection
-must reject the variable-name restriction at `t5`. A second run skips only
-`t5` and must reject the restriction at `t6`. Both checks compare the
-diagnostic span with the original type name. The last two groups
+exercise mixed parameters and nested applications. The other two check
+the name sections of `t5` and `t6` on accepting and rejecting names.
+Changing just the pattern to an unsupported character class produces a
+diagnostic at the original type name. The last two groups
 of [the Coq fixture](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem)
 and 23 upstream negative snippets must produce the expected diagnostics.
 These are regression checks on the type projection in supplied environments.
