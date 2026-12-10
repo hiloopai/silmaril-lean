@@ -31,27 +31,52 @@ would give the midpoint, which rounds to 1 in binary16.
   For directed rounding of a negative decimal use, for example,
   `(Binary.ofRatWith .towardNegative (-0.1) : Result Binary16)`.
   Negating a positive round-down would reverse the bound.
-- `+`, `-`, `*`, `/` round to nearest with ties to even. The corresponding
-  `addWith`, `subWith`, `mulWith`, `divWith` take any of the five
-  `RoundingMode` values. Each returns `Result` with a `value` and per-operation
-  `flags`. Subnormals are gradual, tininess is detected after rounding and
-  arithmetic NaNs are positive canonical quiet NaNs. No traps or sticky state
-  are implicit. E5M2 uses IEEE-style overflow, including infinity.
+- `+`, `-`, `*`, `/`, `Binary.fma`, `Binary.sqrt` and `Binary.convert` return
+  just the value, rounded to nearest with ties to even. Use `addWith`,
+  `subWith`, `mulWith`, `divWith`, `fmaWith`, `sqrtWith` or `convertWith`
+  for a `Result` with a `value` and per-operation `flags`.
+- Each accepts `.nearestTiesToEven`, `.towardZero`, `.towardPositive` and
+  `.towardNegative` (required for binary arithmetic by [IEEE 754-2019][ieee]
+  §4.3), plus `.nearestTiesToAway` (optional for binary). The flags
+  `invalidOperation`, `divisionByZero`, `overflow`, `underflow` and `inexact`
+  describe delivery in the selected direction. Subnormals are gradual,
+  tininess is detected after rounding and arithmetic NaNs are positive
+  canonical quiet NaNs. No traps or sticky state are implicit. Use
+  [`Result.bind`][env] to accumulate flags. E5M2 overflow can produce infinity.
 - `=` and `==` compare bits. `Binary.equal` compares numeric values, identifies
   the two zeros and returns false on any NaN. It discards comparison flags.
   Use `Std.compareOp` on the decoded data when those flags matter.
 
+### Fused arithmetic, square root and conversion
+
+- `Binary.fma x y z` rounds the exact product plus the addend once. In
+  binary16, `(1 + 2⁻¹⁰) × (1 − 2⁻¹⁰) − 1` gives the exact subnormal
+  `−2⁻²⁰` with no flags. Separate operations round the product to 1.
+  The §7.2 choice for `∞ × 0 + qNaN` is to signal invalid, as in RISC-V.
+  The [x86 SSE profile][isa] instead propagates the quiet addend without invalid.
+- `Binary.sqrt` uses [`Std.sqrtQ`][sqrt]. It finds the two candidates using
+  integer square root and compares squares to round the real root. It keeps
+  the sign of zero. Negative nonzero inputs, including negative infinity,
+  return a quiet NaN with invalid.
+- The result type of `Binary.convert` selects the destination. Conversion
+  rounds directly from the decoded source and preserves signed zeros.
+  All three operations signal invalid on signaling NaNs. Conversion discards
+  NaN sign and payload even when the formats coincide. Use `ofFields` and
+  `fields` for lossless repacking in the same format.
+
 ## Proof boundary
 
 For every `Std.Interchange` (at least two exponent bits and one fraction bit),
-`fields_pack` recovers any fields that fit. `Interchange.encode_fin_spec`
+`fields_ofFields` recovers any fields that fit, and `ofFields_fields` recovers
+every word. `fields_inj` reduces equality of fields to bitwise equality.
+`Interchange.encode_fin_spec`
 establishes these width bounds and faithful decoding for representable finite
 magnitudes up to `maxFinite`. `Binary.fields_deliver` identifies all returned
 fields, including the NaN pattern. `Binary.deliver_spec` proves that the
 **decoded packed word and flags** satisfy `Std.Deliver` for every exact rational
-outcome and direction. The four arithmetic definitions supply the corresponding
-`Std.exact*` outcome directly. Their `*_rne` lemmas and double negation are
-simp rules.
+outcome and direction. `fmaWith_spec` and `convertWith_spec` specialize
+that law. `sqrtWith_spec` gives the same guarantee for `Std.exactSqrt`
+over ℝ. The proof uses nonnegativity of decoded finite magnitudes.
 
 `ofScientific_eq` gives the exact rational input to `ofRatWith_spec`
 (`Std.RoundSpec`). `ofRatWith_bounds` proves the two directed results are
@@ -59,6 +84,34 @@ finite and bracket the signed input when `|q| ≤ maxFinite`. The specification
 also covers overflow, but the finite bracketing theorem makes no such claim.
 The two carrier equivalences below preserve encodings. They impose no law on
 the operations of the legacy carriers.
+
+### Verification recipes
+
+Use `simp` for double negation, field round trips and the `*_rne` value
+projections. Use `decide +kernel` for concrete words and flags. To check a
+closed [`Std.OpSpec`][nan], open the `Binary` tactic scope. `binary_verify`
+rewrites with `sqrtWith_opSpec_iff` or `deliver_opSpec_iff`, then checks
+equality of fields and flags in the kernel. The former eliminates the
+noncomputable real square root. The latter handles any executable rational
+outcome. Both require the positive canonical NaN policy and tininess after
+rounding. For symbolic operands use the equivalences directly. Apply
+`Std.OpSpec.mono` with a policy inclusion to obtain a weaker relation.
+
+```lean
+import Silmaril.Numeric.Ieee754.Thms
+
+open Silmaril.Numeric.Ieee754
+open scoped Silmaril.Numeric.Ieee754.Binary
+
+example (x : Binary32) (y : Binary16) :
+    (Binary.convertWith .nearestTiesToEven x : Result Binary16).value.fields = y.fields ↔
+      Binary.convert x = y := by simp
+
+example : Std.OpSpec Std.Interchange.binary32.encoding
+    (Std.NaNSpec.ofFun (fun _ => Std.Interchange.binary32.encoding.defaultNaN false))
+    .afterRounding .towardNegative [(2 : Binary32).fields] (Std.exactSqrt (2 : Binary32).datum)
+    (⟨0x3FB504F3#_⟩ : Binary32).fields { inexact := true } := by binary_verify
+```
 
 Run the [kernel examples][tests] and the existing core examples with the pinned
 toolchain from the repository root.
@@ -70,34 +123,75 @@ lake build --wfail +Silmaril.Numeric.Ieee754.BinaryExamples +Silmaril.Numeric.Ie
 The concrete examples use `decide +kernel` with 200,000 elaboration heartbeats
 and recursion depth 1,000 per command. They exercise literals and arithmetic
 in all six formats, both tie parities, both exponent signs, signed zeros,
-subnormals, overflow, inexact and invalid flags. These regression
+subnormals, overflow, fusion, directed irrational roots, narrowing ties,
+underflow, inexact and invalid flags. These regression
 budgets give no runtime or kernel instruction bound for arbitrary terms.
 
 ## Coverage matrix
+
+### Binary operations
+
+The first column distinguishes required operation families for supported
+arithmetic formats (clause 5 of [IEEE 754-2019][ieee]) from recommended ones
+(clause 9). Format, radix and language bindings affect applicability.
+Binary16 interchange support alone does not require binary16 arithmetic.
+BFloat16 and E5M2 use the same machinery without claiming IEEE format status.
+This inventory covers the root API and reusable implementations, with no
+claim of complete conformance.
+
+| IEEE 754-2019 family | Root `Binary` today | Reusable machinery and gaps |
+| --- | --- | --- |
+| Required arithmetic (§5.4.1) | Add, subtract, multiply, divide, FMA and square root, same-format, all directions and flags | [Exact rational outcomes][ops] and [real square root][sqrt]. No separate destination parameter for arithmetic. Converting a rounded result can introduce double rounding. |
+| Required format and integer conversions (§§5.4, 5.8) | `convertWith` between any two binary carriers. Integer inputs via `ofRatWith` or literals. | [Std][isa] has `ofInt` and `toInt` with range, invalid-result policy and inexact control. Typed integer destinations and cross-radix conversions remain open. |
+| Required remainder and integral rounding (§§5.3.1, 5.9) | Open | [Std][ops] has `exactRem` with nearest-even quotient and `exactRoundToIntegral` with a changed-value bit. [Isa.roundToIntegral][isa] adds inexact for the Exact variant. Preserve the distinction from fixed-direction forms. |
+| Required nextUp/Down, scaleB, logB (§5.3) | Open | [Legacy F32/F64][scalar] provide adjacent values and RNE scaling. Generic adjacency, scaling and exponent extraction need exceptional cases and proofs. |
+| Required sign and inspection operations, totalOrder and totalOrderMag (§§5.5, 5.7, 5.10) | Copy via `id`, negation and field access | [Std encoding][encoding] tests NaNs and quietness. Lift abs, copySign, ten-way class, predicates, radix and total ordering from [legacy inspection][inspect] and [sign operations][scalar]. Preserve signaling encodings and payloads. |
+| Required comparison predicates (§5.11) | Quiet numeric equality, flags discarded | [Std.compareOp][ops] returns an optional ordering and flags for quiet/signaling comparisons. Typed ordered and unordered predicates with flags remain open. |
+| Required flag operations (§5.7.4) | Explicit per-operation flags | [Environment][env] supplies raise, lower, test, save, restore and test-saved operations separately. |
+| Required character conversions (§5.12) | Exact scientific literal input | [Binary64 decimal text][decimal] is separate. General decimal and hexadecimal character sequences in both directions remain open. |
+| Recommended extrema (§9.6) | Open | [Std.minMax][isa] distinguishes 2019 minimum/maximum and minimumNumber/maximumNumber from the 2008 and x86 rules. Magnitude variants also need implementation. |
+| Recommended dynamic rounding controls (§9.3) | Explicit mode arguments only | [Environment][env] stores a direction. The scalar operators do not consult ambient state. |
+| Other recommended operations (clause 9) | Open | Elementary functions including reciprocal square root, reductions, augmented arithmetic and NaN payload operations lack a general Std/Binary interface. Raw bits expose payloads. |
+
+Decimal-only operations such as quantize and sameQuantum belong with decimal
+arithmetic. Language-level expression evaluation, alternate exception handling
+and reproducibility rules are outside this scalar API.
+
+### Related developments
 
 | Area | Reusable implementation or proof | Remaining work |
 | --- | --- | --- |
 | Binary representations | `Binary F` with `Binary16/32/64/128`, `BFloat16`, `Float8E5M2` as definitional aliases. `Binary32.equivF32` and `Binary64.equivF64` have both inverse laws. | Extended formats with explicit integer bits and different special encodings need separate carriers. |
 | Decimal and exact numbers | [Dyadic interpretation][exact], [binary64 decimal text][decimal] and [binary64 quantization error][quant] within an adjacent finite bracket. `Std.RoundSpec` works over ordered fields with floor, including the reals. | Decimal32/64/128 arithmetic, cohorts and interchange codecs. Connect the separate exact dyadic/decimal development to rational and real values. No general equality to the older binary64 rounder here. |
 | Quantized scalars | [LowPrecision][low] has F16, BF16, E5M2, E4M3FN, both FNUZ variants and E2M1. [Casts][casts] distinguishes default overflow and finite saturation, including a missing NaN result for E2M1. | Prove carrier and cast agreement, then add policy-specific operators for non-IEEE encodings. Block scales, packed tensors and vendor accumulation rules are separate. |
-| Operations | The new operators cover sign change and four binary operations. [Std][std] also has FMA, sqrt, remainder, comparisons, min/max variants and conversions. | Typed wrappers and proofs for those operations, adjacent values, ordering, classification, exponent and sign operations, strings and the remaining applicable IEEE functions. No complete conformance claim. |
-| Policies and value spaces | [Std.NaN][nan] gives relational `OpSpec` and policy inclusion. [Numeric.Float][profiles] models flushing, flags and architecture choices. [CoreFloat][core] relates Lean's builtins to legacy carriers with NaN canonicalization. | Typed relational lifting, canonical-NaN quotient, no-NaN and finite subtypes, maps and inverse laws. Arithmetic may leave a subtype. Signaling flags and payload-sensitive policies may fail to descend to a quotient. |
+| Policies and value spaces | The two `*_opSpec_iff` laws fix NaNs and tininess. [Numeric.Float][profiles] models flushing, flags and architecture choices. [CoreFloat][core] relates Lean's builtins to legacy carriers with NaN canonicalization. | Other typed policies, canonical-NaN quotient, no-NaN and finite subtypes, maps and inverse laws. Arithmetic may leave a subtype. Signaling flags and payload-sensitive policies may fail to descend to a quotient. |
 | Integers and boxing | [`nat32_toRat`][nat] assumes `n < 2^24`. [JSON integer profiles][json] distinguish the safe range from exact representability. [RV register boxing][rvbox] inserts high ones and checks them on reads. | Generic precision/range proofs and a tagged binary64 quiet-NaN codec for 48-bit integers. RV single-in-double boxing has a different contract. |
 | x86 and x87 | [`addss_value_std`][addss] covers finite inputs with DAZ clear, FZ inactive and no exponent overflow. [x87 arithmetic][x87] has its own significand, precision control and unsupported encodings. | Bit and flag agreement for SSE and a separate proof for the x87 hardware reading, rounding precision and faults. |
 | RV, Wasm and Lean | [RV F/D][rv] uses `Profile.riscvFD`. [Wasm numerics][wasm] has functions and result relations. [Std.WasmBridge][wb] includes the SSE and RV NaN choices. [CoreBridge][cb] and [ProfileBridge][pb] give conditional value results. | Preserve RV flag updates and boxing, Wasm nondeterminism and traps. Value agreement identifying zeros does not imply bit or flag agreement. No consumer migration here. |
 
+### First consumer proof to try
+
+`fmaWith_riscv`, `sqrtWith_riscv` and `convertWith_riscv` identify the exact
+output fields and all five flags of [`Std.Isa.riscv`][isa] in every direction.
+The smallest conversion candidate is RV `FCVT.D.S` (binary32 to binary64).
+The [legacy widening proof][widen] preserves rational value but identifies the
+zeros and gives no flag law. First prove equality of the raw word and
+`ofFlags` result with [`Ieee.fpConvert`][rv] and the [LPS `fpConvert`][lps]
+actually called by [`Sem`][rvbox], including both zeros, subnormals,
+infinities and signaling NaNs. Then carry the equality through `resolveRm`,
+`fread` (including malformed boxes), `accrue` and `fwrite`. No interpreter
+has been switched.
+
 ## Next stages in dependency order
 
-1. Extend the packing interface with the reverse word round trip and equivalences
-   to the low-precision carriers. Measure cold kernel checks separately from
+1. Extend the packing interface with equivalences to the low-precision
+   carriers. Measure cold kernel checks separately from
    compiled execution. Keep the example budgets above when adding extremal
    binary128 inputs, long literals and nested operations. Prove any faster
    evaluator agrees on fields **and** flags before using it in a tactic.
-2. Lift `Std.OpSpec` to typed results with explicit tininess, flushing and NaN
-   policies. Prove inclusion of deterministic outcomes. Extend directed bounds
-   to signed arithmetic and document infinity cases. Add the remaining operations
-   against a clause-by-clause [IEEE 754-2019][ieee] checklist, separating required
-   and recommended functions.
+2. Add remainder and integral rounding, with a proof of representability
+   before delivery. Extend the relation to other tininess, flushing and NaN
+   policies. Extend directed bounds to signed arithmetic and infinity cases.
 3. Prove quotient and subtype maps under explicit preservation hypotheses.
    Connect signed finite values through rationals to the exact-number APIs.
    Prove integer exactness, injectivity and safe limits separately. For 48-bit
@@ -106,9 +200,9 @@ budgets give no runtime or kernel instruction bound for arbitrary terms.
 4. Extend the format family for saturation and finite-only formats. For decimal
    interchange specify radix, quantum, cohorts and BID/DPD encoding before
    reusing any binary rounding results.
-5. Migrate one consumer operation per proof. Start with the existing ADDSS
-   hypotheses, then RV F/D with register and status updates, Wasm by relation
-   inclusion, and x87 with explicit precision and exceptional encodings.
+5. Migrate one consumer operation per proof. Alongside RV widening, candidates
+   include ADDSS under the existing hypotheses, Wasm by relation inclusion
+   and x87 with explicit precision and exceptional encodings.
    Retain compatibility entry points until each observation agrees.
 
 [defs]: ../../../../Silmaril/Numeric/Ieee754/Defs.lean
@@ -116,6 +210,15 @@ budgets give no runtime or kernel instruction bound for arbitrary terms.
 [tests]: ../../../../Silmaril/Numeric/Ieee754/BinaryExamples.lean
 [legacy]: ../../../../Silmaril/Numeric/Ieee754.lean
 [std]: ../../../Ieee754Std.md
+[ops]: ../../../../Silmaril/Numeric/Ieee754/Std/Ops.lean
+[sqrt]: ../../../../Silmaril/Numeric/Ieee754/Std/Sqrt.lean
+[encoding]: ../../../../Silmaril/Numeric/Ieee754/Std/Encoding.lean
+[isa]: ../../../../Silmaril/Numeric/Ieee754/Std/Isa.lean
+[env]: ../../../../Silmaril/Numeric/Ieee754/Environment.lean
+[scalar]: ../../../../Silmaril/Numeric/Ieee754/Operations.lean
+[inspect]: ../../../../Silmaril/Numeric/Ieee754/Inspection.lean
+[widen]: ../../../../Silmaril/Numeric/Ieee754/ConversionCorrectness.lean
+[lps]: ../../../../Silmaril/RiscV/LPS/Fpu.lean
 [exact]: ../../../../Silmaril/Numeric/Ieee754/Exact.lean
 [decimal]: ../../../../Silmaril/Numeric/Ieee754/DecimalRepr.lean
 [quant]: ../../../../Silmaril/Numeric/Ieee754/Quantization/Thms.lean
