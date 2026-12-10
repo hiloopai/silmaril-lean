@@ -52,6 +52,28 @@ def SameScope.inward (s : SameScope l ls Γ) (t : Term F Γ a) : Term F l.ctx a 
 @[simp] theorem SameScope.in_out (s : SameScope l ls Γ) (t : Term F l.ctx a) :
     s.inward (s.outward t) = t := by simp only [outward, inward, cast_cast, cast_eq]
 
+/-- Change the indexing of an environment by the same equality as its term. -/
+def SameScope.env {I : TypeModel} (s : SameScope l ls Γ) (δ : TyEnv n) (ρ : Env δ Γ) : Env δ l.ctx :=
+  cast (congrArg (fun ts : Telescope n => Env δ ts.2) s.types.symm) ρ
+
+private theorem eval_cast {I : TypeModel} (M : Model F) (δ : TyEnv n) {u v : Telescope n}
+    (h : u = v) (t : Term F u.2 a) (ρ : Env δ u.2) :
+    (cast (congrArg (fun ts : Telescope n => Term F ts.2 a) h) t).eval M δ
+      (cast (congrArg (fun ts : Telescope n => Env δ ts.2) h) ρ) = t.eval M δ ρ := by cases h; rfl
+
+theorem SameScope.eval_inward {I : TypeModel} (s : SameScope l ls Γ) (M : Model F) (δ : TyEnv n)
+    (t : Term F Γ a) (ρ : Env δ Γ) :
+    (s.inward t).eval M δ (s.env δ ρ) = t.eval M δ ρ :=
+  eval_cast M δ s.types.symm t ρ
+
+/-- Use a first-match judgment in its own telescope, even after later definitions. -/
+theorem SameScope.eval_mapped (s : SameScope l ls Γ) {w v : World} (f : Extension w v)
+    (δ : TyEnv n) (t : Term w.frag Γ a) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    (t.map f.hom).eval (v.runtimeAt f.types_eq) δ ρ = (s.inward t).eval w.runtime δ (s.env δ ρ) := by
+  let _ := w.types
+  rw [Term.eval_map, f.runtime_reduct, s.eval_inward]
+
 def child (l : Locals ps.length) (e : Surface.Expr) {a : Ty ps.length} (t : Term F l.ctx a) :
     Premise F ps :=
   ⟨_, (scope l).val, e.val, a, (scope l).property.outward t⟩
@@ -71,6 +93,11 @@ def recur (go : Recur w ns ps) (l : Locals ps.length) (e : Surface.Expr)
 
 def lower (go : Recur w ns ps) : Expression.Lower w.frag ps.length := fun l e hint =>
   (recur go l e hint).map Subtype.val
+
+def needsPattern (ns : Namespace) (p : Surface.Pattern) : Bool :=
+  match simple p with
+  | none => true
+  | some (x, _) => (ns.constructorAt [x.val]).isSome
 
 /-- A complete domain suggested by one pattern. This only guides inference.
 Every pattern still undergoes specialization and linearity checking. -/

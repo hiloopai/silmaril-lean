@@ -35,16 +35,6 @@ def installAll (s : Scope) (ts : Projections w l) (span : Surface.Span) :
         exact ⟨export_new out.extension k (ts i), fun j hj => (out.values j hj).map f⟩⟩
     else reject span s!"duplicate pattern definition {repr k}"
 
-variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F}
-
-/-- The only premise is the original annotated RHS, in the preceding scope.
-All and only the typed binders are advertised, and each denotes its matched value. -/
-def Destructures (R : Resolver M 0) (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr)
-    (pub : Publication) (v : Frame) (prem : Premise F []) : Prop :=
-  ∃ hd : v.types = I, ∃ (a : Ty 0) (p : Pat M a) (hp : p.Linear) (u : Closed F a),
-    R.resolve [] src a = .ok ⟨p, hp⟩ ∧ Total p ∧ pub = publication p ∧
-      prem = child (ps := []) [] rhs u ∧ Binds v hd s p u
-
 variable {obs : @Observations w.types} (R : @Resolver w.types obs _ w.runtime 0)
 
 structure Destructured (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub : Publication) where

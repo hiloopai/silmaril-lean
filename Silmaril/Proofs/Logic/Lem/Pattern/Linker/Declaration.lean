@@ -52,4 +52,18 @@ theorem map_bindings {hd : v.types = I} {s : Scope} {p : Pat M a} {u : Closed F 
   exact ⟨f.hom _ c, f.lookup hk,
     (congrFun (congrFun (congrFun (f.runtimeAt_reduct hd) _) c) δ).trans eq⟩
 
+theorem value {v : Frame} {hd : v.types = I} {s : Scope} {p : Pat M a} {u : Closed F a}
+    (h : Binds v hd s p u) (δ : TyEnv 0) {σ : Env δ (p.scope []).ctx}
+    (hm : p.Matches δ (u.value M δ) [] (fun i => i.elim0) σ)
+    (i : Fin (p.scope []).length) (c : v.frag.Const (scheme (p.scope []) i))
+    (hc : v.lookup (key s (p.scope []) i) = some ⟨_, c⟩) :
+    v.runtimeAt hd _ c δ = σ i := by
+  obtain ⟨τ, ht, values⟩ := h δ
+  have eq := p.matches_unique δ _ _ ht hm
+  subst τ
+  obtain ⟨d, hk, he⟩ := values i
+  rw [hc] at hk
+  cases hk
+  exact he
+
 end Silmaril.Logic.Lem.Pattern.Linker.Proofs

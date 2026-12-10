@@ -55,11 +55,6 @@ def checkNode (span : Surface.Span) (hint : Option (Ty ps.length)) :
     checkParameters R go l p qs [(Expression.params p qs, rhs)] (.lambda ..) span hint
   | _ => reject span "expected a nonempty pattern expression"
 
-def needsPattern (ns : Namespace) (p : Surface.Pattern) : Bool :=
-  match simple p with
-  | none => true
-  | some (x, _) => (ns.constructorAt [x.val]).isSome
-
 /-- Leave ordinary variable binders to the principal source checker. -/
 def reserved (ns : Namespace) : Surface.ExprNode → Bool
   | .cases .. => true

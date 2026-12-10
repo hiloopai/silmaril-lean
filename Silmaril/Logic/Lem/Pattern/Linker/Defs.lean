@@ -65,6 +65,22 @@ def step (P : Profile) (f : Frame) (ns : Namespace) (ps ls : List String) (Γ : 
   ∃ (lib : Imports f) (h : P.Evidence f) (l : Locals ps.length) (s : SameScope l ls Γ),
     Denotes (P.resolver h lib ns ps) l e (s.inward t) cs
 
+/-- These forms cannot use an ordinary expression rule. Later patterned
+parameters can also be reached beneath ordinary lambdas. -/
+def needsStep : Surface.ExprNode → Prop
+  | .cases .. => True
+  | .lambda (p :: _) _ => simple p = none
+  | .letIn b _ => bindingRhs b = none
+  | _ => False
+
+/-- A lowered node and all recursively justified children in the final world.
+The relational first-match judgment uses the original scope and model. -/
+def Origin (P : Profile) (v : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (node : Surface.ExprNode) (a : Ty ps.length) (code : Linked v.frag ps.length ls.length) : Prop :=
+  ∃ (w : World) (f : Extension w v) (t : Term w.frag Γ a) (cs : List (Premise w.frag ps)),
+    code = (t.map f.hom).erase ∧ step P w.frame ns ps ls Γ node a t cs ∧
+    ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase
+
 def declaration (P : Profile) (f : Frame) (s : Scope) (d : Surface.Decl) (p : Publication)
     (v : Frame) (c : Premise f.frag []) : Prop :=
   ∃ (lib : Imports f) (h : P.Evidence f) (src : Surface.Pattern) (rhs : Surface.Expr),

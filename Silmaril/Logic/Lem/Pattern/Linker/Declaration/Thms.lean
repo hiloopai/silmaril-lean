@@ -37,4 +37,14 @@ theorem Binds.map {hd : v.types = I} {s : Scope} {p : Pat M a} {u : Closed F a}
     Binds z.frame (f.types_eq.trans hd) s p u :=
   Proofs.map_bindings h f
 
+/-- The actual symbol obtained by lookup agrees with *any* witness of the
+independent matching relation. -/
+theorem Binds.value {v : Frame} {hd : v.types = I} {s : Scope} {p : Pat M a} {u : Closed F a}
+    (h : Binds v hd s p u) (δ : TyEnv 0) {σ : Env δ (p.scope []).ctx}
+    (hm : p.Matches δ (u.value M δ) [] (fun i => i.elim0) σ)
+    (i : Fin (p.scope []).length) (c : v.frag.Const (scheme (p.scope []) i))
+    (hc : v.lookup (key s (p.scope []) i) = some ⟨_, c⟩) :
+    v.runtimeAt hd _ c δ = σ i :=
+  Proofs.value h δ hm i c hc
+
 end Silmaril.Logic.Lem.Pattern.Linker

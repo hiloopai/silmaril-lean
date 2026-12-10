@@ -36,10 +36,7 @@ def lhs? (ns : Namespace) : Surface.DeclNode → Option (Surface.Pattern × Surf
   | .value (.plain _ b) =>
     let rhs := Elaboration.annotate b.annotation b.body
     match b.head with
-    | .value p =>
-      match simple p with
-      | some (x, _) => if (ns.constructorAt [x.val]).isSome then some (p, rhs) else none
-      | none => some (p, rhs)
+    | .value p => if needsPattern ns p then some (p, rhs) else none
     | .function x ps =>
       if (ns.constructorAt [x.val]).isSome then some (⟨x.span, .app ⟨x, []⟩ ps⟩, rhs) else none
   | _ => none
@@ -78,5 +75,13 @@ def Binds (v : Frame) (hd : v.types = I) (s : Scope) (p : Pat M a) (u : Closed F
   ∀ δ, ∃ σ, p.Matches δ (u.value M δ) [] (fun i => i.elim0) σ ∧
     ∀ i, ∃ c : v.frag.Const (scheme l i), v.lookup (key s l i) = some ⟨_, c⟩ ∧
       v.runtimeAt hd _ c δ = σ i
+
+/-- The only premise is the original annotated RHS, in the preceding scope.
+All and only the typed binders are advertised, and each denotes its matched value. -/
+def Destructures (R : Resolver M 0) (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr)
+    (pub : Publication) (v : Frame) (prem : Premise F []) : Prop :=
+  ∃ hd : v.types = I, ∃ (a : Ty 0) (p : Pat M a) (hp : p.Linear) (u : Closed F a),
+    R.resolve [] src a = .ok ⟨p, hp⟩ ∧ Total p ∧ pub = publication p ∧
+      prem = child (ps := []) [] rhs u ∧ Binds v hd s p u
 
 end Silmaril.Logic.Lem.Pattern.Linker
