@@ -28,7 +28,7 @@ private theorem link_inj (Γ : Fin d → Pattern n) (start : Nat) (e : Expr F d)
   induction e generalizing start with
   | var | bool => simp only [generate] at hu; omega
   | @global d s c =>
-    simp only [generate, Core.Linked.global.injEq, Core.Ref.mk.injEq] at he
+    simp only [generate, groundArgs_eq, Core.Linked.global.injEq, Core.Ref.mk.injEq] at he
     change x < start + s.arity at hu
     have hf : (fun i : Fin s.arity => ρ (start + i.val)) =
         (fun i => τ (start + i.val)) := eq_of_heq he.2.2

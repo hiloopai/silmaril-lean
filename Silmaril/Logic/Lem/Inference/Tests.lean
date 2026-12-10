@@ -92,6 +92,18 @@ example :
     Unify.decompose (.con (.named maybeHead (fun _ => 0)) (fun _ => .var 2) : Pattern 0)
       (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) = some [(2, .var 0)] := rfl
 
+-- A constructor and its inferred operand must agree under the nominal
+-- binder. Compare the functions themselves, with the argument still open.
+private def optionScheme : Core.Scheme := ⟨1, .named maybeHead Fin.elim0 Core.Ty.param⟩
+
+example (ρ : Nat → Core.Ty 0) (k : Nat) :
+    (generate (n := 0) Fin.elim0 k (.global (.sym : Single optionScheme _) : Expr ⟨Single optionScheme⟩ 0)).link ρ =
+      .global ⟨optionScheme, .sym, fun _ => ρ k⟩ := rfl
+
+example (ρ : Nat → Core.Ty 0) :
+    Pattern.decode (n := 0) Fin.elim0 ρ (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) =
+      .named maybeHead Fin.elim0 (fun _ => ρ 0) := rfl
+
 private abbrev sizedHead : Core.TypeCtor := ⟨["Test"], "sized", 1, 1⟩
 
 example : decide ((.named sizedHead (fun _ => 0) : Head 0) =
