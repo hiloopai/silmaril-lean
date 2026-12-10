@@ -254,9 +254,11 @@ structure CodecBlockPacket where
 def codecPacketsToInstrs (ps : List CodecBlockPacket) : List Codec.Instr :=
   (ps.map (·.instrs)).flatten
 
-/-- Translate a single raw x86-instruction `Codec.Instr` (`1 ≤ size ≤ 15`) into a flat
-Valgrind VEX `Raw.Block` with its exact single `IMark(i.pc, i.size, 0)`.
-Rejects `size = 0` and `size > 15`. -/
+/-- **UNCHECKED / INTERNAL**: Translate a single raw x86-instruction `Codec.Instr`
+(`1 ≤ size ≤ 15`) into a flat Valgrind VEX `Raw.Block` with its exact single
+`IMark(i.pc, i.size, 0)`. Does NOT perform whole-program duplicate-entry or
+overlapping-span validation; callers must use `ghidraCodecToVex` for validated
+whole-program conversion. Rejects `size = 0` and `size > 15`. -/
 def ghidraCodecInstrToVex (i : Codec.Instr) : Except BridgeError Raw.Block := do
   if i.size == 0 || i.size > 15 then throw (.badMark i.pc i.size 0)
   let fallthrough := i.pc + i.size
@@ -276,8 +278,14 @@ def ghidraCodecInstrToVex (i : Codec.Instr) : Except BridgeError Raw.Block := do
       ipOffset := Vex.offRIP
     }
 
-/-- Translate a block-level `CodecBlockPacket` back into a single flat Valgrind VEX
-`Raw.Block`, preserving its exact original variable-length `MarkSpan`s. -/
+/-- **UNCHECKED / INTERNAL**: Translate a single `CodecBlockPacket` back into a flat
+Valgrind VEX `Raw.Block`, preserving its exact original variable-length `MarkSpan`s.
+Does NOT perform whole-program duplicate-entry, named-entry (`put`/`helper`/`get`),
+overlapping-span, or split-RET internal-PC disjointness validation (a standalone packet can
+target its own `retMark?`); callers must use `ghidraCodecPacketsToVex` for validated
+whole-program conversion. Note: whole-program packet emission places `IMark`s at
+packet/body boundaries and conservatively rejects dead `BRANCH`/`RETURN` fallthroughs
+that collide with an internal `retMark?`. -/
 def ghidraCodecPacketToVex (p : CodecBlockPacket) : Except BridgeError Raw.Block := do
   let bodyLen ← checkMarkSpans p.entry p.bodyMarks
   let bodyEnd := p.entry + bodyLen
@@ -1076,8 +1084,13 @@ def ghidraCodecRetOps : List Codec.Op := [
 
 end VexToGhidra
 
-/-- Translate a single flat Valgrind VEX `Raw.Block` into an explicit block-level
-`CodecBlockPacket`, preserving all true variable-length x86 `MarkSpan`s. -/
+/-- **UNCHECKED / INTERNAL**: Translate a single flat Valgrind VEX `Raw.Block` into a
+`CodecBlockPacket`, preserving all true variable-length x86 `MarkSpan`s.
+Does NOT perform whole-program duplicate-entry, named-entry (`put`/`helper`/`get`), or
+split-RET internal-PC disjointness checks (a standalone block may target its own internal
+split-RET PC, and arbitrary starting PCs in flattened output can land directly in a split
+RET). Callers must use the checked whole-program entry point `vexToGhidraCodecPackets` at
+the named codec entries. -/
 def vexBlockToGhidraCodecPacket (b : Raw.Block) : Except BridgeError CodecBlockPacket := do
   unless b.ipOffset == Vex.offRIP do throw (.badExit b.jumpKind b.ipOffset)
   let (allMarks, totalLen) ← VexToGhidra.checkFlatVexBlock b

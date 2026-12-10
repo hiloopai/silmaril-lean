@@ -446,6 +446,86 @@ theorem neg_codec_packet_entry_hits_internal_ret :
     ghidraCodecPacketsToVex [mkSplitRetCodecPacket (Codec.Entry.get.pc - 4)] =
       .error (.targetHitsInternalRet Codec.Entry.get.pc) := by rfl
 
+/-- Self-target split-RET block: conditional exit inside the block jumps to its OWN
+internal split-RET PC `bodyPc + 4`. -/
+def mkSelfTargetRetBlock (bodyPc : Nat) : Vex.Raw.Block where
+  address := bodyPc
+  types := [64, 1, 64, 64, 64, 64]
+  statements :=
+    [ .mark bodyPc 4 0
+    , .wrTmp 0 (.get Vex.offRDI 64)
+    , .wrTmp 1 (.op "Iop_CmpEQ64" [.tmp 0, .const 64 0])
+    , .exit (.tmp 1) (bodyPc + 4) "Ijk_Boring" Vex.offRIP
+    , .mark (bodyPc + 4) 1 0
+    , .wrTmp 2 (.get Vex.offRSP 64)
+    , .wrTmp 3 (.load .le 64 (.tmp 2))
+    , .wrTmp 4 (.op "Iop_Add64" [.tmp 2, .const 64 8])
+    , .put Vex.offRSP (.tmp 4)
+    , .wrTmp 5 (.op "Iop_Sub64" [.tmp 4, .const 64 128])
+    , .abiHint (.tmp 5) 128 (.tmp 3) ]
+  next := .tmp 3
+  jumpKind := "Ijk_Ret"
+  ipOffset := Vex.offRIP
+
+/-- Boundary control (length): the UNCHECKED single-block helper permits self-target
+split-RET, while the checked whole-program converter `vexToGhidraLengthPackets` rejects it. -/
+theorem neg_length_self_target_split_ret_whole_program :
+    (vexBlockToGhidraLengthPacket (mkSelfTargetRetBlock 0x20)).isOk = true ∧
+    vexToGhidraLengthPackets [mkSelfTargetRetBlock 0x20] =
+      .error (.targetHitsInternalRet 0x24) :=
+  ⟨by decide +kernel, rfl⟩
+
+/-- Boundary control (codec): the UNCHECKED single-block helper permits self-target
+split-RET, while the checked whole-program converter `vexToGhidraCodecPackets` rejects it. -/
+theorem neg_codec_self_target_split_ret_whole_program :
+    (vexBlockToGhidraCodecPacket (mkSelfTargetRetBlock 0xd0)).isOk = true ∧
+    vexToGhidraCodecPackets [mkSelfTargetRetBlock 0xd0] =
+      .error (.targetHitsInternalRet 0xd4) :=
+  ⟨by decide +kernel, rfl⟩
+
+/-- Boundary control (length packet → VEX): UNCHECKED `ghidraLengthPacketToVex` permits
+a self-targeting split-RET packet, while whole-program `ghidraLengthPacketsToVex` rejects it. -/
+theorem neg_length_packet_self_target_split_ret :
+    let p : LengthBlockPacket :=
+      { entry := 0x20
+        bodyMarks := [⟨0x20, 4⟩]
+        retMark? := some ⟨0x24, 1⟩
+        instrs := [⟨0x20, 4, [.CBRANCH 0x24 (.k 1 1)]⟩,
+                   ⟨0x24, 1, VexToGhidra.ghidraLengthRetOps⟩] }
+    (ghidraLengthPacketToVex p).isOk = true ∧
+    ghidraLengthPacketsToVex [p] = .error (.targetHitsInternalRet 0x24) :=
+  ⟨by decide +kernel, rfl⟩
+
+/-- Boundary control (codec packet → VEX): UNCHECKED `ghidraCodecPacketToVex` permits
+a self-targeting split-RET packet, while whole-program `ghidraCodecPacketsToVex` rejects it. -/
+theorem neg_codec_packet_self_target_split_ret :
+    let p : CodecBlockPacket :=
+      { entry := 0xd0
+        bodyMarks := [⟨0xd0, 4⟩]
+        retMark? := some ⟨0xd4, 1⟩
+        instrs := [⟨0xd0, 4, [.CBRANCH 0xd4 (.k 1 1)]⟩,
+                   ⟨0xd4, 1, VexToGhidra.ghidraCodecRetOps⟩] }
+    (ghidraCodecPacketToVex p).isOk = true ∧
+    ghidraCodecPacketsToVex [p] = .error (.targetHitsInternalRet 0xd4) :=
+  ⟨by decide +kernel, rfl⟩
+
+/-- Boundary disclosure witness: whole-program packet conversion conservatively rejects
+a dead `BRANCH` fallthrough whose syntactic `pc + size` collides with another packet's
+internal `retMark?` (sound, non-total packet admission). -/
+theorem witness_conservative_dead_branch_fallthrough_rejected :
+    let pBranch : CodecBlockPacket :=
+      { entry := 0xc2
+        bodyMarks := [⟨0xc2, 2⟩]
+        retMark? := none
+        instrs := [⟨0xc2, 2, [.BRANCH 0x100]⟩] }
+    let pRet : CodecBlockPacket :=
+      { entry := 0xbc
+        bodyMarks := [⟨0xbc, 8⟩]
+        retMark? := some ⟨0xc4, 1⟩
+        instrs := [⟨0xbc, 8, []⟩, ⟨0xc4, 1, VexToGhidra.ghidraCodecRetOps⟩] }
+    ghidraCodecPacketsToVex [pBranch, pRet] = .error (.targetHitsInternalRet 0xc4) := by
+  rfl
+
 /-! ## 3. Instruction spans, overlapping inputs, and raw-vs-packet separation -/
 
 theorem neg_raw_length_zero_size :
@@ -615,6 +695,15 @@ theorem neg_length_nonflat_put :
 
 theorem neg_codec_nonflat_put :
     vexToGhidraCodecPackets [nonFlatPutBlock] = .error .nonFlatIR := by rfl
+
+/-- Boundary disclosure witness: UNCHECKED `Vex.execBlock` executes a non-flat block
+without rejecting it (it is an internal stepper, NOT a flat-IR validator); checked
+whole-program translators fail closed with `.nonFlatIR`. -/
+theorem witness_execBlock_is_not_a_validator :
+    (Vex.execBlock .regOnly {} nonFlatPutBlock {} {}).isOk = true ∧
+    vexToGhidraLengthPackets [nonFlatPutBlock] = .error .nonFlatIR ∧
+    vexToGhidraCodecPackets [nonFlatPutBlock] = .error .nonFlatIR :=
+  ⟨rfl, rfl, rfl⟩
 
 theorem neg_length_nonflat_exit :
     vexToGhidraLengthPackets [nonFlatExitBlock] = .error .nonFlatIR := by rfl

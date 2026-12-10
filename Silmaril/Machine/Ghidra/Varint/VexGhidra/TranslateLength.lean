@@ -497,10 +497,12 @@ def GhidraToVex.Emit.appendRetSuffix (e : GhidraToVex.Emit) (retPc retLen : Nat)
   let e := e.addStmt (.abiHint (.tmp tRed) 128 (.tmp tRet))
   (tRet, e)
 
-/-- Translate a single raw x86-instruction `Varint.Instr` (`1 ≤ size ≤ 15`) into a flat
-Valgrind VEX `Raw.Block` with its exact single `IMark(i.pc, i.size, 0)`.
-Rejects `size = 0` and `size > 15` (multi-instruction block packets must use
-`ghidraLengthPacketToVex` with explicit `MarkSpan`s). -/
+/-- **UNCHECKED / INTERNAL**: Translate a single raw x86-instruction `Varint.Instr`
+(`1 ≤ size ≤ 15`) into a flat Valgrind VEX `Raw.Block` with its exact single
+`IMark(i.pc, i.size, 0)`. Does NOT perform whole-program duplicate-entry or
+overlapping-span validation; callers must use `ghidraLengthToVex` for validated
+whole-program conversion. Rejects `size = 0` and `size > 15` (multi-instruction block
+packets must use `ghidraLengthPacketsToVex` with explicit `MarkSpan`s). -/
 def ghidraLengthInstrToVex (i : Varint.Instr) : Except BridgeError Raw.Block := do
   if i.size == 0 || i.size > 15 then throw (.badMark i.pc i.size 0)
   let fallthrough := i.pc + i.size
@@ -520,8 +522,14 @@ def ghidraLengthInstrToVex (i : Varint.Instr) : Except BridgeError Raw.Block := 
       ipOffset := Vex.offRIP
     }
 
-/-- Translate a block-level `LengthBlockPacket` back into a single flat Valgrind VEX
-`Raw.Block`, preserving its exact original variable-length `MarkSpan`s. -/
+/-- **UNCHECKED / INTERNAL**: Translate a single `LengthBlockPacket` back into a flat
+Valgrind VEX `Raw.Block`, preserving its exact original variable-length `MarkSpan`s.
+Does NOT perform whole-program duplicate-entry, overlapping-span, or split-RET
+internal-PC disjointness validation (a standalone packet can target its own `retMark?`);
+callers must use `ghidraLengthPacketsToVex` for validated whole-program conversion.
+Note: whole-program packet emission places `IMark`s at packet/body boundaries rather than
+interleaving per-instruction `IMark`s between lowered p-code ops, and conservatively
+rejects dead `BRANCH`/`RETURN` fallthroughs that collide with an internal `retMark?`. -/
 def ghidraLengthPacketToVex (p : LengthBlockPacket) : Except BridgeError Raw.Block := do
   let bodyLen ← checkMarkSpans p.entry p.bodyMarks
   let bodyEnd := p.entry + bodyLen
@@ -1388,10 +1396,14 @@ def blockOutTargets (b : Raw.Block) : List Nat :=
 
 end VexToGhidra
 
-/-- Translate a single flat Valgrind VEX `Raw.Block` into an explicit block-level
+/-- **UNCHECKED / INTERNAL**: Translate a single flat Valgrind VEX `Raw.Block` into a
 `LengthBlockPacket`, preserving all true variable-length x86 `MarkSpan`s.
 Fails closed on non-flat IR, invalid (even unused) type declarations, statements before
-the first `IMark`, unbounded shifts, or unsupported operations. -/
+the first `IMark`, unbounded shifts, or unsupported operations, but does NOT perform
+whole-program duplicate-entry, entry-PC (`0`), or split-RET internal-PC disjointness checks
+(a standalone block may target its own internal split-RET PC, and arbitrary starting PCs in
+flattened output can land directly in a split RET). Callers must use the checked
+whole-program entry point `vexToGhidraLengthPackets` at entry PC `0`. -/
 def vexBlockToGhidraLengthPacket (b : Raw.Block) : Except BridgeError LengthBlockPacket := do
   unless b.ipOffset == Vex.offRIP do throw (.badExit b.jumpKind b.ipOffset)
   let (allMarks, totalLen) ← VexToGhidra.checkFlatVexBlock b

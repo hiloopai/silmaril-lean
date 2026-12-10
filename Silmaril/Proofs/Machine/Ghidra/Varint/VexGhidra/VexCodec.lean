@@ -28,7 +28,7 @@ def mapVexFault : Vex.Fault → Codec.Fault
   | .error e => .error (mapVexFault e)
 
 /-- Three VEX IRSB blocks suffice for any short `put` or short `get` call. -/
-def vexCodecShortBudget : Nat := 4
+@[expose] def vexCodecShortBudget : Nat := 4
 
 private theorem find_c192 : vexCodecShortBlocks.find? (·.address == 192) = some codecBlock192 := rfl
 private theorem find_c198 : vexCodecShortBlocks.find? (·.address == 198) = some codecBlock198 := rfl

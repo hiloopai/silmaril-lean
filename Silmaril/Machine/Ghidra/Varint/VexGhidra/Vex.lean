@@ -550,7 +550,15 @@ def checkRetTemps (types : List Nat) (env : TempEnv) (rs : RetSuffix) : Except F
   checkRetTemp types env rs.tNewRsp
   checkRetTemp types env rs.tRed
 
-/-- Execute a single LibVEX IRSB block. -/
+/-- **UNCHECKED / INTERNAL**: Execute a single LibVEX IRSB block.
+This is an internal single-block stepping helper, NOT a standalone IRSB validator:
+- It does not enforce LibVEX flatness, unused `types` validity, or contiguous `IMark` layout
+  (those are enforced at translation time by `VexToGhidra.checkFlatVexBlock`).
+- On `Ijk_Ret` blocks, after verifying the 7-statement `RET` suffix syntax and temp declarations,
+  it erases the return-address pop and returns `.done g' caller'` directly (matching the caller
+  return abstraction of the length/codec interpreters without modeling caller stack memory).
+- Always invoke whole-program entry points (`Vex.runLength`, `Vex.invokeCodec`) on
+  checked whole-program artifacts rather than calling `execBlock` at arbitrary PCs. -/
 def execBlock (mode : Mode) (l : Layout) (b : Raw.Block) (g : Guest) (caller : State) :
     Except Fault Flow := do
   unless b.ipOffset == offRIP do throw (.badExit b.jumpKind b.ipOffset)

@@ -18,7 +18,7 @@ open Silmaril.Machine.Ghidra.Varint.VexGhidra.Fixture
 
 /-- At most 11 IRSB blocks execute for any 64-bit input: entry (`0`), first loop
 block (`11`), eight body iterations (`16`), and return (`25`). -/
-def vexLengthBudget : Nat := 12
+@[expose] def vexLengthBudget : Nat := 12
 
 /-! ## Reusable `Vex.execStmts` / `Vex.execBlock` step lemmas -/
 
