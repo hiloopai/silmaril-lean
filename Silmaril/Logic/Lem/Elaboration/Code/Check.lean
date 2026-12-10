@@ -28,6 +28,21 @@ def checkProposalKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (n
 def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
   checkProposalKeys fuel w hook.withoutKeys.withoutGroup
 
+/-- A registered inline or another reserved occurrence can prevent
+ordinary resolution. Generalize its signature view, then lower the
+whole original RHS under the active hooks. Principality here concerns
+only the resolved view. The hook may elaborate a different term. -/
+def registeredDefinition (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) :
+    Option (Check {d : Definition w ns e none // Proposed w ns e.val d.sig d.body.term ∧
+      ∃ b, Principal w ns e.val d.sig.scheme b}) := do
+  let u ← resolveExpr w.signatures ns fuel [] e
+  let g ← (generalizeResolved (w := w) e.span ⟨u.val, u.property.of_signatures⟩).toOption
+  guard (g.sig.scheme.arity != 0)
+  return do
+    let ⟨d, eq, valid⟩ ← checkProposalKeys fuel w hook ns e bare g.sig.scheme
+    return ⟨d, valid, eq.symm ▸ Exists.intro g.body.term g.principal⟩
+
 def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
@@ -54,6 +69,8 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
     if bare : annotations = [] then
       if let some scheme := propose ns e then
         return (← checkProposalKeys fuel w hook ns e bare scheme).val
+      if let some checked := registeredDefinition fuel w hook ns e bare then
+        return (← checked).val
     let ps := (Annotation.types annotations).eraseDups
     if ps.isEmpty then
       return mono (← synthUsing w hook ns [] fuel [] Fin.elim0 e none)
