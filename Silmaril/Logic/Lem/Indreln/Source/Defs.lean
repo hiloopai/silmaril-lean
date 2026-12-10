@@ -99,22 +99,32 @@ def lookup (k : Key) : Option (Entry (w.frag.sum (declarations b.sig))) :=
 
 /-- Separating the signature from its model allows further executable
 linking with a client implementation of the new symbols. -/
-def worldWith (impl : [TypeModel] → Model (declarations b.sig)) : World where
+def worldWith (impl : [TypeModel] → Model (declarations b.sig))
+    (runtime : @Model w.types (declarations b.sig) := @impl w.types) : World where
   frag := w.frag.sum (declarations b.sig)
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
   lookup := b.lookup
   model := fun [_] => w.model.sum impl
+  types := w.types
+  runtime := @Model.sum w.types _ _ w.runtime runtime
+  rules := w.rules
+  listsLaw := w.listsLaw
+  dataLaw := w.dataLaw
+  basis r hr :=
+    letI := w.types
+    Elaboration.includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
 /-- This executable path needs no implementation hypothesis. Ground
 search, with a checked order or a proved measure, realizes the predicates. -/
 def executableWorld (plan : (T : TypeModel) → (m : @Model T w.frag) →
     Generation.GroundPlan m b.block) : World :=
-  b.worldWith fun [t : TypeModel] => (plan t w.model).model
+  b.worldWith (fun [t : TypeModel] => (plan t w.model).model) (plan w.types w.runtime).model
 
 /-- The full-predicate interpretation. -/
 noncomputable def world : World :=
-  b.worldWith fun [_] => (Compile.definitions b.block).model (Compile.model w.model)
+  b.worldWith (fun [_] => (Compile.definitions b.block).model (Compile.model w.model))
+    (@Definitions.model w.types _ _ (Compile.definitions b.block) (Compile.model w.runtime))
 
 /-- A name lookup returns a source index, never an independently
 constructed mode. All names are local to the declaration's scope. -/
