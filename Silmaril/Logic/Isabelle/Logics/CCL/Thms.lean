@@ -44,11 +44,19 @@ theorem sat_ufol_iff (M : Model) (j : FOL.Seq) :
       j.toUFOL.ValidIn (FOL.models.symm (firstOrder M)) :=
   (sat_iff M j).trans (FOL.validIn_toUFOL (FOL.models.symm (firstOrder M)) j).symm
 
+private noncomputable def witness : FOL.Seq := Computational.seq (equal (.inl .bot) .bot).neg
+
+private theorem added : system.derives [] witness := (Law.distinct (.pair .tt .bot)).derives
+
+private theorem refuted : ¬ witness.ValidIn Computational.constantModel :=
+  fun h => h (fun _ => false) (fun _ a => (List.not_mem_nil a).elim) rfl
+
 /-- The added theory has a theorem refuted by a nonempty FOL structure. -/
-theorem fol_lt : FOL.axioms < axioms :=
-  Computational.proper (Computational.seq (equal (.inl .bot) .bot).neg)
-    (Law.distinct (.pair .tt .bot)).derives
-    (fun h => h (fun _ => false) (fun _ a => (List.not_mem_nil a).elim) rfl)
+theorem fol_lt : FOL.axioms < axioms := Computational.proper witness added refuted
+
+theorem fromFOL_not_isIso : ¬ IsIso fromFOL.{u} :=
+  Ground.not_isIso_of_new_theorem (j := witness) rfl
+    (fun d => refuted (FOL.sound d _ (by simp))) added
 
 theorem axioms_ne_bot : axioms ≠ ⊥ := Ground.rules_ne_bot sentence (D := system) (.extra (.value (.bit true)))
 
