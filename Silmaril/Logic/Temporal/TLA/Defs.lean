@@ -5,7 +5,7 @@ module
 
 The temporal constructors follow Fig. 4 of Lamport's *The Temporal Logic
 of Actions*. State expressions and actions are given by their denotations
-in Lean. See `docs/projects/tla.md` for the fragments and semantic contracts.
+in Lean. See `docs/projects/logic/tla.md` for the fragments and semantic contracts.
 -/
 
 @[expose] public section

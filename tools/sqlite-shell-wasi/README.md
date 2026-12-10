@@ -102,8 +102,8 @@ Passing `sqlite_lean` as the second argument adds four typed SELECT checks
 and two rejection checks. That is the part that uses the portable shell
 landed in PR #2077. Passing `sqlite_image_lean` as the third argument also
 tests the image writer landed in PR #2078. Both build from main.
-[Portable-shell profile](../../docs/projects/sqlite-shell.md) ·
-[Image writer profile](../../docs/projects/sqlite-image.md)
+[Portable-shell profile](../../docs/projects/databases/sqlite-shell.md) ·
+[Image writer profile](../../docs/projects/databases/sqlite-image.md)
 
 ```sh
 lake build --wfail sqlite_lean sqlite_image_lean

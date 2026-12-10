@@ -5,7 +5,7 @@ public import Silmaril.Wasm.Execution.MemRep.Thms
 /-! # Memory representations: kernel tests (`decide +kernel`)
 
 * A 1 MiB `KMem` takes 64 scattered 4-byte stores across its whole range and reads one back
-  (`kmem_scatter`). The `ByteArray` timeout in `docs/projects/wasm-memrep.md` predates
+  (`kmem_scatter`). The `ByteArray` timeout in `docs/projects/wasm/wasm-memrep.md` predates
   `Memory.writeSlice`.
 * Small agreement checks against the `ByteArray` specification through `toBytes`: a store, a
   bulk write, an out-of-range store, and growth by a page.

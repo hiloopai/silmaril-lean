@@ -1,5 +1,5 @@
 """Run the pinned tools on paramname.wasm (`f: func(y: u32)`) against hosts whose `f` has another
-parameter name (evidence for docs/projects/component-tests.md, not a proof; not run in CI).
+parameter name (evidence for docs/projects/wasm/component-tests.md, not a proof; not run in CI).
 
     python3 -I tools/component-tests/paramname.py    # writes examples/component-tests/paramname.json
 

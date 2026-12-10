@@ -72,13 +72,13 @@ with sqlite3.connect(db) as c:
     "explore", "--db", db, "--out", path.join(site, "index.html"),
     "--source-url", "https://github.com/hiloopai/silmaril-lean", "--source-rev", rev,
   ]);
-  // Add a packaged PNG raster asset under _docs/projects/ to test relative image asset rendering inside the subpath.
+  // Add a packaged PNG raster asset under _docs/projects/compilers/ to test relative image asset rendering inside the subpath.
   const tinyPng = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
     "base64"
   );
-  fs.writeFileSync(path.join(site, "_docs/projects/fixture-badge.png"), tinyPng);
-  fs.writeFileSync(path.join(site, "_docs/projects/fixture-guide.md"),
+  fs.writeFileSync(path.join(site, "_docs/projects/compilers/fixture-badge.png"), tinyPng);
+  fs.writeFileSync(path.join(site, "_docs/projects/compilers/fixture-guide.md"),
     `# Fixture guide\n\n![Fixture badge](fixture-badge.png)\n\n\`\`\`mermaid\nflowchart LR\n  A[Start] --> B[Finish]\n\`\`\`\n\n\`\`\`mermaid\nnotADiagram\n  :::bad\n\`\`\`\n`);
 
   // Also generate a custom project fixture (with project-specific help in silmaril.toml) and a no-docs/no-description project fixture.
@@ -194,32 +194,38 @@ with sqlite3.connect(db) as c:
   assert.match(await desktop.locator("#doc-content h1").innerText(), /Projects/);
   await desktop.locator("#doc-content").getByRole("link", { name: "Programming languages and compilers", exact: true }).click();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/topics/compilers.md");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/README.md");
   // Navigate to nested RVSDG topic index
   await desktop.locator("#doc-content").getByRole("link", { name: "RVSDG", exact: true }).click();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/rvsdg/README.md");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/rvsdg/README.md");
   assert.match(await desktop.locator("#doc-content h1").innerText(), /RVSDG/);
   // Navigate to RVSDG overview
   await desktop.locator("#doc-content").getByRole("link", { name: "RVSDG overview", exact: true }).click();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/rvsdg/overview.md");
-  // Navigate to legacy pointer with fragment forwarding (rvsdg.md#coloured-firing-semantics -> rvsdg/overview.md#coloured-firing-semantics)
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/rvsdg/overview.md");
+  // A bookmarked topic section still links to the same section of the new index.
+  await open(desktop, "docs/projects/topics/compilers.md#intermediate-representations", "docs");
+  await desktop.locator("#doc-content").getByRole("link", { name: "Intermediate representations", exact: true }).click();
+  await settle(desktop, "docs");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/README.md#intermediate-representations");
+  assert.equal(await desktop.locator("#doc-content #intermediate-representations").count(), 1);
+  // Navigate to legacy pointer with fragment forwarding (rvsdg.md#coloured-firing-semantics -> compilers/rvsdg/overview.md#coloured-firing-semantics)
   await open(desktop, "docs/projects/rvsdg.md#coloured-firing-semantics", "docs");
   await desktop.locator("#doc-content").getByRole("link", { name: "Coloured firing semantics", exact: true }).click();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/rvsdg/overview.md#coloured-firing-semantics");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/rvsdg/overview.md#coloured-firing-semantics");
   assert.equal(await desktop.locator("#doc-content #coloured-firing-semantics").count(), 1);
   // Navigate to nested Sea of Nodes topic index and a leaf guide with reference-style links
-  await open(desktop, "docs/projects/sea-of-nodes/README.md", "docs");
+  await open(desktop, "docs/projects/compilers/sea-of-nodes/README.md", "docs");
   assert.match(await desktop.locator("#doc-content h1").innerText(), /Sea of Nodes/);
   await desktop.locator("#doc-content").getByRole("link", { name: "source-to-Lean coverage ledger", exact: true }).click();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/sea-of-nodes/coverage.md");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/sea-of-nodes/coverage.md");
   // Verify reference-style links in Sea of Nodes coverage resolve to inline docs and pinned GitHub blobs
   assert.equal(
     await desktop.locator("#doc-content").getByRole("link", { name: "Worked example", exact: true }).first().getAttribute("href"),
-    "#/docs/projects/sea-of-nodes/sea-of-nodes-pure.md"
+    "#/docs/projects/compilers/sea-of-nodes/sea-of-nodes-pure.md"
   );
   assert.equal(
     await desktop.locator("#doc-content").getByRole("link", { name: "Theorems", exact: true }).first().getAttribute("href"),
@@ -228,20 +234,20 @@ with sqlite3.connect(db) as c:
   // Click a reference-style cross-doc link in coverage.md (`[Worked example][son-pure]`) and verify breadcrumb
   await desktop.locator("#doc-content").getByRole("link", { name: "Worked example", exact: true }).first().click();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/sea-of-nodes/sea-of-nodes-pure.md");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/sea-of-nodes/sea-of-nodes-pure.md");
   // Navigate to a leaf under a subdirectory without its own README.md (`rvsdg/semantics/rvsdg-categorical.md`)
-  // and verify that `semantics` is rendered as a non-link span while `rvsdg` and `projects` link to their READMEs.
-  await open(desktop, "docs/projects/rvsdg/semantics/rvsdg-categorical.md", "docs");
-  assert.equal(await desktop.locator(".doc-crumbs a").count(), 4); // Docs, projects, rvsdg, and Source on GitHub
+  // and verify that `semantics` is rendered as a non-link span while `rvsdg`, `compilers` and `projects` link to their READMEs.
+  await open(desktop, "docs/projects/compilers/rvsdg/semantics/rvsdg-categorical.md", "docs");
+  assert.equal(await desktop.locator(".doc-crumbs a").count(), 5); // Docs, projects, compilers, rvsdg, and Source on GitHub
   assert.equal(await desktop.locator(".doc-crumbs span.muted").innerText(), "semantics");
   // Verify acceptor-checklist heading fragment navigation (`list<list<s32>>` slug in consequence.md)
-  await open(desktop, "docs/projects/acceptor-checklist.md", "docs");
+  await open(desktop, "docs/projects/wasm/acceptor-checklist.md", "docs");
   await desktop.locator("#doc-content").getByRole("link", { name: "consequence.md", exact: true }).click();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/consequence.md#word-carriers-listlists32-and-zero-terminated-lists32");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/logic/consequence.md#word-carriers-listlists32-and-zero-terminated-lists32");
   assert.equal(await desktop.locator("#doc-content #word-carriers-listlists32-and-zero-terminated-lists32").count(), 1);
   // Real document with parallel Mermaid edges (`ssa.md`): local Mermaid 11.17.2 renders distinct non-overlapping paths
-  await open(desktop, "docs/projects/ssa.md#the-calculi-and-translations", "docs");
+  await open(desktop, "docs/projects/compilers/ssa.md#the-calculi-and-translations", "docs");
   assert.equal(await desktop.locator("#doc-content figure.doc-mermaid[data-mermaid-engine='mermaid-11.17.2'] svg").count(), 1);
   const ssaEdgeCheck = await desktop.evaluate(() => {
     const svg = document.querySelector("#doc-content figure.doc-mermaid svg");
@@ -258,7 +264,7 @@ with sqlite3.connect(db) as c:
   const seqCoHom = ssaEdgeCheck.labels.find((l) => l.text.includes("seqCaseCoHom"));
   assert.ok(Math.abs(seqRaw.rect.top - seqCoHom.rect.top) > 10, "parallel edge labels in ssa.md must not overlap vertically");
   // Real document with Mermaid diagram, repo source links and external links
-  await open(desktop, "docs/projects/sqlite-track-d/README.md#observation-maps-and-their-limits", "docs");
+  await open(desktop, "docs/projects/databases/sqlite-track-d/README.md#observation-maps-and-their-limits", "docs");
   assert.equal(await desktop.locator("#doc-content figure.doc-mermaid[data-mermaid-status='rendered'] svg").count(), 2);
   await shot(desktop, "desktop-real-mermaid");
   const coreLink = desktop.locator("#doc-content").getByRole("link", { name: "Core", exact: true });
@@ -268,13 +274,13 @@ with sqlite3.connect(db) as c:
   // Browser back and reload preserve the deep link and re-render
   await desktop.goBack();
   await settle(desktop, "docs");
-  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/ssa.md#the-calculi-and-translations");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/compilers/ssa.md#the-calculi-and-translations");
   await desktop.reload();
   await settle(desktop, "docs");
   assert.match(await desktop.locator("#doc-content h1").innerText(), /SSA calculi/);
   // Fixture guide with local PNG image, Mermaid diagram and Mermaid fallback
-  await open(desktop, "docs/projects/fixture-guide.md", "docs");
-  assert.equal(await desktop.locator("#doc-content img.doc-img").getAttribute("src"), "_docs/projects/fixture-badge.png");
+  await open(desktop, "docs/projects/compilers/fixture-guide.md", "docs");
+  assert.equal(await desktop.locator("#doc-content img.doc-img").getAttribute("src"), "_docs/projects/compilers/fixture-badge.png");
   assert.equal(await desktop.locator("#doc-content figure[data-mermaid-status='rendered'] svg").count(), 1);
   assert.equal(await desktop.locator("#doc-content figure[data-mermaid-status='fallback'] pre.code").count(), 1);
   await shot(desktop, "desktop-docs");

@@ -5,7 +5,7 @@ module
 /-!
 # HTTP servers with state: atomic handlers, hosts, histories and linearizability
 
-See `docs/projects/http-servers.md` (section "State models"). This module is the trace
+See `docs/projects/systems/http-servers.md` (section "State models"). This module is the trace
 vocabulary that the state models of `Silmaril.Servers.State.{Component, OwnedFs, SharedFs}` share.
 It depends on Lean core only and is generic in the request and response types; the HTTP
 instances take `Silmaril.Net.Http.Request` and `Response`.

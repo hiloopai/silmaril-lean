@@ -31,7 +31,7 @@ library:
 CERBERUS_TARGETS := CerberusTests cerb-lean ail-lean core-lean core-elab cfront \
 	ci_cerberus_genuine_oracle ci_cerberus_elaboration_oracle ci_cerberus_integer_cast \
 	ci_cerberus_parameter_call ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine
-# The C compiler's executables (docs/projects/ccomp.md).
+# The C compiler's executables (docs/projects/compilers/ccomp.md).
 CCOMP_TARGETS := ccomp ccomp-legacy ccomp-verified csem decompile
 CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean Silmaril SilmarilSpecTec SilmarilSpecTecMeta SilmarilWasiWit SilmarilWasmProject SilmarilLogicGraphData ProjectSelfTest wasm-pages elf-pages sqlelf-pages wasm-region-map $(WASM_TOOLS) wasm-shell-lean $(CERBERUS_TARGETS) SysVTvExample CompilesToExamples cexplorer-export $(CCOMP_TARGETS)
 MULTIPART_JSONL_TARGETS := MultipartJsonlPages MultipartJsonlConcordance \
@@ -865,7 +865,7 @@ multipart-jsonl-replay:
 	LAKE="$(LAKE)" $(PYTHON) -I scripts/multipart-jsonl/check.py
 	LAKE="$(LAKE)" $(PYTHON) -I scripts/multipart-jsonl/check-emitter.py
 
-# The ELF reader's pinned files, generated modules and explorer data (docs/projects/elf-reader.md).
+# The ELF reader's pinned files, generated modules and explorer data (docs/projects/systems/elf-reader.md).
 ELF_PINNED := $(foreach n,HelloGcc HelloClang Sha256sum ZlibChecksums ZlibLibz GlibcLibm GlibcLibc,\
 	Silmaril.Elf.Staged.Pinned.$(n).Thms Silmaril.Elf.Staged.Pinned.$(n).Functions)
 ELF_REGION_PROOFS := Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.Examples.Thms \
@@ -1028,7 +1028,7 @@ pages: project-tool
 	cp tools/wasm-acceptor-harness/report.json "$(PAGES_DIR)/acceptor-runs.json"
 	# The WAST tab reads the committed spec-suite report and oracle results.
 	$(PYTHON) -I tools/wasm-wast/gen.py site "$(PAGES_DIR)"
-	# The Containers tab reads the descriptions of the worked examples (docs/projects/containers-examples.md).
+	# The Containers tab reads the descriptions of the worked examples (docs/projects/systems/containers-examples.md).
 	lake build --wfail Silmaril.Containers.Noop.Thms Silmaril.Containers.Fixtures.Thms Silmaril.Containers.Mini.Thms Silmaril.Containers.Http.Thms Silmaril.Containers.HttpServe.Thms
 	lake env lean --run examples/containers/Examples.lean --json "$(PAGES_DIR)/containers-examples.json"
 	# The ELF pages read the checked theorem modules of the pinned files (tools/elf-pages).

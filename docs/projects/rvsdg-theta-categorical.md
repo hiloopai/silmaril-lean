@@ -1,3 +1,3 @@
 # Categorical whole-region θ
 
-This guide moved to [rvsdg/semantics/rvsdg-theta-categorical.md](rvsdg/semantics/rvsdg-theta-categorical.md).
+This guide moved to [compilers/rvsdg/semantics/rvsdg-theta-categorical.md](compilers/rvsdg/semantics/rvsdg-theta-categorical.md).

@@ -10,7 +10,7 @@ same instant and meridian. A positive equation of time means that apparent
 solar time is ahead of mean solar time. The phase lives modulo one turn.
 
 The low-order series is from NOAA's *General Solar Position Calculations*,
-page 1. See `docs/projects/equation-of-time.md` for the artifact pin and input
+page 1. See `docs/projects/numerics/equation-of-time.md` for the artifact pin and input
 conventions.
 -/
 

@@ -39,7 +39,7 @@ arena) decode, so they are not covered by the rejection theorems; their answer i
 constrained by soundness.
 
 The proof (`Silmaril.Proofs.Wasm.Examples.LratAccept.Component`) is an instance of the acceptor
-kit (`Silmaril.Wasm.Acceptor`, `docs/projects/acceptor-kit.md`): the kit's
+kit (`Silmaril.Wasm.Acceptor`, `docs/projects/wasm/acceptor-kit.md`): the kit's
 `CheckerExport.sound` applied to the kit of `lratComp` and the Core obligation of each export.
 It combines
 

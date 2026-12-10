@@ -1,5 +1,5 @@
 The Wax full target validator (Silmaril/Wasm/Wax/Full/Compile/Validate,
-Silmaril/Proofs/Wasm/Wax/Full/Compile/Validate, docs/projects/wasm-wax-full-validate.md)
+Silmaril/Proofs/Wasm/Wax/Full/Compile/Validate, docs/projects/wasm/wasm-wax-full-validate.md)
 transcribes validation rules from
 
   ocsigen/wax, tag v0.3.0, commit a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047

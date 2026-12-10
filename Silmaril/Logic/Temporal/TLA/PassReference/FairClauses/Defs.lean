@@ -76,7 +76,7 @@ replay (`Form.fairnessFrom`) stay outside, as in `Fairness`.
 every interpretation, and that it holds exactly when the safety part and every
 clause hold. The parser, the resolver, the level check, the compiled lowering
 and any exporter are outside the theorem. See
-`docs/projects/tla-pass-reference.md#finite-fairness-conjunctions`.
+`docs/projects/logic/tla-pass-reference.md#finite-fairness-conjunctions`.
 -/
 
 @[expose] public section

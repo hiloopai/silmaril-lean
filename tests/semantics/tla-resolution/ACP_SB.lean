@@ -6,7 +6,7 @@ import Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs
 meta import Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs
 
 /-! Whole-source regression for the pinned ACP_SB fixture. See
-`docs/projects/tla-acp-sb-resolution.md` for the byte pin and invocation. -/
+`docs/projects/logic/tla-acp-sb-resolution.md` for the byte pin and invocation. -/
 
 open Silmaril.Logic.Temporal.TLA Resolution
 
