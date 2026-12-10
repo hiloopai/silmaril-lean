@@ -72,7 +72,10 @@ division remain outside this development.
 
 ## Check
 
-```sh
+```bash
 lake build --wfail +Silmaril.Numeric.Ieee754.DoubleDouble.Tests
-lake env leanchecker Silmaril.Numeric.Ieee754.DoubleDouble Silmaril.Proofs.Numeric.Ieee754.DoubleDouble
+for m in Silmaril.Numeric.Ieee754.DoubleDouble.{Defs,Thms,Tests} \
+         Silmaril.Proofs.Numeric.Ieee754.DoubleDouble.{Residual,Transform}; do
+  lake env leanchecker "$m" || exit 1
+done
 ```
