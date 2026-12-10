@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Admission
+public import Silmaril.Formats.Sqlite.File.Reader.Defs
 public import Silmaril.Formats.Sqlite.Record.Defs
 public import Silmaril.Formats.Sqlite.Varint.Defs
 
@@ -15,6 +16,19 @@ cycles, duplicate ownership and unaccounted pages fail closed.
 namespace Silmaril.Formats.Sqlite.Vacuum
 
 open Silmaril.Formats
+
+def readerError : File.Reader.Failure → Error
+  | .invalidFreelist => .unsupported "invalid freelist ownership/accounting"
+  | .duplicatePage _ => .unsupported "duplicate owned page in roots/freelist"
+  | .unaccountedPages _ => .unsupported "every non-schema page must be either an admitted table root or a freelist page"
+  | .schemaPageClaim => .unsupported "schema page cannot be claimed as a table or freelist page"
+  | .reservedPageClaim page => .unsupported s!"reserved page {page} is claimed"
+  | .pageOutOfBounds _ => .malformed
+  | .pageLayout page => .unsupported s!"page {page} has malformed b-tree layout"
+  | .pageKind page byte => .unsupported s!"page {page} has unsupported b-tree page kind {byte}"
+
+def fromReader {α : Type} (value : Except File.Reader.Failure α) : Except Error α :=
+  value.mapError readerError
 
 def firstPageHeader (image : File.Image) : Except Error Bytes := do
   let page ← fromOption Error.malformed (image.page? 1)
@@ -57,11 +71,11 @@ def tableCellStop? (page : File.View) (usableSize offset : Nat) : Option Nat := 
 
 def readTablePage (image : File.Image) (number : Nat) : Except Error TablePage := do
   let page ← fromOption Error.malformed (image.page? number)
-  let at_ := if number = 1 then 100 else 0
-  require (page.get? at_ == some 13) (.unsupported s!"page {number} is not a table leaf")
+  let header ← fromReader (File.Reader.readBtreeHeader image number)
+  require (header.kind == .tableLeaf) (.unsupported s!"page {number} is not a table leaf")
   require (image.header.reserved == 0) (.unsupported "reserved page bytes are not admitted")
-  let count ← fromOption Error.malformed (page.be? (at_ + 3) 2)
-  require (at_ + 8 + 2 * count ≤ image.header.usableSize) (.unsupported s!"page {number} pointer array exceeds usable bytes")
+  let at_ := header.offset
+  let count := header.cellCount
   let offsets ← (List.range count).mapM fun i =>
     fromOption Error.malformed (page.be? (at_ + 8 + 2 * i) 2)
   let cells ← offsets.mapM fun offset =>
@@ -91,9 +105,6 @@ def supportedRootPages (rows : List SchemaRow) : Except Error (List Nat) := do
     require (!row.sql.contains "VIRTUAL") (.unsupported s!"virtual table {row.name} is not admitted")
     pure row.rootPage
 
-def disjoint (left right : List Nat) : Bool :=
-  left.all fun value => !right.contains value
-
 def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
   require (image.header.writeVersion == 1 && image.header.readVersion == 1)
     (.unsupported "WAL-mode or non-rollback journal headers are refused")
@@ -111,14 +122,7 @@ def decodeSupported (source : Bytes) : Except Error Supported := do
   let schemaRows ← schemaPage.cells.mapM fun cell =>
     fromOption (.unsupported "sqlite_schema contains a row outside the admitted five-column table shape") (schemaRow? cell)
   let roots ← supportedRootPages schemaRows
-  let freelist ← fromOption (.unsupported "invalid freelist ownership/accounting") (File.freelist? image)
-  let freePages := freelist.trunks ++ freelist.leaves
-  require (decide roots.Nodup) (.unsupported "duplicate table root pages are refused")
-  require (disjoint roots freePages) (.unsupported "table root page is also on the freelist")
-  let owned := roots ++ freePages
-  require (decide owned.Nodup) (.unsupported "duplicate owned page in roots/freelist")
-  require (owned.length == image.pageCount - 1)
-    (.unsupported "every non-schema page must be either an admitted table root or a freelist page")
+  discard <| fromReader (File.Reader.completeNonSchemaAccounting image roots)
   let pages ← roots.mapM (readTablePage image)
   pure ⟨image, headerPrefix, schemaRows, pages⟩
 
