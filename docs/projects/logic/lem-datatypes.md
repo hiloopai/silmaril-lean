@@ -311,14 +311,27 @@ python3 -B tests/lem/datatypes.py
 
 The [replay](../../../tests/lem/datatypes.py) fetches Lem at
 [`3802cb04b5`](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
-and accepts a local checkout as its optional argument. It checks 108 groups
-with 123 declarations from seven files, including the entire top-level type
+and accepts a local checkout as its optional argument. It checks 163 groups
+with 178 declarations from eight files, including the entire top-level type
 projection of [OCaml Light](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem).
-It constructs a value and checks its tag for each of 205 introductions, using
+It constructs a value and checks its tag for each of 478 introductions, using
 Boolean type arguments, width four and the field points. The last two groups
 of [the Coq fixture](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_test.lem)
 and 23 upstream negative snippets must produce the expected diagnostics.
 These are regression checks on the type projection in supplied environments.
+
+The [PPC machine type file](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefTypes.lem#L326-L369)
+contributes 55 groups, including the 29-field `instruction_instance`.
+The replay first elaborates the relation aliases and four imported PPC type
+files. It supplies unit carriers for six external library heads. This checks
+the datatype constructors independently of library operations.
+
+`Core.consArg` inspects an index directly. Looking up a field in a table
+built by `Source.collect` visits each preceding slot once, avoiding the
+repeated induction steps of nested `Fin.cases`. `Core.consArg_eq_cases`
+and `Source.collect_eq_gather` prove equality of the dependent tables and
+of the entire traversal result, including diagnostics. Scanning all slots
+can still take quadratic time.
 
 The [standard linker replay](../../../tests/lem/DatatypeAdapter.lean) in the
 same command checks 81 groups, 11 record observations and both branches

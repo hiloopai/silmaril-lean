@@ -38,7 +38,7 @@ def assemble (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) (span
     (lower : Lowered w ns ps (base.toList.map premise)) :
     Check (Checked w ns ps ls Γ (.record (base.map Prod.fst) fs) R.branch.self) := do
   if ne : fs ≠ [] then
-    let slots ← gather (input go R fs base span)
+    let slots ← Source.collect (input go R fs base span)
     if ok : ((List.finRange _).filterMap fun j => (slots j).val.position).Perm (List.finRange fs.length) then
       let xs : Inputs R ns fs base := ⟨fun j => (slots j).val, ok, ne⟩
       let f := C.use R.branch

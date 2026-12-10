@@ -155,6 +155,40 @@ prints unresolved `XXX` and `???` for those heads.
   in Num's `integer_test29`. Both ordinary functions retain their
   original `val` declarations and are exported at the declared schemes.
 
+## Powers
+
+[Powers.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/Thms.lean)
+proves uniqueness in both directions for the two ordinary signed
+power recurrences. The solution uses a natural power of the base or,
+for a negative exponent, a natural power of its reciprocal.
+`real_iff` identifies the solution with integer exponentiation.
+`rational_iff` uses the profile's actual division rule.
+`rational_agrees_iff` proves that the two rational solutions agree
+at a given base and exponent exactly when the exponent is nonnegative,
+the base is nonzero or the selected HOL4 reciprocal of zero is zero.
+In particular, a negative power of rational zero in HOL4 can depend
+on this choice. The signed formulas install no functions.
+
+[Powers.Examples](../../../Silmaril/Logic/Lem/Library/Numbers/Powers/Examples.lean)
+links the two Isabelle word primitives in separate slices using the
+original `NumPow` class, instances and inactive HOL4 bodies.
+`modular32` and `modular64` give the values of clients of the overloaded
+operator for every base and natural exponent. The standard executable
+test uses both instances together. Raising two to the power 32
+distinguishes the two widths.
+
+The [HOL4 proofs](../../../tests/lem/library/numbers/Powers.sml)
+establish the reciprocal formulas and word power laws on the generated
+definitions. The exponent remains an unbounded natural number.
+The accumulator in `gen_pow_aux` is multiplied by the current base
+exactly for odd exponents. The proof splits the exponent into
+`e mod 2 + 2 * (e div 2)` and applies induction to `e div 2`.
+The [Isabelle proofs](../../../tests/lem/library/numbers/NumberLaws.thy)
+also show that this algorithm computes powers in every multiplicative
+monoid. Both backends give the same modular word formula as Lean.
+The native proofs cover the ordinary recursive functions whose source
+bodies the Lean linker cannot yet elaborate.
+
 ## Printer sites and absent operations
 
 `Numbers.Sites.Thms` supplies a metadata component. Compose
@@ -188,7 +222,7 @@ These are model choices.
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem.Library.Numbers.Fields.Tests
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
-lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
@@ -198,7 +232,7 @@ printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
 the four unmapped Isabelle declarations. It compares the kernel
-examples' fractional, real and HOL4 Num_extra declarations against the original
+examples' rational, real, word power and HOL4 Num_extra declarations against the original
 source spans.
 `Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
 and 16 Num_extra nodes on each target. These counts include nodes
@@ -264,7 +298,8 @@ The HOL4 replay sets `LEMLIB` so the compiler avoids reserved names.
 It ports the generated calls to `Lib.with_flag` to `HOLFlags.with_bflags`.
 [Assertions.sml](../../../tests/lem/library/numbers/Assertions.sml)
 replaces the auxiliary test runner and loads [Lem's support theory][lemhol].
-It proves `w2int w = w2i w` for every word width and discharges the
+The tests prove `w2int w = w2i w` for every word width and identify
+both generated integer-to-word functions with `i2w`. They discharge the
 termination hypotheses of both signed power equations by the measure
 `Num (ABS e)`. Each saved assertion must have the expected closed
 conclusion, no hypotheses and no oracle tag other than `DISK_THM`.

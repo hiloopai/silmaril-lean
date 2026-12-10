@@ -48,6 +48,18 @@ private def records := "type r 'a = <| tag : bool; value : 'a |>
 #guard (evaluate [("test.lem", records ++ "assert ok : a.value assert no : a.tag")]).toOption ==
   some [true, false]
 
+-- Exercise the last slot of a wide record, including reordered construction
+-- and an update that preserves the first field.
+private def wideRecord : String :=
+  let ns := List.range 32
+  let fields := ns.map fun i => s!"f{i} : bool"
+  let values := ns.reverse.map fun i => s!"f{i} = {i == 0}"
+  "type row = <| " ++ String.intercalate "; " fields ++ " |>\n" ++
+  "let a = <| " ++ String.intercalate "; " values ++ " |>\n" ++
+  "let b = <| a with f31 = true |>\nassert old : a.f31 assert new : b.f31 assert kept : b.f0"
+
+#guard (evaluate [("test.lem", wideRecord)]).toOption == some [false, true, true]
+
 private def sized := "
 type pair ''n 'a = 'a * bool
 type node 'a ''w = Stop | Push of pair ''w 'a * node 'a ''w

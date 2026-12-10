@@ -9,6 +9,12 @@ import Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests
 import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
+import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+meta import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Shallow.Defs
+meta import Silmaril.Logic.Lem.Shallow.Defs
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 import Silmaril.Logic.Lem.Directives.Linker.Output.Check
@@ -178,10 +184,54 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
         throw <| IO.userError s!"Function.lem lines 7–78 failed through the linker for {repr target}"
   return installed
 
+private def slice (s : String) (first last : Nat) : String :=
+  String.intercalate "\n" (((s.splitOn "\n").drop (first - 1)).take (last + 1 - first))
+
+-- Select all eight original overrides. Run the nat block separately with
+-- the standard strict order and an equality predicate supplied by the test.
+private def checkDefaults (t : Target) (basic : String) (num : Surface.File) :
+    Elaboration.Check Bool := do
+  let pairs := num.decls.filterMap fun d => do
+    let a ← Linker.Fallback.bare? d.val
+    guard (Elaboration.components a.val.ref == ["defaultCompare"])
+    let _ ← Linker.Fallback.findPair t [num] ["Num"] a.val
+    return a.val.name.val
+  unless pairs == ["nat", "natural", "int", "int32", "int64", "integer", "rational", "real"].map (· ++ "Compare")
+    do return false
+  let eqAlias := "let byOrder x y = if natLess x y then false else if natLess y x then false else true
+    declare ascii_rep function byOrder = `natEq`"
+  let cmp := String.intercalate "\n" ["open import Basic_classes", slice num.source 251 251,
+    eqAlias, slice num.source 276 278]
+  let bs := String.intercalate "\n" [slice basic 86 105, slice basic 166 204]
+  let client := "open import Basic_classes Num
+    val less : nat -> nat -> bool
+    let less x y = orderingIsLess (natCompare x y)
+    val equal : nat -> nat -> bool
+    let equal x y = orderingIsEqual (natCompare x y)
+    val greater : nat -> nat -> bool
+    let greater x y = orderingIsGreater (natCompare x y)"
+  let fs ← Elaboration.parseSources [("num.lem", cmp), ("basic_classes.lem", bs), ("use.lem", client)]
+  (Standard.prepare t fs).bind fun p =>
+    let base := (Elaboration.Unavailable.adapter t p.types).combine p.adapter rfl
+    let a := (Linker.Fallback.adapter t p.types fs).combine base rfl
+    (Elaboration.linkFilesWith _ p.types a.hooks fs).map fun b =>
+      let test (name : String) := do
+        let g ← Shallow.value? b ["Use", name] ⟨0, .arr .nat (.arr .nat .bool)⟩
+        let f : Nat → Nat → Bool := g.apply Fin.elim0
+        return [f 2 1, f 2 2, f 2 3]
+      b.world.vacant ["Basic_classes", "defaultCompare"] &&
+        test "less" == some [false, false, true] && test "equal" == some [false, true, false] &&
+        test "greater" == some [true, false, false]
+
 private def inspect (directory : System.FilePath) (path : String)
     (rows : Option (List (List Event))) : IO Lean.Json := do
   let src ← IO.FS.readFile (directory / path)
   let .ok file := parseFileNamed path src | return .null
+  if path == "library/num.lem" then
+    let basic ← IO.FS.readFile (directory / "library/basic_classes.lem")
+    for t in [Target.hol, .isabelle] do
+      unless ← checked (checkDefaults t basic file) do
+        throw <| IO.userError s!"Num.lem inline defaults failed for {repr t}"
   let some mod := (System.FilePath.mk path).fileStem | throw <| IO.userError "missing module"
   let ds ← walk [mod.capitalize] 32 file.decls
   let directives := ds.countP (fun (_, d) => d.val matches .directive _)

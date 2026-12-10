@@ -304,6 +304,40 @@ enabled world, and evaluates the applications in order. The integration
 tests distinguish the two results through an alias, list recursion
 and permuted instance parameters on both targets.
 
+### Reusable keys for typed clients
+
+[`Lem.TupleShape`](../../../Silmaril/Logic/Lem/TupleShape/Thms.lean)
+imports only the Core and numeric type languages and its own proofs.
+`Key a` contains a valid type key and proof that `lower` gives the
+carrier `a`. `tuple` builds a key from a list of type keys. Two
+components use a binary product. Three or more use the private
+`tupleHead`. Shorter lists fail `valid_tuple`. `lower_tuple` gives the
+right-associated product of the lowered components.
+
+`Ordinary` excludes the reserved name `#tuple` at every nominal
+node regardless of module path, origin or arity. `key_iff` proves
+that exactly those carriers can have a certified key. A constructor
+with that name cannot enter through a generated or imported type.
+Only an exact tag with an empty path, no size slots and at least
+three type slots can occur inside a valid key. `lower_named`
+preserves every ordinary nominal head and all its sizes.
+
+Use `Key.subst` to specialize the key **before** erasing grouping.
+`Symbolic.Key.ofCore`, `.subst` and `.erase` do the corresponding
+operations on numeric types. The commuting equations `lower_subst`,
+`Symbolic.lower_subst`, `.lower_ofCore` and `.lower_erase` hold for
+every assignment. `ofClear` recovers a key from an unambiguous
+carrier and `Key.eq_of_clear` proves its uniqueness. In general
+several keys lower to the same carrier. A client must justify its
+choice from the source, even when it can construct a `Key`.
+
+`Classes.Grouping.Observed.carrier` supplies both key obligations
+for source operands. `index_carrier` does the same for indexed
+instance heads with ordinary original carriers. `Table.restorable`
+and `Table.restore_isSome` prove that any tree selected from an
+indexed table survives restoration at the lowered goal. No bound on
+search or assumption of successful restoration enters these laws.
+
 ### What a successful link guarantees
 
 - `declared` covers every class, instance and explicitly constrained

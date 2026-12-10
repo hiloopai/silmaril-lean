@@ -192,6 +192,53 @@ errors. Put specialized adapters before the generic one for overlapping
 forms. Explicit signatures can be needed for mixed syntax. Synthetic
 parameter names for existing schemes cannot resolve written type variables.
 
+### An unavailable inline default
+
+In [Num.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L276-L278)
+the selected prover implementation immediately follows an unrestricted
+inline whose right-hand side is unavailable.
+
+```lem
+val natCompare : nat -> nat -> ordering
+let inline natCompare = defaultCompare
+let inline {coq; hol; isabelle} natCompare = genericCompare natLess natEq
+```
+
+Use [`Fallback.adapter t D fs`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Defs.lean)
+before the unavailable and directive adapters. Pass the **same parsed
+files** `fs` to the policy and `linkFilesWith`. The policy recognizes
+only top-level, adjacent inlines with the same primary name. The first
+has no formals or annotation and refers directly to a visible unavailable
+signature. Its type must instantiate to the exact local pending type.
+The second has an explicit positive target list including the chosen
+backend. The first installation records the original declaration under
+the pending key and preserves the frame. Only the second supplies a
+body. No fresh implementation is assigned to the unavailable key.
+Implemented defaults still require the ordinary agreement check.
+
+[`Fallback.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Thms.lean)
+starts from an active bare inline in the inputs. Either it has the
+ordinary equation, or an actual adjacent override implements the
+promised signature. The latter result includes lexical resolution of
+the default, the type substitution and a derivation for the overriding
+RHS in the immediately following scope. Its equation holds at every
+assignment in the final model. `linked_bare` generalizes this to
+additional policies with `Accounts` for the two declarations.
+Both results require that all files used for the search are in the
+development. `linkAfter` retains these files. It does not add new
+search inputs to an existing policy. `linked_pair` uses adjacency in
+the actual development directly.
+
+The replay checks all eight comparison pairs in the original Num.lem
+on HOL and Isabelle. It links the three unchanged natural comparison
+declarations with the original `natLess` specification and
+[ordering, defaults and generic comparison](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L204)
+from Basic_classes. The test supplies `natEq` as the absence of strict
+order in both directions. An importing client checks all three outcomes.
+The other seven pairs are selection tests. The default body has no
+denotation on these targets, and no equality with OCaml's polymorphic
+comparison is asserted.
+
 ## Source type substitutions
 
 Use [`Carriers.prepare`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Prepare.lean)
@@ -471,6 +518,7 @@ drawn from ground instances of the translated premises.
 ```sh
 D=Silmaril.Logic.Lem.Directives
 L=$D.Linker
+make check CHECK_TARGETS="+$L.Fallback.Thms +$L.Fallback.Tests"
 make check CHECK_TARGETS="+$L.Output.Thms +$L.Output.Tests +$L.Carriers.Thms +$L.Carriers.Tests +$L.OrderingTokens.Thms +$L.OrderingTokens.Tests +$L.BooleanTokens.Thms +$L.Examples +$L.Tests +$L.Targets +$D.Tests +$D.Inline.Tests +$D.Inline.Targets"
 python3 -B tests/lem/directives.py
 ```

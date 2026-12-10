@@ -58,4 +58,14 @@ theorem closure_least (r t : Set (α × α)) (sub : r ⊆ t)
   | single h => exact sub h
   | tail _ h ih => exact trans _ _ _ ih (sub h)
 
+theorem closure_two (x y z : α) (h : x ≠ z) :
+    closure {(x, y), (y, z)} = {(x, y), (x, z), (y, z)} := by
+  refine Set.Subset.antisymm (closure_least _ _ (by simp [Set.insert_subset_iff]) ?_) ?_
+  · simp only [edges, Set.mem_insert_iff, Set.mem_singleton_iff, Prod.mk.injEq]
+    grind
+  · let r : Set (α × α) := {(x, y), (y, z)}
+    have hxy : Relation.TransGen (edges r) x y := .single (by simp [edges, r])
+    have hyz : Relation.TransGen (edges r) y z := .single (by simp [edges, r])
+    exact Set.insert_subset hxy (Set.insert_subset (hxy.trans hyz) (Set.singleton_subset_iff.mpr hyz))
+
 end Silmaril.Logic.Lem.Library.Collections.Sets.Proofs
