@@ -16,8 +16,9 @@ open Core (TypeModel)
 def rules (target : Surface.Target) (T : TypeModel) : Rules where
   target := target
   builtins := vectorHead :: scalarTypes
+  typeBindings := [("vector", Source.vectorProfile.nominal [] "vector")]
   basis := Basis.on (Vector.model T)
-  step w ns ps ls Γ e a t cs := vectorStep T w ps ls Γ e a t cs ∨ Annotated w.frag ns ps ls Γ e t cs
+  step w _ ps ls Γ e a t cs := vectorStep T w ps ls Γ e a t cs
   expression w ns ps ls Γ e _ term := Call w ns ps ls Γ e term
   declaration w s d p v := Declaration target T w s d.val p v
 
@@ -29,7 +30,7 @@ def operations (i : Component (rules target T) r (Vector.types T))
   policy := hr
   types := hd
   vec := includeThrough (i.includes hr hd) (Basis.onSelf (Vector.model T))
-  permits _ _ _ _ _ _ _ _ h := i.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.inl h)
+  permits := i.rules.2.2.2 w.frame
 
 theorem calls (inc : (rules target T).Included r) (hr : w.rules = some r) : Calls w r :=
   ⟨hr, inc.2.1 w.frame⟩
@@ -89,11 +90,9 @@ def adapter (target : Surface.Target) (T : TypeModel) :
     Elaboration.Adapter (rules target T) (Vector.types T) := fun _ i => {
   plan := plan
   install _ hr hd s d p _ := install i hr hd s d p
-  expression w hr hd ns ps go ls Γ e hint :=
+  expression _ hr hd ns ps go ls Γ e hint :=
     (operations i hr hd).hook ns ps go ls Γ e hint <|>
-    (calls i.rules hr).hook ns ps go ls Γ e hint <|>
-    annotationHook hr (fun _ _ _ _ _ _ _ _ h => i.rules.2.2.2 w.frame _ _ _ _ _ _ _ _ (.inr h))
-      ns ps go ls Γ e hint }
+    (calls i.rules hr).hook ns ps go ls Γ e hint }
 
 /-- Use the same hooks on an enclosing datatype model that retains the two
 initial interpretations. See `Vector.types_eq`. -/

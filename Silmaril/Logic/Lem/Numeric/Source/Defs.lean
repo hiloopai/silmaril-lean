@@ -51,9 +51,13 @@ def partition (ps : List Surface.Param) : Params where
 
 abbrev Params.Ty (p : Params) := Numeric.Ty p.types.length p.sizes.length
 
+/-- The initial Lem constructor takes an element type followed by a length. -/
+def vectorProfile : Datatype.Source.Profile := ⟨[.ty, .length], ["a"], ["n"]⟩
+
 /-- Standalone clients see just the two initial nominal heads. -/
 def initial : Elaboration.Namespace :=
-  .table [] [] [] { types := [("vector", vectorHead), ("bit", bitHead)] }
+  .table [] [] [] { types := [("vector", vectorHead), ("bit", bitHead)]
+                    typeBindings := [("vector", vectorProfile.nominal [] "vector")] }
 
 /-- Ambient slots after partitioning the two sorts of variables. The
 callee's profile, in contrast, retains its original source order. -/
@@ -74,9 +78,6 @@ inductive TypeIn (ns : Elaboration.Namespace) (ps : Params) : Surface.TypeNode �
   | ordinary {t a} : Elaboration.TypeOf ps.types t a → TypeIn ns ps t (Ty.ofCore .param a)
   | bit {p} : ns.typeAt (components p) = some bitHead → TypeIn ns ps (.app p []) .bit
   | list {p t a} : components p = ["list"] → TypeIn ns ps t.val a → TypeIn ns ps (.app p [t]) (.list a)
-  | vector {p t sp w a v} : ns.typeAt (components p) = some vectorHead →
-      TypeIn ns ps t.val a → LengthOf ps.sizes w.val v →
-      TypeIn ns ps (.app p [t, ⟨sp, .length w⟩]) (.vector a v)
   | named {p ts c sizes args} : ns.typeAt (components p) = some c →
       c.numArity = 0 → (h : c.arity = ts.length) →
       (∀ i, TypeIn ns ps (ts.get (i.cast h)).val (args i)) →
@@ -167,12 +168,6 @@ def lowerTypeIn (ns : Elaboration.Namespace) (ps : Params) :
         let ⟨a, ha⟩ ← go t
         return ⟨.list a, .list h ha⟩
       else namedType ns ps go p [t]
-    | .app p [t, ⟨loc, .length w⟩] =>
-      if h : ns.typeAt (components p) = some vectorHead then do
-        let ⟨a, ha⟩ ← go t
-        let ⟨v, hv⟩ ← length ps.sizes w
-        return ⟨.vector a v, .vector h ha hv⟩
-      else namedType ns ps go p [t, ⟨loc, .length w⟩]
     | .app p ts => namedType ns ps go p ts
     | .paren t => do
       let ⟨a, ha⟩ ← go t
