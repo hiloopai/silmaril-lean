@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Isabelle.Institution.AxiomLattice.Defs
-public import Silmaril.Logic.Isabelle.Derivation.Lattice.Fibers
+public import Silmaril.Logic.Isabelle.Institution.AxiomLattice.Comparison.Thms
 import Silmaril.Proofs.Logic.Isabelle.Institution.AxiomLattice.Separation
 
 @[expose] public section
@@ -33,26 +33,6 @@ theorem derives_mem_sup (A : Axioms) (S : HolSig) (Γ : Set (Pure.Sentence S)) (
     (d : (logic.{u} A).Derives S Γ φ) :
     φ ∈ (AxiomFamily.generatedTheory Pure.inst.{u} S A ⊔ Theory.Fiber.ofAxioms Γ).val :=
   (AxiomFamily.entails_iff_mem_sup Pure.inst.{u} S A Γ φ).mp (logic_sound A S Γ φ d)
-
-/-- With deductively closed theorem sets as models, semantic closure of a raw
-presentation is the existing deductive closure operator. -/
-theorem semanticClosure_syntacticRooms :
-    AxiomFamily.semanticClosure Derivation.syntacticRooms = Derivation.closure :=
-  ClosureOperator.ext _ _ fun A => Subfunctor.ext (funext (Derivation.syntactic_fiber A))
-
-/-- For standard Pure models, soundness gives the inclusion. -/
-theorem deductiveClosure_le_semanticClosure (A : Axioms) :
-    Derivation.closure A ≤ AxiomFamily.semanticClosure Pure.inst.{u} A :=
-  fun S φ h => (AxiomFamily.entails_empty_iff Pure.inst.{u} S A φ).mp
-    (logic_sound A S ∅ φ ((Derivation.mem_closure A S φ).mp h))
-
-/-- Adding all deductive theorems as axioms gives an invertible institutional arrow. -/
-theorem deductiveClosure_isIso (A : Axioms) :
-    IsIso (family.{u}.map (homOfLE (Derivation.closure.le_closure A))) := by
-  apply AxiomFamily.isIso_comorphism Pure.inst.{u}
-  let c := AxiomFamily.semanticClosure Pure.inst.{u}
-  exact le_antisymm (c.monotone (Derivation.closure.le_closure A))
-    (c.closure_min (deductiveClosure_le_semanticClosure A) (c.isClosed_closure A))
 
 namespace HOL
 

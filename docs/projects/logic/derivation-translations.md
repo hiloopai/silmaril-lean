@@ -104,6 +104,13 @@ identifies this order with inclusion in every existing `Theory.Fiber` when
 models are [deductively closed theories](../../../Silmaril/Logic/Institution/Syntactic/Thms.lean).
 For standard models, `Included.semantic_fiber` gives the forward implication.
 
+The [comparison with semantic closure](axiom-lattices.md#comparing-deductive-and-semantic-closure)
+gives a Galois insertion between the two closed lattices.
+`Isabelle.deductiveFamilyIso` factors `deductiveFamily` through that insertion
+up to natural isomorphism. Import
+[`Silmaril.Logic.Isabelle.Institution.AxiomLattice.Thms`](../../../Silmaril/Logic/Isabelle/Institution/AxiomLattice/Thms.lean)
+for this comparison.
+
 ## Separating examples
 
 The [proof examples](../../../Silmaril/Logic/Isabelle/Derivation/Examples.lean)
