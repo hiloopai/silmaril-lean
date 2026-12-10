@@ -555,6 +555,64 @@ example (f g : Nat → Bool) :
 
 end Logical
 
+namespace Verifiers
+open scoped Shallow
+
+private def eqSpec := lem_files% ["basic_classes.lem" => "
+  class (Eq 'a)
+    val (=) [`isEqual`] : 'a -> 'a -> bool
+    val (<>) [`isInequal`] : 'a -> 'a -> bool
+  end
+  val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+  default_instance forall 'a. (Eq 'a)
+    let (=) = unsafe_structural_equality
+    let (<>) x y = false
+  end"]
+
+private def list := lem_files% ["list.lem" => "
+  open import Basic_classes
+  val null : forall 'a. list 'a -> bool
+  let null xs = match xs with [] -> true | _ -> false end
+  let inline {isabelle} null xs = (xs = [])"]
+
+private def wrongMethod := lem_files% ["list.lem" => "
+  open import Basic_classes
+  val null : forall 'a. list 'a -> bool
+  let null xs = match xs with [] -> true | _ -> false end
+  let inline {isabelle} null xs = (xs <> [])"]
+
+private def replaced (files : List Surface.File) (q : (D : Core.TypeModel) → Predicates D) : Check Bool :=
+  (linkFiles .isabelle (eqSpec.val ++ files) (some q)).map fun b =>
+    b.2.files.extension.replaced.contains ["List", "null"]
+
+example (q) : replaced list.val q = .ok true := by lem_rfl
+example (q) : (replaced wrongMethod.val q).isOk = false := by lem_rfl
+
+private def usesMaybe (body : String) : Sources := [
+  ("maybe.lem", "open import Function
+    type maybe 'a = Nothing | Just of 'a
+    val maybe : forall 'a 'b. 'b -> ('a -> 'b) -> maybe 'a -> 'b
+    let maybe d f x = match x with Just a -> " ++ body ++ " | Nothing -> d end
+    val fromMaybe : forall 'a. 'a -> maybe 'a -> 'a
+    let fromMaybe d x = match x with Just v -> v | Nothing -> d end
+    let inline {isabelle;hol} fromMaybe d = maybe d id"),
+  ("function.lem", "let id x = x")]
+
+private def resumeMaybe (t : Surface.Target) (body : String) : Check (List Bool) :=
+  (linkSources t (usesMaybe body)).bind fun d =>
+    (linkAfter d [("observe.lem", "import Maybe
+      assert present : Maybe.fromMaybe false (Maybe.Just true)
+      assert absent : Maybe.fromMaybe false Maybe.Nothing")]).map fun v =>
+      v.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (resumeMaybe t "f a").toOption == some [true, false] &&
+    match resumeMaybe t "d" with
+    | .error e => e.message == "no checked equation for target representation"
+    | .ok _ => false
+
+end Verifiers
+
 namespace Overrides
 open scoped Shallow
 
