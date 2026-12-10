@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Source
-public import Silmaril.Logic.Isabelle.Derivation.Thms
+public import Silmaril.Logic.Isabelle.HOL.Native.Derivation
 
 @[expose] public section
 
@@ -39,15 +39,11 @@ def law := (xFits c).equation (fits (applyX c))
 /-- Instantiate at true, reflect HOL equality and substitute in Trueprop. -/
 def certificate : Derivation.Proof (Isabelle.HOL.axioms.obj (frame (applyX c)).sig)
     {law c} [] [] (resultFits c).sentence.val :=
-  let t := (resultFits c).checked.term
-  let ref : Pure.Sentence (frame (applyX c)).sig :=
-    ⟨.imp (.trueprop (HOLLight.Tm.equal .bool HOLLight.Tm.truth t)) (.eq .bool HOLLight.Tm.truth t),
-      HOLLight.HasType.equal trivial .truth (resultFits c).typed, .truth, (resultFits c).typed⟩
   let inst := Derivation.Proof.allE
     (p := .trueprop (HOLLight.Tm.equal .bool (.bvar 0) (.app (.const (.user 0 [])) (.bvar 0))))
     HOLLight.HasType.truth (.premise (law c) rfl)
-  Derivation.Proof.substEq (p := .trueprop (.bvar 0)) (HOLLight.HasType.bvar rfl trivial)
-    (.impE (.extra ref (.eqReflection ..)) inst)
+  Isabelle.HOL.Native.subst le_rfl (c := .trueprop (.bvar 0))
+    .truth (resultFits c).typed (HOLLight.HasType.bvar rfl trivial) inst
     (.extra (Isabelle.HOL.truthTest _) (.refl ..))
 
 /-- The exact qualified constant, linked claim, premise and transferred
