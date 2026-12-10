@@ -16,6 +16,23 @@ Pure proofs. [no_strict_embedding][comparison] shows why no injection on
 program behaviors can identify the two left injections while preserving bottom
 in both the payload and result domains.
 
+On [recursive truth expressions][truth] the two interpretations agree.
+The shared syntax has bottom, bits, conditionals and nested fixed points.
+An expression expands to an executable CCL context and a sorted LCF term.
+`Truth.value` evaluates each fixed-point body once at bottom. A defined
+Boolean is maximal, and if the first iterate is bottom it is already
+fixed. Leastness on each side justifies this algorithm.
+
+* `result_iff` equates a defined LCF denotation with a Pure proof of the
+  corresponding CCL evaluation. `divergence_iff` handles bottom.
+* `order_sat_iff` and `equality_sat_iff` compare satisfaction in both
+  unfolded institutions. One open LCF judgment corresponds to the closed
+  CCL tests at **all** Boolean environments. The LCF environment map is
+  surjective.
+* [Examples][comparison] distinguish a recursive call in an unused branch
+  from a call forced by the condition. The latter admits no evaluation
+  proof at any result. The comparison is local to this fragment.
+
 ## How to use the objects
 
 Each namespace exports `system`, `axioms : Isabelle.Axioms` and the unfolded
@@ -25,7 +42,9 @@ institution `inst := Isabelle.family.obj axioms`. Both systems extend
 families, and `fromFOL` gives the induced institution comorphism. For
 strictness, a Boolean FOL structure identifies all closed terms and makes all
 relations true. This refutes a constructor distinction in CCL and a negative
-order law in LCF.
+order law in LCF. The same witnesses prove `fromFOL_not_isIso`.
+`fromFOL_natural` proves that extending the native rule system and
+translating to Pure commute, including on model reducts.
 
 [Ground][ground] represents a rule instance by a curried Pure implication
 between judgments. Local assumptions live inside a sequent. External
@@ -43,9 +62,10 @@ elimination. The two layers have separate meanings.
 | `concreteIso` | Isomorphism restricted to the truth sets realized by concrete models and their canonical Pure expansions |
 
 These comparisons leave arbitrary Pure formulas, other signatures and
-noncanonical models outside the isomorphisms. Soundness for the concrete
-models does not imply that every true program equivalence or domain law
-is derivable.
+noncanonical models outside the isomorphisms. In fact `not_iso_full`
+rules out an isomorphism of the single-signature native institution with
+the entire unfolded institution. The concrete completeness results below
+have explicit restrictions.
 
 ## CCL
 
@@ -60,7 +80,10 @@ syntactic program/result pair.
 
 * `bot` and `fix` expand by self-application. `apply_iff` relates primitive
   application to the source case expansion. `fix_unfold` follows from beta
-  reduction. [eval?][evaluation] bounds derivation height. `eval_pure_iff`
+  reduction. `fix_le` proves that the result lies below every pre-fixed
+  point of the executable body. Its proof adds a recursive call to the
+  compatible relation and uses the shorter evaluation of the unfolded body.
+  [eval?][evaluation] bounds derivation height. `eval_pure_iff`
   proves that some bound returns the given value iff Pure derives its
   evaluation. Exhausting one bound alone says nothing about divergence.
 * `Below` compares observations by simulation. `Equiv` quantifies over
@@ -72,6 +95,15 @@ syntactic program/result pair.
   converse, case expressions distinguish heads, and projection and
   application test their components. `observational_iff` transfers the
   two-sided result to satisfaction of the Pure equality judgment.
+* [Object termination][trm] uses the source definitions `Dvg(t) ≡ t = bot`
+  and `Trm(t) ≡ ¬ Dvg(t)`. `Eval.object_eq` reconstructs a proof of
+  equality to the result by induction on evaluation, using beta rules and
+  FOL substitution in a subsystem without evaluator rules.
+  `object_trm_iff` and `trm_iff` identify termination with provability of
+  `Trm` in that subsystem and in Pure. Thus preservation of **provable**
+  termination in all contexts characterizes order, and agreement
+  characterizes equivalence. This does not establish completeness for
+  arbitrary divergence or object equality.
 * [Sets][sets] are sets of programs modulo bisimulation. Relations are sets
   of object pairs. `sim_shape` replaces existential head witnesses with
   projections and eta expansion. `gen_iff` includes the asymmetric bottom
@@ -85,8 +117,24 @@ syntactic program/result pair.
   monotonicity. Complement on the nonempty program carrier refutes
   unconditional unfolding. The interpretations agree with Mathlib's
   `OrderHom.lfp` and `OrderHom.gfp` for monotone maps.
+* [Finite coinduction][finite] uses singletons and unions. To prove the
+  inclusion premise of `coinduct`, the proof introduces a fresh FOL
+  variable, eliminates finite membership, generalizes, then discharges the
+  closed hypotheses. `finite_eq` and `finite_po` turn a finite list of
+  checked rows into Pure proofs. The stream example uses three rows.
+  [Regular data][regular] may unfold infinitely, provided every state is
+  explicit bottom, evaluates to a bit, or evaluates to a pair of states in
+  the same finite graph. Restricting simulation to the graph gives a finite
+  witness. `regular_order_iff` and `regular_equality_iff` prove exactly
+  when the corresponding order and equality judgments are derivable.
+  This completeness proof uses classical choice of the related pairs.
 
-Program and set arguments of the object schemas are ground. Abstraction
+The program laws take closed arguments. The `Collection` rules allow open
+membership tests, extensionality and set operations. Equality at a free
+variable uses the coordinate for the intended sort. Least and greatest
+fixed points and the closure in `coinduct3` have quantified membership
+definitions. Sets have elements of sort `i` and comprehension uses named
+predicate parameters. Abstraction
 tests all closed program arguments, and set quantification ranges over the
 powerset. Higher-type program fragments are represented by explicit contexts
 and lambda programs. This covers the executable fragment of the source's
@@ -119,6 +167,17 @@ products, strict sums, void, induction and all eight admissibility rules.
   on every pointed ω-cpo by the fixed-point equation and Scott induction.
   `least_FIX` gives its leastness. For the identity function every value
   solves the equation, while `FIX` selects bottom.
+* [Derived leastness][least] uses Scott induction with the predicate
+  `f(z) ≤ z → x ≤ z`. The admissibility proof uses `adm_not_less`,
+  `adm_less` and `adm_imp`. The step uses monotonicity and transitivity.
+  Keeping the bound inside the predicate lets FOL generalize the step in
+  the empty context. `derives_least_prefixed`, `derives_least_FIX` and
+  `derives_fix_identity` give Pure proofs for arbitrary well-typed terms.
+  The additional `input_sub` and `sub_input` conversions express identity
+  on either side of explicit environment substitution. They, like beta
+  and eta, specify the representation of binding. They are separate from
+  the axioms listed in `LCF.thy` and hold by reduction in every domain
+  interpretation.
 * [First-order lowering][lower] uses a carrier with one coordinate per sort.
   Every coordinate projection is onto. Terms return a value in its own
   coordinate with all others bottom. `eval_lower` and `holds_lower` prove
@@ -158,7 +217,7 @@ syntax, including lambda bodies and admissibility predicates.
 ```sh
 lake build --wfail +Silmaril.Logic.Isabelle.Logics.CCL.Audits \
   +Silmaril.Logic.Isabelle.Logics.LCF.Audits \
-  +Silmaril.Logic.Isabelle.Logics.Computational.Comparison
+  +Silmaril.Logic.Isabelle.Logics.Computational.Audits
 ```
 
 ## Sources
@@ -186,6 +245,11 @@ and the original files under `Isabelle2026/src/` in that archive.
 [ce]: ../../../Silmaril/Logic/Isabelle/Logics/CCL/Examples.lean
 [le]: ../../../Silmaril/Logic/Isabelle/Logics/LCF/Examples.lean
 [comparison]: ../../../Silmaril/Logic/Isabelle/Logics/Computational/Comparison.lean
+[truth]: ../../../Silmaril/Logic/Isabelle/Logics/Computational/Truth/Thms.lean
+[trm]: ../../../Silmaril/Logic/Isabelle/Logics/CCL/Adequacy/Thms.lean
+[finite]: ../../../Silmaril/Logic/Isabelle/Logics/CCL/Coinduction/Thms.lean
+[regular]: ../../../Silmaril/Logic/Isabelle/Logics/CCL/Coinduction/Defs.lean
+[least]: ../../../Silmaril/Logic/Isabelle/Logics/LCF/Induction/Thms.lean
 [programs]: ../../../Silmaril/Logic/Isabelle/Logics/CCL/Programs/Defs.lean
 [evaluation]: ../../../Silmaril/Logic/Isabelle/Logics/CCL/Evaluation/Defs.lean
 [howe]: ../../../Silmaril/Proofs/Logic/Isabelle/Logics/CCL/Programs/Congruence.lean
