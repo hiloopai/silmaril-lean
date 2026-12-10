@@ -13,6 +13,20 @@ open Core
 variable {w : World} {ns : Namespace} {ps ls : List String} {e : Surface.ExprNode}
 variable {Γ : Ctx ps.length ls.length} {u : Inference.Expr w.frag ls.length} {a : Ty ps.length}
 
+/-- Source type formation uses the same right fold as the pattern resolver.
+This concerns Core representation and leaves the original grouping intact. -/
+theorem TypeIn.tuple_iff (s : Surface.Span) (x last : Surface.Ty) (xs : List Surface.Ty) :
+    TypeIn ns ps (.tuple ((x :: xs) ++ [last])) a ↔
+      TypeIn ns ps ((x :: xs).foldr (fun t v => ⟨s, .tuple [t, v]⟩) last).val a :=
+  Proofs.type_tuple s x last xs
+
+/-- Both nodes resolve to the same intrinsic expression, including the
+order and canonical symbols of every component. -/
+theorem Resolved.tuple_iff (s : Surface.Span) (x last : Surface.Expr) (xs : List Surface.Expr) :
+    Resolved w ns ls (.tuple ((x :: xs) ++ [last])) u ↔
+      Resolved w ns ls ((x :: xs).foldr (fun t v => ⟨s, .tuple [t, v]⟩) last).val u :=
+  Proofs.resolved_tuple s x last xs
+
 /-- Recovery holds for any well-typed elaboration of this resolved source,
 independently of the choice of search procedure. -/
 theorem Resolved.lowers (h : Resolved w ns ls e u) {l}

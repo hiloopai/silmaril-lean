@@ -86,6 +86,7 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       let ⟨a, t, h⟩ ← go e hint
       return ⟨a, t, .block h⟩
     | .typed e ty => do
+      checkTupleShape fuel ty e
       let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel ty
       let v ← check e a
       return ⟨a, v.term, .typed ha v.lowers⟩

@@ -78,12 +78,12 @@ private theorem remove (hr : w.rules = some (rules t)) {l}
     obtain ⟨x, y, rfl, hf, f⟩ := ih
     obtain ⟨z, u, rfl, ha, g⟩ := ij
     exact ⟨.app (.lam z) x, .app (.lam u) y, rfl, .letIn hh hf ha, app (lam g) f⟩
-  | pair _ _ ih ij | list _ _ ih ij =>
+  | pair _ _ ih ij | tuple _ _ ih ij | list _ _ ih ij =>
     obtain ⟨x, y, rfl, hf, f⟩ := ih
     obtain ⟨z, u, rfl, ha, g⟩ := ij
     first
     | exact ⟨.app (.app ((Data.pair _ _).map w.data) x) z, .app (.app ((Data.pair _ _).map w.data) y) u,
-        rfl, .pair hf ha, app (app (refl _) f) g⟩
+        rfl, by first | exact .pair hf ha | exact .tuple hf ha, app (app (refl _) f) g⟩
     | exact ⟨.app (.app ((Lists.cons _).map w.lists) x) z, .app (.app ((Lists.cons _).map w.lists) y) u,
         rfl, .list hf ha, app (app (refl _) f) g⟩
   | ite _ _ _ ih ij ik =>

@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Elaboration.Defs
 public import Silmaril.Logic.Lem.Core.Institution.Thms
 import Silmaril.Proofs.Logic.Lem.Elaboration.Source
+import Silmaril.Logic.Lem.Classes.Resolution.Thms
 
 /-! # Source elaboration, conservative linking and internal HOL proof transfer -/
 
@@ -14,6 +15,13 @@ variable {D : TypeModel}
 variable {w v : World} {ns : Namespace} {ps ls : List String}
 variable {Γ : Ctx ps.length ls.length} {a : Ty ps.length} {e : Surface.ExprNode}
 variable {l : Linked w.frag ps.length ls.length}
+
+/-- An instance of the exported type determines the substitution for
+every rigid annotation variable, even under a nominal type constructor. -/
+theorem Annotated.unique_args {sig : Signature} (h : Annotated e sig) {n : Nat}
+    {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
+  Option.some.inj (((Classes.matchArgs_eq_some_iff h.2.2 σ).mpr eq).symm.trans
+    ((Classes.matchArgs_eq_some_iff h.2.2 τ).mpr rfl))
 
 theorem Extension.injective (f : Extension w v) (s : Scheme) :
     Function.Injective (f.hom s) := Proofs.injective f s

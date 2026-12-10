@@ -7,75 +7,98 @@ public import Silmaril.Logic.Lem.Elaboration.Resolve.Defs
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration
 
-private theorem locatedSize {α : Type} [SizeOf α] (x : Surface.Located α) :
-    sizeOf x = 1 + sizeOf x.span + sizeOf x.val := by cases x; rfl
+namespace Annotation
 
-private theorem prodSize {α β : Type} [SizeOf α] [SizeOf β] (x : α × β) :
-    sizeOf x = 1 + sizeOf x.1 + sizeOf x.2 := by cases x; rfl
-
-private theorem bindingSize (x : Surface.Binding Surface.Expr) :
-    sizeOf x = 1 + sizeOf x.head + sizeOf x.annotation + sizeOf x.body := by cases x; rfl
+mutual
 
 /-- Numeric variables are a separate kind of parameter. -/
-def typeVars : Surface.TypeNode → List String
+def ty : Surface.TypeNode → List String
   | .var x => [x]
   | .wild | .length _ => []
-  | .paren a => typeVars a.val
-  | .arrow a b => typeVars a.val ++ typeVars b.val
-  | .app _ ts | .backend _ ts | .tuple ts => ts.flatMap fun t => typeVars t.val
-decreasing_by
-  all_goals try have := List.sizeOf_lt_of_mem ‹_ ∈ _›
-  all_goals simp_all [locatedSize] <;> omega
+  | .paren ⟨_, a⟩ => ty a
+  | .arrow ⟨_, a⟩ ⟨_, b⟩ => ty a ++ ty b
+  | .app _ ts | .backend _ ts | .tuple ts => types ts
 
-def patternTypeVars : Surface.PatternNode → List String
+def types : List Surface.Ty → List String
+  | [] => []
+  | ⟨_, t⟩ :: ts => ty t ++ types ts
+
+end
+
+mutual
+
+def pattern : Surface.PatternNode → List String
   | .wild | .add .. | .lit _ => []
-  | .alias p _ | .paren p => patternTypeVars p.val
-  | .typed p t => patternTypeVars p.val ++ typeVars t.val
-  | .cons p q => patternTypeVars p.val ++ patternTypeVars q.val
-  | .app _ ps | .vector ps | .vectorConcat ps | .tuple ps | .list ps =>
-    ps.flatMap fun p => patternTypeVars p.val
-  | .record fs => fs.flatMap fun f => patternTypeVars f.2.val
-decreasing_by
-  all_goals try have := List.sizeOf_lt_of_mem ‹_ ∈ _›
-  all_goals simp_all [prodSize, locatedSize] <;> omega
+  | .alias ⟨_, p⟩ _ | .paren ⟨_, p⟩ => pattern p
+  | .typed ⟨_, p⟩ t => pattern p ++ ty t.val
+  | .cons ⟨_, p⟩ ⟨_, q⟩ => pattern p ++ pattern q
+  | .app _ ps | .vector ps | .vectorConcat ps | .tuple ps | .list ps => patterns ps
+  | .record fs => patternFields fs
 
-def bindingTypeVars (b : Surface.Binding Surface.Expr) : List String :=
-  let params := match b.head with
-    | .value p => patternTypeVars p.val
-    | .function _ ps => ps.flatMap fun p => patternTypeVars p.val
-  params ++ b.annotation.toList.flatMap (fun t => typeVars t.val)
+def patterns : List Surface.Pattern → List String
+  | [] => []
+  | ⟨_, p⟩ :: ps => pattern p ++ patterns ps
+
+def patternFields : List (Surface.Path × Surface.Pattern) → List String
+  | [] => []
+  | (_, ⟨_, p⟩) :: fs => pattern p ++ patternFields fs
+
+end
+
+def head : Surface.BindingHead → List String
+  | .value p => pattern p.val
+  | .function _ ps => patterns ps
+
+mutual
 
 /-- Scan the original syntax, including child nodes owned by hooks. Value
-binders introduce no new type-variable scope inside a definition. -/
-def annotationVars : Surface.ExprNode → List String
+binders introduce no new type-variable scope inside a definition. The
+mutual structural recursion also computes during kernel reduction. -/
+def node : Surface.ExprNode → List String
   | .ident _ | .backend _ | .lengthVar _ | .lit _ => []
-  | .paren e | .block e | .field e _ | .access e .. => annotationVars e.val
-  | .typed e t => annotationVars e.val ++ typeVars t.val
-  | .app a b | .binop a _ b | .cons a b => annotationVars a.val ++ annotationVars b.val
-  | .ite a b c => annotationVars a.val ++ annotationVars b.val ++ annotationVars c.val
-  | .tuple es | .list es | .set es | .vector es => es.flatMap fun e => annotationVars e.val
-  | .lambda ps e => ps.flatMap (fun p => patternTypeVars p.val) ++ annotationVars e.val
-  | .letIn b e => bindingTypeVars b ++ annotationVars b.body.val ++ annotationVars e.val
-  | .record base fs => (match base with | none => [] | some e => annotationVars e.val) ++
-      fs.flatMap fun f => annotationVars f.2.val
-  | .cases scrut arms => (match scrut with | none => [] | some e => annotationVars e.val) ++
-      arms.flatMap fun arm => patternTypeVars arm.1.val ++ annotationVars arm.2.val
-  | .doBlock _ binds e =>
-      binds.flatMap (fun b => patternTypeVars b.1.val ++ annotationVars b.2.val) ++ annotationVars e.val
-  | .quant _ bs e =>
-      bs.flatMap (fun b => match _h : b with
-        | .name _ => []
-        | .set p d | .list p d => patternTypeVars p.val ++ annotationVars d.val) ++ annotationVars e.val
-  | .comprehension _ e bs pred =>
-      annotationVars e.val ++ bs.flatMap (fun b => match _h : b with
-        | .name _ => []
-        | .set p d | .list p d => patternTypeVars p.val ++ annotationVars d.val) ++ annotationVars pred.val
-decreasing_by
-  all_goals try have := List.sizeOf_lt_of_mem ‹_ ∈ _›
-  all_goals simp_all [bindingSize, prodSize, locatedSize] <;> omega
+  | .paren e | .block e | .field e _ | .access e .. => expr e
+  | .typed e t => expr e ++ ty t.val
+  | .app a b | .binop a _ b | .cons a b => expr a ++ expr b
+  | .ite a b c => expr a ++ expr b ++ expr c
+  | .tuple es | .list es | .set es | .vector es => exprs es
+  | .lambda ps e => patterns ps ++ expr e
+  | .letIn ⟨h, t, rhs⟩ e => head h ++ types t.toList ++ expr rhs ++ expr e
+  | .record base fs => optionalExpr base ++ fields fs
+  | .cases scrut rows => optionalExpr scrut ++ arms rows
+  | .doBlock _ binds e => arms binds ++ expr e
+  | .quant _ bs e => binders bs ++ expr e
+  | .comprehension _ e bs pred => expr e ++ binders bs ++ expr pred
+
+def expr : Surface.Expr → List String
+  | ⟨_, e⟩ => node e
+
+def exprs : List Surface.Expr → List String
+  | [] => []
+  | e :: es => expr e ++ exprs es
+
+def optionalExpr : Option Surface.Expr → List String
+  | none => []
+  | some e => expr e
+
+def fields : List (Surface.Path × Surface.Expr) → List String
+  | [] => []
+  | (_, e) :: fs => expr e ++ fields fs
+
+def arms : List (Surface.Pattern × Surface.Expr) → List String
+  | [] => []
+  | (p, e) :: rows => pattern p.val ++ expr e ++ arms rows
+
+def binders : List (Surface.Binder Surface.Expr) → List String
+  | [] => []
+  | .name _ :: bs => binders bs
+  | .set p e :: bs | .list p e :: bs => pattern p.val ++ expr e ++ binders bs
+
+end
+
+end Annotation
 
 /-- Allocate a single rigid parameter per distinct annotation variable. -/
-def annotationParams (e : Surface.ExprNode) : List String := (annotationVars e).eraseDups
+def annotationParams (e : Surface.ExprNode) : List String := (Annotation.node e).eraseDups
 
 /-- Every quantified name comes from this body and every slot occurs
 in the exported type. Lowering at this exact signature is required separately. -/

@@ -8,6 +8,20 @@ public import Silmaril.Logic.Lem.Elaboration.Resolve.Thms
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
+/-- Only actual source components can be reserved by an adapter.
+The tail of a flat tuple introduces no new source occurrence. -/
+def resolveTuple {w : World} {ns : Namespace} {ls : List String}
+    (go : (e : Surface.Expr) → Option {u // Resolved w ns ls e.val u})
+    (l r : Surface.Expr) (xs : List Surface.Expr) :
+    Option {u // Resolved w ns ls (.tuple (l :: r :: xs)) u} :=
+  (go l).bind fun ⟨_, hl⟩ => match xs with
+  | [] => do
+    let ⟨_, hr⟩ ← go r
+    return ⟨_, .pair hl hr⟩
+  | x :: rest => do
+    let ⟨_, hr⟩ ← resolveTuple go r x rest
+    return ⟨_, .tuple hl hr⟩
+
 /-- Decline syntax requiring annotations, a specialized adapter, or a
 diagnostic from the ordinary checker. This pass never guesses a symbol. -/
 def resolveExpr (w : World) (ns : Namespace) :
@@ -66,14 +80,7 @@ def resolveExpr (w : World) (ns : Namespace) :
       let ⟨_, ht⟩ ← go t
       let ⟨_, hf⟩ ← go f
       return ⟨_, .ite hc ht hf⟩
-    | .tuple [l, r] => do
-      let ⟨_, hl⟩ ← go l
-      let ⟨_, hr⟩ ← go r
-      return ⟨_, .pair hl hr⟩
-    | .tuple (l :: m :: r :: xs) => do
-      let ⟨_, hl⟩ ← go l
-      let ⟨_, hr⟩ ← go ⟨span, .tuple (m :: r :: xs)⟩
-      return ⟨_, .tuple hl hr⟩
+    | .tuple (l :: r :: xs) => resolveTuple go l r xs
     | .list [] => some ⟨_, .nil⟩
     | .list (h :: ts) => do
       let ⟨_, hh⟩ ← go h
