@@ -145,6 +145,52 @@ steps. These are reference-profile computations. Instruction execution,
 exception masks, traps, stack effects, C1 and the denormal-operand flag are
 outside their scope. No equivalence to the X86 executor is claimed.
 
+## End-to-end nearest-even bounds
+
+[Budget and flag accumulation](../../../../Silmaril/Numeric/Approx/Witness/Nearest.lean) ·
+[Theorems](../../../../Silmaril/Numeric/Approx/Witness/NearestThms.lean) ·
+[Tests](../../../../Silmaril/Numeric/Approx/Witness/NearestTests.lean)
+
+In `ErasedWitness`, `error_binary_add_mul_rne` applies to every `BinaryReal F`,
+including binary32 and binary64. Supply the three `Witness.Finite` input
+certificates with signed rational approximations `a,b,c`, arbitrary real
+actuals `x,y,z` and real input budgets `ex,ey,ez`. The two range checks are
+
+```text
+|b*c| ≤ f.maxFinite
+|a + p| ≤ f.maxFinite, where p = rounded f (b*c).
+```
+
+Here `f = F.fmt`. Both checks use only the approximate inputs. The first
+establishes that the product is finite with signed value `p`. An exact zero
+can carry either sign. The second uses that delivered product. Checking
+only the fused expression can miss intermediate overflow.
+
+The theorem derives both finite outputs and local budgets from standard
+delivery. With [`B(t) = Precision.errorBound f |t|`](rounding-precision.md),
+the total error is at most `ENNReal.ofReal` of
+
+```text
+B(a+p) + ex + B(b*c) + ey*|z| + |b|*ez.
+```
+
+The budgets use half the least quantum below the least normal magnitude and
+unit roundoff times magnitude otherwise. They can be positive for exact
+operations. Gradual underflow is allowed. `binaryAddMul` returns the erased
+operator expression together with the union of both operations' flags.
+`project_binaryAddMul` also holds outside the finite range.
+
+`error_x87_add_mul_rne` uses the same guards and budget with RC=00.
+Both steps use the same supported PC. The format `f` is the selected
+24-, 53- or 64-bit precision with extended exponent range. The theorem
+proves that both profile calls succeed and keeps their flag records separate.
+Each selected grid fits in the full storage grid. The
+[extended storage theorem](../../../../Silmaril/Numeric/Ieee754/Precision/Extended80/Thms.lean)
+then guarantees that the packed result is canonical and decodes exactly.
+Changes of PC between operations, other rounding directions and the
+separate `F32` and `F64` core-model wrappers retain the earlier conditional
+bounds.
+
 ## Check
 
 At the repository root with the pinned toolchain and dependencies,
@@ -152,6 +198,8 @@ At the repository root with the pinned toolchain and dependencies,
 ```sh
 lake build --wfail Silmaril.Proofs.Numeric.Approx.Witness.Propagation \
   Silmaril.Proofs.Numeric.Approx.Witness.Observations \
-  Silmaril.Numeric.Approx.Witness.Tests Silmaril.Numeric.Approx.Witness.IEEETests
-make check CHECK_TARGETS='+Silmaril.Numeric.Approx.Witness.Tests +Silmaril.Numeric.Approx.Witness.IEEETests'
+  Silmaril.Proofs.Numeric.Approx.Witness.Nearest \
+  Silmaril.Numeric.Approx.Witness.Tests Silmaril.Numeric.Approx.Witness.IEEETests \
+  Silmaril.Numeric.Approx.Witness.NearestTests
+make check CHECK_TARGETS='+Silmaril.Numeric.Approx.Witness.Tests +Silmaril.Numeric.Approx.Witness.IEEETests +Silmaril.Numeric.Approx.Witness.NearestTests'
 ```

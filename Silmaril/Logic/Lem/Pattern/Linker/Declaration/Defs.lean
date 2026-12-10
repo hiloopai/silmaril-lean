@@ -21,8 +21,35 @@ def lhs? (ns : Namespace) : Surface.DeclNode → Option (Surface.Pattern × Surf
       if (ns.constructorAt [x.val]).isSome then some (⟨x.span, .app ⟨x, []⟩ ps⟩, rhs) else none
   | _ => none
 
+/-- Follow explicit arrow domains through function parameters and function
+arms. Decline to infer grouping from a type alias or from a Core product. -/
+def checkParameterShape : Nat → Surface.Ty → Surface.Expr → Check Unit
+  | 0, _, e => reject e.span "pattern check depth exhausted"
+  | k+1, ty, e =>
+    match ty.val, e.val with
+    | .paren t, _ => checkParameterShape k t e
+    | _, .paren u | _, .block u | _, .typed u _ => checkParameterShape k ty u
+    | .arrow a b, .lambda (p :: qs) body => do
+      checkPatternType p a
+      checkParameterShape k b (curry qs body)
+    | .arrow a b, .cases none rows => do
+      for (p, rhs) in rows do
+        checkPatternType p a
+        checkParameterShape k b rhs
+    | _, _ => .ok ()
+
+/-- An ordinary named job keeps its usual installer. Check only the
+source grouping retained by a pending signature before handing it on. -/
 def plan (_ : Surface.Target) (s : Scope) (d : Surface.Decl) : Option (Check Publication) :=
-  (lhs? s.visible d.val).map fun (p, _) => .ok {values := names s.visible p}
+  match lhs? s.visible d.val with
+  | some (p, _) => some (.ok {values := names s.visible p})
+  | none => do
+    let .value (.plain _ b) := d.val | none
+    let (x, rhs) ← bindingRhs b
+    let ty ← s.pendingTypes.lookup x.val
+    match checkParameterShape (ty.span.stop.offset + d.span.stop.offset + 1) ty rhs with
+    | .error err => some (.error err)
+    | .ok () => none
 
 variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F} {a : Ty 0}
 

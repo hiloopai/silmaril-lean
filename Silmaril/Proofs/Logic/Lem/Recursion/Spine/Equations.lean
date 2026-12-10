@@ -125,6 +125,16 @@ theorem arm_value (M : Model (w.frag.sum (decl o.sig.result))) (δ : TyEnv o.sig
   | cons x xs =>
     simp only [Plan.arms, Arms.value, Origin.value]
     erw [bindSelf_eval, restore_eval]
+    unfold Plan.atHead
+    erw [Directives.Inline.eval_apply, eval_rename]
+    have drop (f : Val δ o.sig.result) :
+        (((Directives.Inline.shift Fin.elim0 o.elt).push (.list o.elt)).push o.sig.result).pull
+          ((((emptyEnv δ).push x).push (a := .list o.elt) xs).push f) = (((emptyEnv δ).push (a := .list o.elt) xs).push f) := by
+      funext i
+      refine Fin.cases rfl (fun j => ?_) i
+      exact Fin.cases rfl (fun k => k.elim0) j
+    erw [drop]
+    rfl
 
 theorem portable (ok : o.arms.Implements w.data w.lists u)
     (P : Development.InstallPolicy) (C : Development.Contract w.frag)

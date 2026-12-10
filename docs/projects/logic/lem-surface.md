@@ -95,7 +95,8 @@ no production here.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Parser.Types.Thms +Silmaril.Logic.Lem.Surface.Tests'
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests \
+  +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
 python3 tests/lem/check.py
 ```
 
@@ -257,6 +258,45 @@ length and type arguments depends on the first token inside the
 parentheses. Type completeness and agreement with upstream conflict
 resolution remain open.
 
+### Whole module files
+
+For any successful `parseFileNamed` call,
+[`parseFileNamed_output`][module-thms] gives the original filename and
+source, a nonempty list of declarations and the underlying lexer and
+token parser runs. The [module grammar][module-defs] additionally covers
+arbitrarily nested `module M = struct ... end`, module aliases, the five
+forms of open/include/import with source paths or unrestricted backend
+names, and unquantified `val` declarations with optional ASCII names.
+
+`Parser.moduleFragment` tests symbol tokens against `moduleExclusions`.
+It excludes other declaration keywords, `forall` and target filters.
+Comments, escaped names and backtick strings cannot trigger the test.
+It inspects neither the AST nor the parser result. With this check and
+successful parsing, `parseFileNamed_modules` derives the returned tree
+over **all** tokens before the unique EOF. It accounts for each matching
+`end`, nonempty body, capitalized module name and optional `;;`.
+`ModuleItem.range` excludes the separator from the declaration span.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+
+open Silmaril.Logic.Lem.Surface
+
+example {fn src ts f} (lex : Lexer.tokenize fn src = .ok ts)
+    (fragment : Parser.moduleFragment ts = true)
+    (parsed : parseFileNamed fn src = .ok f) :
+    f.decls.Pairwise (fun d e => d.span.stop.offset ≤ e.span.start.offset) :=
+  (parseFileNamed_modules lex fragment parsed).2.2.2.modules_ordered (Lexer.tokenize_stream lex)
+```
+
+The same ordering theorem applies to each nested body. The [worked
+example][module-test] proves success and fragment membership for
+`module M = struct val x : v (1 + 2) ;; end import M`.
+The [module][modules] and [file][file] productions specify syntax only.
+Module resolution, typing and completeness for this fragment remain
+outside the file theorem.
+
 ## Handoff to linking and elaboration
 
 [`File.mem_imports_iff`](../../../Silmaril/Logic/Lem/Surface/Thms.lean) holds
@@ -284,3 +324,8 @@ soundness result. Source assertions and theorems are data.
 [deps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/module_dependencies.ml
 [nexp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L293-L311
 [types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L186-L291
+[module-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Modules/Thms.lean
+[module-defs]: ../../../Silmaril/Logic/Lem/Surface/Parser/Modules/Defs.lean
+[module-test]: ../../../Silmaril/Proofs/Logic/Lem/Surface/Parser/Examples.lean
+[modules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1047-L1074
+[file]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1189-L1205

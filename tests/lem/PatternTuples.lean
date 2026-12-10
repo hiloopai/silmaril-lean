@@ -3,14 +3,15 @@ module
 import Silmaril.Logic.Lem.Pattern.Linker.TupleTests
 meta import Silmaril.Logic.Lem.Pattern.Linker.TupleTests
 
-/-! Replay the whole pinned Bool file and the ordering predicates and
-unconstrained tuple comparisons from Basic_classes. See patterns.sh. -/
+/-! Replay the whole pinned Bool file and the ordering definitions and
+tuple instances from Basic_classes. See patterns.sh. -/
 
 open Silmaril.Logic.Lem
 
+/-- These inclusive ranges copy the selected declarations without rewriting them. -/
 private def comparisons (lines : List String) : String :=
-  let ranges := [(5, 5), (86, 86), (103, 111), (119, 129), (198, 204), (280, 285),
-    (328, 334), (366, 368), (399, 402), (433, 436), (467, 471)]
+  let ranges := [(5, 10), (86, 129), (142, 157), (198, 204), (263, 265), (280, 289),
+    (328, 352), (366, 386), (399, 420), (433, 454), (467, 489)]
   String.intercalate "\n" (ranges.flatMap fun (first, last) =>
     (lines.drop (first - 1)).take (last - first + 1))
 
@@ -28,10 +29,26 @@ private def probes (name : String) (n : Nat) : List String :=
     let b := tuple ((List.range n).map fun j => if j = i then "true" else "false")
     [row "Less" a b, row "Greater" b a]
 
+/-- Drive every Ord method through an imported instance. The two tuples
+agree until the last position. Include both outcomes of each Boolean test. -/
+private def methods (n : Nat) : List String :=
+  let x := tuple (List.replicate n "false")
+  let y := tuple (List.replicate (n - 1) "false" ++ ["true"])
+  [s!"orderingIsLess (compare {x} {y})", s!"orderingIsGreater (compare {y} {x})",
+   s!"{x} < {y}", s!"not ({x} < {x})", s!"{y} > {x}", s!"not ({y} > {y})",
+   s!"{x} <= {x}", s!"not ({y} <= {x})", s!"{y} >= {y}", s!"not ({x} >= {y})"]
+
 private def client : String :=
   let names := ["pair", "triple", "quadruple", "quintuple", "sextuple"]
-  let rows := names.zipIdx.flatMap fun (name, i) => probes name (i + 2)
-  "open import Basic_classes
+  let rows := names.zipIdx.flatMap fun (name, i) => probes name (i + 2) ++ methods (i + 2)
+  "open import Bool Basic_classes
+    instance (Ord bool)
+      let compare = boolCompare
+      let (<)  x y = orderingIsLess (boolCompare x y)
+      let (<=) x y = orderingIsLessEqual (boolCompare x y)
+      let (>)  x y = orderingIsGreater (boolCompare x y)
+      let (>=) x y = orderingIsGreaterEqual (boolCompare x y)
+    end
     let yes x y = true
     let no x y = false
     assert priority : orderingIsLess (genericCompare yes yes false true)
@@ -49,6 +66,6 @@ public def main (args : List String) : IO Unit := do
     ("use.lem", client)]
   for target in [Surface.Target.hol, .isabelle] do
     let results ← IO.ofExcept (Pattern.Linker.TupleTests.run files target)
-    unless results == List.replicate (22 + 9 + 3 + 45) true do
+    unless results == List.replicate (22 + 9 + 3 + 45 + 50) true do
       throw (IO.userError s!"unexpected comparison results for {repr target}: {repr results}")
-  IO.println "22 Bool assertions, 9 ordering assertions, 3 genericCompare and 45 tuple probes passed for HOL and Isabelle."
+  IO.println "22 Bool assertions, 9 ordering assertions, 3 genericCompare, 45 direct and 50 overloaded tuple probes passed for HOL and Isabelle."

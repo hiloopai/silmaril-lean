@@ -52,6 +52,7 @@ def pendingType (s : Scope) (x : String) : Option (Ty 0) :=
 def destructure (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub : Publication)
     (go : Recur w s.visible []) : Check (Destructured R s src rhs pub) :=
   letI := w.types
+  (checkRowShape src rhs).bind fun _ =>
   match recur go [] rhs (domainWith? R (constructorDomain? R s.visible []) (pendingType s) src) with
   | .error e => .error e
   | .ok ⟨⟨a, u⟩, hu⟩ =>

@@ -98,6 +98,30 @@ example (l : Literal) (h : l.magnitude ≤ Std.Interchange.binary16.fmt.maxFinit
   exact l.ball?_of_contract (Literal.binary_error .binary16) h
 ```
 
+## Posits, pairs and unum cells
+
+[Posit balls](../../../../Silmaril/Numeric/Approx/Literal/Posit/Thms.lean)
+use the [2022 posit rounding rule](unum-type-iii.md).
+`posit_notation` agrees with one `Posit.roundRat` on the signed input.
+`posit_error` and `posit_ball` use `Posit.errorBound`, including nonzero
+underflow and overflow saturation. There is no input range guard. Zero radius
+is equivalent to representability. In four bits, $-2.25$ rounds to $-4$.
+The tight radius is $1.75$, greater than half the distance from $-4$ to $-1$.
+
+[Finite double-double balls](../../../../Silmaril/Numeric/Approx/Literal/DoubleDouble/Thms.lean)
+use the checked pair conversion on `l.value`. This operation rounds a high
+word, rounds the residual and normalizes. It does not implement a single
+rounding to a wider IEEE grid. For input magnitudes up to the binary64
+maximum, `doubleDouble_ball` bounds the radius by
+$\max(2^{-106}|x|,2^{-1075})$. If a finite pair represents the input and
+conversion succeeds, `doubleDouble_exact` gives a normalized exact result
+with empty flags. Rejection remains observable.
+
+[Type I unums](unum-type-i.md) supply `Word.notation_contains` and
+`Word.notation_singleton_iff`. The exact input belongs to the word's
+enclosure. The result denotes a singleton exactly on the environment's
+grid. A gap or an overflow ray remains a set of real observations.
+
 For [Type II unums](unum-type-ii.md), `E.encode_spec l.value w` says
 `l.Contains (E.decode w) ↔ E.encode l.value = w`. The word denotes a singleton
 exactly at a knot. The environment remains explicit.
@@ -109,5 +133,7 @@ lake build --wfail +Silmaril.Numeric.Approx.Literal.Thms \
   +Silmaril.Proofs.Numeric.Approx.Literal.Ball.Radius \
   +Silmaril.Numeric.Approx.Literal.Ball.Thms +Silmaril.Numeric.Approx.Literal.Tests \
   +Silmaril.Proofs.Numeric.Approx.Literal.Scalar.Conversion \
-  +Silmaril.Numeric.Approx.Literal.Scalar.Thms +Silmaril.Numeric.Approx.Literal.Scalar.Tests
+  +Silmaril.Numeric.Approx.Literal.Scalar.Thms +Silmaril.Numeric.Approx.Literal.Scalar.Tests \
+  +Silmaril.Numeric.Approx.Literal.Posit.Thms +Silmaril.Numeric.Approx.Literal.Posit.Tests \
+  +Silmaril.Numeric.Approx.Literal.DoubleDouble.Thms +Silmaril.Numeric.Approx.Literal.DoubleDouble.Tests
 ```

@@ -18,6 +18,28 @@ theorem mapM_ok {α β : Type} (f : α → Result β) (xs : List α) {ys : List 
     cases hx : f x <;> cases hs : xs.mapM f <;> rw [hx, hs] at h <;> cases h
     simp only [List.map_cons, hx, ih hs]
 
+section
+open Resolver
+
+private theorem checksTuples {ps : List Surface.Pattern} {ts : List Surface.Ty} :
+    ((ps.map agreesOnTuples).zipWith (· ·) ts).all id = true ↔
+      ∀ pair ∈ ps.zip ts, agreesOnTuples pair.1 pair.2 = true := by
+  induction ps generalizing ts with
+  | nil => simp
+  | cons p ps ih =>
+    cases ts with
+    | nil => simp
+    | cons t ts =>
+      simpa [List.all_cons] using and_congr_right (fun _ : agreesOnTuples p t = true => ih (ts := ts))
+
+theorem agreesOnTuples_tuple_iff {s t : Surface.Span} {ps ts} :
+    agreesOnTuples ⟨s, .tuple ps⟩ ⟨t, .tuple ts⟩ = true ↔
+      ps.length = ts.length ∧ ∀ pair ∈ ps.zip ts, agreesOnTuples pair.1 pair.2 = true := by
+  rw [agreesOnTuples]
+  simp only [unparenType, Bool.and_eq_true_iff, beq_iff_eq, checksTuples]
+
+end
+
 variable [TypeModel] [Observations] {F : Fragment} {M : Model F} {n : Nat} {R : Resolver M n}
   {l : Locals n} {a r : Ty n} {body : Resolver.Body F r}
   {rows : List (Surface.Pattern × Surface.Expr)} {cs : List (Clause M l a r)}
@@ -78,6 +100,13 @@ private theorem resolve_iff (p : Surface.Pattern) (v : {t : Pat M a // t.Linear}
     by_cases h : t.Linear
     · simp [bind, Except.bind, h, pure, Except.pure, Subtype.ext_iff]
     · simp [bind, Except.bind, h, Resolver.fail, show t ≠ v.val from fun e => h (e.symm ▸ v.property)]
+
+theorem resolve_typed_iff (p : Surface.Pattern) (ty : Surface.Ty) (v : {t : Pat M a // t.Linear}) :
+    R.resolve l ⟨s, .typed p ty⟩ a = .ok v ↔
+      Resolver.agreesOnTuples p ty = true ∧ R.annotation? ty = some a ∧ R.resolve l p a = .ok v := by
+  rw [resolve_iff, Resolver.check]
+  cases Resolver.agreesOnTuples p ty <;> by_cases h : R.annotation? ty = some a <;>
+    simp [h, resolve_iff, Resolver.fail]
 
 theorem resolve_pair_iff (p q : Surface.Pattern) (v : {t : Pat M (.prod a b) // t.Linear}) :
     R.resolve l ⟨s, .tuple [p, q]⟩ (.prod a b) = .ok v ↔

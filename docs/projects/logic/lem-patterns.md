@@ -83,6 +83,52 @@ the same forms. `declaration_after` transports a known pattern rule and
 `SameScope.hol_iff` gives the encoded value of a moved term in Core's
 induced sorted HOL interpretation.
 
+### Recovering the interpretation in a complete file
+
+Import [`Pattern.Linker.Standard.Thms`](../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean)
+for results about [`Standard.linkSources`](lem-standard.md). For its returned
+`Standard.Linked` development, the following results need no assumptions
+about the behavior of individual hooks.
+
+- `standard_bindings` takes an occurrence of an active plain declaration in
+  the parsed files and a proof that `bindingRhs` returns `none`. It gives
+  `SourceBindings` in the final world.
+- `standard_definition` takes membership of an ordinary definition job
+  and `Encloses` for its RHS. It gives a `SavedBody` with the original
+  key and declared signature when present. The body agrees with the
+  linked symbol at every type assignment. It has an `EnclosedOrigin`.
+- `class_origin` applies to a checked `Classes.Adapter.ChildOf` from a
+  qualified definition or instance field. Supply `GovernedExpr.standard`
+  for the enclosing policy. The typed term retains the original dictionary
+  locals through later extensions. The class adapter's `Realizes` relates
+  this body to the installed symbol applied to its dictionaries.
+
+`Encloses` permits leading lambda parameters and transparent parentheses,
+blocks and type annotations above a required node. For example, in
+`pairCompare cmpa cmpb (a1, b1) (a2, b2)`, the first two parameters
+can be ordinary binders. `EnclosedOrigin` follows these as actual Core
+lambdas down to an `Origin`. At that node `Origin.denotes` gives the
+first-match rule and checked children in their scopes. The value is
+preserved for every type assignment and local environment. This inversion
+does not search arbitrary subexpressions.
+
+For a custom policy, inclusion lets the hook produce a valid derivation.
+To invert that derivation, `GovernedExpr` and `Governed` exclude direct
+rules at the node and require a step with the pattern semantics and its
+children. Combine the [component proofs](../../../Silmaril/Logic/Lem/Pattern/Linker/Composition/Thms.lean)
+by `union`. Use `origin_in`, `enclosed_origin`, `definition_origin`,
+`premise_origin` or `source_bindings_in` with the resulting proof.
+
+```lean
+import Silmaril.Logic.Lem.Pattern.Linker.Composition.Thms
+open Silmaril.Logic.Lem Pattern.Linker
+
+example (P : Profile) (t : Surface.Target) (D : Core.TypeModel)
+    (e : Surface.ExprNode) (h : Encloses e) :
+    GovernedExpr P ((rulesWith P t D).union (Classes.Adapter.rules t) rfl) e :=
+  .union .self (.classes h) rfl
+```
+
 ### Combining pattern views
 
 Use `Elaboration.Adapter.combine` for independent features. The recursive
@@ -136,8 +182,9 @@ semantic assumption is needed. The search stops at intervening binders,
 does not combine partial type information from different rows and does
 not instantiate polymorphic constructors. Use a signature or parameter
 annotations for ambiguous cases. The [examples and rejection tests](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
-combine the generated datatype views, scalar library and pattern hooks
-on the same carriers.
+use the standard linker. A constrained comparison dispatches through
+two dictionaries on distinct carriers under two triple patterns. Removing
+a dictionary constraint or the `GT` arm makes the file fail to link.
 
 ## Checking expressions and definitions
 
@@ -340,6 +387,22 @@ parts with disjoint binder names. `Pat.matches_pair` threads the resulting
 environments from left to right. These laws hold for arbitrary types and
 resolvers, including when the last component is itself a product.
 
+The [Lem type checker][tuples] distinguishes tuple arities. For example,
+`let (x, y, z) = (true, (false, true))` is a type error. The common
+linker's `checkTupleShape` checks a visible scrutinee or RHS against
+`Linker.tupleTemplate`. A binder leaves a hole for a whole product.
+`Linker.checkParameterShape` checks arrow domains of a pending ordinary
+signature against leading parameters or `function` arms. For an annotated
+pattern, `Resolver.resolve_typed_iff` requires `agreesOnTuples`, equality
+of the resolved Core type and successful resolution of the unchanged
+subpattern. `Resolver.agreesOnTuples_tuple_iff` gives length equality
+and agreement of every corresponding component.
+
+These checks use explicit groups. They do not reconstruct the arity of
+an imported value, expand aliases, or track a separate shape through
+inference. The matching laws at a known Core type still use the
+right-associated layout.
+
 [VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
 extensionality by position and a law that index `i` in a slice reads index
 `start + i` in the original vector. The example uses Core's sized `Fin k`
@@ -430,20 +493,37 @@ the packed parameters. The comparison checks that HOL4 and Isabelle
 files were generated from the original definitions. It does not execute either prover. The [Lean regressions](../../../Silmaril/Logic/Lem/Pattern/Tests.lean)
 also exercise rejected inputs, partial records, ordering and vector segments.
 
-The same script [replays](../../../tests/lem/PatternTuples.lean) the
-complete pinned `Bool.lem`, selected ordering definitions and the
-unconstrained comparisons from `pairCompare` to `sextupleCompare`.
-The [common linker](lem-elaboration.md) accepts the original flat
-product signatures, probe arguments and annotated `genericCompare`.
-For each target it evaluates 22 Boolean assertions, nine ordering
-assertions, three `genericCompare` probes and 45 tuple comparisons. Each position is tested as the
-first difference in both directions, with later differences reversed.
-The Lean replay excludes class and instance declarations, external
-equality and backend representations of ordering. The same 48 client
-probes also run against the full pinned OCaml library.
+A kernel-checked [triple example](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
+binds three names in a file and matches the reconstructed triple. Both
+rows match and would return different Booleans. The first row wins.
+The [shallow client](lem-shallow.md) in that example also exports
+`applyMiddle` and proves `applyMiddle f (x,y,z) = f y` for arbitrary
+pointed carriers of the three components and the result.
+
+The [ordering replay](../../../tests/lem/PatternTuples.lean) uses
+`Standard.linkSources` with the complete pinned `Bool.lem` and selected
+[Basic_classes][comparisons] declarations. It includes the original
+ordering datatype, backend directives, `genericCompare`, and the
+`Ord` and `SetType` instances for pairs through sextuples. The client
+defines `Ord bool` using `boolCompare`. For each target there are
+22 Boolean and nine ordering assertions plus 98 client checks.
+
+| Client checks | What they exercise |
+| --- | --- |
+| 3 | Priority, equality and fallback in `genericCompare` |
+| 45 | Equality and the first difference at each tuple position in both directions, with subsequent differences reversed |
+| 50 | Imported `compare` and both outcomes of `<`, `<=`, `>` and `>=` at each arity |
+
+The same 98 assertions run against the complete upstream OCaml library.
+The selected Silmaril input excludes equality and the undefined comparison
+defaults. The `SetType` method is inactive on the two prover targets.
+Core erases a flat tuple and its right-associated encoding to the same
+product type. Agreement on these comparisons does not establish which
+instance will be selected when flat and nested instances give different answers.
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
-[comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L471
+[comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L489
+[tuples]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L968-L999
 [grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L342-L389
 [ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L1890-L1976
 [bindings]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1636-L1712
