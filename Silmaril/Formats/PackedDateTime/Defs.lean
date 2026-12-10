@@ -6,7 +6,7 @@ public import Silmaril.Formats.ISO8601.Defs
 /-! # Bounded compact datetime text and signed packed dates
 
 These project profiles use the proleptic Gregorian calendar with astronomical
-year numbering. See docs/projects/packed-datetime.md for their contracts.
+year numbering. See docs/projects/numerics/packed-datetime.md for their contracts.
 -/
 
 @[expose] public section

@@ -14,14 +14,11 @@ public import Silmaril.Logic.Concrete.Codec.Thms
 **Soundness** for the standard interpretation, in every universe: `kernel_soundFor` (the kernel
 on propositions, from `HOLLight.Derives.sound`).
 
-**Consistency**, relative to Lean and to the standard model of the initial signature at universe
-0:
-* `kernel_consistent`: pure HOL does not derive `⊥`;
-* `classical_consistent'`: neither does HOL with HOL Light's three classical axioms ETA_AX,
-  SELECT_AX and INFINITY_AX (`classicalTheory`). This restates `HOLLight.classical_consistent`
-  as consistency of the consequence system.
-
-No claim is made for further axioms or signatures.
+**Consistency.** Models with carriers in `Type 0` witness consistency relative to Lean.
+`kernel_consistent` rules out a hypothesis-free derivation of falsity in pure HOL.
+`classical_consistent'` does so for ETA_AX, SELECT_AX and INFINITY_AX.
+`classical_consistent_over` extends this result to any bare signature by expanding
+the initial model. Further object axioms require a model satisfying them.
 
 **Over S-expressions.** `decodeProp_eq_some_iff`: the pipeline decode, then type-check, then
 require `bool` accepts exactly the canonical forms of propositions. `decodeProp_eq_none_iff` names
@@ -45,6 +42,15 @@ open Silmaril.Logic.Smt (SE)
 
 universe u
 
+theorem HOLProp.meaning_iff_truth {S : HolSig} (x : (points.{u} S).Model) (p : HOLProp S) :
+    p.meaning x ↔ Carrier.Truth (denote x.1 x.2.1 x.2.2 p.2) :=
+  Checked.holds_iff x.1 x.2.1 x.2.2 ⟨p.1, p.2⟩
+
+@[simp] theorem HOLProp.meaning_ofQuote {S : HolSig} {p : Shallow.Term.{u} S.sig [] .bool}
+    (x : (points.{u} S).Model) (q : Shallow.Quote S.sig [] .bool p) :
+    (ofQuote q).meaning x ↔ Carrier.Truth (p x.1 x.2.1 x.2.2 BoundEnv.empty) :=
+  q.holds_iff x.1 x.2.1 x.2.2
+
 /-- **Soundness of the kernel for HOL's standard interpretation**, in every universe. -/
 theorem kernel_soundFor (S : HolSig) : (kernel S).SoundFor (points.{u} S) := kernel_le_seq
 
@@ -53,12 +59,16 @@ theorem kernel_consistent : (kernel initialSig).ConsistentWrt (falsityProp initi
   consistentWrt_of_sound (kernel_soundFor.{0} initialSig) standardPoint (fun _ h => by cases h)
     (fun h => Holds.not_falsity h)
 
+/-- Adding arbitrary symbols to the signature preserves consistency of the
+three classical axioms. The witness gives the added symbols no extra laws. -/
+theorem classical_consistent_over (S : HolSig) :
+    (kernelFrom S classicalTheory).ConsistentWrt (falsityProp S) [] :=
+  consistent_of_model (defaultModel.{0} S) (defaultModel.{0} S).models_classical
+
 /-- **HOL with ETA, SELECT and INFINITY is consistent.** -/
 theorem classical_consistent' :
     (kernelFrom initialSig classicalTheory).ConsistentWrt (falsityProp initialSig) [] :=
-  fun h => by
-    simp only [kernelFrom, falsityProp, HOLProp.falsity] at h
-    exact classical_consistent h
+  classical_consistent_over initialSig
 
 theorem kernel_nontrivial : (kernel initialSig).ContextConsistent [] :=
   fun h => kernel_consistent (h _)

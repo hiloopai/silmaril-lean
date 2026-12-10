@@ -149,7 +149,7 @@ def expand_imports(mod):
 def renumber_implicit(mod, explicit):
     """Number the implicit types (those after the first `explicit` type definitions) in
     order of first use outside the type section. Upstream and the text format append
-    them in different orders (see `docs/projects/wasm-wax-full-text.md`); this makes the
+    them in different orders (see `docs/projects/wasm/wasm-wax-full-text.md`); this makes the
     two numberings comparable without hiding any other difference."""
     defs = [f for f in mod if isinstance(f, list) and f[:1] in (["type"], ["rec"])]
     count = sum(len(f) - 1 if f[0] == "rec" else 1 for f in defs)

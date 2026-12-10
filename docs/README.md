@@ -10,8 +10,8 @@ shows the project's problems and evidence.
 - Read the [library design](design.md), [contributing rules](../AGENTS.md) and
   [coding conventions](conventions/README.md) before adding a topic.
 - Learn with the [Cambridge courses](courses/cambridge.md) or
-  [try the Wasm tools](projects/wasm.md).
-- Use the [project records guide](projects/silmaril-projects.md) to register artifacts and
+  [try the Wasm tools](projects/wasm/wasm.md).
+- Use the [project records guide](projects/tools/silmaril-projects.md) to register artifacts and
   problems. Look up source citations and hashes in the [bibliography](../references.bib).
 
 ## Reference guides
@@ -30,7 +30,7 @@ shows the project's problems and evidence.
 - **Processes and machines** — [Linux process layer](LPSProcess.md),
   [RISC-V](RiscVLPS.md), [x86-64](x86.md), [simulator ABI](wasm-sim-abi.md),
   [SHA compression](Sha256CompressionProcess.md) and [LPS release notes](releases/process-lps-v0.1.md).
-- **Science and visualization** — [Time, numerics and geography](projects/topics/numerics.md)
+- **Science and visualization** — [Time, numerics and geography](projects/numerics/README.md)
   and the [Vega-Lite catalog](vega-lite-catalog.md).
 
 ## Schemas and test data
@@ -38,4 +38,4 @@ shows the project's problems and evidence.
 - [Project records schema](schemas/silmaril-records.v0.2.schema.json)
 - [CAS test vectors](schemas/silmaril-cas-golden-vectors.v1.json)
 - [Wasm acceptor suite schema](schemas/wasm-acceptor-suite.v1.schema.json) and
-  [benchmark guide](projects/wasm-benchmarks.md)
+  [benchmark guide](projects/wasm/wasm-benchmarks.md)

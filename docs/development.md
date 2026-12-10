@@ -56,7 +56,7 @@ docker run --rm -v "$PWD:/workspaces/silmaril:ro" silmaril-dev \
 
 The smoke check interprets and natively compiles a Lean program, compiles and runs
 a small C program, checks Python and Node, and assembles and executes a small Wasm
-module with the optional reference tools. It checks the environment; the [Wasm project guide](projects/wasm.md)
+module with the optional reference tools. It checks the environment; the [Wasm project guide](projects/wasm/wasm.md)
 describes the toolkit's own build and release tests. The development-environments
 CI workflow runs this check on Linux for both the container and Nix shell.
 

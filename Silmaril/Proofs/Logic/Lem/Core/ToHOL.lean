@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.HOL.Soundness
 public import Silmaril.Logic.Lem.Core.ToHOL.Defs
+import Silmaril.Proofs.Logic.Lem.Core.Application
 
 public section
 
@@ -9,8 +10,36 @@ namespace Silmaril.Logic.Lem.Core.ToHOL.Proofs
 
 variable {F : Fragment} {n d : Nat} {Γ : Ctx n d} {a b : Ty n}
 
+private def tag : {k : HOL.Kind} → Family n k → Option (Σ c : TypeCtor, Fin c.numArity → Nat)
+  | _, .named c sizes => some ⟨c, sizes⟩
+  | _, _ => none
+
+private def head : {k : HOL.Kind} → HOL.Fam (sig F n) k → Option (Σ c : TypeCtor, Fin c.numArity → Nat)
+  | _, .tyApp f _ => head f
+  | _, .primFam s => tag s
+  | _, _ => none
+
+private theorem head_applyArgs (k : Nat) (f : HOL.Fam (sig F n) (HOL4.kind k))
+    (xs : Fin k → HOL.Ty (sig F n)) : head (applyArgs k f xs) = head f := by
+  induction k with
+  | zero => rfl
+  | succ k ih => rw [applyArgs, ih]; exact head.eq_1 (HOL4.kind k) .star (xs 0) f
+
+private theorem head_named (c : TypeCtor) (xs : Fin c.numArity → Nat) (as : Fin c.arity → Ty n) :
+    head (ty F (.named c xs as)) = some ⟨c, xs⟩ := by
+  rw [ty, head_applyArgs]
+  exact head.eq_2 (F := F) (n := n) (HOL4.kind c.arity) (Family.named c xs)
+
+theorem named_head_inj {c d : TypeCtor} {xs : Fin c.numArity → Nat} {ys : Fin d.numArity → Nat}
+    {as : Fin c.arity → Ty n} {bs : Fin d.arity → Ty n}
+    (h : ty F (.named c xs as) = ty F (.named d ys bs)) : c = d ∧ HEq xs ys := by
+  have e := congrArg head h
+  simp only [head_named, Option.some.injEq, Sigma.mk.injEq] at e
+  exact e
+
 theorem kinded (F : Fragment) (a : Ty n) : HOL.Kinded (ty F a) := by
   induction a with
+  | named c sizes args ih => exact kinded_applyArgs _ _ (.primFam _) ih
   | param i => exact .primFam _
   | bool => exact .boolTy
   | nat => exact .primFam _
@@ -40,6 +69,8 @@ private theorem cast_apply {A B C D : Type} (ha : A = C) (hb : B = D)
   cases ha
   cases hb
   rfl
+
+variable [TypeModel]
 
 private theorem encode_app (F : Fragment) (δ : TyEnv n)
     (f : Val δ (.arr a b)) (x : Val δ a) :

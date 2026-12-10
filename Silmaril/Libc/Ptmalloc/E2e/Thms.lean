@@ -15,7 +15,7 @@ public import Silmaril.Proofs.Libc.Ptmalloc.E2e.PinsSys
 /-!
 # ptmalloc: end to end
 
-The top of the development: the four layers composed (guide: `docs/projects/ptmalloc.md`).
+The top of the development: the four layers composed (guide: `docs/projects/systems/ptmalloc.md`).
 
 * version-generic (`Silmaril.Proofs.Libc.Ptmalloc.E2e.Inst`): `E2e.malloc_tcacheHit`,
   `E2e.free_intFree` (the model's world-level calls on the tcache paths are the leaf/body on the

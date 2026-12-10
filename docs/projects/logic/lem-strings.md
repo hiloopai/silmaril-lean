@@ -1,0 +1,262 @@
+# Lem byte strings, display classes and migration aliases
+
+The source is [Lem 3802cb0][pin]. Use [Standard.linkSources][standard]
+with either `.hol` or `.isabelle`. The scalar profile supplies
+`char` as `UInt8`, `string` as `List UInt8`, both conversion identities
+and byte length. The profiles distinguish the Lem types even where the
+carriers coincide. These equations concern decoded bytes. Raw UTF-8 text
+can have several bytes per character.
+
+## External values
+
+Import [Library.Strings.Linked.Thms][linked]. For each of the following
+names the theorem takes a scoped specification job in the linked chain
+and its canonical key. It gives a final lookup and the equation at every
+assignment. It needs no hypothesis about the result of evaluating the
+symbol. Use [Numbers.Op.hol4_iff and isabelle_iff][obs] to evaluate any
+typed Boolean observation of that symbol in the corresponding expanded
+target model.
+
+| String_extra name | Selection | Equation and domain |
+| --- | --- | --- |
+| `ord` | both | `linkedOrd`, `ord_bound`. Every character has a code below 256. |
+| `chr` | both | `linkedChr`, `chr_ord`, `ord_chr_iff`. Code round-trip holds exactly below 256. |
+| `stringFromNat`, `stringFromNatural` | HOL4 | `linkedNat`, `linkedNatural`, `fromNat_eq`, `fromNatural_eq`. Agreement for every unbounded natural number. |
+
+[HOL4's char_BIJ][holchar] uses the subset of numbers below 256.
+For larger arguments the executable profile chooses reduction modulo
+256 as a total completion. HOL4's computation rule fails above 255.
+[Isabelle2026's String theory][isachar] takes bits 0 through 7 in that
+order. `char_of_bit` and `of_char_of` give the bit and remainder laws
+for **all** inputs.
+
+The [decimal proof][dec] compares the [Lem accumulator][extra] with
+HOL4 [REVERSE (MAP HEX (n2l 10 n))][ascii]. The [digit recursion][pos]
+emits a zero digit when its input is zero. The Lem helper returns its
+accumulator there, so the wrapper supplies the byte 48. Every other
+digit has code 48 through 57. `readDecimal` inverts the result with the
+existing HOL4 `Numbers.toNum`. Both profiles keep the signed source
+bodies, which use the magnitude conversions in Num and prefix byte 45
+for negative inputs. Isabelle keeps both unsigned source bodies too.
+
+The [signed display equation][signed] uses these same magnitude and
+sign operations. `alphabet` bounds every byte of the unsigned
+display. `signed_hol` and `signed_isabelle` give left inverses using
+the existing [Num_extra parser equations][parser]. They hold for all
+integers and every choice for Isabelle's failed character match.
+`signed_injective` follows. These are equations on the byte carrier.
+The prover runs below separately check the round-trip for the actual
+generated definitions.
+
+The [recursion adapter][ranked] handles the original tail calls
+with a changing accumulator. Its tests provide explicit executable
+arithmetic and equality dictionaries. For any represented instance,
+`Ranked.Arms.decimal` needs the recursive equation, the zero test
+and return value, division by ten and the digit pushed onto the
+accumulator. The termination check alone does not imply these laws.
+
+## Printer obligations and source bodies
+
+The [list policy][sites] checks the exact ordered printer arguments and
+the visible scheme. It records the two type printers at the initial
+scalar heads, the two distinct theory imports of String_extra and
+Show's HOL4 import. Standard also checks the three scalar printer
+spellings, including the empty Isabelle backend head applied to `s`.
+`Lists.Records.repAt` preserves a live symbol across later imports.
+The printer for `stringAppend` belongs to the canonical operator `^`.
+Isabelle's `case_list` takes the empty branch, cons branch and input in
+that order. HOL4 `SUB` takes the **pair** of string and index.
+`Strings.nth_eq` applies the existing List_extra equation at offsets
+strictly below byte length. Neither arbitrary printer text nor a scheme
+match proves semantic agreement with a backend library.
+
+- Both prover selections of [stringCompare][extra] always yield `EQ`.
+  The ordering assertions are OCaml-only.
+- [Show][show] wraps strings in quotes without escaping their contents.
+  Its list, pair, option and Boolean instances are ordinary source code.
+- [Show_extra][showextra] delegates to the numeric conversions and
+  `Set_extra.toList`. Display order depends on that enumeration.
+  The relation formatter tests transitivity before pruning edges.
+- [Transform][transform] is a migration library. The `tc` printer selects
+  the Lem target only. The seven bitwise specifications have no body.
+  None of these eight names has a prover interpretation here.
+
+## Pattern declarations
+
+The [two exhaustive families][patterns] name the constructors in source
+order. Standard requires the matching family in the current namespace,
+the original constructor bodies, their dependencies at definition time
+and live schemes at the declaration. A qualified use or re-export
+resolves the canonical key. Transform's option patterns reuse the same
+datatype tags, payloads and selectors as `Maybe.Nothing` and
+`Maybe.Just`.
+
+The [option proofs][option] use Standard on [Maybe's datatype][maybe]
+and [Transform's type, aliases and pattern declaration][optionbody].
+Only the `Pervasives_extra` facade is reduced to a re-export of Maybe.
+`linked_ok` certifies the entire link of that batch under either
+selection. `none_eq` and `some_eq` identify both bindings with their
+imported constructors at every type assignment. The proof reads the
+actual scope where each identifier was checked and identifies its
+inferred and checked substitutions with the identity.
+
+`represents` checks the allocated fields and gives a bijection from
+Lean's `Option` preserving both constructors. In particular
+`none_ne_some` separates the two patterns for every payload.
+`none_targets` and `some_targets` prove the typed HOL4 and Isabelle/HOL
+equations between the linked globals for any common type substitution
+and HOL4 vocabulary. These are comparisons in the models induced by
+the linked runtime.
+
+For [String][string] the [pattern kit][kit] uses only the existing
+scalar conversions, list operations, pair operations and pattern tests.
+`Kit.empty_test` and `Kit.cons_test` prove inversion at every assignment
+and environment in any model including those primitives. The
+`empty_route` and `cons_route` lemmas justify coverage, including
+successive matches on a tail. The fixed observations on the scalar
+heads extend the existing datatype coverage table.
+[Standard's first-match theorem][firstmatch] applies to the resulting
+cases. The checker requires a live `string_case` at the expected type.
+It compiles patterns with the verified selectors and never assumes that
+an arbitrary replacement body implements case analysis.
+
+For the eight prover-unavailable names, [Transform.unavailable][absent]
+takes a successful Standard link and a type-only publication in its
+jobs. It recovers the source specification and checked type and excludes
+both ordinary and numeric-family implementations throughout the chain.
+
+## Equations of parsed source definitions
+
+Import [Library.Strings.Source.Display][display]. The
+[source batch][batch] contains the original List append, the scalar
+conversion specifications, the String append and constructor bodies,
+and the polymorphic case function. The import headers select just
+the dependencies of these declarations. The proofs use the library,
+recursion, pattern and directive adapters over
+`Scalar.types TypeModel.unit`. The second link adds the class adapter,
+the original `Show string` instance and a client that resolves `show`.
+
+The only selection hypothesis is `t = .hol ∨ t = .isabelle`.
+[The source equations][equations] quantify over arbitrary byte lists.
+`append_eq` reduces the actual imported recursion to a fold and proves
+its invariant by induction. `case_eq` allows every result type assignment
+and both branch arguments. `pattern_agreement` identifies the values of
+any verified pattern kit with the parsed empty and cons constructors.
+`quote_eq` gives byte 34, the input unchanged, then byte 34.
+
+`append_realized` and `quote_realized` give the actual symbol, final
+lookup and assignment law for the two [typed observation theorems][obs].
+The observations use the closed Boolean test supplied by the caller
+and the expansion of the linked runtime. The HOL4 translation also
+takes a name supply. The observation specifications are never installed
+over the source definitions. These proofs concern the two specified
+links. The following replay exercises the combined Standard policy.
+
+## Verification
+
+```sh
+make check CHECK_TARGETS="\
++Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
++Silmaril.Logic.Lem.Library.Strings.Pattern.Tests \
++Silmaril.Logic.Lem.Library.Strings.Signed.Thms \
++Silmaril.Logic.Lem.Library.Strings.Source.Display \
++Silmaril.Logic.Lem.Library.Strings.Tests \
++Silmaril.Logic.Lem.Library.Transform.Options.Thms \
++Silmaril.Logic.Lem.Library.Transform.Thms \
++Silmaril.Logic.Lem.Recursion.Ranked.Tests \
++Silmaril.Logic.Lem.Standard.Tests"
+python3 -B tests/lem/library/strings/verify.py /path/to/lem standard
+```
+
+The [regressions][tests] continue a linked source chain, run Show with
+embedded quote, zero and high bytes, distinguish a live Isabelle body
+from the HOL4 decimal external, and reject swapped or mistyped printers.
+The [replay][replay] checks the hashes of the pinned library files.
+It attempts all five original import closures and reports the first
+link failure for each selection. [Separate fixtures][fixtures] replay
+unaltered declaration ranges with imports cut down to their dependencies.
+Transform's import facade re-exports the needed original declarations.
+The runner checks option and pair display, concatenation, the comparison
+counterexample, nested option patterns, the reordered fold and all four
+HOL4 numeric display instances. The numeric fixture retains just the
+less-than field of the imported signed orderings. It exercises zero,
+positive and negative inputs. The whole closures and the probes for list display,
+decimal recursion and replication are diagnostic. A passing slice does
+not establish a successful whole-library link.
+
+### Generated prover theories
+
+Use Python 3.12 or newer, build `bin/lem` at the [pin][pin] and follow
+the [HOL4 and Isabelle2026 setup][setup]. The runner checks the hashes
+of the generated theories and support files before making the
+compatibility changes below. It works in a temporary directory.
+
+```sh
+python3 -B tests/lem/library/strings/verify.py /path/to/lem hol
+python3 -B tests/lem/library/strings/verify.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+Both runs build the complete Show_extra and Num_extra import closures and prove the
+28 unconditional String and 14 String_extra assertions. They check
+the names in source order and reject open assertions and oracle
+dependencies. Isabelle uses `code_simp` in place of `normalization`.
+HOL4 uses the current dynamic flag API and a proof-producing auxiliary
+runner. The generated definitions and assertion terms stay unchanged.
+
+The [HOL4][hdisplay] and [Isabelle][idisplay] proofs cover character
+codes, the empty separator, comparisons, list and string display,
+numeric dictionary agreement and the relation formatter. Set display
+has a distinct enumeration witness for finite sets. Its order is
+unspecified. HOL4 discharges the two helper termination conditions by
+the measure of the first argument and proves agreement with
+`num_to_dec_string` for every input. Isabelle proves the two live
+helper bodies agree and finishes the list recursion proofs.
+`signed_roundtrip` and `integer_roundtrip` prove that the actual
+`integerOfString` reads the outputs of the two signed display
+dictionaries back to the original integer for every input. The
+Isabelle proof uses the [generated parser laws][ilaws] and a fold
+invariant for every accumulator. HOL4 uses the native decimal
+inversion and digit theorems.
+
+The pinned compiler rejects [Transform.List.find][find] on both
+selections because `find_non_pure` is unbound. The driver checks this
+diagnostic and reruns the compiler on the original blocks on either
+side of line 213. That check covers emission only. The prover runs
+check individual printed statements and do not verify the compiler.
+
+[pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[standard]: lem-standard.md
+[extra]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string_extra.lem
+[show]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show.lem
+[showextra]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem
+[transform]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem
+[holchar]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/stringScript.sml#L16-L58
+[isachar]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/String.thy
+[ascii]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/ASCIInumbersScript.sml#L14-L109
+[pos]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/numposrepScript.sml#L15-L49
+[dec]: ../../../Silmaril/Logic/Lem/Library/Strings/Thms.lean
+[linked]: ../../../Silmaril/Logic/Lem/Library/Strings/Linked/Thms.lean
+[obs]: ../../../Silmaril/Logic/Lem/Library/Numbers/Thms.lean
+[sites]: ../../../Silmaril/Logic/Lem/Library/Lists/Sites.lean
+[tests]: ../../../Silmaril/Logic/Lem/Library/Strings/Tests.lean
+[string]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string.lem
+[patterns]: ../../../Silmaril/Logic/Lem/Library/Strings/Pattern/Sites.lean
+[kit]: ../../../Silmaril/Logic/Lem/Library/Strings/Pattern/Defs.lean
+[firstmatch]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean
+[absent]: ../../../Silmaril/Logic/Lem/Library/Transform/Thms.lean
+[display]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Display.lean
+[batch]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Defs.lean
+[equations]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Thms.lean
+[replay]: ../../../tests/lem/library/strings/verify.py
+[fixtures]: ../../../tests/lem/library/strings/standard.py
+[setup]: lem-numbers.md#all-generated-assertions
+[hdisplay]: ../../../tests/lem/library/strings/StringDisplayScript.sml
+[idisplay]: ../../../tests/lem/library/strings/String_Display.thy
+[find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213
+[option]: ../../../Silmaril/Logic/Lem/Library/Transform/Options/Thms.lean
+[maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17
+[optionbody]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L34-L40
+[signed]: ../../../Silmaril/Logic/Lem/Library/Strings/Signed/Thms.lean
+[parser]: ../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Thms.lean
+[ranked]: lem-recursion.md#a-changing-accumulator-and-a-quotient
+[ilaws]: ../../../tests/lem/library/numbers/NumberLaws.thy

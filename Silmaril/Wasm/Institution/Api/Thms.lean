@@ -7,7 +7,7 @@ public import Silmaril.Wasm.Institution.Api.Graphs.Defs
 /-!
 # The Wasm institution API: examples
 
-Small checks that the API reads as intended; `docs/projects/logic-inst.md` ("wasm")
+Small checks that the API reads as intended; `docs/projects/logic/logic-inst.md` ("wasm")
 quotes them next to the statements they replace.
 
 * `⊨` and the `simp` transfer lemma `Translation.sat_sen_iff'`;

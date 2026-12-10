@@ -190,10 +190,10 @@ regressions. These modules ship with the pinned toolchain.
 [rfc-leap]: https://www.rfc-editor.org/rfc/rfc3339.html#appendix-C
 [iso]: ../../../Silmaril/Numeric/Gregorian/ISODate/Thms.lean
 [month]: ../../../Silmaril/Numeric/Gregorian/Month/Thms.lean
-[gregorian]: ../../../docs/projects/gregorian-civil-date.md
+[gregorian]: ../../../docs/projects/numerics/gregorian-civil-date.md
 [greg-tests]: ../../../Silmaril/Numeric/Gregorian/Tests.lean#L18
 [greg-thms]: ../../../Silmaril/Numeric/Gregorian/Thms.lean#L13
-[julian]: ../../../docs/projects/julian-chronology.md
+[julian]: ../../../docs/projects/numerics/julian-chronology.md
 [julian-thms]: ../../../Silmaril/Numeric/Julian/Thms.lean#L14
 [julian-tests]: ../../../Silmaril/Numeric/Julian/Tests.lean#L33
 [act]: https://www.legislation.gov.uk/apgb/Geo2/24/23/section/1.
@@ -207,6 +207,6 @@ regressions. These modules ship with the pinned toolchain.
 [sunset]: https://news.ycombinator.com/item?id=4130904
 [python-doc]: https://docs.python.org/release/3.13.0/library/datetime.html#datetime.date
 [python-src]: https://github.com/python/cpython/blob/v3.13.0/Modules/_datetimemodule.c#L638
-[history]: ../../../docs/projects/historical-leap-year.md#primary-source-pins
+[history]: ../../../docs/projects/numerics/historical-leap-year.md#primary-source-pins
 [excel-tests]: ../../../Silmaril/Numeric/HistoricalLeapYear/Tests.lean#L26
 [azure-tests]: ../../../Silmaril/Numeric/HistoricalLeapYear/Tests.lean#L74

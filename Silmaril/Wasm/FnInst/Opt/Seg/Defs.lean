@@ -8,7 +8,7 @@ public import Mathlib.Data.List.Infix
 
 /-! # A straight-line Wasm fragment with calls: segments, holes, environments
 
-The object language of the optimiser rules (docs/projects/logic-inst.md). It is a
+The object language of the optimiser rules (docs/projects/logic/logic-inst.md). It is a
 small fragment of Wasm function bodies, enough to state the peephole rules of
 wasm-opt's `OptimizeInstructions`, `Vacuum`, `SimplifyLocals` and `rse-line`
 subrules over one value type (`i32`):

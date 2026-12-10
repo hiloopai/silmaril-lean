@@ -8,7 +8,7 @@ public import Init.Data.BitVec.Lemmas
 Derived from Ben Joffe (2026), `algorithms/benjoffe_fast32_v2.hpp` at
 `e35f46b8e1a2d35433dc1b84f2ea02d9166b1602` (Boost Software License 1.0).
 Source attribution, license and compiler profile are in
-`docs/projects/benjoffe-fast32-v2.md`. The signed epoch is 1970-01-01.
+`docs/projects/numerics/benjoffe-fast32-v2.md`. The signed epoch is 1970-01-01.
 -/
 
 @[expose] public section

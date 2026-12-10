@@ -1,0 +1,730 @@
+# Lem source syntax and file parser
+
+[Surface.Defs](../../../Silmaril/Logic/Lem/Surface/Defs.lean) reads a whole Lem file.
+[Surface.Syntax.Defs](../../../Silmaril/Logic/Lem/Surface/Syntax/Defs.lean) exposes the
+untyped datatypes separately. The parser has no I/O or Lean syntax extensions.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Thms
+meta import Silmaril.Logic.Lem.Surface.Defs
+
+open Silmaril.Logic.Lem.Surface
+
+#eval (parseFileNamed "demo.lem" "open import A.B let f x = x").map
+  (fun f => f.imports.map (·.root.val))
+```
+
+`parseFileNamed filename source` returns `Except Diagnostic File`.
+`parseFile source` uses `<input>` as the filename. Success retains the original
+text and all declarations in order. Failure reports a range and message.
+Physical offsets are zero-based UTF-8 bytes, with the end excluded. Diagnostic
+lines and byte columns start at one and honor line directives. Spans on names,
+types, lengths, patterns, expressions and declarations allow source lookup.
+Comments and optional separators remain in the source text. Grouping parentheses
+have nodes. Infix names in prefix position lose their surrounding punctuation
+in the name value.
+
+## Reference
+
+The [Cambridge manual](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html)
+describes file organization in §6, the grammar in §7 and backend linking and classes
+in §§8–9. For acceptance, precedence and ambiguities use the actual lexer, grammar
+and semantic actions in [rems-project/lem at `3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`][lem].
+The repository also contains a [versioned manual][manual].
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Cambridge HTML consulted | `c85516746f0649a4a444e3d2ffa318f270fcba72aec251ce88d313c0e34fbbd4` |
+| Versioned HTML | `8932a4e60d2b1bb09fbd2d8f0f40494972cad80ceb968b776e1e814ea565e567` |
+| [`src/lexer.mll`][lex] | `7831578006728b1b69098929ad0aa84c0ef47b43424e62cf233e94854f130b36` |
+| [`src/parser.mly`][grammar] | `e1865296519cacf6910af933b391868a15cb49e6a219bd96a188a3f06d8b916e` |
+| [`src/util.ml`][unescaped] | `7b7199effa0ed58eb8e2f1262b678d8d170c0aff1bd69c935bd4527bbaf49459` |
+| [`src/ast.ml`][ast] | `a8c94ecda0181551705ff05b9ff98479278e180c8c65376b6fabeebe377c2184` |
+| [`tests/backends/let_rec.lem`][fixture] | `203d09e29cb37cbbf5077acd1261059571c5a83af6e6419c47d4bc8785ce9c1a` |
+
+The [recursive-function fixture](../../../Silmaril/Logic/Lem/Surface/Fixtures/let_rec.lem)
+is byte-for-byte upstream source under the [Lem BSD notice](../../../NOTICES/Lem/LICENSE).
+The replay fetches the remaining inputs and builds the upstream parser in a temporary directory.
+
+## Language coverage
+
+Rule numbers are from `ocamlyacc -v` on the pinned grammar. The replay checks
+a successful reduction of every included rule in the reference and compares the
+resulting normalized trees with Lean. This measures production coverage. It
+does not establish agreement for every combination of productions.
+
+| Manual § | Source rules | Implemented forms |
+| --- | --- | --- |
+| 7.1–2 | 1–23, 48–58 | Dotted paths, prefix operators, escaped names, type and length variables, booleans, unit, bits, four integer bases, strings and characters |
+| 7.3, 7.8 | 24–47, 232–253 | Type application, backend types, lengths, products, arrows, class constraints and fixed or bounded lengths |
+| 7.4 | 61–94 | Wildcard, application, alias, annotation, offset, record, vector and vector concatenation, tuple, list, cons and literals |
+| 7.5, 7.14 | 95–211 | Application, fields, slices, infix tiers, functions, local bindings, cases, updates, quantifiers, collections, comprehensions and monadic binds |
+| 7.6 | 212–231 | Named relations, witnesses, checks, derived functions, typed binders, premises and conclusions |
+| 7.9, 7.13, 8 | 260–306, 357–361 | Seven targets, exclusions and `non_exec`, renaming, ASCII representations, fixity, special and undefined replacements, sorts, flags, messages, termination and pattern matching |
+| 7.11, 7.14–16, 9 | 254–259, 307–316, 329–334 | Specifications, classes and instances, assertions, lemmas, theorems, plain, inline, transformation and recursive bindings |
+| 7.7, 7.10, 7.17 | 317–328, 335–356, 367–376 | Type groups, name restrictions, modules, aliases, import/open/include combinations, backend imports, optional `;;` and EOF |
+
+Rules 59–60 require `Bin` and `Hex` tokens whose lexer rules are commented out.
+Active binary and hexadecimal literals produce numeric tokens. Rules 362–366
+for semicolon-separated backend names have no callers. Rules 0 and 377 are
+generated entry machinery. The unused declaration record in manual §7.12 has
+no production here.
+
+### Decisions that affect the tree
+
+- Long identifiers remain unresolved. `x.y` is one path, whereas `(x).y` is
+  a field selection. `let f x = e` binds a function and `let (f x) = e`
+  binds a pattern. `type t = C` is an abbreviation and `type t = | C`
+  declares a constructor.
+- From weakest to strongest, the infix levels are `-->`, `||`, `&&`,
+  comparison, `@` and `^`, `::`, additive, multiplicative and exponentiation.
+  Comparison, additive and multiplicative levels associate left. The others
+  associate right. `>=` and its extensions lack the right-extending alternatives
+  available to other comparison operators. Declared backend fixities do not
+  change source precedence.
+- The lexer handles nested comments, longest matches, the special spaces in
+  `( * )`, and numeric line directives. Even mid-line, a complete directive
+  ending in LF wins over `#0` or `#1`. Strings preserve spliced escape spelling
+  and decoded UTF-8. Directives and type name sections use the spliced spelling.
+  Character escapes retain their spelling and numeric code, including three-digit
+  values outside the byte range. The parser permits them. Using those values
+  as characters requires a separate range check.
+- Files and module bodies must be nonempty. The parser rejects trailing
+  unrecognized input. Backtick forms represent explicit Lem backend syntax.
+
+## Verification
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests \
+  +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
+python3 tests/lem/check.py
+```
+
+The [offline guards](../../../Silmaril/Logic/Lem/Surface/Tests.lean) inspect
+scope, grouping, ranges and the recursive fixture. The [differential replay](../../../tests/lem/check.py)
+needs Git, Python 3.10+, the project Lean toolchain, 64-bit OCaml, ocamlbuild,
+ocamlfind, Zarith and Yojson. Pass a local Lem Git repository as the optional
+argument to fetch the same commit offline. It runs `Parser.file (Lexer.token [])`
+before typechecking and records reductions with `OCAMLRUNPARAM=p`.
+
+| Input | Matching ASTs | Matching rejections |
+| --- | ---: | ---: |
+| All tracked `.lem` files | 73 | 2 |
+| [Upstream type-error suite][errors] with its prelude | 170 | 1 |
+| Local cases | 60 | 86 |
+
+The 73 files have 7,213 top-level declarations and cover 321 source rules.
+The local positives bring coverage to **369 of 369**. The two rejected files
+are `tests/backends/renames.lem` and `tests/val_spec.lem`. The type-error
+suite contributes 476 declarations. Its 143rd snippet uses the postfix
+type syntax `'a list` and fails to parse.
+
+The [OCaml adapter](../../../tests/lem/reference.ml) and [Lean projection](../../../tests/lem/Compare.lean)
+compare ordered constructor trees, paths, literals, annotations, binding heads,
+rules and directives. They omit source ranges, trivia, separator flags and
+prefix-name punctuation. Rejection comparisons check failure only. The Lean
+lexer runs before parsing, so error selection and wording can differ from
+upstream. The input is a Lean UTF-8 string. Fixity and line directive numbers
+use the nonnegative range of a 64-bit OCaml int. The implementation uses
+structural recursion with input-derived bounds.
+
+### Physical token ranges
+
+The [lexer theorems](../../../Silmaril/Logic/Lem/Surface/Lexer/Thms.lean)
+apply to arbitrary filenames and Lean strings, including empty input.
+`tokenize_stream` proves that every successful run partitions the characters
+into trivia and nonempty lexemes. The ranges are ordered and disjoint.
+There is exactly one EOF, at the physical end of the source. The number
+of other tokens is at most the number of Unicode scalar values.
+`tokenize_error` bounds both offsets and rules out the scanner's zero-width
+budget failure. The proof tracks the remaining character count through
+comments, directives, strings and escapes.
+
+For example, every symbol token selects its own bytes in the original file,
+even after a line directive.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Lexer.Thms
+
+open Silmaril.Logic.Lem.Surface.Lexer
+
+example {filename source ts t op} (h : tokenize filename source = .ok ts)
+    (ht : t ∈ ts.toList) (hk : t.kind = .sym op) :
+    source.toByteArray.extract t.span.start.offset t.span.stop.offset = op.toByteArray := by
+  obtain ⟨xs, hx, _, hs⟩ := (tokenize_stream h).slice ht (by simp [hk])
+  rw [hk] at hs
+  cases hs
+  exact hx.extract
+```
+
+The [source relations](../../../Silmaril/Logic/Lem/Surface/Lexer/Source/Defs.lean)
+also give identifier spellings, variable syntax, numeric spelling and decimal
+value. They check delimiters for skipped comments and directives. They do
+not specify longest match, nondecimal numeral values, logical line
+and column numbers or the choice of diagnostic. The token stream theorem
+is one-way. The [file grammar](#mixed-files-and-whole-source-equivalence)
+below has sufficient parser budgets. Budget sufficiency beyond that
+fragment and equivalence with the external parser remain open.
+
+### String and character bytes
+
+The pinned [string rules][str-rules] splice a backslash followed by LF and
+one or more spaces or tabs. They retain escape spelling and validate the
+bytes produced by [Util.unescaped][unescaped]. For a string token
+`.str spelling decoded`, use `Literal.stringBytes decoded` to obtain the
+`List UInt8` payload. This accessor only needs `Surface.Syntax.Defs`.
+
+| Lem text | Byte values in hex | Source lexer |
+| --- | --- | --- |
+| `"ÿ"` or `"\xC3\191"` | `c3 bf` | Accepts both, with different spellings |
+| `"\xFF"` or `"\255"` | `ff` | Rejects invalid UTF-8 |
+| `#'\xFF'` | `ff` | Accepts character code 255 |
+
+The [lexer](../../../Silmaril/Logic/Lem/Surface/Lexer/Defs.lean) also exposes
+`readStringBytes?` for **unquoted** bodies before validation. It returns
+`Option ByteArray`. Plain Unicode characters contribute their UTF-8 bytes.
+Each escape contributes exactly one byte. Use `\"`, `\'`, `\\`, `\n`, `\r`,
+`\t`, `\b`, `\x` with two hex digits, or `\` with three decimal digits.
+A line splice consumes the full indentation and contributes no bytes.
+An unescaped quote, malformed escape or numeric value above 255 fails.
+
+- `readStringBytes?_iff` characterizes the reader by the independent
+  `StringBody physical spelling bytes` grammar. `readStringBytes?_escape`
+  gives a round trip through `escapeStringBytes` for every byte list.
+- `Stream.string_bytes` applies to any string token in a successful file
+  tokenization. It recovers the quoted physical slice and proves that
+  rereading either the physical body or the stored spelling returns
+  exactly `decoded.toUTF8`. This guarantee requires a token from the
+  stream. Arbitrary hand-built `Literal.str` fields can disagree.
+  `Stream.char_code` recovers a character's spelling and numeric value.
+- For a body satisfying the grammar, `StringBody.tokenize` gives the
+  exact string token and EOF on successful `String.fromUTF8?` and lexer
+  failure otherwise. The [parser theorem][literal-thms] `string_literal`
+  produces the expression and pattern ASTs for that standalone source.
+  It also proves that `stringVal` reads the spliced spelling. These results
+  use Lean's UTF-8 predicate. Equivalence with the OCaml validator remains open.
+
+For any Lean string, the hexadecimal printer supplies the grammar
+derivation needed to recover the original payload from source.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Literals.Thms
+
+open Silmaril.Logic.Lem.Surface Lexer Parser
+
+example (text : String) :
+    let body := escapeStringBytes (Literal.stringBytes text)
+    ∃ ts span, tokenize "demo" ("\"" ++ body ++ "\"") = .ok ts ∧
+      Reads expr ts 0 ⟨span, .lit (.str body text)⟩ 1 := by
+  obtain ⟨ts, span, ht, _, _, _, he, _⟩ :=
+    string_literal (escapeStringBytes_spec (Literal.stringBytes text)) "demo"
+  refine ⟨ts, span, ?_, by simpa using he⟩
+  simpa [String.ofList_append, String.ofList_cons, String.append_assoc] using ht
+```
+
+### Numeric expressions
+
+[Parser.length](../../../Silmaril/Logic/Lem/Surface/Parser/Types.lean)
+reads lengths in type arguments, range constraints and vector indices.
+[LengthSyntax](../../../Silmaril/Logic/Lem/Surface/Parser/Grammar/Defs.lean)
+states the seven [numeric productions][nexp] independently of the parser.
+A length variable (`''n`), a decimal natural or a parenthesized sum is an
+atom. Products bind more tightly than sums. Both associate to the right.
+Every pair of grouping parentheses contributes its own node.
+
+The [parser theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean)
+use half-open token intervals. Given successful tokenization,
+`length_source_iff` characterizes success from any starting index by the
+grammar, preservation of the token array and a stopping condition. The
+following token must be neither `*` nor `+`. Every terminal has its
+original source slice. `LengthSyntax.endpoints` and `LengthSyntax.bounds`
+give the exact first and last token positions and physical bounds for
+any subtree.
+
+`length_whole_iff` requires the cursor to stop at EOF. For example,
+`2 )` has a valid length prefix but is not a whole length. `2 +` has
+no successful length parse, since the parser cannot stop before the
+operator. A base-prefixed numeric token cannot stand for a decimal
+length. The following proof constructs the exact tree for
+`a + b * c + rest`, with arbitrary atoms and an arbitrary final sum.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {filename source ts a b c rest i j k p m q}
+    (lex : Lexer.tokenize filename source = .ok ts)
+    (ha : LengthSyntax (SourceAt source ts) .atom 0 a i)
+    (hp : SourceAt source ts i (.sym "+") p)
+    (hb : LengthSyntax (SourceAt source ts) .atom (i+1) b j)
+    (hm : SourceAt source ts j (.sym "*") m)
+    (hc : LengthSyntax (SourceAt source ts) .atom (j+1) c k)
+    (hq : SourceAt source ts k (.sym "+") q)
+    (hr : LengthSyntax (SourceAt source ts) .sum (k+1) rest (ts.size-1)) :
+    Reads length ts 0 (join LengthNode.plus a
+      (join LengthNode.plus (join LengthNode.times b c) rest)) (ts.size-1) :=
+  (length_whole_iff lex).mpr
+    (.plus (.product ha) hp (.plus (.times hb hm (.product hc)) hq hr))
+```
+
+On arbitrary supplied token arrays, `length_sound` holds even without EOF.
+`length_complete` requires a following token and the same stopping
+condition. Its proof uses the interval length to bound recursion and
+the final lookahead in each loop. `chainRight_sound` and
+`chainRight_complete` lift operand specifications to other right-associative
+productions. These results do not check name resolution, numeric constraints,
+or the generated OCaml parser.
+
+### Names, paths and types
+
+The [type grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Types/Defs.lean)
+follows the [name and type productions][types]. `NameSyntax` retains the
+prefix operator gap rule. `PathSyntax` requires a name on each side of
+every dot. `TypeSyntax` includes wildcards, variables, paths, backend
+names, type and length arguments, grouping, flat tuples of two or more
+items, and right-associative arrows.
+
+The [soundness theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean)
+apply to every successful `Parser.name`, `Parser.path` or `Parser.ty`
+run, at any index. Each preserves the token array and gives a derivation
+over the consumed interval. `Covers` identifies the endpoints of a span
+with the first and last consumed tokens. For example, a type read from
+lexed source always has a nonempty physical range.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Types.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {fn src ts i t u} (hl : Lexer.tokenize fn src = .ok ts)
+    (hp : ty.run ⟨ts,i⟩ = .ok (t,u)) :
+    i < u.index ∧ u.index < ts.size ∧ t.span.start.offset < t.span.stop.offset ∧
+      t.span.stop.offset ≤ src.utf8ByteSize :=
+  let c := (ty_sound hp).2.1.covers
+  ⟨c.1, c.bounds (Lexer.tokenize_stream hl)⟩
+```
+
+The grammar shares the lexer's `infixInfo` table. The
+[converse theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Boundary/Thms.lean)
+cover every grammatical name and each path followed by a real token
+other than a dot. `many_complete` lifts progress and success of a
+separator and item through an arbitrary sequence with final lookahead.
+
+For types, `TypeEnd ts j` requires EOF or a symbol other than
+`.`, `(`, `_`, `*` or `->` at index `j`. This sufficient boundary
+excludes continuations of a path, application, product or arrow.
+The proof distinguishes length and type arguments through arbitrary
+opening parentheses. `typeP_complete` allows any nesting budget
+`n ≥ j - i`. `ty` supplies the remaining array size.
+`ty_whole_iff` equates whole type parses and grammatical trees
+given only successful tokenization. For example, the grammar
+determines a unique located type even across different candidate
+endpoints satisfying the boundary.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Boundary.Thms
+
+open Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k x y} (a : TypeSyntax ts .ty i x j) (b : TypeSyntax ts .ty i y k)
+    (hj : TypeEnd ts j) (hk : TypeEnd ts k) : x = y ∧ j = k :=
+  (ty_complete a hj).unique (ty_complete b hk)
+```
+
+Agreement with upstream conflict resolution remains a differential test.
+
+### Patterns and binding heads
+
+The [pattern grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Patterns/Defs.lean)
+follows [atomic patterns, application and cons][pats]. It also specifies
+tuple and vector arities, record assignments, optional final semicolons,
+aliases, type annotations, unit, literals and decimal offsets. The span
+on each node covers the first through last terminal of its production.
+
+The [pattern theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Patterns/Thms.lean)
+apply at any token index. On success, `pat_sound` derives the returned
+tree and excludes another `::` at the stopping position. No input size
+restriction or lexical filter is needed. The following proof rules out
+a left-associated chain. Explicit grouping would give a `paren` node.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Patterns.Thms
+
+open Silmaril.Logic.Lem.Surface Parser
+
+example {ts i j s t a b c} :
+    ¬ Reads pat ts i ⟨s, .cons ⟨t, .cons a b⟩ c⟩ j := by
+  intro h
+  have hd := (pat_sound h).2.1
+  cases hd with
+  | pat hp => cases hp with | simple ha => cases ha
+  | cons hp _ _ => cases hp with | simple ha => cases ha
+```
+
+`atomicPats_sound` requires at least one atomic parameter.
+`binding_sound` lifts an arbitrary right-hand side grammar through
+[Lem binding heads][letbind] when the expression parser obeys that
+grammar. A bare, unqualified application with arguments binds a
+function. A grouped or qualified head remains a value pattern.
+Recursive clauses require a function name and at least one parameter.
+The positive grammar alone does not enforce greedy name and argument
+consumption. It does not establish typing, binding scope or equivalence
+with OCaml error behavior.
+
+The [converse](../../../Silmaril/Logic/Lem/Surface/Parser/Patterns/Complete/Thms.lean)
+holds when `PatternEnd ts j` supplies EOF or a symbol other than
+`.`, `+`, `_`, `(`, `<|`, `[`, `[|` or `::`. This rules out
+continuations of a path, numeric pattern, application and cons.
+The positive grammar and this context determine both the tree and the
+endpoint. `pat_whole_iff` needs only successful tokenization.
+`patternP_complete` accepts any nesting budget at least the interval
+width. `atomicPats_complete` handles nonempty parameter sequences.
+`binding_complete` requires a parser for the grammatical right-hand
+side at its specified endpoint.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Patterns.Complete.Thms
+
+open Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j p} (h : PatternSyntax ts .pat i p j)
+    (arrow : SymbolAt ts j "->") : Reads (patternP (j-i) false) ts i p j :=
+  patternP_complete h (Nat.le_refl _) (.inr ⟨_,arrow,by simp⟩)
+```
+
+### Expressions and precedence
+
+The [expression grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Defs.lean)
+models the [expression productions][exps] as located trees. An identifier
+takes its entire dotted path. Parentheses can make a field selection
+explicit, as in `(x).y`. Application associates to the left and takes
+field expressions as arguments. Tuples have at least two components.
+Branches, lambda parameters and quantifier binders are nonempty.
+Quantified domains distinguish `IN` and `MEM`.
+
+`InfixSyntax` constrains the two subtrees of each operator independently.
+Both must bind at least as tightly as the root. Equal precedence is
+allowed only on the associative side. `infix_tiers` proves that
+`Lexer.infixInfo` assigns a uniform direction to each of its nine tiers.
+From weakest to strongest, representative operators are `-->`, `||`,
+`&&`, `=`, `@`, `::`, `+`, `*` and `**`. Tiers 4, 7 and 8 associate to
+the left. A bare conditional, lambda, let or quantifier can occur only at
+the right edge, outside record update bases and the right operands of
+`>=` and its extensions. Grouping admits a fresh full expression.
+
+The [soundness theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Thms.lean)
+cover every successful `expr`, `fieldArgs` and `binding recFlag expr`
+run. The expression theorem also rules out an infix continuation.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Expressions.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {fn src ts i e u} (lex : Lexer.tokenize fn src = .ok ts)
+    (parsed : expr.run ⟨ts,i⟩ = .ok (e,u)) :
+    i < u.index ∧ e.span.start.offset < e.span.stop.offset ∧
+      e.span.stop.offset ≤ src.utf8ByteSize := by
+  have hc := (expr_sound parsed).2.1.covers
+  exact ⟨hc.1, (hc.bounds (Lexer.tokenize_stream lex)).2⟩
+```
+
+The tree grammar shares the lexer's operator classification. Its judgments
+do not use parser runs, budgets or a precedence-climbing algorithm.
+
+The [converse](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Complete/Thms.lean)
+holds for **all** productions above. `expr_whole_iff` equates the exact
+whole parse and a derivation on the tokens before EOF, given successful
+lexing. At an interior endpoint, `ApplicationEnd` allows a real EOF
+or a symbol outside [the field and application continuations](../../../Silmaril/Logic/Lem/Surface/Parser/Expressions/Complete/Defs.lean).
+`ExprEnd` additionally excludes every infix operator. This is a sufficient
+context, for example before `then`, `in`, `,`, `)`, `end` or `;;`.
+`binding_expr_iff` applies the same boundary to a binding and its body.
+
+`exprP_complete` allows a nesting budget at least the token width.
+At threshold `p` with bare right-extending forms disabled, it allows
+an operator weaker than `p` at the endpoint. This matters for record
+construction, where the initial identifier must stop before `=`.
+With right-extending forms enabled the theorem requires a full stop,
+since the body of a conditional or lambda can consume weaker operators.
+Every loop budget still comes from the remaining input size.
+
+For instance, a tier-7 operator followed by a tier-8 operator on
+arbitrary applications gives precisely `x + (y * z)` for `+` and `*`.
+The grouping in this description denotes tree structure.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
+
+open Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k l x y z plus times}
+    (a : ExprSyntax ts .app i x j) (u : OperatorAt ts j plus 7 false)
+    (b : ExprSyntax ts .app (j+1) y k) (v : OperatorAt ts k times 8 false)
+    (c : ExprSyntax ts .app (k+1) z l) (stop : ExprEnd ts l) :
+    Reads expr ts i (binary plus x (binary times y z)) l :=
+  expr_complete (.op (.bin u (by decide) (.app a)
+    (.bin v (by decide) (.app b) (.app c)))) stop
+```
+
+Together with `Reads.unique`, this excludes any differently grouped
+grammatical parse at an admissible boundary. The equivalence concerns
+the Lean token grammar. Agreement with OCaml tokenization and grammar
+conflicts, including malformed cases, is tested separately.
+
+### Whole module files
+
+For any successful `parseFileNamed` call,
+[`parseFileNamed_output`][module-thms] gives the original filename and
+source, a nonempty list of declarations and the underlying lexer and
+token parser runs. The [module grammar][module-defs] additionally covers
+arbitrarily nested `module M = struct ... end`, module aliases, the five
+forms of open/include/import with source paths or unrestricted backend
+names, and unquantified `val` declarations with optional ASCII names.
+
+`Parser.moduleFragment` tests symbol tokens against `moduleExclusions`.
+It excludes other declaration keywords, `forall` and target filters.
+Comments, escaped names and backtick strings cannot trigger the test.
+It inspects neither the AST nor the parser result. With this check and
+successful parsing, `parseFileNamed_modules` derives the returned tree
+over **all** tokens before the unique EOF. It accounts for each matching
+`end`, nonempty body, capitalized module name and optional `;;`.
+`ModuleItem.range` excludes the separator from the declaration span.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
+
+open Silmaril.Logic.Lem.Surface
+
+example {fn src ts f} (lex : Lexer.tokenize fn src = .ok ts)
+    (fragment : Parser.moduleFragment ts = true)
+    (parsed : parseFileNamed fn src = .ok f) :
+    f.decls.Pairwise (fun d e => d.span.stop.offset ≤ e.span.start.offset) :=
+  (parseFileNamed_modules lex fragment parsed).2.2.2.modules_ordered (Lexer.tokenize_stream lex)
+```
+
+The same ordering theorem applies to each nested body. The [worked
+example][module-test] proves success and fragment membership for
+`module M = struct val x : v (1 + 2) ;; end import M`.
+The [module][modules] and [file][file] productions specify syntax only.
+Module resolution and typing remain outside the file theorems.
+
+### Type definition groups
+
+The [type declaration grammar](../../../Silmaril/Logic/Lem/Surface/Parser/TypeGroups/Defs.lean)
+covers the [pinned productions for type bodies and groups](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1089-L1148).
+Type and length parameters may be mixed. An optional name section keeps
+the raw string spelling. A body may be opaque, a type abbreviation, a
+nonempty record with an optional final semicolon, or a nonempty variant.
+Stars separate constructor arguments. An argument containing a product
+or arrow needs parentheses.
+
+The leading bar matters. `type t = C` abbreviates a named type.
+`type t = | C` declares one nullary constructor. Without a leading
+bar, variants require multiple constructors or a constructor with
+arguments. The following example works for any two grammatical names.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k t c} (ht : NameSyntax ts i t j)
+    (eqn : SymbolAt ts j "=") (bar : SymbolAt ts (j+1) "|")
+    (hc : NameSyntax ts (j+2) c k) (stop : TypeDefEnd ts k) :
+    Reads typeDef ts i ⟨t,[],none,.variant [(c,[])]⟩ k := by
+  apply typeDef_complete _ stop
+  exact .decl ht .nil .none (.marked eqn bar ⟨_,[],k,rfl,.nullary hc,.nil⟩)
+```
+
+[`typeDef_sound`](../../../Silmaril/Logic/Lem/Surface/Parser/TypeGroups/Thms.lean)
+needs no stopping hypothesis. For `typeDef_iff`, `TypeDefEnd` requires
+`TypeEnd` and excludes `of`, `|`, `=` and `[` at the end of the
+interval. These suffice to rule out continuations of the body or
+header. Within a group, `and` supplies this boundary.
+
+### Quantified specifications, classes and instances
+
+[SchemeSyntax](../../../Silmaril/Logic/Lem/Surface/Parser/Schemes/Defs.lean)
+covers the [five type scheme productions](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L802-L883).
+An explicit `forall` can bind any number of type and length parameters.
+After the dot, class constraints and numeric ranges may occur separately
+or together. Both lists use commas. A semicolon separates classes from
+ranges. A nonempty constraint section ends with `=>`. Ranges use `=` or
+`>=` between length expressions.
+
+For an unconstrained quantified scheme, `ConstraintsSyntax.bare`
+excludes `ClassPrefix`. A path followed by one variable and then a
+comma, semicolon or `=>` starts a class constraint. Thus `forall 'a .
+M.C 'a` at EOF has an applied type as its body, while `forall 'a .
+M.C 'a => 'a` has one class constraint. The guard depends on the
+surrounding tokens, which matters for embedded schemes.
+
+[`scheme_iff`](../../../Silmaril/Logic/Lem/Surface/Parser/Schemes/Thms.lean)
+uses the same `TypeEnd` boundary as `ty`. For example, a nonempty
+grammatical list of class constraints suffices to select that reading.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Schemes.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k l ps cs t}
+    (hf : SymbolAt ts i "forall") (hp : Series Eq (ParamSyntax ts) (i+1) ps j)
+    (dot : SymbolAt ts j ".") (hc : Separated ts "," (ClassSyntax ts false) (j+1) cs k)
+    (arrow : SymbolAt ts k "=>") (body : TypeSyntax ts .ty (k+1) t l) (stop : TypeEnd ts l) :
+    Reads scheme ts i ⟨some ⟨ps,cs,[]⟩,t⟩ l :=
+  scheme_complete (.body (.explicit hf hp dot (.classes hc arrow)) body) stop
+```
+
+A class has one parameter and at least one method. Methods accept
+target filters, optional ASCII names and unquantified types. An
+instance can be ordinary or default. Its class constraints require
+type variables and it has no range constraints. Its argument may be
+a full type or a length expression. `instanceArg_iff` applies at
+the closing parenthesis. The nonempty value list ends at the matching
+`end`. Class and instance bodies have no `;;` separators.
+
+### Inductive relation groups
+
+The [relation grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Relations/Defs.lean)
+follows the [pinned relation names and clauses](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L742-L800).
+After `indreln` and optional targets come two nonempty groups.
+Within each group, `and` separates the members. Brackets delimit
+each header. A header contains a name and a scheme, with optional
+witness, check and typed function declarations. A function list
+cannot end in a semicolon. In a quantified header such as
+`[r : forall 'a . C 'a]`, inserting a semicolon before the closing
+bracket triggers the class constraint reading and requires a range
+and `=>`. Both parsers reject the resulting incomplete header.
+
+Each rule binds zero or more plain or typed names after `forall`.
+A full expression before `==>` is the premise. The conclusion is a
+name followed by zero or more field expressions. For example, in
+`rr : forall (x:t) y. f x = y ==> r (f x) y`, the conclusion has
+two arguments. [The uniqueness theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Relations/Thms.lean)
+give equality of both the AST and the ending index. A header needs
+no external delimiter. A rule needs `ApplicationEnd` after its
+arguments. It cannot both terminate before `and` and extend to `end`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Relations.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {ts i j k x y} (h : RuleSyntax ts i x j) (g : RuleSyntax ts i y k)
+    (hj : SymbolAt ts j "and") (hk : SymbolAt ts k "end") : False := by
+  obtain ⟨_,rfl⟩ := h.unique g (.inr ⟨_,hj,by decide⟩) (.inr ⟨_,hk,by decide⟩)
+  exact Delimited.exclude (show Delimited ts j ["end"] from .inr ⟨_,hj,by decide⟩) (by simp) hk
+```
+
+These results cover binder syntax. They do not check that relation
+names resolve or that the recursive clauses define a valid relation.
+
+### Mixed files and whole-source equivalence
+
+The [program grammar](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Defs.lean)
+extends `ModuleItem` with quantified specifications, type groups,
+classes, instances, inductive relations, the four [value definitions][values], the
+three claim keywords, and [target restrictions][targets] on values,
+claims and backend imports. New forms can occur throughout nested
+modules. Source imports still take paths. Positive target lists can be
+empty, exclusions must be nonempty, and neither accepts a trailing
+semicolon. Recursive clauses have a name, at least one parameter and
+an optional result type. Every clause except the last stops before
+`and`. Bodies admit all the expression productions.
+
+The [file theorems](../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean)
+give two ways to use the grammar.
+
+- Given successful lexing, a nonempty derivation from index zero to the
+  real EOF suffices for `parseFileNamed_complete`. No parser premise,
+  symbol filter or external fuel is needed. The proof bounds the nesting
+  budget by the token width. Keywords, `;;`, `end` and EOF supply the
+  stopping contexts of the children.
+- `parseFileNamed_program_iff` assumes successful lexing and
+  `ProgramDecl` for every candidate declaration, recursively. It
+  equates success on the candidate with matching filename and source,
+  a nonempty declaration list and the full grammatical derivation.
+  The constructor test leaves types, patterns, expressions and targets
+  unrestricted. For the earlier symbol filter, `parseFileNamed_modules_iff`
+  gives both directions using the original `ModuleItem` judgment.
+
+Two complete grammatical candidates for the same lexed source must
+agree on every constructor, name and source range.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Program.Thms
+
+open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser
+
+example {fn src ts xs ys} (hl : Lexer.tokenize fn src = .ok ts)
+    (hx : Series Eq (ProgramItem ts) 0 xs (ts.size-1)) (nx : xs ≠ [])
+    (hy : Series Eq (ProgramItem ts) 0 ys (ts.size-1)) (ny : ys ≠ []) : xs = ys := by
+  have eq := (parseFileNamed_complete hl hx nx).symm.trans (parseFileNamed_complete hl hy ny)
+  exact congrArg File.decls (Except.ok.inj eq)
+```
+
+The [identity function example][module-test] computes the lexer for
+`let f x = x` and derives the entire located AST without evaluating
+the parser. `Series.program_ordered` gives source order for every
+grammatical block in a lexed file. `ProgramDecl` excludes directives.
+The mixed-file equivalence does not characterize directives or prescribe
+diagnostics.
+
+## Handoff to linking and elaboration
+
+[`File.mem_imports_iff`](../../../Silmaril/Logic/Lem/Surface/Thms.lean) holds
+for every file and path without a well-formedness hypothesis. Membership in
+`File.imports` is equivalent to occurrence in the paths of a top-level
+source `import`, `open import` or `include import`. The function follows
+[`Ast_util.get_imported_modules`][imports] and preserves order and duplicates.
+
+The [source linker](lem-elaboration.md) uses [Lem's filename convention][deps]
+to schedule the supplied files. It resolves complete import paths and module
+scopes, checks active declarations and constructs a [typed development](lem-core.md#interface-to-a-linker).
+Its coverage guide lists the supported subset and diagnostics.
+
+The parser supplies no typing, proof of a source claim, or institutional
+soundness result. Source assertions and theorems are data.
+
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html
+[lex]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll
+[grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly
+[ast]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast.ml
+[fixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/let_rec.lem
+[errors]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/type_errors/tester.ml
+[imports]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml
+[deps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/module_dependencies.ml
+[nexp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L293-L311
+[types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L186-L291
+[module-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Modules/Thms.lean
+[module-defs]: ../../../Silmaril/Logic/Lem/Surface/Parser/Modules/Defs.lean
+[module-test]: ../../../Silmaril/Proofs/Logic/Lem/Surface/Parser/Examples.lean
+[modules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1047-L1074
+[file]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1189-L1205
+[str-rules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L276-L291
+[unescaped]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/util.ml#L485
+[literal-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Literals/Thms.lean
+[pats]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L341-L425
+[letbind]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L721-L739
+[exps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L431-L720
+[values]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1020-L1046
+[targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L890-L912

@@ -1,0 +1,244 @@
+module
+
+public import Silmaril.Logic.Lem.Sugar.Adapter.Defs
+import Silmaril.Logic.Lem.Classes.Adapter.Publication
+
+/-! # Monotype hints for collections, quantifiers and do blocks -/
+
+public section
+namespace Silmaril.Logic.Lem.Sugar.Adapter
+open Core
+open Elaboration (World Namespace)
+open Inference (Head Equations)
+
+private structure Constraints (n : Nat) where
+  next : Nat
+  equations : Equations (@Head.arity n) := []
+
+private abbrev rigid {n : Nat} := Inference.Pattern.encode Inference.Pattern.rigid (n := n)
+
+private def collection {n : Nat} (isList : Bool) (a : Inference.Pattern n) : Inference.Pattern n :=
+  if isList then .con .list fun _ => a else .con (.named Sets.head Fin.elim0) fun _ => a
+
+private def determined {n : Nat} (a : Inference.Pattern n) : Option (Ty n) :=
+  if a.vars.isEmpty then some (Inference.Pattern.decode Ty.param (fun _ => .bool) a) else none
+
+private def product {n : Nat} (a b : Inference.Pattern n) : Inference.Pattern n :=
+  .con .prod (Fin.cases a fun _ => b)
+
+/-- First component and the given number of trailing components. -/
+private def tupleType {n : Nat} (first : Nat) : Nat → Inference.Pattern n
+  | 0 => .var first
+  | k+1 => product (.var first) (tupleType (first + 1) k)
+
+private structure Search (n : Nat) where
+  names : List String
+  types : Fin names.length → Inference.Pattern n
+  acc : Constraints n
+
+namespace Search
+variable {n : Nat}
+
+private def bind (s : Search n) (x : Surface.Name) (a : Inference.Pattern n) : Search n :=
+  ⟨x.val :: s.names, Fin.cases a s.types, s.acc⟩
+
+private def equate (s : Search n) (a b : Inference.Pattern n) (fresh := 0) : Search n :=
+  { s with acc := ⟨s.acc.next + fresh, (a, b) :: s.acc.equations⟩ }
+
+/-- Input variables occupy the initial slots in written order. An
+unresolved input leaves a hole without shifting any later hints. -/
+private def solve (s : Search n) (count : Nat) : List (Option (Ty n)) :=
+  match Inference.solve s.acc.equations with
+  | none => []
+  | some μ => (List.range count).map fun i => determined (μ i)
+
+end Search
+
+/-- Gather equations only. Constructor identities use the scope preceding
+the whole pattern. The pattern resolver checks views, arity and linearity. -/
+private def pattern (w : World) (ns : Namespace) (ps outer : List String) (p : Surface.Pattern)
+    (a : Inference.Pattern ps.length) (s : Search ps.length) : Option (Search ps.length) := do
+  let first := s.acc.next
+  match p with
+  | ⟨_, .wild⟩ => return s
+  | ⟨_, .lit (.bool _)⟩ => return s.equate a (rigid .bool)
+  | ⟨_, .lit _⟩ => return s
+  | ⟨_, .add x _⟩ => return (s.equate a (rigid .nat)).bind x a
+  | ⟨_, .paren p⟩ => pattern w ns ps outer p a s
+  | ⟨_, .alias p x⟩ => return (← pattern w ns ps outer p a s).bind x a
+  | ⟨_, .typed p ty⟩ =>
+    let t ← (Elaboration.lowerTypeIn ns ps 256 ty).toOption
+    pattern w ns ps outer p a (s.equate a (rigid t.val))
+  | ⟨_, .list xs⟩ =>
+    let item := Inference.Mono.var first
+    xs.foldlM (fun s p => pattern w ns ps outer p item s) (s.equate a (collection true item) 1)
+  | ⟨_, .cons h t⟩ =>
+    let item := Inference.Mono.var first
+    let s ← pattern w ns ps outer h item (s.equate a (collection true item) 1)
+    pattern w ns ps outer t a s
+  | ⟨_, .tuple []⟩ => none
+  | ⟨_, .tuple xs⟩ =>
+    let s := s.equate a (tupleType first (xs.length - 1)) xs.length
+    let (_, s) ← xs.foldlM (fun (i, s) p => do
+      return (i + 1, ← pattern w ns ps outer p (.var i) s)) (first, s)
+    return s
+  | ⟨_, .app path args⟩ =>
+    let bare := path.rest.isEmpty
+    let key := if bare && outer.contains path.root.val then none else ns.constructorAt (Elaboration.components path)
+    if bare && args.isEmpty && key.isNone then return s.bind path.root a
+    let ⟨sig, _⟩ ← w.lookup (← key)
+    let fn := (List.range args.length).foldr (fun i b => Inference.Pattern.arrow (.var (first + i)) b) a
+    let s := s.equate fn (Inference.instantiate sig (first + args.length)) (args.length + sig.arity)
+    let (_, s) ← args.foldlM (fun (i, s) p => do
+      return (i + 1, ← pattern w ns ps outer p (.var i) s)) (first, s)
+    return s
+  | _ => none
+termination_by sizeOf p
+
+/-- A reserved overload may relate two otherwise unknown inputs. Recover
+its public scheme only at the resolved key with the installed dictionary
+scheme. Instance selection remains the ordinary child checker's job. -/
+private def overloadedHint (w : World) (ns : Namespace) (ls : List String)
+    (p : Surface.Path) : Option Scheme := do
+  guard (ls.finIdxOf? p.root.val).isNone
+  let key := (← (ns.resolve p.root.span (Elaboration.components p)).toOption).val
+  let md := (← ns.moduleAt (Elaboration.components p).dropLast).val
+  let t ← w.rules.map (·.target)
+  return (← Classes.Adapter.publicQualification t ns md key (← w.lookup key).1).plain
+
+/-- Allocate one slot per binder before traversing any right-hand side.
+Domains see earlier names; inner names never escape the query. -/
+private def queryScope (w : World) (ns : Namespace) (ps : List String)
+    (expr : Search ps.length → Surface.Expr → Option (Inference.Pattern ps.length) → Search ps.length)
+    (s : Search ps.length) (bs : List Source.Binder) : Option (Search ps.length) :=
+  let first := s.acc.next
+  let start := {s with acc := {s.acc with next := first + bs.length}}
+  bs.zipIdx.foldlM (fun s (b, i) =>
+    let a := Inference.Mono.var (first + i)
+    match b with
+    | .name x => some (s.bind x a)
+    | .list p e | .set p e =>
+      let input := collection (b matches .list ..) a
+      pattern w ns ps s.names p a (expr s e (some input))) start
+
+/-- The enclosing type and each element constrain the same variable.
+An annotation contributes even if another hook must check its operand. -/
+private def constrain (w : World) (ns : Namespace) (ps : List String) :
+    Nat → (ls : List String) → (Fin ls.length → Inference.Pattern ps.length) →
+      Constraints ps.length → Surface.Expr → Option (Inference.Pattern ps.length) → Constraints ps.length
+  | 0, _, _, acc, _, _ => acc
+  | fuel+1, ls, Γ, acc, src, hint =>
+    let go := constrain w ns ps fuel
+    let here := go ls Γ
+    let expr := fun (s : Search ps.length) e ty => {s with acc := go s.names s.types s.acc e ty}
+    match src with
+    | ⟨_, .typed e t⟩ =>
+      match (Elaboration.lowerTypeIn ns ps 256 t).toOption with
+      | none => acc
+      | some a =>
+        let eqs := hint.toList.map fun v => (v, rigid a.val)
+        here {acc with equations := eqs ++ acc.equations} e (some (rigid a.val))
+    | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => here acc e hint
+    | ⟨_, .app f x⟩ =>
+      let a := Inference.Pattern.arrow (.var acc.next) (hint.getD (.var (acc.next + 1)))
+      let next := here {acc with next := acc.next + 2} f (some a)
+      here next x (some (.var acc.next))
+    | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
+    | ⟨_, .letIn b body⟩ =>
+      match Elaboration.bindingRhs b with
+      | none => acc
+      | some (x, rhs) =>
+        let a := Inference.Mono.var acc.next
+        let s : Search ps.length := ⟨ls, Γ, here {acc with next := acc.next + 1} rhs (some a)⟩
+        (expr (s.bind x a) body hint).acc
+    | ⟨_, .quant _ bs body⟩ =>
+      let s : Search ps.length := ⟨ls, Γ, acc⟩
+      let s := (hint.map fun v => s.equate v (rigid .bool)).getD s
+      match queryScope w ns ps expr s bs with
+      | none => s.acc
+      | some nested => (expr nested body (some (rigid .bool))).acc
+    | ⟨_, .comprehension isList elem bs pred⟩ =>
+      let item := Inference.Mono.var acc.next
+      let bs := if isList then bs else Source.setBinders ns ls elem bs
+      let s : Search ps.length := ⟨ls, Γ, {acc with next := acc.next + 1}⟩
+      let s := (hint.map fun v => s.equate v (collection isList item)).getD s
+      match queryScope w ns ps expr s bs with
+      | none => s.acc
+      | some nested => (expr (expr nested pred (some (rigid .bool))) elem (some item)).acc
+    | ⟨_, .ite c yes no⟩ =>
+      let out := some (hint.getD (.var acc.next))
+      let s := here {acc with next := acc.next + 1} c (some (rigid .bool))
+      here (here s yes out) no out
+    | ⟨_, .tuple []⟩ => acc
+    | ⟨_, .tuple es⟩ =>
+      let eqs := hint.toList.map fun v => (v, tupleType acc.next (es.length - 1))
+      let start : Constraints ps.length := ⟨acc.next + es.length, eqs ++ acc.equations⟩
+      (es.foldl (fun (i, s) e => (i + 1, here s e (some (.var i)))) (acc.next, start)).2
+    | ⟨_, .list es⟩ | ⟨_, .set es⟩ =>
+      let a : Inference.Pattern ps.length := .var acc.next
+      let eqs := hint.toList.map fun v => (v, collection (src.val matches .list _) a)
+      es.foldl (fun s e => here s e (some a))
+        ⟨acc.next + 1, eqs ++ acc.equations⟩
+    | _ =>
+      match Elaboration.resolveExpr w ns 256 ls src with
+      | none =>
+        match src.val, hint with
+        | .ident p, some a =>
+          match overloadedHint w ns ls p with
+          | none => acc
+          | some sig => ⟨acc.next + sig.arity, (a, Inference.instantiate sig acc.next) :: acc.equations⟩
+        | _, _ => acc
+      | some u =>
+        let g := Inference.generate Γ acc.next u.val
+        let eqs := hint.toList.map fun v => (v, g.type)
+        ⟨g.next, eqs ++ g.constraints ++ acc.equations⟩
+
+/-- A later element can disambiguate an earlier empty or overloaded one. -/
+def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) : Option (Ty ps.length) := do
+  guard (src.val matches .list (_ :: _ :: _) | .set (_ :: _ :: _))
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
+  determined ((← Inference.solve acc.equations) 0)
+
+/-- For a local collection, infer a whole monotype from its uses. Slot
+zero belongs to the outer let. The initializer sees only the old scope. -/
+def localHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (b : Surface.Binding Surface.Expr) (body : Surface.Expr) (ty : Option (Ty ps.length)) :
+    Option (Ty ps.length) := do
+  let (x, rhs) ← Elaboration.bindingRhs b
+  guard (rhs.val matches .set _ | .list _ | .comprehension ..)
+  guard (ns.constructorAt [x.val]).isNone
+  let e : Surface.Expr := ⟨body.span, .letIn b body⟩
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 0} e (ty.map rigid)
+  determined ((← Inference.solve acc.equations) 0)
+
+/-- Each domain or action sees the previous scope. Uses in the body,
+element or result can constrain earlier inputs, even across shadowing. -/
+def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) (element ty : Option (Ty ps.length)) (monad? : Surface.Path → Option (Ty 1)) :
+    List (Option (Ty ps.length)) := Id.run do
+  let start := fun count => (⟨ls, fun i => rigid (Γ i), {next := count}⟩ : Search ps.length)
+  let expr := fun (s : Search ps.length) e a =>
+    {s with acc := constrain w ns ps 256 s.names s.types s.acc e a}
+  let extend := fun s i p rhs input =>
+    pattern w ns ps s.names p (.var i) (expr s rhs (some input))
+  let query := fun (bs : List Source.Binder) guard (elem : Option Surface.Expr) => do
+    let s ← queryScope w ns ps expr (start 0) bs
+    let s := expr s guard (some (rigid .bool))
+    let s := (elem.map fun e => expr s e (element.map rigid)).getD s
+    return s.solve bs.length
+  let result := match src.val with
+    | .quant _ bs body => query bs body none
+    | .comprehension false e bs g => query (Source.setBinders ns ls e bs) g (some e)
+    | .comprehension true e bs g => query bs g (some e)
+    | .doBlock path bs result => do
+      let m ← monad? path
+      let atType := fun a => Inference.Pattern.encode (fun _ => a) m
+      let s ← bs.zipIdx.foldlM (fun s ((p, e), i) => extend s i p e (atType (.var i))) (start bs.length)
+      let out := (ty.map rigid).getD (atType (.var s.acc.next))
+      let s := expr {s with acc.next := s.acc.next + 1} result (some out)
+      return s.solve bs.length
+    | _ => none
+  return result.getD []
+
+end Silmaril.Logic.Lem.Sugar.Adapter

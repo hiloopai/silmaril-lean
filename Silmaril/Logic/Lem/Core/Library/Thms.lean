@@ -9,6 +9,8 @@ public section
 
 namespace Silmaril.Logic.Lem.Core
 
+variable [TypeModel]
+
 variable {n d : Nat} {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ) (a b : Ty n)
 
 namespace Data

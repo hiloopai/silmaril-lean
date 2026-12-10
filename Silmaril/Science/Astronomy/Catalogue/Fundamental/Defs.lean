@@ -5,7 +5,7 @@ public import Mathlib.Data.Rat.Defs
 /-! # FK4 and Basic FK5 astrometric catalogue schemas
 
 These are decoded science fields from CDS I/143 `fk4_1950.dat` and I/149A
-`catalog`. See `docs/projects/fundamental-star-catalogues.md` for source
+`catalog`. See `docs/projects/numerics/fundamental-star-catalogues.md` for source
 pins, column locators, the FK4 Supplement and FK5 Extension descriptors, and
 the scope of the catalogue comparison.
 -/

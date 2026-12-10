@@ -1,0 +1,158 @@
+module
+
+public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
+public import Silmaril.Logic.Lem.Classes.Adapter.Grouped
+public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
+
+/-! # Type classes in the standard Lem file linker -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Classes.Adapter
+open Elaboration (Frame World Rules Namespace Scope Publication Extension NoteMap Component reject)
+
+/-- Replay the typed component log in declaration order. Visibility
+restricts factory search without changing the order of the remaining entries. -/
+def inventory (notes : List Note) (ns : Namespace) : Inventory :=
+  (notes.foldr (fun n info => info.add n) ({} : Inventory)).visible ns
+
+/-- Recheck a qualified installation job with updated choices. Pass the
+inventory visible at the intended cutoff and the original job scope.
+The latter fixes source name resolution even after a later open. -/
+def Retranslated (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl)
+    (out : Backend.Declaration w.frag) : Prop :=
+  ∃ x rhs ps, binding d.val = some (x, rhs) ∧ replacement s d.val = none ∧
+    info.original s (s.key (primary s x)) = some (ps, out.1) ∧
+    Defines w info.context s.visible rhs (some (ps, out.1)) out
+
+def retranslate (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl) (fuel := 512) :
+    Elaboration.Check {out // Retranslated w info s d out} :=
+  match hb : binding d.val, hr : replacement s d.val with
+  | some (x, rhs), none =>
+    match hs : info.original s (s.key (primary s x)) with
+    | none => reject d.span "missing original qualified binding"
+    | some (ps, q) => do
+      let ⟨out, ho⟩ ← definition w info.context s.visible rhs (some (ps, q)) fuel
+      have eq : q = out.1 := by
+        obtain ⟨_, _, _, _, _, _, ha, _⟩ := ho
+        exact ha.1
+      return ⟨out, x, rhs, ps, hb, hr, eq ▸ hs, eq ▸ ho⟩
+  | _, _ => reject d.span "expected an original value declaration"
+
+/-- The projection names the class summand of a combined policy. It
+must recover every class note that the same embedding writes. -/
+inductive ExpressionRule :
+    (f : Frame) → Namespace → (ps ls : List String) → (Γ : Core.Ctx ps.length ls.length) →
+    Surface.ExprNode → (a : Core.Ty ps.length) → Core.Term f.frag Γ a → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {ns ps ls Γ e a t} :
+      Expression w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ e a t →
+      ExpressionRule w.frame ns ps ls Γ e a t
+  | numeral {policy base} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {hd : w.types = Library.Scalar.types base} (lib : Library.Adapter.Imports base w hd)
+      {ns ps ls Γ raw k a t} :
+      Converted (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns lib (dictionaries ls Γ) k t →
+      ExpressionRule w.frame ns ps ls Γ (.lit (.num raw k)) a t
+
+/-- Use the original application and argument premises when the
+dictionary choice needs information lost in the Core product type. -/
+inductive ApplicationRule :
+    (f : Frame) → Namespace → (ps ls : List String) → (Γ : Core.Ctx ps.length ls.length) →
+    Surface.ExprNode → (a : Core.Ty ps.length) → Core.Term f.frag Γ a → List (Elaboration.Premise f.frag ps) → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {ns ps ls Γ f x a t cs} :
+      Application w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ (.app f x) t cs →
+      ApplicationRule w.frame ns ps ls Γ (.app f x) a t cs
+
+/-- The typed log must grow by the very note whose publication and
+definition(s) have been justified in the preceding scope. -/
+inductive DeclarationRule (t : Surface.Target) :
+    Frame → Scope → Surface.Decl → Publication → Frame → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {s d p v note} (f : Extension w v) :
+      Installs t w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note →
+      DeclarationRule t w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame
+
+inductive StepRule :
+    (w : Frame) → Scope → Surface.Decl → Publication → Frame → List (Elaboration.DeclPremise w.frag) → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {s d p v note cs} (f : Extension w v) :
+      Mixed w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note cs →
+      StepRule w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame cs
+
+/-- Offer a dictionary for each type parameter appearing in a constrained
+argument. This is conservative for composite instances. Ordinary ordered
+instance search still decides which dictionaries are used. -/
+def claimInputs (q : Qualified) : Elaboration.SourceInputs q.plain := fun {n} σ =>
+  q.needs.flatMap fun p =>
+    let a := Inference.Pattern.encode (n := 0) (fun i => .var i.val) (σ p.param)
+    (List.finRange n).filterMap fun i =>
+      let req : Requirement n := ⟨p.cls, i⟩
+      if a.vars.contains i.val then some (dictionaryName req, req.goal.dict) else none
+
+def rules (t : Surface.Target) : Rules where
+  target := t
+  Note := Note
+  sourceScheme ns k s :=
+    let owner := ((ns.moduleAt k.dropLast).map Subtype.val).getD ns
+    (publicQualification t ns owner k s).map fun q => ⟨q.plain, @claimInputs q⟩
+  reserved := reserved
+  declaration := DeclarationRule t
+  declarationStep := StepRule
+  expression := ExpressionRule
+  step := ApplicationRule
+
+def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
+    Elaboration.Hooks (some policy) D where
+  plan _ s d :=
+    if handles s d fuel then some (plan t s d fuel) else none
+  installStep w hr _ s d p go :=
+    if handles s d fuel then some <| do
+      let info := inventory (inc.readNotes hr) s.visible
+      match change t w s d info fuel with
+      | .ok ⟨v, f, expected, note, h⟩ =>
+        if eq : expected = p then
+          let n := inc.note (f.rules_eq.trans hr) note
+          have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
+            .mk w hr inc.notes f (eq ▸ h)
+          return ⟨_, f.comp (.note v n), policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
+        else reject d.span "publication disagrees with the frozen class signature"
+      | .error err =>
+        unless d.val matches .instanceDef .. | .value .. do throw err
+        let ⟨v, f, expected, note, cs, h, ok⟩ ← mixed w s d info go fuel
+        if eq : expected = p then
+          let n := inc.note (f.rules_eq.trans hr) note
+          have decl : (rules t).declarationStep w.frame s d p (v.prepend n).frame cs :=
+            .mk w hr inc.notes f (eq ▸ h)
+          return Elaboration.Installation.step (f.comp (.note v n)) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
+        else reject d.span "publication disagrees with the checked class body"
+    else none
+  expression w hr _ ns ps go ls Γ e hint :=
+    let ctx := (inventory (inc.readNotes hr) ns).context
+    let grouped : Option (Elaboration.Check (Elaboration.Synth w ns ps ls Γ e.val)) :=
+      match e with
+      | ⟨_, .app f x⟩ => groupedApp ctx go ls Γ fuel hr f x
+          (fun _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint
+      | _ => none
+    grouped <|> expressionWith w ctx ns ps ls Γ e hr
+      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint
+
+/-- Compose with the regular hooks in a policy containing both
+components. The scalar inclusion identifies the payload's exact model. -/
+def numerals {t policy D base} (cls : Component (rules t) policy D)
+    (scalar : Component (Library.Adapter.rules t base) policy D)
+    (types : D = Library.Scalar.types base) (fuel := 512) : Elaboration.Hooks (some policy) D where
+  expression w hr hd ns ps _ ls Γ e hint :=
+    match e with
+    | ⟨span, .lit (.num _ k)⟩ => some <| do
+      let some a := hint | reject span "numeric literal needs a determined type"
+      let i : Component (Library.Adapter.rules t base) policy (Library.Scalar.types base) := types ▸ scalar
+      let lib := Elaboration.includeThrough (i.includes hr (hd.trans types)) (Library.Adapter.ownBasis t base)
+      let ctx := (inventory (cls.readNotes hr) ns).context
+      let ⟨u, h⟩ ← convert ctx ns lib (dictionaries ls Γ) span fuel k a
+      return ⟨a, Elaboration.Checked.adapt u hr (cls.rules.2.1 _ _ ps ls _ _ _ _ (.numeral w hr cls.notes lib h))⟩
+    | _ => none
+
+def adapter (t : Surface.Target) (D : Core.TypeModel) (fuel := 512) :
+    Elaboration.Adapter (rules t) D := fun _ inc => hooks inc fuel
+
+end Silmaril.Logic.Lem.Classes.Adapter

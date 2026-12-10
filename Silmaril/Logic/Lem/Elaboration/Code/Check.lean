@@ -1,0 +1,185 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Code.Defs
+public import Silmaril.Logic.Lem.Elaboration.Expression.Check
+
+/-! # Check obligations against the preceding definitions -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+
+structure Definition (w : World) (ns : Namespace) (e : Surface.Expr) (spec : Option Signature) where
+  sig : Signature
+  body : Checked w ns sig.params [] Fin.elim0 e.val sig.result
+  agrees : Admitted w ns e.val spec sig body.term
+
+/-- Only the type crosses the proposal boundary. The normal expression
+checker constructs the term and lowering evidence in the preceding world. -/
+def checkProposalKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) (scheme : Core.Scheme) :
+    Check {d : Definition w ns e none // d.sig.scheme = scheme ∧ Proposed w ns e.val d.sig d.body.term} := do
+  let ⟨sig, exactType⟩ := asSignature (inferredNames scheme.arity) scheme (by simp [inferredNames])
+  if used : sig.UsesParams then
+    let b ← checkBodyGroup fuel w hook ns sig e
+    let ok : Proposed w ns e.val sig b.term := ⟨bare, used, b.lowers⟩
+    return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩, exactType, ok⟩
+  else reject e.span "proposed scheme has duplicate or unused type parameters"
+
+def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkProposalKeys fuel w hook.withoutKeys.withoutGroup
+
+def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
+    (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
+    (spec : Option Signature) → Check (Definition w ns e spec)
+  | some sig => do
+    let key := if TupleShape.clear sig.result then none else k.bind (ns.schemeKey · sig.scheme)
+    if k.isSome && !TupleShape.clear sig.result && key.isNone then
+      reject e.span "unknown tuple grouping for signed definition"
+    return ⟨sig, ← checkBodyGroup fuel w hook ns sig e key, .inl rfl⟩
+  | none => do
+    let mono := fun (t : Synth w ns [] [] Fin.elim0 e.val) =>
+      (⟨⟨[], t.1⟩, t.2, .inl rfl⟩ : Definition w ns e none)
+    if fuel == 0 then reject e.span "expression depth exhausted"
+    -- Resolved trees have no annotations. A root hook still has priority.
+    if let some u := resolveExpr w ns fuel [] e then
+      if let some result := hook ns [] (synthGroup w hook ns [] (fuel - 1)) [] Fin.elim0 (.empty _) e none none then
+        return mono (← result)
+      let g ← generalizeResolved e.span u
+      -- Keep the principal Core witness. The additional pass can only
+      -- reject a use which fails at that rigid scheme in the source scope.
+      if groupedGlobal u.val then
+        let _ ← checkBodyGroup fuel w hook ns g.sig e
+      return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
+    let annotations := Annotation.Source.node e.val
+    if bare : annotations = [] then
+      if let some scheme := propose ns e then
+        return (← checkProposalKeys fuel w hook ns e bare scheme).val
+    let ps := (Annotation.types annotations).eraseDups
+    if ps.isEmpty then
+      return mono (← synthUsing w hook ns [] fuel [] Fin.elim0 e none)
+    let ⟨a, body⟩ ← synthUsing w hook ns ps fuel [] Fin.elim0 e none
+    let sig : Signature := ⟨ps, a⟩
+    if ok : sig.UsesParams then
+      return ⟨sig, body, .inr ⟨rfl, .inr (.inl ⟨rfl, ok⟩)⟩⟩
+    else
+      let used := (Inference.instantiate (n := 0) sig.scheme 0).vars
+      let unused := ps.zipIdx.filterMap fun (x, i) => if used.contains i then none else some x
+      reject e.span s!"ambiguous annotation variables absent from the definition type: {repr unused}"
+
+def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkDefinitionKeys none fuel w hook.withoutKeys.withoutGroup
+
+/-- Standalone expression checking with no scheme proposals. -/
+def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkDefinitionUsing fuel w hook (fun _ _ => none)
+
+/-- Infer a polymorphic context only at the outermost unrestricted
+universal of a logical claim. Recheck the matrix at the rigid domains. -/
+def universalClaimKeys? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.ExprNode) :
+    Option (Check (ClaimBody w ns e)) :=
+  match head : leadingUniversal e with
+  | none => none
+  | some (bs, body) =>
+    match names : universalNames bs with
+    | none => none
+    | some ls =>
+      if ok : ls.Nodup ∧ ∀ x ∈ ls, ns.constructorAt [x] = none then do
+        let u ← resolveExpr (w.claimSignatures ns) ns fuel ls body
+        match domains : inferDomains u.val with
+        | none => none
+        | some ds => some do
+          let extra := (matrixInputs ds.ctx u.val).eraseDups
+          if valid : validInputs extra ls then
+            let Γ := inputCtx ds.ctx extra
+            let t ← requireType body.span .bool
+              (← synthUsing w hook ns ds.params fuel (inputNames extra ls) Γ body (some .bool))
+            return .schema _ ⟨ds.params, Γ⟩ body.val
+              (.universal head names ok.1 ok.2 u.property domains rfl valid) t
+          else reject body.span "invalid claim dictionary inputs"
+      else some (reject body.span "duplicate or constructor name in universal claim")
+
+/-- After the original policy declines the application, supply the
+constructor's proposed type to both children of the ordinary app rule. -/
+def clauseHookKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) : GroupExpressionHook w :=
+  fun ns ps go ls Γ δ e hint group => hook ns ps go ls Γ δ e hint group <|> do
+    guard (ls.all dictionaryInput)
+    match (dependent := true) e with
+    | ⟨span, .app f x⟩ =>
+      let c ← constructorInput w ns fuel ⟨span, .app f x⟩
+      let [a] ← c.embed span ps | none
+      return do
+        let fn ← requireType f.span (.arr a .bool) (← go ls Γ δ f (some (.arr a .bool)) none)
+        let arg ← requireType x.span a (← go ls Γ δ x (some a) none)
+        return ⟨.bool, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+    | _ => none
+
+def checkClaimKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
+    (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) : Check (ClaimBody w ns e.val) := do
+  let ps := annotationParams e.val
+  if !ps.isEmpty then
+    let t ← checkBodyGroup fuel w hook ns ⟨ps, .bool⟩ e
+    return .schema [] ⟨ps, Fin.elim0⟩ e.val .rigid t
+  unless kind matches .assertion do
+    if let some result := universalClaimKeys? fuel w hook ns e.val then return ← result
+    let cs := clauses w ns fuel e.val e.span
+    let params := clauseNames cs
+    if !params.isEmpty then
+      if distinct : params.Nodup then
+        let extra := clauseExtras cs params
+        if valid : validInputs extra [] then
+          let Γ := inputCtx (ls := []) Fin.elim0 extra
+          let t ← requireType e.span .bool (← synthUsing w (clauseHookKeys fuel w hook)
+            ns params fuel (inputNames extra []) Γ e (some .bool))
+          return .schema _ ⟨params, Γ⟩ e.val (.compound rfl rfl distinct rfl valid) t
+        else reject e.span "invalid claim dictionary inputs"
+      else reject e.span "overlapping polymorphic claim scopes"
+  return .concrete (← checkBodyGroup fuel w hook ns ⟨[], .bool⟩ e)
+
+def clauseHook (fuel : Nat) (w : World) (hook : ExpressionHook w) : ExpressionHook w :=
+  fun ns ps go ls Γ e hint =>
+    clauseHookKeys fuel w hook.withoutKeys.withoutGroup ns ps
+      (fun xs ctx _ t h _ => go xs ctx t h) ls Γ (.empty Γ) e hint none
+
+def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  universalClaimKeys? fuel w hook.withoutKeys.withoutGroup
+
+def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkClaimKeys fuel w hook.withoutKeys.withoutGroup
+
+def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
+    (jobs : List Job) → Check (Σ v, Code w jobs v)
+  | [] => .ok ⟨w, .done w⟩
+  | .install s d p :: jobs => do
+    let recur := fun ps => synthGroup w (hooks.runGroup w rfl rfl) s.visible ps fuel
+    let some result := hooks.runInstallKeys w rfl rfl s d p recur
+      | reject d.span "planned declaration has no typed installer"
+    let i ← result
+    if ok : p.provided s w i.world then
+      let ⟨v, rest⟩ ← compileWith fuel i.world (hooks.forward i.extension) jobs
+      return ⟨v, .install i ok rest⟩
+    else if !p.providedValues s w i.world then
+      reject d.span "adapter failed to supply a fresh symbol at its declared signature"
+    else if !p.providedFamilies s w i.world then
+      reject d.span "missing, conflicting or incorrectly typed numeric family"
+    else reject d.span "alias has no preceding or newly published canonical value"
+  | .definition k ns spec e :: jobs =>
+    if family : (w.familyAt k).isSome then reject e.span s!"duplicate numeric family identity {repr k}"
+    else match h : w.lookup k with
+    | some _ => reject e.span s!"duplicate global identity {repr k}"
+    | none =>
+      let checked := checkDefinitionKeys (some k) fuel w (hooks.runGroup w rfl rfl) (hooks.propose w rfl rfl) ns e spec
+      checked.bind fun d => do
+        let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term) hooks jobs
+        return ⟨v, .defn d.sig d.body d.agrees ⟨h, by simpa using family⟩ rest⟩
+  | .claim _ ns kind e :: jobs =>
+    (checkClaimKeys fuel w (hooks.runGroup w rfl rfl) ns kind e).bind fun t => do
+      let ⟨v, rest⟩ ← compileWith fuel w hooks jobs
+      return ⟨v, .claim t rest⟩
+
+def checkDefinition (fuel : Nat) (w : World) :=
+  checkDefinitionWith fuel w (({} : Hooks w.rules w.types).expression w rfl rfl)
+
+def compile (fuel : Nat) (w : World) := compileWith fuel w {}
+
+end Silmaril.Logic.Lem.Elaboration

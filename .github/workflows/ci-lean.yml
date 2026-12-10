@@ -144,8 +144,8 @@ env:
     scripts/check-python-class-literal-unpack.py
     scripts/check-python-protected-name-augment.py
     scripts/replay-python-legacy.py
-    docs/projects/python-source-module-entry.md
-    docs/projects/python-seeded-module-runner.md
+    docs/projects/compilers/python-source-module-entry.md
+    docs/projects/compilers/python-seeded-module-runner.md
   PYTHON_SOURCE_TARGETS: >-
     +Silmaril.Languages.Python.Source.Scope.Thms
     +Silmaril.Languages.Python.Compile.Closed.Thms

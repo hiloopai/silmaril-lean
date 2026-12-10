@@ -18,7 +18,7 @@ theorem map_comp (f : Hom F G) (g : Hom G H) (t : Term F Γ a) :
 theorem erase_map (f : Hom F G) (t : Term F Γ a) : (t.map f).erase = t.erase.map f := by
   induction t <;> simp only [Term.map, Linked.map, Term.erase, *]
 
-theorem eval_map (f : Hom F G) (M : Model G) (δ : TyEnv n) (t : Term F Γ a) (ρ : Env δ Γ) :
+theorem eval_map [TypeModel] (f : Hom F G) (M : Model G) (δ : TyEnv n) (t : Term F Γ a) (ρ : Env δ Γ) :
     (t.map f).eval M δ ρ = t.eval (M.reduct f) δ ρ := by
   induction t <;> simp only [Term.map, Term.eval, *] <;> rfl
 

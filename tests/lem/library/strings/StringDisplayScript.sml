@@ -1,0 +1,142 @@
+Theory StringDisplay
+Ancestors
+  lem_show_extra lem_show lem_string_extra lem_relation lem_basic_classes string list pred_set lem_string
+  arithmetic ASCIInumbers numposrep integer lem_num_extra
+
+Theorem byte_codes:
+  (!c. CHR (ORD c) = c) /\
+  (!n. ORD (CHR n) = n <=> n < 256)
+Proof
+  metis_tac [CHR_ORD, ORD_CHR, ORD_BOUND]
+QED
+
+Theorem empty_separator:
+  !xs. lem_string$concat "" xs = CONCAT xs
+Proof
+  Induct >> simp [lem_stringTheory.concat_def] >> Cases_on ‘xs’ >> simp []
+QED
+
+Theorem comparisons:
+  !x y. instance_Basic_classes_Ord_string_dict.compare_method x y = EQUAL /\
+    ~stringLess x y /\ stringLessEq x y
+Proof
+  simp [instance_Basic_classes_Ord_string_dict_def, stringLess_def, stringLessEq_def,
+        orderingIsLess_def, orderingIsGreater_def]
+QED
+
+(* Both generated helper equations carry termination hypotheses. *)
+fun decreasing th = let
+  val eqn = Q.INST [`R` |-> `measure FST`] th
+  fun discharge (t, result) = PROVE_HYP (prove (t, simp [prim_recTheory.measure_thm, DIV_LESS])) result
+in foldl discharge eqn (hyp eqn) end
+
+val nat_helper = decreasing stringFromNatHelper_def
+val natural_helper = decreasing stringFromNaturalHelper_def
+
+Theorem decimal_helper:
+  !n acc. stringFromNatHelper n acc =
+    if n = 0 then acc else n2lA acc HEX 10 n
+Proof
+  completeInduct_on ‘n’ >>
+  Cases_on ‘n = 0’ >> simp [Once nat_helper] >>
+  ‘n DIV 10 < n’ by simp [DIV_LESS] >>
+  simp [Once n2lA_10, SimpRHS] >>
+  simp [DIV_EQ_0, HEX, ADD_COMM, EVAL “ORD #"0"”]
+QED
+
+Theorem decimal_helpers:
+  !n acc. stringFromNatHelper n acc = stringFromNaturalHelper n acc
+Proof
+  completeInduct_on ‘n’ >> once_rewrite_tac [nat_helper, natural_helper] >>
+  Cases_on ‘n = 0’ >> simp [DIV_LESS]
+QED
+
+Theorem decimal_printed:
+  !n. (if n = 0 then "0" else stringFromNatHelper n []) = num_to_dec_string n
+Proof
+  gen_tac >> Cases_on ‘n = 0’ >- (rw [] >> EVAL_TAC) >>
+  simp [decimal_helper, num_to_dec_string_compute]
+QED
+
+Theorem decimal_dictionaries:
+  (!n. instance_Show_Show_nat_dict.show_method n =
+       instance_Show_Show_Num_natural_dict.show_method n) /\
+  (!i. instance_Show_Show_Num_int_dict.show_method i =
+       instance_Show_Show_Num_integer_dict.show_method i)
+Proof
+  simp [instance_Show_Show_nat_dict_def, instance_Show_Show_Num_natural_dict_def,
+        instance_Show_Show_Num_int_dict_def, instance_Show_Show_Num_integer_dict_def,
+        stringFromInt_def, stringFromInteger_def]
+QED
+
+Theorem decimal_unsigned:
+  !n. toNum (num_to_dec_string n) = n /\
+      ~MEM #"-" (num_to_dec_string n)
+Proof
+  gen_tac >> conj_tac
+  >- (mp_tac num_dec_string >> simp [FUN_EQ_THM]) >>
+  ‘~isDigit #"-"’ by EVAL_TAC >>
+  metis_tac [EVERY_isDigit_num_to_dec_string, EVERY_MEM]
+QED
+
+Theorem read_unsigned:
+  !n. integerOfString (num_to_dec_string n) = &n
+Proof
+  gen_tac >> mp_tac (Q.SPEC ‘n’ decimal_unsigned) >>
+  Cases_on ‘num_to_dec_string n’ >> simp [integerOfString_def]
+QED
+
+Theorem signed_roundtrip:
+  !i. integerOfString (instance_Show_Show_Num_int_dict.show_method i) = i
+Proof
+  rw [instance_Show_Show_Num_int_dict_def, stringFromInt_def] >>
+  simp [read_unsigned, integerOfString_def, decimal_unsigned] >>
+  intLib.ARITH_TAC
+QED
+
+Theorem integer_roundtrip:
+  !i. integerOfString (instance_Show_Show_Num_integer_dict.show_method i) = i
+Proof
+  metis_tac [decimal_dictionaries, signed_roundtrip]
+QED
+
+Theorem quote_bytes:
+  !s. instance_Show_Show_string_dict.show_method s = [CHR 34] ++ s ++ [CHR 34]
+Proof
+  simp [instance_Show_Show_string_dict_def]
+QED
+
+Theorem display_list:
+  !xs f. stringFromList f xs = "[" ++ lem_string$concat "; " (MAP f xs) ++ "]"
+Proof
+  ‘!xs f. stringFromListAux f xs = lem_string$concat "; " (MAP f xs)’ by
+    (Induct >> simp [stringFromListAux_def, lem_stringTheory.concat_def] >>
+     Cases_on ‘xs’ >> simp []) >>
+  simp [stringFromList_def]
+QED
+
+Theorem display_set:
+  !f s. FINITE s ==>
+    ?xs. set xs = s /\ ALL_DISTINCT xs /\
+         stringFromSet f s = "{" ++ stringFromListAux f xs ++ "}"
+Proof
+  rpt strip_tac >> qexists_tac ‘SET_TO_LIST s’ >>
+  simp [stringFromSet_def, EXTENSION]
+QED
+
+Theorem display_relation:
+  !f r. stringFromRelation f r =
+    if transitive r /\ ~(r SUBSET withoutTransitiveEdges r)
+    then "trancl of " ++ stringFromSet f (withoutTransitiveEdges r)
+    else stringFromSet f r
+Proof
+  rw [stringFromRelation_def, SUBSET_DEF, RES_FORALL_THM, IN_DEF] >> metis_tac []
+QED
+
+val _ = List.app (fn th =>
+  if null (hyp th) andalso null (free_vars (concl th)) andalso
+     List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
+  then () else raise Fail "unexpected free name, hypothesis or oracle")
+  [byte_codes, empty_separator, comparisons, decimal_helper, decimal_helpers, decimal_printed,
+   decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
+   quote_bytes, display_list, display_set, display_relation]

@@ -1,0 +1,48 @@
+module
+
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Thms
+meta import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Defs
+meta import Lean.Util.CollectAxioms
+
+/-! # Failure cases and kernel dependencies of the readback checker -/
+
+namespace Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted
+open Lists
+
+example : Directives.Linker.Output.moduleName .hol "ABC-x-Y" = "abc_x_Y" := by decide +kernel
+
+-- A different selection, an unbound index, missing or ambiguous
+-- occurrences, trailing symbols and a substituted proposition.
+#guard [false, true].all fun isa =>
+  let s := added isa
+  let I := table isa
+  let xs := addFields isa
+  let q := claimFields isa
+  (s.decode I (addFields (!isa))).isNone &&
+  (s.decode I (xs.set 3 "addbits")).isNone &&
+  (s.decode I (xs.map fun x => if x == "2" then "3" else x)).isNone &&
+  (s.decode I (xs.map fun x => if x == "bool" then "nat" else x)).isNone &&
+  -- Keep the header intact but change the imported constructor's domain.
+  (s.decode I (xs.set (xs.idxOf "const" + 4) "nat")).isNone &&
+  (s.decode I (xs.set (xs.idxOf "const" + 1) "Other")).isNone &&
+  ((claim isa).decode I (q.take 5 ++ ["app", "true", "false"])).isNone &&
+  (s.decode I (xs ++ ["true"])).isNone &&
+  (s.decode { I with instances := [] } xs).isNone &&
+  (s.decode { I with instances := consRef isa :: I.instances } xs).isNone &&
+  (check isa s (fun _ => true) xs).isNone &&
+  (validate s (retain isa) I (.id _) (fun _ _ => none) xs).isNone &&
+  (check isa (claim isa) (select isa) (q.take 5 ++ ["true"])).isNone &&
+  (check isa (claim isa) (select isa) (q.take (q.length - 2) ++ ["false", "true"])).isNone
+
+run_elab do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for decl in [``ImportsTable.find_iff, ``agrees_sound, ``validate, ``Checked.unique, ``Checked.fields,
+      ``Checked.hol4, ``Checked.compatible_iff, ``Checked.hol4_local_iff, ``Checked.ofImports,
+      ``Checked.isabelle, ``Checked.isabelle_claim, ``linked, ``located, ``occurrence, ``addCert, ``firstCert, ``claimCert,
+      ``swap_rejected, ``holAdd, ``holFirst, ``holClaim, ``Lists.compatible_iff, ``local_check,
+      ``hol4_add, ``hol4_claim, ``hol4_model, ``constructor_equation, ``projection_equation,
+      ``isabelle_add, ``isabelle_claim] do
+    for ax in ← Lean.collectAxioms decl do
+      unless allowed.contains ax do throwError "{decl} depends on unapproved axiom {ax}"
+
+end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted

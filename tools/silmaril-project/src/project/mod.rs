@@ -1,4 +1,4 @@
-//! `sil project`: silmaril projects (the guide is `docs/projects/silmaril-projects.md`).
+//! `sil project`: silmaril projects (the guide is `docs/projects/tools/silmaril-projects.md`).
 //!
 //! A project is a Lake package with an optional `silmaril.toml` (which must carry the project
 //! sid). `init` writes that manifest with a random sid; `artifacts add` and `lock` maintain the

@@ -13,6 +13,13 @@ namespace Silmaril.Logic.Lem.Core.ToHOL
 
 variable {F : Fragment} {n d : Nat} {Γ : Ctx n d} {a : Ty n}
 
+/-- Even coincident carrier interpretations cannot identify nominal heads
+or their numeric specializations in the translated syntax. -/
+theorem named_head_inj {c d : TypeCtor} {xs : Fin c.numArity → Nat} {ys : Fin d.numArity → Nat}
+    {as : Fin c.arity → Ty n} {bs : Fin d.arity → Ty n}
+    (h : ty F (.named c xs as) = ty F (.named d ys bs)) : c = d ∧ HEq xs ys :=
+  Proofs.named_head_inj h
+
 theorem kinded (F : Fragment) (a : Ty n) : HOL.Kinded (ty F a) :=
   Proofs.kinded F a
 
@@ -22,6 +29,8 @@ theorem typed {l : Linked F n d} (h : HasType F Γ l a) :
 
 def checked (t : Term F Γ a) : HOL.Checked (sig F n) (ctx F Γ) (ty F a) :=
   ⟨term t.erase, typed t.erase_typed⟩
+
+variable [TypeModel]
 
 /-- Every translated term has exactly the encoded shallow value. -/
 theorem eval_iff (M : Model F) (δ : TyEnv n)

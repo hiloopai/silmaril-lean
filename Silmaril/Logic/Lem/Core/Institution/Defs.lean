@@ -26,14 +26,25 @@ variable {F G : Fragment}
 def Sentence.map (f : Hom F G) (p : Sentence F) : Sentence G :=
   ⟨p.params, p.depth, p.ctx, p.body.map f⟩
 
-def Sentence.holds (M : Model F) (p : Sentence F) : Prop :=
-  ∀ (δ : TyEnv p.params) (ρ : Env δ p.ctx), p.body.eval M δ ρ = true
+/-- Both type operators and globals vary. A term-fragment map leaves
+the type interpretation unchanged. -/
+structure Interpretation (F : Fragment) where
+  types : TypeModel
+  terms : @Model types F
 
-theorem Sentence.holds_map (f : Hom F G) (M : Model G) (p : Sentence F) :
+def Interpretation.reduct (f : Hom F G) (M : Interpretation G) : Interpretation F :=
+  ⟨M.types, @Model.reduct M.types F G f M.terms⟩
+
+def Sentence.holds (M : Interpretation F) (p : Sentence F) : Prop :=
+  letI := M.types
+  ∀ (δ : TyEnv p.params) (ρ : Env δ p.ctx), p.body.eval M.terms δ ρ = true
+
+theorem Sentence.holds_map (f : Hom F G) (M : Interpretation G) (p : Sentence F) :
     (p.map f).holds M ↔ p.holds (M.reduct f) := by
-  simp only [holds, map, Term.eval_map]
+  simp only [holds, map, Interpretation.reduct, Term.eval_map]
+  rfl
 
-/-- Models vary the interpretations of the globals. Model arrows are equalities. -/
+/-- Models interpret nominal type operators and globals. Model arrows are equalities. -/
 def plain : Silmaril.Inst.Plain Fragment where
   Sen := Sentence
   map := Sentence.map
@@ -41,8 +52,8 @@ def plain : Silmaril.Inst.Plain Fragment where
   map_comp f g p := by
     cases p
     simp [Sentence.map, CategoryTheory.CategoryStruct.comp, Term.map_comp]
-  Mod := Model
-  reduct := Model.reduct
+  Mod := Interpretation
+  reduct := Interpretation.reduct
   reduct_id _ _ := rfl
   reduct_comp _ _ _ := rfl
   Sat := Sentence.holds

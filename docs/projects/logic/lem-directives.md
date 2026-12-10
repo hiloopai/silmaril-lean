@@ -1,0 +1,649 @@
+# Lem directives and typed expansion
+
+## Linking files
+
+[Hooks](../../../Silmaril/Logic/Lem/Directives/Linker/Hooks.lean) ·
+[Source rules](../../../Silmaril/Logic/Lem/Directives/Linker/Declaration.lean) ·
+[Policy](../../../Silmaril/Logic/Lem/Directives/Linker/Defs.lean) ·
+[Proofs](../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean) ·
+[Tests](../../../Silmaril/Logic/Lem/Directives/Linker/Tests.lean)
+
+Use the `Directives.Linker` adapter with the
+[common file linker](lem-elaboration.md). This example uses the namespace
+`Silmaril.Logic.Lem` and `open Elaboration Directives.Linker`.
+
+```lean
+def exampleSources : Sources :=
+  [("use.lem", "open import Base assert first : keep true false"),
+   ("base.lem", "let inline keep x y = x")]
+
+def checkedSources :=
+  linkSourcesWith (rules .hol) Core.TypeModel.unit (adapter .hol Core.TypeModel.unit).hooks
+    exampleSources
+```
+
+The selected backend is fixed by the policy. The common scheduler handles
+source imports and nested modules. Use `linkAfter` with a checked development
+to reuse its interfaces and typed bodies. `Adapter.combine` takes two
+adapters at the same target. For custom shared policies, `hooks` takes an
+`Elaboration.Component` with `Rules.Included` and declaration-step evidence.
+Preserve the component's `reserved` test so
+joint inference dispatches marked references to the hook. An earlier hook
+can claim a form by returning a result, including a diagnostic.
+
+| Source form | Effect for the selected backend |
+| --- | --- |
+| Specification with ASCII spelling | Check the signature with `SpecifiesIn`. Publish the spelling on every target and retain the pending signature. |
+| Rename, ASCII, message, termination, flag | Resolve the component and canonical key, then preserve the semantic frame. Only unrestricted ASCII directives introduce a source alias. A flag has no effect. Query `presentation` on a visible or exported namespace. |
+| Inline or unrestricted transformation | Curry the formals around the annotated body in order. Check binder uniqueness, constructor conflicts and arity. A fresh identity discharges its pending signature or uses inferred types. A local ASCII spelling can discharge the original specification. |
+| Replacement or overriding inline | Require a preceding canonical value and its complete scheme. Check the original expression in the declaration's scope. A specific representation locks its slot. A successful equation check permits replacement while preserving the symbol and model. |
+| Infix name | Accept zero formals and require a checked interpretation for the exact backend token, followed by the same equation check. |
+| Source type representation | Check both saturated types with `TypeIn` under the same distinct rigid parameters. Require the same intrinsic type. |
+
+The default `verifyStored` uses the original definition at the canonical
+key and the [symbol comparator](../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean)
+of the current world. For example, all three of these alternative
+representations check if `f x y = Base.g x y` and `keep` is an ASCII
+alias of `g` in `Base`.
+
+```lem
+declare hol target_rep function f x y = Base.keep x y
+declare hol target_rep function f x = Base.keep x
+declare hol target_rep function f = Base.keep
+```
+
+Use only one at a time. The first selected explicit representation
+locks the key. [Kernel replay](../../../Silmaril/Logic/Lem/Directives/Linker/Examples.lean)
+proves link success, the exact replacement key and a client assertion
+with a forward alias and both arguments omitted.
+
+[`compareFunctionsWith cmp t u`](../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean)
+introduces missing trailing binders, then calls `compareBodiesWith`,
+which contracts beta redexes in one pass. [`Inline.eval_eta`](../../../Silmaril/Logic/Lem/Directives/Inline/Thms.lean)
+proves that introducing the formals preserves meaning under arbitrary
+binders. The comparison leaves the installed term unchanged.
+
+[`compareFunctionsWith_iff`](../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean)
+characterizes acceptance by equality of the resulting Core terms and
+successful self-comparison for every symbol still present.
+`compareBodiesWith_iff` gives the corresponding result without adding
+binders. `cmp : F.SymbolEq` either proves equality at a common scheme or
+declines. `sameRef` compares schemes and every type argument, including
+unused parameters. `sameSyntaxWith` checks lambda domains, variable
+indices, literals and applications. Erasure injectivity and the beta
+and eta laws yield equality of the original bodies in **all** type
+models and interpretations.
+The [counterexample](../../../Silmaril/Logic/Lem/Directives/Linker/Tests.lean)
+uses one symbol of scheme `forall 'a. bool` whose value distinguishes
+singleton carriers. Comparing just the instantiated result types would
+accept an unsound equation.
+
+This procedure can decline opaque symbols and does not decide general
+equivalence. It expands only the result arrows of the scheme.
+If the structural check fails, `verify` tries every input of a
+monomorphic Boolean function of at most eight Boolean arguments in
+the designated runtime. A custom `Verifier` must prove agreement
+between the actual candidate and resolved symbol at **every** type
+assignment. Failure to prove the equation is a diagnostic. The default
+adapter supplies no interpretations for foreign tokens.
+
+The [optional example policy](../../../Silmaril/Logic/Lem/Directives/Linker/Combinators.lean)
+interprets four HOL spellings and two Isabelle spellings in Function.lem as typed identity,
+constant, composition and argument exchange. Their lambda terms satisfy the
+stated equations on all carriers. This policy is separate from the
+[HOL4 kernel name checks](logic-hol4.md). It proves nothing about an
+external string parser or an unknown theory.
+
+The optional
+[Boolean token adapter](../../../Silmaril/Logic/Lem/Directives/Linker/BooleanTokens.lean)
+assigns logical meanings to the five HOL and five Isabelle spellings
+from Bool.lem. `BooleanTokens.adapter t D` emits the existing
+[negation and binary combinators](../../../Silmaril/Logic/Lem/Sugar/Operators/Thms.lean).
+Each interpretation is independent of the name being replaced.
+The verifier must still establish the equation on all inputs.
+
+With the directive adapter first and
+[pattern rules](lem-patterns.md) for the original definitions, the
+[composed policy](../../../Silmaril/Logic/Lem/Directives/Linker/BooleanTokens/Defs.lean)
+is `BooleanTokens.withPatterns t D`.
+[`BooleanTokens.lowered`](../../../Silmaril/Logic/Lem/Directives/Linker/BooleanTokens/Thms.lean)
+proves the indicated propositional law for every lowered token under
+arbitrary binders, even after further files extend the runtime.
+`BooleanTokens.linked_infix` needs only a development, an input
+occurrence and selection at that target. It resolves the original name
+to a canonical key whose symbol agrees with a term satisfying the
+logical law. The scalar library can also retain representation sites as
+obligations. When it takes priority, recording a site supplies no
+such equation.
+
+Compose the optional
+[ordering policy](../../../Silmaril/Logic/Lem/Directives/Linker/OrderingTokens/Defs.lean)
+`OrderingTokens.adapter t D` **before** the generic directive adapter.
+For [Basic_classes.lem lines 86–101](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L101)
+it checks the ordered nullary variant and the nominal type, then maps
+the HOL tokens `LESS`, `EQUAL` and `GREATER` to the actual `LT`, `EQ`
+and `GT` constructor symbols. No fresh type or value is allocated.
+The subject must resolve to the matching constructor. A same-typed
+variable, shadowed constructor or swapped token fails.
+[`OrderingTokens.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/OrderingTokens/Thms.lean)
+recovers the site, full scheme and source equation for each active term
+directive in the datatype and ordering policy. `OrderingTokens.tagged`
+uses the datatype's `Exposes` law at that key to identify the term's
+value with the tagged injection. `OrderingTokens.accounts` supports
+template inversion in larger policies. The corpus test replays the
+original block, including inactive OCaml and Coq mappings. Importing
+or independently verifying HOL's `ternaryComparisonsTheory` is separate.
+
+For the standalone policy, `linked_directive` accounts for every active
+directive in the original inputs. `linked_template` gives the checked
+source equation for every selected term template, inline and
+transformation. For a composed policy, `linked_template_of` needs
+`Accounts` for that source node. Each component must justify the
+directive rules for this node or exclude it. `Accounts.union` combines
+that evidence, including for the example token policy.
+`Preserves.frame_eq` states exact preservation of the
+frame for administrative jobs and source type identities.
+`Metadata.published` proves that readback prepends the installed setting.
+`published_alias` proves its spelling points to the same key in both
+the visible and exported namespace. `linked_ascii` starts from the
+original unrestricted source occurrence. With `Accounts` for that node
+(`Accounts.self` for the standalone policy), it recovers the resolved
+subject, valid publication and final typed lookup. A local pending
+signature is discharged at the promised scheme or numeric profile.
+For example, the following checks at one polymorphic key.
+
+```lem
+val (++) : forall 'a. 'a -> 'a -> 'a
+declare ascii_rep function (++) = `first`
+declare ascii_rep function first = `keep`
+let inline keep x y = x
+```
+
+The source alias is visible immediately, but using its value before
+the definition fails. Put numeric family definitions under the primary
+spelling. Their aliases can be used after discharge. A nested block
+cannot forward an unresolved promise from its parent.
+
+Compose [`Elaboration.Unavailable.adapter t D`](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Defs.lean)
+before the directive adapter to process a selected empty function
+representation. The common linker checks the preceding local signature
+and its spellings. `undefined_not_template` and `representation_locked`
+separate expansion from Lem's [override check](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L164-L182).
+An unavailable key can still have a rename, ASCII spelling, compile
+message and termination setting.
+
+`linked_ascii_or_unavailable` gives the ordinary `LinkedAlias` result
+or an `UnavailableAlias` with a checked signature, both lexical lookups
+and neither runtime lookup. It needs `Accounts` for the spelling in the
+remaining policy and registry separation, which the
+[source and continuation checks](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean)
+establish. `no_inline_of_no_symbol` rules out cached expansions without
+a symbol. `Accounts.unavailable` composes with the template inversion
+proof for nonempty sites. The corpus replay combines the ordering
+declaration with [all five defaults](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L166-L196)
+on HOL and Isabelle. The [import tests](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Tests.lean)
+use a second spelling before confirmation and a third in another file.
+Calling the latter fails on HOL and uses the selected body on Isabelle.
+
+The [use-site checker](../../../Silmaril/Logic/Lem/Directives/Linker/Use.lean)
+specializes the stored term without resolving its free globals again.
+The original definition remains in `Frame.bodyAt`. A checked override
+updates `World.inlineAt` using `Extension.replace`. Joint inference
+supplies type hints only, including for ordinary applications with
+inline arguments such as `uncurry const`. Local binders shadow globals.
+`arrowHint_sound` recovers the two resolved expressions from a proposed
+arrow. `applicationTypes_iff` characterizes the proposals for a resolved
+expression by declarative Core typing. The entire application must have a
+unique elaboration consistent with the optional result type. An unused
+type parameter can violate uniqueness even when both domain and codomain
+are fixed. The checker reads the arrow from the function before casting
+the application to the requested type. This lets the kernel reduce the
+proposal when a nominal type's parameter vectors are equal only by
+function extensionality. The enclosing policy checks both children again.
+
+`Unfold.ordinary` and `Apply.ordinary` recover the corresponding global
+and application judgments with equal values on all environments.
+For the standalone policy, `ordinary` removes **all** adapter steps
+from an entire expression derivation. In the same signature and lexical
+scope the very same source and type have an ordinary derivation with
+equal values for all type assignments and environments of the designated
+runtime. The [kernel example](../../../Silmaril/Logic/Lem/Directives/Linker/Examples.lean)
+uses [literal replay](lem-shallow.md) to prove link success, the exact
+expanded term and the truth of the client assertion.
+`Same.map` preserves equality through later file extensions.
+`Installs.realized` gives the lowered source body and its symbol equation
+in the final world. `Denotes.instances` specializes that equation under
+arbitrary binders. The [target results](../../../Silmaril/Logic/Lem/Directives/Linker/Targets.lean)
+transfer open equations to independent HOL and Isabelle/HOL models with
+`ToHOL.Representation`, and Boolean validity to the induced HOL4 family.
+
+The file checker is target-specific. Inactive declarations follow the
+common layout rules. It does not check excluded bodies at other backends.
+Fields, numeric type parameters, distinct carriers, target sorts, pattern
+families, special formats, undefined representations and active backend
+imports have no default interpretation. Unclaimed active extensions are
+errors. Put specialized adapters before the generic one for overlapping
+forms. Explicit signatures can be needed for mixed syntax. Synthetic
+parameter names for existing schemes cannot resolve written type variables.
+
+### An unavailable inline default
+
+In [Num.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L276-L278)
+the selected prover implementation immediately follows an unrestricted
+inline whose right-hand side is unavailable.
+
+```lem
+val natCompare : nat -> nat -> ordering
+let inline natCompare = defaultCompare
+let inline {coq; hol; isabelle} natCompare = genericCompare natLess natEq
+```
+
+Use [`Fallback.adapter t D`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Defs.lean)
+before the unavailable and directive adapters. For a prepared
+[Standard](lem-standard.md) policy `p`, use
+`((Fallback.adapter t p.types).combine p.adapter rfl).hooks`.
+The policy reads the current block from the linker. It recognizes
+consecutive inlines with the same primary name. The first
+has no formals or annotation and refers directly to a visible unavailable
+signature. Its type must instantiate to the exact local pending type.
+The second has an explicit positive target list including the chosen
+backend. The first installation records the original declaration under
+the pending key and preserves the frame. Only the second supplies a
+body. No fresh implementation is assigned to the unavailable key.
+Implemented defaults still require the ordinary agreement check.
+
+[`Fallback.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Thms.lean)
+starts from an active bare inline in any source module. Either it has
+the ordinary equation, or the next declaration implements the promised
+signature. The latter result includes lexical resolution of the default,
+the type substitution and a derivation for the overriding RHS in the
+immediately following scope. Its equation holds at every assignment in
+the final model.
+
+- `following_iff` characterizes selection by the second declaration in
+  `Scope.remaining`, its positive target list and its binding name.
+- `next_job` recovers both spans, the file, the lexical block, the
+  prefix and tail, and the override job from the same build.
+- `linked_site` starts from one installation job. `linked_bare`
+  starts from an input occurrence and `linked_pair` from a top-level
+  pair. Each requires `Accounts` for the two nodes in the other
+  policies. `linked` discharges this requirement for the unavailable
+  and directive policies. `accounts_other` excludes fallback rules
+  from judgments about any node other than a bare default.
+
+The [kernel example](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Tests.lean)
+introduces a nested pair via `linkAfter`. It checks that the imported
+default stays vacant and two client calls use the new implementation.
+A regression duplicates a default **including its spans**. A later
+pair in the same file cannot authorize the first occurrence.
+
+The replay checks all eight comparison pairs in the original Num.lem
+on HOL and Isabelle. It links the three unchanged natural comparison
+declarations with the original `natLess` specification and
+[ordering, defaults and generic comparison](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L204)
+from Basic_classes. It adds Num and the client via `linkAfter` without
+changing the policy. The test supplies `natEq` as the absence of strict
+order in both directions. An importing client checks all three outcomes.
+The other seven pairs are selection tests.
+
+A separate kernel replay uses the actual
+[`natEq` definition](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L243-L244)
+and the [structural equality specification](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55).
+It assembles the required declarations into two files and checks their
+parses. For any certified Standard predicate interpretation on either
+target, the incremental link succeeds with saved expansions for
+`natCompare` and `natEq`. The default remains absent from both runtime
+tables. The proof does not evaluate the logical predicate.
+The default body has no denotation on these targets. Agreement with
+OCaml's polymorphic comparison is outside the result.
+
+## Source type substitutions
+
+Use [`Carriers.prepare`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Prepare.lean)
+for an initial file with abstract type declarations and selected Lem
+type replacements. `Carriers.prepareBlock` takes a datatype ledger
+and lexical scope for clients with prepared imports. Pass the original
+files to `linkFilesWith` using `q.rules t`, `q.groups.types` and
+`(q.adapter t).hooks` on the resulting preparation. For larger
+policies compose `Carriers.adapter t q.bindings` before the generic
+directive adapter. This is an optional allocation policy.
+
+A single fresh opaque declaration must have exactly one selected
+source mapping in the adjacent block of representations for that
+name. The RHS can use distinct rigid type parameters, built-ins and
+previously allocated types. Bind the new head to the interpretation
+of that RHS, preserve the preceding datatype allocations and protect
+the new head on every subsequent step. The actual linker rechecks
+both operands in their original scope and compares the saturated
+types against the binding. Source typing remains nominal, even
+when two abstract types have the same carrier.
+
+[`Carriers.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Thms.lean)
+recovers the operands and their pointed-carrier equality for every
+assignment in the development's final model, given a source occurrence
+and target selection. `EqualAt.subst` specializes the parameters and
+`EqualAt.inContext` permits simultaneous replacement inside any Core
+type. This constructs a model of abstract types. It does not establish
+equality in other models or authorize changing an existing datatype.
+Foreign type strings, length parameters, recursive substitutions and
+forward dependencies are excluded.
+
+### Applying type mappings in Core
+
+After checking the source, use
+[`Carriers.Expansion.table q.bindings`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Types.lean).
+It expands the RHS of each selected mapping using the older mappings,
+then substitutes the rewritten arguments at each occurrence. Unlisted
+heads retain their numeric indices. `selected` and `unlisted` give
+these exact syntax equations. `type_subst` proves that the
+result commutes with instantiation of a polymorphic scheme.
+
+With `open Directives.Linker.Carriers` and a development `b` over
+`q.groups.types`, the following expressions translate a typed body
+with no free term variables and interpret its globals.
+
+```lean
+let r := Expansion.table q.bindings
+let out := Expansion.term r (Δ := Fin.elim0) (fun i => i.elim0) body
+let M := Expansion.model (Expansion.linked q b) b.world.runtime
+out.value M
+```
+
+[`term`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Defs.lean)
+preserves binder positions and rewrites lambda domains, global schemes
+and every type argument. For open terms choose `Δ i := Expansion.type r (Γ i)`.
+The resulting fragment keeps the original symbol **and scheme** even
+when two schemes now have identical bodies. `ref_original` recovers
+that pair. Type arguments at different instances can coincide after
+expansion. The source namespace and source typing are unchanged.
+
+[`Expansion.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Thms.lean)
+derives carrier agreement from the prepared bindings, including in a
+larger policy over the same model. `eval` proves equality of values up
+to the carrier equality for every type assignment and corresponding
+local environments. `env` constructs the translated environment.
+`eval_inline` first applies the capture-avoiding term templates and
+requires `Inline.Represents` for the primitive instances. For definition
+batches `Inline.represents_definitions` supplies this premise.
+
+The [target proofs](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Targets.lean)
+give equivalence for open equations on independent HOL and Isabelle/HOL
+models with `ToHOL.Representation` for the **expanded** operands.
+`hol4` gives equivalence for the universal closure of a Boolean term
+in the induced family. The [tests](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Expansion/Tests.lean)
+run two rewritten client functions with equal target schemes and
+opposite results. A counterexample rules out carrier agreement in
+an arbitrary model. This pass allocates no printer names.
+
+```sh
+E=Silmaril.Logic.Lem.Directives.Linker.Carriers.Expansion
+make check CHECK_TARGETS="+$E.Tests +$E.Targets"
+```
+
+The corpus test links the unchanged
+[Cmm.lem lines 174–197](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L197)
+on HOL and OCaml. Those six sites are all the non-quoted type
+representations in the parsed corpus. They use the earlier variant
+declarations and the scalar library's string carrier. The third
+subject is `cvalue`, whose RHS in the original is `location_hol`
+or `location_ocaml string`. The test checks both the stored RHS and
+the expansion of each saturated head against these exact choices.
+The remainder of Cmm.lem and the behavior of external backends are
+outside this test.
+
+## Names and compile messages
+
+Use [`Directives.Linker.Output.ofBuild`](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean)
+on the `development` of a checked source link. It works with any
+composed policy. The result carries `Records` for the original files
+and the installation jobs in reverse order. Unsupported presentation
+components, invalid ASCII spellings and duplicate module renames are
+diagnostics. Duplicate detection spans independent importing clients.
+Use `linkAfter` to retain earlier files in the build. A bare initial
+registry contributes no history.
+
+- `Output.read rows.val subject` returns all four settings at the
+  canonical key. The latest explicit setting of each kind wins.
+  Signature spellings are defaults on all targets, including
+  [class methods](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2270-L2279).
+  A method spelling does not establish availability. Automatic and
+  manual termination settings carry no proof of termination.
+- `Output.identifier rows.val t subject useAscii` gives the qualified
+  path and whether an ASCII alternative was used. That alternative takes
+  priority over a rename when requested and suppresses infix notation.
+  Each [module prefix](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L373-L440)
+  is resolved at its original path. [HOL and Coq](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L254-L270)
+  lowercase the [initial run of ASCII capitals](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/util.ml#L291-L311).
+  HOL changes hyphens to underscores. `Output.openName` handles
+  [same-directory source opens](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L299-L323)
+  and adds `Theory` for HOL. Use the build's target for both calls.
+  The paths precede abbreviation, escaping and backend name allocation.
+  They can collide. Foreign imports and Isabelle session paths are separate.
+- `Output.warnings rows.val used` emits one latest message per used key.
+  The caller supplies canonical keys from the selected output modules
+  before expansion. Lem's [entity traversal](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1100-L1197)
+  includes definitions and specifications as well as uses.
+  The [warning pass](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L254-L264)
+  consults messages for these keys. This API does not collect keys or
+  validate the text. For example, [List_extra.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L99-L113)
+  attaches a later message about `nth` to `foldl1`.
+
+The [proofs](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Thms.lean)
+cover both kinds of input. `spelling_iff` identifies exactly the written
+signature aliases. `signature_recorded` and `recorded` give history
+membership from a source occurrence, even when a newer setting shadows
+it. `update` agrees with the source-order processor, and `other`
+isolates distinct subjects. `modules_append` and `identifier_value`
+specify prefix composition and ASCII precedence. `warning_iff` characterizes
+membership by use and the absence of a newer message for that key.
+`warning_origin` traces the reported text back to an active source
+declaration and its lexical resolution.
+
+## Processing a parsed declaration
+
+[Selection and data](../../../Silmaril/Logic/Lem/Directives/Defs.lean) ·
+[Operand checks](../../../Silmaril/Logic/Lem/Directives/Check.lean) ·
+[Installation](../../../Silmaril/Logic/Lem/Directives/Process.lean) ·
+[Core adapter](../../../Silmaril/Logic/Lem/Directives/Elaborate.lean) ·
+[Theorems](../../../Silmaril/Logic/Lem/Directives/Thms.lean) ·
+[Parsed examples](../../../Silmaril/Logic/Lem/Directives/Tests.lean)
+
+The entry point is `Silmaril.Logic.Lem.Directives.prepare`. A
+[file linker](lem-elaboration.md) can call it at each declaration as follows.
+
+1. Supply a `Resolver` for the visible scope, the current module key and
+   the located `Surface.Decl`. Include any just-declared symbols. Keep
+   component boundaries and distinguish fields from functions. The adapter
+   `resolver w ns` handles existing values and modules. Every qualifier in
+   a directive denotes a module, even if a value has the same spelling.
+   Pending signatures, instance implementations and type constructors need
+   entries from the caller. The arity counts curried domains after expanding
+   abbreviations, or type and length parameters for a constructor.
+2. For each returned update, publish `Update.alias?` in the declaring
+   scope after checking for clashes. It points to the original identity.
+   Do this independently of target filtering. Ordinary declarations and
+   nested scopes still belong to the linker.
+3. Replay updates in source order with `collect t subject updates`, or
+   apply `Slot.install` incrementally for each destination. Keep the
+   declaration-site context for elaboration. `install_inactive` proves
+   unrelated updates leave a slot unchanged. `install_admin` proves
+   that successful administrative updates leave its obligations unchanged.
+4. Check a selected term template with `Template.check` before later
+   bindings can shadow names. The result contains the source expression,
+   a Core term and the linker's `Lowers` derivation. For a fresh declaration
+   use `Template.Checked.definitions` and `Template.Checked.eval`. For an
+   existing value use `Template.checkExisting` with the canonical key and
+   signature. Its result certifies the symbol lookup and exact scheme.
+   **Replacement still needs an equation** relating that symbol to the body.
+
+This lower-level API enumerates obligations across all targets. The file
+adapter above discharges a subset for one selected target.
+
+### Selection and effects
+
+The reference is [Lem at 3802cb0](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd).
+Compare its [target sets](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L120-L172),
+[display and rename lists](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast.ml#L343-L363),
+[inline bindings and instance methods](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2449-L2586)
+and [declaration checks](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2698-L3145).
+
+| Operation | Processing |
+| --- | --- |
+| Ordinary availability | Reuse `Elaboration.selected`. Concrete lists may include `lem`. Implicit, negated and `non_exec` sets exclude `lem`. Only OCaml is executable. `claimTargets` defaults lemmas and theorems to `non_exec`, assertions to all ordinary targets. |
+| Rename and display | `raw` admits implicit `lem` for renaming. `displayed` retains everything for Lem, TeX and HTML. Neither test creates source bindings. A module rename capitalizes the name and rejects a second rename. |
+| ASCII, messages, termination | ASCII spellings match `[A-Za-z][A-Za-z0-9_]*`. Unrestricted function and field spellings introduce aliases. Specification and class-method aliases cover all seven targets. Messages and termination settings use the latest update. An automatic setting proves no termination property. `set_flag` has no effect. |
+| Term representations | `termRep_ok_iff` characterizes the exact output, including canonical subject, single target, distinct formals within the domain count, zero formals for infix and one expression per literal `%e` for special formats. Undefined entries are unavailable. |
+| Inline and transform | Formals must be variable candidates. Only an unrestricted inline or transformation may be overridden. `lem_transform` includes Lem and forbids target restrictions. Unrestricted plain instance methods are implicitly inlined under their implementation identities. |
+| Types, sorts and patterns | Check parameter count, bound type and length variables, and the bare backend constructor exception. A sort list may be partial and may occur once. Resolve a family and its optional eliminator, checking distinct constructor identities and the extra fallback argument for an inexhaustive family. |
+| Modules | `Surface.File.imports` requests source modules. `mem_backendImports_iff` characterizes the ordered, top-level backend import requests from import, open-import and include-import. Backend names remain opaque. |
+
+Preparation checks operands before target filtering. The duplicate-formal
+and duplicate-constructor checks are conservative. Resolution, type-argument
+kinds, constructor/variable disambiguation, full constructor and eliminator
+types, pattern coverage, carrier interpretations, target sorts and imported
+theories need further evidence. The processor records those requests and
+does not assert their validity. The adapter accepts the linker's expression
+fragment. An infix printer, special format, backend quotation or missing RHS
+cannot supply a Core term. Nested backend expressions fail elaboration too.
+Foreign operations need a separately supplied typed interpretation and proof.
+
+## Typed expansion
+
+[Definitions](../../../Silmaril/Logic/Lem/Directives/Inline/Defs.lean) ·
+[Evaluation](../../../Silmaril/Logic/Lem/Directives/Inline/Thms.lean) ·
+[Consequence](../../../Silmaril/Logic/Lem/Directives/Inline/Transfer.lean) ·
+[Tests](../../../Silmaril/Logic/Lem/Directives/Inline/Tests.lean)
+
+Lem's [`inline_exp` and `build_subst`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L100-L193)
+instantiate types, supply the available arguments, abstract the remaining
+formals and apply any surplus arguments. The code in
+`Silmaril.Logic.Lem.Directives.Inline` implements these operations for the
+[total, linked Core](lem-core.md).
+
+- `subst` takes one typed term per free variable. Under a lambda, index zero
+  stays bound and every argument moves out by one index. `eval_subst`
+  identifies evaluation with evaluation in the substituted environment.
+- `instantiate` specializes every binder and composes type arguments at
+  every global. `eval_instantiate` uses pointwise agreement of environments
+  across the resulting carrier equalities. Numeric indices are already ground.
+- `expand` traverses the input once. Each global becomes a locally closed
+  template. Each application contracts one lambda if exposed, including
+  ordinary beta redexes. A template is never recursively expanded in that
+  pass. This is neither a normalizer nor a claim of syntactic identity with
+  Lem's printer.
+
+Use `expand (definitions defs) t` to eliminate one nonrecursive batch.
+`eval_definitions` proves equality with evaluating `t` in `defs.extend M`
+for **every** old interpretation, type assignment and environment. There is
+no agreement premise. Apply this operation from newest batch to oldest.
+
+For selected existing symbols, use a partial table `Rules F` of closed
+bodies at their declared schemes. `Rules.Agrees` requires equality at
+each replaced primitive for every assignment of its type parameters.
+`represents_rules` derives agreement at every instance. `eval_rules` proves
+equality on all open terms and `Rules.target_iff` transfers satisfaction
+through any target corridor whose reduct satisfies the equations.
+
+For replacements across fragments, supply `Templates F G n` and prove `Represents`
+at the primitive instances. This compares the value of each closed replacement
+with the source primitive on common type carriers for every type assignment.
+`eval_expand` then handles arbitrary higher-order open expressions.
+`hol_eval_iff` gives exact evaluation of the emitted sorted HOL syntax
+in the induced model. Typing alone cannot discharge the agreement premise.
+The tests refute it for a well-typed but incorrect interpretation of
+polymorphic `const`.
+
+## Consequence
+
+`corridor defs` eliminates defined symbols from sentences and extends
+models by evaluation. `target_entails_iff` takes any model-expansive
+corridor from the old fragment, for example the
+[Isabelle/HOL family](lem-isabelle.md). Target consequence from the images
+of the eliminated premises is equivalent to source consequence **in the
+definition extensions**. It says nothing about independent interpretations
+of the eliminated symbols, foreign code, or termination of recursive programs.
+
+The [target theorems](../../../Silmaril/Logic/Lem/Directives/Inline/Targets.lean)
+specialize this result to [HOL](lem-targets.md) and the
+[HOL4 family](logic-hol4.md). `isabelle_equations_iff` equates inlining with
+using the named definition equations in the coherent Isabelle/HOL family.
+`hol4_of_proves` borrows a kernel proof with a separated library, injective
+names for the retained symbols, fresh conclusion parameters and hypotheses
+drawn from ground instances of the translated premises.
+
+## Checks and corpus limits
+
+```sh
+D=Silmaril.Logic.Lem.Directives
+L=$D.Linker
+make check CHECK_TARGETS="+$L.Fallback.Thms +$L.Fallback.Tests"
+make check CHECK_TARGETS="+$L.Output.Thms +$L.Output.Tests +$L.Carriers.Thms +$L.Carriers.Tests +$L.OrderingTokens.Thms +$L.OrderingTokens.Tests +$L.BooleanTokens.Thms +$L.Examples +$L.Tests +$L.Targets +$D.Tests +$D.Inline.Tests +$D.Inline.Targets"
+python3 -B tests/lem/directives.py
+```
+
+The optional [corpus replay](../../../tests/lem/directives.py) needs Python
+3.10+, Git, Make, OCaml 4.10+ with ocamlbuild, ocamlfind, Zarith and Yojson.
+It fetches the pin in a temporary directory. An optional argument selects
+a local Git repository containing the same commit. The
+[reference adapter](../../../tests/lem/directives/reference_directives.ml)
+loads dependencies and calls the unmodified type checker with an empty set
+of requested backends. It supplies canonical identities and arities from
+the typed AST. The [Lean driver](../../../tests/lem/directives/Corpus.lean)
+compares subjects, operation kinds and destinations, then installs updates
+in order within each file. At each of the 801 administrative installations
+it compares all four fields of `Output.read` with the source-order state.
+The defaults come from the signature scan of the original input.
+It also links the unchanged
+[lines 7–78 of Function.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L7-L78)
+and an importing client for HOL and Isabelle using the supplied
+combinator interpretations. It includes all eight definitions through
+`uncurry`. The initial source imports are excluded. The client
+checks partial application under a binder, four calls with no remaining
+global references and higher-order uses of `uncurry`. It also wraps
+the imported polymorphic `curry`. The client replacement omits three
+arguments on HOL and two on Isabelle. Removing
+the supplied interpretations makes the same input fail at a backend
+expression.
+
+The replay also links the complete
+[Bool.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem)
+for HOL and Isabelle. It checks the exact five replacement keys in
+order, all 22 assertion values and two client calls. The pattern
+adapter handles the original match definitions. A regression rejects
+a disjunction spelling for a function implementing conjunction.
+
+The
+[`List.(::)` import](../../../Silmaril/Logic/Lem/Recursion/Spine/Import.lean)
+supplies the constructor at the original `val`. For both targets, the
+replay checks the separate ASCII declaration in
+[List.lem lines 34–36](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L34-L36)
+and a client applying `List.cons`. The constructor is already installed
+in this example. The [forward alias tests](../../../Silmaril/Logic/Lem/Directives/Linker/Tests.lean)
+exercise the pending case, including imported spellings, collisions,
+premature references and incorrectly typed definitions.
+
+The replay checks the complete
+[Debug.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/debug.lem)
+on both targets with the scalar adapter and a client that passes each
+debugging function's output to a polymorphic inline. It checks that the
+source open becomes `lem_debugTheory` on HOL and `Lem_debug` on Isabelle. A separate
+declaration check uses the actual polymorphic `const` from
+[`library/function.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L27-L31)
+under a same-typed binder for Isabelle and refuses the HOL override as source.
+
+Of 75 files, 73 parse, with 7,290 declarations including nested modules.
+The reference checker accepts 58 of them.
+
+| Reference lookup data | Explicit directives | Updates including implicit effects | Target installations |
+| --- | ---: | ---: | ---: |
+| Unchanged inputs | 2,203 | 3,131 | 7,814 |
+| Supplementary lookups for four rejected inputs | 7 | 63 | 401 |
+
+The second row uses separate OCaml probes while Lean reads the unchanged
+files. `library/transform.lem` needs the spelling `findNonPure` in place of
+`find_non_pure`. The warning test uses a prefix. Two class tests use
+prefixes with a numeric annotation or explicit bit literals. The remaining
+eleven type errors have no directive effects. The two rows count directive processing. They do not
+establish whole-corpus typing, correctness of resolution, or semantic
+agreement of all 1,337 term and 708 type representations. See the
+[surface comparison](lem-surface.md) for the two syntax errors.

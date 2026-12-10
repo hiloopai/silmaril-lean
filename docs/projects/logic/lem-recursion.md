@@ -1,0 +1,843 @@
+# Recursive Lem functions
+
+Import [`Silmaril.Logic.Lem.Recursion`][api]. A group gives simultaneous
+equations for fresh [Core](lem-core.md) functions. The library constructs
+their least partial denotation, checks sufficient termination conditions,
+and lowers each clause to a typed equality in sorted internal HOL.
+
+## Linking a group from source
+
+Use [`Standard.linkSources`](lem-standard.md) for checked imports,
+datatype patterns and overloaded operations. For every active recursive
+group in the actual parse, [`Source.standard_targets`][standardtargets]
+recovers the lexical path, the active expression policy, the reduct of
+the final runtime and witnesses for all three target interpretations.
+
+The [recursion adapter][source] also works with the ordinary
+[file linker](lem-elaboration.md) as shown below. Combine
+`Recursion.Source.adapter t D` with other components to share expression
+checking. The smaller `hooksIn t r i D` requires only
+`i : (policy t).Included r`. It handles unary groups, termination
+requests and the cons import. Curried singletons need the full adapter's
+inclusion of declaration rules with premises.
+
+```lean
+import Silmaril.Logic.Lem.Recursion.Source
+open Silmaril.Logic.Lem
+open Recursion.Source
+
+def sources : Elaboration.Sources := [("all.lem", "val all_true : list bool -> bool
+let rec all_true [] = true
+    and all_true (h :: t) = if h then all_true t else false
+assert p : all_true [true; false]")]
+
+#eval (Elaboration.linkSourcesWith (policy .hol) Core.TypeModel.unit
+  (hooks .hol _) sources).toOption.map fun d => d.development.claims.map (·.run)
+-- some [false]
+```
+
+The [kernel-checked example][sourceexample] proves successful parsing
+and linking and the value of this assertion. Termination justifies the
+equations. The assertion itself can still be false.
+
+### A changing accumulator and a quotient
+
+Consider the pinned [`stringFromNatHelper` and `stringFromNaturalHelper`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string_extra.lem#L40-L67).
+The first takes `nat`, the second the distinct nominal type `Num.natural`.
+On the prepared scalar carriers both represent unbounded natural numbers.
+
+```text
+val stringFromNatHelper : nat -> list char -> list char
+let rec stringFromNatHelper n acc =
+  if n = 0 then
+    acc
+  else
+    stringFromNatHelper (n / 10) (chr (n mod 10 + 48) :: acc)
+```
+
+Use `Standard.linkSources` with the required definitions and instances in scope.
+The [regression](../../../Silmaril/Logic/Lem/Recursion/Ranked/Tests.lean)
+runs the unchanged helper blocks under both selections. It supplies small
+executable dictionaries, including equality by two order comparisons.
+It also exercises division by two with a Boolean accumulator. These are
+finite source checks. They do not verify the complete upstream imports,
+the compiler or the backend printer text.
+
+The [source rule](../../../Silmaril/Logic/Lem/Recursion/Ranked/Source.lean)
+requires a fresh monomorphic signature, two distinct unannotated parameters,
+an outer conditional and a saturated, unqualified self call in the else arm.
+The active policy checks the guard, return expression, next key and update
+in the original two-parameter scope. Only the guard and key must be
+independent of the accumulator. In the demand group the recursive call
+returns a function, to which the update is applied.
+
+The [checker](../../../Silmaril/Logic/Lem/Recursion/Ranked/Check.lean)
+requires the next key to apply a closed binary operator to the first
+parameter and a closed divisor. It [follows saved definitions](../../../Silmaril/Logic/Lem/Recursion/Ranked/Inspect.lean)
+for up to four rounds, checking symbol identities, beta reduction and
+first-field projections. The numeric basis certifies the actual operator
+and input carrier. Unknown symbols, mismatched methods and unrecognized
+dictionary shapes fail closed. The checker evaluates the divisor and
+guard at zero in the designated runtime. The divisor must exceed one
+and zero must stop. On every other input that takes the recursive branch,
+`Nat.div_lt_self` proves descent. A termination directive supplies none
+of this evidence.
+
+* [`Arms.valid_iff`, `equations` and `unique`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Thms.lean)
+  identify the group equations with the curried equation and construct
+  the unique expansion from a rank. The general
+  [`quotientRank`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Quotient.lean)
+  permits a varying divisor and a representation map into `Nat`.
+* [`Origin.forms` and `defines`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Targets.lean)
+  recover formation of the original conditional and its value when the
+  data operations are standard. `Source.standard_targets` includes
+  `RankedRealizedAt` at the final runtime reduct. The HOL4 witness uses
+  a separated type library and injective constant naming.
+* For changed imports use `Development.solutions` on the group.
+  `Origin.portable` transports its equations along a later history.
+  `Origin.expansion` gives uniqueness and coverage for each admitted
+  old interpretation with a rank. The unchecked generic `World.model`
+  uses the distinguished point for this batch. Neither that placeholder
+  nor a table frozen at the original runtime guarantees the equation
+  after reinterpretation.
+* [`Arms.decimal`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Decimal.lean)
+  additionally requires stopping **exactly** at zero, returning the
+  represented accumulator there, division by ten and prepending
+  `Library.Strings.digit` on positive inputs. For any solution and
+  represented suffix it gives `digits n suffix`. At zero the result is
+  the suffix. For positive inputs [`digits_eq`](lem-strings.md) gives
+  `numToDecString n ++ suffix`. `digit_code` bounds the character
+  argument to 48 through 57. The wrapper handles zero separately.
+
+For a contract that also **requires termination after reinterpretation**,
+use [`Development.totalSolutions`](lem-development.md#recursive-installations).
+[`Arms.total_iff_rank`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Coverage.lean)
+proves that existence of a natural rank is exact for these groups.
+In the reverse construction the rank is the least successful call
+depth for the key. This semantic result makes no completeness claim
+for the bounded quotient checker.
+
+`Rank.pullback` transfers a rank along a map on keys. Every candidate
+call must map to a reference call with the corresponding next key.
+Early stopping is allowed. To compare values, `Arms.related` requires
+both equations, a rank on the reference side, matching guards and
+relations preserved by the selected base, key and accumulator operations.
+It compares only related arguments. In the
+[nominal example](../../../Silmaril/Logic/Lem/Recursion/Ranked/Examples.lean),
+a Boolean tag flips at each division. Projection to the number commutes
+with evaluation. Replacing division by ten with division by one instead
+admits infinitely many equation solutions and no terminating expansion.
+
+### Monomorphic groups
+
+The [group checker][sourcecheck] requires a fresh name and a visible, preceding
+monomorphic arrow signature for each member. Each has a single list
+argument. Use two clauses, nil followed by cons, or one binding with
+an immediate match on its argument. A helper can instead bind the whole
+argument in one clause.
+
+```text
+val all_true : list bool -> bool
+let rec all_true input = match input with
+  | [] -> true
+  | h :: t -> if h then all_true t else false
+end
+```
+
+The outer match supplies the two patterns. Both arms retain `input`
+in their scope. Clauses for different members can interleave, and
+members can use different spellings. The head and tail must be
+distinct variables.
+Results may differ between functions. In a split, every call must pass
+the original tail. Use a tail call, bind the answer with `let`, or supply it directly
+as the final argument of an ordinary application such as
+`combine x (fold xs)`. An explicit `if` evaluates its guard, which
+can itself make calls, and demands only the selected arm. Both arms
+must pass the decrease check, even under a constant guard.
+The checker rejects incomplete clauses, calls on previous answers
+and uses of group members as first-class values. Previously installed
+symbols and nominal types are visible. Other adapters' expression
+rules are unavailable on the provisional table. Reservations apply
+to the scrutinee and arm expressions, including during rank-one
+inference. Nested matches in arm expressions are unsupported.
+
+A whole-input helper can call a member with a split, or another helper
+that appears earlier in the group. It must pass the original variable.
+For example, the first call below keeps the list intact and the return
+call goes back to `every` on a shorter list.
+
+```text
+val every : list bool -> bool
+val scan : list bool -> bool
+let rec every xs = scan xs
+    and scan xs = match xs with
+      | [] -> true
+      | x :: ys -> if x then every ys else false
+    end
+```
+
+For a group of `k` members, [`Group.height`][check] is
+`(k + 1) * rank input + priority member`. The priority is zero for
+a split, or the member's one-based index for a helper. The order of
+first appearance determines the indices. A cycle of whole-input calls
+fails even with an automatic termination directive. So can an acyclic
+chain written in an unsupported order. [`ranked_decreases`][ranked]
+proves strict descent of this measure for all old models and all type
+assignments. `ranked_of_structural` and `Accepted.expand_structural`
+show that the original strict checker still suffices and its results
+are unchanged. The [three-member example][sourcetests] exercises
+two whole-input calls, a recursive guard and a strict tail decrease.
+
+The checks yield complementary guarantees.
+
+- [`Accepted.defines`][sourcethms] accounts for every binding. It gives
+  the canonical symbol, the linker's original typed right-hand sides,
+  scope derivations in the installed world and the defining equations.
+  Separate clauses need standard scalar primitives. Matched inputs
+  also need the standard list constructors. Both laws hold in the
+  file runtime. [`Demand.eval`][demand] uses the scalar hypothesis for
+  the conditional and allows an arbitrary table of recursive answers.
+  `Body.run_choose` proves the demand order even for missing answers
+  in bounded execution. `Row.equation` works in any validating expansion
+  with these scalars.
+- For a [matched input][cases], `Cases.run_value` shows that substituting
+  nil or the reconstructed cons for the whole input preserves each
+  original arm's value. `Cases.first` and `Cases.covers` establish
+  first-match semantics and coverage in the common pattern library.
+  `Cases.equation` applies to any validating expansion with the two
+  standard libraries.
+- The [declaration policy][hooks] specifies correspondence of the clauses
+  and totality of the least partial graph. Its executable primitives use
+  bounded evaluation and are proved equal to well-founded evaluation.
+  The policy itself does not mention the structural checker.
+- For a successful development using this policy, `Source.declared`
+  starts from an active occurrence at a lexical path in the input files.
+  It recovers the installation and identifies the reduct of the **final**
+  runtime with the interpretation at that declaration. For these groups
+  this is the least total extension. `requested` shows
+  that an active `termination_argument` resolves to an existing function
+  and leaves this runtime unchanged. Neither mode discharges a decrease.
+  Under a shared policy, `declaredIn` and `requestedIn` require
+  `Governed` for the node. Inclusion alone cannot rule out a second
+  component assigning a different meaning to the same source text.
+- [`Declares.realized`][sourcetargets] transfers the equations for the
+  final reduct to internal HOL and the coherent Isabelle/HOL model.
+  HOL4 realization needs a separated library and an injective naming
+  of **all** symbols, including generated primitives.
+  [`Examples.linked_targets`][linkedtargets] applies this result to
+  the parsed example above. `Examples.linked_countermodels` refutes
+  its closed assertion in both generated target families using the
+  final runtime and the HOL4 library's automatic names. It needs no
+  external naming assumptions. `Accepted.entails_iff` preserves and
+  reflects old-sentence consequence when adding the generated
+  internal HOL equations. The checked rank works over all old
+  models, including ones that interpret old primitives differently.
+- For open imports, [`Development.accepted_bijective`][admission]
+  constructs the unique admitted expansion of each old model using
+  the group's clause relation. [`Accepted.portable`][sourcetargets]
+  recovers the names, the same expansion and the three target witnesses
+  in the reduct of any admitted continuation. Use `Accepted.defines`
+  with the scalar and list hypotheses above to interpret the original
+  source expressions. Standard's designated runtime uses a pinned
+  installation policy.
+
+The lower-level `Source.admit` also recognizes canonical zero and successor.
+The source entry `check` and the file hooks reject numerical patterns.
+Pinned Lem imposes [numeral, ordering and subtraction constraints][pnum]
+on an additive pattern. The parser and a `nat` annotation alone cannot
+supply evidence for these instances. The linked Core checker below has
+no such source resolution obligation.
+
+The [regressions][sourcetests] exercise mutual recursion across a file
+import, target selection, nested modules, binder shadowing and rejection
+paths. For the interleaved list clauses in `alternating`, the pinned
+HOL4 and Isabelle printers emit deferred definitions. The OCaml printer
+leaves repeated bindings, which `ocamlopt` rejects. Writing one
+`match` per member in the OCaml input permits a separate execution
+comparison. The file hook links both spellings. Both members agreed
+with the match-based OCaml output on all 511 Boolean lists of length at
+most eight. See the [OCaml pattern compilation test][ocamlpat].
+
+### Curried structural functions
+
+The same adapter uses [`Spine.lowerWith`][spinelower] for a single binding
+with quantified types, multiple parameters or patterns on list heads.
+The function needs a preceding `val`, variable parameters and an
+immediate match on a list parameter. For example,
+Lem’s [left fold][listfold] updates its second argument and decreases
+its third.
+
+```text
+val foldl : forall 'a 'b. ('a -> 'b -> 'a) -> 'a -> list 'b -> 'a
+let rec foldl f b l = match l with
+  | [] -> b
+  | x :: xs -> foldl f (f b x) xs
+end
+```
+
+After the nil row, one or more cons rows can inspect the head.
+They must all use the same tail name. For example, the [token traversal][standardtests]
+handles `Skip :: xs`, `Item b :: xs` and finally `_ :: xs`.
+The wildcard overlaps both earlier rows. Removing it leaves `End` uncovered.
+The result can itself be a function. The tail may reuse the matched
+parameter's name, as in `match xs with [] -> … | x :: xs -> … end`.
+The cons arm then loses access to the whole list. Its exported function
+still takes a list at the original position. All other pattern and
+parameter names must be distinct. The pattern cannot bind the function's
+own name. Each recursive application must use the current type instance
+and reach the selected position with the original tail. Other arguments
+may vary. The [typed check][spinecheck]
+tracks the tail under lambdas and local lets. It rejects a captured or
+shadowed tail, an escaping partial application before the selected
+position, and any recursive use in the nil arm. Both sides of a guard are
+checked. This translation gives total function values. It makes no claim
+about evaluation order, cost or stack usage in an executable backend.
+
+- [`Spine.Step`][steps] records exactly two typed premises. The common
+  linker checks both in the preceding world with a local recursive
+  parameter. No recursive value is installed during inference. This
+  keeps the original imports, dictionaries and nested pattern checks
+  available. The second premise is a function of the head. It contains
+  all cons rows in source order. The generated lambdas for unannotated
+  variables use the exact domains from the signature. The active policy
+  checks reserved forms, patterns, annotations and the original bodies.
+  [`Plan.compile`][local] inspects the recursive parameter before
+  global substitution. It tracks each variable under binders and proves
+  the same `Uses` judgment on the substituted term as the Core checker.
+  This avoids reducing a cast between extensionally equal nominal type
+  arguments. `Spine.lower` remains available without expression hooks.
+- [`Origin.arm_value`][spinetargets] proves that substituting the fresh
+  global and restoring a shadowed parameter agrees with evaluating
+  the checked arms for **any** candidate function. `Origin.targets_iff`
+  characterizes the resulting source equations by target satisfaction
+  when the list constructors are standard.
+- [`Compiled.valid` and `Compiled.unique`][spinethms] give the original
+  curried equations and uniqueness over every old model. Length descent
+  supplies the smaller function, and `Uses.eval` needs agreement only at
+  the tail. `Compiled.correct` identifies the result with well-founded
+  evaluation of the same group.
+- The [closed body][spinefold] uses Core's right fold on a pair of the
+  suffix and the smaller function. The file hook publishes this body by
+  ordinary definition extension. [`Compiled.implements`][spineimpl]
+  characterizes the solutions at **all** carriers and type assignments
+  with standard data and list primitives. The declaration rule also
+  retains the derivation checking recursive uses.
+- [`Origin.first` and `Origin.covers`][spinetargets] relate the arm
+  semantics to the outer list split. For a patterned head or several
+  cons rows, [`Source.standard_heads`][standardtargets] also recovers
+  the aligned, covering head matrix and each checked body. In the
+  designated runtime at every type assignment and every candidate
+  recursive function, the value for a cons is the **first** matching
+  value with the focused argument restored. `Pattern.Linker.Aligned.winner`
+  identifies that source row and its binder environment.
+- `Origin.portable` takes a compiled
+  declaration, a later extension and a model of the resulting development
+  with standard data and list primitives. It recovers the canonical name
+  and the original equations in the reduct and all three targets.
+  The equations fix the matched argument on both sides and quantify all
+  remaining arguments by function equality. Named HOL4 models require a
+  separated type library and an injective constant link.
+  `Origin.portable_of_implements` applies directly to the semantic
+  body witness recovered from `Spine.RealizedAt`. At changed imports
+  it interprets the same checked Core operations. To retain a particular
+  dictionary or constructor interpretation, preserve its import contract.
+
+The [regressions][spinetests] use [pinned List declarations][listlib]
+for `(++)`, `reverseAppend`, `map_tr`, `foldl`, `foldr` and `filter`.
+The external `List.(::)` import requires the exact rank-one signature.
+A cons *expression* still [resolves an operator][exprcons]. Missing
+imports and incorrect signatures fail. The client instantiates `map_tr`
+at different input and output types and observes the order of results.
+
+The [Standard tests][standardtests] link the following additional
+excerpts for both prover selections.
+
+| Pinned source | What the client exercises |
+| --- | --- |
+| [`count_map` and `map`][countmap] | Natural numeral, comparison and addition instances. Starting at 4999 crosses the threshold for switching to `map_tr`. Descent is on the second argument. |
+| [`splitWhile_tr`][splitwhile] | A shadowed tail, a changing accumulator after the matched argument and a pair of lists as the result. |
+| [`unzip`][unzip] | A pair pattern inside cons, a tuple let and two independently instantiated element types. |
+| [`find` and `mapMaybe`][listlib] | Optional results, an exhaustive nested constructor match and an imported polymorphic type. |
+| [`Either.partitionEither`][either] | A tuple let binds the recursive answer. The nested match routes different element types into two lists. |
+
+The clients supply small import modules with the required signatures
+and instances. They omit unrelated library declarations. The
+examples traverse user datatypes **in lists**. The
+automatic decrease check does not admit descent via a datatype child,
+curried mutual recursion or unresolved numerical descent.
+
+### Partitioning a list of sums
+
+The [literal files][partinput] retain the [nominal declaration and
+printer sites][sumtype], the [recursive function][either], its
+termination request, HOL rename and Isabelle replacement. The only
+source import is the signature of `List.(::)`. [`Spine.Partition.linked_ok`][partition]
+proves both Standard links succeed. `printers_eq` identifies the
+selected function tokens. The decrease is on the tail bound by the
+outer match. Dropping an inner arm or recursing on the whole list
+fails even with the automatic termination request.
+
+`inject_eq` identifies the two exported constructors with the
+[library sum view][sumview]. `linked_sum` proves that the exported
+function returns the two lists obtained by filtering for each tag
+and keeping its payload. It preserves order and repetitions, at
+every pair of carriers. `linked` covers arbitrary nominal inputs.
+`after` transports the result through any checked extension.
+`agrees_iff` characterizes agreement with a foreign interpretation
+by the three [`sum_partition` clauses][sumpart]. The
+[native library checks](lem-structural.md#checks-in-the-two-native-kernels)
+address the emitted scripts separately.
+
+`no_self` checks that the stored fold references no global at the
+recursive scheme. `hol4_body` needs standard types and agreement
+only at the instances used in this fold. `hol4_generated` constructs
+a fresh ground definition using the automatic name supply.
+`hol4_model` realizes the exported symbol at all ground instances
+given separated type operators and injective names. `isabelle`
+computes the encoded value of the checked fold in its generated frame.
+These statements use the carriers allocated for this source slice.
+
+### Paired lists, reconstructed tails and wrappers
+
+For [`List.zip`][zip] and [`List_extra.zipSameLength`][zipsame], the
+[ordered checker][orderedcheck] accepts a pair of list parameters in
+declaration order. The first row matches two cons patterns. An
+optional row matches two empty lists. A final wildcard is required.
+Each row retains both inputs. The pattern names and the parameters
+must be distinct. The first list supplies the smaller argument and
+the second argument may vary. The wildcard is checked in the outer
+scope, even when an imported name matches a cons binder.
+
+[`Template.Equations`][ordereddefs] selects an original checked row
+by the two constructors. In particular, a short input to
+`zipSameLength` can reach `failwith` under an already constructed
+prefix. The [library equations][extraeq] leave that value open. The
+designated list value of `failwith` is empty. This supplies no
+guarantee that a target printer or an executable exception agrees
+on unequal lengths.
+
+For [`List_extra.last` and `init`][lastinit] the rows match a
+singleton, at least two elements, and the empty list, in that order.
+The recursive argument `x2 :: xs` is smaller than `x1 :: x2 :: xs`
+**if the resolved operator constructs a list**. The
+[checker][reconstruct] compares the saved definition of `List.(::)`
+with Core cons at its full scheme. It then compares each proposed
+replacement in the typed term, shifting both patterns of variables
+under every binder. Equal spelling, a different head or a shadowed
+tail cannot justify a decrease. The tail introduced for the fold
+is inaccessible to the source checker. The unreduced term and the
+proof of equality in the long row stay in the declaration witness.
+The empty row retains the original error message.
+
+[`splitAtAcc`][splitat] decreases its third argument. Its `let rec`
+wrapper `splitAt` has no recursive occurrence. For a whole right-hand
+side with a list domain the checker recovers a term in the old
+fragment and publishes it directly. A genuine recursive occurrence
+cannot pass that check. The termination directive supplies no evidence.
+
+[`Spine.Ordered.Template.targets_iff`][orderedthms] equates target
+satisfaction for the **unreduced** terms with the row equations for
+any candidate and standard
+data and list primitives. `Source.standard_targets` returns
+`Ordered.RealizedAt` for these forms, including the expression
+derivations, the structural certificate and the semantic body witness.
+`Ordered.Plan.portable` transports that witness through later
+extensions. It needs the two primitive laws and `Template.Laws` in
+the final reduct. For a reconstructed tail the latter requires that
+the scoped constructor still means cons at every type assignment.
+`Template.runtime_laws` supplies this proof for the linked runtime.
+The paired and whole forms impose no additional law.
+`Template.solution_iff` identifies the unique expansion satisfying
+the original rows under these laws.
+The [Standard clients][orderedtests] include the selected printer
+declarations and a nonempty mismatch value that detects accidental
+truncation or capture. With external replacements omitted, pinned
+Lem emits `Hol_defn` and `function (sequential,domintros)` for
+`last`, `init` and `splitAtAcc`. It emits `Define` and `fun` for the
+two zips and the `splitAt` wrapper. These modes supply no evidence
+about termination or agreement on the error branches.
+
+The [literal zip proof][literalzip] replays the parser, the declaration
+checker and both Standard file links in Lean's kernel. `Zip.linked`
+identifies the exported value with `List.zip` at every pair of element
+types. The proof supplies `List.zip` as a solution of the original
+checked rows and uses uniqueness to identify the closed body.
+`Zip.targets_iff` characterizes the solutions in the small declaration
+frame with standard data, lists and the named constructor.
+`Zip.hol4_model` constructs a model for the **exported** symbol at
+every ground instance of a separated library with injective names.
+`Zip.isabelle` gives the encoded value of the same symbol from the
+Isabelle selection. These theorems concern the linked interpretation.
+The selected name `List.zip` in an external Isabelle installation
+still requires its own library contract.
+
+The [List_extra replay][literalextra] uses the same literal declarations
+in the executable regression and the kernel proof, with two signature
+imports. `ListExtra.targets_iff` fixes the data and list primitives,
+the constructor and the string literals in the small frame. It leaves
+the interpretation of the named `failwith` open. The unique solution
+uses the [existing library functions][extraeq] with the original UTF-8
+message at the result type. `zip_failure` describes the mismatched suffix.
+
+`ListExtra.linked_ok` and `linked` identify the three Standard exports
+for both selections. The proof uses the scalar adapter's realization
+of the imported `failwith`. Here `last []` returns the element type's
+distinguished point, `init` is `List.dropLast` and `zipSameLength`
+is `List.zip`. `hol4_model` realizes all three exports together under
+the same naming hypotheses as for zip. `isabelle` computes their
+encoded values. These choices do not establish external printer
+agreement on empty lists or mismatched lengths.
+
+### Well-founded descent on user datatypes
+
+For a linked group use [`Nominal.order`][nominal] with a realization of the
+[datatype family][family] at fixed size and type arguments. Project each
+call to the sort and value of its structural argument. Other arguments
+can change. `Nominal.child_wf` uses simultaneous induction on all
+sorts. [`Occurs`][occurs] follows declared child positions inside
+products and lists. External fields contribute no children. For example,
+in Lem's [predicate tree][cpp], a branch in a list of name/branch pairs
+is a child. The name and the predicate stored in a leaf are external.
+
+`child_select` needs a successful constructor test and an occurrence in
+a selected field. A total selector for the wrong constructor could
+return the original value. To use `Group.extendWF`, prove
+`Group.Decreases` for the resulting order at every type assignment.
+This covers mutual calls and all continuation results. Descent is
+relative to the realized family and to the interpretation of the
+operations that compute the call arguments.
+
+The [linked binary-tree example][countdef] translates the two clauses of
+[`to_num_bintree`][bintree] by hand. Its Core function takes the tree
+followed by the counting method and addition operation. A node demands
+both children and combines their answers in order. A leaf applies the
+method to its payload. At every carrier and for arbitrary methods,
+[`Count.compute_eq`][count] proves agreement with the datatype library's
+independent fold. `Count.targets` realizes the lowered Core equations.
+Given the specified interpretation of the datatype operations,
+`Count.targets_iff` characterizes these target equations by both
+constructor clauses at every type assignment. The HOL4 naming
+hypotheses are the same as for list groups.
+
+The [Standard client][counttest] checks the actual datatype schema and
+uses the imported Boolean and natural `Count` methods, natural
+addition and trees constructed by parsed expressions. The results are
+2 and 15. Adding a constructor invalidates the certificate. The
+automatic linker still rejects a recursive declaration on this type,
+even with a termination directive. It lacks a translation of nominal
+patterns and calls to a guarded `Body` with evidence of descent.
+
+## What the linker supplies
+
+[Source syntax](lem-surface.md) retains the targets and ordered bindings in
+`Surface.ValueDef.recursive`. The input to the [recursion API][defs] is a
+resolved, typed `Group F S`.
+
+- `Signature n k` assigns an argument and a result type to each of `k`
+  distinct members. Parameters are shared within a group. A call uses the
+  current parameter assignment. Products can package several arguments.
+  Results and arguments can differ between members.
+- `Rules.plain` binds the whole argument. `Rules.nat` binds nothing at zero
+  and the predecessor at successor. `Rules.list` binds nothing at nil and
+  binds the tail at index zero and the head at index one at cons. These forms
+  guarantee coverage and disjointness. `Rules.clauses` enumerates the static
+  patterns and bodies. `pattern_select`, `select_mem` and `select_pattern`
+  prove the correspondence between inputs and clause environments.
+- `Body.ret`, `branch` and `call` use Core terms over **only** the old
+  fragment `F`. A call evaluates its argument, demands an answer, and binds
+  it at index zero in the continuation. Subsequent calls and tests may use
+  that answer. `Body.tail` forwards it unchanged. A branch demands only its
+  selected arm. The normal form records demand explicitly, even for a call
+  whose continuation discards the answer.
+
+A linker must justify identity, scope, type instantiation, pattern compilation,
+and which calls each path demands. Hoisting a call out of a branch can change
+the domain. Group members cannot escape as first-class values inside a body.
+Polymorphic recursion, general overlapping or incomplete patterns, and
+recursive predicates are outside this syntax. Old globals have Core's total
+semantics, under a fixed interpretation of nominal types.
+
+### Recovering calls from a Core term
+
+Import [`Recursion.Reify.Thms`][reify] for `reify`. It accepts a typed
+term over `F.sum S.fragment` and returns a body with a derivation of
+the [independent relation `Reifies`][reifydefs], or `none`.
+The accepted forms are an ordinary term over `F`, a saturated group call
+and a local let whose bound expression is such a call. The let body may
+use its result and make more calls. Every call uses the current type
+parameters. Recursive references under arbitrary applications or lambdas,
+including in conditional arms, fail this check. There is no rewriting that
+could move a call from an arm to the enclosing context.
+
+`Reifies.eval` identifies the original term's value with the body's
+one-step evaluation **for every candidate table**, including tables that
+violate the equations. `Reifies.eval_lower` compares it with the generated
+Core term. These guarantees precede and are independent of termination
+checking. The [tests][reifytests] include a recognized non-decreasing call
+and rejection of a changed type instance.
+
+## Partial and total interpretations
+
+For old model `M` and type assignment `δ`, a key is a member paired with a
+typed input. `Group.step` runs one body using an arbitrary table of answers.
+The same syntax runs in `Option` for bounded execution, `Part` for partial
+functions, and `Id` for a total table.
+
+[Partial semantics][partial] uses [Kleene recursion][kleene] and the
+[continuous indexed result graph][results]. Continuity of the step is proved
+by induction on the body, using continuity of partial bind. It requires no
+continuity law for old primitives. They operate on defined values.
+
+| Evidence | Guarantee |
+| --- | --- |
+| Any linked group | `unfold_denote` and `denote_le` characterize the least partial fixed point. `mem_denote_iff` says a result belongs to it exactly when some finite call depth returns that value. |
+| `Group.Completes` and domain membership for the input | `Completes.guarded` and `equation_of_dom` justify the equation at that input. `complete` preserves defined values with any fallback elsewhere. |
+| `Group.Total` | `solution` extracts the defined results. `Total.solves_iff` characterizes this table uniquely by the simultaneous equations. |
+| A well-founded relation and `Group.Decreases` | `total_of_decreases` proves totality and [`evalWF`][wf] executes the calls directly. Each call on the selected path must decrease from the original caller, for every possible earlier call result. |
+| `Group.structural = true` | `structural_total` works for every old model and type assignment. `evalStructural` computes the exact answer with a proved depth bound. |
+| [`Group.IsTail`][tail] | A fallback shared by result type yields a total solution. This gives neither a termination proof nor uniqueness. |
+
+The [checker][check] marks just the predecessor or list tail. It checks
+both branches and shifts the marks when a call introduces a binder. Only a
+marked variable can be a call argument. This admits mutual calls and several
+calls on the same subterm. A decrease in a natural rank bounds **stack depth**,
+so each sibling gets the same remaining fuel. A failed check or an exhausted
+budget alone says nothing about divergence.
+
+For a general well-founded order, `Body.runOn` passes evidence of decrease
+to the recursive continuation at every call. `evalWF` uses Lean's
+`WellFounded.fix` without deciding the order or searching for fuel.
+[`evalWF_eq`][wfthms] proves agreement with the least partial semantics.
+
+## Lowering and consequence
+
+[Lowering][lower] uses fresh scheme-indexed symbols in `F.sum S.fragment`.
+A separate interpreted copy of Core's scalar and list primitives fixes the
+meaning of generated tests and patterns. Recursive calls lower to application
+and a local let. `Clause.equation` returns a `HOL.Checked` equality with both
+sides in the same context.
+
+- `Group.valid_iff` identifies validity of every emitted equality in the
+  induced HOL models with the shallow unfolding law at every type assignment.
+  It quantifies over all HOL environments, including the pattern variables.
+- Given `∀ δ, g.Total M δ`, `extend_valid` constructs a validating extension
+  over `M`. `reduct_extend` recovers `M` and `extend_unique` proves uniqueness.
+  [`checkedExtend`][checked] is executable for a structurally admitted group
+  and equals this extension. [`extendWF`][wfthms] gives the same guarantee
+  from a well-founded order and decrease evidence at each type assignment.
+- `Group.entails_iff` preserves and reflects Core consequence on old sentences
+  when the group terminates in every interpretation of the old premises.
+  Both the type model and the old term model may vary.
+
+### Equations in the target institutions
+
+Import [`Recursion.Targets.Thms`][targets] to use the existing
+[HOL4](logic-hol4.md) and [Isabelle/HOL](lem-isabelle.md) translations.
+`Group.core_equation_iff` relates equality of the two Core values to one
+shallow unfolding. Neither target uses a user-defined equality comparator.
+
+- `hol4Equations` universally closes each equality and takes all ground
+  type instances. A `FromLem.Link` checks scheme coverage and qualified
+  lookup for the old, recursive and generated symbols. Given `g.Valid M`,
+  `Valid.hol4_sat` works in standard target models that agree with the
+  extended table and generated builtins. `hol4_realize` **constructs** such
+  a model when type operator names are separated and the symbol names are
+  injective. `hol4_reflect` uses fresh type operators for the conclusion.
+- `isabelleEquations` allocates both sides in a common finite signature,
+  wraps HOL equality in `Trueprop` and closes the local variables in Pure.
+  `isabelle_iff` characterizes validity exactly in the coherent specialization
+  of the extended table with the generated builtins fixed. `Valid.isabelle_at`
+  also works in a larger shared frame, for use with `holds_of_derives`.
+
+The two `Valid.*_reflect` theorems transfer target consequence from the
+equations and translated premises to truth in the chosen interpretation,
+provided it satisfies the source premises. The [examples][targetexamples]
+obtain validity from termination certificates and rule out an Isabelle
+interpretation of the growing loop over the specified scalar model.
+These results concern the embedded logics. They do not certify an external
+name table, termination tactic, printer or prover kernel.
+
+## What the Lem backends request
+
+The [Lem Manual §§6.2.4–6.2.5][manual] describes mutually recursive clauses
+and deferred termination proofs. At Lem revision
+`3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`,
+[`try_termination_proof`][setting] requires every distinct member of a
+genuinely recursive group to request `automatic` for that target. The
+directive itself carries no proof.
+
+| Backend | Automatic | Deferred |
+| --- | --- | --- |
+| [HOL4][hol] | `Define` | `Hol_defn` or `Defn.Hol_multi_defns`, then `Defn.save_defn` with automatic computation import disabled. [HOL4's definition package][defn] distinguishes primitive definitions from definitions with termination conditions. The [auxiliary template][auxhol] contains `cheat` and must never serve as a certificate. |
+| [Isabelle/HOL][isa] | `fun` | `function (sequential,domintros)` and a pattern completeness proof. The [function package][functions] provides domain-conditional partial equations before termination. The [auxiliary script][auxisa] tries `lexicographic_order`. |
+
+The [HOL4 printer input][clausenames] contains one name per clause, including
+repetitions. A deferred definition with three clauses for a single function,
+such as Ackermann below, also takes the `Hol_multi_defns` path.
+
+Lem can [insert undefined values during pattern compilation][patterns].
+The printer maps [`L_undefined`][undef] to [`ARB`][arb] or
+[`undefined`][isaundef]. The separate `failwith` operation is [defined by
+`ARB` in HOL4][holfail] and [declared with code abort in Isabelle][isafail].
+These are total logical values. They neither represent an empty partial graph
+nor justify arbitrary recursive equations. This development leaves old
+underspecified symbols to the model and makes no identification of a Core
+carrier's point with either backend's chosen value.
+
+## Examples and replay
+
+The [examples][examples] compare mutual parity with `Nat.bodd`, annotate a
+polymorphic list with suffix lengths using two result types, and identify nested
+lexicographic recursion with Mathlib's `ack`. Both loop examples return zero
+at zero and have no result at any positive input. Forwarding the self-call
+admits distinct total interpretations. Applying successor to it makes every
+total expansion of the given scalar model impossible.
+
+`Ackermann.compute` evaluates a fresh Core global in the model constructed
+by `extendWF` using a lexicographic order on pairs of naturals. Its linked
+body uses explicit zero tests and predecessors for the following Lem clauses.
+
+```text
+open import Pervasives
+val ack : (nat * nat) -> nat
+let rec ack (0, n) = n + 1
+    and ack (m + 1, 0) = ack (m, 1)
+    and ack (m + 1, n + 1) = ack (m, ack (m + 1, n))
+```
+
+```lean
+import Silmaril.Logic.Lem.Recursion.Examples
+open Silmaril.Logic.Lem.Recursion.Examples
+
+#eval Ackermann.compute (2, 4)  -- 11
+example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
+  Ackermann.compute_eq m n
+```
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Partition.Thms +Silmaril.Logic.Lem.Library.Structural.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
+```
+
+To inspect the upstream output, build `bin/lem` at the revision above
+([prerequisites](logic-hol4.md#replaying-the-backend-example)). Set
+`LEM` to that checkout and run in an empty directory. This parity example
+uses the usual alternating calls. The manual's displayed example additionally
+negates the recursive answers.
+
+```sh
+export LEMLIB="$LEM/library"
+cat > parity.lem <<'LEM'
+open import Pervasives
+let rec is_even (0:nat) = true
+    and is_odd 0 = false
+    and is_even (n + 1) = is_odd n
+    and is_odd (n + 1) = is_even n
+LEM
+for mode in deferred one both; do
+  mkdir "$mode"
+  cp parity.lem "$mode/"
+  (cd "$mode" && "$LEM/bin/lem" -hol -isa parity.lem)
+  case "$mode" in
+    deferred) echo 'declare {hol; isabelle} termination_argument is_even = automatic' >> parity.lem ;;
+    one) echo 'declare {hol; isabelle} termination_argument is_odd = automatic' >> parity.lem ;;
+  esac
+done
+```
+
+The first two runs emit deferred definitions. Only the third selects
+`Define` and `fun`. The source in `deferred/parity.lem` has SHA-256
+`7b8c7f9db1092aa237d9f859030ba9f95dbc9fa94964542bc9a68a8f1c3cd172`.
+This replay inspects generated scripts without running either prover.
+
+[api]: ../../../Silmaril/Logic/Lem/Recursion.lean
+[defs]: ../../../Silmaril/Logic/Lem/Recursion/Defs.lean
+[standardtargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Standard.lean
+[standardtests]: ../../../Silmaril/Logic/Lem/Recursion/Source/StandardTests.lean
+[admission]: ../../../Silmaril/Logic/Lem/Development/Recursive/Source.lean
+[steps]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Source.lean
+[countmap]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L261-L280
+[unzip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L978-L983
+[splitwhile]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L702-L716
+[either]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L128-L145
+[sumtype]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L13-L32
+[sumpart]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L729-L739
+[sumview]: ../../../Silmaril/Logic/Lem/Library/Structural/Views.lean
+[partinput]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Input.lean
+[partition]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean
+[local]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Local.lean
+[spinelower]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Elaborate.lean
+[spinecheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Check.lean
+[spinethms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Thms.lean
+[spineimpl]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Lowering.lean
+[spinefold]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Fold.lean
+[spinetests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Tests.lean
+[spinetargets]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Targets.lean
+[listfold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L317-L323
+[listlib]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem
+[exprcons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1400-L1405
+[source]: ../../../Silmaril/Logic/Lem/Recursion/Source.lean
+[sourcecheck]: ../../../Silmaril/Logic/Lem/Recursion/Source/Check.lean
+[sourcethms]: ../../../Silmaril/Logic/Lem/Recursion/Source/Thms.lean
+[cases]: ../../../Silmaril/Logic/Lem/Recursion/Source/Match/Thms.lean
+[demand]: ../../../Silmaril/Logic/Lem/Recursion/Demand/Thms.lean
+[sourcetargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Targets/Thms.lean
+[linkedtargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Targets/Examples.lean
+[sourceexample]: ../../../Silmaril/Logic/Lem/Recursion/Source/Examples/Thms.lean
+[hooks]: ../../../Silmaril/Logic/Lem/Recursion/Source/Hooks.lean
+[sourcetests]: ../../../Silmaril/Logic/Lem/Recursion/Source/Tests.lean
+[pnum]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1152-L1168
+[ocamlpat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L2055-L2090
+[reify]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Thms.lean
+[reifydefs]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Defs.lean
+[reifytests]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Tests.lean
+[partial]: ../../../Silmaril/Logic/Lem/Recursion/Partial/Thms.lean
+[kleene]: ../../../Silmaril/Semantics/Domain/Kleene.lean
+[results]: ../../../Silmaril/Semantics/Domain/Parameterized/Indexed/Thms.lean
+[ranked]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Thms.lean
+[check]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Defs.lean
+[nominal]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Thms.lean
+[occurs]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Defs.lean
+[family]: ../../../Silmaril/Logic/Lem/Datatype/Induction/Thms.lean
+[cpp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L283-L298
+[bintree]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes2.lem#L18-L25
+[countdef]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Defs.lean
+[count]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Thms.lean
+[counttest]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Tests.lean
+[wf]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Defs.lean
+[wfthms]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Thms.lean
+[tail]: ../../../Silmaril/Logic/Lem/Recursion/Tail/Thms.lean
+[lower]: ../../../Silmaril/Logic/Lem/Recursion/Lowering/Thms.lean
+[targets]: ../../../Silmaril/Logic/Lem/Recursion/Targets/Thms.lean
+[targetexamples]: ../../../Silmaril/Logic/Lem/Recursion/Targets/Examples.lean
+[checked]: ../../../Silmaril/Logic/Lem/Recursion/Thms.lean
+[examples]: ../../../Silmaril/Logic/Lem/Recursion/Examples.lean
+[manual]: https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#recursive-definitions
+[setting]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1217-L1240
+[clausenames]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3351-L3367
+[hol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1255-L1274
+[isa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3815-L3827
+[auxhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3073-L3084
+[auxisa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3035-L3049
+[defn]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/tfl/src/Defn.sml#L1331-L1339
+[functions]: https://isabelle.in.tum.de/library/Doc/Functions/Functions.html
+[patterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1592-L1599
+[undef]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1391
+[arb]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1183
+[isaundef]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L950
+[holfail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L62
+[isafail]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L67-L69
+[zip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L959-L967
+[zipsame]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L146-L156
+[splitat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L623-L647
+[orderedcheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Check.lean
+[ordereddefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Defs.lean
+[orderedthms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Thms.lean
+[orderedtests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Tests.lean
+[extraeq]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean
+[lastinit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L58-L81
+[reconstruct]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Reconstruct.lean
+[literalzip]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Zip/Thms.lean
+[literalextra]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/ListExtra/Thms.lean

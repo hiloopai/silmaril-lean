@@ -1,0 +1,348 @@
+# Checking both Lem prover selections
+
+A Lem name can have one type and two different meanings. Use
+[`CrossTarget.linkSources`][defs] to check one original batch with both the
+HOL4 and Isabelle/HOL selections. Use `Standard.Linked.named_targets` when
+the question is how **one** selection translates into both prover rooms.
+[Standard][standard] remains the parser and linker for both uses.
+
+## What §6.2.2 requires
+
+The [manual][manual] asks for a preceding `val` and a definition for each
+backend **on which the name is used**. HTML and LaTeX can display source
+without such an implementation. In the [pinned typechecker][specs] the
+error for a fresh target-specific name lacking a `val` is commented out.
+Subsequent bodies are checked against the existing type, class constraints
+and length constraints. The implementation [extends the same constant][extend]
+by taking the union of its target sets. There is no equality check on the
+ordinary right-hand sides.
+
+Two different sets matter.
+
+- **Overlap** uses the declared targets, including unrequested backends.
+  A later ordinary definition must add new targets. An inline can refine
+  an ordinary definition. An unrestricted inline is overridable, while
+  a target-specific inline [locks its slots][lock]. A function
+  representation [adds its backend to the constant's target set][add]
+  and can also lock the slot.
+- **Availability** uses the [effective backends][effective] of the current
+  declaration. A [use][use] checks the difference between that set and
+  the constant's targets *so far*. A later body cannot repair an earlier
+  use. Even when the effective set is empty, Lem [checks the declaration][walk].
+
+The implicit set and its complements exclude the explicit Lem translation
+target. Rename lists, ASCII spellings and typesetting have distinct
+[directive rules](lem-directives.md). A printer label alone gives no new
+source binding.
+
+An [empty representation][undefined] locks a slot without providing
+an implementation. Pinned Lem can typecheck a reference to that name
+and [fail during emission][emit]. For example, a `val f : bool` with
+an Isabelle-only body and `declare hol target_rep function f = ;;`
+can appear in an Isabelle-only assertion. An assertion for both
+provers fails on HOL4. The [unavailable-name policy][absent] keeps
+the typed signature and aliases separate from both runtime tables.
+
+## Run a joint check
+
+```lean
+module
+import Silmaril.Logic.Lem.CrossTarget.Defs
+meta import Silmaril.Logic.Lem.CrossTarget.Defs
+
+open Silmaril.Logic.Lem.CrossTarget
+
+def files := [("branch.lem", "
+  val flag : bool
+  let {hol} flag = true
+  let ~{hol} flag = false
+  assert probe : flag")]
+
+#guard match linkSources files true with
+  | .error _ => false
+  | .ok d =>
+    (d.require ["Branch", "flag"]).isOk &&
+    observations d.hol == [(["Branch", "probe"], true)] &&
+    observations d.isa == [(["Branch", "probe"], false)]
+```
+
+Pass `true` to require a preceding specification for every tagged ordinary
+binding. The default permits inferred signatures as in the pinned checker.
+For logical clients pass `some Standard.fullPredicates` as the third
+argument. Both selections use the supplied certified interpretation.
+Linking a quantified claim does not prove it or compute its truth.
+Supply the whole import closure as filename/text pairs. To reuse two
+prepared or resumed developments of that same batch, call `compare h i`.
+Linker diagnostics retain their target and source span. Joint errors identify
+overlap, unexamined ordinary bodies, incompatible profiles, ambiguous tuple
+arities or inconsistent scopes. `d.require` additionally demands that a
+specific public spelling be available on both selections.
+
+`compare_iff` proves that the comparison accepts exactly the pairs
+satisfying `Consistent`. `compare_manual` identifies its one extra
+condition in manual mode. `linkSources_iff` shows that if a consistent
+pair came from the two Standard runs, the combined run returns that
+pair unchanged. These are equivalences for the stated policy. Lem and
+Standard can still differ in what they accept.
+
+## Guarantees on success
+
+The [proof API][thms] separates four questions.
+
+| Question | Evidence |
+| --- | --- |
+| Which source was checked? | `runs` recovers the two Standard successes on the unchanged batch. `inputs_eq` identifies their parses. `declarations_iff` identifies the lexical walk with `InSources`. Both chains retain their own typed jobs and dependency orders. |
+| Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives at least one checked selection for each plain let. |
+| What does a shared spelling resolve to? | `resolves_iff` and `symbols_eq` apply to the public scopes and pairs of jobs at the same file and offsets. `claimed` recovers both occurrences of a selected claim with its body, label, kind and matching frozen scopes. `installed_iff` characterizes adapter-only installations by source occurrence and activity. `inactive_iff` characterizes the declarations inactive on both targets. |
+| Do the types agree? | `aligned` gives the same installed profile for selected plain alternatives of one owner. `definitions` recovers both lowerings and denotations for ordinary definition jobs. `require_iff` characterizes successful joint lookup exactly. `shallow` returns existing typed shallow values. `Shared.family` retains both arities, the full symbolic body and all ranges. |
+
+### Class requirements
+
+Lem checks that a later body’s constraints are a [subset][subset] of
+the established prefix. It compares each class path and constrained
+type variable. Suppose the methods `first` of `A` and `second` of `B`
+each have type `'a -> bool`. The inferred definition `let {hol} foo x = first x`
+cannot be extended by `let {isabelle} foo x = second x`. The dictionary
+types can be identical. Both separate Standard links succeed. The joint
+check rejects the change of class at the second definition.
+
+The [qualification check][qualification] reads the typed class and
+numeric logs. `classQualification_iff` and `numericQualification_iff`
+identify the exact entries. For any canonical key with two known
+signatures, `Linked.retained` proves that both logs record the same
+qualifications and that each lowers to both signatures.
+`Linked.sharedQualifications` gives equal lookup through any successful
+`require`. A concrete call that adds no dictionary parameter can still
+be paired with an ordinary definition. When a qualification is present,
+the tuple check uses its plain type. The nested products representing
+a multi-method dictionary do not contribute source tuple arities.
+
+A shared `val foo : forall 'a. B 'a, A 'a => 'a -> bool` lets the
+alternatives use different subsets. The [positive case][tests] checks
+both implementations, an ASCII alias and different Boolean answers.
+Without a `val`, pinned Lem can also inherit the first branch's
+constraints in a body such as `let {isabelle} foo x = true`. Standard
+infers the branches independently. The joint policy rejects mismatched
+prefixes in that case. Declare a common `val` to fix their order.
+
+### Unavailable names and representations
+
+Two checks apply even without a runtime implementation.
+
+- `Linked.representation` records an unqualified function representation
+  at the primary lexical key. `Audit.locked` excludes a later ordinary
+  body, inline or such representation at that slot, for **any** target.
+  An OCaml-only empty representation through an ASCII alias, for example,
+  excludes a later `let {hol;ocaml}` through the primary. A `let {hol}`
+  can still supply the HOL4 implementation.
+- [`checkAvailability`][availability] checks all registered type-only
+  signatures, including hidden names and re-exports. `declared_iff`
+  distinguishes a live constant from a type-only entry. Apply
+  `Availability.undefined` to `d.consistent.availability` or its
+  `swap` to recover the original checked `val`, resolution at the
+  directive, absence of a constant and numeric family throughout that
+  chain, and the same lowered scheme on the other selection.
+  `Linked.refuse` rules out joint runtime lookup through **every**
+  public spelling of such a key.
+
+[Source identities][identity] come from the declaring module, including
+enclosing modules. Opens and includes can shadow a public name without
+changing an earlier definition's owner. A `val` ASCII name or forward
+alias can discharge its primary. An inline through that alias can conflict
+with a later ordinary definition through the primary even on OCaml alone.
+[Scope comparison][scope] respects leftmost value lookup and module
+prefixes. It checks type heads, type bindings and constructor tags. It
+allows different printer metadata and different scopes at different jobs.
+
+## When meanings agree
+
+[`Examples.flag`, `different` and `stable`][example] replay the named file
+in the kernel. The checked Boolean flag at the same key denotes true on
+HOL4 and false on Isabelle/HOL. The first assertion therefore has different
+validity in the two pinned rooms. A second assertion, `if flag then true
+else true`, holds in both. `Linked.named` transfers each observation
+through the institution of its **own** selection.
+
+For a common fragment, give scheme-preserving maps into the two final
+worlds, a shared carrier interpretation, and pointwise equality on the
+mapped primitives at every type assignment. `dependencies`, `toHOL` and
+`toIsa` build such maps from a chosen set of canonical typed keys.
+`eval_agree` handles arbitrary terms and environments. `saved_agree` and
+`run_agree` require the two saved bodies or claim terms to be images of
+one typed term. Equal source text alone cannot supply that fact.
+
+Use `checked_agree` if each lowered body passes
+[`compareBodiesWith`][verifier] against its image of the common term.
+This allows one beta pass on each side, and checks typed global
+references with [each world's own comparator][symbols]. The conclusion
+is equality at every type assignment. `run_checked` specializes this
+to two actual claims and takes `Pattern.Includes` from a single model
+into the two designated runtimes. The inclusions supply agreement on
+primitives. No agreement on the bodies' values is assumed.
+
+[`Examples.checked`][example] verifies these two source assertions in
+the kernel, with no hypotheses.
+
+```lem
+assert {hol} left : (fun x -> x) (if true then true else false)
+assert {isabelle} right : if true then true else false
+```
+
+The common fragment is `Core.Data`. Its conditional has the designated
+interpretation in both linked worlds. The labels differ because Lem
+[reserves labels][labels] even on disjoint targets.
+
+`Linked.entails_agree` proves an iff for arbitrary sets of translated
+premises and a translated conclusion from the common fragment. The proof
+identifies the two runtime reducts, uses the [inhabited pinned model
+classes][development] and applies the existing model-expansive target
+translations. Other symbols can differ. The result concerns translated
+sentences in those rooms and does not identify the full prover institutions
+or validate emitted scripts.
+
+The common term and primitive agreements are **after elaboration**.
+Even a shared `bool` profile tells us nothing about the dictionary
+chosen inside a body. In the [tagged dispatch regression][tests],
+the HOL4 body calls `tag (true, true, true)` and the Isabelle body
+calls `tag (true, (true, true))`. The reference emits `T` and
+`False`. With [source grouping for dictionary selection][dispatch],
+the joint run gives `true` and `false`, also when a list instance
+needs the element dictionary. Removing the triple instance makes
+both versions of the flat call fail. Search on erased Core types
+alone used to select the same factory for both. The comparison of
+lowered terms cannot replace the source grouping checks or resolve
+cases where the original shape cannot be determined.
+
+## Checking a later choice of instances
+
+The [pinned driver][final] gives the backend the final environment.
+Its [method rewrite][rewrite] can use an instance a client never
+imported. Consider `Client.answer = Base.flag true`. The instances
+in Left and Right return true and false respectively.
+
+| Order after Base | Client imports | Linked answer | Replayed answer and both emitted answers |
+| --- | --- | --- | --- |
+| Left, Client, Right | Left | true | false |
+| Left, Right, Client | Left | true | false |
+| Right, Left, Client | Left | true | true |
+| Left, Right, Client | Left and Right | false | false |
+
+[`Examples.hiddenInstance`][example] proves the first row's joint link,
+both observations, both replay values and the failed comparison in the
+kernel. The [differential runner][replay] separately inspects the emitted
+HOL4 and Isabelle definitions in all four cases.
+
+Call [`d.checkFinal name`][final-check] after joint linking to test a
+particular public spelling. It resolves the primary and invokes the
+existing class rechecker at the original job scope in each selection.
+The instance inventory includes every factory from the final log,
+in order, and keeps the final inline choices. For each selection
+the check compares the resulting body against its own saved definition.
+It allows different answers across selections. In the kernel proof
+[`Examples.retainedInstance`][example], HOL4 uses a class method and
+Isabelle returns false. Both checks succeed through the ASCII alias
+of one constrained `val`. To inspect a replay
+separately, use `replay d.hol key` or `replay d.isa key` at the
+canonical key. A closed Boolean result has a `boolean?` observation.
+
+[`Replay.denotes`][final-proof] identifies the selected source
+declaration and proves that the replayed source term denotes exactly
+the installed symbol's value for every assignment of types and
+dictionary arguments. The evidence is the checked retranslation and
+successful typed comparison. Apply `Build.install_site` to `r.job`
+for the exact file and position in the lexical block.
+
+This is an optional check of one body. A definition outside the class
+adapter's retranslation fragment, a missing body or an opaque symbol
+can prevent confirmation. Even a different factory with the same
+result can fail the comparison. Transitive dependencies and instance
+bodies keep their linked meanings. The check leaves the two original
+developments intact and gives no end-to-end claim about emission.
+
+## Limits and checks
+
+- The [inventory][inventory] covers named ordinary, recursive and inline
+  lets in files and nested modules. Destructuring top-level bindings are
+  outside this profile. The linker handles transformations, class members,
+  relation groups and directives. The joint checker compares advertised
+  canonical values and families from their jobs. It does not recheck every
+  unselected declaration or every backend representation. The overlap
+  check for function representations uses the local spelling and known
+  aliases. It cannot follow a qualified path or an open to an imported
+  constant on an inactive backend. Inspect
+  `d.inactive` and each selection's `foreignSites` separately.
+- An ordinary body outside both requested targets is rejected, even if it
+  is well typed. An unselected inline may remain when the name has an
+  installed profile, as with [`Bool.imp`][bool]. Its inactive body has no
+  lowering certificate. A target-private binding without a `val` can be
+  used privately. Standard may reject an undischarged `val` that the
+  reference permits when unused. Standard also requires a checked equation
+  for an inline replacement of an existing value.
+- [Profile equality][signatures] compares lowered schemes and numerical
+  families. The two typed logs supply the retained class constraints separately.
+  These checks do not invert erasure.
+  The checker conservatively rejects right-nested products anywhere in
+  plain types at a shared key if the two selections disagree on whether
+  to use the declaration. Flat triples and nested pairs can erase alike.
+  One declaration selected by both targets does not trigger this check.
+  Scope checks can be stricter than necessary for unused names.
+  The pairwise scans are intended for development-sized batches.
+- The vector example checks different numeric family bodies in Standard.
+  The pinned compiler reports an unimplemented numerical-variable feature
+  during emission for this example. It is a Lean regression only.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Audits +Silmaril.Logic.Lem.CrossTarget.Tests
+python3 -B tests/lem/cross_target.py
+```
+
+The [differential runner][replay] builds the pinned compiler using the
+[surface test prerequisites](lem-surface.md). Each case runs **one**
+`-hol -isa` invocation. It checks the emitted flag definitions in the
+ordinary and overloaded examples, the dictionary projections,
+the four instance orders, the expected diagnostics and the original `library/bool.lem`
+with all 22 true claims in each linked runtime. [Lean regressions][tests]
+include cases where both single-target runs succeed and the joint check
+fails. The proof audit permits only the repository's three standard axioms.
+
+Pass `--kernel-bool` to additionally prove the joint link and the 22
+true observations per selection from the exact pinned [Bool file][bool].
+The runner quotes the UTF-8 source in a temporary Lean module, certifies
+the parse and both links, checks the observations by kernel conversion
+and audits the theorem's axioms. This step needs substantially more
+memory than the ordinary replay. It leaves the repository unchanged.
+
+[defs]: ../../../Silmaril/Logic/Lem/CrossTarget/Defs.lean
+[thms]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
+[identity]: ../../../Silmaril/Logic/Lem/CrossTarget/Identity.lean
+[scope]: ../../../Silmaril/Logic/Lem/CrossTarget/Scope.lean
+[inventory]: ../../../Silmaril/Logic/Lem/CrossTarget/Source.lean
+[signatures]: ../../../Silmaril/Logic/Lem/CrossTarget/Signature.lean
+[qualification]: ../../../Silmaril/Logic/Lem/CrossTarget/Qualification.lean
+[subset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L611-L620
+[availability]: ../../../Silmaril/Logic/Lem/CrossTarget/Availability.lean
+[absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
+[dispatch]: lem-classes.md
+[symbols]: lem-symbols.md
+[verifier]: ../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean
+[example]: ../../../Silmaril/Logic/Lem/CrossTarget/Examples.lean
+[tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Tests.lean
+[final-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Replay/Defs.lean
+[final-proof]: ../../../Silmaril/Logic/Lem/CrossTarget/Replay/Thms.lean
+[final]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L467-L476
+[rewrite]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L772-L810
+[replay]: ../../../tests/lem/cross_target.py
+[standard]: lem-standard.md
+[development]: lem-development.md
+[manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/own_lem_files.md#target-specific-definitions
+[specs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1730-L1794
+[extend]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1984-L2016
+[effective]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L121-L180
+[use]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1205-L1227
+[walk]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3503-L3515
+[lock]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2449-L2461
+[add]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L164-L182
+[undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2722-L2741
+[emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L527
+[labels]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2634-L2646
+[bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem

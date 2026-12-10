@@ -1,0 +1,429 @@
+# Lem words
+
+The public entry point is `Silmaril.Logic.Lem.Library.Word.Thms`. Run
+`lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests` for the equations and
+counterexamples. The equations below are Lean proofs about the specified
+interpretations of the foreign operations. There is no import of proof objects
+from an external prover.
+
+## Carriers
+
+[Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem)
+declares the unary **type** operators `mword` and `itself`. Its fixed sizes
+are 312 nullary type names. The `Size` class has one method of type
+`nat`. Its constraint is explicit on some source operations. Numeric
+parameters and zero-bit machine words are outside this profile. `Profile.types` extends a base table with
+these carriers and the scalar and [Num](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem)
+carriers. `Profile.word_width` gives `BitVec n` for each successfully looked up
+index name. `dimindex` gives finite cardinality on an inhabited finite type and
+1 on infinite types. Isabelle's length class requires a positive length but
+doesn't in general prescribe cardinality. A `Profile` chooses one length per
+pointed carrier, with the correct lengths on admitted nominal indices. The
+executable `fixed` profile specializes all parameters to one width. For HOL4
+use it only at instances of that dimension.
+
+## Numerical and bit equations
+
+* `Arithmetic.correct` gives unbounded arithmetic followed by conversion
+  modulo the word size. `signed_value`, `from_integer` and `Compare.correct`
+  distinguish the two readings of the same bits.
+* `quotient_agreement` equates the four sign branches of HOL4's
+  `word_quot` with signed integer division toward zero followed by wrapping.
+  No hypothesis excludes minimum divided by minus one. The pinned HOL4
+  `DIV_0` and `MOD_0` determine the zero cases. `division_zero` gives zero
+  for both quotients and the dividend for unsigned remainder.
+* `LogicOp.bit`, `Shift.bit`, `concat_bit`, `ofBl_bit`, `ofBl_toBl` and
+  `setBit_outside` describe bit numbering, sign fill and the MSB-first list.
+  [Word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem)
+  uses a separate LSB-first sequence with an optional length and sign.
+* HOL4 extraction uses both inclusive endpoints. Isabelle drops the high
+  endpoint. `extract_same` needs ordered endpoints and result width
+  `hi-lo+1`. `vector_extract` relates both to the existing
+  [numeric vector primitive](lem-numeric.md) when the field is in bounds.
+* `update_same` requires ordered, in-bounds endpoints and replacement width
+  `hi-lo+1`. HOL4 `bit_field_insert` uses FCP indexing without the guard
+  of `word_bit`. `HolIndex` parameterizes the coordinate selected out of
+  range for each finite width. Isabelle splices whole bit lists. The tests
+  exhibit both a disagreement and dependence on the HOL4 choice.
+
+## Reference equations
+
+* [HOL4 words](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/wordsScript.sml),
+  [FCP](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/fcpScript.sml),
+  [bitstrings](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/bitstringScript.sml) and
+  [natural arithmetic](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/arithmeticScript.sml).
+* [Isabelle2026](https://isabelle.in.tum.de/dist/Isabelle2026.tar.gz),
+  `src/HOL/Library/{Type_Length,Word,Signed_Division}.thy` and
+  [Lem.word_update](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/Lem.thy#L104).
+* [AFP Word_Lib](https://www.isa-afp.org/entries/Word_Lib.html),
+  `sdiv_word_def`, `bit_of_bl_iff` and `bit_set_bit_word_iff`. The SHA-256
+  hashes of the inspected theory files are below.
+
+| Theory | SHA-256 |
+|---|---|
+| Signed_Division_Word | `c47ced80038f2eac554b9cbc3b3c88b17772d8483ac76e1eed19637905a9cb21` |
+| Reversed_Bit_Lists | `07e1d8f340c0412af59f46e571cc197fca33260ba83222d8f326025e6370863e` |
+| Generic_set_bit | `4f2c52b3f1fa603dce23f5e2450e0daa8cd0e49f81553e8a40fc9ece115d199a` |
+
+## Linking source files
+
+[Standard](lem-standard.md) installs the word policy and the Size hook
+on its prepared carriers. Import
+`Silmaril.Logic.Lem.Library.Word.StandardValues` for `standard_values`.
+Given a linked source development, its specification job and the scoped
+catalogue lookup, the theorem recovers **one symbol** in the final
+table and proves its value at every type substitution in both induced
+target models. The operation is the one selected for the source
+development. Changing the source target can change the operation.
+`Standard.Linked.named_targets` relates a named claim's observed
+Boolean to its entailment in both induced institutions.
+
+For a smaller policy use `adapter b P base` with `P.types base` or `adapterAt b P kept` on a
+prepared table. `kept : P.Realizes D` concerns type operators only.
+`Profile.realizes_types` supplies it on the initial table. The adapter
+composes by `Elaboration.Adapter.combine`. Put it before a generic directive
+handler to catch malformed word templates. See
+[Clients](../../../Silmaril/Logic/Lem/Library/Word/Clients.lean) for a
+composition with [Numbers](lem-numbers.md), scalars and numeral dictionaries.
+
+A scoped external specification must resolve every type and match the complete
+scheme, owner, name, target and freshness checks. Its definition refers to
+an unnamed primitive. A selected representation site requires the published
+scheme and its specific template, including operand order. Foreign text
+supplies no equations. A `val` can be interpreted without a subsequent
+template. The replay additionally requires a matching template for **each**
+installed primitive. Theory imports and Isabelle sorts remain obligations.
+The adapter does not discharge arbitrary `len` class constraints.
+
+`installed` recovers both the source derivation and the value in the final
+world from the installation job and catalogue lookup. `installedUnion`
+additionally excludes competing installation rules for that binding.
+`Symbol.shallow_eq` applies to public re-exports with the same canonical key.
+`Symbol.hol4_value` uses HOL4's conservative ground definition at a supplied
+vocabulary. `Symbol.isabelle_value` uses the encoded table and carrier
+equivalence. Both hold at arbitrary well-typed substitutions. Existing
+`Library.Adapter.hol4_run_iff` and `isabelle_run_iff` transport the truth
+of linked claims. All these results concern the **induced** models. They
+do not identify a pre-existing foreign constant from its printed name.
+
+## Size-qualified declarations
+
+Place `sizeHooks words classes` (or `sizeHooksAt kept words classes`
+on a prepared table) before the two component installers. The ordinary
+word planner and `find?` use the complete `catalogue`. The Size hook
+parses each constrained signature against the class inventory, checks its
+canonical identity, methods and parameter position, extends the table
+with the lowered value and records the qualified definition. The normal
+class checker inserts dictionaries. `Specifies.requirements` extracts
+the source constraint derivation. The same installation and target
+theorems apply to `Symbol.sized op`.
+
+Both targets require `Size` on the **result** index of
+`wordFromBitlist`, `wordFromNumeral`, `zeroExtend` and `signExtend`.
+HOL4 also uses the external `wordFromNatural`. Isabelle selects a Lem
+body for that conversion. Both select the inline Lem body of
+`wordFromInteger`. The casts use the result type's width independently
+of the supplied dictionary value. `SizeOp.zeroExtend_value` and
+`signExtend_value` give the unsigned and signed equations
+(`w2w_def`, `ucast_eq`, `scast_eq`). `signExtend_bit` proves HOL4's
+`sw2sw` coordinate equation at every index below the result width,
+including when the cast narrows.
+
+In `size = native_size`, `size_itself x = size` and
+`size_test_fn _ = size`, the result type `nat` alone leaves the type
+argument undetermined. `sizeExpression` uses the sole rigid parameter
+only when its local Size dictionary is present. It certifies erasure
+to the original resolved expression and uses the ordinary class
+translation and body checker. The pattern adapter handles the wildcard.
+The tests distinguish the selected target method from direct dictionary
+projection by changing just the instance's numeral.
+
+## Complete Word and Machine_word theories in HOL4 and Isabelle2026
+
+The [native replay](../../../tests/lem/library/words/verify.py) runs the
+pinned Lem compiler in a temporary directory. It checks the source bundle
+for both modules and their nine imports, then checks the generated theories,
+both auxiliary files and the prover support files **before** adapting any
+proof methods. The compiler reads the release files unchanged. Only the
+two Word modules need auxiliary output. Each prover checks every printed
+claim in those modules, with the names, order and target selection taken
+from the sources.
+
+| Module | HOL4 assertions | Isabelle2026 assertions | Quantified lemmas in each |
+|---|---:|---:|---:|
+| Word | 211 | 211 | 5 |
+| Machine_word | 50 | 51 | 0 |
+
+[`size_test`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1387)
+excludes HOL4. Both runs check `size_itself_test`. The two signed list
+lemmas cover all integers and all raw prefixes. Reading a written
+integer recovers it. Writing a read list trims redundant sign bits.
+
+Use Python 3.12 or later. Run `make bin/lem` in the Lem checkout. Set
+`HOLDIR` to the built [HOL4 revision](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f).
+Put `isabelle` on the path and download the [Word_Lib release](https://www.isa-afp.org/release/afp-Word_Lib-2026-10-26.tar.gz)
+used by the [Num replay](lem-numbers.md#all-generated-assertions).
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem hol
+python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
+and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
+prove equations for the two accumulators and all nine public operations
+in `Bodies.Operation`. They reduce the generated list helpers to native
+folds, last elements and prefix operations. The resize equation covers
+every optional width and raw sequence. Both provers also check signed
+division, both casts at arbitrary source and result widths, and extraction
+at every bit. For output bit `j` within the result width, both read input
+bit `lo + j`, with one additional guard in HOL4, `lo + j ≤ hi`. For
+bits 1 through 0 of an all-ones byte with an eight-bit result,
+`narrow_field` gives 3 in HOL4 and 255 in Isabelle.
+
+The runner replaces the HOL4 dynamic flag call with `HOLFlags.with_bflags`
+and installs a [proof checker](../../../tests/lem/library/words/Assertions.sml)
+for the generated auxiliary scripts. Isabelle uses `code_simp` in place of
+`normalization`. The five placeholder proof methods use the laws above.
+Printed propositions are unchanged. Both runs reject open claims,
+hypotheses and oracle dependencies. HOL4 also compares each proved
+conclusion to the original term up to renaming of bound variables.
+The replay checks the printed output in the two kernels. The Lean
+institution theorems below use their own explicit type and import
+interpretations. No theorem identifies an entire printed theory with
+a Standard development.
+
+## Lean replay of the release
+
+With a checkout of Lem at the revision linked above, run
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
+  +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
+  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples
+lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
+```
+
+The [replay](../../../tests/lem/library/Word.lean) checks hashes and parses
+eight complete files including all 535 declarations of Word and all
+1,492 of Machine_word. It checks the names, literal Size instances and
+representations of all 312 sizes. The first slice narrows the ordinary
+imports to Bool, Maybe and Num, keeps one index (`ty8`), and links
+original declarations with three clients through `Standard.linkFiles`.
+Both word carriers are present. The test recovers the byte 255 from
+the linked client and reads it through `Shapes.machine` as a sequence
+of length eight with negative sign and empty prefix. This slice exercises
+14 Word operations and 41 HOL4 or 39 Isabelle Machine_word externals,
+the size and conversion wrappers and the word numeral instance.
+Isabelle selects the ordinary placeholder definition of `wordToHex`.
+HOL4 selects unpadded uppercase hexadecimal digits per
+[ASCIInumbers](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/ASCIInumbersScript.sml).
+The checks distinguish signed and unsigned order, wraparound, logical and
+arithmetic shifts at 32 and 64 bits, and a field with a wider result type.
+The replay also links the seven original Word bit-operation classes with
+their fourteen fixed-width instances. It executes all twelve original
+signed and unsigned comparison assertions from Machine_word and fourteen
+client assertions per target. Recursive BitSeq functions, other imported
+modules and the remaining release claims are outside this slice.
+
+## Signed sequences
+
+`Word.bitSequence` is a datatype with one constructor and three fields.
+`Representation.discover?` checks the complete allocated schemas against
+Word and [Maybe](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem),
+including tag and field order. It reuses [the Maybe view](lem-structural.md).
+`Shapes.iso` is a bijection between the independent `BitSeq` and the
+allocated carrier. `linked_constructor` obtains the actual canonical symbol
+and recovers every input from it, given the source declaration, its name,
+and the checked schemas in a datatype development with patterns. No value
+or semantic agreement is required of the caller. The second replay slice
+uses the original datatype declarations and a constructor and pattern client.
+It recovers finite, unbounded and zero-length payloads, including redundant
+sign bits. Structural equality keeps those distinctions.
+
+The third slice runs the original `bitSeqFromBoolList`, `cleanBitSeq`,
+`bitSeqNot`, `bitSeqArithmeticShiftRight` and `resizeBitSeq` bodies through
+Standard.
+Complement and arithmetic shift use the release's instance bodies.
+The client compares the option tag and payload for every Boolean list
+through length three. It checks both signs, five length tags
+(unbounded, 0, 1, 3 and 5) and shift counts 0, 1, 2 and 7. This
+gives 150 raw sequences per target. Each is resized to unbounded
+length and to lengths 0, 1, 2 and 7. The comparisons use structural
+equality after reading the allocated constructor fields.
+
+This slice restricts [Basic_classes.Ord](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L142)
+and its natural-number instance to their four Boolean methods. For the
+[List dependencies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem),
+it supplies a type for `dest_init_aux` and keeps the original bindings,
+including the recursive marker on `splitAt`. It omits target-specific
+inline replacements and printer directives.
+The checker validates the bodies, including descent in the recursive
+list helpers. The optional length match in `resizeBitSeq` begins with
+polymorphic `Nothing`. `Bodies.Site.resizeHint` supplies the expected
+`maybe nat` type for the match on `(new_len, len)`. Both checkers use
+this hint and check all the original branches.
+
+## Certified sequence definitions
+
+[Word.Bodies.Thms](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Thms.lean)
+proves `from_eq`, `clean_eq`, `invert_eq`, `shift_eq` and `resize_eq` for
+the compiled bindings on **all** inputs. The argument `s` witnesses
+allocation of the Maybe and BitSeq schemas on the scalar carriers.
+[Examples](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Examples.lean)
+constructs one such allocation and adapts any recognized Standard
+preparation. No normalization or bound on the input is required.
+`resize_zero`, `resize_finite` and `shift_machine` transport the
+zero-width, positive-width and arithmetic shift laws to the source.
+
+[Text](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Text.lean) quotes
+the release bindings with `lem_files%`. The pinned replay checks the
+literal bytes in the original files. `Operation.declared_eq` checks
+each operation's source signature. The proof uses a specialized import
+context with explicit scalar and Boolean methods, the Numeral selector
+and actual datatype operators. Seventeen List bindings are compiled at
+the required Boolean instance. `Site.check` checks their nonrecursive
+right-hand sides, including the `splitAt` wrapper. `Loop.valid` obtains
+equations of the recursive bodies from the spine compiler's descent
+proof. List induction covers the switch to tail recursion in
+`count_map` at 5000. `Site.publish_eq` identifies the cached evaluation
+with an ordinary definition extension.
+
+[Operation.meaning](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Targets.lean)
+gives equality of whole functions for these five operations and the four
+signed conversions below. For any HOL4 model or Isabelle/HOL
+table whose reduct agrees with the translated imports, `hol4_iff` and
+`isabelle_iff` characterize satisfaction of the translated defining
+equation by the new symbol having the reference meaning. They leave
+the new symbol unconstrained in the hypotheses. These results concern
+the displayed specializations. Equality with terms from an arbitrary
+whole-file Standard run or with pre-existing foreign symbols is open.
+
+### Signed integers in both directions
+
+[Conversions](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Conversions.lean)
+covers four more original bindings. The only carrier assumption is the
+same datatype allocation. The replay recompiles these four bodies and
+both recursive right-hand sides directly from the complete parsed Word
+file at the specialized sites. It substitutes arbitrary callbacks into
+the two equations, then checks signed transfers at six length tags.
+
+| Lem binding | Compiled value | All-input equation |
+|---|---|---|
+| `integerFromBoolList` | `readBits` | `readBits_signed` interprets the LSB-first list and explicit sign |
+| `boolListFromInteger` | `writeBits` | `writeBits_eq` recovers the sign and shortest prefix |
+| `integerFromBitSeq` | `readSeq` | `readSeq_eq` cleans the prefix before reading |
+| `bitSeqFromInteger` | `writeSeq` | `writeSeq_eq` resizes the unbounded sequence |
+
+`read_write_bits` is an exact round trip. In the other direction
+`write_read_bits` trims redundant sign bits. `read_write_unbounded`,
+`write_zero` and `read_write_finite` distinguish zero width from positive
+width. A request to write −5 into three bits reads back as 3. A zero
+request preserves the unbounded value.
+
+The auxiliaries have no separate `val` in the release.
+[`functional`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Integer.lean)
+checks the **whole** binding with its name locally bound at the required
+type. The resulting typed term maps any candidate function to the
+original right-hand side. The parenthesized patterns and parameter
+annotations are intact. `accumulator_fixed` verifies a closed Core List
+fold that iterates the checked term once per cons. `step_iff` proves
+that its only fixed point is the multiply-and-add fold.
+
+[`digitStep_eq`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Digits.lean)
+reads both arms of `boolListFromNatural` on every accumulator. The only
+recursive argument in the positive branch is strictly smaller. The
+executable `extract` runs the checked term by well-founded recursion
+on the remainder. `extract_fixed` proves that its guard on recursive
+access leaves the original equation unchanged. `digitStep_iff` proves
+uniqueness by strong induction. `withDigits_install` identifies the
+import with an ordinary certified primitive installation whose reference
+is the reversed accumulator followed by the binary digits.
+`used_eq` verifies that the three entries from the Num catalogue are
+independent of its prover profile and zero-divisor choices.
+`eqNatural_eq` proves the monomorphic comparison implements structural
+equality. Only division by two and nonnegative inputs to
+`naturalFromInteger` occur on the selected paths.
+
+[`Recurrence`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Recurrence.lean)
+also translates the two **recursive equations**, applying the compiled
+right-hand side to a fresh symbol. `Recurrence.isabelle_iff` fixes the
+old table. `Recurrence.hol4_iff` assumes the standard type interpretation
+and a linking of symbols to an arbitrary extension of the old runtime.
+Each equation is true exactly when the new value is the unique solution.
+These local certificates do not add general recursion rules to Standard.
+
+## Reference conversions
+
+The reference functions in `BitSeq` give the equations of the Lem
+definitions independently of the linker. They do not replace source
+definitions. The following Lean theorems cover the content of the five
+conversion lemmas in Word.
+
+| Source lemma | Lean result |
+|---|---|
+| `boolListFrombitSeq_len` | `length_boolList` |
+| `bitSeqFromBoolList_nothing` | `fromBoolList_none` |
+| `boolListFromInteger_inverse_1` | `integer_infinite` |
+| `boolListFromInteger_inverse_2` | `infinite_integer` |
+| `integerFromBitSeq_inv` | `fromInteger_unbounded` |
+
+`clean_twice`, `clean_test` and `clean_value` prove that normalization is
+idempotent and preserves bit tests and the integer. `integer_eq` interprets
+the LSB-first concrete list with the sign appended at its high end.
+`resize_value`, `fromInteger_finite`, `test_fromInteger` and
+`machine_roundtrip` relate positive widths to the signed machine value
+and individual bits. A requested length of zero returns the cleaned
+original. In particular `fromInteger (some 0)` yields an unbounded
+sequence. A directly constructed sequence of length zero contains no
+testable bits but still carries a sign.
+
+`binary_finite` gives wraparound at the larger positive width.
+`binary_unbounded` covers an unbounded operand. Division and modulo reuse
+the [Num profile](lem-numbers.md), including the unspecified HOL4 integer
+zero-divisor functions. For −11 divided by 4 the sequence quotient is −3
+and the machine quotient is −2. `SequenceTests` also checks the source's
+padding for an empty prefix in `setBit` and an oversized logical shift.
+These arithmetic comparisons concern the reference functions.
+Correspondence for the full collection of overloaded instances remains open.
+
+## When do sequence and machine operations agree?
+
+`BitSeq.clean_eq_iff` characterizes equality after cleaning by equal
+length tags and integers. `Canonical l` restricts the raw representation
+to fixed points of cleaning at the indicated length. The following are
+bijections, including both round trips.
+
+| Length | Carrier | Equivalence |
+|---|---|---|
+| `none` | `Int` | `integerEquiv` |
+| `some n` with `0 < n` | `BitVec n` | `machineEquiv` |
+| `some 0` | `Bool` (the sign) | `zeroEquiv` |
+
+`Representation.Shapes.machine` compares the normalized subset of the
+allocated `Word.bitSequence` carrier to the nominal `Machine_word.mword`
+carrier in the same table. It requires the two datatype schemas, the
+word profile's carrier facts and a successful index lookup.
+`BitSeq.machine n x` reads the signed integer modulo the machine
+word size. `machine_bitlist` relates the two bit-list orders after cleaning.
+
+The [bitwise comparison](../../../Silmaril/Logic/Lem/Library/Word/SequenceLogic.lean)
+concerns the reference operations. Complement, conjunction, disjunction
+and XOR commute with projection at **any** common width, even for inputs
+of different or unbounded lengths. The following results use a sequence's own finite width.
+
+* Arithmetic right shift agrees for every count.
+* Left shift keeps the sequence's old sign. At positive width it agrees
+  exactly when the shifted machine word has that sign.
+* A positive logical right shift acts like an arithmetic shift with the
+  top bit cleared. It agrees with the machine logical shift exactly when
+  the sign is clear, the count is at most one, or the width is at most one.
+  For example, shifting the four-bit representation of −1 right by two
+  gives 7 in Word and 3 in Machine_word.
+* `setBit_machine` updates only positions below the sign and only with a
+  nonempty original prefix. With an empty prefix the padding has length
+  exactly the requested position, so the subsequent
+  [list update](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L767)
+  has no effect. Two sequences equal after cleaning can therefore
+  differ after setting the same bit. Structural equality and this
+  operation require access to the original representation.

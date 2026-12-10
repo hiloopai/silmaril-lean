@@ -14,7 +14,7 @@ can close a cycle.
 The seed partitions producers by typed opcode or Phi profile. Argument
 positions are distinguished throughout. Refinement splits classes by the
 current classes of operands in occurrence order, following Click's Rice
-dissertation §§4.1–4.2. See `docs/projects/sea-of-nodes-gvn-cyclic.md`.
+dissertation §§4.1–4.2. See `docs/projects/compilers/sea-of-nodes-gvn-cyclic.md`.
 -/
 
 @[expose] public section

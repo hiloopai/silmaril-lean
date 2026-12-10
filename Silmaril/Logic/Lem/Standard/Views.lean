@@ -1,0 +1,141 @@
+module
+
+public import Silmaril.Logic.Lem.Standard.Carriers
+public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
+public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+public import Silmaril.Logic.Lem.Pattern.Character.Defs
+public import Silmaril.Logic.Lem.Pattern.NominalNat.Adapter
+public import Silmaril.Logic.Lem.Library.Strings.Pattern.Defs
+public import Silmaril.Logic.Lem.Library.Strings.Pattern.Sites
+public import Silmaril.Logic.Lem.Sugar.Adapter.Standard
+
+/-! # The same pattern views in cases, bindings and collection generators -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Standard
+
+open Core Elaboration
+
+variable {t : Surface.Target} (p : Prepared t)
+
+/-- Require both primitive interpretations in the actual preceding frame. -/
+structure Views (f : Frame) where
+  data : Datatype.Adapter.Views p.groups f
+  vectors : Pattern.Linker.ImportAt f (Numeric.Vector.model p.types)
+  strings? : Option (Pattern.Linker.ImportAt f (Library.Scalar.model p.types) ×
+    @Pattern.Includes f.types _ _ f.runtime (@Core.Lists.model f.types)) := none
+
+def Views.nominalTable {p : Prepared t} {f : Frame} (v : Views p f) :=
+  Pattern.NominalNat.table (Datatype.Adapter.Coverage.table p.groups v.data.types)
+    (v.data.types.trans p.scalars.eq_types.symm)
+
+def Views.table {p : Prepared t} {f : Frame} (v : Views p f) :=
+  Library.Strings.Patterns.table v.nominalTable (v.data.types.trans p.scalars.eq_types.symm)
+
+@[instance_reducible] def Views.observations {p : Prepared t} {f : Frame} (v : Views p f) :=
+  Datatype.Adapter.Coverage.observations v.table
+
+def vectorInfo {f : Frame} (v : Pattern.Linker.ImportAt f (Numeric.Vector.model p.types))
+    (obs : @Pattern.Observations f.types) {n : Nat} (a : Ty n) :
+    Option (@Pattern.VectorInfo f.types obs _ _ f.runtime a) := by
+  obtain ⟨D, symbols⟩ := v
+  cases f
+  cases D
+  letI := obs
+  exact Numeric.Vector.info? symbols a
+
+def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {n : Nat}
+    (r : @Pattern.Resolver f.types v.observations _ f.runtime n) :
+    @Pattern.Resolver f.types v.observations _ f.runtime n :=
+  letI := f.types
+  letI := v.observations
+  let ordinary := v.data.coveredWith v.table ns r
+  let stringHead := fun cons => v.strings?.map fun (scalar, lists) =>
+    Library.Strings.Patterns.headAt scalar lists v.nominalTable r cons
+  let maybeHead := fun name => (p.groups.constructor? ["Maybe", name]).map fun ⟨g, id⟩ =>
+    Datatype.Adapter.Coverage.head (n := n) v.table
+      (includeThrough v.data.includes (Datatype.Adapter.inclusion (v.data.types.symm ▸ p.groups.realizes _ g.property))) id
+  let qualified := { ordinary with
+    vector? := vectorInfo p v.vectors v.observations
+    head? id := match Library.Strings.Patterns.registered? ns id with
+      | some ["String", "empty_string"] => stringHead false
+      | some ["String", "cons_string"] => stringHead true
+      | some ["Transform", "None"] => maybeHead "Nothing"
+      | some ["Transform", "Some"] => maybeHead "Just"
+      | _ => ordinary.head? id }
+  match v.strings? with
+  | some (scalar, _) =>
+    let numbers := Pattern.NominalNat.extend scalar (Datatype.Adapter.Coverage.table p.groups v.data.types) qualified
+    Pattern.Character.extend scalar numbers
+  | none => qualified
+
+def Prepared.patterns : Pattern.Linker.Profile where
+  Evidence := Views p
+  observations v := v.observations
+  extend v ns _ := v.extend ns
+
+def Prepared.sugar : Sugar.Adapter.Profile where
+  views f obs := {v : Views p f // v.observations = obs}
+  resolver f ns ps k :=
+    let r := Sugar.Adapter.defaultResolver f ns ps k
+    match k.views? with
+    | none => r
+    | some ⟨v, h⟩ => h ▸ v.extend ns (h.symm ▸ r)
+
+def Prepared.viewRules : Rules :=
+  (p.groups.rules t).union (Numeric.Adapter.rules t p.types) rfl
+
+def Prepared.views {r : Rules} (i : Component p.viewRules r p.types)
+    (w : World) (hr : w.rules = some r) (hd : w.types = p.types) : Views p w.frame :=
+  have eq : (p.groups.rules t).target = (Numeric.Adapter.rules t p.types).target := rfl
+  let v := (Component.right eq).trans i
+  let h := hd.trans p.vectors.symm
+  let op := Numeric.Adapter.operations (cast (congrArg (Component (Numeric.Adapter.rules t p.types) r) p.vectors.symm) v) hr h
+  ⟨p.groups.views ((Component.left eq).trans i) w hr hd, ⟨h, op.vec⟩, none⟩
+
+def Prepared.stringViews {r : Rules} (lib : Component (Library.Adapter.rules t p.types) r p.types)
+    (i : Component p.viewRules r p.types) (w : World) (hr : w.rules = some r) (hd : w.types = p.types) :
+    Views p w.frame :=
+  let eq := hd.trans p.scalars.eq_types.symm
+  let b := p.scalars.eq_types.symm ▸ lib.primitives
+  let ops := includeThrough (w.includes hr eq) (includeThrough b (Library.Adapter.ownBasis t p.types))
+  { p.views i w hr hd with strings? := some (⟨eq, Library.Adapter.Imports.scalar ops⟩, w.listsIncludes hr rfl) }
+
+def Prepared.syntaxRules :=
+  (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl).union
+    (Sugar.Adapter.standardRules t p.sets p.sugar) rfl
+
+def Prepared.casePart {r} (i : Component p.syntaxRules r p.types) :
+    Component (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl) r p.types :=
+  (Component.left (a := p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl)
+    (b := Sugar.Adapter.standardRules t p.sets p.sugar) rfl).trans i
+
+/-- Compose the symbol maps without evaluating the interpretation of the
+quantifier. The reduct equation is needed only in the proof. -/
+def fullThrough {D : TypeModel} {F G} {M : @Model D F} {N : @Model D G}
+    (i : @Pattern.Includes D _ _ M N) (q : @Sugar.Full D _ N) : @Sugar.Full D _ M :=
+  ⟨q.hom.comp i.hom, (includeThrough i q).agrees⟩
+
+/-- Both consumers see the same nominal observations and vector operators.
+The enclosing component supplies their reference inclusions after every import. -/
+def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.syntaxRules r p.types)
+    (views : Component p.viewRules r p.types → (w : World) → w.rules = some r →
+      w.types = p.types → Views p w.frame)
+    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
+  let eq₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
+  let eq₂ : (p.viewRules.union _ eq₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
+  let casesPart := p.casePart i
+  let collections := (Component.right eq₂).trans i
+  let owner := (Component.left eq₁).trans casesPart
+  let patterns := Pattern.Linker.hooksWith ((Component.right eq₁).trans casesPart) (views owner)
+  ((a r owner).orElse patterns).orElse (Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
+    let v := views owner w hr hd
+    let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
+    let k := Sugar.Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
+      (full.map (fullThrough (w.includes hr hd)))
+    some {k with observations := v.observations, views? := some ⟨v, rfl⟩})
+
+def Prepared.withViews (a : Adapter p.viewRules p.types) : Adapter p.syntaxRules p.types :=
+  fun _ i => p.viewHooks a i p.views
+
+end Silmaril.Logic.Lem.Standard

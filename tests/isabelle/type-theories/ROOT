@@ -1,0 +1,5 @@
+session Silmaril_CTT in CTT = CTT +
+  theories CTT_Reduce
+
+session Silmaril_Cube in Cube = Cube +
+  theories Cube_Beta

@@ -1,0 +1,700 @@
+# Ordered pattern matching in Lem
+
+Import [`Silmaril.Logic.Lem.Pattern`](../../../Silmaril/Logic/Lem/Pattern.lean)
+to check [parsed patterns](lem-surface.md) at known types and lower ordered
+clauses to [Core terms](lem-core.md). `Pattern.Linker` supplies
+[standard file hooks](#through-the-standard-file-linker). `Pattern.Expression` checks
+[surface expressions and definitions](#checking-expressions-and-definitions)
+over linked globals. The lower-level compiler has two interfaces.
+
+- `compile D input fallback clauses` returns two terms. `defined` reports
+  success. `value` evaluates to the winning body on success and the caller's
+  fallback on failure. `Decision.run` observes the pair as an `Option`.
+- `compileTotal D input clauses coverage` returns a single term.
+  `coverage : Covers clauses` proves there is a winner for every type
+  assignment, outer environment and input. `compileTotal?` supplies the
+  proof automatically when `covered clauses` succeeds. Its `none` means
+  coverage still needs a proof.
+
+## Through the standard file linker
+
+[Rules and hooks](../../../Silmaril/Logic/Lem/Pattern/Linker/Defs.lean) ·
+[Source files](../../../Silmaril/Logic/Lem/Pattern/Linker/Examples/Defs.lean) ·
+[Regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Tests.lean)
+
+Use `Pattern.Linker.adapter target D` at the chosen type interpretation
+`D`. The [common linker](lem-elaboration.md) handles imports, module
+aliases, ordinary definitions, pending signatures and claims. The client
+can arrive before its dependency or continue a checked development
+with `Elaboration.linkAfter`.
+
+```lean
+module
+import Silmaril.Logic.Lem.Pattern.Linker.Examples.Thms
+meta import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
+open Silmaril.Logic.Lem Elaboration Pattern.Linker
+
+def linked := linkSourcesWith (rules .hol .unit) .unit (adapter .hol .unit).hooks
+  [Examples.client, Examples.library]
+
+#guard (linked.toOption.map fun d => d.development.claims.map Claim.run) ==
+  some [true, true, false]
+example : (Examples.run Examples.pairMatch).toOption = some [(["A", "p"], true)] :=
+  Examples.pairMatch_eq
+```
+
+The library exports a polymorphic identity and `first`, which matches
+`[] | h :: _`. It binds two names with `let (enabled, sample) = (true,
+[false; true])`. The client uses the imported names in patterned functions
+and publishes three values with one nested product pattern. Its last claim
+is deliberately false. `pairMatch_eq` proves the result of a separate
+two-arm Boolean match on the bindings of a pair, starting from its source string.
+
+| Source form | Independent obligation |
+| --- | --- |
+| `match u with … end` | Check `u` in the outer scope and each body in its own pattern scope. The term denotes the first successful row. |
+| `let p = u in e` | Use the same relation with a single row. The new names are visible only in `e`. |
+| `function … end`, `fun p q … -> e`, named function parameters | Check all arms. Fully applied to any arguments, the function returns the first match on the packed input. Repeated names anywhere in one parameter group are an error. |
+| Nonrecursive `let p = u` at file or module scope | Check the annotated RHS in the preceding world. Publish exactly the typed binders, each with the value assigned by a single match of the RHS. Even a wildcard with no exported names requires a checked RHS. |
+
+The [expression rules](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Defs.lean)
+require `Covers` and the independent `First` relation for every type
+assignment and environment. `Aligned.count` accounts for all bodies,
+including unreachable ones. `Aligned.winner` identifies the original
+source position, bindings, result and failure of all earlier rows.
+`SameScope.eval_mapped` relates the local telescope to the linker's actual
+term under later extensions. The [declaration rules](../../../Silmaril/Logic/Lem/Pattern/Linker/Declaration/Defs.lean)
+require a single RHS premise, exact publication and `Binds`. The checker
+proves totality by irrefutability or an empty observation cube. It installs
+fresh definitions of the projections. `Binds.map` and `Binds.value` show
+that the symbol obtained by lookup, even in a later file, agrees with any
+relational match witness. The compiler may evaluate the RHS more than once.
+
+The [linker theorems](../../../Silmaril/Logic/Lem/Pattern/Linker/Thms.lean)
+also run in the other direction. Under the standalone policy, `origin`
+recovers a rule and all its checked children from `Lowers` for any match,
+`function`, lambda with a nonsimple first parameter or pattern `let` for
+which `bindingRhs` returns `none`. `source_bindings` starts with an active
+plain binding in the actual input of a checked development. When
+`bindingRhs` returns `none`, it recovers `SourceBindings` for that source
+path, including the extension to the final world and the lowering of the
+RHS in both worlds. In a union of policies, other rules can authorize
+the same forms. `declaration_after` transports a known pattern rule and
+`SameScope.hol_iff` gives the encoded value of a moved term in Core's
+induced sorted HOL interpretation.
+
+### Recovering the interpretation in a complete file
+
+Import [`Pattern.Linker.Standard.Thms`](../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean)
+for results about [`Standard.linkSources`](lem-standard.md). For its returned
+`Standard.Linked` development, the following results need no assumptions
+about the behavior of individual hooks.
+
+- `standard_bindings` takes an occurrence of an active plain declaration in
+  the parsed files and a proof that `bindingRhs` returns `none`. It gives
+  `SourceBindings` in the final world.
+- `standard_definition` takes membership of an ordinary definition job
+  and `Encloses` for its RHS. It gives a `SavedBody` with the original
+  key and declared signature when present. The body agrees with the
+  linked symbol at every type assignment. It has an `EnclosedOrigin`.
+- `class_origin` applies to a checked `Classes.Adapter.ChildOf` from a
+  qualified definition or instance field. Supply `GovernedExpr.standard`
+  for the enclosing policy. The typed term retains the original dictionary
+  locals through later extensions. The class adapter's `Realizes` relates
+  this body to the installed symbol applied to its dictionaries.
+
+`Encloses` permits leading lambda parameters and transparent parentheses,
+blocks and type annotations above a required node. For example, in
+`pairCompare cmpa cmpb (a1, b1) (a2, b2)`, the first two parameters
+can be ordinary binders. `EnclosedOrigin` follows these as actual Core
+lambdas down to an `Origin`. At that node `Origin.denotes` gives the
+first-match rule and checked children in their scopes. The value is
+preserved for every type assignment and local environment. This inversion
+does not search arbitrary subexpressions.
+
+For a custom policy, inclusion lets the hook produce a valid derivation.
+To invert that derivation, `GovernedExpr` and `Governed` exclude direct
+rules at the node and require a step with the pattern semantics and its
+children. Combine the [component proofs](../../../Silmaril/Logic/Lem/Pattern/Linker/Composition/Thms.lean)
+by `union`. Use `origin_in`, `enclosed_origin`, `definition_origin`,
+`premise_origin` or `source_bindings_in` with the resulting proof.
+
+```lean
+import Silmaril.Logic.Lem.Pattern.Linker.Composition.Thms
+open Silmaril.Logic.Lem Pattern.Linker
+
+example (P : Profile) (t : Surface.Target) (D : Core.TypeModel)
+    (e : Surface.ExprNode) (h : Encloses e) :
+    GovernedExpr P ((rulesWith P t D).union (Classes.Adapter.rules t) rfl) e :=
+  .union .self (.classes h) rfl
+```
+
+### Combining pattern views
+
+Use `Elaboration.Adapter.combine` for independent features. The recursive
+checker invokes the combined hooks on the input and every arm. The
+pattern component requires `Rules.Included`, `Component.declarationStep`
+and a faithful import of its unnamed Boolean, natural and list operations. `World.dataLaw` supplies
+pair projections, conditionals and natural values. The standard profile
+resolves annotations in the current namespace and fails on visible
+constructors without certified operators.
+
+For shared nominal symbols, `Profile.on M obs extend` fixes the additional
+model, observations and resolver extension. `attach base profile supply`
+passes the companion component to `supply` in each world. It can obtain an
+`ImportAt` from the carrier equality and `Component.includes`.
+The [unit example](../../../Silmaril/Logic/Lem/Pattern/Linker/ImportTests.lean)
+attaches to the scalar library for both prover targets, checks the saved
+body of a projected definition and proves
+coverage using the singleton carrier. For a custom policy use
+`rulesWith` and `hooksWith` directly. The identity and specialization
+of extra names are the profile's responsibility. Refutable views without
+a proved route can match but contribute no coverage evidence.
+
+Ordinary definitions retain principal inference where the linker supports
+it. A single pattern can also suggest a complete input type from explicit
+annotations, Boolean literals, supported character literals, natural offsets, products, lists and
+fully applied constructors with visible monomorphic signatures.
+File patterns can use pending monomorphic signatures. Destructuring exports monomorphic
+symbols. This profile handles active plain bindings only. It leaves
+recursive groups, overloaded expression literals and type declarations
+to other adapters. Inactive patterns with no supported lexical reservation
+are rejected. There is no default value for unproved coverage, even
+when a particular scrutinee would match.
+
+### Byte characters in both standard targets
+
+`Standard.linkSources` and `Standard.linkAfter` accept bare character
+literals and the same patterns nested in constructors. For example,
+
+```lem
+let dash = function #'-' -> true | _ -> false end
+let startsWithDash xs = match xs with #'-' :: _ -> true | _ -> false end
+```
+
+`Standard.Prepared.stringViews` supplies the scalar import even without
+a source import of String. A custom profile can use
+[`Pattern.Character.extend`](../../../Silmaril/Logic/Lem/Pattern/Character/Defs.lean)
+with that import and its resolver. The internal Core operation
+`Scalar.charCode` observes the byte as a natural. `Primitives.natEq`
+then tests it without looking up a source equality dictionary or
+`String_extra.ord`.
+
+[`resolves_iff` and `resolve_char`](../../../Silmaril/Logic/Lem/Pattern/Character/Thms.lean)
+characterize success at exactly `Scalar.char` and codes below 256.
+The [decoded code][chars] determines the pattern, including for
+equivalent escape spellings. `matches_code_at` proves the original
+code comparison and unchanged bindings in any frame with the stated
+scalar and primitive interpretations. This literal contributes no
+coverage evidence. Even a table listing every byte needs an independently
+proved cover, such as a final wildcard.
+
+The [replay](../../../Silmaril/Logic/Lem/Pattern/Character/Tests.lean)
+compares [the original `integerOfChar`][digits] to `Numbers.Decimal.ofChar 0`
+on all 256 bytes for each target. Zero is the scalar model's chosen
+integer result for `failwith`. Separate clients test the two original
+minus patterns and inspect the bound tail of a list or a registered
+`cons_string`. These clients do not implement the recursive parser.
+
+### Inferring a type from all arms
+
+With no `val` or source type annotations, the common linker can ask
+[`Linker.Constraints.propose`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Check.lean)
+for a scheme. This covers a match or `function` under leading parameters
+and a lambda with patterned parameters. For example, the last arm of
+[Lem's unsigned option comparison][mbCompare] constrains the type of
+`cmp` and the first three fix its result.
+
+```lem
+let maybeCompare cmp x y = match (x,y) with
+  | (Nothing, Nothing) -> EQ
+  | (Nothing, Just _) -> LT
+  | (Just _, Nothing) -> GT
+  | (Just x', Just y') -> cmp x' y'
+end
+```
+
+The scheme is `('a -> 'b -> ordering) -> maybe 'a -> maybe 'b -> ordering`.
+The two payload types are independent. [The sum comparison][eiCompare]
+has four independent parameters, two for each payload comparator.
+
+The collector assigns fresh variables to each use of a visible ordinary
+constructor scheme. It handles nested applications, tuples, lists, cons,
+Boolean and supported character literals, aliases, variables and wildcards. Each row starts with
+the preceding locals and binds names only in its own body. The inputs
+share one type and the results share another. The inline checker's
+signature lookup also handles marked constructors and functions.
+Dictionary calls decline the proposal. The collector does not infer a
+source tuple arity for overload selection. Unsupported patterns or an
+unresolved body anywhere in the table decline the whole proposal.
+
+[Proofs for the joint constraints](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+apply to any `Solution` of the table and extra equations.
+`Table.original` preserves the ordered rows. `Solution.all_rows` gives
+Core typing and lowering of each original body in the proposed scope
+over ordinary signatures. `use_typed` does the same for the scrutinee
+when its equations are included. `specialize` covers every substitution
+into the exported scheme. With `visible`, agreement on the exported
+type determines every allocated variable (`determines`). Hidden type
+arguments cannot introduce extra parameters.
+
+For a local patterned lambda or `function` with no signature or
+complete domain hint, `Constraints.parameterType` solves the same
+equations in the inherited scope. For example, both arguments of
+`&&` determine the product in
+[`curry (fun (x,y) -> x && y) true false`][curry].
+Only a type without residual variables can guide this local check.
+`Solution.determined_of_closed` proves that visibility and closure
+make every allocated variable independent of the residual assignment.
+The enclosing type parameters stay rigid. An explicit expected type
+always takes precedence.
+
+Only a type passes through [`Hooks.propose`](lem-elaboration.md).
+The original definition must lower with the quantified variables rigid,
+all parameters used, all pattern views resolved and coverage proved.
+`Linker.standard_definition` gives the same first-match interpretation
+as for an explicitly signed definition. Principality of the unifier
+applies to the generated equations. Principality among all possible
+source lowerings remains open.
+
+Within an expression, `Constraints.inputHint` can recover a missing
+constructor instantiation from the bodies, and `resultHint` can infer
+a result from later arms when the first is ambiguous. Both preserve
+the rigid parameters of the enclosing definition. The composed checker
+rechecks the input and every arm. For a lambda without a signature,
+[`Linker.matchDomains?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
+can also distribute a single complete monomorphic row type to parameters
+named in the scrutinee. This search stops at intervening binders.
+
+The [kernel example and rejection tests](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean)
+include an unsigned comparator on a triple and prove both outcomes
+for arbitrary pointed carriers. See the [constrained comparison](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
+for the separate class route. Removing a dictionary constraint or an
+arm needed for coverage makes that file fail to link.
+
+## Checking expressions and definitions
+
+[Checker](../../../Silmaril/Logic/Lem/Pattern/Expression/Check.lean) ·
+[Linker interface](../../../Silmaril/Logic/Lem/Pattern/Expression/Linked.lean) ·
+[Theorems](../../../Silmaril/Logic/Lem/Pattern/Expression/Thms.lean) ·
+[Two-file example](../../../Silmaril/Logic/Lem/Pattern/Expression/Examples/Defs.lean)
+
+In the example, `base.lem` exports the polymorphic identity `id` and
+`zero = false`. The [file linker](lem-elaboration.md) supplies its definitions
+and the original visibility rules for this client.
+
+```lem
+import Base
+module B = Base
+val choose : forall 'a. 'a -> list 'a -> 'a
+let choose fallback xs =
+  match B.id xs with [] -> fallback | h :: _ -> B.id h end
+val select : (bool * list bool) -> bool
+let select (v, xs) = let (a, b) = (B.id v, xs) in choose a b
+assert empty : select (true, [])
+assert first : select (B.zero, [true; false])
+assert last : select (true, [false; true])
+```
+
+```lean
+module
+import Silmaril.Logic.Lem.Pattern.Expression.Examples.Thms
+meta import Silmaril.Logic.Lem.Pattern.Expression.Examples.Thms
+open Silmaril.Logic.Lem.Pattern.Expression.Examples
+
+#guard (run client).toOption == some [true, true, false]
+#guard (pick clauses true false true).toOption == some false
+example (x : Bool) : neg x = some (!x) := neg_eq x
+```
+
+The last theorem includes parsing the text
+`let f = function true -> false | false -> true end`, checking both arms,
+certifying coverage, compiling and evaluating. The client observes assertion
+values. A label or a successful type check supplies no proof of an assertion.
+
+| Entry point in `Pattern.Expression` | Input and result |
+| --- | --- |
+| `linked before after ns ps fuel` | Make a context from `dev.files.extension`, an extension starting at `withPatterns dev.world`, the visible namespace, rigid type parameters and a depth bound. Initially use `.id _` for `after`. The imported symbols retain their meanings. |
+| `C.check fuel r locals e` | Check a parsed expression at type `r`. `C.synth` can infer a result without a hint. |
+| `C.binding fuel b r` | Check a parsed named definition with patterned parameters or a value expression. |
+| `C.clauseBody fuel locals name a bs` | Check a group of parsed function clauses at the complete type `a`. `C.clauses` takes a parameter telescope and a result type instead. |
+| `definition before after fuel key ns spec rhs` | Consume the four fields of a layout definition job. Return a fresh definition with evidence of successful synthesis and signature agreement. Extend the world with `d.val.extension`. |
+| `admit R locals a r body rows span` | Use a different expression checker as the body callback. Return a `Matrix` with the exact arm correspondence and semantic coverage, or a source diagnostic. |
+
+`match` and local `let` check the input in the preceding scope.
+`function` checks the original arms. `fun` and named clauses pack multiple
+arguments into a right-associated tuple for **one** linearity and coverage
+check per row group. Every body is checked, even after an irrefutable row.
+Each domain requires an arrow signature or parameter annotation. Without
+a result hint the first arm must synthesize the result type. A local
+constructor application written as a function head is reclassified as
+a pattern, following [upstream binding resolution][bindings].
+
+`Context.identifier_spec` gives nearest-local or canonical global lookup.
+[Rank-one inference](lem-inference.md) solves applications of resolved
+symbols, variables and built-in data operations. `inferred_spec` guarantees
+preservation of the resolved input and unambiguous specialization. Mixed
+applications with annotations or binders use bidirectional checking.
+Numerals specialize to naturals. Infix operators, including expression
+`::`, require a visible symbol. List syntax uses the Core list library.
+
+`Context.match_spec`, `let_spec`, `cases_spec`, `lambda_spec` and
+`clauses_spec` recover the covered matrix that produced the term.
+`clauseRows_spec` recovers the name, arity, patterns and annotated RHS of
+the original clause at each position. `Matrix.atInput_iff`, `fn_iff` and
+`curried_iff` identify the value with `First`. `Matrix.winner` exhibits the
+source arm and its bindings and rules out every earlier row.
+`Matrix.apps_hol_iff` transfers the fully applied function to the induced
+internal HOL model. Abstraction uses a type-preserving renaming after
+resolving the body. The generated argument has no source name.
+`Definition.denotes` identifies the fresh symbol's interpretation after
+any further ordinary linker extension.
+
+The sibling checker does not change the linker's default lowering rules.
+Its supplied context knows the initial types and ordinary linked values.
+Additional constructor, field and nominal type profiles require a configured
+resolver. The optional example registers the same constructors in expressions
+and patterns. A clause group must have one name and arity. Its API takes the
+scope from the caller and supplies no recursive binding or termination
+proof. The example uses the repeated `let rec … and …` syntax without calls
+to the function being defined. Use the standard file hooks above for
+top-level destructuring and unsigned functions. Unrestricted inference
+through pattern binders remains open.
+
+## Try an overlapping match
+
+The [examples](../../../Silmaril/Logic/Lem/Pattern/Examples.lean) install
+a nominal packet type in Core's `TypeModel`. `Tag` takes a natural and a
+Boolean. The test client parses a complete match and checks local variables
+and natural numerals as bodies.
+
+```lean
+module
+import Silmaril.Logic.Lem.Pattern.Examples
+meta import Silmaril.Logic.Lem.Pattern.Examples
+open Silmaril.Logic.Lem.Pattern.Examples
+attribute [local instance] types
+
+def rows := "Tag (n + 2) true -> n | Tag x _ -> x | Empty -> 8"
+
+#guard (run pkt rows (some ((5 : Nat), true))).toOption == some (some 3)
+#guard (run pkt rows (some ((5 : Nat), false))).toOption == some (some 5)
+#guard (run pkt "Tag x _ -> x" none).toOption == some none
+```
+
+In the last test, parsing and checking succeed but the match fails.
+`packetCoverage` proves coverage for a separate pair of constructor rows
+by cases on the packet carrier. Neither row is a catch-all. `count` compiles
+them into a closed function. `headOr_eq` proves the behavior of a polymorphic
+list function on every list, including the empty one.
+
+## Automatic coverage
+
+[Algorithm](../../../Silmaril/Logic/Lem/Pattern/Coverage/Defs.lean) ·
+[Soundness](../../../Silmaril/Logic/Lem/Pattern/Coverage/Thms.lean) ·
+[Generated datatype example](../../../Silmaril/Logic/Lem/Pattern/Optional/Examples.lean)
+
+`covered_sound` proves `Covers` from the executable check. The checker
+accepts an irrefutable row or proves that the rows jointly cover every
+assignment to their finite set of Boolean tests. For instance,
+`[] | [true] | [false] | _ :: _ :: _` covers a Boolean list.
+`(true, true) | (false, false)` leaves both mixed pairs open.
+Each split specializes **whole rows** at the same path through the input.
+
+A view can provide a `Route`. Its proof says that a conjunction of tests
+suffices for the decomposition and that the payload's observations agree
+with the subtree at a specified path. `Pat.cube_sound` composes these proofs.
+`Cube.covers_sound` justifies the splits. Built-in routes handle both
+product projections, Boolean literals, nil and cons, and natural numerals
+and offsets up to `unaryLimit` (64). Larger offsets and numerals still
+match. Unsupported refutable rows contribute no coverage evidence, but
+remain in their original positions in the compiled decision.
+
+For the [nominal `Num.natural` type][natural], both standard targets
+use the same unary observations and limit. Here `0 | x + 2 | x + 1`
+covers every input. On 27 the second row binds 25. Its binder retains
+the nominal type, including in a nested product.
+
+[`Pattern.NominalNat.extend`](../../../Silmaril/Logic/Lem/Pattern/NominalNat/Adapter.lean)
+uses the scalar library's numeral conversion, both order comparisons,
+addition and truncated subtraction. `observed` proves the required
+bits for the shared datatype and string table.
+[`matches_numeral` and `matches_offset`](../../../Silmaril/Logic/Lem/Pattern/NominalNat/Thms.lean)
+give the exact environment and arithmetic relation in any frame with
+the scalar import. For another nominal type, `Resolver.offset?` requires
+an introduction function and a proved inverse. The client must still
+justify that introduction as the intended shift. No law for arbitrary
+overloaded arithmetic follows from sharing a carrier.
+
+The [optional type adapter](../../../Silmaril/Logic/Lem/Pattern/Optional/Thms.lean)
+uses [Core's generated datatype operators](../../../Silmaril/Logic/Lem/Core/Datatype.lean).
+Given a realized declaration with a nullary constructor followed by a
+constructor carrying its sole type parameter, it derives both tests and
+the payload selector from the actual case term. A supplied term provides
+the selector's value on a miss. `Optional.defaultTerm` builds one for
+any type from the existing total list selector and the empty list. `Optional.cases`, `cases_empty` and
+`cases_wrap` prove exhaustiveness and computation. `Optional.head`
+specializes either constructor for the resolver. Install
+`Optional.observations` and use `Optional.tracks` to certify nested
+decompositions, such as `Absent | Present false | Present true`.
+
+Observations are shared across all rows and used only in the proofs.
+The default for other nominal heads reveals no information. Splitting
+can take exponential time and considers even unrealizable assignments.
+A negative result leaves the explicit `Covers` interface available.
+
+## From source to scoped clauses
+
+[Resolver API](../../../Silmaril/Logic/Lem/Pattern/Resolver/Defs.lean) ·
+[Order and scope laws](../../../Silmaril/Logic/Lem/Pattern/Resolver/Thms.lean)
+
+1. Supply a `Resolver M n` for the linked fragment and its model. `head?`
+   retrieves a constructor profile before specialization. `member?` returns
+   a canonical field key and a typed projection. `annotation?`, `constant?`,
+   `vector?` and `width?` provide information from type and name resolution.
+2. `R.resolve locals source ty` returns a typed `Pat M ty` with a proof
+   that its binding names are distinct, or a located diagnostic. A lexical
+   local shadows an unqualified constructor. A bare name without a saturated
+   constructor interpretation can bind. Qualifying a name or supplying
+   arguments requires a constructor. A saturated constructor at the wrong
+   type is an error.
+3. `R.arms locals a r body rows` accepts the arms of `Surface.ExprNode.cases`.
+   The client checks each right-hand side with `body scope rhs`, returning
+   a `Core.Term F scope.ctx r`. `Pat.scope_eq` places the new bindings ahead
+   of the outer locals, most recent first. `Locals.lookup_iff` characterizes
+   nearest-name lookup and `Locals.ctx_get` gives the type at that index.
+4. Pass the clauses, `R.data` and the typed scrutinee to the compiler.
+   `Resolver.arms_spec` preserves row count and position. On success,
+   `Resolver.winner` exhibits the original parsed arm at the winning index,
+   the checked pattern and body, their environment and value, and failure
+   of all earlier checked rows.
+
+| Pattern | Checked interpretation |
+| --- | --- |
+| Wildcard, variable, alias | Ignore the input, bind it, or bind the whole input after matching the subpattern. |
+| Parentheses, annotation | Remove grouping. Require the resolved annotation to equal the expected Core type. |
+| Constructor | Check saturation and the result type. Pack multiple arguments into a right-associated product. A single product argument retains arity one. |
+| Tuple, record | Match projections in source order. Record fields may be omitted. Reject repeated canonical keys, including aliases. |
+| List, cons | A sequence ends in an empty-list test. Cons exposes the head and tail only on success. |
+| Literal | Compare with the closed value. Booleans and naturals have built-in tests. Other carriers need a resolved `Constant`. The example includes decoded strings. |
+| `x + k` | On naturals, match exactly inputs of the form `x + k` and bind the difference. |
+| Vector, concatenation | Require the element count or sum of segment widths to equal the specialized width. Infer at most one unknown width from the remainder. Reject an ambiguous split or an out-of-bounds slice. |
+
+For two or more components, `Resolver.resolve_tuple` equates the entire
+result with resolution of a right fold of binary tuples at the same span.
+In particular, `(x, y, z)` uses the Core layout `(x, (y, z))`. A grouped
+first component stays grouped. `Resolver.resolve_pair_iff` resolves both
+parts in the outer lexical scope. `Pat.linear_pair_iff` requires linear
+parts with disjoint binder names. `Pat.matches_pair` threads the resulting
+environments from left to right. These laws hold for arbitrary types and
+resolvers, including when the last component is itself a product.
+
+The [Lem type checker][tuples] distinguishes tuple arities. For example,
+`let (x, y, z) = (true, (false, true))` is a type error. The common
+linker's `checkTupleShape` checks a visible scrutinee or RHS against
+`Linker.tupleTemplate`. A binder leaves a hole for a whole product.
+`Linker.checkParameterShape` checks arrow domains of a pending ordinary
+signature against leading parameters or `function` arms. For an annotated
+pattern, `Resolver.resolve_typed_iff` requires `agreesOnTuples`, equality
+of the resolved Core type and successful resolution of the unchanged
+subpattern. `Resolver.agreesOnTuples_tuple_iff` gives length equality
+and agreement of every corresponding component.
+
+Even when a scrutinee is a variable, all arms constrain the same input.
+For example, the following definition is rejected. The first arm requires
+a triple and the last requires a pair. An intervening wildcard cannot
+hide the conflict.
+
+```lem
+let pick x = match x with
+  (true,false,true) -> false | _ -> true | (a,(b,c)) -> b
+end
+```
+
+[`TupleArity.ofPattern`](../../../Silmaril/Logic/Lem/Pattern/TupleArity/Defs.lean)
+collects explicit lengths by position in the input type. Tuple components
+have separate positions. Sequence elements share one position, including
+the head of a cons and the elements of its tail. Constructor arguments
+and record fields retain their source spelling. A wildcard or bare binder
+adds no length. Parentheses and aliases preserve the inner pattern.
+Annotations contribute visible groups in tuple and list types.
+
+[`TupleArity.consistent_iff`](../../../Silmaril/Logic/Lem/Pattern/TupleArity/Thms.lean)
+proves the check exact for these positions. `Expression.Matrix.arities`
+and `Linker.Destructures` retain the proof. Given a world with the
+standard policy and a lowering of a match or `function`,
+[`Linker.standard_case_arities`](../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean)
+recovers it from the source judgment. `Expression.Rows.tuple_lengths`
+gives equality for two tuple rows. `Rows.agree` and
+`TupleArity.component_iff` apply to nested positions.
+
+The check does not reconstruct grouping from imported values, expand
+type aliases, identify alternate spellings of constructors or fields,
+or infer the source arity of an argument from its Core type. A single
+pattern can still conflict with a declaration whose grouping was erased.
+The matching laws at a known Core type use the right-associated layout.
+
+[VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
+extensionality by position and a law that index `i` in a slice reads index
+`start + i` in the original vector. The example uses Core's sized `Fin k`
+function carrier. Segment bindings keep their vector type.
+
+## What is proved
+
+[Relations and compiler](../../../Silmaril/Logic/Lem/Pattern/Defs.lean) ·
+[Denotation and coverage](../../../Silmaril/Logic/Lem/Pattern/Thms.lean) ·
+[Primitive laws](../../../Silmaril/Logic/Lem/Pattern/Primitives/Thms.lean) ·
+[Internal HOL](../../../Silmaril/Logic/Lem/Pattern/ToHOL/Thms.lean)
+
+`Shape.rel` describes the input and payload. A constructor matches exactly
+when applying its closed introduction term to the payload reconstructs the
+input. `Pat.Matches` relates the input and outer environment to the extended
+environment. `First` either uses the current row or requires that no binding
+environment satisfies it before advancing. These relations do not run
+generated tests or selectors. `Pat.matches_unique`, `First.unique` and
+`First.spec` give unique bindings, the least matching index and its value.
+
+The hypotheses are a fixed `TypeModel`, a total Core symbol model `M`, and
+agreement of the imported libraries with their specified interpretations
+(`Includes`). Every `View` carries a proof for **one** decomposition.
+`ctor_iff` derives the law from acceptance and recovery on constructed
+inputs and reconstruction on every accepted input. This rules out false
+positives. There is no assumption of exhaustiveness or disjointness between
+different constructors. A failed selector may return any value of its type.
+
+`Pat.test_iff` characterizes existence of bindings. `Pat.eval_feed` proves
+that abstracting the body and applying the selected arguments in the outer
+scope gives the body value under the matched bindings. Core's conditional
+combines rows. `compile_iff` and `compile_none_iff` characterize success and
+failure in both directions. `compile_miss` identifies the fallback value.
+
+With coverage, `Covers.independent` proves the fallback immaterial.
+`compileTotal` reuses the first row's applied body as unreachable fallback
+code. `compileTotal_iff` identifies its value exactly. `Covers.hol_eval_iff`
+transfers that result through Core's translation in the induced sorted HOL
+models. All functions are total. The translation can duplicate scrutinees,
+selectors and bodies. These theorems specify values, without an evaluation
+order or cost guarantee.
+
+## Reference and limits
+
+The reference is [Lem at `3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`][lem].
+The [grammar][grammar], [Ott typing rules][ott] and [type checker][tc] specify
+pattern forms, disjoint binding domains, shadowing and vector lengths.
+The compiler [takes the first surviving row][first], [splits numeric
+offsets][offset] and [handles missing rows][failure].
+
+Upstream [HOL4 and Isabelle profiles][profiles] allow nonexhaustive matches
+and restrict directly emitted forms, including aliases, records and vectors.
+Explicit undefined expressions print as [`ARB`][hol], [`undefined`][isa]
+or [`failwith`][ocaml]. The backends can also leave an incomplete match in
+the output. A [`pattern_match` declaration][metadata] can mark a family
+exhaustive and name an eliminator. Such metadata supplies neither a
+`View.law` nor a `Covers` proof here.
+
+The matching relation is specified on resolved shapes. The choice of
+constructor identities, record keys, literal
+meanings, widths and the semantics of the body callback remain client
+obligations. The pattern resolver checks expected types without inferring schemes
+or solving symbolic lengths. General overloaded numeric patterns, a
+complete coverage algorithm and a general correspondence with the external
+Lem translator remain open. See the separate [recursion](lem-recursion.md)
+and [target transfer](lem-targets.md) developments.
+
+## Verification
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern +Silmaril.Logic.Lem.Pattern.Tests
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Pattern +Silmaril.Logic.Lem.Pattern.Tests'
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Tests
+bash tests/lem/patterns.sh
+```
+
+The [optional comparison](../../../tests/lem/patterns.sh) requires Git,
+OCaml, ocamlbuild, ocamlfind and Zarith. It fetches the pin into a temporary
+directory and builds the upstream translator and OCaml library. It compares
+two matches on `Empty` and 128 tagged inputs, observing OCaml
+`Match_failure` as a miss. It also compares the three simultaneous bindings through the standard
+linker, three results from the sibling checker and all eight inputs
+to the two-argument clause example. The pinned OCaml
+backend emits duplicate bindings for repeated `and pick` clauses. OCaml
+rejects that output, so this case uses the equivalent explicit match on
+the packed parameters. The comparison checks that HOL4 and Isabelle
+files were generated from the original definitions. It does not execute either prover. The [Lean regressions](../../../Silmaril/Logic/Lem/Pattern/Tests.lean)
+also exercise rejected inputs, partial records, ordering and vector segments.
+
+A kernel-checked [triple example](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
+binds three names in a file and matches the reconstructed triple. Both
+rows match and would return different Booleans. The first row wins.
+The [shallow client](lem-shallow.md) in that example also exports
+`applyMiddle` and proves `applyMiddle f (x,y,z) = f y` for arbitrary
+pointed carriers of the three components and the result.
+
+The [ordering replay](../../../tests/lem/PatternTuples.lean) uses
+`Standard.linkSources` with the complete pinned `Bool.lem` and selected
+[Basic_classes][comparisons] declarations. It includes the original
+ordering datatype, backend directives, `genericCompare`, and the
+`Ord` and `SetType` instances for pairs through sextuples. The client
+defines `Ord bool` using `boolCompare`. For each target there are
+22 Boolean and nine ordering assertions plus 98 client checks.
+
+| Client checks | What they exercise |
+| --- | --- |
+| 3 | Priority, equality and fallback in `genericCompare` |
+| 45 | Equality and the first difference at each tuple position in both directions, with subsequent differences reversed |
+| 50 | Imported `compare` and both outcomes of `<`, `<=`, `>` and `>=` at each arity |
+
+The same 98 assertions run against the complete upstream OCaml library.
+The replay also requires the pinned type checker and both standard
+policies to reject the same seven conflicting tuple examples, including
+a qualified definition and a simultaneous binding.
+The selected Silmaril input excludes equality and the undefined comparison
+defaults. The `SetType` method is inactive on the two prover targets.
+Core erases a flat tuple and its right-associated encoding to the same
+product type. Agreement on these comparisons does not establish which
+instance will be selected when flat and nested instances give different answers.
+
+The [option and sum replay](../../../tests/lem/PatternComparisons.lean)
+selects the two original unsigned comparisons, their datatypes, target
+directives and `SetType` instances. It checks the four original
+[Either matches][eiPatterns] with a partially determined scrutinee.
+A separately linked client requires the two exact heterogeneous schemes.
+Its 27 assertions compare every pair of Boolean options and sums,
+reversing the order for the right payload, and two pairs with different
+payload types. The same client runs against the complete pinned OCaml
+library. The Silmaril slices import only Bool and Basic_classes. They
+exclude the full predicate model, equality instances and other definitions
+in Maybe and Either.
+
+The [offset replay](../../../tests/lem/PatternOffsets.lean) selects the six
+original [`nat`][natTests] and [`natural`][naturalTests] assertions.
+Its Lean client supplies equality by mutual inequality on naturals and
+by recursive comparison of byte codes on strings. The OCaml replay uses
+the original library instances. The Lean client imports selected scalar
+declarations and runs all six assertions without modifying their text.
+
+[chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170
+[curry]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L48-L56
+[digits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L27-L60
+[mbCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L69
+[eiCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L69
+[eiPatterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L79-L82
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L489
+[tuples]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L968-L999
+[grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L342-L389
+[ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L1890-L1976
+[bindings]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1636-L1712
+[tc]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1016-L1183
+[first]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L404-L456
+[offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1049-L1145
+[natural]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L123-L128
+[natTests]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1779-L1801
+[naturalTests]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1832-L1854
+[failure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1610-L1648
+[profiles]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L1957-L2046
+[hol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1183
+[isa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L950
+[ocaml]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L864
+[metadata]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3003-L3033

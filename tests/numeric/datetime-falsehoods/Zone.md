@@ -183,12 +183,12 @@ lake env lean -DwarningAsError=true tests/numeric/datetime-falsehoods/Zone.lean
 [tzif]: https://www.rfc-editor.org/rfc/rfc9636.html#section-3.2
 [zone-tests]: ../../../Silmaril/Numeric/TimeZone/Tests.lean
 [dst-tests]: ../daylight-saving/Regression.lean
-[dst-guide]: ../../../docs/projects/daylight-saving.md
-[leaps]: ../../../docs/projects/unix-clock.md#signed-leap-schedule-and-published-support
+[dst-guide]: ../../../docs/projects/numerics/daylight-saving.md
+[leaps]: ../../../docs/projects/numerics/unix-clock.md#signed-leap-schedule-and-published-support
 [leap52]: https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.52
 [unix-thms]: ../../../Silmaril/Numeric/UnixClock/Thms.lean
 [unix-tests]: ../../../Silmaril/Numeric/UnixClock/Tests.lean
-[zone-guide]: ../../../docs/projects/time-zone-rules.md
+[zone-guide]: ../../../docs/projects/numerics/time-zone-rules.md
 [bounded-zone-pr]: https://github.com/hiloopai/silmaril-lean/pull/5574
 [shared-new-york]: ../../../Silmaril/Numeric/TimeZone/Named/Iana2025b/Defs.lean
 [institution-fold]: ../../../Silmaril/Project/Room/Datetime/Thms.lean

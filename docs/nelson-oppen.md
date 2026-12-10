@@ -164,7 +164,7 @@ The integration example checks the projection of a Tseitin leaf and reuses the l
 fixture on each arrangement of that exact query. Withholding the receipt leaves the original
 query unknown. The refutation checker supplies UNSAT receipts. A SAT path needs an original
 model of the trail and must preserve the standard built-ins when combining component models.
-[End-to-end guide](projects/proof-producing-solvers.md#checked-refutation-of-an-original-ground-goal) · [Checked integration](../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Examples.lean)
+[End-to-end guide](projects/logic/proof-producing-solvers.md#checked-refutation-of-an-original-ground-goal) · [Checked integration](../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Examples.lean)
 
 ## Check the interfaces, examples, and axioms
 

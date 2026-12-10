@@ -1,0 +1,284 @@
+module
+
+public import Silmaril.Logic.Lem.Classes.Adapter.Coverage
+public import Silmaril.Logic.Lem.Elaboration.Thms
+public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
+public import Silmaril.Logic.Lem.Classes.Grouping.Thms
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Grouped
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Projections
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Notes
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Bodies
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Coverage
+
+public section
+namespace Silmaril.Logic.Lem.Classes
+open Core
+
+variable {T : TypeModel} {F : Fragment}
+
+/-- The installed selector projects exactly its field. -/
+theorem Class.selector_eval (c : Class) (i : c.Field) (ops : Hom Data.fragment F)
+    (M : Model F) (hm : M.reduct ops = Data.model) (δ : TyEnv 1) (ds : Val δ (c.dict (.param 0))) :
+    (c.selector i ops).value M δ ds =
+      (c.field_param i ▸ Dictionary.get δ ds i : Val δ (c.methods.get i).2) :=
+  Adapter.Proofs.selector_eval c i ops M hm δ ds
+
+namespace Adapter
+
+open Elaboration (World Key Namespace Extension)
+
+variable {w : World} {ctx : Context} {ns : Namespace}
+
+/-- A selected dictionary denotes exactly the value of the original
+factory tree, including the original symbol at every prerequisite. -/
+theorem Argument.eval_iff {n d} {Γ : Ctx n d} {env : Given F Γ} {rs args} {s : Scheme}
+    {u : Symbol F s} {σ : Fin s.arity → Ty n} {i t} (h : Argument env rs args u σ i t)
+    (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (x) :
+    ArgumentValue M δ ρ env rs args u σ i x ↔ x = t.eval M δ ρ :=
+  Proofs.argument_eval h M δ ρ x
+
+/-- The lowered application applies precisely those dictionaries and
+the denotations of the typed children in source order. -/
+theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    {e cs a} {t : Term w.frag Γ a} (h : Application w ctx ns ps ls Γ e t cs)
+    (enabled : w.rules.isSome) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
+  Proofs.application h enabled δ ρ
+
+/-- A different binding name discharges exactly the pending local
+key selected by the visible ASCII alias. -/
+theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (ne : x.val ≠ y) :
+    primary s x = y ↔ x.val ∈ s.aliases ∧ s.visible.values.lookup x.val = some (s.key y) ∧
+      (s.pending.lookup y).isSome :=
+  Proofs.primary_eq_iff ne
+
+/-- Every new definition keeps its interpretation through arbitrary
+later linker extensions, including continuation from typed imports. -/
+theorem installed_value {v : World} (k : Key) (s : Core.Scheme) (t : Body w.frag s)
+    (ext : Extension (w.extend k s t) v) :
+    ∃ c : v.frag.Const s, v.lookup k = some ⟨s, c⟩ ∧
+      ∀ δ, v.runtimeAt ext.types_eq s c δ = @Term.value _ w.types _ _ w.runtime t δ :=
+  Proofs.installed k s t ext
+
+theorem active_empty (target : Surface.Target) (d : Surface.DeclNode) (c : Class) :
+    activeFields target d c = [] ↔ ∀ i : c.Field, Source.visible d target (c.methods.get i).1 i.val = false := by
+  simp [activeFields]
+
+theorem erased_iff (notes : List Note) (ns : Elaboration.Namespace) (c : Class) :
+    c ∈ (inventory notes ns).context.erased ↔ Note.cls c [] ∈ notes :=
+  Proofs.erased_iff notes ns c
+
+/-- The empty dictionary is independent of all private method
+interpretations and remains empty through every checked extension. -/
+theorem installed_empty {z : World} (k : Key) (r : Profile)
+    (e : Extension (w.extend k _ (emptyBody r)) z) :
+    EmptyInstalled z (D := w.types) e.types_eq k r :=
+  Proofs.installed_empty k r e
+
+/-- The private view uses the canonical key and the original unavailable
+scheme, with no dictionary arguments or executable factory. -/
+theorem Context.unavailable_symbol {k : Key} {sig : Scheme}
+    (hidden : ctx.inactive.lookup k = none) (absent : ctx.names w k = none)
+    (origin : ns.unavailable k = some sig) :
+    (ctx.checkView w ns.unavailable).lookup k =
+      some ⟨sig, Symbol.qualified ⟨sig, []⟩ (.inr k)⟩ := by
+  change ctx.checkNames w ns.unavailable k = _
+  simp [Context.checkNames, hidden, absent, origin]
+  rfl
+
+/-- The source body has a unique meaning for *each* interpretation
+of the private symbols. No such interpretation is exported. -/
+theorem InactiveFields.denotes {unavailable a} (h : InactiveFields w ctx ns unavailable a)
+    (enabled : w.rules.isSome) (i : a.profile.cls.Field) :
+    letI := w.types
+    let r := a.profile
+    ∃ (rs : List (Entry w.frag))
+      (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
+      Installed w ctx.factories rs ∧
+      TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
+      ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+        ∃! x, Denotes (w.runtime.sum extra) (rs.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
+          t (fun j => j.elim0) x :=
+  Proofs.inactive_denotes h enabled i
+
+theorem Projections.lookup_eval {v z : World} {c : Class} {is : List c.Field} (h : Projections c w is v)
+    (enabled : w.rules.isSome) (ext : Extension v z) (i : c.Field) (hi : i ∈ is) :
+    letI := w.types
+    ∃ (e : z.types = w.types) (sym : z.frag.Const (c.signature i).lower),
+      z.lookup (methodKey c i) = some ⟨_, sym⟩ ∧
+      ∀ (δ : TyEnv 1) (ds : Val δ (c.dict (.param 0))),
+        z.runtimeAt e _ sym δ ds =
+          (c.field_param i ▸ Dictionary.get δ ds i : Val δ (c.methods.get i).2) :=
+  Proofs.projections h enabled ext i hi
+
+theorem Installed.unique {ps : List (Key × Profile)} {rs ts : List (Entry w.frag)}
+    (hr : Installed w ps rs) (ht : Installed w ps ts) : rs = ts :=
+  Proofs.table_unique hr ht
+
+/-- Every reported ordinary override has a preceding symbol of the same class.
+A previously declared tuple must have the new tuple’s arity. -/
+theorem Reports.previous {p old} (h : Reports w ctx p (some old)) :
+    ∃ (k : Elaboration.Key) (sym : w.frag.Const old.builder.lower),
+      (k, old) ∈ ctx.factories ∧ w.lookup k = some ⟨_, sym⟩ ∧
+      old.cls = p.cls ∧ old.isDefault = false ∧
+      (old.tupleArity = none ∨ old.tupleArity = p.tupleArity) :=
+  Proofs.reports_previous h
+
+theorem Reports.unique {p x y} (hx : Reports w ctx p x) (hy : Reports w ctx p y) : x = y :=
+  Proofs.reports_unique hx hy
+
+/-- Installing a class declaration prepends exactly its own note. The
+statement holds for the same component used to read the preceding log. -/
+theorem Installs.read_step {t D r s d p v n} (i : Elaboration.Component (rules t) r D)
+    (hr : w.rules = some r) (f : Extension w v)
+    (h : Installs t w s d (inventory (i.readNotes hr) s.visible) p v n) :
+    let hv := f.rules_eq.trans hr
+    i.readNotes (w := v.prepend (i.note hv n)) hv = n :: i.readNotes hr :=
+  Proofs.read_step i hr f h
+
+theorem Context.exposes {k g} (h : ctx.names w k = some g) : Exposes w ctx k g := by
+  obtain ⟨v, _, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact v.property
+
+/-- In an adapted world the linker already guarantees the data-model
+hypothesis. No interpretation of the syntax-only view is used. -/
+theorem Expression.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    {e : Surface.ExprNode} {a : Ty ps.length} {out : Term w.frag Γ a}
+    (h : Expression w ctx ns ps ls Γ e a out) (enabled : w.rules.isSome) :
+    letI := w.types
+    ∃ (rs : List (Entry w.frag)) (t : Term (source w.frag) Γ a),
+      Installed w ctx.factories rs ∧
+      Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e (Inference.forget t.erase) ∧
+      ∀ (δ : TyEnv ps.length) (ρ : Env δ Γ) v,
+        Denotes w.runtime rs δ ((dictionaries ls Γ).values ρ) t ρ v ↔ v = out.eval w.runtime δ ρ := by
+  obtain ⟨rs, t, hr, he, _, ht⟩ := h
+  exact ⟨rs, t, hr, he, fun _ ρ v => ht.eval_iff (w.dataLaw enabled) ρ v⟩
+
+theorem Defines.denotes {rhs spec out} (h : Defines w ctx ns rhs spec out) (enabled : w.rules.isSome) :
+    letI := w.types
+    ∃ (B : Backend w.frag) (t : Body (source w.frag) out.1.plain),
+      Installed w ctx.factories B.instances ∧
+      Admitted w ctx ns rhs spec B out.1 t ∧
+      ∀ (δ : TyEnv out.1.plain.arity) (ds : Env δ (out.1.domains Ty.param)),
+        Denotes w.runtime B.instances δ (out.1.arguments ds) t (fun i => i.elim0)
+          (Curried.uncurry δ (out.1.domains Ty.param) out.1.plain.body (out.2.value w.runtime δ) ds) :=
+  Proofs.defines h enabled
+
+theorem Constructs.denotes {v out} (h : Constructs w ctx ns v out)
+    (enabled : w.rules.isSome) (i : v.profile.cls.Field) :
+    letI := w.types
+    let r := v.profile
+    ∃ (rs : List (Entry w.frag)) (t : Term (source w.frag) Fin.elim0 (r.cls.field r.spec.plain.body i)),
+      Installed w ctx.factories rs ∧
+      TypedAt (ctx.fieldView w v.profile.cls i) (ctx.fieldScope ns v.profile.cls i) v.params (v.bodies i).val _ t ∧
+      ∀ (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+        Denotes w.runtime rs δ (r.spec.arguments ds) t (fun j => j.elim0)
+          (Dictionary.get δ (Curried.uncurry δ (r.spec.domains Ty.param) (r.cls.dict r.spec.plain.body)
+            (out.value w.runtime δ) ds) i) :=
+  Proofs.constructs h enabled i
+
+/-- Qualified definitions keep their source interpretation through later
+extensions, even when subsequent lookups choose other instances. -/
+theorem Defines.installed_denotes {rhs spec out k v} (h : Defines w ctx ns rhs spec out)
+    (enabled : w.rules.isSome) (ext : Extension (w.extend k _ out.2) v) :
+    letI := w.types
+    ∃ (sym : v.frag.Const out.1.lower) (B : Backend w.frag) (t : Body (source w.frag) out.1.plain),
+      v.lookup k = some ⟨_, sym⟩ ∧ Installed w ctx.factories B.instances ∧
+      Admitted w ctx ns rhs spec B out.1 t ∧
+      ∀ (δ : TyEnv out.1.plain.arity) (ds : Env δ (out.1.domains Ty.param)),
+        Denotes w.runtime B.instances δ (out.1.arguments ds) t (fun i => i.elim0)
+          (Curried.uncurry δ (out.1.domains Ty.param) out.1.plain.body
+            (v.runtimeAt ext.types_eq _ sym δ) ds) := by
+  obtain ⟨sym, hk, hv⟩ := installed_value k _ out.2 ext
+  obtain ⟨rs, t, hr, he, ht⟩ := h.denotes enabled
+  exact ⟨sym, rs, t, hk, hr, he, fun δ ds => by rw [hv δ]; exact ht δ ds⟩
+
+/-- The new factory symbol denotes each checked source method. -/
+theorem Constructs.installed_denotes {j out k v} (h : Constructs w ctx ns j out)
+    (enabled : w.rules.isSome) (ext : Extension (w.extend k _ out) v) (i : j.profile.cls.Field) :
+    letI := w.types
+    let r := j.profile
+    ∃ (sym : v.frag.Const r.builder.lower) (rs : List (Entry w.frag))
+      (t : Term (source w.frag) Fin.elim0 (r.cls.field r.spec.plain.body i)),
+      v.lookup k = some ⟨_, sym⟩ ∧ Installed w ctx.factories rs ∧
+      TypedAt (ctx.fieldView w j.profile.cls i) (ctx.fieldScope ns j.profile.cls i) j.params (j.bodies i).val _ t ∧
+      ∀ (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+        Denotes w.runtime rs δ (r.spec.arguments ds) t (fun j => j.elim0)
+          (Dictionary.get δ (Curried.uncurry δ (r.spec.domains Ty.param) (r.cls.dict r.spec.plain.body)
+            (v.runtimeAt ext.types_eq _ sym δ) ds) i) := by
+  obtain ⟨sym, hk, hv⟩ := installed_value k _ out ext
+  obtain ⟨rs, t, hr, he, ht⟩ := h.denotes enabled i
+  exact ⟨sym, rs, t, hk, hr, he, fun δ ds => by rw [hv δ]; exact ht δ ds⟩
+
+section
+open Indreln.Binders
+variable {z : World} {keys : List (Key × Profile)} {before : List (Entry w.frag)}
+  {n d m : Nat} {Γ : Ctx n d} {Δ : Ctx n m} {a : Ty n}
+
+theorem Installed.map (e : Extension w z) (h : Installed w keys before) :
+    Installed z keys (before.map (Entry.map e.hom)) := Proofs.installed_map e h
+
+/-- For the same ordered factory keys and profiles, rechecking a
+transported typed body agrees with its eager interpretation in the
+earlier world. No assumption of global instance coherence is needed. -/
+theorem reinsert_after (e : Extension w z) (enabled : w.rules.isSome)
+    (B : Backend z.frag) (data : B.data = z.data)
+    (h₁ : Installed w keys before) (h₂ : Installed z keys B.instances)
+    {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source w.frag) Γ a} {u : Term w.frag Δ a}
+    (old : Translates w.data before r b t u) (hd : B.Decided (t.map (Symbol.map e.hom))) :
+    letI := w.types
+    ∃ v, B.translate r b (t.map (Symbol.map e.hom)) = some v ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Δ), u.eval w.runtime δ ρ = v.eval (z.runtimeAt e.types_eq) δ ρ :=
+  Proofs.reinsert_after e enabled B data h₁ h₂ old hd
+
+end
+
+theorem Converted.denotes {base} {hd : w.types = Library.Scalar.types base} {lib : Library.Adapter.Imports base w hd}
+    {n d k} {Γ : Ctx n d} {a : Ty n} {u : Term w.frag Γ a}
+    {b : Bindings Γ} (h : Converted ctx ns lib b k u) (enabled : w.rules.isSome) :
+    letI := Library.Scalar.types base
+    ∃ rs, Installed w ctx.factories rs ∧ ∃ p : Evidence w.frag ⟨numeralClass, a⟩, Selected rs p ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Γ), ∃ v : Val δ (numeralClass.dict a),
+        p.interpret (w.runtimeAt hd) δ (fun r => (b.env r).map fun t => t.eval (w.runtimeAt hd) δ ρ) = some v ∧
+        u.eval (w.runtimeAt hd) δ ρ = (Dictionary.get δ v conversion : Nat → Val δ a) k :=
+  Proofs.converted h enabled
+
+theorem Mixed.realizes {s d info p v note cs z} (h : Mixed w s d info p v note cs)
+    (hc : ∀ c ∈ cs, Elaboration.DeclPremise.Lowered (w := w) c)
+    (enabled : w.rules.isSome) (ext : Elaboration.Extension v z) :
+    ∃ hd, Realizes w s d info z hd p note :=
+  Proofs.mixed h hc enabled ext
+
+variable {t : Surface.Target} {r : Elaboration.Rules} {D : TypeModel} {inputs : List Surface.File}
+
+/-- A standalone class policy has no additional step or declaration rules. -/
+theorem governed (d : Surface.DeclNode) : Governed (rules t) d :=
+  ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ _ h => h⟩
+
+/-- Applies to all class jobs, including explicitly signed and inferred values. -/
+theorem reachedIn (b : Elaboration.DevelopmentWith r D inputs) {s d p}
+    (only : Governed r d.val) (job : Elaboration.Job.install s d p ∈ b.files.jobs) :
+    Reached r.target b.world s d p :=
+  Proofs.reached b.files.extension.rules_eq only (b.installed job)
+
+/-- Every required source occurrence receives the class interpretation,
+even inside a nested module or a typed import. -/
+theorem declaredIn (b : Elaboration.DevelopmentWith r D inputs) {k d} (only : Governed r d)
+    (required : Required d) (src : Elaboration.InSources inputs k d) : Declared r.target b.world k d :=
+  Proofs.declared b only required src
+
+theorem declared (b : Elaboration.DevelopmentWith (rules t) D inputs) {k d}
+    (required : Required d) (src : Elaboration.InSources inputs k d) : Declared t b.world k d :=
+  declaredIn b (governed d) required src
+
+/-- A registered class specification must be discharged in its own block
+and have the full lowered scheme in the final world. -/
+theorem discharged (b : Elaboration.DevelopmentWith r D inputs) {s x ascii ty span lookup}
+    (a : Source.SignatureIn s.visible lookup ty)
+    (job : Elaboration.Job.install s ⟨span, .spec x ascii ty⟩ (signatureNames x.val ascii a) ∈ b.files.jobs) :
+    ∃ c, b.world.lookup (s.key x.val) = some ⟨a.qualified.lower, c⟩ :=
+  b.pending job rfl
+
+end Adapter
+end Silmaril.Logic.Lem.Classes
