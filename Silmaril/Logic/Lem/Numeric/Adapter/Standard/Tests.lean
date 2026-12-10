@@ -1,7 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Thms
-import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Numeric.Shallow.Defs
+meta import Silmaril.Logic.Lem.Numeric.Shallow.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Numeric ranges, unannotated slices and family calls through the default Lem linker -/
@@ -155,56 +156,21 @@ private def explicitZero (t : Surface.Target) : Bool := Id.run do
 
 #guard [Surface.Target.hol, .isabelle].all explicitZero
 
--- Only the product appears in this type. Check the public key, the
--- ordered parameters and every explicit instance of the parsed family.
-namespace Matrix
-open scoped Shallow
-open Elaboration (publicNames components)
+-- A lookup of the whole family must check unused size slots and
+-- original ranges, even when the erased type is the same.
+private def projections (t : Surface.Target) : Bool := Id.run do
+  let code := "val count [`sizeOf`] : forall ''n. ''n >= 1 => nat
+let count = ''n"
+  let .ok d := Standard.linkSources t [("sizes.lem", code)] | return false
+  let .ok b := Standard.linkAfter d [("alias.lem", "include import Sizes let extra = true")] | return false
+  let p : FamilyProfile := ⟨0, 1, ⟨[.le (.lit 1) (.var 0)], .nat⟩⟩
+  let get := Shallow.family? b.development ["Alias", "sizeOf"]
+  let some v := get p | return false
+  let f := fun (n : Nat) => v.apply (fun _ => n + 1) (by simp [p, Satisfies, Constraint.holds, Core.NumExpr.eval]) Fin.elim0
+  return v.key == ["Sizes","count"] && (show Nat from f 0) == 1 && (show Nat from f 6) == 7 &&
+    (get ⟨0, 1, ⟨[], .nat⟩⟩).isNone && (get ⟨0, 0, ⟨[], .nat⟩⟩).isNone &&
+    (Shallow.family? b.development ["Alias","extra"] p).isNone
 
-private def files := lem_files% ["matrix.lem" => "
-val cell : forall 'a ''s ''w ''i ''j. ''w >= ''i + 1, ''s >= ''j + 1 => vector 'a (''s * ''w) -> 'a
-let cell xs = xs.[''s * ''i + ''j]"]
-
-private def cell : Surface.Path := ⟨⟨default, "Matrix"⟩, [⟨default, "cell"⟩]⟩
-
--- The nominal profile indexes its two singleton argument lists by Fin 1.
-private abbrev profile : FamilyProfile := ⟨1, 4,
-  ⟨[.le (.add (.var 2) (.lit 1)) (.var 1), .le (.add (.var 3) (.lit 1)) (.var 0)],
-    .arr (.named vectorHead ([.mul (.var 0) (.var 1)] : List (Core.NumExpr 4)).get
-      ([.param 0] : List (Ty 1 4)).get) (.param 0)⟩⟩
-
-private theorem admitted (s w i j : Nat) (a b : Core.Ty 0) :
-    InstanceType profile [s, w, i, j] [a] b ↔ i < w ∧ j < s ∧ b = .arr (Vector.vec a (s * w)) a := by
-  simp only [InstanceType, profile, Satisfies]
-  simp only [List.forall_mem_cons, and_assoc]
-  simp [Constraint.holds, Ty.erase, Core.NumExpr.eval, Core.Ty.specialize, Core.Ty.subst, Vector.vec]
-
-variable {t : Surface.Target} (ht : t = .hol ∨ t = .isabelle)
-
-private def linked := files.standard t (by rcases ht with rfl | rfl <;> lem_rfl)
-
-private theorem linked_ok : Standard.linkSources t _ = .ok (linked ht) := files.standard_ok _
-
-private theorem resolved :
-    (publicNames (linked ht).development.exports).Resolves (components cell) ["Matrix", "cell"] := by
-  let names := publicNames (linked ht).development.exports
-  let k := (Shallow.success (names.resolve default (components cell)) (by rcases ht with rfl | rfl <;> lem_rfl)).val
-  have e : k.val = ["Matrix", "cell"] := by rcases ht with rfl | rfl <;> lem_rfl
-  exact e ▸ k.property
-
-private theorem published :
-    ((linked ht).development.world.familyAt ["Matrix", "cell"]).map Family.profile = some profile := by
-  rcases ht with rfl | rfl <;> lem_rfl
-
-private theorem specializes (s w i j : Nat) (a b : Core.Ty 0) :
-    (∃ u, (linked ht).specialize cell [s, w, i, j] [a] b = .ok u) ↔
-      i < w ∧ j < s ∧ b = .arr (Vector.vec a (s * w)) a := by
-  obtain ⟨f, atKey, eq⟩ := Option.map_eq_some_iff.mp (published ht)
-  refine (standard_specialize_at _ (resolved ht) atKey).trans ?_
-  rw [eq, admitted]
-  exact ⟨fun h => h.2.2, fun h =>
-    ⟨by rcases ht with rfl | rfl <;> lem_rfl, by rcases ht with rfl | rfl <;> lem_rfl, h⟩⟩
-
-end Matrix
+#guard [Surface.Target.hol, .isabelle].all projections
 
 end Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
