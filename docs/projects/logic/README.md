@@ -44,6 +44,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
 
 For a model of strategies and effects, see [game semantics](games.md).
 
+- **[Forsp and Forth](forsp-forth.md)** — Run Lisp and Forsp in Forsp, check stack effects
+  and find the semantics and compiler theorems.
 - **[Lem directives](lem-directives.md)** — Typed expansion under binders,
   polymorphic instantiation and consequence after eliminating definitions.
 - **[Lem classes](lem-classes.md)** — Qualified Core schemes, dictionary operations

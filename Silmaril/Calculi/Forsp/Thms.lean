@@ -51,6 +51,21 @@ theorem Runs.returnTo {st : ListStore S D P W} (h : Runs rules rel n c (.done st
       (.more ⟨.code rest, { st with env }, k⟩) :=
   h.save ((rest, env) :: k)
 
+/-- Read a local transition or take exactly one permitted primitive reply. -/
+theorem step_dispatch_iff : Step rules rel c r ↔
+    match dispatch rules c with
+    | .inl u => u = r
+    | .inr (p, rest) => ∃ a, rel p c.store a ∧ resume rest c.kont a = r :=
+  ⟨Proofs.allowed, Proofs.ofAllowed⟩
+
+theorem within_zero : Within rules rel 0 c r ↔ .more c = r :=
+  Proofs.withinZero
+
+theorem within_succ : Within rules rel (n + 1) c r ↔
+    (Step rules rel c r ∧ r.terminal) ∨
+    ∃ d, Step rules rel c (.more d) ∧ Within rules rel n d r :=
+  Proofs.withinSucc
+
 variable {f : ListHandler S D P W}
 
 theorem step_iff : Step rules (graph f) c r ↔ step rules f c = r :=
