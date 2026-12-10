@@ -73,8 +73,8 @@ def Origin.value {I : TypeModel} (o : Origin w s b) (M : Model w.frag)
     (δ : TyEnv o.sig.params.length) (f : Val δ o.sig.result) : List (Val δ o.elt) → Val δ o.sig.result
   | [] => o.base.eval M δ ((emptyEnv δ).push f)
   | x :: xs =>
-    let ρ := ((emptyEnv δ).push x).push (a := .list o.elt) xs
-    o.pos.restoreValue o.split.reuses (o.step.eval M δ (ρ.push f))
+    let ρ := (emptyEnv δ).push (a := .list o.elt) xs
+    o.pos.restoreValue o.split.reuses (o.step.eval M δ (ρ.push f) x)
 
 def Origin.Equations {I : TypeModel} (o : Origin w s b) (N : Model (w.frag.sum (decl o.sig.result))) : Prop :=
   ∀ δ xs, let f := N _ (.inr .fresh) δ
@@ -85,9 +85,9 @@ parameter and preserve their formation through publication. -/
 def Origin.Forms (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme) : Prop :=
   Elaboration.Lowers (o.world u) s.visible o.sig.params [Source.name b] (one o.sig.result)
     (o.split.rhs o.split.base).val o.sig.result (o.base.erase.map Hom.left) ∧
-  Elaboration.Lowers (o.world u) s.visible o.sig.params [Source.name b, o.split.tl, o.split.hd]
-    ((stepCtx o.elt).push o.sig.result)
-    (o.split.stepRhs).val (o.pos.stepType o.split.reuses) (o.step.erase.map Hom.left)
+  Elaboration.Lowers (o.world u) s.visible o.sig.params [Source.name b, o.split.tl]
+    ((one (.list o.elt)).push o.sig.result)
+    (o.split.stepRhs).val (.arr o.elt (o.pos.stepType o.split.reuses)) (o.step.erase.map Hom.left)
 
 /-- This world fixes the expression rules used to justify the two
 arm premises, including nested matches and dictionary resolution. -/

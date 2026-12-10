@@ -104,12 +104,15 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
-/-- Use the existing demand semantics for monomorphic unary groups.
-A singleton with extra parameters or quantified types can instead
-be compiled to a closed definition. -/
+/-- Select a closed definition for a singleton with type parameters,
+extra arguments or patterns on the heads of a list. -/
 def curried (s : Scope) (b : Binding) : Bool :=
   (b.head matches .function _ (_ :: _ :: _)) ||
-    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty)
+    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty) ||
+    match b.body.val with
+    | .cases (some _) (_ :: (⟨_, .cons h _⟩, _) :: rest) =>
+      !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+    | _ => false
 
 def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
     (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl) (p : Publication) :

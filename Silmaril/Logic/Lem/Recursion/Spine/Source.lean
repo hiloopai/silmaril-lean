@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Lowering
 public import Silmaril.Logic.Lem.Recursion.Source.Clause
-public import Silmaril.Logic.Lem.Elaboration.Expression.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Defs
 
 /-! # Source rules for a curried function matching one list parameter -/
 
@@ -24,23 +24,28 @@ def reuse (args : List Surface.Pattern) (ix : Nat) (tl : String) : Bool :=
 def stepArgs (args : List Surface.Pattern) (ix : Nat) (tl : String) : List Surface.Pattern :=
   if reuse args ix tl then args.eraseIdx ix else args
 
-/-- Exactly two disjoint list patterns. All binders remaining in
-the scope of the cons arm must be distinct. -/
+/-- A cons pattern with its original head pattern and right-hand side.
+Keeping the original row allows the rule to account for every arm in order. -/
+structure ConsArm (ns : Elaboration.Namespace) (live : List String) (tl : String) where
+  row : Surface.Pattern × Surface.Expr
+  pat : Surface.Pattern
+  shape : ∃ t ys, row.1.val = .cons pat t ∧ Elaboration.simple t = some (ys, none) ∧ ys.val = tl
+  distinct : (Lem.Pattern.Linker.names ns pat ++ tl :: live).Nodup
+
+/-- Nil followed by one or more cons rows. With a common tail
+binder, only the head patterns need a further coverage check. -/
 structure Split (ns : Elaboration.Namespace) (b : Source.Binding) (ix : Nat) where
   args : List Surface.Pattern
-  hd : String
   tl : String
   base : Surface.Expr
-  step : Surface.Expr
+  rows : List (ConsArm ns ((stepArgs args ix tl).filterMap binder) tl)
+  nonempty : rows ≠ []
   head : ∃ x, b.head = .function x args
-  shape : ∃ e x z c h t y ys,
-    b.body.val = .cases (some e) [(z, base), (c, step)] ∧
-    e.val = .ident ⟨x, []⟩ ∧ args[ix]?.bind binder = some x.val ∧
-    z.val = .list [] ∧ c.val = .cons h t ∧
-    Elaboration.simple h = some (y, none) ∧ Elaboration.simple t = some (ys, none) ∧
-    y.val = hd ∧ ys.val = tl
-  distinct : (tl :: hd :: (stepArgs args ix tl).filterMap binder).Nodup
-  binders : ∀ x ∈ tl :: hd :: args.filterMap binder, ns.constructorAt [x] = none
+  shape : ∃ e x z,
+    b.body.val = .cases (some e) ((z, base) :: rows.map ConsArm.row) ∧
+    e.val = .ident ⟨x, []⟩ ∧ args[ix]?.bind binder = some x.val ∧ z.val = .list []
+  simple : ∀ p ∈ args, (binder p).isSome
+  binders : ∀ x ∈ tl :: args.filterMap binder, ns.constructorAt [x] = none
 
 variable {w : World} {s : Scope} {b : Source.Binding}
 
@@ -49,8 +54,19 @@ def Split.rhs {ns ix} (d : Split ns b ix) (e : Surface.Expr) : Surface.Expr :=
 
 def Split.reuses {ns ix} (d : Split ns b ix) := reuse d.args ix d.tl
 
-def Split.stepRhs {ns ix} (d : Split ns b ix) :=
-  Elaboration.curry (stepArgs d.args ix d.tl) (Elaboration.annotate b.annotation d.step)
+def Split.heads {ns ix} (d : Split ns b ix) : List (Surface.Pattern × Surface.Expr) :=
+  d.rows.map fun arm =>
+    (arm.pat, Elaboration.curry (stepArgs d.args ix d.tl) (Elaboration.annotate b.annotation arm.row.2))
+
+def headLambda? (ns : Elaboration.Namespace) : List (Surface.Pattern × Surface.Expr) → Option Surface.Expr
+  | [(p, rhs)] => if Lem.Pattern.Linker.needsPattern ns p then none else some (Elaboration.curry [p] rhs)
+  | _ => none
+
+/-- Abstract the head so that no generated name can capture a source
+identifier. A single variable lambda needs no pattern adapter. -/
+def Split.stepRhs {ns ix} (d : Split ns b ix) : Surface.Expr :=
+  let rows := d.heads
+  (headLambda? ns rows).getD ⟨b.body.span, .cases none rows⟩
 
 /-- Instantiate the local recursive parameter at the declared scheme.
 The substitution shifts under binders, including those introduced by
@@ -69,24 +85,31 @@ structure Plan (w : Elaboration.Frame) (s : Scope) (b : Source.Binding) where
   elt : Ty sig.params.length
   pos : Focus elt sig.result
   split : Split s.visible b pos.index
-  separate : Source.name b ≠ split.hd ∧ Source.name b ≠ split.tl
+  separate : Source.name b ≠ split.tl ∧
+    ∀ arm ∈ split.rows, Source.name b ∉ Lem.Pattern.Linker.names s.visible arm.pat
   base : Term w.frag (one sig.result) sig.result
-  step : Term w.frag ((stepCtx elt).push sig.result) (pos.stepType split.reuses)
+  step : Term w.frag ((one (.list elt)).push sig.result) (.arr elt (pos.stepType split.reuses))
 
 namespace Plan
 
 variable {v : Elaboration.Frame} (a : Plan v s b)
 
+/-- In the internal cons context the head is at index two, after
+the recursive function and the original tail. -/
+def atHead : Term v.frag ((stepCtx a.elt).push a.sig.result) (a.pos.stepType a.split.reuses) :=
+  let ren := ((Directives.Inline.shift Fin.elim0 a.elt).push (.list a.elt)).push a.sig.result
+  Directives.Inline.apply (Indreln.Binders.rename ren a.step) (.var 2)
+
 def arms : Arms v.frag a.elt a.sig.result :=
-  ⟨a.pos, bindSelf a.base, bindSelf (a.pos.restore a.split.reuses a.step)⟩
+  ⟨a.pos, bindSelf a.base, bindSelf (a.pos.restore a.split.reuses a.atHead)⟩
 
 def nil : DeclPremise v.frag :=
   ⟨s.visible, a.sig.params, [Source.name b], one a.sig.result,
     (a.split.rhs a.split.base).val, a.sig.result, a.base⟩
 
 def cons : DeclPremise v.frag :=
-  ⟨s.visible, a.sig.params, [Source.name b, a.split.tl, a.split.hd],
-    (stepCtx a.elt).push a.sig.result, a.split.stepRhs.val, a.pos.stepType a.split.reuses, a.step⟩
+  ⟨s.visible, a.sig.params, [Source.name b, a.split.tl], (one (.list a.elt)).push a.sig.result,
+    a.split.stepRhs.val, .arr a.elt (a.pos.stepType a.split.reuses), a.step⟩
 
 /-- Definition extension on the fields visible to a declaration rule.
 The abstract model and inline cache do not occur in a frame. -/
