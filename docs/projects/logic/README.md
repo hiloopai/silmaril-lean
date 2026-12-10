@@ -48,6 +48,8 @@ For a model of strategies and effects, see [game semantics](games.md).
   polymorphic instantiation and consequence after eliminating definitions.
 - **[Lem classes](lem-classes.md)** — Qualified Core schemes, dictionary operations
   and ordered resolution of ordinary and default instances.
+- **[Lem numeric polymorphism](lem-numeric.md)** — Symbolic size constraints,
+  checked specialization and positional vector semantics in Core and internal HOL.
 - **[Lem type inference](lem-inference.md)** — Most general unifiers, rank-one
   elaboration into Core, principal schemes and ambiguity checks.
 - **[Lambda calculi](lambda-cube.md)** — Eight cube corners, STLC categorical semantics,

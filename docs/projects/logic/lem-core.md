@@ -66,7 +66,9 @@ A numerically parameterized declaration is a family of core schemes or
 terms indexed by the chosen naturals. Type arguments can remain polymorphic.
 Open arithmetic equality, inference of lengths and the grammar's
 [range constraints](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L834-L855)
-remain elaborator obligations.
+are handled before Core checking. The [numeric elaborator](lem-numeric.md)
+checks range entailment, solves a class of length equations and specializes
+sized vector operations.
 
 Typing and erasure need no interpretation. To evaluate expressions, provide
 a local `TypeModel` assigning each operator a pointed carrier as a function
