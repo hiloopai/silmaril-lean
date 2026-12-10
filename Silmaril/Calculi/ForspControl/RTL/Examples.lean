@@ -17,7 +17,7 @@ open StatefulSSA.Examples (model clobber countdown initial observe)
 sentinel below the result to be intact. -/
 def execute (code : Code Nat (StatefulSSA.Instr Nat Unit)) (σ : Nat → Nat) :
     Option (CFG.Cyclic.Transfer Nat Nat Nat) :=
-  match Forsp.run rules (handler model) 4000 (.start (.list code) library [.sym .quote] σ) with
+  match Forsp.run rules (handler model) 4000 (.start (.list (prelude ++ code)) primitives [.sym .quote] σ) with
   | .done ⟨_, [.data (.val packet), .sym .quote], τ⟩ =>
       match decode packet with
       | some (k, .atom a) => some (k, a, τ)

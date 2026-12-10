@@ -26,7 +26,7 @@ def input (n : Nat) : LambdaSSA.Semantics.Env Nat := fun i => .atom (n + i)
 /-- Observe only a successful return that preserves a sentinel stack suffix. -/
 def execute (code : Code Nat Operation) (n : Nat) : Option (Value Nat × Nat) :=
   match Forsp.run rules (handler (input n) operation) 4000
-      (.start (.list code) library [.sym .quote] 0) with
+      (.start (.list (prelude ++ code)) primitives [.sym .quote] 0) with
   | .done ⟨_, [.data (.val v), .sym .quote], s⟩ => some (v, s)
   | _ => none
 

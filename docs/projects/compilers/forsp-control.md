@@ -99,6 +99,12 @@ instructions. `handler_supports` specializes to an executable partial
 function. `Returns.run` then guarantees success at every sufficiently large
 budget in `Forsp.run`.
 
+`prelude_sound` shows that executing the three word definitions constructs
+the library from just the primitive dictionary, preserving the stack and
+world. `Returns.withPrelude` and `Returns.runWithPrelude` prepend this
+initialization to any of the simulations. The executable checks start with
+the primitive dictionary.
+
 This is a generic Forsp profile with structural allocation, tagged literals,
 read-only input and operations on individual values. Only a source instruction
 can change the world. No primitive runs a term, follows a jump or forces a

@@ -127,6 +127,14 @@ def withIf : Bindings α Φ :=
 def library : Bindings α Φ :=
   (.endif, .closure (.list endifBody) withIf) :: withIf
 
+/-- Thunk a body and bind it using the ordinary reader expansion of `$x`. -/
+def defineWord (x : Name) (body : Code α Φ) : Code α Φ :=
+  [.list body, .sym .quote, .sym x, callOp .pop]
+
+/-- Install the library from an environment containing just the primitives. -/
+def prelude : Code α Φ :=
+  defineWord .force forceBody ++ defineWord .ifWord ifBody ++ defineWord .endif endifBody
+
 /-- `^if (condition) (true branch) (false branch) endif`. -/
 def choose (cond yes no : Code α Φ) : Code α Φ :=
   push .ifWord ++ [.list cond, .list yes, .list no, .sym .endif]

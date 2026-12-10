@@ -27,6 +27,20 @@ theorem handler_supports (op : Op α Φ W) :
     Supports (Forsp.graph (handler input op)) input (fun f a s b t => op f a s = some (b, t)) :=
   Proofs.handler_supports op
 
+/-- The installed environment is obtained by executing the three definitions. -/
+theorem prelude_sound (H : Supports rel input instr) (xs : Code α Φ) :
+    Fragment rel prelude primitives xs s library xs s :=
+  Proofs.prelude_eval H
+
+/-- Run a compiled program from the primitive dictionary alone. -/
+theorem Returns.withPrelude {code : Code α Φ} (h : Returns rel code s v t)
+    (H : Supports rel input instr) (xs : Code α Φ) :
+    ∃ n, Forsp.Runs rules rel n (.start (.list (prelude ++ code)) primitives xs s)
+      (.done ⟨library, box v :: xs, t⟩) := by
+  obtain ⟨_, init⟩ := prelude_sound H xs (s := s) code
+  obtain ⟨_, run⟩ := h xs
+  exact ⟨_, init.append run⟩
+
 /-- The branch whose thunk is discarded has no execution premise. The
 condition may change the world but must leave the saved thunks intact. -/
 theorem choose_sound (H : Supports rel input instr)
@@ -66,6 +80,15 @@ theorem Returns.run {op : Op α Φ W} {code : Code α Φ}
     ∃ n, ∀ fuel ≥ n, Forsp.run rules (handler input op) fuel (.start (.list code) library xs s) =
       .done ⟨library, box v :: xs, t⟩ := by
   obtain ⟨n, hn⟩ := h xs
+  refine ⟨n, fun _ le => (Forsp.run_terminal_iff ?_).mp ⟨n, le, hn⟩⟩
+  exact True.intro
+
+/-- Executable counterpart from just the primitive bindings. -/
+theorem Returns.runWithPrelude {op : Op α Φ W} {code : Code α Φ}
+    (h : Returns (Forsp.graph (handler input op)) code s v t) (xs : Code α Φ) :
+    ∃ n, ∀ fuel ≥ n, Forsp.run rules (handler input op) fuel
+      (.start (.list (prelude ++ code)) primitives xs s) = .done ⟨library, box v :: xs, t⟩ := by
+  obtain ⟨n, hn⟩ := h.withPrelude (handler_supports op) xs
   refine ⟨n, fun _ le => (Forsp.run_terminal_iff ?_).mp ⟨n, le, hn⟩⟩
   exact True.intro
 

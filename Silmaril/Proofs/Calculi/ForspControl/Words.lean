@@ -65,6 +65,17 @@ theorem fetch (H : Supports rel input instr) (hp : lookup (.op .push) e = some (
     Prefix rel (push x) e xs s e (v :: xs) s :=
   (quoted (.sym x)).seq (op H hp (by simp [spec, structural, Forsp.pushName, hv]))
 
+private theorem define_eval (H : Supports rel input instr)
+    (hp : lookup (.op .pop) e = some (.prim .pop)) (x : Name) (body : Code α Φ) :
+    Prefix rel (defineWord x body) e xs s ((x, clos body e) :: e) xs s :=
+  (thunk body).seq ((quoted (.sym x)).seq (op H hp rfl))
+
+theorem prelude_eval (H : Supports rel input instr) :
+    Prefix rel prelude primitives xs s library xs s :=
+  ((define_eval H (e := primitives) rfl .force forceBody).seq
+    (define_eval H (e := withForce) rfl .ifWord ifBody)).seq
+    (define_eval H (e := withIf) rfl .endif endifBody)
+
 /-- Symbols of the library remain available under every local binding. -/
 structure Installed (e : Bindings α Φ) : Prop where
   prim : ∀ p, lookup (.op p) e = some (.prim p)
@@ -95,17 +106,11 @@ private theorem select (H : Supports rel input instr) (q : Bool)
     (ha : Prefix rel (if q then a else b) e xs s e' ys t) :
     ∃ out, Prefix rel ([callOp .cswap] ++ pop .discard ++ [.sym .force]) withForce
       (flag q :: clos a e :: clos b e :: xs) s out ys t := by
-  cases q with
-  | false =>
-      refine ⟨put withForce .discard (clos a e), ?_⟩
-      refine ((op H (p := .cswap) (e := withForce) (e' := withForce) (t := s) rfl ?_).seq (save H rfl .discard (clos a e))).seq
-        (force H rfl ha)
-      rfl
-  | true =>
-      refine ⟨put withForce .discard (clos b e), ?_⟩
-      refine ((op H (p := .cswap) (e := withForce) (e' := withForce) (t := s) rfl ?_).seq (save H rfl .discard (clos b e))).seq
-        (force H rfl ha)
-      rfl
+  let reject := clos (if q then b else a) e
+  let keep := clos (if q then a else b) e
+  have swap : Prefix rel [callOp .cswap] withForce (flag q :: clos a e :: clos b e :: xs) s
+      withForce (reject :: keep :: xs) s := op H rfl (by cases q <;> rfl)
+  exact ⟨_, (swap.seq (save H rfl .discard reject)).seq (force H rfl ha)⟩
 
 /-- The argument permutation is implemented by the article's ordinary
 `$f $t $c $fn ^f ^t ^c fn` closure. -/
