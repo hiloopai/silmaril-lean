@@ -6,6 +6,7 @@ public import Mathlib.Logic.Small.Basic
 import Silmaril.Proofs.Calculi.ForspITree.Finite
 import Silmaril.Proofs.Calculi.ForspITree.Infinite
 import Silmaril.Proofs.Calculi.ForspITree.Small
+import Silmaril.Proofs.Calculi.ForspITree.Storage
 
 /-! # The unbounded request semantics of Forsp -/
 
@@ -86,6 +87,24 @@ theorem mayDiverge_iff : MayDiverge spec (denote g c) ↔ Diverges g spec c :=
 /-- A silent loop takes no primitive replies, even under the empty relation. -/
 theorem bottom_iff : denote g c = ITree.diverge ↔ Diverges g (fun _ _ _ => False) c :=
   Proofs.bottomIff
+
+/-! ## Independence of storage representation -/
+
+section
+variable (B : Carriers) [EnvOps B.S B.Value B.E] [StackOps B.Value B.K]
+    [DecidableEq B.S] [LawfulEnv B.S B.Value B.E] [LawfulStack B.Value B.K]
+
+/-- With portable requests and replies, the list view preserves the entire tree. -/
+theorem denoteStored_view (rules : Rules B.S B.W) (cfg : B.Config) :
+    denoteStored B rules cfg = denote rules (cfg.view id) :=
+  Proofs.storageView B rules cfg
+
+/-- A list configuration can be loaded into any lawful implementation, including arrays. -/
+theorem denoteStored_load (rules : Rules B.S B.W) (cfg : ListConfig B.S B.D B.P B.W) :
+    denoteStored B rules cfg.load = denote rules cfg := by
+  rw [denoteStored_view, Config.view_load]
+
+end
 
 /-! ## Least fixed point for untyped code -/
 

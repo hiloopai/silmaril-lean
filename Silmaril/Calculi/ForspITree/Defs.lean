@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.Forsp.Machine
+public import Silmaril.Calculi.Forsp.Storage
 public import Silmaril.Calculi.ForspTyped.Partial.Defs
 public import Silmaril.Semantics.ITree.Thms
 
@@ -47,5 +47,29 @@ noncomputable def denote : ListConfig S D P W → Tree S D P W :=
 /-- Unrestricted code, interpreted as a computation from the current store. -/
 noncomputable def code (program : Obj S D P) (st : ListStore S D P W) : Tree S D P W :=
   denote rules ⟨.code program, st, []⟩
+
+/-! ## Bundled implementations -/
+
+variable (A : Carriers) [EnvOps A.S A.Value A.E] [StackOps A.Value A.K]
+
+/-- Retain native storage on recursive calls. Expose the list view on return. -/
+def classifyStored : A.Result → Outcome A.S A.D A.P A.W ⊕ A.Config
+  | .more c => .inr c
+  | .done st => .inl (.ok (st.view id))
+  | .error e st => .inl (.error (e, st.view id))
+
+variable [DecidableEq A.S] (g : Rules A.S A.W)
+
+/-- A round on native storage with a portable primitive boundary. -/
+def storedBody (c : A.Config) :
+    Elgot.ITree.Tree (Event A.S A.D A.P A.W) (Outcome A.S A.D A.P A.W ⊕ A.Config) :=
+  match dispatch g c with
+  | .transition r => Elgot.ITree.ret (classifyStored A r)
+  | .request p rest =>
+    Elgot.ITree.vis (.prim p (c.store.view id)) fun a =>
+      Elgot.ITree.ret (classifyStored A (resume rest c.kont (a.1, a.2.load)))
+
+noncomputable def denoteStored : A.Config → Tree A.S A.D A.P A.W :=
+  Elgot.ITree.iterate (storedBody A g)
 
 end Silmaril.Calculi.ForspITree
