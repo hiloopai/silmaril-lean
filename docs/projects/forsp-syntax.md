@@ -27,11 +27,12 @@ open Silmaril.Calculi.ForspSyntax
 #eval Examples.fault (runTyped .symbol 10 Examples.shadow)
 #eval Examples.stack (runTyped .primitive 10 Examples.shadow)
 #eval Examples.stack (Forth.runNumbers 12 "(7 $12 12)")
+#eval Examples.output (runFile 607 Examples.factorialFive)
 ```
 
 The square returns 36. The shadowing example `(1 $quote quote)` faults on
 the final `quote` in symbol mode and returns 1 in primitive mode. The
-dictionary example returns 7. [Examples.lean](../../Silmaril/Calculi/ForspSyntax/Examples.lean)
+dictionary example returns 7. The factorial program prints 120. [Examples.lean](../../Silmaril/Calculi/ForspSyntax/Examples.lean)
 checks these outcomes and others by kernel reduction. The top of the stack
 is first. A fuel budget counts core transitions. Inspect the full result
 to distinguish a resumable `.more` from completion or failure.
@@ -157,6 +158,12 @@ hypotheses and conclusions.
   fallback cases. `Forth.run_eq` preserves any ordinary run on the
   **same objects** unless its result is an unbound-name fault for a
   spelling accepted by the recognizer.
+- `Examples.read_factorialFive` and `Examples.read_omega` identify the
+  programs parsed from text with the [core examples](../../Silmaril/Calculi/Forsp/Examples.lean).
+  `Examples.factorial_result` transfers the core's execution certificate
+  to every budget of at least 607 transitions. The output is 120 and
+  the final stack is empty. `Examples.omega_more` transfers divergence of
+  self-application to suspension at every finite budget.
 
 ## Sources
 

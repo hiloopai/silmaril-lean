@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forsp.Thms
-public import Silmaril.Calculi.ForspSyntax.Eval
+public import Silmaril.Calculi.ForspSyntax.Examples
 import Silmaril.Proofs.Calculi.ForspSyntax.Eval
 import Silmaril.Proofs.Calculi.ForspSyntax.Forth
 import Silmaril.Proofs.Calculi.ForspSyntax.Lowering
@@ -87,6 +87,11 @@ theorem macro_resolves (b : Binding) (key : String) (xs : Forms) (i : Nat)
         { st with stack := object (reference.word key) :: st.stack }, k⟩) :=
   Proofs.macro_resolves b key xs i rel st k v hv
 
+theorem runFile_of_readText {text : String} {macros : Macros} {body : Reference.Value}
+    {input : List Reference.Value} (h : readText { macros } reference text = .ok (body :: input))
+    (fuel : Nat) : runFile fuel text macros = .ok (Reference.run fuel body input) := by
+  simp only [runFile, evalFile, h]
+
 /-- End-to-end soundness and completeness for the reference file runner,
 including input to `read`, terminal faults and resumable prefixes. -/
 theorem runFile_iff (fuel : Nat) (text : String) (macros : Macros) (out : FileResult) :
@@ -144,4 +149,27 @@ theorem recognized (v : String ⊕ D) (hx : x ≠ rules.quote) (hv : lookup x st
   cases v <;> simp [run, Forsp.run, step, dispatch, hx, EnvOps.lookup, hv, hf, object, StackOps.push]
 
 end Forth
+
+/-! ## Transfer the core's certified executions to source text -/
+
+set_option maxRecDepth 8192 in
+theorem Examples.read_factorialFive :
+    readText {} reference Examples.factorialFive = .ok [Forsp.Examples.factorial 5] := rfl
+
+theorem Examples.read_omega :
+    readText {} reference Examples.omega = .ok [Forsp.Examples.omega] := rfl
+
+theorem Examples.factorial_result (fuel : Nat) (h : 607 ≤ fuel) :
+    ∃ st, runFile fuel Examples.factorialFive = .ok (.done st) ∧
+      st.stack = [] ∧ st.world.output = [.data 120] := by
+  rw [runFile_of_readText Examples.read_factorialFive, Reference.run]
+  obtain ⟨st, hs, he⟩ := Forsp.Examples.factorial_five
+  exact ⟨st, congrArg Except.ok (Forsp.run_iff.mp ⟨607, h, hs, .inr trivial⟩), he⟩
+
+theorem Examples.omega_more (fuel : Nat) :
+    ∃ c, runFile fuel Examples.omega = .ok (.more c) := by
+  rw [runFile_of_readText Examples.read_omega, Reference.run]
+  obtain ⟨c, hc⟩ := (Forsp.diverges_iff.mp Forsp.Examples.omega_diverges) fuel
+  exact ⟨c, congrArg Except.ok hc⟩
+
 end Silmaril.Calculi.ForspSyntax

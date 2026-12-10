@@ -112,4 +112,22 @@ example : fault (Forth.runNumbers 6 "(^12)") = some (.unbound "12") := rfl
 example : stack (Forth.runStrings 12 "(007 $12 12)") = some [.sym "007"] := rfl
 example : stack (Forth.runNumbers 24 "((12) $f 9 $12 f 12)") = some [.data 9, .data 12] := rfl
 
+/-! ## Programs certified by the core
+
+These are the textual counterparts of the core examples from Bonkoski's
+[Forsp article](https://xorvoid.com/forsp.html). See `Thms` for their behavior.
+-/
+
+def factorialFive : String := "(
+  ($x x) $force
+  (force cswap $_ force) $if
+  ($f $t $c $fn ^f ^t ^c fn) $endif
+  ($f ($x (^x x) f) ($x (^x x) f) force) $Y
+  ($g (^g Y)) $rec
+  ($self $n ^if (^n 0 eq) 1 (^n 1 - self ^n *) endif) rec $factorial
+  5 factorial print
+)"
+
+def omega : String := "(($x ^x x) $w ^w w)"
+
 end Silmaril.Calculi.ForspSyntax.Examples
