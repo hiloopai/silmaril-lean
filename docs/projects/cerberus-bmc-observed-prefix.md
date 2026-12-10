@@ -113,8 +113,71 @@ In particular the skeleton includes the later projection.
   raw po, address/data/control edges, final map and parents. The checker
   consumes the ten global-to-reader edges in reversed Cartesian order,
   then the global internal edge, then the nine replay edges. Control targets
-  are no then yes. The sidecar decoder separately checks the 14-edge
-  same-thread projection. Neither sorting nor deduplication is applied to po.
+  are no then yes. Neither sorting nor deduplication is applied to po.
+
+## Ordered projection through mk_preexec
+
+[Projection definitions][defs] · [Theorem statements][project] ·
+[Pinned implementation][mk]
+
+The prediction uses the pre-stage stream, provenance and checked typed
+reader. The test reads the post-stage skeleton **after** predicting. It
+uses `SkeletonV1.parse` to read fields without applying the old validation
+equations, compares each exported list in order, then separately runs
+`validate`. The existing `decode` API still does both parsing and validation.
+
+* `Projection.roles` proves that looking up the last of the recorded writes
+  at a supplied ID returns the corresponding ID and thread, also in the
+  snapshot. The map key and row ID are checked separately. Every ID needs
+  an installation, even for an edge discarded later. The snapshot has
+  exactly those keys in any order. The richer certificate checks first
+  installations in emission order, repeated positive replacements and
+  the final full rows. Among the 22 writes, aid 4 starts negative with
+  predicate 1 and ends positive with predicate 1. Its supplied row is
+  negative with predicate 1329. Guard masking and map replacement differ.
+* `Projection.ordered` uses [the existing ordered filter][filter] and
+  [reader composition][reader]. Write C for Create, I for the explicit
+  initializer, R for the reader IDs in supplied order, P for their raw
+  internal order. The input check requires the raw list
+  `cartesian [C,I] R ++ [(C,I)] ++ P`, total endpoints, no parents,
+  empty address/data and the two guard-to-arm control edges in P.
+  The nested left folds prepend pairs, so I precedes C and the targets
+  within each group run backwards. Filtering preserves order and
+  multiplicity. Partitioning reads supplied tids. Edge filtering reads
+  final map tids and dependency membership uses resolved IDs.
+* `Projection.aligned` derives a result of that filter from the pre-stage
+  certificate and transports the retained reader IDs, internal PO and
+  both control edges to the bounded producer's names. It resolves the
+  global Create and Store and every reader site in typed syntax, checking
+  the owner, projected source location, form and polarity. Only reader
+  sites are renamed to local leaf codes. The internal order comes from
+  matching the raw suffix to the replay. Raw control is checked at the
+  input, without deriving the native taint traversal.
+
+For this observation the initial partition is `[0]` and ordinary is
+`[1,2,3,4,5,6]`. Of the 20 raw edges, the five from 0 to the reader
+and (0,1) cross threads and disappear. The exact 14 retained edges are
+
+```text
+(1,6) (1,5) (1,4) (1,3) (1,2)
+(2,6) (2,5) (2,4) (2,3) (5,6) (4,6) (3,6) (3,5) (3,4)
+```
+
+Control stays `[(3,5),(3,4)]` and ASW is empty. The sidecar exports
+supplied row metadata and the partition, raw PO/control and projected
+PO/ASW/control lists. It omits resolved action objects and projected
+address/data. The latter are derived empty. The test checks row ID,
+tid, sign and kind, without equating the sidecar guard rendering to an
+AST ID. The local comparison selects the no arm, yet aid 4 and its edges
+survive. Neither PO nor an AST reference establishes evaluated location
+or reads-from. In particular both (4,6) and (5,6) survive. No global
+lowering proof, ranked Core or SMT selector adapter is used here.
+
+Regressions distinguish stale snapshot and payload, missing cross-thread
+endpoint, wrong stored ID or tid, wrong phase, collisions, omitted inactive
+evidence and reordered lists. A consistent nonmonotone aid renaming with
+a reversed snapshot succeeds. An extra eligible edge survives the filter
+with multiplicity and fails the stricter typed replay comparison.
 
 ## Proof boundary
 
@@ -130,7 +193,7 @@ It never treats an aid as a rank or an effect UID.
 The [executable Lean test](../../tests/cerberus/BmcObservedPrefix.lean)
 decodes these particular bytes and constructs the certificate for both bits.
 The packet parsing, joins, SSA checks and negative controls are executable
-checks, outside the kernel theorem about a matched partition. They reject
+checks, outside the kernel proofs over decoded inputs. They reject
 lost, redirected and mis-scoped virtual paths, omitted inactive rows,
 reversed guard pairs or edges, and duplicated cache writes. They do not
 prove observer fidelity, uninstrumented native equivalence, generality over
@@ -139,7 +202,8 @@ In particular the expected latest-writer explanation for each load remains
 a separate execution and memory-model obligation.
 
 ```bash
-lake build --wfail +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Audits \
+lake build --wfail +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Audits \
+  +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Audits \
   +Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean
 scripts/check-layout.sh
@@ -154,3 +218,9 @@ git diff --check
 [cut]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L5500-L5524
 [bounded]: cerberus-bmc-bounded-reader.md
 [replay]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Replay/Thms.lean
+
+[mk]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_incremental.ml#L5418-L5460
+[defs]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Projection/Defs.lean
+[project]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Bounded/Observed/Projection/Thms.lean
+[filter]: ../../Silmaril/Cerberus/Bmc/Preexec/ActionMap/Thms.lean
+[reader]: ../../Silmaril/Compiler/Core/Verified/GlobalBranch/Prefixed/Chain/Producer/Projection/Thms.lean

@@ -95,10 +95,12 @@ def Capture.validate (c : Capture) : Except String Unit := do
   require (c.po == c.rawPo.filter (fun (a,b) => tid a == tid b) && c.asw.isEmpty) "po/asw projection"
   require (c.ctrl == c.rawCtrl.filter c.po.contains) "ctrl projection"
 
-/-- Decode exactly one versioned generator-stage observation, not an execution
+/-- Parse the recorded fields without enforcing projection equations. This
+allows independent comparison to a prediction from the pre-stage input.
+The capture is one versioned generator-stage observation, not an execution
 or a SMT model. Guards are structured Z3 Boolean applications; named atoms are
 opaque, hex-encoded symbol bytes, not interpreted source conditions. -/
-def decode (input : String) : Except String Capture := do
+def parse (input : String) : Except String Capture := do
   require (input.utf8ByteSize ≤ 128 * 1024) "skeleton size"
   let some [.list [.atom "skeleton-v1",
     .list [.atom "stage", .atom "conc-actions-after-mk-preexec-before-memory"],
@@ -112,6 +114,11 @@ def decode (input : String) : Except String Capture := do
     return ⟨← nat fn, -1, ← rs.mapM row, ← is.mapM nat, ← os.mapM nat,
       ← edges rp, ← edges rc, ← edges p, ← edges a, ← edges ctrl⟩ : Option Capture)
     | .error "skeleton row, guard or edge syntax"
+  return c
+
+/-- Parse and enforce the original V1 structural and projection checks. -/
+def decode (input : String) : Except String Capture := do
+  let c ← parse input
   c.validate
   return c
 

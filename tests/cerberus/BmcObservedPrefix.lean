@@ -1,13 +1,14 @@
 module
 
-meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Thms
+meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Defs
 
 open Silmaril.Cerberus Bmc Bmc.GlobalScalarInit TypedBranch TypedBranch.Prefixed
 open Chain Chain.Bounded CoreAdapter Observed
+open Observed.Projection (Row decodeRow Cut Layout)
 open Silmaril.TaggedCodec (node)
-open Silmaril.TaggedCodec.Codec (nat int str list)
+open Silmaril.TaggedCodec.Codec (nat str list)
 open Silmaril.Formats.SExpEncoding (parseTagged? printTagged)
 open TypedProfile (Wire fields)
 
@@ -351,23 +352,6 @@ private def boolRef (d : List Ast) (op : String) (cs : List Nat) : Option Nat :=
 private def refs (xs : List Wire) (t : String) : Option (List (Nat × List Nat)) := do
   (← table xs t).mapM fun (i,w) => do return (i,← (list nat).dec w)
 
-private structure Row where
-  aid : Nat
-  tid : Int
-  positive : Bool
-  load : Bool
-  predicate : Nat
-  ptr : Nat
-  payload : Nat
-  ty : String
-  deriving DecidableEq
-
-private def decodeRow (w : Wire) : Option Row := do
-  let [i,t,p,g,x,v,ty,mo] := args w | none
-  guard (["load","store"].contains (tag w) && ["pos","neg"].contains (tag p) && tag mo == "NA")
-  return ⟨← nat.dec i,← int.dec t,tag p == "pos",tag w == "load",← nat.dec g,
-    ← nat.dec x,← nat.dec v,printTagged ty⟩
-
 private def effectNodes : Nat → Wire → List Wire
   | 0, _ => []
   | n+1, w => if tag w == "Expr" && (uid w).isSome then
@@ -495,44 +479,16 @@ private def replay (p : TypedProfile.FileProjection) (xs : List Wire) (d : List 
     readDrops.reverse == (← refs xs "read_drop") && readGuards.reverse == (← refs xs "read_guards"))
   return (writes.reverse,(← cache.lookup (false,[])).actions ++ (← cache.lookup (true,[])).actions)
 
-private def edges (w : Wire) : Option Preexec.Edges := do
-  (← fields "$list" w).mapM fun x => do
-    let [i,j] ← fields "$tuple" x | none
-    return (← nat.dec i,← nat.dec j)
-
-private def cut (xs : List Wire) (after : Skeleton.Upstream) (es : List Skeleton.Emission)
-    (leaves supplied : List Row) (writes : List WriteRow) : Option ReaderLog := do
-  let [[rs,raw,addr,data,ctrl,map,parents]] := rows xs "before_mk_preexec" | none
-  guard (tag (← xs.getLast?) == "before_mk_preexec" &&
-    (← (← fields "$list" rs).mapM decodeRow) == supplied &&
-    (← edges addr).isEmpty && (← edges data).isEmpty && (← edges parents).isEmpty)
-  let ids := supplied.map Row.aid
-  let [c,s,z,g,y,n,l] := ids | none
-  let front := [c,s]
-  let body := [z,g,y,n,l]
-  let po ← edges raw
-  let left := cartesian front body ++ [(c,s)]
-  guard (ids.Nodup && (es.map (·.uid)).Nodup && es.map (·.aid) == ids &&
-    po.take left.length == left && po == after.rawPo && (← edges ctrl) == [(g,n),(g,y)] &&
-    after.rawCtrl == (← edges ctrl) && after.po.length == 14 && after.rows.map (·.id) == ids)
-  for (row,a) in after.rows.zip supplied do
-    guard (row.thread == a.tid && row.positive == a.positive &&
-      row.kind == (if a.load then .load else .store))
-  let mut updates := []
-  for pair in rows xs "map" do
-    let [i,w] := pair | none
-    let a ← decodeRow w
-    let some original := leaves.find? (·.aid == a.aid) | none
-    guard (nat.dec i == some a.aid &&
-      a == (if (updates.lookup a.aid).isSome then {original with positive := true} else original))
-    updates := (a.aid,a) :: updates
-  let final ← (← fields "$list" map).mapM fun entry => do
-    let [i,w] ← fields "$tuple" entry | none
-    let a ← decodeRow w
-    guard (nat.dec i == some a.aid && updates.lookup a.aid == some a && a.positive)
-    return a.aid
-  guard (final == ids.mergeSort)
-  return ⟨writes,(es.drop 2).map (fun e => (e.identity.path,e.aid)),body,po.drop left.length⟩
+-- Post-stage comparison only. The skeleton exports supplied rows, not
+-- full resolved endpoint actions, and omits projected addr/data.
+private def agrees (fn : Nat) (x : Cut) (o : Preexec.ActionMap.Projected)
+    (u : Skeleton.Upstream) : Bool :=
+  u.functionKey == fn && u.initialThread == -1 &&
+  u.rows.map (fun r => (r.id,r.thread,r.positive,r.kind)) ==
+    x.supplied.map (fun r => (r.aid,r.tid,r.positive,if r.load then .load else .store)) &&
+  u.rawPo == x.raw && u.rawCtrl == x.deps.ctrl &&
+  u.initial == o.initial.map (·.id) && u.ordinary == o.ordinary.map (·.id) &&
+  u.po == o.po && u.asw == o.asw && u.ctrl == o.deps.ctrl
 
 -- Cross-check the separate v1 guard observer by occurrence, term name
 -- and load aid. This does not evaluate a BindLet or an SMT interpretation.
@@ -555,6 +511,49 @@ private def sidecar (p : TypedProfile.FileProjection) (xs : List Wire) (d : List
   guard (g.loads.map Prod.fst == loads.map Row.aid)
   for ((_,term),a) in g.loads.zip loads do named d a.payload "Loaded_Int" term
 
+-- A mutation of the same input. Only aids (including map keys) move.
+-- Keep UIDs, paths, AST references and the ordered lists independent.
+private def fresh (i : Nat) := if i % 2 == 0 then 500 + i else 100 + i
+
+private def move (x : Cut) : Cut :=
+  let row := fun (a : Row) => {a with aid := fresh a.aid}
+  let change := fun (bs : Projection.Bindings) => bs.map fun (i,a) => (fresh i,row a)
+  let edges := fun (es : Preexec.Edges) => es.map fun (i,j) => (fresh i,fresh j)
+  ⟨x.supplied.map row,edges x.raw,⟨edges x.deps.addr,edges x.deps.data,edges x.deps.ctrl⟩,
+    change x.updates,(change x.snapshot).reverse⟩
+
+private def projectionTests (s : Layout) (x : Cut) (leaves : List Row) : IO Unit := do
+  let some first := leaves.find? (·.aid == s.yes) | throw (IO.userError "yes leaf")
+  let some promoted := x.snapshot.lookup s.yes | throw (IO.userError "missing promotion")
+  let some masked := x.supplied.find? (·.aid == s.yes) | throw (IO.userError "yes input")
+  unless !first.positive && promoted.positive && !masked.positive &&
+      promoted.predicate != masked.predicate && first.predicate == promoted.predicate do
+    throw (IO.userError "collapsed action phases")
+  let stale := x.snapshot.map fun (i,a) => (i,if i == s.yes then first else a)
+  let missing := {x with updates := x.updates.filter (·.1 != s.create)}
+  unless missing.run.isNone do throw (IO.userError "ignored missing filtered endpoint")
+  for bad in [missing, {x with snapshot := stale}, {x with snapshot := x.snapshot ++ x.snapshot.take 1},
+      {x with updates := x.updates ++ [(s.yes,{promoted with tid := -1})]},
+      {x with updates := (s.yes,{promoted with aid := s.no}) :: x.updates},
+      {x with raw := x.raw.reverse}, {x with deps := {x.deps with ctrl := x.deps.ctrl.reverse}}] do
+    unless (Projection.assemble s bad).isNone do throw (IO.userError "damaged assembly")
+  -- Even a consistent last write and snapshot can have the wrong payload.
+  let changed := {promoted with payload := masked.payload + 1}
+  let forged := {x with
+    updates := x.updates ++ [(s.yes,changed)]
+    snapshot := x.snapshot.map fun (i,a) => (i,if i == s.yes then changed else a)}
+  unless (Projection.assemble s forged).isSome && !(forged.installed leaves) &&
+      !(x.installed x.supplied) do throw (IO.userError "stale payload or phase confusion")
+  -- Multiplicity is a property of the ordered filter. The typed replay
+  -- remains stricter and will reject this extra internal edge.
+  let extra := s.reader.po.take 1
+  let twice := {x with raw := x.raw ++ extra}
+  let dup := {s with reader := {s.reader with po := s.reader.po ++ extra}}
+  let some ok := Projection.assemble dup twice | throw (IO.userError "repeated raw edge")
+  have _ := Projection.ordered dup twice ok.down
+  unless !extra.isEmpty && twice.run == some {s.prediction with po := s.prediction.po ++ extra} do
+    throw (IO.userError "lost multiplicity")
+
 #eval show IO Unit from do
   let some p := TypedProfile.decodeFile .branch (← read "typed") | throw (IO.userError "typed file")
   let some q := Chain.check p 1 | throw (IO.userError "prefix selection")
@@ -573,7 +572,6 @@ private def sidecar (p : TypedProfile.FileProjection) (xs : List Wire) (d : List
     throw (IO.userError "prefix or call inventory")
 
   let some es := Skeleton.decode (← read "provenance") | throw (IO.userError "provenance")
-  let .ok after := Branch.SkeletonV1.decode (← read "skeleton") | throw (IO.userError "skeleton")
   let some d := dag xs | throw (IO.userError "AST domain")
   let some leaves := emissions p xs d es | throw (IO.userError "leaf join")
   let some (writes,supplied) := replay p xs d idx es leaves | throw (IO.userError "guard/drop or visits")
@@ -585,9 +583,52 @@ private def sidecar (p : TypedProfile.FileProjection) (xs : List Wire) (d : List
       !yes.positive && !no.positive && yes.predicate != no.predicate && yes.payload != no.payload do
     throw (IO.userError "prefix payload or collapsed arms")
   let some g := GuardBinding.decode (← read "guard") | throw (IO.userError "guard sidecar")
-  unless (sidecar p xs d g writes leaves).isSome && after.functionKey == p.reader.number do
+  unless (sidecar p xs d g writes leaves).isSome do
     throw (IO.userError "guard or owner join")
-  let some r := cut xs after es leaves supplied writes | throw (IO.userError "pre-filter cut")
+  let some x := Projection.decodeCut xs | throw (IO.userError "pre-filter cut")
+  unless x.supplied == supplied do throw (IO.userError "action masks")
+  let some c := Projection.check q a (Replay.decision q) x es writes leaves | throw (IO.userError "typed assembly")
+  have _ := Projection.aligned x q a (Replay.decision q) es writes leaves c
+  let r := c.names.reader
+  let some predicted := x.run | throw (IO.userError "missing endpoint")
+  unless predicted == c.names.prediction do throw (IO.userError "ordered projection")
+
+  let post ← read "skeleton"
+  let .ok after := Branch.SkeletonV1.parse post | throw (IO.userError "sidecar syntax")
+  let compare := agrees p.reader.number x predicted
+  unless compare after do throw (IO.userError "independent sidecar mismatch")
+  unless after.validate.isOk do throw (IO.userError "legacy skeleton validation")
+  let wrongStage := post.replace "conc-actions-after-mk-preexec-before-memory" "before_mk_preexec"
+  if (Branch.SkeletonV1.parse wrongStage).isOk then throw (IO.userError "wrong stage marker")
+  for bad in [{after with po := after.rawPo}, {after with rawPo := after.po},
+      {after with ordinary := after.ordinary.reverse}, {after with po := after.po.reverse},
+      {after with ctrl := after.ctrl.reverse}, {after with ordinary := after.ordinary.erase yes.aid},
+      {after with po := after.po ++ after.po.take 1}] do
+    if compare bad then throw (IO.userError "damaged post-stage evidence")
+
+  projectionTests c.names x leaves
+  let some m := xs.find? (tag · == "map") | throw (IO.userError "no updates")
+  unless (Projection.decodeCut (m :: xs)).isNone && (Projection.decodeCut (xs ++ [m])).isNone do
+    throw (IO.userError "misplaced map phase")
+  let first :: second :: rest := es | throw (IO.userError "missing global pair")
+  for bad in [es.reverse, es.filter (·.aid != yes.aid),
+      first :: {second with uid := first.uid} :: rest,
+      first :: {second with aid := first.aid} :: rest,
+      first :: {second with identity := first.identity} :: rest,
+      {first with identity := {first.identity with key := p.reader.key}} :: second :: rest] do
+    unless (Projection.check q a false x bad writes leaves).isNone do throw (IO.userError "identity collision")
+  let renamed := move x
+  let moved := es.map fun e => {e with aid := fresh e.aid}
+  let cache := writes.map fun w => {w with aids := w.aids.map fresh}
+  let orig := leaves.map fun l => {l with aid := fresh l.aid}
+  let some other := Projection.check q a false renamed moved cache orig |
+    throw (IO.userError "consistent renaming with reversed snapshot")
+  unless renamed.run == some other.names.prediction &&
+      other.names.prediction.po == predicted.po.map (fun (i,j) => (fresh i,fresh j)) do
+    throw (IO.userError "renaming changed projected order")
+  let duplicate := {x with raw := x.raw ++ r.po.take 1}
+  unless (Projection.check q a false duplicate es writes leaves).isNone do
+    throw (IO.userError "repeated edge in source order")
   let dropped := xs.filter fun w => tag w != "inline_expr"
   unless (collect p dropped).isNone do throw (IO.userError "lost virtual registration")
   let swapped := xs.map fun w =>
@@ -606,8 +647,8 @@ private def sidecar (p : TypedProfile.FileProjection) (xs : List Wire) (d : List
     | _ => w
   unless (replay p misScoped d idx es leaves).isNone do throw (IO.userError "wrong owner")
   for b in [true,false] do
-    let some ok := Observed.check q a b r | throw (IO.userError "reader association")
-    have _ := Observed.association q a b r ok.down
+    let some checked := Projection.check q a b x es writes leaves | throw (IO.userError "typed association")
+    have _ := Projection.aligned x q a b es writes leaves checked
     have _ := Calls.covered lib q a ready.reader ready.calls b
     let inactive := if b then 3 else 2
     let truncated := xs.map fun w =>
@@ -615,7 +656,8 @@ private def sidecar (p : TypedProfile.FileProjection) (xs : List Wire) (d : List
       | some (rs :: rest) =>
         node "before_mk_preexec" (node "$list" ((args rs).eraseIdx (inactive+2)) :: rest)
       | _ => w
-    unless (cut truncated after es leaves supplied writes).isNone do throw (IO.userError "missing row")
+    let some short := Projection.decodeCut truncated | throw (IO.userError "malformed mutation")
+    unless (Projection.check q a b short es writes leaves).isNone do throw (IO.userError "missing row")
     for bad in [{r with writes := lost}, {r with writes := wrong},
         {r with supplied := r.supplied.eraseIdx inactive, emissions := r.emissions.eraseIdx inactive},
         {r with po := r.po.reverse}, {r with writes := r.writes ++ r.writes.take 1}] do
