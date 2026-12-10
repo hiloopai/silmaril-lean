@@ -9,17 +9,27 @@ public import Silmaril.Logic.Lem.Inference.Unify.Defs
 
 namespace Silmaril.Logic.Lem.Inference
 
-local instance (k : Nat) : DecidableEq (Fin k → Nat) := fun a b =>
-  decidable_of_iff (∀ i, a i = b i) funext_iff.symm
-
 /-- Type parameters in an enclosing signature are rigid, even at an application. -/
 inductive Head (n : Nat) where
   | param (i : Fin n)
   | bool | nat | list | prod | arr
   | named (c : Core.TypeCtor) (sizes : Fin c.numArity → Nat)
-  deriving DecidableEq
 
 variable {n m d : Nat} {F : Core.Fragment}
+
+/-- Compare sizes pointwise without transporting the decision along function
+extensionality. Equal sizes can have different representations in the kernel. -/
+instance : DecidableEq (Head n) := fun x y => by
+  cases x <;> cases y
+  case param.param i j => exact decidable_of_iff (i = j) (by simp)
+  case bool.bool | nat.nat | list.list | prod.prod | arr.arr => exact isTrue rfl
+  case named.named c sizes c' sizes' =>
+    exact if h : c = c' then by
+      subst c'
+      exact decidable_of_iff (∀ i, sizes i = sizes' i)
+        (by simp only [Head.named.injEq, heq_eq_eq, true_and, funext_iff])
+    else isFalse (fun e => h (Head.named.inj e).1)
+  all_goals exact isFalse (by intro h; cases h)
 
 abbrev Head.arity : Head n → Nat
   | .param _ | .bool | .nat => 0
