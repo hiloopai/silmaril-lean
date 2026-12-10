@@ -229,6 +229,12 @@ never become exported values. An instance checks each field at its
 specialized type in the preceding scope and defines a private factory.
 A constrained `val` registers the **lowered** pending signature and a
 typed note retaining the original scheme, parameter names and requirements.
+The body can use the primary or ASCII name, as in
+[`Set.notMember`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L133-L134).
+`primary_eq_iff` characterizes redirection to a different name. The
+spelling must be a declared alias, its visible key must be local and
+the corresponding specification must still be pending. Direct checking,
+mixed checking and retranslation use that same primary key.
 Planning uses source scopes. Installation rechecks the proposal against the
 class descriptors frozen at their declarations. A missing definition or
 a mismatch, including one caused by shadowing during planning, is an error.

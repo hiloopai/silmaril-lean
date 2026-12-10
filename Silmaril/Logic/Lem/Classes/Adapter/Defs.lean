@@ -20,14 +20,14 @@ The latter fixes source name resolution even after a later open. -/
 def Retranslated (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl)
     (out : Backend.Declaration w.frag) : Prop :=
   ∃ x rhs ps, binding d.val = some (x, rhs) ∧ replacement s d.val = none ∧
-    info.original s (s.key x.val) = some (ps, out.1) ∧
+    info.original s (s.key (primary s x)) = some (ps, out.1) ∧
     Defines w info.context s.visible rhs (some (ps, out.1)) out
 
 def retranslate (w : World) (info : Inventory) (s : Scope) (d : Surface.Decl) (fuel := 512) :
     Elaboration.Check {out // Retranslated w info s d out} :=
   match hb : binding d.val, hr : replacement s d.val with
   | some (x, rhs), none =>
-    match hs : info.original s (s.key x.val) with
+    match hs : info.original s (s.key (primary s x)) with
     | none => reject d.span "missing original qualified binding"
     | some (ps, q) => do
       let ⟨out, ho⟩ ← definition w info.context s.visible rhs (some (ps, q)) fuel

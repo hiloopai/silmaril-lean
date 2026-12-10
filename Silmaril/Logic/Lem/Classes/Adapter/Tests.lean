@@ -51,6 +51,10 @@ assert typed : B.isEqual (true : bool) true
 
 #guard (values [other, basic]).toOption == some [true, false, true, false, true, true]
 
+-- Discharging at the alternate name must leave both imported spellings usable.
+#guard (values [other, (basic.1, basic.2.replace "let same " "let alsoSame ")]).toOption ==
+  some [true, false, true, false, true, true]
+
 private def imported : Bool := Id.run do
   let .ok seed := Elaboration.linkSourcesWith policy TypeModel.unit hs [basic] | return false
   let .ok fs := Elaboration.parseSources [other] | return false
