@@ -61,14 +61,24 @@ assert lt : stringLess "a" "z"
     yield "decimal helpers", strings + [lines("string_extra", (1, 54), (60, 74))], [], None
     yield "replicate", common[:2] + [lines("list", (34, 40), (593, 602))], [], None
 
-    # Show_extra's numeric instances do not call Set or Relation.
-    # Keep their actual module headers and the active numeric definitions.
-    unsigned = strings + [show, lines("set", 31), lines("relation", 9, 18), lines("set_extra", 13),
-                          lines("string_extra", (1, 35), (49, 54), (69, 74)), lines("show_extra", (1, 12))]
+    # Of Ord, the signed wrappers use only (<). Keep exactly this field
+    # in Basic_classes and in both original signed Num instances.
+    numeric = dict(strings + [show, lines("set", 31), lines("relation", 9, 18), lines("set_extra", 13),
+                              lines("basic_classes", 5, 142, 144, 148),
+                              lines("string_extra", (1, 35), (49, 54), (69, 74), (80, 87), (94, 101)),
+                              lines("show_extra", (1, 20))])
+    numeric["num.lem"] = lines("num", 12)[1] + numeric["num.lem"] + lines(
+        "num", (587, 595), 605, 635, 637, 641, 647, (1154, 1162), 1179, 1209, 1211, 1215, 1221,
+        (2137, 2141), (2191, 2193))[1]
     client = """open import Num Show Show_extra
 let x = show (10021 : nat)
-let y = show (10021 : natural)"""
-    yield "unsigned", unsigned + [("probe.lem", client)], ["x", "y"], [b"10021", b"10021"]
+let y = show (10021 : natural)
+let i = show (intNegate 10021)
+let j = show (integerNegate 10021)
+let zero = show (0 : int)
+let pos = show (10021 : integer)"""
+    yield ("numeric", list(numeric.items()) + [("probe.lem", client)], ["x", "y", "i", "j", "zero", "pos"],
+           [b"10021", b"10021", b"-10021", b"-10021", b"0", b"10021"])
 
     # The sole synthetic dependency is a facade re-exporting the actual
     # definitions that Transform uses. All aliases retain their original RHS.
@@ -100,7 +110,7 @@ def verify(lib, dest):
             print(name, t, data)
             # The Isabelle unsigned wrappers use the live recursive helpers.
             # The dedicated helper probe above tests whether they can link.
-            if expected is None or (name == "unsigned" and t == "isabelle"):
+            if expected is None or (name == "numeric" and t == "isabelle" and "error" in data):
                 continue
             negative = [["Probe", "lt"]] if name == "display" else []
             missing = [["Transform", n] for n in ("asr", "land", "lnot", "lor", "lsl", "lsr", "lxor", "tc")]

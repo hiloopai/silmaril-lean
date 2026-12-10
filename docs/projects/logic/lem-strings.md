@@ -39,6 +39,22 @@ existing HOL4 `Numbers.toNum`. Both profiles keep the signed source
 bodies, which use the magnitude conversions in Num and prefix byte 45
 for negative inputs. Isabelle keeps both unsigned source bodies too.
 
+The [signed display equation][signed] uses these same magnitude and
+sign operations. `alphabet` bounds every byte of the unsigned
+display. `signed_hol` and `signed_isabelle` give left inverses using
+the existing [Num_extra parser equations][parser]. They hold for all
+integers and every choice for Isabelle's failed character match.
+`signed_injective` follows. These are equations on the byte carrier.
+The prover runs below separately check the round-trip for the actual
+generated definitions.
+
+The [recursion adapter][ranked] handles the original tail calls
+with a changing accumulator. Its tests provide explicit executable
+arithmetic and equality dictionaries. For any represented instance,
+`Ranked.Arms.decimal` needs the recursive equation, the zero test
+and return value, division by ten and the digit pushed onto the
+accumulator. The termination check alone does not imply these laws.
+
 ## Printer obligations and source bodies
 
 The [list policy][sites] checks the exact ordered printer arguments and
@@ -139,7 +155,16 @@ links. The following replay exercises the combined Standard policy.
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Strings.Source.Display +Silmaril.Logic.Lem.Library.Strings.Linked.Thms +Silmaril.Logic.Lem.Library.Strings.Tests +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests +Silmaril.Logic.Lem.Library.Transform.Thms +Silmaril.Logic.Lem.Library.Transform.Options.Thms +Silmaril.Logic.Lem.Standard.Tests'
+make check CHECK_TARGETS="\
++Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
++Silmaril.Logic.Lem.Library.Strings.Pattern.Tests \
++Silmaril.Logic.Lem.Library.Strings.Signed.Thms \
++Silmaril.Logic.Lem.Library.Strings.Source.Display \
++Silmaril.Logic.Lem.Library.Strings.Tests \
++Silmaril.Logic.Lem.Library.Transform.Options.Thms \
++Silmaril.Logic.Lem.Library.Transform.Thms \
++Silmaril.Logic.Lem.Recursion.Ranked.Tests \
++Silmaril.Logic.Lem.Standard.Tests"
 python3 -B tests/lem/library/strings/verify.py /path/to/lem standard
 ```
 
@@ -152,8 +177,10 @@ link failure for each selection. [Separate fixtures][fixtures] replay
 unaltered declaration ranges with imports cut down to their dependencies.
 Transform's import facade re-exports the needed original declarations.
 The runner checks option and pair display, concatenation, the comparison
-counterexample, nested option patterns, the reordered fold and HOL4
-unsigned display. The whole closures and the probes for list display,
+counterexample, nested option patterns, the reordered fold and all four
+HOL4 numeric display instances. The numeric fixture retains just the
+less-than field of the imported signed orderings. It exercises zero,
+positive and negative inputs. The whole closures and the probes for list display,
 decimal recursion and replication are diagnostic. A passing slice does
 not establish a successful whole-library link.
 
@@ -169,7 +196,7 @@ python3 -B tests/lem/library/strings/verify.py /path/to/lem hol
 python3 -B tests/lem/library/strings/verify.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
 ```
 
-Both runs build the complete Show_extra import closure and prove the
+Both runs build the complete Show_extra and Num_extra import closures and prove the
 28 unconditional String and 14 String_extra assertions. They check
 the names in source order and reject open assertions and oracle
 dependencies. Isabelle uses `code_simp` in place of `normalization`.
@@ -184,6 +211,12 @@ unspecified. HOL4 discharges the two helper termination conditions by
 the measure of the first argument and proves agreement with
 `num_to_dec_string` for every input. Isabelle proves the two live
 helper bodies agree and finishes the list recursion proofs.
+`signed_roundtrip` and `integer_roundtrip` prove that the actual
+`integerOfString` reads the outputs of the two signed display
+dictionaries back to the original integer for every input. The
+Isabelle proof uses the [generated parser laws][ilaws] and a fold
+invariant for every accumulator. HOL4 uses the native decimal
+inversion and digit theorems.
 
 The pinned compiler rejects [Transform.List.find][find] on both
 selections because `find_non_pure` is unbound. The driver checks this
@@ -223,3 +256,7 @@ check individual printed statements and do not verify the compiler.
 [option]: ../../../Silmaril/Logic/Lem/Library/Transform/Options/Thms.lean
 [maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L17
 [optionbody]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L34-L40
+[signed]: ../../../Silmaril/Logic/Lem/Library/Strings/Signed/Thms.lean
+[parser]: ../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Thms.lean
+[ranked]: lem-recursion.md#a-changing-accumulator-and-a-quotient
+[ilaws]: ../../../tests/lem/library/numbers/NumberLaws.thy
