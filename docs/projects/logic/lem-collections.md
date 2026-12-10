@@ -92,7 +92,10 @@ Pass a `Supply D`, the existing adapter and its
 For finer composition use `rules` and `hooks`. The same class component
 reads the frozen signatures and records the qualified definition.
 `checkSource` checks the target, owner, spelling, ASCII alias, freshness,
-resolved type and exact ordered class requirements. Theory imports are
+resolved type and exact ordered class requirements. It also checks
+the projected runtime dictionaries against the frozen inventory.
+SetType and MapKeyType have no active methods on either prover.
+Their class identities and positions remain distinct. Theory imports are
 scoped metadata. Backend replacement directives remain separate.
 
 `install` returns a derivation of the collection rule.
