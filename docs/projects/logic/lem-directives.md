@@ -228,10 +228,12 @@ let inline natCompare = defaultCompare
 let inline {coq; hol; isabelle} natCompare = genericCompare natLess natEq
 ```
 
-Use [`Fallback.adapter t D fs`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Defs.lean)
-before the unavailable and directive adapters. Pass the **same parsed
-files** `fs` to the policy and `linkFilesWith`. The policy recognizes
-only top-level, adjacent inlines with the same primary name. The first
+Use [`Fallback.adapter t D`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Defs.lean)
+before the unavailable and directive adapters. For a prepared
+[Standard](lem-standard.md) policy `p`, use
+`((Fallback.adapter t p.types).combine p.adapter rfl).hooks`.
+The policy reads the current block from the linker. It recognizes
+consecutive inlines with the same primary name. The first
 has no formals or annotation and refers directly to a visible unavailable
 signature. Its type must instantiate to the exact local pending type.
 The second has an explicit positive target list including the chosen
@@ -241,23 +243,36 @@ body. No fresh implementation is assigned to the unavailable key.
 Implemented defaults still require the ordinary agreement check.
 
 [`Fallback.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Thms.lean)
-starts from an active bare inline in the inputs. Either it has the
-ordinary equation, or an actual adjacent override implements the
-promised signature. The latter result includes lexical resolution of
-the default, the type substitution and a derivation for the overriding
-RHS in the immediately following scope. Its equation holds at every
-assignment in the final model. `linked_bare` generalizes this to
-additional policies with `Accounts` for the two declarations.
-Both results require that all files used for the search are in the
-development. `linkAfter` retains these files. It does not add new
-search inputs to an existing policy. `linked_pair` uses adjacency in
-the actual development directly.
+starts from an active bare inline in any source module. Either it has
+the ordinary equation, or the next declaration implements the promised
+signature. The latter result includes lexical resolution of the default,
+the type substitution and a derivation for the overriding RHS in the
+immediately following scope. Its equation holds at every assignment in
+the final model.
+
+- `following_iff` characterizes selection by the second declaration in
+  `Scope.remaining`, its positive target list and its binding name.
+- `next_job` recovers both spans, the file, the lexical block, the
+  prefix and tail, and the override job from the same build.
+- `linked_site` starts from one installation job. `linked_bare`
+  starts from an input occurrence and `linked_pair` from a top-level
+  pair. Each requires `Accounts` for the two nodes in the other
+  policies. `linked` discharges this requirement for the unavailable
+  and directive policies. `accounts_other` excludes fallback rules
+  from judgments about any node other than a bare default.
+
+The [kernel example](../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Tests.lean)
+introduces a nested pair via `linkAfter`. It checks that the imported
+default stays vacant and two client calls use the new implementation.
+A regression duplicates a default **including its spans**. A later
+pair in the same file cannot authorize the first occurrence.
 
 The replay checks all eight comparison pairs in the original Num.lem
 on HOL and Isabelle. It links the three unchanged natural comparison
 declarations with the original `natLess` specification and
 [ordering, defaults and generic comparison](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L204)
-from Basic_classes. The test supplies `natEq` as the absence of strict
+from Basic_classes. It adds Num and the client via `linkAfter` without
+changing the policy. The test supplies `natEq` as the absence of strict
 order in both directions. An importing client checks all three outcomes.
 The other seven pairs are selection tests. The default body has no
 denotation on these targets, and no equality with OCaml's polymorphic
