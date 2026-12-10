@@ -385,6 +385,28 @@ theorem stepC_of_noReturn {i : Codec.Instr} {l : Layout} {r : Codec.Regs} {s : S
     exact False.elim (hnr _ hmem)
   · rfl
 
+theorem runPureOpsC_nil (s : Codec.Scratch) : runPureOpsC [] s = .ok s := by rfl
+
+theorem runMemOpsC_nil (l : Layout) (s : Codec.Scratch) (caller : State) :
+    runMemOpsC l [] s caller = .ok (s, caller) := by rfl
+
+theorem runMemOpsC_load_ram {l : Layout} {dst addr : Codec.Varnode} {rest : List Codec.Op}
+    {s s1 : Codec.Scratch} {caller caller1 : State} {a v : Nat}
+    (hd : dst.size = 1) (ha : addr.size = 8)
+    (hr : s.read addr = .ok a)
+    (hld : Codec.load l caller a = .ok (v, caller1))
+    (hwr : s.write dst v = .ok s1) :
+    runMemOpsC l (.LOAD_RAM dst addr :: rest) s caller = runMemOpsC l rest s1 caller1 := by
+  simp [runMemOpsC, hd, ha, hr, hld, hwr, Except.bind, bind]
+
+theorem runMemOpsC_store_ram {l : Layout} {addr src : Codec.Varnode} {rest : List Codec.Op}
+    {s : Codec.Scratch} {caller caller1 : State} {a v : Nat}
+    (ha : addr.size = 8)
+    (hra : s.read addr = .ok a) (hrs : s.read src = .ok v)
+    (hst : Codec.store l caller a src.size v = .ok caller1) :
+    runMemOpsC l (.STORE_RAM addr src :: rest) s caller = runMemOpsC l rest s caller1 := by
+  simp [runMemOpsC, ha, hra, hrs, hst, Except.bind, bind]
+
 theorem runPureOpsC_unary (op : Codec.Unary) (v : Nat) {dst a : Codec.Varnode} {rest : List Codec.Op}
     {s s1 : Codec.Scratch} {va : Nat}
     (hr : s.read a = .ok va)

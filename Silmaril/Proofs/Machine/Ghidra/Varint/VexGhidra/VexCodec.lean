@@ -23,7 +23,7 @@ def mapVexFault : Vex.Fault → Codec.Fault
   | .badPC _ => .badPC
   | _ => .unsupported
 
-def mapVexCodecResult {α : Type} : Except Vex.Fault α → Except Codec.Fault α
+@[expose] def mapVexCodecResult {α : Type} : Except Vex.Fault α → Except Codec.Fault α
   | .ok v => .ok v
   | .error e => .error (mapVexFault e)
 
