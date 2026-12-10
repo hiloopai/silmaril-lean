@@ -118,6 +118,21 @@ def rules (t : Surface.Target) : Rules where
   expression := ExpressionRule
   step := ApplicationRule
 
+/-- Use the same rules for the common checker and for clients of
+`Hooks.expression`. The latter have no local grouping evidence. -/
+def expressionKeys {t policy D} (inc : Component (rules t) policy D) (fuel : Nat)
+    (w : World) (hr : w.rules = some policy) : Elaboration.KeyExpressionHook w :=
+  fun ns ps go ls Γ δ e hint =>
+    let ctx := (inventory (inc.readNotes hr) ns).context
+    let ordinary := fun (t : Surface.Expr) => expressionWith w ctx ns ps ls Γ t hr
+      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint δ
+    match e with
+    | ⟨span, .app f x⟩ =>
+      keyedApp ctx go (inputReader ctx fuel) δ fuel hr f x
+        (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint <|>
+      ordinary ⟨span, .app f x⟩
+    | t => ordinary t
+
 def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
     Elaboration.Hooks (some policy) D where
   plan _ s d :=
@@ -145,16 +160,8 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
           return Elaboration.Installation.step (f.comp ext) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
         else reject d.span "publication disagrees with the checked class body"
     else none
-  expressionKeys w hr _ ns ps go ls Γ δ e hint :=
-    let ctx := (inventory (inc.readNotes hr) ns).context
-    let ordinary := fun (t : Surface.Expr) => expressionWith w ctx ns ps ls Γ t hr
-      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint δ
-    match e with
-    | ⟨span, .app f x⟩ =>
-      keyedApp ctx go (inputReader ctx fuel) δ fuel hr f x
-        (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint <|>
-      ordinary ⟨span, .app f x⟩
-    | t => ordinary t
+  expressionKeys w hr _ := expressionKeys inc fuel w hr
+  expression w hr _ ns ps go ls Γ := expressionKeys inc fuel w hr ns ps go ls Γ (.empty Γ)
 
 /-- Compose with the regular hooks in a policy containing both
 components. The scalar inclusion identifies the payload's exact model. -/
