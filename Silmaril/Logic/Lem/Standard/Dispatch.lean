@@ -171,6 +171,9 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
             | .scalar (.fromNumeral _) => Library.Adapter.numeralPrinter target s d e
             | _ => libraryPrinter xs rhs
           guard printer
+          if let some rep := Library.Lists.scalarPrinter? target e.key then
+            unless components id == [e.name] && rep.accepts (xs.map (·.val)) rhs do
+              return reject d.span "unexpected string backend representation"
           unless Directives.Linker.formalsOK s.visible (xs.map Directives.variablePattern) do
             return reject d.span "invalid library representation formals"
         return proposal }
