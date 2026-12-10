@@ -182,6 +182,11 @@ and refutes it with the Boolean identity function.
   through a corridor with model expansion. The manual client uses the
   existing HOL4 family expansion with a symbol supply and the Isabelle
   expansion. These are semantic results for the translated development.
+* [Joint selection][joint] gives both obligations and matching scopes
+  when the declaration is selected by both provers. To equate target
+  entailments across distinct developments, `Linked.entails_agree`
+  needs sentences mapped from a common fragment, equal carrier
+  interpretations and agreement on its globals at every assignment.
 
 ## What the proofs establish
 
@@ -277,3 +282,4 @@ done
 [lem-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html
 [closure]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Claims.lean
 [claim-check]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean
+[joint]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
