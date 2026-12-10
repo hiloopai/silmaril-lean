@@ -152,7 +152,9 @@ maps a final assertion to this sentence over the imports. Its model map
 uses classical choice to invert the bijective reduct. Substitution itself
 is executable. `entails_eliminate` gives equivalence for arbitrary sets of
 premises about the **final** vocabulary. This is a corridor for each
-qualifying history, with no new institution or graph node.
+qualifying history. The graph edge `logic.lem.development.elimination`
+connects two instances of the same room family, from the final
+signature to the initial one.
 
 `entails_of_imports` transfers a consequence between two contracts by
 checking `CoversInstances` on the substituted sentences. Use one
