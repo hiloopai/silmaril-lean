@@ -46,7 +46,7 @@ every rule's source and popped symbol declared. `decideEncoded` is total: it ans
 
 **That convention is a convention**, not a claim: it says invalid strings are outside the
 language, nothing about hardness or about the language being characterized. See
-[docs/projects/pds-encoded-input.md](../../../../docs/projects/pds-encoded-input.md).
+[docs/projects/computability/pds-encoded-input.md](../../../../docs/projects/computability/pds-encoded-input.md).
 -/
 
 @[expose] public section
@@ -295,7 +295,7 @@ def indexChargeClock : Silmaril.Computability.PolynomialClock := ⟨189, by omeg
 /-- The charge of deciding an encoded string: zero when the string is rejected without
 running the solver, and the solver's charge otherwise. **The decoder itself is not
 charged** — `decQuery` and `Query.wellFormed` run uncharged here, and
-[the docs](../../../../docs/projects/pds-encoded-input.md) say what that leaves open. -/
+[the docs](../../../../docs/projects/computability/pds-encoded-input.md) say what that leaves open. -/
 def encodedCharge (cmp : Nat) (ts : List Tok) : Nat :=
   match decQuery ts with
   | none => 0

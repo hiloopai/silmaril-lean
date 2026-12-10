@@ -5,7 +5,7 @@ module
 
 The inventory transcribes the labeled boxes and arrows in the pinned
 [SQLite architecture diagram](https://www.sqlite.org/arch.html).
-See `docs/projects/sqlite-track-e/architecture.md` for the pin and the scope
+See `docs/projects/databases/sqlite-track-e/architecture.md` for the pin and the scope
 of the modeled edges.
 -/
 

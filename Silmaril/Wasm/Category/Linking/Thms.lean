@@ -23,7 +23,7 @@ public import Silmaril.Wasm.Game.DivAdequacy.Thms
 * `dsem_forget`: forgetting divergence maps the divergence-observing functor to `sem P`.
 
 Not shown: `dsem P` identifies the provider–consumer path with the linked module (a
-divergence-observing M3); see `docs/projects/games.md`, Open points.
+divergence-observing M3); see `docs/projects/logic/games.md`, Open points.
 -/
 
 namespace Silmaril.Wasm.Category

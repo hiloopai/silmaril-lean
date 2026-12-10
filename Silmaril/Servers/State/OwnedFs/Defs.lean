@@ -8,7 +8,7 @@ public import Silmaril.Cli.Files.Defs
 /-!
 # State model (b): WASI over a file system that the server alone edits
 
-See `docs/projects/http-servers.md` (section "State models"). The server's state is the
+See `docs/projects/systems/http-servers.md` (section "State models"). The server's state is the
 contents of the files under its preopened directories (`wasmtime serve --dir`), in the file
 model of the CLI work (`Silmaril.Cli.Fs`: rooted paths to contents, the shape a WASI preopen
 gives). Nobody else edits these files, so the server is `Server.closed` over `Fs`; unlike

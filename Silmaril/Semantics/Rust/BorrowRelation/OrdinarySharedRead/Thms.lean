@@ -10,7 +10,7 @@ public section
 
 Kernel-checked theorems for the canonical post-setup, single-location ordinary shared-read
 fragment (proved in `Silmaril.Proofs.Semantics.Rust.BorrowRelation.OrdinarySharedRead.Trace`;
-see `docs/projects/rust-ordinary-shared-read.md` for detailed notes):
+see `docs/projects/compilers/rust-ordinary-shared-read.md` for detailed notes):
 
 - `wordOfByte_toNat` proves the unsigned `UInt8` → `BitVec 32` embedding is value-preserving.
 - `stack_access` proves `POPL20.AccessRel` succeeds at index `0` without mutating the stack

@@ -22,7 +22,7 @@ source; it is not proved.
 
 The converse direction, `ParserCompleteOn s`, says that a full parse which retracts into the
 fragment is also accepted by the fragment parser with that result. It needs explicit source
-restrictions, listed in `docs/projects/wasm-wax-fragment-inclusion.md` (for example non-ASCII
+restrictions, listed in `docs/projects/wasm/wasm-wax-fragment-inclusion.md` (for example non-ASCII
 identifiers, which the full parser accepts and the fragment lexer rejects).
 
 `checkParserAgrees` and `checkParserComplete` decide both properties on one source, by running

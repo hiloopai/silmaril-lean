@@ -6,7 +6,7 @@ import Init.Omega
 
 /-! Parquet PLAIN physical values on an exact byte slice. The caller supplies
 the physical type, value count, and any fixed array width. See
-`docs/projects/parquet-plain.md` for the wire reference and the checked profile. -/
+`docs/projects/databases/parquet-plain.md` for the wire reference and the checked profile. -/
 
 @[expose] public section
 

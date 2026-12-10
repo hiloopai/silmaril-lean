@@ -55,9 +55,9 @@ has already secured.
 **This is four of `Checker.valid`'s six conjuncts, not validation** (`Thms.valid_eq` names the
 two that are left): the final states' scope and the queried state's tag and scope are not
 checked here, and nothing decides reachability. See
-[docs/projects/pds-clause.md](../../../../docs/projects/pds-clause.md),
-[docs/projects/pds-canon.md](../../../../docs/projects/pds-canon.md) and
-[docs/projects/pds-dedup.md](../../../../docs/projects/pds-dedup.md).
+[docs/projects/computability/pds-clause.md](../../../../docs/projects/computability/pds-clause.md),
+[docs/projects/computability/pds-canon.md](../../../../docs/projects/computability/pds-canon.md) and
+[docs/projects/computability/pds-dedup.md](../../../../docs/projects/computability/pds-dedup.md).
 -/
 
 @[expose] public section

@@ -32,7 +32,7 @@ Deliberate differences from upstream:
 * The first error aborts (as in the other lanes); upstream reports and recovers.
 * Declared types are compared by name up to iso-recursive equivalence
   (`TypeTable.equiv`), not through interned ids. No proof relates the two in general;
-  `docs/projects/wasm-wax-full-gc.md` lists the discriminating fixtures checked
+  `docs/projects/wasm/wasm-wax-full-gc.md` lists the discriminating fixtures checked
   against the reference compiler.
 
 Also here: the custom-descriptor forms (`{descriptor(d) | …}`, `e.descriptor`,

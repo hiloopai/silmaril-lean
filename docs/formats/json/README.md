@@ -53,9 +53,9 @@ lake build --wfail +Silmaril.Formats.Json.DocExamples +Silmaril.Formats.JsonPoin
 
 - [Byte languages of formats: coverage](../languages.md) — proved inclusions and non-inclusions for `JsonBytes`, `JsonNumbers`, and `JsonLines`
 - [Checked parsing index](../parsing-index.md) — `JsonNumbers.Token` and `JsonNumbers.Binary64` checked paths
-- [JSON as DASL values](../../projects/dasl-json.md) — `dasl_json`, `Source.Document`, physical index, and `dasl_path%`
-- [JSON Schema 2020-12 over JSON and DASL](../../projects/json-schema.md) — schema loader, validation semantics, and MASL/Web Tiles
+- [JSON as DASL values](../../projects/formats/dasl-json.md) — `dasl_json`, `Source.Document`, physical index, and `dasl_path%`
+- [JSON Schema 2020-12 over JSON and DASL](../../projects/formats/json-schema.md) — schema loader, validation semantics, and MASL/Web Tiles
 - [Token-partition manifests for JSON and JSON Lines](../../projects/json-partition.md) — `JsonWire.parseCst?` manifests and `KBytes` ropes
-- [RFC 8259 JSON parser demo](../../projects/json-parser-demo.md) and [KBytes backend](../../projects/json-kbytes-backend.md) — `JsonDemo` list and `KBytes`/`KTokens` backends
+- [RFC 8259 JSON parser demo](../../projects/formats/json-parser-demo.md) and [KBytes backend](../../projects/formats/json-kbytes-backend.md) — `JsonDemo` list and `KBytes`/`KTokens` backends
 - [Absolute singular JSON reads](../../../Silmaril/Formats/JsonPathProfile/README.md) — RFC 9535 singular and SQLite `json_extract` path lowering
 - [Silmaril conventions](../../conventions/README.md) — repo-wide conventions for bytes, parsers, and numbers

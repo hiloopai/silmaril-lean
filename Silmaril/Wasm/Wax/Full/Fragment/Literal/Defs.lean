@@ -10,7 +10,7 @@ public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Instr.Defs
 /-! # Literal-encoding agreement: definitions
 
 The literal layer of fragment-to-full lowering commutation (obligation "Literals" of
-`docs/projects/wasm-wax-fragment-inclusion.md`). It is separate from, and complementary to,
+`docs/projects/wasm/wasm-wax-fragment-inclusion.md`). It is separate from, and complementary to,
 the scalar expression layer `Fragment.LowerScalar`.
 
 The statements relate the two compilers' encodings of one numeric literal at one scalar
