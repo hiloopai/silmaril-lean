@@ -138,6 +138,31 @@ and [specifications](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096
   `ParsedInstance.factory_sound` also transports any independently proved
   relation between the callback's source inputs and resolved outputs.
 
+## Meaning of an overloaded expression
+
+The [interpretation](../../../Silmaril/Logic/Lem/Classes/Interpretation/Defs.lean)
+takes one model of the **executable** signature. `Evidence.interpret` applies
+the selected factories directly to dictionary values. Abstract leaves read
+a partial assignment. `Denotes` specifies source values compositionally,
+requiring `Selected` evidence at each global. A method reads its field from
+the resulting value. A lambda must satisfy its body rule on every input.
+This relation uses neither the translation algorithm nor the emitted terms.
+
+The [semantic laws](../../../Silmaril/Logic/Lem/Classes/Interpretation/Thms.lean)
+apply at arbitrary type assignments and supplied dictionary values.
+
+- `Builds.interpret` relates factory application in Core to direct evaluation
+  of an evidence tree. `Denotes.unique` gives at most one result for fixed
+  model, ordered table, type and term environments, dictionaries and typed input.
+- `Translates.eval_iff` identifies that result with evaluation of the emitted
+  Core term if the data symbols have their standard interpretation.
+- `Implements.denotes` and `ImplementsInstance.denotes` recover the source
+  typing and meaning of each closed definition or factory field. They apply
+  to successful checks by the corresponding soundness theorems.
+
+There is no model of unconstrained source methods in these theorems. Even
+at a single carrier two supplied dictionaries may give different answers.
+
 ## Examples
 
 `Examples.runEq` accepts the parsed [Eq class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22),
@@ -177,5 +202,5 @@ of equivalence with every target's whole-file pass.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Source.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Source.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```
