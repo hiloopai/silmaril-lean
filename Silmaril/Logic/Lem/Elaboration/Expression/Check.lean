@@ -32,7 +32,9 @@ def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.l
   | none => do
     let ⟨k, hk⟩ ← ns.resolve p.root.span (components p)
     match h : w.lookup k with
-    | none => reject p.root.span s!"no preceding definition of {repr k}"
+    | none =>
+      if (ns.unavailableAt k).isSome then reject p.root.span s!"unavailable on the selected target: {repr k}"
+      else reject p.root.span s!"no preceding definition of {repr k}"
     | some ⟨s, c⟩ =>
       let args ← instanceArgs (ps := ps) s hint p.root.span
       let r : Ref w.frag ps.length := ⟨s, c, args⟩

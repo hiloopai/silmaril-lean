@@ -47,7 +47,7 @@ def pick (reg : Registry) : (fs : List Surface.File) → Option (Pick reg fs)
       let p ← pick reg fs
       return ⟨p.file, f :: p.rest, p.ready, (p.perm.cons f).trans (.swap ..)⟩
 
-def buildWith (t : Surface.Target) (reg : Registry) (w : World)
+def buildChain (t : Surface.Target) (reg : Registry) (w : World)
     (hooks : Hooks w.rules w.types) :
     Nat → (fs : List Surface.File) → Check (Build t reg w fs)
   | _, [] => .ok ⟨[], .refl [], reg, w, .nil reg w⟩
@@ -56,9 +56,19 @@ def buildWith (t : Surface.Target) (reg : Registry) (w : World)
     let some p := pick reg (f :: fs)
       | reject (origin f) s!"cyclic dependencies among {repr ((f :: fs).map (·.filename))}"
     let ⟨v, typed⟩ ← elaborateFileWith t reg w hooks p.file p.ready
-    let rest ← buildWith t typed.register v (hooks.forward typed.code.extension) fuel p.rest
+    let rest ← buildChain t typed.register v (hooks.forward typed.code.extension) fuel p.rest
     return ⟨p.file :: rest.order, p.perm.trans (rest.perm.cons p.file),
       rest.exports, rest.world, .cons typed rest.files⟩
+
+/-- Both runtime lookup channels are monotone along extensions. Checking
+the completed registry also excludes collisions in every prefix. -/
+def buildWith (t : Surface.Target) (reg : Registry) (w : World)
+    (hooks : Hooks w.rules w.types) (fuel : Nat) (fs : List Surface.File) :
+    Check (Build t reg w fs) := do
+  let b ← buildChain t reg w hooks fuel fs
+  if b.separated then return b
+  let clash := b.exports.unavailable.find? fun (k, _) => !b.world.vacant k
+  reject default s!"unavailable signature has a runtime implementation: {repr (clash.map Prod.fst)}"
 
 def build (t : Surface.Target) (reg : Registry) (w : World) := buildWith t reg w {}
 
