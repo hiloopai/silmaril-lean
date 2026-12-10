@@ -97,7 +97,10 @@ inductive Action (S D P : Type) where
   | fail (fault : Fault S)
   deriving Repr, BEq
 
-abbrev HandlerM (m : Type → Type) (S D P E K W : Type) :=
+universe u
+
+/-- Effects may have a larger computation carrier, as for weak interaction trees. -/
+abbrev HandlerM (m : Type → Type u) (S D P E K W : Type) :=
   P → Store E K W → m (Action S D P × Store E K W)
 
 abbrev Handler (S D P E K W : Type) := HandlerM Id S D P E K W
