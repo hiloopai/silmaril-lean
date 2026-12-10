@@ -13,5 +13,5 @@
   proved RV64 results are in `Silmaril.Sim.RV64`. `rv64/run-tests.sh` runs the difftests.
 
 The proved route is the certified translator `Silmaril.Sim.X86.G`. Docs:
-[Simulators in Wasm](../../docs/projects/wasm-sim.md), [ABI](../../docs/projects/wasm-sim-abi.md),
+[Simulators in Wasm](../../docs/projects/systems/wasm-sim.md), [ABI](../../docs/projects/wasm-sim-abi.md),
 [reduction](../../docs/projects/wasm-sim-reduction.md). Harness: `tools/wasm-sim`.

@@ -145,7 +145,7 @@ inductive Status where
   | partialSubset
   /-- Modelled as an abstract parameter (`Externals`); implemented by another track. -/
   | abstract
-  /-- Not implemented; a formalization plan exists (docs/projects/content-coding.md). -/
+  /-- Not implemented; a formalization plan exists (docs/projects/formats/content-coding.md). -/
   | planned
   /-- Deprecated by its registrant; not planned. -/
   | deprecated

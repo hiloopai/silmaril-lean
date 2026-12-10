@@ -36,7 +36,7 @@ produced it, and a reference meaning for that input.
 resolved input (`Input.lower_denote`, `CertifiedAction.eval_denote`). The
 parser, the resolver, the level check and the compiled lowering are outside the
 theorem: the certificate reads their outputs. See
-`docs/projects/tla-pass-reference.md`.
+`docs/projects/logic/tla-pass-reference.md`.
 -/
 
 @[expose] public section

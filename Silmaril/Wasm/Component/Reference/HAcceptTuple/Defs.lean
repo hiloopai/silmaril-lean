@@ -21,7 +21,7 @@ calls `accept(104, 105)`. The component lowers the host import
 
 This is a hand-written component of the `HLinked2` fragment that mirrors the core module and
 the import type of `tupleHiBytes`. It is not decoded from those bytes: no map from bytes to
-`HLinked2` exists (`docs/projects/component-caveats.md`).
+`HLinked2` exists (`docs/projects/wasm/component-caveats.md`).
 
 New definitions (no source).
 -/

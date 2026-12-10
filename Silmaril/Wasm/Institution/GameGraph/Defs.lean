@@ -22,7 +22,7 @@ project the game logic onto the operational ones.
 `fullGraph P host Env` is the sum of the phase-1 graph (`Graph.graph`) with the game graph of
 the grounded Wasm reduction `wasmRed P host` (interfaces `exportIfaces`, lower signature
 `Sig.empty`). There are **no cross edges**: no comorphism from the module-level session or entry
-logics into the game logic is proved (see `docs/projects/logic-inst.md`, "Phase 2A"). The
+logics into the game logic is proved (see `docs/projects/logic/logic-inst.md`, "Phase 2A"). The
 relation that is proved is `finite_beh_of_le`, an implication between validities rather than a
 comorphism. Every path of `fullGraph` is model-expansive (`fullGraph_pathModelExpansive`), so
 heterogeneous borrowing applies to it.

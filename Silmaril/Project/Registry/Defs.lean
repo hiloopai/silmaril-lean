@@ -52,7 +52,7 @@ Sugar forms (each expands to ordinary declarations and generic records):
 
 * `silmaril load "silmaril/records.toml"`: read a records file (or every records file below a
   directory) and run each of its tables as the command of the same kind (`Registry.Load.Defs`,
-  `docs/projects/silmaril-projects.md`); this is the default way to write a project's records;
+  `docs/projects/tools/silmaril-projects.md`); this is the default way to write a project's records;
 
 * `silmaril artifacts "silmaril/artifacts.toml"`: read the package's TOML artifact registry
   (path relative to the package root) and add one `artifact` record per entry;

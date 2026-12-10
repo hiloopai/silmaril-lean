@@ -1,4 +1,4 @@
-// The Languages view (docs/projects/languages.md): the registered languages, their domains,
+// The Languages view (docs/projects/computability/languages.md): the registered languages, their domains,
 // measures and interpretations, and one page per language with its construction, provenance,
 // identity and the standard language problems about it (membership examples among them).
 //   #/languages[/?text=…&domain=…&op=…&deprecated=hide|only]   the tables, filtered

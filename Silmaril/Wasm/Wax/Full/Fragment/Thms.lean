@@ -215,7 +215,7 @@ theorem lowerValid_normModule {m : Wax.Module} (h : m.all fieldAttrsPlain = true
 /-! ## Parser and lowering commutation (stated for the full layer)
 
 A syntax inclusion says nothing about acceptance or meaning. These are the properties the
-full-layer parser (`Full.parseString`, `docs/projects/wasm-wax-full.md`) and a full lowering
+full-layer parser (`Full.parseString`, `docs/projects/wasm/wasm-wax-full.md`) and a full lowering
 must have on the fragment's exact domain: the sources the fragment parser accepts, and the
 retractable full ASTs the fragment lowering accepts. Neither direction of acceptance is
 assumed by the theorems above. -/

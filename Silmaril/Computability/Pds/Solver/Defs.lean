@@ -30,7 +30,7 @@ its edge only up to the membership of its obligation set). List order is not cla
 is not preserved: the optimized round builds its candidates in a different order.
 
 **No complexity claim.** Nothing here is an encoding or a charged machine semantics; see
-[docs/projects/pds-fast-solver.md](../../../../docs/projects/pds-fast-solver.md) for what a
+[docs/projects/computability/pds-fast-solver.md](../../../../docs/projects/computability/pds-fast-solver.md) for what a
 runtime statement would still need.
 -/
 

@@ -6,7 +6,7 @@ public import Silmaril.Logic.SetTheory.Inductive.Named
 
 /-!
 The final detachment clause of the pinned Wade source, at the level of natural
-number registers. See `docs/projects/zfc-proof-search-fixture.md` for the source
+number registers. See `docs/projects/computability/zfc-proof-search-fixture.md` for the source
 ranges and the distinction between source execution and the binary table.
 -/
 

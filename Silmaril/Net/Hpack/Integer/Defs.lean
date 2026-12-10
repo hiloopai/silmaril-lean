@@ -28,7 +28,7 @@ the caller has already dispatched on.
 
 **String literals (§5.2).** `H (1 bit) | String Length (7+) | String Data`. `encodeString`
 writes the raw form (`H = 0`). `decodeString` accepts the raw form and **rejects Huffman-coded
-strings** (`H = 1`), whose code (Appendix B) is not formalised yet (see docs/projects/http.md).
+strings** (`H = 1`), whose code (Appendix B) is not formalised yet (see docs/projects/systems/http.md).
 
 **Limits (§5.1).** "Integer encodings that exceed implementation limits — in value or octet
 length — MUST be treated as decoding errors." The decoders here are total over unbounded

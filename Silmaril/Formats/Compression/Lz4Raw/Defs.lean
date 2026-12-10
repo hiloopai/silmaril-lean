@@ -5,7 +5,7 @@ public import Silmaril.Formats.Compression.Deflate.Decompress
 /-! # Parquet LZ4_RAW blocks
 
 The caller supplies the exact compressed and uncompressed sizes and independent
-limits. The wire description is pinned in `docs/projects/parquet-lz4-raw.md`.
+limits. The wire description is pinned in `docs/projects/databases/parquet-lz4-raw.md`.
 -/
 
 @[expose] public section

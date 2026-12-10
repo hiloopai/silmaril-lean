@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kernel benchmarks for `Silmaril.Data.BytesTrie` (docs/projects/finmaps.md).
+"""Kernel benchmarks for `Silmaril.Data.BytesTrie` (docs/projects/formats/finmaps.md).
 
 Writes one Lean file per scenario to a scratch directory, checks it with
 `lake env lean`, and reads the kernel time of the measured theorem from

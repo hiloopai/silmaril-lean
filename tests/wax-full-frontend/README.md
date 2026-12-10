@@ -3,7 +3,7 @@
 This directory reproduces the accept/reject comparison between the full-layer Wax front end
 (`Silmaril.Wasm.Wax.Full`: strict UTF-8 decoding, the lexer and the parser) and the reference
 compiler, `wax` 0.3.0. The front end is described in
-[docs/projects/wasm-wax-full.md](../../docs/projects/wasm-wax-full.md).
+[docs/projects/wasm/wasm-wax-full.md](../../docs/projects/wasm/wasm-wax-full.md).
 
 It is a manual check: it needs the network and is not part of `make check`. It belongs to the
 full front end only, and is separate from the Wax conformance and corpus tooling.

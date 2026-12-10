@@ -85,7 +85,7 @@ projection to `MStepC` and the recursive closure (H3).
 **Conventions.** `MStepL` uses `EvalLXPS`'s native stack conventions at frame boundaries (see
 `Silmaril.Wasm.Cfg.MachineL`), so these statements are exact without typing. They say nothing
 about `Cfg.Machine.MStepC`, which uses Core's conventions. The two agree only on typed code (see
-`docs/projects/wasm-cfg.md`).
+`docs/projects/wasm/wasm-cfg.md`).
 -/
 
 namespace Silmaril.Wasm.Cfg.MachineL
