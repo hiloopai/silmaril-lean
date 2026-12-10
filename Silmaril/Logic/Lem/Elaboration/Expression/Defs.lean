@@ -85,6 +85,10 @@ inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
   | pair {ls Γ l r a b u v} : Lowers w ns ps ls Γ l.val a u → Lowers w ns ps ls Γ r.val b v →
       Lowers w ns ps ls Γ (.tuple [l, r]) (.prod a b)
         (.app (.app ((Data.pair (Γ := Γ) a b).map w.data).erase u) v)
+  | tuple {ls Γ l m r xs a b u v} : Lowers w ns ps ls Γ l.val a u →
+      Lowers w ns ps ls Γ (.tuple (m :: r :: xs)) b v →
+      Lowers w ns ps ls Γ (.tuple (l :: m :: r :: xs)) (.prod a b)
+        (.app (.app ((Data.pair (Γ := Γ) a b).map w.data).erase u) v)
   | nil {ls Γ a} : Lowers w ns ps ls Γ (.list []) (.list a)
       ((Lists.nil (Γ := Γ) a).map w.lists).erase
   | cons {ls Γ h t a u} : Lowers w ns ps ls Γ (operatorApp h ⟨h.span, "::"⟩ t) a u →

@@ -70,6 +70,10 @@ def resolveExpr (w : World) (ns : Namespace) :
       let ⟨_, hl⟩ ← go l
       let ⟨_, hr⟩ ← go r
       return ⟨_, .pair hl hr⟩
+    | .tuple (l :: m :: r :: xs) => do
+      let ⟨_, hl⟩ ← go l
+      let ⟨_, hr⟩ ← go ⟨span, .tuple (m :: r :: xs)⟩
+      return ⟨_, .tuple hl hr⟩
     | .list [] => some ⟨_, .nil⟩
     | .list (h :: ts) => do
       let ⟨_, hh⟩ ← go h

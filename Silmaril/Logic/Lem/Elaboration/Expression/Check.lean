@@ -52,6 +52,22 @@ def domainIn (ns : Namespace) (fuel : Nat) (ps : List String) (p : Surface.Patte
 
 abbrev domain := domainIn (.mk [] [] [])
 
+/-- Pair the right spine intrinsically. Only actual source components
+are sent back through the composed checker and its expression hooks. -/
+def synthTuple (go : (t : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val))
+    (l r : Surface.Expr) (xs : List Surface.Expr) (hint : Option (Ty ps.length)) :
+    Check (Synth w ns ps ls Γ (.tuple (l :: r :: xs))) :=
+  let (left, right) := match hint with
+    | some (.prod a b) => (some a, some b)
+    | _ => (none, none)
+  (go l left).bind fun ⟨a, t, ht⟩ => match xs with
+  | [] => do
+    let ⟨b, u, hu⟩ ← go r right
+    return ⟨.prod a b, .app (.app ((Data.pair a b).map w.data) t) u, .pair ht hu⟩
+  | x :: rest => do
+    let ⟨b, u, hu⟩ ← synthTuple go r x rest right
+    return ⟨.prod a b, .app (.app ((Data.pair a b).map w.data) t) u, .tuple ht hu⟩
+
 /-- A hint guides search. Only `requireType` commits to the hinted result. -/
 def synthNode (w : World) (ns : Namespace) (ps : List String)
     (fuel : Nat) (recur : Recur w ns ps) : Recur w ns ps
@@ -112,14 +128,7 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       let no ← check f a
       let cond := (Data.cond (Γ := Γ) a).map w.data
       return ⟨a, .app (.app (.app cond pred.term) yes) no.term, .ite pred.lowers hy no.lowers⟩
-    | .tuple [l, r] => do
-      let (left, right) := match hint with
-        | some (.prod a b) => (some a, some b)
-        | _ => (none, none)
-      let ⟨a, t, ht⟩ ← go l left
-      let ⟨b, u, hu⟩ ← go r right
-      let pair := (Data.pair (Γ := Γ) a b).map w.data
-      return ⟨.prod a b, .app (.app pair t) u, .pair ht hu⟩
+    | .tuple (l :: r :: xs) => synthTuple go l r xs hint
     | .list [] =>
       match hint with
       | some (.list a) => .ok ⟨.list a, (Lists.nil a).map w.lists, .nil⟩
@@ -134,7 +143,7 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       let ⟨a, u, hu⟩ ← go ⟨span, operatorApp h ⟨h.span, "::"⟩ t⟩ hint
       return ⟨a, u, .cons hu⟩
     | .lit _ => reject span "unsupported literal"
-    | .tuple _ => reject span "expected a binary tuple"
+    | .tuple _ => reject span "expected at least two tuple components"
     | .lambda [] _ => reject span "empty parameter list"
     | .backend _ => reject span "unsupported backend expression"
     | .lengthVar _ | .vector _ | .access .. => reject span "unsupported length or vector expression"

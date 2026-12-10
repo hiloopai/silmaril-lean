@@ -70,13 +70,13 @@ theorem recover (h : Resolved w ns ls e u) {Γ : Ctx ps.length ls.length}
     obtain ⟨σ, rfl, rfl⟩ := isGlobal typed eq
     rw [one σ]
     exact .nil
-  | pair _ _ ih ik =>
+  | pair _ _ ih ik | tuple _ _ ih ik =>
     obtain ⟨_, _, _, rfl, hf, ef, hr, er⟩ := isApp typed eq
     obtain ⟨_, _, _, rfl, hg, eg, hl, el⟩ := isApp hf ef
     obtain ⟨σ, rfl, ty⟩ := isGlobal hg eg
     cases ty
     rw [two σ]
-    exact .pair (ih hl el) (ik hr er)
+    first | exact .pair (ih hl el) (ik hr er) | exact .tuple (ih hl el) (ik hr er)
   | list _ _ ih ik =>
     obtain ⟨_, _, _, rfl, hf, ef, hr, er⟩ := isApp typed eq
     obtain ⟨_, _, _, rfl, hg, eg, hl, el⟩ := isApp hf ef
