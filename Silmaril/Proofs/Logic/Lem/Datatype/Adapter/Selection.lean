@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Observation.Defs
+import Silmaril.Logic.Lem.Resolution.Thms
 
 /-! # Visible value prefixes exclude qualified globals and constructors -/
 
@@ -22,31 +23,6 @@ private theorem notLonger {ns : Namespace} {xs k y ys key}
     cases bad with
     | value z => simp [hv] at z
     | child _ n rest => cases Option.some.inj (m.symm.trans n); exact ih (eq.symm ▸ rest)
-
-private theorem resolvesCtor (ns : Namespace) (xs : Key) (k : Key)
-    (h : ns.constructorAt xs = some k) : ns.Resolves xs k := by
-  match xs with
-  | [] => cases h
-  | [x] =>
-    unfold Namespace.constructorAt at h
-    cases eq : ns.values.lookup x with
-    | none => simp [eq] at h
-    | some z =>
-      by_cases tag : z ∈ ns.symbols.constructors
-      · simp [eq, tag] at h
-        subst z
-        exact .value eq
-      · simp [eq, tag] at h
-  | x :: y :: ys =>
-    rw [Namespace.constructorAt] at h
-    cases eq : ns.values.lookup x with
-    | some z => simp [eq] at h
-    | none =>
-      cases mod : ns.modules.lookup x with
-      | none => simp [eq, mod] at h
-      | some m =>
-        simp only [eq, mod, Option.isNone_none, guard_true, pure_bind] at h
-        exact .child eq mod (resolvesCtor m (y :: ys) k h)
 
 private theorem found {test p xs q r} (h : FirstPrefix test p xs q r) :
     test q = true ∧ q.root = p.root := by
@@ -78,7 +54,7 @@ public theorem unqualified {ns ls p} (h : Selection ns ls (.ident p)) :
       refine ⟨missing, ?_⟩
       cases hk : ctorKey ns p with
       | none => rfl
-      | some k => exact (missing k (resolvesCtor ns _ k hk)).elim
+      | some k => exact (missing k (Namespace.constructorAt_resolves hk)).elim
 
 public theorem unique_terminal {ns ls e x y}
     (l : Relation.ReflTransGen (Projects ns ls) e x) (lx : Projects.Terminal ns ls x)

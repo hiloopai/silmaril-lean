@@ -176,6 +176,18 @@ private def sources : Elaboration.Sources := [("cell.lem", "
   `observe_after` specify the new value of each field and preservation of
   every omitted field. `Inputs.unique` proves these equations determine
   the entire record. Introduction requires every field.
+- [Linked record laws](../../../Silmaril/Logic/Lem/Datatype/Adapter/Observation/Thms.lean)
+  recover those equations for the actual lowered term in the final
+  designated runtime. `GovernsRecords.record` characterizes its value
+  by all its projections. `Inputs.written` gives a typed right-hand
+  side for each source assignment. `Inputs.unwritten` gives the
+  original record and its projection for each absent label.
+  `GovernsRecords.select` follows lexical splits to a single field
+  and its lowered operand. `Selection.excludesGlobal` rules out a
+  competing qualified value or constructor. `Projects.unique_terminal`
+  proves that all complete decompositions end at the same operand and
+  field. A direct `Step.get` requires both the field binding and
+  `Projects.Terminal`, which excludes skipping a shorter field prefix.
 - [`Coverage.unfolding`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Coverage/Thms.lean)
   proves the observation equation on recursive carriers using finite path
   length. The routes expose the tag, payload and record fields to the
@@ -195,6 +207,41 @@ parameters require a separate numeric policy. A sized record
 needs an expected type or an existing record to update. A phantom parameter
 can also require an annotation. Partial or inconsistent field assignments
 are rejected at construction.
+
+### Record laws for Standard clients
+
+The [Standard entry point](../../../Silmaril/Logic/Lem/Standard/Defs.lean)
+prepares the carriers and combines the hooks. Use
+[`GovernsRecords.standard` and `standardSelection`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Standard/Thms.lean)
+to retrieve field laws after any imports. For example, the following
+works for a record literal or an update in an arbitrary local context.
+
+```lean
+module
+import Silmaril.Logic.Lem.Datatype.Adapter.Standard.Thms
+
+open Silmaril.Logic.Lem Elaboration Datatype.Adapter
+
+example {target ss} (d : Standard.Linked target ss) {ns ps ls Γ old fs a}
+    (t : Checked d.development.world ns ps ls Γ (.record old fs) a) :
+    RecordValue (ps := ps) (ls := ls) d.prepared.groups d.development.world ns old fs t.term :=
+  (GovernsRecords.standard d.prepared).record d.development.files.extension.rules_eq t.lowers
+```
+
+For an explicit projection use `Selection.field`. For an identifier use
+`Selection.path` with its first visible value prefix. A qualified value
+name without such a prefix falls outside this rule. The
+[Standard regression](../../../Silmaril/Logic/Lem/Datatype/Adapter/Standard/Tests.lean)
+attaches `FieldValue` to all six assertions about an imported record
+with a vector field. It runs both profiles in a single batch and by
+`Standard.linkAfter`.
+
+For a custom policy, `Rules.Included` lets the datatype hook issue
+certificates. To recover equations from arbitrary `Lowers` derivations,
+prove `GovernsRecords` on the specified record forms. Its `union` law
+combines the restrictions of the components. The proof transports
+premises through the certified extension and uses injectivity of Core
+erasure to identify the final term.
 
 ## Admission and semantic guarantees
 
@@ -256,7 +303,7 @@ declarations in a file or an external HOL backend.
 ## Reproduce
 
 ```sh
-targets='+Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
+targets='+Silmaril.Logic.Lem.Datatype.Adapter.LibraryTests +Silmaril.Logic.Lem.Datatype.Adapter.Thms +Silmaril.Logic.Lem.Datatype.Adapter.Tests +Silmaril.Logic.Lem.Datatype.Adapter.Standard.Tests +Silmaril.Logic.Lem.Datatype.Tests +Silmaril.Logic.Lem.Datatype.Simple.Thms +Silmaril.Logic.Lem.Datatype.ToHOL.Thms'
 lake build --wfail $targets
 make check CHECK_TARGETS="$targets"
 python3 -B tests/lem/datatypes.py
