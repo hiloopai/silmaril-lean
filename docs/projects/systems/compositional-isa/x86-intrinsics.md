@@ -193,6 +193,34 @@ lake build --wfail +Silmaril.X86.Intrinsics.Words.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Words.Examples
 ```
 
+## Integer products and distances
+
+[Products.Defs](../../../../Silmaril/X86/Intrinsics/Products/Defs.lean)
+and [Products.Thms](../../../../Silmaril/X86/Intrinsics/Products/Thms.lean)
+group narrow lanes and apply the writemask to the wide result.
+Use two `Words` witnesses on the same image.
+
+| Register form | Entry | Elements and order |
+| --- | --- | --- |
+| PMULUDQ, PMULDQ | `mulEven` | Unsigned or signed even dwords to qword products |
+| PMADDWD | `dot` | Signed word pairs to wrapping dword, zero accumulator |
+| PMADDUBSW | `dot` | Unsigned x and signed y byte pairs to saturating signed word, zero accumulator |
+| VPDPBUSD/S, VPDPWSSD/S | `dot` | Four unsigned × signed bytes or two signed × signed words. Add to signed dword destination, saturate only for S suffix |
+| VPMADD52LUQ/HUQ | `madd52` | Add low or high 52 product bits to the full qword modulo 2⁶⁴ |
+| PSADBW, MPSADBW, VDBPSADBW | `sad`, `multiSad`, `doubleSad` | Unsigned byte distances. MPSADBW slides the first source, DBPSADBW shuffles and slides the second |
+
+PMULUDQ, PMADDWD and PSADBW use SSE2, PMADDUBSW SSSE3, PMULDQ
+and MPSADBW SSE4.1. VEX XMM/YMM use AVX/AVX2. EVEX uses F for
+dword multiplication and BW for word multiply-add and byte distances.
+The accumulating forms require AVX512_VNNI or AVX512_IFMA (plus VL
+for shorter vectors), or their respective AVX_VNNI and AVX_IFMA
+VEX extensions. Extra VNNI signedness variants are outside this table.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Products.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Products.Examples
+```
+
 ## Selection and permutation
 
 [Permute.Defs](../../../../Silmaril/X86/Intrinsics/Permute/Defs.lean)

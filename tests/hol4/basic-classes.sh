@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Optional replay with pinned, built checkouts of Lem and HOL4.
 set -euo pipefail
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 HOL=$(cd "${HOL:?set HOL to the HOL4 checkout}" && pwd)
 LEM=$(cd "${LEM:?set LEM to the Lem checkout}" && pwd)
 test "$(git -C "$HOL" rev-parse HEAD)" = b92a6db59ff2b41870fb3481adec0323bdb8803f
 test "$(git -C "$LEM" rev-parse HEAD)" = 3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+git -C "$LEM" diff --quiet HEAD -- library/bool.lem library/basic_classes.lem
 export LEMLIB="$LEM/library"
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
@@ -124,6 +126,31 @@ val _ = List.app checked [pairTheory.FST, pairTheory.SND, pairTheory.PAIR, sameF
 val _ = export_theory()
 HOL
 "$HOL/bin/Holmake" -I "$HOL/src/sort" verifyTheory.uo
+
+# Reuse the native type, binder and term reader before its list-specific tests.
+sed '/^val _ = proposition/,$d' "$repo/tests/lem/emitted/observe.sml" > reader.sml
+cat >>reader.sml <<'HOL'
+fun lem_assertion name tm =
+  let val thy = current_theory ()
+      val out = TextIO.openAppend (thy ^ ".fields")
+  in TextIO.output (out, row (["hol", "claim", thy, name] @ typ (type_of tm) @ expr [] tm));
+     TextIO.closeOut out end
+HOL
+for module in observe client; do
+  f=${module}AuxiliaryScript.sml
+  sed -i -e '/^open lemLib;$/r reader.sml' -e '/^open lemLib;$/d' "$f"
+done
+"$HOL/bin/Holmake" -I "$HOL/src/sort" observeAuxiliaryTheory.uo clientAuxiliaryTheory.uo
+(
+  cd "$repo"
+  lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Thms \
+    Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Examples
+  logical=tests/lem/library/numbers
+  mkdir -p "$dir/$logical"
+  lake env lean -DwarningAsError=true -o "$dir/$logical/Logical.olean" "$logical/Logical.lean"
+  LEAN_PATH="$dir${LEAN_PATH:+:$LEAN_PATH}" lake env lean -DwarningAsError=true \
+    --run tests/hol4/Readback.lean "$dir" "$LEMLIB"
+)
 
 reject() {
   printf 'open import Basic_classes\nlet test (x : bool) = %s\n' "$1" >reject.lem

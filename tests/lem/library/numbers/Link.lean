@@ -34,6 +34,59 @@ private def labels (t : Surface.Target) (owner : String) (f : Surface.File) :=
       if selected t ts then some ([owner, name.val], e.span.start.offset, e.span.stop.offset) else none
     | _ => none
 
+-- Include the whole numerical prelude and its selected directives.
+-- Retain just the downstream assertions for the chosen power groups.
+private def powerTests := [1895, 1925, 1990, 1991, 1992, 1993, 2028, 2029, 2030, 2031]
+
+private def powerSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs)
+    (keep : List String) : Check Unit := do
+  let _ := Library.Adapter.sameScheme
+  let verifyScheme (name : String) (s : Scheme) (ordinary : Bool) : Check Unit := do
+    let key := ["Num", name]
+    unless decide ((d.world.lookup key).map Sigma.fst = some s) do
+      reject default s!"missing or mistyped {key}"
+    if ordinary then
+      unless (d.world.bodyAt key).isSome && (p.numbers.lookup key).isNone do
+        reject default s!"expected a saved ordinary definition of {key}"
+  let mut automatic := []
+  if keep.contains "gen_pow_aux" then
+    automatic := [("gen_pow_aux", 375)]
+    let a : Ty 1 := .param 0
+    let mul := a.arr (a.arr a)
+    verifyScheme "gen_pow_aux" ⟨1, mul.arr (a.arr (a.arr (.arr .nat a)))⟩ false
+    verifyScheme "gen_pow" ⟨1, a.arr (mul.arr (a.arr (.arr .nat a)))⟩ true
+  let mut sites := []
+  for (key, ty, line) in [("int32Pow", FixedTypes.int32, 905), ("int64Pow", FixedTypes.int64, 1098)] do
+    if t == .isabelle || keep.contains "gen_pow_aux" then
+      verifyScheme key ⟨0, power ty⟩ (t == .hol)
+      if t == .isabelle then sites := sites ++ [(key, line)]
+  for (kind, ty) in [("rational", Rational.ty), ("real", Printers.numTy "real")] do
+    let signed := kind ++ "PowInteger"
+    if keep.contains signed then
+      let nat := kind ++ "PowNat"
+      verifyScheme signed ⟨0, ty.arr (Scalar.integer.arr ty)⟩ false
+      verifyScheme nat ⟨0, power ty⟩ true
+      if t == .isabelle then
+        automatic := automatic ++ [(signed, if kind == "rational" then 1511 else 1693)]
+        sites := sites ++ [(nat, if kind == "rational" then 1515 else 1697)]
+      else if kind == "real" then sites := sites ++ [(nat, 1699)]
+  let names := ["int32Pow", "int64Pow", "rationalPowNat", "realPowNat"]
+  let jobs := d.files.jobs
+  let terminations := jobs.filterMap fun job => match job with
+    | .install s ⟨span, .directive (.termination _ x true)⟩ pub =>
+      if s.path == ["Num"] && pub == {} then some (x.root.val, span.start.line) else none
+    | _ => none
+  unless terminations == automatic do
+    reject default s!"unexpected automatic termination requests {repr terminations}"
+  let printers := jobs.filterMap fun job => match job with
+    | .install s ⟨span, .directive (.termRep target .function x ..)⟩ pub =>
+      if s.path == ["Num"] && target == t && names.contains x.root.val then
+        some (x.root.val, span.start.line, pub == Printers.termSite x.root.val)
+      else none
+    | _ => none
+  unless printers == sites.map (fun (k, line) => (k, line, true)) do
+    reject default s!"unexpected selected power printers {repr printers}"
+
 -- Recover the original casts and absolute values through the public
 -- interface. They use the Ord and NumNegate factories, but do not call
 -- the comparator field, structural equality or a mathematical real.
@@ -64,7 +117,10 @@ private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.ty
 
 private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : Surface.File) :
     Check (Nat × Nat × Nat) :=
-  let f := { num with decls := num.decls.filter fun d => !omitted t keep d }
+  let focus := keep.contains "--focus"
+  let ds := num.decls.filter fun d =>
+    !omitted t keep d && (!focus || d.span.start.line < 1753 || powerTests.contains d.span.start.line)
+  let f := { num with decls := ds }
   let fs := [bool, cls, f]
   (link t fs).bind fun ⟨p, d⟩ => do
     unless d.separated do reject default "overlapping registry"
@@ -74,8 +130,10 @@ private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : S
       (if keep.contains "rationalPowInteger" then 0 else 4) +
       (if keep.contains "realPowInteger" then 0 else 4)
     unless actual == labels t "Num" f && (labels t "Num" num).length == 367 &&
-        claims.length + excluded == 367 do
+        claims.length + excluded == (if focus then powerTests.length else 367) do
       reject default s!"unexpected assertion set ({claims.length})"
+    powerSites p d keep
+    if focus then return (f.decls.length, claims.length, 0)
     let ops := (p.numbers.operations.filter (·.owner == "Num")).map (fun op => (op.key, op.ty))
     let scalars := (Scalar.externals.filter (fun e => e.key.head? == some "Num")).map (fun e => (e.key, e.ty))
     let specs := ops ++ scalars
@@ -104,5 +162,8 @@ public def main (args : List String) : IO Unit := do
       failed := true
       IO.eprintln s!"{repr t} {e}"
     | .ok (nodes, claims, prim) =>
-      IO.println s!"{repr t} checked {nodes}/{num.decls.length} Num nodes, {claims}/367 assertions and {prim} primitive schemes"
+      if keep.contains "--focus" then
+        IO.println s!"{repr t} checked {nodes} Num nodes and {claims} downstream power assertions"
+      else
+        IO.println s!"{repr t} checked {nodes}/{num.decls.length} Num nodes, {claims}/367 assertions and {prim} primitive schemes"
   if failed then throw (IO.userError "Num replay failed")

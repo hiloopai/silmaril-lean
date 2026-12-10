@@ -13,15 +13,10 @@ open Silmaril.Logic.HOL4.FromLem.Basic.Lowering Silmaril.Logic.HOL4.FromLem.Basi
 
 variable {O : TypeOps} (L : Library O)
 
-private theorem const_heq {S : Signature O} {Γ : List (Ty O 0)} {c e : Instance O 0}
-    {hc : c.visible S} {he : e.visible S} (k : c.key = e.key) (t : c.type = e.type) :
-    HEq (Term.const (Γ := Γ) c hc) (Term.const (Γ := Γ) e he) := by
-  cases Instance.eq_of_key_type hc he k t; rfl
-
 private theorem mk_eq {Γ : List (Ty O 0)} :
     Product.mkT (Γ := Γ) L .bool .bool =
       .const ⟨(Product.comma (O := O)).key, Product.mkScheme L, bools⟩ rfl :=
-  eq_of_heq (const_heq rfl rfl)
+  Product.mkT_args L bools
 
 variable {L} (N : Model (functionDecl L).target)
   (eq : ((functionDecl L).equation bools).closed N = true)

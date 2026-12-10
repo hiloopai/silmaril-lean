@@ -43,13 +43,20 @@ private theorem cast_div {α : Type} (h : α = Nat) (f : α → α → α) (hf :
 theorem cast_zero {α : Type} (h : α = Nat) {x : α} (hz : cast h x = 0) : x = cast h.symm 0 := by
   cases h; exact hz
 
+theorem Call.eval {t : Term w.frag (one a) a} (q : Call t) (law : Divides w q.op)
+    (x : @Val _ w.types Fin.elim0 a) :
+    letI := w.types
+    cast law.1 (t.eval w.runtime Fin.elim0 ((emptyEnv Fin.elim0).push x)) =
+      cast law.1 x / cast law.1 (q.den.value w.runtime Fin.elim0) := by
+  let _ := w.types
+  simp only [q.shape, divide, Term.eval, eval_closed]
+  exact cast_div law.1 _ law.2 x _
+
 theorem Call.key (e : Arms w.frag a c b) (q : Call e.next) (law : Divides w q.op)
     (x : @Val _ w.types Fin.elim0 a) :
     letI := w.types
-    cast law.1 (e.key w.runtime Fin.elim0 x) = cast law.1 x / cast law.1 (q.den.value w.runtime Fin.elim0) := by
-  let _ := w.types
-  simp only [Arms.key, q.shape, divide, Term.eval, eval_closed]
-  exact cast_div law.1 _ law.2 x _
+    cast law.1 (e.key w.runtime Fin.elim0 x) = cast law.1 x / cast law.1 (q.den.value w.runtime Fin.elim0) :=
+  q.eval law x
 
 /-- Check the closed divisor and the branch at zero in the actual
 runtime. The proof for all other inputs uses the observed division,

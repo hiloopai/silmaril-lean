@@ -45,4 +45,19 @@ def hidden := lem_files% [
 
 def hiddenSources := (fun {ss} (_ : Shallow.Parsed ss) => ss) hidden
 
+/-- The two identity definitions have different binder names. -/
+def agree := lem_files% ["agree.lem" => "
+  val ident [`copy`] : forall 'a. 'a -> 'a
+  let {hol} ident x = x
+  let {isabelle} ident y = y
+  val twice : forall 'a. 'a -> 'a
+  let twice z = copy (ident z)
+  val flag : bool
+  let {hol} flag = true
+  let {isabelle} flag = false
+  assert probe : twice true
+  assert other : flag"]
+
+def agreeSources := (fun {ss} (_ : Shallow.Parsed ss) => ss) agree
+
 end Silmaril.Logic.Lem.CrossTarget.Examples

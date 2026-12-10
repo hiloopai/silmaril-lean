@@ -123,20 +123,20 @@ theorem layout_ok {r} {a : TypedFile t reg w f v}
   split at ok
   · cases ok
   dsimp only at ok
-  cases hh : layoutWith hooks.plan t (origin f) (4 * f.source.utf8ByteSize + 1)
+  cases hh : traceLayout hooks.plan t (origin f) (4 * f.source.utf8ByteSize + 1)
       (fileScope reg w f name) f.decls with
   | error err => rw [hh] at ok; cases ok
   | ok result =>
-    obtain ⟨⟨s, j⟩, p⟩ := result
+    obtain ⟨⟨⟨s, j⟩, p⟩, sites, trace⟩ := result
     simp only [hh, Except.bind] at ok
     cases he : compileWith (4 * f.source.utf8ByteSize + 1) w hooks j with
     | error err => rw [he] at ok; cases ok
     | ok result =>
       obtain ⟨world, code⟩ := result
       simp only [he, bind, Except.bind] at ok
-      cases hc : NameRestriction.check (nameRules reg f j) (4 * f.source.utf8ByteSize + 1) code with
+      cases hc : NameRestriction.inspect (nameRules reg f j) (4 * f.source.utf8ByteSize + 1) hooks code trace with
       | error => rw [hc] at ok; cases ok
-      | ok _ => rw [hc] at ok; cases ok; rw [hh]; rfl
+      | ok _ => rw [hc] at ok; cases ok; rw [layoutWith, hh]; rfl
 
 theorem same_layout (chain : Files t reg w fs out u) (cl : reg.Closed)
     (hidden : Hidden fs f)

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Replay resolution, directive selection and installation on the pinned Lem corpus."""
 
+import argparse
 from collections import Counter
 import json
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 
-from check import HERE, REJECTED, URL, fetch, run
+from check import HERE, REJECTED, ROOT, URL, fetch, run
 
 DATA = HERE / "directives"
 TYPE_ERRORS = {
@@ -74,43 +74,82 @@ def probes(src):
     yield f, prefix + "let parse_vec s = [|#0; #0; #0; #0|] end"
 
 
-def kernel_comparison(src, work):
+# First line of each required declaration group in library/num.lem.
+COMPARISONS = {
+    # Opaque type (when needed), equality, strict order and comparison
+    "nat": (None, 243, 251, 276),
+    "natural": (123, 428, 437, 462),
+    "int": (137, 597, 605, 630),
+    "int32": (164, 779, 788, 817),
+    "int64": (171, 972, 981, 1010),
+    "integer": (150, 1170, 1179, 1204),
+    "rational": (184, 1367, 1376, 1401),
+    "real": (198, 1561, 1569, 1594),
+}
+
+
+def kernel_comparison(src, work, name):
     """Replay the original definitions with any certified full predicate model."""
     def lines(name, ranges):
         text = (src / "library" / name).read_text().splitlines(keepends=True)
         return "".join(line for first, last in ranges for line in text[first - 1:last])
 
-    basic = lines("basic_classes.lem", [(55, 55), (86, 86), (166, 166), (173, 174), (196, 204)])
-    num = "open import Basic_classes\n" + lines("num.lem", [(243, 244), (251, 251), (276, 278)])
+    basic = lines("basic_classes.lem", [(55, 55), (86, 105), (166, 166), (173, 174), (196, 204)])
+    ty, eq, less, compare = COMPARISONS[name]
+    parts = [(ty, ty)] if ty else []
+    parts += [(eq, eq + 1), (less, less), (compare, compare + 1)]
+    default = "open import Basic_classes\n" + lines("num.lem", parts)
+    num = default + lines("num.lem", [(compare + 2, compare + 2)])
+    start = default.encode().rindex(b"defaultCompare")
+    # A later link can introduce an opaque type only if its carrier is ready.
+    inputs = "sources.val" if ty else "basic"
+    reals = "(some (Standard.fullReals t))" if name == "real" else "none"
     proof = work / "Comparison.lean"
     proof.write_text(f"""module
 
 import all Silmaril.Logic.Lem.Shallow.Standard
-import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
+import all Silmaril.Logic.Lem.Standard.Carriers
+import Silmaril.Logic.Lem.Directives.Linker.Fallback.Standard
 
 open Silmaril.Logic.Lem Elaboration Shallow
 set_option maxRecDepth 131072
 set_option maxHeartbeats 80000000
 
-def basic := lem_files% ["basic_classes.lem" => {json.dumps(basic)}]
-def num := lem_files% ["num.lem" => {json.dumps(num)}]
+def sources := lem_files% ["basic_classes.lem" => {json.dumps(basic)}, "num.lem" => {json.dumps(num)}]
+def basic := sources.val.take 1
+def num := sources.val.drop 1
+def withoutOverride := lem_files% ["num.lem" => {json.dumps(default)}]
 
-def present (t : Surface.Target) (q : (D : Core.TypeModel) → Standard.Predicates D) : Check Bool :=
-  (Standard.prepare t basic.val (some q)).bind fun p =>
-    let hooks := ((Directives.Linker.Fallback.adapter t p.types).combine p.adapter rfl).hooks
-    (linkFilesWith _ p.types hooks basic.val).bind fun b =>
-      (linkAfter hooks b num.val).map fun c =>
-        (c.world.inlineAt ["Num", "natCompare"]).isSome &&
-        (c.world.inlineAt ["Num", "natEq"]).isSome && c.world.vacant ["Basic_classes", "defaultCompare"]
+noncomputable def checked (t : Surface.Target)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) : Check Bool :=
+  (Standard.prepare t {inputs} (some q) {reals}).bind fun p =>
+    (linkFilesWith p.rules p.types p.hooks basic).bind fun b =>
+      (linkAfter p.hooks b num).map fun c =>
+        let linked : Standard.Linked t _ := ⟨p, _, sources.property, c⟩
+        let key := ["Num", "{name}Compare"]
+        let constructors := if t == .hol then ["LT", "EQ", "GT"] else []
+        let missing := ["Basic_classes", "defaultCompare"]
+        let reference (s : Surface.Span) := s.start.file == "num.lem" &&
+          s.start.offset == {start} && s.stop.offset == {start + len("defaultCompare")}
+        let rejected := match linkAfter p.hooks b withoutOverride.val with
+          | .ok _ => false
+          | .error e => reference e.span
+        let cert := Directives.Linker.Fallback.certificate? linked key
+        cert.any (fun site => reference site.bare.body) &&
+        b.files.extension.replaced == constructors.map (fun x => ["Basic_classes", x]) &&
+        (c.world.inlineAt key).isSome &&
+        (c.world.inlineAt ["Num", "{name}Eq"]).isSome &&
+        ((publicNames c.exports).unavailableAt missing).isSome && c.world.vacant missing && rejected
 
-example (q : (D : Core.TypeModel) → Standard.Predicates D) : present .hol q = .ok true := by lem_rfl
-example (q : (D : Core.TypeModel) → Standard.Predicates D) : present .isabelle q = .ok true := by lem_rfl
+example (q : (D : Core.TypeModel) → Standard.Predicates D) : checked .hol q = .ok true := by lem_rfl
+example (q : (D : Core.TypeModel) → Standard.Predicates D) : checked .isabelle q = .ok true := by lem_rfl
 """)
-    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", proof)
-    print("Kernel replay of the original natEq and natCompare passed on both targets.")
+    subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", proof],
+                   check=True, cwd=ROOT)
+    print(f"Kernel replay of {name}Eq and {name}Compare passed on both targets.", flush=True)
 
 
-def check(work, remote):
+def check(work, remote, all_comparisons=False):
     src = fetch(work, remote)
     shutil.copy(DATA / "reference_directives.ml", src / "src")
     run("make", "share_directory", cwd=src)
@@ -120,6 +159,7 @@ def check(work, remote):
         "+Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests",
         "+Silmaril.Logic.Lem.Directives.Linker.Fallback.Tests",
+        "+Silmaril.Logic.Lem.Directives.Linker.Fallback.Standard",
         "+Silmaril.Logic.Lem.Shallow.Standard",
         "+Silmaril.Logic.Lem.Directives.Linker.Output.Tests",
         "+Silmaril.Logic.Lem.Recursion.Source.Hooks",
@@ -151,12 +191,16 @@ def check(work, remote):
     events = Counter(e["tag"] for rows in (original | supplement).values() if rows
                      for group in rows for e in group)
     print("Combined effects", dict(sorted(events.items())))
-    kernel_comparison(src, work)
+    for name in COMPARISONS if all_comparisons else ["nat"]:
+        kernel_comparison(src, work, name)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
-        raise SystemExit("usage: python3 tests/lem/directives.py [local-lem-repository]")
-    remote = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", type=Path, nargs="?", help="local checkout of the Lem pin")
+    parser.add_argument("--all-comparisons", action="store_true",
+                        help="kernel-check all eight Num comparison pairs (default: nat only)")
+    args = parser.parse_args()
+    remote = str(args.repository.resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as tmp:
-        check(Path(tmp), remote)
+        check(Path(tmp), remote, args.all_comparisons)
