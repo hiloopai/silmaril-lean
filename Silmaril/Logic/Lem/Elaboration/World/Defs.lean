@@ -20,6 +20,9 @@ inductive Single (s : Scheme) : Scheme → Type where
 
 def single (s : Scheme) : Fragment := ⟨Single s⟩
 
+def Single.symbolEq (s : Scheme) : (single s).SymbolEq
+  | _, .fresh, .fresh => some ⟨rfl⟩
+
 abbrev Body (F : Fragment) (s : Scheme) := Term F (Fin.elim0 : Ctx s.arity 0) s.body
 
 def define {F : Fragment} {s : Scheme} (t : Body F s) : Definitions F (single s)
@@ -130,6 +133,7 @@ def NoteType : Option Rules → Type
 /-- Visibility is file-local. This table contains only canonical identities. -/
 structure World where
   frag : Fragment
+  symbolEq : frag.SymbolEq := .unknown
   data : Hom Data.fragment frag
   lists : Hom Lists.fragment frag
   lookup : Key → Option (Entry frag)
@@ -200,6 +204,7 @@ def World.listsIncludes (w : World) {r D} (hr : w.rules = some r) (hd : w.types 
 
 def World.initial : World where
   frag := Data.fragment.sum Lists.fragment
+  symbolEq := Data.symbolEq.sum Lists.symbolEq
   data := Hom.left
   lists := Hom.right
   lookup _ := none
@@ -207,6 +212,7 @@ def World.initial : World where
 
 def World.start (r : Rules) (D : TypeModel) : World where
   frag := World.initial.frag.sum (r.basis D).frag
+  symbolEq := World.initial.symbolEq.sum (r.basis D).symbolEq
   data := World.initial.data.comp Hom.left
   lists := World.initial.lists.comp Hom.left
   lookup _ := none
@@ -232,6 +238,7 @@ def World.extendAt (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
 
 def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World where
   frag := w.frag.sum (single s)
+  symbolEq := w.symbolEq.sum (Single.symbolEq s)
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
   lookup x := if x = k then some ⟨s, .inr .fresh⟩ else (w.lookup x).map (Entry.map Hom.left)
@@ -254,6 +261,7 @@ reference on *all* symbols and type assignments. The adapter rule must
 justify that reference against the source at the selected target. -/
 structure Primitives (w : World) where
   frag : Fragment
+  symbolEq : frag.SymbolEq := .unknown
   names : Key → Option (Entry frag)
   fresh : ∀ k c, names k = some c → w.lookup k = none
   unique : ∀ k l c, names k = some c → names l = some c → k = l
@@ -280,8 +288,9 @@ def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) 
 and the model used to specify a batch independently of its implementation. -/
 def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
     (M : @Model w.types F) (generic : [TypeModel] → Model F)
-    (families : FamilyTable F := []) : World where
+    (families : FamilyTable F := []) (symbolEq : F.SymbolEq := .unknown) : World where
   frag := w.frag.sum F
+  symbolEq := w.symbolEq.sum symbolEq
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
   lookup k := match names k with
@@ -302,7 +311,7 @@ def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
 def World.install (w : World) (p : Primitives w) : World :=
-  w.batch p.names p.implementation p.abstractModel p.families
+  w.batch p.names p.implementation p.abstractModel p.families p.symbolEq
 
 /-- Evidence for the successive additions made while linking declarations and files. -/
 inductive Extension : World → World → Type 1 where

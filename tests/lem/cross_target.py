@@ -31,13 +31,14 @@ def replay(work, src):
         if result.returncode != int(bool(diagnostic)) or diagnostic not in result.stderr:
             raise SystemExit(f"unexpected reference result for case {i}\n{result.stderr}")
         failures += bool(diagnostic)
-        if i == 0:
-            hol = (directory / "branchScript.sml").read_text(encoding="utf-8")
-            isa = (directory / "Branch.thy").read_text(encoding="utf-8")
+        if len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem"}:
+            stem = Path(ss[0][0]).stem
+            hol = (directory / f"{stem}Script.sml").read_text(encoding="utf-8")
+            isa = (directory / f"{stem.capitalize()}.thy").read_text(encoding="utf-8")
             if not re.search(r"flag:bool\)\s*=\s*T\b", hol) or not re.search(r"flag\s*=\s*\(\s*False\b", isa):
-                raise SystemExit("expected the two different definitions of flag")
+                raise SystemExit(f"expected the two different definitions of {stem}.flag")
     print(f"Lem {REV}: {len(cases) - failures} accepted batches, {failures} expected errors")
-    print("Checked both emitted definitions of flag and all 22 linked Bool claims on each target")
+    print("Checked emitted Branch.flag and Dispatch.flag and all 22 linked Bool claims on each target")
 
 
 if __name__ == "__main__":

@@ -33,10 +33,29 @@ private def test (t : Surface.Target) (ss : Sources) : Option Bool :=
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   test t [base, left, right, client] == some false &&
   test t [base, right, left, client] == some true &&
-  test t [base, client, right, left] == some true
+  test t [base, client, right, left] == some false
 
 -- A hidden sibling supplies no dictionary in this client.
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   test t [base, left, right, ("client.lem", "import Left assert test : Base.flag true")] == some true
+
+-- With a blocked head the smallest missing name takes priority over
+-- both input order and the order of the import group.
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ["import Right Left", "import Right Left Left", "import Left import Right import Left",
+    "import Base Right Left", "open import Right Left"].all fun imports =>
+    let use := ("client.lem", imports ++ " module M = Base assert test : M.flag true")
+    test t [use, right, left, base] == some false
+
+private def names (ss : Sources) :=
+  (Standard.linkSources .hol ss).map fun d => d.development.order.map (·.filename)
+
+-- Resume each blocked file after processing its prerequisites.
+#guard (names [("client.lem", "import Mid Left"), ("mid.lem", "import Right"),
+  right, ("extra.lem", "let x = true"), left, base]).toOption ==
+  some ["base.lem", "left.lem", "right.lem", "mid.lem", "client.lem", "extra.lem"]
+
+-- A cycle at the head is still a cycle with a ready unrelated file.
+#guard !(names [("a.lem", "import B"), ("b.lem", "import A"), base]).isOk
 
 end Silmaril.Logic.Lem.Elaboration.Scheduling

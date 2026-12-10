@@ -327,8 +327,21 @@ abstract, then proves the re-exported equality law on `Nat → Bool`.
 
 The compiler rejects active calls to
 [`pairEqualBy`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L312-L324)
-as unbound on both targets. The adapter checks the signature and keeps
-a metadata site. It adds no prover value. The separate Core term
+as unbound on both targets. `Basic.pairSite` records the original
+parameter names and type at the canonical key. It adds no prover
+value and requires no empty directive. In contrast, each of the five
+[ordering defaults][defaults] has an explicit empty representation.
+The [common linker theorems](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean)
+recover the source specification and require confirmation for any
+signature marked `awaitUndefined`.
+
+`Basic.unavailableImport` applies to any linked policy. It requires a
+type-only installation in the file jobs, separation of those keys from
+both runtime tables and public resolution to the installed key. It
+excludes a shallow value at **every** scheme. The [kernel test][std-example]
+proves this for a re-export of the alpha-renamed pair signature on
+both targets, with an OCaml-only use in the importing module.
+The separate Core term
 `Basic.pairBy` satisfies `pairBy_law` for any two comparators. Instance
 selection and agreement of a custom comparator with equality require
 additional evidence.

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Defs
+import Silmaril.Logic.Lem.Core.Curried.Defs
 
 /-! # Evidence-producing elaboration of type applications -/
 
@@ -16,7 +17,14 @@ def collect : {k : Nat} → {A : Fin k → Type} →
   | _+1, _, f => do
     let x ← f 0
     let xs ← collect (fun i => f i.succ)
-    return Fin.cases x xs
+    return consArg x xs
+
+/-- The same first diagnostic or dependent tuple as the ordinary linker traversal. -/
+theorem collect_eq_gather {k : Nat} {A : Fin k → Type} (f : (i : Fin k) → Check (A i)) :
+    collect f = Elaboration.gather f := by
+  induction k with
+  | zero => rfl
+  | succ k ih => simp only [collect, Elaboration.gather, ih, consArg_eq_cases]
 
 variable {E : Env} {p : Profile}
 

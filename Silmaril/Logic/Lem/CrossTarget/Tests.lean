@@ -42,12 +42,48 @@ private def modules : Sources := [
     val flag : bool let {hol} flag = true let {isabelle} flag = false
     end module B = struct let flag = true end")]
 
+private def unimplemented := "module M = struct
+  val f [`alt`] : bool
+  declare ascii_rep function f = `other`
+  let {isabelle} f = true
+  declare hol target_rep function alt = ;;
+end
+module N = M
+declare ascii_rep function N.f = `alias`
+assert {isabelle} p : alias"
+
+private def valAlias := "val flag [`alias`] : bool "
+private def reserved := " declare ocaml target_rep function alias = ;; "
+private def beforeLet (ts : String) :=
+  valAlias ++ reserved ++ " let {" ++ ts ++ "} flag = true let {isabelle} flag = false assert p : flag"
+private def afterInline (ts : String) :=
+  valAlias ++ " let flag = true let inline " ++ ts ++ "flag = true" ++ reserved
+private def rewrites := [
+  valAlias ++ " let flag = true" ++ reserved ++ "let inline {ocaml} flag = false",
+  valAlias ++ " let flag = true" ++ reserved ++ "declare ocaml target_rep function flag = true",
+  afterInline "{ocaml} "]
+
+-- The result profile contains no product. The reference still needs
+-- source tuple grouping to choose the right method inside each body.
+private def dispatch : Sources := [("dispatch.lem", "
+  class (Tag 'a) val tag : 'a -> bool end
+  instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
+  instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end
+  val flag : bool
+  let {hol} flag = tag (true, true, true)
+  let {isabelle} flag = tag (true, (true, true))
+  assert probe : flag")]
+
 /-- Run each batch through one simultaneous upstream `-hol -isa` invocation.
 An empty diagnostic means that the reference must accept the input. -/
 public def cases : List (Sources × String) := [
   (Examples.sources, ""), (modules, ""), (sample fresh, ""), (sample privateUse, ""), (sample unused, ""),
   (sample (aliasChoice "isabelle"), ""), (sample viaAlias, ""), (sample spellings, ""),
   (sample (override "true"), ""), (sample (override "false"), ""),
+  (dispatch, ""), (sample (beforeLet "hol"), ""), (sample (afterInline ""), ""),
+  (sample (beforeLet "hol;ocaml"), "already defined for targets: ocaml"),
+  (sample unimplemented, ""),
+  (sample (unimplemented.replace "assert {isabelle}" "assert"), "explicitly declared undefined for target hol"),
   (sample reverse, "already defined for targets: isabelle"),
   (sample early, "unbound variable for targets {isabelle}"),
   (sample shadow, "unbound variable for targets {isabelle}"),
@@ -57,7 +93,8 @@ public def cases : List (Sources × String) := [
   (sample overlap, "already defined for targets: ocaml"),
   (sample (aliasChoice "isabelle;ocaml"), "already defined for targets: ocaml"),
   (sample conflict, "type mismatch: applying val specification"),
-  (sample tuple, "type mismatch: applying val specification")]
+  (sample tuple, "type mismatch: applying val specification")] ++
+  rewrites.map fun input => (sample input, "ocaml target representation")
 
 private def values (ss : Sources) : Option (List Bool × List Bool) :=
   (linkSources ss).toOption.map fun d =>
@@ -69,7 +106,8 @@ private def rejects (src reason : String) (manual := false) : Bool :=
   | .ok _ => false
 
 -- All of these would pass a pair of separate checks.
-#guard [conflict, overlap, locked, unseen, omitted, tuple, aliasChoice "isabelle;ocaml"].all fun text =>
+#guard (rewrites ++ [beforeLet "hol;ocaml", conflict, overlap, locked, unseen, omitted, tuple,
+    aliasChoice "isabelle;ocaml"]).all fun text =>
   (Standard.linkSources .hol (sample text)).isOk && (Standard.linkSources .isabelle (sample text)).isOk
 #guard rejects conflict "incompatible"
 #guard rejects overlap "ocaml"
@@ -78,6 +116,9 @@ private def rejects (src reason : String) (manual := false) : Bool :=
 #guard rejects (aliasChoice "isabelle;ocaml") "ocaml"
 #guard rejects omitted "selected by neither"
 #guard rejects tuple "tuple arity"
+#guard (beforeLet "hol;ocaml" :: rewrites).all fun input => rejects input "ocaml"
+#guard values (sample (beforeLet "hol")) == some ([true], [false])
+#guard (linkSources (sample (afterInline ""))).isOk
 
 #guard values (sample fresh) == some ([true], [false])
 #guard rejects fresh "preceding val" true
@@ -129,5 +170,46 @@ private def family := sample "val pick : forall ''n. ''n >= 1 => vector bool ''n
 #guard values (sample "val all : list bool -> bool
   let rec all [] = true and all (x :: xs) = if x then all xs else false
   assert p : all [true]") == some ([true], [true])
+
+-- Run the type-only policy directly so this test does not depend on the
+-- order in which individual adapters join Standard.
+private def absent (ss : Sources) :=
+  Elaboration.linkSourcesWith (Elaboration.Unavailable.rules .hol) Core.TypeModel.unit
+    (Elaboration.Unavailable.adapter .hol _).hooks ss
+
+private def missingMatches : Bool := Id.run do
+  let ss := sample unimplemented
+  let .ok h := absent ss | return false
+  let .ok i := Standard.linkSources .isabelle ss | return false
+  let a := h.development
+  let b := i.development
+  let key := ["Sample", "M", "f"]
+  let name := ["Sample", "alias"]
+  let sig : Profile := .value ⟨0, .bool⟩
+  let names := Elaboration.publicNames a.exports
+  return (checkAvailability a b).isOk && (checkAvailability b a).isOk &&
+    (checkAvailability a a).isOk && sameScope names (exports i) &&
+    decide (declared a key = some sig) && decide (profile b.world key = some sig) &&
+    a.world.vacant key && !(require a.world b.world names (exports i) name).isOk &&
+    primary (a.files.jobs.flatMap jobAliases) name == key &&
+    observations i == [(["Sample", "p"], true)]
+
+#guard missingMatches
+#guard !(absent (sample (unimplemented.replace "assert {isabelle}" "assert"))).isOk
+
+-- Challenge the comparison directly with an independently checked
+-- but differently typed implementation of the same qualified key.
+private def mismatch (src reason : String) : Bool := Id.run do
+  let .ok h := absent (sample unimplemented) | return false
+  let .ok i := Standard.linkSources .isabelle (sample src) | return false
+  let .error err := checkAvailability h.development i.development | return false
+  return err.message.contains reason && err.span.start.file == "sample.lem" && err.span.start.line == 2
+
+#guard mismatch "module M = struct let f b = b end" "incompatible"
+#guard mismatch "module M = struct let g = false end" "missing signature on isabelle"
+
+-- Erased ambiguity is recursive in the profile, including inside a list.
+#guard rejects "let {hol} x = [(true, true, true)]
+  let {isabelle} x = [(true, (true, true))]" "tuple arity"
 
 end Silmaril.Logic.Lem.CrossTarget.Tests

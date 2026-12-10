@@ -16,6 +16,7 @@ ROWS = {
     "ocaml_light/caml_typedef": (56, 61, 145),
     "library/maybe + word": (2, 2, 3),
     "backends/coq_test (first 14)": (14, 15, 19),
+    "ppcmem-model/machineDefTypes": (55, 55, 273),
 }
 
 # The remaining Coq examples change parameters or have no finite value.

@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Thms
 public import Silmaril.Logic.Lem.Scheduling.Defs
 import Silmaril.Proofs.Logic.Lem.Scheduling.Build
 import Silmaril.Proofs.Logic.Lem.Scheduling.Graph
+import Silmaril.Proofs.Logic.Lem.Scheduling.Priority
 
 public section
 namespace Silmaril.Logic.Lem.Elaboration.Scheduling.Proofs
@@ -15,13 +16,13 @@ variable {t : Surface.Target} {reg : Registry} {I : Core.TypeModel} {heads built
   {n : Nat} {xs ys order : List File} {f : File} {name : String}
 
 private theorem prepare_step (P : Protected I heads)
-    (first : First (reg.map Prod.fst) xs f ys) (hn : moduleName f = some name) :
+    (first : Next (reg.map Prod.fst) xs f ys) (hn : moduleName f = some name) :
     prepareFiles t builtins (n+1) P reg xs =
       (prepareScope t (4 * f.source.utf8ByteSize + 1) P (fileScope reg
         (World.start {target := t, builtins, typeBindings := P.plan.mixedBuiltins} P.plan.types)
         f name) f.decls).bind fun x =>
           prepareFiles t builtins n x.1 ((name, ⟨x.2.exports, accessible reg x.2.requests⟩) :: reg) ys := by
-  obtain ⟨p, hp, rfl, rfl⟩ := pick_of_first first
+  obtain ⟨p, hp, rfl, rfl⟩ := pick_of_next first
   cases xs with
   | nil => cases first
   | cons g gs =>

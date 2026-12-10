@@ -24,7 +24,7 @@ private theorem inserts {B : Backend w.frag} {q : Qualified} {a : Ty q.plain.ari
   let ρ : Env δ q.ctx := extend (fun i => i.elim0) ds
   have he : (outer Fin.elim0 (q.domains Ty.param)).pull ρ = (fun i => i.elim0) :=
     funext fun i => i.elim0
-  have hv := (Translates.eval_iff ht hm ρ _).mpr rfl
+  have hv := (Translates.eval_iff ht.2 hm ρ _).mpr rfl
   rw [he] at hv
   exact hv
 
@@ -91,7 +91,7 @@ theorem inactive_denotes {unavailable a} (h : InactiveFields w ctx ns unavailabl
   have law : (w.runtime.sum extra).reduct (B.map Hom.left).data = Data.model := by
     change w.runtime.reduct B.data = Data.model
     rw [he, w.dataLaw enabled]
-  have hx := (Translates.eval_iff hu law ρ _).mpr rfl
+  have hx := (Translates.eval_iff hu.2 law ρ _).mpr rfl
   rw [eq] at hx
   exact ⟨_, hx, fun _ hy => hy.unique hx⟩
 

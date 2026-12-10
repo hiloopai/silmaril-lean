@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Defs
+public import Silmaril.Logic.Lem.Core.Library.Symbols
 
 /-! # Initial unnamed primitives on designated type carriers -/
 
@@ -12,6 +13,7 @@ open Core
 have no source keys. An expression or declaration rule must authorize use. -/
 structure Basis (D : TypeModel) where
   frag : Fragment
+  symbolEq : frag.SymbolEq := .unknown
   reference : @Model D frag
   implementation : @Model D frag := reference
   correct : implementation = reference := by rfl
@@ -25,6 +27,7 @@ def Basis.empty (D : TypeModel) : Basis D where
 
 def Basis.sum (a b : Basis D) : Basis D where
   frag := a.frag.sum b.frag
+  symbolEq := a.symbolEq.sum b.symbolEq
   reference := @Model.sum D _ _ a.reference b.reference
   implementation := @Model.sum D _ _ a.implementation b.implementation
   correct := by rw [a.correct, b.correct]
@@ -41,6 +44,12 @@ constructed on the intended carriers. No type-model equality test is needed. -/
 def Basis.on (M : @Model D F) (T : TypeModel) : Basis T where
   frag := ⟨fun s => {c : F.Const s // D = T}⟩
   reference s c := (c.property ▸ M : @Model T F) s c.val
+
+/-- Carry a comparator through the carrier restriction. Only the
+underlying symbols are compared. The two carrier proofs are irrelevant. -/
+def Basis.onWith (M : @Model D F) (cmp : F.SymbolEq) (T : TypeModel) : Basis T :=
+  {Basis.on M T with symbolEq := fun s x y =>
+    (cmp s x.val y.val).map fun e => ⟨Subtype.ext e.down⟩}
 
 def Basis.onSelf (M : @Model D F) : @Pattern.Includes D _ _ (Basis.on M D).reference M :=
   ⟨fun _ c => ⟨c, rfl⟩, rfl⟩

@@ -73,7 +73,10 @@ def hol(dest, labels):
         f = dest / (name + "Script.sml")
         body = f.read_text().replace("open lemLib;", "open lemTheory;")
         start = 'val _ = new_theory "' + name + '"'
-        f.write_text(body.replace(start, start + ";\n" + (HERE / "Assertions.sml").read_text()))
+        proofs = (HERE / "Assertions.sml").read_text()
+        if n == "num":
+            proofs += (HERE / "Powers.sml").read_text()
+        f.write_text(body.replace(start, start + ";\n" + proofs))
         roots.append(name + "Theory.uo")
     includes = (HERE / "Holmakefile").read_text().strip()
     (dest / "Holmakefile").write_text(includes + " $(HOLDIR)/src/real/analysis $(HOLDIR)/src/sort\n")
@@ -127,9 +130,10 @@ def isabelle(dest, labels, archive):
 end
 """ % " ".join(names)
         f.write_text(body + audit)
+    shutil.copy(HERE / "NumberLaws.thy", dest)
     (dest / "ROOT").write_text("""session Lem_Number_Assertions = HOL +
   sessions "HOL-Library" "HOL-Combinatorics" "Word_Lib"
-  theories Lem_numAuxiliary Lem_num_extraAuxiliary
+  theories Lem_numAuxiliary Lem_num_extraAuxiliary NumberLaws
 """)
     subprocess.run(["isabelle", "build", "-d", dest.parent / "Word_Lib", "-d", dest,
                     "Lem_Number_Assertions"], check=True)

@@ -8,13 +8,14 @@ public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration.Unavailable
 
+mutual
+
 /-- A lexical hint for the val planner. Only local, preceding spellings
-matter. The actual directive must still resolve in its own frozen scope. -/
+matter. The actual directive must still resolve in its own frozen scope.
+Mutual structural recursion keeps nested imports reducible in the kernel. -/
 def sites (t : Surface.Target) (path : Key) (names : List (String × String)) :
     List Surface.Decl → List Key
   | [] => []
-  | ⟨_, .moduleDef x body⟩ :: ds =>
-    sites t (path ++ [x.val]) [] body ++ sites t path names ds
   | ⟨_, .spec x ascii _⟩ :: ds =>
     sites t path (((x.val :: ascii.toList).map (·, x.val)) ++ names) ds
   | ⟨_, .directive (.asciiRep .all .function ⟨x, []⟩ y)⟩ :: ds =>
@@ -22,7 +23,16 @@ def sites (t : Surface.Target) (path : Key) (names : List (String × String)) :
   | ⟨_, .directive (.termRep dst .function ⟨x, []⟩ _ .undefined)⟩ :: ds =>
     let keys := if dst == t then (names.lookup x.val).toList.map (fun n => path ++ [n]) else []
     keys ++ sites t path names ds
-  | _ :: ds => sites t path names ds
+  | ⟨_, d⟩ :: ds => moduleSites t path d ++ sites t path names ds
+termination_by structural ds => ds
+
+/-- Child declarations start a new block of local promises. -/
+def moduleSites (t : Surface.Target) (path : Key) : Surface.DeclNode → List Key
+  | .moduleDef x body => sites t (path ++ [x.val]) [] body
+  | _ => []
+termination_by structural d => d
+
+end
 
 def specPub (x : String) (ascii : Option String) (sig : Signature) (await := false) : Publication :=
   {unavailable := some (x, ascii, sig), awaitUndefined := await}

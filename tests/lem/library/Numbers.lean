@@ -8,6 +8,8 @@ import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
 import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
+import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+meta import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 
 /-! # Replay the integer, word and rational specifications from the original source files -/
 
@@ -53,6 +55,20 @@ private def checkRational (f : Surface.File) : Check Unit := do
     | _ => false
   unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
     reject default "kernel replay differs from the original fraction declarations"
+
+private def checkPower (f : Surface.File) (word : String) (files : List Surface.File) : Check Unit := do
+  let [checked, _] := files | reject default "missing power replay"
+  let key := word ++ "Pow"
+  let sites := f.decls.filter fun d => match d.val with
+    | .classDef _ x .. => x.val == "NumPow"
+    | .types [x] => x.name.val == word
+    | .spec x .. => x.val == key
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ => cls.root.val == "NumPow" && a.root.val == word
+    | .directive (.termRep .isabelle .function x ..) => x.root.val == key
+    | .value .. => inactiveBindings d.val == some [key]
+    | _ => false
+  unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default ("kernel replay differs from the original " ++ key ++ " declarations")
 
 private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface.File) : Check Surface.File := do
   let C := (Rational.catalogue p z .unit).withFloatHeads
@@ -184,6 +200,8 @@ assert fraction : rationalGreater (rationalFromFrac (~9) (~6)) (1 : rational)
 assert reduced : integerLess (rationalDenominator (rationalFromFrac 12 9)) 4
 assert fractionSign : rationalLess (rationalFromFrac 9 (~6)) (~1)
 assert zero : rationalGreater (rationalFromFrac 5 0) 0
+assert {isabelle} power32 : int32Greater ((2 : int32) ** 32) 0
+assert {isabelle} power64 : int64Greater ((2 : int64) ** 32) 0
 assert {hol} decimal : naturalGreater (naturalOfString \"f?A1\") 5000
 assert {hol} floor : integerLess (integerDiv_t (~7) 3) (~2)
 assert {hol} truncation : integerLess (integerRem_t (~7) 3) 0"
@@ -205,7 +223,7 @@ private def standard (t : Surface.Target) (num ext : Surface.File) : Check (Nat 
       unless (linked.world.lookup ["Num_extra", key]).isSome == (t == .hol) do
         reject default ("unexpected availability of " ++ key)
     let expected := [true, true, true, true, true, true, false, true, true, true, false]
-    unless result == expected ++ (if t == .hol then [true, true, false] else []) do
+    unless result == expected ++ (if t == .hol then [true, true, false] else [false, true]) do
       reject default ("bad answers under the standard policy: " ++ reprStr result)
     return (f.decls.length, g.decls.length)
 
@@ -221,6 +239,8 @@ public def main (args : List String) : IO Unit := do
   let ext ← source path "num_extra.lem" "ceae0f3ab2d04641c9b97ca276328f33c0774e71c6db63f4f2fea82519ea1c89"
   IO.ofExcept ((checkReal num).mapError toString)
   IO.ofExcept ((checkRational num).mapError toString)
+  IO.ofExcept ((checkPower num "int32" Powers.Examples.files32.val).mapError toString)
+  IO.ofExcept ((checkPower num "int64" Powers.Examples.files64.val).mapError toString)
   let run (p : Profile) (z : p.choice Rat) (n : Nat) := do
     let installed ← IO.ofExcept ((audit p z num ext).mapError toString)
     unless installed == n do throw (IO.userError "catalogue size changed")

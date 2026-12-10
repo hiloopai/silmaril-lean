@@ -115,10 +115,10 @@ private def atomExpr (readExpr : ReadExpr) : P Expr := located do
     next
     if ← accept ")" then return .lit .unit
     let e ← full
-    let node ←
-      if ← accept ":" then pure (ExprNode.typed e (← ty))
-      else if ← accept "," then pure (.tuple (e :: (← sepBy1 "," full)))
-      else pure (.paren e)
+    let node ← match ← peek with
+      | .sym ":" => next; pure (ExprNode.typed e (← ty))
+      | .sym "," => next; pure (.tuple (e :: (← sepBy1 "," full)))
+      | _ => pure (.paren e)
     expect ")"
     return node
   | .sym "begin" =>

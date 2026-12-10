@@ -45,6 +45,48 @@ private def mixedRun (target : Surface.Target) (src : String) : Elaboration.Chec
   (Elaboration.linkSourcesWith _ D a.hooks [("client.lem", src)]).map fun b =>
     b.development.claims.map Elaboration.Claim.run
 
+-- The Core carriers coincide, but the factory keys and results differ.
+private def pairTag := "
+class (Tag 'a) val tag [`alias`] : 'a -> bool end
+instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
+"
+private def tripleTag := "
+instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end
+"
+private def tags := pairTag ++ tripleTag ++ "
+instance forall 'a. Tag 'a => (Tag (list 'a))
+  let tag xs = match xs with [] -> false | x :: _ -> tag x end
+end
+class (Right 'a) val right : 'a -> bool end
+instance forall 'a 'b. Tag 'a => (Right ('b * 'a))
+  let right xy = match xy with (_,y) -> tag y end
+end
+val both : forall 'a. Tag 'a => 'a -> 'a -> bool
+let both x y = tag x
+val other : forall 'a. Tag 'a => 'a -> list 'a -> bool
+let other x y = tag x
+"
+
+private def tagUses := "
+let flat = tag (true,true,true)
+let nested = alias (true,(true,true))
+assert p : flat
+assert q : nested
+assert l : tag [(true,true,true)]
+assert r : tag [(true,(true,true))]
+assert a : right (false,(true,true,true))
+assert b : right (false,(true,(true,true)))
+assert c : both (true,true,true) (false,true,false)
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (mixedRun t (tags ++ tagUses)).toOption == some [true,false,true,false,true,false,true] &&
+  !(mixedRun t (pairTag ++ "assert bad : tag (true,true,true)")).isOk &&
+  !(mixedRun t (tags ++ "let x = (true,true,true) assert bad : tag x")).isOk &&
+  !(mixedRun t (tags ++ "assert bad : both (true,true,true) (true,(true,true))")).isOk &&
+  !(mixedRun t (tags ++ "assert bad : other (true,true,true) [(true,(true,true))]")).isOk &&
+  !(mixedRun t (tags ++ "assert bad : tag [(true,true,true);(true,(true,true))]")).isOk
+
 private def pairs := "
 class (Ord 'a)
   val (<) : 'a -> 'a -> bool

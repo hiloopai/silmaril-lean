@@ -29,8 +29,8 @@ private def exercise {H : Header} {G : Group H} {I : TypeModel} (h : G.Realizes 
       total := total + 1
   return total
 
-private def check {E : Source.Env} {dss : Source.Decls} {I : TypeModel}
-    (gs : Source.Groups ["Test"] E dss) (h : gs.Realizes I) : Except String Nat :=
+private def check {path : Elaboration.Key} {E : Source.Env} {dss : Source.Decls} {I : TypeModel}
+    (gs : Source.Groups path E dss) (h : gs.Realizes I) : Except String Nat :=
   match gs, h with
   | .nil, _ => .ok 0
   | .cons _ rest, e => do return (← exercise e.1) + (← check rest e.2)
@@ -41,10 +41,31 @@ private def parse (path : String) : IO Source.Decls := do
   if ds.isEmpty then throw (IO.userError s!"no type declarations in {path}")
   return ds
 
-private def accepted (ds : Source.Decls) : IO Unit := do
-  let gs ← IO.ofExcept (Source.elaborateGroups ["Test"] env ds)
-  let count ← IO.ofExcept (check gs (gs.realizes types))
+private def accepted (ds : Source.Decls) (path : Elaboration.Key := ["Test"])
+    (E : Source.Env := env) (I : TypeModel := types) : IO Unit := do
+  let gs ← IO.ofExcept (Source.elaborateGroups path E ds)
+  let count ← IO.ofExcept (check gs (gs.realizes I))
   IO.println s!"{ds.length} {ds.flatten.length} {count}"
+
+/-- Check the PPC machine type groups, including the 29 live fields of
+`instruction_instance`. Supply the external library type profiles only. -/
+private def ppc (root : String) : IO Unit := do
+  let dir := root ++ "/examples/ppcmem-model/"
+  let mut E := Source.Env.initial
+  for (m, x) in [(["Num"], "int32"), ([], "string"), (["Basic_classes"], "ordering")] do
+    E := E.external m x ⟨[], [], []⟩
+  for (m, x) in [([], "set"), (["Maybe"], "maybe")] do
+    E := E.external m x ⟨[.ty], ["a"], []⟩
+  E := E.external ["Map"] "map" ⟨[.ty, .ty], ["k", "v"], []⟩
+  let relation ← parse (root ++ "/library/relation.lem")
+  E := (← IO.ofExcept (Source.elaborateGroups ["Relation"] E relation)).env
+  let rec files (E : Source.Env) (I : TypeModel) : List String → IO Unit
+    | [] => do accepted (← parse (dir ++ "machineDefTypes.lem")) ["MachineDefTypes"] E I
+    | name :: rest => do
+      let ds ← parse (dir ++ name ++ ".lem")
+      let gs ← IO.ofExcept (Source.elaborateGroups [name.capitalize] E ds)
+      files gs.env (gs.install I) rest
+  files E .unit ["bitwiseCompatibility", "machineDefUtils", "machineDefFreshIds", "machineDefValue"]
 
 private def rejected (ds : Source.Decls) : IO Unit := do
   let .error diag := Source.elaborateGroups ["Test"] env ds
@@ -61,6 +82,7 @@ public def main (args : List String) : IO Unit := do
   let coq ← parse (root ++ "/tests/backends/coq_test.lem")
   let [irregular, empty] := coq.drop 14 | throw (IO.userError "unexpected Coq fixture")
   accepted (coq.take 14)
+  ppc root
   rejected [irregular]
   rejected [empty]
   for file in errors do rejected (← parse file)

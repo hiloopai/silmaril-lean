@@ -9,6 +9,22 @@ open Core
 
 variable {u v : World}
 
+theorem initial_symbolEq (s) (x y : World.initial.frag.Const s) :
+    (World.initial.symbolEq s x y).isSome ↔ x = y := by
+  change (Data.symbolEq.sum Lists.symbolEq s x y).isSome ↔ x = y
+  cases x <;> cases y <;>
+    simp [Fragment.SymbolEq.sum, Data.symbolEq, Lists.symbolEq]
+  · exact (Fragment.SymbolEq.ofDecidable_iff (F := Data.fragment) _ _ _ _).trans ⟨congrArg Sum.inl, Sum.inl.inj⟩
+  · exact (Fragment.SymbolEq.ofDecidable_iff (F := Lists.fragment) _ _ _ _).trans ⟨congrArg Sum.inr, Sum.inr.inj⟩
+
+theorem symbolEq (f : Extension u v) (s : Scheme) (x y : u.frag.Const s) :
+    (v.symbolEq s (f.hom s x) (f.hom s y)).isSome = (u.symbolEq s x y).isSome := by
+  induction f with
+  | id | note | replace => rfl
+  | add w _ t => exact Fragment.SymbolEq.sum_left w.symbolEq (Single.symbolEq t) s x y
+  | install w p => exact Fragment.SymbolEq.sum_left w.symbolEq p.symbolEq s x y
+  | comp e f ih ig => exact (ig (e.hom s x) (e.hom s y)).trans (ih x y)
+
 theorem runtimeAt {D : TypeModel} (f : Extension u v) (h : u.types = D) :
     @Model.reduct D _ _ f.hom (v.runtimeAt (f.types_eq.trans h)) = u.runtimeAt h := by
   induction f with

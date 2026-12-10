@@ -33,6 +33,7 @@ def atCarriers {D E : TypeModel} {a : Rules} (f : Adapter a D) (h : D = E) :
     { plan := k.plan
       install w hr hd := k.install w hr (hd.trans h.symm)
       installStep w hr hd := k.installStep w hr (hd.trans h.symm)
+      propose w hr hd := k.propose w hr (hd.trans h.symm)
       expression w hr hd := k.expression w hr (hd.trans h.symm) }
   ⟨g, by cases h; rfl⟩
 
