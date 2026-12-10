@@ -344,6 +344,21 @@ directives and tests. Isabelle's two primitive word powers stay in.
 | HOL4 | 1383/1428 | 357/367 | 111 |
 | Isabelle | 1395/1428 | 359/367 | 109 |
 
+Append `--powers` followed by one or more of the names below to restore
+those groups at their original spans. Selecting all three uses every
+Num declaration. The driver reports the first failure separately on
+each target and exits with a failure if either link fails.
+
+| Source | Signature | First unsupported expression |
+| --- | --- | --- |
+| [gen_pow_aux][genpow] | `forall 'a. ('a -> 'a -> 'a) -> 'a -> 'a -> nat -> 'a` | Line 368 matches the exponent on 0, 1 and an offset of 2. The recursive call halves it and changes both the accumulator and the base. |
+| [rationalPowInteger][ratpow] | `rational -> integer -> rational` | Line 1507 branches on zero and sign. The recursive results are multiplied or divided by the base. |
+| [realPowInteger][realpow] | `real -> integer -> real` | Line 1688 uses the same scheme at the real type. |
+
+The measure for the last two is the natural absolute value of the
+integer exponent. All three need the actual arithmetic and comparison
+instances at their declaration sites.
+
 The driver compares the entire ordered list of assertion keys and
 expression spans with the selected source. It also checks the scheme
 of every Num primitive and evaluates both directions of the signed
@@ -428,6 +443,9 @@ the compiler or equate its printer choices with the ordinary source bodies.
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
+[genpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L381
+[ratpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1520
+[realpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1686-L1703
 [extra]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem
 [nat]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/arithmeticScript.sml
 [int]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/integer/integerScript.sml

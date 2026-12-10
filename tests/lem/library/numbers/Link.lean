@@ -14,11 +14,14 @@ open Tests.Numbers (reals predicates)
 
 -- Only the three recursive powers and their dependent declarations
 -- are left out. Isabelle's word powers do not use gen_pow.
-private def powers (t : Surface.Target) (d : Surface.Decl) : Bool :=
+private def omitted (t : Surface.Target) (keep : List String) (d : Surface.Decl) : Bool :=
   let i := d.span.start.line
-  (366 ≤ i && i ≤ 381) || (1505 ≤ i && i ≤ 1520) || (1686 ≤ i && i ≤ 1703) ||
-  (1990 ≤ i && i ≤ 1993) || (2028 ≤ i && i ≤ 2031) ||
-  (t == .hol && ((903 ≤ i && i ≤ 911) || (1096 ≤ i && i ≤ 1104) || i == 1895 || i == 1925))
+  let gen := (366 ≤ i && i ≤ 381) || (t == .hol &&
+    ((903 ≤ i && i ≤ 911) || (1096 ≤ i && i ≤ 1104) || i == 1895 || i == 1925))
+  let rat := (1505 ≤ i && i ≤ 1520) || (1990 ≤ i && i ≤ 1993)
+  let real := (1686 ≤ i && i ≤ 1703) || (2028 ≤ i && i ≤ 2031)
+  (gen && !keep.contains "gen_pow_aux") || (rat && !keep.contains "rationalPowInteger") ||
+    (real && !keep.contains "realPowInteger")
 
 private def labels (t : Surface.Target) (owner : String) (f : Surface.File) :=
   f.decls.filterMap fun d => match d.val with
@@ -54,8 +57,9 @@ private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.ty
             abs32 x == x.abs && abs64 y == y.abs do
           reject default s!"incorrect word conversion at {i}"
 
-private def checkNum (t : Surface.Target) (bool cls num : Surface.File) : Check (Nat × Nat × Nat) :=
-  let f := { num with decls := num.decls.filter fun d => !powers t d }
+private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : Surface.File) :
+    Check (Nat × Nat × Nat) :=
+  let f := { num with decls := num.decls.filter fun d => !omitted t keep d }
   let fs := [bool, cls, f]
   (Standard.prepare t fs (some predicates) (some (reals t))).bind fun p =>
   let hooks := ((Directives.Linker.Fallback.adapter t p.types).combine p.adapter rfl).hooks
@@ -63,8 +67,11 @@ private def checkNum (t : Surface.Target) (bool cls num : Surface.File) : Check 
     unless d.separated do reject default "overlapping registry"
     let claims := d.claims.filter (fun c => c.key.head? == some "Num")
     let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
+    let excluded := (if t == .hol && !keep.contains "gen_pow_aux" then 2 else 0) +
+      (if keep.contains "rationalPowInteger" then 0 else 4) +
+      (if keep.contains "realPowInteger" then 0 else 4)
     unless actual == labels t "Num" f && (labels t "Num" num).length == 367 &&
-        claims.length == (if t == .hol then 357 else 359) do
+        claims.length + excluded == 367 do
       reject default s!"unexpected assertion set ({claims.length})"
     let ops := (p.numbers.operations.filter (·.owner == "Num")).map (fun op => (op.key, op.ty))
     let scalars := (Scalar.externals.filter (fun e => e.key.head? == some "Num")).map (fun e => (e.key, e.ty))
@@ -80,13 +87,19 @@ private def checkNum (t : Surface.Target) (bool cls num : Surface.File) : Check 
     return (f.decls.length, claims.length, specs.length)
 
 public def main (args : List String) : IO Unit := do
-  let [dir] := args | throw (IO.userError "expected a pinned Lem library directory")
+  let dir :: keep := args | throw (IO.userError "expected a pinned Lem library directory")
   let read (name : String) := do
     let path := System.FilePath.mk dir / name
     IO.ofExcept ((Surface.parseFileNamed name (← IO.FS.readFile path)).mapError toString)
   let bool ← read "bool.lem"
   let cls ← read "basic_classes.lem"
   let num ← read "num.lem"
+  let mut failed := false
   for t in [Surface.Target.hol, .isabelle] do
-    let (nodes, claims, prim) ← IO.ofExcept ((checkNum t bool cls num).mapError toString)
-    IO.println s!"{repr t} checked {nodes}/{num.decls.length} Num nodes, {claims}/367 assertions and {prim} primitive schemes"
+    match checkNum t keep bool cls num with
+    | .error e =>
+      failed := true
+      IO.eprintln s!"{repr t} {e}"
+    | .ok (nodes, claims, prim) =>
+      IO.println s!"{repr t} checked {nodes}/{num.decls.length} Num nodes, {claims}/367 assertions and {prim} primitive schemes"
+  if failed then throw (IO.userError "Num replay failed")

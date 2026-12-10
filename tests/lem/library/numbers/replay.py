@@ -139,7 +139,7 @@ end
     print("Isabelle2026 proved 369 closed assertions without oracles.")
 
 
-def lean(src, tmp):
+def lean(src, tmp, powers):
     """Typecheck original sites. Mathematical operations have no evaluator."""
     lib = src / "library"
     check_bundle([lib / (n + ".lem") for n in MODULES], SOURCES)
@@ -150,7 +150,7 @@ def lean(src, tmp):
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
     subprocess.run([*run, "-o", out, here / "Logical.lean"], cwd=repo, check=True)
     search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
-    subprocess.run([*run, "--run", here / "Link.lean", lib], cwd=repo,
+    subprocess.run([*run, "--run", here / "Link.lean", lib, *powers], cwd=repo,
                    env=dict(os.environ, LEAN_PATH=search), check=True)
 
 
@@ -158,13 +158,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
     parser.add_argument("target", choices=[*GENERATED, "lean"])
+    parser.add_argument("--powers", nargs="+", default=[],
+                        choices=["gen_pow_aux", "rationalPowInteger", "realPowInteger"],
+                        help="also check these recursive definitions and their dependants in Lean")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
+    if args.powers and args.target != "lean":
+        parser.error("--powers applies only to the Lean replay")
     if args.target == "isa" and not args.word_lib:
         parser.error("isa requires --word-lib")
     with tempfile.TemporaryDirectory() as tmp:
         if args.target == "lean":
-            lean(args.lem.resolve(), Path(tmp))
+            lean(args.lem.resolve(), Path(tmp), args.powers)
             return
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)
