@@ -326,7 +326,7 @@ private def machine (w : String) : Sources := [
 
 private def sets : Sources := [
   ("basic_classes.lem", "type ordering = LT | EQ | GT
-    class (SetType 'a) val setElemCompare : 'a -> 'a -> ordering end
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end
     instance (SetType bool) let setElemCompare x y = EQ end"),
   ("set.lem", "open import Basic_classes
     val empty : forall 'a. SetType 'a => set 'a

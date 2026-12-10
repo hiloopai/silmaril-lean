@@ -95,7 +95,7 @@ later imports. Apply `Library.Collections.Realized.shallow` to a dictionary. -/
 theorem Linked.collection (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
     (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)
     (key : s.key x.val = o.slot.key) :
-    ∃ cs f, Library.Collections.Origin t s cs o (.spec x ascii ty) ∧
+    ∃ info f, Library.Collections.Origin t s info o (.spec x ascii ty) ∧
       d.prepared.collections o = some f ∧ Library.Collections.Realized o f d.development.world.frame :=
   Proofs.collection d job key
 

@@ -327,7 +327,7 @@ public theorem word {ss} (d : Linked t ss) {s l x ty e}
 public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
     (job : Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)
     (key : s.key x.val = o.slot.key) :
-    ∃ cs f, Library.Collections.Origin t s cs o (.spec x ascii ty) ∧
+    ∃ info f, Library.Collections.Origin t s info o (.spec x ascii ty) ∧
       d.prepared.collections o = some f ∧ Library.Collections.Realized o f d.development.world.frame := by
   have here := (areaAt key).trans (collectionArea o)
   obtain ⟨_, _, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
