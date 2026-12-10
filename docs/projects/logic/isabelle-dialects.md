@@ -135,6 +135,39 @@ unchanged. The empty family is initial in the inclusion order. Its
 institution is not initial among all institutions and comorphisms
 (`Isabelle.pure_not_initial`).
 
+## A dialect change that loses a resource model
+
+The [ILL example](../../../Silmaril/Logic/Isabelle/Dialect/ILL.lean)
+uses one vocabulary and two rule sets. In `Isabelle.Logics.ILL`,
+`Restricted.axioms` omits `context4b`. Adding it gives the
+[literal release](isabelle-ill.md) `axioms`. The resulting `inclusion`
+preserves proof and model consequence for arbitrary premises. Neither
+kind of consequence reflects back across the arrow.
+
+Take the encoded object sequent `⊢ 0`. The literal rules prove it.
+In the restricted token model the empty antecedent supplies the unit,
+while additive zero denotes the empty set. Its Pure expansion therefore
+refutes the sequent. By satisfaction, it cannot be the reduct of any
+literal model. `literal_inhabited` shows that the literal room has models.
+At the same vocabulary, `requirement_separation` gives the sequent under
+the literal requirement and refutes entailment under the restricted one.
+
+```lean
+module
+import Silmaril.Logic.Isabelle.Dialect.ILL
+
+open Silmaril.Logic.Isabelle
+
+example : Dialect.ILL.resource Logics.ILL.tokens ∉
+    Set.range (Dialect.inst.{0}.I.map Dialect.ILL.inclusion).mod.obj :=
+  Dialect.ILL.resource_outside_range Logics.ILL.tokens
+```
+
+This failure of expansion concerns a **change of dialect**. The
+`Ground.fromNative` maps from rule-closed theories into each fixed
+dialect are still model-expansive. The sequent is an ILL judgment, so
+its derivation does not establish a contradiction in Pure.
+
 ## Native logics and abstract constructions
 
 Import [`Dialect.Native`](../../../Silmaril/Logic/Isabelle/Dialect/Native.lean)
