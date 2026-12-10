@@ -23,7 +23,10 @@ also apply to dirty padding. Index zero is the low end of each row.
 | TILELOADD, TILELOADDT1 | `tileloadd` preserves rows below the restart row, copies the active suffix and zeros its padding and upper rows. |
 | TILESTORED | `tilestored` exposes only the active suffix as a partial byte family. |
 
-Transfers require `start < rows`. Successful transfers, zeroing and dots
+AMX-E3 transfers require `start < rows` and `colsb % 4 = 0`.
+`transfer_guard` and `canTransfer_iff` give the exact acceptance condition
+for both directions. A 1×3-byte tile can be configured and zeroed but
+cannot be loaded or stored. Successful transfers, zeroing and dots
 reset `start`. Other tiles retain every bit. Reserved config bytes, addresses,
 strides, ordering of overlapping stores, faults and cache hints are outside
 the typed interface.
