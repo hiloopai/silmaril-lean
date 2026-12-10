@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Development.Continuation.Thms
-public import Silmaril.Logic.Lem.Development.Primitives.Reinterpret
+public import Silmaril.Logic.Lem.Development.Elimination.Thms
 public import Silmaril.Logic.Lem.Development.Recursive.Thms
 public import Silmaril.Logic.Lem.Development.Targets.Certificates
 
