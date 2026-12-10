@@ -13,8 +13,8 @@ all five earlier-stage streams in this run.
 The table below is derived from [model.sexp][raw]. The selector declaration
 ID is 2147484129. Each application has the Load's Event as its argument.
 Event identity consists of the AST ID and its nullary constructor
-declaration ID within this invocation. Constructor enumeration order
-differs from aid order.
+declaration ID within this invocation. Constructor enumeration order agrees
+with aid order here. The two orders need not agree.
 
 | Aid | Action | Event AST / declaration | Active | Clock | Primitive | Selector result AST / declaration |
 |---:|---|---|---|---:|---|---|
@@ -52,6 +52,7 @@ relies on initial-first order in this profile.
 tools/cerberus-bmc/capture-prefix.sh /tmp/cerb-pin /tmp/prefix-observed --model
 T=Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded
 lake build --wfail +$T.Observed.Projection.Model.Audits +$T.Observed.Projection.Audits +$T.Observed.Audits +$T.Calls.Thms
+lake build --wfail +Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Audits +tests.cerberus.BmcObservedPrefix
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean
 ```
 
@@ -73,8 +74,8 @@ about uniqueness or the status of the final non-SAT check follows.
 * The gzip files preserve the observer's raw text dumps of the Generic
   assertion list, the 1714 installed solver assertions and the model.
   The [manifest][hash] covers uncompressed bytes. These are Z3 printer
-  outputs for inspection. Lean parses the observer record and earlier
-  streams, without interpreting the printer text or proving queue installation.
+  outputs. The [two-root check](#two-installed-address-roots) interprets
+  a slice of these dumps. Queue installation remains an observation.
 * The [input hashes][inputs] cover C, CAT and the executable. The observer
   has a [separate digest][patchhash]. The [original manifests][base]
   also describe the matching versions, runtime, shared libraries, preceding
@@ -128,11 +129,89 @@ ordinary CAT. Other controls damage scope, application arguments, clocks,
 locations, roles, activity evidence or the report. Reordering the model
 tables succeeds.
 
-The kernel results start at decoded inputs. Process provenance, observer
+The RF and location results start at decoded inputs. Process provenance, observer
 fidelity, Z3 evaluation, file parsing and this concrete acceptance run
 remain outside the proofs. There is no proof of native encoding equivalence,
 schedule realization, solver correctness, completeness or arbitrary C inputs.
 
+## Two installed address roots
+
+The [pinned encoder][addresses] installs base and maximum equations
+for every action with an address. The Store with aid 4 is inactive,
+yet both equations are unguarded. The [display][display] assigns
+`_502_546!107` the value `null_pnvi`. It gives the Event base 67484
+and maximum 67487 but omits the result of `get_addr(null_pnvi)`.
+There is no second active span.
+
+| [Installed][installed] slot | [Generic][generic] slot | Decoded address equality |
+|---|---|---|
+| 490 | 311 | E4 base equals the selector applied to the displayed pointer |
+| 497 | 318 | E4 maximum equals the let-bound address constructed from the selector's index plus 3 |
+
+All slots are zero based. [Installed.certified][installed-thms] is a
+closed kernel check of a [sparse transcription][installed-defs]. Lean
+reads the two complete printed expressions and seven define-fun forms
+at display positions 34, 94, 96, 103, 104, 132 and 133. It checks the
+pointer constant, clock, base, guard, aid, kind and maximum, including
+the formal argument, sort, ordered ite branches and fallback of each
+function. The maximum root retains the let and its address constructor.
+The variable is available only in the body. Both sides of each equality
+denote addresses.
+
+The restricted signature reconstructs the seven Event names, the two
+observed EventType values and the [pointer][ptr-sort] and [address][addr-sort]
+datatypes. It does not recover a native declaration table. The pointer
+selector is field 1 of constructor 0. The index is field 0 of the sole
+address constructor. The interpretation uses `Body1.Pointer.address`
+and `SameLoc.Address`. An allocated pointer supplies its own address.
+Each completion chooses one address for null and one for the function
+constructor. The displayed definitions stay fixed.
+
+For every such completion `c`, `base_iff certified c` and
+`max_iff certified c` each give truth of that installed root iff
+`c.nullIndex = 67484`. The [proof][installed-proof] evaluates the
+decoded terms, then uses constructor injectivity and integer arithmetic.
+`completions` supplies one extension with null index 67484 satisfying
+both and one with 0 falsifying both. Both set the unused function index
+to 0. No value for the hidden native selector was observed. The other
+131 displayed bodies and unprinted ordinary functions such as `sc!185`
+are outside this interpretation. No assignment to them is required.
+
+### Attachment and limits
+
+The executable [packet regression][test] decompresses the three files
+from this session and parses ordered S-expressions, preserving bars,
+child order and duplicate positions. `connected` transports the certificate
+to the input lookups of any successful check. It establishes the counts
+(1,714 installed, 1,532 Generic, 138 definitions) and the entire Generic
+block starting at 179. Selected trees must agree exactly, modulo whitespace.
+Even changing both streams to the same well-typed tautology fails.
+The test compares all seven displayed aids, kinds, clocks, activity and
+active endpoints as a multiset with the already checked observer rows.
+The printed terms carry no session nonce or native AST identity. Their
+association to the process relies on the existing fixture and manifest.
+
+The closed theorem starts at the reified text. File IO, decompression,
+matching the transcription to the complete files and comparing the observer
+rows run outside the kernel. Following the [earlier seven-root certificate][seven],
+the occurrence check is separate from satisfaction under a single shared
+interpretation. That earlier six-Event receipt has different ordinals and
+cannot supply this selector. The remaining 1,712 installed positions
+(0–489, 491–496, 498–1713) have no satisfaction proof here. A future
+extension can reuse the ordered lookups and check additional typed roots
+against the same completion. A diagnostic count of simplified terms
+cannot establish satisfaction of the entire queue.
+
+[installed-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Defs.lean
+[installed-thms]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Thms.lean
+[installed-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed.lean
+[seven]: cerberus-bmc-reverse-ordinary.md#seven-installed-pnvi-roots
+[installed]: ../../tests/cerberus/fixtures/prefix-model-v1/installed.txt.gz
+[generic]: ../../tests/cerberus/fixtures/prefix-model-v1/generic.txt.gz
+[display]: ../../tests/cerberus/fixtures/prefix-model-v1/interpretation.txt.gz
+[addresses]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L828-L834
+[ptr-sort]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L566-L616
+[addr-sort]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_sorts.ml#L239-L266
 [pin]: https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a
 [packet]: ../../tests/cerberus/fixtures/prefix-model-v1
 [raw]: ../../tests/cerberus/fixtures/prefix-model-v1/model.sexp

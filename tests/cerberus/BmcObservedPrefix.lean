@@ -1,5 +1,6 @@
 module
 
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Model.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
@@ -569,6 +570,61 @@ private def allocationRoot (d : List Ast) (s : Layout) (x : Cut) (b : Allocation
     let [_,ty] ← fields "Ctype" (← parseTagged? r.ty) | none
     guard (printTagged ty == "(Basic (Integer (Signed (Int_))))")
 
+open Silmaril.Logic.Smt (SE) in
+private def printerForms (name : String) : IO (List SE) := do
+  let f ← IO.Process.output {cmd := "gzip", args := #["-dc",
+    s!"tests/cerberus/fixtures/prefix-model-v1/{name}.txt.gz"]}
+  unless f.exitCode == 0 do throw (IO.userError name)
+  let some xs := Skeleton.Installed.read f.stdout | throw (IO.userError s!"printer grammar: {name}")
+  return xs
+
+open Skeleton.Installed Observed.Projection.Model in
+private def installedTests (m : Sample) : IO Unit := do
+  let ins ← printerForms "installed"
+  let gen ← printerForms "generic"
+  let defs ← printerForms "interpretation"
+  unless m.session == "0114c17a-09a0-40c5-954c-c77d76dd4ea2" && m.count == ins.length do
+    throw (IO.userError "installed scope")
+  let t ← match ok : connect ins gen defs with
+    | none => throw (IO.userError "ordered installed packet")
+    | some t =>
+      have h := (connected ok).1
+      have _ := base_iff h
+      have _ := max_iff h
+      pure t
+  let some r490 := ins[490]? | throw (IO.userError "short installed")
+  let some r497 := ins[497]? | throw (IO.userError "short installed")
+  let some f96 := defs[96]? | throw (IO.userError "short display")
+  let some d := t.model | throw (IO.userError "selected model definitions")
+  let obs := m.rows.map fun r =>
+    (⟨r.aid,if r.read then .load else .store,r.clock,r.cell.map fun c => (c.base,c.last)⟩ : Observation)
+  unless obs.Perm (events.map d.observe) && d.observe .e4 == ⟨4,.store,1,none⟩ do
+    throw (IO.userError "printed Event interpretations disagree with sampled rows")
+  -- Keep Generic and installed synchronized. Truth alone must not pass.
+  let some taut := one "(= (addr!159 |#E_4|) (addr!159 |#E_4|))" | throw (IO.userError "syntax")
+  unless (Skeleton.Installed.decode taut).isSome do throw (IO.userError "typed substitute")
+  let some off := one (maxText.replace " 3)" " 4)") | throw (IO.userError "offset syntax")
+  for (i,j,r) in [(490,311,taut),(497,318,taut),(490,311,r497),(497,318,r490),(497,318,off)] do
+    if (connect (ins.set i r) (gen.set j r) defs).isSome then
+      throw (IO.userError "accepted changed occurrence")
+  if (connect ins (gen.set 311 taut) defs).isSome ||
+      (connect (ins.eraseIdx 490) gen defs).isSome ||
+      (connect ins gen (defs.set 0 f96)).isSome then
+    throw (IO.userError "stage, count or duplicate name")
+  for text in [maxText.replace "get_index_pnvi" "get_addr",
+      maxText.replace "(get_addr _502_546!107)" "a!1",baseText.replace "|#E_4|" "|#E_7|",
+      baseText.replace "_502_546!107" "a!1"] do
+    let some x := one text | throw (IO.userError "bad term syntax")
+    if (Skeleton.Installed.decode x).isSome then throw (IO.userError "sort or scope")
+  for name in ["|addr!159|","get_addr","|#E_4|"] do
+    let some x := one s!"(define-fun {name} () Int 0)" | throw (IO.userError "alias syntax")
+    if (connect ins gen (defs.set 0 x)).isSome then throw (IO.userError "name collision")
+  let some base := definitions.lookup 96 | throw (IO.userError "base definition")
+  for text in [base.replace "67484" "67488",base.replace "67488" "67484",
+      base.replace "Event" "Int",base.replace "= x!0" "= x!1"] do
+    let some x := one text | throw (IO.userError "mutated definition syntax")
+    if (connect ins gen (defs.set 96 x)).isSome then throw (IO.userError "changed display")
+
 open Silmaril.Compiler.Core.Verified.GlobalReader Observed.Projection.Model in
 private def modelTests {p : TypedProfile.FileProjection} {fuel : Nat} (lib : Calls.Library p)
     (q : Chain.Selected p fuel) (x : Cut) (es : List Skeleton.Emission)
@@ -593,6 +649,7 @@ private def modelTests {p : TypedProfile.FileProjection} {fuel : Nat} (lib : Cal
   let some k := Generic.Receipt.checkStatic g u es | throw (IO.userError "typed site bijection")
   let verify := Observed.Projection.Model.decode k x nonce
   let some h := verify m | throw (IO.userError "model association or witness check")
+  installedTests m
   have _ := endpoints h
   have _ := witness h
   let z := choices h.rows
