@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Scheduling.Defs
 import Silmaril.Proofs.Logic.Lem.Scheduling.Graph
+import Silmaril.Proofs.Logic.Lem.Scheduling.Priority
 import Mathlib.Tactic.SplitIfs
 import Silmaril.Proofs.Logic.Lem.Scheduling.Validation
 
@@ -16,12 +17,12 @@ private def push {v} (h : xs.Perm (f :: ys)) (a : TypedFile t reg w f v)
     (b : Build t a.register v ys) : Build t reg w xs :=
   ⟨f :: b.order, h.trans (b.perm.cons _), b.exports, b.world, .cons a b.files⟩
 
-private theorem step (h : First (reg.map Prod.fst) xs f ys) :
+private theorem step (h : Next (reg.map Prod.fst) xs f ys) :
     buildChain t reg w hooks (n+1) xs =
-      (elaborateFileWith t reg w hooks f (ready.mpr (first_deps h))).bind fun a =>
+      (elaborateFileWith t reg w hooks f (ready.mpr (next_deps h))).bind fun a =>
         (buildChain t a.2.register a.1 (hooks.forward a.2.code.extension) n ys).map
-          (push (first_perm h) a.2) := by
-  obtain ⟨p, hp, rfl, rfl⟩ := pick_of_first h
+          (push (next_perm h) a.2) := by
+  obtain ⟨p, hp, rfl, rfl⟩ := pick_of_next h
   cases xs with
   | nil => cases h
   | cons g gs =>
@@ -52,7 +53,7 @@ theorem chain_classify (s : Schedule (reg.map Prod.fst) xs order) (enough : orde
       | zero => simp at enough
       | succ n =>
         rw [step first]
-        cases he : elaborateFileWith t reg w hooks f (ready.mpr (first_deps first)) with
+        cases he : elaborateFileWith t reg w hooks f (ready.mpr (next_deps first)) with
         | error err => exact ⟨[], f, fs, rfl, reg, w, .nil .., _, he⟩
         | ok a =>
           obtain ⟨v, a⟩ := a
@@ -80,12 +81,12 @@ theorem chain_eq (s : Schedule (reg.map Prod.fst) xs order)
         | zero => simp at enough
         | succ n =>
           rw [step first, step first']
-          cases elaborateFileWith t reg w hooks f (ready.mpr (first_deps first)) with
+          cases elaborateFileWith t reg w hooks f (ready.mpr (next_deps first)) with
           | error => rfl
           | ok a =>
             obtain ⟨v, a⟩ := a
             simp only [Except.bind]
-            have perm := ((first_perm first).symm.trans (p.trans (first_perm first'))).cons_inv
+            have perm := ((next_perm first).symm.trans (p.trans (next_perm first'))).cons_inv
             rw [ih (tail_schedule a hn tail) (tail_schedule a hn' tail')
               (Nat.le_of_succ_le_succ enough) perm]
             cases buildChain t a.register v (hooks.forward a.code.extension) n rest' <;> rfl

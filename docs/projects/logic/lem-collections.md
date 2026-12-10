@@ -267,3 +267,32 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests 
 [default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L138-L141
 [find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L17-L24
 [convert]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L32-L36
+
+## Transitive closure through the source linker
+
+[Client.Closure](../../../Silmaril/Logic/Lem/Library/Collections/Client/Closure.lean)
+links both aliases, the complete [closure specification block][closure]
+and a re-export. It shares Standard's class inventory and carriers.
+The mathematical supply gives positive reachability. No foreign
+values are supplied. `comparisons_unavailable` checks the signatures
+and runtime absence of both comparison variants.
+
+`linked_ok` certifies the source link. `applied` and `graph_eq` identify
+the qualified export and its decoded graph at every type assignment
+and dictionary prefix. `contains`, `transitive`, `least` and
+`fixed_iff` prove the four [graph laws][closure-laws] for this import.
+No finiteness or equality decision is required. For the two-edge
+example the graph includes the composite edge and no others.
+`Sets.closure_two` needs distinct endpoints to rule out a return
+edge at the middle vertex.
+
+The client uses class headers and the relation declarations only.
+The graph laws are Lean statements about the imported operation.
+The source predicates in the Lem claims, the assertions themselves
+and the native representations remain separate obligations.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Closure'
+```
+
+[closure-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L633-L641

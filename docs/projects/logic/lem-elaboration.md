@@ -87,7 +87,9 @@ resolver][deps], [compiler driver][driver], [resolved imports][imports],
 1. Use a simple ASCII basename with the `.lem` extension and capitalize
    its first letter. Directories confer no identity. Schedule on the
    capitalized roots of top-level source imports. Missing files, duplicate
-   module names and cycles are errors. Choose the first ready file.
+   module names and cycles are errors. If the first file is blocked, move
+   its least missing dependency to the front. The [scheduling proofs](lem-coverage.md#scheduling-and-reordering-files)
+   give progress and the conditions for reordering a batch.
 2. As in the pinned driver, filter previously compiled files by **full**
    import paths and the resolved transitive requirements of file modules.
    `mem_startScope_iff` characterizes this filter. Thus `import A.N`

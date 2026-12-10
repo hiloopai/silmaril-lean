@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.File.Defs
+public import Silmaril.Logic.Lem.Scheduling.Priority.Defs
 public import Silmaril.Logic.Lem.Elaboration.Code.Check
 public import Silmaril.Logic.Lem.Elaboration.Layout.Check
 public import Silmaril.Logic.Lem.Surface.Defs
@@ -31,21 +31,6 @@ def elaborateFileWith (t : Surface.Target) (reg : Registry) (w : World)
 
 def elaborateFile (t : Surface.Target) (reg : Registry) (w : World) :=
   elaborateFileWith t reg w {}
-
-/-- Take the first ready file, keeping the relative order of those left. -/
-structure Pick (reg : Registry) (fs : List Surface.File) where
-  file : Surface.File
-  rest : List Surface.File
-  ready : Ready reg file
-  perm : fs.Perm (file :: rest)
-
-def pick (reg : Registry) : (fs : List Surface.File) → Option (Pick reg fs)
-  | [] => none
-  | f :: fs =>
-    if h : Ready reg f then some ⟨f, fs, h, .refl _⟩
-    else do
-      let p ← pick reg fs
-      return ⟨p.file, f :: p.rest, p.ready, (p.perm.cons f).trans (.swap ..)⟩
 
 def buildChain (t : Surface.Target) (reg : Registry) (w : World)
     (hooks : Hooks w.rules w.types) :
