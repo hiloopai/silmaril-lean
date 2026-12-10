@@ -11,6 +11,7 @@ public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
 import Silmaril.Proofs.Logic.Lem.Standard.Keys
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 
 /-! # Inverting standard installations and retaining their model contract -/
 
@@ -39,7 +40,8 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
     | none => p.metadata ≠ [] ∧ a.Printer w s d p
     | some xs => p.metadata = [] ∧ Directives.Linker.Installs t w s d p v xs
   | .relations .. => Indreln.Source.Adapter.Justified t w s d p v
-  | .value (.plain ..) => p.families ≠ [] → Numeric.Adapter.Declaration t a.types w s d.val p v
+  | .value (.plain ..) => p.families ≠ [] →
+      Numeric.Adapter.Declaration t a.types w s d.val p v ∨ Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v
   | .value (.recursive ..) => match cs with
     | none => (Recursion.Source.policy t).declaration w s d p v
     | some xs => (Recursion.Source.policy t).declarationStep w s d p v xs
@@ -163,10 +165,11 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
 
 private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     owner a w s d p v none := by
-  change (a.numbers.rules.declaration w s d p v ∨ a.externalRules.declaration w s d p v) ∨
+  change ((a.numbers.rules.declaration w s d p v ∨ a.externalRules.declaration w s d p v) ∨
+    Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v) ∨
     a.sourceRules.declaration w s d p v at h
   rw [a.external_iff] at h
-  rcases h with (arith | ((sites | basic | structural) | word) | coll) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with ((arith | ((sites | basic | structural) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
     | symbol spec _ _ =>
@@ -207,6 +210,10 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         intro _ _
         rw [specRule, (areaAt key).trans (collectionArea o)]
         exact orig
+  · have orig := qualified
+    cases d; cases qualified with
+    | spec => exact fun ne => (ne rfl).elim
+    | binding => exact fun _ => .inr orig
   · exact lib l
   · have rep := ls.2.1
     cases d; cases ls.2.1 with
@@ -219,7 +226,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig : Numeric.Adapter.Declaration t a.types w s d.val p v := n
     cases d; cases n with
     | spec h => cases h; exact fun ne => (ne rfl).elim
-    | binding => exact fun _ => orig
+    | binding => exact fun _ => .inl orig
   · exact pat.elim
   · exact sug.elim
   · exact classes cls
@@ -233,8 +240,9 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
 
 private theorem step (a : Prepared t) {cs} (h : a.rules.declarationStep w s d p v cs) :
     owner a w s d p v (some cs) := by
-  rcases h with (no | no) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with imp | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   all_goals try contradiction
+  · exact (a.noImportDeclStep imp).elim
   · obtain ⟨_, _, eq⟩ := Recursion.Source.step_form r
     simp only [owner, eq]
     exact r
@@ -353,14 +361,27 @@ public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.C
 public theorem numeric {ss} (d : Linked t ss) {s l ts b p}
     (job : Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
     (family : p.families ≠ []) :
-    ∃ before x rhs, bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
-      Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame := by
+    ∃ x rhs, bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
+      ((∃ before, Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame) ∨
+       ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame) := by
   obtain ⟨w, v, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
-  have h : Numeric.Adapter.Declaration t d.prepared.types w.frame s (.value (.plain ts b)) p v.frame := rule family
-  generalize ew : w.frame = start at h
-  cases h with
-  | spec h => cases h
-  | binding _ eq body => exact ⟨_, _, _, eq, rfl, body.later tail⟩
+  rcases rule family with h | h
+  · generalize ew : w.frame = start at h
+    cases h with
+    | spec h => cases h
+    | binding _ eq body => exact ⟨_, _, eq, rfl, .inl ⟨_, body.later tail⟩⟩
+  · generalize ew : w.frame = start at h
+    cases h with
+    | binding _ _ _ eq body => exact ⟨_, _, eq, rfl, .inr ⟨_, _, body.later tail⟩⟩
+
+public theorem qualifiedNumeric {ss} (d : Linked t ss) {s l ts b p x rhs ns ty}
+    (job : Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
+    (family : p.families ≠ []) (shape : bindingRhs b = some (x, rhs))
+    (spec : s.familySpecs.lookup x.val = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
+    ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame := by
+  obtain ⟨_, _, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
+  obtain ⟨_, _, h⟩ := Numeric.Adapter.Constrained.binding_of_classes (rule family) shape spec needs
+  exact ⟨_, _, h.later tail⟩
 
 public theorem printer {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.foreignSites) :

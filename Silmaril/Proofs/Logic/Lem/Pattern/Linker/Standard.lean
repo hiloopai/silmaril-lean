@@ -21,9 +21,6 @@ private theorem recursion : Governed P (Recursion.Source.policy target) (.value 
 private theorem relations : Governed P (Indreln.Source.Adapter.policy target) (.value (.plain ts b)) :=
   ⟨fun ⟨_, a, _⟩ => (nomatch a.original), fun h => h.elim⟩
 
-private theorem numbers (C : Library.Numbers.Catalogue D) : Governed P C.rules (.value (.plain ts b)) :=
-  ⟨fun h => (by cases h with | symbol hs _ _ => cases hs), fun h => h.elim⟩
-
 private theorem numericExpr (D : TypeModel) (he : Encloses e) : GovernedExpr P (Numeric.Adapter.rules target D) e :=
   ⟨fun h => by cases h; cases he; contradiction,
    fun ⟨_, h⟩ => by cases h <;> cases he <;> contradiction⟩
@@ -50,7 +47,12 @@ private theorem lists : Governed P (Library.Lists.rules target) (.value (.plain 
 
 public theorem standardExpr (p : Standard.Prepared target) (he : Encloses e) :
     GovernedExpr p.patterns p.rules e := by
-  unfold Standard.Prepared.rules Standard.Prepared.sourceRules Standard.Prepared.coreRules
+  unfold Standard.Prepared.rules
+  apply GovernedExpr.union
+  · refine ⟨fun h => ?_, fun h => (p.noImportStep h).elim⟩
+    obtain ⟨_, _, rfl, _⟩ := p.importReference h
+    cases he; contradiction
+  unfold Standard.Prepared.sourceRules Standard.Prepared.coreRules
     Standard.Prepared.termRules Standard.Prepared.syntaxRules Standard.Prepared.viewRules
   repeat' apply GovernedExpr.union
   all_goals first
@@ -68,7 +70,12 @@ public theorem standardExpr (p : Standard.Prepared target) (he : Encloses e) :
 
 public theorem standardDecl (p : Standard.Prepared target) (hn : bindingRhs b = none) :
     Governed p.patterns p.rules (.value (.plain ts b)) := by
-  unfold Standard.Prepared.rules Standard.Prepared.sourceRules Standard.Prepared.coreRules
+  unfold Standard.Prepared.rules
+  apply Governed.union
+  · refine ⟨fun h => ?_, fun h => (p.noImportDeclStep h).elim⟩
+    have named := p.importBinding h
+    simp [hn] at named
+  unfold Standard.Prepared.sourceRules Standard.Prepared.coreRules
     Standard.Prepared.termRules Standard.Prepared.syntaxRules Standard.Prepared.viewRules
   repeat' apply Governed.union
   all_goals first
@@ -81,7 +88,6 @@ public theorem standardDecl (p : Standard.Prepared target) (hn : bindingRhs b = 
     | exact recursion
     | exact relations
     | exact lists
-    | exact numbers p.numbers
     | exact numericDecl _ hn
     | exact ⟨fun h => h, fun h => h.elim⟩
 

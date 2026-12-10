@@ -41,7 +41,58 @@ def Prepared.sourceRules (p : Prepared t) : Rules :=
   (p.coreRules.union p.termRules rfl).union declarations rfl
 
 def Prepared.rules (p : Prepared t) :=
-  (p.numbers.rules.union p.externalRules rfl).union p.sourceRules rfl
+  p.importRules.union p.sourceRules rfl
+
+/-- All additional direct expression rules require a free canonical
+global. These facts isolate clients from changes to the catalogues. -/
+theorem Prepared.importReference (p : Prepared t) {w ns ps ls Γ e a u}
+    (h : p.importRules.expression w ns ps ls Γ e a u) :
+    ∃ path k, e = .ident path ∧ ls.finIdxOf? path.root.val = none ∧ ns.Resolves (components path) k :=
+  Proofs.importReference p h
+
+theorem Prepared.importBinding (p : Prepared t) {w s l ts b pub v}
+    (h : p.importRules.declaration w s ⟨l, .value (.plain ts b)⟩ pub v) :
+    (bindingRhs b).isSome :=
+  Proofs.importBinding p h
+
+theorem Prepared.noImportStep (p : Prepared t) {w ns ps ls Γ e a u cs} :
+    ¬p.importRules.step w ns ps ls Γ e a u cs := by
+  rintro ((h | h) | h) <;> contradiction
+
+theorem Prepared.noImportDeclStep (p : Prepared t) {w s d pub v cs} :
+    ¬p.importRules.declarationStep w s d pub v cs := by
+  rintro ((h | h) | h) <;> contradiction
+
+def Prepared.sourcePart (p : Prepared t) : Component p.sourceRules p.rules p.types :=
+  by unfold Prepared.rules; apply Component.right
+
+def Prepared.importPart (p : Prepared t) : Component p.importRules p.rules p.types :=
+  by unfold Prepared.rules; apply Component.left
+
+def Prepared.qualifiedPart (p : Prepared t) :
+    Component (Numeric.Adapter.Constrained.rules t p.types) p.rules p.types :=
+  (Component.right (a := p.numbers.rules.union p.externalRules rfl)
+    (b := Numeric.Adapter.Constrained.rules t p.types) rfl).trans p.importPart
+
+def Prepared.externalPart (p : Prepared t) : Component (p.numbers.rules.union p.externalRules rfl) p.rules p.types :=
+  (Component.left (a := p.numbers.rules.union p.externalRules rfl)
+    (b := Numeric.Adapter.Constrained.rules t p.types) rfl).trans p.importPart
+
+def Prepared.expressionPart (p : Prepared t) : Component (p.coreRules.union p.termRules rfl) p.rules p.types :=
+  let part : Component (p.coreRules.union p.termRules rfl) p.sourceRules p.types :=
+    by unfold Prepared.sourceRules; apply Component.left
+  part.trans p.sourcePart
+
+def Prepared.classes (p : Prepared t) := p.classPart.trans p.expressionPart
+
+def Prepared.numericPart (p : Prepared t) : Component (Numeric.Adapter.rules t p.types) p.rules p.types :=
+  let h₁ : (p.groups.rules t).target = (Numeric.Adapter.rules t p.types).target := rfl
+  let h₂ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
+  let h₃ : (p.viewRules.union _ h₂).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
+  let h₄ : p.syntaxRules.target = (Classes.Adapter.rules t).target := rfl
+  let h₅ : p.coreRules.target = p.termRules.target := rfl
+  let syntaxPart := ((Component.right (D := p.types) h₁).trans (.left h₂)).trans (.left h₃)
+  ((syntaxPart.trans (.left h₄)).trans (.right h₅)).trans p.expressionPart
 
 /-- Restricting the shapes of external declarations loses no derivation. -/
 theorem Prepared.external_iff (p : Prepared t) (w s d pub v) :
@@ -58,23 +109,26 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
       intros; rcases ‹_ ∨ _› with ((no | no | no) | no) | no <;> contradiction
     notes := .id
     primitives := (Component.refl (D := p.types) p.catalogues).primitives }
-  (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans
-    (by unfold Prepared.rules; apply Component.left)
+  (j.trans (Component.right (a := p.numbers.rules) (b := p.externalRules) rfl)).trans p.externalPart
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
-def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
+def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types)
+    (qualified : Hooks (some r) p.types) : Hooks (some r) p.types :=
   let lists := (Library.Lists.adapter t p.types).combine (Recursion.Source.adapter t p.types) rfl
   let core := p.libraryDispatch.combine lists rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
   let terms := (p.withViews a).combine (Classes.Adapter.adapter t p.types) rfl
-  fun r i =>
-    let h : p.coreRules.target = p.termRules.target := rfl
-    let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
-      Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
-    let numbers := Classes.Adapter.numerals (p.classPart.trans i)
-      (lib.trans ((Component.left h).trans i)) p.scalars.eq_types.symm
-    numbers.orElse ((core.combine terms rfl) r i)
+  let h : p.coreRules.target = p.termRules.target := rfl
+  let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
+    Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
+  let numbers := Classes.Adapter.numerals (p.classPart.trans i)
+    (lib.trans ((Component.left h).trans i)) p.scalars.eq_types.symm
+  let bindings := qualified.orElse (terms r ((Component.right h).trans i))
+  numbers.orElse ((core r ((Component.left h).trans i)).orElse bindings)
+
+def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
+  fun _ i => p.expressionHooks i {}
 
 def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.Adapter.policy t) p.types) :
     Adapter p.rules p.types :=
@@ -83,27 +137,26 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
   let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
   let directives := sites.combine tokens rfl
   let declarations := relations.combine directives rfl
-  let source := p.expressions.combine declarations rfl
-  let cls : Component (Classes.Adapter.rules t) p.sourceRules p.types :=
-    p.classPart.trans (by unfold Prepared.sourceRules; apply Component.left)
   let basic := (Library.Basic.adapter t p.types).combine (Library.Structural.adapter t p.groups) rfl
   let printers := (Library.Numbers.Sites.adapter p.numbers p.types).combine basic rfl
   let prim := printers.combine p.wordDispatch p.selected.symm
   fun r i =>
-    let main : Component p.sourceRules p.rules p.types := by unfold Prepared.rules; apply Component.right
-    let shared := main.trans i
+    let inventory := p.classes.trans i
+    let qualified := Numeric.Adapter.Constrained.hooks (p.numericPart.trans i)
+      inventory (p.qualifiedPart.trans i) p.vectors.symm
+    let bindings := p.expressionHooks (p.expressionPart.trans i) qualified
+    let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
+    let source := bindings.orElse (declarations r ((dec.trans p.sourcePart).trans i))
     let numPart : Component p.numbers.rules p.rules p.types :=
-      (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans
-        (by unfold Prepared.rules; apply Component.left)
+      (Component.left (a := p.numbers.rules) (b := p.externalRules) rfl).trans p.externalPart
     let num := p.numberAdapter r (numPart.trans i)
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
     let lib := p.cataloguePart.trans i
     let keys := (Component.left h).trans lib
-    let inventory := cls.trans shared
     let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
-    protectSites (size.orElse (num.orElse ((prim r keys).orElse (coll.orElse (source r shared)))))
+    protectSites (size.orElse (num.orElse ((prim r keys).orElse (coll.orElse source))))
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
@@ -128,14 +181,26 @@ abbrev Linked.development (d : Linked t ss) := d.source.development
 
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 
-theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules := by
-  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inr (.inl (.inr (.inl (.inl (.inl (.inr (by assumption)))))))
+theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules :=
+  p.numericPart.rules
 
 /-- Resolve a public family even when a size cannot be inferred from its type. -/
 def Linked.specialize (d : Linked t ss) (path : Surface.Path) (sizes : List Nat) (args : List (Ty 0))
     (a : Ty 0) : Check (Numeric.Adapter.Imported d.development.world (publicNames d.development.exports)
-      path sizes args a) :=
-  Numeric.Adapter.specialize d.prepared.includesNumeric d.development path sizes args a
+      path sizes args a) := do
+  let ns := publicNames d.development.exports
+  let key ← ns.resolve path.root.span (components path)
+  let i := Numeric.Adapter.Constrained.site d.prepared.classes d.prepared.qualifiedPart
+    (w := d.development.world) d.development.files.extension.rules_eq
+  if (i.table.lookup key.val).isSome || Numeric.Adapter.Constrained.marked ns key.val then
+    reject path.root.span "use specializeQualified for a family with hidden dictionaries"
+  else Numeric.Adapter.specialize d.prepared.includesNumeric d.development path sizes args a
+
+/-- Instantiate at the source type, resolving the hidden dictionaries
+from the final inventory. The result includes the class translation. -/
+def Linked.specializeQualified (d : Linked t ss) (path : Surface.Path) (sizes : List Nat)
+    (args : List (Ty 0)) (a : Ty 0) :=
+  Numeric.Adapter.Constrained.specialize d.prepared.classes d.prepared.qualifiedPart d.development path sizes args a
 
 def linkSources (target : Surface.Target) (sources : Sources) : Check (Linked target sources) :=
   match h : parseSources sources with

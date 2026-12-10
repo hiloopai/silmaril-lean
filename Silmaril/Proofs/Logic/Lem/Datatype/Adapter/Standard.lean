@@ -60,7 +60,13 @@ private theorem sugar (p : Standard.Prepared t) :
   | select h => cases h <;> cases active
 
 public theorem standardRecords (p : Standard.Prepared t) : GovernsRecords p.groups p.rules := by
-  unfold Standard.Prepared.rules Standard.Prepared.sourceRules Standard.Prepared.coreRules
+  unfold Standard.Prepared.rules
+  apply GovernsRecords.union
+  · intro w ns ps ls Γ e h a u
+    refine ⟨fun rule => ?_, fun _ step => (p.noImportStep step).elim⟩
+    obtain ⟨_, _, rfl, free, key⟩ := p.importReference rule
+    exact notGlobal h free key
+  unfold Standard.Prepared.sourceRules Standard.Prepared.coreRules
     Standard.Prepared.termRules Standard.Prepared.syntaxRules Standard.Prepared.viewRules
   repeat' apply GovernsRecords.union
   all_goals try first
