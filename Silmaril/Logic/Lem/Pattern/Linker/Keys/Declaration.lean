@@ -18,7 +18,7 @@ def Supported (w : World) (s : Scope) (p : Surface.Pattern) (rhs : Surface.Expr)
   ∀ b ∈ s.promisedKey v.1, ∃ k : TupleShape.Key v.2,
     b = ⟨⟨0, v.2⟩, k⟩ ∧ (TupleShape.clear v.2 ∨ ∃ u : TupleShape.Key a,
       Shape.Of w s.visible [] [] Fin.elim0 (.empty _) rhs.val u ∧
-      Projects s.visible [] p (some u.val) v.1 k.val)
+      Projects w s.visible [] p (some u.val) v.1 k.val)
 
 variable {w : World} {s : Scope} {p : Surface.Pattern} {rhs : Surface.Expr} {a : Ty 0}
 
@@ -26,7 +26,7 @@ variable {w : World} {s : Scope} {p : Surface.Pattern} {rhs : Surface.Expr} {a :
 must agree at the whole monomorphic scheme, before carrier erasure. -/
 def checkPromise (v : String × Ty 0)
     (input : Option {u : TupleShape.Key a // Shape.Of w s.visible [] [] Fin.elim0 (.empty _) rhs.val u})
-    (ks : Hints s.visible [] p (input.map fun u => u.val.val)) :
+    (ks : Hints w s.visible [] p (input.map fun u => u.val.val)) :
     Check (PLift (Supported w s p rhs a v)) :=
   match h : s.promisedKey v.1 with
   | none => .ok ⟨by simp [Supported, h]⟩
@@ -59,7 +59,7 @@ def checkBindings {obs : @Observations w.types} (R : @Resolver w.types obs _ w.r
   let _ := obs
   let input := Shape.readNode w s.visible [] [] Fin.elim0 (.empty _) (rhs.span.stop.offset + 1) rhs.val a
   if input.isNone then checkUnknown rhs
-  let ks ← read s.visible [] (fun x => !(R.head? ⟨x, []⟩).any (·.arity == 0))
+  let ks ← read w s.visible [] (fun x => !(R.head? ⟨x, []⟩).any (·.arity == 0))
     (p.span.stop.offset + rhs.span.stop.offset + 1) p (input.map fun u => u.val.val)
   let all ← gather fun i : Fin l.length => checkPromise (l.get i) input ks
   return ⟨fun i => (all i).down⟩

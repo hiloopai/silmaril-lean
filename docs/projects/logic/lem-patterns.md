@@ -576,8 +576,14 @@ show that a key for a new slot has a path in this row and lowers to
 that slot's carrier. Old slots follow the common linker's forwarding
 rule. A shadowed spelling cannot supply a missing key. A pattern
 annotation alone cannot establish the grouping of an unknown scrutinee.
-Constructor payloads and record fields with ambiguous grouping still
-need separate source information.
+When grouping inside a nominal argument is ambiguous,
+[`Keys.domains`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Constructor.lean)
+specializes the constructor's original scheme at the grouped result.
+`Projects.argument_iff` traces each field through the same canonical
+constructor and installed scheme in the preceding world. This applies
+recursively, even for a constructor that permutes its parameters.
+Ambiguous fixed fields lacking a scheme key and record projections
+still need separate source information.
 
 For simultaneous file bindings, `Destructured.grouped` records
 [`Keys.Supported`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Declaration.lean)
@@ -725,7 +731,7 @@ declarations and runs all six assertions without modifying their text.
 
 The [grouping replay](../../../tests/lem/PatternKeys.lean) links two signed
 values before checking the client with `Standard.linkAfter`. It compares
-seven observations and eleven type errors. The OCaml input concatenates
+ten observations and fourteen type errors. The OCaml input concatenates
 the value and client declarations in that order.
 
 [chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170

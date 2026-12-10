@@ -14,5 +14,5 @@ public def main : List String → IO Unit
       IO.FS.writeFile (System.FilePath.mk dir / s!"conflictKeys{i}.lem") (values ++ "\n" ++ src)
   | [_] => do
     unless passes do throw (IO.userError "a grouped pattern probe disagreed")
-    IO.println s!"Both standard targets checked seven signed observations and rejected {conflicts.length} conflicts."
+    IO.println s!"Both standard targets checked ten signed observations and rejected {conflicts.length} conflicts."
   | _ => throw (IO.userError "expected a library directory, --client or --conflicts DIRECTORY")

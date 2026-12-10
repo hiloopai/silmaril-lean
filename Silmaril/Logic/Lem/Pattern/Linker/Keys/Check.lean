@@ -30,7 +30,7 @@ def Context.binder (x : Surface.Name) : Bool :=
 
 def Context.body (g result : Option (Ty ps.length)) (p : Surface.Pattern) : Recur w ns ps :=
   fun xs Γ rhs hint => do
-    let ks ← read ns ps (c.binder R) (p.span.stop.offset + rhs.span.stop.offset + 1) p g
+    let ks ← read w ns ps (c.binder R) (p.span.stop.offset + rhs.span.stop.offset + 1) p g
     c.go xs Γ (ks.extend (ls := c.names) c.keys xs Γ) rhs hint result
 
 def Context.inputKey (src : Surface.Expr) (a : Ty ps.length) :=
@@ -52,14 +52,6 @@ def Context.input (src : Surface.Expr) (a : Ty ps.length) : Surface.Pattern → 
   | none => fun _ xs Γ rhs hint => do
     checkUnknown src
     c.go xs Γ (c.keys.forward (ls := c.names) xs Γ) rhs hint c.expected
-
-/-- Consume one arrow per parameter. The last domain may itself be a
-tuple. Multiple curried parameters use the same synthetic flat group
-as `Expression.params`. -/
-def arrows {n : Nat} : Nat → Ty n → Option (List (Ty n) × Ty n)
-  | 0, b => some ([], b)
-  | k+1, .arr a b => (arrows k b).map fun (xs, r) => (a :: xs, r)
-  | _, _ => none
 
 def Context.parameters (count : Nat) (a : Ty ps.length) : Surface.Pattern → Recur w ns ps :=
   match c.expected.bind (arrows count) with
