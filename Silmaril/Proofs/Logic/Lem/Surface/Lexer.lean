@@ -2,41 +2,14 @@ module
 
 public import Silmaril.Logic.Lem.Surface.Lexer.Source.Defs
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
+import all Silmaril.Proofs.Logic.Lem.Surface.Lexer.Position
+import all Silmaril.Proofs.Logic.Lem.Surface.Lexer.Literals
 
 public section
 
 namespace Silmaril.Proofs.Logic.Lem.Surface.Lexer
 
 open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Lexer
-
-@[simp] private theorem size_nil : byteSize [] = 0 := rfl
-
-@[simp] private theorem size_app (xs ys : List Char) :
-    byteSize (xs ++ ys) = byteSize xs + byteSize ys := by
-  simp [byteSize, String.ofList_append]
-
-@[simp] private theorem size_cons (c : Char) (xs : List Char) :
-    byteSize (c :: xs) = c.utf8Size + byteSize xs := by
-  rw [← List.singleton_append, size_app]
-  simp [byteSize]
-
-private theorem length_le_size (cs : List Char) : cs.length ≤ byteSize cs := by
-  induction cs with
-  | nil => simp
-  | cons c cs ih => have := c.utf8Size_pos; simp only [List.length_cons, size_cons]; omega
-
-@[simp] private theorem offset_advance (p : Position) (c : Char) :
-    (advance p c).offset = p.offset + c.utf8Size := by
-  unfold advance
-  split <;> simp_all <;> rfl
-
-@[simp] private theorem offset_by (p : Position) (xs : List Char) :
-    (advanceBy p xs).offset = p.offset + byteSize xs := by
-  induction xs generalizing p with
-  | nil => simp [advanceBy]
-  | cons c xs ih =>
-    change (advanceBy (advance p c) xs).offset = _
-    simp [ih, Nat.add_assoc]
 
 private theorem word_spells (s : String) : Spelling (word s) s.toList := by
   have sym (x : String) : Spelling (.sym x) x.toList := by
@@ -86,32 +59,6 @@ private theorem number_spec (c : Char) (cs : List Char) (h : c.isDigit = true) :
       rw [hb] at he
       simp +decide [he] at hd
   · exact dec
-
-private theorem charLit_close (cs : List Char) (n k) (h : charLit cs = some (n,k)) :
-    cs.take k = cs.take (k-1) ++ ['\''] := by
-  cases cs with
-  | nil => simp [charLit] at h
-  | cons c tail =>
-    simp only [charLit] at h
-    split at h
-    · cases e : escape tail with
-      | none => simp [e] at h
-      | some pair =>
-        obtain ⟨v, i⟩ := pair
-        simp [e, guard] at h
-        split at h <;> first | contradiction | simp at h
-        rename_i he
-        obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp he
-        rw [← h.2, show i + 2 - 1 = i + 1 by omega]
-        simp only [List.take_succ_cons, List.cons_append]
-        rw [List.take_succ_eq_append_getElem hi, he]
-    · simp only [guard, beq_iff_eq] at h
-      split at h <;> first | contradiction | simp at h
-      split at h <;> first | contradiction | simp at h
-      rename_i he
-      cases tail with
-      | nil => simp at he
-      | cons d ds => simp at he; simp [← h.2, he]
 
 private theorem variable_text (xs : List Char) (h : xs.head?.any initial = true) :
     VariableText (xs.takeWhile continuation) := by
@@ -195,8 +142,9 @@ private theorem simple_spec (c : Char) (cs : List Char) (v) (h : simpleToken c c
           cases h
           refine ⟨by simp, ?_, by simp⟩
           dsimp only
-          rw [charLit_close ds n k e]
-          exact .char _ _
+          obtain ⟨he, hc⟩ := charLit_spec ds n k e
+          rw [he]
+          exact .char hc
     all_goals
       split at h
       · cases h
@@ -208,9 +156,6 @@ private theorem simple_spec (c : Char) (cs : List Char) (v) (h : simpleToken c c
       split
       · exact .name _
       · exact .sym _
-
-private def InRange (i j : Nat) (d : Diagnostic) : Prop :=
-  i ≤ d.span.start.offset ∧ d.span.start.offset < d.span.stop.offset ∧ d.span.stop.offset ≤ j
 
 /-- The suffix begins after a closing delimiter, at the offset given by
 the bytes up to and including that delimiter. -/
@@ -263,55 +208,6 @@ private theorem comment_spec (start p : Position) (depth : Nat) (cs : List Char)
     exact (ih (by simp +zetaDelta; omega)).prepend ['*', ')'] (offset_by ..)
   · rename_i ih
     exact (ih (by simp; omega)).prepend [_] (by simp)
-
-private def StringResult (a : Nat) (p : Position) (cs : List Char) :
-    Except Diagnostic (Literal × Position × List Char) → Prop
-  | .ok (s,q,rest) => (∃ raw text, s = .str raw text) ∧ Closed p cs ['"'] q rest
-  | .error d => InRange a (p.offset + byteSize cs) d
-
-private theorem StringResult.prepend {a p q cs r} (h : StringResult a q cs r)
-    (xs : List Char) (hq : q.offset = p.offset + byteSize xs) :
-    StringResult a p (xs ++ cs) r := by
-  cases r with
-  | ok => exact ⟨h.1, h.2.prepend xs hq⟩
-  | error => simpa [StringResult, hq, Nat.add_assoc] using h
-
-private theorem prefix_error (a : Nat) (p : Position) (c : Char) (xs cs : List Char)
-    (ha : a ≤ p.offset) (hp : xs <+: cs) (message) :
-    InRange a (p.offset + byteSize (c :: cs)) ⟨⟨p, advanceBy p (c :: xs)⟩, message⟩ := by
-  obtain ⟨ys, rfl⟩ := hp
-  have := c.utf8Size_pos
-  simp [InRange, ha]
-  omega
-
-private theorem string_spec (start p : Position) (raw : String) (bytes : ByteArray)
-    (n : Nat) (cs : List Char) (hs : start.offset < p.offset) (hn : cs.length ≤ n) :
-    StringResult start.offset p cs (stringLit start p raw bytes n cs) := by
-  fun_induction stringLit start p raw bytes n cs
-  case case1 | case2 => simp [StringResult, InRange, hs]
-  case case3 => exact ⟨⟨_, _, rfl⟩, [], rfl, by simp +zetaDelta⟩
-  case case4 => simp +zetaDelta [StringResult, InRange]; omega
-  case case5 c tail _ _ _ ih =>
-    have ht := congrArg List.length (List.takeWhile_append_dropWhile (l := tail) (p := ws))
-    simp only [List.length_cons, List.length_append] at hn ht
-    have h := ih (by simp +zetaDelta; omega) (by omega)
-    simpa using h.prepend ('\\' :: '\n' :: c :: tail.takeWhile ws) (offset_by ..)
-  case case6 | case7 =>
-    rename_i ih
-    dsimp +zetaDelta only
-    split
-    · rename_i byte k he
-      split
-      · change InRange _ _ _
-        exact prefix_error _ _ _ _ _ (Nat.le_of_lt hs) (List.take_prefix ..) _
-      · have h := ih byte k (by simp; omega)
-          (by simp only [List.length_drop, List.length_cons] at hn ⊢; omega)
-        simpa only [List.cons_append, List.take_append_drop] using
-          h.prepend ('\\' :: List.take k _) (offset_by ..)
-    · change InRange _ _ _
-      simp [InRange, Char.utf8Size_pos]; omega
-  case case8 ih =>
-    exact (ih (by simp; omega) (by simpa using hn)).prepend [_] (by simp)
 
 private def ScanResult (acc : Array Token) (p : Position) (cs : List Char) :
     Except Diagnostic (Array Token) → Prop
@@ -387,16 +283,16 @@ private theorem scan_spec (p : Position) (g : Gap) (acc : Array Token) (n : Nat)
     split
     · rename_i hc
       cases eq_of_beq hc
-      have hs := string_spec p (advance p '"') "" .empty n cs
+      have hs := string_spec p (advance p '"') n cs
         (by simp [Char.utf8Size_pos]) (by simpa using hn)
-      cases he : stringLit p (advance p '"') "" .empty n cs <;> rw [he] at hs
+      cases he : stringLit p (advance p '"') n cs <;> rw [he] at hs
       · change InRange _ _ _
         simpa [StringResult, Nat.add_assoc] using hs
       · rename_i v
         obtain ⟨s, q, rest⟩ := v
-        obtain ⟨⟨raw, text, rfl⟩, xs, rfl, hq⟩ := hs
+        obtain ⟨raw, text, xs, rfl, rfl, hq, hb⟩ := hs
         simp only [List.length_cons, List.length_append] at hn
-        exact (str (.str raw text) q rest (by omega)).token (by simp) (.str xs raw text)
+        exact (str (.str raw text) q rest (by omega)).token (by simp) (.str hb)
           (by simp [hq, Nat.add_assoc])
     split
     · rename_i hc
@@ -497,6 +393,19 @@ theorem slice {source : String} {ts t} (h : Stream 0 source.toList ts) (ht : t �
     (hne : t.kind ≠ .eof) : ∃ xs, Slice source t.span xs ∧ xs ≠ [] ∧ Spelling t.kind xs := by
   obtain ⟨pre, xs, post, he, hn, hk, ha, hb⟩ := split_at h ht hne
   exact ⟨xs, ⟨pre, post, he, by simpa using ha, by simpa using hb⟩, hn, hk⟩
+
+theorem string_bytes {source : String} {ts t raw decoded} (h : Stream 0 source.toList ts)
+    (ht : t ∈ ts) (hk : t.kind = .literal (.str raw decoded)) :
+    ∃ xs, Slice source t.span ('"' :: xs ++ ['"']) ∧
+      StringBody xs raw.toList (Literal.stringBytes decoded) ∧
+      readStringBytes? (String.ofList xs) = some decoded.toUTF8 ∧
+      readStringBytes? raw = some decoded.toUTF8 := by
+  obtain ⟨xs, hx, _, hs⟩ := slice h ht (by simp [hk])
+  rw [hk] at hs
+  cases hs with
+  | str hd =>
+    exact ⟨_, hx, hd, readStringBytes?_iff.mpr ⟨_, by rwa [String.toList_ofList]⟩,
+      readStringBytes?_iff.mpr ⟨_, spliced hd⟩⟩
 
 theorem extract {source s xs} (h : Slice source s xs) :
     source.toByteArray.extract s.start.offset s.stop.offset = (String.ofList xs).toByteArray := by
