@@ -89,7 +89,7 @@ def universalClaim? (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Nam
 constructor's proposed type to both children of the ordinary app rule. -/
 def clauseHook (fuel : Nat) (w : World) (hook : ExpressionHook w) : ExpressionHook w :=
   fun ns ps go ls Γ e hint => hook ns ps go ls Γ e hint <|> do
-    guard (ls.all (·.startsWith "#dictionary:"))
+    guard (ls.all dictionaryInput)
     match (dependent := true) e with
     | ⟨span, .app f x⟩ =>
       let c ← constructorInput w ns fuel ⟨span, .app f x⟩

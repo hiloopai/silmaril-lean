@@ -85,10 +85,12 @@ def inputCtx {n : Nat} {ls : List String} (Γ : Ctx n ls.length) :
   | [] => Γ
   | (_, a) :: xs => (inputCtx Γ xs).push a
 
+def dictionaryInput (name : String) : Bool := "#dictionary:".toList.isPrefixOf name.toList
+
 /-- Private names are outside the source identifier grammar. Reject
 collisions, including two dictionary types proposed at the same key. -/
 def validInputs {n : Nat} (extra : List (String × Ty n)) (ls : List String) : Bool :=
-  extra.all (fun x => x.1.startsWith "#dictionary:") && decide (inputNames extra ls).Nodup
+  extra.all (fun x => dictionaryInput x.1) && decide (inputNames extra ls).Nodup
 
 /-- Fresh types for a Boolean operand. Distinct occurrences must have
 disjoint names, even when they use the same source binder spelling. -/
@@ -170,7 +172,7 @@ def clauseExtras (cs : List (Surface.Span × ClauseInputs)) (ps : List String) :
 /-- Only use nested binder proposals in a closed claim scope. -/
 def claimBinderTypes (w : World) (ns : Namespace) (ps ls : List String) (src : Surface.Expr) :
     Option (List (Option (Ty ps.length))) := do
-  guard (ps.any (·.startsWith "#claim:") && ls.all (·.startsWith "#dictionary:"))
+  guard (ps.any (fun p => "#claim:".toList.isPrefixOf p.toList) && ls.all dictionaryInput)
   let c ← universalInputs w ns (4 * src.span.stop.offset + 1) src
   return (← c.embed src.span ps).map some
 
