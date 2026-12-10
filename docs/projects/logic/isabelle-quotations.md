@@ -167,6 +167,11 @@ overrides only `typeName` on the HOL backend and uses `elabDeep` to keep
 deep output executable. A new interpretation needs its own formation
 and correspondence evidence.
 
+The optional [Isabelle/FOL backend](isabelle-fol-zf.md#quote-a-first-order-formula)
+uses this interface to produce native first-order formulas. Its worked
+example relates quantifier order to derivability and model satisfaction
+under `FOL.axioms`.
+
 ## Source and limits
 
 The notation follows the Unicode mixfix declarations in Isabelle2026
