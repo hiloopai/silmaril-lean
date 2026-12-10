@@ -18,12 +18,22 @@ def usesOverload {F : Fragment} : {d : Nat} → Inference.Expr (source F) d → 
 
 def keep {n d : Nat} (Γ : Ctx n d) : Ren Γ Γ := fun i => ⟨i, rfl⟩
 
+/-- A dictionary local identifies the class and parameter even when
+two interfaces have identical Core carriers. This prefix is outside
+the source identifier grammar. -/
+def dictionaryName {n : Nat} (p : Requirement n) : String :=
+  "#dictionary:" ++ reprStr p.cls.path ++ ":" ++ toString p.param.val
+
+def dictionaries {n : Nat} (ls : List String) (Γ : Ctx n ls.length) : Bindings Γ := fun p => do
+  let i ← ls.finIdxOf? (dictionaryName p)
+  if h : Γ i = p.goal.dict then some ⟨i, h⟩ else none
+
 def Expression (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
     (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode) (a : Ty ps.length) (out : Term w.frag Γ a) : Prop :=
   ∃ (rs : List (Entry w.frag)) (t : Term (source w.frag) Γ a),
     Installed w ctx.factories rs ∧
     Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e (Inference.forget t.erase) ∧
-    Translates w.data rs (keep Γ) (fun _ => none) t out
+    Translates w.data rs (keep Γ) (dictionaries ls Γ) t out
 
 variable (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
     (Γ : Ctx ps.length ls.length) (e : Surface.Expr)
@@ -46,7 +56,7 @@ def checkExpr (depth : Nat)
   | none => reject e.span "ambiguous or ill-typed overloaded expression"
   | some t =>
     let B : Backend w.frag := ⟨w.data, rs, depth⟩
-    match ht : B.translate (keep Γ) (fun _ => none) t with
+    match ht : B.translate (keep Γ) (dictionaries ls Γ) t with
     | none => reject e.span "missing dictionary or exhausted class search"
     | some result =>
       have he := ((Inference.check_eq_some_iff t).mp h).1

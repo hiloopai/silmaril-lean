@@ -16,10 +16,9 @@ theorem reached {v : World} {s d p} (hr : v.rules = some r)
   have eq := Option.some.inj (hq.symm.trans ((i.extension.comp f).rules_eq.symm.trans hr))
   subst q
   refine ⟨w, i.world, f, ?_, f.runtime_reduct, fun _ _ hk => f.lookup hk⟩
-  apply only
-  rcases hj with h | ⟨cs, h, _⟩
-  · exact .inl h
-  · exact .inr ⟨cs, h⟩
+  rcases hj with h | ⟨cs, h, hc⟩
+  · exact .inl (only.1 _ _ _ _ _ h)
+  · exact .inr ⟨cs, only.2 _ _ _ _ _ _ h, hc⟩
 
 private theorem plain {ns ty sig} (h : Elaboration.SpecifiesIn ns ty sig) :
     Source.predicates ty = [] := by
