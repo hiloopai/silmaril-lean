@@ -34,7 +34,8 @@ def hol4(hol, out, mode):
         return
     # Keep the definitions, label and assertion quotation unchanged.
     # Install a checked proof in place of the upstream testing library.
-    code = (TEMPLATES / "observe.sml").read_text()
+    example = "curry" if mode in ("curry", "reversed") else "lists"
+    code = (TEMPLATES / "observe.sml").read_text() + (TEMPLATES / f"{example}.sml").read_text()
     if mode == "swapped":
         code = replace_once(code, "= [T; F]", "= [F; T]")
     path = out / "clientAuxiliaryScript.sml"
@@ -48,18 +49,20 @@ def hol4(hol, out, mode):
 
 
 def isabelle(out, mode):
-    code = (TEMPLATES / "Observe.thy").read_text()
+    theory = "ObserveCurry" if mode in ("curry", "reversed") else "Observe"
+    code = (TEMPLATES / f"{theory}.thy").read_text()
+    (out / "Readback.ML").write_bytes((TEMPLATES / "Readback.ML").read_bytes())
     if mode == "swapped":
         code = replace_once(code, "= [True, False]", "= [False, True]")
-    (out / "Observe.thy").write_text(code)
-    (out / "ROOT").write_text("session LemEmitted = HOL +\n  theories ClientAuxiliary Observe\n")
+    (out / f"{theory}.thy").write_text(code)
+    (out / "ROOT").write_text(f"session LemEmitted = HOL +\n  theories ClientAuxiliary {theory}\n")
     run("isabelle", "build", "-c", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
     lean("isabelle", mode, out / "readback")
 
 
 def check(src, work, hol, isa):
     (work / "library").mkdir()
-    lean("source", work)
+    lean("source", "lists", work)
     pin = (src / "library/list.lem").read_bytes().splitlines(keepends=True)
     selected = (work / "library/list.lem").read_bytes().splitlines(keepends=True)
     for lo, hi in [(13, 14), (33, 40)]:
@@ -67,7 +70,15 @@ def check(src, work, hol, isa):
                 sum(map(len, selected[:lo])) != sum(map(len, pin[:lo]))):
             raise SystemExit("incorrect located List declarations")
 
-    for mode in ("original", "swapped", "prefix"):
+    libraries = ["library/list.lem"]
+    for mode in ("original", "swapped", "prefix", "curry", "reversed"):
+        if mode == "curry":
+            lean("source", "curry", work)
+            libraries = ["library/basic_classes.lem", "library/function.lem"]
+            for library, start, stop in [(libraries[0], 54, 60), (libraries[1], 73, 75)]:
+                lines = (src / library).read_bytes().splitlines(keepends=True)
+                if (work / library).read_bytes() != lines[6] + b"".join(lines[start:stop]):
+                    raise SystemExit(f"incorrect {library} projection")
         if mode == "prefix":
             client = work / "client.lem"
             client.write_text(replace_once(client.read_text(), "a :: (b :: xs)", "List.cons a (List.cons b xs)"))
@@ -79,11 +90,15 @@ def check(src, work, hol, isa):
             out = work / (target + "_" + mode)
             out.mkdir()
             run(src / "bin/lem", flag, "-wl", "ign", "-auxiliary_level", "all", "-outdir", out,
-                "library/list.lem", "client.lem", cwd=work, env=dict(os.environ, LEMLIB="library"))
+                *libraries, "client.lem", cwd=work, env=dict(os.environ, LEMLIB="library"))
             if mode == "swapped":
                 file = out / path
                 file.write_text(replace_once(file.read_text(), f"a {infix} (b {infix} xs)",
                                              f"b {infix} (a {infix} xs)"))
+            if mode == "reversed":
+                pair = "(T, F)" if target == "hol" else "(True, False)"
+                file = out / path
+                file.write_text(replace_once(file.read_text(), f"p = {pair}", f"{pair} = p"))
             for file in sorted(out.iterdir()):
                 print(mode, file.name, hashlib.sha256(file.read_bytes()).hexdigest(), flush=True)
             if target == "hol":
@@ -91,7 +106,7 @@ def check(src, work, hol, isa):
             else:
                 isabelle(out, mode)
             if (out / "readback").is_file():
-                outcome = "rejected permutation" if mode == "swapped" else "accepted"
+                outcome = "rejected permutation" if mode in ("swapped", "reversed") else "accepted"
                 print(target, mode, outcome, flush=True)
 
 
@@ -109,7 +124,7 @@ def main():
     if args.isabelle and run("isabelle", "version", "-i", text=True).strip() != ISA_REV:
         raise SystemExit("expected Isabelle2026")
     print(f"Lem {REV}, HOL4 {HOL_REV}, Isabelle {ISA_REV}", flush=True)
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Source")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Audits")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, str(args.repository.resolve()) if args.repository else URL)
