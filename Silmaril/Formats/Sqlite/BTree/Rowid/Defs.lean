@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Sqlite.File.Freeblocks.Defs
+public import Silmaril.Formats.Sqlite.File.Reader.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Interior.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Overflow.Defs
 public import Std.Data.TreeSet.Basic
@@ -74,8 +75,8 @@ structure Cursor where
 
 private def claim (image : File.Image) (limits : Limits) (pages : Std.TreeSet Nat)
     (number : Nat) : Except Error (Std.TreeSet Nat) := do
-  if number == 0 || number > image.pageCount || number == image.header.lockPage ||
-      image.header.isPointerMapPage number || (number == 1 && !pages.isEmpty) then
+  if !File.Reader.pageInBounds image number || File.Reader.reservedClaimPage image number ||
+      (number == 1 && !pages.isEmpty) then
     throw (.pageReference number)
   if pages.size >= limits.maxPages then throw .pageLimit
   let (seen, pages) := pages.containsThenInsert number
