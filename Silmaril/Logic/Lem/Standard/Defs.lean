@@ -157,9 +157,11 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let h : (p.printerRules.union p.wordRules p.selected.symm).target = (Library.Collections.rules p.collections t).target := rfl
     let catalogues := p.cataloguePart.trans i
     let same : (unavailableRules t).target = p.libraryRules.target := rfl
-    let absent := (Unavailable.adapter t p.types).combine
-      (Library.Collections.Unavailable.adapter t p.types p.collections) rfl
-    let missing := absent r ((Component.left same).trans catalogues)
+    let absent := (Component.left same).trans catalogues
+    let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.rules t).target := rfl
+    let missing := Unavailable.adapter t p.types r ((Component.left targets).trans absent)
+    let unavailable := Library.Collections.Unavailable.adapter t p.types p.collections r
+      ((Component.right targets).trans absent)
     let lib := (Component.right same).trans catalogues
     let keys := (Component.left h).trans lib
     let words := (Component.right (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
@@ -172,9 +174,11 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
     let bindings := p.expressionHooks (p.expressionPart.trans i) qualified full
     let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
-    let source := bindings.orElse (declarations r ((dec.trans p.sourcePart).trans i))
-    let imports := size.orElse (num.orElse ((prim r keys).orElse coll))
-    protectSites (missing.orElse (imports.orElse source))
+    -- Dedicated profiles check their own keys before a selected empty
+    -- directive can mark an ordinary specification as unavailable.
+    let source := bindings.orElse (missing.orElse (declarations r ((dec.trans p.sourcePart).trans i)))
+    let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
+    protectSites (imports.orElse source)
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)

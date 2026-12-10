@@ -495,6 +495,11 @@ private def defaults : Sources := [
 #guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
   "full predicate interpretation"
 
+-- An empty representation does not relax an interpreted key's signature.
+#guard !(run .hol [("basic_classes.lem", "val unsafe_structural_equality : bool
+  declare hol target_rep function unsafe_structural_equality =")]).isOk
+#guard !(run .hol [("num.lem", "val natLess : bool declare hol target_rep function natLess =")]).isOk
+
 -- Link under an arbitrary certified interpretation. The source uses both
 -- unbounded quantification and Leibniz equality after re-export.
 namespace Logical
