@@ -8,6 +8,10 @@ The [native extension](isabelle-hol.md) adds extensionality, Boolean
 cases, definite description and Hilbert choice. Its inclusion induces
 an isomorphism of institutions over the same standard models.
 
+To vary the object logic, see [Isabelle/X dialects](isabelle-dialects.md).
+That construction makes the family part of a signature or a model,
+recovers these fixed-family rooms and relates proof to model consequence.
+
 Import [`Silmaril.Logic.Isabelle.Institution.Thms`](../../../Silmaril/Logic/Isabelle/Institution/Thms.lean).
 Names below are relative to `Silmaril.Logic.Isabelle`, except for the generic
 [`Institution.AxiomFamily`](../../../Silmaril/Logic/Institution/AxiomFamily/Thms.lean)
@@ -116,7 +120,9 @@ at the same valuation as the conclusion. The reduct forgets the judgment.
 Every source model expands (`HOL.modelExpansive`), so `HOL.entails_iff`
 preserves and reflects **semantic** consequence of sequents.
 `HOL.derivable_sound` transfers HOL Light kernel soundness to semantic
-consequence in the target. It supplies no translation of proof objects.
+consequence in the target. The [sequent comparison](isabelle-logics.md#hol-sequents)
+identifies the native institution with the image of this translation in
+the extended HOL presentation. Neither result translates HOL Light proof trees.
 
 ## Checked examples
 

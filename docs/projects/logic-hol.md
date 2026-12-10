@@ -11,6 +11,7 @@ Lean expression and proves that both have the same value in every environment.
 | [`Institution.Metatheory.HOL`](../../Silmaril/Logic/Institution/Metatheory/HOL.lean) | Interpret sequents, extend signatures and transport soundness |
 | [`Consequence.HOL.Standard.Thms`](../../Silmaril/Logic/Consequence/HOL/Standard/Thms.lean) and [`Examples`](../../Silmaril/Logic/Consequence/HOL/Standard/Examples.lean) | Use quotations as propositions and construct models and countermodels |
 | [`Logic.HOL`](../../Silmaril/Logic/HOL.lean) | Work in the separate sorted, intrinsically scoped calculus with pointed carriers and predicate erasure |
+| [Isabelle/X dialects](logic/isabelle-dialects.md#native-logics-and-abstract-constructions) | Recover HOL sequent consequence by fixing the HOL presentation or requiring its declarations in a model |
 | [Lem to HOL](logic/lem-targets.md) | Compile a linked assertion to a HOL sequent, interpret it in Lean and borrow proofs |
 
 ## Write a shallow formula
