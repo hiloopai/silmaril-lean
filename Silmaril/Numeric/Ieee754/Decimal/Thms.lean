@@ -1,0 +1,79 @@
+module
+
+public import Silmaril.Numeric.Ieee754.Decimal.Defs
+import Silmaril.Proofs.Numeric.Ieee754.Decimal.Conversion
+import Silmaril.Numeric.Exact.Thms
+
+/-! # Decimal conversions, with separate numerical and cohort guarantees -/
+
+public section
+
+namespace Silmaril.Numeric.Ieee754.Decimal
+
+variable {F : DecimalFormat}
+
+@[simp] theorem neg_neg (x : Decimal F) : - -x = x := by
+  cases x <;> simp [Neg.neg]
+
+@[simp] theorem ofNumber?_isSome (neg : Bool) (n : Number) :
+    (ofNumber? (F := F) neg n).isSome ↔ F.Fits n := by
+  unfold ofNumber?
+  split <;> simp_all
+
+theorem toExact?_finite (neg : Bool) (n : Number) (h : F.Fits n) :
+    ((finite neg n h).toExact?).map Exact.Decimal.toRat = some (Std.signed neg n.value) := by
+  cases neg <;> simp [toExact?, Exact.Decimal.toRat_ofScaled, Std.signed, Number.value, power]
+
+/-- A supplied, valid cohort member (including either signed zero) survives unchanged. -/
+theorem ofNumberWith_fits (mode : RoundingMode) (neg : Bool) (n : Number) (h : F.Fits n) :
+    ofNumberWith mode neg n = .pure (.finite neg n h) :=
+  Proofs.Numeric.Ieee754.Decimal.ofNumberWith_fits F mode neg n h
+
+theorem roundWith_spec (mode : RoundingMode) (neg : Bool) (x : ℚ) (hx : 0 ≤ x) :
+    RoundSpec F mode neg x (roundWith F mode neg x) :=
+  Proofs.Numeric.Ieee754.Decimal.roundWith_spec F mode neg x hx
+
+theorem ofNumberWith_spec (mode : RoundingMode) (neg : Bool) (n : Number) :
+    RoundSpec F mode neg n.value (ofNumberWith mode neg n) :=
+  Proofs.Numeric.Ieee754.Decimal.ofNumberWith_spec F mode neg n
+
+theorem ofRatWith_spec (mode : RoundingMode) (x : ℚ) :
+    RoundSpec F mode (decide (x < 0)) |x| (ofRatWith mode x) :=
+  Proofs.Numeric.Ieee754.Decimal.ofRatWith_spec F mode x
+
+theorem ofExactWith_spec (mode : RoundingMode) (x : Exact.Decimal) :
+    RoundSpec F mode (decide (x.toRat < 0)) |x.toRat| (ofExactWith mode x) :=
+  ofRatWith_spec mode x.toRat
+
+/-- Scientific literals supply a preferred quantum and round their exact magnitude once. -/
+theorem ofScientific_spec (m : Nat) (s : Bool) (e : Nat) :
+    ∃ flags, RoundSpec F .nearestTiesToEven false
+      ((m : ℚ) * 10 ^ (if s then -(e : Int) else e))
+      ⟨(OfScientific.ofScientific m s e : Decimal F), flags⟩ :=
+  ⟨_, ofNumberWith_spec .nearestTiesToEven false ⟨m, if s then -(e : Int) else e⟩⟩
+
+theorem RoundSpec.unique {mode : RoundingMode} {neg : Bool} {x : ℚ} {a b : Result (Decimal F)}
+    (ha : RoundSpec F mode neg x a) (hb : RoundSpec F mode neg x b) :
+    a.value.datum = b.value.datum ∧ a.flags = b.flags :=
+  Proofs.Numeric.Ieee754.Decimal.unique F ha hb
+
+theorem RoundSpec.exact_of_fits {mode : RoundingMode} {neg : Bool} {x : ℚ}
+    {out : Result (Decimal F)} (spec : RoundSpec F mode neg x out)
+    (n : Number) (hn : F.Fits n) (he : n.value = x) :
+    out.value.datum = .fin neg x ∧ out.flags = Flags.empty :=
+  Proofs.Numeric.Ieee754.Decimal.exact_of_fits F spec n hn he
+
+/-- Success preserves the signed rational. Failure rules out every finite cohort member. -/
+theorem ofRat?_spec (x : ℚ) :
+    match ofRat? (F := F) x with
+    | some y => y.datum = .fin (decide (x < 0)) |x|
+    | none => ∀ n, F.Fits n → n.value ≠ |x| :=
+  Proofs.Numeric.Ieee754.Decimal.ofRat?_spec F x
+
+theorem ofExact?_spec (x : Exact.Decimal) :
+    match ofExact? (F := F) x with
+    | some y => y.datum = .fin (decide (x.toRat < 0)) |x.toRat|
+    | none => ∀ n, F.Fits n → n.value ≠ |x.toRat| :=
+  ofRat?_spec x.toRat
+
+end Silmaril.Numeric.Ieee754.Decimal
