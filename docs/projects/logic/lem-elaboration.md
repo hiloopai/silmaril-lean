@@ -310,6 +310,14 @@ A local binding uses its checked right-hand side. An unchanged suffix
 of the local names retains keys at matching carriers through `go`.
 A new binder shadows the old one even when both have the same carrier.
 
+Use `Hooks.expressionGroup w hr hd ns ps go ls Γ δ e hint group`
+to extend `δ` or forward a grouped result into children. Declaration
+hooks may use `Hooks.installKeys w hr hd s d p go` and call
+`go ps ls Γ δ rhs (some carrier) (some key.val)` on the original
+right-hand side. The recursive checker validates the key and its
+lowering to the synthesized carrier. The same lowering and installation
+premises apply to both kinds of hook.
+
 The ordinary checker compares known keys across parameters, arguments,
 branches, result annotations and tuple or list components. When an
 unsigned resolved tree contains a scheme with ambiguous products, the
@@ -325,19 +333,35 @@ give the following guarantees.
   `TypeOf.tuple_iff` and `Grouping.tuple_iff` require evidence at every
   original position. `Grouping.local_iff` and `Grouping.global_iff`
   distinguish a bound spelling from a resolved canonical reference.
+  `Of.global_instance` relates the key substitution to the complete
+  Core type instance for an unshadowed path at an ambiguous carrier.
+- `Grouping.typed_iff` requires the same ambiguous key for the original
+  expression and its annotation. `Grouping.list_iff` requires all
+  elements of a nonempty list at the same ambiguous element key.
 - `Locals.forward_self` and `Locals.forward_push` characterize legacy
-  callbacks. `Hooks.runExpression_orElse` preserves component order,
-  including a first component's diagnostic.
+  callbacks. `Hooks.runExpression_orElse`, `runGroup_orElse` and
+  `runInstallKeys_orElse` preserve component order, including a first
+  component's diagnostic.
 
-The relation concerns grouping at an independently checked type.
-Missing keys are possible for unsigned exports, opaque adapter forms,
-type abbreviations and polymorphic instances with ambiguous arguments.
-The ordinary linker checks available evidence and still admits some
-erasure-equivalent uses when it lacks evidence. A client that must
-choose an instance by grouping must decline in that case. This does
-not establish source inference completeness or principality for
-grouped types. The [hook regressions](../../../Silmaril/Logic/Lem/Elaboration/Shape/SourceTests.lean)
-cover absent evidence, nested shadowing and competing hooks.
+For a bare global, the entire expected key can determine a substitution
+into its original scheme. In a call, the reader gathers actual operand
+keys. [Rank-one specialization](../../../Silmaril/Logic/Lem/Elaboration/Shape/Instance/Thms.lean)
+solves their joint constraint without a result key hint. For example,
+`id nested` preserves the operand's grouping. An annotation cannot
+regroup its result or an unsigned export with missing evidence.
+
+When a signed result or an explicit type annotation requires ambiguous
+grouping, the checker requires independent evidence or an ordinary rule
+that checks the result positions recursively. A delegated lambda with
+grouped arguments and a uniquely grouped result leaves binder checking
+to the adapter. Ambiguous unsigned exports, type abbreviations without
+keys, unsupported adapter forms and undetermined type arguments can cause
+rejection of valid source. For instance, a triple constructor exported
+without a signature may need a `val` to pass its result to a signed
+consumer. There is no general source inference completeness or
+principality theorem for grouped types. The [hook regressions](../../../Silmaril/Logic/Lem/Elaboration/Shape/SourceTests.lean)
+cover checked installations, missing evidence, nested shadowing and
+competing callbacks.
 
 The parser fixes source grouping. Infix operators, including `::`, resolve
 as ordinary values applied twice. List literals use `Core.Lists` directly.
@@ -571,8 +595,8 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **33 assertion values
-across 12 developments**, including false results, and checks **33 matching
+It compiles Lem's generated OCaml and compares **35 assertion values
+across 12 developments**, including false results, and checks **40 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
 

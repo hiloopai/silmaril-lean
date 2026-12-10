@@ -85,6 +85,22 @@ theorem global_key {p : Surface.Path}
   · rintro ⟨_, _, _, σ, hk, he, hx, ha, rfl⟩
     exact .globalKey σ free hk he hx ha
 
+theorem global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
+    (h : Of w ns ps ls Γ δ (.ident p) x) :
+    ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
+      originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
+      x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) := by
+  have unknown : ¬ TupleShape.clear x.val := by
+    intro hc
+    have eq : a = x.val := x.property.2.symm.trans (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2
+    exact amb (eq.symm ▸ hc)
+  obtain ⟨key, entry, f, τ, hk, he, hf, ha, eq⟩ := (global_key free unknown).mp h
+  refine ⟨key, entry, f, τ, hk, he, hf, ha, eq, ?_⟩
+  calc
+    a = TupleShape.lower x.val := x.property.2.symm
+    _ = _ := by rw [eq, TupleShape.lower_subst, f.property.2]
+
 private theorem same_slot {i j : Fin ls.length}
     (f : (q : TupleShape.Key (Γ i)) → TupleShape.Valid q.val ∧ TupleShape.lower q.val = Γ j)
     (eq : i = j) : ((δ i).bind fun q => some ⟨q.val, f q⟩) = δ j := by

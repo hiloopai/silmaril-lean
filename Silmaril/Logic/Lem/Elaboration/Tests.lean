@@ -99,9 +99,15 @@ There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
   (grouped "val keep : bool * bool * bool -> bool * bool * bool
     let keep p = let z = p in if true then z else P.copy
+    let id a = a
+    val relay : bool * bool * bool -> bool * bool * bool
+    let relay = id
+    assert given : P.use true (relay P.x)
+    assert poly : P.take (id P.y)
     assert forwarded : P.use true (keep P.copy)
     assert shadowed : let copy = P.y in P.use (P.take copy) P.copy",
-    [(["Client", "forwarded"], true), (["Client", "shadowed"], true)]),
+    [(["Client", "given"], true), (["Client", "poly"], true),
+      (["Client", "forwarded"], true), (["Client", "shadowed"], true)]),
   (annotated, [(["Client", "priority"], true), (["Client", "fresh"], true),
     (["Client", "product"], true), (["Client", "shadow"], false)]),
   (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
@@ -201,6 +207,9 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (grouped "let id x = x val bad : bool * bool * bool -> bool * (bool * bool) let bad = id", "tuple grouping"),
+  (grouped "let first x y = if true then x else y
+    val bad : bool * bool * bool let bad = first P.copy P.y", "tuple grouping"),
   (grouped "let id x = x let bad = ((id P.y) : bool * bool * bool)", "tuple grouping"),
   (grouped "let inferred = P.y let bad = (inferred : bool * bool * bool)", "tuple grouping"),
   (grouped "let inferred = P.y val bad : bool * bool * bool let bad = inferred", "tuple grouping"),

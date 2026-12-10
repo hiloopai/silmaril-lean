@@ -95,6 +95,15 @@ theorem Shape.Grouping.global_iff {p : Surface.Path}
         Shape.originalScheme ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ :=
   Shape.Proofs.global_key free amb
 
+/-- The same substitution explains the source grouping and the entire Core instance. -/
+theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
+    (h : Shape.Of w ns ps ls ctx δ (.ident p) x) :
+    ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
+      Shape.originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
+      x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
+  Shape.Proofs.global_instance free amb h
+
 theorem Shape.Locals.forward_self : δ.forward (ls := ls) ls ctx = δ :=
   Shape.Proofs.forward_self
 
