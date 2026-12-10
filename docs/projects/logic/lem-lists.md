@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Extra.Tests +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Extra.Tests +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -242,8 +242,10 @@ type nor assumes an equality law for a user-defined instance.
 
 ## Automatic verification
 
-[Inline.Check.verifyWith][verify] is a proof-producing directive
-verifier. It uses the shared [symbol and type-argument comparison][cmp]
+[Inline.Check.verify][verify] is a proof-producing directive
+verifier. Supply it as a fallback to `Directives.Linker.hooks` alongside
+the ordinary verifier. It uses `World.symbolEq` for the shared
+[symbol and type-argument comparison][cmp]
 after beta contraction. On success it proves equality of the actual
 candidate with the preceding canonical symbol in the world's runtime.
 A missing symbol, unrecognized body, or undecided symbol identity
@@ -264,6 +266,17 @@ replacement, including argument order. These procedures use existing
 definitions and leave the runtime unchanged. They do not implement
 backend printers or authorize unknown global symbols.
 
+The [regression][inline-tests] links the ordinary bindings with and
+without the selected inlines, using the same directives, scoped
+constructor, pattern and recursion components. It checks results in
+a separate client, and rejects changes to the candidate, append,
+reverse, reversePartition and drop. Its splitAt returns the input
+and its reversal to distinguish the two projections. This variant
+tests the general projection result. It does not stand for the
+numeric splitAtAcc in the library. The Isabelle null proof above
+remains a separate supplied certificate.
+
+[inline-tests]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Tests.lean
 [verify]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Thms.lean
 [cmp]: ../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean
 [binary]: ../../../Silmaril/Logic/Lem/Library/Lists/Inline/Spine/Thms.lean

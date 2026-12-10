@@ -8,6 +8,7 @@ public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 @[expose] public section
 namespace Silmaril.Logic.Lem.Library.Lists.Inline.Check
 open Core Elaboration Recursion.Spine Literal
+open Directives.Linker (SymbolEq)
 
 variable {w : World} {n : Nat} {a : Ty n} {k : Key}
 
@@ -25,7 +26,7 @@ def Symbol.term (x : Symbol w k a) : Closed w.frag a := ident a x.sym
 
 def Symbol.value (x : Symbol w k a) := w.runtime _ x.sym
 
-def matchBody (cmp : Directives.Linker.SymbolEq w.frag) {s : Scheme} {c : w.frag.Const s}
+def matchBody (cmp : SymbolEq w.frag) {s : Scheme} {c : w.frag.Const s}
     (hc : w.lookup k = some ⟨s, c⟩) (b : Body w.frag s) (old : SavedBody w.runtime w.lookup k) :
     Option (PLift (@Term.value _ w.types _ _ w.runtime b = w.runtime s c)) := by
   rcases old with ⟨t, y, found, u, agrees⟩
@@ -33,7 +34,7 @@ def matchBody (cmp : Directives.Linker.SymbolEq w.frag) {s : Scheme} {c : w.frag
   exact (Directives.Linker.compareBodiesWith cmp b u).map
     fun eq => ⟨(eq.down w.types w.runtime).trans (funext agrees).symm⟩
 
-def Symbol.check (x : Symbol w k a) (cmp : Directives.Linker.SymbolEq w.frag) (b : Closed w.frag a) :
+def Symbol.check (x : Symbol w k a) (cmp : SymbolEq w.frag) (b : Closed w.frag a) :
     Option (PLift (@Term.value _ w.types _ _ w.runtime b = x.value)) := do
   let prev ← w.bodyAt k
   matchBody cmp x.found b prev
@@ -55,7 +56,7 @@ abbrev Reverse (w : World) :=
 
 abbrev Part (w : World) (name : String) := Symbol w ["List", name] (partTy elt)
 
-def binary? (cmp : Directives.Linker.SymbolEq w.frag) (hw : w.rules.isSome) (d : Op) : Option (Binary w d) := do
+def binary? (cmp : SymbolEq w.frag) (hw : w.rules.isSome) (d : Op) : Option (Binary w d) := do
   let c ← resolve w Cons.key Cons.scheme.body
   let ⟨hc⟩ ← c.check cmp (Cons.body w)
   let x ← resolve w ["List", d.name] ty
