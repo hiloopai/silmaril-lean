@@ -116,17 +116,28 @@ def layoutObjects (db : Supported) (target : File.Header) :
   let schema ← mapWriter (BTree.Rowid.Write.encode usable 1 next (List.replicate 100 0) catalog.reverse address)
   pure { schema with pages := schema.pages ++ pages }
 
+/-- Frame the ordinary pages and zero-fill reserved pages. For auto-vacuum
+this is an intermediate image with *unpopulated* pointer maps. -/
+def framePlan (db : Supported) (target : File.Header) : Except Error Bytes := do
+  let plan ← layoutObjects db target
+  let count := pageAddress target (plan.next - 1)
+  require (count < 0xffffffff) (.unsupported "output exceeds SQLite page limit")
+  let header := normalizedHeader db count target.pageSize target.reserved
+  let header := writeAt 52 4 target.largestRoot header
+  let header := writeAt 64 4 (if target.incrementalVacuum then 1 else 0) header
+  let mut pages := plan.pages.map fun p =>
+    if p.number == 1 then { p with bytes := header ++ p.bytes.drop 100 } else p
+  if target.autoVacuum || target.lockPage ≤ count then
+    let blank := List.replicate target.usableSize 0
+    for n in [2:count+1] do
+      if n == target.lockPage || target.isPointerMapPage n then
+        pages := ⟨n, blank⟩ :: pages
+  materializePages count target.pageSize target.reserved pages
+
 def encodeSupported (db : Supported) (opt : Options := {}) : Except Error Bytes := do
   let (size, reserve) ← opt.geometry db.image.header
   let target := { db.image.header with pageSize := size, reserved := reserve }
   require (!target.autoVacuum) (.unsupported "pointer-map output is not admitted")
-  let plan ← layoutObjects db target
-  let count := pageAddress target (plan.next - 1)
-  require (count < 0xffffffff) (.unsupported "output exceeds SQLite page limit")
-  let pages := plan.pages.map fun p =>
-    if p.number == 1 then { p with bytes := normalizedHeader db count size reserve ++ p.bytes.drop 100 } else p
-  let pages := if target.lockPage ≤ count then
-    ⟨target.lockPage, List.replicate target.usableSize 0⟩ :: pages else pages
-  materializePages count size reserve pages
+  framePlan db target
 
 end Silmaril.Formats.Sqlite.Vacuum
