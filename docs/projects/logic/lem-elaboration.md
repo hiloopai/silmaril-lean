@@ -116,7 +116,7 @@ coverage does not measure semantic coverage.
 | Bindings and patterns | Plain nonrecursive values and curried functions, bare or singly parenthesized variables, typed variables, function result annotations | Wildcards, destructuring, constructor, literal, alias and offset patterns, inline and transformation bindings, recursive groups |
 | Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, binary tuple, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
 | Declarations | Modules, aliases, all five source module actions, specifications, plain definitions, closed Boolean assertions, lemmas and theorems | Type groups, inductive relations, classes and instances, active backend directives and imports, open or polymorphic claims |
-| Targets | One of HOL, Isabelle, Coq or OCaml, explicit sets, complements and `non_exec` | Document and Lem output targets, simultaneous validation for several backends |
+| Targets | One of HOL, Isabelle, Coq or OCaml, explicit sets, complements and `non_exec` | Document output, simultaneous validation for several backends |
 
 [Resolution][implicit] fixes local indices and canonical global identities.
 In the annotation-free fragment, [rank-one inference](lem-inference.md)
@@ -155,12 +155,22 @@ Selection follows the [target sets][targets]. Only OCaml is executable.
 Unrestricted lemmas and theorems default to non-executable targets. Inactive
 bodies are parsed but do not generate typed obligations. Their claim labels
 and simple binding names are reserved. An inactive inline representation
-of a local ASCII alias preserves its existing canonical identity. Inactive bindings with unknown scope
-effects fail. Backend fixity declarations for other targets leave the
+of a local ASCII alias preserves its existing canonical identity.
+Inactive bindings with unknown scope effects fail. Backend fixity declarations for other targets leave the
 source tree intact. Unlike the upstream multi-target checker, this profile
 does not check consistency of inactive bodies. It requires every `val`
 to have a definition on the selected target and rejects ASCII alias
-collisions. Completeness, sufficiency of the input-derived recursion limits,
+collisions.
+
+Adapted links additionally accept the Lem transformation target.
+[Upstream][checker] installs implicit `lem_transform` for Lem as well,
+and rejects target options on a transformation. Unrestricted source
+ASCII aliases still affect lookup there. Renames use the raw target
+selection from [Directives][directives]. Ordinary implicit bindings
+continue to exclude the Lem target. This profile checks selected
+obligations and has no document backend.
+
+Completeness, sufficiency of the input-derived recursion limits,
 and general agreement with upstream are unproved.
 
 ## Extending the linker
@@ -221,6 +231,14 @@ regression tests.
 | `Publication.typeReservations` | Reserve class names against nominal types without creating nominal type constructors. |
 | `Publication.metadata`, `subjects` | Record the original declaration in `Symbols.sources`. Metadata names are relative to the declaring path. Subjects are already canonical, including imported and module keys. Empty keys and empty components are rejected. |
 | `Frame.bodyAt k`, `World.bodyAt k` | A `SavedBody` contains the scheme, symbol, lookup proof, closed expansion and its equality to the runtime symbol for every type assignment. Primitive slots have no automatic expansion. |
+
+For a preferred expansion, use `Extension.replace w k b` where
+`b : SavedBody w.runtime w.lookup k`. The preferred body is visible to
+hooks via `World.inlineAt`. Original expansions remain in `Frame.bodyAt`.
+`World.replace_frame` proves the entire frame stays equal.
+`Extension.inlineAt` gives exact transport when the extension does
+not replace that key. A different term must still agree with the
+same symbol at every type assignment.
 
 Use `Hooks.install` and `Rules.declaration` for direct judgments.
 For judgments using expressions, supply `Rules.declarationStep` and
@@ -329,3 +347,5 @@ stops at an active directive on all 30 HOL library closures.
 [checker]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml
 [context]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml
 [targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target.ml
+
+[directives]: ../../../Silmaril/Logic/Lem/Directives/Defs.lean

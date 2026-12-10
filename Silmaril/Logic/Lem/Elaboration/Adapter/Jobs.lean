@@ -121,4 +121,44 @@ private def reserved := root.install {typeReservations := ["C"]} (.types [])
           aliases := [("other", ["A", "x"])]} : Publication).valid root
 #guard !({aliases := [("bad", ["Private", "x"])]} : Publication).provided root .initial .initial
 
+-- A proof-preserving beta expansion lets us distinguish the two tables.
+private def expand {w : World} {k} (b : SavedBody w.runtime w.lookup k) :
+    SavedBody w.runtime w.lookup k :=
+  {b with term := .app (.lam (.var 0)) b.term, agrees := b.agrees}
+
+private def replaced : Bool := Id.run do
+  let k := ["A", "x"]
+  let w := World.initial.extend k boolSig.scheme (.bool true)
+  let some b := w.bodyAt k | return false
+  let next := (w.replace k (expand b)).extend ["B", "x"] boolSig.scheme (.bool false)
+  let some old := next.frame.bodyAt k | return false
+  let some alt := next.inlineAt k | return false
+  let some other := next.inlineAt ["B", "x"] | return false
+  return (old.term.erase matches .bool true) &&
+    (alt.term.erase matches .app (.lam _ (.var _)) (.bool true)) &&
+    (other.term.erase matches .bool false)
+
+#guard replaced
+
+private def lemSelection (src : String) : Option (List Bool) :=
+  (Surface.parseFileNamed "target.lem" src).toOption.map fun f => f.decls.map (active .lem ·.val)
+
+#guard lemSelection "let lem_transform f x = x
+  let inline g x = x
+  declare rename module = A
+  declare ~{hol} rename function f = renamed
+  declare {hol} rename module = B
+  declare ascii_rep function f = `ordinary`
+  declare {hol} ascii_rep function f = `backend`" ==
+    some [true, false, true, true, false, true, false]
+#guard fails "let lem_transform {ocaml} x = true" "does not permit target"
+#guard fails "let lem_transform {hol} x = true" "does not permit target"
+
+private def lemLink : Check (List Bool) :=
+  (linkSourcesWith {target := .lem} .unit {} [("a.lem",
+    "let {lem} x = true let {hol} x = false assert {lem} ok : x")]).map
+      fun d => d.development.claims.map Claim.run
+
+#guard lemLink.toOption == some [true]
+
 end Silmaril.Logic.Lem.Elaboration.JobTests
