@@ -74,6 +74,17 @@ def synthTupleKeys (go : (t : Surface.Expr) → Option (Ty ps.length) → Option
 def synthTuple (go : (t : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val)) :=
   synthTupleKeys (fun x h _ => go x h) []
 
+/-- Once the element type is known, send the original elements through
+the checker. A synthetic suffix is never a new source occurrence. -/
+def synthListTail (a : Ty ps.length)
+    (go : (e : Surface.Expr) → Check (Checked w ns ps ls Γ e.val a)) :
+    (xs : List Surface.Expr) → Check (Checked w ns ps ls Γ (.list xs) (.list a))
+  | [] => .ok ⟨(Lists.nil a).map w.lists, .nil⟩
+  | h :: ts => do
+    let x ← go h
+    let rest ← synthListTail a go ts
+    return ⟨.app (.app ((Lists.cons a).map w.lists) x.term) rest.term, .list x.lowers rest.lowers⟩
+
 abbrev KeyRecur := RecurKeys
 
 def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
@@ -166,9 +177,10 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
       let elt := match hint with | some (.list a) => some a | _ => none
       let elemKey := match group with | some (.list a) => some a | _ => none
       let ⟨a, x, hx⟩ ← recur ls Γ δ h elt elemKey
-      let tailKey := group <|> (if TupleShape.clear a then none else
-        (Shape.readNode w ns ps ls Γ δ fuel h.val a).map fun k => .list k.val.val)
-      let xs ← requireType span (.list a) (← recur ls Γ δ ⟨span, .list ts⟩ (some (.list a)) tailKey)
+      let tailKey := elemKey <|> (if TupleShape.clear a then none else
+        (Shape.readNode w ns ps ls Γ δ fuel h.val a).map fun k => k.val.val)
+      let xs ← synthListTail a (fun e => do
+        requireType e.span a (← recur ls Γ δ e (some a) tailKey)) ts
       let cons := (Lists.cons (Γ := Γ) a).map w.lists
       return ⟨.list a, .app (.app cons x) xs.term, .list hx xs.lowers⟩
     | .cons h t => do
@@ -211,6 +223,25 @@ def groupedGlobal {F : Fragment} {n} : Inference.Expr F n → Bool
   | .lam b => groupedGlobal b
   | .app f x => groupedGlobal f || groupedGlobal x
 
+/-- The solver may erase a list element's grouping even when no
+preceding global has an ambiguous scheme. It may be hidden by a
+consumer whose result type is clear. -/
+def groupedListUse {F : Fragment} {n d} {Γ : Ctx n d} {a : Ty n} : Term F Γ a → Bool
+  | .lam b => groupedListUse b
+  | .app (b := b) f x =>
+    (match b with | .list t => !TupleShape.clear t | _ => false) ||
+      groupedListUse f || groupedListUse x
+  | _ => false
+
+/-- With no expected group, a list of several ambiguous elements still
+needs one common key. This also applies to a root expression hook. -/
+def checkListKeys (fuel : Nat) (δ : Shape.Locals Γ) (e : Surface.Expr)
+    (v : Synth w ns ps ls Γ e.val) : Check (Synth w ns ps ls Γ e.val) :=
+  if (e.val matches .list (_ :: _ :: _)) && !TupleShape.clear v.1 &&
+      (v.2.shape (Shape.read fuel) δ).isNone then
+    reject e.span "unknown or conflicting list element grouping"
+  else .ok v
+
 /-- These ordinary rules pass the expected grouping into each result
 position. For a delegated lambda, only a uniquely grouped final result
 can dispense with independent result evidence. -/
@@ -241,10 +272,14 @@ def synthGroup (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps :
             else none
           else none
         match inferred with
-        | some v => .ok v
+        | some v =>
+          if groupedListUse v.2.term then synthNodeKeys w ns ps fuel recur ls Γ δ e (some v.1) group
+          else .ok v
         | none => synthNodeKeys w ns ps fuel recur ls Γ δ e hint group
     match group with
-    | none => result
+    | none =>
+      if e.val matches .list (_ :: _ :: _) then result.bind (checkListKeys (fuel+1) δ e)
+      else result
     | some expected => do
       let t ← result
       let some k := Shape.keyAt t.1 expected | reject e.span "type mismatch for requested tuple grouping"

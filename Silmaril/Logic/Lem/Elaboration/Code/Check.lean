@@ -43,11 +43,11 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
     -- Resolved trees have no annotations. A root hook still has priority.
     if let some u := resolveExpr w ns fuel [] e then
       if let some result := hook ns [] (synthGroup w hook ns [] (fuel - 1)) [] Fin.elim0 (.empty _) e none none then
-        return mono (← result)
+        return mono (← result.bind (checkListKeys fuel (.empty _) e))
       let g ← generalizeResolved e.span u
       -- Keep the principal Core witness. The additional pass can only
       -- reject a use which fails at that rigid scheme in the source scope.
-      if groupedGlobal u.val then
+      if groupedGlobal u.val || groupedListUse g.body.term then
         let _ ← checkBodyGroup fuel w hook ns g.sig e
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
