@@ -29,7 +29,7 @@ not establish its contents.
 ## Reproduction
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Lists.Tests +Silmaril.Logic.Lem.Library.Lists.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Lists.Tests +Silmaril.Logic.Lem.Library.Lists.Thms +Silmaril.Logic.Lem.Library.Lists.Fold.Tests +Silmaril.Logic.Lem.Library.Lists.Extra.Tests'
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -51,3 +51,53 @@ and Maybe head. It does not elaborate the whole dependency closure.
 [thms]: ../../../Silmaril/Logic/Lem/Library/Lists/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Library/Lists/Tests.lean
 [cons]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Import.lean
+
+## Compiled folds
+
+[Fold.certify][certify] compares the focus and the closed base and step
+of the existing curried list compiler with typed lambda terms. It checks
+the argument order and the use of the recursive answer. The raw source
+spelling is immaterial here. [Matches.body][fold] proves pointwise equality
+of the compiled definition with the indicated fold at any type assignment,
+provided the data and list fragments have their standard meanings.
+`Matches.after` follows the symbol through a continuation.
+`Matches.targets_iff` characterizes exactly which fresh interpretations
+satisfy the translated equations. It uses the original recursive arms,
+standard list constructors and the repository's target model comparison.
+
+The [regression][foldtests] obtains the actual compiled steps from ordinary
+Lem syntax. Pass the original file text to `Fold.Tests.inspectFold` to
+repeat the check on its two closed fold definitions. These are executable
+source checks with a proof-producing checker. The mathematical results
+apply to the typed certificate, independent of the parser. The HOL4
+FOLDR order is `f b l`. [Isabelle][ilist] takes `f l b`. The inventory
+checks precisely that permutation.
+
+## Partial list operations
+
+[Extra][extra] models the source equations with a parameter for the result
+of each call to failwith. Head, tail, last and init agree with the usual
+list operations on nonempty lists. Nth agrees with indexing below the
+length and with [HOL4 EL][hol] applied index first. The proof for EL uses
+only the nonempty equation of HD. Distinct choices on an invalid input
+can give different observations.
+
+For unequal lengths, zipSameLength returns the paired prefix followed by
+the failure result. HOL4 ZIP takes a pair and its [pinned definition][zip]
+truncates. Agreement is equivalent to equal lengths or an empty failure
+result. The [scalar prover profile][scalar] chooses the distinguished point
+of the result type. This is the empty list at list result types, giving
+total agreement also for TL and FRONT. This conclusion does not apply to
+an exception-raising implementation. It does not fix HD or LAST on an
+empty list in a foreign model. The [head and tail regression][extraTests]
+links the original pattern bodies and the scalar import on both targets.
+
+[certify]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Defs.lean
+[fold]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Thms.lean
+[foldtests]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Tests.lean
+[extra]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean
+[extraTests]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Tests.lean
+[scalar]: ../../../Silmaril/Logic/Lem/Library/Scalar/Defs.lean
+[hol]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml
+[zip]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/listScript.sml#L1790-L1818
+[ilist]: https://isabelle.in.tum.de/dist/library/HOL/HOL/List.html

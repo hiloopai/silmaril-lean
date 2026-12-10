@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Lists.Defs
+public import Silmaril.Logic.Lem.Library.Lists.Extra.Thms
+public import Silmaril.Logic.Lem.Library.Lists.Fold.Thms
 public import Silmaril.Logic.Lem.Elaboration.World.Thms
 import Silmaril.Proofs.Logic.Lem.Library.Lists.Extension
 

@@ -21,8 +21,10 @@ full HOL function spaces, including all Boolean predicates.
 
 ## Quote a recursive expression
 
-Open the [Isabelle quotation grammar](isabelle-quotations.md) and the
-HOLCF scope. `F · x` expands to `Rep_cfun F x`, `Λ x. t` abstracts the
+For notation, import [`Silmaril.Logic.Isabelle.Logics.HOLCF.Quotation`][quotation]
+and open the [Isabelle quotation grammar](isabelle-quotations.md) and the
+HOLCF scope. `HOLCF.Thms` works without the parser. `HOLCF.Examples`
+also imports the notation. `F · x` expands to `Rep_cfun F x`, `Λ x. t` abstracts the
 ordinary function with `Abs_cfun`, and `μ x. t` applies `fix` to that
 abstraction. These binders have domain `D`. The β rule requires continuity
 of the body function. The other abbreviations are `⊥`, `⊑`, `chainᵢ(Y)`,
@@ -73,6 +75,9 @@ object terms uses reflected equality. Equivalence of propositions uses
 Pure propositional equality. The `Syntax` quotations can be combined with
 `HOL.Shallow.Quote` and `HOLLight.Shallow.Quote`. `law_valid` and
 `rule_valid` identify each sentence with its specified meaning.
+The [notation tests][tests] check that every law and rule, along with
+`fixBottom` and `contFixInd`, has the same certificate as its `isa%`
+expression, by definitional equality.
 
 The [representation proof][proof] proceeds as follows.
 
@@ -223,6 +228,8 @@ The four theory files at Mercurial revision `096842708b28` match the
 [domain]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Domain.lean
 [sig]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Signature.lean
 [rules]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Rules.lean
+[quotation]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Quotation.lean
+[tests]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Tests.lean
 [expansion]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Expansion.lean
 [models]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Models.lean
 [thms]: ../../../Silmaril/Logic/Isabelle/Logics/HOLCF/Thms.lean
