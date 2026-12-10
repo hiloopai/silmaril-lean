@@ -155,7 +155,7 @@ private def component := adapter .hol Core.TypeModel.unit shared
   (.left (a := policy .hol) (b := other) rfl)
 
 example (ts bs) : Governed shared (.value (.recursive ts bs)) :=
-  fun _ _ _ _ _ h => (h.resolve_right fun ⟨_, bad⟩ => bad.elim id id).resolve_right id
+  ⟨fun _ _ _ _ _ h => h.resolve_right id, fun _ _ _ _ _ _ h => h.resolve_right id⟩
 
 -- A typed seed, a monomorphic nominal element type and an imported
 -- polymorphic helper. The annotated pattern uses the file's type namespace.

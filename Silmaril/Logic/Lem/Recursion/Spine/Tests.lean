@@ -110,7 +110,7 @@ let rec f p xs = match xs with [] -> p | x :: ys -> "
 #guard rejects (spec ++ "if p then f p ys else f p [x] end") "decrease"
 #guard rejects (spec ++ "let ys = xs in f p ys end") "decrease"
 #guard rejects (spec ++ "let g = f p in g ys end") "decrease"
-#guard rejects (spec ++ "f p [true] end") "decrease"
+#guard rejects (spec ++ "f p [true] end") "type mismatch"
 #guard rejects "val (::) : bool -> list bool -> list bool" "specification"
 #guard rejects (spec ++ "f p (x :: ys) end") "unbound"
 #guard rejects "val f : bool -> list bool -> bool

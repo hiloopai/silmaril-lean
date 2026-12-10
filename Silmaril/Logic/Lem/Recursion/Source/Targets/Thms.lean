@@ -15,7 +15,7 @@ open Core
 The predicate supplies totality. No target equations are assumed. -/
 theorem Declares.realized {s t span ts bs p before after}
     (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
-    (std : Standard before) : Realized s bs after :=
+    (std : Standard before.frame) : Realized s bs after :=
   d.imp (fun h => Proofs.groupRealized h std) (fun h => Proofs.curriedRealized h std)
 
 /-- The rank certificate works in *every* old model. Adjoining

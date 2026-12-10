@@ -30,7 +30,7 @@ theorem first (δ : TyEnv o.sig.params.length) (xs : List (Val δ o.elt)) :
     dsimp only [Origin.matrix, Arms.value]
     apply Lem.Pattern.First.skip (by rintro ⟨_, _, ⟨bad, _⟩, _⟩; cases bad)
     let σ := ((emptyEnv δ).push x).push (a := .list o.elt) xs
-    rw [← show (o.arms.cons.map Hom.left).eval (N.sum Lem.Pattern.Primitives.model) δ σ =
+    erw [← show (o.arms.cons.map Hom.left).eval (N.sum Lem.Pattern.Primitives.model) δ σ =
       o.arms.cons.eval N δ σ from Term.eval_map ..]
     apply Lem.Pattern.First.hit
     exact (Pat.matches_cons ..).mpr ⟨x, xs, rfl, (emptyEnv δ).push x, rfl, rfl⟩
