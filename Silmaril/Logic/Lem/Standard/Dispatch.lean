@@ -131,9 +131,8 @@ theorem Prepared.carriers (p : Prepared t) : Library.Collections.Carriers p.type
   ⟨p.sets, p.maps⟩
 
 def Prepared.collections (p : Prepared t) : Library.Collections.Supply p.types :=
-  match p.collections? with
-  | none => p.carriers.executable t p.results?
-  | some m => (m.supply p.types p.carriers p.results?).val
+  Library.Collections.Supply.supplement (p.carriers.executable t p.results?) fun o =>
+    p.collections?.bind fun m => (m.supply p.types p.carriers p.results?).val o
 
 def Prepared.numeric (p : Prepared t) :
     {a : Adapter (Numeric.Adapter.rules t p.types) p.types // a = Numeric.Adapter.adapterAt t p.types p.vectors} :=

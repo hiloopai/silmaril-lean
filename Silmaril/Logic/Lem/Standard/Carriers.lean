@@ -132,6 +132,11 @@ noncomputable def fullCollections (t : Surface.Target)
     (off : (D : TypeModel) → Collections.Supply D := collectionDefaults) : CollectionModel t :=
   ⟨off, fun _ h r => ⟨h.mathematical t r (partialChoices t (off _)), rfl⟩⟩
 
+theorem CollectionModel.eq_full {t} (m : CollectionModel t) : m = fullCollections t m.off := by
+  cases m with | mk off supply =>
+    unfold fullCollections; congr 1
+    funext D h r; exact Subtype.ext (supply D h r).property
+
 /-- Each optional interpretation is independent of the others. -/
 structure Profile (target : Surface.Target) where
   predicates? : Option ((D : TypeModel) → Predicates D) := none

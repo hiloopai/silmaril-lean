@@ -90,13 +90,23 @@ theorem Linked.description (d : Linked t ss) {s l x ty}
 mathematical catalogue. Use this with `Linked.collection`. -/
 theorem Prepared.collections_eq (p : Prepared t) {m} (given : p.collections? = some m) :
     p.collections = p.carriers.mathematical t p.results? (partialChoices t (m.off p.types)) := by
-  unfold Prepared.collections; rw [given]; exact (m.supply _ _ _).property
+  unfold Prepared.collections
+  simp only [given, Option.bind_some, (m.supply p.types p.carriers p.results?).property]
+  exact p.carriers.supplement_mathematical _ _ _
+
+theorem Prepared.collections_none (p : Prepared t) (absent : p.collections? = none) :
+    p.collections = p.carriers.executable t p.results? := by
+  simp [Prepared.collections, absent]
 
 theorem Prepared.collections_preserves (p : Prepared t) {o f}
-    (found : p.carriers.executable t p.results? o = some f) : p.collections o = some f := by
-  cases h : p.collections? with
-  | none => simpa [Prepared.collections, h] using found
-  | some _ => rw [p.collections_eq h]; exact p.carriers.extends_exec _ _ _ found
+    (found : p.carriers.executable t p.results? o = some f) : p.collections o = some f :=
+  Library.Collections.Supply.supplement_preserves _ _ found
+
+/-- Supplying a completion cannot authorize an uninterpreted operation. -/
+theorem Prepared.collections_foreign (p : Prepared t) {m o} (given : p.collections? = some m)
+    (foreign : o.needs t = .foreign) : p.collections o = none := by
+  rw [p.collections_eq given, p.carriers.foreign_eq _ _ _ foreign]
+  simp [partialChoices, foreign]
 
 /-- Structural equality in the final world characterizes Lean equality
 at every pointed carrier, including function spaces. -/
