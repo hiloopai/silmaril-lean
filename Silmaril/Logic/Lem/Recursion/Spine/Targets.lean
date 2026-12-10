@@ -45,6 +45,22 @@ theorem Origin.targets_iff (N : Model (w.frag.sum (decl o.sig.result)))
     o.arms.Targets w.lists N ↔ o.Equations N :=
   (o.arms.targets_iff w.lists N std).trans (o.valid_iff N)
 
+/-- Use directly with the semantic installation witness from
+`RealizedAt`. This covers every body implementing the original
+equations, without knowing which fold the checker emitted. -/
+theorem Origin.portable_of_implements (u : Elaboration.Body w.frag o.sig.scheme)
+    (ok : o.arms.Implements w.data w.lists u) (P : Development.InstallPolicy)
+    (C : Development.Contract w.frag) (tail : Elaboration.Extension (o.world u) v)
+    (A : (Development.Signature.mk v (Development.follow P tail (C.define (Elaboration.define u)))).Model)
+    (hd : @Model.reduct A.val.types _ _ v.data A.val.terms = @Data.model A.val.types)
+    (hl : @Model.reduct A.val.types _ _ v.lists A.val.terms = @Lists.model A.val.types) :
+    v.lookup (s.key (Source.name b)) = some ⟨o.sig.scheme, tail.hom _ (.inr .fresh)⟩ ∧
+    letI := A.val.types
+    o.Equations (A.val.terms.reduct tail.hom) ∧ o.arms.Targets w.lists (A.val.terms.reduct tail.hom) := by
+  let _ := A.val.types
+  obtain ⟨lookup, valid, targets⟩ := Proofs.portable o u ok P C tail A hd hl
+  exact ⟨lookup, (o.valid_iff _).mp valid, targets⟩
+
 /-- Follow any subsequent linker history. Every final interpretation
 admitting the ordinary definition and preserving the two primitive
 libraries satisfies both source equations and their target translations. -/

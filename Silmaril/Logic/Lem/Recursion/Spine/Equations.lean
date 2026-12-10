@@ -73,7 +73,8 @@ def Origin.value {I : TypeModel} (o : Origin w s b) (M : Model w.frag)
     (δ : TyEnv o.sig.params.length) (f : Val δ o.sig.result) : List (Val δ o.elt) → Val δ o.sig.result
   | [] => o.base.eval M δ ((emptyEnv δ).push f)
   | x :: xs =>
-    o.pos.restoreValue o.split.reuses (o.step.eval M δ ((((emptyEnv δ).push x).push (a := .list o.elt) xs).push f))
+    let ρ := ((emptyEnv δ).push x).push (a := .list o.elt) xs
+    o.pos.restoreValue o.split.reuses (o.step.eval M δ (ρ.push f))
 
 def Origin.Equations {I : TypeModel} (o : Origin w s b) (N : Model (w.frag.sum (decl o.sig.result))) : Prop :=
   ∀ δ xs, let f := N _ (.inr .fresh) δ
@@ -88,11 +89,17 @@ def Origin.Forms (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme) :
     ((stepCtx o.elt).push o.sig.result)
     (o.split.stepRhs).val (o.pos.stepType o.split.reuses) (o.step.erase.map Hom.left)
 
-def Realized (s : Elaboration.Scope) (bs : List Source.Binding) (after : Elaboration.Frame) : Prop :=
-  ∃ (w : Elaboration.World) (b : Source.Binding) (o : Origin w s b)
+/-- This world fixes the expression rules used to justify the two
+arm premises, including nested matches and dictionary resolution. -/
+def RealizedAt (w : Elaboration.World) (s : Elaboration.Scope) (bs : List Source.Binding)
+    (after : Elaboration.Frame) : Prop :=
+  ∃ (b : Source.Binding) (o : Origin w s b)
     (u : Elaboration.Body w.frag o.sig.scheme), bs = [b] ∧ after = (o.world u).frame ∧
     o.Forms u ∧ Nonempty (Compiled o.arms) ∧ o.arms.Implements w.data w.lists u ∧
     letI := w.types
-    o.arms.Valid (o.world u).runtime ∧ o.arms.Targets w.lists (o.world u).runtime
+    o.Equations (o.world u).runtime ∧ o.arms.Targets w.lists (o.world u).runtime
+
+def Realized (s : Elaboration.Scope) (bs : List Source.Binding) (after : Elaboration.Frame) : Prop :=
+  ∃ w, RealizedAt w s bs after
 
 end Silmaril.Logic.Lem.Recursion.Spine

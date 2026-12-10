@@ -13,10 +13,15 @@ open Core
 
 /-- Use on the final reduct returned by `declared` or `declaredIn`.
 The predicate supplies totality. No target equations are assumed. -/
+theorem Declares.realizedAt {s t span ts bs p before after}
+    (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
+    (std : Standard before.frame) : GroupRealized s bs after ∨ Spine.RealizedAt before s bs after :=
+  d.imp (fun h => Proofs.groupRealized h std) (fun h => Proofs.curriedRealized h std)
+
 theorem Declares.realized {s t span ts bs p before after}
     (d : Declares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before.frame) : Realized s bs after :=
-  d.imp (fun h => Proofs.groupRealized h std) (fun h => Proofs.curriedRealized h std)
+  (d.realizedAt std).imp_right fun h => ⟨before, h⟩
 
 /-- The rank certificate works in *every* old model. Adjoining
 the generated equations preserves and reflects old-fragment consequence. -/

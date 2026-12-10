@@ -78,7 +78,7 @@ assert present : foldr first false kept"
 private def run (t : Surface.Target) (ss : Sources) :=
   Elaboration.linkSourcesWith (Source.policy t) Core.TypeModel.unit (Source.hooks t _) ss
 
-private def readValue {t reg w fs} (b : Elaboration.Build t reg w fs) (x : String) (a : Core.Ty 0) :
+public def readValue {t reg w fs} (b : Elaboration.Build t reg w fs) (x : String) (a : Core.Ty 0) :
     Check (@Core.Val _ b.world.types Fin.elim0 a) := do
   let v ← b.exported ⟨⟨default, "Client"⟩, [⟨default, x⟩]⟩ a
   return @Core.Term.value _ b.world.types _ _ b.world.runtime v.term Fin.elim0
@@ -110,6 +110,7 @@ let rec f p xs = match xs with [] -> p | x :: ys -> "
 #guard rejects (spec ++ "if p then f p ys else f p [x] end") "decrease"
 #guard rejects (spec ++ "let ys = xs in f p ys end") "decrease"
 #guard rejects (spec ++ "let g = f p in g ys end") "decrease"
+-- The recursive name is monomorphic at the current type parameters.
 #guard rejects (spec ++ "f p [true] end") "type mismatch"
 #guard rejects "val (::) : bool -> list bool -> list bool" "specification"
 #guard rejects (spec ++ "f p (x :: ys) end") "unbound"
@@ -117,5 +118,13 @@ let rec f p xs = match xs with [] -> p | x :: ys -> "
   let rec f p xs = match xs with [] -> p | x :: p -> f x p end" "distinct"
 #guard rejects "val f : bool -> list bool -> bool
   let rec f p xs = match xs with [] -> p end" "exhaustive"
+
+-- The tail may shadow the list parameter. Another local of the
+-- same name, even under a lambda, is not certified as a subterm.
+private def shadow := spec.replace "x :: ys" "x :: xs"
+#guard (run .isabelle [("list.lem", shadow ++ "f p xs end")]).isOk
+#guard rejects (shadow ++ "let xs = [x] in f p xs end") "decrease"
+#guard rejects (shadow ++ "let bad (xs : list 'a) = f p xs in bad [x] end") "decrease"
+#guard rejects (spec.replace "x :: ys" "x :: f" ++ "p end") "shadows recursive name"
 
 end Silmaril.Logic.Lem.Recursion.Spine.Tests
