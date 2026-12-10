@@ -131,20 +131,19 @@ private abbrev Full := (D : Core.TypeModel) → Standard.Predicates D
 private def predicates : Full :=
   fun D => ⟨quantifier D, by funext _ op; cases op; rfl⟩
 
--- Allocate the carriers once. Both developments retain the same parse.
-private def staged (t : Surface.Target) (fs : List Surface.File) :
-    String × (Option Full → Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs)) :=
-  let plan := Standard.prepare t fs
-  (if plan.isOk then "link" else "prepare", fun q => do
-    let original ← plan
-    let p := original.withPredicates q
+-- Report the failing stage without allocating carriers again on rejection.
+private def staged (t : Surface.Target) (fs : List Surface.File) (q : Option Full) :
+    String × Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs) :=
+  let plan := Standard.prepare t fs q
+  (if plan.isOk then "link" else "prepare", do
+    let p ← plan
     return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩)
 
 private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) (q : Option Full) :
-    (staged t fs).2 q = Standard.linkFiles t fs q := rfl
+    (staged t fs q).2 = Standard.linkFiles t fs q := rfl
 
 private theorem logical_eq (t : Surface.Target) (fs : List Surface.File) :
-    (staged t fs).2 (some predicates) = Standard.linkFiles t fs (some Standard.fullPredicates) := by
+    (staged t fs (some predicates)).2 = Standard.linkFiles t fs (some Standard.fullPredicates) := by
   have eq : predicates = Standard.fullPredicates := funext fun D => Subtype.ext (predicates D).property
   rw [eq, staged_eq]
 
@@ -159,8 +158,9 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
     | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
-  let (stage, check) := staged target files
-  let report := fun q => match check q with
+  let report := fun q =>
+    let (stage, result) := staged target files q
+    match result with
     | .error e => failure stage e
     | .ok ⟨_, b⟩ => outcome root (.ok b) q.isNone
   let standard := Json.mkObj [("standard", report none), ("logical", report (some predicates))]

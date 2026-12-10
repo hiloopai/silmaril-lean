@@ -202,6 +202,10 @@ def summarize(rows):
                     jobs = sum(len(result[k]) for k in ("definitions", "installations", closed, "openClaims"))
                     if jobs != result["jobs"]:
                         raise SystemExit(f"unreported job for {row['path']} on {target} with {mode}")
+                    if any(not b for _, b in result.get("claims", [])):
+                        counts[mode + "-with-false-claims"] += 1
+                    if any(s["foreign"] for s in result["installations"]):
+                        counts[mode + "-with-foreign-sites"] += 1
                     if result["openClaims"]:
                         counts[mode + "-with-open-claims"] += 1
                 if result.get("file") in row["closure"][1:]:
