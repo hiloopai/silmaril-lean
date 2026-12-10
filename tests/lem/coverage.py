@@ -308,7 +308,11 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
                     site["quoted"] = re.findall(r"`([^`]*)`", text)
         if row["group"] == "basic_slice" and row["case"] == "facade":
             basic.replay_facade(src, work, row, TARGETS)
+    summary = summarize(rows)
     clients = replay(src, work, rows, TARGETS, catalog)
+    if logical_prefix:
+        prefix, = [row for row in rows if row.get("lastLine") == 78]
+        basic.logical_prefix(src, work, prefix, TARGETS)
     if revision != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril revision changed during the audit")
     return dict(schema=3, lem=REV, manual=MANUAL_SHA, silmaril=revision,
