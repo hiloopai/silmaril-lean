@@ -6,7 +6,8 @@ public section
 namespace Silmaril.Logic.Lem.Classes.Proofs
 open Source
 
-theorem method_iff {scope : Elaboration.Key} {d : Surface.DeclNode} (c : {c // ClassOf scope d c})
+theorem method_iff {ns : Elaboration.Namespace} {scope : Elaboration.Key} {d : Surface.DeclNode}
+    (c : {c // ClassIn ns scope d c})
     (target : Surface.Target) (name : String) (i : c.val.Field) :
     method? c target name = some i ↔ ∀ j : c.val.Field, visible d target name j.val ↔ j = i := by
   let hits := (List.finRange c.val.methods.length).filter (fun i => visible d target name i.val)

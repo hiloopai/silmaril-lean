@@ -309,7 +309,7 @@ theorem Respects.diverges_iff (hr : f.Respects r t) (hp : f.Preserves a b) (hl :
 /-! ## Executable interpreters -/
 
 theorem Respects.dispatch (hr : f.Respects r t) (c : ListConfig S D P W) :
-    dispatch t (f.config c) = (dispatch r c).map f.result (Prod.map f.prim f.obj) :=
+    dispatch t (f.config c) = (dispatch r c).map f.result f.prim f.obj :=
   Proofs.dispatchMap hr c
 
 theorem Respects.step (hr : f.Respects r t) (hh : f.Commutes h j) (c : ListConfig S D P W) :

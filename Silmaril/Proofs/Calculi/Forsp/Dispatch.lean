@@ -10,9 +10,9 @@ variable {S D P W : Type} [DecidableEq S] {rules : Rules S W} {rel : PrimSpec S 
 variable {c : ListConfig S D P W} {r : ListResult S D P W}
 
 @[expose] def Allowed (rel : PrimSpec S D P W) (c : ListConfig S D P W)
-    (r : ListResult S D P W) : Dispatch S D P (Env S D P) (Stack S D P) W → Prop
-  | .inl u => u = r
-  | .inr (p, rest) => ∃ reply, rel p c.store reply ∧ resume rest c.kont reply = r
+    (r : ListResult S D P W) : Dispatch (.lists S D P W) → Prop
+  | .transition u => u = r
+  | .request p rest => ∃ reply, rel p c.store reply ∧ resume rest c.kont reply = r
 
 theorem allowed (h : Step rules rel c r) : Allowed rel c r (dispatch rules c) := by
   cases h with
@@ -71,17 +71,16 @@ theorem stepIff {f : ListHandler S D P W} :
     ⟨allowed, ofAllowed⟩]
   unfold step
   cases dispatch rules c with
-  | inl => rfl
-  | inr req => cases req; simp [Allowed, graph]
+  | transition => rfl
+  | request => simp [Allowed, graph]
 
 theorem stuckIff : Stuck rules rel c ↔
     ∃ p rest, c.ctrl = .force (.prim p) rest ∧ ¬ ∃ a, rel p c.store a := by
   constructor
   · intro hc
     cases hd : dispatch rules c with
-    | inl u => exact False.elim (hc ⟨u, ofAllowed (by rw [hd]; rfl)⟩)
-    | inr req =>
-      obtain ⟨p, rest⟩ := req
+    | transition u => exact False.elim (hc ⟨u, ofAllowed (by rw [hd]; rfl)⟩)
+    | request p rest =>
       refine ⟨p, rest, ?_, ?_⟩
       · unfold dispatch at hd
         grind
