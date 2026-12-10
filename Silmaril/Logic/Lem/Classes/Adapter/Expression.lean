@@ -38,9 +38,11 @@ def keep {n d : Nat} (Γ : Ctx n d) : Ren Γ Γ := fun i => ⟨i, rfl⟩
 
 /-- A dictionary local identifies the class and parameter even when
 two interfaces have identical Core carriers. This prefix is outside
-the source identifier grammar. -/
+the source identifier grammar. Byte lengths delimit components
+even when a spelling contains punctuation. The fold reduces in the kernel. -/
 def dictionaryName {n : Nat} (p : Requirement n) : String :=
-  "#dictionary:" ++ reprStr p.cls.path ++ ":" ++ toString p.param.val
+  let path := p.cls.path.foldr (fun x acc => toString x.utf8ByteSize ++ ":" ++ x ++ acc) ""
+  "#dictionary:" ++ path ++ ":" ++ toString p.param.val
 
 def dictionaries {n : Nat} (ls : List String) (Γ : Ctx n ls.length) : Bindings Γ := fun p => do
   let i ← ls.finIdxOf? (dictionaryName p)
