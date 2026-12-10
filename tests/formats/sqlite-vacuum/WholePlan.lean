@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Defs
-meta import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Defs
+import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Maps
+meta import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Maps
 
 open Silmaril.Formats.Sqlite
 open Vacuum.WholePlan
@@ -16,7 +16,29 @@ private def schema : Integrity.Report.Schema where
   columnNames := fun _ => ["id", "v", "payload"]
   constraints := fun _ _ => some true
 
+private def many : Integrity.Report.Schema := { schema with
+  interp := fun sql =>
+    let found := (List.range 106).find? fun n => sql == s!"CREATE INDEX i{n} ON t(v)"
+    match found with
+    | some n => some (.index ⟨s!"i{n}", "t", [1], false⟩)
+    | none => schema.interp sql }
+
+private def modes (dir : System.FilePath) : IO Unit := do
+  let src : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile (dir / "many")⟩
+  let plan ← IO.ofExcept ((prepareMode many src .incremental).mapError reprStr)
+  IO.FS.withFile (dir / "many-2") .writeNew fun out => out.write plan.bytes.data
+  for name in ["0", "1", "2", "empty"] do
+    let src : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
+    if name == "1" || name == "2" then
+      let bad := src.data.set! 512 5
+      let .error (.stopped (.pointerMap (.entry _ _))) := prepareMode schema ⟨bad⟩ .off
+        | throw (IO.userError "accepted an invalid source map")
+    for (mode, i) in [Mode.off, .full, .incremental].zipIdx do
+      let plan ← IO.ofExcept ((prepareMode schema src mode).mapError reprStr)
+      IO.FS.withFile (dir / s!"{name}-{i}") .writeNew fun out => out.write plan.bytes.data
+
 public def main (args : List String) : IO Unit := do
+  if let [dir] := args then return ← modes dir
   let [src, dest, other, stale] := args | throw (IO.userError "expected four scratch paths")
   let bytes : Silmaril.Formats.Bytes := ⟨← IO.FS.readBinFile src⟩
   let .error (.stopped (.tree 1 (.limit .pageLimit))) := prepare schema bytes { maxPages := 0 }

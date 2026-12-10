@@ -55,3 +55,46 @@ with tempfile.TemporaryDirectory() as tmp:
     assert sql(src, roots) != sql(dst, roots)
     assert sql(dst, "pragma freelist_count") == b"0\n"
     print("indexed and spilled rollback candidate ok")
+
+    for mode in range(3):
+        db = Path(tmp) / str(mode)
+        sql(db, "pragma page_size=512;", ".filectrl reserve_bytes 16",
+            ddl.replace("auto_vacuum=NONE", f"auto_vacuum={mode}"))
+        assert db.read_bytes()[20] == 16
+    many = Path(tmp) / "many"
+    sql(many, "pragma page_size=512; CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER,payload);"
+        + "".join(f"CREATE INDEX i{n} ON t(v);" for n in range(106))
+        + "insert into t values(7,3,null);")
+    empty = Path(tmp) / "empty"
+    sql(empty, "pragma page_size=512; create table t(x); drop table t;")
+    sources = {db: db.read_bytes() for db in [Path(tmp) / str(i) for i in range(3)] + [empty, many]}
+    subprocess.run([lake, "env", "lean", "-DwarningAsError=true", "--run",
+                    Path(__file__).with_name("WholePlan.lean"), tmp], check=True)
+    for db, data in sources.items():
+        assert db.read_bytes() == data
+        for mode in ([2] if db == many else range(3)):
+            out = Path(tmp) / f"{db.name}-{mode}"
+            ref.write_bytes(data)
+            sql(ref, f"pragma auto_vacuum={mode}; vacuum;")
+            for path in (ref, out):
+                assert sql(path, "pragma auto_vacuum") == f"{mode}\n".encode()
+                assert sql(path, "pragma freelist_count") == b"0\n"
+                assert sql(path, "pragma integrity_check") == b"ok\n"
+            assert out.read_bytes()[20] == ref.read_bytes()[20]
+            assert sql(out, "pragma schema_version") == sql(ref, "pragma schema_version")
+            if db == empty:
+                assert sql(out, "pragma page_count") == b"1\n"
+                continue
+            if db == many:
+                roots = set(map(int, sql(out, "select rootpage from sqlite_schema").splitlines()))
+                assert roots == set(range(3, 111)) - {105}
+                assert sql(out, obs.replace("by tv", "by i105")) == sql(ref, obs.replace("by tv", "by i105"))
+                continue
+            assert int(sql(out, "pragma page_count")) > 102
+            assert sql(out, obs) == sql(ref, obs)
+            for path in (out, ref):
+                sql(path, """create table moved(n); insert into moved values(zeroblob(3000));
+                    delete from t where id < 0; drop table moved; pragma incremental_vacuum;""")
+                assert sql(path, "pragma integrity_check") == b"ok\n"
+            assert sql(out, obs) == sql(ref, obs)
+    print("nine mode transitions, three empty catalogs and roots crossing a map ok")

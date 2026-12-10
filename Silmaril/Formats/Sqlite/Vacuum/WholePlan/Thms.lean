@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Defs
+public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Maps
 public import Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms
 
 public section
