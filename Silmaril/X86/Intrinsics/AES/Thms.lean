@@ -3,6 +3,7 @@ module
 public import Silmaril.X86.Intrinsics.AES.Defs
 import Silmaril.X86.Datatype.Packed.Thms
 import Silmaril.Proofs.X86.Intrinsics.AES.Inverse
+import Silmaril.Proofs.X86.Intrinsics.AES.Columns
 
 public section
 
@@ -32,6 +33,27 @@ theorem last_inverse (inv : Bool) (x k : Block) :
       (write (fun _ => 0)) = x := by
   rw [← write_read (round (!inv) true _ _)]
   simp [Proofs.X86.Intrinsics.AES.last_inverse]
+
+theorem mix_addKey (inv : Bool) (s k : State) :
+    mix inv (addKey s k) = addKey (mix inv s) (mix inv k) :=
+  Proofs.X86.Intrinsics.AES.mix_addKey inv s k
+
+theorem mix_inverse (inv : Bool) (s : State) : mix (!inv) (mix inv s) = s :=
+  Proofs.X86.Intrinsics.AES.mix_inverse inv s
+
+/-- Moving inverse mixing past the key XOR turns equivalent inverse decryption
+into the ordinary FIPS inverse round with the original key. -/
+theorem aesdec_imc (x k : Block) : aesdec x (aesimc k) = aesimc (aesdeclast x k) := by
+  rw [← write_read (aesdec x _), ← write_read (aesimc (aesdeclast x k))]
+  simp [aesdec, aesdeclast, roundSpec, mix_addKey]
+
+/-- Undo either middle round by removing the key, undoing the column matrix,
+then inverting substitution and the row permutation. -/
+theorem middle_inverse (inv : Bool) (x k : Block) :
+    round (!inv) true (write (mix (!inv) (addKey (read (round inv false x k)) (read k))))
+      (write (fun _ => 0)) = x := by
+  rw [← write_read (round (!inv) true _ _)]
+  simp [Proofs.X86.Intrinsics.AES.middle_inverse]
 
 theorem keygen_byte (x : Block) (rc : UInt8) (i : Fin 16) :
     read (aeskeygenassist x rc) i =
