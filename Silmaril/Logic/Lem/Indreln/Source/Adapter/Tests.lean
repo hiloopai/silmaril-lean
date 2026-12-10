@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Thms
 import Silmaril.Logic.Lem.Recursion.Source.Hooks
-meta import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+meta import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Thms
 meta import Silmaril.Logic.Lem.Recursion.Source.Hooks
 
 /-! # Execute assertions over imported inductive predicates -/
@@ -218,11 +218,54 @@ private def exerciseGuarded : Except String Bool := do
 #guard exerciseGuarded.toOption == some true
 #guard failsWith [] [("a.lem", guarded.replace "x && R false true" "R x false")] "termination"
 
+-- Consume the proof of success from the ordinary job compiler inside
+-- the typed file chain. Only the proof is erased in the executable test.
+private def certifyPlain (t : Surface.Target) (ss : Sources) :
+    Check (PLift (Nonempty (SourceDevelopmentWith (policy t) .unit ss))) :=
+  match parsed : parseSources ss with
+  | .error e => .error e
+  | .ok [f] =>
+    match named : moduleName f with
+    | none => reject default "expected a named file"
+    | some name => do
+      if ready : Ready [] f then
+        let w := World.start (policy t) .unit
+        let fuel := 4 * f.source.utf8ByteSize + 1
+        let ⟨(endScope, jobs), layout⟩ ← layoutWith plan t (origin f) fuel (fileScope [] w f name) f.decls
+        match jobs, layout with
+        | [.install s d p], h => do
+          let ⟨success⟩ ← checkPlainJob (Component.refl (D := .unit) (policy t)).rules (.id w) s d p
+          return ⟨by
+            obtain ⟨⟨v, code⟩, _⟩ := success (fun _ => none) fuel
+            let tf : TypedFile t [] w f v := ⟨name, named, rfl, ready, endScope, _, h, code⟩
+            exact ⟨[f], parsed, [f], .refl _, tf.register, v, .cons tf (.nil _ _)⟩⟩
+        | _, _ => reject (origin f) "expected one installation"
+      else reject (origin f) "unexpected dependencies"
+  | .ok _ => reject default "expected one file"
+
 -- Pinned tests/ident_backend/basic_defs.lem (NOTICES/Lem/LICENSE).
--- The logical linker accepts this scheme. The executable adapter needs equality.
-#guard rejects "val tc2 : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool
-  indreln [tc2 : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool ]
-  call : forall x r . r x x ==> tc2 r x x" "equality"
+private def tc := "indreln
+[tc : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool]
+base : forall x r .
+r x x ==> tc r x x
+and
+trans : forall x r y z .
+tc r x y && tc r y z ==> tc r x z"
+
+private def tc2 := "val tc2 : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool
+indreln
+[tc2 : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool ]
+call : forall x r .
+r x x ==> tc2 r x x"
+
+private def certified (t : Surface.Target) (input : String) :=
+  (certifyPlain t [("basic_defs.lem", input)]).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t => certified t tc && certified t tc2
+#guard rejects tc "equality" && rejects tc2 "equality"
+#guard !certified .hol (tc.replace "&& tc r y z" "&& r (tc r y z) z")
+#guard !certified .hol (tc2.replace "val tc2 : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool" "val tc2 : bool")
+#guard !certified .hol generatedSource
 
 -- The shared policy preserves indreln ownership. The recursive function
 -- rule and the termination directive require different source nodes.

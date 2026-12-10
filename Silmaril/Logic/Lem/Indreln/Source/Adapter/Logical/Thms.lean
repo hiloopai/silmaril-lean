@@ -1,0 +1,52 @@
+module
+
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
+import Silmaril.Proofs.Logic.Lem.Indreln.Source.Adapter.Logical
+
+/-! # Source checks for a noncomputable predicate interpretation -/
+
+public section
+
+namespace Silmaril.Logic.Lem.Indreln.Source.Adapter
+
+open Core
+open Elaboration (Scope World Publication Rules)
+
+variable {t : Surface.Target} {r : Rules} {w : World} {s : Scope} {d : Surface.Decl} {pub : Publication}
+
+/-- For predicate-only batches both routes install the same world, including
+all polymorphic instances in the generic interpretation. -/
+theorem Program.package_eq_logical {rs rules} {b : Linked (environment s) w s rs rules}
+    (p : Program b) (ha : Advertised b) (plain : ¬ generates rs) :
+    p.package ha = logicalPackage b plain ha :=
+  Proofs.package_eq_logical p ha plain
+
+/-- Pending signatures and every key in the publication are supplied,
+even for polymorphic predicates over higher-order arguments. -/
+theorem Batch.logical_provided (g : Batch t w s d pub) (hp : (policy t).Included r)
+    (hr : w.rules = some r) (plain : ¬ generates g.group.members) :
+    pub.provided s w (g.logical hp hr plain).world :=
+  Proofs.logical_provided g hp hr plain
+
+/-- No generated request can be dropped or bypass execution checks.
+This equality also covers errors and malformed publications. -/
+theorem logical_generated (hp : (policy t).Included r) (hr : w.rules = some r)
+    (realize : Realizer w.types) {ts rs rules} (hd : d.val = .relations ts rs rules) (hg : generates rs) :
+    logicalInstall hp hr realize s d pub = install hp hr realize s d pub :=
+  Proofs.logical_generated hp hr realize hd hg
+
+/-- Computable certificate that the standard job compiler will install a
+predicate-only batch after any checked prefix. No predicate is evaluated.
+The quantified realizer is irrelevant on this path. -/
+def checkPlainJob {D : TypeModel} (hp : (policy t).Included r) (ext : Elaboration.Extension (World.start r D) w)
+    (s : Scope) (d : Surface.Decl) (pub : Publication) :
+    Elaboration.Check (PLift (∀ (realize : Realizer D) fuel, ∃ code,
+      Elaboration.compileWith fuel w (Elaboration.Hooks.forward (logicalHooksIn hp D realize) ext)
+        [.install s d pub] = .ok code)) :=
+  match checked : checkBatch t w s d pub with
+  | .error e => .error e
+  | .ok g =>
+    if h : generates g.group.members then Elaboration.reject d.span "expected a predicate-only declaration"
+    else .ok ⟨fun realize fuel => Proofs.plain_job hp realize ext g h checked fuel⟩
+
+end Silmaril.Logic.Lem.Indreln.Source.Adapter
