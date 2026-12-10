@@ -1,0 +1,125 @@
+module
+
+public import Silmaril.Logic.Lem.Library.Collections.Adapter.Symbols
+public import Silmaril.Logic.Lem.Library.Adapter.Defs
+
+/-! # Collection declarations in the common Lem linker -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Library.Collections
+open Core Elaboration
+
+def Op.publication (o : Op) : Publication where
+  values := [o.slot.name]
+  aliases := o.slot.ascii.toList.map fun x => (x, o.slot.key)
+  metadata := if o.profile.needs.isEmpty then [] else [Classes.Adapter.qualifiedTag o.slot.name]
+
+def imports : Surface.Target → Key → Option (List String)
+  | .hol, ["Set"] => some ["lemTheory"]
+  | .isabelle, ["Set"] => some ["$LIB_DIR/Lem"]
+  | .hol, ["Map"] => some ["finite_mapTheory", "finite_mapLib"]
+  | .hol, ["Relation"] => some ["set_relationTheory"]
+  | _, _ => none
+
+def external? (t : Surface.Target) (k : Key) : Option Op :=
+  catalog.find? fun o => o.external t && o.slot.key == k
+
+def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Publication :=
+  match d.val with
+  | .spec x .. => (external? t (s.key x.val)).map Op.publication
+  | .backendModules .openImport ts names =>
+    if selected t ts && imports t s.path == some names then some Library.Adapter.importSite else none
+  | _ => none
+
+/-- No foreign text justifies an equation. A scoped source specification
+must resolve to the exact class and type identities of the selected slot. -/
+inductive Origin (t : Surface.Target) (s : Scope) (cs : List Classes.Class) (o : Op) :
+    Surface.DeclNode → Prop where
+  | spec {x ascii ty} (a : Classes.Source.SignatureIn s.visible (Classes.Adapter.lookupClass s.visible cs) ty) :
+      o.external t = true → s.key x.val = o.slot.key → ascii = o.slot.ascii →
+      s.available x.val = true → s.validAlias x.val ascii = true →
+      a.qualified = o.profile → Origin t s cs o (.spec x ascii ty)
+
+/-- Check a source slot independently of the availability of a value. -/
+def checkSource (t : Surface.Target) (s : Scope) (cs : List Classes.Class) (o : Op)
+    (d : Surface.Decl) : Check (PLift (Origin t s cs o d.val)) :=
+  match d with
+  | ⟨span, .spec x ascii ty⟩ => do
+    let sig ← Classes.Source.signatureIn s.visible (Classes.Adapter.lookupClass s.visible cs)
+      (1 + (span.stop.offset - span.start.offset)) ty
+    if ok : o.external t = true ∧ s.key x.val = o.slot.key ∧ ascii = o.slot.ascii ∧
+        s.available x.val = true ∧ s.validAlias x.val ascii = true ∧ sig.qualified = o.profile then
+      return ⟨by
+        obtain ⟨on, key, alt, free, valid, profile⟩ := ok
+        exact .spec sig on key alt free valid profile⟩
+    else reject span ("incorrect collection specification for " ++ x.val)
+  | d => reject d.span "expected a collection specification"
+
+variable {D : TypeModel} {t : Surface.Target} (lib : Supply D)
+
+inductive Declaration (t : Surface.Target) : Frame → Scope → Surface.Decl → Publication → Frame → Prop where
+  | imports {s span ts names w} : selected t ts = true → imports t s.path = some names →
+      Declaration t w s ⟨span, .backendModules .openImport ts names⟩ Library.Adapter.importSite w
+  | op {r} (cls : Component (Classes.Adapter.rules t) r D) (w : World) (hr : w.rules = some r)
+      {s d} (o : Op) (h : (lib o).isSome) {v : World} (ext : Extension w v) :
+      Origin t s (Classes.Adapter.inventory (cls.readNotes hr) s.visible).classes o d.val →
+      w.lookup o.slot.key = none → Realized o ((lib o).get h) v.frame →
+      Declaration t w.frame s d o.publication
+        (v.prepend (cls.note (ext.rules_eq.trans hr) (.definition o.slot.key o.profile))).frame
+
+def rules (t : Surface.Target) : Rules where
+  target := t
+  basis := Basis.on (model lib)
+  declaration := Declaration lib t
+
+variable {r : Rules} (inc : Component (rules lib t) r D) (cls : Component (Classes.Adapter.rules t) r D)
+
+def install (w : World) (hr : w.rules = some r) (hd : w.types = D)
+    (s : Scope) (d : Surface.Decl) (p : Publication) :
+    Check { i : Installation w s d p // Declaration lib t w.frame s d p i.world.frame } :=
+  match d with
+  | ⟨span, .backendModules .openImport ts names⟩ =>
+    if ok : selected t ts = true ∧ imports t s.path = some names ∧ p = Library.Adapter.importSite then
+      if (s.exports.symbols.sources.lookup (s.key "backend imports")).isSome then
+        reject span "duplicate collection theory imports"
+      else
+        have law : Declaration lib t w.frame s ⟨span, .backendModules .openImport ts names⟩ p w.frame :=
+          ok.2.2.symm ▸ .imports ok.1 ok.2.1
+        .ok ⟨⟨w, .id w, r, hr, inc.rules.2.2.1 _ _ _ _ _ law⟩, law⟩
+    else reject span "incorrect collection theory imports"
+  | ⟨span, .spec x ascii ty⟩ => do
+    let some o := external? t (s.key x.val) | reject span "unknown collection external"
+    let cs := (Classes.Adapter.inventory (cls.readNotes hr) s.visible).classes
+    (checkSource t s cs o ⟨span, .spec x ascii ty⟩).bind fun source => do
+      if pub : p = o.publication then
+        if h : (lib o).isSome then
+          match fresh : w.lookup o.slot.key with
+          | some _ => reject span "duplicate collection external"
+          | none =>
+            let i := includeThrough (inc.includes hr hd) (Basis.onSelf (model lib))
+            let u := (body lib o h).map i.hom
+            let v := w.extend o.slot.key o.profile.lower u
+            let ext : Extension w v := .add _ _ _ u fresh
+            let note := cls.note (ext.rules_eq.trans hr) (.definition o.slot.key o.profile)
+            have law : Declaration lib t w.frame s ⟨span, .spec x ascii ty⟩ p (v.prepend note).frame :=
+              pub.symm ▸ .op cls w hr o h ext source.down fresh (realize lib i o h)
+            return ⟨⟨_, ext.comp (.note v note), r, hr, inc.rules.2.2.1 _ _ _ _ _ law⟩, law⟩
+        else reject span ("missing collection interpretation for " ++ o.slot.owner ++ "." ++ x.val)
+      else reject span "incorrect collection publication"
+  | d => reject d.span "expected a collection specification or theory import"
+
+def hooks : Hooks (some r) D where
+  plan _ s d := (proposal t s d).map Except.ok
+  install w hr hd s d p _ :=
+    if proposal t s d == some p then
+      some ((install lib inc cls w hr hd s d p).map Subtype.val)
+    else none
+
+/-- Prepend to the selected policy. Read and write its existing class log. -/
+def over (a : Elaboration.Adapter r D) (c : Component (Classes.Adapter.rules t) r D) :
+    Elaboration.Adapter ((rules lib t).union r c.rules.1) D := fun _ i =>
+  let h : (rules lib t).target = r.target := c.rules.1
+  let rest := (Component.right h).trans i
+  (hooks lib ((Component.left h).trans i) (c.trans rest)).orElse (a _ rest)
+
+end Silmaril.Logic.Lem.Library.Collections
