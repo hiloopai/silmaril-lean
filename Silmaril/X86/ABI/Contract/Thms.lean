@@ -48,6 +48,11 @@ namespace RegRange
     (mk? width r lo size).isSome ↔ lo < width r ∧ lo + size ≤ width r := by
   simp [mk?]
 
+theorem extract_bit (s : RegRange width) (get : (r : R) → BitVec (width r))
+    (j : Nat) (h : j < s.bits.size) :
+    (s.extract get).getLsbD j = (get s.reg).getLsbD (s.bits.base + j) := by
+  simp [extract, h]
+
 theorem Contains.lt_width {s : RegRange width} {r : R} (h : s.Contains r i) : i < width r :=
   h.1 ▸ h.2.lt_limit
 

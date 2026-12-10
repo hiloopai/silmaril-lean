@@ -62,6 +62,10 @@ namespace RegRange
 def mk? (width : R → Nat) (reg : R) (lsb count : Nat) : Option (RegRange width) :=
   (Span.mk? (width reg) lsb count).map fun bits => ⟨reg, bits⟩
 
+/-- Low bit first, independent of byte order. -/
+def extract (s : RegRange width) (get : (r : R) → BitVec (width r)) : BitVec s.bits.size :=
+  (get s.reg).extractLsb' s.bits.base s.bits.size
+
 def Contains (s : RegRange width) (r : R) (bit : Nat) : Prop :=
   s.reg = r ∧ s.bits.Contains bit
 
