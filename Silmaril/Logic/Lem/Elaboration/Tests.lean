@@ -66,7 +66,6 @@ private def inferredOps := "let (++) x y = if x then false else y
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
   (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
-  (one inferredOps, [(["Test", "l"], true), (["Test", "r"], false)]),
   (chain, [(["C", "alias"], true), (["C", "included"], true), (["C", "transitive"], true)]),
   (one poly, [(["Test", "yes"], true)]),
   (one different, [(["Test", "main"], false)]),
@@ -75,6 +74,7 @@ public def accepted : List (Sources × List (Key × Bool)) := [
   (one "let outer = false assert inner : let outer = true in outer
       assert outer_value : outer", [(["Test", "inner"], true), (["Test", "outer_value"], false)])]
 
+#guard (values (one inferredOps)).toOption == some [(["Test", "l"], true), (["Test", "r"], false)]
 #guard accepted.all fun (ss, expected) => (values ss .ocaml).toOption == some expected
 
 #guard (values (one different)).toOption == some

@@ -98,6 +98,23 @@ theorem DevelopmentWith.key_injective {r} (b : DevelopmentWith r D inputs)
 theorem Build.installed (b : Build t reg w inputs) {s d p}
     (h : Job.install s d p ∈ b.files.jobs) : Installed b.world s d p := Proofs.installs b.files h
 
+/-- Active declarations from extension-only families reach a justified installation. -/
+theorem Build.adapted (b : Build t reg w inputs) {k d} (h : InSources inputs k d)
+    (on : active t d = true) (needs : requiresAdapter d = true) : Adapted b.world k d :=
+  Proofs.source_adapter b h on needs
+
+/-- A signature is either checked in scope and discharged at its exact scheme
+or receives a derivation from the selected declaration policy. -/
+theorem Build.specified (b : Build t reg w inputs) {k n ascii ty}
+    (h : InSources inputs k (.spec n ascii ty)) :
+    (∃ ns sig c, SpecifiesIn ns ty sig ∧ b.world.lookup (k ++ [n.val]) = some ⟨sig.scheme, c⟩) ∨
+      Adapted b.world k (.spec n ascii ty) := Proofs.scoped_spec b h
+
+theorem Build.defined (b : Build t reg w inputs) {k ts binding}
+    (h : InSources inputs k (.value (.plain ts binding))) (ht : selected t ts = true) :
+    (∃ n e ns spec, bindingRhs binding = some (n, e) ∧ Defines b.world (k ++ [n.val]) ns spec e) ∨
+      Adapted b.world k (.value (.plain ts binding)) := Proofs.scoped_value b h ht
+
 /-- Every dependency precedes its user. Module names are distinct. -/
 theorem Development.ordered (b : Development t inputs) :
     inputs.Perm b.order ∧ Ordered [] b.order := ⟨b.perm, Proofs.ordered b.files⟩

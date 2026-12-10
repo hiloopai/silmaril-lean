@@ -98,4 +98,9 @@ def Installed (v : World) (s : Scope) (d : Surface.Decl) (p : Publication) : Pro
     ∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
       v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1
 
+/-- A source occurrence handled by the policy, including its publication
+and the evidence for the resulting typed world. -/
+def Adapted (v : World) (k : Key) (d : Surface.DeclNode) : Prop :=
+  ∃ s span p, s.path = k ∧ p.valid s ∧ Installed v s ⟨span, d⟩ p
+
 end Silmaril.Logic.Lem.Elaboration

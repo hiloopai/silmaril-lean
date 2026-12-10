@@ -55,6 +55,57 @@ private theorem source_at (b : Build t reg w inputs) (h : InSources inputs k d) 
   obtain ⟨f, hf, g⟩ := h
   exact file_at b.files rfl ⟨f, b.perm.mem_iff.mp hf, g⟩
 
+theorem source_adapter (b : Build t reg w inputs) (h : InSources inputs k d)
+    (on : active t d = true) (needs : requiresAdapter d = true) : Adapted b.world k d := by
+  obtain ⟨s, _, _, _, _, rfl, _, block, sub⟩ := source_at b h
+  cases block with
+  | nest => cases needs
+  | step a _ =>
+    cases a with
+    | install _ _ _ valid => exact ⟨s, _, _, rfl, valid, installs b.files (sub (List.mem_cons_self ..))⟩
+    | inactive g => cases on.symm.trans g
+    | _ => cases needs
+
+private theorem discharged (b : Build t reg w inputs) {sig}
+    (h : Discharges mode jobs k sig) (sub : jobs ⊆ b.files.jobs) :
+    ∃ c, b.world.lookup k = some ⟨sig.scheme, c⟩ := by
+  rcases h with ⟨ns, e, g⟩ | ⟨_, s, d, p, x, mem, hx, rfl, pending⟩
+  · obtain ⟨actual, _, _, _, c, agree, _, _, _, found, _⟩ := definitions b.files (sub g)
+    rcases agree with eq | ⟨bad, _⟩
+    · cases eq
+      exact ⟨c, found⟩
+    · cases bad
+  · obtain ⟨_, _, f, provided⟩ := installs b.files (sub mem)
+    obtain ⟨_, ⟨sch, c⟩, _, found, agree⟩ := provided x hx
+    cases agree sig pending
+    exact ⟨f.hom _ c, found⟩
+
+theorem scoped_spec (b : Build t reg w inputs) {n ascii ty}
+    (h : InSources inputs k (.spec n ascii ty)) :
+    (∃ ns sig c, SpecifiesIn ns ty sig ∧ b.world.lookup (k ++ [n.val]) = some ⟨sig.scheme, c⟩) ∨
+      Adapted b.world k (.spec n ascii ty) := by
+  obtain ⟨s, _, _, _, _, rfl, _, block, sub⟩ := source_at b h
+  cases block with
+  | step a rest =>
+    cases a with
+    | install _ _ _ valid => exact .inr ⟨s, _, _, rfl, valid, installs b.files (sub (List.mem_cons_self ..))⟩
+    | inactive g => cases g
+    | @spec _ _ _ sig _ _ hs | @scopedSpec _ _ _ sig _ _ _ hs =>
+      obtain ⟨c, hc⟩ := discharged b (discharge rest (x := n.val) (sig := sig) List.lookup_cons_self) sub
+      exact .inl ⟨_, sig, c, hs, hc⟩
+
+theorem scoped_value (b : Build t reg w inputs) {ts binding}
+    (h : InSources inputs k (.value (.plain ts binding))) (ht : selected t ts = true) :
+    (∃ n e ns spec, bindingRhs binding = some (n, e) ∧ Defines b.world (k ++ [n.val]) ns spec e) ∨
+      Adapted b.world k (.value (.plain ts binding)) := by
+  obtain ⟨s, _, _, _, _, rfl, _, block, sub⟩ := source_at b h
+  cases block with
+  | step a _ =>
+    cases a with
+    | install _ _ _ valid => exact .inr ⟨s, _, _, rfl, valid, installs b.files (sub (List.mem_cons_self ..))⟩
+    | inactive g => cases ht.symm.trans g
+    | value _ hb _ _ => exact .inl ⟨_, _, _, _, hb, definitions b.files (sub (List.mem_cons_self ..))⟩
+
 theorem source_spec (b : Development t inputs) {n ascii ty} (h : InSources inputs k (.spec n ascii ty)) :
     ∃ sig ns e, Specifies ty sig ∧ Defines b.world (k ++ [n.val]) ns (some sig) e := by
   obtain ⟨s, _, _, _, _, rfl, hm, block, sub⟩ := source_at b h

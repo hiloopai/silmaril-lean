@@ -52,6 +52,12 @@ def adaptable : Surface.DeclNode → Bool
   | .modules .. | .moduleAlias .. | .moduleDef .. | .claim .. => false
   | _ => true
 
+/-- Declaration families that have no built-in rule on the active target. -/
+def requiresAdapter : Surface.DeclNode → Bool
+  | .types .. | .classDef .. | .instanceDef .. | .relations .. | .directive ..
+  | .backendModules .. | .value (.inline ..) | .value (.transform ..) | .value (.recursive ..) => true
+  | _ => false
+
 /-- Atomic changes to the namespace, with at most one expression obligation. -/
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
   | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →

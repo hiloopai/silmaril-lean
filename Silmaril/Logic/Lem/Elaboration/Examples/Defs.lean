@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Thms
 
-/-! # Two Lem files with a definition and two assertions about it -/
+/-! # Two Lem files with inferred definitions and two assertions -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration.Examples
@@ -10,7 +10,7 @@ namespace Silmaril.Logic.Lem.Elaboration.Examples
 /-- The dependent file comes first in the input. -/
 def sources : Sources :=
   [("b.lem", "import A\nassert p : A.x\nassert q : let y = A.x in y"),
-   ("a.lem", "let x = true")]
+   ("a.lem", "let id y = y\nlet x = id true")]
 
 /-- Both labels denote assertions. The HOL certificate transfers the first
 to the second in every interpretation. Both compute to true in the linked

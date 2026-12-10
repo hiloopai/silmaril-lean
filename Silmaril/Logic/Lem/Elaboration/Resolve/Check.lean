@@ -79,6 +79,14 @@ def resolveExpr (w : World) (ns : Namespace) :
 
 variable {w : World} {ns : Namespace} {ps ls : List String} {e : Surface.ExprNode}
 
+/-- Preserve the explicit checker and its canonical empty instances for
+subtrees in which there are no type arguments or lambda domains to solve. -/
+def implicitTypes {F : Fragment} {d : Nat} : Inference.Expr F d → Bool
+  | .var _ | .bool _ => false
+  | .global (s := s) _ => s.arity != 0
+  | .lam _ => true
+  | .app f x => implicitTypes f || implicitTypes x
+
 /-- Solve at a rigid instance, or infer a monotype when no variables remain. -/
 def checkResolved (Γ : Ctx ps.length ls.length) (u : {u // Resolved w ns ls e u})
     (hint : Option (Ty ps.length)) : Option (Synth w ns ps ls Γ e) := do

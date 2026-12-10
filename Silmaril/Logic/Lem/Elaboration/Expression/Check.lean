@@ -75,7 +75,7 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       return ⟨a, v.term, .typed ha v.lowers⟩
     | .app f x => do
       if let some u := resolveExpr w ns fuel ls f then
-        if let some p := Inference.infer Γ u.val then
+        if let some p := (if implicitTypes u.val then Inference.infer Γ u.val else none) then
           if !p.type.vars.isEmpty then
             let ⟨a, t, ht⟩ ← go x none
             let some b := appliedType Γ u.val a hint
@@ -167,7 +167,8 @@ def synthWith (w : World) (hook : ExpressionHook w) (ns : Namespace) (ps : List 
     | none =>
       let inferred := if needsConstraints e.val then
         (resolveExpr w ns (fuel+1) ls e).bind fun u =>
-          if determinedLocal e.val u.val then none else checkResolved Γ u hint
+          if implicitTypes u.val && !determinedLocal e.val u.val then checkResolved Γ u hint
+          else none
         else none
       match inferred with
       | some v => .ok v

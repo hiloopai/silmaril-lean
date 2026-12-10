@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from check import URL, fetch, run
+from check import HERE, URL, fetch, run
 
 CASES = b"""
 module
@@ -53,13 +53,68 @@ def assertions(d, expected):
         raise SystemExit(f"{d.name} expected {expected}, got {actual}, exit {result.returncode}")
 
 
+def library(work, src):
+    """Extract actual declarations at the pin. Keep library bytes out of the repo."""
+    lib = src / "library"
+    flags = (lib / "bool.lem").read_text(encoding="utf-8")
+    arrows = (lib / "function.lem").read_text(encoding="utf-8")
+
+    def unique(pattern, text):
+        match, = re.findall(pattern, text, re.M)
+        return match
+
+    not_def = unique(r"^val not : .*\nlet not b = [^\n]+\n.*\n.*\nend$", flags)
+    checks = unique(r"^assert not_1 : .*\nassert not_2 : .*$", flags)
+    client = "open import Flags Arrows\n" + checks + """
+        let twice = comb not not
+        let first x y = x
+        let always p = true
+        assert identity : id (twice true)
+        assert flipped : flip first false true
+        assert paired : curry always true false
+        assert negative : twice false
+    """
+    samples = []
+    for signed in (True, False):
+        lines = []
+        for f in ("id", "comb", "flip", "curry"):
+            if signed:
+                lines.append(unique(rf"^val {f} : .*$", arrows))
+            lines.append(unique(rf"^let {f} .*$", arrows))
+        samples.append([("client.lem", client), ("flags.lem", not_def),
+                        ("arrows.lem", "\n".join(lines))])
+    file = work / "samples.json"
+    file.write_text(json.dumps(samples), encoding="utf-8")
+    paths = sorted(lib.glob("*.lem"))
+    results = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                  "--run", HERE / "Library.lean", file, *paths, text=True)
+    actual = list(map(json.loads, results.splitlines()))
+    labels = ["not_1", "not_2", "identity", "flipped", "paired", "negative"]
+    expected = [[["Client", x], x != "negative"] for x in labels]
+    if actual[:2] != [expected, expected] or len(paths) != 30:
+        raise SystemExit("library sample or reference changed")
+    successes = 0
+    for path, (name, (size, blocked)) in zip(paths, actual[2:], strict=True):
+        if name != path.name or not size:
+            raise SystemExit("invalid library closure")
+        if blocked:
+            loc, (line, reason) = blocked
+            print(f"{name} ({size} files) blocked at {loc}:{line} {reason}")
+        else:
+            successes += 1
+            print(f"{name} ({size} files) linked")
+    print(f"Stock HOL linker accepted {successes}/{len(paths)} complete library roots")
+    return [(ss, expected) for ss in samples]
+
+
 def check(work, remote):
     src = fetch(work, remote)
     run("make", "bin/lem", cwd=src)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Elaboration.Tests",
-        "+Silmaril.Logic.Lem.Elaboration.Examples.Thms")
+        "+Silmaril.Logic.Lem.Elaboration.Examples.Thms", "+Silmaril.Logic.Lem.Elaboration.Adapter.Tests")
     demo, (good, bad) = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
     good.append((demo, [[["B", "p"], True], [["B", "q"], True]]))
+    good.extend(library(work, src))
     for i, (sources, expected) in enumerate(good):
         d = work / f"good-{i}"
         r = translate(src, d, sources, "-ocaml")
