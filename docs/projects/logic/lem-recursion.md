@@ -331,6 +331,20 @@ Lem emits `Hol_defn` and `function (sequential,domintros)` for
 two zips and the `splitAt` wrapper. These modes supply no evidence
 about termination or agreement on the error branches.
 
+The [literal zip proof][literalzip] replays the parser, the declaration
+checker and both Standard file links in Lean's kernel. `Zip.linked`
+identifies the exported value with `List.zip` at every pair of element
+types. The proof supplies `List.zip` as a solution of the original
+checked rows and uses uniqueness to identify the closed body.
+`Zip.targets_iff` characterizes the solutions in the small declaration
+frame with standard data, lists and the named constructor.
+`Zip.hol4_model` constructs a model for the **exported** symbol at
+every ground instance of a separated library with injective names.
+`Zip.isabelle` gives the encoded value of the same symbol from the
+Isabelle selection. These theorems concern the linked interpretation.
+The selected name `List.zip` in an external Isabelle installation
+still requires its own library contract.
+
 ### Well-founded descent on user datatypes
 
 For a linked group use [`Nominal.order`][nominal] with a realization of the
@@ -559,7 +573,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
 
@@ -675,3 +689,4 @@ This replay inspects generated scripts without running either prover.
 [extraeq]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean
 [lastinit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L58-L81
 [reconstruct]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Reconstruct.lean
+[literalzip]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Zip/Thms.lean
