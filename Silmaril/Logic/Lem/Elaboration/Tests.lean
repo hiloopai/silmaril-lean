@@ -85,6 +85,7 @@ private def grouped (client : String) : Sources := [
     val x [`copy`] : bool * bool * bool let x = (true,false,true)
     val y : bool * (bool * bool) let y = (true,(false,true))
     val use : bool -> bool * bool * bool -> bool let use b p = b
+    val take : bool * (bool * bool) -> bool let take p = true
     val give : bool -> bool * (bool * bool) let give b = (b,(b,b))
     end")]
 
@@ -94,7 +95,7 @@ public def accepted : List (Sources × List (Key × Bool)) := [
   (grouped "val keep : bool * bool * bool -> bool * bool * bool
     let keep p = let z = p in if true then z else P.copy
     assert forwarded : P.use true (keep P.copy)
-    assert shadowed : let copy = P.y in P.use true P.copy",
+    assert shadowed : let copy = P.y in P.use (P.take copy) P.copy",
     [(["Client", "forwarded"], true), (["Client", "shadowed"], true)]),
   (annotated, [(["Client", "priority"], true), (["Client", "fresh"], true),
     (["Client", "product"], true), (["Client", "shadow"], false)]),

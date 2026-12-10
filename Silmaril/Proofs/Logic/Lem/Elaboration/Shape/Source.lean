@@ -10,6 +10,28 @@ open Core (Ty Ctx)
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {δ : Locals Γ} {k : Ty ps.length}
 
+private theorem type_tuple (x y : Surface.Ty) (zs : List Surface.Ty)
+    (ks : Fin (zs.length + 2) → Ty ps.length)
+    (h : ∀ i, TypeIn ns ps ((x :: y :: zs).get i).val (TupleShape.lower (ks i))) :
+    TypeIn ns ps (.tuple (x :: y :: zs)) (TupleShape.lower (TupleShape.tuple (List.ofFn ks))) := by
+  induction zs generalizing x y with
+  | nil => simpa [List.ofFn_succ, TupleShape.tuple, TupleShape.lower] using TypeIn.prod (h 0) (h 1)
+  | cons z zs ih =>
+    have tail := ih y z (fun i => ks i.succ) (fun i => h i.succ)
+    have both := TypeIn.tuple (t := x) (h 0) tail
+    simpa only [List.length_cons, List.ofFn_succ, TupleShape.lower_tuple, List.map_cons, TupleShape.nest] using both
+
+theorem lower {t} (h : TypeOf ns ps t k) : TypeIn ns ps t (TupleShape.lower k) := by
+  induction h with
+  | clear ht hc => rw [(TupleShape.ordinary (TupleShape.clear_ordinary hc)).2]; exact ht
+  | paren _ ih => exact .paren ih
+  | list hp _ ih => exact .list hp ih
+  | arrow _ _ ih ig => exact .arr ih ig
+  | @tuple ts ks width _ ih =>
+    match ts with
+    | [] | [_] => simp at width
+    | x :: y :: zs => exact type_tuple x y zs ks ih
+
 theorem annotation_tuple {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
     TypeOf ns ps (.tuple ts) k ↔
       2 ≤ ts.length ∧ ∃ ks : Fin ts.length → Ty ps.length,
@@ -48,6 +70,42 @@ theorem local_key {p : Surface.Path} {i : Fin ls.length}
     | globalKey _ hl _ _ _ _ => simp [shadow] at hl
   · rintro ⟨hp, x, hx, rfl⟩
     exact .localKey shadow hp hx
+
+theorem global_key {p : Surface.Path}
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
+    Grouping w ns ps ls Γ δ (.ident p) k ↔
+      ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
+        ns.schemeKey key entry.1 = some x ∧ (∀ i, TupleShape.clear (σ i)) ∧ k = x.val.subst σ := by
+  constructor
+  · intro h
+    cases h with
+    | clear hc => exact (amb hc).elim
+    | localKey hl _ _ => simp [free] at hl
+    | globalKey σ _ hk he hx ha => exact ⟨_, _, _, σ, hk, he, hx, ha, rfl⟩
+  · rintro ⟨_, _, _, σ, hk, he, hx, ha, rfl⟩
+    exact .globalKey σ free hk he hx ha
+
+private theorem same_slot {i j : Fin ls.length}
+    (f : (q : TupleShape.Key (Γ i)) → TupleShape.Valid q.val ∧ TupleShape.lower q.val = Γ j)
+    (eq : i = j) : ((δ i).bind fun q => some ⟨q.val, f q⟩) = δ j := by
+  subst i
+  cases δ j <;> rfl
+
+theorem forward_self : δ.forward (ls := ls) ls Γ = δ := by
+  funext i
+  simp [guard, Locals.forward]
+  apply same_slot
+  exact Fin.ext (by simp)
+
+theorem forward_push (x : String) (a : Ty ps.length) :
+    δ.forward (ls := ls) (x :: ls) (Γ.push a) = δ.push a none := by
+  funext i
+  refine Fin.cases ?_ (fun j => ?_) i
+  · simp [guard, Locals.forward, Locals.push]; rfl
+  · simp [guard, Locals.forward, Locals.push, Core.Ctx.push]
+    change _ = δ j
+    apply same_slot
+    exact Fin.ext (by simp)
 
 theorem promised {t s out x ascii src b} (h : Action t s (.spec x ascii src) out [])
     (hk : out.promisedKey x.val = some b) :

@@ -62,6 +62,12 @@ theorem Action.promised_shape {t s out x ascii src b}
 variable {w : World} {ns : Namespace} {ps ls : List String} {ctx : Ctx ps.length ls.length}
   {δ : Shape.Locals ctx} {k : Ty ps.length}
 
+/-- Independently of any successful search, the grouped annotation
+lowers to a derivation of its ordinary type. -/
+theorem Shape.TypeOf.lowers {t} (h : Shape.TypeOf ns ps t k) :
+    TypeIn ns ps t (TupleShape.lower k) :=
+  Shape.Proofs.lower h
+
 theorem Shape.TypeOf.tuple_iff {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
     Shape.TypeOf ns ps (.tuple ts) k ↔
       2 ≤ ts.length ∧ ∃ ks : Fin ts.length → Ty ps.length,
@@ -81,6 +87,22 @@ theorem Shape.Grouping.local_iff {p : Surface.Path} {i : Fin ls.length}
     Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
       p.rest = [] ∧ ∃ x, δ i = some x ∧ k = x.val :=
   Shape.Proofs.local_key shadow amb
+
+theorem Shape.Grouping.global_iff {p : Surface.Path}
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
+      ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
+        ns.schemeKey key entry.1 = some x ∧ (∀ i, TupleShape.clear (σ i)) ∧ k = x.val.subst σ :=
+  Shape.Proofs.global_key free amb
+
+theorem Shape.Locals.forward_self : δ.forward (ls := ls) ls ctx = δ :=
+  Shape.Proofs.forward_self
+
+/-- A callback that pushes one new binder contributes no key for it,
+even when both the spelling and the carrier match a prior binder. -/
+theorem Shape.Locals.forward_push (x : String) (a : Ty ps.length) :
+    δ.forward (ls := ls) (x :: ls) (ctx.push a) = δ.push a none :=
+  Shape.Proofs.forward_push x a
 
 /-- An ordinary answer, including a diagnostic, keeps priority over a
 later component's keyed answer. -/

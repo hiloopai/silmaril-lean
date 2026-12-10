@@ -289,10 +289,55 @@ retains the source type of a pending `val` and checks visible tuple
 literals against it and local type annotations. It catches direct arity
 clashes, including within a list, a grouped component or a function
 result. A flat triple and a pair ending in a pair have the same Core
-carrier. Arity can still be lost through aliases, inferred variables
-and applications. The fold theorems concern representation only.
-Full source type compatibility and class selection require preserving
-arity through those uses.
+carrier. The fold theorems concern representation only.
+
+#### Grouping across files and callbacks
+
+The [annotation reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Annotation.lean)
+records the grouping of an ordinary signed declaration at its `val`.
+`Namespace.schemeKey` looks up that key by canonical name and exact
+scheme, including through module and ASCII aliases. The key contains
+proofs of validity and equality of its lowering with the Core carrier.
+For example, `bool * bool * bool` has three immediate components,
+whereas `bool * (bool * bool)` has two. No tag enters the runtime type.
+
+The [expression reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean)
+is optional. In `Hooks.expressionKeys w hr hd ns ps go ls Γ δ e hint`,
+given a `Checked` term `c`, use `c.shape (Shape.read fuel) δ`. The
+result includes evidence about grouping at the original node. A binder
+inherits its key from the parameter annotation or the signed domain.
+A local binding uses its checked right-hand side. An unchanged suffix
+of the local names retains keys at matching carriers through `go`.
+A new binder shadows the old one even when both have the same carrier.
+
+The ordinary checker compares known keys across parameters, arguments,
+branches, result annotations and tuple or list components. When an
+unsigned resolved tree contains a scheme with ambiguous products, the
+checker rechecks the body at the inferred scheme before admitting the
+principal Core witness. Adapter rules still need their own justification.
+The [source laws](../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean)
+give the following guarantees.
+
+- `Shape.TypeOf.lowers` derives `TypeIn` for the lowered key from any
+  annotation derivation. `Action.promised_shape` identifies the source
+  type and checking namespace of an ordinary specification with a key.
+- For a key whose grouping cannot be read from the carrier alone,
+  `TypeOf.tuple_iff` and `Grouping.tuple_iff` require evidence at every
+  original position. `Grouping.local_iff` and `Grouping.global_iff`
+  distinguish a bound spelling from a resolved canonical reference.
+- `Locals.forward_self` and `Locals.forward_push` characterize legacy
+  callbacks. `Hooks.runExpression_orElse` preserves component order,
+  including a first component's diagnostic.
+
+The relation concerns grouping at an independently checked type.
+Missing keys are possible for unsigned exports, opaque adapter forms,
+type abbreviations and polymorphic instances with ambiguous arguments.
+The ordinary linker checks available evidence and still admits some
+erasure-equivalent uses when it lacks evidence. A client that must
+choose an instance by grouping must decline in that case. This does
+not establish source inference completeness or principality for
+grouped types. The [hook regressions](../../../Silmaril/Logic/Lem/Elaboration/Shape/SourceTests.lean)
+cover absent evidence, nested shadowing and competing hooks.
 
 The parser fixes source grouping. Infix operators, including `::`, resolve
 as ordinary values applied twice. List literals use `Core.Lists` directly.
@@ -526,8 +571,8 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **31 assertion values
-across 11 developments**, including false results, and checks **25 matching
+It compiles Lem's generated OCaml and compares **33 assertion values
+across 12 developments**, including false results, and checks **33 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
 
