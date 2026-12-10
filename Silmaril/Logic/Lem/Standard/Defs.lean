@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Lists.Inline.Check.Null.Thms
+public import Silmaril.Logic.Lem.Library.Structural.Maybe.Default
 public import Silmaril.Logic.Lem.Library.Word.SizeLink
 public import Silmaril.Logic.Lem.Recursion.Source.Hooks
 public import Silmaril.Logic.Lem.Standard.Dispatch
@@ -141,13 +143,50 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
 def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
   fun _ i => p.expressionHooks i {}
 
+/-- The same tests and quantifier as in case checking and the structural
+equality body. Factory keys are suggestions from the visible inventory.
+Every successful verifier returns the required equation in this world. -/
+def Prepared.verifyAt (p : Prepared t) {r} (i : Component p.rules r p.types)
+    (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference)) :
+    Directives.Linker.SiteVerifier r p.types :=
+  fun w hr hd s k sig c found b =>
+    Directives.Linker.verify w k sig c found b <|>
+    Library.Structural.Maybe.Default.verify w k sig c found b <|>
+    Library.Lists.Inline.Check.verify w k sig c found b <|> do
+      guard (k == ["List", "null"])
+      let q ← full
+      let h₁ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
+      let h₂ : (p.viewRules.union _ h₁).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
+      let h₃ : p.syntaxRules.target = (Classes.Adapter.rules t).target := rfl
+      let h₄ : p.coreRules.target = p.termRules.target := rfl
+      let casesPart := (((Component.right h₁).trans (.left h₂)).trans (.left h₃)).trans (.right h₄)
+      let tests := (Pattern.Linker.imports (casesPart.trans (p.expressionPart.trans i)) hr hd).tests
+      let keys := (Classes.Adapter.inventory ((p.classes.trans i).readNotes hr) s.visible).context.factories
+      let env := Library.Lists.Inline.Check.NullImports.ofRuntime hd tests (fullThrough (w.includes hr hd) q)
+      Library.Lists.Inline.Check.nullAt w env (keys.map Prod.fst) k sig c found b
+
+open Directives.Linker in
+/-- Preserve the directive policy and hook precedence. Only the search
+for evidence of an existing symbol's equation is extended. -/
+def Prepared.declarationHooks (p : Prepared t) {r} (i : Component p.sourceRules r p.types)
+    (relations : Adapter (Indreln.Source.Adapter.policy t) p.types)
+    (agreement : SiteVerifier r p.types) : Hooks (some r) p.types :=
+  let tokens := (BooleanTokens.adapter t p.types).combine (Directives.Linker.Examples.quotations t p.types) rfl
+  let h₁ : (OrderingTokens.rules t).target = (Directives.Linker.rules t).target := rfl
+  let h₂ : ((OrderingTokens.rules t).union _ h₁).target =
+    ((BooleanTokens.rules t).union (Directives.Linker.Examples.combinators t) rfl).target := rfl
+  let h₃ : (Indreln.Source.Adapter.policy t).target = (((OrderingTokens.rules t).union _ h₁).union _ h₂).target := rfl
+  let dec := (Component.right (a := p.coreRules.union p.termRules rfl)
+    (b := (Indreln.Source.Adapter.policy t).union _ h₃) rfl).trans i
+  let dirs := (Component.right h₃).trans dec
+  let sites := (Component.left h₂).trans dirs
+  let order := OrderingTokens.adapter t p.types r ((Component.left h₁).trans sites)
+  let generic := hooksAt ((Component.right h₁).trans sites) agreement
+  (relations r ((Component.left h₃).trans dec)).orElse
+    ((order.orElse generic).orElse (tokens r ((Component.right h₂).trans dirs)))
+
 def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.Adapter.policy t) p.types) :
     Adapter p.rules p.types :=
-  let tokens := (Directives.Linker.BooleanTokens.adapter t p.types).combine
-    (Directives.Linker.Examples.quotations t p.types) rfl
-  let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
-  let directives := sites.combine tokens rfl
-  let declarations := relations.combine directives rfl
   let basicAdapter : Adapter p.basicRules p.types := fun _ i =>
     Library.Basic.hooks (t := t) i.rules ((predicateMap p.predicates?).map (fullThrough i.primitives))
   let basic := basicAdapter.combine (Library.Structural.adapter t p.groups) rfl
@@ -182,12 +221,12 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let sitesPart := (Component.left (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
     let bindings := p.expressionHooks (p.expressionPart.trans i) qualified full
-    let dec : Component _ p.sourceRules p.types := by unfold Prepared.sourceRules; apply Component.right
+    let dec := p.declarationHooks (p.sourcePart.trans i) relations (p.verifyAt i full)
     -- Dedicated profiles check their own keys before a selected empty
     -- directive can mark an ordinary specification as unavailable.
     -- Only an ordinary unavailable default may defer. Bool and qualified
     -- bindings keep their dedicated checks ahead of the inline rules.
-    let directives := wait.orElse (declarations r ((dec.trans p.sourcePart).trans i))
+    let directives := wait.orElse dec
     let source := bindings.orElse (missing.orElse directives)
     let imports := size.orElse (num.orElse ((prim r keys).orElse (unavailable.orElse coll)))
     protectSites (imports.orElse source)
