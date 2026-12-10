@@ -135,6 +135,16 @@ theorem Constructs.installed_denotes {j out k v} (h : Constructs w ctx ns j out)
   obtain ⟨rs, t, hr, he, ht⟩ := h.denotes enabled i
   exact ⟨sym, rs, t, hk, hr, he, fun δ ds => by rw [hv δ]; exact ht δ ds⟩
 
+theorem Converted.denotes {base} {hd : w.types = Library.Scalar.types base} {lib : Library.Adapter.Imports base w hd}
+    {n d k} {Γ : Ctx n d} {a : Ty n} {u : Term w.frag Γ a}
+    {b : Bindings Γ} (h : Converted ctx ns lib b k u) (enabled : w.rules.isSome) :
+    letI := Library.Scalar.types base
+    ∃ rs, Installed w ctx.factories rs ∧ ∃ p : Evidence w.frag ⟨numeralClass, a⟩, Selected rs p ∧
+      ∀ (δ : TyEnv n) (ρ : Env δ Γ), ∃ v : Val δ (numeralClass.dict a),
+        p.interpret (w.runtimeAt hd) δ (fun r => (b.env r).map fun t => t.eval (w.runtimeAt hd) δ ρ) = some v ∧
+        u.eval (w.runtimeAt hd) δ ρ = (Dictionary.get δ v conversion : Nat → Val δ a) k :=
+  Proofs.converted h enabled
+
 theorem Mixed.realizes {s d info p v note cs z} (h : Mixed w s d info p v note cs)
     (hc : ∀ c ∈ cs, Elaboration.DeclPremise.Lowered (w := w) c)
     (enabled : w.rules.isSome) (ext : Elaboration.Extension v z) :

@@ -93,4 +93,73 @@ assert second : both false
 #guard !(mixedRun .hol (pairs.replace "false -> y end" "false -> (y : nat) end")).isOk
 #guard !(mixedRun .hol (pairs.replace "Ord ('a * 'b)" "Ord ('b * 'b)")).isOk
 
+private def numbers (target : Surface.Target) (num client : String) : Elaboration.Check (List Bool) :=
+  let D := Library.Scalar.types .unit
+  let a := (adapter target D).combine (Library.Adapter.adapter target .unit) rfl
+  let part := Elaboration.Component.left (D := D) (a := rules target) (b := Library.Adapter.rules target .unit) rfl
+  let lib := Elaboration.Component.right (D := D) (a := rules target) (b := Library.Adapter.rules target .unit) rfl
+  let hooks := (numerals part lib rfl).orElse a.hooks
+  (Elaboration.linkSourcesWith _ D hooks [("client.lem", client), ("num.lem", num)]).map fun b =>
+    b.development.claims.map Elaboration.Claim.run
+
+private def num := "
+class inline ( Numeral 'a )
+  val fromNumeral : numeral -> 'a
+end
+val natFromNumeral : numeral -> nat
+instance (Numeral nat)
+  let fromNumeral n = natFromNumeral n
+end
+type integer
+val integerFromNumeral : numeral -> integer
+instance (Numeral integer)
+  let fromNumeral n = integerFromNumeral n
+end
+val integerLess : integer -> integer -> bool
+val natLess : nat -> nat -> bool
+val natAdd : nat -> nat -> nat
+class (NumAdd 'a) val (+) : 'a -> 'a -> 'a end
+instance (NumAdd nat) let (+) = natAdd end
+class (Ord 'a) val (<) : 'a -> 'a -> bool end
+instance (Ord nat) let (<) = natLess end
+"
+
+private def useNum := "
+open import Num
+let fromNumeral x = false
+val n : nat
+let n = 3 + 7
+assert small : 9 < n
+assert big : n < 10
+assert unbounded : integerLess 12345678901234567890 12345678901234567891
+val threshold : forall 'a. Ord 'a => 'a -> 'a -> bool
+let threshold x y = if x < y then natLess 7 n else false
+assert nested : threshold (1 : nat) 3
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (numbers t num useNum).toOption == some [true, false, true, true] &&
+  (numbers t num "open import Num instance (Numeral bool) let fromNumeral x = true end
+    assert custom : (42 : bool)").toOption == some [true]
+
+#guard !(numbers .hol num "import Num assert no : (42 : bool)").isOk
+#guard !(numbers .hol num "val n : nat let n = 1").isOk
+#guard !(numbers .hol num "open import Num assert ambiguous : 1 < 2").isOk
+#guard !(numbers .hol (num.replace "class inline" "class") "import Num val n : nat let n = 1").isOk
+
+private def constrainedLiteral := "
+open import Num
+class (Make 'a) val make : bool -> 'a end
+instance (Make bool) let make x = x end
+instance forall 'a 'b. Make 'b => (Numeral ('a -> 'b))
+  let fromNumeral n x = make true
+end
+val f : forall 'a. Make 'a => bool -> 'a
+let f = 7
+assert throughDictionary : (f false : bool)
+"
+
+#guard (numbers .hol num constrainedLiteral).toOption == some [true]
+#guard !(numbers .hol num (constrainedLiteral.replace "Make 'a => bool" "bool")).isOk
+
 end Silmaril.Logic.Lem.Classes.Adapter.Integration
