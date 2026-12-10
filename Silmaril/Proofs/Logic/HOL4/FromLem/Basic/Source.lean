@@ -73,22 +73,6 @@ theorem function_agrees (M : Model (Product.sig L)) (σ : Fin 2 → Ty O 0) :
   exact (eqT_heq_iff (Δ := []) M A (@HOL.emptyBoundEnv _ M.families.toHOL)
     e ((Checked.same B q).apply δ)).2 (same_true B q δ)
 
-theorem function_kernel_iff (σ : Fin 2 → Ty O 0) :
-    letI := K.families.toHOL
-    letI := K.terms
-    let d := functionDecl L
-    (∃ f, HOL.Eval HOL.emptyBound ν HOL.emptyBoundEnv (d.ref (Γ := []) σ).lower.tm
-      (d.scheme.type.subst σ).lower f ∧ HEq f ((Checked.same B q).apply (params K.families σ))) ↔
-        (kernelRoom O).Sat (.mk K) (d.equation σ).lower := by
-  let _ := K.families.toHOL
-  let d := functionDecl L
-  have e := function_agrees B q ((K.restrict d.target).reduct d.inclusion) σ
-  have eval := Term.eval_lower_iff (d.ref (Γ := []) σ) K ν HOL.emptyBoundEnv
-  dsimp only
-  apply Iff.trans _ ((sat_lower K (d.equation σ)).trans (d.equation_iff _ σ)).symm
-  exact ⟨fun ⟨f, hf, he⟩ => ((eval f).mp hf).trans (eq_of_heq (he.trans e.symm)),
-    fun value => ⟨_, (eval _).mpr value, e⟩⟩
-
 include h in
 private theorem transfer {r T fs} {b : Elaboration.DevelopmentWith r T fs}
     (ref : Shallow.Value b Op.structural.key Op.structural.scheme) (key : ref.key = Op.structural.key)
