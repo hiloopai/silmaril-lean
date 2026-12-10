@@ -284,8 +284,8 @@ def Linked.specializeQualified (d : Linked t ss) (path : Surface.Path) (sizes : 
     (args : List (Ty 0)) (a : Ty 0) :=
   Numeric.Adapter.Constrained.specialize d.prepared.classes d.prepared.qualifiedPart d.development path sizes args a
 
-/-- The optional interpretation must agree with full universal quantification.
-The checker builds typed terms. It need not evaluate their logical values. -/
+/-- Link named files with independent certified interpretations. Explicit
+predicate and real supplies take precedence over the corresponding profile fields. -/
 def linkSources (target : Surface.Target) (sources : Sources)
     (full? : Option ((D : TypeModel) → Predicates D) := none)
     (reals? : Option (RealModel target) := none) (profile : Profile target := {}) : Check (Linked target sources) :=

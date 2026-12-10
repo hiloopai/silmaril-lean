@@ -228,6 +228,29 @@ def Linked.signature (d : Linked t ss) := Development.adapted d.development
 /-- One embedding preserves all old named claims and has bijective model reduct. -/
 theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
     (ok : linkAfter d more = .ok next) : Development.Continues d.development next.development :=
+  (Proofs.after ok).2.1
+
+/-- Recover the selected interpretations on the final carrier table. -/
+theorem prepare_profile {fs full rr profile p} (ok : prepare t fs full rr profile = .ok p) :
+    p.collections? = profile.collections? ∧ p.description? = profile.description? ∧
+    p.reals? = (rr <|> profile.reals?) ∧
+    p.predicates? = (full <|> profile.predicates?).map (fun q => q p.types) :=
+  Proofs.prepare_profile ok
+
+theorem linkFiles_prepared {fs p b q rr profile} (ok : linkFiles t fs q rr profile = .ok ⟨p, b⟩) :
+    prepare t fs q rr profile = .ok p :=
+  (Proofs.filesResult ok).1
+
+theorem linkSources_prepared {q rr profile} {d : Linked t ss} (ok : linkSources t ss q rr profile = .ok d) :
+    prepare t d.source.inputs q rr profile = .ok d.prepared :=
+  (Proofs.sourcesResult ok).1
+
+theorem Prepared.start_prepared {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :
+    d.prepared = p :=
+  (Proofs.startResult ok).1
+
+theorem linkAfter_prepared {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : linkAfter d more = .ok next) : next.prepared = d.prepared :=
   (Proofs.after ok).1
 
 /-- Replay a certified parse without reducing the lexer again. This keeps
@@ -244,18 +267,18 @@ selected empty representation. Neither runtime table binds its canonical
 key, in the final world or in any preceding world. -/
 theorem linkSources_separated {q rr profile} {d : Linked t ss} (ok : linkSources t ss q rr profile = .ok d) :
     d.development.separated :=
-  Proofs.sourcesSeparated ok
+  (Proofs.sourcesResult ok).2
 
 theorem linkFiles_separated {fs p b q rr profile} (ok : linkFiles t fs q rr profile = .ok ⟨p, b⟩) : b.separated :=
-  Proofs.filesSeparated ok
+  (Proofs.filesResult ok).2
 
 theorem Prepared.start_separated {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :
     d.development.separated :=
-  Proofs.startSeparated ok
+  (Proofs.startResult ok).2
 
 theorem linkAfter_separated {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
     (ok : linkAfter d more = .ok next) : next.development.separated :=
-  (Proofs.after ok).2
+  (Proofs.after ok).2.2
 
 /-- Both rooms use the same source declaration and admit exactly the
 reducts of the pinned linked contract. A false observation refutes validity. -/

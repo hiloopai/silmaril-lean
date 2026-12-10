@@ -632,7 +632,8 @@ example : Collections.Realized .entries
     ((linked t on).prepared.carriers.entries (fun _ _ => [])) (linked t on).development.world.frame := by
   let d := linked t on
   have hit : d.development.files.jobs.any entriesJob := by rcases on with rfl | rfl <;> lem_rfl
-  have lib : d.prepared.collections? = some (fullCollections t) := by rcases on with rfl | rfl <;> lem_rfl
+  have lib : d.prepared.collections? = some (fullCollections t) :=
+    (prepare_profile (linkFiles_prepared (batch t on).property)).1
   obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
   unfold entriesJob at h
   split at h <;> simp at h

@@ -564,7 +564,25 @@ public theorem instanceDef (a : Prepared t) (flag q c arg ds) :
     Classes.Adapter.Governed a.rules (.instanceDef flag q c arg ds) :=
   ⟨fun _ _ _ _ _ h => direct a h, fun _ _ _ _ _ _ h => step a h⟩
 
-public theorem filesSeparated {fs p b full rr profile} (ok : linkFiles t fs full rr profile = .ok ⟨p, b⟩) : b.separated := by
+public theorem prepare_profile {fs full rr profile p} (ok : prepare t fs full rr profile = .ok p) :
+    p.collections? = profile.collections? ∧ p.description? = profile.description? ∧
+    p.reals? = (rr <|> profile.reals?) ∧
+    p.predicates? = (full <|> profile.predicates?).map (fun q => q p.types) := by
+  unfold prepare at ok
+  dsimp only at ok
+  split at ok
+  · cases ok
+  · unfold Except.bind at ok
+    split at ok <;> try cases ok
+    dsimp only at ok
+    split at ok
+    · unfold Except.map at ok
+      split at ok <;> cases ok
+      exact ⟨rfl, rfl, rfl, rfl⟩
+    · cases ok
+
+public theorem filesResult {fs p b full rr profile} (ok : linkFiles t fs full rr profile = .ok ⟨p, b⟩) :
+    prepare t fs full rr profile = .ok p ∧ b.separated := by
   unfold linkFiles at ok
   cases hp : prepare t fs full rr profile with
   | error => rw [hp] at ok; cases ok
@@ -575,10 +593,11 @@ public theorem filesSeparated {fs p b full rr profile} (ok : linkFiles t fs full
     | ok v =>
       simp only [bind, Except.bind, hb] at ok
       cases Except.ok.inj ok
-      exact Elaboration.linkAfter_separated hb
+      exact ⟨rfl, Elaboration.linkAfter_separated hb⟩
 
-public theorem sourcesSeparated {ss full rr profile} {d : Linked t ss}
-    (ok : Standard.linkSources t ss full rr profile = .ok d) : d.development.separated := by
+public theorem sourcesResult {ss full rr profile} {d : Linked t ss}
+    (ok : Standard.linkSources t ss full rr profile = .ok d) :
+    prepare t d.source.inputs full rr profile = .ok d.prepared ∧ d.development.separated := by
   unfold Standard.linkSources at ok
   split at ok
   · cases ok
@@ -589,19 +608,20 @@ public theorem sourcesSeparated {ss full rr profile} {d : Linked t ss}
       cases batch
       rw [h] at ok
       cases Except.ok.inj ok
-      exact filesSeparated h
+      exact filesResult h
 
-public theorem startSeparated {ss} {p : Prepared t} {d : Linked t ss}
-    (ok : p.start ss = .ok d) : d.development.separated := by
+public theorem startResult {ss} {p : Prepared t} {d : Linked t ss}
+    (ok : p.start ss = .ok d) : d.prepared = p ∧ d.development.separated := by
   unfold Prepared.start at ok
   cases h : linkSourcesWith p.rules p.types p.hooks ss <;> rw [h] at ok
   · cases ok
   · cases Except.ok.inj ok
-    exact linkSourcesWith_separated h
+    exact ⟨rfl, linkSourcesWith_separated h⟩
 
 public theorem after {ss more} {d : Linked t ss} {next : Linked t (ss ++ more)}
     (ok : Standard.linkAfter d more = .ok next) :
-    Development.Continues d.development next.development ∧ next.development.separated := by
+    next.prepared = d.prepared ∧ Development.Continues d.development next.development ∧
+    next.development.separated := by
   unfold Standard.linkAfter at ok
   split at ok
   · cases ok
@@ -611,6 +631,6 @@ public theorem after {ss more} {d : Linked t ss} {next : Linked t (ss ++ more)}
     | ok suffix =>
       rw [h] at ok
       cases Except.ok.inj ok
-      exact ⟨Development.linkAfter_continues h, Elaboration.linkAfter_separated h⟩
+      exact ⟨rfl, Development.linkAfter_continues h, Elaboration.linkAfter_separated h⟩
 
 end Silmaril.Logic.Lem.Standard.Proofs

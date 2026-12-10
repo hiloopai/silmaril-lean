@@ -44,6 +44,7 @@ one claim and failure of entailment for the other in both target rooms.
 | `Standard.linkFiles target files` | A prepared table and a `DevelopmentWith` indexed by the supplied ASTs. A caller using this route supplies any required parse evidence. |
 | `Standard.linkSources target sources (some Standard.fullPredicates)` | The same client with classical structural equality and quantification. `linkFiles` accepts the same argument. |
 | `Standard.linkSources target sources (some Standard.fullPredicates) (some (Standard.fullReals target))` | Also interpret Num's mathematical real operations. Use `none` in the third position if the files need only arithmetic. |
+| `Standard.linkSources target sources (profile := Standard.mathematical target)` | Enable full predicates, exact reals, unique description and mathematical collections. The same named argument works on `linkFiles` and `prepare`. |
 | `Standard.prepare target files` | A carrier table, policy and hooks for all files in the batch. |
 | `prepared.start sources` | Link a dependency-closed prefix on that table. |
 | `Standard.linkAfter linked more` | Link only the new files. The result certifies the concatenation of the original named inputs and the new ones. |
@@ -64,7 +65,59 @@ replaying them. A carrier-changing continuation requires a fresh whole-batch
 link. Preparation alone installs no values and gives no visibility to an
 unimported declaration.
 
-## Checking with full predicates
+## Select mathematical interpretations
+
+`Standard.Profile target` has independent `predicates?`, `reals?`,
+`description?` and `collections?` fields. All default to `none`. Use
+`Standard.mathematical target` for all four. For instance, pass
+`(profile := { description? := some Library.Structural.Description.full })`
+to enable only unique description. An explicit `some` in either positional
+argument takes precedence over the corresponding field.
+
+For a successful link, apply `prepare_profile` to `linkSources_prepared`
+or `linkFiles_prepared` to recover the four selections on the final table.
+`Prepared.start_prepared` and `linkAfter_prepared` identify the table
+throughout a continued link.
+
+### Unique description
+
+The [description operator][description] interprets `Function_extra.THE`
+on the whole argument carrier. For a predicate with exactly one solution
+it returns the declared `Just` of that solution. Otherwise it returns
+`Nothing`. Installation checks the scheme and requires the allocated
+`Nothing | Just of 'a` variant. Even if a later definition could
+implement the same name, a malformed specification fails here.
+`Linked.description` requires the specification job with the THE
+publication in `Function_extra`. It gives the checked source signature
+and the runtime equation at every type assignment, including after
+extensions. Use `Library.Structural.Description.spec` and `missing`
+to distinguish the two outcomes. The [pinned HOL4 printer](lem-structural.md#two-meanings-of-the)
+resolves `$THE` to an option eliminator with a different scheme.
+Its spelling alone cannot realize the source operation.
+
+### Sets and maps
+
+`Standard.fullCollections target off` enables the
+[mathematical catalogue][collections]. It interprets set and map
+updates, finiteness, subset tests, graphs and relation closure. Supply
+`off` to choose results outside the specified domains of partial
+operations. Leaving a slot empty disables that partial operation.
+The preset uses the carrier point for choice from an empty set, zero
+for infinite size, an empty list for infinite enumerations and the
+seed for an infinite fold. Finite map enumeration lists the graph.
+No general agreement on enumeration order is assumed.
+
+`Prepared.collections_eq` identifies the catalogue when
+`p.collections? = some m`. `Prepared.collections_none` gives the
+executable catalogue in its absence. `Prepared.collections_preserves`
+keeps every successful executable lookup. In particular, map union and
+the dependency of lookup on the prepared Maybe codec still reduce by
+`rfl`. `Prepared.collections_foreign` excludes foreign operations
+even if `off` supplies a value. This includes `Set.findMin`,
+`Set.findMax` and HOL4's ordered conversion. The Isabelle/HOL
+ordered conversion takes a supplied comparison on finite sets.
+
+### Full predicates
 
 The executable default has no interpretation of quantification over an
 arbitrary carrier. In proofs, use `some Standard.fullPredicates`. To stage
@@ -110,11 +163,10 @@ the replacement computes structural equality. A key alone is insufficient.
 All of these checks return evidence at the original scheme before the
 linker updates the preferred expansion.
 
-## Mathematical numbers
+### Mathematical numbers
 
 The fourth argument of `linkSources`, `linkFiles` and `prepare` selects
-the real catalogue for the entire development. Both optional arguments
-default to `none`. Use `some (Standard.fullReals target)` in proofs.
+the real catalogue for the entire development. Use `some (Standard.fullReals target)` in proofs.
 The [operation list][fields] uses exact reals. For a negative argument
 HOL4's square root has no witness and the client selects zero. Isabelle
 returns the negation of the square root of the opposite argument.
@@ -183,9 +235,8 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   the first operand on HOL and the second on Isabelle. The Map type
   printer requires `Prepared.maps` and the selected spelling (`fmap` for
   HOL4 or `Map.map` for Isabelle). The function printers check the live
-  projected scheme, formals and operand order. Operations such
-  as set fold that need an additional interpretation fail at their
-  specification. Structural equality needs a full predicate model,
+  projected scheme, formals and operand order. The executable
+  catalogue alone cannot interpret set fold. Structural equality needs a full predicate model,
   also absent from the executable policy.
 - [Datatypes](lem-datatypes.md) and [numeric families](lem-numeric.md) share
   the ordered vector profile. Sized constructors have no ordinary entry at a
@@ -320,31 +371,21 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Stand
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental
 linking, admission failures, shadowing, dictionaries and typed replacements.
-At [Lem 3802cb0][pin], the original Bool, Debug and Assert_extra roots link.
-Bool supplies 22 true observations. Both targets stop in Basic_classes at
-[structural equality][structural] with the executable default.
-With the [certified predicate supply][supply], the unchanged Basic_classes,
-Function, Tuple, Maybe and Maybe_extra closures also link on both selections.
-Basic_classes retains the five [unavailable defaults][undefined] and
-`pairEqualBy` as type-only names. Its 31 claims include the 22 from Bool.
-Maybe and Maybe_extra each retain 54 claims, including their dependencies.
-This replay counts claims without evaluating them.
+For the unchanged sources at [Lem 3802cb0][pin], see the
+[shared corpus audit](lem.md), its [replay script][coverage] and the
+[coverage of the proofs](lem-coverage.md). A blocked dependency
+can prevent a root from reaching its own declarations.
 
-With both predicates and reals, the [recursion adapter][nat-match]
-checks Num's polymorphic [`gen_pow_aux`][power]. At client revision
-`5cc5d9af1b`, both selections stopped at [`rationalPowInteger`][signed-power]
-in the unchanged Num and List closures. To check the supported Num
-declarations, set `LEM` to the pinned checkout and run the
-[numeric replay][num-check].
-
-```sh
-python3 tests/lem/library/numbers/replay.py "$LEM" lean --powers gen_pow_aux
-```
-
-This command omits the signed rational and real powers and their
-dependent declarations. It checks 1,400 of 1,428 Num declarations,
-including 359 of 367 assertion sites on each selection. See the
-[library guide](lem.md) for the pinned compiler audit and its policy.
+The [interpreter-only module][replay] reuses the
+[predicate and number supplies][supply]. Build `tests.lem.library.numbers.Logical`
+and then `tests.lem.standard.Logical` on the same Lean search path.
+In the `Silmaril.Logic.Lem` namespace use
+`Standard.linkSources t sources (profile := Tests.Standard.mathematical t)`
+to inspect a link. `Tests.Standard.mathematical_eq t` proves equality of
+the whole profile with `Standard.mathematical t` for every target.
+The external names in these test modules have no runtime implementations.
+**Count claims without running them.** A check that forces a mathematical
+operation cannot use this replay method.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard.lean
 [client]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
@@ -355,12 +396,10 @@ including 359 of 367 assertion sites on each selection. See the
 [example]: ../../../Silmaril/Logic/Lem/Standard/Examples/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Standard/Tests.lean
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
-[undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L173-L174
-[structural]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55
 [fields]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Defs.lean
 [supply]: ../../../tests/lem/library/numbers/Logical.lean
-[power]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375
-[signed-power]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1509
-[nat-match]: lem-recursion.md#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument
-[num-check]: ../../../tests/lem/library/numbers/Link.lean
 [fallback]: ../../../Silmaril/Logic/Lem/Directives/Linker/Fallback/Standard.lean
+[description]: ../../../Silmaril/Logic/Lem/Library/Structural/Description.lean
+[collections]: ../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Logical.lean
+[coverage]: ../../../tests/lem/coverage.py
+[replay]: ../../../tests/lem/standard/Logical.lean
