@@ -20,9 +20,8 @@ private theorem memCollect (n : Nat) (t out : ListResult Name (Cell S D P W) Op 
     | more c =>
       rw [interact, continues, unfoldWithin]
       cases dispatch rules c with
-      | inl u => exact ih u
-      | inr req =>
-        obtain ⟨op, rest⟩ := req
+      | transition u => exact ih u
+      | request op rest =>
         simp only [collect, liftPrim]
         cases invocation op c.store.stack with
         | none => simp only [exists_eq_left', ih]

@@ -1,8 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Boolean.Thms
-public import Silmaril.Logic.Lem.Library.Scalar.Thms
-public import Silmaril.Logic.HOL4.FromLem.Family.Thms
+public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.HOL4.FromLem.Family.Source
 public import Silmaril.Logic.Lem.ToIsabelle.Thms
 
 /-! # Primitive equations as assertions in the two induced target models -/
@@ -10,6 +9,27 @@ public import Silmaril.Logic.Lem.ToIsabelle.Thms
 @[expose] public section
 namespace Silmaril.Logic.Lem.Library
 open Core HOL4.FromLem
+
+namespace Adapter
+
+variable {w : Elaboration.World} (q : Elaboration.Claim w)
+
+/-- Adapted files run in the designated runtime, including the basis symbols. -/
+theorem run_iff : q.term.close.holds ⟨w.types, w.runtime⟩ ↔ q.run = true := by
+  refine ⟨fun h => h _ _, fun h δ ρ => ?_⟩
+  cases (show δ = Fin.elim0 from funext fun i => i.elim0)
+  cases (show ρ = (fun i => i.elim0) from funext fun i => i.elim0); exact h
+
+theorem hol4_run_iff (V : Family.Supply) :
+    Family.family.holds ⟨w.types, w.runtime⟩ (Family.claim V q) ↔ q.run = true :=
+  (Family.sat_iff V _ _).trans (run_iff q)
+
+theorem isabelle_run_iff :
+    (ToIsabelle.translate q.term.close).holds (ToIsabelle.expand ⟨w.types, w.runtime⟩) ↔
+      q.run = true := by
+  rw [ToIsabelle.satisfaction, ToIsabelle.restrict_expand, run_iff]
+
+end Adapter
 
 namespace Boolean
 

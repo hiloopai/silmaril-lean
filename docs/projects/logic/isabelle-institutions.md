@@ -2,8 +2,11 @@
 
 This development models a fragment of Pure over Silmaril's HOL term language.
 Each choice of object axioms gives an institution and a sound deduction system.
-Adding axioms restricts models. The Isabelle/HOL example uses four rule schemas
-and admits a translation of the existing HOL Light sequent institution.
+Adding axioms restricts models. The four-schema Isabelle/HOL presentation
+admits a translation of the existing HOL Light sequent institution.
+The [native extension](isabelle-hol.md) adds extensionality, Boolean
+cases, definite description and Hilbert choice. Its inclusion induces
+an isomorphism of institutions over the same standard models.
 
 Import [`Silmaril.Logic.Isabelle.Institution.Thms`](../../../Silmaril/Logic/Isabelle/Institution/Thms.lean).
 Names below are relative to `Silmaril.Logic.Isabelle`, except for the generic
@@ -153,9 +156,10 @@ The signature and term language are those of [Silmaril's HOL embedding](../logic
 There is no general Pure term type containing `prop`, quantification over
 `prop`, sort or type-class system, schematic instantiation, Isabelle parser,
 proof replay or completeness theorem. The deduction rules omit general
-βη conversion. The presentation omits the full `subst`, `ext`,
-`the_eq_trivial` and `True_or_False` schemas. Extending the rule set and
-relating derivations to Isabelle proof terms remain open.
+βη conversion. [`HOL.Native`](isabelle-hol.md#what-the-theory-presents)
+derives object substitution for locally closed operands and supplies
+the additional universally closed rule instances. Relating the
+derivations to Isabelle proof terms remains open.
 
 The rule names and the judgment come from Isabelle's
 [`HOL.thy`](https://github.com/isabelle-prover/mirror-isabelle/blob/ad640156771c19de787b9931c865089f9e1fd340/src/HOL/HOL.thy#L88-L126),

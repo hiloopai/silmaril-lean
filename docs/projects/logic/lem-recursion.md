@@ -5,6 +5,124 @@ equations for fresh [Core](lem-core.md) functions. The library constructs
 their least partial denotation, checks one class of termination arguments,
 and lowers each clause to a typed equality in sorted internal HOL.
 
+## Linking a group from source
+
+The optional [source adapter][source] plugs into the ordinary
+[file linker](lem-elaboration.md). Supply its target-specific policy
+and hooks to `Elaboration.linkSourcesWith`. For a combined compiler,
+use `Recursion.Source.adapter t D` with `Elaboration.Adapter.combine`.
+Alternatively, `hooksIn t r i D` needs just `i : (policy t).Included r`.
+
+```lean
+import Silmaril.Logic.Lem.Recursion.Source
+open Silmaril.Logic.Lem
+open Recursion.Source
+
+def sources : Elaboration.Sources := [("all.lem", "val all_true : list bool -> bool
+let rec all_true [] = true
+    and all_true (h :: t) = if h then all_true t else false
+assert p : all_true [true; false]")]
+
+#eval (Elaboration.linkSourcesWith (policy .hol) Core.TypeModel.unit
+  (hooks .hol _) sources).toOption.map fun d => d.development.claims.map (·.run)
+-- some [false]
+```
+
+The [kernel-checked example][sourceexample] proves successful parsing
+and linking and the value of this assertion. Termination justifies the
+equations. The assertion itself can still be false.
+
+The [checker][sourcecheck] requires a fresh name and a visible, preceding
+monomorphic arrow signature for each member. Each has a single list
+argument. Use two clauses, nil followed by cons, or one binding with
+an immediate match on its argument.
+
+```text
+val all_true : list bool -> bool
+let rec all_true input = match input with
+  | [] -> true
+  | h :: t -> if h then all_true t else false
+end
+```
+
+The outer match supplies the two patterns. Both arms retain `input`
+in their scope. Clauses for different members can interleave, and
+members can use different spellings. The head and tail must be
+distinct variables.
+Results may differ between functions. Every call must pass the original
+tail. Use a tail call, bind the answer with `let`, or supply it directly
+as the final argument of an ordinary application such as
+`combine x (fold xs)`. An explicit `if` evaluates its guard, which
+can itself make calls, and demands only the selected arm. Both arms
+must pass the decrease check, even under a constant guard.
+The checker rejects incomplete clauses, calls on previous answers
+and uses of group members as first-class values. Previously installed
+symbols and nominal types are visible. Other adapters' expression
+rules are unavailable on the provisional table. Reservations apply
+to the scrutinee and arm expressions, including during rank-one
+inference. Nested matches in arm expressions are unsupported.
+
+The checks yield complementary guarantees.
+
+- [`Accepted.defines`][sourcethms] accounts for every binding. It gives
+  the canonical symbol, the linker's original typed right-hand sides,
+  scope derivations in the installed world and the defining equations.
+  Separate clauses need standard scalar primitives. Matched inputs
+  also need the standard list constructors. Both laws hold in the
+  file runtime. [`Demand.eval`][demand] uses the scalar hypothesis for
+  the conditional and allows an arbitrary table of recursive answers.
+  `Body.run_choose` proves the demand order even for missing answers
+  in bounded execution. `Row.equation` works in any validating expansion
+  with these scalars.
+- For a [matched input][cases], `Cases.run_value` shows that substituting
+  nil or the reconstructed cons for the whole input preserves each
+  original arm's value. `Cases.first` and `Cases.covers` establish
+  first-match semantics and coverage in the common pattern library.
+  `Cases.equation` applies to any validating expansion with the two
+  standard libraries.
+- The [declaration policy][hooks] specifies correspondence of the clauses
+  and totality of the least partial graph. Its executable primitives use
+  bounded evaluation and are proved equal to well-founded evaluation.
+  The policy itself does not mention the structural checker.
+- For a successful development using this policy, `Source.declared`
+  starts from an active occurrence at a lexical path in the input files.
+  It recovers the installation and identifies the reduct of the **final**
+  runtime with that group's least total extension. `requested` shows
+  that an active `termination_argument` resolves to an existing function
+  and leaves this runtime unchanged. Neither mode discharges a decrease.
+  Under a shared policy, `declaredIn` and `requestedIn` require
+  `Governed` for the node. Inclusion alone cannot rule out a second
+  component assigning a different meaning to the same source text.
+- [`Declares.realized`][sourcetargets] transfers the equations for the
+  final reduct to internal HOL and the coherent Isabelle/HOL model.
+  HOL4 realization needs a separated library and an injective naming
+  of **all** symbols, including generated primitives.
+  [`Examples.linked_targets`][linkedtargets] applies this result to
+  the parsed example above. `Examples.linked_countermodels` refutes
+  its closed assertion in both generated target families using the
+  final runtime and the HOL4 library's automatic names. It needs no
+  external naming assumptions. `Accepted.entails_iff` preserves and
+  reflects old-sentence consequence when adding the generated
+  internal HOL equations. Structural termination works over all old
+  models, including ones that interpret old primitives differently.
+
+The lower-level `Source.admit` also recognizes canonical zero and successor.
+The source entry `check` and the file hooks reject numerical patterns.
+Pinned Lem imposes [numeral, ordering and subtraction constraints][pnum]
+on an additive pattern. The parser and a `nat` annotation alone cannot
+supply evidence for these instances. The linked Core checker below has
+no such source resolution obligation.
+
+The [regressions][sourcetests] exercise mutual recursion across a file
+import, target selection, nested modules, binder shadowing and rejection
+paths. For the interleaved list clauses in `alternating`, the pinned
+HOL4 and Isabelle printers emit deferred definitions. The OCaml printer
+leaves repeated bindings, which `ocamlopt` rejects. Writing one
+`match` per member in the OCaml input permits a separate execution
+comparison. The file hook links both spellings. Both members agreed
+with the match-based OCaml output on all 511 Boolean lists of length at
+most eight. See the [OCaml pattern compilation test][ocamlpat].
+
 ## What the linker supplies
 
 [Source syntax](lem-surface.md) retains the targets and ordered bindings in
@@ -194,6 +312,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
 
 To inspect the upstream output, build `bin/lem` at the revision above
@@ -229,6 +348,18 @@ This replay inspects generated scripts without running either prover.
 
 [api]: ../../../Silmaril/Logic/Lem/Recursion.lean
 [defs]: ../../../Silmaril/Logic/Lem/Recursion/Defs.lean
+[source]: ../../../Silmaril/Logic/Lem/Recursion/Source.lean
+[sourcecheck]: ../../../Silmaril/Logic/Lem/Recursion/Source/Check.lean
+[sourcethms]: ../../../Silmaril/Logic/Lem/Recursion/Source/Thms.lean
+[cases]: ../../../Silmaril/Logic/Lem/Recursion/Source/Match/Thms.lean
+[demand]: ../../../Silmaril/Logic/Lem/Recursion/Demand/Thms.lean
+[sourcetargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Targets/Thms.lean
+[linkedtargets]: ../../../Silmaril/Logic/Lem/Recursion/Source/Targets/Examples.lean
+[sourceexample]: ../../../Silmaril/Logic/Lem/Recursion/Source/Examples/Thms.lean
+[hooks]: ../../../Silmaril/Logic/Lem/Recursion/Source/Hooks.lean
+[sourcetests]: ../../../Silmaril/Logic/Lem/Recursion/Source/Tests.lean
+[pnum]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1152-L1168
+[ocamlpat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L2055-L2090
 [reify]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Thms.lean
 [reifydefs]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Defs.lean
 [reifytests]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Tests.lean

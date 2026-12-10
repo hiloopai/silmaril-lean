@@ -47,9 +47,8 @@ theorem stepMIff (impl : ImplementsM rules h world target rel)
     dispatchView (world s) rules target impl.quote (impl.alloc s)]
   unfold stepM
   cases dispatch rules c with
-  | inl u => simp [Allowed, pure_iff, and_assoc]
-  | inr req =>
-    obtain ⟨p, rest⟩ := req
+  | transition u => simp [Allowed, pure_iff, and_assoc]
+  | request p rest =>
     change (∃ reply, rel p (c.store.view (world s)) reply ∧
       resume rest (c.view (world s)).kont reply = r) ↔ _
     simp only [impl.primitive, bind_iff, pure_iff]

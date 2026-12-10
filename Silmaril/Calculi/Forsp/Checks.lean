@@ -128,6 +128,16 @@ private def fault (body : Value) : Option (Fault String) :=
   | .done st => st.stack == [.closure .nil [], .prim .print]
   | _ => false
 
+-- Open dispatch exposes the pending primitive and unconsumed code.
+example (rest : Value) (st : Reference.State) :
+    dispatch Reference.rules ⟨.force (.prim .print) rest, st, []⟩ =
+      .request .print rest := rfl
+
+-- A terminal fault is a local transition with its original store.
+example (st : Reference.State) :
+    dispatch Reference.rules ⟨.code (.sym "x"), st, []⟩ =
+      .transition (.error .improperCode st) := rfl
+
 /-! ## Higher-order primitives and external effects -/
 
 namespace Host

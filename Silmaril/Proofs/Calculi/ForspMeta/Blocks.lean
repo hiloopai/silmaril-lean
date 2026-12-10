@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Calculi.ForspMeta.Walk
 public import Silmaril.Proofs.Calculi.ForspMeta.Relation
 
 /-!
@@ -32,27 +33,7 @@ def atBlock (body : Val S D P W) (xs : List (Val S D P W)) (es : List (HEnv S D 
     (env : HEnv S D P W := bindings) : HCfg S D P W :=
   ⟨.code body, ⟨env, xs, ()⟩, (es ++ [outer]).map fun e => (.nil, e)⟩
 
-inductive Exit (S D P W : Type) where
-  | ret (xs : List (Val S D P W))
-  | call (xs : List (Val S D P W))
-  | ask (p : P) (s : ListStore S D P W) (k : Reply S D P W → Exit S D P W)
-  | invalid
-
 variable [DecidableEq S] (g : Rules S W) (rel : PrimSpec S D P W)
-
-def walk : Block → List (Val S D P W) → Exit S D P W
-  | .ret, xs => .ret xs
-  | .call, xs => .call xs
-  | .word w b, xs =>
-    match invocation (.word w) xs with
-    | some (p, s, tail) => .ask p s fun a => walk b (replyStack a tail)
-    | none =>
-      match operate g (fun _ s => (.next, s)) w xs with
-      | some ys => walk b ys
-      | none => .invalid
-  | .branch y n, xs => match xs with
-    | .data (.bit b) :: tail => if b then walk y tail else walk n tail
-    | _ => .invalid
 
 /-- Allow one return per pending frame in addition to the block budget. -/
 def Matches (body : Val S D P W) (xs : List (Val S D P W)) (cost : Nat)
@@ -75,9 +56,9 @@ def quiet : Nat → HCfg S D P W → Option (HCfg S D P W)
   | 0, c => some c
   | n + 1, c =>
     match dispatch rules c with
-    | .inl (.more d) => quiet n d
-    | .inl _ => none
-    | .inr (p, rest) =>
+    | .transition (.more d) => quiet n d
+    | .transition _ => none
+    | .request p rest =>
       match invocation p c.store.stack with
       | some _ => none
       | none =>

@@ -20,6 +20,7 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
     (d : Surface.DeclNode) : Check {r : Scope × List Job // Action t s d r.1 r.2} :=
   match h : active t d with
   | false => match d, h with
+    | .value (.transform ..), _ => reject span "lem_transform does not permit target options"
     | .claim _ _ x _, ht =>
       if fresh : x.val ∉ s.labels then
         .ok ⟨({s with labels := x.val :: s.labels}, []), .inactiveClaim ht fresh⟩
