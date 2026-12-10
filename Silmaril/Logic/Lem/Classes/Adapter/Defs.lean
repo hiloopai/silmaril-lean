@@ -133,6 +133,16 @@ def expressionKeys {t policy D} (inc : Component (rules t) policy D) (fuel : Nat
       ordinary ⟨span, .app f x⟩
     | t => ordinary t
 
+/-- Construct the extension and its destination together. When no key
+is inferred the runtime then reduces through a single `World.prepend`
+without repeatedly inspecting the optional history in dependent casts. -/
+def writeNotes {t policy D} (inc : Component (rules t) policy D)
+    (v : World) (hr : v.rules = some policy) (n : Note) (extra : Option Note) :
+    Σ u : World, {_f : Extension v u // u = record v hr inc.notes n extra} :=
+  match extra with
+  | none => ⟨_, .note v (inc.note hr n), rfl⟩
+  | some e => ⟨_, recording v hr inc.notes n (some e), rfl⟩
+
 def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
     Elaboration.Hooks (some policy) D where
   plan _ s d :=
@@ -144,9 +154,9 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
       | .ok ⟨v, f, expected, note, h⟩ =>
         if eq : expected = p then
           let extra := inferredNote info s d note
-          let ext := recording v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)
-          have decl : (rules t).declaration w.frame s d p (record v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)).frame :=
-            .mk w hr inc.notes f (extra := extra) (eq ▸ h)
+          let ⟨u, ext, hu⟩ := writeNotes inc v (f.rules_eq.trans hr) note (extra.map Subtype.val)
+          have decl : (rules t).declaration w.frame s d p u.frame :=
+            hu.symm ▸ .mk w hr inc.notes f (extra := extra) (eq ▸ h)
           return ⟨_, f.comp ext, policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
         else reject d.span "publication disagrees with the frozen class signature"
       | .error err =>
@@ -154,9 +164,9 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
         let ⟨v, f, expected, note, cs, h, ok⟩ ← mixed w s d info go fuel
         if eq : expected = p then
           let extra := inferredNote info s d note
-          let ext := recording v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)
-          have decl : (rules t).declarationStep w.frame s d p (record v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)).frame cs :=
-            .mk w hr inc.notes f (extra := extra) (eq ▸ h)
+          let ⟨u, ext, hu⟩ := writeNotes inc v (f.rules_eq.trans hr) note (extra.map Subtype.val)
+          have decl : (rules t).declarationStep w.frame s d p u.frame cs :=
+            hu.symm ▸ .mk w hr inc.notes f (extra := extra) (eq ▸ h)
           return Elaboration.Installation.step (f.comp ext) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
         else reject d.span "publication disagrees with the checked class body"
     else none
