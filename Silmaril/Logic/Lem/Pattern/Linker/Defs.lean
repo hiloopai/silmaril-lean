@@ -99,6 +99,8 @@ def rulesWith (P : Profile) (target : Surface.Target) (D : TypeModel) : Rules wh
   basis := Basis.on (@Primitives.model D)
   reserved := reserved
   step := step P
+  declarationStep w s d p v cs :=
+    ∃ c, cs = [⟨s.visible, [], c⟩] ∧ declaration P w s d p v c
 
 def rules := rulesWith .standard
 
@@ -128,6 +130,19 @@ def expressionHook (i : Component (rulesWith P target D) r D) (hr : w.rules = so
 def hooksWith (i : Component (rulesWith P target D) r D)
     (evidence : (w : World) → w.rules = some r → w.types = D → P.Evidence w.frame) :
     Hooks (some r) D where
+  plan := plan
+  installStep w hr hd s d p go :=
+    match shape : lhs? s.visible d.val with
+    | none => none
+    | some (src, rhs) => some <| do
+      let lib := imports i hr hd
+      let h := evidence w hr hd
+      let v ← destructure (P.resolver h lib s.visible []) s src rhs p (go [])
+      let cs : List (DeclPremise w.frag) := [⟨s.visible, [], v.premise⟩]
+      let rule := i.declarationStep w.frame s d p v.world.frame cs
+        ⟨v.premise, rfl, lib, h, src, rhs, shape, v.semantics⟩
+      return Installation.step v.extension hr cs rule
+        (by simpa only [cs, List.forall_mem_singleton, DeclPremise.Lowered, Justified] using v.checked)
   expression w hr hd := expressionHook i hr hd (evidence w hr hd)
 
 def adapter (target : Surface.Target) (D : TypeModel) : Adapter (rules target D) D :=

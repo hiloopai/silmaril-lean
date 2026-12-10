@@ -26,4 +26,26 @@ theorem origin (h : Lowers v ns ps ls Γ e a code) (hr : v.rules = some (rulesWi
   | letIn eq _ _ => exact nomatch he.symm.trans eq
   | _ => cases he
 
+theorem declaration_after {w z : World} {s : Scope} {d : Surface.Decl} {p : Publication}
+    {c : Premise w.frag []} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
+    declaration P w.frame s d p z.frame c := by
+  obtain ⟨lib, ev, src, rhs, hl, hd, a, pat, hp, u, hr, ht, pub, hc, binds⟩ := h
+  exact ⟨lib, ev, src, rhs, hl, f.types_eq.trans hd, a, pat, hp, u, hr, ht, pub, hc, binds.map f⟩
+
+theorem source_bindings {inputs : List Surface.File} (b : DevelopmentWith (rulesWith P target D) D inputs)
+    {k : Key} {ts : Surface.Targets} {binding : Surface.Binding Surface.Expr}
+    (occ : InSources inputs k (.value (.plain ts binding))) (on : selected target ts = true)
+    (pattern : bindingRhs binding = none) :
+    SourceBindings P b.world k (.value (.plain ts binding)) := by
+  rcases b.defined occ on with ⟨_, _, _, _, h, _⟩ | ⟨s, span, p, path, ok, w, i, f, fresh, _⟩
+  · exact nomatch pattern.symm.trans h
+  obtain ⟨r, policy, rule⟩ := i.justified
+  have eq : r = rulesWith P target D :=
+    Option.some.inj (policy.symm.trans ((i.extension.comp f).rules_eq.symm.trans b.files.extension.rules_eq))
+  subst r
+  rcases rule with bad | ⟨cs, ⟨c, rfl, spec⟩, children⟩
+  · exact bad.elim
+  exact ⟨w, s, span, p, c, path, ok, fun x hx => (fresh x hx).1,
+    children _ (.head _), declaration_after spec f⟩
+
 end Silmaril.Logic.Lem.Pattern.Linker.Proofs

@@ -60,6 +60,42 @@ private def continued : Option (List Bool) :=
 #guard fails "assert a : match true with _ -> [true] end" "type"
 #guard fails "val f : list bool -> bool let f = function [] -> false | [x] -> x end" "coverage"
 
+-- Destructuring uses only preceding definitions. An inner module may shadow
+-- an import. The right-hand side still sees the previous binding.
+#guard values "let (x,y) = (true,false)
+  module N = struct let (x, y) = (y,x) end
+  assert inner : N.x assert outer : x assert other : N.y" == some [false, true, true]
+#guard values "let ((b, _) as both) = (false,true)
+  assert a : b assert ok : match both with (_, y) -> y end" == some [false, true]
+#guard values "val b [`ok`] : bool let (b, _) = (true, false) assert q : ok" == some [true]
+#guard values "val xs : list bool val b : bool let (xs, b) = ([], true)
+  assert a : match xs with [] -> b | _ :: _ -> false end" == some [true]
+#guard values "let ((xs, b) : list bool * bool) = ([], true)
+  assert a : match xs with [] -> b | _ :: _ -> false end" == some [true]
+#guard values "let (x, y) = match true with true -> (true,false) | false -> (false,true) end
+  assert a : x assert b : y" == some [true, false]
+#guard values "let _ = false let (_, _) = (false,true) assert yes : true" == some [true]
+#guard fails "let [b] = [true] assert a : b" "coverage"
+#guard fails "let (true, b) = (true, true)" "coverage"
+#guard fails "let (b, b) = (true, false)" "publication"
+#guard fails "let ((x,y) as x) = (false,true)" "publication"
+#guard fails "let x = true let (_,x) = (true,false)" "publication"
+#guard fails "val x : bool let (x, y) = ([true], false)" "signature"
+#guard fails "let (x, y) = (true, x)" "unbound value"
+#guard fails "val x : bool let (x, y) = (true, x)" "preceding definition"
+#guard fails "let _ = missing" "unbound value"
+#guard fails "let (x, y) = (true, later) let later = false" "unbound value"
+#guard fails "let rec f x = match x with true -> f false | false -> true end" "recursive"
+
+-- Even if a companion planner advertises fewer names, the typed installer
+-- must account for the complete source pattern.
+private def shortened : Hooks (some (rules .hol .unit)) .unit :=
+  {(adapter .hol .unit).hooks with plan := fun _ _ _ => some (.ok {values := ["b"]})}
+
+#guard match linkSourcesWith _ _ shortened [("bad.lem", "let (a,b) = (true,false)")] with
+  | .error e => e.message.contains "typed pattern binders"
+  | .ok _ => false
+
 -- Another component fixes the numeral instance to naturals. Both the
 -- scrutinee and an arm body must reach that hook through the common checker.
 private def naturals : Rules where
@@ -79,8 +115,9 @@ private def numbers : Adapter naturals .unit := fun _ i => {
 
 private def numeric := "val f : nat -> nat
   let f = function 0 -> 9 | 1 -> 8 | n+2 -> n end
-  assert ok : match f 2 with 0 -> true | _ -> false end
-  assert ok2 : match f 0 with 9 -> true | _ -> false end"
+  let (x,y) = (f 2, f 0)
+  assert ok : match x with 0 -> true | _ -> false end
+  assert ok2 : match y with 9 -> true | _ -> false end"
 
 private def combined {r} (h : Hooks (some r) .unit) (src : String) : Option (List Bool) :=
   (linkSourcesWith r .unit h [("test.lem", src)]).toOption.map fun d =>

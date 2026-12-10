@@ -35,8 +35,16 @@ theorem SameScope.hol_iff {l : Locals ps.length} (s : SameScope l ls Γ)
 /-- Useful also when a larger policy admits steps of other adapters. -/
 theorem declaration_after {w z : World} {s : Scope} {d : Surface.Decl} {p : Publication}
     {c : Premise w.frag []} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
-    declaration P w.frame s d p z.frame c := by
-  obtain ⟨lib, ev, src, rhs, hl, hd, a, pat, hp, u, hr, ht, pub, hc, binds⟩ := h
-  exact ⟨lib, ev, src, rhs, hl, f.types_eq.trans hd, a, pat, hp, u, hr, ht, pub, hc, binds.map f⟩
+    declaration P w.frame s d p z.frame c :=
+  Proofs.declaration_after h f
+
+/-- Under the pattern policy, every active plain binding without an
+ordinary named RHS has the simultaneous interpretation. -/
+theorem source_bindings {inputs : List Surface.File} (b : DevelopmentWith (rulesWith P target D) D inputs)
+    {k : Key} {ts : Surface.Targets} {binding : Surface.Binding Surface.Expr}
+    (occ : InSources inputs k (.value (.plain ts binding))) (on : selected target ts = true)
+    (pattern : bindingRhs binding = none) :
+    SourceBindings P b.world k (.value (.plain ts binding)) :=
+  Proofs.source_bindings b occ on pattern
 
 end Silmaril.Logic.Lem.Pattern.Linker

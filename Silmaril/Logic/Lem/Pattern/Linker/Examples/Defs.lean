@@ -14,12 +14,15 @@ def run (ss : Sources) (t := Surface.Target.hol) : Check (List (Key × Bool)) :=
   (linkSourcesWith (rules t .unit) .unit (adapter t .unit).hooks ss).map fun d =>
     d.development.claims.map fun c => (c.key, c.run)
 
-def flipped : Sources := [("a.lem", "assert p : match false with true -> false | false -> true end")]
+def pairMatch : Sources :=
+  [("a.lem", "let (x,y) = (false,true) assert p : match x with true -> x | false -> y end")]
 
 def library := ("base.lem", "let id x = x
   val first : forall 'a. 'a -> list 'a -> 'a
   let first fallback xs =
-    match id xs with [] -> fallback | h :: _ -> id h end")
+    match id xs with [] -> fallback | h :: _ -> id h end
+  val enabled : bool
+  let (enabled, sample) = (true, [false; true])")
 
 def client := ("use.lem", "import Base module B = Base
   val choose : (bool * list bool) -> bool
@@ -27,8 +30,10 @@ def client := ("use.lem", "import Base module B = Base
     let (b, ys) = (B.id x, xs) in B.first b ys
   val both : bool -> bool -> bool
   let both b = function true -> b | false -> false end
-  assert empty : choose (true, [])
-  assert first : both true (choose (false, [true; false]))
-  assert last : choose (true, [false; true])")
+  let (a, (b, c)) = (choose (B.enabled, []),
+    (both true (choose (false, [true; false])), choose (true, B.sample)))
+  assert empty : a
+  assert first : b
+  assert last : c")
 
 end Silmaril.Logic.Lem.Pattern.Linker.Examples

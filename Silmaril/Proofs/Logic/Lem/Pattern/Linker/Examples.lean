@@ -25,8 +25,8 @@ private theorem replay {ss : Sources} {fs : List Surface.File} (hp : parseSource
 
 set_option maxRecDepth 6000 in
 set_option maxHeartbeats 2000000 in
-public theorem flipped_eq : (run flipped).toOption = some [(["A", "p"], true)] := by
-  have hp : parseSources flipped = parseSources flipped := rfl
+public theorem pairMatch_eq : (run pairMatch).toOption = some [(["A", "p"], true)] := by
+  have hp : parseSources pairMatch = parseSources pairMatch := rfl
   conv at hp => rhs; cbv
   rw [replay hp]
   decide +kernel

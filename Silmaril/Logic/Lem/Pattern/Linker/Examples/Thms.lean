@@ -6,7 +6,7 @@ import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Examples
 public section
 namespace Silmaril.Logic.Lem.Pattern.Linker.Examples
 
-/-- The standard pipeline parses, links and evaluates a two-arm match without a catch-all. -/
-theorem flipped_eq : (run flipped).toOption = some [(["A", "p"], true)] := Proofs.flipped_eq
+/-- Includes parsing, two simultaneous definitions, coverage and evaluation. -/
+theorem pairMatch_eq : (run pairMatch).toOption = some [(["A", "p"], true)] := Proofs.pairMatch_eq
 
 end Silmaril.Logic.Lem.Pattern.Linker.Examples

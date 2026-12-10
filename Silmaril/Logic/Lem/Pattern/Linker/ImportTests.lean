@@ -53,7 +53,7 @@ private def profile : Profile :=
 private def withUnits := (attach literals profile supply).hooks
 
 #guard match linkSourcesWith _ _ withUnits [
-    ("base.lem", "val yes : unit -> bool let yes () = true"),
+    ("base.lem", "let ((), b) = ((), true) val yes : unit -> bool let yes () = b"),
     ("use.lem", "import Base assert p : match () with () -> Base.yes () end")] with
   | .ok d => d.development.claims.map Claim.run == [true]
   | .error _ => false
