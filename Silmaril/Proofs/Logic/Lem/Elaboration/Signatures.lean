@@ -39,7 +39,7 @@ theorem mode_step {d : Surface.DeclNode} (step : Action t s d u jobs) : u.adapte
     cases a <;> first | rfl | exact fold_mode Scope.publish (fun _ _ => rfl) ms s
   | _ => rfl
 
-private theorem lookup_filter {β : Type} (keep : String → Bool) (hx : keep x = true)
+theorem lookup_filter {β : Type} (keep : String → Bool) (hx : keep x = true)
     (es : List (String × β)) :
     (es.filter fun e => keep e.1).lookup x = es.lookup x := by
   induction es with

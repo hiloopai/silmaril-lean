@@ -86,7 +86,7 @@ private theorem discharged (b : Build t reg w inputs) {sig}
     cases agree sig pending
     exact ⟨f.hom _ c, found⟩
 
-private theorem following_files {s d p fs out v} (files : Files t reg w fs out v)
+theorem following_files {s d p fs out v} (files : Files t reg w fs out v)
     (h : Job.install s d p ∈ files.jobs) :
     Action t s d.val (s.install p d.val) [.install s d p] ∧
       ∃ ds u js, Layout t (s.install p d.val) ds u js ∧ js ⊆ files.jobs := by

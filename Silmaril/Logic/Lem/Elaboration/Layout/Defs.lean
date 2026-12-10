@@ -46,11 +46,14 @@ def inactiveBindings : Surface.DeclNode → Option (List String)
   | .directive .. | .backendModules .. => some []
   | _ => none
 
-/-- An inactive inline representation of a local ASCII alias (for
-example Bool.imp) must leave the canonical binding in place. -/
+/-- Inactive inlines such as Bool.imp and other-target definitions
+at a local type-only val's ASCII spelling leave the identity intact. -/
 def reservations (s : Scope) (d : Surface.DeclNode) : Option (List String) :=
   match d with
   | .value (.inline ..) => (inactiveBindings d).map fun xs => xs.filter (!s.aliases.contains ·)
+  | .value (.plain ..) => (inactiveBindings d).map fun xs => xs.filter fun x =>
+    !(s.aliases.contains x && (s.visible.values.lookup x).any (fun k =>
+      k.dropLast == s.path && (s.visible.unavailableAt k).isSome))
   | _ => inactiveBindings d
 
 /-- All module paths in one action resolve in the same pre-action environment. -/

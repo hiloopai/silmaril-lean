@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Core.Institution.Thms
 import Silmaril.Proofs.Logic.Lem.Elaboration.Source
 import Silmaril.Logic.Lem.Classes.Resolution.Thms

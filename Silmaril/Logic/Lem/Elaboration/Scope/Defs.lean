@@ -191,7 +191,7 @@ def leave (s : Scope) (x : String) (child : Scope) : Scope :=
 
 def available (s : Scope) (x : String) : Bool :=
   !(s.defined.contains x || s.aliases.contains x || s.inactiveNames.contains x ||
-    (s.pending.lookup x).isSome || (s.pendingFamilies.lookup x).isSome)
+    (s.pending.lookup x).isSome || (s.pendingFamilies.lookup x).isSome || (s.pendingUndefined.lookup x).isSome)
 
 /-- Forward spellings can refer only to a pending primary in this block. -/
 def promised (s : Scope) (x : String) : Bool :=
@@ -283,8 +283,9 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.validBindings s &&
     p.unavailable.all (fun (x, ascii, sig) => validKey (s.key x) && s.available x &&
       s.validAlias x ascii && decide sig.params.Nodup) &&
-    p.unavailableAliases.all (fun (x, k) => s.available x && validKey k &&
-      (s.visible.unavailableAt k).isSome) &&
+    p.unavailableAliases.all (fun (x, k) =>
+      (s.available x || (s.aliases.contains x && s.exports.values.lookup x == some k)) &&
+      validKey k && (s.visible.unavailableAt k).isSome) &&
     p.values.all (fun x => !s.defined.contains x && !s.aliases.contains x && (s.pendingFamilies.lookup x).isNone) &&
     p.families.all (fun x => !s.defined.contains x && !s.aliases.contains x && (s.pending.lookup x).isNone) &&
     p.pendingFamily.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii &&

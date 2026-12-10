@@ -104,6 +104,89 @@ resolver][deps], [compiler driver][driver], [resolved imports][imports],
    specification or an inactive binding can shadow an imported name.
    A reference without a preceding active definition fails.
 
+## Signatures without a target implementation
+
+Compose [`Unavailable.adapter t D`][absent] and `Unavailable.rules t`
+before adapters for directives. The [five defaults in Basic_classes][defaults]
+have a `val` and an explicit empty function representation for HOL and Isabelle.
+Upstream [locks that slot][lock] and [errors on emitted references][emit].
+The linker can check such a signature and export it for checking inactive
+fields. It allocates no Core constant, numeric family or body.
+
+```lem
+val (++) [`add`] : forall 'a. 'a -> 'a -> bool
+declare ascii_rep function add = `alsoAdd`
+declare hol target_rep function alsoAdd =
+;;
+```
+
+The planner scans each lexical block for preceding local specifications
+and selected empty directives, following unrestricted ASCII spellings.
+This scan only suggests which obligations to open. Nothing enters scope
+before its `val`. The common source rules check the signature in the
+preceding type namespace and preserve the primary and ASCII names.
+`Scope.pendingUndefined` requires the later directive to resolve in the
+same block, have distinct formals within the arrow arity, and consume the
+obligation once. A different target can have an ordinary definition.
+An inactive definition at the local alias leaves the binding intact.
+
+After resolving a visible spelling, use `ns.unavailableAt key` for the
+frozen signature, or pass `ns.unavailable` to an inactive type checker.
+An unrestricted ASCII directive can re-export the key or repeat the same
+local alias. It cannot retarget a reserved spelling. The original val and
+subsequent directives remain in the declaration history. The separate
+`Publication.unavailableAliases` channel preserves the ordinary
+`Build.pendingAlias` guarantee of a runtime symbol or family.
+
+For a known target omission with no explicit empty directive, a separate
+policy can justify `Unavailable.specPub x ascii sig`. The common rule still
+checks the exact source val, both spellings and type formation. An arbitrary
+missing definition remains an error. Empty representations of imported
+or already implemented values, fields, constrained signatures and open
+numeric families are outside this adapter. An [overridable default
+inline in Num][overridden] needs its own directive rule and a checked
+replacement. An explicit empty directive cannot supply that replacement.
+
+The [public laws][absent-laws] apply to arbitrary policy compositions.
+
+- `Build.unavailableSpec` and `Build.unavailableAlias` take an installation
+  job and its advertised entry. They recover the source form and typed
+  registry entry. `Build.install_origin` supplies lexical occurrence.
+- `Build.confirmedUndefined` requires the job to await a representation.
+  `Build.undefinedSource` works in reverse from a selected empty function
+  directive in the inputs to a preceding checked val at the resolved key.
+- Successful `linkSourcesWith` and `linkAfter` imply `Build.separated`.
+  Given this check, registry membership and any extension into the final
+  world, `Build.noImplementation` rules out ordinary and numeric lookup in
+  that earlier world. Use the identity extension for the final world.
+  The check covers hidden private symbols and every file in the registry.
+  It places no semantic restrictions on an arbitrary user-supplied rule
+  for unrelated syntax.
+
+The [regressions][absent-tests] cover shadowing, forged signatures and a
+private implementation injected by a later file. The [library replay][absent-run]
+uses all of Bool, the five defaults, the original inactive SetType field
+and the unoverridden Num inline. It checks the field with and without the
+type-only lookup. It does not require an interpretation of polymorphic
+equality or claim that either library closure is fully executable.
+
+```sh
+# LEM is a checkout of rems-project/lem
+test "$(git -C "$LEM" rev-parse HEAD)" = 3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+git -C "$LEM" diff --exit-code HEAD -- library/bool.lem library/basic_classes.lem library/num.lem
+lake build --wfail +Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Unavailable.Tests +Silmaril.Logic.Lem.Standard.Defs
+lake env lean -DwarningAsError=true --run tests/lem/Unavailable.lean "$LEM/library"
+```
+
+[absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Defs.lean
+[absent-laws]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
+[absent-tests]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Tests.lean
+[absent-run]: ../../../tests/lem/Unavailable.lean
+[defaults]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L160-L196
+[lock]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2722-L2723
+[emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L498
+[overridden]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L276-L278
+
 ## Lowering coverage
 
 This table covers [source AST families][syntax] in the generic checker.
@@ -113,7 +196,7 @@ coverage does not measure semantic coverage.
 | Form | Supported | Diagnosed or deferred |
 | --- | --- | --- |
 | Types and schemes | `bool`, `nat`, `list a`, products of two or more components, arrows, parentheses, rank-one parameters and scoped nominal or transparent profiles with interleaved types and closed sizes | Wildcards, backend types, free lengths, class and range constraints |
-| Signatures and instances | Rigid `val` and implicit annotation parameters, optional ASCII alias, checked instances, principal inference and top-level generalization for the implicit fragment | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
+| Signatures and instances | Rigid `val`, type-only specifications with the adapter above, implicit annotation parameters, optional ASCII alias, checked instances, principal inference and top-level generalization for the implicit fragment | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
 | Bindings and patterns | Plain nonrecursive values and curried functions, bare or singly parenthesized variables, typed variables, function result annotations | Wildcards, destructuring, constructor, literal, alias and offset patterns, inline and transformation bindings, recursive groups |
 | Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, tuples, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
 | Declarations | Modules, aliases, all five source module actions, specifications, plain definitions, closed Boolean assertions, lemmas and theorems | Type groups, inductive relations, classes and instances, active backend directives and imports, open or polymorphic claims |
