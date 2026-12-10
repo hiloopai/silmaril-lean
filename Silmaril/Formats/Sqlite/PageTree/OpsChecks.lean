@@ -67,12 +67,15 @@ example : sqlite4096List.length = 4096 := by decide +kernel
 
 -- Generic header parsing over the concrete byte view.
 example : (_root_.Silmaril.Formats.Sqlite.File.Header.read? concrete4096View).map (·.pageSize) = some 4096 := by decide +kernel
+example : (_root_.Silmaril.Formats.Sqlite.File.Header.read? concrete4096View).map (·.reserved) = some 0 := by decide +kernel
 
 -- Generic header parsing over canonical 512-byte `PageTree.Store` chunks.
 example : (_root_.Silmaril.Formats.Sqlite.File.Header.read? store4096View).map (·.pageSize) = some 4096 := by decide +kernel
+example : (_root_.Silmaril.Formats.Sqlite.File.Header.read? store4096View).map (·.reserved) = some 0 := by decide +kernel
 
 -- Generic header parsing over the existing 4 KiB `ChunkPage` representation.
 example : (_root_.Silmaril.Formats.Sqlite.File.Header.read? chunk4096View).map (·.pageSize) = some 4096 := by decide +kernel
+example : (_root_.Silmaril.Formats.Sqlite.File.Header.read? chunk4096View).map (·.reserved) = some 0 := by decide +kernel
 
 -- The bounded backend views give the same header observation on the same 4096-byte input.
 example : _root_.Silmaril.Formats.Sqlite.File.Header.read? store4096View =
@@ -86,6 +89,10 @@ example : (StoreView.sub? store4096View 0 100).map _root_.Silmaril.Formats.Sqlit
 example : ((_root_.Silmaril.Formats.Sqlite.File.Image.fullView? (I := Image) (P := StoreView)
     (V := StoreView) image4096 1).bind _root_.Silmaril.Formats.Sqlite.File.Header.read?).map
     (·.pageSize) = some 4096 := by decide +kernel
+
+example : ((_root_.Silmaril.Formats.Sqlite.File.Image.fullView? (I := Image) (P := StoreView)
+    (V := StoreView) image4096 1).bind _root_.Silmaril.Formats.Sqlite.File.Header.read?).map
+    (·.reserved) = some 0 := by decide +kernel
 
 -- Lookup links to the concrete SQLite view at header and tail offsets.
 example : _root_.Silmaril.Formats.Sqlite.File.View.byte? store4096View 16 =
