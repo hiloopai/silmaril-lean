@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Isabelle.Logics.ILL.Thms
+meta import Lean.Util.CollectAxioms
 
 namespace Silmaril.Logic.Isabelle.Logics.ILL
 
@@ -41,3 +42,25 @@ example : ¬ (logic.{0} axioms).Derives Ground.signature ∅
   (pure_iff_perm input (.tens (.atom 1) (.tens (.atom 2) (.atom 2)))).not.mpr (by decide)
 
 end Silmaril.Logic.Isabelle.Logics.ILL.Restricted
+
+namespace Silmaril.Logic.Isabelle.Logics.ILL
+
+example : Inventory.check (.ctx [.atom 1, .atom 2, .atom 1] [.bang (.atom 1), .atom 2]) =
+    true := by decide
+
+example : Inventory.check (.ctx [.atom 1, .atom 2, .atom 1] [.bang (.atom 2), .atom 2]) =
+    false := by decide
+
+example : Inventory.check (.prom [.atom 1] [.bang .eye] .zero) = true := by decide
+example : Inventory.check (.prom [.bang .eye] [.atom 1] .zero) = false := by decide
+
+run_elab do
+  let allowed := [``propext, ``Classical.choice, ``Quot.sound]
+  for name in [``derives_iff, ``pure_sequent, ``no_matching_model, ``Restricted.axioms_lt,
+      ``Inventory.check_iff_pure, ``Inventory.iso, ``Restricted.pure_iff_separation,
+      ``Restricted.pure_iff_perm, ``Restricted.resourceIso, ``Restricted.separation_iff] do
+    for ax in ← Lean.collectAxioms name do
+      unless allowed.contains ax do
+        throwError "{name} depends on unapproved axiom {ax}"
+
+end Silmaril.Logic.Isabelle.Logics.ILL
