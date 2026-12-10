@@ -77,7 +77,8 @@ instance [DecidableEq R] (s t : RegRange width) : Decidable (s.Overlaps t) :=
 
 end RegRange
 
-/-- A lower bound on the list of locations, exhaustive only when `complete`. -/
+/-- Known locations of one logical query. Completeness is relative to that
+query. It implies no execution-level access bound or unlisted preservation. -/
 structure Ranges (α : Type) where
   known : List α
   complete : Bool

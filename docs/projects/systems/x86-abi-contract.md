@@ -48,6 +48,9 @@ does not by itself imply any access to the pointee.
 
 A `Footprint` has independent `registers` and `memory` answers. Each
 `Ranges` contains a list of known locations and a completeness bit.
+Completeness applies to this logical field, role, direction and phase.
+Even an exact answer places no execution-level bound on accesses or
+changes to unlisted locations.
 
 | Answer | Meaning |
 | --- | --- |
@@ -120,6 +123,82 @@ permissions or architectural write effects such as zeroing upper bits.
 The interface imposes no syscall catalogue, type classification, variadic
 layout or pointee policy.
 
+## Read a typed register selection
+
+The [register layer](x86-registers.md) and
+[generic codecs](../../../Silmaril/Machine/ArchFragment/Codec.lean) are
+from revision `e10fd6c75fba9bff8e465c333ccd5de78a97fc94`.
+Import `Silmaril.X86.ABI` for the bridge and both clients.
+[Bridge.Defs](../../../Silmaril/X86/ABI/Bridge/Defs.lean) and
+[Bridge.Thms](../../../Silmaril/X86/ABI/Bridge/Thms.lean) expose the shared
+operations.
+
+1. Given a query footprint `fp`, choose `Bank.gprs` for Linux or
+   `SysV.Bridge.bank` for System V. Each bank assigns an available
+   architectural name of the right width to each cell admitting a range.
+2. `bank.selection fp` is the set of whole cells carrying the known
+   register slices. `Registers.selected (bank.subset fp) state` reads
+   that subset. Several slices can share one cell. Keep `fp` for the
+   bit bounds, slice order and completeness flag.
+3. `(bank.observe fp state).get slice listed` returns exactly
+   `BitVec slice.bits.size`, given a proof of membership in
+   `fp.registers.known`. `slice_bit` relates each bit to its position in
+   the cell. `slice_restrict` and `selection_subset` justify using a
+   larger selection or refining a query.
+
+`Bank.Samples` has a total parser from selected cells. It does not
+constrain bits outside the listed slices. `Contract.viaCodec` transports
+the two states using only their `SimplyRepresented` relations. The
+`viaCodec_partialParse`, `viaCodec_partialRepr` and `viaCodec_totalParse`
+laws characterize the same relation when the indicated capabilities
+exist. As with `via`, the entry witness is shared with the return.
+
+### Linux packets and signature values
+
+[Linux.Bridge](../../../Silmaril/X86/ABI/Bridge/Linux/Thms.lean) derives a
+bijection between `RawEntry` and the selected RAX and six full GPRs for
+the entry family. `unpack_pack` and `pack_unpack` prove both directions.
+The singleton return selection uses `Bijection.on` and `tupleEquiv` for
+the full RAX word. `selections_iff` proves that the transported packet
+contract agrees with the state-based register contract. `full_selections`
+projects a valid memory observation to this same boundary.
+
+The signature-specific `Arguments` and `ReturnValue` instances instead
+supply partial parsers. A mismatched selector or impossible ordinary
+return fails. `selector_eax`, `args_iff`, `operand_get` and `result_iff`
+connect these views to the state and the logical operand widths.
+A narrow operand, unused slot or i386 return can discard bits.
+Encoding the typed value gives a representative. Only the full raw
+packet and full return word have the lossless round trips above.
+
+### System V carriers and values
+
+[SysV.Bridge](../../../Silmaril/X86/ABI/Bridge/SysV/Thms.lean) observes
+the FFI state's full GPRs, RIP, ZMM cells and logical ST entries.
+`pool_features` also permits selection from an extended x86 state.
+The ST index is relative to TOP in that state's x87 stack.
+`Storage t rs` takes the selected cells and a separate reader for
+addressed memory. `read_slice` proves agreement with the native
+little-endian register reader, including nonzero vector offsets.
+When all register slices convert, `related_iff` recovers the native
+masked representation for the ordered object ranges. This yields
+`named_related`, `extra_related` and `result_related` at the call
+boundary. The relation respects padding and does not choose a union tag.
+
+A pointer's carrier can be a register or a stack slot. Its ordinary
+pointee has no ABI-specified extent. Hidden result storage has separate
+rules. `al_location`, `al_read` and `al_entry` connect variadic AL to
+the low byte of RAX and the plan's vector-count bound. `saved_view`
+derives equality of the callee-saved selection from the postcondition.
+Absence from a query gives no such guarantee.
+
+The [bridge regressions](../../../Silmaril/X86/ABI/Bridge/Examples.lean)
+prove a noncanonical Linux read packet satisfies the selected call
+relation and exercise selector rejection and i386 return truncation.
+They also read a 16-byte System V vector, compare its two eightbyte
+slices with the native argument reader, and identify the upper slice
+with bits 64–127 of the architecture fragment's physical ZMM0 cell.
+
 ## Reproduce
 
 The machine interfaces used here are from Silmaril revision
@@ -127,6 +206,7 @@ The machine interfaces used here are from Silmaril revision
 [toolchain](../../../lean-toolchain) and [dependency pins](../../../lake-manifest.json).
 
 ```sh
+lake build --wfail +Silmaril.X86.Registers.Tests +Silmaril.X86.ABI.Bridge.Examples
 lake build --wfail Silmaril.X86.ABI.Contract.Thms Silmaril.X86.ABI.Contract.Machine.Thms Silmaril.X86.ABI.Contract.Examples
 lake env lean -DautoImplicit=false -DwarningAsError=true Silmaril/X86/ABI/Contract/Examples.lean
 scripts/check-layout.sh

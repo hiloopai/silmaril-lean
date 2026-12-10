@@ -9,6 +9,7 @@ executable descriptions. The narrower imports below can be used independently.
 | --- | --- | --- |
 | Define a contract or query locations | `Contract.Defs` | [Contracts and refinement](x86-abi-contract.md) |
 | Connect a contract to machine state or checked memory | `Contract.Machine.Thms` | [Machine interpretation](x86-abi-contract.md#machine-interpretation-and-evidence) |
+| Observe typed register slices or transport a contract through a codec | `Bridge.Thms` | [Register selections and client adapters](x86-abi-contract.md#read-a-typed-register-selection) |
 | Decode a Linux call or inspect its memory operands | `Linux.Contract.Thms` | [Linux syscall data](x86-abi-linux.md) |
 | Compute a System V type layout without a call | `SysV.Layout.Defs` | [LP64 types](x86-abi-sysv.md#types-and-representations) |
 | Plan a fixed or variadic System V call | `SysV.Contract.Thms` | [System V AMD64 calls](x86-abi-sysv.md) |
@@ -70,8 +71,9 @@ and arguments on return. Direction is from the kernel's or callee's
 perspective. A write query at entry can describe a capacity. Inspect
 `registers.known` for bit ranges and `memory.known` for byte ranges.
 Each has its own `complete` flag. An incomplete answer can still contain
-useful ranges. Locations describe the data boundary. They do not alone
-prove that any access occurred.
+useful ranges. Completeness is relative to the logical query. It does
+not certify that an access occurred, bound every access during execution
+or guarantee preservation of unlisted locations.
 
 ## From locations to a relation
 
