@@ -317,8 +317,17 @@ about evaluation order, cost or stack usage in an executable backend.
   the tail. `Compiled.correct` identifies the result with well-founded
   evaluation of the same group.
 - The [closed body][spinefold] uses Core's right fold on a pair of the
-  suffix and the smaller function. The file hook publishes this body by
-  ordinary definition extension. [`Compiled.implements`][spineimpl]
+  suffix and the smaller function. When the list is first, `Focus.share`
+  binds the application of the smaller function to that suffix once
+  per step. Nested pattern projections can then reuse its value.
+  Arguments after the list can still vary. The checker permits a
+  call only at that suffix, so sharing preserves the value of the
+  entire step. A strict evaluator can compute an unused suffix even
+  when a guard stops the search. The proof concerns total Core values
+  and gives no guarantee about evaluation order or cost.
+  If there are arguments before the list, the fold retains the
+  original function. The file hook publishes the body by ordinary
+  definition extension. [`Compiled.implements`][spineimpl]
   characterizes the solutions at **all** carriers and type assignments
   with standard data and list primitives. The declaration rule also
   retains the derivation checking recursive uses.
