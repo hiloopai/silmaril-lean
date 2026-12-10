@@ -56,9 +56,9 @@ are separate from the descriptor layout.
 | 1 NT_PRSTATUS | General as above |
 | 2 NT_PRFPREG | 512-byte FX block, CORE. See [FPU images](x86-fpu-images.md). |
 | 0x201 NT_386_IOPERM | `ioPerm` full 8192-byte deny bitmap. Activity is rounded in long units. Short transfers excluded. |
-| 0x202 NT_X86_XSTATE | Dynamically sized standard user image. Extended-state slice. |
+| 0x202 NT_X86_XSTATE | Dynamically sized standard user image. See [XSAVE images](x86-xsave-images.md). |
 | 0x204 NT_X86_SHSTK | `shadowStack` single SSP, conditional on CONFIG_X86_USER_SHADOW_STACK and activity. |
-| 0x205 NT_X86_XSAVE_LAYOUT | [Extra ELF note][xstate], outside the ptrace table. Extended-state slice. |
+| 0x205 NT_X86_XSAVE_LAYOUT | [Extra ELF note][xstate], outside the ptrace table. See [XSAVE images](x86-xsave-images.md). |
 
 NT_PRXFPREG and NT_386_TLS occur in the 32-bit table. ELF PRPSINFO, SIGINFO,
 AUXV and FILE describe the process, signals or mappings. Note framing,
@@ -86,7 +86,7 @@ cross-thread association and those payloads are outside the register reader.
 
 ```sh
 m=Silmaril.Machine.ArchFragment.X86.StateImage
-lake build --wfail +$m.Linux.Checks +$m.FPU.Checks
+lake build --wfail +$m.Linux.Checks +$m.FPU.Checks +$m.XSave.Checks
 git ls-files 'Silmaril/Machine/ArchFragment/X86/StateImage/*.lean' \
   'Silmaril/Proofs/Machine/ArchFragment/X86/StateImage/*.lean' |
   sed 's|/|.|g;s/\.lean$//' | lake env xargs -n 1 leanchecker --verbose
