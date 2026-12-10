@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
-public import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Schemes.Thms
 import all Silmaril.Logic.Lem.Surface.Defs
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic
@@ -15,6 +15,7 @@ import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Classes
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Program
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.ExprContext
@@ -59,6 +60,16 @@ private theorem backend_item {n k l m s act f xs} (ha : ActionSyntax ts i act j)
   obtain ⟨hb,hr⟩ := backends_read (act := act) ht hs hne (decl_end he).2.1
   exact action_read ha hd.1 hb hr
 
+private theorem spec_item {n k l m s x a t} (ht : SymbolAt ts i "val") (hx : NameSyntax ts (i+1) x j)
+    (ha : AsciiSyntax ts j a k) (hc : SymbolAt ts k ":") (hy : SchemeSyntax ts (k+1) t l)
+    (hd : DeclRange ts i l m s) (hf : NextDecl ts m) : Reads (itemP n) ts i ⟨s,.spec x a t⟩ m := by
+  refine finish_item hf hd (fun he => ?_)
+  have hv := spec_read hx ha hc
+  have hr := scheme_complete hy (decl_end he).2.1
+  simp only [Reads,declaration,located,bind_assoc,run_bind_ok current_run,current_start hd.1,run_bind_ok peek_run]
+  obtain ⟨_,_,ht⟩ := ht
+  simp only [ht,Option.getD_some,bind_assoc,run_bind_ok next_run,run_bind_ok hv,run_bind_ok hr,pure_bind,finish_cover hd.1]
+
 private theorem old_read {d n} (ih : BlockReader ts n) (h : ModuleItem ts i d j)
     (hn : j-i ≤ n+1) (hf : NextDecl ts j) : Reads (itemP n) ts i d j := by
   cases h with
@@ -82,20 +93,7 @@ private theorem old_read {d n} (ih : BlockReader ts n) (h : ModuleItem ts i d j)
     simp only [ht,Option.getD_some,bind_assoc,run_bind_ok next_run,run_bind_ok (name_complete hx),hu,↓reduceIte,
       run_bind_ok (expect_yes he),run_bind_ok (accept_no hs),Bool.false_eq_true,run_bind_ok hv,
       pure_bind,finish_cover hd.1]
-  | spec ht hx ha hc hy hd =>
-    rename_i _ k _ _ _ _ _
-    refine finish_item hf hd (fun he => ?_)
-    have hv := spec_read hx ha hc
-    have hr := ty_complete hy (decl_end he).2.1
-    have hs : ¬ SymbolAt ts (k+1) "forall" := at_exclude (by
-      intro e
-      have := (type_first hy).1
-      rw [e] at this
-      contradiction)
-    simp only [Reads,declaration,located,bind_assoc,run_bind_ok current_run,current_start hd.1,run_bind_ok peek_run]
-    obtain ⟨_,_,ht⟩ := ht
-    simp only [ht,Option.getD_some,bind_assoc,run_bind_ok next_run,run_bind_ok hv,scheme,quantification,
-      run_bind_ok (accept_no hs),Bool.false_eq_true,↓reduceIte,run_bind_ok hr,pure_bind,finish_cover hd.1]
+  | spec ht hx ha hc hy hd => exact spec_item ht hx ha hc (.body .none hy) hd hf
 
 private theorem program_read {d n} (ih : BlockReader ts n) (h : ProgramItem ts i d j)
     (hn : j-i ≤ n+1) (hf : NextDecl ts j) : Reads (itemP n) ts i d j := by
@@ -103,6 +101,8 @@ private theorem program_read {d n} (ih : BlockReader ts n) (h : ProgramItem ts i
   | moduleItem h => exact old_read ih h hn hf
   | body ht hx hu he hb hne hs hr hd => exact module_read ih ht hx hu he hb hne hs hr hd hn hf
   | backends ha ht hne hs hd => exact backend_item ha ht hne hs hd hf
+  | spec ht hx ha hc hy hd => exact spec_item ht hx ha hc hy hd hf
+  | classItem hc hd => exact finish_item hf hd (fun _ => classBlock_read hc hd.1)
   | types ht hs hd =>
     refine finish_item hf hd (fun he => ?_)
     have hr := separated_read (p := typeDef) hs (delimited_bound (decl_end he).2.1) (decl_end he).2.2
