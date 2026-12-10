@@ -115,6 +115,9 @@ def quoteSet : SetExp → FOL.Term k
   | .map f a => mapSet f (quoteSet a)
   | a => con (Symbol.set a)
 
+/-- Extract one program coordinate before comparing possibly open terms. -/
+def project (x : FOL.Term k) := call .x .tt x
+
 def mem (x a : FOL.Term k) := rel Symbol.mem x a
 def less (x y : FOL.Term k) := rel Symbol.order x y
 def subset (a b : FOL.Term k) : FOL.Formula k :=

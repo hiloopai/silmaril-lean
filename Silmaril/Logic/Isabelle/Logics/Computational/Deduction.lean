@@ -15,6 +15,11 @@ variable {k m : ℕ} {S : Type} [Countable S]
 theorem sub_shift (t u : FOL.Term k) : t.shift.subst (Fin.cases u UFOL.Term.var) = t :=
   Proofs.Logic.Isabelle.Logics.Computational.sub_shift t u
 
+theorem shift_eq_sub (t : FOL.Term k) : t.shift = t.subst (fun i => .var i.succ) := by
+  induction t with
+  | var => rfl
+  | app s _ h => exact congrArg (UFOL.Term.app s) (funext h)
+
 theorem sub_con (s : S) (σ : Fin k → FOL.Term m) : (con s).subst σ = con s :=
   Proofs.Logic.Isabelle.Logics.Computational.sub_con s σ
 
@@ -58,6 +63,19 @@ theorem right (d : Deduces E Γ (.conj P Q)) : Deduces E Γ Q :=
 theorem conj (d : Deduces E Γ P) (h : Deduces E Γ Q) : Deduces E Γ (.conj P Q) :=
   infer (.fol .conjI) (by simpa using And.intro d h)
 
+theorem disjI1 (d : Deduces E Γ P) : Deduces E Γ (.disj P Q) :=
+  infer (.fol .disjI1) (by simpa using d)
+
+theorem disjI2 (d : Deduces E Γ Q) : Deduces E Γ (.disj P Q) :=
+  infer (.fol .disjI2) (by simpa using d)
+
+theorem disjE {R} (d : Deduces E Γ (.disj P Q)) (l : Deduces E (P :: Γ) R)
+    (r : Deduces E (Q :: Γ) R) : Deduces E Γ R :=
+  infer (.fol (.disjE (P := P) (Q := Q))) (by simpa using And.intro d (And.intro l r))
+
+theorem falseE (d : Deduces E Γ .bot) : Deduces E Γ P :=
+  infer (.fol .falseE) (by simpa using d)
+
 theorem allI {P : FOL.Formula (k + 1)} (d : Deduces E (Γ.map FOL.Formula.shift) P) :
     Deduces E Γ (.all P) := infer (.fol .allI) (by simpa using d)
 
@@ -92,6 +110,15 @@ theorem binary_left (s : S) (z : FOL.Term k) (d : Deduces E Γ (.eq x y)) :
     Deduces E Γ (.eq (binary s x z) (binary s y z)) :=
   cong (binary s (.var 0) z.shift) (fun t => binary s t z)
     (by simp [sub_binary, UFOL.Term.subst, sub_shift]) d
+
+theorem binary_right (s : S) (z : FOL.Term k) (d : Deduces E Γ (.eq x y)) :
+    Deduces E Γ (.eq (binary s z x) (binary s z y)) :=
+  cong (binary s z.shift (.var 0)) (binary s z)
+    (by simp [sub_binary, UFOL.Term.subst, sub_shift]) d
+
+theorem binary_cong (s : S) (d : Deduces E Γ (.eq x y)) (e : Deduces E Γ (.eq u v)) :
+    Deduces E Γ (.eq (binary s x u) (binary s y v)) :=
+  trans (binary_left s u d) (binary_right s y e)
 
 theorem rel_left (s : S) (z : FOL.Term k) (d : Deduces E Γ (.eq x y)) (h : Deduces E Γ (rel s x z)) :
     Deduces E Γ (rel s y z) :=

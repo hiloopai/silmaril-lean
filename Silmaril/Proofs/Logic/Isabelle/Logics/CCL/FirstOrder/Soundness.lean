@@ -91,6 +91,35 @@ theorem law_sound {p} (h : Law p) : FOL.holds (firstOrder M) ρ p := by
   case distinct v => exact v.not_bot
   case minimal t => exact Below.minimal t
 
+private theorem eval_project {k} (η : Fin k → (firstOrder M).carrier) (x : FOL.Term k) :
+    FOL.eval (firstOrder M) η (project x) = ((FOL.eval (firstOrder M) η x).1, ∅) :=
+  (eval_body M η .x .tt x x).trans (Prod.ext (Quotient.out_eq _) rfl)
+
+private theorem eval_cup {k} (η : Fin k → (firstOrder M).carrier) (a b : FOL.Term k) :
+    FOL.eval (firstOrder M) η (binary Symbol.cup a b) =
+      setBox ((FOL.eval (firstOrder M) η a).2 ∪ (FOL.eval (firstOrder M) η b).2) :=
+  eval_binary (algebra M) η _ _ _
+
+theorem collection_sound {k} (η : Fin k → (firstOrder M).carrier) {p : FOL.Formula k}
+    (h : Collection p) : FOL.holds (firstOrder M) η p := by
+  cases h <;> simp only [as_iff, FOL.holds, holds_mem, holds_subset, eval_project,
+    eval_set, eval_map, eval_quote, eval_cup, FOL.eval_shift]
+  case cup | compl => rfl
+  case empty => exact id
+  case collect x n => exact (holds_pred (algebra M) η (Symbol.test n) x).symm
+  case extension a b =>
+    erw [setBox_eq]
+    simp only [MapExp.denote, id_eq]
+    exact ⟨fun h _ => h ▸ Iff.rfl, fun h => Set.ext fun x => h (x, ∅)⟩
+  case singleton => exact ⟨fun h => Prod.ext h rfl, congrArg Prod.fst⟩
+  case cap x a b => erw [eval_binary (algebra M)]; rfl
+  case lfp =>
+    exact ⟨fun h y k => (show lfp _ ⊆ y.2 from sInf_le k) h, fun h a ha => h (setBox a) ha⟩
+  case gfp =>
+    exact ⟨fun ⟨a, ha, hx⟩ => ⟨setBox a, ha, hx⟩, fun ⟨y, hy, hx⟩ => ⟨y.2, hy, hx⟩⟩
+  case closure =>
+    exact ⟨fun h y k => (show lfp _ ⊆ y.2 from sInf_le k) h, fun h a ha => h (setBox a) ha⟩
+
 theorem locallySound : system.LocallySound sat := by
   intro M r ps j h k
   cases h with
@@ -98,6 +127,7 @@ theorem locallySound : system.LocallySound sat := by
   | extra h =>
     cases h with
     | law h => exact (valid_seq M _).mpr (law_sound M _ h)
+    | collection h => exact fun η _ => collection_sound M η h
     | value v => exact (valid_eval M _ _).mpr v.eval
     | cases =>
       simp only [List.forall_mem_cons, valid_eval] at k

@@ -101,4 +101,12 @@ theorem least_fixed : At [] ρ (.imp (.eq (.app f z) z) (.less (.fix f) z)) := b
   have le := Deduces.left (Deduces.mp (Deduces.left ((Law.eq_def (.app f z) z).atEnv ρ)) eq)
   exact Deduces.impI (Deduces.mp (addHyp (least_prefixed ρ f z)) le)
 
+theorem fix_identity : At [] ρ (.eq (.fix (.lam .arg : Tm g (.arr a a))) .uu) := by
+  let f : Tm g (.arr a a) := .lam .arg
+  have e : At [] ρ (.eq (.app f .uu) .uu) :=
+    Deduces.trans ((Law.beta .arg (.uu : Tm g a)).atEnv ρ) (arg_pair ρ .input (.uu : Tm g a))
+  have l : At [] ρ (.less (.fix f) .uu) := Deduces.mp (least_fixed ρ f .uu) e
+  exact Deduces.mp (Deduces.right ((Law.eq_def (.fix f) .uu).atEnv ρ))
+    (Deduces.conj l ((Law.minimal (.fix f)).atEnv ρ))
+
 end Silmaril.Proofs.Logic.Isabelle.Logics.LCF.Induction

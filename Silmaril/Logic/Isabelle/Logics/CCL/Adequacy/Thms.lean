@@ -24,11 +24,18 @@ theorem object_trm_iff (t : Term) : Terminates t ↔ objectSystem.derives [] (se
   ⟨Proofs.Logic.Isabelle.Logics.CCL.Adequacy.trm,
     fun d => (valid_trm standard t).mp (sound standard (objectInclusion.derives d))⟩
 
+theorem object_pure {j} (d : objectSystem.derives [] j) :
+    (logic.{0} axioms).Derives Ground.signature ∅ (sentence j) :=
+  (Ground.derives_empty_iff system code j).mp (objectInclusion.derives d)
+
+theorem pure_sound (M : Model) {j}
+    (d : (logic.{0} axioms).Derives Ground.signature ∅ (sentence j)) : sat M j :=
+  sound M ((Ground.derives_empty_iff system code j).mpr d)
+
 /-- Completeness for positive termination, without a completeness claim for divergence. -/
 theorem trm_iff (t : Term) :
     Terminates t ↔ (logic.{0} axioms).Derives Ground.signature ∅ (sentence (seq (Trm t))) :=
-  (Iff.intro (fun h => objectInclusion.derives ((object_trm_iff t).mp h))
-    (fun d => (valid_trm standard t).mp (sound standard d))).trans (Ground.derives_empty_iff system code _)
+  ⟨fun h => object_pure ((object_trm_iff t).mp h), fun d => (valid_trm standard t).mp (pure_sound standard d)⟩
 
 /-- Operational order coincides with preservation of provable termination in every context. -/
 theorem order_tests_iff (s t : Term) : Below s t ↔ ∀ b : Body, ∀ c,

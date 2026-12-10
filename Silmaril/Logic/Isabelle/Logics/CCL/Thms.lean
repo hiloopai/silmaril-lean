@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Isabelle.Logics.Ground.Translation.Thms
 public import Silmaril.Logic.Isabelle.Logics.CCL.Evaluation.Thms
-public import Silmaril.Logic.Isabelle.Logics.CCL.Adequacy.Thms
+public import Silmaril.Logic.Isabelle.Logics.CCL.Coinduction.Thms
 
 @[expose] public section
 namespace Silmaril.Logic.Isabelle.Logics.CCL

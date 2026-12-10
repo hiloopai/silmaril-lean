@@ -32,4 +32,10 @@ theorem derives_least_prefixed : (logic.{0} axioms).Derives Ground.signature ∅
     (sentence (judgment (.imp (.less (.app f z) z) (.less (.fix f) z)))) :=
   (Ground.derives_empty_iff system code _).mp (least_prefixed f z (.var 0))
 
+/-- The fixed-point equation alone does not select a solution for the identity. -/
+theorem derives_fix_identity : (logic.{0} axioms).Derives Ground.signature ∅
+    (sentence (judgment (.eq (.fix (.lam .arg : Tm g (.arr a a))) .uu))) :=
+  (Ground.derives_empty_iff system code _).mp
+    (Proofs.Logic.Isabelle.Logics.LCF.Induction.fix_identity (.var 0))
+
 end Silmaril.Logic.Isabelle.Logics.LCF
