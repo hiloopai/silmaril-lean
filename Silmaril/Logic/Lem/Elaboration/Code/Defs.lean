@@ -14,12 +14,20 @@ def Agrees : Option Signature → Signature → Prop
   | some required, actual => required = actual
   | none, actual => actual.params = []
 
-/-- Unsigned polymorphic bodies have either a principal scheme for the
-resolved tree or exactly the rigid parameters of the source annotations.
-In all cases `Code` also requires lowering at the admitted signature. -/
+/-- Independent evidence for a proposed scheme. The original source lowers
+at the rigid parameters of this type. This makes no principality claim. -/
+structure Proposed (w : World) (ns : Namespace) (e : Surface.ExprNode)
+    (sig : Signature) (b : Body w.frag sig.scheme) : Prop where
+  unannotated : Annotation.Source.node e = []
+  used : sig.UsesParams
+  lowers : Lowers w ns sig.params [] Fin.elim0 e sig.result b.erase
+
+/-- Only unsigned jobs admit generalization. A resolved principal scheme,
+rigid annotations and a checked proposal are separate justifications. -/
 def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
     (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
-  Agrees spec sig ∨ (spec = none ∧ (Principal w ns e sig.scheme b ∨ Annotated e sig))
+  Agrees spec sig ∨ (spec = none ∧
+    (Principal w ns e sig.scheme b ∨ Annotated e sig ∨ Proposed w ns e sig b))
 
 /-- A typed program indexed by its exact source obligations and endpoints. -/
 inductive Code : World → List Job → World → Type 1 where

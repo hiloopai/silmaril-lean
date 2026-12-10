@@ -13,7 +13,20 @@ structure Definition (w : World) (ns : Namespace) (e : Surface.Expr) (spec : Opt
   body : Checked w ns sig.params [] Fin.elim0 e.val sig.result
   agrees : Admitted w ns e.val spec sig body.term
 
-def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Namespace) (e : Surface.Expr) :
+/-- Only the type crosses the proposal boundary. The normal expression
+checker constructs the term and lowering evidence in the preceding world. -/
+def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) (scheme : Core.Scheme) :
+    Check (Definition w ns e none) := do
+  let sig := (asSignature (inferredNames scheme.arity) scheme (by simp [inferredNames])).val
+  if used : sig.UsesParams then
+    let b ← checkBodyWith fuel w hook ns sig e
+    let ok : Proposed w ns e.val sig b.term := ⟨bare, used, b.lowers⟩
+    return ⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩
+  else reject e.span "proposed scheme has duplicate or unused type parameters"
+
+def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w)
+    (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
   | some sig => do return ⟨sig, ← checkBodyWith fuel w hook ns sig e, .inl rfl⟩
   | none => do
@@ -26,17 +39,25 @@ def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns :
         return mono (← result)
       let g ← generalizeResolved e.span u
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
-    let ps := annotationParams e.val
+    let annotations := Annotation.Source.node e.val
+    if bare : annotations = [] then
+      if let some scheme := propose ns e then
+        return ← checkProposal fuel w hook ns e bare scheme
+    let ps := (Annotation.types annotations).eraseDups
     if ps.isEmpty then
       return mono (← synthWith w hook ns [] fuel [] Fin.elim0 e none)
     let ⟨a, body⟩ ← synthWith w hook ns ps fuel [] Fin.elim0 e none
     let sig : Signature := ⟨ps, a⟩
-    let used := (Inference.instantiate (n := 0) sig.scheme 0).vars
-    if ok : ps.Nodup ∧ ∀ i : Fin ps.length, i.val ∈ used then
-      return ⟨sig, body, .inr ⟨rfl, .inr ⟨rfl, ok⟩⟩⟩
+    if ok : sig.UsesParams then
+      return ⟨sig, body, .inr ⟨rfl, .inr (.inl ⟨rfl, ok⟩)⟩⟩
     else
+      let used := (Inference.instantiate (n := 0) sig.scheme 0).vars
       let unused := ps.zipIdx.filterMap fun (x, i) => if used.contains i then none else some x
       reject e.span s!"ambiguous annotation variables absent from the definition type: {repr unused}"
+
+/-- Standalone expression checking with no scheme proposals. -/
+def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
+  checkDefinitionUsing fuel w hook (fun _ _ => none)
 
 def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     (jobs : List Job) → Check (Σ v, Code w jobs v)
@@ -58,9 +79,11 @@ def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     if family : (w.familyAt k).isSome then reject e.span s!"duplicate numeric family identity {repr k}"
     else match h : w.lookup k with
     | some _ => reject e.span s!"duplicate global identity {repr k}"
-    | none => (checkDefinitionWith fuel w (hooks.expression w rfl rfl) ns e spec).bind fun d => do
-      let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term) hooks jobs
-      return ⟨v, .defn d.sig d.body d.agrees ⟨h, by simpa using family⟩ rest⟩
+    | none =>
+      let checked := checkDefinitionUsing fuel w (hooks.expression w rfl rfl) (hooks.propose w rfl rfl) ns e spec
+      checked.bind fun d => do
+        let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term) hooks jobs
+        return ⟨v, .defn d.sig d.body d.agrees ⟨h, by simpa using family⟩ rest⟩
   | .claim _ ns _ e :: jobs =>
     (checkBodyWith fuel w (hooks.expression w rfl rfl) ns ⟨[], .bool⟩ e).bind fun t => do
       let ⟨v, rest⟩ ← compileWith fuel w hooks jobs

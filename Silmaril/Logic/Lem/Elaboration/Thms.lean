@@ -17,11 +17,20 @@ variable {Γ : Ctx ps.length ls.length} {a : Ty ps.length} {e : Surface.ExprNode
 variable {l : Linked w.frag ps.length ls.length}
 
 /-- An instance of the exported type determines the substitution for
-every rigid annotation variable, even under a nominal type constructor. -/
+all its parameters, even under nominal type constructors. -/
+theorem Signature.UsesParams.unique_args {sig : Signature} (h : sig.UsesParams) {n : Nat}
+    {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
+  Option.some.inj (((Classes.matchArgs_eq_some_iff h.2 σ).mpr eq).symm.trans
+    ((Classes.matchArgs_eq_some_iff h.2 τ).mpr rfl))
+
 theorem Annotated.unique_args {sig : Signature} (h : Annotated e sig) {n : Nat}
     {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
-  Option.some.inj (((Classes.matchArgs_eq_some_iff h.2.2 σ).mpr eq).symm.trans
-    ((Classes.matchArgs_eq_some_iff h.2.2 τ).mpr rfl))
+  h.2.unique_args eq
+
+theorem Proposed.unique_args {sig : Signature} {b : Body w.frag sig.scheme}
+    (h : Proposed w ns e sig b) {n : Nat} {σ τ : Fin sig.params.length → Ty n}
+    (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
+  h.used.unique_args eq
 
 theorem Extension.injective (f : Extension w v) (s : Scheme) :
     Function.Injective (f.hom s) := Proofs.injective f s

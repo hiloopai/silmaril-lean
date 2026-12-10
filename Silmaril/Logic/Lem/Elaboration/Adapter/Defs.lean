@@ -59,6 +59,10 @@ structure Hooks (policy : Option Rules) (types : TypeModel) where
     fun _ _ _ _ _ _ _ => none
   expression : (w : World) → w.rules = policy → w.types = types → ExpressionHook w :=
     fun _ _ _ _ _ _ _ _ _ _ => none
+  /-- Suggest a scheme for an unsigned, unresolved body without annotations.
+  The first proposal commits to checking the original body at that scheme. -/
+  propose : (w : World) → w.rules = policy → w.types = types →
+    Namespace → Surface.Expr → Option Scheme := fun _ _ _ _ _ => none
 
 /-- Recover the direct rule for a job for which the policy has no step rule. -/
 theorem CheckedInstallation.direct {w s d p r} (i : CheckedInstallation w s d p)
@@ -81,6 +85,7 @@ def Hooks.forward {w v : World} (h : Hooks w.rules w.types) (f : Extension w v) 
   install a hr hd := h.install a (hr.trans f.rules_eq) (hd.trans f.types_eq)
   installStep a hr hd := h.installStep a (hr.trans f.rules_eq) (hd.trans f.types_eq)
   expression a hr hd := h.expression a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+  propose a hr hd := h.propose a (hr.trans f.rules_eq) (hd.trans f.types_eq)
 
 def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
   plan t s d := a.plan t s d <|> b.plan t s d
@@ -89,6 +94,7 @@ def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
     a.runInstall w hr hd s d p go <|> b.runInstall w hr hd s d p go
   expression w hr hd ns ps go ls Γ e hint :=
     a.expression w hr hd ns ps go ls Γ e hint <|> b.expression w hr hd ns ps go ls Γ e hint
+  propose w hr hd ns e := a.propose w hr hd ns e <|> b.propose w hr hd ns e
 
 /-- A combined policy admits independent derivations from either adapter.
 Targets must coincide. Hooks for a component can take its inclusion as a
