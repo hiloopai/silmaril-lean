@@ -387,7 +387,7 @@ if "$lean_exe" into "$unsupported" "$scratch/indexed-out.db" >"$scratch/indexed.
   exit 1
 fi
 [[ "$unsupported_hash" == "$(sha256sum "$unsupported" | awk '{print $1}')" ]] || { echo "unsupported INTO failure mutated source" >&2; exit 1; }
-grep -q "only ordinary tables" "$scratch/indexed.err"
+grep -q "unsupported catalog object" "$scratch/indexed.err"
 
 autovac="$scratch/autovacuum.db"
 "$shell" "$autovac" >/dev/null <<'SQL'
@@ -414,4 +414,5 @@ fi
 grep -q "sidecar" "$scratch/sidecar.err"
 
 python3 tests/formats/sqlite-vacuum/deep.py "$shell" "$lean_exe" "$scratch"
+python3 tests/formats/sqlite-vacuum/catalog.py "$shell" "$lean_exe" "$scratch"
 echo "sqlite-vacuum regression ok"

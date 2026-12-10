@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Sqlite.File.Defs
+public import Silmaril.Formats.Sqlite.Integrity.Ownership.Defs
 
 /-! # VACUUM byte-level admission surface
 
@@ -26,40 +26,54 @@ structure SchemaRow where
   name : String
   tableName : String
   rootPage : Nat
-  sql : String
+  sql : Option String
   payload : Bytes
   deriving DecidableEq
 
-structure TableCell where
-  rowid : Int64
-  sourcePage : Nat
-  overflowPages : List Nat
-  payload : Bytes
-  values : List Value
-  deriving DecidableEq
+abbrev Rows := List (Int64 × Bytes)
 
-structure Table where
-  sourceRoot : Nat
-  sourcePages : List Nat
-  cells : List TableCell
-  deriving DecidableEq
+/-- Rows retain all on-disk slots, including short records after ALTER and
+text that cannot be decoded losslessly as a Lean String. -/
+structure Tree where
+  rows : Rows
+  claim : Integrity.Ownership.TreeClaim
+  chains : List Integrity.Ownership.ChainClaim
+
+structure Object where
+  schema : SchemaRow
+  tree? : Option Tree
 
 structure Supported where
   image : File.Image
   headerPrefix : Bytes
-  schemaRows : List SchemaRow
-  schemaPages : List Nat
-  tables : List Table
+  objects : List Object
 
-structure TableObservation where
-  rootPage : Nat
-  rows : List (Int64 × List Value)
+structure CatalogEntry where
+  rowid : Int64
+  kind : String
+  name : String
+  tableName : String
+  sql : Option String
+  rows? : Option Rows
   deriving DecidableEq
 
 structure Observation where
-  schema : List (Int64 × String × String × String × Nat × String)
-  tables : List TableObservation
+  encoding : File.TextEncoding
+  userVersion : Nat
+  applicationId : Nat
+  cacheSize : Int
+  objects : List CatalogEntry
   deriving DecidableEq
+
+/-- Pair contents with the catalog row that selected them. Physical root
+addresses may change. A missing tree is distinct from an empty tree. -/
+def Supported.observation (db : Supported) : Observation :=
+  let h := db.image.header
+  { encoding := h.encoding, userVersion := h.userVersion
+    applicationId := h.applicationId, cacheSize := h.cacheSize
+    objects := db.objects.map fun obj =>
+      let row := obj.schema
+      ⟨row.rowid, row.type, row.name, row.tableName, row.sql, obj.tree?.map Tree.rows⟩ }
 
 namespace Error
 
@@ -83,7 +97,5 @@ def be (width value : Nat) : List UInt8 :=
 
 def writeAt (offset width value : Nat) (bytes : List UInt8) : List UInt8 :=
   bytes.take offset ++ be width value ++ bytes.drop (offset + width)
-
-def compactRoot (index : Nat) : Nat := index + 2
 
 end Silmaril.Formats.Sqlite.Vacuum
