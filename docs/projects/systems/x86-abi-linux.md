@@ -51,6 +51,47 @@ two bytes. A missing byte snapshot leaves that span available. When the
 **extent** depends on missing bytes, such as a path or an iovec child, the
 tree records an obligation.
 
+## Shared ABI contracts
+
+Import [Linux.Contract](../../../Silmaril/X86/ABI/Linux/Contract.lean) for
+two instances of the [indexed contract](../../../Silmaril/X86/ABI/Contract/Defs.lean).
+Both use a Linux signature as the index and traversal limits as context.
+
+* `Linux.Contract.bare` on `X86.State` checks the selector and all typed
+  operands at entry and decodes the result register on return. It computes
+  memory ranges with no snapshots.
+* `Linux.Contract.full` on `X86.MState` additionally requires the entire
+  submitted pre and post trees to equal the checked memory observations.
+  The post tree uses the original arguments and entry memory for pointer
+  discovery and write permission, and the final backing for output values.
+
+For a concrete `s`, call `bare.inputs s limits args query` or
+`full.outputs s limits pre post query`. Fields are `.selector`,
+`.operand slot`, `.result` and `.clobber reg`. The value role includes
+all occupied register slots. The address role additionally identifies
+pointer and virtual base operands, and successful address results.
+Unclassified integer addresses remain unresolved. For example,
+`⟨.operand 1, .read, .address⟩` selects the buffer pointer of read.
+`⟨.operand 1, .write, .pointee⟩` gives the buffer capacity on entry
+and the logical write range on return.
+
+The generic answer has separate register and memory completeness flags.
+Pointee queries filter by originating slot and direction, retaining nested
+objects and their order. Any residual in the tree makes the pointee answer
+incomplete across slots because one operand can determine another's size.
+Use the Linux tree directly for payloads, issue reasons and virtual mappings.
+`selector entry st` returns an optional signature. For an unknown selector
+use `dispatch` to retain the raw packet.
+
+The [contract laws](../../../Silmaril/X86/ABI/Linux/Contract/Thms.lean)
+cover register observations, installation, lifting and forgetting payloads,
+uniqueness at fixed states and limits, and lossless conversion of operand
+ranges. The [checked examples](../../../tests/x86/abi-linux/Contract.lean)
+prove an i386 readv observation and query its descriptor, nested buffer
+and short return. These are relations on data at an ordinary continuation.
+They assert neither that the kernel took that step nor that missing payloads
+are accessible.
+
 ## Register profile
 
 | Mode | Entry and selector | Operands, in order | Result | Ordinary instruction clobbers |
@@ -206,7 +247,8 @@ needed only to reproduce the catalog. Omit `--check` to regenerate.
 ```sh
 curl -fL https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz -o /tmp/linux-6.18.tar.xz
 python3 scripts/x86/linux-syscalls.py /tmp/linux-6.18.tar.xz --check
-lake build --wfail +Silmaril.X86.ABI.Linux.Defs +Silmaril.X86.ABI.Linux.Thms
+lake build --wfail +Silmaril.X86.ABI.Linux.Thms +Silmaril.X86.ABI.Linux.Contract.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-linux/Contract.lean
 lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/x86/abi-linux/Regression.lean
 scripts/check-layout.sh
 ```
