@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Calculi.ForspElgot.Defs
-public import Silmaril.Calculi.ForspTyped.Partial.Defs
+public import Silmaril.Calculi.ForspCategory.Defs
 import Silmaril.Proofs.Calculi.ForspElgot.Composition
 
 /-! # Compositional laws for the unbounded interpretation -/
@@ -131,5 +131,30 @@ theorem denoteValue_append {xs : List (Obj S D P)} (hx : Boundary rules.quote xs
     denoteValue rules h (.list (xs ++ ys)) =
       denote rules h (.list xs) >>= fun _ => denoteValue rules h (.list ys) :=
   Proofs.denoteValue_append rules h hx ys
+
+namespace Interpretation
+
+open ForspCategory (Program)
+
+variable {A : Carriers} [DecidableEq A.S] [EnvOps A.S A.Value A.E] [StackOps A.Value A.K]
+variable (I : Interpretation A m) (f g : Program I.rules.quote A.D A.P)
+
+theorem command_skip : I.command (Program.skip (q := I.rules.quote)).body = pure () :=
+  denote_nil I.rules I.handler
+
+theorem command_seq :
+    I.command (f.seq g).body = I.command f.body >>= fun _ => I.command g.body :=
+  denote_append I.rules I.handler f.property g.val
+
+theorem expression_seq :
+    I.expression (f.seq g).body = I.command f.body >>= fun _ => I.expression g.body :=
+  denoteValue_append I.rules I.handler f.property g.val
+
+omit [LawfulMonad m] [LawfulElgotMonad m] in
+theorem map_expression [Monad n] [Iterate n] (φ : IterHom m n) (b : A.Value) (st : A.Store) :
+    φ.map ((I.expression b).run.run st) = ((I.map φ).expression b).run.run st :=
+  map_denoteValue I.rules I.handler φ b st
+
+end Interpretation
 
 end Silmaril.Calculi.ForspElgot

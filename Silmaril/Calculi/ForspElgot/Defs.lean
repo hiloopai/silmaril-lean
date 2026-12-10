@@ -103,4 +103,31 @@ def denote (expr : Obj S D P) : EvalM S E K W m Unit :=
 def denoteValue (expr : Obj S D P) : EvalM S E K W m (Obj S D P) :=
   ExceptT.mk fun st => code rules h expr st >>= pure ∘ valueResult
 
+/-! ## The bundled interface -/
+
+/-- An effectful interpretation over the shared Forsp carrier bundle. -/
+structure Interpretation (A : Carriers) (m : Type → Type u) where
+  rules : Rules A.S A.W
+  handler : A.P → A.Store → m A.Reply
+
+/-- Commands and expressions share the same observable state and faults. -/
+abbrev Computation (A : Carriers) (m : Type → Type u) := EvalM A.S A.E A.K A.W m
+
+namespace Interpretation
+
+variable {A : Carriers} (I : Interpretation A m)
+
+def map (φ : IterHom m n) : Interpretation A n :=
+  ⟨I.rules, φ.handler I.handler⟩
+
+variable [DecidableEq A.S] [EnvOps A.S A.Value A.E] [StackOps A.Value A.K]
+
+abbrev command (b : A.Value) : Computation A m Unit :=
+  denote I.rules I.handler b
+
+abbrev expression (b : A.Value) : Computation A m A.Value :=
+  denoteValue I.rules I.handler b
+
+end Interpretation
+
 end Silmaril.Calculi.ForspElgot

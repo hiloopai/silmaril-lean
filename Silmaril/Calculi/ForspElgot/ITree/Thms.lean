@@ -44,6 +44,11 @@ theorem tree_save (c : ListConfig S D P W) (rest : Obj S D P) (env : Env S D P)
 variable {m : Type → Type u} [Monad m] [LawfulMonad m] [Iterate m] [LawfulElgotMonad m]
 variable (h : HandlerM m S D P (Env S D P) (Stack S D P) W)
 
+omit [DecidableEq S] in
+theorem fold_request : (foldHom h).handler request = h := by
+  funext p st
+  exact ITree.Interpret.fold_trigger (E := ForspITree.Event S D P W) (m := m) (eventHandler h) (.prim p st)
+
 /-- The independent event fold and the direct interpreter agree even for
 infinite trees. This uses the target's chosen iteration throughout. -/
 theorem fold_denote (c : ListConfig S D P W) :
