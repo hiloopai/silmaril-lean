@@ -9,6 +9,7 @@ run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [
       ``runs, ``linkSources_iff, ``compare_iff, ``compare_manual, ``checkAvailability_iff,
+      ``datatypePlan_eq, ``Linked.preparation, ``Linked.types_eq, ``Linked.typesEq?,
       ``Linked.inputs_eq, ``declarations_iff, ``Linked.inactive_iff,
       ``Linked.specAlias, ``Linked.jobAlias, ``Linked.publication, ``Audit.exclusive,
       ``Linked.representation, ``Audit.locked,

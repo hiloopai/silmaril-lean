@@ -9,13 +9,14 @@ namespace Silmaril.Logic.Lem.CrossTarget.Proofs
 open Elaboration
 variable {ss : Sources} {manual : Bool}
 
-public theorem runs {full?} {d : Linked ss manual} (ok : linkSources ss manual full? = .ok d) :
-    Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa := by
+public theorem runs {full? profile} {d : Linked ss manual} (ok : linkSources ss manual full? profile = .ok d) :
+    Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol ∧
+      Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa := by
   unfold CrossTarget.linkSources at ok
-  cases h : Standard.linkSources .hol ss full? with
+  cases h : Standard.linkSources .hol ss full? (profile := profile .hol) with
   | error e => rw [h] at ok; cases ok
   | ok hol =>
-    cases i : Standard.linkSources .isabelle ss full? with
+    cases i : Standard.linkSources .isabelle ss full? (profile := profile .isabelle) with
     | error e => rw [h, i] at ok; cases ok
     | ok isa =>
       rw [h, i] at ok
