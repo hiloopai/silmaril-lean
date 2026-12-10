@@ -17,12 +17,12 @@ structure Definition (w : World) (ns : Namespace) (e : Surface.Expr) (spec : Opt
 checker constructs the term and lowering evidence in the preceding world. -/
 def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Namespace)
     (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) (scheme : Core.Scheme) :
-    Check (Definition w ns e none) := do
-  let sig := (asSignature (inferredNames scheme.arity) scheme (by simp [inferredNames])).val
+    Check {d : Definition w ns e none // d.sig.scheme = scheme ∧ Proposed w ns e.val d.sig d.body.term} := do
+  let ⟨sig, exactType⟩ := asSignature (inferredNames scheme.arity) scheme (by simp [inferredNames])
   if used : sig.UsesParams then
     let b ← checkBodyWith fuel w hook ns sig e
     let ok : Proposed w ns e.val sig b.term := ⟨bare, used, b.lowers⟩
-    return ⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩
+    return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩, exactType, ok⟩
   else reject e.span "proposed scheme has duplicate or unused type parameters"
 
 def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w)
@@ -42,7 +42,7 @@ def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w)
     let annotations := Annotation.Source.node e.val
     if bare : annotations = [] then
       if let some scheme := propose ns e then
-        return ← checkProposal fuel w hook ns e bare scheme
+        return (← checkProposal fuel w hook ns e bare scheme).val
     let ps := (Annotation.types annotations).eraseDups
     if ps.isEmpty then
       return mono (← synthWith w hook ns [] fuel [] Fin.elim0 e none)

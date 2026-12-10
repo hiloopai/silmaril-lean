@@ -21,7 +21,9 @@ private def sources : Sources := [
 private def checkFiles (fs : List Surface.File) : Bool := Id.run do
   let .ok b := linkFilesWith _ _ (adapter .hol Core.TypeModel.unit).hooks fs | return false
   let some e := b.exports.lookup "B" | return false
-  return e.exports.values.lookup "u" == some ["A","M","f"] && b.world.vacant ["A","M","f"]
+  let k := ["A", "M", "f"]
+  return e.exports.values.lookup "u" == some k &&
+    decide (e.exports.unavailable k = some ⟨0, .bool⟩) && b.world.vacant k
 
 set_option maxRecDepth 4000 in
 set_option maxHeartbeats 1000000 in

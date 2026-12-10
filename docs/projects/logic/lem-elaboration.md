@@ -148,6 +148,11 @@ inline in Num][overridden] needs its own directive rule and a checked
 replacement. An explicit empty directive cannot supply that replacement.
 
 The [public laws][absent-laws] apply to arbitrary policy compositions.
+`Unavailable.sites_module` gives the scope equation for a nested block.
+Its declarations start with fresh local spellings and the parent resumes
+with its own spellings. A [two-file kernel test][absent-kernel] reduces
+the parser with `cbv`, then checks linking, the imported alias, its scheme
+and the absence of a runtime implementation with `decide +kernel`.
 
 - `Build.unavailableSpec` and `Build.unavailableAlias` take an installation
   job and its advertised entry. They recover the source form and typed
@@ -175,11 +180,13 @@ equality or claim that either library closure is fully executable.
 test "$(git -C "$LEM" rev-parse HEAD)" = 3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
 git -C "$LEM" diff --exit-code HEAD -- library/bool.lem library/basic_classes.lem library/num.lem
 lake build --wfail +Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Unavailable.Tests +Silmaril.Logic.Lem.Standard.Defs
+lake build --wfail +Silmaril.Logic.Lem.Elaboration.Unavailable.Kernel +Silmaril.Logic.Lem.Elaboration.Adapter.Tests
 lake env lean -DwarningAsError=true --run tests/lem/Unavailable.lean "$LEM/library"
 ```
 
 [absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Defs.lean
 [absent-laws]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
+[absent-kernel]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Kernel.lean
 [absent-tests]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Tests.lean
 [absent-run]: ../../../tests/lem/Unavailable.lean
 [defaults]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L160-L196
@@ -196,7 +203,7 @@ coverage does not measure semantic coverage.
 | Form | Supported | Diagnosed or deferred |
 | --- | --- | --- |
 | Types and schemes | `bool`, `nat`, `list a`, products of two or more components, arrows, parentheses, rank-one parameters and scoped nominal or transparent profiles with interleaved types and closed sizes | Wildcards, backend types, free lengths, class and range constraints |
-| Signatures and instances | Rigid `val`, type-only specifications with the adapter above, implicit annotation parameters, optional ASCII alias, checked instances, principal inference and top-level generalization for the implicit fragment | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
+| Signatures and instances | Rigid `val`, type-only specifications with the adapter above, implicit annotation parameters, optional ASCII alias, checked instances, principal inference for the implicit fragment, optional checked schemes for unsigned adapter forms | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
 | Bindings and patterns | Plain nonrecursive values and curried functions, bare or singly parenthesized variables, typed variables, function result annotations | Wildcards, destructuring, constructor, literal, alias and offset patterns, inline and transformation bindings, recursive groups |
 | Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, tuples, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
 | Declarations | Modules, aliases, all five source module actions, specifications, plain definitions, closed Boolean assertions, lemmas and theorems | Type groups, inductive relations, classes and instances, active backend directives and imports, open or polymorphic claims |
@@ -217,7 +224,7 @@ the same erased, resolved tree lowers the source. `Principal.instance_iff`
 characterizes all result types in any parameter scope for that tree, and
 `Principal` also requires uniqueness at each type. `Admitted` accepts
 agreement with a supplied signature, monomorphic synthesis, principal
-generalization or the rigid annotation rule below. Principality concerns
+generalization, rigid annotation parameters or a rechecked proposal. Principality concerns
 the fixed identities and binder structure. It does not assert uniqueness
 among interpretations of overloaded syntax.
 
@@ -245,6 +252,25 @@ requires lowering at that signature. [`Annotated.unique_args`][laws]
 proves that two substitutions yielding the same type agree on every
 slot. This rule rejects hidden annotation variables. It does not
 generalize additional unknowns or establish principality for mixed forms.
+
+An expression adapter can supply [`Hooks.propose w hr hd ns rhs`][hooks]
+for forms such as the unsigned constructor matches in
+[`maybeCompare`][maybe-compare] and [`either_setElemCompare`][either-compare].
+The linker calls it only when resolution declines an unsigned definition
+with no type annotations anywhere in its body. The hook sees the preceding
+world and frozen namespace. `none` lets the next hook try. If all decline,
+monomorphic synthesis applies.
+
+The first `some scheme` commits to [`checkProposal`][body-check]. It
+allocates distinct rigid names, checks that every slot occurs in the
+result type and runs `checkBodyWith` on the original source using all
+composed expression hooks. Failure ends the job. Success certifies
+scheme equality and [`Proposed`][code], including the original lowering.
+[`Proposed.unique_args`][laws] gives uniqueness of the parameter
+substitution for a given instance. There is no promise of principality
+or completeness. The [adapter tests][adapters] instantiate a Boolean
+match at two types across imports and reject a bad branch, an unbound name
+and a scheme with an unused slot.
 
 The [type grammar][tuple-grammar] groups prefix application before
 products and products before right-associative arrows. For example,
@@ -536,6 +562,9 @@ stops at an active directive on all 30 HOL library closures.
 [profiles]: ../../../Silmaril/Logic/Lem/Elaboration/Scope/Profiles.lean
 [family]: ../../../Silmaril/Logic/Lem/Numeric/Link/Family.lean
 [mixed]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Families.lean
+[body-check]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean
+[maybe-compare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L65
+[either-compare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L65
 [annotations]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Annotations.lean
 [generic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
 [tuple-grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L273-L291
