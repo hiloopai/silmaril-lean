@@ -109,6 +109,25 @@ of this evidence.
   `numToDecString n ++ suffix`. `digit_code` bounds the character
   argument to 48 through 57. The wrapper handles zero separately.
 
+For a contract that also **requires termination after reinterpretation**,
+use [`Development.totalSolutions`](lem-development.md#recursive-installations).
+[`Arms.total_iff_rank`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Coverage.lean)
+proves that existence of a natural rank is exact for these groups.
+In the reverse construction the rank is the least successful call
+depth for the key. This semantic result makes no completeness claim
+for the bounded quotient checker.
+
+`Rank.pullback` transfers a rank along a map on keys. Every candidate
+call must map to a reference call with the corresponding next key.
+Early stopping is allowed. To compare values, `Arms.related` requires
+both equations, a rank on the reference side, matching guards and
+relations preserved by the selected base, key and accumulator operations.
+It compares only related arguments. In the
+[nominal example](../../../Silmaril/Logic/Lem/Recursion/Ranked/Examples.lean),
+a Boolean tag flips at each division. Projection to the number commutes
+with evaluation. Replacing division by ten with division by one instead
+admits infinitely many equation solutions and no terminating expansion.
+
 ### Monomorphic groups
 
 The [group checker][sourcecheck] requires a fresh name and a visible, preceding
