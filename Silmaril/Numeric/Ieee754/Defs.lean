@@ -54,6 +54,10 @@ variable {F : Std.Interchange}
 
 def fields (x : Binary F) : Std.Fields := .ofNat F.encoding x.bits.toNat
 
+/-- Pack interchange fields. The exponent and fraction must fit for a lossless round trip. -/
+def ofFields (F : Std.Interchange) (b : Std.Fields) : Binary F :=
+  ⟨.ofNat _ (b.toNat F.encoding)⟩
+
 /-- Decode the value and NaN signaling class. Payloads remain accessible in `bits`. -/
 def datum (x : Binary F) : Std.Datum := F.decode x.fields
 
@@ -63,7 +67,7 @@ def equal (x y : Binary F) : Bool := x.datum.compareValue y.datum == some .eq
 /-- Deliver an exact outcome, retaining flags and encoding NaNs canonically. -/
 def deliver (F : Std.Interchange) (mode : RoundingMode) (e : Std.Exact ℚ) : Result (Binary F) :=
   let p := Std.deliverQ F.fmt .afterRounding mode e
-  ⟨⟨.ofNat _ ((F.encode p.1).toNat F.encoding)⟩, p.2⟩
+  ⟨ofFields F (F.encode p.1), p.2⟩
 
 /-- Round a signed rational once. Rational zero gives positive zero. -/
 def ofRatWith (mode : RoundingMode) (q : ℚ) : Result (Binary F) :=
@@ -94,6 +98,32 @@ instance : Add (Binary F) := ⟨fun x y => (addWith .nearestTiesToEven x y).valu
 instance : Sub (Binary F) := ⟨fun x y => (subWith .nearestTiesToEven x y).value⟩
 instance : Mul (Binary F) := ⟨fun x y => (mulWith .nearestTiesToEven x y).value⟩
 instance : Div (Binary F) := ⟨fun x y => (divWith .nearestTiesToEven x y).value⟩
+
+/-- Round the exact product plus the addend once. Infinity times zero signals
+invalid even with a quiet NaN addend (the RISC-V choice in IEEE 754-2019 §7.2). -/
+def fmaWith (mode : RoundingMode) (x y z : Binary F) : Result (Binary F) :=
+  deliver F mode (Std.exactFma true mode x.datum y.datum z.datum)
+
+/-- Fused multiply-add, nearest with ties to even. -/
+def fma (x y z : Binary F) : Binary F := (fmaWith .nearestTiesToEven x y z).value
+
+/-- Round the real square root using the core's integer square root and squared comparisons.
+Negative zero is preserved. Negative nonzero numbers signal invalid. -/
+def sqrtWith (mode : RoundingMode) (x : Binary F) : Result (Binary F) :=
+  let p := Std.sqrtQ F.fmt .afterRounding mode x.datum
+  ⟨ofFields F (F.encode p.1), p.2⟩
+
+/-- Square root, nearest with ties to even. -/
+def sqrt (x : Binary F) : Binary F := (sqrtWith .nearestTiesToEven x).value
+
+/-- Round directly to the destination format, preserving zero signs.
+Even a same-format conversion canonicalizes NaNs and signals on signaling NaNs. -/
+def convertWith {G : Std.Interchange} (mode : RoundingMode) (x : Binary F) : Result (Binary G) :=
+  deliver G mode (Std.exactConvert x.datum)
+
+/-- Format conversion, nearest with ties to even. The result type selects the destination. -/
+def convert {G : Std.Interchange} (x : Binary F) : Binary G :=
+  (convertWith .nearestTiesToEven x).value
 
 end Binary
 end Silmaril.Numeric.Ieee754

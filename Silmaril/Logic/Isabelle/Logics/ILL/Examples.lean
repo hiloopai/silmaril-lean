@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Isabelle.Logics.ILL.Thms
+import Silmaril.Logic.Isabelle.Logics.ILL.Quotation.Defs
 meta import Lean.Util.CollectAxioms
 
 namespace Silmaril.Logic.Isabelle.Logics.ILL
@@ -54,9 +55,31 @@ example : Inventory.check (.ctx [.atom 1, .atom 2, .atom 1] [.bang (.atom 2), .a
 example : Inventory.check (.prom [.atom 1] [.bang .eye] .zero) = true := by decide
 example : Inventory.check (.prom [.bang .eye] [.atom 1] .zero) = false := by decide
 
+open scoped Quotation
+
+example (p q r : Formula) : isa_ill%[p >< q -o r && !0] =
+    .tens p (.lconj (.limp q r) (.bang .zero)) := rfl
+
+example (p : Formula) : isa_ill%[~p o-o (1 ++ I)] = .liff (.aneg p) (.ldisj .top .eye) := rfl
+
+example (G : Context) (p : Formula) : isa_ill_seq%[p, $G, p ⊢ p] = .seq (p :: (G ++ [p])) p := rfl
+
+example (p : Formula) : isa_ill_seq%[promaux{ || !p || p}] = .prom [] [.bang p] p := rfl
+
+example : Inventory.check isa_ill_seq%[‹.atom 1› :=: !‹.atom 1›] = true := by decide
+
+example : (∀ m, sat m isa_ill_seq%[⊢ I]) ∧
+    ¬ (logic.{0} Restricted.axioms).Derives Ground.signature ∅ (sentence isa_ill_seq%[⊢ I]) :=
+  ⟨Restricted.eye_valid, Restricted.pure_not_eye⟩
+
+#check_failure isa_ill%[2]
+#guard_msgs (drop info) in
+#check_failure isa_ill_seq%[‹(0 : Nat)› ⊢ I]
+
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [``derives_iff, ``pure_sequent, ``no_matching_model, ``Restricted.axioms_lt,
+      ``Restricted.outside_resource_image, ``Restricted.pure_not_top, ``Restricted.pure_not_eye,
       ``Inventory.check_iff_pure, ``Inventory.iso, ``Restricted.pure_iff_separation,
       ``Restricted.pure_iff_perm, ``Restricted.resourceIso, ``Restricted.separation_iff] do
     for ax in ← Lean.collectAxioms name do

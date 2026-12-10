@@ -50,6 +50,19 @@ theorem pairBy_rep (f : A → A → Carrier.bool.{u}) (g : B → B → Carrier.b
     pairBy A B f g (Product.rep A B a b) (Product.rep A B x y) = Carrier.conj (f a x) (g b y) := by
   simp only [pairBy, Product.fst_rep, Product.snd_rep]
 
+/-- Exact Boolean output on encoded inputs. The supplied functions
+need only implement the two source comparisons on the respective images. -/
+theorem pairBy_value {X Y : Type} (i : X ↪ A.val) (j : Y ↪ B.val)
+    {f : A → A → Carrier.bool.{u}} {g : B → B → Carrier.bool.{u}}
+    {l : X → X → Bool} {r : Y → Y → Bool}
+    (hf : ∀ x y, f (i x) (i y) = .up (l x y))
+    (hg : ∀ x y, g (j x) (j y) = .up (r x y)) (p q : X × Y) :
+    pairBy A B f g (pairEmbedding i j p) (pairEmbedding i j q) =
+      .up (l p.1 q.1 && r p.2 q.2) := by
+  apply Carrier.bool_ext
+  erw [pairBy_rep, Carrier.truth_conj, hf, hg]
+  simp only [Carrier.Truth, Bool.and_eq_true]
+
 /-- Replacing the componentwise algorithm by equality is sound on the
 representing subset when the components recognize equality. -/
 theorem pairBy_eq (a x : A) (b y : B) :
