@@ -1,10 +1,12 @@
 module
 
 public import Silmaril.Numeric.Ieee754.Decimal.Defs
+public import Mathlib.Analysis.Real.Sqrt
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Conversion
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Error
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Arithmetic
 import Silmaril.Proofs.Numeric.Ieee754.Decimal.Integral
+import Silmaril.Proofs.Numeric.Ieee754.Decimal.Sqrt
 import Silmaril.Numeric.Exact.Thms
 
 /-! # Decimal conversions and arithmetic, with separate numerical and cohort guarantees -/
@@ -189,5 +191,21 @@ theorem roundToIntegralWith_spec (mode : RoundingMode) (signal : Bool) (x : Deci
     ExactDelivery p.nan [x] (max x.exponent 0) (signal && changed) e
       (roundToIntegralWith mode signal x p) :=
   Proofs.Numeric.Ieee754.Decimal.integral_spec mode signal x p
+
+/-- Positive inputs have normal, fitting neighbors. Exactness is decided by squaring. -/
+theorem sqrtWith_spec (mode : RoundingMode) (x : Decimal F) (p : Policy := {}) :
+    SqrtSpec mode p.nan x (sqrtWith mode x p) :=
+  Proofs.Numeric.Ieee754.Decimal.sqrt_spec mode x p
+
+/-- Squared comparisons give the true neighbors of the real root and the ordinary
+direction and distance selector, including ties at the lower neighbor's quantum. -/
+theorem SqrtBracket.real {x : ℚ} {d u : Number} (h : SqrtBracket F x d u) (mode : RoundingMode) :
+    let y := Real.sqrt (x : ℝ)
+    (d.value : ℝ) ≤ y ∧ y ≤ (u.value : ℝ) ∧
+    (∀ m, F.Admits m → (m.value : ℝ) ≤ y → m.value ≤ d.value) ∧
+    (∀ m, F.Admits m → y ≤ (m.value : ℝ) → u.value ≤ m.value) ∧
+    ((sqrtChoose mode x d u).value : ℝ) =
+      Std.pick mode false (d.coefficient % 2 = 0) y (d.value : ℝ) (u.value : ℝ) :=
+  Proofs.Numeric.Ieee754.Decimal.sqrt_real h mode
 
 end Silmaril.Numeric.Ieee754.Decimal

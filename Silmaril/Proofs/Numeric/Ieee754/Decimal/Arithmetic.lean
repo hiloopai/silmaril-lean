@@ -65,7 +65,7 @@ private theorem prefer_spec (q : Int) (n : Number) (hn : F.Fits n)
         le_of_not_gt fun lt => stuck (divisible_of_coarser (trim k n) m he lt)
       omega
 
-private theorem preferred_spec (q : Int) (out : Result (Decimal F))
+theorem preferred_spec (q : Int) (out : Result (Decimal F))
     (fine : ∀ b n hn, out.value = .finite b n hn →
       ∀ m, F.Fits m → m.value = n.value → n.exponent ≤ m.exponent) :
     (withPreferred q out).value.datum = out.value.datum ∧

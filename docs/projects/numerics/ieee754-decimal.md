@@ -167,6 +167,30 @@ preserves a nonnegative exponent or produces an integer coefficient
 bounded by the original coefficient. There is no additional error
 or flag from decimal delivery.
 
+### Square root
+
+`sqrtWith mode x p` supports all five directions and the optional
+NaN policy. `sqrt x` returns only the nearest-even value. The
+preferred exponent is `floor(a / 2)`, including for signed zero.
+Negative nonzero operands and negative infinity signal invalid.
+Positive infinity is unchanged. See [IEEE 754-2019][ieee] §§5.4.1,
+6.3 and 7.2 and the [decimal square root examples][gdasqrt].
+
+For a positive magnitude `m`, let `q = floor(floor(log₁₀ m) / 2) − p + 1`,
+where `p` here is the precision. The lower coefficient is the integer
+square root of `floor(m / 10^(2q))`. The upper neighbor coincides with
+the lower for an exact square and is one step higher otherwise. For
+nearest rounding, compare `4m` with the square of the sum of the two
+magnitudes. This uses only exact integer and rational arithmetic.
+
+[`sqrtWith_spec` and `SqrtBracket.real`][thms] prove that these are
+the neighbors of the real square root over the whole admissible grid
+and that the comparison agrees with `Std.pick` on real distances.
+[Both neighbors fit and are normal][sqrtproof], even for the least
+positive subnormal input. The only possible flag on positive finite
+inputs is inexact, precisely when the square of the delivered value
+differs from the operand. The same cohort law as for addition applies.
+
 ## What is proved and tested
 
 For every nonnegative rational magnitude, [the proof][proof] finds the greatest
@@ -218,7 +242,7 @@ or decimal arithmetic.
 The proofs establish agreement with the stated decimal model. External
 decimal arithmetic validation and bit encoding are outside their scope.
 
-1. Extend delivery to square root.
+1. Extend the representation-level operations.
    Quantize, same-quantum tests and total order need representation-level laws.
 2. Independently define raw words for binary integer decimal (BID) and densely
    packed decimal (DPD). Specify sign, combination field, exponent bias,
@@ -252,3 +276,5 @@ decimal arithmetic validation and bit encoding are outside their scope.
 [arith]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Arithmetic.lean
 [gda]: https://speleotrove.com/decimal/daops.html
 [integral]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Integral.lean
+[sqrtproof]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Sqrt.lean
+[gdasqrt]: https://speleotrove.com/decimal/daops.html#refsqrt
