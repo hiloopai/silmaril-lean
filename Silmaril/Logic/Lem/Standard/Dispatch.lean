@@ -11,6 +11,7 @@ public import Silmaril.Logic.Lem.Library.Basic.Defs
 public import Silmaril.Logic.Lem.Library.Lists.Defs
 public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
 public import Silmaril.Logic.Lem.Library.Structural.Adapter
+public import Silmaril.Logic.Lem.Library.Structural.Logical
 public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Defs
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
@@ -126,8 +127,13 @@ def Prepared.wordDispatch (p : Prepared t) : Adapter p.wordRules p.types :=
           return reject d.span "Machine_word requires a declared positive width"
         return result }
 
+theorem Prepared.carriers (p : Prepared t) : Library.Collections.Carriers p.types :=
+  ⟨p.sets, p.maps⟩
+
 def Prepared.collections (p : Prepared t) : Library.Collections.Supply p.types :=
-  Library.Collections.Carriers.executable ⟨p.sets, p.maps⟩ t p.results?
+  match p.collections? with
+  | none => p.carriers.executable t p.results?
+  | some m => (m.supply p.types p.carriers p.results?).val
 
 def Prepared.numeric (p : Prepared t) :
     {a : Adapter (Numeric.Adapter.rules t p.types) p.types // a = Numeric.Adapter.adapterAt t p.types p.vectors} :=
@@ -245,8 +251,18 @@ def predicateMap {D : TypeModel} (q : Option (Predicates D)) :
 def Prepared.basicRules (p : Prepared t) :=
   { Library.Basic.rules t with basis := predicateBasis p.predicates? }
 
+def structuralRules (t : Surface.Target) :=
+  (Library.Structural.rules t).union (Library.Structural.Description.rules t) rfl
+
+def Prepared.structural (p : Prepared t) : Adapter (structuralRules t) p.types :=
+  let description : Adapter (Library.Structural.Description.rules t) p.types :=
+    match p.description? with
+    | none => fun _ _ => {}
+    | some op => Library.Structural.Description.adapterWith t p.groups op
+  (Library.Structural.adapter t p.groups).combine description rfl
+
 def Prepared.printerRules (p : Prepared t) :=
-  (Library.Numbers.Sites.rules p.numbers).union (p.basicRules.union (Library.Structural.rules t) rfl) rfl
+  (Library.Numbers.Sites.rules p.numbers).union (p.basicRules.union (structuralRules t) rfl) rfl
 
 def Prepared.libraryRules (p : Prepared t) :=
   (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl

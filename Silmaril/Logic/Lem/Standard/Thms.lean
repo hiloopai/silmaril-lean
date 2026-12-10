@@ -10,6 +10,7 @@ public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Basic.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Collections.Catalog.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
@@ -75,6 +76,27 @@ theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.
     (∃ w, Library.Adapter.Origin t w s ⟨l, .spec x ascii ty⟩ e) ∧
       e.Realized d.prepared.types d.development.world.frame :=
   Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
+
+open Library.Structural.Description in
+/-- The checked THE specification denotes unique description in the
+allocated Maybe variant at every assignment in the final world. -/
+theorem Linked.description (d : Linked t ss) {s l x ty}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) :
+    Specifies s (.spec x none ty) ∧ Realized d.development.world.frame :=
+  Proofs.description d job scope
+
+/-- The prepared codec and off-domain choices determine the entire
+mathematical catalogue. Use this with `Linked.collection`. -/
+theorem Prepared.collections_eq (p : Prepared t) {m} (given : p.collections? = some m) :
+    p.collections = p.carriers.mathematical t p.results? (partialChoices t (m.off p.types)) := by
+  unfold Prepared.collections; rw [given]; exact (m.supply _ _ _).property
+
+theorem Prepared.collections_preserves (p : Prepared t) {o f}
+    (found : p.carriers.executable t p.results? o = some f) : p.collections o = some f := by
+  cases h : p.collections? with
+  | none => simpa [Prepared.collections, h] using found
+  | some _ => rw [p.collections_eq h]; exact p.carriers.extends_exec _ _ _ found
 
 /-- Structural equality in the final world characterizes Lean equality
 at every pointed carrier, including function spaces. -/
@@ -200,9 +222,9 @@ theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ mor
 
 /-- Replay a certified parse without reducing the lexer again. This keeps
 the predicate interpretation abstract and pins the complete named result. -/
-theorem linkSources_of_files {fs full batch rr} (parsed : Elaboration.parseSources ss = .ok fs)
-    (ok : linkFiles t fs full rr = .ok batch) :
-    linkSources t ss full rr = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
+theorem linkSources_of_files {fs full batch rr profile} (parsed : Elaboration.parseSources ss = .ok fs)
+    (ok : linkFiles t fs full rr profile = .ok batch) :
+    linkSources t ss full rr profile = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
   unfold linkSources; split
   · rename_i _ h; cases h.symm.trans parsed
   · rename_i _ h; cases Except.ok.inj (h.symm.trans parsed); rw [ok]; cases batch; rfl
@@ -210,11 +232,11 @@ theorem linkSources_of_files {fs full batch rr} (parsed : Elaboration.parseSourc
 /-- Apply `Build.undefinedSource` and `Build.noImplementation` to a
 selected empty representation. Neither runtime table binds its canonical
 key, in the final world or in any preceding world. -/
-theorem linkSources_separated {q rr} {d : Linked t ss} (ok : linkSources t ss q rr = .ok d) :
+theorem linkSources_separated {q rr profile} {d : Linked t ss} (ok : linkSources t ss q rr profile = .ok d) :
     d.development.separated :=
   Proofs.sourcesSeparated ok
 
-theorem linkFiles_separated {fs p b q rr} (ok : linkFiles t fs q rr = .ok ⟨p, b⟩) : b.separated :=
+theorem linkFiles_separated {fs p b q rr profile} (ok : linkFiles t fs q rr profile = .ok ⟨p, b⟩) : b.separated :=
   Proofs.filesSeparated ok
 
 theorem Prepared.start_separated {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :

@@ -2,7 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Check
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
-public import Silmaril.Logic.Lem.Library.Collections.Types.Defs
+public import Silmaril.Logic.Lem.Library.Collections.Catalog.Logical
+public import Silmaril.Logic.Lem.Library.Structural.Description
 public import Silmaril.Logic.Lem.Library.Numbers.Rational
 public import Mathlib.Basic.Real.Basic
 public import Silmaril.Logic.Lem.Library.Structural.Views
@@ -102,6 +103,42 @@ theorem width_mem {size name n} (h : (wordProfile size).lookup name = some n) :
 abbrev Predicates (D : TypeModel) :=
   {q : @Model D ⟨Indreln.Compile.Quantifier⟩ // q = @Indreln.Compile.quantifierModel D}
 
+/-- A completion can only fill the unspecified part of a partial
+operation. In particular it cannot interpret a foreign printer or
+override lookup at the prepared Maybe codec. -/
+def partialChoices (t : Surface.Target) {D : TypeModel} (off : Collections.Supply D) :
+    Collections.Supply D :=
+  fun o => if o.needs t = .offDomain then off o else none
+
+/-- Empty choice uses the carrier point. Infinite enumerations are empty,
+infinite size is zero and an infinite fold returns its seed. -/
+def collectionDefaults (D : TypeModel) : Collections.Supply D
+  | .choose => some fun (δ : TyEnv 1) _ => (δ 0).point
+  | .size => some fun _ _ => (0 : Nat)
+  | .toList => some fun _ _ => []
+  | .ordered => some fun _ _ _ => []
+  | .entries => some fun _ _ => []
+  | .fold => some fun _ _ _ z => z
+  | _ => none
+
+/-- Certify the entire catalogue on each final table, including the chosen
+behavior outside the specified domains. -/
+structure CollectionModel (t : Surface.Target) where
+  off : (D : TypeModel) → Collections.Supply D
+  supply : (D : TypeModel) → (h : Collections.Carriers D) → (r : Option (Results D)) →
+    {ops : Collections.Supply D // ops = h.mathematical t r (partialChoices t (off D))}
+
+noncomputable def fullCollections (t : Surface.Target)
+    (off : (D : TypeModel) → Collections.Supply D := collectionDefaults) : CollectionModel t :=
+  ⟨off, fun _ h r => ⟨h.mathematical t r (partialChoices t (off _)), rfl⟩⟩
+
+/-- Each optional interpretation is independent of the others. -/
+structure Profile (target : Surface.Target) where
+  predicates? : Option ((D : TypeModel) → Predicates D) := none
+  reals? : Option (RealModel target) := none
+  description? : Option Structural.Description.Operator := none
+  collections? : Option (CollectionModel target) := none
+
 /-- Datatype and witness evidence refers to the *same* final carrier table. -/
 structure Prepared (target : Surface.Target) where
   groups : Datatype.Adapter.Prepared
@@ -115,6 +152,8 @@ structure Prepared (target : Surface.Target) where
   results? : Option (Results groups.types)
   predicates? : Option (Predicates groups.types) := none
   reals? : Option (RealModel target) := none
+  description? : Option Structural.Description.Operator := none
+  collections? : Option (CollectionModel target) := none
 
 variable {t : Surface.Target} (p : Prepared t)
 
@@ -124,6 +163,14 @@ abbrev Prepared.types := p.groups.types
 The executable preparation leaves this component empty. -/
 noncomputable def fullPredicates (D : TypeModel) : Predicates D :=
   ⟨@Indreln.Compile.quantifierModel D, rfl⟩
+
+/-- Classical predicates, exact reals, unique description and the
+mathematical collection catalogue. Foreign operations remain absent. -/
+noncomputable def mathematical (t : Surface.Target) : Profile t where
+  predicates? := some fullPredicates
+  reals? := some (fullReals t)
+  description? := some Structural.Description.full
+  collections? := some (fullCollections t)
 
 theorem Predicates.eq_full {D} (model : Predicates D) : model = fullPredicates D :=
   Subtype.ext model.property
@@ -175,7 +222,7 @@ def resultCarriers {D : TypeModel} {size} (u : D.interpret unitHead = (base size
 order. Neither pass installs any values or accepts a declaration for the linker. -/
 def prepare (target : Surface.Target) (fs : List Surface.File)
     (full? : Option ((D : TypeModel) → Predicates D) := none)
-    (reals? : Option (RealModel target) := none) : Check (Prepared target) :=
+    (reals? : Option (RealModel target) := none) (profile : Profile target := {}) : Check (Prepared target) :=
   let backend? : Option {b : Word.Backend // b.target = target} :=
     match target with
     | .hol => some ⟨.hol ⟨fun _ _ => 0⟩, rfl⟩
@@ -196,8 +243,10 @@ def prepare (target : Surface.Target) (fs : List Surface.File)
             (ls.extend_agrees base hs (fun k hk => Option.isNone_iff_eq_none.mp (fresh k hk)) c hc)
         have kept : Datatype.Agrees fixed q.plan.types base := fun c hc => same c (List.mem_append_left _ hc)
         { groups := q.plan, layouts := ls, retained := kept, size, backend := backend.val, selected := backend.property
-          reals?
-          predicates? := full?.map (fun model => model q.plan.types)
+          reals? := reals? <|> profile.reals?
+          description? := profile.description?
+          collections? := profile.collections?
+          predicates? := (full? <|> profile.predicates?).map (fun model => model q.plan.types)
           widths := fun c hc => same c (List.mem_append_right _ (List.mem_append_left _ hc))
           witnesses := fun c hc => q.agrees c (List.mem_append_right _ hc)
           results? := if h : maybeHead ∈ hs then

@@ -8,6 +8,7 @@ public import Silmaril.Logic.Lem.Development.Continuation.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Thms
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Basic.Thms
+public import Silmaril.Logic.Lem.Library.Structural.Thms
 public import Silmaril.Logic.Lem.Library.Numbers.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
@@ -27,6 +28,7 @@ private def specRule {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.D
   | .word => a.wordRules.declaration w s d p v
   | .collections => Library.Collections.Declaration a.collections t w s d p v
   | .basic => (Library.Basic.rules t).declaration w s d p v
+  | .description => (Library.Structural.Description.rules t).declaration w s d p v
 
 /-- Only dedicated declaration nodes have an exclusive owner.
 Immediately interpreted specifications are catalog symbols or List.(::). -/
@@ -185,7 +187,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v) ∨
     a.sourceRules.declaration w s d p v at h
   rw [a.external_iff, Prepared.numberRules, numbersAt_rules] at h
-  rcases h with ((arith | (wait | absent | missing) | ((sites | basic | structural) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with ((arith | (wait | absent | missing) | ((sites | basic | structural | desc) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
     | symbol spec _ _ =>
@@ -224,6 +226,11 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     have form := structural.1
     unfold Library.Structural.siteKind at form
     split at form <;> simp_all [owner, Prepared.Printer]
+  · cases d; cases desc.2.1 with
+    | mk key _ _ _ =>
+      intro _ _
+      rw [specRule, areaAt key]
+      exact desc
   · exact machine word
   · have orig := coll
     cases coll with
@@ -381,6 +388,16 @@ public theorem word {ss} (d : Linked t ss) {s l x ty e}
     | intro key _ _ _ _ _ _ _ =>
       cases Option.some.inj (key.symm.trans found)
       exact ⟨origin, Library.Word.Symbol.Realized.map tail realized⟩
+
+open Library.Structural.Description in
+public theorem description {ss} (d : Linked t ss) {s l x ty}
+    (job : Job.install s ⟨l, .spec x none ty⟩ publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) :
+    Specifies s (.spec x none ty) ∧ Realized d.development.world.frame := by
+  obtain ⟨_, _, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
+  have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [scope]; decide) x)
+  rw [specRule, scope] at spec
+  exact ⟨spec.2.1, spec.2.2.2.2.after tail⟩
 
 public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
     (job : Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)
@@ -547,9 +564,9 @@ public theorem instanceDef (a : Prepared t) (flag q c arg ds) :
     Classes.Adapter.Governed a.rules (.instanceDef flag q c arg ds) :=
   ⟨fun _ _ _ _ _ h => direct a h, fun _ _ _ _ _ _ h => step a h⟩
 
-public theorem filesSeparated {fs p b full rr} (ok : linkFiles t fs full rr = .ok ⟨p, b⟩) : b.separated := by
+public theorem filesSeparated {fs p b full rr profile} (ok : linkFiles t fs full rr profile = .ok ⟨p, b⟩) : b.separated := by
   unfold linkFiles at ok
-  cases hp : prepare t fs full rr with
+  cases hp : prepare t fs full rr profile with
   | error => rw [hp] at ok; cases ok
   | ok q =>
     rw [hp] at ok
@@ -560,13 +577,13 @@ public theorem filesSeparated {fs p b full rr} (ok : linkFiles t fs full rr = .o
       cases Except.ok.inj ok
       exact Elaboration.linkAfter_separated hb
 
-public theorem sourcesSeparated {ss full rr} {d : Linked t ss}
-    (ok : Standard.linkSources t ss full rr = .ok d) : d.development.separated := by
+public theorem sourcesSeparated {ss full rr profile} {d : Linked t ss}
+    (ok : Standard.linkSources t ss full rr profile = .ok d) : d.development.separated := by
   unfold Standard.linkSources at ok
   split at ok
   · cases ok
   · rename_i fs _
-    cases h : linkFiles t fs full rr with
+    cases h : linkFiles t fs full rr profile with
     | error => rw [h] at ok; cases ok
     | ok batch =>
       cases batch
