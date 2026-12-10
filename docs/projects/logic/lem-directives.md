@@ -196,6 +196,53 @@ subject is `cvalue`, whose RHS in the original is `location_hol`
 or `location_ocaml string`. The test preserves these exact choices.
 The remainder of Cmm.lem and the behavior of external backends are
 outside this test.
+## Names and compile messages
+
+Use [`Directives.Linker.Output.ofBuild`](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean)
+on the `development` of a checked source link. It works with any
+composed policy. The result carries `Records` for the original files
+and the installation jobs in reverse order. Unsupported presentation
+components, invalid ASCII spellings and duplicate module renames are
+diagnostics. Duplicate detection spans independent importing clients.
+Use `linkAfter` to retain earlier files in the build. A bare initial
+registry contributes no history.
+
+- `Output.read rows.val subject` returns all four settings at the
+  canonical key. The latest explicit setting of each kind wins.
+  Signature spellings are defaults on all targets, including
+  [class methods](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2270-L2279).
+  A method spelling does not establish availability. Automatic and
+  manual termination settings carry no proof of termination.
+- `Output.identifier rows.val t subject useAscii` gives the qualified
+  path and whether an ASCII alternative was used. That alternative takes
+  priority over a rename when requested and suppresses infix notation.
+  Each [module prefix](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L373-L440)
+  is resolved at its original path. [HOL and Coq](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L254-L270)
+  lowercase the [initial run of ASCII capitals](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/util.ml#L291-L311).
+  HOL changes hyphens to underscores. `Output.openName` handles
+  [same-directory source opens](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L299-L323)
+  and adds `Theory` for HOL. Use the build's target for both calls.
+  The paths precede abbreviation, escaping and backend name allocation.
+  They can collide. Foreign imports and Isabelle session paths are separate.
+- `Output.warnings rows.val used` emits one latest message per used key.
+  The caller supplies canonical keys from the selected output modules
+  before expansion. Lem's [entity traversal](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1100-L1197)
+  includes definitions and specifications as well as uses.
+  The [warning pass](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L254-L264)
+  consults messages for these keys. This API does not collect keys or
+  validate the text. For example, [List_extra.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L99-L113)
+  attaches a later message about `nth` to `foldl1`.
+
+The [proofs](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Thms.lean)
+cover both kinds of input. `spelling_iff` identifies exactly the written
+signature aliases. `signature_recorded` and `recorded` give history
+membership from a source occurrence, even when a newer setting shadows
+it. `update` agrees with the source-order processor, and `other`
+isolates distinct subjects. `modules_append` and `identifier_value`
+specify prefix composition and ASCII precedence. `warning_iff` characterizes
+membership by use and the absence of a newer message for that key.
+`warning_origin` traces the reported text back to an active source
+declaration and its lexical resolution.
 
 ## Processing a parsed declaration
 
@@ -332,7 +379,9 @@ drawn from ground instances of the translated premises.
 ## Checks and corpus limits
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Linker.Carriers.Thms +Silmaril.Logic.Lem.Directives.Linker.Carriers.Tests +Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests +Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.Examples +Silmaril.Logic.Lem.Directives.Linker.Tests +Silmaril.Logic.Lem.Directives.Linker.Targets +Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
+D=Silmaril.Logic.Lem.Directives
+L=$D.Linker
+make check CHECK_TARGETS="+$L.Output.Thms +$L.Output.Tests +$L.Carriers.Thms +$L.Carriers.Tests +$L.OrderingTokens.Thms +$L.OrderingTokens.Tests +$L.BooleanTokens.Thms +$L.Examples +$L.Tests +$L.Targets +$D.Tests +$D.Inline.Tests +$D.Inline.Targets"
 python3 -B tests/lem/directives.py
 ```
 
@@ -375,7 +424,8 @@ premature references and incorrectly typed definitions.
 The replay checks the complete
 [Debug.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/debug.lem)
 on both targets with the scalar adapter and a client that passes each
-debugging function's output to a polymorphic inline. A separate
+debugging function's output to a polymorphic inline. It checks that the
+source open becomes `lem_debugTheory` on HOL and `Lem_debug` on Isabelle. A separate
 declaration check uses the actual polymorphic `const` from
 [`library/function.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L27-L31)
 under a same-typed binder for Isabelle and refuses the HOL override as source.
