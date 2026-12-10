@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Logic.Isabelle.Logics.Ground.Defs
+public import Silmaril.Logic.Isabelle.Logics.Image.Defs
 public import Silmaril.Logic.Institution.Borrowing
+public import Silmaril.Logic.Institution.AxiomFamily.Lattice.Thms
 import Silmaril.Proofs.Logic.Isabelle.Logics.Ground.Interpretation
 import Silmaril.Proofs.Logic.Isabelle.Logics.Ground.Rules
 
@@ -59,7 +61,7 @@ theorem sentence_injective (code : J ↪ ℕ) : Function.Injective (sentence cod
   have h := realizes.{0} code {q}
   exact (h.valid_iff p).mp (e.symm ▸ (h.valid_iff q).mpr rfl)
 
-/-- Instantiation and repeated implication elimination simulate each native step. -/
+/-- Axiom introduction and repeated implication elimination simulate each native step. -/
 theorem map_derives {Γ : Set J} {j : J} (h : (nativeER D).Derives Γ j) :
     (logic.{0} (rules D a)).Derives S (a '' Γ) (a j) :=
   Proofs.Logic.Isabelle.Logics.Ground.map_derives h
@@ -146,6 +148,22 @@ theorem derives_iff (D : DerivationSystem J) (code : J ↪ ℕ) (Γ : List J) (j
       (sentence code '' {p | p ∈ Γ}) (sentence code j) :=
   (Structural.onSet_list D.derives_closed.weak Γ j).symm.trans (derives_set_iff D code _ j)
 
+theorem derives_empty_iff (D : DerivationSystem J) (code : J ↪ ℕ) (j : J) :
+    D.derives [] j ↔ (logic.{0} (axioms D code)).Derives signature ∅ (sentence code j) := by
+  have h := derives_set_iff D code ∅ j
+  erw [Set.image_empty] at h
+  exact (h.symm.trans (by simpa [nativeER] using Structural.onSet_list D.derives_closed.weak [] j)).symm
+
+/-- Reading the semantic closure on encoded judgments gives exactly the closed
+native theorems, even though Pure has many additional sentences. -/
+theorem mem_semanticClosure (D : DerivationSystem J) (code : J ↪ ℕ) (j : J) :
+    sentence code j ∈ (AxiomFamily.semanticClosure Pure.inst.{u} (axioms D code)).obj signature ↔
+      D.derives [] j := by
+  have h := (entails_iff.{u} D code ∅ j).symm
+  erw [Set.image_empty] at h
+  exact (AxiomFamily.entails_empty_iff Pure.inst.{u} _ _ _).symm.trans
+    (h.trans (by simpa [nativeER] using Structural.onSet_list D.derives_closed.weak [] j))
+
 /-- A concrete semantics for the native judgments need only validate the
 individual rules to produce theories. No completeness is implied. -/
 def theoryOf {N : Type*} {sat : N → J → Prop} (h : D.LocallySound sat) (m : N) :
@@ -176,5 +194,85 @@ theorem concrete_iff (code : J ↪ ℕ) {N : Type*} {sat : N → J → Prop}
     ((rooms.{u} (axioms D code)).obj signature).Sat
       (expand D code (theoryOf h m)) (sentence code j) ↔ sat m j :=
   sat_expand_iff D code (theoryOf h m) j
+
+/-- The observations of two admitted models agree exactly when their reducts agree. -/
+theorem reduct_eq_iff (D : DerivationSystem J) (a : J → Pure.Sentence S)
+    (M N : ((rooms.{u} (rules D a)).obj S).Mod) :
+    reduct D a M = reduct D a N ↔ ∀ j, Pure.Valid M.obj.as (a j) ↔ Pure.Valid N.obj.as (a j) :=
+  ⟨fun h j => Set.ext_iff.mp (congrArg Syntactic.Theory.sentences h) j,
+   fun h => Syntactic.Theory.ext (Set.ext h)⟩
+
+variable (D : DerivationSystem J) (code : J ↪ ℕ)
+
+/-- Canonical expansions represent all observational classes of admitted models. -/
+theorem representative_unique (M : ((rooms.{u} (axioms D code)).obj signature).Mod) :
+    ∃! X : Syntactic.Theory (nativeER D),
+      ∀ j, Pure.Valid (expand.{u} D code X).obj.as (sentence code j) ↔
+        Pure.Valid M.obj.as (sentence code j) :=
+  ⟨reduct D (sentence code) M,
+   (reduct_eq_iff D (sentence code) _ M).mp (reduct_expand D code _),
+   fun X h => (reduct_expand D code X).symm.trans ((reduct_eq_iff D (sentence code) _ M).mpr h)⟩
+
+noncomputable def modelEmbedding :
+    ULift.{u + 1} (Syntactic.Theory (nativeER D)) ↪ ((rooms.{u} (axioms D code)).obj signature).Mod :=
+  ⟨fun X => expand D code X.down, fun _ _ e => ULift.ext
+    ((reduct_expand D code _).symm.trans ((congrArg (reduct D (sentence code)) e).trans
+      (reduct_expand D code _)))⟩
+
+/-- Image judgments and canonical representatives, with ambient Pure satisfaction. -/
+noncomputable abbrev fragment : CoIns.{0, 0, 0, u + 1, u + 1} :=
+  Syntactic.oneSignature (Image.room ((rooms.{u} (axioms D code)).obj signature)
+    (Set.range (sentence code)) (Set.range (modelEmbedding D code)))
+
+/-- A two-sided isomorphism of one-signature institutions. -/
+noncomputable def fragmentIso : native.{u} D ≅ fragment.{u} D code :=
+  Syntactic.roomsToInstitutions.mapIso
+    (Image.iso (R := (rooms.{u} (axioms D code)).obj signature)
+      (fun (X : ULift.{u + 1} (Syntactic.Theory (nativeER D))) (j : J) => j ∈ X.down.sentences)
+      ⟨sentence code, sentence_injective code⟩
+      (modelEmbedding D code) (fun X => sat_expand_iff D code X.down))
+
+/-! ## Concrete models -/
+
+variable {N : Type*} {sat : N → J → Prop}
+
+/-- Truth sets realized by concrete models. This forgets distinctions that
+no native judgment can express. It depends on the native satisfaction alone. -/
+abbrev Observations (sat : N → J → Prop) :=
+  ULift.{u + 1} ↥(Set.range (fun m => {j | sat m j}))
+
+abbrev concrete (sat : N → J → Prop) : CoIns.{0, 0, 0, u + 1, u + 1} :=
+  Syntactic.oneSignature (Image.native (fun (X : Observations.{u} sat) j => j ∈ X.down.val))
+
+variable {D} (h : D.LocallySound sat)
+
+/-- Local soundness makes each realized truth set a closed native theory. -/
+def observedTheory (X : Observations.{u} sat) : Syntactic.Theory (nativeER D) where
+  sentences := X.down.val
+  closed j d := by
+    obtain ⟨m, e⟩ := X.down.property
+    rw [← e] at d ⊢
+    exact (theoryOf h m).closed j d
+
+noncomputable def concreteEmbedding :
+    Observations.{u} sat ↪ ((rooms.{u} (axioms D code)).obj signature).Mod :=
+  Function.Embedding.trans
+    ⟨fun X => ULift.up (observedTheory h X),
+      fun _ _ e => ULift.ext (Subtype.ext (congrArg (fun x => x.down.sentences) e))⟩
+    (modelEmbedding D code)
+
+/-- Only expansions of truth sets realized by the specified concrete semantics. -/
+noncomputable abbrev concreteFragment : CoIns.{0, 0, 0, u + 1, u + 1} :=
+  Syntactic.oneSignature (Image.room ((rooms.{u} (axioms D code)).obj signature)
+    (Set.range (sentence code)) (Set.range (concreteEmbedding code h)))
+
+/-- Comparing observable models on both sides avoids any assumption of
+definability of the concrete model class by the rule instances. -/
+noncomputable def concreteIso : concrete.{u} sat ≅ concreteFragment.{u} code h :=
+  Syntactic.roomsToInstitutions.mapIso
+    (Image.iso (R := (rooms.{u} (axioms D code)).obj signature)
+      (fun (X : Observations.{u} sat) (j : J) => j ∈ X.down.val)
+      ⟨sentence code, sentence_injective code⟩ (concreteEmbedding code h)
+      (fun X => sat_expand_iff D code (observedTheory h X)))
 
 end Silmaril.Logic.Isabelle.Logics.Ground

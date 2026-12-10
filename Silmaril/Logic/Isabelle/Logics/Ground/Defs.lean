@@ -68,7 +68,8 @@ theorem digit_lookup (b : Bool) : signature.sig.consts[digit b]? = some ⟨0, .a
 theorem numeral_typed (bs : List Bool) : HasType signature.sig [] (numeral bs) .ind := by
   induction bs with
   | nil => exact .const (.user rfl (signature_valid.lookup (c := 0) rfl) rfl (by simp))
-  | cons b _ ih => exact .app (.const (.user (digit_lookup b) (signature_valid.lookup (digit_lookup b)) rfl (by simp))) ih
+  | cons b _ ih =>
+    exact .app (.const (.user (digit_lookup b) (signature_valid.lookup (digit_lookup b)) rfl (by simp))) ih
 
 /-- An injective coding preserves all distinctions between native judgments. -/
 def sentence (code : J ↪ ℕ) (j : J) : Pure.Sentence signature :=
@@ -90,7 +91,6 @@ noncomputable def interpretation (X : Set ℕ) : HOLLight.Model.{u} signature.si
 
 noncomputable def interpretationOf (code : J ↪ ℕ) (X : Set J) : Pure.Model.{u} signature :=
   HOL.expand (interpretation (code '' X))
-
 
 /-- Closed theories of the native rules, lifted to the model universe of Pure. -/
 def nativeRoom (D : DerivationSystem J) : Room.{0, u + 1, u + 1} :=
