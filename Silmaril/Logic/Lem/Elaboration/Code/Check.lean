@@ -38,6 +38,36 @@ def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns :
       let unused := ps.zipIdx.filterMap fun (x, i) => if used.contains i then none else some x
       reject e.span s!"ambiguous annotation variables absent from the definition type: {repr unused}"
 
+/-- Infer a polymorphic context only at the outermost unrestricted
+universal of a logical claim. Recheck the matrix at the rigid domains. -/
+def universalClaim? (fuel : Nat) (w : World) (ns : Namespace) :
+    (e : Surface.ExprNode) → Option (Check (ClaimBody w ns e))
+  | .quant true bs body =>
+    match names : universalNames bs with
+    | none => none
+    | some ls =>
+      if ok : ls.Nodup ∧ ∀ x ∈ ls, ns.constructorAt [x] = none then do
+        let u ← resolveExpr w ns fuel ls body
+        match domains : inferDomains u.val with
+        | none => none
+        | some ds =>
+          match typed : Inference.check ds.ctx u.val .bool with
+          | none => some (reject body.span "ambiguous or ill-typed universal claim")
+          | some t => some (.ok (.schema ls ds body.val
+              (.universal names ok.1 ok.2 u.property domains) ⟨t, (u.property.checked typed).1⟩))
+      else some (reject body.span "duplicate or constructor name in universal claim")
+  | _ => none
+
+def checkClaimWith (fuel : Nat) (w : World) (hook : ExpressionHook w)
+    (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) : Check (ClaimBody w ns e.val) := do
+  let ps := annotationParams e.val
+  if !ps.isEmpty then
+    let t ← checkBodyWith fuel w hook ns ⟨ps, .bool⟩ e
+    return .schema [] ⟨ps, Fin.elim0⟩ e.val .rigid t
+  unless kind matches .assertion do
+    if let some result := universalClaim? fuel w ns e.val then return ← result
+  return .concrete (← checkBodyWith fuel w hook ns ⟨[], .bool⟩ e)
+
 def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     (jobs : List Job) → Check (Σ v, Code w jobs v)
   | [] => .ok ⟨w, .done w⟩
@@ -61,8 +91,8 @@ def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     | none => (checkDefinitionWith fuel w (hooks.expression w rfl rfl) ns e spec).bind fun d => do
       let ⟨v, rest⟩ ← compileWith fuel (w.extend k d.sig.scheme d.body.term) hooks jobs
       return ⟨v, .defn d.sig d.body d.agrees ⟨h, by simpa using family⟩ rest⟩
-  | .claim _ ns _ e :: jobs =>
-    (checkBodyWith fuel w (hooks.expression w rfl rfl) ns ⟨[], .bool⟩ e).bind fun t => do
+  | .claim _ ns kind e :: jobs =>
+    (checkClaimWith fuel w (hooks.expression w rfl rfl) ns kind e).bind fun t => do
       let ⟨v, rest⟩ ← compileWith fuel w hooks jobs
       return ⟨v, .claim t rest⟩
 

@@ -119,4 +119,30 @@ example : (⟨["Maybe"], "maybe", 1, 0⟩ : Core.TypeCtor) ∈ plan.val.groups.l
 
 end Maybe
 
+namespace Claims
+
+def files := lem_files% ["test.lem" => "let keep b x = b
+module Laws = struct
+theorem always : forall x. keep true x
+assert never : keep false ([] : list 'a)
+end"]
+def build := lem_standard% files .hol
+def always := lem_goal% build.development ["Test", "Laws", "always"]
+def never := lem_goal% build.development ["Test", "Laws", "never"]
+
+example : (build.development.claim? ["Test", "Laws", "never"]).isSome = false := by lem_rfl
+example : (build.development.obligation? ["Test", "always"]).isSome = false := by lem_rfl
+
+theorem holds : always.Holds := by
+  lem_show ∀ (δ : Core.TyEnv 1) (_ : Fin 1 → (δ 0).carrier), true = true
+  exact fun _ _ => rfl
+
+theorem refutes : ¬never.Holds := by
+  lem_show ¬ ∀ (δ : Core.TyEnv 1) (_ : @Core.Env 1 0 build.development.world.types δ Fin.elim0), false = true
+  intro h
+  have e := h (fun _ => ⟨Bool, false⟩) (fun i => i.elim0)
+  exact Bool.noConfusion e
+
+end Claims
+
 end Silmaril.Logic.Lem.Shallow.StandardExamples

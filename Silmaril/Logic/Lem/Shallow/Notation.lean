@@ -66,6 +66,11 @@ scoped elab "lem_rfl" : tactic => Lean.Elab.Tactic.liftMetaTactic1 fun g => do
   g.assign (← Lean.Meta.mkEqRefl rhs)
   return none
 
+/-- Restate a linked goal as a native Lean proposition. The kernel
+checks conversion, including every universal binder. -/
+scoped macro "lem_show " p:term : tactic =>
+  `(tactic| refine Eq.mpr (show _ = $p from by lem_rfl) ?_)
+
 /-- Quote a candidate using the common parser. -/
 scoped elab "lem_ast% " f:str s:str : term => do
   match Surface.parseFileNamed f.getString s.getString with
@@ -144,6 +149,10 @@ scoped macro "lem_export% " b:term:max path:term:max s:term:max : term =>
 /-- Select a canonical claim. Prove its `Holds` proposition separately. -/
 scoped macro "lem_claim% " b:term:max path:term:max : term =>
   `(namedClaim $b $path (by decide +kernel))
+
+/-- Select a concrete or polymorphic obligation by its canonical source path. -/
+scoped macro "lem_goal% " b:term:max path:term:max : term =>
+  `(namedObligation $b $path (by decide +kernel))
 
 /-- List the pointed carriers in scheme order. -/
 scoped macro "lem_at% " v:term:max "[" args:term,* "]" : term =>
