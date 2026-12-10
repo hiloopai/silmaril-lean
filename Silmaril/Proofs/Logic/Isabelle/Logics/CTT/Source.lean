@@ -80,4 +80,20 @@ theorem zero_one : (system false true).derives [] (.eqelem [] .zero (.succ .zero
 theorem empty_inhabited : (system false true).derives [] (.elem [] .zero .empty) :=
   derive (.zeroNeSucc (a := z)) (by simp; exact ⟨numeral 0, zero_one⟩)
 
+private theorem empty_in_ctx (Γ : List (Ty false)) :
+    (system false true).derives [] (.elem Γ .zero .empty) := by
+  induction Γ with
+  | nil => exact empty_inhabited
+  | cons B Γ ih =>
+    exact derive (.weak (B := B) (j := .elem Γ .zero .empty)) (by simpa using ih)
+
+theorem collapse {Γ A a b} (hA : (system false true).derives [] (.form Γ A))
+    (ha : (system false true).derives [] (.elem Γ a A))
+    (hb : (system false true).derives [] (.elem Γ b A)) :
+    (system false true).derives [] (.eqelem Γ a b A) := by
+  have he : D (.form Γ (.id A a b)) := derive .EqF (by simp; exact ⟨hA, ha, hb⟩)
+  have hp : D (.elem Γ (.contr .zero) (.id A a b)) :=
+    derive .FE (by simp; exact ⟨empty_in_ctx Γ, he⟩)
+  exact derive (.EqE (p := .contr .zero)) (by simpa using hp)
+
 end Silmaril.Proofs.Logic.Isabelle.Logics.CTT

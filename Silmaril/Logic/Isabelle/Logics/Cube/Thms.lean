@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Isabelle.Logics.Cube.Defs
 import Silmaril.Proofs.Logic.Isabelle.Logics.Cube.Separation
+import Silmaril.Proofs.Logic.Isabelle.Logics.Cube.Locales
 
 @[expose] public section
 
@@ -97,5 +98,46 @@ theorem identity_type_not_base :
     ¬ proves .stlc .typed [] (.typing [] Corner.polymorphicIdentityType (.sort .star)) :=
   fun h => Proofs.Logic.Isabelle.Logics.Cube.stlc_no_identity_type
     ((pts_iff .stlc (.typing [] _ _)).2 h)
+
+/-- The *raw axiom* order remembers exactly the three locale switches and
+the choice of conversion rules. This does not assert reflection of raw typing. -/
+theorem presentation_le_iff {c d : Corner} {p q : Profile} :
+    presentation c p ≤ presentation d q ↔ c ≤ d ∧ (p = .source → q = .source) :=
+  ⟨fun h => ⟨Proofs.Logic.Isabelle.Logics.Cube.reflects_corners h,
+    Proofs.Logic.Isabelle.Logics.Cube.reflects_profile h⟩, fun h => presentation_le h.1 h.2⟩
+
+/-- On independently well-typed subjects, source equations are exactly
+native typed equations. This does not require normalization. -/
+theorem equation_source_iff {c : Corner} {Γ t v A}
+    (ht : HasType c.specification Γ t A) (hv : HasType c.specification Γ v A) :
+    proves c .source [] (.equation Γ t v A) ↔ (PTSJudgment.equation Γ t v A).Derivable c :=
+  ⟨fun h => ⟨ht, hv, (Proofs.Logic.Isabelle.Logics.Cube.sound ((derives_iff ..).2 h)).2⟩,
+   fun h => pts_source h⟩
+
+/-- Every guarded Pure theorem holds in any supplied native semantics. -/
+theorem native_sound {c : Corner} (S : Semantics c) (M : S.Model) {j : PTSJudgment}
+    (h : proves c .typed [] (ofPTS j)) : S.sat M j :=
+  S.sound ((pts_iff c j).2 h) M
+
+open PERModel in
+/-- System F with its separate type and term scopes. -/
+theorem systemF_iff {T : SystemF.Tele} (hT : T.WF) {t : SystemF.Tm} {A : SystemF.Ty}
+    (ht : ∀ m, t.TyFreeIn m → m < T.numTy) :
+    SystemF.Typed T.ctx t A ↔
+      proves .systemF .typed [] (.typing T.toPseudo (t.toPseudo T.layout) (A.toPseudo T.layout)) :=
+  (show SystemF.Typed T.ctx t A ↔ _ from
+    ⟨fun h => h.toPTS hT ht, fun h => SystemF.typed_of_decode hT h ht⟩).trans
+      (pts_iff .systemF (.typing _ _ _))
+
+open PERModel in
+/-- The Fω comparison uses β-only conversion, matching Cube.thy. -/
+theorem systemFOmega_iff {T : SystemFOmega.Tele} (hT : T.WF)
+    {t : SystemFOmega.Tm} {A : SystemFOmega.Con}
+    (ht : ∀ m, t.TyFreeIn m → m < T.kctx.length) :
+    SystemFOmega.TypedB T.kctx T.ctx t A ↔
+      proves .systemFOmega .typed [] (.typing T.toPseudo (t.toPseudo T.layout) (A.toPseudo T.layout)) :=
+  (show SystemFOmega.TypedB T.kctx T.ctx t A ↔ _ from
+    ⟨fun h => h.toPTS hT, fun h => SystemFOmega.typedB_of_decode hT h ht⟩).trans
+      (pts_iff .systemFOmega (.typing _ _ _))
 
 end Silmaril.Logic.Isabelle.Logics.Cube

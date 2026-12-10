@@ -2,6 +2,10 @@ theory CTT_Reduce
 imports "CTT.CTT"
 begin
 
+lemma dependent_pair:
+  "x : N \<Longrightarrow> <x,eq> : (\<Sum>y:N. Eq(N,x,y))"
+  by (rule SumI, assumption, rule EqI, rule refl_elem, assumption)
+
 text \<open>The same unannotated lambdas occur at two different domains.\<close>
 
 lemma off_domain:
