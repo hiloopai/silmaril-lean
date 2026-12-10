@@ -68,6 +68,10 @@ individual fixtures.
 [Page size](https://sqlite.org/pragma.html#pragma_page_size) ·
 [Auto-vacuum](https://sqlite.org/pragma.html#pragma_auto_vacuum)
 
+The writer reserves page one and one root per stored tree in catalog
+order before allocating descendants or overflow pages. Rootless entries
+consume no page. This ordering is a native layout choice.
+
 Index construction promotes an existing record at each page boundary.
 Its left subtree finishes the previous page. The record and any overflow
 pointer move up together. The readback check compares the complete

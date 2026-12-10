@@ -40,12 +40,12 @@ def remapRoot? (row : SchemaRow) (root : Nat) : Option Bytes := do
   let size := Record.Write.headerSize serials.length
   pure (Bytes.ofList ((Varint.encode (UInt64.ofNat size)).toList ++ serials ++ body))
 
-def planTree (pageSize root : Nat) (tree : Tree) : Except Error BTree.Rowid.Write.Plan :=
+def planTree (pageSize root childStart : Nat) (tree : Tree) : Except Error BTree.Rowid.Write.Plan :=
   match tree.contents with
   | .table rows =>
       let cells := rows.map fun (key, payload) => { key, payload }
-      mapWriter (BTree.Rowid.Write.encode pageSize root (root + 1) [] cells)
-  | .index records => mapWriter (BTree.Index.Write.encode pageSize root records)
+      mapWriter (BTree.Rowid.Write.encode pageSize root childStart [] cells)
+  | .index records => mapWriter (BTree.Index.Write.encode pageSize root records childStart)
 
 structure Options where
   pageSize? : Option Nat := none
@@ -85,7 +85,9 @@ def materializePages (pageCount size reserve : Nat) (pages : List BTree.Rowid.Wr
 def encodeSupported (db : Supported) (opt : Options := {}) : Except Error Bytes := do
   let (size, reserve) ← opt.geometry db.image.header
   let usable := size - reserve
-  let mut next := 2
+  -- Page one and all rooted catalog entries precede any descendants.
+  let mut root := 2
+  let mut next := 2 + db.objects.countP (fun obj => obj.tree?.isSome)
   let mut pages := []
   let mut catalog : List BTree.Rowid.Write.Cell := []
   for obj in db.objects do
@@ -93,10 +95,11 @@ def encodeSupported (db : Supported) (opt : Options := {}) : Except Error Bytes 
     match obj.tree? with
     | none => catalog := ⟨row.rowid, row.payload⟩ :: catalog
     | some tree =>
-        let plan ← planTree usable next tree
+        let plan ← planTree usable root next tree
         let payload ← fromOption .verification (remapRoot? row plan.root)
         catalog := ⟨row.rowid, payload⟩ :: catalog
         pages := plan.pages ++ pages
+        root := root + 1
         next := plan.next
   let schema ← mapWriter (BTree.Rowid.Write.encode usable 1 next (List.replicate 100 0) catalog.reverse)
   let count := schema.next - 1

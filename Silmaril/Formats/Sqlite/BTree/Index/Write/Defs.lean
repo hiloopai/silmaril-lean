@@ -65,10 +65,11 @@ def levels (usable root : Nat) :
       let plan ← levels usable root fuel (next + 1) (some next) parents.reverse
       return { plan with pages := plan.pages ++ last :: pages }
 
-/-- Overflow allocation precedes child allocation. Only the root address
-is supplied by the caller. -/
-def encode (usable root : Nat) (records : List Bytes) : Except Error Plan := do
-  let mut next := root + 1
+/-- Reserve the root separately. Allocate overflow and then descendants
+from the caller's free range. -/
+def encode (usable root : Nat) (records : List Bytes)
+    (childStart : Nat := root + 1) : Except Error Plan := do
+  let mut next := max (root + 1) childStart
   let mut pages := []
   let mut entries := []
   for payload in records do
