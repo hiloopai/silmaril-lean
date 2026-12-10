@@ -91,7 +91,15 @@ def application (inc : (rules target).Included r) (hr : w.rules = some r)
         let some b := appliedType Γ u.val a hint
           | reject f.span "undetermined inline application type"
         return ⟨b, contract inc hr mark (← check f (.arr a b)) arg⟩
-  let ⟨.arr a b, fn⟩ ← go ls Γ f none | reject f.span "applied a non-function"
-  return ⟨b, contract inc hr mark fn (← check x a)⟩
+  match go ls Γ f none with
+  | .ok ⟨.arr a b, fn⟩ => return ⟨b, contract inc hr mark fn (← check x a)⟩
+  | .ok _ => reject f.span "applied a non-function"
+  | .error err =>
+    -- A grouped partial application can contain an annotation, so it
+    -- cannot be resolved jointly. Constrain it by the checked operand
+    -- and expected result, without guessing any hidden type arguments.
+    let some b := hint | .error err
+    let ⟨a, arg⟩ ← go ls Γ x none
+    return ⟨b, contract inc hr mark (← check f (.arr a b)) arg⟩
 
 end Silmaril.Logic.Lem.Directives.Linker
