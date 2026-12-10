@@ -57,6 +57,20 @@ def Declaration (P : Prepared) (w : Frame) (s : Scope) (d : Surface.Decl)
     pub = publication a.batch ∧ ∃ h : a.batch.group.Realizes v.types,
       ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exports v h i c x
 
+/-- For this type group, a shared policy must imply the datatype
+rule on both channels. Other jobs may use completely different rules. -/
+def Governed (P : Prepared) (r : Rules) (ds : List Surface.TypeDef) : Prop :=
+  ∀ w s span p v,
+    (r.declaration w s ⟨span, .types ds⟩ p v ∨ ∃ cs, r.declarationStep w s ⟨span, .types ds⟩ p v cs) →
+      Declaration P w s ⟨span, .types ds⟩ p v
+
+/-- A checked allocation in the lexical block and the advertised meanings
+of every constructor in the final runtime. -/
+def Declared (P : Prepared) (v : World) (path : Key) (ds : List Surface.TypeDef) : Prop :=
+  ∃ s, s.path = path ∧ ∃ a : Allocation P s ds, (publication a.batch).valid s ∧
+    ∃ h : a.batch.group.Realizes v.types,
+      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exports v.frame h i c x
+
 /-- Distinct exported identities also stay distinct as Core symbols. -/
 def named (G : Group H) : Fragment := ⟨fun t => Key × G.Sym t⟩
 

@@ -136,6 +136,15 @@ private def sources : Elaboration.Sources := [("cell.lem", "
 
 ### Source guarantees
 
+- [`declared` and `declaredWithPatterns`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)
+  take a checked development and an occurrence of a type group in its
+  inputs. They recover a valid allocation at the original path and
+  the meanings of all constructors in the final designated runtime.
+  For other policies `declaredIn` needs `Governed P r ds` for the
+  particular group. Both direct and premise-based rules on this group
+  must entail `Declaration P`. `Governed.union` composes such proofs.
+  A library that independently handles an opaque declaration may require
+  its own theorem for that declaration.
 - `Allocation` includes a fresh derivation of the whole group in the current
   namespace. The recursive schema must match the allocation, and every type
   binding must match the final ledger. `Allocation.binding` proves that

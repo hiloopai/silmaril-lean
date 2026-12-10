@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Adapter.Defs
+public import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 public import Silmaril.Logic.Lem.Elaboration.Thms
+import Silmaril.Proofs.Logic.Lem.Datatype.Adapter.Declared
 
 /-! # Datatype guarantees after further linked files -/
 
@@ -83,5 +84,36 @@ theorem Inputs.observe_after (xs : Inputs R ns fs base)
   let _ := w.types
   rw [Term.eval_map, e.runtime_reduct]
   exact xs.observe f δ ρ j
+
+variable {ds : List Surface.TypeDef} {r q : Rules} {t : Surface.Target}
+  {inputs : List Surface.File} {path : Key} {D : TypeModel}
+
+theorem governed (P : Prepared) (t : Surface.Target) (ds : List Surface.TypeDef) :
+    Governed P (P.rules t) ds :=
+  fun _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad
+
+theorem Governed.union (l : Governed P r ds) (h : Governed P q ds)
+    (eq : r.target = q.target) : Governed P (r.union q eq) ds :=
+  Proofs.governed_union l h eq
+
+theorem Governed.patterns (profile : Pattern.Linker.Profile) (t : Surface.Target) (D : TypeModel) :
+    Governed P (Pattern.Linker.rulesWith profile t D) ds :=
+  Proofs.pattern_governed profile t D
+
+/-- Every source type group reaches the final world, including nested modules
+and typed imports. In a union, rule inversion is needed only for this group. -/
+theorem declaredIn (b : DevelopmentWith r D inputs) (owns : Governed P r ds)
+    (src : InSources inputs path (.types ds)) : Declared P b.world path ds :=
+  Proofs.declaredIn b owns src
+
+theorem declared (b : DevelopmentWith (P.rules t) P.types inputs)
+    (src : InSources inputs path (.types ds)) : Declared P b.world path ds :=
+  declaredIn b (governed P t ds) src
+
+theorem declaredWithPatterns
+    (b : DevelopmentWith ((P.rules t).union (Pattern.Linker.rulesWith P.patternProfile t P.types) rfl)
+      P.types inputs)
+    (src : InSources inputs path (.types ds)) : Declared P b.world path ds :=
+  declaredIn b ((governed P t ds).union (.patterns P.patternProfile t P.types) rfl) src
 
 end Silmaril.Logic.Lem.Datatype.Adapter
