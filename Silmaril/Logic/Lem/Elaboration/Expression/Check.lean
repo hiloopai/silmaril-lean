@@ -223,15 +223,26 @@ def groupedGlobal {F : Fragment} {n} : Inference.Expr F n → Bool
   | .lam b => groupedGlobal b
   | .app f x => groupedGlobal f || groupedGlobal x
 
-/-- The solver may erase a list element's grouping even when no
-preceding global has an ambiguous scheme. It may be hidden by a
-consumer whose result type is clear. -/
-def groupedListUse {F : Fragment} {n d} {Γ : Ctx n d} {a : Ty n} : Term F Γ a → Bool
-  | .lam b => groupedListUse b
-  | .app (b := b) f x =>
-    (match b with | .list t => !TupleShape.clear t | _ => false) ||
-      groupedListUse f || groupedListUse x
+mutual
+
+/-- A collection of two or more elements needs a common source type,
+even when hidden by a consumer. Inspect only the resolvable syntax.
+Forcing a reconstructed term here would block kernel reduction on
+casts between extensionally equal nominal types. -/
+def needsListKeys : Surface.ExprNode → Bool
+  | .list (_ :: _ :: _) => true
+  | .list xs | .tuple xs => needsListKeys.any xs
+  | .paren ⟨_, x⟩ | .block ⟨_, x⟩ | .lambda _ ⟨_, x⟩ => needsListKeys x
+  | .app ⟨_, x⟩ ⟨_, y⟩ | .binop ⟨_, x⟩ _ ⟨_, y⟩ | .cons ⟨_, x⟩ ⟨_, y⟩
+  | .letIn ⟨_, _, ⟨_, x⟩⟩ ⟨_, y⟩ => needsListKeys x || needsListKeys y
+  | .ite ⟨_, c⟩ ⟨_, t⟩ ⟨_, f⟩ => needsListKeys c || needsListKeys t || needsListKeys f
   | _ => false
+
+def needsListKeys.any : List Surface.Expr → Bool
+  | [] => false
+  | ⟨_, x⟩ :: xs => needsListKeys x || needsListKeys.any xs
+
+end
 
 /-- With no expected group, a list of several ambiguous elements still
 needs one common key. This also applies to a root expression hook. -/
@@ -273,7 +284,7 @@ def synthGroup (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps :
           else none
         match inferred with
         | some v =>
-          if groupedListUse v.2.term then synthNodeKeys w ns ps fuel recur ls Γ δ e (some v.1) group
+          if needsListKeys e.val then synthNodeKeys w ns ps fuel recur ls Γ δ e (some v.1) group
           else .ok v
         | none => synthNodeKeys w ns ps fuel recur ls Γ δ e hint group
     match group with

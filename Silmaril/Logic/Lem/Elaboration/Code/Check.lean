@@ -47,7 +47,7 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
       let g ← generalizeResolved e.span u
       -- Keep the principal Core witness. The additional pass can only
       -- reject a use which fails at that rigid scheme in the source scope.
-      if groupedGlobal u.val || groupedListUse g.body.term then
+      if groupedGlobal u.val || needsListKeys e.val then
         let _ ← checkBodyGroup fuel w hook ns g.sig e
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
