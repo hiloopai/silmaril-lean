@@ -63,6 +63,12 @@ theorem expand_models (M : HOLLight.Model.{u} S.sig) :
     Discrete.mk (expand M) ∈ (Pure.room S).modelsOf (axioms.obj S) :=
   Proofs.Logic.Isabelle.Institution.expand_models M
 
+/-- These two closed rule instances determine the judgment on the Boolean carrier. -/
+theorem judge_eq_truth_of_tests (M : Pure.Model.{u} S)
+    (ht : Pure.Valid M (truthTest S)) (hr : Pure.Valid M (reflectionTest S)) :
+    M.judge = Carrier.Truth :=
+  Proofs.Logic.Isabelle.Institution.judge_eq_truth_of_tests M ht hr
+
 /-- Exact characterization, including necessity. -/
 theorem models_iff (M : Pure.Model.{u} S) :
     Discrete.mk M ∈ (Pure.room S).modelsOf (axioms.obj S) ↔ M.judge = Carrier.Truth :=

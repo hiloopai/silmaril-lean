@@ -67,6 +67,15 @@ inductive Rule : Formula → Prop where
 /-- Well-typed instances of the four schemas. -/
 def axioms : Axioms := instances Rule
 
+/-- Reflexivity for the identity on Booleans, the object encoding of truth. -/
+def truthTest (S : HolSig) : Pure.Sentence S :=
+  ⟨.trueprop Tm.truth, HasType.truth⟩
+
+/-- Object equality of true and false implies their Pure equality. -/
+def reflectionTest (S : HolSig) : Pure.Sentence S :=
+  ⟨.imp (.trueprop (Tm.equal .bool Tm.truth Tm.falsity)) (.eq .bool Tm.truth Tm.falsity),
+    HasType.equal trivial HasType.truth HasType.falsity, HasType.truth, HasType.falsity⟩
+
 abbrev inst := AxiomFamily.extension Pure.inst.{u} axioms
 
 /-- The identity on signatures and sentences, with restriction of models. -/
