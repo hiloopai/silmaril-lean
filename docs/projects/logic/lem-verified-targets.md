@@ -12,7 +12,7 @@ profiles. Use its `.hol` and `.isa` developments separately for meaning.
 | --- | --- |
 | Which declaration did the linker select? | The active job with its scope, span, original parsed representation and publication. |
 | What does the translated term mean? | The checked source history and a representation of the retained instances in one target model. |
-| Does an external script denote that term? | Separate checks of emitted syntax, argument order, type instantiation, name resolution and theory imports in the actual prover. |
+| Does an external script denote that term? | [Validate the elaborated expression or claim](lem-emitted.md) against a readback from the actual prover. Extra library assumptions require separate checks. |
 
 ## A worked case
 
@@ -56,7 +56,7 @@ example (isa : Bool) :
 
 The claim examples use canonical components for the other collection
 primitives. The `prepend` comparison checks an independent interpretation.
-Neither result certifies the two printers. See the [list site inventory](lem-lists.md)
+The [native replay](lem-emitted.md) tests infix and prefix uses in a separate client. See the [list site inventory](lem-lists.md)
 for the full source hash and the other declarations.
 
 ### Continuing the link

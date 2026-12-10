@@ -1,0 +1,46 @@
+(* In place of open lemLib, prove and inspect the actual assertion term. *)
+fun typ a =
+  case dest_thy_type a of
+    {Thy="min", Tyop="bool", Args=[]} => ["bool"]
+  | {Thy="num", Tyop="num", Args=[]} => ["nat"]
+  | {Thy="list", Tyop="list", Args=[x]} => "list" :: typ x
+  | {Thy="pair", Tyop="prod", Args=[x,y]} => "prod" :: typ x @ typ y
+  | {Thy="min", Tyop="fun", Args=[x,y]} => "arr" :: typ x @ typ y
+  | _ => raise Fail "unsupported type"
+
+fun index x [] = raise Fail "free variable"
+  | index x (v::vs) = if aconv x v then 0 else 1 + index x vs
+
+fun expr vs t =
+  if is_var t then ["bound", Int.toString (index t vs)]
+  else if is_abs t then
+    let val (x,b) = dest_abs t in "abs" :: typ (type_of x) @ expr (x::vs) b end
+  else if is_comb t then "app" :: expr vs (rator t) @ expr vs (rand t)
+  else if aconv t boolSyntax.T then ["true"]
+  else if aconv t boolSyntax.F then ["false"]
+  else let val {Thy,Name,Ty} = dest_thy_const t
+       in ["const", Thy, Name] @ typ Ty end
+
+fun proposition th =
+  if null (hyp th) andalso
+     List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
+  then concl th else raise Fail "unexpected theorem dependencies"
+
+fun definition th =
+  let val (lhs,rhs) = dest_eq (proposition th)
+      val {Thy,Name,Ty} = dest_thy_const lhs
+  in ["hol", "def", Thy, Name] @ typ Ty @ expr [] rhs end
+
+fun row fields =
+  if List.exists (fn s => s = "" orelse List.exists Char.isSpace (String.explode s)) fields
+  then raise Fail "invalid field" else String.concatWith " " fields ^ "\n"
+
+val _ = proposition (prove (``client$addbits_h T F [] = [T; F]``, simp [addbits_h_def]))
+val out = TextIO.openOut "readback"
+val _ = List.app (fn th => TextIO.output (out, row (definition th))) [addbits_h_def, keepbit_def]
+
+fun lem_assertion name tm =
+  let val body = proposition (prove (tm, simp [keepbit_def]))
+  in if aconv body tm then
+       TextIO.output (out, row (["hol","claim",current_theory (),name] @ typ (type_of body) @ expr [] body))
+     else raise Fail "different assertion" end

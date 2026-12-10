@@ -48,7 +48,8 @@ def lowerPrefix : List Char → List Char
 
 def moduleName (t : Surface.Target) (x : String) : String :=
   match t with
-  | .hol => (String.ofList (lowerPrefix x.toList)).replace "-" "_"
+  -- Keep the single-character substitution reducible during kernel replay.
+  | .hol => String.ofList ((lowerPrefix x.toList).map fun c => if c = '-' then '_' else c)
   | .coq => String.ofList (lowerPrefix x.toList)
   | _ => x
 
