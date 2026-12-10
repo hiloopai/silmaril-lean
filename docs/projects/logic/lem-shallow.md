@@ -67,7 +67,13 @@ preparing both files. It proves the later Boolean assertion separately.
 The `Maybe` example takes the upstream [datatype][maybe-type] and
 [eliminator][maybe-elim] declarations verbatim. Its preparation certificate
 checks that `Maybe.maybe` is allocated with one type parameter and no
-size parameters. Allocation alone supplies no eliminator equation.
+size parameters. `Maybe.linked_ok` certifies the HOL link, including
+the eliminator. A second check certifies successful Isabelle selection.
+For the HOL runtime, `maybe_nothing` and `maybe_just` prove the
+default and payload equations at every pair of pointed carriers.
+The inputs are built by the realized nominal constructors. The proof
+compares finite field layouts with the [structural library](lem-structural.md)
+and uses the allocator's own prior type heads.
 
 `Parsed.standard_ok` proves equality with `Standard.linkSources` given
 successful `Standard.linkFiles` on the exact parse. `Parsed.resume_ok`

@@ -8,6 +8,8 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Defs
 namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Core Elaboration
 
+-- Structural recursion lets prepared and linked field types reduce to the
+-- same indexing functions when there are no external type references.
 mutual
 
 def typePaths : Surface.TypeNode → List Key
@@ -22,6 +24,12 @@ def argumentPaths : List Surface.Ty → List Key
   | ⟨_, x⟩ :: xs => typePaths x ++ argumentPaths xs
 
 end
+
+theorem argumentPaths_eq (xs : List Surface.Ty) :
+    argumentPaths xs = xs.flatMap (fun x => typePaths x.val) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => cases x; simp [argumentPaths, ih]
 
 def references (ds : List Surface.TypeDef) : List Key :=
   (ds.flatMap fun d => match d.body with

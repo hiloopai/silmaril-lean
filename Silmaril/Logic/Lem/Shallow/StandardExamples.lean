@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Shallow.Standard
 public import Silmaril.Logic.Lem.Standard.Thms
+public import Silmaril.Logic.Lem.Library.Structural.Maybe.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 /-! # Proving equations and imported assertions under the standard Lem policy -/
@@ -116,6 +117,72 @@ end
 def plan := lem_prepare% .hol files.val
 example : (⟨["Maybe"], "maybe", 1, 0⟩ : Core.TypeCtor) ∈ plan.val.groups.ledger.heads :=
   by decide +kernel
+
+open Core Library.Structural
+open Library.Structural.Maybe.Source (Input nominal params)
+
+def linked := lem_standard% files .hol
+
+theorem linked_ok : Standard.linkSources .hol _ = .ok linked :=
+  files.standard_ok (by decide +kernel)
+
+example : (Standard.linkFiles .isabelle files.val).isOk = true := by lem_rfl
+
+def ref := lem_export% linked.development ["Maybe", "maybe"]
+  ⟨2, .arr (.param 1) (.arr (.arr (.param 0) (.param 1)) (.arr (nominal 1) (.param 1)))⟩
+
+/-- Use the allocator's own list of prior heads. Compare the field
+layouts extensionally without hard-coding the standard catalogue. -/
+def family := linked.prepared.groups.families[0]'(by decide +kernel)
+def prior := family.schema.header.old
+theorem header_eq : family.schema.header = Maybe.header prior := by lem_rfl
+
+def checked : Source.Checked linked.prepared.groups (Maybe.header prior) (Maybe.group prior) :=
+  ⟨family, by lem_rfl, header_eq, Source.shape_injective (by lem_rfl)⟩
+
+section
+variable {P : Datatype.Adapter.Prepared} {old : List TypeCtor}
+  (c : Source.Checked P (Maybe.header old) (Maybe.group old)) (δ : TyEnv 2)
+
+private def hit (i : Fin 2) (x : Input P.types (k := 1) δ) : Bool :=
+  if Source.test (c.original c.law) c.eq Source.sizes (params P.types (k := 1) δ) 0 i x
+  then true else false
+
+private def payload (x : Input P.types (k := 1) δ) : (δ 0).carrier :=
+  Source.project (c.original c.law) c.eq Source.sizes (params P.types (k := 1) δ) 0
+    (1 : Fin 2) x (0 : Fin 1)
+
+private def rows (b : (δ 1).carrier) (f : (δ 0).carrier → (δ 1).carrier)
+    (x : Input P.types (k := 1) δ) :=
+  if hit c δ 1 x then f (payload c δ x) else if hit c δ 0 x then b else f (payload c δ x)
+
+def nothing : Input P.types (k := 1) δ :=
+  c.law.make Source.sizes (params P.types (k := 1) δ) 0 (0 : Fin 2) (fun i : Fin 0 => i.elim0)
+
+def just (x : (δ 0).carrier) : Input P.types (k := 1) δ :=
+  c.law.make Source.sizes (params P.types (k := 1) δ) 0 (1 : Fin 2) (fun _ => x)
+
+private theorem rows_nothing b f : rows c δ b f (nothing c δ) = b := by
+  unfold rows hit nothing
+  erw [Source.test_eq, Source.test_eq, c.law.test_make, c.law.test_make]
+  rfl
+
+private theorem rows_just b f x : rows c δ b f (just c δ x) = f x := by
+  unfold rows hit payload just
+  erw [Source.test_eq, c.law.test_make, Source.project_eq, c.law.select_make]
+  rfl
+
+end
+
+attribute [local irreducible] linked checked
+
+private theorem code (δ : TyEnv 2) b f x : ref.apply δ b f x = rows checked δ b f x := by lem_rfl
+
+theorem maybe_nothing (δ : TyEnv 2) b f : ref.apply δ b f (nothing checked δ) = b :=
+  (code δ b f _).trans (rows_nothing checked δ b f)
+
+theorem maybe_just (δ : TyEnv 2) b f x : ref.apply δ b f (just checked δ x) = f x :=
+  (code δ b f _).trans (rows_just checked δ b f x)
 
 end Maybe
 
