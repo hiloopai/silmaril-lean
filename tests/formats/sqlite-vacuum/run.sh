@@ -374,20 +374,6 @@ if "$lean_exe" in-place "$src" >"$scratch/inplace-refusal.out" 2>"$scratch/inpla
 fi
 grep -q "in-place VACUUM is unsupported" "$scratch/inplace-refusal.err"
 
-unsupported="$scratch/indexed.db"
-"$shell" "$unsupported" >/dev/null <<'SQL'
-PRAGMA page_size=512;
-CREATE TABLE t(id INTEGER PRIMARY KEY, x INTEGER);
-CREATE INDEX tx ON t(x);
-INSERT INTO t VALUES (1, 1);
-SQL
-unsupported_hash=$(sha256sum "$unsupported" | awk '{print $1}')
-if "$lean_exe" into "$unsupported" "$scratch/indexed-out.db" >"$scratch/indexed.out" 2>"$scratch/indexed.err"; then
-  echo "indexed unsupported fixture unexpectedly succeeded" >&2
-  exit 1
-fi
-[[ "$unsupported_hash" == "$(sha256sum "$unsupported" | awk '{print $1}')" ]] || { echo "unsupported INTO failure mutated source" >&2; exit 1; }
-grep -q "unsupported catalog object" "$scratch/indexed.err"
 
 autovac="$scratch/autovacuum.db"
 "$shell" "$autovac" >/dev/null <<'SQL'

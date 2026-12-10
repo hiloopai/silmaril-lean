@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Admission
 public import Silmaril.Formats.Sqlite.BTree.Rowid.Defs
+public import Silmaril.Formats.Sqlite.BTree.Wire.Tree.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Freelist.Defs
 public import Silmaril.Formats.Sqlite.Record.Defs
 
@@ -56,7 +57,7 @@ def readRowidTable (image : File.Image) (root : Nat) : Except Error Tree := do
     match row? with
     | none =>
         let pages := cursor.claimedPages.filter fun n => n != root && !spill.contains n
-        return ⟨rows.reverse, ⟨root, pages⟩, chains.reverse⟩
+        return ⟨.table rows.reverse, ⟨root, pages⟩, chains.reverse⟩
     | some row =>
         rows := (row.rowid, row.payload) :: rows
         unless row.overflowPages.isEmpty do
@@ -74,13 +75,45 @@ def schemaRow? (encoding : File.TextEncoding) (cell : Int64 × Bytes) : Option S
     | _ => none
   pure ⟨cell.1, kind, name, tableName, root.toInt.toNat, sql, cell.2⟩
 
+/-- Keep every index entry, including the records stored on interior
+pages. The sequence comes from the shared assembly, never a byte sort. -/
+def readIndex (image : File.Image) (root : Nat) : Except Error Tree := do
+  let tree ← match BTree.Wire.Tree.assembleImage image root with
+    | .ok tree => pure tree
+    | .error (.limit why) => throw (.unsupported s!"index reader limit: {reprStr why}")
+    | .error (.structural _) => throw .malformed
+  require (tree.family == .index) .malformed
+  let mut count := 0
+  for p in tree.tree.pagesEvidence do
+    let page ← fromOption .malformed (image.usablePage? p.number)
+    let h := p.header
+    require ((h.pointerArraySpan p.number).stop ≤ h.contentStart && h.contentStart ≤ page.length) .malformed
+    require (h.cellCount != 0 || (p.number == root && !p.kind.isInterior)) .malformed
+    let spans := p.cells.toArray.map fun c => { start := c.span.start, stop := c.span.stop }
+    require (BTree.Rowid.checkSpace page h.contentStart h.firstFreeblock h.fragmented spans) .malformed
+    count := count + h.cellCount
+  let records ← tree.entries.mapM fun entry => do
+    let .indexRecord bytes := entry | throw .malformed
+    let payload := Bytes.ofList bytes
+    require (Record.parse? (File.View.ofBytes payload)).isSome .malformed
+    pure payload
+  require (count == records.length) .malformed
+  pure ⟨.index records, tree.treeClaim, tree.overflowClaims⟩
+
 def readObject (image : File.Image) (row : SchemaRow) : Except Error Object := do
   if row.type == "view" || row.type == "trigger" then
     require (row.rootPage == 0 && row.sql.isSome) .malformed
     return ⟨row, none⟩
-  require (row.type == "table" && row.rootPage ≥ 2 && row.sql.isSome)
+  require (row.rootPage ≥ 2 && (row.type == "index" || (row.type == "table" && row.sql.isSome)))
     (.unsupported s!"unsupported catalog object {row.name}")
-  let tree ← readRowidTable image row.rootPage
+  let page ← fromOption .malformed (image.page? row.rootPage)
+  let tag ← fromOption .malformed (page.get? 0)
+  let kind ← fromOption .malformed (BTree.Wire.PageKind.ofTypeByte? tag.toNat)
+  let tree ← match kind.treeKind with
+    | .table =>
+        require (row.type == "table") .malformed
+        readRowidTable image row.rootPage
+    | .index => readIndex image row.rootPage
   pure ⟨row, some tree⟩
 
 def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
@@ -103,7 +136,8 @@ def decodeSupported (source : Bytes) : Except Error Supported := do
   noSideEffectsHeader image
   let headerPrefix ← firstPageHeader image
   let catalog ← readRowidTable image 1
-  let objects ← catalog.rows.mapM fun cell => do
+  let .table rows := catalog.contents | throw .malformed
+  let objects ← rows.mapM fun cell => do
     let row ← fromOption (.unsupported "unreadable catalog row") (schemaRow? image.header.encoding cell)
     readObject image row
   requireOwned image (catalog :: objects.filterMap Object.tree?)

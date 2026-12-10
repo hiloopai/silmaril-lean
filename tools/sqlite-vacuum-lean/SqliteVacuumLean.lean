@@ -12,8 +12,8 @@ private def usage : String :=
   "Native Lean VACUUM INTO slice. INTO creates DEST from SOURCE without mutating SOURCE.\n" ++
   "Existing non-empty destinations are refused. Existing empty destinations require\n" ++
   "--allow-empty-existing. URI filenames, attached schemas, WAL/sidecars,\n" ++
-  "auto_vacuum, indexes and WITHOUT ROWID tables are not\n" ++
-  "implemented. Rowid-table overflow chains are admitted in this stacked slice.\n"
+  "auto_vacuum and virtual tables are not\n" ++
+  "implemented. Table and index trees support overflow.\n"
 
 private def rejectSidecars (path : System.FilePath) : IO Unit := do
   for suffix in ["-journal", "-wal", "-shm"] do

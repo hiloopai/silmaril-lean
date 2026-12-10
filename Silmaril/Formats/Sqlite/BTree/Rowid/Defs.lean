@@ -91,7 +91,7 @@ private def claim (image : File.Image) (limits : Limits) (pages : Std.TreeSet Na
   return pages
 
 /-- Gaps in the sorted union of cells and freeblocks are fragment bytes. -/
-private def checkSpace (page : File.View) (content free fragments : Nat)
+def checkSpace (page : File.View) (content free fragments : Nat)
     (cells : Array File.Freeblocks.Span) : Bool := Id.run do
   if fragments > 60 then return false
   let some blocks := File.Freeblocks.read? page content (page.length / 4) free

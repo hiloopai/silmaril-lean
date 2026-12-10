@@ -35,8 +35,9 @@ See `sqlite3Vacuum`, `sqlite3RunVacuum` and `xferOptimization`.
 | Format boundary | Executable contract |
 | --- | --- |
 | Header | Same page size and encoding, format 4, no reserve, no pointer maps or trailing pages. Schema cookie increments modulo 2^32 |
-| Catalog | Rowid tables including sequence and statistics, views, triggers. Rewrite only rooted objects' root fields. Rootless virtual tables and index trees are refused |
+| Catalog | Rowid tables including sequence and statistics, views, triggers. Rewrite only rooted objects' root fields. Nullable index SQL is preserved. Rootless virtual tables are refused |
 | Rowid trees | Shared cursor, signed rowids and raw record bytes. Balanced interior levels up to depth 20. Shared local payload formula and linked overflow for tables and catalog |
+| Index trees | Shared whole-tree assembly, ordered records including interior payloads, WITHOUT ROWID primary trees and secondary indexes. Limits per tree include depth 20, 1,048,576 pages and 64 MiB per payload |
 | Ownership | Shared freelist scanner and ownership classifier cover the catalog, trees, overflow and free pages. Rebuild omits free pages |
 | Empty source | Previously populated empty catalog supported. Zero-byte and uninitialized format sentinels refused |
 
@@ -66,3 +67,12 @@ individual fixtures.
 [File format](https://sqlite.org/fileformat.html) ·
 [Page size](https://sqlite.org/pragma.html#pragma_page_size) ·
 [Auto-vacuum](https://sqlite.org/pragma.html#pragma_auto_vacuum)
+
+Index construction promotes an existing record at each page boundary.
+Its left subtree finishes the previous page. The record and any overflow
+pointer move up together. The readback check compares the complete
+in-order record sequence, including multiplicity. This relies on valid
+input order. It neither evaluates expressions nor repairs stale indexes.
+Tests include forced index reads, composite descending primary keys,
+NOCASE, partial and expression indexes, spilled interior records, a
+cycle refusal and writes to the rebuilt tables.

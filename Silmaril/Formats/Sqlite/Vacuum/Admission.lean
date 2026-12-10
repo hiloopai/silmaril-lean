@@ -35,8 +35,13 @@ abbrev Rows := List (Int64 × Bytes)
 
 /-- Rows retain all on-disk slots, including short records after ALTER and
 text that cannot be decoded losslessly as a Lean String. -/
+inductive Contents where
+  | table (rows : Rows)
+  | index (records : List Bytes)
+  deriving DecidableEq
+
 structure Tree where
-  rows : Rows
+  contents : Contents
   claim : Integrity.Ownership.TreeClaim
   chains : List Integrity.Ownership.ChainClaim
 
@@ -55,7 +60,7 @@ structure CatalogEntry where
   name : String
   tableName : String
   sql : Option String
-  rows? : Option Rows
+  contents? : Option Contents
   deriving DecidableEq
 
 structure Observation where
@@ -74,7 +79,7 @@ def Supported.observation (db : Supported) : Observation :=
     applicationId := h.applicationId, cacheSize := h.cacheSize
     objects := db.objects.map fun obj =>
       let row := obj.schema
-      ⟨row.rowid, row.type, row.name, row.tableName, row.sql, obj.tree?.map Tree.rows⟩ }
+      ⟨row.rowid, row.type, row.name, row.tableName, row.sql, obj.tree?.map Tree.contents⟩ }
 
 namespace Error
 

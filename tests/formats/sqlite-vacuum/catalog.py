@@ -62,3 +62,61 @@ compare("binary", """
         (1.0000000000000002),(9223372036854775807);
 """, """select rowid,typeof(x),hex(x),printf('%!.26g',x) from t order by rowid;""",
         "select count(*) from t;")
+
+compare("indexed", """
+    pragma page_size=512;
+    create table gone(n);
+    create table t(k integer primary key desc, v text unique, b blob);
+    create index expr on t(lower(v) desc) where k%2=1;
+    create index spilled on t(b desc);
+    create index empty on t(v) where k<0;
+    with recursive r(i) as (values(1) union all select i+1 from r where i<90)
+    insert into t(rowid,k,v,b)
+        select -i,i,'ABC'||i,cast(printf('%0600d',i) as blob) from r;
+    delete from t where k%11=0;
+    drop table gone; analyze;
+""", """
+    select rowid,k,hex(v),typeof(b),hex(b) from t not indexed order by rowid;
+    select rowid,lower(v) from t indexed by expr where k%2=1 order by lower(v) desc;
+    select rowid,hex(b) from t indexed by spilled order by b desc;
+    select * from sqlite_stat1 order by tbl,idx;
+""", "delete from t where k=1; insert into t values(100,'last',x'01'); select count(*) from t;")
+
+compare("primary", """
+    pragma page_size=512;
+    create table w(k text collate nocase, n int, tag text, b blob,
+                   primary key(k desc,n)) without rowid;
+    create index tags on w(tag,n desc);
+    with recursive r(i) as (values(1) union all select i+1 from r where i<100)
+    insert into w select 'Key'||(i%7),i,case when i%3!=0 then 't'||(i%8) end,
+        cast(printf('%0580d',i) as blob) from r;
+""", """
+    select k,n,typeof(tag),hex(tag),hex(b) from w order by k desc,n;
+    select tag,k,n from w indexed by tags order by tag,n desc;
+    select hex(b) from w where k='KEY2' and n=9;
+""", "update w set k='other' where n=9; select n from w where k='OTHER';")
+
+# Witness two interior levels and check the very small WITHOUT ROWID
+# records whose leaf padding must disappear upon promotion.
+db = base / "primary.lean"
+root = int(sql(db, "select rootpage from sqlite_schema where name='w'"))
+image = db.read_bytes()
+offset = (root - 1) * 512
+assert image[offset] == 2
+child = int.from_bytes(image[offset + 8:offset + 12], "big")
+assert image[(child - 1) * 512] == 2
+
+compare("tiny", """
+    pragma page_size=512;
+    create table t(k primary key) without rowid;
+    with recursive r(i) as (values(-83) union all select i+1 from r where i<24)
+    insert into t select i from r;
+""", "select k from t order by k;", "delete from t where k=0; select count(*) from t;")
+
+# Point the root's right child back to itself. Refuse before publication.
+bad = bytearray(image)
+bad[offset + 8:offset + 12] = root.to_bytes(4, "big")
+src, out = base / "cycle", base / "cycle-out"
+src.write_bytes(bad)
+assert subprocess.run([native, "into", src, out], capture_output=True).returncode == 1
+assert not out.exists() and src.read_bytes() == bad
