@@ -99,7 +99,7 @@ do not identify a pre-existing foreign constant from its printed name.
 With a checkout of Lem at the revision linked above, run
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests +Silmaril.Logic.Lem.Library.Word.Clients
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Tests +Silmaril.Logic.Lem.Library.Word.Clients +Silmaril.Logic.Lem.Library.Word.SequenceTests
 lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
 ```
 
@@ -117,3 +117,50 @@ arithmetic shifts at 32 and 64 bits, and a field with a wider result type.
 The replay exercises a slice only. Class-constrained externals, recursive
 BitSeq functions, other imported modules and the release's claims are
 outside that slice.
+
+## Signed sequences
+
+`Word.bitSequence` is a datatype with one constructor and three fields.
+`Representation.discover?` checks the complete allocated schemas against
+Word and [Maybe](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem),
+including tag and field order. It reuses [the Maybe view](lem-structural.md).
+`Shapes.iso` is a bijection between the independent `BitSeq` and the
+allocated carrier. `linked_constructor` obtains the actual canonical symbol
+and recovers every input from it, given the source declaration, its name,
+and the checked schemas in a datatype development with patterns. No value
+or semantic agreement is required of the caller. The second replay slice
+uses the original datatype declarations and a constructor and pattern client.
+It recovers finite, unbounded and zero-length payloads, including redundant
+sign bits. Structural equality keeps those distinctions.
+
+The reference functions in `BitSeq` give the equations of the Lem
+definitions independently of the linker. They do not replace source
+definitions. The following Lean theorems cover the content of the five
+conversion lemmas in Word.
+
+| Source lemma | Lean result |
+|---|---|
+| `boolListFrombitSeq_len` | `length_boolList` |
+| `bitSeqFromBoolList_nothing` | `fromBoolList_none` |
+| `boolListFromInteger_inverse_1` | `integer_infinite` |
+| `boolListFromInteger_inverse_2` | `infinite_integer` |
+| `integerFromBitSeq_inv` | `fromInteger_unbounded` |
+
+`clean_twice`, `clean_test` and `clean_value` prove that normalization is
+idempotent and preserves bit tests and the integer. `integer_eq` interprets
+the LSB-first concrete list with the sign appended at its high end.
+`resize_value`, `fromInteger_finite`, `test_fromInteger` and
+`machine_roundtrip` relate positive widths to the signed machine value
+and individual bits. A requested length of zero returns the cleaned
+original. In particular `fromInteger (some 0)` yields an unbounded
+sequence. A directly constructed sequence of length zero contains no
+testable bits but still carries a sign.
+
+`binary_finite` gives wraparound at the larger positive width.
+`binary_unbounded` covers an unbounded operand. Division and modulo reuse
+the [Num profile](lem-numbers.md), including the unspecified HOL4 integer
+zero-divisor functions. For −11 divided by 4 the sequence quotient is −3
+and the machine quotient is −2. `SequenceTests` also checks the source's
+padding for an empty prefix in `setBit` and an oversized logical shift.
+These results concern the reference functions. Correspondence for the
+recursive Lem bodies and their overloaded library instances remains open.

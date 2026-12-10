@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Isabelle.Logics.LK.Thms
+import Silmaril.Logic.Isabelle.Logics.LK0.Quotation.Defs
 meta import Lean.Util.CollectAxioms
 
 namespace Silmaril.Logic.Isabelle.Logics.LK
@@ -46,6 +47,33 @@ open LK0.Native in
 example : system.derives [judgment atZero] (judgment atOne) ∧
     ¬ (Consequence.FirstOrder.ND.system LK0.signature).derives [atZero] atOne :=
   ⟨of_lk0 shift_external, scope_obstruction⟩
+
+open scoped LK0.Quotation
+
+example {k} (a : LK0.Term k) :
+    isa_lk_term%[k | THE x :: i. x = ‹a›] = .the (.eq (.var 0) a.shift) := rfl
+
+example {k} (a : LK0.Term k) :
+    isa_lk%[k | ∀ x :: i. (THE y :: i. y = x) = ‹a›] =
+      .all (.eq (.the (.eq (.var 0) (.var 1))) a.shift) := rfl
+
+example (p : LK0.Formula 1) (a b : LK0.Term 1) :
+    isa_lk_term%[1 | if ‹p› then ‹a› else ‹b›] = LK0.Expr.cond p a b := rfl
+
+example (g : List (LK0.Formula 0)) :
+    isa_lk_seq%[0 | True, $g, False ⊢ False, True] =
+      seq [] ((LK0.ops _).top :: (g ++ [.bot])) [.bot, (LK0.ops _).top] := rfl
+
+example : (logic.{0} axioms).Derives Ground.signature ∅
+    (sentence isa_lk_seq%[0 | ∀ x :: i. x = x ⊢ ∃ y :: i. y = y]) :=
+  (Ground.derives_empty_iff system code _).mp (of_lk0 (LK0.all_ex _))
+
+#check_failure isa_lk%[0 | ∀ x :: bool. x = x]
+#check_failure isa_lk%[0 | ∀ x :: i. x x = x]
+#check_failure isa_lk%[0 | ‹fun _ : Nat => (LK0.Expr.bot : LK0.Formula 0)› ‹7›]
+#check_failure isa_lk%[0 | True ⟹ True]
+#guard_msgs (drop info) in
+#check_failure isa_lk_term%[0 | THE x :: i. x]
 
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]

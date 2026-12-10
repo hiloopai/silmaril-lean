@@ -65,6 +65,30 @@ Both overflow and inexact are then raised. See §§4.3, 7.4–7.6.
 These pure functions have no mutable environment or traps. Very large inputs
 may require expanding large powers of ten.
 
+## Literal and rounding error
+
+`ofScientificWith mode neg m s e` takes an operand sign `neg` and an
+exponent sign `s`. Set `x = m × 10^(if s then −e else e)` in ℚ.
+`ofScientificWith_round` identifies the datum and flags with direct
+rounding of that magnitude. The stored exponent can differ. For zero,
+`ofScientificWith_zero` gives the supplied sign and empty flags.
+
+For `x ≤ F.maxFinite.value`, `ofScientific_error` and
+`neg_ofScientific_error` give a finite datum with the appropriate sign
+and a nonnegative magnitude `r`. The signed absolute error is at most
+`10^(qexp F x) / 2`. This includes subnormals and values rounding to
+signed zero. The exponent is `max(qmin, floor(log₁₀ x) − p + 1)` for
+positive `x` and `qmin` at zero.
+
+More generally, `RoundSpec.error` and `ofScientificWith_error` give
+[`ErrorBound`][defs] under the same upper bound. Both nearest modes
+have the half-quantum bound. Each directed mode has absolute error
+strictly less than one quantum. Toward negative gives a signed lower
+bound, toward positive a signed upper bound, and toward zero gives
+`r ≤ x`. The [proof][error] uses the gap between distinct neighbors
+at the **input** exponent, even across a decade boundary. These are
+absolute bounds with no assumption that the result is normal.
+
 ## What is proved and tested
 
 For every nonnegative rational magnitude, [the proof][proof] finds the greatest
@@ -129,6 +153,7 @@ encoding rules. There are no decimal arithmetic instances or raw bit casts here.
 [defs]: ../../../Silmaril/Numeric/Ieee754/Decimal/Defs.lean
 [thms]: ../../../Silmaril/Numeric/Ieee754/Decimal/Thms.lean
 [proof]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Conversion.lean
+[error]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Error.lean
 [tests]: ../../../Silmaril/Numeric/Ieee754/Decimal/Examples.lean
 [conventions]: ../../conventions/numbers-and-floats.md
 [binary]: ../systems/compositional-isa/floating-point.md

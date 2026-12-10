@@ -33,25 +33,37 @@ def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Public
 
 /-- No foreign text justifies an equation. A scoped source specification
 must resolve to the exact class and type identities of the selected slot. -/
-inductive Origin (t : Surface.Target) (s : Scope) (cs : List Classes.Class) (o : Op) :
+inductive Origin (t : Surface.Target) (s : Scope) (info : Classes.Adapter.Inventory) (o : Op) :
     Surface.DeclNode → Prop where
-  | spec {x ascii ty} (a : Classes.Source.SignatureIn s.visible (Classes.Adapter.lookupClass s.visible cs) ty) :
+  | spec {x ascii ty} (a : Classes.Source.SignatureIn s.visible (Classes.Adapter.lookupClass s.visible info.classes) ty) :
       o.external t = true → s.key x.val = o.slot.key → ascii = o.slot.ascii →
       s.available x.val = true → s.validAlias x.val ascii = true →
-      a.qualified = o.profile → Origin t s cs o (.spec x ascii ty)
+      a.qualified = o.slot.profile → project info.context a.qualified = o.profile →
+      Origin t s info o (.spec x ascii ty)
+
+/-- Compare the body and requirements separately after aligning just the
+arity. The decision need not reduce a cast by nominal vector extensionality. -/
+def sameProfile : DecidableEq Classes.Qualified
+  | ⟨⟨n, x⟩, qs⟩, ⟨⟨m, y⟩, rs⟩ =>
+    if h : n = m then by
+      subst m
+      exact decidable_of_iff (x = y ∧ qs = rs) (by simp)
+    else isFalse (fun e => h (congrArg (fun q : Classes.Qualified => q.plain.arity) e))
 
 /-- Check a source slot independently of the availability of a value. -/
-def checkSource (t : Surface.Target) (s : Scope) (cs : List Classes.Class) (o : Op)
-    (d : Surface.Decl) : Check (PLift (Origin t s cs o d.val)) :=
+def checkSource (t : Surface.Target) (s : Scope) (info : Classes.Adapter.Inventory) (o : Op)
+    (d : Surface.Decl) : Check (PLift (Origin t s info o d.val)) :=
   match d with
   | ⟨span, .spec x ascii ty⟩ => do
-    let sig ← Classes.Source.signatureIn s.visible (Classes.Adapter.lookupClass s.visible cs)
+    let sig ← Classes.Source.signatureIn s.visible (Classes.Adapter.lookupClass s.visible info.classes)
       (1 + (span.stop.offset - span.start.offset)) ty
+    letI := sameProfile
     if ok : o.external t = true ∧ s.key x.val = o.slot.key ∧ ascii = o.slot.ascii ∧
-        s.available x.val = true ∧ s.validAlias x.val ascii = true ∧ sig.qualified = o.profile then
+        s.available x.val = true ∧ s.validAlias x.val ascii = true ∧ sig.qualified = o.slot.profile ∧
+        project info.context sig.qualified = o.profile then
       return ⟨by
-        obtain ⟨on, key, alt, free, valid, profile⟩ := ok
-        exact .spec sig on key alt free valid profile⟩
+        obtain ⟨on, key, alt, free, valid, profile, projected⟩ := ok
+        exact .spec sig on key alt free valid profile projected⟩
     else reject span ("incorrect collection specification for " ++ x.val)
   | d => reject d.span "expected a collection specification"
 
@@ -62,7 +74,7 @@ inductive Declaration (t : Surface.Target) : Frame → Scope → Surface.Decl �
       Declaration t w s ⟨span, .backendModules .openImport ts names⟩ Library.Adapter.importSite w
   | op {r} (cls : Component (Classes.Adapter.rules t) r D) (w : World) (hr : w.rules = some r)
       {s d} (o : Op) (h : (lib o).isSome) {v : World} (ext : Extension w v) :
-      Origin t s (Classes.Adapter.inventory (cls.readNotes hr) s.visible).classes o d.val →
+      Origin t s (Classes.Adapter.inventory (cls.readNotes hr) s.visible) o d.val →
       w.lookup o.slot.key = none → Realized o ((lib o).get h) v.frame →
       Declaration t w.frame s d o.publication
         (v.prepend (cls.note (ext.rules_eq.trans hr) (.definition o.slot.key o.profile))).frame
@@ -89,8 +101,8 @@ def install (w : World) (hr : w.rules = some r) (hd : w.types = D)
     else reject span "incorrect collection theory imports"
   | ⟨span, .spec x ascii ty⟩ => do
     let some o := external? t (s.key x.val) | reject span "unknown collection external"
-    let cs := (Classes.Adapter.inventory (cls.readNotes hr) s.visible).classes
-    (checkSource t s cs o ⟨span, .spec x ascii ty⟩).bind fun source => do
+    let info := Classes.Adapter.inventory (cls.readNotes hr) s.visible
+    (checkSource t s info o ⟨span, .spec x ascii ty⟩).bind fun source => do
       if pub : p = o.publication then
         if h : (lib o).isSome then
           match fresh : w.lookup o.slot.key with

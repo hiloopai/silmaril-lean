@@ -5,10 +5,50 @@ meta import Lean.Util.CollectAxioms
 
 namespace Silmaril.Logic.Isabelle.Logics.Catalogue
 
-example : Name.cube.axioms = Cube.axioms := rfl
-example : Name.ctt.axioms = CTT.axioms := rfl
-example : Name.ill.inst.{0} = ILL.inst := rfl
-example : Name.s43.inst.{0} = S43.inst := rfl
+universe u
+
+-- Check the source presentation of every entry, in catalogue order.
+example : manual.map Name.axioms =
+    [HOL.axioms, FOL.axioms, ZF.axioms, LK.axioms, ILL.axioms, T.axioms, S4.axioms, S43.axioms,
+      CTT.axioms, Cube.axioms, CCL.axioms, LCF.axioms, HOLCF.axioms] := rfl
+
+example : manual.map Name.inst.{u} =
+    [HOL.inst, FOL.inst, ZF.inst, LK.inst, ILL.inst, T.inst, S4.inst, S43.inst,
+      CTT.inst, Cube.inst, CCL.inst, LCF.inst, HOLCF.inst] := rfl
+
+-- Both directions of each fragment isomorphism come from the original development.
+example : (Name.comparison.{u} .hol).iso = HOL.fragmentIso := rfl
+example : (Name.comparison.{u} .fol).iso = FOL.fragmentIso := rfl
+example : (Name.comparison.{u} .zf).iso = ZF.fragmentIso := rfl
+example : (Name.comparison.{u} .lk).iso = LK.fragmentIso := rfl
+example : (Name.comparison.{u} .ill).iso = ILL.fragmentIso := rfl
+example : (Name.comparison.{u} .t).iso = T.fragmentIso := rfl
+example : (Name.comparison.{u} .s4).iso = S4.fragmentIso := rfl
+example : (Name.comparison.{u} .s43).iso = S43.fragmentIso := rfl
+example : (Name.comparison.{u} .ccl).iso = CCL.fragmentIso := rfl
+example : (Name.comparison.{u} .lcf).iso = LCF.fragmentIso := rfl
+example : (Name.comparison.{u} .holcf).iso = HOLCF.fragmentIso := rfl
+example : (Name.comparison.{u} .ifol).iso = IFOL.fragmentIso := rfl
+example : (Name.comparison.{u} .lk0).iso = LK0.fragmentIso := rfl
+example : (Name.comparison.{u} .illRestricted).iso = ILL.Restricted.fragmentIso := rfl
+example : (Name.comparison.{u} .s43Guarded).iso = S43.Guarded.fragmentIso := rfl
+
+example (w red : Bool) :
+    (Name.comparison.{u} (.cttProfile w red)).iso = CTT.fragmentIso w red := rfl
+
+example (D : CTT.Uniform.Domain) (w red : Bool) :
+    (Name.comparison.{u} (.cttFixed D w red)).iso =
+      Ground.fragmentIso (CTT.Uniform.system D w red) (CTT.code w) := rfl
+
+example (c : Silmaril.Calculi.LambdaCube.Corner) (p : Cube.Profile) :
+    (Name.comparison.{u} (.cubeProfile c p)).iso = Cube.fragmentIso c p := rfl
+
+-- Modal0.Quotation contains encoding theorems. The surface grammars are optional.
+run_elab do
+  for nm in (← Lean.getEnv).allImportedModuleNames do
+    if (`Silmaril.Logic.Isabelle).isPrefixOf nm && nm.components.contains `Quotation &&
+        nm != `Silmaril.Logic.Isabelle.Logics.Modal0.Quotation then
+      throwError "Catalogue.Thms imported the optional frontend {nm}"
 
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]

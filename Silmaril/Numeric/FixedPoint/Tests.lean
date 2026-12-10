@@ -61,3 +61,25 @@ example (F : Format) (x : Number F) :
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Number.rescale?_nearest_error
+
+-- Exact decimal input. The two long mantissas straddle the same binary midpoint.
+example : (0.100 : Option (Number .q1_15)).map Number.raw = some 3277 := by decide +kernel
+example : (2.5000000000000000001 : Option (Number whole)).map Number.raw = some 3 := by
+  decide +kernel
+example : (2.4999999999999999999 : Option (Number whole)).map Number.raw = some 2 := by
+  decide +kernel
+example : (1e40 : Option (Number .q1_31)) = none := by decide +kernel
+example : (1e-40 : Option (Number .uq0_8)).map Number.raw = some 0 := by decide +kernel
+example : (7.5 : Option (Number whole)) = none := by decide +kernel
+example : Number.ofScientific? .q1_15 .nearestTiesToEven (-10) (-1) = some lo := by decide +kernel
+example : (Number.ofScientific? whole .nearestTiesToEven (-85) (-1)).map Number.raw = some (-8) :=
+  by decide +kernel
+example : Number.ofScientific? whole .nearestTiesToAway (-85) (-1) = none := by decide +kernel
+example : Number.ofScientific? .uq0_8 .towardNegative (-1) (-40) = none := by decide +kernel
+example : (Number.ofScientific? .uq0_8 .towardPositive (-1) (-40)).map Number.raw = some 0 := by
+  decide +kernel
+
+/-- info: 'Silmaril.Numeric.FixedPoint.Number.ofScientific_error' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Number.ofScientific_error

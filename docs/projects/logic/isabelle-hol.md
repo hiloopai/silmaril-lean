@@ -119,12 +119,12 @@ deductive conservativity or completeness.
 | Entry point | What is checked |
 | --- | --- |
 | [`primitive_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Primitives.lean) | The whole curried function of a resolved Bool reference agrees under the shared structural carrier encoding. No target slot equation is required. |
-| [`installed_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Adapter.lean) | For the general library linker, use the actual key and scheme, designated carriers, and the symbol realization supplied by [`Library.Adapter.installed`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean). The same curried term denotes the encoded runtime reference. |
+| [`Boolean.installed_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Adapter.lean) | For the general library linker, use the actual key and scheme, designated carriers, and the symbol realization supplied by [`Library.Adapter.installed`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean). The same curried term denotes the encoded runtime reference. |
 | [`inline?`, `Inlined.eval_iff`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Thms.lean) | The executable pass accepts Boolean literals, Boolean locals, saturated applications of the six Bool symbols and the Boolean instance of the data conditional. Erasure identifies the original source term. Corresponding locals give equal values, including false. |
 | `Inlined.valid_iff`, `compare`, `extended_iff`, `runtime_iff` | Both directions hold for validity, the generic linked compiler, and transport through checked world extensions. The runtime comparison uses the original designated carriers. |
 | `Inlined.transfer` | A proof tree and validity of its additional global premises in one expanded model imply the source conclusion for every local assignment. |
 | `conditional_eval` | For an arbitrary result type, supply an equivalence at this assignment and evaluations of the guard and two arms. |
-| [`all_eval`, `every_eval`, `someWhere_eval`, `singleton_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Quantifiers.lean) | The [source operators](lem-sugar.md) use a linked full quantifier or Boolean enumeration. Unbounded quantification requires a carrier bijection and pointwise predicate agreement. Singleton membership lowers to actual equality on corresponding operands. |
+| [`all_eval`, `every_eval`, `someWhere_eval`, `singleton_eval_of_embedding`](../../../Silmaril/Logic/Lem/ToIsabelle/Quantifiers.lean) | Unbounded quantification uses a carrier bijection and pointwise predicate agreement. Singleton membership needs only an injection and a [source equality test](lem-sugar.md) certified by `Sugar.EqualityAt`. |
 
 [Bool's source checker][checker] verifies selected equations.
 `Import.source`, `Import.resolves` and `Op.lookup` pin the definitions,
@@ -163,6 +163,18 @@ operations. A method's spelling does not imply this law. For a lawful
 comparator, `compare_iff` compares the original translation with the
 equation compiled in a frame containing only the two operands' references.
 
+For `Basic_classes.unsafe_structural_equality` the
+[library](../../../Silmaril/Logic/Lem/Library/Basic/Operations.lean)
+proves the law by quantifying over all Boolean predicates. In particular
+the predicate recognizing the first operand distinguishes it from every
+unequal second operand. This is classical at function types.
+[`Basic.installed_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Adapter.lean)
+takes the realization and lookup at the canonical key and scheme. It
+transports the entire function to the object equality constant under a
+carrier bijection at the chosen assignment. `installed_compare` removes
+the outer comparison's slot and preserves the family judgment at all
+assignments. The operands can still contain linked references.
+
 Isabelle defines [`Pair_Rep a b`][product] by
 `λx y. x = a ∧ y = b`. The [object quotations](../../../Silmaril/Logic/Isabelle/HOL/Native/Product/Defs.lean)
 include that term, its range predicate and two choice-based projections.
@@ -185,8 +197,11 @@ to the range using the quoted domain predicate.
 implements the [componentwise algorithm][pairby] explicitly. On represented
 pairs it agrees with object equality for all inputs **if and only if**
 both supplied comparators are equality. Necessity uses nonemptiness of
-both factors. This construction does not enable an upstream Isabelle
-replacement for `pairEqualBy`.
+both factors. `Basic.pairBy_eval` proves agreement with the separate
+Core algorithm on encoded pairs even for arbitrary component comparisons.
+It requires the supplied HOL functions to implement those comparisons
+on the images of the injections. The [prover policy](../../../Silmaril/Logic/Lem/Library/Basic/Thms.lean)
+records the specification of `pairEqualBy` without publishing a symbol.
 
 [The congruence proof](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Congruence.lean)
 uses HOL type variables for the two components. Its one local premise
@@ -194,6 +209,58 @@ is `Trueprop (y = z)`. Apply `Native.argCong` to `Pair_Rep x` to
 derive `Trueprop (Pair_Rep x y = Pair_Rep x z)`. Reflexivity, equality
 reflection and Pure substitution suffice. `result_iff` identifies the
 conclusion at each assignment with equality of the two pairs.
+
+### Transfer to parsed library clients
+
+The [linked example](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Parsed.lean)
+checks selected Eq declarations, Isabelle infix directives, both class
+overrides and the unavailable pair specification. The small Bool import
+uses a conditional for `not`. `not_eq` proves agreement with the shared
+Bool operation. The example omits the default instance and tuple factories.
+Its clients include the following declarations.
+
+```lem
+open import Basic_classes
+val sameRight : forall 'a 'b. 'a -> 'b -> 'b -> bool
+let sameRight x y z = unsafe_structural_equality (x,y) (x,z)
+assert ext_test : sameRight false (fun (b : bool) -> if b then true else false) (fun (b : bool) -> b)
+```
+
+The [transfer theorems](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Thms.lean)
+identify the resolved symbol with the compiled Leibniz body.
+`sameRight_iff` compares the linked result with the Pure judgment at
+the two given carriers. `sameRight_of_eq` applies the congruence proof.
+For `ext_test`, function extensionality and two Boolean cases discharge
+its premise. `methods_eval` lowers the parsed constrained methods
+`viaEq` and `viaNe` to equality and its negation for **any** dictionary
+contents. This follows from the selected inline overrides.
+
+```lean
+module
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Thms
+
+open Silmaril.Logic.Lem.ToIsabelle.Basic.Example
+
+example : extTest.Holds := extTest_holds
+
+example (f g : Bool → Bool → Bool) (tag : Bool) :
+    viaEq bit f g tag false true = false :=
+  Bool.eq_false_iff.mpr (mt (viaEq_iff bit false f g tag true).mp Bool.false_ne_true)
+```
+
+`extTest_compare` equates the native judgment at the two functions with
+consequence from no premises for the translated named claim in
+`Development.isabelle`. The source contract admits the designated runtime.
+`counter_invalid` refutes the corresponding claim for unequal pairs.
+These results concern the checked definitions and that model class.
+The native proof has one local premise and no global premises.
+
+For external replay, generate Bool and Basic_classes in separate Lem
+invocations with auxiliary levels `all` and `auto` respectively.
+At `all` the generated Basic_classes inequality lemma contains a malformed
+chain of equalities. Isabelle2026 checked the generated client definitions
+and the two product assertions. The `QualifiedAuxiliary` proof of the
+deliberately false `counter` fails with the remaining goal `False`.
 
 ## Reproduce the checks
 

@@ -53,10 +53,10 @@ theorem ofRat?_eq_some_iff (q : ℚ) (x : Number F) :
     have hs : F.step ≠ 0 := two_zpow_ne_zero _
     simp [ofRat?, toRat, hs, ofRaw?_eq_some_iff]
 
-theorem rescale?_eq_some_iff (x : Number F) (mode : Ieee754.RoundingMode) (y : Number G) :
-    x.rescale? G mode = some y ↔ roundAt mode (-(G.fracBits : ℤ)) x.toRat = y.toRat := by
-  rw [rescale?, ofRaw?_eq_some_iff]
-  change _ ↔ (G.roundedRaw mode x.toRat : ℚ) * G.step = (y.raw : ℚ) * G.step
+theorem round?_eq_some_iff (q : ℚ) (mode : Ieee754.RoundingMode) (y : Number G) :
+    round? G mode q = some y ↔ roundAt mode (-(G.fracBits : ℤ)) q = y.toRat := by
+  rw [round?, ofRaw?_eq_some_iff]
+  change _ ↔ (G.roundedRaw mode q : ℚ) * G.step = (y.raw : ℚ) * G.step
   have hs : G.step ≠ 0 := two_zpow_ne_zero _
   simp [hs]
 
@@ -68,33 +68,61 @@ theorem rescale?_of_le (x : Number F) (G : Format) (mode : Ieee754.RoundingMode)
     (intMul_of_le (K := ℚ) he x.raw)
   apply Option.ext
   intro y
-  rw [rescale?_eq_some_iff, hf, ofRat?_eq_some_iff]
+  rw [rescale?, round?_eq_some_iff, hf, ofRat?_eq_some_iff]
+
+variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K] [FloorRing K]
 
 private theorem nearest_error {mode : Ieee754.RoundingMode}
-    (hm : mode = .nearestTiesToEven ∨ mode = .nearestTiesToAway) (q : ℚ) :
-    |(roundInt mode q : ℚ) - q| ≤ 1 / 2 := by
+    (hm : mode = .nearestTiesToEven ∨ mode = .nearestTiesToAway) (q : K) :
+    |(roundInt mode q : K) - q| ≤ 1 / 2 := by
   have h := Int.floor_add_fract q
   rw [abs_le]
   rcases lt_trichotomy (Int.fract q) (1 / 2) with hl | he | hu
   · rw [roundInt_nearest_of_fract_lt hm hl]
     constructor <;> linarith [Int.fract_nonneg q]
-  · have lo : (⌊q⌋ : ℚ) ≤ (roundInt mode q : ℚ) :=
+  · have lo : (⌊q⌋ : K) ≤ (roundInt mode q : K) :=
       Int.cast_le.mpr (floor_le_roundInt mode q)
-    have hi : (roundInt mode q : ℚ) ≤ (⌊q⌋ : ℚ) + 1 := by
+    have hi : (roundInt mode q : K) ≤ (⌊q⌋ : K) + 1 := by
       exact_mod_cast roundInt_le_floor_add_one mode q
     constructor <;> linarith
   · rw [roundInt_nearest_of_lt_fract hm hu, Int.cast_add, Int.cast_one]
     constructor <;> linarith [Int.fract_lt_one q]
 
-theorem rescale?_nearest_error {x : Number F} {y : Number G} {mode : Ieee754.RoundingMode}
-    (hm : mode = .nearestTiesToEven ∨ mode = .nearestTiesToAway)
-    (h : x.rescale? G mode = some y) : |y.toRat - x.toRat| ≤ G.step / 2 := by
-  have hs : 0 < G.step := two_zpow_pos _
-  have he := mul_le_mul_of_nonneg_right (nearest_error hm (x.toRat / G.step)) hs.le
-  rw [← (rescale?_eq_some_iff x mode y).mp h]
-  change |(roundInt mode (x.toRat / G.step) : ℚ) * G.step - x.toRat| ≤ G.step / 2
-  have scale (v : ℚ) : |v| * G.step = |v * G.step| := by rw [abs_mul, abs_of_pos hs]
+theorem grid_nearest_error {mode : Ieee754.RoundingMode}
+    (hm : mode = .nearestTiesToEven ∨ mode = .nearestTiesToAway) (e : ℤ) (q : K) :
+    |roundAt mode e q - q| ≤ 2 ^ e / 2 := by
+  have hs : (0 : K) < 2 ^ e := two_zpow_pos e
+  have he := mul_le_mul_of_nonneg_right (nearest_error hm (q / 2 ^ e)) hs.le
+  have scale (v : K) : |v| * 2 ^ e = |v * 2 ^ e| := by rw [abs_mul, abs_of_pos hs]
   rw [scale, sub_mul, div_mul_cancel₀ _ hs.ne'] at he
-  simpa [div_eq_mul_inv, mul_comm] using he
+  simpa [roundAt, div_eq_mul_inv, mul_comm] using he
+
+theorem roundedRaw_bounds (G : Format) (mode : Ieee754.RoundingMode) {q : ℚ}
+    (lo : G.storage.minValue * G.step ≤ q) (hi : q ≤ G.storage.maxValue * G.step) :
+    G.storage.minValue ≤ G.roundedRaw mode q ∧ G.roundedRaw mode q ≤ G.storage.maxValue := by
+  have hs : 0 < G.step := two_zpow_pos _
+  have hl := roundInt_mono mode ((le_div_iff₀ hs).mpr lo)
+  have hu := roundInt_mono mode ((div_le_iff₀ hs).mpr hi)
+  simpa [Format.roundedRaw] using And.intro hl hu
+
+theorem round?_down {q : ℚ} {y : Number G} (h : round? G .towardNegative q = some y) :
+    y.toRat ≤ q ∧ q < y.toRat + G.step := by
+  have hs : 0 < G.step := two_zpow_pos _
+  have hr : ⌊q / G.step⌋ = y.raw := (ofRaw?_eq_some_iff _ y).mp h
+  obtain ⟨hl, hu⟩ := Int.floor_eq_iff.mp hr
+  exact ⟨(le_div_iff₀ hs).mp hl, by simpa [toRat, add_mul] using (div_lt_iff₀ hs).mp hu⟩
+
+theorem round?_up {q : ℚ} {y : Number G} (h : round? G .towardPositive q = some y) :
+    y.toRat - G.step < q ∧ q ≤ y.toRat := by
+  have hs : 0 < G.step := two_zpow_pos _
+  have hr : ⌈q / G.step⌉ = y.raw := (ofRaw?_eq_some_iff _ y).mp h
+  obtain ⟨hl, hu⟩ := Int.ceil_eq_iff.mp hr
+  exact ⟨by simpa [toRat, sub_mul] using (lt_div_iff₀ hs).mp hl, (div_le_iff₀ hs).mp hu⟩
+
+theorem round?_towardZero (G : Format) (q : ℚ) :
+    round? G .towardZero q = round? G (if 0 ≤ q then .towardNegative else .towardPositive) q := by
+  have hs : 0 < G.step := two_zpow_pos _
+  have he : 0 ≤ q / G.step ↔ 0 ≤ q := by rw [le_div_iff₀ hs, zero_mul]
+  by_cases h : 0 ≤ q <;> simp [round?, Format.roundedRaw, roundInt, he, h]
 
 end Silmaril.Proofs.Numeric.FixedPoint
