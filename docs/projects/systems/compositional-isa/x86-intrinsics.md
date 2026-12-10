@@ -125,3 +125,43 @@ the ZF/PF/CF triples for greater, less, equal and unordered are 000, 001,
 lake build --wfail +Silmaril.X86.Intrinsics.Compare.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Compare.Examples
 ```
+
+## Packed integers, logic and k registers
+
+[Words.Defs](../../../../Silmaril/X86/Intrinsics/Words/Defs.lean) and
+[Words.Thms](../../../../Silmaril/X86/Intrinsics/Words/Thms.lean)
+use `Words.ofWidth` with byte, word, dword or qword lanes.
+`read` returns the [typed integer](../../../../Silmaril/Numeric/Integer.lean).
+`write` takes an explicit old destination and mask, with projection and
+active-lane congruence laws. These operations have no FP exceptions.
+
+| Register family (V prefix where supported) | Entry and restrictions |
+| --- | --- |
+| PADD/PSUB, PADDS/PSUBS, PADDUS/PSUBUS | `arith` wrapping B/W/D/Q and saturating B/W |
+| PMIN/PMAX, PAVG, PABS, PSIGN | Signedness for extrema, unsigned rounded-up B/W average, modular absolute value and negation |
+| PMULL, PMULHW/HUW, PMULHRSW | Low product, signed/unsigned high half, rounded scaled signed word product (wraps) |
+| AND/ANDN/OR/XOR PS/PD and PAND/PANDN/POR/PXOR | Bitwise on lane images, complement first operand for ANDN |
+| PCMPEQ/PCMPGT, VPCMP, VPTESTM/NM | All-ones vector result via `arith`, k result via `cmp` (0 or 6 for EQ or GT) or `test` |
+| MOVMSKPS/PD, PMOVMSKB, VPMOVx2M/M2x | `movMask` and `fromMask` |
+| PSLL/PSRL/PSRA, variable shifts, VPROL/ROR, VPSHLD/SHRD | `shift` with imm8, low 64 bits of XMM, or per-element unsigned counts. Double shifts and rotations reduce modulo element width |
+| VPTERNLOGD/Q, VPLZCNTD/Q, VPOPCNTB/W/D/Q | `ternlog` (destination is high selector bit), unary `arith` on second source |
+| KADD, KAND/N, KOR, KXOR/XNOR, KNOT, KSHIFT, KUNPCK | `K.eval`, `K.shift`, `K.unpack`. Select width before the operation and zero-extend the result |
+| KTEST, KORTEST, PTEST, VTESTPS/PD | `K.test` returns ZF, CF. For VTEST first extract both sign masks |
+
+Baseline legacy packed integers use SSE2. PABS, PSIGN and PMULHRSW
+require SSSE3. PMULLD, PCMPEQQ, PTEST and the additional B/W/D extrema
+arrived in SSE4.1, PCMPGTQ in SSE4.2. Most VEX integer forms use AVX
+at 128 bits and AVX2 at 256. Variable integer shifts require AVX2.
+Check the opcode table for element widths and encoding-specific variants.
+
+EVEX usually uses AVX512F for D/Q and BW for B/W, plus VL below 512
+bits. Exceptions include DQ for PMULLQ, D/Q mask moves and floating
+bitwise operations, CD for LZCNT, VBMI2 for double shifts, BITALG for
+B/W popcount, VPOPCNTDQ for D/Q popcount. K word logic and ORTEST use F,
+byte operations and word ADD/TEST use DQ, dword and qword use BW.
+There is no implied instruction for every mathematical parameter tuple.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Words.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Words.Examples
+```
