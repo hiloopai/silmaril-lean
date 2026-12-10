@@ -72,6 +72,9 @@ type before inserting dictionaries, including under local binders. -/
 def tryExpr (depth : Nat)
     (u : {u // Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e.val u})
     (hint : Option (Ty ps.length)) : Check (Option (Checked w ctx ns ps ls Γ e)) := do
+  -- A compound term may also apply an ordinary grouped function.
+  -- Let the enclosing checker transmit its original domain to the child.
+  if !(e.val matches .ident _) && Elaboration.groupedGlobal u.val then return none
   let some ⟨rs, hr⟩ := load w ctx.factories | reject e.span "invalid class instance table"
   let a ← match hint with
     | some a => pure a

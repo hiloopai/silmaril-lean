@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Inactive
+public import Silmaril.Logic.Lem.Classes.Adapter.Interfaces
 public import Silmaril.Logic.Lem.Classes.Adapter.Publication
 
 /-! # Typing and installation of class-specific declaration bodies -/
@@ -14,7 +15,7 @@ inductive Note where
   | cls (c : Class) (fields : List c.Field)
   | factory (k : Key) (r : Profile) (overridden : Option Profile)
   | specification (k : Key) (q : Spec)
-  | definition (k : Key) (q : Qualified) (formals : List Surface.Pattern := [])
+  | definition (k : Key) (q : Qualified) (shape : Option (Elaboration.Shape.Scheme q.plain) := none)
   | replacement (k : Key)
 
 /-- Freeze identities at their declarations. Subsequent definitions
@@ -35,9 +36,9 @@ def Inventory.add (info : Inventory) : Note → Inventory
                 context.erased := if is.isEmpty then c :: info.context.erased else info.context.erased }
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
-  | .definition k q ps =>
+  | .definition k q shape =>
     { info with context.qualified := (k, q) :: info.context.qualified
-                context.formals := (k, ps) :: info.context.formals }
+                context.inferred := (shape.toList.map fun x => (k, ⟨q.plain, x⟩)) ++ info.context.inferred }
   | .replacement k => { info with context.replacements := (k, alternative k) :: info.context.replacements }
 
 def Inventory.visible (info : Inventory) (ns : Namespace) : Inventory :=
@@ -57,13 +58,13 @@ has an empty dictionary prefix. -/
 def Inventory.spec (info : Inventory) (s : Scope) (x : String) : Option Spec :=
   info.specs.lookup (s.key x) <|> (s.pending.lookup x).map fun sig => (sig.params, ⟨sig.scheme, []⟩)
 
-/-- Mixed inference flattens tuple binders. Retain their original
-patterns for later calls, only if there was no specification. -/
+/-- Freeze an inferred grouping in the original lexical environment.
+Signed bindings already carry their original scheme in the namespace. -/
 def Inventory.valueNote (info : Inventory) (s : Scope) (x : String) (rhs : Surface.Expr) (q : Qualified) : Note :=
-  let ps := match info.spec s x, rhs.val with
-    | none, .lambda ps _ => ps
-    | _, _ => []
-  .definition (s.key x) q ps
+  let shape := if (info.spec s x).isSome || TupleShape.clear q.plain.body then none else
+    let (ps, e) := match rhs.val with | .lambda args b => (args, b.val) | u => ([], u)
+    (inferKey info.context s.visible ps e q.plain).map Subtype.val
+  .definition (s.key x) q shape
 
 /-- The alternate body must have exactly the original qualified scheme.
 Retain declared names for annotations and use hidden names for inference. -/

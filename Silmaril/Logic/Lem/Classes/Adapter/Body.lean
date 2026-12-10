@@ -91,6 +91,8 @@ def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
     match hg : Inference.generalize e with
     | none => reject rhs.span "cannot infer qualified definition"
     | some ⟨sig, src⟩ => do
+      if Elaboration.groupedGlobal e then
+        let _ ← checkAt v ns (Elaboration.inferredNames sig.arity) rhs fuel sig.body
       let ⟨hc⟩ ← requireClear rhs.span (clearUses src)
       match hq : B.qualify sig src with
       | none => reject rhs.span "cannot infer qualified definition"

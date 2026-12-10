@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Grouped
+public import Silmaril.Logic.Lem.Classes.Adapter.Interfaces
 public import Silmaril.Logic.Lem.Classes.Grouping.Thms
 public import Silmaril.Logic.Lem.Elaboration.Shape.Instance.Thms
 public import Silmaril.Logic.Lem.Elaboration.Shape.Thms
@@ -13,56 +13,6 @@ open Core
 open Elaboration (World Namespace Check reject Recur Premise)
 open Elaboration.Shape (Locals Reader Judgment)
 variable {F : Fragment} {n d : Nat} {s : Scheme} {Γ : Ctx n d}
-
-/-- Only original flat tuple formals may determine an otherwise
-ambiguous inferred domain. Every component must be unambiguous. -/
-inductive Formals : List Surface.Pattern → Ty n → Ty n → Prop where
-  | clear {ps a} : TupleShape.clear a → Formals ps a a
-  | pass {p ps a b t} : ¬TupleShape.clear (.arr a b) → TupleShape.clear a → Formals ps b t →
-      Formals (p :: ps) (.arr a b) (.arr a t)
-  | tuple {p ps xs a b t} : ¬TupleShape.clear (.arr a b) → ¬TupleShape.clear a → formalGroup p = some xs → 2 ≤ xs.length →
-      (Grouping.components a).length = xs.length → (Grouping.components a).all TupleShape.clear →
-      Formals ps b t → Formals (p :: ps) (.arr a b) (.arr (Grouping.tuple (Grouping.components a)) t)
-
-def formalKeys (ps : List Surface.Pattern) (a : Ty n) : Option {t // Formals ps a t} :=
-  if h : TupleShape.clear a then some ⟨a, .clear h⟩
-  else match ps, a with
-    | p :: rest, .arr a b => do
-      let ⟨t, ht⟩ ← formalKeys rest b
-      if hd : TupleShape.clear a then return ⟨.arr a t, .pass h hd ht⟩
-      else match hp : formalGroup p with
-        | none => none
-        | some xs =>
-          let ds := Grouping.components a
-          if ok : 2 ≤ xs.length ∧ ds.length = xs.length ∧ ds.all TupleShape.clear then
-            some ⟨.arr (Grouping.tuple ds) t, .tuple h hd hp ok.1 ok.2.1 ok.2.2 ht⟩
-          else none
-    | _, _ => none
-termination_by structural ps
-
-/-- Grouping belongs to the canonical plain interface. A different
-scheme in that slot is an error even for a clear carrier. -/
-def SchemeAt (ctx : Context) (ns : Namespace) (k : Elaboration.Key) (x : Elaboration.Shape.Scheme s) : Prop :=
-  ns.schemeBinding k = some ⟨s, x⟩ ∨ ns.schemeBinding k = none ∧
-    (TupleShape.clear s.body ∨ ∃ ps q, ctx.formals.lookup k = some ps ∧
-      ctx.qualified.lookup k = some q ∧ q.plain = s ∧ Formals ps s.body x.val)
-
-def schemeAt (ctx : Context) (ns : Namespace) (k : Elaboration.Key) (s : Scheme) :
-    Option {x : Elaboration.Shape.Scheme s // SchemeAt ctx ns k x} :=
-  match h : ns.schemeBinding k with
-  | none =>
-    if clear : TupleShape.clear s.body then some ⟨TupleShape.ofClear _ clear, .inr ⟨h, .inl clear⟩⟩
-    else match hp : ctx.formals.lookup k, hq : ctx.qualified.lookup k with
-      | some ps, some q => do
-        let ⟨t, ht⟩ ← formalKeys ps s.body
-        if ok : q.plain = s ∧ TupleShape.Valid t ∧ TupleShape.lower t = s.body then
-          return ⟨⟨t, ok.2⟩, .inr ⟨h, .inr ⟨ps, q, hp, hq, ok.1, ht⟩⟩⟩
-        else none
-      | _, _ => none
-  | some b =>
-    match hx : b.at? s with
-    | none => none
-    | some x => some ⟨x, .inl (h.trans (congrArg some ((b.at?_iff s x).mp hx)))⟩
 
 /-- The *whole* selected factory tree, interpreted at its original carrier. -/
 def ChosenAt (env : Given F Γ) (rs : List (Entry F)) (g : Goal n) (x : TupleShape.Key g.arg)
@@ -133,7 +83,7 @@ def keyedApp (ctx : Context) (go : Recur w ns ps) (read : Reader w ns ps ls Γ R
     let ⟨⟨s, u⟩, found⟩ ← expose w ctx k
     guard (!(Symbol.needs u).isEmpty)
     let σ ← proposeArgs w ctx ns ps ls Γ fuel s xs hint
-    guard (!clearCall u σ)
+    guard (!clearUse u σ || !TupleShape.clear (s.body.subst σ))
     return do
       let some ⟨body, declared⟩ := schemeAt ctx ns k s | reject f.span "missing or incompatible scheme tuple grouping"
       let args ← operands go read δ (s.body.subst σ) xs

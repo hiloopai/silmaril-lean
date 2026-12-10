@@ -23,24 +23,13 @@ theorem argument_eval {env : Given F Γ} {rs args} {u : Symbol F s} {σ : Fin s.
   · rintro rfl
     exact ⟨a, ha, e, he, value⟩
 
-private theorem formals_unique {n ps} {a b c : Ty n} (h : Formals ps a b)
-    (j : Formals ps a c) : b = c := by
-  induction h generalizing c <;> cases j <;> first | rfl | contradiction | congr 1; apply_assumption; assumption
-
 theorem scheme_unique {ctx ns k s} {x y : Elaboration.Shape.Scheme s}
     (h : SchemeAt ctx ns k x) (j : SchemeAt ctx ns k y) : x = y := by
-  by_cases hc : TupleShape.clear s.body
-  · exact (x.eq_of_clear hc).trans (y.eq_of_clear hc).symm
-  rcases h with h | ⟨h, h' | ⟨_, _, hs, _, _, a⟩⟩
+  rcases h with h | ⟨_, h⟩
   · rcases j with j | ⟨j, _⟩
     · simpa using h.symm.trans j
     · simp [j] at h
-  · contradiction
-  · rcases j with j | ⟨_, j' | ⟨_, _, js, _, _, b⟩⟩
-    · simp [h] at j
-    · contradiction
-    · cases Option.some.inj (hs.symm.trans js)
-      exact Subtype.ext (formals_unique a b)
+  · exact (x.eq_of_clear h).trans (y.eq_of_clear h).symm
 
 theorem selected_tree {ctx : Context} {ns : Elaboration.Namespace} {name : Elaboration.Key}
     {n d} {Γ : Ctx n d} {s : Scheme} {env : Given F Γ} {rs : List (Entry F)}

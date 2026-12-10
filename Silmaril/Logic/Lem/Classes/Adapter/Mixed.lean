@@ -20,14 +20,36 @@ inductive ChildOf {F : Fragment} (ns : Namespace) (ps ls : List String) (e : Sur
 
 abbrev CheckChildren (w : World) (ns : Namespace) := (ps : List String) → Elaboration.RecurKeys w ns ps
 
-def checkChild {w : World} {ns : Namespace} (go : CheckChildren w ns) (ps ls : List String)
+/-- An installer either passes the expected type key unchanged, or
+already has independent evidence of the same key at the bare name. -/
+def Delegated {n} {a : Ty n} (ctx : Context) (ns : Namespace) (ls : List String) (e : Surface.ExprNode)
+    (key : Option (TupleShape.Key a)) (group : Option (Ty n)) : Prop :=
+  group = key.map Subtype.val ∨ group = none ∧ ∃ p k,
+    Spine e p [] ∧ p.root.val ∉ ls ∧ key = some k ∧ Inferred (s := ⟨n, a⟩) ctx ns [] e k
+
+/-- A bare qualified alias has a dictionary prefix in the runtime world.
+Check its plain interface here and delegate the original term. -/
+def childKey {n} {a : Ty n} (ctx : Context) (ns : Namespace) (ls : List String) (e : Surface.Expr)
+    (key : Option (TupleShape.Key a)) : Check {g // Delegated ctx ns ls e.val key g} :=
+  match key with
+  | none => .ok ⟨none, .inl rfl⟩
+  | some k => do
+    if let some ⟨(p, []), hp⟩ := spine e.val then
+      if free : p.root.val ∉ ls then
+        if let some ⟨actual, ha⟩ := inferKey ctx ns [] e.val ⟨n, a⟩ then
+          if eq : actual = k then return ⟨none, .inr ⟨rfl, p, k, hp, free, rfl, eq ▸ ha⟩⟩
+          else reject e.span "conflicting qualified tuple grouping"
+    return ⟨some k.val, .inl rfl⟩
+
+def checkChild {w : World} {ns : Namespace} (go : CheckChildren w ns) (ctx : Context) (ps ls : List String)
     (e : Surface.Expr) {n d : Nat} (Γ : Ctx n d) (a : Ty n) (key : Option (TupleShape.Key a)) :
     Check {v : Term w.frag Γ a × DeclPremise w.frag //
       ChildOf ns ps ls e.val v.1 v.2 ∧ v.2.Lowered (w := w)} :=
   if h : n = ps.length ∧ d = ls.length then
     match n, d, h.1, h.2, Γ, a, key with
     | _, _, rfl, rfl, Γ, a, key => do
-      let ⟨ty, child⟩ ← go ps ls Γ (.empty Γ) e (some a) (key.map Subtype.val)
+      let group ← childKey ctx ns ls e key
+      let ⟨ty, child⟩ ← go ps ls Γ (.empty Γ) e (some a) group.val
       if eq : ty = a then
         let c := eq ▸ child
         return ⟨(c.term, c.declPremise), .mk _, c.lowers⟩
@@ -94,7 +116,7 @@ def mixedValue (go : CheckChildren w s.visible) (name : Option Elaboration.Key) 
     (h : Destination w s info d.val e (ps, q) k p note) : Check (CheckedChange w s d info) :=
   if hv : q.Valid ∧ (w.lookup k).isNone then
     (expectedKey s.visible name q.plain e.span).bind fun key =>
-    (checkChild go ps (slots q) e q.ctx q.plain.body key).bind fun ⟨(t, c), ht, hc⟩ => do
+    (checkChild go info.context ps (slots q) e q.ctx q.plain.body key).bind fun ⟨(t, c), ht, hc⟩ => do
     have hf := Option.isNone_iff_eq_none.mp hv.2
     return ⟨_, .add w k _ _ hf, _, _, _, .value t h hv.1 hf ht, by simpa using hc⟩
   else reject d.span "invalid qualified scheme or duplicate definition"
@@ -105,7 +127,7 @@ def mixedFactory (go : CheckChildren w s.visible) (fuel : Nat) : Check (CheckedC
   let k := s.key (factoryName d.span)
   if h : freshInstance s info.context r ∧ (w.lookup k).isNone then
     have hf := Option.isNone_iff_eq_none.mp h.2
-    let check := fun i => checkChild go a.params (slots r.spec) (a.bodies i) r.spec.ctx
+    let check := fun i => checkChild go info.context a.params (slots r.spec) (a.bodies i) r.spec.ctx
       (r.cls.field r.spec.plain.body i) (fieldKey s.visible r i)
     (Elaboration.gather check).bind fun fields =>
     let xs := fun i => (fields i).val.1
