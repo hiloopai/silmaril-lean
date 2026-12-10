@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Admission
 public import Silmaril.Formats.Sqlite.BTree.Rowid.Defs
-public import Silmaril.Formats.Sqlite.Integrity.Ownership.Defs
+public import Silmaril.Formats.Sqlite.Integrity.Freelist.Defs
 public import Silmaril.Formats.Sqlite.Record.Defs
 
 /-! # Reading and interpreting admitted VACUUM sources
@@ -92,14 +92,11 @@ def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
   require (image.pageCount == image.physicalPageCount) (.unsupported "trailing physical pages are refused")
 
 def requireOwned (image : File.Image) (trees : List Tree) : Except Error Unit := do
-  let freelist ← fromOption (.unsupported "invalid freelist ownership/accounting") (File.freelist? image)
-  let claims : Integrity.Ownership.Claims := {
-    trees := trees.map Tree.claim, chains := trees.flatMap Tree.chains
-    freelist := Integrity.Ownership.FreelistClaim.ofFile freelist }
-  match Integrity.Ownership.classify (Integrity.Ownership.Frame.ofImage image) claims with
-  | .owned => pure ()
-  | .invalid _ => throw .malformed
-  | .unsupported _ => throw (.unsupported "unsupported page ownership frame")
+  match Integrity.Freelist.checkImage image (trees.map Tree.claim) (trees.flatMap Tree.chains) with
+  | .valid => pure ()
+  | .refused why => throw (.unsupported s!"invalid freelist ownership/accounting: {reprStr why}")
+  | .corrupt diagnostics => throw (.invalidOwnership diagnostics)
+  | .unsupported gap => throw (.unsupported s!"unsupported page ownership frame: {reprStr gap}")
 
 def decodeSupported (source : Bytes) : Except Error Supported := do
   let image ← fromOption Error.malformed (File.parse? source)
