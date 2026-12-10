@@ -108,16 +108,20 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
         let next ← checked (Slot.install t sym (slots.getD (t, sym) {}) u)
         slots := slots.insert (t, sym) next
         installed := installed + 1
+  if file.filename == "library/bool.lem" then
+    for target in [Target.hol, .isabelle] do
+      unless ← checked (Directives.Linker.Tests.checkBool target file.source) do
+        throw <| IO.userError s!"Bool.lem representations failed for {repr target}"
   if file.filename == "library/debug.lem" then
     for target in [Target.hol, .isabelle] do
       unless ← checked (checkDebug target file.source) do
         throw <| IO.userError s!"Debug.lem failed through the linker for {repr target}"
   if file.filename == "library/function.lem" then
     checkConst file slots
-    let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 6).take 70)
+    let block := String.intercalate "\n" ((file.source.splitOn "\n").drop 6)
     for target in [Target.hol, .isabelle] do
       unless ← checked (Directives.Linker.Tests.checkFunction target block) do
-        throw <| IO.userError s!"Function.lem lines 7–76 failed through the linker for {repr target}"
+        throw <| IO.userError s!"Function.lem lines 7–78 failed through the linker for {repr target}"
   return installed
 
 private def inspect (directory : System.FilePath) (path : String)

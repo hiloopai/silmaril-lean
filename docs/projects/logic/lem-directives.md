@@ -55,6 +55,28 @@ stated equations on all carriers. This policy is separate from the
 [HOL4 kernel name checks](logic-hol4.md). It proves nothing about an
 external string parser or an unknown theory.
 
+The optional
+[Boolean token adapter](../../../Silmaril/Logic/Lem/Directives/Linker/BooleanTokens.lean)
+assigns logical meanings to the five HOL and five Isabelle spellings
+from Bool.lem. `BooleanTokens.adapter t D` emits the existing
+[negation and binary combinators](../../../Silmaril/Logic/Lem/Sugar/Operators/Thms.lean).
+Each interpretation is independent of the name being replaced.
+The verifier must still establish the equation on all inputs.
+
+With the directive adapter first and
+[pattern rules](lem-patterns.md) for the original definitions, the
+[composed policy](../../../Silmaril/Logic/Lem/Directives/Linker/BooleanTokens/Defs.lean)
+is `BooleanTokens.withPatterns t D`.
+[`BooleanTokens.lowered`](../../../Silmaril/Logic/Lem/Directives/Linker/BooleanTokens/Thms.lean)
+proves the indicated propositional law for every lowered token under
+arbitrary binders, even after further files extend the runtime.
+`BooleanTokens.linked_infix` needs only a development, an input
+occurrence and selection at that target. It resolves the original name
+to a canonical key whose symbol agrees with a term satisfying the
+logical law. The scalar library can also retain representation sites as
+obligations. When it takes priority, recording a site supplies no
+such equation.
+
 For the standalone policy, `linked_directive` accounts for every active
 directive in the original inputs. `linked_template` gives the checked
 source equation for every selected term representation, inline and
@@ -72,8 +94,8 @@ The [use-site checker](../../../Silmaril/Logic/Lem/Directives/Linker/Use.lean)
 specializes the stored term without resolving its free globals again.
 The original definition remains in `Frame.bodyAt`. A checked override
 updates `World.inlineAt` using `Extension.replace`. Joint inference
-supplies type hints only. Both application children are
-checked by the enclosing policy. Local binders shadow global names.
+supplies type hints only, including for ordinary applications with
+inline arguments such as `uncurry const`. Both children are checked by the enclosing policy. Local binders shadow global names.
 `Unfold.ordinary` and `Apply.ordinary` recover the corresponding global
 and application judgments with equal values on all environments.
 For the standalone policy, `ordinary` removes **all** adapter steps
@@ -237,7 +259,7 @@ drawn from ground instances of the translated premises.
 ## Checks and corpus limits
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Linker.Examples +Silmaril.Logic.Lem.Directives.Linker.Tests +Silmaril.Logic.Lem.Directives.Linker.Targets +Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.Examples +Silmaril.Logic.Lem.Directives.Linker.Tests +Silmaril.Logic.Lem.Directives.Linker.Targets +Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
 python3 -B tests/lem/directives.py
 ```
 
@@ -251,14 +273,23 @@ of requested backends. It supplies canonical identities and arities from
 the typed AST. The [Lean driver](../../../tests/lem/directives/Corpus.lean)
 compares subjects, operation kinds and destinations, then installs updates
 in order within each file. It also links the unchanged
-[lines 7–76 of Function.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L7-L76)
+[lines 7–78 of Function.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L7-L78)
 and an importing client for HOL and Isabelle using the supplied
-combinator interpretations. This
-includes seven definitions and excludes the initial source imports and
-the final pattern definition of uncurry. Of five calls, the first tests
-partial application beneath a binder. The next four have no remaining
-global references. The default policy refuses the same input. The
-replay also checks the entire
+combinator interpretations. It includes all eight definitions through
+`uncurry`. The initial source imports are excluded. The client
+checks partial application under a binder, four calls with no remaining
+global references and two higher-order uses of `uncurry`. Removing
+the supplied interpretations makes the same input fail at a backend
+expression.
+
+The replay also links the complete
+[Bool.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem)
+for HOL and Isabelle. It checks the exact five replacement keys in
+order, all 22 assertion values and two client calls. The pattern
+adapter handles the original match definitions. A regression rejects
+a disjunction spelling for a function implementing conjunction.
+
+The replay checks the complete
 [Debug.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/debug.lem)
 on both targets with the scalar adapter and a client that passes each
 debugging function's output to a polymorphic inline. A separate
@@ -278,7 +309,7 @@ The second row uses separate OCaml probes while Lean reads the unchanged
 files. `library/transform.lem` needs the spelling `findNonPure` in place of
 `find_non_pure`. The warning test uses a prefix. Two class tests use
 prefixes with a numeric annotation or explicit bit literals. The remaining
-eleven type errors have no directive effects. Neither the probes nor the
-replay establish whole-file typing, correctness of resolution, or semantic
-agreement of the 1,337 term and 708 type representations. See the
+eleven type errors have no directive effects. The two rows count directive processing. They do not
+establish whole-corpus typing, correctness of resolution, or semantic
+agreement of all 1,337 term and 708 type representations. See the
 [surface comparison](lem-surface.md) for the two syntax errors.
