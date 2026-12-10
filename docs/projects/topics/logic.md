@@ -36,6 +36,8 @@ For a model of strategies and effects, see [game semantics](../games.md).
 
 - **[Lambda calculi](../lambda-cube.md)** — Eight cube corners, STLC categorical semantics,
   System F/Fω parametricity and institution graphs.
+- **[Lem source language](../logic/lem-surface.md)** — File parser, untyped syntax,
+  source imports and grammar coverage against the upstream parser.
 - **[Type theories](../logic-type-theory.md)** — Extensional and intensional MLTT (W-types,
   indexed and mutual inductives, set models), λΠ-modulo (LF) presentations and native encodings,
   and the calculus of inductive constructions, as institutions.
