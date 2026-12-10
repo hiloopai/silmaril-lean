@@ -18,7 +18,7 @@ def writeSite :=
     (d.scalarTerm (.comparison .integer .lt))
   w.numeral .integer (factory true)
 
-def writeBitsBody := (success ((writeSite s t).check
+@[inline] def writeBitsBody := (success ((writeSite s t).check
   ((binding? Text.boolListFromInteger "boolListFromInteger").get (by lem_rfl))
   (int.arr signedBits) true (writeNames true)) (by lem_rfl)).val
 
@@ -26,7 +26,7 @@ def writeBits : Int → Bool × List Bool := (writeSite s t).eval (writeBitsBody
 
 def withWriteBits := (writeSite s t).publish ["Word", "boolListFromInteger"] (writeBitsBody s t)
 
-def writeSeqBody := (success ((withWriteBits s t).check
+@[inline] def writeSeqBody := (success ((withWriteBits s t).check
   ((binding? Text.bitSeqFromInteger "bitSeqFromInteger").get (by lem_rfl))
   ((opt .nat).arr (int.arr seq)) true (writeNames true)) (by lem_rfl)).val
 

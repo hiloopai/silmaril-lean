@@ -44,7 +44,7 @@ def numbers :=
 
 /-- Monomorphic structural equality on natural. Build it from the
 Num order primitives so that checking a digit needs no quantifier. -/
-def naturalEq : Body (numbers s t).world.frag ⟨0,natural.arr (natural.arr .bool)⟩ :=
+@[inline] def naturalEq : Body (numbers s t).world.frag ⟨0,natural.arr (natural.arr .bool)⟩ :=
   let v := numbers s t
   .lam (.lam (.app (.app (.app ((Data.cond .bool).map v.world.data)
     (.app (.app (v.scalarTerm (.comparison .natural .lt)) (.var 1)) (.var 0)))
@@ -70,7 +70,7 @@ def writeNames (signed : Bool) : Namespace :=
 def digitBinding :=
   (binding? Text.boolListFromNatural "boolListFromNatural").get (by lem_rfl)
 
-def digitTerm :=
+@[inline] def digitTerm :=
   (success (functional (naturalSite s t) (writeNames false) digitBinding digitsTy) (by lem_rfl)).val
 
 abbrev Digits := List Bool → Nat → List Bool
@@ -78,8 +78,11 @@ def digitStep : Digits → Digits := (naturalSite s t).eval (digitTerm s t)
 
 /-- Run the checked right-hand side with access only to smaller remainders.
 The clause proof shows its value is independent of the out-of-domain case. -/
-def extract (xs : List Bool) (n : Nat) : List Bool :=
-  digitStep s t (fun ys m => if m < n then extract ys m else []) xs n
+def runDigits (next : Digits → Digits) (xs : List Bool) (n : Nat) : List Bool :=
+  next (fun ys m => if m < n then runDigits next ys m else []) xs n
 termination_by n
+
+/-- Capture the compiled functional once before descending. -/
+def extract : Digits := runDigits ((naturalSite s t).eval (digitTerm s t))
 
 end Silmaril.Logic.Lem.Library.Word.Bodies

@@ -51,14 +51,14 @@ def functional {s : Representation.Shapes (Scalar.types base)} {t}
 
 def aux := (binding? Text.integerFromBoolListAux "integerFromBoolListAux").get (by lem_rfl)
 
-def stepTerm := (success (functional (integerSite s t) (visible true) aux auxTy) (by lem_rfl)).val
+@[inline] def stepTerm := (success (functional (integerSite s t) (visible true) aux auxTy) (by lem_rfl)).val
 
 def step : (Int → List Bool → Int) → Int → List Bool → Int :=
   (integerSite s t).eval (stepTerm s t)
 
 /-- The identity seed is the source's empty-list case. Each cons supplies
 one application of the checked functional. No recursion primitive is needed. -/
-def auxBody : Body (integerSite s t).world.frag ⟨0,auxTy⟩ :=
+@[inline] def auxBody : Body (integerSite s t).world.frag ⟨0,auxTy⟩ :=
   let w := (integerSite s t).world
   let iter : Body w.frag ⟨0,(auxTy.arr auxTy).arr auxTy⟩ :=
     .lam (.lam (.lam (.app (.app
@@ -70,7 +70,7 @@ def accumulator : Int → List Bool → Int := (integerSite s t).eval (auxBody s
 
 def withAccumulator := (integerSite s t).publish ["Word", "integerFromBoolListAux"] (auxBody s t)
 
-def readBitsBody := (success ((withAccumulator s t).check
+@[inline] def readBitsBody := (success ((withAccumulator s t).check
   ((binding? Text.integerFromBoolList "integerFromBoolList").get (by lem_rfl))
   (signedBits.arr int) true) (by lem_rfl)).val
 
@@ -78,7 +78,7 @@ def readBits : Bool × List Bool → Int := (withAccumulator s t).eval (readBits
 
 def withReadBits := (withAccumulator s t).publish ["Word", "integerFromBoolList"] (readBitsBody s t)
 
-def readSeqBody := (success ((withReadBits s t).check
+@[inline] def readSeqBody := (success ((withReadBits s t).check
   ((binding? Text.integerFromBitSeq "integerFromBitSeq").get (by lem_rfl))
   (seq.arr int) true) (by lem_rfl)).val
 

@@ -30,7 +30,8 @@ theorem digitStep_eq : digitStep s t f a n =
 
 theorem extract_fixed : digitStep s t (extract s t) = extract s t := by
   funext a n
-  conv_rhs => rw [extract, digitStep_eq]
+  change digitStep s t (runDigits (digitStep s t)) a n = runDigits (digitStep s t) a n
+  conv_rhs => rw [runDigits, digitStep_eq]
   rw [digitStep_eq]
   by_cases e : n = 0
   · simp only [e, ↓reduceIte]
