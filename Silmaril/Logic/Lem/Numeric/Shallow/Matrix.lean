@@ -25,14 +25,15 @@ abbrev stop : NumExpr 4 := .mul (.var 0) (.add (.var 2) (.lit 1))
 abbrev pos : NumExpr 4 := .add start (.var 3)
 
 -- The nominal profile indexes its two singleton argument lists by Fin 1.
-abbrev arg : Ty 1 4 := .named vectorHead ([len] : List (NumExpr 4)).get ([.param 0] : List (Ty 1 4)).get
+abbrev arg : Ty 1 4 :=
+  .named vectorHead ([len] : List (NumExpr 4)).get (Datatype.Template.arguments ([.param 0] : List (Ty 1 4)))
 abbrev profile : FamilyProfile := ⟨1, 4,
   ⟨[.le (.add (.var 2) (.lit 1)) (.var 1), .le (.add (.var 3) (.lit 1)) (.var 0)], .arr arg (.param 0)⟩⟩
 abbrev sc := profile.scheme
 
 theorem admitted (s w i j : Nat) (a b : Core.Ty 0) :
     Adapter.InstanceType profile [s, w, i, j] [a] b ↔ i < w ∧ j < s ∧ b = .arr (Vector.vec a (s * w)) a := by
-  simp only [Adapter.InstanceType, profile, Satisfies]
+  simp only [Adapter.InstanceType, profile, arg, Satisfies, Datatype.Template.arguments_eq]
   simp only [List.forall_mem_cons, and_assoc]
   simp [Constraint.holds, Ty.erase, NumExpr.eval, Core.Ty.specialize, Core.Ty.subst, Vector.vec, len]
 
@@ -44,7 +45,7 @@ theorem in_bounds : Entails sc.ranges (.le (.add pos (.lit 1)) len) :=
 
 private theorem agree : arg = .vector (.param 0) len := by
   unfold arg Ty.vector
-  congr 1 <;> funext i <;> simp
+  congr 1; funext i; simp
 
 private def input (F : Fragment) :
     Expr F sc.ranges ((show Context 1 4 0 from fun _ => Fin.elim0).push arg) (.vector (.param 0) len) :=
