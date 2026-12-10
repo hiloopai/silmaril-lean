@@ -107,15 +107,37 @@ a proved route can match but contribute no coverage evidence.
 
 Ordinary definitions retain principal inference where the linker supports
 it. A single pattern can also suggest a complete input type from explicit
-annotations, Boolean literals, natural offsets, products and lists.
-File patterns can use pending monomorphic signatures. Every arm is then
-checked at the chosen type. Ambiguous inputs and multi-parameter functions
-can need annotations or a signature. Destructuring exports monomorphic
+annotations, Boolean literals, natural offsets, products, lists and
+fully applied constructors with visible monomorphic signatures.
+File patterns can use pending monomorphic signatures. Destructuring exports monomorphic
 symbols. This profile handles active plain bindings only. It leaves
 recursive groups, overloaded expression literals and type declarations
 to other adapters. Inactive patterns with no supported lexical reservation
 are rejected. There is no default value for unproved coverage, even
 when a particular scrutinee would match.
+
+### Inferring parameters from a match
+
+In [Basic_classes][comparisons], `boolCompare b1 b2` matches `(b1, b2)`
+against four Boolean rows. `orderingIsLess r` matches `r` against `LT`
+and a wildcard. Neither function has a signature. When no expected type
+is available, [`Linker.matchDomains?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
+looks for an immediate match under parentheses, blocks or a type
+annotation. It takes the first row yielding a complete type and distributes
+that type over names and products in the scrutinee. For example, matching
+`(y, x)` against `(GT, false)` suggests `bool` for `x` and `ordering` for
+`y`. Local names shadow unqualified constructors.
+
+`Linker.guided?` uses the proposal only when it determines every
+parameter. The ordinary pattern rule checks the original lambda, including
+linearity across all parameters. Its body still has to establish the
+first-match rule, coverage and a typing premise for every arm. No extra
+semantic assumption is needed. The search stops at intervening binders,
+does not combine partial type information from different rows and does
+not instantiate polymorphic constructors. Use a signature or parameter
+annotations for ambiguous cases. The [examples and rejection tests](../../../Silmaril/Logic/Lem/Pattern/Linker/TupleTests.lean)
+combine the generated datatype views, scalar library and pattern hooks
+on the same carriers.
 
 ## Checking expressions and definitions
 
@@ -309,6 +331,15 @@ A negative result leaves the explicit `Covers` interface available.
 | `x + k` | On naturals, match exactly inputs of the form `x + k` and bind the difference. |
 | Vector, concatenation | Require the element count or sum of segment widths to equal the specialized width. Infer at most one unknown width from the remainder. Reject an ambiguous split or an out-of-bounds slice. |
 
+For two or more components, `Resolver.resolve_tuple` equates the entire
+result with resolution of a right fold of binary tuples at the same span.
+In particular, `(x, y, z)` uses the Core layout `(x, (y, z))`. A grouped
+first component stays grouped. `Resolver.resolve_pair_iff` resolves both
+parts in the outer lexical scope. `Pat.linear_pair_iff` requires linear
+parts with disjoint binder names. `Pat.matches_pair` threads the resulting
+environments from left to right. These laws hold for arbitrary types and
+resolvers, including when the last component is itself a product.
+
 [VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
 extensionality by position and a law that index `i` in a slice reads index
 `start + i` in the original vector. The example uses Core's sized `Fin k`
@@ -368,7 +399,7 @@ exhaustive and name an eliminator. Such metadata supplies neither a
 `View.law` nor a `Covers` proof here.
 
 The matching relation is specified on resolved shapes. The choice of
-constructor identities, normalized tuple layout, record keys, literal
+constructor identities, record keys, literal
 meanings, widths and the semantics of the body callback remain client
 obligations. The pattern resolver checks expected types without inferring schemes
 or solving symbolic lengths. Numeric offsets on overloaded carriers, a
@@ -399,7 +430,19 @@ the packed parameters. The comparison checks that HOL4 and Isabelle
 files were generated from the original definitions. It does not execute either prover. The [Lean regressions](../../../Silmaril/Logic/Lem/Pattern/Tests.lean)
 also exercise rejected inputs, partial records, ordering and vector segments.
 
+The same script [replays](../../../tests/lem/PatternTuples.lean) the
+complete pinned `Bool.lem`, selected ordering definitions and the
+unconstrained comparisons from `pairCompare` to `sextupleCompare`.
+It spells product types of arity three through six and probe arguments
+as nested pairs. The source patterns and bodies are unchanged. For
+each target the linker evaluates 22 Boolean assertions, nine ordering
+assertions and 45 comparison probes. Each position is tested as the
+first difference in both directions, with later differences reversed.
+The replay excludes class and instance declarations, external equality
+and backend representations of ordering.
+
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L471
 [grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L342-L389
 [ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L1890-L1976
 [bindings]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1636-L1712
