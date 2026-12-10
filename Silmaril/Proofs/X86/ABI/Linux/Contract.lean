@@ -56,4 +56,15 @@ theorem byteRanges_exact {m : Mode} (xs : List (Area m)) :
     simp only [byteRanges, ByteRange.mk?, ABI.Span.mk?, bytes_fit a]
     simp [Ranges.ofOption, Ranges.exact, Ranges.append, ih.1, ih.2]
 
+theorem unresolved_overlap {m : Mode} {tree : Linux.Footprint m} {issue : Obligation}
+    (h : issue ∈ tree.issues) (i : Slot) (d : ABI.Direction) (r : ByteRange)
+    (regs : Ranges (RegRange width)) :
+    (ABI.Footprint.mk regs (userObjects tree ⟨.operand i, d, .pointee⟩)).overlapsMem r ≠
+      some false := by
+  have hn : tree.issues.isEmpty = false := by
+    cases hi : tree.issues with
+    | nil => simp [hi] at h
+    | cons => rfl
+  simp [ABI.Footprint.overlapsMem, Ranges.test, userObjects, hn]
+
 end Silmaril.X86.ABI.Linux.Contract.Proofs

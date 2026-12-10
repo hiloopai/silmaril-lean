@@ -136,12 +136,55 @@ def nestedTests : IO Unit := do
     spans nested.writes == [(100,28),(300,2)] && nested.issues.isEmpty)
   let mmsg := blocks [(100, [0,0,200,1,0,0,0,0].flatMap (le · 4)), (200,le 300 4 ++ le 5 4)]
   let after := Snapshot.ofBytes 100 ([0,0,999,1,0,0,0,3].flatMap (le · 4))
-  let multi ← completed (args I386.recvmmsg [3,100,8,0,0]) 1 mmsg after
+  let multi ← completed (args I386.recvmmsg [3,100,1,0,0]) 1 mmsg after
   check "one message, three bytes, pre-state pointer" (spans multi.reads == [(100,32),(200,8)] &&
     spans multi.writes == [(100,32),(300,3)] && multi.issues.isEmpty)
+  let short ← completed (args I386.recvmmsg [3,100,8,0,0]) 1 mmsg after
+  check "unreadable next header preserves prefix" (spans short.writes == [(100,32),(300,3),(132,32)] &&
+    reasons short == [.possibleAttempt 1,.missingInput])
   let xattrs := blocks [(100,[65,0]), (200,le 300 8 ++ le 6 4 ++ le 0 4)]
   let attr ← completed (args Native.getxattrat [0,100,0,100,200,16]) 3 xattrs
   check "nested xattr" (spans attr.writes == [(300,3)])
+
+def metadataTests : IO Unit := do
+  -- Two half-open intervals meet at 300 without sharing a byte.
+  let cap := Snapshot.ofBytes 300 (le 0 4)
+  let reported := Snapshot.ofBytes 300 (le 16 4)
+  for s in [Native.recvfrom, I386.recvfrom, X32.recvfrom] do
+    let safe ← completed (args s [5,296,4,0,500,300]) 4 cap reported
+    check "adjacent payload and cell" (safe.issues.isEmpty && spans safe.writes == [(296,4),(300,4)])
+    let clash ← completed (args s [5,299,2,0,500,300]) 2 cap reported
+    check "one overlapping byte can increase capacity" (reasons clash == [.metadataOverlap] &&
+      spans clash.writes == [(299,2),(300,4),(500,16)])
+    let noAddr := (args s [5,300,4,0,0,300]).pre cap
+    check "absent sockaddr ignores length cell" (noAddr.objects.issues.isEmpty)
+  let name ← completed (args Native.getsockname [5,300,300]) 0 reported cap
+  check "address copy overwrote reported size" (reasons name == [.metadataOverlap] &&
+    spans name.writes == [(300,4),(300,16)])
+  for s in [Native.recvmsg, I386.recvmsg, X32.recvmsg] do
+    let w := s.mode.pointerBytes
+    let hdr := fun n => [500,n,200,1,0,0,0].flatMap (le · w)
+    let pre := blocks [(100,hdr 0), (200,le (100+w) w ++ le 4 w)]
+    let post := Snapshot.ofBytes 100 (hdr 16)
+    let net ← completed (args s [5,100,0]) 4 pre post
+    check "payload overwrites msg_namelen" ((reasons net).contains .metadataOverlap)
+  let hdr := fun (ptr n : Nat) => [0,0,ptr,1,0,0,0,n].flatMap (le · 4)
+  let post := Snapshot.ofBytes 100 (hdr 200 1 ++ hdr 208 0)
+  let pre := fun dst => blocks [(100,hdr 200 0 ++ hdr 208 0),
+    (200,[dst,4,500,4].flatMap (le · 4))]
+  for dst in [132,208] do
+    let multi ← completed (args I386.recvmmsg [5,100,2,0,0]) 2 (pre dst) post
+    check "prior payload hits next header or iovec" ((reasons multi).contains .metadataOverlap)
+  let timeout ← completed (args I386.recvmmsg_time64 [5,100,2,0,128]) 2 (pre 400) post
+  check "timeout overlaps msg_len" ((reasons timeout).contains .metadataOverlap)
+  let truncated := blocks [(100,hdr 200 0 ++ (hdr 208 0).take 28),
+    (200,[400,4,500,4].flatMap (le · 4))]
+  let uncounted ← completed (args I386.recvmmsg [5,100,2,0,0]) 1 truncated post
+  check "unreadable msg_len leaves the msghdr usable"
+    (reasons uncounted == [.possibleAttempt 1] && (spans uncounted.writes).contains (500,4))
+  let send ← completed (args X32.sendmmsg [5,100,2,0]) 1 (pre 400) post
+  check "sendmmsg uncounted input ignores stale msg_len"
+    ((reasons send).contains (.possibleAttempt 1) && (spans send.reads).contains (500,4))
 
 def symbolic (s : Signature) : Bool :=
   !(s.uncovered s.rules).isEmpty || s.rules.any fun r =>
@@ -168,6 +211,7 @@ public def main : IO Unit := do
   registerTests
   memoryTests
   nestedTests
+  metadataTests
   coverage .native (383,16,1,92,61)
   coverage .i386 (459,19,5,111,66)
   coverage .x32 (372,6,0,92,61)

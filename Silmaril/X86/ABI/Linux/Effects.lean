@@ -35,16 +35,22 @@ zero-capacity size query. It cannot enlarge the supplied storage. -/
 def transferred (q : Query s) (cap : Nat) : Nat := min cap (q.success?.getD cap)
 
 def messageBody (q : Query s) (i : Slot) (receive : Bool) (addr : Nat)
-    (hdr : Message) (post : Option Message) (amount : Option Nat) : Footprint s.mode :=
+    (hdr : Message) (post : Option Message) (amount : Option Nat)
+    (metadata : List Iovec := [⟨addr, 7 * s.mode.pointerBytes⟩]) : Footprint s.mode :=
   let d := if receive then Direction.output else .input
   let reply := post.getD hdr
   let name := if hdr.name == 0 then [] else
     q.object i hdr.name (min hdr.nameLen reply.nameLen) d (.record "sockaddr")
-  let data := q.vectors i hdr.iov hdr.iovLen d amount
+  let data := q.vectors i hdr.iov hdr.iovLen d amount metadata
+  -- move_addr_to_user rereads msg_namelen after both data and ancillary
+  -- output. The name copy may itself clobber a reported field.
+  let aliases := if receive then checkMetadata i metadata
+    [⟨hdr.name, if hdr.name == 0 then 0 else hdr.nameLen⟩, ⟨hdr.control, hdr.controlLen⟩]
+    else []
   let control := q.object i hdr.control (min hdr.controlLen reply.controlLen) d .bytes
   let missing := receive && q.success?.isSome && post.isNone &&
     (hdr.name != 0 || hdr.controlLen != 0)
-  name ++ data ++ control ++ if missing then pending i addr .missingOutput else []
+  name ++ data ++ control ++ aliases ++ if missing then pending i addr .missingOutput else []
 
 def message (q : Query s) (i : Slot) (receive : Bool) : Footprint s.mode :=
   let addr := q.args.nat i
@@ -53,13 +59,15 @@ def message (q : Query s) (i : Slot) (receive : Bool) : Footprint s.mode :=
       match a.before with
       | none => pending i addr .missingInput
       | some data =>
-        let post := a.after.map fun bs => Message.parse s.mode bs.val
+        let post := if q.success?.isSome then a.after.map (fun bs => Message.parse s.mode bs.val)
+          else none
         q.messageBody i receive addr (Message.parse s.mode data.val) post q.success?
 
-/-- The syscall result counts messages. Each individual msg_len counts bytes. -/
-def messages (q : Query s) (receive : Bool) : Footprint s.mode :=
+/-- Messages are imported in sequence. Earlier writes can change later
+headers or iovecs, and later writes (including timeout writeback) can
+change earlier reported lengths. Check the whole batch before shortening. -/
+def messagePrefix (q : Query s) (receive : Bool) (count : Nat) : Footprint s.mode :=
   let addr := q.args.nat 1
-  let count := q.transferred (q.args.nat 2)
   let w := s.mode.pointerBytes
   let stride := 8 * w
   q.object 1 addr (count * stride) .inout (.array "mmsghdr" stride) fun a =>
@@ -67,15 +75,51 @@ def messages (q : Query s) (receive : Bool) : Footprint s.mode :=
     else match a.before with
     | none => pending 1 addr .missingInput
     | some pre =>
-      let missing := q.success?.isSome && a.after.isNone
-      let bodies := (List.range count).flatMap fun j =>
-        let off := j * stride
-        let hdr := Message.parse s.mode (pre.val.drop off)
-        let post := a.after.map fun data => data.val.drop off
+      let rows := (List.range count).map fun j =>
+        (j * stride, Message.parse s.mode (pre.val.drop (j * stride)))
+      let headers : Iovec := ⟨addr, count * stride⟩
+      let tables : List Iovec := rows.map fun (_, hdr) => ⟨hdr.iov, hdr.iovLen * (2*w)⟩
+      let timeout := q.args.nat 4
+      let late := if receive && timeout != 0 then
+        checkMetadata 1 [headers] [⟨timeout, Rules.timespec s⟩] else []
+      let returned := if q.success?.isSome then a.after else none
+      let bodies := rows.flatMap fun (off, hdr) =>
+        let post := returned.map fun data => data.val.drop off
         let reply := if receive then post.map (Message.parse s.mode) else none
         let len := post.map fun bs => little ((bs.drop (7 * w)).take 4)
-        q.messageBody 1 receive (addr + off) hdr reply len
-      bodies ++ if missing then pending 1 addr .missingOutput else []
+        q.messageBody 1 receive (addr + off) hdr reply len (headers :: tables)
+      bodies ++ checkMetadata 1 tables [headers] ++ late ++
+        if q.success?.isSome && returned.isNone then pending 1 addr .missingOutput else []
+
+/-- A positive short batch can hide a failure *after* a transfer but
+before the counter advances. Keep this entry separate so an inaccessible
+next header cannot discard observations of the counted prefix. Its output
+length fields are untrusted. Use the entry capacities and flag uncertainty. -/
+def possibleMessage (q : Query s) (receive : Bool) (index : Nat) : Footprint s.mode :=
+  let stride := 8 * s.mode.pointerBytes
+  let p := q.args.nat 1 + index * stride
+  pending 1 p (.possibleAttempt index) ++
+    q.object 1 p stride .inout (.record "mmsghdr") fun a =>
+      if index ≥ q.limits.elements then pending 1 p .traversalLimit
+      else
+        -- The msghdr can be readable even if the trailing msg_len faults.
+        let header := a.before.map Subtype.val <|>
+          (q.fetch q.before p (7 * s.mode.pointerBytes)).map Subtype.val
+        match header with
+        | none => pending 1 p .missingInput
+        | some bytes =>
+          let hdr := Message.parse s.mode bytes
+          q.messageBody 1 receive p hdr (some hdr) none
+
+/-- Linux caps sendmmsg at UIO_MAXIOV. recvmmsg iterates up to vlen. -/
+def messageLimit (q : Query s) (receive : Bool) : Nat :=
+  if receive then q.args.nat 2 else min (q.args.nat 2) 1024
+
+def messages (q : Query s) (receive : Bool) : Footprint s.mode :=
+  let limit := q.messageLimit receive
+  let count := q.transferred limit
+  q.messagePrefix receive count ++
+    if count < limit then q.possibleMessage receive count else []
 
 /-- Reject negative signed counts before using them as lengths. -/
 def count (q : Query s) (i : Slot) : Option Nat :=

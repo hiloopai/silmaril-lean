@@ -79,6 +79,12 @@ The generic answer has separate register and memory completeness flags.
 Pointee queries filter by originating slot and direction, retaining nested
 objects and their order. Any residual in the tree makes the pointee answer
 incomplete across slots because one operand can determine another's size.
+A complete answer enumerates the **logical locations of the requested
+field** under the rule and its observation assumptions. A positive overlap
+means a modeled location intersects the probe, possibly in a conditional
+envelope. A negative overlap excludes only those field locations. It gives
+no bound on all kernel accesses or changes to memory. An incomplete
+answer can report a positive overlap or leave the probe unresolved.
 Use the Linux tree directly for payloads, issue reasons and virtual mappings.
 `selector entry st` returns an optional signature. For an unknown selector
 use `dispatch` to retain the raw packet.
@@ -88,7 +94,9 @@ cover register observations, installation, lifting and forgetting payloads,
 uniqueness at fixed states and limits, and lossless conversion of operand
 ranges. The [checked examples](../../../tests/x86/abi-linux/Contract.lean)
 prove an i386 readv observation and query its descriptor, nested buffer
-and short return. These are relations on data at an ordinary continuation.
+and short return. They also exhibit `full.Holds` states with an overwritten
+socket length and an uncounted datagram. These are relations on data at an
+ordinary continuation.
 They assert neither that the kernel took that step nor that missing payloads
 are accessible.
 
@@ -147,7 +155,7 @@ decodes fields needed to follow pointers or determine lengths.
 * Counts, strides, page counts, NUL terminators, nested pointer arrays,
   iovecs, msghdr and mmsghdr, socket length cells, file handles, xattr_args
   and size/version headers can determine spans. A short transfer is clamped
-  to capacity. A message batch uses the returned message count and the
+  to a stable capacity. A message batch uses the returned message count and the
   per-message byte counts separately. Pointer discovery uses the entry
   snapshot. Supply the same entry snapshot for post queries.
 * Before return, outputs describe capacity and possible conditional stores.
@@ -178,6 +186,43 @@ The request/reply families `registers` and `memory` fill
 do not require a particular kernel step or assert a frame outside the queried
 locations. The existing [allocator syscall model](../../../Silmaril/X86/Sys/Defs.lean)
 has its own execution assumptions.
+
+### Socket lengths and partial message batches
+
+Linux [receives the payload][recvfrom] before [reading the source address
+capacity][moveaddr]. It then writes the reported address size before
+copying the address. Entry and return snapshots alone can miss the
+intermediate capacity. For example, the payload can replace a zero capacity
+with 16. When the payload capacity overlaps the four-byte length cell,
+`metadataOverlap` leaves the address unresolved and retains the larger of
+the entry and reported sizes as a possible extent. If the address copy
+itself could clobber the cell, the original capacity survives. The same
+output-versus-cell check applies to accept, name queries, getsockopt and
+the LSM size rules. [LSM module enumeration][lsm] also writes the size
+before copying the list. [File handles][fhandle] copy the header last
+together with the handle, after the mount ID store.
+
+[Recvmsg][recvmsg] can reread the name length after payload and ancillary
+writes. The model tests full write capacities for intersection with the
+header. For batched calls it checks all counted headers, their iovec
+tables, and timeout writeback. Disjoint half-open virtual address ranges
+pass without an alias obligation. The model assumes no concurrent
+modifications or distinct virtual addresses aliasing the same backing.
+Where a metadata overlap is possible, the sampled sizes and pointers
+cannot establish exhaustiveness. A traversal limit or missing metadata
+also leaves an obligation.
+
+[Recvmmsg][recvmmsg] and [sendmmsg][sendmmsg] count a message only after
+storing its length. An error after transferring the next message can be
+hidden by a positive return. For a returned count below the effective
+limit, the post query keeps the counted prefix and a separate possible
+entry at the next zero-based index. That entry uses the original header
+and buffer capacities, ignoring its final length fields. The
+`possibleAttempt` obligation remains even if all snapshots are available.
+The call may have stopped without attempting that entry. Sendmmsg's
+effective limit is capped at 1,024. The laws `recvfrom_overlap`,
+`short_batch` and `Contract.unresolved_overlap` ensure that the identified
+hazards prevent a definite negative pointee overlap.
 
 ## Coverage at v6.18
 
@@ -266,3 +311,10 @@ scripts/check-layout.sh
 [stat]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/include/uapi/asm/stat.h
 [wait]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/exit.c
 [ni]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/sys_ni.c
+[recvfrom]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2269-L2302
+[moveaddr]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L276-L307
+[recvmsg]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2824-L2876
+[recvmmsg]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2973-L3076
+[sendmmsg]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2728-L2794
+[lsm]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/security/lsm_syscalls.c#L96-L119
+[fhandle]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/fs/fhandle.c#L43-L111

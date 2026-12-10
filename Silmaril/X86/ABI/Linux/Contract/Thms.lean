@@ -90,4 +90,11 @@ theorem pointee_exact {m : Mode} (tree : Linux.Footprint m) (i : Slot) (d : ABI.
   obtain ⟨valid, same⟩ := byteRanges_exact (areas tree i d)
   exact ⟨by simp [userObjects, valid], same⟩
 
+theorem unresolved_overlap {m : Mode} {tree : Linux.Footprint m} {issue : Obligation}
+    (h : issue ∈ tree.issues) (i : Slot) (d : ABI.Direction) (r : ByteRange)
+    (regs : Ranges (RegRange width)) :
+    (ABI.Footprint.mk regs (userObjects tree ⟨.operand i, d, .pointee⟩)).overlapsMem r ≠
+      some false :=
+  Proofs.unresolved_overlap h i d r regs
+
 end Silmaril.X86.ABI.Linux.Contract

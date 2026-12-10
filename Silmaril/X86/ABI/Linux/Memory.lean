@@ -75,6 +75,8 @@ structure Area (m : Mode) where
 inductive Reason where
   | nullPointer | overflow | missingInput | missingOutput | terminator | traversalLimit
   | negativeSize | resultNeeded | partialOnError
+  | metadataOverlap
+  | possibleAttempt (index : Nat)
   | command (name : String) (value : Nat)
   | external (what : String)
   | unknownSelector (eax : BitVec 32)
@@ -209,6 +211,11 @@ structure Iovec where
   length : Nat
   deriving Repr, DecidableEq
 
+/-- Half-open user ranges. An empty extent intersects nothing, even when
+its base lies inside the other interval. Arithmetic does not wrap. -/
+def Iovec.overlaps (x y : Iovec) : Bool :=
+  decide (max x.base y.base < min (x.base + x.length) (y.base + y.length))
+
 /-- Two adjacent little-endian words: base, then length. -/
 def Iovec.parse (m : Mode) : Nat → Bytes → List Iovec
   | 0, _ => []
@@ -229,8 +236,15 @@ namespace Query
 
 variable {s : Signature}
 
-def vectors (q : Query s) (i : Slot) (addr count : Nat) (d : Direction) (transferred : Option Nat) :
-    Footprint s.mode :=
+/-- Keep a witness when a possible write can change sizing or pointer
+metadata. Use capacities here, before consulting any reported lengths. -/
+def checkMetadata {m : Mode} (i : Slot) (metadata writes : List Iovec) : Footprint m :=
+  match metadata.find? (fun cell => writes.any cell.overlaps) with
+  | some cell => pending i cell.base .metadataOverlap
+  | none => []
+
+def vectors (q : Query s) (i : Slot) (addr count : Nat) (d : Direction)
+    (transferred : Option Nat) (metadata : List Iovec := []) : Footprint s.mode :=
   let stride := 2 * s.mode.pointerBytes
   q.object i addr (count * stride) .input (.array "iovec" stride) fun a =>
     if count > q.limits.elements then pending i addr .traversalLimit
@@ -238,20 +252,33 @@ def vectors (q : Query s) (i : Slot) (addr count : Nat) (d : Direction) (transfe
     | none => pending i addr .missingInput
     | some data =>
       let vs := Iovec.parse s.mode count data.val
-      let vs := (transferred.map (Iovec.shorten vs)).getD vs
-      vs.flatMap fun v => q.object i v.base v.length d .bytes
+      let issues := if d.writes then checkMetadata i metadata vs else []
+      let used := (transferred.map (Iovec.shorten vs)).getD vs
+      (used.flatMap fun v => q.object i v.base v.length d .bytes) ++ issues
 
-/-- socklen_t in/out cell. A reported length may exceed the capacity. -/
+/-- The receive payload is copied *before* move_addr_to_user reads the
+length. The address copy itself can overwrite the reported length, as can
+other rules using the same in/out size pattern (e.g. lsm_list_modules). -/
 def socketOutput (q : Query s) (buf len : Slot) : Footprint s.mode :=
   let p := q.args.nat len
+  let dst := q.args.nat buf
+  let cell : Iovec := ⟨p, 4⟩
+  let early := s.name == "recvfrom" && cell.overlaps ⟨q.args.nat 1, q.args.nat 2⟩
+  (if early then pending len p .metadataOverlap else []) ++
   q.object len p 4 .inout (.record (s.field len).cType) fun a =>
     match a.before with
     | none => pending len p .missingInput
     | some bytes =>
       let cap := little bytes.val
-      let size := a.after.map fun data => min cap (little data.val)
-      q.object buf (q.args.nat buf) (size.getD cap) .output .bytes ++
-        if q.success?.isSome && size.isNone then pending len p .missingOutput else []
+      let reported := if q.success?.isSome then a.after.map (fun data => little data.val) else none
+      let late := cell.overlaps ⟨dst, cap⟩
+      -- With an unstable input the reported size is a possible extent.
+      -- With an unstable output retain the whole original capacity.
+      let size := if early then max cap (reported.getD cap)
+        else if late then cap else min cap (reported.getD cap)
+      q.object buf dst size .output .bytes ++
+        (if !early && late then pending len p .metadataOverlap else []) ++
+        (if q.success?.isSome && reported.isNone then pending len p .missingOutput else [])
 
 end Query
 end Silmaril.X86.ABI.Linux
