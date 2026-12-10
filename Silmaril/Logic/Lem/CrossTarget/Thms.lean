@@ -115,6 +115,18 @@ theorem Linked.aligned (d : Linked ss manual) {k ts us b c x y e f}
       profile (world d.isa) (d.owner (k ++ [y.val])) = some p :=
   Proofs.aligned d left right hb hc same onH onI
 
+/-- If a shared tagged body has ambiguous tuple arity, the two actual
+signed jobs independently justify the very same source grouping. -/
+theorem Linked.grouped (d : Linked ss manual) {s : Site} (mem : s ∈ rows d.hol d.isa)
+    (tags : s.on .hol ≠ s.on .isabelle) (body : s.body)
+    (hol : (profile (world d.hol) s.key).isSome) (isa : (profile (world d.isa) s.key).isSome)
+    (amb : ((((qualifications d.hol).lookup s.key).map Qualification.plain) <|>
+      profile (world d.hol) s.key).any Profile.ambiguous) :
+    s.kind = .ordinary ∧ ∃ q, GroupedBody d.hol s.key q ∧ GroupedBody d.isa s.key q := by
+  obtain ⟨kind, _, ok⟩ := (d.consistent.typed s mem).tuples tags body hol isa amb
+  let pair := (groupedPair? d.hol d.isa s.key).get ok
+  exact ⟨kind, pair.val, pair.property⟩
+
 /-- Each ordinary definition job denotes its *own* preceding lowering.
 The two symbols belong to one scheme at one canonical identity. -/
 theorem Linked.definitions (d : Linked ss manual) {k a b sh si x y}
