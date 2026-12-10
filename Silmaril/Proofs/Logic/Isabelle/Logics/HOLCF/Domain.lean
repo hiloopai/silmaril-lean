@@ -22,9 +22,9 @@ theorem cont_iff {A B : Type*} [OmegaCompletePartialOrder A] [OmegaCompleteParti
   exact h c
 
 private theorem index_exists (h : ∀ l, R.law l) :
-    ∃ e : ℕ ≃ I, e 0 = R.zero ∧ ∀ n, e (n+1) = R.suc (e n) := by
+    ∃ e : ℕ ≃ I, e 0 = R.zero ∧ ∀ n, e (n + 1) = R.suc (e n) := by
   let a : ℕ → I := fun n => R.suc^[n] R.zero
-  have step (n) : a (n+1) = R.suc (a n) := Function.iterate_succ_apply' _ _ _
+  have step (n) : a (n + 1) = R.suc (a n) := Function.iterate_succ_apply' _ _ _
   have inj : Function.Injective a := by
     intro m
     induction m with
@@ -43,13 +43,13 @@ private theorem index_exists (h : ∀ l, R.law l) :
   have sur : Function.Surjective a := by
     have reach := h .natInd (fun i => Carrier.ofProp (∃ n, a n = i))
     simp only [Carrier.truth_ofProp] at reach
-    exact reach ⟨0, rfl⟩ fun _ ⟨n, hn⟩ => ⟨n+1, (step n).trans (congrArg R.suc hn)⟩
+    exact reach ⟨0, rfl⟩ fun _ ⟨n, hn⟩ => ⟨n + 1, (step n).trans (congrArg R.suc hn)⟩
   exact ⟨Equiv.ofBijective a ⟨inj, sur⟩, rfl, step⟩
 
 section Order
 
 variable [PartialOrder D] (e : ℕ ≃ I)
-  (hs : ∀ n, e (n+1) = R.suc (e n)) (hr : ∀ x y, R.le x y ↔ x ≤ y)
+  (hs : ∀ n, e (n + 1) = R.suc (e n)) (hr : ∀ x y, R.le x y ↔ x ≤ y)
 
 include hr hs in
 private theorem chain_iff (Y : I → D) :
@@ -57,7 +57,7 @@ private theorem chain_iff (Y : I → D) :
   rw [← ascending_iff]
   constructor
   · intro h n
-    change Y (e n) ≤ Y (e (n+1))
+    change Y (e n) ≤ Y (e (n + 1))
     rw [hs]
     exact (hr _ _).mp (h _)
   · intro h i
@@ -100,7 +100,7 @@ end Order
 section Cpo
 
 variable [OmegaCompletePartialOrder D] (e : ℕ ≃ I)
-  (hs : ∀ n, e (n+1) = R.suc (e n)) (hr : ∀ x y, R.le x y ↔ x ≤ y)
+  (hs : ∀ n, e (n + 1) = R.suc (e n)) (hr : ∀ x y, R.le x y ↔ x ≤ y)
   (hl : ∀ c : Chain D, R.lub (fun i => c (e.symm i)) = ωSup c)
 
 include hs hr hl in
@@ -209,6 +209,45 @@ theorem laws (r : Representation R) (l : Law) : R.law l := by
     intro F
     rw [r.fix, kleene r.index r.lub r.bottom F (r.maps F) (r.iterate F)]
 
+private theorem function_rules (r : Representation R) : R.rule .fixCont ∧ R.rule .lubApp := by
+  let _ := r.cpo
+  let _ := r.pointed
+  have lub (Y : I → D) (c : Chain D) (he : ∀ n, Y (r.index n) = c n) : R.lub Y = ωSup c := by
+    rw [← r.lub]
+    apply congrArg R.lub
+    funext i
+    simpa only [r.index.apply_symm_apply] using he (r.index.symm i)
+  have maps (Fs : I → C) (h : R.mapChain Fs) :
+      ∃ c : Chain (D →𝒄 D), (∀ n, r.maps (Fs (r.index n)) = c n) ∧
+        r.maps (R.mapLub Fs) = ωSup c := by
+    have hm : Monotone (fun n => r.maps (Fs (r.index n))) :=
+      monotone_nat_of_le_succ fun n x => by
+        have hx := (r.below _ _).mp (h (r.index n) x)
+        rwa [← r.suc, r.rep, r.rep] at hx
+    let c : Chain (D →𝒄 D) := ⟨⟨_, hm⟩⟩
+    refine ⟨c, fun _ => rfl, ?_⟩
+    have he : (fun x => R.lub (fun i => R.rep (Fs i) x)) = ⇑(ωSup c) := by
+      funext x
+      rw [Domain.continuousHom_ωSup_apply]
+      exact lub _ _ fun n => congrFun (r.rep _) x
+    rw [Operations.mapLub, he, r.abs, r.maps.apply_symm_apply]
+  constructor
+  · intro Fs hf
+    obtain ⟨c, hc, hl⟩ := maps Fs hf
+    rw [r.fix, hl, Domain.fixHom.continuous]
+    exact (lub _ _ fun n => (r.fix _).trans (congrArg Domain.fixHom (hc n))).symm
+  · intro Fs Y hf hy
+    obtain ⟨c, hc, hl⟩ := maps Fs hf
+    let d : Chain D := ⟨⟨_, (chain_iff r.index r.suc r.below Y).mp hy⟩⟩
+    let cd : Chain ((D →𝒄 D) × D) :=
+      ⟨⟨fun n => (c n, d n), fun _ _ h => ⟨c.monotone h, d.monotone h⟩⟩⟩
+    rw [r.rep, hl, lub Y d (fun _ => rfl)]
+    change _ = Domain.evalHom' (ωSup cd)
+    rw [Domain.evalHom'.continuous]
+    refine lub _ _ fun n => ?_
+    rw [r.rep, hc]
+    rfl
+
 theorem rules (r : Representation R) (k : Rule) : R.rule k := by
   let _ := r.cpo
   let _ := r.pointed
@@ -217,6 +256,8 @@ theorem rules (r : Representation R) (k : Rule) : R.rule k := by
   | mono =>
     simp only [Operations.rule, r.rep, r.below]
     exact fun F _ _ h => (r.maps F).monotone h
+  | fixCont => exact (function_rules r).1
+  | lubApp => exact (function_rules r).2
   | fixEq => intro F; rw [r.fix, r.rep]; exact (Domain.fix_eq _).symm
   | fixLeastBelow =>
     simp only [Operations.rule, r.fix, r.rep, r.below]

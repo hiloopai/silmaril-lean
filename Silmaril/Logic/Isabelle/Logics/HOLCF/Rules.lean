@@ -10,6 +10,7 @@ namespace Silmaril.Logic.Isabelle.Logics.HOLCF
 
 open HOLLight Syntax
 open HOL.Shallow.Quote (all eq imp propEq trueprop)
+open HOLLight.Shallow.Quote (lam)
 
 universe u
 
@@ -43,6 +44,20 @@ local infix:50 " ⊑ᵢ " => Syntax.le
 def Syntax.chain {Γ : List Ty} : HOL.Shallow.Quote.{u} signature (seq :: Γ)
     (fun M _ _ _ η => (read M).chain (η 0 seq rfl)) :=
   all wfI (var wfSeq 1 ⬝ var wfI 0 ⊑ᵢ var wfSeq 1 ⬝ (suc ⬝ var wfI 0))
+
+/-- Comparison at every input, using Cfun.cfun_below_iff. -/
+def Syntax.mapChain {Γ : List Ty} (i : ℕ) (h : Γ[i]? = some mapSeq := by rfl) :
+    HOL.Shallow.Quote.{u} signature Γ (fun M _ _ _ η => (read M).mapChain (η i mapSeq h)) :=
+  all wfI (all wfD
+    (rep ⬝ (var wfMaps (i + 2) h ⬝ var wfI 1) ⬝ var wfD 0 ⊑ᵢ
+      rep ⬝ (var wfMaps (i + 2) h ⬝ (suc ⬝ var wfI 1)) ⬝ var wfD 0))
+
+/-- Expand the function lub into a continuous abstraction of pointwise lubs. -/
+def Syntax.mapLub {Γ : List Ty} (i : ℕ) (h : Γ[i]? = some mapSeq := by rfl) :
+    HOLLight.Shallow.Quote.{u} signature.sig Γ C (fun M _ _ η => (read M).mapLub (η i mapSeq h)) :=
+  let f := Syntax.abs.{u} (Γ := Γ) ⬝
+    lam wfD (lub ⬝ lam wfI (rep ⬝ (var wfMaps (i + 2) h ⬝ var wfI 0) ⬝ var wfD 1))
+  f
 
 /-- These sentences quantify over actual object functions, predicates and sequences. -/
 def Law.quote (l : Law) :
@@ -88,6 +103,11 @@ def Rule.quote (r : Rule) :
       rep ⬝ (Syntax.abs ⬝ var wfEndo 1) ⬝ var wfD 0 ≡ᵢ var wfEndo 1 ⬝ var wfD 0))
   | .mono => all wfC (all wfD (all wfD (var wfD 1 ⊑ᵢ var wfD 0 ⟹ᵢ
       rep ⬝ var wfC 2 ⬝ var wfD 1 ⊑ᵢ rep ⬝ var wfC 2 ⬝ var wfD 0)))
+  | .lubApp => all wfMaps (all wfSeq (mapChain 1 ⟹ᵢ chain ⟹ᵢ
+      lub ⬝ lam wfI (rep ⬝ (var wfMaps 2 ⬝ var wfI 0) ⬝ (var wfSeq 1 ⬝ var wfI 0)) ≡ᵢ
+        rep ⬝ mapLub 1 ⬝ (lub ⬝ var wfSeq 0)))
+  | .fixCont => all wfMaps (mapChain 0 ⟹ᵢ
+      fix ⬝ mapLub 0 ≡ᵢ lub ⬝ lam wfI (fix ⬝ (var wfMaps 1 ⬝ var wfI 0)))
   | .fixEq => all wfC (fix ⬝ var wfC 0 ≡ᵢ rep ⬝ var wfC 0 ⬝ (fix ⬝ var wfC 0))
   | .fixLeastBelow => all wfC (all wfD
       (rep ⬝ var wfC 1 ⬝ var wfD 0 ⊑ᵢ var wfD 0 ⟹ᵢ fix ⬝ var wfC 1 ⊑ᵢ var wfD 0))

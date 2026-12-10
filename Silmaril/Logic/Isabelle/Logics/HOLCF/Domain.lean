@@ -54,7 +54,7 @@ inductive Law
 
 /-- Theorems available as rules in the presentation. -/
 inductive Rule
-  | beta | mono | fixEq | fixLeastBelow | iterateBelowFix | fixInd
+  | beta | mono | lubApp | fixCont | fixEq | fixLeastBelow | iterateBelowFix | fixInd
   deriving DecidableEq, Repr
 
 namespace Operations
@@ -89,9 +89,16 @@ def law : Law → Prop
   | .iterateSuc => ∀ F x i, R.iterate F x (R.suc i) = R.rep F (R.iterate F x i)
   | .fixDef => ∀ F, R.fix F = R.lub (R.iterate F R.bottom)
 
+/-- The pointwise order and pointwise supremum of Cfun.thy. -/
+def mapChain (Fs : I → C) := ∀ i x, R.le (R.rep (Fs i) x) (R.rep (Fs (R.suc i)) x)
+def mapLub (Fs : I → C) := R.abs (fun x => R.lub (fun i => R.rep (Fs i) x))
+
 def rule : Rule → Prop
   | .beta => ∀ f x, Truth (R.cont f) → R.rep (R.abs f) x = f x
   | .mono => ∀ F x y, R.le x y → R.le (R.rep F x) (R.rep F y)
+  | .lubApp => ∀ Fs Y, R.mapChain Fs → R.chain Y →
+      R.lub (fun i => R.rep (Fs i) (Y i)) = R.rep (R.mapLub Fs) (R.lub Y)
+  | .fixCont => ∀ Fs, R.mapChain Fs → R.fix (R.mapLub Fs) = R.lub (fun i => R.fix (Fs i))
   | .fixEq => ∀ F, R.fix F = R.rep F (R.fix F)
   | .fixLeastBelow => ∀ F x, R.le (R.rep F x) x → R.le (R.fix F) x
   | .iterateBelowFix => ∀ F i, R.le (R.iterate F R.bottom i) (R.fix F)

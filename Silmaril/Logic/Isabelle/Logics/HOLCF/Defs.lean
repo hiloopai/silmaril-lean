@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Isabelle.Institution.AxiomLattice.Thms
+public import Silmaril.Logic.Isabelle.HOL.Native.Thms
 public import Silmaril.Logic.Isabelle.Logics.HOLCF.Rules
 
 @[expose] public section
@@ -27,7 +27,7 @@ def atInstance {α : Type} (sentence : α → Pure.Sentence signature) : Isabell
     obtain ⟨h, i, rfl⟩ := hp
     exact ⟨h.trans f.le, i, rfl⟩
 
-def definitions : Isabelle.Axioms := Isabelle.HOL.axioms ⊔ atInstance Law.sentence
+def definitions : Isabelle.Axioms := Isabelle.HOL.Native.theory ⊔ atInstance Law.sentence
 
 /-- The object of the syntactic axiom category. -/
 def axioms : Isabelle.Axioms := definitions ⊔ atInstance Rule.sentence
@@ -36,7 +36,11 @@ def axioms : Isabelle.Axioms := definitions ⊔ atInstance Rule.sentence
 abbrev inst := Isabelle.family.{u}.obj axioms
 
 theorem definitions_le : definitions ≤ axioms := le_sup_left
-theorem hol_le : Isabelle.HOL.axioms ≤ axioms := le_sup_left.trans definitions_le
+theorem nativeHOL_le : Isabelle.HOL.Native.theory ≤ axioms := le_sup_left.trans definitions_le
+theorem hol_le : Isabelle.HOL.axioms ≤ axioms := HOL.Native.includes.trans nativeHOL_le
+
+def fromNativeHOL : family.{u}.obj HOL.Native.theory ⟶ inst.{u} :=
+  family.map (homOfLE nativeHOL_le)
 
 def fromHOL : Isabelle.HOL.inst.{u} ⟶ inst.{u} := family.map (homOfLE hol_le)
 
@@ -62,7 +66,7 @@ def nativeCorridor {S T : HolSig} (h : S ≤ T) : nativeRoom.{u} S ⟶ nativeRoo
   sat M s := Metatheory.HOL.entails_reduct_iff h M.as.val s
 
 /-- Signature extension and reduct in the native HOL sequent interpretation. -/
-def native : CoIns.{0, 0, 0, u + 1, u + 1} where
+abbrev native : CoIns.{0, 0, 0, u + 1, u + 1} where
   Sign := HolSig
   I := {
     obj := nativeRoom

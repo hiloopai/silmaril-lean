@@ -18,6 +18,7 @@ namespace Syntax
 
 abbrev D := Ty.app 0 []
 abbrev C := Ty.app 1 []
+abbrev mapSeq := Ty.arr .ind C
 abbrev seq := Ty.arr .ind D
 abbrev endo := Ty.arr D D
 abbrev pred := Ty.arr D .bool
@@ -34,6 +35,10 @@ open Syntax
 
 /-- The two nullary operators name a pointed cpo and its continuous endomaps. -/
 def signature : HolSig := ⟨⟨[0, 0], declarations.map (Scheme.mk 0)⟩⟩
+
+theorem signature_valid : signature.sig.Valid := by
+  simp [Signature.Valid, Scheme.WellFormed, signature, declarations, seq, pred, endo, C, D,
+    Ty.WellFormed, Ty.Scoped]
 
 def Model.domain (M : HOLLight.Model.{u} signature.sig) : Carrier.{u} := M.typeOp 0 []
 def Model.cfun (M : HOLLight.Model.{u} signature.sig) : Carrier.{u} := M.typeOp 1 []
@@ -62,6 +67,7 @@ variable {Γ : List Ty}
 theorem wfD : D.WellFormed signature.sig.tyOps := ⟨rfl, trivial⟩
 theorem wfC : C.WellFormed signature.sig.tyOps := ⟨rfl, trivial⟩
 theorem wfI : Ty.ind.WellFormed signature.sig.tyOps := trivial
+theorem wfMaps : mapSeq.WellFormed signature.sig.tyOps := ⟨wfI, wfC⟩
 theorem wfSeq : seq.WellFormed signature.sig.tyOps := ⟨wfI, wfD⟩
 theorem wfEndo : endo.WellFormed signature.sig.tyOps := ⟨wfD, wfD⟩
 theorem wfPred : pred.WellFormed signature.sig.tyOps := ⟨wfD, trivial⟩
