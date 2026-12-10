@@ -26,3 +26,13 @@ example (a b : RegisterSet) : a.Subset (a.includes b) := RegisterSet.subset_unio
 example (a b : RegisterSet) : b.Subset (a.includes b) := RegisterSet.subset_union_right _ _
 
 end Silmaril.X86.CPUID
+
+namespace Silmaril.X86.CPUID
+
+example (P : CPUIDSet) : P ≤ P := CPUIDSet.le_refl P
+example (maximum leaf : UInt32) : CPUIDSet.leafAvailable maximum leaf ↔ leaf.toNat ≤ maximum.toNat := Iff.rfl
+example : CPUIDSet.bit 1 0 (fun w => w.ecx) 28 true
+    ⟨1, 0⟩ ⟨0, 0, UInt32.ofNat (1 <<< 28), 0⟩ := by
+  simp [CPUIDSet.bit, CPUIDSet.at, Leaf1.bit]; decide
+
+end Silmaril.X86.CPUID

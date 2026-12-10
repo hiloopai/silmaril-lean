@@ -276,6 +276,33 @@ structure CPUIDResult (leaf : CPUIDLeaf) where
 /-- Interpreted leaf-0 data is available only for the leaf-0 query. -/
 def CPUIDResult.leaf0 (r : CPUIDResult .zero) : Leaf0 := Leaf0.ofWords r.words
 
+/-- A set of allowed raw CPUID observations. This keeps set reasoning separate
+from the total oracle and from interpretation. -/
+def CPUIDSet := CPUIDQuery → CPUIDWords → Prop
+
+/-- Restrict a set to one exact leaf/subleaf query. -/
+def CPUIDSet.at (leaf subleaf : UInt32) (P : CPUIDWords → Prop) : CPUIDSet :=
+  fun q w => q = ⟨leaf, subleaf⟩ ∧ P w
+
+/-- Restriction by an individual interpreted bit, not by whole-leaf availability. -/
+def CPUIDSet.bit (leaf subleaf : UInt32) (get : CPUIDWords → UInt32) (bit : Nat)
+    (wanted : Bool) : CPUIDSet :=
+  CPUIDSet.at leaf subleaf (fun w => Leaf1.bit (get w) bit = wanted)
+
+/-- Whole-leaf availability is a separate predicate from individual-bit gating. -/
+def CPUIDSet.leafAvailable (maximum : UInt32) (leaf : UInt32) : Prop :=
+  leaf.toNat ≤ maximum.toNat
+
+/-- A partial specification implies another when every satisfying observation does. -/
+def CPUIDSet.Implies (P Q : CPUIDSet) : Prop := ∀ q w, P q w → Q q w
+
+instance : LE CPUIDSet := ⟨CPUIDSet.Implies⟩
+
+theorem CPUIDSet.le_refl (P : CPUIDSet) : P ≤ P := fun _ _ h => h
+
+theorem CPUIDSet.le_trans {P Q R : CPUIDSet} (hpq : P ≤ Q) (hqr : Q ≤ R) : P ≤ R :=
+  fun q w h => hqr q w (hpq q w h)
+
 /-- A total, raw CPUID implementation. Lawfulness is intentionally not baked into
 observation: it is an additional predicate over the implementation. The subleaf is
 retained even for leaves whose interpretation later ignores ECX. -/
