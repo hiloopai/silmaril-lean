@@ -77,19 +77,29 @@ private theorem eval_leibniz (Q : Full M) (t : Term F Γ a) (x : Val δ a) :
 
 theorem eval_singleton (Q : LogicAt M a) (t : Term F Γ a) (x : Val δ a) :
     (L.singleton Q t).eval M δ ρ x = true ↔ t.eval M δ ρ = x := by
-  cases Q with
+  induction Q generalizing d with
   | full Q => exact eval_leibniz L δ ρ Q t x
   | bool =>
     have eq (p q : Bool) : (p = true ↔ q = true) ↔ p = q := by cases p <;> cases q <;> decide
     exact (eval_binary L δ ρ .equiv _ _).trans (eq _ _)
+  | prod left right hl hr =>
+    simp only [Library.singleton, Term.letIn, Term.eval, Includes.eval, Data.eval_fst, Data.eval_snd]
+    erw [eval_binary, Connective.holds, hl, hr]
+    simp only [Term.eval, Includes.eval, Data.eval_fst, Data.eval_snd]
+    exact Prod.ext_iff.symm
 
 private theorem eval_all_at (Q : LogicAt M a) (p : Val δ a → Bool) :
     (Q.all L).eval M δ ρ p = true ↔ ∀ x, p x = true := by
-  cases Q with
+  induction Q generalizing d with
   | full Q => exact eval_all δ ρ Q p
   | bool =>
     refine (eval_binary L δ (ρ.push (a := setTy .bool) p) .conj (p false) (p true)).trans ?_
     exact ⟨fun h x => Bool.casesOn x h.1 h.2, fun h => ⟨h false, h true⟩⟩
+  | prod left right hl hr =>
+    simp only [LogicAt.all, Term.eval, Includes.eval, Data.eval_pair]
+    erw [hl]
+    refine (forall_congr' fun x => hr _ _).trans ?_
+    exact ⟨fun h x => h x.1 x.2, fun h x y => h (x, y)⟩
 
 private theorem fold_every {α : Type} (xs : List α) (f : α → Bool) :
     xs.foldr (fun x y => if f x then y else false) true = true ↔ ∀ x ∈ xs, f x = true := by

@@ -1,6 +1,10 @@
 module
 
 import Silmaril.Logic.Isabelle.HOL.Shallow.Examples
+import Silmaril.Logic.Isabelle.HOL.Native.Examples
+import Silmaril.Logic.Lem.ToIsabelle.Boolean.Adapter
+import Silmaril.Logic.Lem.ToIsabelle.Boolean.Parsed
+import Silmaril.Logic.Lem.ToIsabelle.Quantifiers
 import Silmaril.Logic.Lem.ToIsabelle.Examples
 import Silmaril.Logic.Lem.ToIsabelle.Parsed.Thms
 import Silmaril.Logic.Lem.ToIsabelle.ParsedRelation.Thms
@@ -32,7 +36,16 @@ run_elab do
     ``Examples.nominal_nat, ``Examples.multiplication_iff, ``world_extend, ``claim_valid_iff,
     ``claim_of_derives, ``Parsed.certificate, ``Parsed.verified, ``viaHOL_eq_lowerVia,
     ``equation_compare, ``represented_valid, ``represented_equation, ``entails_of_realizable_proof,
-    ``check_query_iff, ``check_represented_iff, ``check_valid_iff, ``ParsedRelation.verified]
+    ``check_query_iff, ``check_represented_iff, ``check_valid_iff, ``ParsedRelation.verified,
+    ``Isabelle.HOL.Native.models_iff, ``Isabelle.HOL.Native.inclusion_isIso,
+    ``Isabelle.HOL.Native.entails_iff, ``Isabelle.HOL.Native.sound, ``Isabelle.HOL.Native.description_if,
+    ``Isabelle.HOL.Native.atomize_all, ``Isabelle.HOL.Native.bool_eq_iff,
+    ``Isabelle.HOL.Native.Examples.complement_valid, ``Isabelle.HOL.Native.selection,
+    ``Boolean.installed_eval, ``Boolean.primitive_eval, ``Boolean.conditional_eval, ``Boolean.inline?, ``Boolean.applied_iff,
+    ``Boolean.Inlined.compare, ``Boolean.Inlined.extended_iff, ``Boolean.Inlined.runtime_iff,
+    ``Boolean.Inlined.transfer, ``Boolean.Example.inequivalent,
+    ``Boolean.Example.proof, ``Boolean.Example.verified_import, ``all_eval, ``every_eval,
+    ``someWhere_eval, ``singleton_eval]
   for name in checked do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do

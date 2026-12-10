@@ -75,10 +75,25 @@ private theorem discharged (b : Build t reg w inputs) {sig}
     · cases eq
       exact ⟨c, found⟩
     · cases bad
-  · obtain ⟨_, _, f, provided⟩ := installs b.files (sub mem)
+  · obtain ⟨_, _, f, provided, _⟩ := installs b.files (sub mem)
     obtain ⟨_, ⟨sch, c⟩, _, found, agree⟩ := provided x hx
     cases agree sig pending
     exact ⟨f.hom _ c, found⟩
+
+private theorem registered_files {s d p x ascii sig fs out v} (files : Files t reg w fs out v)
+    (h : Job.install s d p ∈ files.jobs) (pending : p.pending = some (x, ascii, sig)) :
+    Discharges s.adapted files.jobs (s.key x) sig := by
+  induction files with
+  | nil => cases h
+  | cons a tail ih =>
+    rcases List.mem_append.mp h with h | h
+    · exact (registered a.layout h pending).widen (fun _ m => List.mem_append_left _ m)
+    · exact (ih h).widen (fun _ m => List.mem_append_right _ m)
+
+theorem adapter_pending (b : Build t reg w inputs) {s d p x ascii sig}
+    (h : Job.install s d p ∈ b.files.jobs) (pending : p.pending = some (x, ascii, sig)) :
+    ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ :=
+  discharged b (registered_files b.files h pending) (fun _ m => m)
 
 theorem scoped_spec (b : Build t reg w inputs) {n ascii ty}
     (h : InSources inputs k (.spec n ascii ty)) :
