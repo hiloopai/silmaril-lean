@@ -49,6 +49,38 @@ hold. For example, `IFOL.all_ex_eq` proves ∀x ∃y. x = y by reflexivity,
 existential introduction and universal introduction. `IFOL.not_ex_all_eq`
 uses a two-element structure to refute ∃y ∀x. y = x even in classical FOL.
 
+## Comparison of proof systems
+
+Import [FOL.Comparison.Thms](../../../Silmaril/Logic/Isabelle/Logics/FOL/Comparison/Thms.lean)
+for a conservative embedding of the existing
+[ordinary natural deduction calculus](../../../Silmaril/Logic/Consequence/FirstOrder/Derivation/Defs.lean).
+Both translations commute with substitution. The translation back to
+UFOL recognizes the source definitions of truth and negation. Thus
+`to_ofUFOL` and `seq_to_ofUFOL` are literal syntactic equalities.
+
+* `ofUFOL_derives` simulates every ordinary rule by object rules.
+* `toUFOL_derives` simulates every FOL rule by ordinary rules. For
+  existential elimination, the translated minor premise gives ¬P under
+  the shifted context and shifted ¬R by contraposition. Universal
+  introduction contradicts the translated existential ¬∀¬P.
+  Double negation elimination then gives R.
+* `derives_ofUFOL_iff` and `nd_pure_iff` give proof equivalence for
+  **every** ordinary open or closed sequent, with arbitrary external ordinary
+  sequent assumptions. `sat_expand_nd` gives the corresponding model law.
+  The embedding preserves provability, without identifying proof trees.
+  The opposite syntax round trip can expand primitive FOL connectives.
+
+The [two-world countermodel](../../../Silmaril/Logic/Isabelle/Logics/IFOL/Kripke/Thms.lean)
+has one individual and predicates true only at the upper world.
+Implication quantifies over accessible worlds. Persistence lets universal
+quantification over the singleton reduce to its body. Substitutions leave
+forcing unchanged. Every IFOL rule preserves local validity at both worlds.
+At the lower world a nullary predicate P is false but ¬¬P holds. FOL proves
+the corresponding sequent by modus ponens, falsity elimination and its
+classical rule. `IFOL.axioms_lt_fol` therefore gives strict inclusion,
+with different derivability on the same syntax. This frame suffices to
+separate the systems. No general Kripke completeness result is used.
+
 ## Unfolding into Isabelle/Pure
 
 `IFOL`, `FOL` and [ZF](../../../Silmaril/Logic/Isabelle/Logics/ZF/Thms.lean)
