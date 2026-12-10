@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
+public import Silmaril.Logic.Lem.Directives.Linker.Plan
 
 /-! # Lexical obligations of class declarations -/
 
@@ -11,6 +12,13 @@ open Elaboration (Namespace Scope Publication Check reject)
 def binding : Surface.DeclNode → Option (Surface.Name × Surface.Expr)
   | .value (.plain _ b) | .value (.inline _ b) => Elaboration.bindingRhs b
   | _ => none
+
+/-- The directive resolver accepts a second spelling for a pending local
+specification. For example, Set.lem defines (NIN) as `notMember`. -/
+def primary (s : Scope) (x : Surface.Name) : String :=
+  match Directives.Linker.destination s x with
+  | .ok dest => dest.val.2.getD x.val
+  | .error _ => x.val
 
 def activeMethods (t : Surface.Target) (ms : List Surface.Method) : List Surface.Method :=
   ms.filter fun m => Elaboration.selected t m.targets
@@ -73,8 +81,9 @@ def handles (s : Scope) (d : Surface.Decl) (fuel : Nat) : Bool :=
   | .classDef .. | .instanceDef .. => true
   | .spec _ _ ty => !(Source.predicates ty).isEmpty
   | _ => (replacement s d.val).isSome || (binding d.val).any fun (x, rhs) =>
-      if (s.pending.lookup x.val).isSome then
-        (s.visible.symbols.sources.lookup (s.key (qualifiedTag x.val))).isSome
+      let y := primary s x
+      if (s.pending.lookup y).isSome then
+        (s.visible.symbols.sources.lookup (s.key (qualifiedTag y))).isSome
       else !s.defined.contains x.val && implicitUse s.visible fuel rhs == some true
 
 def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) (fuel : Nat) : Check Publication :=
@@ -91,6 +100,6 @@ def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) (fuel : Nat) : Chec
     if let some (k, _) := replacement s d.val then .ok (replacementNames k)
     else match binding d.val with
       | none => reject d.span "unsupported qualified binding"
-      | some (x, _) => .ok (definitionNames x.val)
+      | some (x, _) => .ok (definitionNames (primary s x))
 
 end Silmaril.Logic.Lem.Classes.Adapter

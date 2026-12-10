@@ -13,6 +13,7 @@ inductive Template where
   | direct (head : String)
   | infixOp (head : String)
   | applied (params : List String) (head : String) (args : List String)
+  | wordNumeral
   | size (head witness : String)
   deriving DecidableEq, Repr
 
@@ -34,6 +35,11 @@ def Symbol.template (t : Surface.Target) (s : Symbol) : Template :=
   let direct (h i : String) := Template.direct (if hol then h else i)
   let binary (h i : String) := if hol then Template.direct ("words$" ++ h) else Template.infixOp i
   match s with
+  | .sized .fromNatural => .direct "words$n2w"
+  | .sized .fromNumeral => if hol then .wordNumeral else .applied ["n"] "" ["n"]
+  | .sized .fromBitlist => direct "bitstring$v2w" "of_bl"
+  | .sized .zeroExtend => direct "words$w2w" "Word.ucast"
+  | .sized .signExtend => direct "words$sw2sw" "Word.scast"
   | .int32 o | .int64 o => o.template hol true
   | .bits o => o.template hol false
   | .arithmetic .plus => binary "word_add" "+"
@@ -78,6 +84,7 @@ def Template.spine : Surface.ExprNode → List String → Option (String × List
 
 def Template.read (xs : List Surface.Name) (r : Surface.TermRep) : Option Template :=
   match xs, r with
+  | [⟨_, "n"⟩], .special "%ew" [⟨_, .ident ⟨⟨_, "n"⟩, []⟩⟩] => some .wordNumeral
   | [], .operator .default h => some (.infixOp h)
   | [], .replacement ⟨_, .backend h⟩ => some (.direct h)
   | [], .replacement ⟨_, .app ⟨_, .backend h⟩

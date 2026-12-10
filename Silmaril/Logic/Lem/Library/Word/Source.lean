@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Templates
+public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 
 /-! # Source sites accepted by the word policy -/
 
@@ -9,17 +10,45 @@ namespace Silmaril.Logic.Lem.Library.Word
 
 open Core Elaboration
 
-def find? (t : Surface.Target) (k : Key) :=
-  symbols.find? fun e => e.enabled t && e.key == k
+def catalogue : List Symbol := symbols ++ sizeOps.map Symbol.sized
 
-def Symbol.publication (e : Symbol) : Publication := {values := [e.name]}
+def find? (t : Surface.Target) (k : Key) :=
+  catalogue.find? fun e => e.enabled t && e.key == k
+
+def Symbol.sizeOp? : Symbol → Option SizeOp
+  | .sized o => some o
+  | _ => none
+
+def Symbol.publication (e : Symbol) : Publication :=
+  { values := [e.name], metadata := if e.sizeOp?.isSome then [Classes.Adapter.qualifiedTag e.name] else [] }
+
+/-- A Size-qualified scheme includes the explicit parameter order and the
+class requirements checked against the scoped inventory. -/
+inductive Specifies (s : Scope) (ty : Surface.Scheme) : Symbol → Elaboration.Signature → Prop where
+  | plain {e sig} : e.sizeOp? = none → SpecifiesIn s.visible ty sig → Specifies s ty e sig
+  | sized {o} (info : Classes.Adapter.Inventory)
+      (a : Classes.Source.SignatureIn s.visible (info.constraints s.visible) ty) :
+      a.qualified = o.qualified → Specifies s ty (.sized o) ⟨a.sig.params, a.qualified.lower.body⟩
+
+theorem Specifies.ordinary {s ty e sig} (h : Specifies s ty e sig) (ordinary : e.sizeOp? = none) :
+    SpecifiesIn s.visible ty sig := by
+  cases h with
+  | plain _ source => exact source
+  | sized => cases ordinary
+
+theorem Specifies.requirements {s ty o sig} (h : Specifies s ty (.sized o) sig) :
+    ∃ (info : Classes.Adapter.Inventory) (a : Classes.Source.SignatureIn s.visible (info.constraints s.visible) ty),
+      a.qualified = o.qualified ∧ sig.params = a.sig.params := by
+  cases h with
+  | plain no _ => cases no
+  | sized info a eq => exact ⟨info, a, eq, rfl⟩
 
 /-- A qualified external and a derivation in the type namespace at the val.
 The binder of native_size occurs in the target template. -/
 inductive Origin (t : Surface.Target) (s : Scope) (e : Symbol) : Surface.DeclNode → Prop where
   | intro {x ty sig} : find? t (s.key x.val) = some e →
       e.enabled t = true → s.path = e.owner → x.val = e.name → s.available e.name = true →
-      SpecifiesIn s.visible ty sig → sig.scheme = e.scheme →
+      Specifies s ty e sig → sig.scheme = e.scheme →
       (e = .nativeSize → sig.params = ["a"]) → Origin t s e (.spec x none ty)
 
 def checkSpec (t : Surface.Target) (s : Scope) (d : Surface.Decl) :
@@ -31,10 +60,13 @@ def checkSpec (t : Surface.Target) (s : Scope) (d : Surface.Decl) :
     | none => reject span "unknown word external"
     | some e =>
       letI := Adapter.sameScheme
-      if ok : e.enabled t = true ∧ s.path = e.owner ∧ x.val = e.name ∧ s.available e.name = true ∧
-          sig.scheme = e.scheme ∧ (e = .nativeSize → sig.params = ["a"]) then
-        return ⟨e, .intro found ok.1 ok.2.1 ok.2.2.1 ok.2.2.2.1 proof ok.2.2.2.2.1 ok.2.2.2.2.2⟩
-      else reject span "conflicting word external or signature"
+      if ordinary : e.sizeOp? = none then
+        if ok : e.enabled t = true ∧ s.path = e.owner ∧ x.val = e.name ∧ s.available e.name = true ∧
+            sig.scheme = e.scheme ∧ (e = .nativeSize → sig.params = ["a"]) then
+          return ⟨e, .intro found ok.1 ok.2.1 ok.2.2.1 ok.2.2.2.1 (.plain ordinary proof)
+            ok.2.2.2.2.1 ok.2.2.2.2.2⟩
+        else reject span "conflicting word external or signature"
+      else reject span "word external requires a class inventory"
   | _ => reject d.span "expected word external specification"
 
 def opaque? (P : Profile) : Surface.TypeDef → Option TypeCtor

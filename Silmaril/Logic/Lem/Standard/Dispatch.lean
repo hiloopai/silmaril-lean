@@ -6,7 +6,12 @@ public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Defs
-public import Silmaril.Logic.Lem.Library.Numbers.Defs
+public import Silmaril.Logic.Lem.Library.Basic.Defs
+public import Silmaril.Logic.Lem.Library.Lists.Defs
+public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
+public import Silmaril.Logic.Lem.Library.Structural.Adapter
+public import Silmaril.Logic.Lem.Library.Collections.Adapter.Defs
+public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 
 /-! # Shared carriers and precedence of typed replacements over printer metadata -/
@@ -40,15 +45,35 @@ def holNumbers := Library.Numbers.Profile.hol (fun _ => 0) id
 
 /-- Use the published operation lists. Allocation of the opaque word heads
 belongs to the datatype pass, so this catalogue makes no type proposals. -/
-def Prepared.numbers (p : Prepared t) : Library.Numbers.Catalogue (Library.Numbers.types p.types) :=
+def Prepared.numbers (p : Prepared t) : Library.Numbers.Catalogue (Library.Numbers.Rational.types p.types) :=
   { target := t, opaqueNames := []
     operations := match t with
-      | .hol => (Library.Numbers.catalogue holNumbers p.types).operations
-      | .isabelle => (Library.Numbers.catalogue .isabelle p.types).operations
+      | .hol => (Library.Numbers.Rational.catalogue holNumbers (0 : Rat) p.types).operations
+      | .isabelle => (Library.Numbers.Rational.catalogue .isabelle () p.types).operations
       | _ => [] }
 
 def Prepared.numberAdapter (p : Prepared t) : Adapter p.numbers.rules p.types :=
-  (atCarriers p.numbers.adapter (p.words.eq_types p.scalars)).val
+  (atCarriers p.numbers.adapter p.rationals.eq_types).val
+
+def Prepared.wordRules (p : Prepared t) := Library.Word.rules p.backend (wordProfile p.size) p.types
+
+def Prepared.wordAdapter (p : Prepared t) :
+    {a : Adapter p.wordRules p.types // a = Library.Word.adapterAt p.backend _ p.machine} :=
+  atCarriers (Library.Word.adapter p.backend (wordProfile p.size) p.types) p.machine.eq_types
+
+/-- Never give mword a width by guessing. Fixed Word operations do not
+require the Machine_word file or a phantom type. -/
+def Prepared.wordDispatch (p : Prepared t) : Adapter p.wordRules p.types :=
+  fun r i =>
+    let hooks := p.wordAdapter.val r i
+    { hooks with plan := fun target s d => do
+        let result ← hooks.plan target s d
+        if s.path == ["Machine_word"] && p.size.isNone then
+          return reject d.span "Machine_word requires a declared positive width"
+        return result }
+
+def Prepared.collections (p : Prepared t) : Library.Collections.Supply p.types :=
+  Library.Collections.Carriers.executable ⟨p.sets, p.maps⟩ t p.results?
 
 def Prepared.numeric (p : Prepared t) :
     {a : Adapter (Numeric.Adapter.rules t p.types) p.types // a = Numeric.Adapter.adapterAt t p.types p.vectors} :=
@@ -110,28 +135,37 @@ def libraryPrinter (xs : List Surface.Name) (rhs : Surface.TermRep) : Bool :=
 
 /-- A protected qualified head can only be introduced as its exact opaque
 type. The default model of an unallocated head is never a source import. -/
-def allowedType (owner : Key) (x : Surface.TypeDef) : Bool :=
-  match fixed.find? (fun c => c.modulePath == owner && c.name == x.name.val) with
-  | none => !(x.body matches .opaque)
+def allowedType (size : Option Width) (owner : Key) (x : Surface.TypeDef) : Bool :=
+  match (fixed ++ widthHeads size).find? (fun c => c.modulePath == owner && c.name == x.name.val) with
+  | none => !(x.body matches .opaque) && !(owner == ["Machine_word"] && (declaredWidth? x.name.val).isSome)
   | some c => (x.body matches .opaque) && x.nameSection.isNone &&
     (Datatype.Source.profile x.params).head owner x.name.val == c
 
-/-- An active library replacement cannot bypass a previous typed replacement
-or vice versa. The checker's install hook also compares the publication. -/
+/-- Check the canonical subject across different printer policies and
+typed replacements, including when a later site uses an ASCII alias. -/
+def protectSites {r D} (hooks : Hooks (some r) D) : Hooks (some r) D :=
+  { hooks with plan := fun target s d =>
+      if let .directive (.termRep _ .function id ..) := d.val then
+        if let .ok k := s.visible.resolve d.span (components id) then
+          let previous := k.val.dropLast ++ ["target_rep " ++ k.val.getLastD ""]
+          if active target d.val &&
+              (Classes.Adapter.hasMetadata previous s.visible || Directives.Linker.locked target s.visible id k.val) then
+            some (reject d.span "duplicate target representation")
+          else hooks.plan target s d
+        else hooks.plan target s d
+      else hooks.plan target s d }
+
 def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t p.types) p.types :=
   fun r i =>
     let hooks := p.library.val r i
     { hooks with plan := fun target s d => do
         if let .types ds := d.val then
-          if let some x := ds.find? (fun x => !allowedType s.path x) then
+          if let some x := ds.find? (fun x => !allowedType p.size s.path x) then
             return reject x.name.span "unknown opaque type or invalid library type declaration"
         let proposal ← hooks.plan target s d
         if let .directive (.termRep _ .function id xs rhs) := d.val then
           let e ← Library.Adapter.representation? s id
-          let previous := (Library.Adapter.repSite e).metadata.any fun x =>
-            (s.exports.symbols.sources.lookup (s.key x)).isSome
-          if previous || Directives.Linker.locked target s.visible id e.key then
-            return reject d.span "duplicate target representation"
+          guard (p.numbers.printer e.key).isNone
           let printer : Bool := match e with
             | .boolean _ => false
             | .scalar (.fromNumeral _) => Library.Adapter.numeralPrinter target s d e
@@ -141,11 +175,37 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
             return reject d.span "invalid library representation formals"
         return proposal }
 
+/-- A foreign printer is a site in a concrete policy with the original
+subject in the preceding frame. None of these sites changes that frame. -/
+def Prepared.Printer (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
+  Library.Adapter.Declaration t a.types w s d p w ∨ Library.Lists.Records t w s d.val p ∨
+    a.wordRules.declaration w s d p w ∨ Library.Basic.Declaration t w s d.val p w ∨
+    (Library.Structural.rules t).declaration w s d p w ∨ Library.Numbers.Sites.Records a.numbers w s d.val p ∨
+    Library.Collections.Declaration a.collections t w s d p w
+
 /-- These sites retain the original text. Their backend meaning requires
 independent validation before using it in place of a compiled Core symbol. -/
 def foreignSite : Job → Bool
   | .install _ ⟨_, .backendModules ..⟩ _ => true
-  | .install _ ⟨_, .directive (.termRep ..)⟩ p => !p.metadata.isEmpty
+  | .install _ ⟨_, .directive (.termRep ..)⟩ p
+  | .install _ ⟨_, .directive (.typeRep ..)⟩ p
+  | .install _ ⟨_, .directive (.sorts ..)⟩ p => !p.metadata.isEmpty
   | _ => false
+
+def Prepared.printerRules (p : Prepared t) :=
+  (Library.Numbers.Sites.rules p.numbers).union ((Library.Basic.rules t).union (Library.Structural.rules t) rfl) rfl
+
+def Prepared.catalogues (p : Prepared t) :=
+  (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
+
+/-- External catalogues own neither value bindings nor expression nodes.
+This presentation keeps those judgments stable as catalogues grow. -/
+abbrev Prepared.externalRules (p : Prepared t) : Rules :=
+  { p.catalogues with
+    expression := p.numbers.rules.expression
+    step := p.numbers.rules.step
+    declarationStep := fun _ _ _ _ _ _ => False
+    declaration w s d pub v :=
+      if d.val matches .value .. then False else p.catalogues.declaration w s d pub v }
 
 end Silmaril.Logic.Lem.Standard

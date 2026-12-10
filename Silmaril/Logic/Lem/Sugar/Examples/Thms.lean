@@ -34,4 +34,10 @@ theorem bounded :
     ∃ f, linkedBounded = .ok f ∧ ∀ a b p, f a b p = true ↔ p a = true ∧ p b = true :=
   Proofs.bounded
 
+/-- The pair binds a new b only after checking the domain. The element
+supplies the type of every empty list. Repeated inputs stay in place. -/
+theorem pairs :
+    ∃ seq, linkedPairs = .ok seq ∧ ∀ f b, seq f b = [f [] b, f [] false, f [] b] :=
+  Proofs.pairs
+
 end Silmaril.Logic.Lem.Sugar.Examples

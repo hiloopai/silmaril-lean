@@ -59,3 +59,46 @@ example {n : Nat} (h : 2 ≤ n) :
 
 example {n : Nat} (h : 2 ≤ n) : Approx.enclose (Posit.nar h) = {.nan} := by
   rw [Posit.enclose_eq, Posit.decode_nar]; rfl
+
+/-! ## One rounding from exact rationals (§4.1) -/
+
+private def r4 : ℚ → Posit 4 := Posit.roundRat (by decide)
+
+-- The lower and upper values are 1 and 4. Appending 1 supplies the
+-- missing low exponent bit. The decision value is 2, below the midpoint.
+example : Posit.valueAt 4 false 4 = 1 ∧ Posit.valueAt 4 false 5 = 4 ∧
+    Posit.threshold 4 false 4 = 2 := by decide +kernel
+
+-- Here §4.1 chooses the farther endpoint. A half-distance bound would fail.
+example : (r4 (9 / 4)).toRat? = some 4 ∧ |(4 : ℚ) - 9 / 4| > (4 - 1) / 2 ∧
+    Posit.errorBound 4 (9 / 4) = 2 := by decide +kernel
+
+-- Rounding first to five bits would turn this same input into a four-bit tie.
+example : (Posit.roundRat (n := 5) (by decide) (9 / 4)).toRat? = some 2 ∧
+    (r4 2).toRat? = some 1 := by decide +kernel
+
+-- Odd lower word at a tie, and a boundary with neither exponent bit explicit.
+example : (r4 8).toRat? = some 16 ∧ (r4 (-8)).toRat? = some (-16) ∧
+    Posit.threshold 4 false 6 = 64 ∧ (r4 64).toRat? = some 16 ∧
+    (r4 80).toRat? = some 256 := by decide +kernel
+
+-- Zero stays zero. Nonzero underflow and overflow saturate on both sides.
+example : (r4 0).bits.toNat = 0 ∧ (r4 (1 / 257)).bits.toNat = 1 ∧
+    (r4 (-1 / 257)).bits.toNat = 15 ∧ (r4 257).bits.toNat = 7 ∧
+    (r4 (-257)).bits.toNat = 9 := by decide +kernel
+
+example : (Posit.roundRat (n := 2) (by decide) (-1 / 7)).toRat? = some (-1) := by decide +kernel
+
+example : Posit.ofRat? (n := 8) (by decide) (-13 / 4) = some (p8 0xb3) ∧
+    Posit.ofRat? (n := 4) (by decide) (1 / 3) = none ∧
+    Posit.ofRat? (n := 4) (by decide) (9 / 4) = none := by decide +kernel
+
+-- Signed scientific tokens and a tie inside a full fraction field.
+example : (2.25 : Posit 4).toRat? = some 4 ∧ (-2.25 : Posit 4).toRat? = some (-4) ∧
+    (-1.0625 : Posit 8).toRat? = some (-1) := by decide +kernel
+
+example : (-0.0 : Posit 8).bits.toNat = 0 ∧ (1e3 : Posit 4).toRat? = some 256 := by decide +kernel
+
+example {n : Nat} (h : 2 ≤ n) (p : Posit n) (x : ℚ) (hx : p.toRat? = some x) :
+    Posit.ofRat? h x = some p ∧ Posit.roundRat h x = p :=
+  ⟨(Posit.ofRat?_eq_some_iff h x p).2 hx, Posit.roundRat_toRat? h hx⟩

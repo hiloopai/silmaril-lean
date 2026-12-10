@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Numbers.Fields.Thms
+public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
 public import Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Shallow.Notation
 
@@ -15,21 +16,51 @@ open scoped Shallow
 -- exact source scheme. No primitive for integerSqrt is installed.
 def roots := lem_files% ["num.lem" => "
 type integer
+declare isabelle target_rep type integer = `int`
+declare hol      target_rep type integer = `int`
 type real
+declare isabelle target_rep type real = `real`
+declare hol      target_rep type real = `real`
 val realFromNumeral : numeral -> real
+declare isabelle target_rep function realFromNumeral n = (``n : real)
+declare hol      target_rep function realFromNumeral n = (`real_of_num` n)
 val realFromInteger : integer -> real
+declare isabelle target_rep function realFromInteger n = (`real_of_int` n)
+declare hol      target_rep function realFromInteger n = (`real_of_int` n)
 val realLess : real -> real -> bool
 val realLessEqual : real -> real -> bool
 val realGreater : real -> real -> bool
 val realGreaterEqual : real -> real -> bool
+declare hol      target_rep function realLess = infix `<`
+declare isabelle target_rep function realLess = infix `<`
+declare hol      target_rep function realLessEqual = infix `<=`
+declare isabelle target_rep function realLessEqual = infix `\\<le>`
+declare hol      target_rep function realGreater = infix `>`
+declare isabelle target_rep function realGreater = infix `>`
+declare hol      target_rep function realGreaterEqual = infix `>=`
+declare isabelle target_rep function realGreaterEqual = infix `\\<ge>`
 val realAdd : real -> real -> real
+declare hol      target_rep function realAdd = infix `+`
+declare isabelle target_rep function realAdd = infix `+`
 val realMinus : real -> real -> real
+declare hol      target_rep function realMinus = infix `-`
+declare isabelle target_rep function realMinus = infix `-`
 val realMult : real -> real -> real
+declare hol      target_rep function realMult = infix `*`
+declare isabelle target_rep function realMult = infix `*`
 val realDiv : real -> real -> real
+declare hol      target_rep function realDiv = infix `/`
+declare isabelle target_rep function realDiv = infix `div`
 let realFromFrac n d = realDiv (realFromInteger n) (realFromInteger d)
 val realSqrt : real -> real
+declare hol      target_rep function realSqrt = `sqrt`
+declare isabelle target_rep function realSqrt = `sqrt`
 val realCeiling : real -> integer
+declare isabelle target_rep function realCeiling = `ceiling`
+declare hol      target_rep function realCeiling = `clg`
 val realFloor : real -> integer
+declare isabelle target_rep function realFloor = `floor`
+declare hol      target_rep function realFloor = `flr`
 let integerSqrt i = realFloor (realSqrt (realFromInteger i))"]
 
 noncomputable section
@@ -37,8 +68,13 @@ variable (p : Profile) (invZero : p.choice Rat) (empty : p.choice ℝ)
 
 abbrev base := FixedTypes.extend (Rational.extend (Fields.extend .unit))
 def lib := Fields.catalogue p invZero empty .unit
-def joined := (lib p invZero empty).rules.union (Adapter.rules p.target base) rfl
-def hooks := ((lib p invZero empty).adapter.combine (Adapter.adapter p.target base) rfl).hooks
+def joined :=
+  let C := lib p invZero empty
+  (Sites.rules C).union (C.rules.union (Adapter.rules p.target base) rfl) rfl
+def hooks :=
+  let C := lib p invZero empty
+  let values := C.adapter.combine (Adapter.adapter p.target base) rfl
+  ((Sites.adapter C (Fields.types .unit)).combine values rfl).hooks
 def imported := Shallow.Parsed.link roots (joined p invZero empty) (Fields.types .unit)
   (hooks p invZero empty) (by cases p <;> lem_rfl)
 abbrev scheme : Scheme := ⟨0, .arr Scalar.integer Scalar.integer⟩

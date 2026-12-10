@@ -2,7 +2,7 @@ module
 
 import Silmaril.Numeric.Ieee754.Decimal.Thms
 
-/-! # Decimal representation and conversion boundaries, reduced in the kernel -/
+/-! # Decimal representations, conversions and arithmetic, reduced in the kernel -/
 
 open Silmaril.Numeric.Ieee754
 
@@ -184,3 +184,58 @@ example : roundToIntegralWith .towardZero true (-10e5 : Decimal32) = .pure (-10e
 example : roundToIntegralWith .towardZero true (-pinf) = .pure (-pinf) := by decide +kernel
 example : roundToIntegralWith .towardZero false snan { nan := .canonical } =
     invalid := by decide +kernel
+
+-- Square root selects the nearest cohort at floor(exponent / 2) on exact results.
+example : sqrt (4.0 : Decimal32) = 2.0 := by decide +kernel
+example : sqrt (0.0400 : Decimal64) = 0.20 := by decide +kernel
+example : sqrt (144 : Decimal128) = 12 := by decide +kernel
+example : sqrtWith .towardNegative (-0e-101 : Decimal32) = .pure (-0e-51) := by decide +kernel
+example : sqrtWith .nearestTiesToEven (2 : Decimal32) =
+    ⟨1.414214, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardZero (2 : Decimal32) =
+    ⟨1.414213, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardPositive (99.99999 : Decimal32) =
+    ⟨10.00000, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .nearestTiesToAway (1e-101 : Decimal32) =
+    ⟨3.162278e-51, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardPositive (9.999999e96 : Decimal32) =
+    ⟨3.162278e48, { inexact := true }⟩ := by decide +kernel
+example : sqrtWith .towardZero (-1 : Decimal32) = invalid := by decide +kernel
+example : sqrtWith .towardZero (-pinf) = invalid := by decide +kernel
+example : sqrtWith .towardZero pinf = .pure pinf := by decide +kernel
+example : sqrtWith .towardZero qnan = .pure qnan := by decide +kernel
+example : sqrtWith .towardZero snan { nan := .canonical } = invalid := by decide +kernel
+
+-- Quantize uses only the target's exponent and never raises underflow or overflow.
+example : sameQuantum (1.00 : Decimal32) (-0.00) ∧ !sameQuantum (1.00 : Decimal32) 1 :=
+  by decide +kernel
+example : sameQuantum snan qnan ∧ sameQuantum pinf (-pinf) ∧ !sameQuantum snan pinf :=
+  by decide +kernel
+example : quantize (2.17 : Decimal64) (-0.123) = 2.170 := by decide +kernel
+example : quantizeWith .nearestTiesToEven (-1.25 : Decimal32) 0.1 =
+    ⟨-1.2, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .nearestTiesToAway (-1.25 : Decimal32) 0.1 =
+    ⟨-1.3, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .towardPositive (-1e-101 : Decimal32) 0e-100 =
+    ⟨-0e-100, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .towardNegative (-1e-101 : Decimal32) 0e-100 =
+    ⟨-1e-100, { inexact := true }⟩ := by decide +kernel
+example : quantizeWith .towardZero (9999999 : Decimal32) 0.0 = invalid := by decide +kernel
+example : quantizeWith .towardZero (-pinf) pinf = .pure (-pinf) := by decide +kernel
+example : quantizeWith .towardZero pinf 0 = invalid := by decide +kernel
+example : quantizeWith .towardZero 1 pinf = invalid := by decide +kernel
+example : quantizeWith .towardZero pinf qnan = .pure qnan := by decide +kernel
+example : quantizeWith .towardZero qnan snan = ⟨qnan, { invalidOperation := true }⟩ :=
+  by decide +kernel
+
+-- Scale the exact value, including when a bounded power of ten would overflow.
+example : scaleB (-1.20 : Decimal128) 1 = -12.0 := by decide +kernel
+example : scaleBWith .towardZero (1e-101 : Decimal32) 191 = .pure 1e90 := by decide +kernel
+example : scaleBWith .towardZero (1e90 : Decimal32) 1 = .pure 10e90 := by decide +kernel
+example : scaleBWith .towardZero (-0.00 : Decimal32) 99 = .pure (-0e90) := by decide +kernel
+example : scaleBWith .towardPositive (1e90 : Decimal32) 7 =
+    ⟨pinf, { overflow := true, inexact := true }⟩ := by decide +kernel
+example : scaleBWith .towardZero (-1e-101 : Decimal32) (-1) =
+    ⟨-0e-101, { underflow := true, inexact := true }⟩ := by decide +kernel
+example : scaleBWith .towardNegative (-pinf) 3 = .pure (-pinf) := by decide +kernel
+example : scaleBWith .towardZero snan 0 { nan := .canonical } = invalid := by decide +kernel

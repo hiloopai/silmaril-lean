@@ -46,8 +46,9 @@ one claim and failure of entailment for the other in both target rooms.
 | `linked.specialize path sizes args expected` | A typed import of a public numeric family, including a size absent from the result type. Both arities, constraints and the closed type must agree. |
 | `linked.signature` | The [pinned development](lem-development.md) used by both target institutions. |
 
-For [native Lean values](lem-shallow.md), pass `.development` to the
-existing shallow lookups. Use `Claim.run` to observe the designated runtime.
+The [shallow Lean macros](lem-shallow.md) `lem_standard%`, `lem_prepare%`,
+`lem_start%` and `lem_resume%` use this client. For native values, pass
+`.development` to `lem_export%` or the shallow lookups. Use `Claim.run` to observe the designated runtime.
 The generic model used by `Claim.value` can interpret primitives differently.
 
 Prepare the **whole batch** first when a later file declares a new datatype
@@ -61,7 +62,8 @@ unimported declaration.
 ## Carriers and dispatch
 
 The [prepass][carriers] fixes the scalar library, length-indexed vectors,
-characteristic sets, partial maps and 32- and 64-bit words. It reserves
+characteristic sets, partial maps, exact rationals and 32- and 64-bit words.
+It selects the declared machine-word width, reserves
 relation witness layouts, then uses
 `Datatype.Adapter.prepareOver` to allocate nominal groups, records and
 transparent aliases in dependency order. Only declared names enter scope.
@@ -70,7 +72,7 @@ Agreement proofs refer to the final table. `Prepared.maps` and
 The map carrier includes infinite domains. Its [finite-map comparison](lem-collections.md)
 requires a finite domain.
 `Prepared.vectors` proves `Numeric.Vector.types p.types = p.types`.
-`Prepared.library` and `Prepared.numeric` include equality proofs for the
+`Prepared.library`, `Prepared.numeric` and `Prepared.wordAdapter` include equality proofs for the
 published `adapterAt` operations. Their executable forms move primitive
 inclusions across the equality so unrelated hooks still reduce in the kernel.
 
@@ -78,12 +80,36 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   Uninterpreted opaque heads are rejected. [Numeral conversion](lem-classes.md)
   requires the visible inline Num class, a determined type and a selected
   dictionary. There is no default numeric type.
-- [Integer and word operations](lem-numbers.md) use the target-specific
+- [Rational, integer and fixed-width operations](lem-numbers.md) use the target-specific
   Num and Num_extra catalogues. The HOL4 profile chooses quotient zero and
   remainder equal to the dividend for signed division by zero. This pins
   one completion of the unspecified HOL4 operations. Isabelle fixes those
   same zero-divisor values. The word operations use signed comparisons
-  and unsigned division.
+  and unsigned division. For rationals, HOL4 uses zero as the reciprocal
+  of zero. Missing Isabelle operations in Num_extra are recorded without
+  creating callable symbols.
+- [Machine_word](lem-words.md) selects the first canonical opaque `tyN`
+  in that file. Its executable profile assigns width N to **every**
+  phantom argument. A missing or second distinct width is rejected.
+  The Size hook uses the same class inventory as Set and Map. Qualified
+  casts and injections need a dictionary for the result index. Within
+  a wrapper, the implicit index of `size` needs one rigid parameter and
+  its local Size dictionary. A selected inline definition takes precedence
+  over the instance method.
+  Fixed int32/int64 bit operations in Word need no phantom width.
+  HOL4 chooses coordinate zero for out-of-range finite indexing in field
+  insertion. The noncomputable all-width model and mathematical real
+  operations are outside this executable profile.
+- [Set and Map](lem-collections.md) use the preceding class inventory,
+  including inactive fields and ASCII aliases. Uniform operations use
+  the characteristic-set and partial-map carriers. Map union prefers
+  the first operand on HOL and the second on Isabelle. The Map type
+  printer requires `Prepared.maps` and the selected spelling (`fmap` for
+  HOL4 or `Map.map` for Isabelle). The function printers check the live
+  projected scheme, formals and operand order. Operations such
+  as set fold that need an additional interpretation fail at their
+  specification. Structural equality needs a full predicate model,
+  also absent from the executable policy.
 - [Datatypes](lem-datatypes.md) and [numeric families](lem-numeric.md) share
   the ordered vector profile. Sized constructors have no ordinary entry at a
   sample width. [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
@@ -94,22 +120,32 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   bodies cannot call overloads through the internal dictionary parameter.
 - [Directives](lem-directives.md) check inline equations and interpreted
   Boolean, function and HOL ordering tokens. Ordering needs the declared
-  Basic_classes variant and its actual constructor keys. A recognized form commits even on
-  error. The combined reservations prevent ordinary inference from
+  Basic_classes variant and its actual constructor keys. A recognized
+  form commits even on error. The combined reservations prevent ordinary inference from
   bypassing dedicated checks. [Dispatch][dispatch] keeps backend theory
   imports and eligible external printer templates in `linked.foreignSites`.
   Annotated Num conversion printers must agree with the scoped specification.
   The [list policy](lem-lists.md) checks the exact selected printer and live
-  scheme in List, List_extra and Sorting. A printer leaves the existing
-  interpretation in place. These sites supply no backend agreement equation.
+  scheme in List, List_extra and Sorting. The selected Num printer for
+  HOL integer negation can use the same token as certified Boolean negation.
+  Its qualified name and scheme distinguish the two. Duplicate
+  representations through an alias fail. Foreign type printers and sorts
+  are also reported. These sites supply no backend agreement equation.
+
+`Prepared.externalRules` excludes value bindings and expression steps.
+`Prepared.external_iff` and `Prepared.cataloguePart` show that this
+restriction preserves the catalogue derivations. An external printer
+therefore cannot account for a source pattern binding.
 
 The executable relation handler needs a finite or decreasing implementation.
 `Prepared.logicalHooks` offers full-space semantics for plain predicates via
 the same policy and the generic linker. It is noncomputable. Generated
 functions still require executable implementations and result carriers.
 Preparation reserves a pointed option for `Maybe.maybe` unless the input
-defines the type. In that case generated functions need an additional
-isomorphism to the source datatype that the client does not yet construct.
+defines the type. For the declared variant `Nothing | Just of 'a`,
+the [structural adapter](lem-structural.md) supplies the proved equivalence
+with `Option`. Generated modes and map lookup return actual source
+constructors. A different schema cannot provide this result interpretation.
 
 ## What the proofs establish
 
@@ -128,15 +164,22 @@ See the [public statements][thms] for the precise hypotheses.
   and canonical key. `Linked.number` needs a specification job and a
   successful number catalogue lookup. The catalogue keys are provably
   disjoint from the scalar, Boolean and list constructor keys.
+  `Linked.word` uses a specification job and an enabled word lookup.
+  `Linked.collection` uses a specification job and the operation's
+  canonical key. It identifies the checked source profile, supplied value
+  and dictionary-application equation in the extended world.
   `Linked.numeric` needs a plain binding job publishing
   a family. These conclusions concern the final runtime, including all
   admitted size assignments. `Linked.datatypes` needs a source occurrence
-  outside the three opaque scalar declarations in Num. The result gives
+  outside the three opaque scalar declarations in Num and the opaque
+  Machine_word heads recognized by the selected profile. The result gives
   the allocation and constructor equations in the final runtime.
-- `Linked.printer` recovers the checked library or list rule for every
-  foreign term site. For list subjects, `Library.Lists.Records.repAt`
-  gives the original symbol and its runtime preservation along the
-  supplied extension.
+- `Linked.printer` recovers the concrete catalogue rule at the preceding
+  frame and an extension to the final world for every foreign term site.
+  For example, `Library.Lists.Records.repAt` preserves the symbolic
+  interpretation and `Library.Numbers.Sites.Records.body_after` preserves
+  the original checked body. `Library.Collections.Declaration.printer_preserves`
+  recovers the canonical subject, the checked template and the unchanged frame.
 - `Linked.replacement` needs a term-representation job outside
   `linked.foreignSites`. It yields the lowered right-hand side and the
   canonical symbol equation at every type assignment.
@@ -163,8 +206,9 @@ The [mixed regressions][tests] exercise both targets, fresh and incremental
 linking, admission failures, shadowing, dictionaries and typed replacements.
 At [Lem 3802cb0][pin], the original Bool, Debug and Assert_extra roots link.
 Bool supplies 22 true observations. Both targets stop in Basic_classes at
-the explicitly undefined representation of `defaultCompare`. See the [library guide](lem.md) for the
-pinned compiler audit and its policy.
+the [explicitly undefined representation of `defaultCompare`][undefined].
+This blocks the other 27 dependency closures. See the [library guide](lem.md)
+for the pinned compiler audit and its policy.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard.lean
 [client]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
@@ -175,3 +219,4 @@ pinned compiler audit and its policy.
 [example]: ../../../Silmaril/Logic/Lem/Standard/Examples/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Standard/Tests.lean
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[undefined]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L173-L174

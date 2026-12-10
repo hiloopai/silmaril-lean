@@ -22,4 +22,13 @@ theorem standard_targets {t ss} (d : Lem.Standard.Linked t ss) {path ts bs}
     declaredIn d.development (d.prepared.governsRecursion ts bs) src on
   exact ⟨s, w, v, f, hp, hr, st, hd.realizedAt st⟩
 
+/-- For patterned cons rows Standard supplies the common first-match
+rule, coverage and a checked body at every original position. -/
+theorem standard_heads {t w s b} (p : Lem.Standard.Prepared t) (o : Spine.Origin w s b)
+    (hr : w.rules = some p.rules) (h : Spine.headLambda? s.visible o.split.heads = none) :
+    o.HeadMatches p.patterns := by
+  refine o.head_matches (p.patternOrigin hr (by exact True.intro) ?_)
+  rw [← show o.split.stepRhs.val = .cases none o.split.heads by simp [Spine.Split.stepRhs, h]]
+  exact o.stepChecked
+
 end Silmaril.Logic.Lem.Recursion.Source

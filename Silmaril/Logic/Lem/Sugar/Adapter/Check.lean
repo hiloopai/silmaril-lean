@@ -23,13 +23,9 @@ def check (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : Namespace) (
   let element := match ty with
     | some (.list a) => some a
     | _ => ty.bind R.sets.element?
-  let inferred := match src.val with
-    | .doBlock path bs result => match R.monad? path with
-      | some m => actionHints w ns ps ls Γ m.t bs result ty
-      | none => fun _ => none
-    | _ => hints w ns ps ls Γ src element
-  let hint := fun x => p.hints ns ps src x <|> inferred x
-  let ⟨a, e, he⟩ ← Source.synth R (Source.linkedRecur w ns ps go) hint (locals ls Γ) src.span ty src.val
+  let inputs := binderTypes w ns ps ls Γ src element ty (fun path => (R.monad? path).map Source.MonadInfo.t)
+  let ⟨a, e, he⟩ ← Source.synthWith R (Source.linkedRecur w ns ps go)
+    (p.hints ns ps src) inputs (locals ls Γ) src.span ty src.val
   let u := e.lower R.library
   return ⟨a, restore u, by
     obtain ⟨cs, hc, hs⟩ := premises he

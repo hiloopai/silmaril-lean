@@ -16,10 +16,10 @@ open Silmaril.Numeric.Ieee754 Silmaril.Numeric.Ieee754.Decimal
 
 variable {F : DecimalFormat}
 
-private theorem positive_grid (n : Number) : 0 ≤ n.value :=
+theorem positive_grid (n : Number) : 0 ≤ n.value :=
   mul_nonneg (Nat.cast_nonneg _) (power_positive _).le
 
-private theorem deliver_fits (mode : RoundingMode) (p : NaNPolicy) (xs : List (Decimal F))
+theorem deliver_fits (mode : RoundingMode) (p : NaNPolicy) (xs : List (Decimal F))
     (neg : Bool) (n : Number) (hn : F.Fits n) :
     let out := deliver mode p xs n.exponent (.num neg n.value)
     out.value.datum = .fin neg n.value ∧ out.value.exponent = n.exponent ∧

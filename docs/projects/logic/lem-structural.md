@@ -50,10 +50,32 @@ the carrier point. The HOL4 selector equation only determines the
 Just case. Target code can also abort. Total equality of the two
 functions would require agreement on the missing branch.
 
+## Function and Tuple equations
+
+The optional [Combinators](../../../Silmaril/Logic/Lem/Library/Structural/Combinators.lean)
+and [Tuple](../../../Silmaril/Logic/Lem/Library/Structural/Tuple.lean)
+imports expose the source texts, certified parses, links, named exports
+and pointwise or function equations. They replay the original
+[Function](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem)
+and [Tuple](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem)
+signature/body pairs separately. The default bodies use HOL selection.
+The alternate inline `swap` uses Isabelle selection.
+
+The equations hold for arbitrary pointed parameter carriers, including
+higher-order arguments. `comb_token` and `flip_token` identify the call
+order with the Core meanings supplied by the directive component.
+`swap_agrees` compares the two definitions. `curry_agrees` and
+`uncurry_agrees` compare the two libraries. Both inverse laws and
+`fst_snd` follow. [Product](../../../Silmaril/Logic/Lem/Library/Structural/Product.lean)
+transports these operations through any two coordinate embeddings to
+the existing Isabelle/HOL product representation. Its projection laws
+apply to represented pairs.
+
 ## Checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Structural.Tests'
+base=Silmaril.Logic.Lem.Library.Structural
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product"
 ```
 
 The component test exercises two targets, actual matches and higher-order

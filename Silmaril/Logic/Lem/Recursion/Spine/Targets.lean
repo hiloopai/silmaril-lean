@@ -77,6 +77,12 @@ theorem Origin.portable (q : Compiled o.arms)
       o.arms.Targets w.lists (A.val.terms.reduct tail.hom) :=
   Proofs.portable o _ (q.implements _ _) P C tail A hd hl
 
+theorem Origin.head_matches {P : Lem.Pattern.Linker.Profile}
+    (h : Lem.Pattern.Linker.Origin P w s.visible o.sig.params [Source.name b, o.split.tl]
+      ((one (.list o.elt)).push o.sig.result) (.cases none o.split.heads)
+      (.arr o.elt (o.pos.stepType o.split.reuses)) o.step.erase) : o.HeadMatches P :=
+  Proofs.head_matches o h
+
 variable [Lem.Pattern.Observations] (N : Model (w.frag.sum (decl o.sig.result)))
     (std : N.reduct (w.data.comp Hom.left) = Data.model)
 

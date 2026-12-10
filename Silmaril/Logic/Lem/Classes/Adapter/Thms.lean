@@ -27,6 +27,13 @@ open Elaboration (World Key Namespace Extension)
 
 variable {w : World} {ctx : Context} {ns : Namespace}
 
+/-- A different binding name discharges exactly the pending local
+key selected by the visible ASCII alias. -/
+theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (ne : x.val ≠ y) :
+    primary s x = y ↔ x.val ∈ s.aliases ∧ s.visible.values.lookup x.val = some (s.key y) ∧
+      (s.pending.lookup y).isSome :=
+  Proofs.primary_eq_iff ne
+
 /-- Every new definition keeps its interpretation through arbitrary
 later linker extensions, including continuation from typed imports. -/
 theorem installed_value {v : World} (k : Key) (s : Core.Scheme) (t : Body w.frag s)

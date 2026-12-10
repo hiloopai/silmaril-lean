@@ -64,6 +64,13 @@ let rec find P l = match l with
 end
 declare termination_argument find = automatic
 
+val unzip: forall 'a 'b. list ('a * 'b) -> (list 'a * list 'b)
+let rec unzip l = match l with
+  | [] -> ([], [])
+  | (x, y) :: xys -> let (xs, ys) = unzip xys in (x :: xs, y :: ys)
+end
+declare termination_argument unzip = automatic
+
 val mapMaybe : forall 'a 'b. ('a -> maybe 'b) -> list 'a -> list 'b
 let rec mapMaybe f xs =
   match xs with
@@ -106,6 +113,7 @@ let after = splitWhile_tr id arg [false; true]
 val unbox : maybe bool -> maybe bool
 let unbox x = x
 let someValues = mapMaybe unbox [Just false; Nothing; Just true]
+let pairs = unzip [(true, [false]); (false, [true])]
 let both = partitionEither [Left true; Right [false]; Right [true]; Left false]
 val seen : list bool -> bool
 let seen xs = match find id xs with Nothing -> false | Just b -> b end
@@ -120,12 +128,13 @@ private def checks {t reg w fs} (b : Elaboration.Build t reg w fs) : Check Bool 
   let (left : List Bool × List Bool) ← read "before" (.prod L L)
   let (right : List Bool × List Bool) ← read "after" (.prod L L)
   let (kept : List Bool) ← read "someValues" L
+  let (pairs : List Bool × List (List Bool)) ← read "pairs" (.prod L (.list L))
   let (parts : List Bool × List (List Bool)) ← read "both" (.prod L (.list L))
   return r == [[true], [false], [true]] && s == r &&
     left == ([true], [false, true]) && right == ([true, false, true], [false, true]) &&
-    kept == [false, true] && parts == ([true, false], [[false], [true]]) &&
+    kept == [false, true] && pairs == parts && parts == ([true, false], [[false], [true]]) &&
     b.claims.map (·.run) == [false, true] &&
-    ["count_map", "splitWhile_tr", "mapMaybe", "find"].all (fun x => (b.world.bodyAt ["List", x]).isSome) &&
+    ["count_map", "splitWhile_tr", "mapMaybe", "find", "unzip"].all (fun x => (b.world.bodyAt ["List", x]).isSome) &&
     (b.world.bodyAt ["Either", "partitionEither"]).isSome
 
 private def test (t : Surface.Target) : Check Bool :=
@@ -153,5 +162,31 @@ private def rejects (inputs : Sources) (why : String) : Bool :=
 #guard rejects (sources (lists.replace "| Nothing -> mapMaybe f xs" "") either client) "coverage"
 #guard rejects (sources (lists.replace "Just y -> y :: (mapMaybe f xs)" "Just y -> mapMaybe f []")
   either client) "decrease"
+
+-- The wildcard overlaps both constructor patterns. Each successful
+-- branch sees the original tail despite the repeated parameter name.
+private def flags := "type token = Skip | End | Item of bool
+val seek : list token -> bool
+let rec seek xs = match xs with
+  | [] -> false
+  | Skip :: xs -> seek xs
+  | Item b :: xs -> if b then true else seek xs
+  | _ :: xs -> false
+end
+assert yes : seek [Skip; Item false; Item true]
+assert no : seek [Skip; End; Item true]"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ((Lem.Standard.linkSources t [("flags.lem", flags)]).map fun d =>
+    d.development.claims.map (·.run)).toOption == some [true, false]
+
+#guard rejects [("flags.lem", flags.replace "| _ :: xs -> false" "")] "coverage"
+#guard rejects [("flags.lem", flags.replace "Skip :: xs" "Skip :: ys")] "common tail"
+#guard rejects [("flags.lem", flags.replace "Item b :: xs" "Item xs :: xs")] "distinct"
+#guard rejects [("flags.lem", flags.replace "else seek xs" "else seek [Skip]")] "decrease"
+#guard rejects (sources (lists.replace "unzip xys" "unzip l") either client) "decrease"
+#guard rejects (sources (lists.replace "(x, y) :: xys" "(x, x) :: xys") either client) "distinct"
+#guard rejects (sources (lists.replace "(x, y) :: xys" "(x, unzip) :: xys") either client)
+  "shadows recursive name"
 
 end Silmaril.Logic.Lem.Recursion.Source.StandardTests

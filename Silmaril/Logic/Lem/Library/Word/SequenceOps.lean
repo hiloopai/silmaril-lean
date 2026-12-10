@@ -21,6 +21,14 @@ Word.bitSeqDiv rounds down, unlike Machine_word.signedDivide. -/
 def divide (p : Numbers.Profile) := binary p.quotient
 def modulo (p : Numbers.Profile) := binary p.remainder
 
+/-- Observe the signed sequence modulo the size of a machine word. -/
+def machine (n : Nat) (x : BitSeq) : BitVec n := .ofInt n x.toInteger
+
+def logical : LogicOp → Bool → Bool → Bool
+  | .land => Bool.and
+  | .lor => Bool.or
+  | .lxor => Bool.xor
+
 def complement (x : BitSeq) := BitSeq.mk x.len (!x.sign) (x.low.map Bool.not)
 
 def combine (op : Bool → Bool → Bool) (x y : BitSeq) : BitSeq :=

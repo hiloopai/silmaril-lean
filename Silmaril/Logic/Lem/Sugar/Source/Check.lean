@@ -113,19 +113,19 @@ private structure RangeResult (R : Config M n) (C : Child F n) (l : Locals n) (s
   pat : Pat M type
   checked : Range R C l src domain pat
 
-private def range (hint : Hints n) (l : Locals n) : (src : Binder) →
+private def range (hint : Hints n) (input : Option (Ty n)) (l : Locals n) : (src : Binder) →
     Result (RangeResult R C l src)
   | .name x => do
-    let some a := hint x | reject x.span s!"missing inferred type for {x.val}"
+    let some a := hint x <|> input | reject x.span s!"missing inferred type for {x.val}"
     let Q ← logicAt R x.span a
     return ⟨a, .unbounded Q, .bind x.val, .name⟩
   | .list p e => do
-    let ⟨.list a, xs, hx⟩ ← go l e ((rangeHint R hint p).map Ty.list)
+    let ⟨.list a, xs, hx⟩ ← go l e ((rangeHint R hint p <|> input).map Ty.list)
       | reject e.span "MEM requires a list"
     let ⟨⟨v, _⟩, h⟩ ← resolve R l p a
     return ⟨a, .list xs, v, .list hx h⟩
   | .set p e => do
-    let expected := rangeHint R hint p
+    let expected := rangeHint R hint p <|> input
     if let some checked := display? R go l expected e then
       let ⟨a, ts, hs⟩ ← checked
       let ⟨⟨v, _⟩, hp⟩ ← resolve R l p a
@@ -159,15 +159,15 @@ private def wrap {l : Locals n} {seen : List String} {src : Binder} {bs : List B
 private def query (hint : Hints n) (listOnly : Bool) {α : Type}
     (out : α → Ty n) (q : (i : α) → Query (out i))
     (leaf : (l : Locals n) → (seen : List String) → Result (Σ i, {e // QueryOf R C l seen [] (q i) e}))
-    (l : Locals n) (seen : List String) :
+    (l : Locals n) (seen : List String) (inputs : List (Option (Ty n))) :
     (bs : List Binder) → Result (Σ i, {e // QueryOf R C l seen bs (q i) e})
   | [] => leaf l seen
   | src :: bs => do
     if listOnly && !(src matches .list ..) then
       reject (location src) "list comprehension requires MEM binders"
-    let ⟨_, _, p, h⟩ ← range R go hint l src
+    let ⟨_, _, p, h⟩ ← range R go hint inputs.head?.join l src
     if fresh : (introduced p seen).Nodup then
-      let ⟨i, next⟩ ← query hint listOnly out q leaf (p.scope l) (introduced p seen) bs
+      let ⟨i, next⟩ ← query hint listOnly out q leaf (p.scope l) (introduced p seen) inputs.tail bs
       return ⟨i, ← wrap R h fresh (q i) next⟩
     else reject (location src) "duplicate comprehension or quantifier binding"
 
@@ -187,7 +187,7 @@ private def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
   else reject span "inconsistent monad parameter"
 
 private def actions (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
-    (l : Locals n) :
+    (l : Locals n) (inputs : List (Option (Ty n))) :
     (bs : List (Surface.Pattern × Surface.Expr)) → Result (Σ b, {e // DoOf R C m b result l bs e})
   | [] => do
     let ⟨u, v⟩ ← go l result expected
@@ -195,13 +195,13 @@ private def actions (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n
     let ⟨t, ht⟩ := eq.symm ▸ v
     return ⟨b, .core t, .done ht⟩
   | (src, rhs) :: bs => do
-    let hint := rangeHint R types src
+    let hint := rangeHint R types src <|> inputs.head?.join
     let ⟨u, t⟩ ← go l rhs (hint.map (applyT m.t))
     let ⟨a, eq⟩ ← payload m rhs.span u hint
     let ⟨action, ha⟩ := eq.symm ▸ t
     let ⟨⟨p, _⟩, hp⟩ ← resolve R l src a
     if total : p.irrefutable = true then
-      let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) bs
+      let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) inputs.tail bs
       return ⟨b, .bind (m.op a b) action p total rest, .bind ha hp he⟩
     else reject src.span "do pattern requires coverage"
 
@@ -232,9 +232,10 @@ private def listHint : Option (Ty n) → Option (Ty n)
   | some (.list a) => some a
   | _ => none
 
-/-- The expected type guides synthesis. Use check to enforce it. -/
-def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Option (Ty n)) :
-    (src : Surface.ExprNode) → Result (Synth R C l src)
+/-- Optional monotypes of whole inputs, in binder order. Domains,
+actions and patterns are still checked in the preceding scope. -/
+def synthWith (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (span : Surface.Span)
+    (expected : Option (Ty n)) : (src : Surface.ExprNode) → Result (Synth R C l src)
   | .list es => do
     let ⟨a, ts, hs⟩ ← elements go l span (listHint expected) es
     return ⟨.list a, .list ts, .list hs⟩
@@ -249,14 +250,14 @@ def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Opti
     let ⟨_, e, h⟩ ← query R go hint false (fun _ : Unit => .bool) (fun _ => .quant u body)
       (fun l _ => do
         let ⟨t, ht⟩ ← child go l body .bool
-        return ⟨(), .core t, .test ht⟩) l [] (b :: bs)
+        return ⟨(), .core t, .test ht⟩) l [] inputs (b :: bs)
     return ⟨.bool, e, .quant (by simp) h⟩
   | .comprehension true elem (b :: bs) pred => do
     let ⟨a, e, h⟩ ← query R go hint true Ty.list (fun a => .list a elem pred)
       (fun l _ => do
         let ⟨a, t, ht⟩ ← go l elem (listHint expected)
         let ⟨g, hg⟩ ← child go l pred .bool
-        return ⟨a, .guard g (.list [t]) (.list []), .list ht hg⟩) l [] (b :: bs)
+        return ⟨a, .guard g (.list [t]) (.list []), .list ht hg⟩) l [] inputs (b :: bs)
     return ⟨.list a, e, .collect (by simp) h⟩
   | .comprehension false elem bs pred => do
     let names := setBinders R.ns (l.map Prod.fst) elem bs
@@ -266,16 +267,21 @@ def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Opti
         let ⟨a, t, ht⟩ ← go l elem (expected.bind R.sets.element?)
         let ⟨g, hg⟩ ← child go l pred .bool
         let Q ← equalityAt R span a
-        return ⟨a, .guard g (.set Q [t]) (.set Q []), .set ht hg⟩) l [] names
+        return ⟨a, .guard g (.set Q [t]) (.set Q []), .set ht hg⟩) l [] inputs names
     return ⟨R.sets.type a, R.sets.pack e, .image h⟩
   | .doBlock path bs result =>
     match hm : R.monad? path with
     | none => reject path.root.span "expected a module with unary t, return and bind"
     | some m => do
-      let ⟨b, e, he⟩ ← actions R go hint m expected result l bs
+      let ⟨b, e, he⟩ ← actions R go hint m expected result l inputs bs
       return ⟨applyT m.t b, e, .action hm he⟩
   | .quant _ [] _ | .comprehension true _ [] _ => reject span "expected binders"
   | src => do return ⟨.bool, ← boolean R go l span src⟩
+
+/-- The expected type guides synthesis. Use check to enforce it. -/
+def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Option (Ty n))
+    (src : Surface.ExprNode) : Result (Synth R C l src) :=
+  synthWith R go hint [] l span expected src
 
 def check (hint : Hints n) (l : Locals n) (src : Surface.Expr) (a : Ty n) :
     Result (Checked R C l src.val a) := do

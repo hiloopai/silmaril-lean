@@ -5,6 +5,27 @@ public import Silmaril.Logic.Lem.Library.Numbers.Fields.Defs
 public section
 namespace Silmaril.Logic.Lem.Library.Numbers.Proofs
 
+open Rational in
+theorem holCons_nonzero (z : Rat) (n d : Int) (hd : d ≠ 0) :
+    holCons z n d = (n : Rat) / (d : Rat) := by
+  rw [holCons, ite_eq_right hd, mul_right_comm, Int.sign_mul_natAbs, Rat.divInt_eq_div]
+  rcases lt_or_gt_of_ne hd with h | h
+  · rw [Int.sign_eq_neg_one_of_neg h, Int.ofNat_natAbs_of_nonpos h.le, mul_neg_one,
+      Int.cast_neg, Int.cast_neg, neg_div_neg_eq]
+  · rw [Int.sign_eq_one_of_pos h, Int.ofNat_natAbs_of_nonneg h.le, mul_one]
+
+open Rational in
+theorem hol_fraction_iff (q r : Int → Int) (z : Rat) (n d : Int) :
+    divide (.hol q r) z (Rat.ofInt n) (Rat.ofInt d) = holCons z n d ↔ d ≠ 0 ∨ z = 0 ∨ n = 1 := by
+  change divide (.hol q r) z (n : Rat) (d : Rat) = _ ↔ _
+  by_cases hd : d = 0
+  · subst d
+    simp only [Int.cast_zero, divide, holCons, ite_true, ne_eq, not_true_eq_false, false_or]
+    by_cases hz : z = 0
+    · simp [hz]
+    · simp [hz, mul_eq_right₀ hz]
+  · simp [holCons_nonzero z n d hd, divide, hd]
+
 theorem sqrt_nonneg_domain (p : Profile) (z : p.choice ℝ) {x : ℝ} (h : 0 ≤ x) :
     Fields.sqrt p z x = Real.sqrt x := by
   cases p <;> simp only [Fields.sqrt, ite_eq_right (not_lt.mpr h)]
