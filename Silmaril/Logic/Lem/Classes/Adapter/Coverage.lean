@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
+public import Silmaril.Logic.Lem.Classes.Interpretation.Defs
 public import Silmaril.Logic.Lem.Elaboration.Defs
 
 /-! # Source occurrences governed by the class adapter -/
@@ -81,5 +82,38 @@ inductive Realizes (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
         (cs i).Lowered (w := w)) →
       EmptyInstalled z hd (s.key (factoryName d.span)) a.profile →
       Realizes w s d info z hd (instanceNames d.span) (.factory (s.key (factoryName d.span)) (emptyProfile a.profile) old)
+
+variable {T : TypeModel} {F : Fragment} {n d : Nat} {s : Scheme} {Γ : Ctx n d}
+
+/-- Interpret the selected original factories directly in the model. -/
+def ArgumentValue (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (env : Given F Γ)
+    (rs : List (Entry F)) (args : List Surface.Expr) (u : Symbol F s) (σ : Fin s.arity → Ty n)
+    (i : Fin u.needs.length) (v : Val δ (u.signature.domains σ i)) : Prop :=
+  let p := u.needs.get i
+  ∃ shape, Grouping.Observed (Grouping.positions p.param s.body args) (σ p.param) shape ∧
+    ∃ e : Evidence F (u.signature.goals σ i), Grouping.Choice rs shape e ∧
+      e.interpret M δ (fun q => (env q).map fun t => t.eval M δ ρ) = some v
+
+/-- Ordinary function application to each checked operand's value, in
+source order. The result need not be Boolean. -/
+inductive AppliedValue {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    (M : @Model T F) (δ : TyEnv ps.length) (ρ : Env δ Γ) :
+    (a : Ty ps.length) → Val δ a → List Surface.Expr → List (Elaboration.Premise F ps) →
+    (b : Ty ps.length) → Val δ b → Prop where
+  | nil {a} (v : Val δ a) : AppliedValue M δ ρ a v [] [] a v
+  | cons {a b r} {f : Val δ (.arr a b)} {t : Term F Γ a} {x xs cs} {v : Val δ r} :
+      AppliedValue M δ ρ b (f (t.eval M δ ρ)) xs cs r v →
+      AppliedValue M δ ρ (.arr a b) f (x :: xs) (⟨ls, Γ, x.val, a, t⟩ :: cs) r v
+
+def ApplicationValue (w : World) (ctx : Context) (ns : Elaboration.Namespace) (ps ls : List String)
+    (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode) (cs : List (Elaboration.Premise w.frag ps))
+    (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) (a : Ty ps.length) (v : @Val _ w.types δ a) : Prop :=
+  letI := w.types
+  ∃ p k xs s, ∃ (u : Symbol w.frag s) (σ : Fin s.arity → Ty ps.length) (rs : List (Entry w.frag))
+    (ds : Env δ (u.signature.domains σ)),
+    Spine e p xs ∧ ls.finIdxOf? p.root.val = none ∧ ns.Resolves (Elaboration.components p) k ∧
+    Exposes w ctx k ⟨s, u⟩ ∧ Installed w ctx.factories rs ∧
+    (∀ i x, ArgumentValue w.runtime δ ρ (dictionaries ls Γ).env rs xs u σ i x ↔ x = ds i) ∧
+    AppliedValue w.runtime δ ρ _ (u.meaning w.runtime δ σ ds) xs cs a v
 
 end Silmaril.Logic.Lem.Classes.Adapter

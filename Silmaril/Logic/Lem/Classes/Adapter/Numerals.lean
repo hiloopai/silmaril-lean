@@ -31,7 +31,7 @@ variable {n d : Nat} {Γ : Ctx n d} {a : Ty n} {w : World} {base : TypeModel} {h
 abstract requirement. Only the scalar library supplies the raw payload. -/
 def Converted (ctx : Context) (ns : Namespace) (lib : Library.Adapter.Imports base w hd)
     (b : Bindings Γ) (k : Nat) (out : Term w.frag Γ a) : Prop :=
-  HasNumerals w ctx ns ∧ isParam a = false ∧
+  (HasNumerals w ctx ns ∧ Grouping.clear a) ∧ isParam a = false ∧
     ∃ rs, Installed w ctx.factories rs ∧ ∃ (p : Evidence w.frag ⟨numeralClass, a⟩)
       (u : Term w.frag Γ (numeralClass.dict a)), Selected rs p ∧ Builds b.env p u ∧
       out = Library.Adapter.applyNumeral lib (Dictionary.project w.data u conversion) k
@@ -39,6 +39,7 @@ def Converted (ctx : Context) (ns : Namespace) (lib : Library.Adapter.Imports ba
 def convert (ctx : Context) (ns : Namespace) (lib : Library.Adapter.Imports base w hd)
     (b : Bindings Γ) (span : Surface.Span) (fuel k : Nat) (a : Ty n) :
     Check {u : Term w.frag Γ a // Converted ctx ns lib b k u} := do
+  let ⟨ha⟩ ← requireClear span (Grouping.clear a)
   if hc : HasNumerals w ctx ns then
     let some ⟨rs, hr⟩ := load w ctx.factories | reject span "invalid class instance table"
     if hp : isParam a then reject span "Num.Numeral cannot be abstracted"
@@ -46,7 +47,7 @@ def convert (ctx : Context) (ns : Namespace) (lib : Library.Adapter.Imports base
     | none => reject span "missing Num.Numeral instance or exhausted search"
     | some dict =>
       let u := Library.Adapter.applyNumeral lib (Dictionary.project w.data dict conversion) k
-      return ⟨u, hc, Bool.eq_false_iff.mpr hp, rs, hr, by
+      return ⟨u, ⟨hc, ha⟩, Bool.eq_false_iff.mpr hp, rs, hr, by
         obtain ⟨p, hp, hb⟩ := synth_sound h
         exact ⟨p, dict, hp, hb, rfl⟩⟩
   else reject span "Num.Numeral and its fromNumeral method are required"

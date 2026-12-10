@@ -46,7 +46,7 @@ def Admitted (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
 
 abbrev Inserts {F : Fragment} (B : Backend F) (q : Qualified) {a : Ty q.plain.arity}
     (t : Term (source F) Fin.elim0 a) (u : Term F q.ctx a) :=
-  Translates B.data B.instances (outer Fin.elim0 (q.domains Ty.param)) q.bindings t u
+  clearUses t ∧ Translates B.data B.instances (outer Fin.elim0 (q.domains Ty.param)) q.bindings t u
 
 def Defines (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
     (spec : Option Spec) (out : Backend.Declaration w.frag) : Prop :=
@@ -64,25 +64,34 @@ def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
   | some (ps, q) =>
     if hv : q.Valid then do
       let ⟨t, ht⟩ ← checkAt v ns ps rhs fuel q.plain.body
+      let ⟨hc⟩ ← requireClear rhs.span (clearUses t)
       match h : B.body q t with
       | none => reject rhs.span "unsatisfied class constraints or exhausted search"
       | some u =>
         let out : Backend.Declaration w.frag := ⟨q, abstractArgs (q.domains Ty.param) u⟩
         have hd : Defines w ctx ns rhs (some (ps, q)) out :=
-          ⟨B, t, u, rfl, hr, hv, ⟨rfl, ht⟩, B.translate_sound h, rfl⟩
+          ⟨B, t, u, rfl, hr, hv, ⟨rfl, ht⟩, ⟨hc, B.translate_sound h⟩, rfl⟩
         return ⟨out, hs.symm ▸ hd⟩
     else reject rhs.span "invalid class prefix"
   | none =>
     let some ⟨e, he⟩ := Elaboration.resolveExpr v ns fuel [] rhs
       | reject rhs.span "unsupported or unresolved constrained definition"
-    match h : B.infer e with
+    match hg : Inference.generalize e with
     | none => reject rhs.span "cannot infer qualified definition"
-    | some out =>
-      have hd : Defines w ctx ns rhs none out := by
-        obtain ⟨hv, u, ⟨t, rfl, hu⟩, eq⟩ := B.infer_sound h
-        exact ⟨B, t, u, rfl, hr, hv, ⟨⟨he, fun _ a =>
-          ⟨B.infer_plain_principal h a, B.infer_unambiguous h a⟩⟩, B.infer_minimal h⟩, hu, eq⟩
-      return ⟨out, hs.symm ▸ hd⟩
+    | some ⟨sig, src⟩ => do
+      let ⟨hc⟩ ← requireClear rhs.span (clearUses src)
+      match hq : B.qualify sig src with
+      | none => reject rhs.span "cannot infer qualified definition"
+      | some out =>
+        have h : B.infer e = some out := by unfold Backend.infer; erw [hg]; exact hq
+        have hd : Defines w ctx ns rhs none out := by
+          have same := B.qualify_plain hq
+          subst sig
+          obtain ⟨hv, u, ⟨t, rfl, hu⟩, eq⟩ := B.infer_sound h
+          cases B.infer_unambiguous h _ t src rfl (Inference.generalize_forget hg)
+          exact ⟨B, src, u, rfl, hr, hv, ⟨⟨he, fun _ a =>
+            ⟨B.infer_plain_principal h a, B.infer_unambiguous h a⟩⟩, B.infer_minimal h⟩, ⟨hc, hu⟩, eq⟩
+        return ⟨out, hs.symm ▸ hd⟩
 
 /-- Each field is checked at its own specialized type, including all
 source annotations, before abstracting the prerequisite dictionaries. -/
@@ -106,9 +115,10 @@ def factory (w : World) (ctx : Context) (ns : Namespace) (v : Source.ParsedInsta
     let view := ctx.fieldView w v.profile.cls i
     let scope := ctx.fieldScope ns v.profile.cls i
     let ⟨t, ht⟩ ← (checkAt view scope v.params (v.bodies i) fuel ty).toOption
+    let ⟨hc⟩ ← (requireClear span (clearUses t)).toOption
     match h : B.body v.profile.spec t with
     | none => none
-    | some u => return ⟨u, t, ht, B.translate_sound h⟩
+    | some u => return ⟨u, t, ht, hc, B.translate_sound h⟩
   let some fields := collect field | reject span "cannot check instance methods under the declared prerequisites"
   let xs := fun i => (fields i).val
   return ⟨_, B, xs, rfl, hr, fun i => (fields i).property, rfl⟩

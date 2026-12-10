@@ -63,9 +63,10 @@ def checkInactive (w : World) (ctx : Context) (ns : Namespace) (unavailable : Ke
       (r.cls.field r.spec.plain.body i)), ∃ u, TypedAt view scope v.params (v.bodies i).val _ t ∧
       Inserts ext r.spec t u)) from do
     let ⟨t, ht⟩ ← checkAt view scope v.params (v.bodies i) fuel (r.cls.field r.spec.plain.body i)
+    let ⟨hc⟩ ← requireClear (v.bodies i).span (clearUses t)
     match h : ext.body r.spec t with
     | none => reject (v.bodies i).span "missing prerequisite of inactive method"
-    | some u => return ⟨t, u, ht, ext.translate_sound h⟩
+    | some u => return ⟨t, u, ht, hc, ext.translate_sound h⟩
   let fields ← Elaboration.gather field
   return ⟨B, rfl, hr, fun i => (fields i).down⟩
 
