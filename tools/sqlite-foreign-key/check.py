@@ -161,6 +161,13 @@ def trace(db, statements, observe=one_key):
                 "SQLITE_CONSTRAINT_ROWID": "local",
                 "SQLITE_CONSTRAINT_UNIQUE": "local",
             }[err.sqlite_errorname]
+        except sqlite3.OperationalError as err:
+            name = sql.split()[-1]
+            if (not sql.startswith(("RELEASE ", "ROLLBACK TO "))
+                    or err.sqlite_errorname != "SQLITE_ERROR"
+                    or str(err) != f"no such savepoint: {name}"):
+                raise
+            status = f"missing {name.lower()}"
         # Clean traces only. Pending is a diagnostic recount, not VDBE introspection.
         observations.append({
             "status": status, "tx": db.in_transaction,
@@ -226,7 +233,13 @@ def two_keys(db, action, first, second, statements):
         reports = db.execute("PRAGMA foreign_key_check").fetchall()
         assert all(c == "c" and p == "p" and fk in ids.values() for c, _, p, fk in reports)
         bad = [sorted(i for _, i, _, fk in reports if fk == ids[col]) for col in ("b", "a")]
-        return {"p": rows("p"), "c": rows("c"), "bad": bad, "pending": len(reports)}
+        # Partition the diagnostic recount by the two declarations. The
+        # override is fixed during the writes and every trace starts clean.
+        declared = sum(len(rowids) for rowids, deferred in zip(bad, (first, second)) if deferred)
+        other = len(reports) - declared
+        forced = other if value(db, "PRAGMA defer_foreign_keys") else 0
+        return {"p": rows("p"), "c": rows("c"), "bad": bad, "pending": len(reports),
+                "counters": [other - forced, declared, forced]}
 
     return trace(db, statements, observe)
 
@@ -261,8 +274,37 @@ def composite(default):
         ])
 
 
+def nested(default):
+    for force in range(2):
+        with database(default) as db:
+            yield two_keys(db, "NO ACTION", False, True, [
+                "BEGIN", f"PRAGMA defer_foreign_keys={force}",
+                "INSERT INTO p VALUES(1,2)", "INSERT INTO c VALUES(2,1)",
+                "SAVEPOINT A", "INSERT INTO c VALUES(1,2)", "SAVEPOINT a",
+                "INSERT INTO p VALUES(2,1)", "SAVEPOINT b", "ROLLBACK TO A",
+                "RELEASE b", "COMMIT",
+            ] + (["DELETE FROM c WHERE rowid=1", "COMMIT"] if force else []) + [
+                "RELEASE a", "ROLLBACK TO a", "ROLLBACK TO A", "SAVEPOINT b",
+                "RELEASE a", "ROLLBACK TO b", "ROLLBACK TO a", "INSERT INTO p VALUES(2,1)",
+                "COMMIT",
+            ])
+
+
 def boundaries(default):
     """SQLite-only controls outside the vector grids."""
+    with database(default) as db:
+        # These successful operations are outside Savepoint.step's profile.
+        db.execute("SAVEPOINT a")
+        db.execute("RELEASE a")
+        assert not db.in_transaction
+        db.execute("PRAGMA foreign_keys=OFF")
+        assert value(db, "PRAGMA foreign_keys") == 0
+        db.execute("BEGIN")
+        db.execute("SAVEPOINT a")
+        db.execute("RELEASE a")
+        assert db.in_transaction
+        db.execute("ROLLBACK")
+
     with database(default) as db:
         db.execute("CREATE TABLE shadow(rowid TEXT UNIQUE)")
         db.execute("CREATE TABLE c(x REFERENCES shadow(rowid))")
@@ -358,11 +400,11 @@ def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
     vectors.update(json.loads(Path(sys.argv[3]).read_text()))
-    for cases in (names, indices, scalars, actions, edits, generated, composite):
+    for cases in (names, indices, scalars, actions, edits, generated, composite, nested):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
-            if cases in (generated, composite):
+            if cases in (generated, composite, nested):
                 for step, (left, right) in enumerate(zip(lean, sqlite, strict=True)):
                     assert left == right, (key, i, step, left, right)
             else:

@@ -2,6 +2,7 @@ module
 
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Generate
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Generate
+meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.Savepoint.Defs
 meta import Lean.Data.Json
 
 /-! Observations of actual generated writes. Failed statements and failed
@@ -16,24 +17,28 @@ open Lean (Json toJson)
 
 inductive Command (Op : Type) where
   | put (op : Op)
-  | beginTx | commit | save | rollbackTo | release
+  | beginTx | commit
+  | nested (cmd : Savepoint.Command Op)
   | force (on : Bool)
 
-def step {D O : Type} (e : Engine D O) (s : Connection D) : Command O → Except Refusal (Connection D)
-  | .put op => e.write s op
-  | .beginTx => s.beginTx.elim (.error .unsupported) .ok
-  | .commit => s.commit.elim (.error .foreignKey) .ok
-  | .save => .ok (s.save "point")
-  | .rollbackTo => (s.rollbackTo "point").elim (.error .unsupported) .ok
-  | .release => (s.release "point").elim (.error .foreignKey) .ok
+def step {D O : Type} (e : Engine D O) (s : Connection D) :
+    Command O → Except Savepoint.Failure (Connection D)
+  | .put op =>
+    if s.tx.isSome then Savepoint.step e s (.write op)
+    else (e.write s op).mapError .write
+  | .nested cmd => Savepoint.step e s cmd
+  | .beginTx => s.beginTx.elim (.error .outsideProfile) .ok
+  | .commit => s.commit.elim (.error (.write .foreignKey)) .ok
   | .force on => .ok (s.deferForeignKeys on)
 
-def status {D : Type} : Except Refusal (Connection D) → String
+def status {D : Type} : Except Savepoint.Failure (Connection D) → String
   | .ok _ => "ok"
-  | .error .foreignKey => "fk"
-  | .error .restricted => "restrict"
-  | .error .localConstraint => "local"
-  | .error .unsupported => "unsupported"
+  | .error (.write .foreignKey) => "fk"
+  | .error (.write .restricted) => "restrict"
+  | .error (.write .localConstraint) => "local"
+  | .error (.write .unsupported) => "unsupported"
+  | .error (.missing name) => "missing " ++ name
+  | .error .outsideProfile => "outsideProfile"
 
 def observe (s : Connection Store) (result : String) : Json :=
   let d := s.current.db
@@ -70,10 +75,10 @@ def actionTraces : List (List Json) := do
     .put (.insertParent (.integer 7)), .put (.insertParent (.integer 9)),
     .put (.insertChild 1 (.integer 7)), .put (.insertChild 2 (.integer 7)),
     .put (.insertChild 3 .null), .put (.insertChild 4 (.integer 9)),
-    .beginTx, .force force, .save,
+    .beginTx, .force force, .nested (.save "point"),
     .put (.updateParent 7 (.integer 7)), .put (.updateParent 7 (.integer 9)),
     .put (.insertChild 1 .null), .put (.deleteChild 90), .put op,
-    .rollbackTo, .release, .put op, .commit]
+    .nested (.rollbackTo "point"), .nested (.release "point"), .put op, .commit]
 
 def repairTrace : List Json :=
   trace { policy := { deferred := true } } [
@@ -99,7 +104,9 @@ def observe (s : Connection Composite.Store) (result : String) : Json :=
     ("status", toJson result), ("tx", toJson s.tx.isSome), ("force", toJson s.force),
     ("p", rows true d.p.rows), ("c", rows false d.c.rows),
     ("bad", toJson [((bad true).mergeSort (· ≤ ·)), ((bad false).mergeSort (· ≤ ·))]),
-    ("pending", toJson s.current.counters.pending)]
+    ("pending", toJson s.current.counters.pending),
+    ("counters", toJson [s.current.counters.immediate, s.current.counters.declared,
+      s.current.counters.forced])]
 
 def trace (cfg : Composite.Config) := runTrace (Composite.engine cfg) Composite.empty observe
 
@@ -120,7 +127,8 @@ def actions : List (List Json) := do
     .put (.insertParent 5 (none, some 4)), .put (.insertParent 6 (k 1 2)),
     .put (.insertChild 1 (k 2 1)), .put (.insertChild 2 (k 2 1)),
     .put (.insertChild 3 (none, some 2)), .put (.insertChild 4 (some 5, none)),
-    .beginTx, .force force, .save, .put op, .rollbackTo, .release, .put op, .commit]
+    .beginTx, .force force, .nested (.save "point"), .put op,
+    .nested (.rollbackTo "point"), .nested (.release "point"), .put op, .commit]
 
 def transfer (force : Bool) : List Json :=
   trace { passive := { deferred := true } } [
@@ -134,9 +142,23 @@ def sameParent : List Json :=
     .beginTx, .put (.changeParent 1 (some (k 1 2))), .commit,
     .put (.changeParent 1 none), .commit]
 
+/-- Two snapshots of the same name. In forced mode the newer one has
+both kinds of debt. Deleting child 1 then leaves only forced debt. -/
+def nested (force : Bool) : List Json :=
+  trace { passive := { deferred := true } } ([
+    .beginTx, .force force, .put (.insertParent 1 (k 1 2)), .put (.insertChild 1 (k 2 1)),
+    .nested (.save "a"), .put (.insertChild 2 (k 1 2)), .nested (.save "a"),
+    .put (.insertParent 2 (k 2 1)), .nested (.save "b"), .nested (.rollbackTo "a"),
+    .nested (.release "b"), .commit] ++
+    (if force then [.put (.changeChild 1 none), .commit] else []) ++ [
+    .nested (.release "a"), .nested (.rollbackTo "a"), .nested (.rollbackTo "a"),
+    .nested (.save "b"), .nested (.release "a"), .nested (.rollbackTo "b"),
+    .nested (.rollbackTo "a"), .put (.insertParent 2 (k 2 1)), .commit])
+
 end TwoKeys
 
 #eval IO.println (Json.mkObj [
   ("generated", toJson (actionTraces ++ [repairTrace])),
   ("composite", toJson (TwoKeys.actions ++
-    [TwoKeys.transfer false, TwoKeys.transfer true, TwoKeys.sameParent]))]).compress
+    [TwoKeys.transfer false, TwoKeys.transfer true, TwoKeys.sameParent])),
+  ("nested", toJson [TwoKeys.nested false, TwoKeys.nested true])]).compress

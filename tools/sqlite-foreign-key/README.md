@@ -165,9 +165,10 @@ parent scans. This is a correctness model without a performance guarantee.
 | `writeAll_local`, `commit_holds` | An enabled successful sequence produces a `LocalWrites` trace. With accurate initial counters and successful commit, the D2 catalog FK check passes. |
 
 `empty_tracks` discharges the initial condition for an empty store with
-zero counters. The trace theorem fixes the configuration and excludes
-interleaved controls, resets and disabled writes. Savepoint and PRAGMA
-behavior in the generated traces is tested separately. The proofs cover
+zero counters. The write-only trace theorem fixes the configuration and
+excludes interleaved controls, resets and disabled writes. The
+[nested savepoint theorem](#nested-savepoints) extends this to a mixed trace.
+The proofs cover
 this editor's results. They do not prove the correctness of SQL parsing,
 the action schedule, or correspondence to SQLite bytecode.
 
@@ -228,13 +229,46 @@ and `Engine.writeAll_local` apply to both profiles.
   configuration. `empty_tracks` supplies the empty initial case.
   Interleaved savepoint operations and PRAGMA changes are outside this proof.
 
+## Nested savepoints
+
+[Savepoint.step and run](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Defs.lean)
+interleave generated writes with SAVEPOINT, ROLLBACK TO and RELEASE
+inside an explicit BEGIN. Both editors use the same `Engine.write`.
+The catalog and deferral override stay fixed and enforcement stays on.
+Supply normalized savepoint names. These commands run between statements.
+
+| [Theorem](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Thms.lean) | Result |
+| --- | --- |
+| `begin_tracked`, `run_tracked` | Given initial tracking, the current frame and every retained snapshot track their own rows. Writes use `Engine.write_iff` and `statement_tracks`. |
+| `nested_hit` | Both operations discard newer entries. Rollback restores the entire newest matching frame and retains its name. Release removes that entry and preserves the current frame, even with pending violations. |
+| `outsideProfile_iff`, `missing_iff` | Disabled enforcement, autocommit and a transaction opened by SAVEPOINT are profile exclusions. Inside the profile, rollback and release report a missing name exactly when it is absent. |
+| `retry_tracked` | A client retaining the input of a failed step can continue with tracking. `run` itself stops at the first error. |
+| `commit_iff`, `run_commit_valid` | With tracking, the modeled commit gate accepts exactly when all covered edges are satisfied. A successful mixed trace from BEGIN through commit leaves a valid database. |
+
+The immediate counter is zero at each tracked statement boundary.
+Rollback restores the declared and forced counters individually.
+The tracking equation relates **their sum** to the full recount.
+It does not establish a per-counter recount for arbitrary initial states.
+[Checked examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Examples.lean)
+derive the single-key catalog check and empty composite diagnostics
+after mixed traces. Another example restores both kinds of debt.
+
+In the [pinned OP_Savepoint](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100303-L100418),
+SQLite saves both deferred counters, searches newest first with
+`sqlite3StrICmp`, and reports an absent name with `SQLITE_ERROR`.
+Only release of a transaction savepoint tests the deferred FK gate.
+Active write statements, busy or storage errors, and virtual table
+callbacks are outside the model. PRAGMA changes and full rollback are
+outside the mixed trace. Neither the initial tracking assumption nor name
+normalization is checked by `step`.
+
 ## Reproduce
 
 From the project root on Linux with the pinned Lean toolchain, a C compiler,
 sha256sum and CPython 3.11+ dynamically linked to libsqlite3.so.0, run
 
 ```sh
-lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Examples
+lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.Savepoint.Examples
 tools/sqlite-foreign-key/check.sh
 ```
 
@@ -253,7 +287,13 @@ foreign_key_check. Pending counts are compared to the diagnostic recount
 on these clean traces. The composite suite adds 83 traces with 1,463
 observations per build. It recovers the diagnostic FK ids from
 foreign_key_list, compares both edges separately and includes savepoint
-rollback, failed commits and repair. Additional SQLite-only
+rollback, failed commits and repair. Two nested traces add 44 observations
+per build. They set the override once on an empty transaction, exercise
+duplicate names (A/a), repeated rollback, release through a newer name,
+missing names, immediate rejection, failed commits and repair. Both
+composite suites partition diagnostic rows by declaration and override
+to compare all three modeled counters. SQLite's internal counters are
+unobserved. Additional SQLite-only
 controls cover diagnostics, transaction repair, resets, dirty data, trigger
 timing and recursive cascade rollback. The script is opt-in.
 
