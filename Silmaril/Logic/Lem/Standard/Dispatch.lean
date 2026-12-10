@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Classes.Adapter.Dispatch
 public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
+public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Defs
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 
@@ -85,10 +86,19 @@ def libraryPrinter (xs : List Surface.Name) (rhs : Surface.TermRep) : Bool :=
     | .replacement e => foreignHead? (xs.map (fun (x : Surface.Name) => x.val)) e.val
     | _ => none
   head.any fun x => !(["o", "K", "combin$C"].contains x ||
+    (Directives.Linker.OrderingTokens.recognize x).isSome ||
     [Surface.Target.hol, .isabelle].any fun t =>
       Directives.Linker.Examples.isIdentity t x ||
       Directives.Linker.BooleanTokens.negation t == some x ||
       (Directives.Linker.BooleanTokens.connective t x).isSome)
+
+/-- A protected qualified head can only be introduced as its exact opaque
+type. The default model of an unallocated head is never a source import. -/
+def allowedType (owner : Key) (x : Surface.TypeDef) : Bool :=
+  match fixed.find? (fun c => c.modulePath == owner && c.name == x.name.val) with
+  | none => !(x.body matches .opaque)
+  | some c => (x.body matches .opaque) && x.nameSection.isNone &&
+    (Datatype.Source.profile x.params).head owner x.name.val == c
 
 /-- An active library replacement cannot bypass a previous typed replacement
 or vice versa. The checker's install hook also compares the publication. -/
@@ -97,10 +107,8 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
     let hooks := p.library.val r i
     { hooks with plan := fun target s d => do
         if let .types ds := d.val then
-          for x in ds do
-            if (x.body matches .opaque) || Library.Scalar.heads.contains (Library.Scalar.head s.path x.name.val) then
-              unless (Library.Scalar.opaque? s.path x).isSome do
-                return reject x.name.span "unknown opaque type or invalid scalar declaration"
+          if let some x := ds.find? (fun x => !allowedType s.path x) then
+            return reject x.name.span "unknown opaque type or invalid library type declaration"
         let proposal ← hooks.plan target s d
         if let .directive (.termRep _ .function id xs rhs) := d.val then
           let e ← Library.Adapter.representation? s id
@@ -108,7 +116,11 @@ def Prepared.libraryDispatch (p : Prepared t) : Adapter (Library.Adapter.rules t
             (s.exports.symbols.sources.lookup (s.key x)).isSome
           if previous || Directives.Linker.locked target s.visible id e.key then
             return reject d.span "duplicate target representation"
-          guard (!(e matches .boolean _) && libraryPrinter xs rhs)
+          let printer : Bool := match e with
+            | .boolean _ => false
+            | .scalar (.fromNumeral _) => Library.Adapter.numeralPrinter target s d e
+            | _ => libraryPrinter xs rhs
+          guard printer
           unless Directives.Linker.formalsOK s.visible (xs.map Directives.variablePattern) do
             return reject d.span "invalid library representation formals"
         return proposal }

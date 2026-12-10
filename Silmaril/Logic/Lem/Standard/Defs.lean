@@ -28,7 +28,8 @@ def Prepared.termRules (p : Prepared t) :=
 precede general jobs. Patterns and collections share constructor views. -/
 def Prepared.rules (p : Prepared t) : Rules :=
   let tokens := (Directives.Linker.BooleanTokens.rules t).union (Directives.Linker.Examples.combinators t) rfl
-  let directives := (Directives.Linker.rules t).union tokens rfl
+  let sites := (Directives.Linker.OrderingTokens.rules t).union (Directives.Linker.rules t) rfl
+  let directives := sites.union tokens rfl
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
   (p.coreRules.union p.termRules rfl).union declarations rfl
 
@@ -52,7 +53,8 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     Adapter p.rules p.types :=
   let tokens := (Directives.Linker.BooleanTokens.adapter t p.types).combine
     (Directives.Linker.Examples.quotations t p.types) rfl
-  let directives := (Directives.Linker.adapter t p.types).combine tokens rfl
+  let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
+  let directives := sites.combine tokens rfl
   let declarations := relations.combine directives rfl
   p.expressions.combine declarations rfl
 

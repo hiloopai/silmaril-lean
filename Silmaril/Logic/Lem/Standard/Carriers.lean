@@ -2,7 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Check
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
-public import Silmaril.Logic.Lem.Library.Scalar.Thms
+public import Silmaril.Logic.Lem.Library.Collections.Types.Defs
+public import Silmaril.Logic.Lem.Library.Numbers.FixedTypes
 public import Silmaril.Logic.Lem.Numeric.Source.Defs
 public import Silmaril.Logic.Lem.Numeric.Vector.Thms
 public import Silmaril.Logic.Lem.Sugar.Sets.Defs
@@ -18,12 +19,13 @@ open Library
 
 /-- No source spelling is introduced for a qualified head until its declaration. -/
 def builtins := Numeric.vectorHead :: Sugar.Sets.head :: scalarTypes
-def fixed := Numeric.vectorHead :: Sugar.Sets.head :: Scalar.heads
+def fixed := [Numeric.vectorHead, Sugar.Sets.head, Collections.mapHead] ++ Scalar.heads ++ Numbers.FixedTypes.heads
 
 @[instance_reducible] def base : TypeModel :=
-  Scalar.types (Numeric.Vector.types
-    ((TypeModel.unit.bind Sugar.Sets.head Sugar.Sets.meaning).bind maybeHead
-      (fun _ args => ⟨Option (args (0 : Fin 1)).carrier, none⟩)))
+  let collections := (TypeModel.unit.bind Collections.mapHead Collections.mapMeaning).bind
+    Sugar.Sets.head Sugar.Sets.meaning
+  Numbers.FixedTypes.types (Numeric.Vector.types
+    (collections.bind maybeHead (fun _ args => ⟨Option (args (0 : Fin 1)).carrier, none⟩)))
 
 /-- Datatype and witness evidence refers to the *same* final carrier table. -/
 structure Prepared (target : Surface.Target) where
@@ -38,7 +40,13 @@ variable {t : Surface.Target} (p : Prepared t)
 abbrev Prepared.types := p.groups.types
 
 theorem Prepared.scalars : Scalar.Realizes p.types :=
-  (Scalar.realizes_types _).congr fun c hc => p.retained c (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc))
+  (Scalar.realizes_types _).congr fun c hc => p.retained c (by simp [fixed, hc])
+
+theorem Prepared.words : Numbers.FixedTypes.Realizes p.types :=
+  fun c hc => (p.retained c (List.mem_append_right _ hc)).trans (Numbers.FixedTypes.realizes_types _ c hc)
+
+theorem Prepared.maps : Collections.Maps p.types :=
+  p.retained Collections.mapHead (by decide)
 
 theorem Prepared.vectors : Numeric.Vector.types p.types = p.types :=
   Numeric.Vector.types_eq _ (p.retained Numeric.vectorHead (by decide)) (p.retained Numeric.bitHead (by decide))

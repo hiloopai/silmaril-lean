@@ -121,7 +121,7 @@ private def neg (rep : String) :=
 #guard rejects "bad" "indreln [P : nat -> bool] c : forall x. P x ==> P x" "decreasing"
 #guard !(run .hol [("num.lem", "type int = | Forged")]).isOk
 
-#guard rejects "num" "type int = bool" "invalid scalar"
+#guard rejects "num" "type int = bool" "invalid library type"
 #guard rejects "bad" "type mysterious" "opaque"
 #guard rejects "bool" (neg "x = `uninterpreted` x") "backend"
 
@@ -182,6 +182,8 @@ private def imports (t : Surface.Target) : Bool :=
 private def num : Sources := [("num.lem", "
   class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
   val natFromNumeral : numeral -> nat
+  declare hol target_rep function natFromNumeral x = (``x : nat)
+  declare isabelle target_rep function natFromNumeral x = (``x : nat)
   instance (Numeral nat) let fromNumeral n = natFromNumeral n end
   val natLess : nat -> nat -> bool")]
 
@@ -202,9 +204,37 @@ private def action : Sources := [("action.lem", "
   assert over : natLess 7 record.value")]
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (run t (action ++ num)).toOption == some [true, false]
+  (linkSources t (action ++ num)).toOption.any fun d =>
+    d.development.claims.map Claim.run == [true, false] && d.foreignSites.length == 1
 
 #guard !(run .hol [("client.lem", "val n : nat let n = 3")]).isOk
 #guard !(run .hol (num ++ [("client.lem", "open import Num assert ok : (3 : bool)")])).isOk
+#guard !(run .hol [("num.lem", "val natFromNumeral : numeral -> nat
+  declare hol target_rep function natFromNumeral x = (``x : bool)")]).isOk
+
+-- Only the owning module can bring a protected opaque type into scope.
+private def protectedTypes : Sources := [
+  ("store.lem", "import Num Map
+    type table = Map.map Num.int32 Num.int64
+    type store = | Contents of table
+    val read : store -> table
+    let read box = match box with Contents m -> m end"),
+  ("map.lem", "type map 'k 'v"),
+  ("num.lem", "type int32 type int64")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (run t protectedTypes).isOk
+#guard !(run .hol [("map.lem", "type map 'k")]).isOk
+#guard !(run .hol [("other.lem", "type int32")]).isOk
+#guard !(run .hol [("num.lem", "type int64 = bool")]).isOk
+
+private def ordering := "type ordering = LT | EQ | GT
+  declare hol target_rep type ordering = `ordering`
+  declare hol target_rep function LT = `LESS`
+  assert p : match LT with LT -> true | EQ -> false | GT -> false end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t [("basic_classes.lem", ordering)]).toOption == some [true]
+#guard rejects "basic_classes" (ordering.replace "`LESS`" "`EQUAL`") "constructor"
+#guard rejects "string" (lengthRep "= `LESS`") "constructor"
 
 end Silmaril.Logic.Lem.Standard.Tests

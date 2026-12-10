@@ -21,7 +21,7 @@ private theorem notResolved {v : World} {tree} (resolved : Resolved v ns ls e tr
   all_goals simp_all [Pattern.Linker.needsStep]
 
 private theorem noExpression (he : restricted e) (h : p.rules.expression w ns ps ls Γ e a u) : False := by
-  rcases h with ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | (dir | (tok | comb)))
+  rcases h with ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   all_goals try contradiction
   · obtain ⟨_, h⟩ := l
     cases h <;> rcases he with bad | bad <;> cases bad
@@ -31,13 +31,14 @@ private theorem noExpression (he : restricted e) (h : p.rules.expression w ns ps
     | mk _ _ _ law =>
       obtain ⟨_, term, _, resolved, _⟩ := law
       exact notResolved resolved he
+  · cases ord; rcases he with bad | bad <;> cases bad
   · cases dir; rcases he with bad | bad <;> cases bad
   · cases tok <;> rcases he with bad | bad <;> cases bad
   · cases comb <;> rcases he with bad | bad <;> cases bad
 
 private theorem steps (he : restricted e) (h : p.rules.step w ns ps ls Γ e a u cs) :
     Pattern.Linker.step p.patterns w ns ps ls Γ e a u cs ∨ Sugar.Adapter.Step p.sugar w ns ps ls Γ e a u cs := by
-  rcases h with ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | (dir | (tok | comb)))
+  rcases h with ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   all_goals try contradiction
   · cases dt with
     | split _ eq => cases e <;> first | cases eq | rcases he with bad | bad <;> cases bad

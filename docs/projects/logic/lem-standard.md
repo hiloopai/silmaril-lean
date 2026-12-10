@@ -60,11 +60,15 @@ unimported declaration.
 
 ## Carriers and dispatch
 
-The [prepass][carriers] fixes the scalar library, length-indexed vectors and
-characteristic sets. It reserves relation witness layouts, then uses
+The [prepass][carriers] fixes the scalar library, length-indexed vectors,
+characteristic sets, partial maps and 32- and 64-bit words. It reserves
+relation witness layouts, then uses
 `Datatype.Adapter.prepareOver` to allocate nominal groups, records and
 transparent aliases in dependency order. Only declared names enter scope.
-Scalar, vector, set and witness agreement proofs refer to the final table.
+Agreement proofs refer to the final table. `Prepared.maps` and
+`Prepared.words` retain the qualified heads without publishing their names.
+The map carrier includes infinite domains. Its [finite-map comparison](lem-collections.md)
+requires a finite domain.
 `Prepared.vectors` proves `Numeric.Vector.types p.types = p.types`.
 `Prepared.library` and `Prepared.numeric` include equality proofs for the
 published `adapterAt` operations. Their executable forms move primitive
@@ -83,10 +87,12 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   specialized body languages have limits. In particular, size-polymorphic
   bodies cannot call overloads through the internal dictionary parameter.
 - [Directives](lem-directives.md) check inline equations and interpreted
-  Boolean and function tokens. A selected, recognized form commits even on
+  Boolean, function and HOL ordering tokens. Ordering needs the declared
+  Basic_classes variant and its actual constructor keys. A recognized form commits even on
   error. The combined reservations prevent ordinary inference from
   bypassing dedicated checks. [Dispatch][dispatch] keeps backend theory
   imports and eligible external printer templates in `linked.foreignSites`.
+  Annotated Num conversion printers must agree with the scoped specification.
   These sites supply no equation about the external backend.
 
 The executable relation handler needs a finite or decreasing implementation.
@@ -114,8 +120,11 @@ See the [public statements][thms] for the precise hypotheses.
   and canonical key. `Linked.numeric` needs a plain binding job publishing
   a family. These conclusions concern the final runtime, including all
   admitted size assignments. `Linked.datatypes` needs a source occurrence
-  outside the three opaque Num declarations. Its extension transports
-  constructor equations using `Exposes.after` and `ExposesFamily.after`.
+  outside the three opaque scalar declarations in Num. The result gives
+  the allocation and constructor equations in the final runtime.
+- `Linked.replacement` needs a term-representation job outside
+  `linked.foreignSites`. It yields the lowered right-hand side and the
+  canonical symbol equation at every type assignment.
 - An active relation occurrence suffices for `Linked.relations`. For
   recursive groups, classes and instances apply the corresponding
   `declaredIn` theorem with the supplied `Prepared.governs…` proof.
@@ -138,8 +147,8 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Stand
 The [mixed regressions][tests] exercise both targets, fresh and incremental
 linking, admission failures, shadowing, dictionaries and typed replacements.
 At [Lem 3802cb0][pin], the original Bool, Debug and Assert_extra roots link.
-Bool supplies 22 true observations. Importing Basic_classes still requires
-additional backend interpretations. See the [library guide](lem.md) for the
+Bool supplies 22 true observations. Both targets stop in Basic_classes at
+the explicitly undefined representation of `defaultCompare`. See the [library guide](lem.md) for the
 pinned compiler audit and its policy.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard.lean
