@@ -44,4 +44,8 @@ infinite sequence of silent steps as bottom. It never chooses a handler. -/
 noncomputable def denote : ListConfig S D P W → Tree S D P W :=
   Elgot.ITree.iterate (body rules)
 
+/-- Unrestricted code, interpreted as a computation from the current store. -/
+noncomputable def code (program : Obj S D P) (st : ListStore S D P W) : Tree S D P W :=
+  denote rules ⟨.code program, st, []⟩
+
 end Silmaril.Calculi.ForspITree
