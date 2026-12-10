@@ -84,4 +84,17 @@ private def readBox : Expr ⟨Single unbox⟩ 1 := .app (.global Single.sym) (.v
 #guard (check (n := 0) (fun _ => sized "A" 4 .nat) readBox .bool).isNone
 #guard (generalize (.lam readBox)).map Sigma.fst == some unbox
 
+-- The declaration and erased scheme for Maybe can use different empty
+-- size functions. Read the transported index to test both kernel reductions.
+private abbrev maybeHead : Core.TypeCtor := ⟨["Maybe"], "maybe", 1, 0⟩
+
+example :
+    Unify.decompose (.con (.named maybeHead (fun _ => 0)) (fun _ => .var 2) : Pattern 0)
+      (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) = some [(2, .var 0)] := rfl
+
+private abbrev sizedHead : Core.TypeCtor := ⟨["Test"], "sized", 1, 1⟩
+
+example : decide ((.named sizedHead (fun _ => 0) : Head 0) =
+    .named sizedHead (fun _ => 1)) = false := rfl
+
 end Silmaril.Logic.Lem.Inference
