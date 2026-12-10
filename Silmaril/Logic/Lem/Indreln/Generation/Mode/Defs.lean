@@ -58,6 +58,11 @@ def pack (xs : Args T σ δ i) (w : Witness T δ B i) : mode.Payload T δ B :=
 
 variable (M : Model F) (eqs : EqualArgs T σ δ)
 
+/-- Projection of an ordered forest, retaining duplicate outputs. -/
+noncomputable def rowsAt (B : Block F σ) (d : Nat) (ys : mode.Tuple T δ true) :
+    List (mode.Payload T δ B) :=
+  (derivations M B d i (mode.inputs ys)).map fun w => mode.pack (conclusion M w) w
+
 def outputs (ws : List (Witness T δ B i)) : List (mode.Payload T δ B) :=
   ws.filterMap fun w => (check M eqs w).map (fun xs => mode.pack xs w)
 

@@ -123,13 +123,15 @@ def run (rules : Rules S W) (h : Handler S D P E K W) :
     | .done st => .done st
     | .error e st => .error e st
 
-variable {m : Type → Type} [Monad m]
+universe u
 
-def stepM (rules : Rules S W) (h : HandlerM m S D P E K W)
+def stepM {m : Type → Type u} [Monad m] (rules : Rules S W) (h : HandlerM m S D P E K W)
     (c : Config S D P E K W) : m (Result S D P E K W) :=
   match dispatch rules c with
   | .transition r => pure r
   | .request p rest => h p c.store >>= fun reply => pure (resume rest c.kont reply)
+
+variable {m : Type → Type} [Monad m]
 
 def runM (rules : Rules S W) (h : HandlerM m S D P E K W) :
     Nat → Config S D P E K W → m (Result S D P E K W)

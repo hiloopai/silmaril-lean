@@ -125,3 +125,36 @@ ML
   diff -u replay.out expressions.out
 )
 echo "Three linked results and all eight packed clause inputs agree."
+
+# Both engines consume the same two source files, including simultaneous
+# declarations. One assertion is intentionally false, so compare the values.
+mkdir "$work/link"
+cat >"$work/Link.lean" <<'LEAN'
+module
+import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
+meta import Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
+open Silmaril.Logic.Lem.Pattern.Linker.Examples
+
+public def main (args : List String) : IO Unit := do
+  let [dir] := args | throw (IO.userError "expected a temporary directory")
+  let files := [client, library]
+  for (name, text) in files do IO.FS.writeFile (System.FilePath.mk dir / name) text
+  match run files with
+  | .error e => throw (IO.userError (toString e))
+  | .ok results => for (_, b) in results do IO.println b
+LEAN
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.Examples.Defs
+lake env lean -DautoImplicit=false -DwarningAsError=true --run "$work/Link.lean" \
+  "$work/link" >"$work/link/lean.out"
+(
+  cd "$work/link"
+  LEMLIB="$lem/library" "$lem/bin/lem" -ocaml -hol -isa base.lem use.lem
+  test -s baseScript.sml && test -s Base.thy && test -s useScript.sml && test -s Use.thy
+  cat >observe.ml <<'ML'
+let () = List.iter (Printf.printf "%b\n") [Use.a; Use.b; Use.c]
+ML
+  ocamlc -o observe base.ml use.ml observe.ml
+  ./observe >ocaml.out
+  diff -u ocaml.out lean.out
+)
+echo "Three simultaneous bindings agree through the standard file linker."
