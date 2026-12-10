@@ -75,4 +75,15 @@ def compareBodies {s : Scheme} (t u : Body F s) :
     Option (PLift (∀ (D : TypeModel) (M : @Model D F), t.value M = u.value M)) :=
   compareBodiesWith (fun _ _ _ => none) t u
 
+theorem eta_value (M : Model F) {s : Scheme} (t : Body F s) :
+    (Inline.eta t).value M = t.value M :=
+  funext fun δ => Inline.eval_eta M δ t _
+
+/-- A target representation can omit trailing formals. Compare the
+two bodies at their full curried arity, including all global instances. -/
+def compareFunctionsWith (cmp : SymbolEq F) {s : Scheme} (t u : Body F s) :
+    Option (PLift (∀ (D : TypeModel) (M : @Model D F), t.value M = u.value M)) :=
+  (compareBodiesWith cmp (s := s) (Inline.eta t) (Inline.eta u)).map fun eq =>
+    ⟨fun D M => (eta_value M t).symm.trans ((eq.down D M).trans (eta_value M u))⟩
+
 end Silmaril.Logic.Lem.Directives.Linker

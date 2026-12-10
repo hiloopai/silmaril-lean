@@ -33,6 +33,15 @@ theorem compareBodiesWith_iff {F : Fragment} {s : Scheme} (cmp : SymbolEq F) (x 
       beta x = beta y ∧ ∀ r ∈ ToHOL.refs (beta x), (cmp r.scheme r.sym r.sym).isSome :=
   Proofs.compare_iff cmp x y
 
+/-- The default syntactic check compares the full result spine after
+one beta pass. Opaque symbols can still prevent acceptance. -/
+theorem compareFunctionsWith_iff {F : Fragment} {s : Scheme} (cmp : SymbolEq F) (x y : Body F s) :
+    (compareFunctionsWith cmp x y).isSome ↔
+      beta (Inline.eta x) = beta (Inline.eta y) ∧
+        ∀ r ∈ ToHOL.refs (beta (Inline.eta x)), (cmp r.scheme r.sym r.sym).isSome := by
+  simpa only [compareFunctionsWith, Option.isSome_map] using
+    compareBodiesWith_iff (s := s) cmp (Inline.eta x) (Inline.eta y)
+
 theorem Preserves.frame_eq {s d p before after} (h : Preserves t before s d p after) :
     after = before := by cases h <;> rfl
 

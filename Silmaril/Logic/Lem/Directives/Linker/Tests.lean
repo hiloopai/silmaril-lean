@@ -225,7 +225,12 @@ public def checkFunction (t : Surface.Target) (block : String) : Check Bool := d
     assert d : apply id false
     assert e : rev_apply true id
     assert f : uncurry const (true, false)
-    assert g : curry (uncurry const) false true")
+    assert g : curry (uncurry const) false true
+    val wrap : forall 'a 'b 'c. (('a * 'b) -> 'c) -> 'a -> 'b -> 'c
+    let wrap f a b = curry f a b
+    declare hol target_rep function wrap = Function.curry
+    declare isabelle target_rep function wrap f = Function.curry f
+    assert h : wrap (uncurry const) true false")
   let ss := [use, ("function.lem", block)]
   let withPatterns := ((adapter t .unit).combine (Examples.quotations t .unit) rfl).combine
     (Pattern.Linker.adapter t .unit) rfl
@@ -234,7 +239,8 @@ public def checkFunction (t : Surface.Target) (block : String) : Check Bool := d
     let expanded := ((d.development.claims.drop 1).take 4).all fun c => (ToHOL.refs c.term).isEmpty
     let plain := (adapter t .unit).combine (Pattern.Linker.adapter t .unit) rfl
     let .error e := linkSourcesWith _ _ plain.hooks ss | return false
-    return values == [true, false, true, false, true, true, false] && expanded &&
+    return values == [true, false, true, false, true, true, false, true] && expanded &&
+      d.development.files.extension.replaced.getLast? == some ["Client", "wrap"] &&
       e.message.contains "backend expression"
 
 private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
@@ -261,8 +267,49 @@ private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
 #guard (checkFunction .hol combinatorBlock).toOption == some true
 #guard (checkFunction .isabelle combinatorBlock).toOption == some true
 
+-- The declaration and the replacement use different spellings of
+-- the same polymorphic source symbol.
+private def dependency := ("base.lem", "val first : forall 'a. 'a -> 'a -> 'a
+  let first x y = x
+  declare ascii_rep function first = `keep`
+  val second : forall 'a. 'a -> 'a -> 'a
+  let second x y = y")
+
+private def replaceGlobal (ref : String) : Check (List Bool) :=
+  let src := "import Base
+    val f : forall 'a. 'a -> 'a -> 'a
+    let f a b = Base.first a b
+    let other = true
+    declare hol target_rep function f " ++ ref
+  let client := "import Mid
+    val call : bool -> bool -> bool
+    let call first x = Mid.f x first
+    assert one : call false true
+    assert two : call true false"
+  (link [("client.lem", client), ("mid.lem", src), dependency]).map fun b =>
+    if b.development.files.extension.replaced == [["Mid", "f"]] then
+      b.development.claims.map (·.run)
+    else []
+
+#guard (replaceGlobal "x y = Base.keep x y").toOption == some [true, false]
+#guard (replaceGlobal "x = Base.keep x").toOption == some [true, false]
+#guard (replaceGlobal "= Base.keep").toOption == some [true, false]
+#guard match replaceGlobal "= Base.second" with
+  | .error e => e.message.contains "no checked equation"
+  | .ok _ => false
+#guard match replaceGlobal "x y = Base.keep y x" with
+  | .error e => e.message.contains "no checked equation"
+  | .ok _ => false
+
+-- The function itself can be bound locally. Introducing the omitted
+-- argument must shift the function past the new binder.
+#guard results "val f : forall 'a. ('a -> 'a) -> 'a -> 'a
+  let f g x = g x
+  declare hol target_rep function f h = h
+  assert p : f (fun y -> y) true" == some [true]
+
 private abbrev flags : Fragment := ⟨fun _ => Bool⟩
-private def tags : SymbolEq ⟨fun _ => Bool⟩ := fun _ x y => if h : x = y then some ⟨h⟩ else none
+private def tags : SymbolEq ⟨fun _ => Bool⟩ := .ofDecidable (fun _ => inferInstance)
 
 private abbrev flag : Scheme := ⟨1, .bool⟩
 private def bit (x : Bool) (a : Ty 1) : Body flags flag :=

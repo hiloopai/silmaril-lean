@@ -21,6 +21,12 @@ theorem eval_apply (f : Term F Γ (.arr a b)) (x : Term F Γ a) (ρ : Env δ Γ)
     (apply f x).eval M δ ρ = f.eval M δ ρ (x.eval M δ ρ) :=
   Proofs.eval_apply M δ f x ρ
 
+/-- Adding trailing binders and applying the function to them
+preserves its value, even in an open context. -/
+theorem eval_eta (t : Term F Γ a) (ρ : Env δ Γ) :
+    (eta t).eval M δ ρ = t.eval M δ ρ :=
+  Proofs.eval_eta M δ t ρ
+
 /-- Agreement of the two environments is pointwise across the carrier casts
 induced by type substitution. -/
 theorem eval_instantiate {Θ : Ctx m d} (η : TyEnv m) (σ : Fin n → Ty m)
