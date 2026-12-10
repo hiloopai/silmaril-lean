@@ -62,6 +62,28 @@ lake build --wfail +Silmaril.Numeric.Vec.Examples
 lake env leanchecker --fresh Silmaril.Numeric.Vec.Examples
 ```
 
+## Packed storage
+
+[X86.Datatype.Vec.Defs](../../../../Silmaril/X86/Datatype/Vec/Defs.lean)
+adapts a [Packed](x86-datatype.md) witness without importing a machine
+model. For a positive lane width dividing the register width exactly,
+`p.unpackVec decode image` reads every slot, starting at the low bits.
+`p.packVec encode lanes` fills every slot. Pass `id` for raw `BitVec`
+lanes or the catalog's `Scalar.ofBits` and `Scalar.toBits` for typed
+storage. These codecs preserve all encodings, including NaN payloads.
+
+[Thms](../../../../Silmaril/X86/Datatype/Vec/Thms.lean) proves each
+round trip under the corresponding scalar inverse law.
+`p.writeVec encode mask old lanes` preserves every inactive slice of
+`old` without an inverse hypothesis. Include the layout's active-slot
+bound in the mask when only a prefix may be written. This adapter
+does not validate the image or assign an instruction's write policy.
+
+```sh
+lake build --wfail +Silmaril.X86.Datatype.Vec.Examples
+lake env leanchecker --fresh Silmaril.X86.Datatype.Vec.Examples
+```
+
 ## IEEE results
 
 Import [Vec.IEEE.Defs](../../../../Silmaril/Numeric/Vec/IEEE/Defs.lean)

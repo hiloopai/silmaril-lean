@@ -2,7 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
 public import Silmaril.Logic.Lem.Elaboration.Defs
-import all Silmaril.Logic.Lem.Shallow.Notation
+import Silmaril.Logic.Lem.Directives.Linker.Fallback.Standard
+import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
 meta import Silmaril.Logic.Lem.Elaboration.Defs
 
@@ -88,5 +89,21 @@ private def linked := lem_after% imports clients (policy .hol)
 example : linked.development.world.vacant ["A", "missing"] = true := by lem_rfl
 example : (linked.development.world.inlineAt ["B", "N", "keep"]).isSome = true := by lem_rfl
 example : linked.development.claims.map (·.run) = [true, false] := by lem_rfl
+
+private def standard := lem_resume% (lem_standard% dep .hol) clients
+
+example : Nonempty (Certificate standard ["B", "N", "keep"]) :=
+  ⟨(certificate? standard ["B", "N", "keep"]).get (by lem_rfl)⟩
+
+example : (certificate? standard ["A", "missing"]).isSome = false := by lem_rfl
+
+-- Both implementations exist and agree. The first job publishes a
+-- value, so it cannot be certified as a deferred unavailable default.
+private def implemented := lem_files% ["a.lem" => "let x = true
+    val y : bool
+    let inline y = x
+    let inline {hol} y = x"]
+private def actual := lem_standard% implemented .hol
+example : (certificate? actual ["A", "y"]).isSome = false := by lem_rfl
 
 end Silmaril.Logic.Lem.Directives.Linker.Fallback.Tests

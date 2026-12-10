@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Machine.VectorMath.Arm.Defs
 public import Silmaril.Machine.VectorMath.RVV.Defs
-public import Silmaril.Numeric.Ieee754.Defs
+public import Silmaril.Numeric.Vec.IEEE.Defs
 
 /-! # Same-width IEEE vector operations with per-lane status -/
 
@@ -61,7 +61,14 @@ def Op.arm (op : Op F n) (m : ArmMode) : Output F n :=
   Vec.map (armDeliver F m) (op.outcome m.val)
 
 def Op.riscv (op : Op F n) (m : RoundingMode) : Output F n :=
-  Vec.map (Binary.deliver F m) (op.outcome m)
+  match op with
+  | .add x y => Vec.IEEE.add m x y
+  | .sub x y => Vec.IEEE.sub m x y
+  | .mul x y => Vec.IEEE.mul m x y
+  | .div x y => Vec.IEEE.div m x y
+  | .fma x y z => Vec.IEEE.fma m x y z
+  | .signed x => Vec.IEEE.ofInt m (Vec.map BitVec.toInt x)
+  | .unsigned x => Vec.IEEE.ofInt m (Vec.map (fun b => (b.toNat : Int)) x)
 
 /-- Five newly raised IEEE flags. No QC, vxsat or trap state. -/
 def raised (r : Output F n) : Flags :=
@@ -78,13 +85,13 @@ This describes only forms that suppress inactive IEEE exceptions. -/
 def Sve.fp {s : Sve.Shape} (f : FP.Format s.element) (m : FP.ArmMode)
     (pg : Sve.Pred s) (off : FP.Values f.ieee s.lanes) (op : FP.Op f.ieee s.lanes) :
     FP.Output f.ieee s.lanes :=
-  Vec.select pg (op.arm m) (Vec.map Result.pure off)
+  Vec.IEEE.masked pg (op.arm m) off
 
 /-- Agnostic all-ones bits are written without interpreting them as FP operands. -/
 def Rvv.fp {s : Rvv.Shape} (f : FP.Format s.sew) (m : RoundingMode) (c : Rvv.Control s)
     (ones : Rvv.Mask s) (old : FP.Values f.ieee s.vlmax) (op : FP.Op f.ieee s.vlmax) :
     FP.Output f.ieee s.vlmax :=
-  Vec.select c.active (op.riscv m) fun i =>
-    .pure (if c.inactive i = .agnostic ∧ ones i then ⟨BitVec.allOnes _⟩ else old i)
+  Vec.IEEE.masked c.active (op.riscv m) fun i =>
+    if c.inactive i = .agnostic ∧ ones i then ⟨BitVec.allOnes _⟩ else old i
 
 end Silmaril.Machine.VectorMath

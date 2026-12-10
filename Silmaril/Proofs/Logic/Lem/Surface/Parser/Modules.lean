@@ -53,6 +53,10 @@ private theorem backend_sound {x} (h : backend.run ⟨ts,i⟩ = .ok (x,u)) :
     split at h <;> cases h
     exact ⟨rfl,⟨s,g,he⟩,rfl⟩
 
+private theorem backend_read {x} (h : BackendSyntax ts i x j) : Reads backend ts i x j := by
+  obtain ⟨⟨_,_,ht⟩,rfl⟩ := h
+  simp only [Reads,backend,run_bind_ok peek_run,ht,Option.getD_some,run_bind_ok next_run]; rfl
+
 private theorem specName_sound {x a} (h : specName.run ⟨ts,i⟩ = .ok ((x,a),u)) :
     u.tokens = ts ∧ ∃ j k, NameSyntax ts i x j ∧ AsciiSyntax ts j a k ∧
       SymbolAt ts k ":" ∧ u.index = k+1 := by
@@ -254,20 +258,16 @@ theorem eof_index {source : String} {s} (hs : Lexer.Stream 0 source.toList ts.to
 private theorem eof_test (k : Kind) (h : (k == .eof) = true) : k = .eof := by
   cases k <;> first | rfl | contradiction
 
-private theorem file_interval {item : Nat → Decl → Nat → Prop} {shape : List Decl → Prop} {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+private theorem file_interval {item : Nat → Decl → Nat → Prop} {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
     (hc : ∀ i d j, item i d j → ∃ s, Covers ts i j s)
-    (hd : ∀ n i ds u, (declarations n).run ⟨ts,i⟩ = .ok (ds,u) → shape ds →
+    (hd : ∀ n i ds u, (declarations n).run ⟨ts,i⟩ = .ok (ds,u) →
       u.tokens = ts ∧ ds ≠ [] ∧ Series Eq item i ds u.index)
-    (hf : shape ds) (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
+    (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
     u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq item i ds (ts.size-1) := by
   unfold file at h
   rw [run_bind_ok (show Reads remaining ts i (ts.size-i) i from rfl)] at h
   obtain ⟨xs,⟨tt,j⟩,hx,h⟩ := bind_inv h
-  have hf' : shape xs := by
-    obtain ⟨_,_,_,h⟩ := bind_inv h
-    split at h <;> cases h
-    exact hf
-  obtain ⟨he,hne,hg⟩ := hd _ _ _ _ hx hf'
+  obtain ⟨he,hne,hg⟩ := hd _ _ _ _ hx
   change tt = ts at he
   subst tt
   obtain ⟨s,hc⟩ := series_covers hc hg hne
@@ -285,8 +285,8 @@ private theorem file_interval {item : Nat → Decl → Nat → Prop} {shape : Li
 theorem file_sound {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
     (hf : moduleFragment ts = true) (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
     u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq (ModuleItem ts) i ds (ts.size-1) :=
-  file_interval (shape := fun _ => True) hs (fun _ _ _ => item_covers)
-    (fun n _ _ _ hx _ => declarations_sound hf n hx) trivial h
+  file_interval hs (fun _ _ _ => item_covers)
+    (fun n _ _ _ => declarations_sound hf n) h
 
 private theorem file_nonempty {ds} (h : file.run ⟨ts,i⟩ = .ok (ds,u)) : ds ≠ [] := by
   unfold file at h

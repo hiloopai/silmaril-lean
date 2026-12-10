@@ -160,6 +160,17 @@ theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
   simpa [Linked.foreignSites, job, foreignSite] using internal
 
 open Elaboration Directives.Linker in
+/-- An ordinary inline binding other than an unrestricted bare default has a
+lowering and a canonical symbol equation in the final world. Explicit target
+lists always satisfy the last premise. -/
+theorem Linked.inlineBinding (d : Linked t ss) {s l ts b p}
+    (job : Job.install s ⟨l, .value (.inline ts b)⟩ p ∈ d.development.files.jobs)
+    (ordinary : OrdinaryInline s (.value (.inline ts b)) p)
+    (nonbare : (Fallback.bare? (.value (.inline ts b))).isNone) :
+    Realized t s (.value (.inline ts b)) p d.development.world :=
+  Proofs.inlineBinding d job ordinary nonbare
+
+open Elaboration Directives.Linker in
 /-- An ordinary unrestricted reference either has a checked equation or
 defers to its selected sibling. The latter implements the full local
 promise. Coverage is required only at the actual installation jobs. -/

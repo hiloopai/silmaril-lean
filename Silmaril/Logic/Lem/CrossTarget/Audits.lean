@@ -20,6 +20,9 @@ run_elab do
       ``Availability.undefined, ``Linked.refuse, ``value_iff, ``family_iff,
       ``Shared.binding, ``Linked.shallow, ``Shared.family, ``eval_agree, ``saved_agree,
       ``run_agree, ``checked_agree, ``run_checked, ``Examples.checked,
+      ``resolved_iff, ``AgreesOn.initial, ``AgreesOn.extend, ``Linked.agreement, ``Linked.agreement?,
+      ``AgreesOn.run, ``Linked.claim_agrees, ``AgreesOn.value, ``AgreesOn.claim?, ``AgreesOn.value?,
+      ``Linked.entails_on, ``Examples.chain,
       ``Linked.named, ``Linked.entails_agree, ``Examples.linked, ``Examples.flag, ``Examples.different, ``Examples.stable] do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do

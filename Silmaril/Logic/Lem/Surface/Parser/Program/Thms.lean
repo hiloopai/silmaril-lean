@@ -3,13 +3,13 @@ module
 public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Expressions.Complete.Thms
 public import Silmaril.Logic.Lem.Surface.Parser.Modules.Thms
-public import Silmaril.Logic.Lem.Surface.Parser.TypeGroups.Thms
-import Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+public import Silmaril.Logic.Lem.Surface.Parser.Relations.Thms
+public import Silmaril.Logic.Lem.Surface.Parser.Directives.Thms
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Values
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Program
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.ProgramComplete
 
-/-! # Source and AST equivalence for Lem modules, type definitions, values and claims -/
+/-! # Source and AST equivalence for mixed Lem files -/
 
 public section
 namespace Silmaril.Logic.Lem.Surface
@@ -18,15 +18,6 @@ open Lexer
 namespace Parser
 
 variable {ts : Array Token} {i j : Nat} {u : Cursor}
-
-theorem targets_sound {f} (h : targets.run ⟨ts,i⟩ = .ok (f,u)) :
-    u.tokens = ts ∧ TargetsSyntax ts i f u.index :=
-  Proofs.Logic.Lem.Surface.Parser.targets_sound h
-
-theorem targets_complete {f} (h : TargetsSyntax ts i f j)
-    (hne : ¬ SymbolAt ts j "non_exec") (hpos : ¬ SymbolAt ts j "{") (hneg : ¬ SymbolAt ts j "~{") :
-    Reads targets ts i f j :=
-  Proofs.Logic.Lem.Surface.Parser.targets_complete h hne hpos hneg
 
 theorem ValueSyntax.covers {v} (h : ValueSyntax ts i v j) : ∃ s, Covers ts i j s :=
   Proofs.Logic.Lem.Surface.Parser.value_covers h
@@ -46,10 +37,17 @@ theorem Series.program_ordered {source : String} {ds} (h : Series Eq (ProgramIte
     ds.Pairwise (fun d e => d.span.stop.offset ≤ e.span.start.offset) :=
   Proofs.Logic.Lem.Surface.Parser.program_ordered hs h
 
+theorem file_sound {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
+    u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds (ts.size-1) :=
+  Proofs.Logic.Lem.Surface.Parser.program_sound hs h
+
+/-- Compatibility with the earlier directive-free fragment. -/
 theorem file_program {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
     (hf : ∀ d ∈ ds, ProgramDecl d.val) (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
     u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq (ProgramItem ts) i ds (ts.size-1) :=
-  Proofs.Logic.Lem.Surface.Parser.program_sound hs hf h
+  have _ := hf
+  file_sound hs h
 
 /-- The grammar supplies every internal stopping context. Only an actual
 EOF token and a nonempty declaration sequence are needed at the top level. -/
@@ -65,13 +63,32 @@ theorem parseFileNamed_complete {filename source ts ds} (hl : tokenize filename 
     parseFileNamed filename source = .ok ⟨filename,source,ds⟩ :=
   Proofs.Logic.Lem.Surface.Parser.parseFileNamed_complete hl h hne
 
-/-- Restrict the declaration constructors of the candidate AST, including
-nested modules. All expression, pattern and type productions remain available. -/
+/-- Successful lexing is the only hypothesis. The equivalence compares
+the entire candidate AST, including all source locations. -/
+theorem parseFileNamed_iff {filename source ts f} (hl : tokenize filename source = .ok ts) :
+    parseFileNamed filename source = .ok f ↔ f.filename = filename ∧ f.source = source ∧ f.decls ≠ [] ∧
+      Parser.Series Eq (Parser.ProgramItem ts) 0 f.decls (ts.size-1) :=
+  Proofs.Logic.Lem.Surface.Parser.parseFileNamed_iff hl
+
+/-- Source-level equivalence, including the requirement that lexing succeeds. -/
+theorem parseFileNamed_grammar {filename source f} :
+    parseFileNamed filename source = .ok f ↔ f.filename = filename ∧ f.source = source ∧ f.decls ≠ [] ∧
+      ∃ ts, tokenize filename source = .ok ts ∧ Parser.Series Eq (Parser.ProgramItem ts) 0 f.decls (ts.size-1) :=
+  Proofs.Logic.Lem.Surface.Parser.parseFileNamed_grammar
+
+/-- Rejection of lexically valid input. This does not specify the diagnostic. -/
+theorem parseFileNamed_error_iff {filename source ts} (hl : tokenize filename source = .ok ts) :
+    (∃ d, parseFileNamed filename source = .error d) ↔
+      (¬ ∃ ds, ds ≠ [] ∧ Parser.Series Eq (Parser.ProgramItem ts) 0 ds (ts.size-1)) :=
+  Proofs.Logic.Lem.Surface.Parser.parseFileNamed_error_iff hl
+
+/-- Compatibility with the earlier directive-free fragment. -/
 theorem parseFileNamed_program_iff {filename source ts f} (hl : tokenize filename source = .ok ts)
     (hf : ∀ d ∈ f.decls, Parser.ProgramDecl d.val) :
     parseFileNamed filename source = .ok f ↔ f.filename = filename ∧ f.source = source ∧ f.decls ≠ [] ∧
       Parser.Series Eq (Parser.ProgramItem ts) 0 f.decls (ts.size-1) :=
-  Proofs.Logic.Lem.Surface.Parser.parseFileNamed_program_iff hl hf
+  have _ := hf
+  parseFileNamed_iff hl
 
 /-- The previous symbol filter yields an equivalence for the original module grammar. -/
 theorem parseFileNamed_modules_iff {filename source ts f} (hl : tokenize filename source = .ok ts)

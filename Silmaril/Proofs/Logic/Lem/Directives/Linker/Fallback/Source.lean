@@ -104,6 +104,18 @@ private theorem destination {x fresh} (h : Destination s x k fresh)
   | «local» => simp [new]
   | «alias» bad | pending bad => exact (primary bad).elim
 
+theorem fresh_values {v p} (h : Realized t s a.node p v)
+    (primary : a.name.val ∉ s.aliases) (new : a.name.val ∉ s.defined) :
+    p.values = [a.name.val] := by
+  obtain ⟨k, fresh, _, _, site, rfl, _⟩ := h
+  cases site with
+  | binding h rhs dest =>
+    cases h
+    have bare : bindingRhs a.binding = some (a.name, ⟨a.body, .ident a.ref⟩) := rfl
+    cases Option.some.inj (rhs.symm.trans bare)
+    rw [(destination dest primary new).2]
+    rfl
+
 private theorem specific {x : Surface.Name} {rhs result fresh count}
     (origin : bindingRhs o.binding = some (x, rhs))
     (primary : x.val ∉ s.aliases) (new : x.val ∉ s.defined)

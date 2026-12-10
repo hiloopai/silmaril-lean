@@ -16,6 +16,22 @@ Proof
   Induct >> simp [lem_stringTheory.concat_def] >> Cases_on ‘xs’ >> simp []
 QED
 
+Theorem concat_boundary:
+  !xs x y ys sep. lem_string$concat sep ((x :: xs) ++ (y :: ys)) =
+    lem_string$concat sep (x :: xs) ++ sep ++ lem_string$concat sep (y :: ys)
+Proof
+  ‘(!s x. lem_string$concat s [x] = x) /\
+   (!s x y ys. lem_string$concat s (x::y::ys) = x ++ s ++ lem_string$concat s (y::ys))’ by
+    simp [lem_stringTheory.concat_def] >>
+  Induct >> full_simp_tac std_ss [APPEND, GSYM APPEND_ASSOC]
+QED
+
+Theorem byte_offset:
+  !a b c. SUB (a ++ c :: b, LENGTH a) = c
+Proof
+  simp [SUB_def, EL_APPEND_EQN]
+QED
+
 Theorem comparisons:
   !x y. instance_Basic_classes_Ord_string_dict.compare_method x y = EQUAL /\
     ~stringLess x y /\ stringLessEq x y
@@ -137,6 +153,6 @@ val _ = List.app (fn th =>
   if null (hyp th) andalso null (free_vars (concl th)) andalso
      List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
   then () else raise Fail "unexpected free name, hypothesis or oracle")
-  [byte_codes, empty_separator, comparisons, decimal_helper, decimal_helpers, decimal_printed,
+  [byte_codes, empty_separator, concat_boundary, byte_offset, comparisons, decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
    quote_bytes, display_list, display_set, display_relation]

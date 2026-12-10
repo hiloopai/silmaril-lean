@@ -39,8 +39,29 @@ binary32 and binary64 fields. It requires finite fields and a nonnegative
 radius. `ofBall_mem` uses the successful read and encloses the whole real
 ball. In the reverse direction, `toBall?` requires ordered finite endpoints.
 `toBall_mem` gives equivalence for the exact rational midpoint and half-width
-interpreted in the reals. Rounding those fields to floats would require a
-separate containment argument.
+interpreted in the reals.
+
+### Storage in a floating-point ball
+
+[Conversion](../../../../Silmaril/Numeric/Interval/Storage/Defs.lean) ·
+[Containment laws](../../../../Silmaril/Numeric/Interval/Storage/Thms.lean) ·
+[Checks](../../../../Silmaril/Numeric/Interval/Storage/Examples.lean)
+
+`toBinaryBall? G` rounds the exact midpoint to nearest even in G.
+It delegates to `Approx.Ball.withBinaryRadius?` to add the center
+displacement to the half-width and round that sum upward. A nonfinite
+center or insufficient finite radius range makes the conversion fail.
+`storage_spec` proves the displacement bound on successful readback.
+`ball_roundtrip_mem` guarantees containment even when the final interval
+uses a third format. `exactBall_mem` gives equivalence when readback
+recovers both exact fields. `realBall_subset` works with arbitrary real
+balls given containment of their two extrema. `store_sum_mem` composes
+storage with the real sum enclosure.
+
+For [1, 1 + 2⁻²³], binary32 rounds the midpoint to 1 and needs radius
+2⁻²³. Converting back extends the interval to the left by 2⁻²³.
+Binary64 can store the midpoint and radius 2⁻²⁴ exactly and the tested
+binary32 round trip preserves the input.
 
 These pure functions use the default IEEE delivery model. Interval membership
 does not observe flags, NaN payloads, or the sign of zero. The scalar
@@ -138,16 +159,42 @@ the x86 denormal-operand status bit or traps, implement a decoder,
 select hardware, or establish a performance claim. No packed
 subtraction, multiplication, division or square root is claimed.
 
+### Portable lane expression
+
+[Definitions](../../../../Silmaril/X86/Intrinsics/Interval/Vec/Defs.lean) ·
+[Equivalence](../../../../Silmaril/X86/Intrinsics/Interval/Vec/Thms.lean) ·
+[Checks](../../../../Silmaril/X86/Intrinsics/Interval/Vec/Examples.lean)
+
+Import `Silmaril.X86.Intrinsics.Interval.Vec.Thms` to express the same
+finite sum as `Vec.IEEE.add` on reflected endpoint tuples.
+`arith_eq_upward` identifies the complete XMM image packed with
+`Packed.packVec` and the five flags of **each** lane. All slots are
+active, rounding is supplied upward and flags are unsuppressed.
+Finiteness of all four source endpoints rules out NaN delivery. The
+sum may overflow. The caller assumptions of `checked` still apply.
+
+`simp only [devectorize]` reduces a lane of `upward` to the IEEE
+addition selected by its slot. `upward_eq_scalar` decodes the image,
+unions the flags and recovers the two directed scalar sums. The
+binary32 example checks that adding [0, minSubnormal] to [−1, 1]
+raises inexact only in the three upper slots. The binary64 example
+checks the stored positive zero on cancellation. Both compare the
+entire 128-bit word. The numeric core and the base interval addition
+headers remain independent of the portable tuple API.
+
 ## Check
 
 ```bash
 lake build --wfail +Silmaril.Numeric.Interval.{Thms,Examples,Arithmetic.Thms,Arithmetic.Examples}
-lake build --wfail +Silmaril.X86.Intrinsics.Interval.{Thms,Examples}
+lake build --wfail +Silmaril.Numeric.Interval.Storage.{Thms,Examples}
+lake build --wfail +Silmaril.X86.Intrinsics.Interval.{Thms,Examples,Vec.Thms,Vec.Examples}
 for m in Silmaril.Numeric.Interval.{Defs,Thms,Examples,Arithmetic.{Defs,Thms,Examples}} \
-         Silmaril.Proofs.Numeric.Interval.{Core,Arithmetic.{Binary,Unary},Reflection} \
+         Silmaril.Numeric.Interval.Storage.{Defs,Thms,Examples} \
+         Silmaril.Proofs.Numeric.Interval.{Core,Arithmetic.{Binary,Unary},Reflection,Storage} \
          Silmaril.Numeric.Interval.Reflection.Thms \
          Silmaril.X86.Intrinsics.Interval.{Defs,Thms,Examples} \
-         Silmaril.Proofs.X86.Intrinsics.Interval.Add; do
+         Silmaril.X86.Intrinsics.Interval.Vec.{Defs,Thms,Examples} \
+         Silmaril.Proofs.X86.Intrinsics.Interval.{Add,Vec}; do
   SILMARIL_REPLAY_MODULE=$m lake env lean tools/compiler-explorer/Replay.lean || exit 1
 done
 ```

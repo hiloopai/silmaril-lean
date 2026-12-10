@@ -12,6 +12,7 @@ import all Silmaril.Proofs.Logic.Lem.Surface.Parser.SeriesComplete
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Modules
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Types
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Targets
+import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Classes
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.Program
 import all Silmaril.Proofs.Logic.Lem.Surface.Parser.ExprContext
 
@@ -21,7 +22,9 @@ open Silmaril.Logic.Lem.Surface Silmaril.Logic.Lem.Surface.Parser Lexer
 
 variable {ts : Array Token} {i j : Nat} {u : Cursor}
 
-private abbrev keywords := ["let","val","type","module","open","include","import","assert","lemma","theorem"]
+private abbrev keywords :=
+  ["declare","indreln","class","instance","default_instance","let","val","type",
+   "module","open","include","import","assert","lemma","theorem"]
 private def DeclStart (ts : Array Token) (i : Nat) := ∃ s ∈ keywords, SymbolAt ts i s
 
 private theorem action_first {a} (h : ActionSyntax ts i a j) : DeclStart ts i := by
@@ -38,7 +41,13 @@ private theorem program_first {d} (h : ProgramItem ts i d j) : DeclStart ts i :=
   | claim ht =>
     have hc (c : ClaimKind) : claimWord c ∈ keywords := by cases c <;> decide
     exact ⟨_,hc _,ht⟩
-  | types ht | body ht => exact ⟨_,by decide,ht⟩
+  | classItem h =>
+    cases h with
+    | cls ht => exact ⟨_,by decide,ht⟩
+    | inst ht =>
+      have hc (b : Bool) : instanceWord b ∈ keywords := by cases b <;> decide
+      exact ⟨_,hc _,ht⟩
+  | directive ht | relations ht | spec ht | types ht | body ht => exact ⟨_,by decide,ht⟩
   | backends h => exact action_first h
 
 private abbrev BlockEnd (ts : Array Token) (i : Nat) := (∃ s, At ts i .eof s) ∨ SymbolAt ts i "end"
@@ -72,7 +81,7 @@ private theorem decl_end (h : DeclEnd ts i) : ExprEnd ts i ∧ TypeEnd ts i ∧ 
     have info : s ∉ applicationContinuations ∧ infixInfo s = none ∧
         s ∉ [".","(","_","*","->"] ∧ s ≠ "and" := by
       simp only [keywords,List.mem_cons,List.not_mem_nil,or_false] at hh
-      rcases hh with (rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl) <;> decide
+      repeat' first | subst s; decide | rcases hh with hh|hh
     exact ⟨expr_end_symbol ht info.1 info.2.1,.inr ⟨_,ht,info.2.2.1⟩,excludes ht.choose_spec (by simp [info.2.2.2])⟩
   rcases h with ((⟨_,ht⟩ | ht) | ⟨_,hm,ht⟩) | ht
   · exact ⟨expr_end_eof ht,.inl ⟨_,ht⟩,excludes ht (by simp)⟩
@@ -86,30 +95,22 @@ private theorem group_end (h : DeclEnd ts i) : TypeDefEnd ts i := by
     all_goals exact excludes ht (by intro e; cases e <;> simp_all)
   exact ⟨(decl_end h).2.1,no (by decide),no (by decide),no (by decide),no (by decide)⟩
 
+private theorem directive_end (h : DeclEnd ts i) : DirectiveEnd ts i := by
+  refine ⟨(decl_end h).2.1,(decl_end h).1,?_⟩
+  rcases h with ((he | he) | ⟨op,hm,he⟩) | he
+  · exact .inl he
+  · exact .inr ⟨_,he,by decide⟩
+  · refine .inr ⟨op,he,?_⟩
+    simp only [keywords,List.mem_cons,List.not_mem_nil,or_false] at hm
+    repeat' first | subst op; decide | rcases hm with hm|hm
+  · exact .inr ⟨_,he,by decide⟩
+
 private theorem finish_item {k n d} (he : NextDecl ts k) (hh : DeclRange ts i j k d.span)
     (hp : DeclEnd ts j → Reads (declaration (declarations n)) ts i d j) : Reads (itemP n) ts i d k := by
   rcases hh.2 with rfl | ⟨hs,rfl⟩
   · rw [Reads,itemP,run_bind_ok (hp (.inl he)),run_bind_ok (accept_no (no_sep he))]
     rfl
   · rw [Reads,itemP,run_bind_ok (hp (.inr hs)),run_bind_ok (accept_yes hs)]
-    rfl
-
-private theorem backend_read {x} (h : BackendSyntax ts i x j) : Reads backend ts i x j := by
-  obtain ⟨⟨_,_,ht⟩,rfl⟩ := h
-  simp only [Reads,backend,run_bind_ok peek_run,ht,Option.getD_some,run_bind_ok next_run]; rfl
-
-private theorem spec_read {x a k} (hn : NameSyntax ts i x j) (ha : AsciiSyntax ts j a k)
-    (hc : SymbolAt ts k ":") : Reads specName ts i (x,a) (k+1) := by
-  rw [Reads,specName,run_bind_ok (name_complete hn)]
-  cases ha with
-  | none =>
-    have hv := excludes (op := "[") hc.choose_spec (by simp)
-    simp only [run_bind_ok (accept_no hv),Bool.false_eq_true,↓reduceIte,pure_bind,run_bind_ok (expect_yes hc)]
-    rfl
-  | some hl hx hr =>
-    have hv := backend_read ⟨⟨_,hx⟩,rfl⟩
-    simp only [run_bind_ok (accept_yes hl),↓reduceIte,run_bind_ok hv,run_bind_ok (expect_yes hr),
-      pure_bind,run_bind_ok (expect_yes hc)]
     rfl
 
 private theorem action_read {n act y k s} (h : ActionSyntax ts i act j) (hc : Covers ts i k s)
