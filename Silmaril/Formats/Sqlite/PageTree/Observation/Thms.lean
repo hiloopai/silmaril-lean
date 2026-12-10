@@ -32,28 +32,80 @@ open Silmaril.Formats.Sqlite.PageTree
 
 namespace Store
 
-/-- A page-tree store as finite observable bytes.  This is the actual backend store, not a
-parallel byte-tree representation. -/
-def observableBytes : ObservableBytes where
-  Carrier := Store
-  logicalLen store := store.logicalLen
+/-- The page-tree store as a `File.View.Ops`: slicing canonicalizes through `Store.ofList` and
+therefore uses the backend's existing 512-byte chunk packing, not a new tree representation. -/
+instance : File.View.Ops Store where
+  extent store := store.logicalLen
   byte? store offset := store.byte? offset
+  sub? store offset count :=
+    if offset + count ≤ store.logicalLen then
+      some (Store.ofList ((store.toList.drop offset).take count))
+    else none
+
+/-- Page-tree store views are dense over `logicalLen`, fail outside it, and slices have exact
+length/offset lookup by the backend flattening theorem `Store.byte?_eq_toList`. -/
+instance : File.View.LawfulOps Store where
   byte?_in store offset inside := by
+    change offset < store.logicalLen at inside
     have hlen : store.toList.length = store.logicalLen := by
       unfold Store.toList
       have h := Silmaril.KBytes.length_toList store.bytes store.wf
       rw [store.len_eq] at h
       exact h
     refine ⟨store.toList[offset]'(by rw [hlen]; exact inside), ?_⟩
+    change store.byte? offset = some store.toList[offset]
     rw [Store.byte?_eq_toList]
     exact List.getElem?_eq_getElem (by rw [hlen]; exact inside)
   byte?_out store offset outside := by
+    change store.logicalLen ≤ offset at outside
+    change store.byte? offset = none
     rw [Store.byte?_eq_toList]
     apply List.getElem?_eq_none
     unfold Store.toList
     have h := Silmaril.KBytes.length_toList store.bytes store.wf
     rw [store.len_eq] at h
     omega
+  sub?_in store offset count inside := by
+    change offset + count ≤ store.logicalLen at inside
+    refine ⟨Store.ofList ((store.toList.drop offset).take count), ?_⟩
+    change (if offset + count ≤ store.logicalLen then
+        some (Store.ofList ((store.toList.drop offset).take count)) else none) = _
+    simp [inside]
+  sub?_out store offset count outside := by
+    change ¬ offset + count ≤ store.logicalLen at outside
+    change (if offset + count ≤ store.logicalLen then
+        some (Store.ofList ((store.toList.drop offset).take count)) else none) = none
+    simp [outside]
+  sub?_extent {store offset count part} h := by
+    change (if offset + count ≤ store.logicalLen then
+        some (Store.ofList ((store.toList.drop offset).take count)) else none) = some part at h
+    split at h
+    · rename_i inside
+      have hp : part = Store.ofList ((store.toList.drop offset).take count) := (Option.some.inj h).symm
+      subst part
+      change (Store.ofList ((store.toList.drop offset).take count)).logicalLen = count
+      rw [Store.logicalLen_ofList, List.length_take, List.length_drop]
+      have hlen : store.toList.length = store.logicalLen := by
+        unfold Store.toList
+        have ht := Silmaril.KBytes.length_toList store.bytes store.wf
+        rw [store.len_eq] at ht
+        exact ht
+      omega
+    · simp at h
+  sub?_byte? {store offset count part} h i hi := by
+    change (if offset + count ≤ store.logicalLen then
+        some (Store.ofList ((store.toList.drop offset).take count)) else none) = some part at h
+    split at h
+    · have hp : part = Store.ofList ((store.toList.drop offset).take count) := (Option.some.inj h).symm
+      subst part
+      change (Store.ofList ((store.toList.drop offset).take count)).byte? i = store.byte? (offset + i)
+      rw [Store.byte?_ofList, Store.byte?_eq_toList]
+      simp [hi, List.getElem?_drop]
+    · simp at h
+
+/-- A page-tree store as finite observable bytes.  This is the actual backend store, not a
+parallel byte-tree representation. -/
+def observableBytes : ObservableBytes := ObservableBytes.ofViewOps Store
 
 /-- The terminal-map snapshot of a page-tree store is exactly its backend flattening to `Bytes`.
 This is the bridge from the categorical terminal object to the concrete `PageTree.Store.toList`
