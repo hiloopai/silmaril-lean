@@ -120,4 +120,12 @@ def expand (typed : TypedFile) (runtime : File Codec.wireModel Unit Unit)
     applyBody (fun _ => .unit) r fuel ps args body
   | _ => none
 
+/-- A scoped permission table need only agree at this exact call site. -/
+theorem expand_congr (typed : TypedFile) (runtime : File Codec.wireModel Unit Unit)
+    (rename : OccurrenceRename) (a b : Path → Path → Bool) (fuel : Nat)
+    (e o : Path) (pe : Pure) (h : a e o = b e o) :
+    expand typed runtime rename a fuel e o pe = expand typed runtime rename b fuel e o pe := by
+  unfold expand
+  rw [h]
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Taint.Inline
