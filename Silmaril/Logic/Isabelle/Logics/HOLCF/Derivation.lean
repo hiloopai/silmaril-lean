@@ -11,7 +11,6 @@ namespace Silmaril.Logic.Isabelle.Logics.HOLCF
 
 open HOLLight Syntax
 open HOL.Shallow.Quote (all eq imp trueprop)
-open scoped Isabelle.HOL.Quotation
 open Isabelle.Derivation (Proof)
 open Institution.Metatheory (HolSig)
 
@@ -49,7 +48,7 @@ def betaProof : Proof (definitions.obj signature) ∅ [] [] Rule.beta.sentence.v
 assumption on the admitted functions. -/
 def fixBottom : HOL.Shallow.Quote.{u} signature [] (fun M _ _ _ _ =>
     ∀ F, (read M).fix F = (read M).bottom ↔ (read M).rep F (read M).bottom = (read M).bottom) :=
-  isa%[signature | ⋀F :: ‹C, wfC›. (‹fix› F ≡ ⊥) ≡ (F · ⊥ ≡ ⊥)]
+  all wfC (HOL.Shallow.Quote.propEq (fix ⬝ var wfC 0 ≡ᵢ bottom) (rep ⬝ var wfC 0 ⬝ bottom ≡ᵢ bottom))
 
 /-- Unfold and substitute for the forward implication. For the reverse,
 use leastness at bottom, minimality and antisymmetry. -/
@@ -85,8 +84,10 @@ def contFixInd : HOL.Shallow.Quote.{u} signature [] (fun M _ _ _ _ =>
       Carrier.Truth (P (read M).bottom) →
       (∀ x, Carrier.Truth (P x) → Carrier.Truth (P (f x))) →
       Carrier.Truth (P ((read M).fix ((read M).abs f)))) :=
-  isa%[signature | ⋀f :: ‹endo, wfEndo› P :: ‹pred, wfPred›. ‹cont› f ⟹ ‹adm› P ⟹
-    P ⊥ ⟹ (⋀x :: ‹D, wfD›. P x ⟹ P (f x)) ⟹ P (‹fix› (‹Syntax.abs› f))]
+  all wfEndo <| all wfPred <|
+    trueprop (cont ⬝ var wfEndo 1) ⟹ᵢ trueprop (adm ⬝ var wfPred 0) ⟹ᵢ trueprop (var wfPred 0 ⬝ bottom) ⟹ᵢ
+    all wfD (trueprop (var wfPred 1 ⬝ var wfD 0) ⟹ᵢ trueprop (var wfPred 1 ⬝ (var wfEndo 2 ⬝ var wfD 0))) ⟹ᵢ
+    trueprop (var wfPred 0 ⬝ (fix ⬝ (Syntax.abs ⬝ var wfEndo 1)))
 
 /-- Specialize fix_ind at Abs_cfun f, then substitute under the step binder.
 The equation rep (abs f) = f is available only after discharging cont f. -/

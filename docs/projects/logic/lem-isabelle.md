@@ -92,6 +92,10 @@ comparator by built-in equality requires the instance law in
 The [native equality and product laws](isabelle-hol.md#equality-and-products)
 characterize this obligation for a selected class method and for a
 comparison using separate methods on the two components of a pair.
+The [parsed Eq clients](isabelle-hol.md#transfer-to-parsed-library-clients)
+discharge it for the Isabelle overrides using the library's full predicate
+interpretation. They transfer a Pure congruence proof to a function-valued
+example and refute a false assertion in the pinned development room.
 
 ## Two ways to close the same assertion
 

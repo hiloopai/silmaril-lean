@@ -62,13 +62,21 @@ theorem someWhere_eval :
     ((e.exists_congr hf).symm.trans (unbounded_ex xs L Q).symm)
   exact Carrier.bool_ext (q := .up _) eq ▸ Eval.ex hp.typing.wf.1 hp
 
+/-- Equality on elements of a represented subset only needs injectivity.
+This also handles structural products, lists and checked external tests. -/
+theorem singleton_eval_of_embedding (i : Val δ a ↪ (Value N ρ B).val) (q : Sugar.EqualityAt M a)
+    (s t : Term F γ a) {x y : HOLLight.Tm}
+    (hx : Eval N ρ ν η x B (i (s.eval M δ xs))) (hy : Eval N ρ ν η y B (i (t.eval M δ xs))) :
+    Eval N ρ ν η (.equal B x y) .bool (.up (((L.singleton q s).app t).eval M δ xs)) := by
+  have eq := (Carrier.truth_eq (A := Value N ρ B) _ _).trans
+    (i.injective.eq_iff.trans (Sugar.eval_singleton L δ xs q s (t.eval M δ xs)).symm)
+  exact Carrier.bool_ext (q := .up _) eq ▸ hx.equal hy
+
 /-- On the full path the source uses Leibniz equality over Boolean
 predicates. On Booleans it can use an executable equivalence test. -/
 theorem singleton_eval (s t : Term F γ a) {x y : HOLLight.Tm}
     (hx : Eval N ρ ν η x B (e (s.eval M δ xs))) (hy : Eval N ρ ν η y B (e (t.eval M δ xs))) :
-    Eval N ρ ν η (.equal B x y) .bool (.up (((L.singleton Q s).app t).eval M δ xs)) := by
-  have eq := (Carrier.truth_eq (A := Value N ρ B) _ _).trans
-    (e.apply_eq_iff_eq.trans (Sugar.eval_singleton L δ xs Q s (t.eval M δ xs)).symm)
-  exact Carrier.bool_ext (q := .up _) eq ▸ hx.equal hy
+    Eval N ρ ν η (.equal B x y) .bool (.up (((L.singleton Q s).app t).eval M δ xs)) :=
+  singleton_eval_of_embedding xs L e.toEmbedding Q.equality s t hx hy
 
 end Silmaril.Logic.Lem.ToIsabelle

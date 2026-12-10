@@ -19,6 +19,14 @@ def CoversInstances (p : Sentence F) (reference candidate : Interpretation F) : 
   let b := Lem.ToHOL.binding p.body
   ∀ ε, ∃ δ, Nonempty (Lem.ToHOL.Representation b reference.terms δ (b.model candidate.terms ε))
 
+/-- On the same carriers, compare only the instances used by this assertion. -/
+theorem CoversInstances.of_slots (p : Sentence F) {T : TypeModel} (M N : Model F)
+    (slots : ∀ δ r, r ∈ (ToHOL.binding p.body).refs → r.eval M δ = r.eval N δ) :
+    CoversInstances p ⟨T, M⟩ ⟨T, N⟩ := by
+  refine fun δ => ⟨δ, ⟨{ (ToHOL.binding p.body).representation N δ with slot := fun ρ _ r hr => ?_ }⟩⟩
+  rw [slots δ r (List.mem_of_getElem? hr)]
+  exact (ToHOL.binding p.body).eval_global N δ ρ hr
+
 theorem CoversInstances.holds {p : Sentence F} {M N : Interpretation F}
     (h : CoversInstances p M N) (hp : p.holds M) : p.holds N := by
   intro ε

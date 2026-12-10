@@ -23,6 +23,9 @@ lists the thirteen release entries in `manual`. For `n : Catalogue.Name`,
 its image under `Isabelle.family`. The catalogue also indexes companions
 and parameterized variants. For example, `.s43` names the **released**
 rules. Choose `.s43Guarded` for the comparison with S4.3 frames.
+Import `Catalogue.Thms` to use all the institutions without the
+[Isabelle quotation grammar](isabelle-quotations.md). Each surface
+backend is a separate import.
 
 ```lean
 module
@@ -77,15 +80,15 @@ with independently specified proof systems or concrete models.
 | [HOL](isabelle-hol.md) | `HOL/HOL.thy` | Standard full-function models and HOL sequents at every signature. Isomorphism on the sequent image. |
 | [FOL](isabelle-fol-zf.md) | `FOL/IFOL.thy`, `FOL/FOL.thy` | Single individual sort. Exact proof transfer both ways on the UFOL natural-deduction image, including open sequents and external assumptions (`FOL.nd_pure_iff`). Tarski satisfaction at every assignment. |
 | [ZF](isabelle-fol-zf.md) | `ZF/ZF_Base.thy` | Membership formulas agree in expanded native set models. On a nonempty carrier, named operations exist iff the semantic ZF schemes hold (`ZF.algebra_iff`). This uses arbitrary predicates. Finite formula instances alone give no such converse. |
-| [LK](isabelle-lk.md) | `Sequents/LK0.thy`, `Sequents/LK.thy` | First-order structures, descriptions and ordered sequents. UFOL image isomorphism modulo elementary equivalence. FOL proofs transfer. Two-way proof agreement holds on the specified propositional end sequents. |
+| [LK](isabelle-lk.md) | `Sequents/LK0.thy`, `Sequents/LK.thy` | UFOL image isomorphism modulo elementary equivalence. LK, LK0 and native natural deduction agree on description-free first-order end sequents without local Pure premises or external proof assumptions. The ordered object antecedent and succedent are unrestricted. |
 | [ILL](isabelle-ill.md) | `Sequents/ILL.thy` | Every object sequent is provable. Auxiliary context and promotion judgments have exact decision criteria. No native resource model agrees on all sequents. |
 | [T](isabelle-modal.md) | `Sequents/T.thy` | Propositional object sequents over reflexive frames. Strong completeness for global sequent premises. |
 | [S4](isabelle-modal.md) | `Sequents/S4.thy` | The same comparison over reflexive, transitive frames. |
 | [S43](isabelle-modal.md) | `Sequents/S43.thy` | Unrestricted π rules prove every object sequent. Each nonempty Kripke frame disagrees on the empty sequent. |
 | [CTT](isabelle-type-theories.md) | `CTT/CTT.thy` | Unannotated lambdas and `trans_red` yield `0 : F`, where `F` is the empty type. No corridor in either direction to native MLTT can match that membership sentence. Type shapes remain distinguishable. |
 | [Cube](isabelle-type-theories.md) | `Cube/Cube.thy` | Base rules outside the locales. Pure β-equality allows subject expansion. Native typed equations agree on pairs of independently well-typed terms. |
-| [CCL](isabelle-ccl-lcf.md) | `CCL/CCL.thy` | Closed-program evaluation iff Pure derivability. Equality in the expanded operational model iff contextual equivalence. |
-| [LCF](isabelle-ccl-lcf.md) | `LCF/LCF.thy` | Sorted programs interpreted in pointed ω-cpos, with continuity, strict sums and admissible fixed point induction. Satisfaction in the expansions and rule soundness. |
+| [CCL](isabelle-ccl-lcf.md) | `CCL/CCL.thy` | Exact proof comparison for closed-program evaluation and termination. Equality in the expanded operational model is contextual equivalence. Order and equality are also complete for regular data on a finite graph. |
+| [LCF](isabelle-ccl-lcf.md) | `LCF/LCF.thy` | Sorted programs in pointed ω-cpos with continuity, strict sums and admissible fixed point induction. Pure proves leastness below every pre-fixed point. CCL and LCF agree on the shared recursive truth expressions. |
 | [HOLCF](isabelle-holcf.md) | `HOL/HOLCF/` | A pointed domain, its continuous endomaps and least fixed point. All admitted models at the instance signature have the native interpretation. Sequent-image isomorphism across signatures. |
 
 ### Companions and changes of logic
@@ -189,7 +192,13 @@ The [logic graph registrations](../../../Silmaril/LogicGraph/Consequence/Isabell
 include the full objects, both directions of the fragment isomorphism,
 the model-expansive comparison and the canonical inclusions.
 
+The [catalogue audit](../../../Silmaril/Logic/Isabelle/Logics/Catalogue/Audits.lean)
+checks the ordered list of families and institutions, the individual
+fragment isomorphisms, the theorem dependencies and the absence of
+optional quotation frontends. Run it on its own to check compatibility
+without these frontends.
+
 ```sh
-lake build --wfail +Silmaril.Logic.Isabelle.Logics.Catalogue.Audits \
-  +Silmaril.LogicGraph.Consequence.Isabelle.Defs
+lake build --wfail +Silmaril.Logic.Isabelle.Logics.Catalogue.Audits
+lake build --wfail +Silmaril.LogicGraph.Consequence.Isabelle.Defs
 ```
