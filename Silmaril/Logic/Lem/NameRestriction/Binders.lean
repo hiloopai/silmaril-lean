@@ -12,9 +12,13 @@ public section
 namespace Silmaril.Logic.Lem.NameRestriction
 open Core Elaboration
 
-/-- Exact acceptance for the grammar in `Rule`. Matching starts at offset zero. -/
-theorem rule?_iff {s r} : rule? s = some r ↔ Parses s.toList r :=
-  ⟨Proofs.sound, fun h => by simpa using Proofs.complete h⟩
+/-- Exact grammar for one branch. Matching starts at offset zero. -/
+theorem atom?_iff {cs r} : atom? cs = some r ↔ Atom cs r :=
+  ⟨Proofs.sound, Proofs.complete⟩
+
+/-- All branches after splitting on the source spelling of Str alternation. -/
+theorem rule?_iff {s r} : rule? s = some r ↔ Parses (alternatives s) r :=
+  Proofs.parses_iff
 
 section
 variable {F G : Fragment} {n : Nat} {ls : List String} {ns : Namespace}

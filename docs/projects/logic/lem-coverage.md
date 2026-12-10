@@ -177,8 +177,11 @@ type `list t` has a different head. A top-level constant can have type
 [`Standard.Linked.supportedSection`][names] covers all type occurrences,
 including nested modules. [`rule?_iff`][binders] characterizes the
 [grammar][rules]. An identifier prefix may stand alone or end in `.*`,
-`$` or `[0-9]*$`. A final `*` can repeat the last character zero times.
-Abbreviations cannot introduce restrictions.
+`$` or `[0-9]*$`. The digit class can include extra identifier characters
+and spaces. An unanchored final `*` can repeat the last character zero
+times. `.+suffix$` requires a nonempty prefix. Escaped Str alternation
+joins branches. This covers both restrictions in [the pinned datatype
+replay](lem-datatypes.md). Abbreviations cannot introduce restrictions.
 
 [`registered`, `imported` and `file_checked`][binders] connect canonical
 keys, visible file interfaces and the actual checked code.

@@ -43,6 +43,13 @@ private def both (p : Surface.Target → Bool) := [Surface.Target.hol, .isabelle
   error? t "type r [name = \".*\"] = bool" == some "name restriction on a type abbreviation" &&
   error? t "type r [names = \".*\"] = | R" == some "expected a name restriction"
 
+-- The second restricted pattern in the pinned basic_type fixture.
+private def t6 := ".+_ty$\\\\|ty[0-9 ']*$"
+
+#guard both fun t =>
+  ["a_ty", "ty", "ty4'"].all (fun x => (error? t (sample t6 x)).isNone) &&
+  ["_ty", "ty_4", "other"].all (fun x => (error? t (sample t6 x)).any (·.contains "is restricted"))
+
 -- The key is the normalized nominal head. A list has another head,
 -- a top-level constant is not a binder, and local shadowing changes type.
 #guard both fun t =>
@@ -96,7 +103,7 @@ private def both (p : Surface.Target → Bool) := [Surface.Target.hol, .isabelle
 
 run_elab do
   for name in [``Datatype.Source.DeclaresAll.supportedSection, ``Standard.Linked.supportedSection,
-      ``rule?_iff, ``Sites.unique, ``Sites.map, ``Sites.collect, ``validate_iff, ``Safe.every, ``Safe.map, ``Safe.local, ``Safe.lambda,
+      ``atom?_iff, ``rule?_iff, ``Sites.unique, ``Sites.map, ``Sites.collect, ``validate_iff, ``Safe.every, ``Safe.map, ``Safe.local, ``Safe.lambda,
       ``Safe.letIn, ``CodeOK.obligation, ``CodeOK.claim, ``CodeOK.definition, ``local_entry,
       ``imported, ``registered, ``file_checked, ``Standard.Linked.client_checked] do
     for ax in ← Lean.collectAxioms name do
