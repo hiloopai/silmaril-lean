@@ -1,8 +1,9 @@
 # Compiling non-stack control flow to Forsp
 
 The compilers emit object lists for the [shared Forsp machine](../../../Silmaril/Calculi/Forsp/Thms.lean).
-The [main interface](../../../Silmaril/Calculi/ForspControl/Thms.lean) and
-[let-family interface](../../../Silmaril/Calculi/ForspControl/Let/Thms.lean)
+The [expression and λSSA](../../../Silmaril/Calculi/ForspControl/Thms.lean),
+[let-family](../../../Silmaril/Calculi/ForspControl/Let/Thms.lean) and
+[λRTL](../../../Silmaril/Calculi/ForspControl/RTL/Thms.lean) interfaces
 give forward simulations of finite successful source evaluations. Names below
 are in `Silmaril.Calculi.ForspControl`.
 
@@ -14,6 +15,9 @@ are in `Silmaril.Calculi.ForspControl`.
 | Isotope `LetSeq.Semantics.Eval` | `letSeq` | `letSeq_sound` | Value |
 | Isotope `LetCase.Semantics.Eval` | `letCase` | `letCase_sound` | Value |
 | Isotope `LetIter.Semantics.Eval` | `letIter` | `letIter_sound` | Value |
+| λRTL `Region.evalRTL` | `RTL.region` | `RTL.region_sound` | Encoded exit and atom |
+| λRTL `Loop.Region.evalRTL` | `RTL.structured` | `RTL.structured_sound` | Encoded exit and atom |
+| λRTL `CFG.Cyclic.runFuel` or `run` | `RTL.graph` | `RTL.graph_sound` or `RTL.graph_mem` | Encoded exit and atom |
 
 ## How a branch runs
 
@@ -63,6 +67,27 @@ with the source free and bound environments. The source loop uses a left
 injection to finish and a right injection to continue. Compilation never
 takes an iteration budget.
 
+## Overwritable registers
+
+The [λRTL compilers](../../../Silmaril/Calculi/ForspControl/RTL/Defs.lean)
+use the operational λSSA translations of
+[named joins and full-table CFGs](../../../Silmaril/SSA/LambdaRTL/StatefulSSA/Thms.lean)
+and [structured loops](../../../Silmaril/SSA/LambdaRTL/StatefulSSA/Loop/Thms.lean).
+The Forsp world is the entire register file. A block parameter writes to the
+store at the jump site. A nonrecursive join does not bind its own label in
+its handler. A loop does. A flat CFG resolves each jump against the full
+table, taking the first match even for duplicate labels.
+
+The model supplies arbitrary `Option` operations on a carrier of atoms.
+The unbounded results use its `Part` lift. All three store simulations
+preserve the complete final register file and require no freshness or
+single-assignment assumptions. The exit label is numbered by the supplied
+function `exit : K → Nat`. Use an injective numbering to distinguish all
+external labels. For the named lexical reading of structured regions,
+`RTL.lexical_sound` recovers the label and payload under `NoClobber`, which
+holds for dominance-scoped SSA. That extra premise is unnecessary for
+Isotope λSSA, whose lexical rules are simulated directly.
+
 ## Machine contract and limits
 
 `Returns` gives a counted `Forsp.Runs` to `.done` for every initial stack
@@ -93,10 +118,13 @@ There is no bound on code size, memory or execution time here.
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.Calculi.ForspControl.Examples
+lake build --wfail +Silmaril.Calculi.ForspControl.Examples +Silmaril.Calculi.ForspControl.RTL.Examples
 ```
 
 The [executable checks](../../../Silmaril/Calculi/ForspControl/Examples.lean)
 cover an unselected invalid instruction, both sum branches, pair order,
 stateful iteration, a backward jump and lexical capture inside nested CFGs.
 `countdown_runs` proves the result and call count for every natural number.
+The [RTL checks](../../../Silmaril/Calculi/ForspControl/RTL/Examples.lean)
+observe register clobbering across a join, a self-recursive handler and a
+two-block countdown with a backward jump and a shadowed block label.
