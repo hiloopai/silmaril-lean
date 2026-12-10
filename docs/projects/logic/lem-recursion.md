@@ -35,6 +35,25 @@ Polymorphic recursion, general overlapping or incomplete patterns, and
 recursive predicates are outside this syntax. Old globals have Core's total
 semantics, under a fixed interpretation of nominal types.
 
+### Recovering calls from a Core term
+
+Import [`Recursion.Reify.Thms`][reify] for `reify`. It accepts a typed
+term over `F.sum S.fragment` and returns a body with a derivation of
+the [independent relation `Reifies`][reifydefs], or `none`.
+The accepted forms are an ordinary term over `F`, a saturated group call
+and a local let whose bound expression is such a call. The let body may
+use its result and make more calls. Every call uses the current type
+parameters. Recursive references under arbitrary applications or lambdas,
+including in conditional arms, fail this check. There is no rewriting that
+could move a call from an arm to the enclosing context.
+
+`Reifies.eval` identifies the original term's value with the body's
+one-step evaluation **for every candidate table**, including tables that
+violate the equations. `Reifies.eval_lower` compares it with the generated
+Core term. These guarantees precede and are independent of termination
+checking. The [tests][reifytests] include a recognized non-decreasing call
+and rejection of a changed type instance.
+
 ## Partial and total interpretations
 
 For old model `M` and type assignment `δ`, a key is a member paired with a
@@ -210,6 +229,9 @@ This replay inspects generated scripts without running either prover.
 
 [api]: ../../../Silmaril/Logic/Lem/Recursion.lean
 [defs]: ../../../Silmaril/Logic/Lem/Recursion/Defs.lean
+[reify]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Thms.lean
+[reifydefs]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Defs.lean
+[reifytests]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Tests.lean
 [partial]: ../../../Silmaril/Logic/Lem/Recursion/Partial/Thms.lean
 [kleene]: ../../../Silmaril/Semantics/Domain/Kleene.lean
 [results]: ../../../Silmaril/Semantics/Domain/Parameterized/Indexed/Thms.lean

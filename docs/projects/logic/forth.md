@@ -97,6 +97,11 @@ application and flag testing. The forgetful functor retains the alphabet.
 unbounded outcomes up to a preimage, since an atom map can merge values.
 `StackOp.apply_map` works for any map of cells.
 
+The [three word languages](forth-languages.md) extend this account to raw
+tokens with decoders, atom-and-symbol tokens and explicit instructions.
+Hiding operations in dictionary entries preserves and reflects evaluation
+with a bounded increase in the number of steps.
+
 [Implementations](../../../Silmaril/Calculi/Forth/Implementations/Defs.lean)
 of a deterministic partial specification return a correct answer or refuse.
 They are mathematical functions ordered by inclusion of their answer graphs.
