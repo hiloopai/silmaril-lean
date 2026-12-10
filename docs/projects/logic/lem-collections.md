@@ -157,3 +157,26 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Catalog.Tests 
 ```
 
 [extrema]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L571-L590
+
+## Target representation obligations
+
+Pass `(some ⟨p.maps⟩)` as the last argument of `over` or `hooks`
+to check the opaque map type directives. The adapter requires a local
+declaration, type formation of the two-parameter application, the
+actual carrier law, and the selected spelling `fmap` or `Map.map`.
+The recorded directive leaves the finite-domain restriction intact.
+
+The [printer table](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Printers.lean)
+recognizes 50 HOL4 and 57 Isabelle term representations. It reuses
+the list library's token, operator and application checks.
+[Additional signatures](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Sites.lean)
+guard directives on ordinary definitions. The subject must resolve
+locally with the selected lowered scheme. Formal operands, target
+syntax, locks and duplicates are checked. `Declaration.printer_preserves`
+and `Declaration.mapType_preserves` show that the runtime is unchanged.
+A checked printer is a retained obligation with no native correctness
+claim. In particular, the pinned [`Map.all` body][all] conjoins the
+predicate and lookup test under unrestricted quantification. Its
+printer alone cannot justify an equation with bounded quantification.
+
+[all]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L231-L243
