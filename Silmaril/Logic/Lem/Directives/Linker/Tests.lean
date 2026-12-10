@@ -261,4 +261,34 @@ private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
 #guard (checkFunction .hol combinatorBlock).toOption == some true
 #guard (checkFunction .isabelle combinatorBlock).toOption == some true
 
+private abbrev flags : Fragment := ⟨fun _ => Bool⟩
+private def tags : SymbolEq ⟨fun _ => Bool⟩ := fun _ x y => if h : x = y then some ⟨h⟩ else none
+
+private abbrev flag : Scheme := ⟨1, .bool⟩
+private def bit (x : Bool) (a : Ty 1) : Body flags flag :=
+  .global ⟨flag, x, fun _ => a⟩
+
+private def mono : Body flags flag := .global ⟨⟨0, .bool⟩, true, Fin.elim0⟩
+
+#guard (compareBodiesWith tags (bit true .bool) (.app (.lam (.var 0)) (bit true .bool))).isSome
+#guard (compareBodiesWith tags (bit true .bool) (bit false .bool)).isNone
+#guard (compareBodiesWith tags (bit true .bool) (bit true (.param 0))).isNone
+#guard (compareBodiesWith tags (bit true .bool) mono).isNone
+#guard (compareBodies (bit true .bool) (bit true .bool)).isNone
+
+-- The symbol and result type coincide, but the unused parameter can
+-- distinguish the instances in a model without parametricity.
+local instance : TypeModel := .unit
+
+private noncomputable def sizeFlag : @Model TypeModel.unit flags
+  | ⟨1, .bool⟩, _, δ => @decide (Subsingleton (δ 0).carrier) (Classical.propDecidable _)
+  | s, _, δ => (@Ty.denote _ .unit δ s.body).point
+
+example : (bit true .bool).value sizeFlag ≠ (bit true (.param 0)).value sizeFlag := by
+  classical
+  intro h
+  have bad : decide (Subsingleton Bool) = decide (Subsingleton Unit) := congrFun h (fun _ => ⟨Unit, ()⟩)
+  have := of_decide_eq_true (bad.trans (decide_eq_true inferInstance))
+  exact Bool.false_ne_true (Subsingleton.elim false true)
+
 end Silmaril.Logic.Lem.Directives.Linker.Tests
