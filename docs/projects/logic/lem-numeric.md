@@ -133,7 +133,9 @@ The same imported name can be used at several sizes, including via a
 module or ASCII alias. Use `linkAfter` to continue a certified development.
 `Numeric.Adapter.specialize` takes a public path, explicit lists of sizes
 and ordinary type arguments, and the expected Core type. `Imported.denotes`
-certifies the value at those exact arguments. This handles a
+certifies the value at those exact arguments. `Imported.atKey` identifies
+this value in a retained carrier model for any family at the resolved key.
+This handles a
 parameter that is absent from the type, such as the index in a polymorphic
 `nth`. The ordinary Core table has no distinguished default instance.
 

@@ -29,6 +29,15 @@ theorem Call.denotes (h : Call w ns ps ls Γ e t) :
   | instanceOf ν ok τ free resolved found =>
     exact ⟨_, _, _, rfl, free, resolved, found, ν, ok, τ, rfl, fun _ _ => cast_heq _ _⟩
 
+/-- Use a client's interpretation of a particular canonical family, possibly
+on the retained carriers of a preceding world. -/
+theorem Imported.atKey {v : Elaboration.World} {path : Surface.Path} {sizes : List Nat}
+    {args : List (Core.Ty 0)} {a : Core.Ty 0} {D : Core.TypeModel} {k : Key} {f : Family v.frag}
+    (u : Imported v ns path sizes args a) (hd : v.types = D)
+    (key : ns.Resolves (components path) k) (found : v.familyAt k = some f) :
+    InstanceValue (v.runtimeAt hd) f sizes args u.term :=
+  Proofs.atKey u hd key found
+
 /-- A later file extension keeps the original lexical derivation and its
 entire family of meanings, irrespective of subsequent visible shadowing. -/
 theorem Defines.later {T : Core.TypeModel} {s : Elaboration.Scope} {x : String} {rhs : Surface.Expr}

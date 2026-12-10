@@ -50,20 +50,24 @@ def Calls.reference (c : Calls w r) (p : Surface.Path) (ex : Source.Expected (Ty
       return c.checked p f ν ok τ free hx h
   else reject p.root.span "shadowed numeric family"
 
+/-- Semantics of a closed import at the two ordered lists supplied by its client. -/
+def InstanceValue {D : Core.TypeModel} {F : Core.Fragment} (M : @Core.Model D F)
+    (f : Family F) (sizes : List Nat) (args : List (Core.Ty 0))
+    {a : Core.Ty 0} (t : Term F Fin.elim0 a) : Prop :=
+  letI := D
+  ∃ (hs : f.lengths = sizes.length) (ht : f.arity = args.length),
+    let ν := fun i => sizes.get (Fin.cast hs i)
+    let τ := fun i => args.get (Fin.cast ht i)
+    ∃ ok : Satisfies f.scheme.ranges ν, a = (f.scheme.body.erase ν).subst τ ∧
+      HEq (t.value M Fin.elim0) (M _ (f.symbol ν ok) (fun i => (τ i).denote Fin.elim0))
+
 /-- A public import certifies the actual lists supplied by the client, even
 when different numeric instances have the same erased type. -/
 structure Imported (w : World) (ns : Namespace) (p : Surface.Path)
     (sizes : List Nat) (args : List (Core.Ty 0)) (a : Core.Ty 0)
     extends Checked w ns [] [] Fin.elim0 (.ident p) a where
-  denotes :
-    letI := w.types
-    ∃ x f, ns.Resolves (components p) x ∧ w.familyAt x = some f ∧
-      ∃ (hs : f.lengths = sizes.length) (ht : f.arity = args.length),
-        let ν := fun i => sizes.get (Fin.cast hs i)
-        let τ := fun i => args.get (Fin.cast ht i)
-        ∃ ok : Satisfies f.scheme.ranges ν, a = (f.scheme.body.erase ν).subst τ ∧
-          HEq (term.value w.runtime Fin.elim0)
-            (w.runtime _ (f.symbol ν ok) (fun i => (τ i).denote Fin.elim0))
+  denotes : ∃ x f, ns.Resolves (components p) x ∧ w.familyAt x = some f ∧
+    InstanceValue w.runtime f sizes args term
 
 /-- An external caller can specify parameters absent from the result type,
 such as the index in `val nth : forall ''i ''w. ...`. This is a typed import
