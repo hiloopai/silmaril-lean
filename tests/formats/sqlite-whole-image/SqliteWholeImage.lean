@@ -9,6 +9,9 @@ private def schema : Report.Schema where
   interp := fun
     | "CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER NOT NULL)" =>
       some (.table ⟨"t", 2, some 0, [1], [1], []⟩)
+    | "CREATE TABLE a(id INTEGER PRIMARY KEY,v INTEGER NOT NULL)" =>
+      some (.table ⟨"a", 2, some 0, [1], [1], []⟩)
+    | "CREATE INDEX av ON a(v)" => some (.index ⟨"av", "a", [1], false⟩)
     | "CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER,w INTEGER CHECK(w>0),payload)" =>
       some (.table ⟨"t", 4, some 0, [1,2], [], []⟩)
     | "CREATE INDEX tv ON t(v,v,v,v,v,v,v,v,v,v,v,v,v,v)" =>
@@ -59,7 +62,42 @@ private def checkSnapshot (file : Bytes) : Lean.Json :=
       else Lean.Json.mkObj (physical ++ [
         ("quick_check", views c.trace .quick), ("integrity_check", views c.trace .full)])
 
+/-- Only for the view controls. The Python harness checks the live roots
+against EXPLAIN. Supplying them here does not admit the catalog. -/
+private def mapControl (file : Bytes) : Except String Lean.Json := do
+  let free ← (Freelist.admitBytes file).mapError reprStr
+  let trees ← [1, 3, 4, 5, 6].mapM fun r => do
+    let t ← (WholeImage.readTree free.image {} r).mapError reprStr
+    return t.assembly
+  let edges := WholeImage.edgesOf trees
+  let some right := ((edges 4).filter (·.parent == 4)).getLast?
+    | throw "missing index children"
+  let status : WholeImage.Stop → Except String String := fun
+    | .catalog => .ok "catalog"
+    | .pointerMap (.entry ⟨4, ⟨.root, 0⟩⟩ (some ⟨.free, 0⟩)) => .ok "root"
+    | .pointerMap (.entry ⟨n, ⟨.btreeChild, 4⟩⟩ (some ⟨.btreeChild, 3⟩)) =>
+      if n == right.child then .ok "child" else .error "unexpected child"
+    | other => .error (reprStr other)
+  let strict ← match WholeImage.checkOwnership free (trees.map (·.treeClaim))
+      (trees.flatMap (·.overflowClaims)) edges with
+    | .ok () => pure "owned"
+    | .error e => status e
+  let verdict := fun p b => match WholeImage.run schema file p b with
+    | .ok ⟨[], 0⟩ => .ok "pass"
+    | .ok v => .error (reprStr v)
+    | .error e => status e
+  let full ← verdict .full .unlimited
+  for p in [Profile.quick, .full] do
+    for b in [Report.Budget.limited 1, .unlimited] do
+      unless (← verdict p b) == full do throw "inconsistent control verdicts"
+  return Lean.Json.mkObj [("child", Lean.toJson right.child), ("strict", Lean.toJson strict),
+    ("run", Lean.toJson full)]
+
 public def main (args : List String) : IO Unit := do
+  if let ["--map-control", path] := args then
+    let result ← IO.ofExcept (mapControl ⟨← IO.FS.readBinFile path⟩)
+    IO.println result.compress
+    return
   let [path] := args | throw (IO.userError "expected a closed database fixture")
   let file : Bytes := ⟨← IO.FS.readBinFile path⟩
   match WholeImage.run schema file .full .unlimited {maxPages := 0} with

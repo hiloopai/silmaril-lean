@@ -17,6 +17,67 @@ TABLE = "CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER,w INTEGER CHECK(w>0),pa
 MODES = ("quick_check", "integrity_check")
 
 
+def map_controls(build, sql, oracle):
+    """Measure reference diagnostics independently of strict map agreement."""
+    orders = {"absent": [6, 5, 3, 4, 1], "middle": [6, 5, 0, 3, 4, 1],
+              "leading": [0, 6, 5, 3, 4, 1]}
+    view = "CREATE VIEW vt AS SELECT v FROM t;"
+
+    def control(file):
+        return json.loads(subprocess.check_output([LEAN, "--map-control", file], text=True))
+
+    def replace(file, label, page, before, after):
+        # Only these 512-byte fixtures, with a single map on page 2.
+        data = bytearray(file.read_bytes())
+        assert 3 <= page <= len(data) // 512 < 105
+        start = 512 + (page - 3) * 5
+        assert data[start:start + 5] == bytes(before)
+        data[start:start + 5] = bytes(after)
+        changed = file.with_name(f"{file.stem}-{label}.db")
+        changed.write_bytes(data)
+        return changed
+
+    observations = 0
+    for vacuum in ("FULL", "INCREMENTAL"):
+        for order, roots in orders.items():
+            # Dropping scratch moves the last root (av) into slot 5.
+            clean = build(f"map-{vacuum.lower()}-{order}", vacuum, f"""
+                CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER NOT NULL);
+                CREATE INDEX tv ON t(v);
+                CREATE TABLE scratch(x);
+                {view if order == "middle" else ""}
+                CREATE TABLE a(id INTEGER PRIMARY KEY,v INTEGER NOT NULL);
+                CREATE INDEX av ON a(v);
+                DROP TABLE scratch;
+                {view if order == "leading" else ""}
+                WITH RECURSIVE r(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM r WHERE i<100)
+                INSERT INTO t SELECT i,i FROM r;""")
+            # Obtain the rightmost index child from the shared forward traversal.
+            child = control(clean)["child"]
+            root_bad = replace(clean, "root", 4, [1, 0, 0, 0, 0], [2, 0, 0, 0, 0])
+            child_bad = replace(clean, "child", child, [5, 0, 0, 0, 4], [5, 0, 0, 0, 3])
+            header = "*** in database main ***\n"
+            root_row = header + "Bad ptr map entry key=4 expected=(1,0) got=(2,0)"
+            child_row = (header + "Tree 4 page 4 right child: "
+                         f"Bad ptr map entry key={child} expected=(5,4) got=(5,3)")
+            for file, strict, row in [(clean, "owned", "ok"),
+                                      (root_bad, "root", "ok" if roots[0] == 0 else root_row),
+                                      (child_bad, "child", child_row)]:
+                verdict = "catalog" if 0 in roots else ("pass" if strict == "owned" else strict)
+                actual = control(file)
+                assert actual == {"child": child, "strict": strict, "run": verdict}, (file, actual)
+                for mode in MODES:
+                    ops = json.loads(sql(file, ".explain off", f"EXPLAIN PRAGMA {mode}"))
+                    main = [json.loads(op["p4"]) for op in ops
+                            if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+                    assert main == [roots], (file, mode, main)
+                    for cap in (None, "0", "1", "2", "all"):
+                        rows = oracle(file, mode, cap)
+                        assert rows == [row], (file, mode, cap, rows)
+                        observations += 1
+    return observations
+
+
 def compare(tmp):
     for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
@@ -45,7 +106,8 @@ def compare(tmp):
 
     def oracle(file, mode, cap):
         limit = "2147483647" if cap == "all" else cap
-        return [row[mode] for row in json.loads(sql(file, f"PRAGMA {mode}({limit})"))]
+        argument = "" if limit is None else f"({limit})"
+        return [row[mode] for row in json.loads(sql(file, f"PRAGMA {mode}{argument}"))]
 
     comparisons = 0
 
@@ -143,11 +205,13 @@ def compare(tmp):
         assert oracle(shared, p, "all") == ["*** in database main ***\n2nd reference to page 2\nPage 3: never used"]
     refused = json.loads(subprocess.check_output([LEAN, shared], text=True))
     assert set(refused) == {"physicalStop"} and "secondReference" in refused["physicalStop"]
+    observations = map_controls(build, sql, oracle)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
     pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
     assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
     print(f"{comparisons} ordered comparisons on 7 admitted images, "
           "6 logical stops, 1 ownership stop and 14 resource stops passed")
+    print(f"{observations} SQLite row assertions and 18 strict pointer-map controls passed")
 
 
 if __name__ == "__main__":
