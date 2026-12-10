@@ -70,6 +70,7 @@ def fileScope (reg : Registry) (w : World) (f : Surface.File) (name : String) : 
   let seed := (w.rules.map Rules.initialTypes).getD {}
   let symbols : Symbols := {types := seed.types.map (fun c => (c.name, c)), typeBindings := seed.typeBindings}
   {s with adapted := w.rules.isSome, builtins := seed.typeNames,
+          undefinedKeys := (w.rules.map fun r => Unavailable.sites r.target [name] [] f.decls).getD []
           visible := .table [] [] s.visible.modules symbols}
 
 /-- The interface and code of one checked file over its predecessors. -/
@@ -129,6 +130,18 @@ structure Build (t : Surface.Target) (reg : Registry) (w : World) (inputs : List
 def Build.append {xs ys} (a : Build t reg w xs) (b : Build t a.exports a.world ys) :
     Build t reg w (xs ++ ys) :=
   ⟨a.order ++ b.order, a.perm.append b.perm, b.exports, b.world, a.files.append b.files⟩
+
+/-- Check *all* registered files, including those inaccessible to the
+current file. A private slot of a later installer must not give any of
+these keys an implementation. -/
+def Registry.unavailable (reg : Registry) : List (Key × Signature) :=
+  reg.flatMap fun m => m.2.exports.symbols.unavailable
+
+def World.vacant (w : World) (k : Key) : Bool :=
+  (w.lookup k).isNone && (w.familyAt k).isNone
+
+def Build.separated {fs} (b : Build t reg w fs) : Bool :=
+  b.exports.unavailable.all fun (k, _) => b.world.vacant k
 
 /-- The import environment must itself be a checked development, including
 the derivation of every module interface under the same rules and target. -/

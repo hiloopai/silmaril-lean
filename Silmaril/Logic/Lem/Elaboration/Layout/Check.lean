@@ -86,7 +86,8 @@ def actionWith (plan : Planner) (fuel : Nat) (t : Surface.Target) (s : Scope)
           let p ← result
           if valid : p.valid s then
             if names : p.matchesSpec d.val then
-              return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid names⟩
+              let checked ← Unavailable.validate t s d p
+              return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid names checked.down⟩
             else reject d.span "pending signature changes a source name or ASCII spelling"
           else reject d.span "conflicting or malformed adapter publication"
   action fuel t s d.span d.val
@@ -99,7 +100,10 @@ def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span
     match h : s.pending with
     | [] =>
       match hf : s.pendingFamilies with
-      | [] => .ok ⟨(s, []), .done h hf⟩
+      | [] =>
+        match hu : s.pendingUndefined with
+        | [] => .ok ⟨(s, []), .done h hf hu⟩
+        | (x, _) :: _ => reject origin s!"missing undefined representation for {repr (s.key x)}"
       | (x, _) :: _ => reject origin s!"no active numeric family definition for {repr (s.key x)}"
     | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
   | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>

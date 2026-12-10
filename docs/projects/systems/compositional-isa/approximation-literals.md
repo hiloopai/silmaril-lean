@@ -71,6 +71,44 @@ a signed operand. For example, Q1.15 accepts $-1$ even though $+1$ overflows.
 The x87 operation uses tininess after rounding and full precision throughout.
 It does not emulate a control word or exceptions from x87 instructions.
 
+## Opt in to legacy word and supported register syntax
+
+Import the [optional instances](../../../../Silmaril/Numeric/Approx/Literal/Legacy/Defs.lean)
+and open their scope. Neither the ordinary scalar imports nor the optional
+import alone activates these instances.
+
+```lean
+import Silmaril.Numeric.Approx.Literal.Legacy.Defs
+import Silmaril.Numeric.Approx.Complex.Defs
+
+open Silmaril.Numeric.Approx Silmaril.Numeric.Ieee754
+open scoped Literal.Legacy
+
+example : Rect F32 := 1.25
+example : Rect F64 := -1.25
+example : Formats.Supported80 := 9007199254740993.0
+example : Result Formats.Supported80 :=
+  (Literal.mk true 0 true 1).supported80 .nearestTiesToEven
+```
+
+`F32` and `F64` use the lossless equivalences from the packed binary
+carriers. Their unary minus toggles the sign bit, even for zero.
+Negating a `Rect` also negates its imaginary zero. For `Supported80`,
+the unsigned token uses full x87 precision. Use `l.supported80 mode`
+for a signed operand, including negative zero. This named operation keeps
+the flags and always returns a canonical supported register. The scope
+adds no negation instance and leaves the raw register and packed binary
+instances unchanged.
+
+The [agreement laws](../../../../Silmaril/Numeric/Approx/Literal/Legacy/Thms.lean)
+include `f32_spec`, `f64_spec` and `supported80_spec`.
+`radixTwo_zero` gives the supplied zero sign and empty flags.
+`radixTwo_overflow` tests the rounded magnitude against the largest finite
+value. With nearest-even syntax, signed infinity is equivalent to overflow.
+Overflow also raises inexact. Directed x87 conversion may instead saturate
+at the signed finite endpoint. Syntax returns only the value. Use
+`l.binary` or `l.supported80` to inspect flags.
+
 ## Lift a rounding contract
 
 `ball?_of_contract` uses a [format error contract](approximation-formats.md)
@@ -135,5 +173,7 @@ lake build --wfail +Silmaril.Numeric.Approx.Literal.Thms \
   +Silmaril.Proofs.Numeric.Approx.Literal.Scalar.Conversion \
   +Silmaril.Numeric.Approx.Literal.Scalar.Thms +Silmaril.Numeric.Approx.Literal.Scalar.Tests \
   +Silmaril.Numeric.Approx.Literal.Posit.Thms +Silmaril.Numeric.Approx.Literal.Posit.Tests \
-  +Silmaril.Numeric.Approx.Literal.DoubleDouble.Thms +Silmaril.Numeric.Approx.Literal.DoubleDouble.Tests
+  +Silmaril.Numeric.Approx.Literal.DoubleDouble.Thms +Silmaril.Numeric.Approx.Literal.DoubleDouble.Tests \
+  +Silmaril.Proofs.Numeric.Approx.Literal.Legacy.Overflow \
+  +Silmaril.Numeric.Approx.Literal.Legacy.Thms +Silmaril.Numeric.Approx.Literal.Legacy.Tests
 ```

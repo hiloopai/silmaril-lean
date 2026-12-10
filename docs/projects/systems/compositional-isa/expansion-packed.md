@@ -93,12 +93,101 @@ correction's inexact flag. The bit test itself reads no flags.
 returns normality and value in terms of the default `ops`, so the same
 sign reader applies. Intermediate additions can still reject.
 
+## Linear sum, scale and compression
+
+[Packed.Linear.Defs](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Defs.lean)
+and [Packed.Linear.Thms](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Thms.lean)
+specialize the [linear schedules](expansion-linear.md) in
+`Silmaril.Numeric.Expansion.Integration.Packed.Linear`.
+They follow [Shewchuk (1997)](https://people.eecs.berkeley.edu/~jrs/papers/robustr.pdf),
+Theorems 13, 19 and 23 and Corollary 22. All three schedules eliminate zeros.
+The ordered, disjoint input bands must have positive width and nonzero
+values. Strong nonoverlap allows isolated touching pairs of one-bit words.
+Nonadjacency requires a vacant bit between every pair.
+
+| Entry point | Input requirement | Output shape on success | Length bound |
+| --- | --- | --- | --- |
+| `fastSum? xs ys` | Both lists strong | Strong, checked after the pass | $m+n$ |
+| `scale? k xs a`, `scaleFused? k xs a` | Level $k$, finite scalar | Level $k$, checked after the pass | $2m$ |
+| `compress? xs` | Normal | Nonadjacent, proved from the input | $m$ |
+
+Here $m$ and $n$ are input lengths. Each `*_spec` proves the exact value,
+length bound and stated shape. `sign_eq` applies to all three levels.
+An invalid list, failed intermediate round, failed order check or failed
+shape check gives `none`. In particular, compression can overflow even on
+normal input. The scalar check also applies to the empty list.
+
+### Local laws and compression
+
+Use `fast? x y` for a standalone FastTwoSum. It checks the unsigned
+magnitude indices, both inputs and the rounded head.
+`call_eq_fast` proves equivalence to the generic ordered call.
+`fastCore?` is the finite-only callback and requires $|y|\le |x|$.
+The generic fast sum and scale test order using the observed magnitudes.
+The stable merge and zero elimination also use exact observations.
+No transform is accepted by testing a rational reconstruction equation.
+
+`fastExact` follows from packed nearest-even FastTwoSum. Ordered
+recovery makes the virtual addend finite, so TwoSum gives the same
+head and numerical residual. This transfers the input lattice bounds.
+For `rounded_gap`, compare the scaled floor and ceiling of the exact
+magnitude. Away from a tie the error is strictly less than half a step.
+At a midpoint the chosen coefficient is even, so the head is a multiple
+of **twice** the step. In either case a nonzero residual ends strictly
+below the lowest occupied head bit. Relative roundoff also bounds its
+magnitude by half the large operand. These facts give `fastGaps`.
+`tightHigh` follows from the minimal upper endpoint.
+
+`compressRaw_nonadjacent` uses these local laws for **every** successful
+raw compression of a normal input. The public compressor runs one input
+validation and two passes with the finite-only callback. It omits the
+magnitude tests on both passes and the output scan. `compress_eq_checked`
+proves equality to the generic checked compressor, including rejection
+and returned bits.
+
+### When raw sum and scale need no output check
+
+`fastSumRaw_normal` and `scaleRaw_normal` use disjoint incoming bands.
+For sum, inspect the merged stream after its first word. For scale,
+consider the low/high stream of the products, ignoring zeros. Replace
+`bands` by `spaced` in the disjointness premise to require one further
+vacant bit. The corresponding `*_nonadjacent` theorems then derive
+strict gaps on the raw outputs.
+
+For scale, `ScaleSpaced xs a` is a sufficient **input-only** condition.
+Write $L,H$ for the occupied endpoints. For each earlier word $x$ and
+later word $y$, require
+
+$$
+H(x)+H(a)+1 < L(y)+L(a).
+$$
+
+Both parts of a product inherit its lower lattice. Nearest rounding
+bounds either magnitude by twice the exact product magnitude, allowing
+one carry bit at the upper end. The two parts themselves have a gap by
+`rounded_gap`. Thus `scaleRaw_spaced` and `scaleFusedRaw_spaced` prove
+nonadjacency without a stream or output test. This includes every
+successful singleton scale. The condition is sufficient, and the
+general checked APIs do not require it.
+
+The [kernel examples](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Tests.lean)
+adapt Figure 10 to precision 53. Merging $[1/2,2^{54}-2]$ with
+$[1/2,2^{54}-2,2^{56}]$ leaves $[-1,-2,3\cdot 2^{55}]$. The two
+nonadjacent inputs give a strong result with touching low words.
+Compression produces $[-3,3\cdot 2^{55}]$ with a proved gap. A separate
+scale example reaches four output words from two inputs outside the
+spacing criterion. General preservation of strong shape by raw fast sum
+and of the input level by raw scale remains outside these proofs.
+
 ## Verification
 
 ```bash
-lake build --wfail +Silmaril.Numeric.Expansion.Integration.Packed.Tests
+lake build --wfail +Silmaril.Numeric.Expansion.Integration.Packed.Tests \
+  +Silmaril.Numeric.Expansion.Integration.Packed.Linear.Tests
 for m in Silmaril.Numeric.Expansion.Integration.Packed.{Defs,Thms,Tests} \
-         Silmaril.Proofs.Numeric.Expansion.Integration.Packed.{Transforms,Bands,Separation,Fused}; do
+         Silmaril.Proofs.Numeric.Expansion.Integration.Packed.{Transforms,Bands,Separation,Fused} \
+         Silmaril.Numeric.Expansion.Integration.Packed.Linear.{Defs,Thms,Tests} \
+         Silmaril.Proofs.Numeric.Expansion.Integration.Packed.Linear.{Gap,Transforms,Scale,Shape}; do
   lake env leanchecker "$m" || exit 1
 done
 ```

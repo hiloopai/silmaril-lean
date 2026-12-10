@@ -1,0 +1,167 @@
+module
+
+public import Silmaril.Logic.Lem.CrossTarget.Defs
+public import Silmaril.Logic.Lem.Elaboration.Thms
+public import Silmaril.Logic.Lem.Resolution.Thms
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Source
+
+namespace Silmaril.Logic.Lem.CrossTarget.Proofs
+open Elaboration
+variable {ss : Sources} {manual : Bool}
+
+public theorem runs {d : Linked ss manual} (ok : linkSources ss manual = .ok d) :
+    Standard.linkSources .hol ss = .ok d.hol ∧ Standard.linkSources .isabelle ss = .ok d.isa := by
+  unfold CrossTarget.linkSources at ok
+  cases h : Standard.linkSources .hol ss with
+  | error e => rw [h] at ok; cases ok
+  | ok hol =>
+    cases i : Standard.linkSources .isabelle ss with
+    | error e => rw [h, i] at ok; cases ok
+    | ok isa =>
+      rw [h, i] at ok
+      change (match compare hol isa manual with
+        | .error e => .error e
+        | .ok c => .ok ⟨hol, isa, c.down⟩) = Except.ok d at ok
+      split at ok <;> cases ok
+      exact ⟨rfl, rfl⟩
+
+public theorem aligned (d : Linked ss manual) {k : Key}
+    {ts us : Surface.Targets} {b c : Surface.Binding Surface.Expr} {x y e f}
+    (left : InSources d.hol.source.inputs k (.value (.plain ts b)))
+    (right : InSources d.hol.source.inputs k (.value (.plain us c)))
+    (hb : bindingRhs b = some (x, e)) (hc : bindingRhs c = some (y, f))
+    (same : d.owner (k ++ [x.val]) = d.owner (k ++ [y.val]))
+    (onH : selected .hol ts) (onI : selected .isabelle us) :
+    ∃ p, profile (world d.hol) (d.owner (k ++ [x.val])) = some p ∧
+      profile (world d.isa) (d.owner (k ++ [y.val])) = some p := by
+  obtain ⟨l, hl⟩ := ordinary left hb
+  obtain ⟨r, hr⟩ := ordinary right hc
+  have a := d.consistent.typed _ (List.mem_map_of_mem hl)
+  have b := d.consistent.typed _ (List.mem_map_of_mem hr)
+  have lh := a.hol rfl onH
+  have ri : (profile (world d.isa) (d.owner (k ++ [y.val]))).isSome := b.isa rfl onI
+  rw [← same] at ri ⊢
+  have eq := a.compatible lh ri
+  obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp lh
+  exact ⟨p, hp, eq.symm.trans hp⟩
+
+public theorem value {w k s} (p : profile w k = some (.value s)) :
+    ∃ c, w.lookup k = some ⟨s, c⟩ := by
+  unfold profile at p
+  cases h : w.lookup k with
+  | none => rw [h] at p; cases f : w.familyAt k <;> simp [f] at p
+  | some entry =>
+    rcases entry with ⟨a, c⟩
+    rw [h] at p
+    cases p
+    exact ⟨c, rfl⟩
+
+public theorem definitions (d : Linked ss manual) {k a b sh si x y}
+    (h : Job.definition k a sh x ∈ jobs d.hol) (i : Job.definition k b si y ∈ jobs d.isa) :
+    d.owner k = k ∧ Defines (world d.hol) k a sh x ∧ Defines (world d.isa) k b si y ∧
+    ∃ s, Nonempty (Binding (world d.hol) (world d.isa) (· = k) s) := by
+  have hol := d.hol.development.defines h
+  have isa := d.isa.development.defines i
+  have hj := List.mem_append_left (jobs d.isa) h
+  have owner : d.owner k = k := of_decide_eq_true (d.consistent.owners _ hj)
+  refine ⟨owner, hol, isa, ?_⟩
+  obtain ⟨s, _, _, _, c, _, _, _, _, hc, _⟩ := hol
+  obtain ⟨r, _, _, _, _, _, _, _, _, hd, _⟩ := isa
+  have ph : profile (world d.hol) k = some (.value s.scheme) := by simp [profile, hc]
+  have pi : profile (world d.isa) k = some (.value r.scheme) := by simp [profile, hd]
+  have eq := d.consistent.installed _ hj k (.head []) (by rw [ph]; rfl) (by rw [pi]; rfl)
+  obtain ⟨e, he⟩ := value (eq.symm.trans ph)
+  exact ⟨s.scheme, ⟨k, rfl, c, e, hc, he⟩⟩
+
+public theorem family {w k s} (p : profile w k = some (.family s)) :
+    w.lookup k = none ∧ ∃ f, w.familyAt k = some f ∧ f.profile = s := by
+  unfold profile at p
+  cases h : w.lookup k with
+  | none =>
+    rw [h] at p
+    obtain ⟨f, eq, hsig⟩ := Option.map_eq_some_iff.mp p
+    exact ⟨rfl, f, eq, Profile.family.inj hsig⟩
+  | some _ => rw [h] at p; cases p
+
+public theorem saved {D : Core.TypeModel} {F G H : Core.Fragment} {M : @Core.Model D G}
+    {N : @Core.Model D H} {l r k s} (a : SavedBody M l k) (b : SavedBody N r k)
+    (f : Core.Hom F G) (g : Core.Hom F H) (t : Body F s)
+    (hl : a.expansion = ⟨s, t.map f⟩) (hr : b.expansion = ⟨s, t.map g⟩)
+    (agree : ∀ i c δ, M i (f i c) δ = N i (g i c) δ) :
+    ∃ x y, l k = some ⟨s, x⟩ ∧ r k = some ⟨s, y⟩ ∧ ∀ δ, M s x δ = N s y δ := by
+  rcases a with ⟨sa, x, hx, u, ha⟩
+  rcases b with ⟨sb, y, hy, v, hb⟩
+  have hl₁ : sa = s := congrArg Sigma.fst hl
+  subst sa
+  have hl₂ : u = t.map f := eq_of_heq (Sigma.mk.inj hl).2
+  subst u
+  have hr₁ : sb = s := congrArg Sigma.fst hr
+  subst sb
+  have hr₂ : v = t.map g := eq_of_heq (Sigma.mk.inj hr).2
+  subst v
+  let _ := D
+  refine ⟨x, y, hx, hy, fun δ => ?_⟩
+  rw [ha, hb, Core.Term.value, Core.Term.value, Core.Term.eval_map g]
+  exact Core.Term.eval_map_of_agree f (N.reduct g) M agree _ _ _
+
+public theorem covered (d : Linked ss manual) {k ts b}
+    (src : InSources d.hol.source.inputs k (.value (.plain ts b))) :
+    ∃ x rhs, bindingRhs b = some (x, rhs) ∧ (selected .hol ts ∨ selected .isabelle ts) := by
+  cases h : bindingRhs b with
+  | none =>
+    obtain ⟨l, hl⟩ := sources.mp src
+    have mem : Site.mk k l .unsupported ts ∈ inventory d.hol.source.inputs :=
+      List.mem_flatMap.mpr ⟨_, hl, by simp [sites, inactiveBindings, h]⟩
+    exact False.elim ((d.consistent.source.covered _ (List.mem_map_of_mem mem)).1 rfl)
+  | some p =>
+    obtain ⟨x, e⟩ := p
+    obtain ⟨l, hl⟩ := ordinary src h
+    exact ⟨x, e, rfl, (d.consistent.source.covered _ (List.mem_map_of_mem hl)).2 rfl⟩
+
+public theorem installed {t} (d : Standard.Linked t ss) {k node}
+    (needs : requiresAdapter node) :
+    (∃ s l p, s.path = k ∧ Job.install s ⟨l, node⟩ p ∈ jobs d ∧
+      Installed (world d) s ⟨l, node⟩ p) ↔ InSources d.source.inputs k node ∧ active t node := by
+  constructor
+  · rintro ⟨s, l, p, rfl, mem, _⟩
+    have origin := d.development.install_origin mem
+    exact ⟨origin.1, origin.2.1⟩
+  · rintro ⟨src, on⟩
+    obtain ⟨s, l, p, eq, _, mem⟩ := d.development.adaptedJob src on needs
+    exact ⟨s, l, p, eq, mem, d.development.installed mem⟩
+
+private theorem claim_job {t} {d : Standard.Linked t ss} {c : Claim (world d)}
+    (h : c ∈ d.development.claims) : c.job ∈ jobs d := by
+  have mem := List.mem_map_of_mem (f := Claim.job) h
+  rw [d.development.claims_eq] at mem
+  exact (List.mem_filter.mp mem).1
+
+public theorem claimed (d : Linked ss manual) {k kind ts n e}
+    (src : InSources d.hol.source.inputs k (.claim kind ts n e))
+    (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts)) :
+    ∃ a ∈ d.hol.development.claims, ∃ b ∈ d.isa.development.claims,
+      a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
+      a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope := by
+  have parsed := Except.ok.inj (d.hol.source.parsed.symm.trans d.isa.source.parsed)
+  obtain ⟨a, ha, ka, ta, ea⟩ := d.hol.development.claimed src h
+  obtain ⟨b, hb, kb, tb, eb⟩ := d.isa.development.claimed (parsed ▸ src) i
+  have eq : position a.job = position b.job := by simp [position, location, Claim.job, ea, eb]
+  exact ⟨a, ha, b, hb, ka, kb, ea, eb, ta, tb,
+    d.consistent.frozen _ (claim_job ha) _ (claim_job hb) eq⟩
+
+public theorem require_iff (u v : World) (a b : Namespace) (name : Key) (sp : Surface.Span) :
+    (CrossTarget.require u v a b name sp).isOk ↔
+    ∃ k p, a.Resolves name k ∧ b.Resolves name k ∧ profile u k = some p ∧ profile v k = some p := by
+  constructor
+  · intro h
+    cases e : CrossTarget.require u v a b name sp with
+    | error => rw [e] at h; cases h
+    | ok s => exact ⟨s.key, s.sig, s.hol, s.isa, s.left, s.right⟩
+  · rintro ⟨k, p, ha, hb, hu, hv⟩
+    unfold CrossTarget.require
+    rw [ha.resolve sp, hb.resolve sp]
+    simp only [bind, Except.bind, dite_true]
+    split <;> simp_all
+    rfl
+
+end Silmaril.Logic.Lem.CrossTarget.Proofs

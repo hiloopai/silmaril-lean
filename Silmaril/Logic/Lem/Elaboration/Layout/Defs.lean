@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
-public import Silmaril.Logic.Lem.Directives.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 
 /-! # File and module declaration rules -/
 
@@ -46,11 +46,14 @@ def inactiveBindings : Surface.DeclNode → Option (List String)
   | .directive .. | .backendModules .. => some []
   | _ => none
 
-/-- An inactive inline representation of a local ASCII alias (for
-example Bool.imp) must leave the canonical binding in place. -/
+/-- Inactive inlines such as Bool.imp and other-target definitions
+at a local type-only val's ASCII spelling leave the identity intact. -/
 def reservations (s : Scope) (d : Surface.DeclNode) : Option (List String) :=
   match d with
   | .value (.inline ..) => (inactiveBindings d).map fun xs => xs.filter (!s.aliases.contains ·)
+  | .value (.plain ..) => (inactiveBindings d).map fun xs => xs.filter fun x =>
+    !(s.aliases.contains x && (s.visible.values.lookup x).any (fun k =>
+      k.dropLast == s.path && (s.visible.unavailableAt k).isSome))
   | _ => inactiveBindings d
 
 /-- All module paths in one action resolve in the same pre-action environment. -/
@@ -82,6 +85,7 @@ def Publication.matchesSpec (p : Publication) : Surface.DeclNode → Bool
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
   | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
       p.valid s = true → p.matchesSpec d = true →
+      (Unavailable.required p d → Unavailable.Effect target s d p) →
       Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
   | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
       s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
@@ -115,7 +119,7 @@ inductive Occurs (d : Surface.DeclNode) : Key → List Surface.Decl → Key → 
 /-- A complete block discharges every pending specification in its own scope.
 A nested module publishes only its exports. Labels are unique throughout a file. -/
 inductive Layout (target : Surface.Target) : Scope → List Surface.Decl → Scope → List Job → Prop where
-  | done {s} : s.pending = [] → s.pendingFamilies = [] → Layout target s [] s []
+  | done {s} : s.pending = [] → s.pendingFamilies = [] → s.pendingUndefined = [] → Layout target s [] s []
   | step {s d ds mid out xs ys} : Action target s d.val mid xs →
       Layout target mid ds out ys → Layout target s (d :: ds) out (xs ++ ys)
   | nest {s span x body ds inner out xs ys} : x.val ∉ s.modules →

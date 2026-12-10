@@ -32,7 +32,9 @@ def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.l
   | none => do
     let ⟨k, hk⟩ ← ns.resolve p.root.span (components p)
     match h : w.lookup k with
-    | none => reject p.root.span s!"no preceding definition of {repr k}"
+    | none =>
+      if (ns.unavailableAt k).isSome then reject p.root.span s!"unavailable on the selected target: {repr k}"
+      else reject p.root.span s!"no preceding definition of {repr k}"
     | some ⟨s, c⟩ =>
       let args ← instanceArgs (ps := ps) s hint p.root.span
       let r : Ref w.frag ps.length := ⟨s, c, args⟩
@@ -94,6 +96,11 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       if let some u := resolveExpr w ns fuel ls f then
         if let some p := (if implicitTypes u.val then Inference.infer Γ u.val else none) then
           if !p.type.vars.isEmpty then
+            if let some b := hint then
+              if let some a := argumentType Γ u.val b then
+                let fn ← check f (.arr a b)
+                let arg ← check x a
+                return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
             let ⟨a, t, ht⟩ ← go x none
             let some b := appliedType Γ u.val a hint
               | reject span "inconsistent or undetermined application type"
@@ -107,6 +114,7 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       return ⟨a, t, .binop h⟩
     | .lambda (p :: rest) e =>
       if h : distinct (p :: rest) then do
+        let hint := hint <|> parameterHint w ns (fuel+1) ls Γ ⟨span, .lambda (p :: rest) e⟩
         let (dom, cod) := match hint with
           | some (.arr a b) => (some a, some b)
           | _ => (none, none)

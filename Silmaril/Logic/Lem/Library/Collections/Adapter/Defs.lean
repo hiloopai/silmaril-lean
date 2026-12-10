@@ -57,11 +57,15 @@ inductive Origin (t : Surface.Target) (s : Scope) (info : Classes.Adapter.Invent
       Origin t s info o (.spec x ascii ty)
 
 /-- Compare the body and requirements separately after aligning just the
-arity. The decision need not reduce a cast by nominal vector extensionality. -/
+arity. Compare method lists, flags and parameter positions independently.
+This avoids casting data by extensional equality of nominal type vectors. -/
 def sameProfile : DecidableEq Classes.Qualified
   | ⟨⟨n, x⟩, qs⟩, ⟨⟨m, y⟩, rs⟩ =>
     if h : n = m then by
       subst m
+      letI : DecidableEq (Classes.Requirement n)
+        | ⟨⟨path, ms, flag⟩, i⟩, ⟨⟨path', ms', flag'⟩, j⟩ =>
+          decidable_of_iff (path = path' ∧ ms = ms' ∧ flag = flag' ∧ i = j) (by simp [and_assoc])
       exact decidable_of_iff (x = y ∧ qs = rs) (by simp)
     else isFalse (fun e => h (congrArg (fun q : Classes.Qualified => q.plain.arity) e))
 

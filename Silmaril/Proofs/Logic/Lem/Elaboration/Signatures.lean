@@ -39,7 +39,7 @@ theorem mode_step {d : Surface.DeclNode} (step : Action t s d u jobs) : u.adapte
     cases a <;> first | rfl | exact fold_mode Scope.publish (fun _ _ => rfl) ms s
   | _ => rfl
 
-private theorem lookup_filter {β : Type} (keep : String → Bool) (hx : keep x = true)
+theorem lookup_filter {β : Type} (keep : String → Bool) (hx : keep x = true)
     (es : List (String × β)) :
     (es.filter fun e => keep e.1).lookup x = es.lookup x := by
   induction es with
@@ -123,9 +123,9 @@ theorem after_install {sc d p} (block : Layout t s ds u jobs) (job : Job.install
     rcases List.mem_append.mp job with m | m
     · obtain ⟨span, node⟩ := decl
       cases hd with
-      | install en on ext valid spec =>
+      | install en on ext valid spec check =>
         cases List.mem_singleton.mp m
-        exact ⟨.install en on ext valid spec, _, _, _, hr, fun _ h => List.mem_append_right _ h⟩
+        exact ⟨.install en on ext valid spec check, _, _, _, hr, fun _ h => List.mem_append_right _ h⟩
       | value | claim => cases List.mem_singleton.mp m
       | _ => cases m
     · obtain ⟨a, _, _, _, b, sub⟩ := ih m
