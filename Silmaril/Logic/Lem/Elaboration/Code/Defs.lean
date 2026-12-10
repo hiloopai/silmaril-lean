@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Defs
 
 /-! # Typed definition chains and named Boolean claims -/
 
@@ -8,10 +9,16 @@ public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
-/-- Without an explicit specification, accept only monomorphic definitions. -/
+/-- Signature agreement for the explicit or monomorphic checker. -/
 def Agrees : Option Signature → Signature → Prop
   | some required, actual => required = actual
   | none, actual => actual.params = []
+
+/-- A missing signature may also be discharged by a principal
+generalization of this specific resolved right-hand side. -/
+def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
+    (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
+  Agrees spec sig ∨ (spec = none ∧ Principal w ns e sig.scheme b)
 
 /-- A typed program indexed by its exact source obligations and endpoints. -/
 inductive Code : World → List Job → World → Type 1 where
@@ -20,7 +27,7 @@ inductive Code : World → List Job → World → Type 1 where
   | done (w) : Code w [] w
   | defn {w v k ns spec e jobs} (sig : Signature)
       (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
-      (agreement : Agrees spec sig) (fresh : w.lookup k = none)
+      (agreement : Admitted w ns e.val spec sig term.term) (fresh : w.lookup k = none)
       (rest : Code (w.extend k sig.scheme term.term) jobs v) :
       Code w (.definition k ns spec e :: jobs) v
   | claim {w v k ns kind e jobs} (term : Checked w ns [] [] Fin.elim0 e.val .bool)
@@ -75,7 +82,7 @@ def Defines (v : World) (key : Key) (ns : Namespace) (spec : Option Signature)
     (e : Surface.Expr) : Prop :=
   ∃ (sig : Signature) (w : World) (b : Body w.frag sig.scheme)
     (f : Extension w v) (c : v.frag.Const sig.scheme),
-    Agrees spec sig ∧ w.lookup key = none ∧
+    Admitted w ns e.val spec sig b ∧ w.lookup key = none ∧
     Lowers w ns sig.params [] Fin.elim0 e.val sig.result b.erase ∧
     Lowers v ns sig.params [] Fin.elim0 e.val sig.result (b.map f.hom).erase ∧
     v.lookup key = some ⟨sig.scheme, c⟩ ∧

@@ -46,6 +46,9 @@ structure Premise (F : Fragment) (ps : List String) where
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
   target : Surface.Target
+  /-- Reserve overlapping forms (such as overloaded names) for recursive
+  hook dispatch even when a surrounding tree could be inferred in one pass. -/
+  reserved : Namespace → Surface.ExprNode → Bool := fun _ _ => false
   expression : (w : Frame) → Namespace → (ps ls : List String) →
     (Γ : Ctx ps.length ls.length) → Surface.ExprNode → (a : Ty ps.length) →
     Term w.frag Γ a → Prop := fun _ _ _ _ _ _ _ _ => False

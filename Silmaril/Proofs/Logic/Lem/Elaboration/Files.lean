@@ -10,7 +10,7 @@ open Core
 variable {w v z : World} {k : Key} {ns : Namespace} {spec : Option Signature} {e : Surface.Expr}
 
 theorem defines_add (sig : Signature) (body : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
-    (agree : Agrees spec sig) (fresh : w.lookup k = none)
+    (agree : Admitted w ns e.val spec sig body.term) (fresh : w.lookup k = none)
     (tail : Extension (w.extend k sig.scheme body.term) v) : Defines v k ns spec e := by
   let f := (Extension.add w k sig.scheme body.term fresh).comp tail
   let sym : (w.extend k sig.scheme body.term).frag.Const sig.scheme := .inr .fresh

@@ -195,6 +195,7 @@ structure Publication where
   types : List Core.TypeCtor := []
   constructors : List String := []
   metadata : List String := []
+  deriving DecidableEq
 
 def Publication.valid (p : Publication) (s : Scope) : Bool :=
   decide p.values.Nodup && decide (p.types.map (·.name)).Nodup &&

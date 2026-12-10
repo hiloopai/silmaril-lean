@@ -72,6 +72,7 @@ Targets must coincide. Hooks for a component can take its inclusion as a
 parameter and then be composed by `Hooks.orElse`. -/
 def Rules.union (a b : Rules) (_ : a.target = b.target) : Rules where
   target := a.target
+  reserved ns e := a.reserved ns e || b.reserved ns e
   expression w ns ps ls Γ e t term :=
     a.expression w ns ps ls Γ e t term ∨ b.expression w ns ps ls Γ e t term
   step w ns ps ls Γ e t term cs :=

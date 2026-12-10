@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 
 /-! # Bidirectional elaboration with explicit global instances -/
 
@@ -73,6 +74,14 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       let v ← check e a
       return ⟨a, v.term, .typed ha v.lowers⟩
     | .app f x => do
+      if let some u := resolveExpr w ns fuel ls f then
+        if let some p := Inference.infer Γ u.val then
+          if !p.type.vars.isEmpty then
+            let ⟨a, t, ht⟩ ← go x none
+            let some b := appliedType Γ u.val a hint
+              | reject span "inconsistent or undetermined application type"
+            let fn ← check f (.arr a b)
+            return ⟨b, .app fn.term t, .app fn.lowers ht⟩
       let ⟨.arr a b, fn, hf⟩ ← go f none | reject f.span "applied a non-function"
       let v ← check x a
       return ⟨b, .app fn v.term, .app hf v.lowers⟩
@@ -135,6 +144,19 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
     | .quant .. => reject span "unsupported quantifier"
     | .doBlock .. => reject span "unsupported monadic expression"
 
+/-- Leaves and transparent grouping already have exact bidirectional
+rules. Compound expressions may constrain otherwise hidden instances. -/
+def needsConstraints : Surface.ExprNode → Bool
+  | .app .. | .binop .. | .cons .. | .ite .. | .lambda .. | .list .. | .tuple .. | .letIn .. => true
+  | _ => false
+
+/-- A local bound to an already determined atom needs no joint solve.
+Keep its original explicit instance, also during kernel reduction. -/
+def determinedLocal {F : Fragment} {n} : Surface.ExprNode → Inference.Expr F n → Bool
+  | .letIn .., .app _ (.global (s := s) _) => s.arity == 0
+  | .letIn .., .app _ (.var _) | .letIn .., .app _ (.bool _) => true
+  | _, _ => false
+
 def synthWith (w : World) (hook : ExpressionHook w) (ns : Namespace) (ps : List String) :
     Nat → Recur w ns ps
   | 0, _, _, e, _ => reject e.span "expression depth exhausted"
@@ -142,7 +164,14 @@ def synthWith (w : World) (hook : ExpressionHook w) (ns : Namespace) (ps : List 
     let go := synthWith w hook ns ps fuel
     match hook ns ps go ls Γ e hint with
     | some result => result
-    | none => synthNode w ns ps fuel go ls Γ e hint
+    | none =>
+      let inferred := if needsConstraints e.val then
+        (resolveExpr w ns (fuel+1) ls e).bind fun u =>
+          if determinedLocal e.val u.val then none else checkResolved Γ u hint
+        else none
+      match inferred with
+      | some v => .ok v
+      | none => synthNode w ns ps fuel go ls Γ e hint
 
 def synth (w : World) := synthWith w (({} : Hooks w.rules w.types).expression w rfl rfl)
 

@@ -11,14 +11,22 @@ namespace Silmaril.Logic.Lem.Elaboration
 structure Definition (w : World) (ns : Namespace) (e : Surface.Expr) (spec : Option Signature) where
   sig : Signature
   body : Checked w ns sig.params [] Fin.elim0 e.val sig.result
-  agrees : Agrees spec sig
+  agrees : Admitted w ns e.val spec sig body.term
 
 def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
-  | some sig => do return ⟨sig, ← checkBodyWith fuel w hook ns sig e, rfl⟩
+  | some sig => do return ⟨sig, ← checkBodyWith fuel w hook ns sig e, .inl rfl⟩
   | none => do
-    let ⟨a, t⟩ ← synthWith w hook ns [] fuel [] Fin.elim0 e none
-    return ⟨⟨[], a⟩, t, rfl⟩
+    let mono := fun (t : Synth w ns [] [] Fin.elim0 e.val) =>
+      (⟨⟨[], t.1⟩, t.2, .inl rfl⟩ : Definition w ns e none)
+    if fuel == 0 then reject e.span "expression depth exhausted"
+    let go := synthWith w hook ns [] (fuel - 1)
+    if let some result := hook ns [] go [] Fin.elim0 e none then
+      return mono (← result)
+    if let some u := resolveExpr w ns fuel [] e then
+      let g ← generalizeResolved e.span u
+      return ⟨g.sig, g.body, .inr ⟨rfl, g.principal⟩⟩
+    return mono (← synthNode w ns [] (fuel - 1) go [] Fin.elim0 e none)
 
 def compileWith (fuel : Nat) (w : World) (hooks : Hooks w.rules w.types) :
     (jobs : List Job) → Check (Σ v, Code w jobs v)
