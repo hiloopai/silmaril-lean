@@ -1,0 +1,64 @@
+module
+
+public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
+
+/-! # Type classes in the standard Lem file linker -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Classes.Adapter
+open Elaboration (Frame World Rules Namespace Scope Publication Extension NoteMap Component reject)
+
+/-- Replay the typed component log in declaration order. Visibility
+restricts factory search without changing the order of the remaining entries. -/
+def inventory (notes : List Note) (ns : Namespace) : Inventory :=
+  (notes.foldr (fun n info => info.add n) ({} : Inventory)).visible ns
+
+/-- The projection names the class summand of a combined policy. It
+must recover every class note that the same embedding writes. -/
+inductive ExpressionRule :
+    (f : Frame) → Namespace → (ps ls : List String) → (Γ : Core.Ctx ps.length ls.length) →
+    Surface.ExprNode → (a : Core.Ty ps.length) → Core.Term f.frag Γ a → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {ns ps ls Γ e a t} :
+      Expression w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ e a t →
+      ExpressionRule w.frame ns ps ls Γ e a t
+
+/-- The typed log must grow by the very note whose publication and
+definition(s) have been justified in the preceding scope. -/
+inductive DeclarationRule (t : Surface.Target) :
+    Frame → Scope → Surface.Decl → Publication → Frame → Prop where
+  | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {s d p v note} (f : Extension w v) :
+      Installs t w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note →
+      DeclarationRule t w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame
+
+def rules (t : Surface.Target) : Rules where
+  target := t
+  Note := Note
+  reserved := reserved
+  declaration := DeclarationRule t
+  expression := ExpressionRule
+
+def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
+    Elaboration.Hooks (some policy) D where
+  plan _ s d :=
+    if handles s d fuel then some (plan t s d fuel) else none
+  install w hr _ s d p _ :=
+    if handles s d fuel then some <| do
+      let ⟨v, f, expected, note, h⟩ ← change t w s d (inventory (inc.readNotes hr) s.visible) fuel
+      if eq : expected = p then
+        let n := inc.note (f.rules_eq.trans hr) note
+        have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
+          .mk w hr inc.notes f (eq ▸ h)
+        return ⟨_, f.comp (.note v n), policy, hr, inc.rules.2.2.1 _ _ _ _ _ decl⟩
+      else reject d.span "publication disagrees with the frozen class signature"
+    else none
+  expression w hr _ ns ps go ls Γ e hint :=
+    let ctx := (inventory (inc.readNotes hr) ns).context
+    expressionWith w ctx ns ps ls Γ e hr
+      (fun _ _ _ h => inc.rules.2.1 _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) go fuel hint
+
+def adapter (t : Surface.Target) (D : Core.TypeModel) (fuel := 512) :
+    Elaboration.Adapter (rules t) D := fun _ inc => hooks inc fuel
+
+end Silmaril.Logic.Lem.Classes.Adapter

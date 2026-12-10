@@ -1,0 +1,62 @@
+module
+
+public import Silmaril.Logic.Lem.Classes.Adapter.Body
+public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
+
+public section
+namespace Silmaril.Logic.Lem.Classes.Adapter.Proofs
+open Core Indreln.Binders
+open Elaboration (World Namespace)
+
+variable {w : World} {ctx : Context} {ns : Namespace}
+
+private theorem inserts {B : Backend w.frag} {q : Qualified} {a : Ty q.plain.arity}
+    {t : Term (source w.frag) Fin.elim0 a} {u : Term w.frag q.ctx a}
+    (ht : Inserts B q t u) (hm : @Model.reduct w.types _ _ B.data w.runtime = @Data.model w.types) :
+    letI := w.types
+    ∀ (δ : TyEnv q.plain.arity) (ds : Env δ (q.domains Ty.param)),
+      Denotes w.runtime B.instances δ (q.arguments ds) t (fun i => i.elim0)
+        (u.eval w.runtime δ (extend (fun i => i.elim0) ds)) := by
+  let _ := w.types
+  intro δ ds
+  let ρ : Env δ q.ctx := extend (fun i => i.elim0) ds
+  have he : (outer Fin.elim0 (q.domains Ty.param)).pull ρ = (fun i => i.elim0) :=
+    funext fun i => i.elim0
+  have hv := (Translates.eval_iff ht hm ρ _).mpr rfl
+  rw [he] at hv
+  exact hv
+
+theorem defines {rhs spec out} (h : Defines w ctx ns rhs spec out) (enabled : w.rules.isSome) :
+    letI := w.types
+    ∃ (B : Backend w.frag) (t : Body (source w.frag) out.1.plain),
+      Installed w ctx.factories B.instances ∧
+      Admitted w ctx ns rhs spec B out.1 t ∧
+      ∀ (δ : TyEnv out.1.plain.arity) (ds : Env δ (out.1.domains Ty.param)),
+        Denotes w.runtime B.instances δ (out.1.arguments ds) t (fun i => i.elim0)
+          (Curried.uncurry δ (out.1.domains Ty.param) out.1.plain.body (out.2.value w.runtime δ) ds) := by
+  let _ := w.types
+  obtain ⟨B, t, u, eq, hr, _, ha, ht, hu⟩ := h
+  refine ⟨B, t, hr, ha, fun δ ds => ?_⟩
+  erw [← hu, Term.value, eval_abstractArgs]
+  exact inserts ht (eq.symm ▸ w.dataLaw enabled) δ ds
+
+theorem constructs {v out} (h : Constructs w ctx ns v out)
+    (enabled : w.rules.isSome) (i : v.profile.cls.Field) :
+    letI := w.types
+    let r := v.profile
+    ∃ (rs : List (Entry w.frag)) (t : Term (source w.frag) Fin.elim0 (r.cls.field r.spec.plain.body i)),
+      Installed w ctx.factories rs ∧
+      TypedAt (Link.view w (ctx.names w)) ns v.params (v.bodies i).val _ t ∧
+      ∀ (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+        Denotes w.runtime rs δ (r.spec.arguments ds) t (fun j => j.elim0)
+          (Dictionary.get δ (Curried.uncurry δ (r.spec.domains Ty.param) (r.cls.dict r.spec.plain.body)
+            (out.value w.runtime δ) ds) i) := by
+  let _ := w.types
+  obtain ⟨B, xs, eq, hr, hs, rfl⟩ := h
+  obtain ⟨t, he, ht⟩ := hs i
+  have hm : w.runtime.reduct B.data = Data.model := eq.symm ▸ w.dataLaw enabled
+  refine ⟨B.instances, t, hr, he, fun δ ds => ?_⟩
+  erw [Term.value, eval_abstractArgs, Dictionary.get_pack _ _ _ _ hm]
+  exact inserts ht hm δ ds
+
+end Silmaril.Logic.Lem.Classes.Adapter.Proofs
