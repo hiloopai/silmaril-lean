@@ -59,6 +59,29 @@ primitives. The `prepend` comparison checks an independent interpretation.
 Neither result certifies the two printers. See the [list site inventory](lem-lists.md)
 for the full source hash and the other declarations.
 
+### Continuing the link
+
+The [continuation][continued] imports `List` and introduces `push` as
+another spelling of `List.cons`. Its client passes the constructor to a
+higher-order function twice, at Boolean and natural number types. Reading
+the saved body recovers the canonical key `List.::` twice with different
+type arguments. The read fails if an occurrence has no known key.
+
+Use [`Directives.Linker.Output.ofBuild`][output] on the **final** build.
+Before backend allocation the HOL4 rename is `prepend`, the Isabelle name
+is `::` and the ASCII alternative is `push`. The warning pass reports the
+latest message once for the canonical key. All the original foreign jobs
+survive. Display names can collide or be bypassed by templates. Keep the
+two type instances separate when checking primitive operations.
+
+[`hol4_import_iff` and `hol4_after_iff`][imports] reduce an occurrence in a
+qualified HOL4 plan to equality with a public source value at its composed
+type arguments. The latter reuses the [incremental linker proofs][append]
+when a previous lookup and a new spelling agree on key and scheme.
+`Examples.push_check` specializes the result to list construction.
+`retain_after` works for either target. Further jobs can enlarge the
+selection, so recheck the unfolded term after continuing.
+
 ## From a job to a primitive obligation
 
 1. [`termJob_iff` and `classify`][sites] recover exactly the selected
@@ -82,6 +105,38 @@ for the full source hash and the other declarations.
    theorem such as agreement only at nonzero denominators requires a
    domain proof at the application or a compatible total completion.
    Unused slots need no operation theorem for this observation.
+
+### Signed rational construction
+
+The [parsed fraction example][fraction] divides embedded integers.
+HOL4's `rat_cons` instead abstracts a signed pair. Let `s` be the source
+inverse of zero and `t` the target inverse. At denominator zero the
+source gives `n * s` and the constructor gives `t`.
+
+| Comparison for numerator `n` and denominator `d` | Exact condition |
+| --- | --- |
+| Independent choices | `d ≠ 0 ∨ n * s = t` |
+| Shared choice `s = t` | `d ≠ 0 ∨ t = 0 ∨ n = 1` |
+| Standard's source choice `s = 0` | `d ≠ 0 ∨ t = 0` |
+| Entire HOL4 function | `s = 0 ∧ t = 0` |
+| Isabelle's fraction interpretation | All signed inputs |
+
+For example, at `n = 1`, `d = 0` and `t = 3`, the shared choice gives
+agreement. The source pinned to zero gives a different result.
+[`Fractions.compatible_iff`][guard] proves the entire-function test for
+the retained reference given a declaration of `rat$rat_cons` at the
+translated scheme and the independent signed-pair interpretation in that
+model. `hol4_fraction` then compares the interpreted HOL4 term with the
+linked source. `zero_model` witnesses compatibility on separated standard
+carriers at zero. This construction places no further library constraints
+on the model. The [number guide](lem-numbers.md) covers the native
+equations and the unresolved HOL4 projection names.
+
+The kernel proofs use the numeric linker with explicit choices and the
+original class instance. The [combined Standard tests][fractiontests]
+separately run the same parse for both targets and check the selected
+identity and sample values. These executable checks give no universal
+equation for a successful combined link.
 
 ## Mixed histories and model coverage
 
@@ -149,7 +204,7 @@ nor assert an equivalence with the unrestricted institutions.
 ## Reproduction
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.VerifiedTargets.Audits'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.VerifiedTargets.Audits +Silmaril.Logic.Lem.Standard.VerifiedTargets.Fractions.Tests'
 ```
 
 The audit checks the proofs and both literal links with the Lean kernel
@@ -157,6 +212,13 @@ and the repository's standard axiom allowlist. No native prover installation
 or optional frontend is required for these proof roots.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Thms.lean
+[imports]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Imports.lean
+[continued]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Examples/Continuation.lean
+[append]: ../../../Silmaril/Logic/Lem/Development/Continuation/Standard.lean
+[output]: ../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean
+[fraction]: ../../../Silmaril/Logic/Lem/Library/Numbers/Fields/Fractions.lean
+[guard]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Fractions/Thms.lean
+[fractiontests]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Fractions/Tests.lean
 [sites]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Sites.lean
 [history]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/History.lean
 [isa]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Isabelle.lean
