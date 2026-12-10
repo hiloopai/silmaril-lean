@@ -41,6 +41,8 @@ For a model of strategies and effects, see [game semantics](../games.md).
   and the calculus of inductive constructions, as institutions.
 - **[Duoidal calculus](../duoidal-calculus.md)** — Typed equations and directed refinement,
   Pos-enriched soundness, and a certified noninvertible interchange.
+- **[Lem expressions](../logic/lem-core.md)** — Linked terms, checked type recovery,
+  Lean denotation and assertion soundness via sorted internal HOL.
 - **[Abstraction Logic](../abstraction-logic.md)** — Shaped binders and schematic substitution,
   an institution of rules with general valuation spaces, deductive soundness, and profiled
   comparisons with UFOL and propositional logic.
