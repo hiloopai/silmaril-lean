@@ -183,8 +183,28 @@ def replay_bool(src, work, row):
         assertions(d, [[["Lem_bool", label], value] for (_, label), value in expected])
 
 
+def check_jobs(row, target, mode, by_path):
+    """Count every job and match claim keys against the selected source declarations."""
+    result = row[target][mode]
+    label = f"{row['path']} on {target} with {mode}"
+    if mode in ("standard", "logical") and not result["separated"]:
+        raise SystemExit(f"runtime value at an unavailable key in {label}")
+    if mode == "logical":
+        keys = [c["key"] for c in result["closedClaims"]]
+    else:
+        keys = [key for key, _ in result["claims"]]
+    keys.extend(c["key"] for c in result["openClaims"])
+    if len(keys) + len(result["definitions"]) + len(result["installations"]) != result["jobs"]:
+        raise SystemExit(f"unreported job for {label}")
+    expected = [s["scope"] + s["name"] for name in row["closure"] for s in by_path[name][target]["inventory"]
+                if s["kind"] in ("assert", "lemma", "theorem")]
+    if sorted(keys) != sorted(expected):
+        raise SystemExit(f"linked claims differ from source declarations for {label}")
+
+
 def summarize(rows):
     totals = {}
+    by_path = {row["path"]: row for row in rows}
     for target in TARGETS:
         for row in rows:
             data = row[target]
@@ -196,12 +216,7 @@ def summarize(rows):
                 result = data[mode]
                 counts[mode + "-" + result["phase"]] += 1
                 if result["phase"] == "ok":
-                    if mode in ("standard", "logical") and not result["separated"]:
-                        raise SystemExit(f"runtime value at an unavailable key in {row['path']} on {target}")
-                    closed = "closedClaims" if mode == "logical" else "claims"
-                    jobs = sum(len(result[k]) for k in ("definitions", "installations", closed, "openClaims"))
-                    if jobs != result["jobs"]:
-                        raise SystemExit(f"unreported job for {row['path']} on {target} with {mode}")
+                    check_jobs(row, target, mode, by_path)
                     if any(not b for _, b in result.get("claims", [])):
                         counts[mode + "-with-false-claims"] += 1
                     if any(s["foreign"] for s in result["installations"]):
