@@ -225,3 +225,35 @@ example {F : Std.Interchange} (x y : Binary F) {a₁ a₂ : Bool} {m n : ℚ}
     (Binary.remainderResult x y).flags = {} := by
   obtain ⟨_, _, _, _, hf, _⟩ := Binary.remainder_fin hx hy hn
   exact hf
+
+-- Adjacent values neither overflow nor underflow when stepping to an
+-- infinity or through a signed zero. From either zero, skip the other zero.
+example : Binary.nextResult false (-0 : Binary16) = ⟨⟨1#_⟩, {}⟩ := by decide +kernel
+example : Binary.nextResult true (0 : Binary16) = ⟨⟨0x8001#_⟩, {}⟩ := by decide +kernel
+example : Binary.nextResult false (⟨0x8001#_⟩ : Binary16) = ⟨-0, {}⟩ := by decide +kernel
+example : Binary.nextResult true (⟨1#_⟩ : Binary16) = ⟨0, {}⟩ := by decide +kernel
+example : Binary.nextResult false (⟨0x7BFF#_⟩ : Binary16) = ⟨inf, {}⟩ := by decide +kernel
+example : inf.nextUp = inf ∧ (-inf).nextDown = -inf := by decide +kernel
+example : inf.nextDown.bits = 0x7BFF#_ ∧ (-inf).nextUp.bits = 0xFBFF#_ := by decide +kernel
+example : (⟨0x03FF#_⟩ : Binary16).nextUp.bits = 0x0400#_ := by decide +kernel
+example : (1 : Binary128).nextDown.bits = 0x3FFEFFFFFFFFFFFFFFFFFFFFFFFFFFFF#_ := by decide +kernel
+example : Binary.nextResult true snan = ⟨⟨0x7E00#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.nextResult false qnan = ⟨⟨0x7E00#_⟩, {}⟩ := by decide +kernel
+
+-- Total order distinguishes zeros and reverses payload/signaling order for negatives.
+example : Binary.totalOrder (-0 : Binary16) 0 ∧ ¬ Binary.totalOrder (0 : Binary16) (-0) :=
+  by decide +kernel
+example : qnan.totalOrder (-snan) ∧ snan.totalOrder (-qnan) := by decide +kernel
+example : (⟨0xFE02#_⟩ : Binary16).totalOrder qnan ∧ snan.totalOrderMag qnan := by decide +kernel
+
+-- All eight recommended 2019 extrema, including both NaN policies and magnitude ties.
+example : Binary.extremum .minimum (0 : Binary16) (-0) = -0 := by decide +kernel
+example : Binary.extremumResult .maximum 1 qnan = ⟨⟨0x7E00#_⟩, {}⟩ := by decide +kernel
+example : Binary.extremumResult .minimumNumber snan 1 =
+    ⟨1, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.extremumResult .maximumNumber qnan snan =
+    ⟨⟨0x7E00#_⟩, { invalidOperation := true }⟩ := by decide +kernel
+example : Binary.extremum .minimumMagnitude (-3 : Binary16) 2 = 2 := by decide +kernel
+example : Binary.extremum .maximumMagnitude (-inf) 2 = -inf := by decide +kernel
+example : Binary.extremum .minimumMagnitudeNumber (2 : Float8E5M2) (-2) = -2 := by decide +kernel
+example : Binary.extremumResult .maximumMagnitudeNumber qnan (-0) = ⟨-0, {}⟩ := by decide +kernel
