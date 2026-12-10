@@ -22,6 +22,19 @@ open Institution.Examples
 abbrev signature := FOL.signature
 abbrev Model := UFOL.Structure signature
 
+/-- The value outside the uniquely inhabited predicates is unspecified by LK0.
+The fallback is a function of the extension of the predicate. -/
+structure DescriptionModel where
+  base : Model
+  fallback : (base.carrier → Prop) → base.carrier
+
+noncomputable def DescriptionModel.fixed (M : Model) : DescriptionModel :=
+  ⟨M, fun _ => Classical.choice M.nonempty⟩
+
+noncomputable def DescriptionModel.select (M : DescriptionModel) (p : M.base.carrier → Prop) :
+    M.base.carrier :=
+  by classical exact if h : ∃! x, p x then h.choose else M.fallback p
+
 inductive Kind where
   | term | form
 
@@ -108,26 +121,27 @@ abbrev Value (M : Model) : Kind → Type
   | .term => M.carrier
   | .form => Prop
 
-/-- One admissible total interpretation of descriptions. The rule only constrains
-the value for uniquely inhabited predicates. -/
-noncomputable def describe (M : Model) (p : M.carrier → Prop) : M.carrier :=
-  by classical exact if h : ∃! x, p x then h.choose else Classical.choice M.nonempty
-
-noncomputable def eval (M : Model) :
-    {t : Kind} → {k : ℕ} → (Fin k → M.carrier) → Expr t k → Value M t
+noncomputable def interpret (M : DescriptionModel) :
+    {t : Kind} → {k : ℕ} → (Fin k → M.base.carrier) → Expr t k → Value M.base t
   | _, _, ρ, .var i => ρ i
-  | _, _, ρ, .app s args => M.op s fun i => (args i).eval M ρ
-  | _, _, ρ, .the p => describe M fun x => p.eval M (Fin.cons x ρ)
-  | _, _, ρ, .eq a b => a.eval M ρ = b.eval M ρ
-  | _, _, ρ, .rel s args => M.rel s fun i => (args i).eval M ρ
+  | _, _, ρ, .app s args => M.base.op s fun i => (args i).interpret M ρ
+  | _, _, ρ, .the p => M.select fun x => p.interpret M (Fin.cons x ρ)
+  | _, _, ρ, .eq a b => a.interpret M ρ = b.interpret M ρ
+  | _, _, ρ, .rel s args => M.base.rel s fun i => (args i).interpret M ρ
   | _, _, _, .bot => False
-  | _, _, ρ, .neg p => ¬ p.eval M ρ
-  | _, _, ρ, .conj p q => p.eval M ρ ∧ q.eval M ρ
-  | _, _, ρ, .disj p q => p.eval M ρ ∨ q.eval M ρ
-  | _, _, ρ, .imp p q => p.eval M ρ → q.eval M ρ
-  | _, _, ρ, .all p => ∀ x : M.carrier, p.eval M (Fin.cons x ρ)
-  | _, _, ρ, .ex p => ∃ x : M.carrier, p.eval M (Fin.cons x ρ)
+  | _, _, ρ, .neg p => ¬ p.interpret M ρ
+  | _, _, ρ, .conj p q => p.interpret M ρ ∧ q.interpret M ρ
+  | _, _, ρ, .disj p q => p.interpret M ρ ∨ q.interpret M ρ
+  | _, _, ρ, .imp p q => p.interpret M ρ → q.interpret M ρ
+  | _, _, ρ, .all p => ∀ x : M.base.carrier, p.interpret M (Fin.cons x ρ)
+  | _, _, ρ, .ex p => ∃ x : M.base.carrier, p.interpret M (Fin.cons x ρ)
+
+/-- The native UFOL structure determines one interpretation with a fixed default. -/
+noncomputable def describe (M : Model) (p : M.carrier → Prop) : M.carrier :=
+  (DescriptionModel.fixed M).select p
+
+noncomputable def eval (M : Model) {t : Kind} {k : ℕ} (ρ : Fin k → M.carrier) (e : Expr t k) : Value M t :=
+  interpret (DescriptionModel.fixed M) ρ e
 
 end Expr
-
 end Silmaril.Logic.Isabelle.Logics.LK0

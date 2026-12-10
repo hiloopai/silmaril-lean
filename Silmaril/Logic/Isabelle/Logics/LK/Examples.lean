@@ -68,6 +68,11 @@ example : (logic.{0} axioms).Derives Ground.signature ∅
     (sentence isa_lk_seq%[0 | ∀ x :: i. x = x ⊢ ∃ y :: i. y = y]) :=
   (Ground.derives_empty_iff system code _).mp (of_lk0 (LK0.all_ex _))
 
+example : (∀ M, sat M Description.equation) ∧
+    ¬ (logic.{0} axioms).Derives Ground.signature ∅
+      (sentence isa_lk_seq%[0 | ⊢ (THE x :: i. False) = (THE y :: i. True)]) :=
+  ⟨Description.fixed_valid, Description.unprovable⟩
+
 #check_failure isa_lk%[0 | ∀ x :: bool. x = x]
 #check_failure isa_lk%[0 | ∀ x :: i. x x = x]
 #check_failure isa_lk%[0 | ‹fun _ : Nat => (LK0.Expr.bot : LK0.Formula 0)› ‹7›]
@@ -79,7 +84,10 @@ run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [``derives_iff, ``fragmentIso, ``firstOrderIso, ``UFOLImage.iso, ``of_nd,
       ``nd_iff_pure, ``fol_iff_pure, ``pure_iff_readSequent, ``lk0_iff_pure, ``pure_iff_valid,
-      ``LK0.Native.scope_obstruction, ``Agreement.nd_iff_pure, ``lk0_lt, ``LK0.all_ex, ``LK0.unique_description, ``LK0.equality_symmetry] do
+      ``Description.unprovable, ``Description.outside_fixed_image, ``Description.iso,
+      ``Description.pure_iff_valid, ``LK0.Expr.interpret_cond, ``LK0.Native.interpret_eq_eval,
+      ``LK0.Native.scope_obstruction, ``Agreement.nd_iff_pure, ``lk0_lt, ``LK0.all_ex,
+      ``LK0.unique_description, ``LK0.equality_symmetry] do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do
         throwError "{name} depends on unapproved axiom {ax}"

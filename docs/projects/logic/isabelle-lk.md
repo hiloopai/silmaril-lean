@@ -16,6 +16,7 @@ lattice. `LK.inst` is its image under `Isabelle.family`. `LK0.axioms` and
 | [LK0.Derivations.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK0/Derivations/Thms.lean) | Gentzen closure, natural-deduction simulation and worked derivations |
 | [LK0.Completeness.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK0/Completeness/Thms.lean) | Description-free first-order completeness and the external-premise counterexample |
 | [LK.Completeness.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK/Completeness/Thms.lean) | LK0 conservativity and exact comparison with first-order proofs and validity |
+| [LK.Description.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK/Description/Thms.lean) | Predicate-dependent descriptions, their observable institution and a countermodel |
 | [LK.Thms](../../../Silmaril/Logic/Isabelle/Logics/LK/Thms.lean) | The LK objects, all native comparisons and the strict extension theorem |
 
 ## Writing sequents in Lean
@@ -62,8 +63,7 @@ holds. An empty succedent expresses refutation.
   quantified formula in the premise. For `allR`, `exL` and the uniqueness premise
   of `The`, variable zero is new. Every other block and local hypothesis is shifted.
   The rule for `THE` also needs a witness. `Expr.cond` expands the source definition
-  of `If`. The model picks the unique witness when one exists and a fixed default
-  otherwise.
+  of `If`. `Expr.interpret_cond` proves that it selects the intended branch.
 * Equality and equivalence reflection require an empty object antecedent and a
   singleton succedent. They produce distinct term and formula equality judgments.
   The representation includes hypothesis, weakening, shifting, meta cut, conversion
@@ -127,6 +127,23 @@ that native ND cannot do this. Every ND rule premise has at least the scope
 of its conclusion, so a positive-scope proof cannot use that leaf.
 
 ## Representation limits
+
+The source constrains `THE` only on uniquely inhabited predicates.
+`LK0.DescriptionModel` equips a UFOL structure with an arbitrary function from
+predicates to individuals. `select` takes the unique witness when there is one,
+and uses this function otherwise. `sound_descriptions` in both calculi checks
+every rule with this interpretation. `LK.Description.iso` and `sat_expand`
+identify its realized observations with their expansions into LK. Ordinary
+syntax is independent of the function by `LK0.Native.interpret_eq_eval`.
+
+The original UFOL expansion uses one fixed default per structure. Under that
+choice, `(THE x. False) = (THE y. True)` holds in **every** structure. On a
+singleton every two values coincide. On larger carriers neither predicate has
+a unique witness, so the defaults coincide. An alternative Boolean model
+uses the truth of the predicate at false as its fallback. The two descriptions
+then differ. `Description.outside_fixed_image` and `Description.unprovable`
+show why validity under fixed defaults cannot establish completeness for
+arbitrary end sequents containing descriptions.
 
 The source is polymorphic over types of class `term`. The concrete object uses the
 [Isabelle/FOL signature](../../../Silmaril/Logic/Isabelle/Logics/FOL/Defs.lean)

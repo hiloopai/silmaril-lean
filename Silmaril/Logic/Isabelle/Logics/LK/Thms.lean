@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Isabelle.Logics.FOL.Comparison.Thms
 public import Silmaril.Logic.Isabelle.Logics.LK.UFOL.Thms
 public import Silmaril.Logic.Isabelle.Logics.LK.Agreement.Thms
-public import Silmaril.Logic.Isabelle.Logics.LK.Completeness.Thms
+public import Silmaril.Logic.Isabelle.Logics.LK.Description.Thms
 import Silmaril.Proofs.Logic.Isabelle.Logics.LK.Boundary
 
 /-! # LK and its exact ground, first-order and natural-deduction comparisons -/
