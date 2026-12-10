@@ -2,6 +2,7 @@ module
 
 public import Silmaril.LogicGraph.Consequence.Defs
 public import Silmaril.LogicGraph.Consequence.Concrete.Defs
+public import Silmaril.LogicGraph.Consequence.Isabelle.Defs
 public import Silmaril.Logic.HOLLight.SExp.Examples
 public import Silmaril.Logic.TypeTheory.ExtensionalMLTT.SExp.Examples
 public import Silmaril.Logic.Consequence.Concrete.Thms
@@ -48,6 +49,14 @@ def coverageRows : Silmaril.Project.MatrixRows := [
   ("Lem core", ``Silmaril.Logic.Lem.Core.institution, [``Silmaril.LogicGraph.Consequence.Lem.specializes,
     ``Silmaril.LogicGraph.Consequence.Lem.fails_reflection], "explorer: abstract", "registered",
     "logic.lem.to_hol.lower targets the induced family. All-model HOL consequence specializes in one direction."),
+  ("Isabelle/HOL", ``Silmaril.Logic.Isabelle.HOL.inst,
+    [``Silmaril.Logic.Isabelle.HOL.models_iff, ``Silmaril.Logic.Isabelle.HOL.entails_iff,
+     ``Silmaril.LogicGraph.Consequence.Isabelle.sound], "explorer: abstract", "registered",
+    "Four schemas over standard HOL models. Pure deductions are sound and the sequent bridge is model-expansive."),
+  ("Lem core", ``Silmaril.Logic.Lem.ToIsabelle.viaHOL, [``Silmaril.Logic.Lem.ToIsabelle.valid_compare,
+    ``Silmaril.Logic.Lem.ToIsabelle.entails_iff, ``Silmaril.Logic.Lem.ToIsabelle.entails_of_sequent_proof,
+    ``Silmaril.LogicGraph.Consequence.Isabelle.fails_reflection], "Isabelle/HOL specialization", "proved",
+    "Exact coherent consequence for both closures. A fixed binding need not reflect component consequence."),
   ("HOL", ``Silmaril.Logic.HOLLight.Tm, [], "abstract syntax", "defined", "HOL Light types (Ty), constants (Const) and terms (Tm), locally nameless"),
   ("HOL", ``Silmaril.Logic.Institution.Metatheory.HOL.inst, [``Silmaril.Logic.Institution.Metatheory.HOL.logic_sound,
     ``Silmaril.Logic.Institution.Metatheory.HOL.sat_iff_shallow, ``Silmaril.Logic.Institution.Metatheory.HOL.entails_map_iff],

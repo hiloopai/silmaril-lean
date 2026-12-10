@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Defs
-import Silmaril.Proofs.Logic.Lem.ToIsabelle.Types
 
 @[expose] public section
 
@@ -11,28 +10,28 @@ open Core
 
 variable {n d : Nat} {F : Fragment} {X : List (Ty n)} {a : Ty n}
 
-theorem ty_wf (h : atoms a ⊆ X) : (ty X a).WellFormed (List.replicate X.length 0) :=
-  Proofs.ty_wf h
+theorem ty_wf (h : atoms a ⊆ X) : (ty X a).WellFormed (Lem.ToHOL.ops X) :=
+  Lem.ToHOL.wellFormed h
 
 /-- Distinct covered types never collide, even when their carriers coincide. -/
 theorem ty_inj {b : Ty n} (ha : atoms a ⊆ X) (hb : atoms b ⊆ X)
     (e : ty X a = ty X b) : a = b :=
-  Proofs.ty_inj ha hb e
+  Lem.ToHOL.ty_inj ha hb e
 
 theorem ty_scoped (X : List (Ty n)) (a : Ty n) : (ty X a).Scoped 0 :=
-  Proofs.ty_scoped X a
+  Lem.ToHOL.scoped_zero X a
 
 variable (T : Core.TypeModel)
 
-theorem carrier_eq (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0}) (h : atoms a ⊆ X) :
-    Native T δ a = ((ty X a).denote (typeModel T X δ) ρ).val :=
-  Proofs.carrier_eq T δ ρ h
+abbrev encode := @Lem.ToHOL.encode
 
-/-- A bijection even at function types. Equality of translated values therefore
-reflects equality in Lem without any assumption about uniformity of globals. -/
-def encode (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0}) (h : atoms a ⊆ X) :
-    Val δ a ≃ ((ty X a).denote (typeModel T X δ) ρ).val :=
-  (nativeEquiv T δ a).trans (Equiv.cast (carrier_eq T δ ρ h))
+/-- Table values convert to shared HOL values even when the carriers
+differ, e.g. a small natural versus a lifted individual. -/
+theorem encode_native (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0}) (h : atoms a ⊆ X)
+    (x : Val δ a) :
+    HEq (encode T δ ρ h x) (representation T δ a (nativeEquiv T δ a x)) := by
+  simp only [representation, Equiv.trans_apply, Equiv.symm_apply_apply]
+  exact Lem.ToHOL.encode_heq T δ ρ h x
 
 namespace Frame
 
@@ -41,31 +40,22 @@ variable {T} (L : Frame F n)
 theorem scheme_wf (i : Fin L.count) : (L.scheme i).WellFormed L.sig.sig.tyOps :=
   ⟨ty_wf (L.covers i), ty_scoped _ _⟩
 
-theorem valid : L.sig.sig.Valid := by
-  intro s hs
-  obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hs
-  exact L.scheme_wf i
+theorem valid : L.sig.sig.Valid := L.layout.valid
 
-theorem lookup (i : Fin L.count) : L.sig.sig.consts[i.val]? = some (L.scheme i) := by
-  simp [sig]
+theorem lookup (i : Fin L.count) : L.sig.sig.consts[i.val]? = some (L.scheme i) :=
+  L.binding.lookup (List.getElem?_eq_getElem i.isLt)
 
 variable {i : Nat} {s : HOLLight.Scheme}
 
 def slot (h : L.sig.sig.consts[i]? = some s) : Fin L.count :=
-  ⟨i, by simpa [sig] using (List.getElem?_eq_some_iff.mp h).choose⟩
+  ⟨i, L.binding.bound h⟩
 
 theorem scheme_slot (h : L.sig.sig.consts[i]? = some s) : L.scheme (L.slot h) = s :=
   Option.some.inj ((L.lookup (L.slot h)).symm.trans h)
 
-/-- Install just the primitive values. Each slot uses its own fully specified
-Lem instance. No assertion or compound term is evaluated to build this model. -/
-def model (M : Model F) (δ : TyEnv n) : HOLLight.Model.{0} L.sig.sig where
-  toTypeModel := typeModel T L.types δ
-  constant _ _ h args :=
-    let j := L.slot h
-    cast (congrArg (fun t => (t.body.denote (typeModel T L.types δ)
-      (HOLLight.Carrier.assignment args)).val) (L.scheme_slot h))
-      (encode T δ (HOLLight.Carrier.assignment args) (L.covers j) ((L.ref j).eval M δ))
+/-- Each slot gets just its resolved primitive at the specified pointed arguments. -/
+abbrev model (M : Model F) (δ : TyEnv n) : HOLLight.Model.{0} L.sig.sig :=
+  L.binding.model M δ
 
 variable {Γ : Ctx n d} (M : Model F) (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0})
 
