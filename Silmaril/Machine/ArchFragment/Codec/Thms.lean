@@ -94,6 +94,22 @@ variable {Ty : Type u} {Regs : Type v} [SimplyRepresented Ty Regs]
     TotalRepr.repr (TotalParse.parse r : Ty) = r :=
   TotalRepr.complete _ _ (TotalParse.sound _ _ rfl)
 
+/-- A partial encoder on the original domain. Failure to satisfy the
+additional predicate prevents representation even for a lossless base codec. -/
+def checkedRepr [PartialRepr Ty Regs] (P : Ty → Prop) [DecidablePred P] (x : Ty) :
+    Option Regs :=
+  if P x then PartialRepr.repr? x else none
+
+theorem checkedRepr_iff [PartialRepr Ty Regs] (P : Ty → Prop) [DecidablePred P]
+    (x : Ty) (r : Regs) :
+    checkedRepr P x = some r ↔ SimplyRepresented.refine P x r := by
+  by_cases h : P x <;> simp [checkedRepr, SimplyRepresented.refine, h, PartialRepr.repr_iff]
+
+abbrev PartialRepr.guard [PartialRepr Ty Regs] (P : Ty → Prop) [DecidablePred P] :
+    @PartialRepr Ty Regs ⟨SimplyRepresented.refine P⟩ :=
+  @PartialRepr.mk Ty Regs ⟨SimplyRepresented.refine P⟩ (checkedRepr P)
+    (fun x r => (checkedRepr_iff P x r).mp) (fun x r => (checkedRepr_iff P x r).mpr)
+
 theorem checkedParse_iff [PartialParse Ty Regs] (P : Ty → Prop) [DecidablePred P]
     (r : Regs) (x : Subtype P) :
     checkedParse P r = some x ↔ PartialParse.parse? r = some x.val :=

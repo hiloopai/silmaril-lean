@@ -277,6 +277,10 @@ def readCore (s : State) : (r : Register) → RegisterSet.core r = true → r.Va
 
 instance : Implements State RegisterSet.core := ⟨fun s r => readCore s r.val r.property⟩
 
+/-- Read exactly the implemented names. -/
+def read (S : RegisterSet) {F : Type} [Implements F S] (f : F) : Registers S :=
+  Machine.ArchFragment.Implements.read f
+
 /-- Observe any proved subset of a carrier's implemented set. -/
 def selected {F : Type} {S T : RegisterSet} [Implements F T]
     (h : S.subset T) (f : F) : Registers S :=
@@ -288,5 +292,17 @@ structure WithExtra (F Extra : Type) where
 
 instance {F Extra : Type} {S : RegisterSet} [Implements F S] : Implements (WithExtra F Extra) S :=
   Machine.ArchFragment.Implements.via WithExtra.regs
+
+/-- An extension supplies its additional observations explicitly. On shared
+names, the existing file takes precedence. -/
+def merge {S T : RegisterSet} (x : Registers S) (y : Registers T) :
+    Registers (S.union T) := fun ⟨r, h⟩ =>
+  if hs : S r then x ⟨r, hs⟩ else y ⟨r, (Bool.or_eq_true_iff.mp h).resolve_left hs⟩
+
+/-- Install an implementation of the union given a file and extra observations.
+Realizability of overlapping aliases is the supplier's responsibility. -/
+abbrev supplement {F : Type} {S T : RegisterSet} [Implements F S] :
+    Implements (WithExtra F (Registers T)) (S.union T) :=
+  ⟨fun f => merge (Machine.ArchFragment.Implements.read f.regs) f.extra⟩
 
 end Silmaril.X86.Registers

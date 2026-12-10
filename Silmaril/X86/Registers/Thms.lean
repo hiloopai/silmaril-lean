@@ -26,4 +26,18 @@ end RegisterSet
 theorem selected_extra {F Extra : Type} {S T : RegisterSet} [Implements F T]
     (h : S.subset T) (f : WithExtra F Extra) : selected h f = selected h f.regs := rfl
 
+open Machine.ArchFragment.Registers (restrict)
+
+variable {S T : RegisterSet} (x : Registers S) (y : Registers T)
+
+theorem merge_left : restrict (S.subset_union_left T) (merge x y) = x := by
+  funext ⟨r, h⟩
+  simp [restrict, merge, h]
+
+theorem merge_right (agree : ∀ r hs ht, x ⟨r, hs⟩ = y ⟨r, ht⟩) :
+    restrict (S.subset_union_right T) (merge x y) = y := by
+  funext ⟨r, h⟩
+  by_cases hs : S r = true <;> simp [restrict, merge, hs]
+  exact agree r hs h
+
 end Silmaril.X86.Registers
