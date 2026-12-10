@@ -11,6 +11,7 @@ example : True := by
   fail_if_success have : FiniteGrid ℚ := inferInstance
   fail_if_success have : FiniteGrid ℝ := inferInstance
   fail_if_success have : FiniteGrid Dyadic := inferInstance
+  fail_if_success have : FiniteGrid Silmaril.Numeric.Exact.Decimal := inferInstance
   fail_if_success have : FiniteGrid X87Extended80 := inferInstance
   fail_if_success have : Formats.HasFormat (Posit 8) := inferInstance
   trivial
@@ -85,3 +86,14 @@ example : gapUp (p 0) = some (2 ^ (-24 : ℤ)) ∧ gapUp (p 0x7f) = none ∧
 example (x : Formats.Supported80) {d : ℚ} (h : gapUp x = some d) :
     ∃ q, read? x = some q ∧ Adjacent (Image (read? (α := Formats.Supported80))) q (q + d) :=
   gapUp_spec h
+
+-- Two-bit posits represent one exactly but have no finite successor there.
+private def last2 : Posit 2 := ⟨1, by decide⟩
+example : read? last2 = some 1 ∧ epsilon? last2 = none ∧ ulpAt last2 = some 1 :=
+  by decide +kernel
+
+-- Apply the general law without reducing the maximum finite magnitude.
+example (x : Binary128) (hx : read? x = some 1) :
+    epsilon? x = some (2 ^ (-112 : ℤ)) := floating_epsilon (.binary .binary128) x hx
+example (x : Decimal128) (hx : read? x = some 1) :
+    epsilon? x = some (10 ^ (-33 : ℤ)) := floating_epsilon (.decimal .decimal128) x hx
