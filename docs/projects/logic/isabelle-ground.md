@@ -69,6 +69,48 @@ Ground instances do not implement Isabelle's higher-order matching,
 schematic substitution or elaboration. Matching a specific source calculus
 and establishing soundness for its intended models are separate obligations.
 
+## Comparing calculi
+
+The [translation API](../../../Silmaril/Logic/Isabelle/Logics/Ground/Translation/Thms.lean)
+connects rule systems to the [two closure operators](axiom-lattices.md).
+For systems `D` and `F` over the **same judgments and injective code**,
+the following orders coincide.
+
+| Order | Lean comparison |
+| --- | --- |
+| Every native tree consequence from every finite list of assumptions transfers to `F` | `D.derives ≤ F.derives` |
+| Pure derivations transfer at every signature, with global premises and both local contexts unchanged | `included_iff` |
+| The entire standard-model semantic closure of the first family lies in the second closure | `semanticClosure_le_iff` |
+
+The forward proof works even with a custom quotation. `derive_clause`
+simulates a tree using local hypotheses, discharges each hypothesis by
+implication introduction and gives a closed proof of the corresponding
+clause. These proofs replace the source rules at every larger signature.
+For the converse, the canonical models distinguish missing native
+consequences at the encoding signature. This result compares **orders
+between presentations**. It does not identify deductive and semantic
+closure on all Pure sentences.
+
+For a raw inclusion, `isIso_iff` tests invertibility by equality of the
+native consequence relations. Comparing just the closed native theorems
+would leave out hypotheses. A single new theorem at a shared code
+*disproves* invertibility, even with distinct judgment types
+(`not_isIso_of_new_theorem`).
+
+A native rule translation induces `nativeMap`, with inverse image on
+closed theories. It respects identity and composition. When the codes
+agree along the translation, `fromNative_natural` identifies both routes
+to the extended Pure institution. `fromNative_deductive_natural` uses a
+derivability inclusion and a compatible entailment translation instead.
+
+The full comparison factors as `fragmentIso.hom ≫ embedFragment`.
+On sentences the second map forgets the image proof. Its model reduct
+replaces an ambient model by the expansion of its observed theory.
+`not_iso_full` rules out **any** institution isomorphism between this
+one-signature native institution and the all-signature Pure extension.
+
+See the [object-logic catalogue](isabelle-logics.md) for applications.
+
 ## Check the construction
 
 The [even-number example](../../../Silmaril/Logic/Isabelle/Logics/Ground/Examples.lean)
