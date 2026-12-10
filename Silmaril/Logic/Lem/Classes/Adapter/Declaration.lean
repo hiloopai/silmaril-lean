@@ -15,7 +15,8 @@ inductive Note where
   | cls (c : Class) (fields : List c.Field)
   | factory (k : Key) (r : Profile) (overridden : Option Profile)
   | specification (k : Key) (q : Spec)
-  | definition (k : Key) (q : Qualified) (shape : Option (Elaboration.Shape.Scheme q.plain) := none)
+  | definition (k : Key) (q : Qualified)
+  | inferred (k : Key) (x : Elaboration.Shape.Binding)
   | replacement (k : Key)
 
 /-- Freeze identities at their declarations. Subsequent definitions
@@ -36,9 +37,8 @@ def Inventory.add (info : Inventory) : Note → Inventory
                 context.erased := if is.isEmpty then c :: info.context.erased else info.context.erased }
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
-  | .definition k q shape =>
-    { info with context.qualified := (k, q) :: info.context.qualified
-                context.inferred := (shape.toList.map fun x => (k, ⟨q.plain, x⟩)) ++ info.context.inferred }
+  | .definition k q => { info with context.qualified := (k, q) :: info.context.qualified }
+  | .inferred k x => { info with context.inferred := (k, x) :: info.context.inferred }
   | .replacement k => { info with context.replacements := (k, alternative k) :: info.context.replacements }
 
 def Inventory.visible (info : Inventory) (ns : Namespace) : Inventory :=
@@ -58,13 +58,31 @@ has an empty dictionary prefix. -/
 def Inventory.spec (info : Inventory) (s : Scope) (x : String) : Option Spec :=
   info.specs.lookup (s.key x) <|> (s.pending.lookup x).map fun sig => (sig.params, ⟨sig.scheme, []⟩)
 
-/-- Freeze an inferred grouping in the original lexical environment.
-Signed bindings already carry their original scheme in the namespace. -/
-def Inventory.valueNote (info : Inventory) (s : Scope) (x : String) (rhs : Surface.Expr) (q : Qualified) : Note :=
-  let shape := if (info.spec s x).isSome || TupleShape.clear q.plain.body then none else
-    let (ps, e) := match rhs.val with | .lambda args b => (args, b.val) | u => ([], u)
-    (inferKey info.context s.visible ps e q.plain).map Subtype.val
-  .definition (s.key x) q shape
+def interfaceSource : Surface.ExprNode → List Surface.Pattern × Surface.ExprNode
+  | .lambda ps e => (ps, e.val)
+  | e => ([], e)
+
+/-- An optional second note must justify the inferred grouping from
+the same unsigned job in the original lexical environment. -/
+inductive InferredNote (info : Inventory) (s : Scope) (d : Surface.Decl) : Note → Note → Prop where
+  | mk {q : Qualified} {k x rhs} (a : Elaboration.Shape.Scheme q.plain) :
+      binding d.val = some (x, rhs) → s.key (primary s x) = k → info.spec s (primary s x) = none →
+      Inferred info.context s.visible (interfaceSource rhs.val).1 (interfaceSource rhs.val).2 a →
+      InferredNote info s d (.definition k q) (.inferred k ⟨q.plain, a⟩)
+
+def inferredNote (info : Inventory) (s : Scope) (d : Surface.Decl) :
+    (n : Note) → Option {m // InferredNote info s d n m}
+  | .definition k q =>
+    if TupleShape.clear q.plain.body then none else
+    match h : binding d.val with
+    | none => none
+    | some (x, rhs) =>
+      if ok : s.key (primary s x) = k ∧ (info.spec s (primary s x)).isNone then do
+        let u := interfaceSource rhs.val
+        let ⟨a, ha⟩ ← inferKey info.context s.visible u.1 u.2 q.plain
+        return ⟨_, .mk a h ok.1 (Option.isNone_iff_eq_none.mp ok.2) ha⟩
+      else none
+  | _ => none
 
 /-- The alternate body must have exactly the original qualified scheme.
 Retain declared names for annotations and use hidden names for inference. -/
@@ -154,7 +172,7 @@ inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surfac
       binding d.val = some (x, e) → w.lookup (s.key (primary s x)) = none →
       Defines w info.context s.visible e (info.spec s (primary s x)) out →
       Installs target w s d info (definitionNames (primary s x))
-        (w.extend (s.key (primary s x)) _ out.2) (info.valueNote s (primary s x) e out.1)
+        (w.extend (s.key (primary s x)) _ out.2) (.definition (s.key (primary s x)) out.1)
 
 structure Change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory) where
   world : World

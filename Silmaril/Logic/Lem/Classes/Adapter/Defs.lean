@@ -64,21 +64,37 @@ inductive ApplicationRule :
         (Inputs w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ) δ (.app f x) key t cs →
       ApplicationRule w.frame ns ps ls Γ (.app f x) a t cs
 
+/-- Preserve the definition note used by qualification clients. The
+extra note carries grouping only when the source justifies it. -/
+def record {policy : Rules} (v : World) (hr : v.rules = some policy)
+    (m : NoteMap Note policy.Note) (n : Note) (extra : Option Note) : World :=
+  let u := v.prepend (v.noteOf hr (m.put n))
+  match extra with
+  | none => u
+  | some e => u.prepend (v.noteOf hr (m.put e))
+
+def recording {policy : Rules} (v : World) (hr : v.rules = some policy)
+    (m : NoteMap Note policy.Note) (n : Note) : (extra : Option Note) → Extension v (record v hr m n extra)
+  | none => .note v _
+  | some _ => (Extension.note v _).comp (.note _ _)
+
 /-- The typed log must grow by the very note whose publication and
 definition(s) have been justified in the preceding scope. -/
 inductive DeclarationRule (t : Surface.Target) :
     Frame → Scope → Surface.Decl → Publication → Frame → Prop where
   | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
-      {s d p v note} (f : Extension w v) :
+      {s d p v note} (f : Extension w v)
+      {extra : Option {e // InferredNote (inventory ((w.notesFor hr).filterMap m.get?) s.visible) s d note e}} :
       Installs t w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note →
-      DeclarationRule t w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame
+      DeclarationRule t w.frame s d p (record v (f.rules_eq.trans hr) m note (extra.map Subtype.val)).frame
 
 inductive StepRule :
     (w : Frame) → Scope → Surface.Decl → Publication → Frame → List (Elaboration.DeclPremise w.frag) → Prop where
   | mk {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
-      {s d p v note cs} (f : Extension w v) :
+      {s d p v note cs} (f : Extension w v)
+      {extra : Option {e // InferredNote (inventory ((w.notesFor hr).filterMap m.get?) s.visible) s d note e}} :
       Mixed w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note cs →
-      StepRule w.frame s d p (v.prepend (v.noteOf (f.rules_eq.trans hr) (m.put note))).frame cs
+      StepRule w.frame s d p (record v (f.rules_eq.trans hr) m note (extra.map Subtype.val)).frame cs
 
 /-- Offer a dictionary for each type parameter appearing in a constrained
 argument. This is conservative for composite instances. Ordinary ordered
@@ -112,19 +128,21 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
       match change t w s d info fuel with
       | .ok ⟨v, f, expected, note, h⟩ =>
         if eq : expected = p then
-          let n := inc.note (f.rules_eq.trans hr) note
-          have decl : (rules t).declaration w.frame s d p (v.prepend n).frame :=
-            .mk w hr inc.notes f (eq ▸ h)
-          return ⟨_, f.comp (.note v n), policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
+          let extra := inferredNote info s d note
+          let ext := recording v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)
+          have decl : (rules t).declaration w.frame s d p (record v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)).frame :=
+            .mk w hr inc.notes f (extra := extra) (eq ▸ h)
+          return ⟨_, f.comp ext, policy, hr, .inl (inc.rules.2.2.1 _ _ _ _ _ decl)⟩
         else reject d.span "publication disagrees with the frozen class signature"
       | .error err =>
         unless d.val matches .instanceDef .. | .value .. do throw err
         let ⟨v, f, expected, note, cs, h, ok⟩ ← mixed w s d info go fuel
         if eq : expected = p then
-          let n := inc.note (f.rules_eq.trans hr) note
-          have decl : (rules t).declarationStep w.frame s d p (v.prepend n).frame cs :=
-            .mk w hr inc.notes f (eq ▸ h)
-          return Elaboration.Installation.step (f.comp (.note v n)) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
+          let extra := inferredNote info s d note
+          let ext := recording v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)
+          have decl : (rules t).declarationStep w.frame s d p (record v (f.rules_eq.trans hr) inc.notes note (extra.map Subtype.val)).frame cs :=
+            .mk w hr inc.notes f (extra := extra) (eq ▸ h)
+          return Elaboration.Installation.step (f.comp ext) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
         else reject d.span "publication disagrees with the checked class body"
     else none
   expressionKeys w hr _ ns _ go _ _ δ e hint :=

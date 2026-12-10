@@ -38,7 +38,7 @@ theorem erased_iff (notes : List Note) (ns : Elaboration.Namespace) (c : Class) 
       by_cases h : c = d
       · subst d; cases is <;> simp [Inventory.add]
       · cases is <;> simp [Inventory.add, h]
-    | factory | specification | definition | replacement => simp [Inventory.add]
+    | factory | specification | definition | inferred | replacement => simp [Inventory.add]
   simp only [inventory, Inventory.visible]
   induction notes with
   | nil => simp

@@ -169,6 +169,15 @@ theorem Installs.read_step {t D r s d p v n} (i : Elaboration.Component (rules t
     i.readNotes (w := v.prepend (i.note hv n)) hv = n :: i.readNotes hr :=
   Proofs.read_step i hr f h
 
+/-- The optional source key and original declaration are retained together. -/
+theorem read_record {t r D} {w : World} (i : Elaboration.Component (rules t) r D)
+    (hr : w.rules = some r) (n : Note) (extra : Option Note) :
+    i.readNotes ((recording w hr i.notes n extra).rules_eq.trans hr) =
+      extra.toList ++ n :: i.readNotes hr := by
+  cases extra with
+  | none => exact i.read_note hr n
+  | some x => exact (i.read_note (w := w.prepend (i.note hr n)) hr x).trans (congrArg (List.cons x) (i.read_note hr n))
+
 theorem Context.exposes {k g} (h : ctx.names w k = some g) : Exposes w ctx k g := by
   obtain ⟨v, _, rfl⟩ := Option.map_eq_some_iff.mp h
   exact v.property
