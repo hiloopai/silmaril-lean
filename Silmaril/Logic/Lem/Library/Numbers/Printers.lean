@@ -17,7 +17,7 @@ inductive Expr where
   | one
   | app (f a : Expr)
   | typed (body : Expr) (annotation : Ty 0)
-  deriving DecidableEq
+  deriving BEq, ReflBEq, LawfulBEq, DecidableEq
 
 def read (ns : Namespace) (xs : List String) : Surface.ExprNode → Option Expr
   | .paren e => read ns xs e.val
@@ -94,10 +94,12 @@ def field (hol : Bool) (kind tag : String) : Option Printer :=
   | "real", "Floor" => some (atom (if hol then "flr" else "floor"))
   | _, _ => none
 
+/-- Use lists so that the kernel can replay prefix tests even in a
+catalogue with noncomputable values. -/
 def splitName (name : String) : Option (String × String) := do
   let kind ← ["natural", "nat", "integer", "int32", "int64", "int", "rational", "real"].find?
-    (fun k => name.startsWith k)
-  return (kind, (name.drop kind.length).toString)
+    (fun k => k.toList.isPrefixOf name.toList)
+  return (kind, String.ofList (name.toList.drop kind.length))
 
 /-- Invoked only at a local key in the current external catalogue. -/
 def external (t : Surface.Target) (k : Key) : Option Printer := do
@@ -163,7 +165,7 @@ def ordinary (t : Surface.Target) (k : Key) : Option (Ty 0 × Printer) := do
     let src := if tag == "FromInt" then Scalar.int else Scalar.integer
     return (.arr src a, .body 1 (.typed (call "word_of_int") a))
   | "FromInt32" | "FromInt64" =>
-    guard (fixed && tag != "FromInt" ++ (kind.drop 3).toString)
+    guard (fixed && tag != "FromInt" ++ String.ofList (kind.toList.drop 3))
     let src := if tag == "FromInt32" then FixedTypes.int32 else FixedTypes.int64
     return (.arr src a, .body 1 (.typed (call (if hol then "sw2sw" else "scast")) a))
   | _ => none

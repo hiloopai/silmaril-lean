@@ -32,6 +32,16 @@ theorem reconstruct (x : Rat) :
   change divide p z (x.num : Rat) (x.den : Rat) = x
   rw [divide_nonzero _ _ _ _ (Nat.cast_ne_zero.mpr x.den_nz), Rat.num_div_den]
 
+/-- Exact condition for the ordinary division formula to agree with
+HOL4's rat_cons printer, including the shared inverse of zero. -/
+theorem hol_fraction_iff (q r : Int → Int) (z : Rat) (n d : Int) :
+    divide (.hol q r) z (Rat.ofInt n) (Rat.ofInt d) = holCons z n d ↔ d ≠ 0 ∨ z = 0 ∨ n = 1 :=
+  Proofs.hol_fraction_iff q r z n d
+
+theorem isabelle_fraction (n d : Int) :
+    divide .isabelle () (Rat.ofInt n) (Rat.ofInt d) = Rat.divInt n d :=
+  (Rat.divInt_eq_div n d).symm
+
 end Rational
 
 namespace Fields

@@ -17,6 +17,25 @@ private def realKeys := Fields.Examples.roots.val.flatMap fun f => f.decls.filte
   | .spec x .. => if x.val.startsWith "real" && x.val != "realFromFrac" then some x.val else none
   | _ => none
 
+-- Compare complete declarations, including foreign expressions and
+-- ordinary bodies, without compiling the mathematical real model.
+private def declarationText (f : Surface.File) (d : Surface.Decl) : String :=
+  String.Pos.Raw.extract f.source ⟨d.span.start.offset⟩ ⟨d.span.stop.offset⟩
+
+private def checkReal (f : Surface.File) : Check Unit := do
+  let [checked] := Fields.Examples.roots.val | reject default "missing real replay"
+  let heads := ["integer", "real"]
+  let ordinary := ["integerSqrt", "realFromFrac"]
+  let sites := f.decls.filter fun d => match d.val with
+    | .types [x] => heads.contains x.name.val
+    | .directive (.typeRep dst x ..) => (dst matches .hol | .isabelle) && heads.contains x.root.val
+    | .spec x .. => realKeys.contains x.val
+    | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && realKeys.contains x.root.val
+    | .value .. => (inactiveBindings d.val).any (·.any ordinary.contains)
+    | _ => false
+  unless realKeys.length == 13 && sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default "kernel replay differs from the original real declarations"
+
 private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface.File) : Check Surface.File := do
   let C := (Rational.catalogue p z .unit).withFloatHeads
   let ops := C.operations.filter fun e => e.owner == owner
@@ -33,6 +52,9 @@ private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface
   let mut keep := []
   for d in f.decls do
     match d.val with
+    | .classDef _ x .. => if x.val == "NumDivision" then keep := d :: keep
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ =>
+      if cls.root.val == "NumDivision" && a.root.val == "rational" then keep := d :: keep
     | .types [x] =>
       if typeNames.contains x.name.val then
         keep := d :: keep
@@ -43,11 +65,12 @@ private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface
         keep := d :: keep
       else if !scalarKeys.contains [owner, x.val] then
         unimplemented := x.val :: unimplemented
-        if (Sites.unavailable p.target [owner, x.val]).isSome then keep := d :: keep
+        if x.val == "rationalFromFrac" || (Sites.unavailable p.target [owner, x.val]).isSome then keep := d :: keep
     | .directive (.termRep _ .function id ..) =>
       if active p.target d.val && wanted.contains id.root.val then
         keep := d :: keep
         printers := id.root.val :: printers
+      else if active p.target d.val && id.root.val == "rationalFromFrac" then keep := d :: keep
     | .directive (.typeRep _ id ..) =>
       if active p.target d.val && typeNames.contains id.root.val then
         keep := d :: keep
@@ -61,6 +84,7 @@ private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface
         let some names := inactiveBindings d.val | reject d.span "unclassified source binding"
         bodies := names ++ bodies
         if names.any wanted.contains then reject d.span "catalogue would replace an ordinary definition"
+        if names == ["rationalFromFrac"] then keep := d :: keep
     | _ => pure ()
   unless seen.length == wanted.length do reject default "missing primitive specification"
   unless wanted.all printers.contains && printers.length == wanted.length do
@@ -72,17 +96,28 @@ private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface
     reject default ("unexpected specifications without a selected body in " ++ owner)
   return {f with decls := keep.reverse}
 
+private def checkFraction (p : Profile) (z : p.choice Rat) {r files}
+    (linked : DevelopmentWith r (Rational.types .unit) files) : Check Unit := do
+  let some ctor := Shallow.value? linked ["Num", "rationalFromFrac"]
+      ⟨0, .arr Library.Scalar.int (.arr Library.Scalar.int Rational.ty)⟩
+    | reject default "missing ordinary fraction constructor"
+  let fraction : Int → Int → Rat := ctor.apply Fin.elim0
+  unless fraction 9 (-6) == -3 / 2 && fraction 5 0 == Rational.divide p z 5 0 do
+    reject default "incorrect ordinary fraction constructor"
+
 private def audit (p : Profile) (z : p.choice Rat) (num extraFile : Surface.File) : Check Nat := do
   let a ← slice p z "Num" num
   let b ← slice p z "Num_extra" extraFile
   let C := (Rational.catalogue p z .unit).withFloatHeads
   let lib := Library.Adapter.adapter p.target (FixedTypes.extend (Rational.extend .unit))
   let sites := Sites.adapter C (Rational.types .unit)
-  let hooks := ((sites.combine C.adapter rfl).combine lib rfl).hooks
+  let cls := Classes.Adapter.adapter p.target (Rational.types .unit)
+  let hooks := ((sites.combine C.adapter rfl).combine (cls.combine lib rfl) rfl).hooks
   (linkFilesWith _ (Rational.types .unit) hooks [a, b]).bind fun linked => do
     for e in C.operations do
       unless (linked.world.lookup e.key).map Sigma.fst == some e.scheme do
         reject default ("missing or mistyped export " ++ e.name)
+    checkFraction p z linked
     return C.operations.length
 
 private def integralSlice (t : Surface.Target) (f : Surface.File) : Surface.File :=
@@ -142,6 +177,7 @@ public def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a pinned Lem checkout")
   let num ← source path "num.lem" "68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22"
   let ext ← source path "num_extra.lem" "ceae0f3ab2d04641c9b97ca276328f33c0774e71c6db63f4f2fea82519ea1c89"
+  IO.ofExcept ((checkReal num).mapError toString)
   let run (p : Profile) (z : p.choice Rat) (n : Nat) := do
     let installed ← IO.ofExcept ((audit p z num ext).mapError toString)
     unless installed == n do throw (IO.userError "catalogue size changed")
