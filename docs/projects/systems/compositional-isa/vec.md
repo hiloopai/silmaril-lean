@@ -19,6 +19,34 @@ the scalar operations.
   carries the exact prefix accumulator into the suffix, even for an
   order-sensitive step. An empty reduction returns the seed.
 
+## Groups and fixed-width integers
+
+[Vec.Group.Defs](../../../../Silmaril/Numeric/Vec/Group/Defs.lean) imports
+Mathlib's `finProdFinEquiv`. For `g` groups of `k` sublanes, `group x i j`
+reads lane `j + k * i`. `flatten` is its two-sided inverse, including
+empty dimensions. `reduce_group_gather` gives the scalar fold when the
+sublane map depends on the source group.
+
+[Vec.Word.Defs](../../../../Silmaril/Numeric/Vec/Word/Defs.lean) uses Lean's
+`BitVec` arithmetic modulo 2^w for width w. `ult` and `slt`
+produce unsigned and signed comparison masks. `resizeUnsigned` preserves
+the natural number on widening, `resizeSigned` the two's-complement
+integer. Both retain the low bits on narrowing. Widening followed by
+narrowing to the original width is lossless. For unbounded integers
+use `zipWith` on `Vec Int n`.
+
+Each topic's `Thms` import supplies the laws and extends `devectorize`.
+The [combined examples](../../../../Silmaril/Numeric/Vec/Group/Examples.lean)
+check wraparound, both sign interpretations, and permutations followed
+by order-sensitive horizontal reductions.
+
+```sh
+lake build --wfail +Silmaril.Numeric.Vec.Group.Examples
+lake env leanchecker --fresh Silmaril.Numeric.Vec.Group.Examples
+```
+
+## Scalarization
+
 Import [Thms](../../../../Silmaril/Numeric/Vec/Thms.lean) for `Vec.ext`
 and `simp only [devectorize]`. The named set rewrites projections and
 exposes the scalar fold. Fusion preserves the scalar expression tree,
@@ -61,3 +89,15 @@ of an inactive signaling NaN payload.
 lake build --wfail +Silmaril.Numeric.Vec.IEEE.Examples
 lake env leanchecker --fresh Silmaril.Numeric.Vec.IEEE.Examples
 ```
+
+The same imports supply `sqrt`, single-rounding `fma`, `convert`, `ofInt`
+and `toInt`, each with projection and scalar specification theorems.
+`convert` is a numeric operation with a destination format inferred from
+the result type. It can canonicalize NaNs even when the formats agree.
+`toInt` also requires an overflow policy, a destination range and a
+Boolean controlling inexact signaling.
+
+The examples distinguish FMA from two rounded operations, retain both
+stages' flags, widen negative zero, narrow a subnormal midpoint and
+exercise an out-of-range integer conversion. The rewrite set never
+contracts a multiply followed by an add.
