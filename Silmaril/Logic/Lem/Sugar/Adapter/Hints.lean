@@ -30,53 +30,6 @@ private def tupleType {n : Nat} (first : Nat) : Nat → Inference.Pattern n
   | 0 => .var first
   | k+1 => product (.var first) (tupleType (first + 1) k)
 
-/-- The enclosing type and each element constrain the same variable.
-An annotation contributes even if another hook must check its operand. -/
-private def constrain (w : World) (ns : Namespace) (ps ls : List String)
-    (Γ : Fin ls.length → Inference.Pattern ps.length) (acc : Constraints ps.length)
-    (src : Surface.Expr) (hint : Option (Inference.Pattern ps.length)) : Constraints ps.length :=
-  match src with
-  | ⟨_, .typed e t⟩ =>
-    match (Elaboration.lowerTypeIn ns ps 256 t).toOption with
-    | none => acc
-    | some a =>
-      let eqs := hint.toList.map fun v => (v, rigid a.val)
-      constrain w ns ps ls Γ {acc with equations := eqs ++ acc.equations} e (some (rigid a.val))
-  | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => constrain w ns ps ls Γ acc e hint
-  | ⟨_, .app f x⟩ =>
-    let a := Inference.Pattern.arrow (.var acc.next) (hint.getD (.var (acc.next + 1)))
-    let next := constrain w ns ps ls Γ {acc with next := acc.next + 2} f (some a)
-    constrain w ns ps ls Γ next x (some (.var acc.next))
-  | ⟨_, .ite c yes no⟩ =>
-    let out := some (hint.getD (.var acc.next))
-    let s := constrain w ns ps ls Γ {acc with next := acc.next + 1} c (some (rigid .bool))
-    constrain w ns ps ls Γ (constrain w ns ps ls Γ s yes out) no out
-  | ⟨_, .tuple []⟩ => acc
-  | ⟨_, .tuple es⟩ =>
-    let eqs := hint.toList.map fun v => (v, tupleType acc.next (es.length - 1))
-    let start : Constraints ps.length := ⟨acc.next + es.length, eqs ++ acc.equations⟩
-    (es.foldl (fun (i, s) e => (i + 1, constrain w ns ps ls Γ s e (some (.var i)))) (acc.next, start)).2
-  | ⟨_, .list es⟩ | ⟨_, .set es⟩ =>
-    let a : Inference.Pattern ps.length := .var acc.next
-    let eqs := hint.toList.map fun v => (v, collection (src.val matches .list _) a)
-    es.foldl (fun s e => constrain w ns ps ls Γ s e (some a))
-      ⟨acc.next + 1, eqs ++ acc.equations⟩
-  | _ =>
-    match Elaboration.resolveExpr w ns 256 ls src with
-    | none => acc
-    | some u =>
-      let g := Inference.generate Γ acc.next u.val
-      let eqs := hint.toList.map fun v => (v, g.type)
-      ⟨g.next, eqs ++ g.constraints ++ acc.equations⟩
-termination_by sizeOf src
-
-/-- A later element can disambiguate an earlier empty or overloaded one. -/
-def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
-    (src : Surface.Expr) : Option (Ty ps.length) := do
-  guard (src.val matches .list (_ :: _ :: _) | .set (_ :: _ :: _))
-  let acc := constrain w ns ps ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
-  determined ((← Inference.solve acc.equations) 0)
-
 private structure Search (n : Nat) where
   names : List String
   types : Fin names.length → Inference.Pattern n
@@ -90,10 +43,6 @@ private def bind (s : Search n) (x : Surface.Name) (a : Inference.Pattern n) : S
 
 private def equate (s : Search n) (a b : Inference.Pattern n) (fresh := 0) : Search n :=
   { s with acc := ⟨s.acc.next + fresh, (a, b) :: s.acc.equations⟩ }
-
-private def expr (w : World) (ns : Namespace) (ps : List String) (s : Search ps.length)
-    (e : Surface.Expr) (a : Option (Inference.Pattern ps.length)) : Search ps.length :=
-  { s with acc := constrain w ns ps s.names s.types s.acc e a }
 
 /-- Input variables occupy the initial slots in written order. An
 unresolved input leaves a hole without shifting any later hints. -/
@@ -145,19 +94,99 @@ private def pattern (w : World) (ns : Namespace) (ps outer : List String) (p : S
   | _ => none
 termination_by sizeOf p
 
+/-- Allocate one slot per binder before traversing any right-hand side.
+Domains see earlier names; inner names never escape the query. -/
+private def queryScope (w : World) (ns : Namespace) (ps : List String)
+    (expr : Search ps.length → Surface.Expr → Option (Inference.Pattern ps.length) → Search ps.length)
+    (s : Search ps.length) (bs : List Source.Binder) : Option (Search ps.length) :=
+  let first := s.acc.next
+  let start := {s with acc := {s.acc with next := first + bs.length}}
+  bs.zipIdx.foldlM (fun s (b, i) =>
+    let a := Inference.Mono.var (first + i)
+    match b with
+    | .name x => some (s.bind x a)
+    | .list p e | .set p e =>
+      let input := collection (b matches .list ..) a
+      pattern w ns ps s.names p a (expr s e (some input))) start
+
+/-- The enclosing type and each element constrain the same variable.
+An annotation contributes even if another hook must check its operand. -/
+private def constrain (w : World) (ns : Namespace) (ps : List String) :
+    Nat → (ls : List String) → (Fin ls.length → Inference.Pattern ps.length) →
+      Constraints ps.length → Surface.Expr → Option (Inference.Pattern ps.length) → Constraints ps.length
+  | 0, _, _, acc, _, _ => acc
+  | fuel+1, ls, Γ, acc, src, hint =>
+    let go := constrain w ns ps fuel
+    let here := go ls Γ
+    let expr := fun (s : Search ps.length) e ty => {s with acc := go s.names s.types s.acc e ty}
+    match src with
+    | ⟨_, .typed e t⟩ =>
+      match (Elaboration.lowerTypeIn ns ps 256 t).toOption with
+      | none => acc
+      | some a =>
+        let eqs := hint.toList.map fun v => (v, rigid a.val)
+        here {acc with equations := eqs ++ acc.equations} e (some (rigid a.val))
+    | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => here acc e hint
+    | ⟨_, .app f x⟩ =>
+      let a := Inference.Pattern.arrow (.var acc.next) (hint.getD (.var (acc.next + 1)))
+      let next := here {acc with next := acc.next + 2} f (some a)
+      here next x (some (.var acc.next))
+    | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
+    | ⟨_, .quant _ bs body⟩ =>
+      let s : Search ps.length := ⟨ls, Γ, acc⟩
+      let s := (hint.map fun v => s.equate v (rigid .bool)).getD s
+      match queryScope w ns ps expr s bs with
+      | none => s.acc
+      | some nested => (expr nested body (some (rigid .bool))).acc
+    | ⟨_, .comprehension isList elem bs pred⟩ =>
+      let item := Inference.Mono.var acc.next
+      let bs := if isList then bs else Source.setBinders ns ls elem bs
+      let s : Search ps.length := ⟨ls, Γ, {acc with next := acc.next + 1}⟩
+      let s := (hint.map fun v => s.equate v (collection isList item)).getD s
+      match queryScope w ns ps expr s bs with
+      | none => s.acc
+      | some nested => (expr (expr nested pred (some (rigid .bool))) elem (some item)).acc
+    | ⟨_, .ite c yes no⟩ =>
+      let out := some (hint.getD (.var acc.next))
+      let s := here {acc with next := acc.next + 1} c (some (rigid .bool))
+      here (here s yes out) no out
+    | ⟨_, .tuple []⟩ => acc
+    | ⟨_, .tuple es⟩ =>
+      let eqs := hint.toList.map fun v => (v, tupleType acc.next (es.length - 1))
+      let start : Constraints ps.length := ⟨acc.next + es.length, eqs ++ acc.equations⟩
+      (es.foldl (fun (i, s) e => (i + 1, here s e (some (.var i)))) (acc.next, start)).2
+    | ⟨_, .list es⟩ | ⟨_, .set es⟩ =>
+      let a : Inference.Pattern ps.length := .var acc.next
+      let eqs := hint.toList.map fun v => (v, collection (src.val matches .list _) a)
+      es.foldl (fun s e => here s e (some a))
+        ⟨acc.next + 1, eqs ++ acc.equations⟩
+    | _ =>
+      match Elaboration.resolveExpr w ns 256 ls src with
+      | none => acc
+      | some u =>
+        let g := Inference.generate Γ acc.next u.val
+        let eqs := hint.toList.map fun v => (v, g.type)
+        ⟨g.next, eqs ++ g.constraints ++ acc.equations⟩
+
+/-- A later element can disambiguate an earlier empty or overloaded one. -/
+def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) : Option (Ty ps.length) := do
+  guard (src.val matches .list (_ :: _ :: _) | .set (_ :: _ :: _))
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1} src (some (.var 0))
+  determined ((← Inference.solve acc.equations) 0)
+
 /-- Each domain or action sees the previous scope. Uses in the body,
 element or result can constrain earlier inputs, even across shadowing. -/
 def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (src : Surface.Expr) (element ty : Option (Ty ps.length)) (monad? : Surface.Path → Option (Ty 1)) :
     List (Option (Ty ps.length)) := Id.run do
   let start := fun count => (⟨ls, fun i => rigid (Γ i), {next := count}⟩ : Search ps.length)
-  let expr := Search.expr w ns ps
+  let expr := fun (s : Search ps.length) e a =>
+    {s with acc := constrain w ns ps 256 s.names s.types s.acc e a}
   let extend := fun s i p rhs input =>
     pattern w ns ps s.names p (.var i) (expr s rhs (some input))
   let query := fun (bs : List Source.Binder) guard (elem : Option Surface.Expr) => do
-    let s ← bs.zipIdx.foldlM (fun s (b, i) => match b with
-      | .name x => some (s.bind x (.var i))
-      | .list p e | .set p e => extend s i p e (collection (b matches .list ..) (.var i))) (start bs.length)
+    let s ← queryScope w ns ps expr (start 0) bs
     let s := expr s guard (some (rigid .bool))
     let s := (elem.map fun e => expr s e (element.map rigid)).getD s
     return s.solve bs.length

@@ -5,7 +5,7 @@ expressions into the existing rank-one Core. Import `Silmaril.Logic.Lem.Sugar`
 and open `Silmaril.Logic.Lem`.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Lem.Sugar +Silmaril.Logic.Lem.Sugar.Tests +Silmaril.Logic.Lem.Sugar.Adapter.Tests +Silmaril.Logic.Lem.Sugar.Examples.Thms"
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Sugar +Silmaril.Logic.Lem.Sugar.Tests +Silmaril.Logic.Lem.Sugar.Adapter.Tests +Silmaril.Logic.Lem.Sugar.Examples.Thms +Silmaril.Logic.Lem.Sugar.Standard.Thms +Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms"
 python3 -B tests/lem/sugar.py
 ```
 
@@ -16,13 +16,12 @@ numerals only at a checked `nat` type and instantiates the unused binder
 in `test58` at `bool`. Twelve claims and sixteen membership probes check
 the designated Core runtime for each of the HOL and Isabelle targets.
 On both targets, the [standard file linker][unified] also runs the original
-module and tests 1–4 and 6 from [`do_notation.lem`][blocks]. The fixture
+module and all six tests from [`do_notation.lem`][blocks]. The fixture
 supplies a `maybe` declaration, `Num.Numeral` and `Num.NumAdd` instances at
 `nat`, and signatures for tests 2, 3, 4 and 6. The first four results are
 `Just 4`, `Nothing`, `Nothing` and `Just 3`. Test 6 applied to `M.return`
-and 3 gives `Just 10`. The original test 5 is rejected. Annotating its
-two overloaded numerals exposes a refutable pattern. Replacing that
-pattern with a wildcard gives `Just (1,1,1)`. Three further claims check
+and 3 gives `Just 10`. Test 5 gives `Just (1,1,1)` with the optional
+case interpretation described below. Three further claims check
 constructor patterns over empty and inhabited domains after a typed import.
 A list monad test infers the types of unannotated numerals in a pair
 from the result. It shadows a Boolean with a natural number and checks
@@ -85,7 +84,9 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   [inference pass][hints] reserves a variable for each whole domain element
   or action payload in source order. Tuple, alias, list and constructor
   patterns relate component types to that variable. Domains are resolved
-  in successive scopes. The normal child checker and pattern resolver
+  in successive scopes. Constraints from nested quantifiers and
+  comprehensions can determine outer types without exporting inner names.
+  The normal child checker and pattern resolver
   verify each proposed monotype. Unsolved variables are never defaulted.
 * Do modules must export a unary type `t`. The default checks `t 'a`
   with the common signature checker in the module's own namespace.
@@ -98,6 +99,46 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   and check that later shadowing cannot change an earlier type expansion.
   Uses in later actions and in the result can determine an earlier
   payload. Each occurrence of a shadowed name has its own slot.
+
+### Refutable do patterns
+
+Lem's [do expansion][do] constructs a continuation with a pattern
+parameter. In the pinned [target passes][targets], HOL4 expands the
+last continuation in `test5` to a case with just the `SUC 0` arm.
+The Isabelle printer retains the do block. Neither supplies a monadic
+failure operation. By contrast, restrictions use membership of the
+pattern instance. In a universal the membership premise implies the
+body. In an existential it is conjoined with the body. A list
+comprehension keeps the accumulator on a pattern miss.
+
+The default linker requires coverage of each do pattern. To interpret an
+incomplete case in a total model, import [`Sugar.Standard.Defs`][case]
+and pass `(Sugar.Standard.cases p choose).hooks` to
+`Elaboration.linkFilesWith` for a `Standard.Prepared` plan `p`.
+`choose` supplies one value at each pointed carrier. The only extra
+symbol has scheme `forall 'a. 'a`. It has no source name and is
+instantiated at the **whole monadic result type**. The original bind
+decides whether to observe the continuation. The component retains the
+standard rule predicates, constructor views and typed imports.
+`Sugar.Standard.governed` proves that the same inversion theorem applies.
+
+[`Expr.bindCase_of_support`][finite] gives agreement with any
+continuation satisfying the body on matches, if the actual bind on
+this action observes only those inputs. When bind selects one input,
+`Expr.bindCase_hit` and `Expr.bindCase_miss` characterize both cases.
+Without a support or selection hypothesis, `Expr.lower_iff` specifies
+the entire continuation including every mismatch. No monad laws are
+needed.
+
+[`MaybeBlock.verified`][maybe] checks the original ascribed body of
+`test5` with imported option operations and ground natural literals.
+It proves the triple for **every** `choose`. `MaybeBlock.onMismatch`
+proves that a separate reached Boolean mismatch yields the supplied
+option. The replay compares the kernel fixture with the pinned source
+and checks the module's own bind and return through Standard. It checks
+rejection without a completion, then changes `1 <-` to `2 <-` and
+observes the carrier point chosen for that run. These checks do not
+assign a specific value to an unspecified external prover case.
 
 ## Correctness across files
 
@@ -193,13 +234,15 @@ distinction between sets and functions. Choose `.nominal` to retain that
 distinction, as the file adapter does. Lem's [`SetType`][setclass] has an
 element comparison method for OCaml and Coq. These logical rules make
 no claim about that method or external instance selection. The hint pass
-does not infer through record or vector patterns. A polymorphic application
-with an overloaded argument can require an annotation even when its
-result type is known. A monad must supply unary `t` and the full schemes
+does not infer through record or vector patterns. An overloaded
+argument can require an annotation if the result and the head's
+scheme leave its type underdetermined. A monad must supply unary `t` and the full schemes
 of `return` and `bind`.
 The [datatype adapter][types] publishes checked declarations and transparent
 aliases for signatures. Both bind parameter orders are checked. An undetermined
-payload or a refutable do pattern is rejected. No monad laws are assumed.
+payload is rejected. The natural pattern in the replay uses the shared
+resolver's natural equality test. This does not simulate Lem's
+[overloaded numeric pattern constraints][literals] at other types.
 
 The proofs concern total values in the indicated models. They do not
 establish operational behavior of partial functions, compiler equivalence,
@@ -216,6 +259,9 @@ or acceptance by every [external backend][targets].
 [targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target_trans.ml
 [collections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L54-L79
 [blocks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
+[literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L915-L921
+[case]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Defs.lean
+[maybe]: ../../../Silmaril/Logic/Lem/Sugar/MaybeBlock/Thms.lean
 [proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean
 [standard]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Standard.lean
 [unified]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean

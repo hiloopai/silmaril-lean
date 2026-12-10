@@ -46,12 +46,13 @@ def check(work, remote):
     monad = (src / "tests/ident_backend/do_notation.lem").read_text(encoding="utf-8")
     prefix, first, fifth, sixth = re.split(r"(?=^let test[156]\b)", monad, flags=re.M)
     prefix = "open import Num\n" + prefix
-    blocks = prefix + """
+    prefix += """
 val test2 : maybe nat
 val test3 : maybe nat
 val test4 : maybe nat
 val test6 : (nat -> maybe nat) -> nat -> maybe nat
-""" + first + sixth + """
+"""
+    probes = """
 val extract : maybe nat -> list nat
 let extract x = match x with Nothing -> [] | Just y -> [y] end
 let first = extract test1
@@ -60,13 +61,11 @@ let third = extract test3
 let fourth = extract test4
 let sixth = extract (test6 M.return 3)
 """
-    original = prefix + fifth
-    typed = (original.replace("M.return (1,true)", "M.return ((1:nat),true)")
-                     .replace("M.return 1", "M.return (1:nat)"))
-    total = typed.replace("1 <-", "_ <-") + """
-val extract : maybe (nat * nat * nat) -> list nat
-let extract x = match x with Nothing -> [] | Just (a,b,c) -> [a;b;c] end
-let fifth = extract test5
+    strict = prefix + first + sixth + probes
+    blocks = prefix + first + fifth + sixth + probes + """
+val triple : maybe (nat * nat * nat) -> list nat
+let triple x = match x with Nothing -> [] | Just (a,b,c) -> [a;b;c] end
+let fifth = triple test5
 """
     driver = work / "Replay.lean"
     template = Path(__file__).with_name("Sugar.lean").read_text(encoding="utf-8")
@@ -75,24 +74,23 @@ private def sample : String := {source}
 #guard check .hol sample
 #guard check .isabelle sample
 
-private def actions : String := {json.dumps(blocks)}
-private def refutable : String := {json.dumps(original)}
-private def typed : String := {json.dumps(typed)}
-private def total : String := {json.dumps(total)}
+private def actions : String := {json.dumps(strict)}
+private def allSix : String := {json.dumps(blocks)}
+#guard Sugar.MaybeBlock.src.val.map Surface.File.source == [{json.dumps(fifth)}]
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (blocks t actions ["first","second","third","fourth","sixth"]).toOption == some [[4],[],[],[3],[10]]
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  let reason := rejection t refutable
-  (reason == some "numeric literal needs a determined type" || reason == some "do pattern requires coverage") &&
-  rejection t typed == some "do pattern requires coverage" &&
-  (blocks t total ["fifth"]).toOption == some [[1,1,1]]
+  rejection t allSix == some "do pattern requires coverage" &&
+  (completed t allSix ["first","second","third","fourth","fifth","sixth"]).toOption ==
+    some [[4],[],[],[3],[1,1,1],[10]] &&
+  (completed t (allSix.replace "1 <-" "2 <-") ["fifth"]).toOption == some [[]]
 """, encoding="utf-8")
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests", "+Silmaril.Logic.Lem.Standard.Defs")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests", "+Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms")
     run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
-    print("5 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
-    print("Test 5 was rejected. With typed numerals the pattern fails coverage. The wildcard yielded Just (1,1,1).")
+    print("6 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
+    print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
 
 
 if __name__ == "__main__":
