@@ -18,15 +18,6 @@ namespace Silmaril.Logic.Lem.Sugar.Standard.Logical
 open scoped Silmaril.Logic.Lem.Shallow
 open Core
 
-/-- Turn a kernel computation on an exact parse into a certificate for
-the text entry point. The predicate model need not reduce. -/
-def certify {ss} (src : Shallow.Parsed ss) (t : Surface.Target)
-    (q : (D : TypeModel) → Lem.Standard.Predicates D)
-    (h : (Lem.Standard.linkFiles t src.val (some q)).toOption.isSome) :
-    {d : Lem.Standard.Linked t ss // Lem.Standard.linkSources t ss (some q) = .ok d} :=
-  let b := Shallow.success _ h
-  ⟨⟨b.val.1, src.val, src.property, b.val.2⟩, Lem.Standard.linkSources_of_files src.property b.property⟩
-
 /-! A relation may use different carriers in the two positions. The
 outer binder receives its type only through the nested existential. -/
 
@@ -42,8 +33,11 @@ assert no : Full.covers (fun (x:nat) (y:bool) -> false)"]
 variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     (q : (D : TypeModel) → Lem.Standard.Predicates D)
 
-def certificate := certify query t q (by rcases ok with rfl | rfl <;> lem_rfl)
-abbrev linked := (certificate t ok q).val
+include ok in
+theorem checked : (Lem.Standard.linkFiles t query.val (some q)).toOption.isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+def linked := query.standardWith t (some q) (checked t ok q)
 
 def continued := client.resume (linked t ok q) (by rcases ok with rfl | rfl <;> lem_rfl)
 
@@ -78,8 +72,11 @@ def query := lem_files% ["rows.lem" =>
 let bound (p:nat -> bool) (rows:list (bool * nat * nat)) =
   forall ((true,a,b) MEM rows) (m IN {{a;b}}) (n IN m). p n"]
 
-def certificate := certify query t q (by rcases ok with rfl | rfl <;> lem_rfl)
-abbrev linked := (certificate t ok q).val
+include ok in
+theorem checked : (Lem.Standard.linkFiles t query.val (some q)).toOption.isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+def linked := query.standardWith t (some q) (checked t ok q)
 
 abbrev Row := Bool × Nat × Nat
 

@@ -30,11 +30,14 @@ let test38 = forall ((m:set nat) IN {{1;2}; {3;4}; {5;6}}) (n IN m). n < (5:nat)
 variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     (q : (D : TypeModel) → Lem.Standard.Predicates D)
 
-def certificate := certify query t q (by rcases ok with rfl | rfl <;> lem_rfl)
-abbrev linked := (certificate t ok q).val
+include ok in
+theorem checked : (Lem.Standard.linkFiles t query.val (some q)).toOption.isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+def linked := query.standardWith t (some q) (checked t ok q)
 
 theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) :=
-  (certificate t ok q).property
+  query.standardWith_ok (checked t ok q)
 
 def universal := (Shallow.value? (linked t ok q).development ["Exps", "test38"] ⟨0, .bool⟩).get
   (by rcases ok with rfl | rfl <;> lem_rfl)

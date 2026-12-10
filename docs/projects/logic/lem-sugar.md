@@ -134,7 +134,7 @@ classical interpretation. Keep `q` abstract while checking a file to
 avoid evaluating a noncomputable quantifier.
 
 The [examples][logical] use `lem_files%` for a certified parse,
-`Sugar.Standard.Logical.certify` with a kernel reduction of the AST
+[`Shallow.Parsed.standardWith`][shallow] with a kernel reduction of the AST
 checker, and `Shallow.Parsed.resume` for a client importing the first
 file. [`linked_ok` and `continued_ok`][logicalthms] prove success of
 both text entry points for either prover selection and every such
@@ -347,6 +347,7 @@ or acceptance by every [external backend][targets].
 [blocks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
 [literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L915-L921
 [case]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Defs.lean
+[shallow]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
 [logical]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Defs.lean
 [logicalthms]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Thms.lean
 [backend]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Backend.lean

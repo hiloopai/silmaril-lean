@@ -17,7 +17,7 @@ variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     (q : (D : TypeModel) → Lem.Standard.Predicates D)
 
 theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) :=
-  (certificate t ok q).property
+  query.standardWith_ok (checked t ok q)
 
 theorem continued_ok : Lem.Standard.linkAfter (linked t ok q) _ = .ok (continued t ok q) :=
   client.resume_ok _ (by rcases ok with rfl | rfl <;> lem_rfl)
@@ -78,7 +78,7 @@ theorem targets (V : HOL4.FromLem.Family.Supply) :
 namespace Rows
 
 theorem linked_ok : Lem.Standard.linkSources t _ (some q) = .ok (linked t ok q) :=
-  (certificate t ok q).property
+  query.standardWith_ok (checked t ok q)
 
 /-- Inactive rows impose no restriction. Each matching row requires
 the predicate at both endpoints. -/
