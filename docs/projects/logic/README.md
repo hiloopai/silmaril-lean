@@ -17,6 +17,8 @@ interpretations and consistency claims, see [formal rows](../formal-rows.md).
   rooms and corridors over the library's Lean declarations (types and edge endpoints checked by
   Lean, facts with their axioms), an audit of what the registry omits, the pinned Hets logic
   graph the records relate to, and the explorer's graph, table, registry and coverage pages.
+- **[Lem to HOL sequents](lem-targets.md)** — Specialization, shallow interpretation,
+  proof borrowing and model coverage for the HOL sequent institution.
 - **[HOL4 as a target for Lem](logic-hol4.md)** — Qualified constants, typed lowering to HOL,
   Lean implementations and conservative definitions.
 - **[Operational institutions](operational-institutions.md)** — Labelled step institutions
