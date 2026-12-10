@@ -343,7 +343,14 @@ and returns the Boolean tail of the empty dictionary. `installed_empty`
 proves that equation in every later world. No private name, field
 projection or interpretation of an unavailable comparison is exported.
 `checkInactive` accepts a read-only lookup of unavailable schemes.
-The file adapter currently supplies no such names.
+The file adapter supplies `s.visible.unavailable`. Compose
+`Elaboration.Unavailable.adapter` before Directives to check and
+lock the selected empty representation. The
+[pinned default](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L267-L269)
+can then use `defaultCompare` at its original scheme in that private
+scope. `Context.unavailable_symbol` identifies the private symbol by
+canonical key, including for an imported alias. No runtime symbol
+implements the unavailable comparison.
 
 ### Numeric literals
 
