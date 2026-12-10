@@ -77,6 +77,24 @@ logical law. The scalar library can also retain representation sites as
 obligations. When it takes priority, recording a site supplies no
 such equation.
 
+Compose the optional
+[ordering policy](../../../Silmaril/Logic/Lem/Directives/Linker/OrderingTokens/Defs.lean)
+`OrderingTokens.adapter t D` **before** the generic directive adapter.
+For [Basic_classes.lem lines 86–101](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L101)
+it checks the ordered nullary variant and the nominal type, then maps
+the HOL tokens `LESS`, `EQUAL` and `GREATER` to the actual `LT`, `EQ`
+and `GT` constructor symbols. No fresh type or value is allocated.
+The subject must resolve to the matching constructor. A same-typed
+variable, shadowed constructor or swapped token fails.
+[`OrderingTokens.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/OrderingTokens/Thms.lean)
+recovers the site, full scheme and source equation for each active term
+directive in the datatype and ordering policy. `OrderingTokens.tagged`
+uses the datatype's `Exposes` law at that key to identify the term's
+value with the tagged injection. `OrderingTokens.accounts` supports
+template inversion in larger policies. The corpus test replays the
+original block, including inactive OCaml and Coq mappings. Importing
+or independently verifying HOL's `ternaryComparisonsTheory` is separate.
+
 For the standalone policy, `linked_directive` accounts for every active
 directive in the original inputs. `linked_template` gives the checked
 source equation for every selected term representation, inline and
@@ -259,7 +277,7 @@ drawn from ground instances of the translated premises.
 ## Checks and corpus limits
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.Examples +Silmaril.Logic.Lem.Directives.Linker.Tests +Silmaril.Logic.Lem.Directives.Linker.Targets +Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests +Silmaril.Logic.Lem.Directives.Linker.BooleanTokens.Thms +Silmaril.Logic.Lem.Directives.Linker.Examples +Silmaril.Logic.Lem.Directives.Linker.Tests +Silmaril.Logic.Lem.Directives.Linker.Targets +Silmaril.Logic.Lem.Directives.Tests +Silmaril.Logic.Lem.Directives.Inline.Tests +Silmaril.Logic.Lem.Directives.Inline.Targets'
 python3 -B tests/lem/directives.py
 ```
 

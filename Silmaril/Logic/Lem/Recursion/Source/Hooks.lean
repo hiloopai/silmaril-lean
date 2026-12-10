@@ -23,17 +23,17 @@ def Accepted.primitives (q : Accepted w s bs) : Elaboration.Primitives w :=
   letI := w.types
   let g := q.group
   let S := q.header.sig
-  let order := fun δ => measure (rank (S := S) (δ := δ))
-  let dec := g.structural_decreases q.checked w.runtime
+  let order := fun δ => measure (g.height (δ := δ))
+  let dec := fun δ => g.ranked_decreases w.runtime δ q.checked
   { frag := S.fragment
     names := q.header.lookup
     fresh := q.header.fresh
     unique := q.header.unique_key
     reference := S.model fun δ => g.evalWF w.runtime δ (order δ).wf (dec δ)
-    implementation := S.model (g.evalStructural q.checked w.runtime)
+    implementation := S.model (q.eval w.runtime)
     correct := congrArg S.model (funext fun δ =>
-      (g.evalStructural_eq q.checked w.runtime δ).trans (g.evalWF_eq _ δ _ _).symm)
-    abstractModel := fun [_] => S.model (g.evalStructural q.checked w.model) }
+      (q.eval_eq w.runtime δ).trans (g.evalWF_eq _ δ _ _).symm)
+    abstractModel := fun [_] => S.model (q.eval w.model) }
 
 theorem Accepted.install_eq (q : Accepted w s bs) : w.install q.primitives = q.world := rfl
 
@@ -95,7 +95,7 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
   let _ := w.types
   exact ⟨w, _, _, _, _, rfl, x.source, x.active, hp, x.lists, x.accepted.source, _,
     congrArg x.accepted.header.interpreted
-      (x.accepted.group.checkedExtend_eq x.accepted.checked w.runtime)⟩
+      (x.accepted.expand_eq w.runtime)⟩
 
 /-- Use the existing demand semantics for monomorphic unary groups.
 A singleton with extra parameters or quantified types can instead

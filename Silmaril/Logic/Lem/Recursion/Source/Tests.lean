@@ -217,4 +217,39 @@ private def bounded (rhs : String) (xs : List Bool) : Option (Option Bool) := do
 #guard bounded "if x then f xs else false" [true, false] == some none
 #guard bounded "let v = f xs in if x then v else false" [false, true] == some none
 
+/-- One mutual cycle crosses two whole-input calls, including a
+recursive guard, before decreasing list length. -/
+@[expose] public def delegated := "val relay : list bool -> bool
+val every : list bool -> bool
+val scan : list bool -> bool
+let rec relay xs = if scan xs then true else false
+    and every (xs : list bool) = relay xs
+    and scan xs = match xs with
+      | [] -> true
+      | x :: ys -> if x then every ys else false
+    end"
+
+#guard Id.run do
+  let some (s, d) := job delegated | return false
+  let .ok q := check start s .hol 100 d | return false
+  return q.accepted.group.ranked && !q.accepted.group.structural
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run (one (delegated ++ "
+    assert nil : every []
+    assert pass : relay [true; true]
+    assert stop : scan [true; false]
+    assert head : every [false; true]")) t).toOption == some [true, true, false, false]
+
+-- A split may call a higher-priority member only on the tail.
+#guard fails (delegated.replace "every ys" "every xs") "decrease"
+#guard fails (delegated.replace "if scan xs" "if every xs") "decrease"
+#guard fails (delegated.replace "then true" "then relay xs") "decrease"
+#guard fails (delegated.replace "if scan xs" "if scan [true]") "decrease"
+#guard fails "val loop : list bool -> bool let rec loop xs = loop xs
+  declare termination_argument loop = automatic" "decrease"
+#guard fails "val f : list bool -> list bool val g : list bool -> list bool
+  let rec f xs = let ys = g xs in g ys
+      and g [] = [] and g (h :: t) = f t" "decrease"
+
 end Silmaril.Logic.Lem.Recursion.Source.Tests

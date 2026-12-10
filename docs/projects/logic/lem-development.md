@@ -58,8 +58,13 @@ with the admitted identity function at false.
 `Claim.lowers` supplies the derivation in the claim's frozen scope. An
 assertion, lemma or theorem label by itself contributes no law.
 
-An embedding injects symbols at each scheme, preserves canonical keys and
-the data/list links, carries laws forward and respects imports under reduct.
+An embedding injects symbols at each scheme, preserves canonical keys of
+ordinary declarations and [numeric families](lem-numeric.md), carries the
+data/list links and laws forward and respects imports under reduct.
+`Embedding.family_value` compares each family member in any admitted model
+with its value in the reduct. The numeric assignment must satisfy the
+declared ranges. The key retains the entire family even if distinct
+assignments erase to the same Core scheme.
 The functor to presentations is faithful on these embeddings. Reduct keeps
 the nominal model and reads the old symbols through the embedding.
 `Embedding.satisfaction` commutes with assertion renaming. `after_definition`
@@ -153,6 +158,9 @@ renamed through `b.files.extension.hom`. A missing key falls through to
 `b`. For native values, `append_value_eq` compares two successful public
 lookups with the same canonical key and scheme, even through different
 re-exports. The equality holds at every type assignment.
+`familySpec_append` preserves the first recorded public specification
+and its lexical namespace. `Build.familySpec_origin` identifies the
+source declaration and the realized family profile.
 
 With a common import contract and installation policy, `appendEmbedding`
 maps into the development of **both** batches. Satisfaction commutes with

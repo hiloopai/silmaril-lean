@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Numeric.Ieee754.X87Extended80.Storage
 public import Silmaril.X86.Features.State
 
 /-!
@@ -179,19 +180,21 @@ def RC.overflowsToInf (rc : RC) (s : Bool) : Bool :=
 
 /-! ## The 80-bit format -/
 
+open Silmaril.Numeric.Ieee754 (X87Extended80)
+
 /-- The fields of a register image. -/
-def sign80 (x : BitVec 80) : Bool := x.getLsbD 79
-def exp80 (x : BitVec 80) : Nat := (x.extractLsb' 64 15).toNat
-def sig80 (x : BitVec 80) : Nat := (x.extractLsb' 0 64).toNat
+def sign80 (x : BitVec 80) : Bool := X87Extended80.signOfBits x
+def exp80 (x : BitVec 80) : Nat := X87Extended80.exponentOfBits x
+def sig80 (x : BitVec 80) : Nat := (X87Extended80.ofBits x).significand.toNat
 
 def mk80 (s : Bool) (e : Nat) (sig : Nat) : BitVec 80 :=
-  BitVec.ofBool s ++ BitVec.ofNat 15 e ++ BitVec.ofNat 64 sig
+  (X87Extended80.pack s e sig).toBits
 
 /-- The real indefinite: the default QNaN (SDM Vol. 1, Table 4-3). -/
-def indefinite : BitVec 80 := mk80 true 0x7FFF 0xC000000000000000
+def indefinite : BitVec 80 := X87Extended80.indefinite.toBits
 
-def zero80 (s : Bool) : BitVec 80 := mk80 s 0 0
-def inf80 (s : Bool) : BitVec 80 := mk80 s 0x7FFF 0x8000000000000000
+def zero80 (s : Bool) : BitVec 80 := (X87Extended80.zero s).toBits
+def inf80 (s : Bool) : BitVec 80 := (X87Extended80.infinity s).toBits
 
 /-- A classified register value. Finite values carry their exact magnitude
 `m · 2^e`. -/
