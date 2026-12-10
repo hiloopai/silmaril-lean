@@ -77,4 +77,28 @@ def sentence (code : J ↪ ℕ) (j : J) : Pure.Sentence signature :=
 
 def axioms (D : DerivationSystem J) (code : J ↪ ℕ) : Axioms := rules D (sentence code)
 
+/-- Interpret the numeral constructors in the standard individual carrier
+and the judgment predicate by membership in a chosen set of codes. -/
+noncomputable def interpretation (X : Set ℕ) : HOLLight.Model.{u} signature.sig where
+  toTypeModel := TypeModel.standard
+  constant
+    | 0, _, h, _ => (Option.some.inj h) ▸ (ULift.up 0 : Carrier.ind)
+    | 1, _, h, _ => (Option.some.inj h) ▸ (fun x : Carrier.ind => ULift.up (Nat.bit false x.down))
+    | 2, _, h, _ => (Option.some.inj h) ▸ (fun x : Carrier.ind => ULift.up (Nat.bit true x.down))
+    | 3, _, h, _ => (Option.some.inj h) ▸ (fun x : Carrier.ind => Carrier.ofProp (x.down ∈ X))
+    | _ + 4, _, h, _ => nomatch h
+
+noncomputable def interpretationOf (code : J ↪ ℕ) (X : Set J) : Pure.Model.{u} signature :=
+  HOL.expand (interpretation (code '' X))
+
+
+/-- Closed theories of the native rules, lifted to the model universe of Pure. -/
+def nativeRoom (D : DerivationSystem J) : Room.{0, u + 1, u + 1} :=
+  ⟨J, Cat.of (Discrete (ULift.{u + 1} (Syntactic.Theory (nativeER D)))),
+    fun M j => j ∈ M.as.down.sentences⟩
+
+/-- The fixed native judgment language as a one-signature institution. -/
+abbrev native (D : DerivationSystem J) : CoIns.{0, 0, 0, u + 1, u + 1} :=
+  Syntactic.oneSignature (nativeRoom.{u} D)
+
 end Silmaril.Logic.Isabelle.Logics.Ground
