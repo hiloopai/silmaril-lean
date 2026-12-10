@@ -15,7 +15,7 @@ inductive Size where
   /-- Capacity on entry, bounded by the logical transfer count on success. -/
   | transfer (arg : Slot) (stride : Nat := 1) (header : Nat := 0)
   | pages (arg : Slot)
-  | fdset | mountId
+  | fdset | mountId | cpuMask
   deriving Repr, DecidableEq
 
 inductive Rule where
@@ -27,7 +27,7 @@ inductive Rule where
   | message (arg : Slot) (receive : Bool)
   | messages (receive : Bool)
   | mmap (packed : Bool)
-  | virtual
+  | virtual | shadowToken | msgCopy
   | maskPair (arg : Slot)
   | sized (arg : Slot) (dir : Direction) (sizeOffset defaultSize : Nat)
   | handle (arg : Slot) (output : Bool)
@@ -50,7 +50,7 @@ def Rule.covers (r : Rule) (i : Slot) : Bool :=
   | .clone => i == 2 || i == 3 || i == 4
   | .messages _ => i == 1
   | .mmap packed => packed && i == 0
-  | .virtual | .command _ | .external _ => false
+  | .virtual | .shadowToken | .msgCopy | .command _ | .external _ => false
 
 namespace Rules
 
@@ -155,7 +155,7 @@ def io (s : Signature) : Option (List Rule) :=
   | "epoll_pwait" | "epoll_pwait2" =>
     some ([.region 1 .output (.transfer 2 12), .region 4 .input (.count 5) true] ++
       if s.name == "epoll_pwait2" then [rd 3 16 true] else [])
-  | "epoll_ctl" => some [rd 3 12 true]
+  | "epoll_ctl" => some [rd 3 12]
   | "select" | "_newselect" | "pselect6" | "pselect6_time64" =>
     if s.mode == .i386 && s.name == "select" then
       some [rd 0 20, .external "packed select pointers"]
@@ -210,7 +210,7 @@ def time (s : Signature) : Option (List Rule) :=
   | "semop" => some [.region 1 .input (.count 2 6)]
   | "semtimedop" | "semtimedop_time64" => some [.region 1 .input (.count 2 6), rd 3 t true]
   | "msgsnd" => some [.region 1 .input (.count 2 1 w)]
-  | "msgrcv" => some [.region 1 .output (.transfer 2 1 w)]
+  | "msgrcv" => some [.msgCopy, .region 1 .output (.transfer 2 1 w)]
   | _ => none
 
 def process (s : Signature) : Option (List Rule) :=
@@ -240,7 +240,7 @@ def process (s : Signature) : Option (List Rule) :=
   | "oldolduname" => some [wr 0 45]
   | "sysinfo" => some [wr 0 (if w == 8 then 112 else 64)]
   | "setdomainname" | "sethostname" => some [.region 0 .input (.count 1)]
-  | "sched_setaffinity" => some [.region 2 .input (.count 1)]
+  | "sched_setaffinity" => some [.region 2 .input .cpuMask]
   | "sched_getaffinity" => some [.region 2 .output (.transfer 1)]
   | "sched_setparam" => some [rd 1 4]
   | "sched_getparam" => some [wr 1 4]
@@ -273,7 +273,8 @@ def process (s : Signature) : Option (List Rule) :=
 def misc (s : Signature) : Option (List Rule) :=
   match s.name with
   | "mmap" => some [.mmap (s.mode == .i386)]
-  | "mmap2" | "map_shadow_stack" => some [.mmap false]
+  | "mmap2" => some [.mmap false]
+  | "map_shadow_stack" => some [.mmap false, .shadowToken]
   | "mprotect" | "pkey_mprotect" | "munmap" | "mlock" | "mlock2" | "munlock"
   | "set_mempolicy_home_node" | "msync" | "madvise" | "mseal" | "remap_file_pages" => some [.virtual]
   | "mremap" => some [.virtual, .external "mremap flags and destination"]

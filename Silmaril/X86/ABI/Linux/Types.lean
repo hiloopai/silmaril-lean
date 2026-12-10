@@ -139,7 +139,8 @@ abbrev Errno := {k : Nat // 1 ≤ k ∧ k ≤ 4095}
 def Errno.raw (k : Errno) (m : Mode) : BitVec m.regBits :=
   BitVec.ofInt m.regBits (-(k.val : Int))
 
-/-- Linux's reserved interval is [-4095, -1], even for address results. -/
+/-- Conventional error decoding, including address results. The raw word
+alone cannot distinguish a negative F_GETOWN owner from an errno. -/
 def errno? {n : Nat} (w : BitVec n) : Option Nat :=
   if -4095 ≤ w.toInt ∧ w.toInt < 0 then some (-w.toInt).toNat else none
 
@@ -155,12 +156,31 @@ structure ReturnValue (s : Signature) where
   resumes : s.flow.canResume (errno? raw).isSome = true
   deriving DecidableEq
 
+/-- Unsigned bits outside the conventional errno interval. This is a
+register classification, without evidence of the kernel's actual outcome. -/
 def ReturnValue.success? {s : Signature} (r : ReturnValue s) : Option Nat :=
   if (errno? r.raw).isSome then none else some r.raw.toNat
 
 /-- The signed register view, including negative successful words outside
 the reserved error interval. -/
 def ReturnValue.signed {s : Signature} (r : ReturnValue s) : Int := r.raw.toInt
+
+/-- Interpretations of the word, without choosing an outcome in the
+overlapping F_GETOWN range. The process group ID and errno have the
+same positive magnitude. -/
+inductive ResultReading (bits : Nat) where
+  | value (raw : BitVec bits)
+  | errnoCandidate (number : Nat)
+  | processGroupOrErrno (number : Nat)
+  deriving Repr, DecidableEq
+
+def ReturnValue.reading {s : Signature} (r : ReturnValue s) (a : Arguments s) :
+    ResultReading s.mode.regBits :=
+  match errno? r.raw with
+  | none => .value r.raw
+  | some n =>
+    if (s.name == "fcntl" || s.name == "fcntl64") && a.nat 1 == 9 then .processGroupOrErrno n
+    else .errnoCandidate n
 
 /-- A successful exec or sigreturn transfers control. -/
 inductive Completion (s : Signature) where

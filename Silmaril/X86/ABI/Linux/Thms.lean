@@ -126,6 +126,20 @@ theorem first_nul {s : Signature} (q : Query s) (p fuel k n : Nat)
       ∀ j, k ≤ j → j + 1 < n → ∃ v, q.scalar q.before (p + j) 1 = some v ∧ v ≠ 0 :=
   Proofs.first_nul q p fuel k n h
 
+theorem recvfrom_overlap {s : Signature} (q : Query s)
+    (hr : Rule.socketOutput 4 5 true ∈ s.rules) (hn : s.name = "recvfrom")
+    (addr : q.args.nat 4 ≠ 0)
+    (hazard : Iovec.overlaps ⟨q.args.nat 5, 4⟩ ⟨q.args.nat 1, q.args.nat 2⟩ = true) :
+    ⟨some 5, some (q.args.nat 5), .metadataOverlap⟩ ∈ q.footprint.issues :=
+  Proofs.recvfrom_overlap q hr hn addr hazard
+
+theorem short_batch {s : Signature} (q : Query s) (receive : Bool) (n : Nat)
+    (hr : Rule.messages receive ∈ s.rules) (result : q.success? = some n)
+    (short : n < q.messageLimit receive) :
+    ⟨some 1, some (q.args.nat 1 + n * (8 * s.mode.pointerBytes)), .possibleAttempt n⟩ ∈
+      q.footprint.issues :=
+  Proofs.short_batch q receive n hr result short
+
 theorem uncovered_pending {s : Signature} (q : Query s) (rules : List Rule) (i : Slot)
     (h : i ∈ s.uncovered rules) :
     Effect.pending ⟨some i, some (q.args.nat i), .external (s.field i).cType⟩ ∈ q.evaluate rules :=

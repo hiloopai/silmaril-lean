@@ -88,7 +88,10 @@ def Call.replyRanges (req : Call Arguments) (reply : registers.Response req) :
   | .unknown _ raw => [.pending ⟨none, none, .unknownSelector raw.eax⟩]
 
 /-- Supply the original snapshot again to resolve pre-state pointers, even
-when a result buffer has overwritten the descriptor or aliases another one. -/
+when a result buffer has overwritten the descriptor or aliases another one.
+This raw helper does not check agreement with the snapshot or limits used
+for the entry tree. Precondition.Represents and Postcondition.Represents
+can enforce agreement using the same initial memory and limits. -/
 def Call.replyWith? (req : Call Precondition) (rax : Word)
     (before after : Snapshot := .empty) (limits : Limits := {}) : Option (memory.Response req) :=
   match req with

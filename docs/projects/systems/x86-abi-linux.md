@@ -31,7 +31,11 @@ kernel execution nor a C library calling convention.
 5. On an existential register request use `req.ranges`, `req.reply? rax`
    and `req.replyRanges reply`. On an enriched request use `req.objects`,
    `req.replyWith? rax before after` and `req.replyObjects reply`.
-   Replies have the type selected by the original request. An unknown call
+   `replyWith?` uses the supplied entry snapshot and limits anew. It
+   does not check that they agree with the original `dispatchWith` or
+   that overlapping slices agree. Retain the same consistent entry
+   snapshot and limits, or use `full.Holds` to check both trees against
+   the same machine memory. Replies have the type selected by the original request. An unknown call
    retains the raw result and emits an unknown-selector obligation.
 
 The [regressions](../../../tests/x86/abi-linux/Regression.lean) exercise both
@@ -79,6 +83,12 @@ The generic answer has separate register and memory completeness flags.
 Pointee queries filter by originating slot and direction, retaining nested
 objects and their order. Any residual in the tree makes the pointee answer
 incomplete across slots because one operand can determine another's size.
+A complete answer enumerates the **logical locations of the requested
+field** under the rule and its observation assumptions. A positive overlap
+means a modeled location intersects the probe, possibly in a conditional
+envelope. A negative overlap excludes only those field locations. It gives
+no bound on all kernel accesses or changes to memory. An incomplete
+answer can report a positive overlap or leave the probe unresolved.
 Use the Linux tree directly for payloads, issue reasons and virtual mappings.
 `selector entry st` returns an optional signature. For an unknown selector
 use `dispatch` to retain the raw packet.
@@ -88,9 +98,38 @@ cover register observations, installation, lifting and forgetting payloads,
 uniqueness at fixed states and limits, and lossless conversion of operand
 ranges. The [checked examples](../../../tests/x86/abi-linux/Contract.lean)
 prove an i386 readv observation and query its descriptor, nested buffer
-and short return. These are relations on data at an ordinary continuation.
+and short return. They also exhibit `full.Holds` states with an overwritten
+socket length and an uncounted datagram. These are relations on data at an
+ordinary continuation.
 They assert neither that the kernel took that step nor that missing payloads
 are accessible.
+
+### Opt-in byte preservation
+
+`full.Holds` checks specific trees against the two memories at fixed
+limits. `full.Step` existentially hides the trees and limits. Given a
+register observation, both trees can always be formed from the memory
+pair, even if some payloads are absent. The theorem `full_step_iff`
+therefore identifies `full.Step s b a` with `bare.Step s b.core a.core`.
+Neither requires the memories to agree outside the queried locations.
+
+If a client can independently justify preservation, it can add
+`LogicalFrame post.objects b.memory a.memory` to its premises. This
+requires resolved logical write ranges and the process library's
+[`Memory.WritesWithin`](../../../Silmaril/Process/Memory.lean) for their
+union. That predicate freezes mapping metadata and preserves backing bytes
+outside the union. It generally does not apply to operations that create,
+remove or change mappings.
+
+Use `writeOverlap post.objects probe` to test **all** logical outputs.
+With the frame and a result of `some false`, `frame_byte` preserves
+each backing entry in the probe and `frame_readWith` preserves checked
+reads across it. A negative answer for a single slot is insufficient.
+`frame_of_writeBytes` provides the assumption for a single checked store
+within a known output span. The examples derive preservation for a short
+read using such a store and separately prove that a valid readv step can
+violate the optional frame. The library makes no claim that Linux
+execution supplies this assumption.
 
 ## Register profile
 
@@ -124,7 +163,14 @@ the codec. Keep `observe`'s raw packet if those discarded bits matter.
 `ReturnValue s` retains a full-width word and evidence of an ordinary
 continuation. `errno?` recognizes signed values from -4095 through -1.
 `success?` gives the unsigned bits outside that interval, and `signed`
-gives the signed view. Result kinds are descriptive hints, defaulting to
+gives the signed view. These are conventional bit classifications.
+For [F_GETOWN][getown] a successful process group ID of 42 yields -42,
+indistinguishable in this observation from errno 42. For the corresponding
+fcntl or fcntl64 arguments, `r.reading args` returns
+`.processGroupOrErrno 42`. Other negative words in the interval are
+`.errnoCandidate` and words outside it are `.value`. The effect evaluator
+uses the conventional classification, so an ambiguous return can leave a
+partial-error obligation. Result kinds are descriptive hints, defaulting to
 kernel long. Success, validity of a descriptor, and consistency with the
 request are not inferred from the machine state. Exit and exit_group have
 no `ReturnValue`. Exec resumes only on error. Sigreturn restores context.
@@ -147,7 +193,7 @@ decodes fields needed to follow pointers or determine lengths.
 * Counts, strides, page counts, NUL terminators, nested pointer arrays,
   iovecs, msghdr and mmsghdr, socket length cells, file handles, xattr_args
   and size/version headers can determine spans. A short transfer is clamped
-  to capacity. A message batch uses the returned message count and the
+  to a stable capacity. A message batch uses the returned message count and the
   per-message byte counts separately. Pointer discovery uses the entry
   snapshot. Supply the same entry snapshot for post queries.
 * Before return, outputs describe capacity and possible conditional stores.
@@ -178,6 +224,76 @@ The request/reply families `registers` and `memory` fill
 do not require a particular kernel step or assert a frame outside the queried
 locations. The existing [allocator syscall model](../../../Silmaril/X86/Sys/Defs.lean)
 has its own execution assumptions.
+
+### Conditional operands
+
+* [i386 sched_setaffinity][mask32] rounds the CPU mask import up to a
+  four-byte word. [Native and x32][mask64] import bytes. The kernel can
+  first clamp the request to its configured mask size. The range is the
+  caller-sized envelope including compat rounding.
+* [Msgrcv][msgcopy] with MSG_COPY and IPC_NOWAIT, without MSG_EXCEPT,
+  may read up to msgsz bytes from the start of msgp before receiving.
+  This input is independent of the returned count. Configuration and
+  the IPC namespace limit can suppress or shorten the import. Output
+  includes the type word and the transferred message body.
+* [Epoll control][epoll] ignores the event for DEL. ADD and MOD require
+  a non-null event. [File attribute calls][fileattr] accept a
+  [null path with AT_EMPTY_PATH][emptyname]. Other non-null paths still
+  require a terminator.
+* [Map_shadow_stack][shstk] with flag 1 places an [eight-byte restore
+  token][token] at the returned base plus requested size minus eight,
+  before page rounding. The native output layout stores the expected
+  value, the top address with bit zero set. Query slot zero or the
+  result's write/pointee location. The ordinary entry-writable snapshot
+  can have no payload there because the mapping is new. The expected
+  value does not attest to the actual bytes. A missing result, invalid
+  token extent or compat address limit leaves the query unresolved.
+
+### Socket lengths and partial message batches
+
+Linux [receives the payload][recvfrom] before [reading the source address
+capacity][moveaddr]. It then writes the reported address size before
+copying the address. Entry and return snapshots alone can miss the
+intermediate capacity. For example, the payload can replace a zero capacity
+with 16. When the payload capacity overlaps the four-byte length cell,
+`metadataOverlap` leaves the address unresolved and retains the larger of
+the entry and reported sizes as a possible extent. If the address copy
+itself could clobber the cell, the original capacity survives. The same
+output-versus-cell check applies to accept, name queries, getsockopt and
+the LSM size rules. [LSM module enumeration][lsm] also writes the size
+before copying the list. [File handles][fhandle] copy the header last
+together with the handle, after the mount ID store.
+
+[Recvmsg][recvmsg] can reread the name length after payload and ancillary
+writes. The model tests full write capacities for intersection with the
+header. For batched calls it checks all counted headers, their iovec
+tables, and timeout writeback. Disjoint half-open virtual address ranges
+pass without an alias obligation. The model assumes no concurrent
+modifications or distinct virtual addresses aliasing the same backing.
+Where a metadata overlap is possible, the sampled sizes and pointers
+cannot establish exhaustiveness. A traversal limit or missing metadata
+also leaves an obligation.
+
+[Recvmmsg][recvmmsg] and [sendmmsg][sendmmsg] count a message only after
+storing its length. An error after transferring the next message can be
+hidden by a positive return. For a returned count below the effective
+limit, the post query keeps the counted prefix and a separate possible
+entry at the next zero-based index. That entry uses the original header
+and buffer capacities, ignoring its final length fields. The
+`possibleAttempt` obligation remains even if all snapshots are available.
+The call may have stopped without attempting that entry. Sendmmsg's
+effective limit is capped at 1,024. The laws `recvfrom_overlap`,
+`short_batch` and `Contract.unresolved_overlap` ensure that the identified
+hazards prevent a definite negative pointee overlap.
+
+The synthetic native recvfrom fixture uses the same address `0x20000`
+for the four-byte payload and the length cell. The payload changes zero
+to little-endian 16, and the result is 4. The IPv4 address occupies
+16 bytes at `0x30000`. In the native batch fixtures the two 64-byte
+headers start at `0x20f88`. The second length lies on the read-only
+page at `0x21000`. A result of 1 leaves possible effects at the second
+payload, `0x50000`, alongside the first at `0x40000`. The tests query
+receive writes and send reads using modeled memory only.
 
 ## Coverage at v6.18
 
@@ -266,3 +382,19 @@ scripts/check-layout.sh
 [stat]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/include/uapi/asm/stat.h
 [wait]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/exit.c
 [ni]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/sys_ni.c
+[recvfrom]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2269-L2302
+[moveaddr]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L276-L307
+[recvmsg]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2824-L2876
+[recvmmsg]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2973-L3076
+[sendmmsg]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/net/socket.c#L2728-L2794
+[lsm]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/security/lsm_syscalls.c#L96-L119
+[fhandle]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/fs/fhandle.c#L43-L111
+[getown]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/fs/fcntl.c#L501-L510
+[mask32]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/compat.c#L110-L217
+[mask64]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/kernel/sched/syscalls.c#L1254-L1287
+[msgcopy]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/ipc/msg.c#L1040-L1119
+[epoll]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/fs/eventpoll.c#L2396-L2404
+[fileattr]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/fs/file_attr.c#L374-L470
+[emptyname]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/include/linux/fs.h#L2927-L2936
+[shstk]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/kernel/shstk.c#L545-L571
+[token]: https://github.com/torvalds/linux/blob/7d0a66e4bb9081d75c82ec4957c50034cb0ea449/arch/x86/kernel/shstk.c#L50-L125

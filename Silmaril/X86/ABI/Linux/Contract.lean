@@ -69,6 +69,13 @@ def userObjects {m : Mode} (tree : Linux.Footprint m) (q : ABI.Query Location) :
   | .operand i, .pointee =>
     let ranges := byteRanges (areas tree i q.direction)
     { ranges with complete := ranges.complete && tree.issues.isEmpty }
+  | .result, .pointee =>
+    if q.direction = .read then .empty else
+      let ranges := byteRanges (tree.writes.filter fun a =>
+        match a.layout with
+        | .shadowToken _ => true
+        | _ => false)
+      { ranges with complete := ranges.complete && tree.issues.isEmpty }
   | _, _ => .empty
 
 def selector (e : Entry) (st : State) : Option Signature := select e (observe e st).eax
@@ -97,5 +104,21 @@ def full : ABI.Contract Signature MState MState width where
   post _ st limits p final r := r.Represents p.args final.core st.memory final.memory limits
   inputs s _ p q := ⟨inputRegs s q, userObjects p.objects q⟩
   outputs _ _ _ r q := ⟨outputRegs r.result q, userObjects r.objects q⟩
+
+/-- Union of all modeled output locations, including nested objects.
+A disjointness test for just one field cannot exclude the other writes. -/
+def logicalWrites {m : Mode} (tree : Linux.Footprint m) : Ranges ByteRange :=
+  let all := byteRanges tree.writes
+  { all with complete := all.complete && tree.issues.isEmpty }
+
+def writeOverlap {m : Mode} (tree : Linux.Footprint m) (probe : ByteRange) : Option Bool :=
+  (logicalWrites tree).test fun r => decide (r.Overlaps probe)
+
+/-- Optional extra hypothesis for clients that can justify a frame.
+Requires resolved logical writes, unchanged mappings and preservation
+outside the combined write ranges. Neither contract asserts it. -/
+def LogicalFrame {m : Mode} (tree : Linux.Footprint m) (before after : Process.Memory) : Prop :=
+  (logicalWrites tree).complete = true ∧
+    before.WritesWithin after (fun p => ∃ r ∈ (logicalWrites tree).known, r.Contains p)
 
 end Silmaril.X86.ABI.Linux.Contract
