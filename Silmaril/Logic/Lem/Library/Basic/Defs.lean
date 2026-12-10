@@ -9,7 +9,15 @@ public import Silmaril.Logic.Lem.Directives.Linker.Declaration
 namespace Silmaril.Logic.Lem.Library.Basic
 open Core Elaboration
 
-def Op.publication (o : Op) : Publication := {values := [o.name]}
+def structuralSite : Publication := {values := [Op.structural.name]}
+
+/-- The prover targets have no body for this specification. The pair algorithm
+is available separately, without adding a prover symbol. -/
+def pairSite : Publication := {metadata := ["unavailable " ++ Op.pairBy.name]}
+
+def Op.publication : Op → Publication
+  | .structural => structuralSite
+  | .pairBy => pairSite
 
 inductive Specifies (s : Scope) (o : Op) : Surface.DeclNode → Prop where
   | intro {x ty sig} : s.path = ["Basic_classes"] → x.val = o.name →
@@ -33,8 +41,10 @@ def notationSite (x : String) : Publication :=
 
 inductive Declaration (t : Surface.Target) (w : Frame) (s : Scope) :
     Surface.DeclNode → Publication → Frame → Prop where
-  | value {o d v} : Specifies s o d → w.lookup o.key = none → o.Realized v →
-      Declaration t w s d o.publication v
+  | value {d v} : Specifies s .structural d → w.lookup Op.structural.key = none →
+      Op.structural.Realized v → Declaration t w s d structuralSite v
+  | unavailable {d} : Specifies s .pairBy d → w.lookup Op.pairBy.key = none →
+      Declaration t w s d pairSite w
   | printer {id token dst} : (t == dst) = true → s.path = ["Basic_classes"] → infixToken t id.val = some token →
       s.visible.Resolves [id.val] (s.key id.val) → Directives.Linker.locked t s.visible ⟨id, []⟩ (s.key id.val) = false →
       (w.lookup (s.key id.val)).map Sigma.fst = some Op.structural.scheme →
@@ -58,6 +68,22 @@ def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Public
 
 variable {t : Surface.Target} {r : Rules} {D : TypeModel}
 
+def installOp (inc : (rules t).Included r) (ht : Adapter.prover t = true)
+    (w : World) (hr : w.rules = some r) (q : Option (@Sugar.Full w.types _ w.runtime))
+    (s : Scope) (d : Surface.Decl) (p : Publication) :
+    (o : Op) → w.lookup o.key = none → Specifies s o d.val → p = o.publication → Check (Installation w s d p)
+  | .pairBy, fresh, origin, pub =>
+    if (s.exports.symbols.sources.lookup (s.key ("unavailable " ++ Op.pairBy.name))).isSome then
+      reject d.span "duplicate unavailable Basic_classes specification"
+    else .ok ⟨w, .id w, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, pub.symm ▸ .unavailable origin fresh⟩⟩
+  | .structural, fresh, origin, pub => do
+    let L := Sugar.Library.mk (w.dataIncludes hr rfl) (w.listsIncludes hr rfl)
+    let some q := q | reject d.span "structural equality needs a full predicate interpretation"
+    let u := structural L q
+    let v := w.extend Op.structural.key Op.structural.scheme u
+    have value : Op.structural.Realized v.frame := ⟨.inr .fresh, rfl, structural_law L q⟩
+    return ⟨v, .add w _ _ u fresh, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, pub.symm ▸ .value origin fresh value⟩⟩
+
 /-- The source checker and term builder are executable for any certified
 symbol map. They never apply the polymorphic comparator during installation. -/
 def install (inc : (rules t).Included r) (ht : Adapter.prover t = true)
@@ -73,14 +99,8 @@ def install (inc : (rules t).Included r) (ht : Adapter.prover t = true)
         match fresh : w.lookup o.key with
         | some _ => reject span "duplicate Basic_classes comparison"
         | none => do
-          let L := Sugar.Library.mk (w.dataIncludes hr rfl) (w.listsIncludes hr rfl)
-          let some ⟨u, law⟩ := compile L q o
-            | reject span "structural equality needs a full predicate interpretation"
-          let v := w.extend o.key o.scheme u
-          have value : o.Realized v.frame := ⟨.inr .fresh, ite_eq_left rfl, law⟩
           have origin : Specifies s o (.spec x none ty) := .intro h.1 h.2.1 h.2.2.1 hsig h.2.2.2.1
-          return ⟨v, .add w o.key o.scheme u fresh, r, hr, inc.2.2.1 _ _ _ _ _
-            ⟨ht, h.2.2.2.2.symm ▸ .value origin fresh value⟩⟩
+          installOp inc ht w hr q s _ p o fresh origin h.2.2.2.2
       else reject span "invalid Basic_classes comparison specification"
   | ⟨span, .directive (.termRep dst .function ⟨id, []⟩ [] (.operator .default token))⟩ => do
     (s.visible.resolve span [id.val]).bind fun ⟨k, resolved⟩ => do
