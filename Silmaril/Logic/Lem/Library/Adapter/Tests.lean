@@ -65,6 +65,24 @@ assert at_bool : failwith \"y\"")
 #guard (run .isabelle [failure]).toOption == some [false]
 #guard rejects "assert_extra" "val failwith : string -> bool" "no matching external"
 #guard rejects "assert_extra" "open import {hol} `otherTheory`" "unsupported active backend"
+#guard rejects "string" "open import {hol} `stringTheory` `lemTheory`" "unsupported active backend"
+#guard rejects "num" "open import {hol} `integerTheory`" "unsupported active backend"
+#guard rejects "test" "open import {hol} `ternaryComparisonsTheory`" "unsupported active backend"
+#guard rejects "basic_classes" "open import {hol} `ternaryComparisonsTheory` assert x : LESS"
+  "unbound value"
+
+private def basicImport := ("basic_classes.lem", "open import {hol} `ternaryComparisonsTheory`")
+
+#guard match linkSourcesWith (rules .hol .unit) (Scalar.types .unit) (standard .hol .unit) [basicImport] with
+  | .ok b => match b.development.files.jobs with
+    | [.install _ _ p] => p == importSite
+    | _ => false
+  | .error _ => false
+
+#guard match linkSourcesWith (rules .isabelle .unit) (Scalar.types .unit) (standard .isabelle .unit) [basicImport] with
+  | .ok b => b.development.files.jobs.isEmpty
+  | .error _ => false
+
 #guard rejects "bool" "declare {hol} rename module = foo declare {hol} rename module = bar" "duplicate"
 #guard rejects "string" "val stringLength : string -> nat
   declare hol target_rep function stringLength x y = `LENGTH`" "invalid library representation"

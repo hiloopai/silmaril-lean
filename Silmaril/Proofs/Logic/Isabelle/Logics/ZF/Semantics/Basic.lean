@@ -11,6 +11,14 @@ open FOL (Term Formula eval holds)
 
 variable {M : Type*} [Membership M M] (A : Algebra M) {k l : ℕ} (η : Fin k → M)
 
+theorem subst_mem (a b : Term k) (σ : Fin k → Term l) :
+    (mem a b).subst σ = mem (a.subst σ) (b.subst σ) := by
+  unfold mem
+  simp only [Formula.subst]
+  congr 1
+  funext i
+  rcases (show ∀ j : Fin 2, j = 0 ∨ j = 1 by decide) i with rfl | rfl <;> rfl
+
 private theorem holds_iff (P Q : Formula k) :
     holds (model A) η (P.iff Q) ↔ (holds (model A) η P ↔ holds (model A) η Q) :=
   ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.1, h.2⟩⟩

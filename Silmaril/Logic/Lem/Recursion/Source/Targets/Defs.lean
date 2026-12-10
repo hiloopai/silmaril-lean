@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Source
+public import Silmaril.Logic.Lem.Recursion.Spine.Targets
 public import Silmaril.Logic.Lem.Recursion.Targets.Thms
 public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
 
@@ -17,7 +18,7 @@ open HOL4.FromLem (Library Link Agrees)
 /-- Keep the original source bindings, their order within each function
 and the designated interpretation. HOL4 needs a separated type library
 and distinct names for the constants of the enlarged fragment. -/
-def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
+def GroupRealized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
   ∃ (w : World) (h : Header w s bs) (g : Group w.frag h.sig),
     Standard w.frame ∧
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
@@ -30,5 +31,10 @@ def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop 
         B.Separated → Function.Injective L.name →
         ∃ A : HOL4.Model H, HOL4.FromLem.Standard B A.families ∧ Agrees L (N.sum builtinModel) A ∧
           ∀ e ∈ g.hol4Equations L, (HOL4.room H).Sat (.mk A) e
+
+/-- The same source declaration, with witnesses in all three targets.
+Curried definitions retain their portable Core body. -/
+def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
+  GroupRealized s bs after ∨ Spine.Realized s bs after
 
 end Silmaril.Logic.Lem.Recursion.Source
