@@ -1,58 +1,66 @@
-# x86 CPUID abstract data
+# CPUID abstract data and assembly
 
-This contribution introduces `Silmaril.X86.CPUID`, a first abstract-data API
-for register observations.  It is intentionally a **lossless raw layer**:
-unknown leaves, ECX subleaves, reserved bits, and future values remain values
-rather than being rejected or silently normalized.
+Import [`Silmaril.X86.CPUID`](../../../Silmaril/X86/CPUID.lean) for the raw
+oracle, exact register codecs, wire execution laws and bundle specifications.
+A `CPUIDQuery` retains both input words. `CPUIDImplementation.result`
+returns four raw words for every query, even an unavailable one.
 
-## Register sets and representations
+## Which registers represent a value?
 
-`CPUID.Register` names full general-purpose registers, 32-bit views, pointer
-names, and segment names. `CPUID.RegisterSet` names reusable subsets including
-`gpr64`, `gpr32`, `pointers`, `segments`, `general`, `all`, and the CPUID output
-sets. `CPUID.RegisterFile` is a total carrier and may contain additional state.
-`SimplyRepresented α S` supplies a representation, a parser, and the
-round-trip/injectivity laws. `PartialRepresentation` adds the converse law;
-`TotalRepresentation` states parser totality. The notation `α -|> S` names the
-relation without conflating it with a machine's legality predicate.
+The [codec instances](../../../Silmaril/X86/CPUID/Codec/Defs.lean) connect
+each value to `Silmaril.X86.Registers S`. The selection equivalences work
+in both directions for every bit pattern.
 
-The first slice represents CPUID leaf 0's vendor triple in EBX/EDX/ECX order
-and leaf 1's four raw words in EAX/EBX/ECX/EDX order. The leaf-0 maximum is not
-part of the vendor triple: callers must retain it separately in `CPUIDWords`.
-The existing `Ext.Wire.CpuidReply` is connected by proved `toReply`/`ofReply`
-round trips.
+| Value | Selection | Ordered tuple |
+| --- | --- | --- |
+| `CPUIDLeaf` | `Sets.leaf` | `eaxSelection` for EAX |
+| `CPUIDQuery`, `Specs.TypedQuery` | `Sets.input` | `inputSelection` for EAX, ECX |
+| `VendorTriple` | `Sets.vendor` | `vendorSelection` for EBX, EDX, ECX |
+| `CPUIDWords`, `Leaf0`, `Leaf1`, `CPUIDResult l`, `Specs.TypedResult q` | `Sets.output` | `outputSelection` for EAX, EBX, ECX, EDX |
 
-## Interpretation and architecture connection
+The output tuple reuses `Ext.Wire.CpuidReply`. `outputCodec` accepts an
+equivalence to `CPUIDWords`, allowing further lossless page interpretations
+to inherit the same codecs. `vendor_projection` and `leaf_projection`
+relate parsing a subset to parsing the larger selection. `Leaf0` retains
+the maximum from EAX. The vendor bytes have no required character encoding.
 
-`Leaf1` exposes named interpretations for stepping, model, family, FPU, VME,
-APIC, SSE, SSE2, SSE3, and AVX bits while retaining all four source words.
-This distinction matters: a feature bit can be gated independently from the
-availability of a whole leaf, and neither operation should erase opaque data.
-`CPUIDImplementation` is a total raw oracle over `CPUIDLeaf`; `CPUIDLawful` is
-an additional predicate, not baked into the representation. Its `platform`
-method feeds the existing `Ext.Wire` CPUID execution model, whose state bridge
-reads EAX/ECX and writes zero-extended EAX/EBX/ECX/EDX.
+See the [register guide](x86-registers.md) for the four sound and complete
+capabilities, predicate refinement and carriers with additional state.
+The [examples](../../../Silmaril/X86/CPUID/Examples.lean) exercise exact
+observations, rejection cases and calling conventions.
 
-The existing x86 architecture fragment already treats overlapping views such
-as EAX/AX/AL as views of a full storage cell rather than independent cells.
-This API follows that invariant and is suitable for later integration with
-calling conventions and typed register footprints.
+## What does executing CPUID establish?
 
-## Scope and limits
+[`Wire.Thms`](../../../Silmaril/X86/CPUID/Wire/Thms.lean) checks the
+unprefixed bytes `0F A2` and their execution in the local x86 model.
+`inputQuery` parses EAX and ECX **before** the writes. `post_output`
+proves that parsing the retired output equals the oracle answer.
+`post_representation` identifies the entire selected poststate with the
+encoding of that answer.
 
-This is the first bounded slice, not a claim to cover every CPUID leaf or every
-register class semantically. Segment/control/debug/vector registers are named
-where useful but their architectural descriptor state is not modeled here.
-Leaf 2+ interpretation, MSR-gated leaf restrictions, QEMU configuration
-spaces, monotone feature-specification classes, and a macro-generated complete
-bitset vocabulary remain follow-up work. No hardware correspondence theorem is
-claimed.
+All four GPRs contain zero-extended 32-bit results. Every alias of every
+other GPR is unchanged. Flags, FS.base and memory are preserved.
+The register effect alone leaves RIP alone. Retirement advances RIP by
+two bytes. `sysv_saved_iff` shows exactly when the instruction preserves
+the System V callee-saved registers. The new RBX must equal the old RBX.
+A wrapper can save and restore RBX when this is not guaranteed.
 
-## References
+The optional [`CPUID.Fragment.Thms`](../../../Silmaril/X86/CPUID/Fragment/Thms.lean)
+connects this poststate to the existing processor profile and architecture
+fragment. Given the same platform, a fetch beginning with these bytes and
+execute permission for both, `step_cpuid` proves retirement with the
+changed core and the same extended storage and memory.
 
-* Intel 64 and IA-32 Architectures Software Developer's Manual, Vol. 2A,
-  `CPUID` instruction: <https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html>
-* OSDev x86-64 register overview (register naming reference):
-  <https://wiki.osdev.org/CPU_Registers_x86-64>
-* Existing executable model: `Silmaril/X86/Ext/Wire/Semantics.lean` and
-  `Silmaril/X86/Features/Cpuid/Extension.lean`.
+## How do specifications apply?
+
+The input determines the index of the result. Raw output words alone cannot
+identify which query produced them. [`post_typed` and `post_project`](../../../Silmaril/X86/CPUID/Thms.lean)
+connect actual execution to query-indexed results and projections of bundle
+predicates. Codecs preserve arbitrary bits. Availability, lawfulness,
+MSR effects, selected QEMU profiles and CpuInfo extraction are described
+in the [Specs guide](x86-cpuid-specs.md). These are proofs about the local
+model and its stated assumptions. Hardware correspondence is outside scope.
+
+```sh
+lake build --wfail +Silmaril.X86.CPUID +Silmaril.X86.CPUID.Examples +Silmaril.X86.CPUID.Specs.Tests
+```

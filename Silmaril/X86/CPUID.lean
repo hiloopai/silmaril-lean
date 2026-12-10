@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.X86.CPUID.Defs
-public import Silmaril.X86.CPUID.Examples
+public import Silmaril.X86.CPUID.Thms
 
 /-!
 # Abstract CPUID data
