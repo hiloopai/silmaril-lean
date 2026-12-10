@@ -1,17 +1,19 @@
 module
 
 import Silmaril.Formats.Sqlite.Vacuum.Defs
+import SqliteCreate.Session.Input
 
 open Silmaril.Formats
 open Silmaril.Formats.Sqlite
 
 private def usage : String :=
   "sqlite_vacuum_lean into [--allow-empty-existing] [--page-size N] [--reserve N] SOURCE DEST\n" ++
+  "sqlite_vacuum_lean sql MAIN [--attach NAME PATH] [--bind TEXT] SQL\n" ++
   "sqlite_vacuum_lean check SOURCE\n" ++
   "sqlite_vacuum_lean in-place SOURCE    # unsupported in this deliverable; refuses\n\n" ++
   "Native Lean VACUUM INTO slice. INTO creates DEST from SOURCE without mutating SOURCE.\n" ++
-  "Existing non-empty destinations are refused. Existing empty destinations require\n" ++
-  "--allow-empty-existing. URI filenames, attached schemas, WAL/sidecars,\n" ++
+  "Existing non-empty destinations are refused. For into, empty destinations require\n" ++
+  "--allow-empty-existing. URI filenames, live connections, WAL/sidecars,\n" ++
   "auto_vacuum and virtual tables are not\n" ++
   "implemented. Table and index trees support overflow.\n"
 
@@ -93,20 +95,24 @@ private def parseInto (opt : Vacuum.Options) (allow : Bool) :
   | [src, dest] => some (opt, allow, src, dest)
   | _ => none
 
+private def runIntoFiles (opt : Vacuum.Options) (allowEmptyExisting : Bool)
+    (sourceText destText : String) : IO UInt32 := do
+  let source := System.FilePath.mk sourceText
+  let dest := System.FilePath.mk destText
+  let input ← readSource source
+  admitDestination source dest allowEmptyExisting
+  let result ← match Vacuum.compactInto input opt with
+    | .ok result => pure result
+    | .error error => throw (IO.userError error.message)
+  admitDestination source dest allowEmptyExisting
+  writeDestination dest result.bytes allowEmptyExisting
+  IO.println s!"vacuum-into ok: {source} -> {dest} ({result.bytes.length} bytes)"
+  return 0
+
 private def runInto (args : List String) : IO UInt32 := do
   match parseInto {} false args with
   | some (opt, allowEmptyExisting, sourceText, destText) =>
-      let source := System.FilePath.mk sourceText
-      let dest := System.FilePath.mk destText
-      let input ← readSource source
-      admitDestination source dest allowEmptyExisting
-      let result ← match Vacuum.compactInto input opt with
-        | .ok result => pure result
-        | .error error => throw (IO.userError error.message)
-      admitDestination source dest allowEmptyExisting
-      writeDestination dest result.bytes allowEmptyExisting
-      IO.println s!"vacuum-into ok: {source} -> {dest} ({result.bytes.length} bytes)"
-      return 0
+      runIntoFiles opt allowEmptyExisting sourceText destText
   | _ =>
       IO.eprintln usage
       return 2
@@ -133,7 +139,89 @@ private def runInPlace : List String → IO UInt32
       IO.eprintln usage
       return 2
 
+namespace SnapshotSQL
+
+open Std.Internal.Parsec Std.Internal.Parsec.String
+open SqliteSession.Lex
+
+private inductive Part where
+  | literal (text : String)
+  | parameter
+
+private def part : Parser Part :=
+  (Part.literal <$> quoted '\'') <|>
+  (skipChar '?' *> symbol '1' *> pure Part.parameter)
+
+private def filename : Parser (List Part) := do
+  let first ← part
+  let rest ← many (skipChar '|' *> symbol '|' *> part)
+  return first :: rest.toList
+
+/-- Resolve the entire frame before touching a file. INTO is optional
+in the grammar so that plain VACUUM and temp have separate outcomes. -/
+private def statement : Parser (String × Option (List Part)) := do
+  spaces
+  kw "vacuum"
+  if ← accept "into" then
+    return ("main", some (← filename))
+  let schema ← (SqliteSession.Identifier.savepoint <|> pure "main")
+  let into? ← if ← accept "into" then some <$> filename else pure none
+  return (schema.toLower, into?)
+
+private structure Environment where
+  schemas : List (String × String)
+  bind? : Option String := none
+
+private def arguments (env : Environment) : List String → Except String (Environment × String)
+  | "--attach" :: name :: path :: tail => do
+      let name := name.toLower
+      if name.isEmpty || name == "temp" || env.schemas.any (·.1 == name) then
+        throw "invalid or duplicate attached schema name"
+      if env.schemas.length > 10 then throw "too many attached databases"
+      arguments { env with schemas := (name, path) :: env.schemas } tail
+  | "--bind" :: text :: tail =>
+      arguments { env with bind? := some text } tail
+  | [sql] => pure (env, sql)
+  | _ => throw usage
+
+private def pathOnly (name : String) : IO Unit := do
+  rejectUri name
+  if name.isEmpty || name == ":memory:" then
+    throw (IO.userError "only persistent snapshot paths are supported")
+
+def execute (mainPath : String) (args : List String) : IO UInt32 := do
+  let (env, sql) ← IO.ofExcept (arguments { schemas := [("main", mainPath)] } args)
+  let frames ← IO.ofExcept (SqliteSession.frames sql)
+  let [frame] := frames.toList | throw (IO.userError "expected exactly one VACUUM statement")
+  let (name, into?) ← IO.ofExcept ((statement <* eof).run frame.body)
+  for (_, path) in env.schemas do
+    pathOnly path
+    unless (← (System.FilePath.mk path).metadata).type == .file do
+      throw (IO.userError "expected regular snapshot files")
+  -- The compiler emits no OP_Vacuum for temp, even with an unbound parameter.
+  if name == "temp" then return 0
+  let some (_, path) := env.schemas.find? (·.1 == name)
+    | throw (IO.userError s!"unknown database {name}")
+  let some parts := into? | return ← runInPlace [path]
+  let mut dest := ""
+  for p in parts do
+    match p with
+    | .literal s => dest := dest ++ s
+    | .parameter =>
+        let some value := env.bind? | throw (IO.userError "non-text filename")
+        dest := dest ++ value
+  pathOnly dest
+  -- SQLite needs one more ATTACH slot for the rebuild database.
+  if env.schemas.length > 10 then throw (IO.userError "too many attached databases")
+  -- Even an empty unselected snapshot is never an output file.
+  for (_, src) in env.schemas do
+    admitDestination src dest true
+  runIntoFiles {} true path dest
+
+end SnapshotSQL
+
 private def run : List String → IO UInt32
+  | "sql" :: path :: args => SnapshotSQL.execute path args
   | "into" :: args => runInto args
   | "check" :: args => runCheck args
   | "in-place" :: args => runInPlace args
