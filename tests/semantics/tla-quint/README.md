@@ -8,7 +8,7 @@ destination order. The exported operators to check are `q_init` and `q_step`,
 which alias `init` and `step`.
 
 Run `make tla-import-check` for the Lean import regression over these files.
-[Import API and checks](../../../docs/projects/tla-quint-import.md)
+[Import API and checks](../../../docs/projects/logic/tla-quint-import.md)
 
 | Fixture | Bounded states | Initial state | Raw `q_step` successors |
 |---|---|---|---|
@@ -82,7 +82,7 @@ of enablement uses the explicit successor `3` in the full typed state space.
   `WF_({phase})(service)` or `SF_({phase})(service)`. Set-valued observations
   and a plain state formula such as `always(phase >= 0)` are outside the
   Lean fragment. The latter exports as `[](phase >= 0)`.
-  [Lean temporal fragment](../../../docs/projects/tla-elaborator.md#temporal-definitions)
+  [Lean temporal fragment](../../../docs/projects/logic/tla-elaborator.md#temporal-definitions)
 - The Quint TypeScript interpreter returns `QNT501` for these temporal
   builtins. The raw interpreter oracle still covers BoundedCounter and BitPair.
   For ServiceCycle, the reference predicates use the documented Quint semantics
@@ -98,7 +98,7 @@ output, and is not listed in `SHA256SUMS`. Its safety specifications write
 `spec == Start(0, 0) /\ [][Step(0, 1)]_<<x, y>>`. [CallSpec.lean](CallSpec.lean)
 compares its parse with the authored trees, certifies the compiled formulas
 and shows that the actuals and the subscript change which behaviors are safe.
-[Scope and limits](../../../docs/projects/tla-pass-reference.md#calls-as-the-specifications-operands)
+[Scope and limits](../../../docs/projects/logic/tla-pass-reference.md#calls-as-the-specifications-operands)
 
 [CallSpecFair.tla](CallSpecFair.tla) is also authored, not Quint output, and
 not listed in `SHA256SUMS`. Each of its specifications is one definition with
@@ -107,7 +107,7 @@ call operands and fairness clauses, infix or bulleted, as in
 [CallSpecFair.lean](CallSpecFair.lean) compares its parse with the authored
 trees and certifies the compiled formulas. It also shows that a behavior can
 satisfy the safety part and violate the fairness clause.
-[Scope and limits](../../../docs/projects/tla-pass-reference.md#one-specification-with-call-operands-and-fairness)
+[Scope and limits](../../../docs/projects/logic/tla-pass-reference.md#one-specification-with-call-operands-and-fairness)
 
 ## Exported parameterized actions with fairness
 
@@ -133,7 +133,7 @@ and the kernel shows that its `fair` and `strong` agree with the typed
 reference and the certified formulas. The tool check
 has TLC check `fair` and `strong` against each other and requires a stuttering
 violation of `fair` under `INIT q_init NEXT q_step`.
-[Scope and limits](../../../docs/projects/tla-quint-import.md#a-genuine-export-with-parameterized-actions-and-fairness)
+[Scope and limits](../../../docs/projects/logic/tla-quint-import.md#a-genuine-export-with-parameterized-actions-and-fairness)
 
 ## SQLite per-file commit
 
@@ -149,7 +149,7 @@ lists the represented states, the initial state and the 10 raw steps. The
 regression checks it against the `FileStep` lists. The tool check compares it
 with TLC. [SqliteRepresented.tla](SqliteRepresented.tla) is an authored TLC
 driver that starts from every represented state. These files do not modify
-the SQLite model. [Scope and limits](../../../docs/projects/tla-quint-import.md#sqlite-per-file-rollback-commit)
+the SQLite model. [Scope and limits](../../../docs/projects/logic/tla-quint-import.md#sqlite-per-file-rollback-commit)
 
 ## Provenance and opt-in checks
 

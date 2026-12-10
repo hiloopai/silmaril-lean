@@ -141,7 +141,7 @@ Closed forms for the cost **definitions**: `joinStepCost` charges one join per p
 comparison per pair of results for the deduplication, and the layer and table costs sum
 those. These are counts of a defined abstract operation. **No machine model charges them and
 no complexity-class claim follows**; see
-[docs/projects/pds-obligation-table.md](../../../../docs/projects/pds-obligation-table.md). -/
+[docs/projects/computability/pds-obligation-table.md](../../../../docs/projects/computability/pds-obligation-table.md). -/
 
 omit [DecidableEq Γ] in
 /-- **The fold's cost, in closed form**: one bounded step per item, because the accumulator

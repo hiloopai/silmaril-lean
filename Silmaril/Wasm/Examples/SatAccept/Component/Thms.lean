@@ -38,7 +38,7 @@ Only accepting behaviours are constrained: that a rejected call actually returns
 than trapping or diverging) is not proved, and no completeness is claimed.
 
 The proof (`Silmaril.Proofs.Wasm.Examples.SatAccept.Component`) is an instance of the acceptor
-kit (`Silmaril.Wasm.Acceptor`, `docs/projects/acceptor-kit.md`): the kit's
+kit (`Silmaril.Wasm.Acceptor`, `docs/projects/wasm/acceptor-kit.md`): the kit's
 `CheckerExport.sound` applied to the kit of `satComp` and the Core obligation of each export.
 It combines
 

@@ -4,7 +4,7 @@
     scripts/ptmalloc/check-code.py DIR
 
 DIR holds <pin>/libc.so.6 for each pin below (the `libc6` packages named in
-docs/projects/ptmalloc.md). For every transcribed definition the script checks the file's
+docs/projects/systems/ptmalloc.md). For every transcribed definition the script checks the file's
 sha256 and that the Lean list literal is exactly the file's bytes at the given offset (`.text`
 file offsets equal virtual addresses in these builds). Untrusted tooling: it ties the literals to
 the files; the theorems are about the literals.

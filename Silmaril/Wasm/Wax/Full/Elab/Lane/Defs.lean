@@ -26,7 +26,7 @@ Rules for a lane:
   `a7cd5b177c3b0a4bfcc9b492e4cc2fca5a280047`. Each lane cites the functions it
   transcribes.
 
-The lanes and their owners are listed in `docs/projects/wasm-wax-full-lowering.md`
+The lanes and their owners are listed in `docs/projects/wasm/wasm-wax-full-lowering.md`
 ("Typing (T6)").
 -/
 

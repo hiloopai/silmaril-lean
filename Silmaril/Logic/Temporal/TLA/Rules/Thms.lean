@@ -5,7 +5,7 @@ public import Silmaril.Logic.Temporal.TLA.General.Thms
 import Silmaril.Proofs.Logic.Temporal.TLA.Rules.Soundness
 
 /-! Semantic quantifier and refinement rules for standalone TLA. See the
-Lamport reference audit in `docs/projects/tla-lamport-audit.md`. -/
+Lamport reference audit in `docs/projects/logic/tla-lamport-audit.md`. -/
 
 public section
 

@@ -31,7 +31,7 @@ universal group at a `∀` state is implicitly "all transitions that apply there
 form makes the universal group explicit data, which is what lets the empty group below be
 written down. **No equivalence between the two presentations is formalized here**, and the
 state-partitioned model is not defined; see
-[docs/projects/pushdown-alternating.md](../../../../docs/projects/pushdown-alternating.md).
+[docs/projects/computability/pushdown-alternating.md](../../../../docs/projects/computability/pushdown-alternating.md).
 
 A group's `source` is what makes a group usable at a configuration. For a group with
 members, `source` is redundant — every member's own `Transition.source` must equal the

@@ -6,7 +6,7 @@ module
 The Verilog operations use the scalar bitwise tables of IEEE 1800-2017
 and the equal-strength case of ordinary wire/tri net resolution.
 The VHDL operations use the IEEE 1076-2019 `STD_LOGIC_1164` package.
-See `docs/projects/ieee-digital-simulation.md` for the source tables and scope.
+See `docs/projects/numerics/ieee-digital-simulation.md` for the source tables and scope.
 -/
 
 namespace Silmaril.Logic.DigitalSimulation

@@ -17,7 +17,7 @@ sink node `trap`. Variant **TE** ("trap as effect") keeps everything else and re
 
 The may-trap marks of ordinary instructions (`Cfg.Effect.mayTrap`) are unchanged and stay
 distinct from `mustTrap`. Raises are not changed here: the handler-resolved raise edges are the
-next step of this variant (`docs/projects/wasm-cfg.md`, "CFG variants").
+next step of this variant (`docs/projects/wasm/wasm-cfg.md`, "CFG variants").
 
 `Thms`: the translation back, `edge_iff_te` — a legacy edge is a TE edge, or the `trap` edge of
 a `mustTrap` block, and nothing else. So TE together with its marks determines the legacy graph,

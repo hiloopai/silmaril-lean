@@ -517,7 +517,7 @@ with typed region interfaces. A proof DAG can interpret premises as
 ordered inputs and conclusions as outputs, with contexts, binder scopes,
 rule admissibility and proof-checker semantics supplied separately.
 An arbitrary cyclic graph does not certify a cyclic proof's progress
-condition. Compare the [SSA](projects/ssa.md), [PEG](projects/peggy.md)
+condition. Compare the [SSA](projects/compilers/ssa.md), [PEG](projects/compilers/peggy.md)
 and [DASL proof syntax](dasl-logic-syntax.md) developments.
 
 ## Storage and indices

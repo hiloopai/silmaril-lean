@@ -9,7 +9,7 @@ public import Silmaril.Computability.BusyBeaver.Beeping.Defs
 # Published extended tables
 
 The source permalinks and digests for these inputs are in
-`docs/projects/bbchallenge-cryptids.md`. Row and read-symbol order start at zero.
+`docs/projects/computability/bbchallenge-cryptids.md`. Row and read-symbol order start at zero.
 -/
 
 namespace Silmaril.Computability.BusyBeaver.Cryptids

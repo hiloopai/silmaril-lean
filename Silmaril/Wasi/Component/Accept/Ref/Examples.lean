@@ -44,7 +44,7 @@ canonical ABI lifts the bytes `68 69 21` from linear memory.
   untyped and typed soundness results given their respective runs.
 * Independently, `Ref.KMem.Examples.hi_mem` proves the same membership by transporting
   a kernel-checked `core3K neverFail` run to `core3 neverFail` via the REF machine simulation
-  (`docs/projects/wasm-memrep.md`).
+  (`docs/projects/wasm/wasm-memrep.md`).
 -/
 
 @[expose] public section

@@ -111,11 +111,31 @@ theorem Term.map_injective (f : Hom F G) (hf : ∀ s, Function.Injective (f s)) 
   refine Term.erase_injective (Linked.map_injective f hf ?_)
   simpa only [Term.erase_map] using congrArg Term.erase h
 
+@[simp] theorem Ref.erase_term (r : Ref F n) (h : r.type = a) :
+    (r.term (Γ := Γ) h).erase = .global r := by cases h; rfl
+
 variable [TypeModel]
+
+/-- Instantiation transports a value between equal carriers. -/
+theorem Ref.eval_term (r : Ref F n) (h : r.type = a) (M : Model F)
+    (δ : TyEnv n) (ρ : Env δ Γ) :
+    HEq ((r.term h).eval M δ ρ) (M _ r.sym (fun i => (r.args i).denote δ)) := by
+  cases h
+  exact cast_heq _ _
 
 theorem Term.eval_map (f : Hom F G) (M : Model G) (δ : TyEnv n) (t : Term F Γ a) (ρ : Env δ Γ) :
     (t.map f).eval M δ ρ = t.eval (M.reduct f) δ ρ :=
   Proofs.eval_map f M δ t ρ
+
+@[simp] theorem Term.eval_left (M : Model F) (N : Model G) (δ : TyEnv n)
+    (t : Term F Γ a) (ρ : Env δ Γ) :
+    (t.map Hom.left).eval (M.sum N) δ ρ = t.eval M δ ρ :=
+  t.eval_map Hom.left (M.sum N) δ ρ
+
+@[simp] theorem Term.eval_right (M : Model F) (N : Model G) (δ : TyEnv n)
+    (t : Term G Γ a) (ρ : Env δ Γ) :
+    (t.map Hom.right).eval (M.sum N) δ ρ = t.eval N δ ρ :=
+  t.eval_map Hom.right (M.sum N) δ ρ
 
 @[simp] theorem Term.eval_letIn (M : Model F) (δ : TyEnv n)
     (rhs : Term F Γ a) (body : Term F (Γ.push a) b) (ρ : Env δ Γ) :

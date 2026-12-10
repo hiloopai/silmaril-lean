@@ -6,7 +6,7 @@ public import Init.Data.List
 # Sail 2017 initial kind environment
 
 This is the printed table in Gray et al., March 15, 2017, §4.1.1 (p. 15).
-See [the profile](../../../../../docs/projects/sail/sail-2017-kinds.md) for the
+See [the profile](../../../../../docs/projects/systems/sail/sail-2017-kinds.md) for the
 boundary with numeric constraints, type resolution and later Sail versions.
 -/
 

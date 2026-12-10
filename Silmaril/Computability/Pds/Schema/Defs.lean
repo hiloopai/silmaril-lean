@@ -53,7 +53,7 @@ framed push ++ (sep :: replicate location tick) = framed (location :: push)
 ```
 
 **No complexity-class claim.** See
-[docs/projects/pds-field-schema.md](../../../../docs/projects/pds-field-schema.md) for the
+[docs/projects/computability/pds-field-schema.md](../../../../docs/projects/computability/pds-field-schema.md) for the
 typed interface a full schema compiler would need and what is verified here.
 -/
 

@@ -32,7 +32,7 @@ range `[start, stop)` of the source, as `Sedlexing.lexing_bytes_positions` repor
 
 Upstream lexes lazily, on parser demand; `lex` consumes the whole input first. The lexer takes
 no feedback from the parser, so the accepted inputs are the same (see
-`docs/projects/wasm-wax-full.md`). Only diagnostics can differ: decoding runs first, so when
+`docs/projects/wasm/wasm-wax-full.md`). Only diagnostics can differ: decoding runs first, so when
 an input has a malformed byte sequence *and* an earlier lexical error, `lex` reports the UTF-8
 error where upstream reports the earlier one, and upstream locates a UTF-8 error at the start
 of the token being read rather than at the offending byte. Every other lexical error has

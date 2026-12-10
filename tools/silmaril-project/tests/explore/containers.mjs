@@ -1,4 +1,4 @@
-// The Containers view (docs/projects/containers-examples.md), in Chromium, on a site built from
+// The Containers view (docs/projects/systems/containers-examples.md), in Chromium, on a site built from
 // the self-test database (`make project-check`, then `sil project explore`, plus
 // `examples/containers/Examples.lean --json SITE/containers-examples.json`, or `make pages`):
 // * #/containers lists the examples of the registry group `containers.examples`, in order, with

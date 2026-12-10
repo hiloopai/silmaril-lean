@@ -35,7 +35,7 @@ an import-free exporter; scalar/record/variant types, no linear memory, no start
 * Typed calls (`SimpleI.TypedCalls`) inside both definitions. NaNs are excluded by the
   float-free condition. The theorems hold at every component choice profile `prof`.
 
-## Not proved (the ledger, `docs/projects/component-caveats.md`)
+## Not proved (the ledger, `docs/projects/wasm/component-caveats.md`)
 
 * Plays that stop inside a call (an `accept` call followed by divergence) and calls that are
   never completed: sessions observe completed calls only.

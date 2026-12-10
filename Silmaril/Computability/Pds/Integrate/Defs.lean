@@ -44,7 +44,7 @@ field.
 
 **This is one conjunct, not validation.** `Query.wellFormed` and the solver's side conditions
 are strictly stronger, and nothing here decides reachability. See
-[docs/projects/pds-integrate.md](../../../../docs/projects/pds-integrate.md).
+[docs/projects/computability/pds-integrate.md](../../../../docs/projects/computability/pds-integrate.md).
 -/
 
 @[expose] public section

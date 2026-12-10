@@ -50,14 +50,15 @@ theorem map_cut (h : S ≤ T) {F : Set (Sentence T)}
       (fun q hq => wellFormed_of_le h (hH q hq)) ih
   | allE ht _ ih => exact .allE (HOL.hasType_of_le h ht) ih
 
-theorem sound (d : Derives E Γ H p) (M : Silmaril.Logic.Isabelle.Pure.Model.{u} S)
-    (hM : ∀ φ ∈ E, Valid M φ) (ρ : TypeValuation.{u}) (ν : FreeEnv M.object ρ)
-    (π : Nat → Prop) (η : BoundEnv M.object ρ Γ) (hH : ∀ q ∈ H, Holds M ρ ν π η q) :
+theorem sound_at (d : Derives E Γ H p) (M : Silmaril.Logic.Isabelle.Pure.Model.{u} S)
+    (ρ : TypeValuation.{u}) (ν : FreeEnv M.object ρ) (π : Nat → Prop)
+    (hE : ∀ φ ∈ E, Holds M ρ ν π BoundEnv.empty φ.val)
+    (η : BoundEnv M.object ρ Γ) (hH : ∀ q ∈ H, Holds M ρ ν π η q) :
     Holds M ρ ν π η p := by
   induction d with
   | extra φ he =>
     have eq : η = BoundEnv.empty := by funext i A hi; simp at hi
-    exact eq.symm ▸ hM φ he ρ ν π
+    exact eq.symm ▸ hE φ he
   | @reuse Γ H p dp ih =>
     rw [← subst_id p]
     exact (holds_subst_iff (wellFormed dp) .bvar BoundEnv.empty η (by simp)).mpr

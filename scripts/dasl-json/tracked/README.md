@@ -19,4 +19,4 @@ Boolean fact succeeds. Updating the manifest makes it pass. Reverting only
 the manifest reproduces the mismatch. This checks the capture and build
 boundary. The byte literal is an expectation supplied by the example.
 
-[Source binding and path API](../../../docs/projects/dasl-json.md)
+[Source binding and path API](../../../docs/projects/formats/dasl-json.md)

@@ -95,7 +95,7 @@ Five questions, kept apart (explorer: `#/logic-coverage`):
 ## Consequence systems
 
 A logic's consequence systems are `consequence_system` records
-([consequence-systems.md](consequence-systems.md)) placed over a registered room:
+([consequence-systems.md](logic/consequence-systems.md)) placed over a registered room:
 `(room := R) (room_at := "a …")` says which room's sentences the system relates, and
 `(reading := semantic)` or `(reading := derivability)` which kind it is. Lean checks the sentences,
 and that a semantic reading *is* the room's consequence (`roomSeq R`, or `roomTheorySeq R T` over
@@ -112,7 +112,7 @@ the models of a theory `T`). `Silmaril.LogicGraph.Consequence.Defs` registers th
 | intensional MLTT (original rules) | `logic.consequence.mltt.intensional.derives` | `….intensional.entails` | intensional MLTT, at `⊤` |
 
 **Over concrete syntax.** `Silmaril.LogicGraph.Consequence.Concrete.Defs` registers HOL and
-extensional MLTT over their S-expression syntaxes ([consequence.md](consequence.md), "Concrete
+extensional MLTT over their S-expression syntaxes ([consequence.md](logic/consequence.md), "Concrete
 syntax"):
 
 | | HOL | extensional MLTT |
@@ -143,7 +143,7 @@ cell names its Lean declarations, and Lean checks that they exist. A cell is `de
 The relations between them are standard consequence problems answered by the library's theorems:
 `sound_at` from each derivability to its semantic consequence (soundness), from ZF to ZFC (an
 inclusion), and `tarski_closed` (identity, weakening and cut). No completeness is claimed. The
-library side is in [consequence.md](consequence.md) (Theories, Metamath, MLTT).
+library side is in [consequence.md](logic/consequence.md) (Theories, Metamath, MLTT).
 
 ## Where the records are
 
@@ -158,7 +158,7 @@ silmaril comorphism logic.pl_fol := Silmaril.Logic.Institution.Examples.plToFol
   (facts := [Silmaril.Logic.Institution.Examples.plToFol_modelExpansive])
 ```
 
-The [PER constraint institution](per-constraints.md) also registers a Boolean room
+The [PER constraint institution](logic/per-constraints.md) also registers a Boolean room
 and two answered CNF problems translated from dictionaries (SAT and UNS).
 
 ## Lean NDJSON declarations in extensional MLTT

@@ -5,7 +5,7 @@ module
 
 These trees retain source binding, application and proof structure. Names are
 unresolved. Source locations and diagnostics belong to the producer or consumer
-of a tree. See `docs/projects/tla.md` for the pinned grammar and coverage.
+of a tree. See `docs/projects/logic/tla.md` for the pinned grammar and coverage.
 -/
 
 public section

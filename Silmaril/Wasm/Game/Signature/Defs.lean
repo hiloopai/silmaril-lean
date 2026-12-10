@@ -19,7 +19,7 @@ or `null` when nullable). Their typing does not depend on the store
 `Sub.down_leaf`: only `i31`, the bottom heap types and `null` lie below `i31`).
 No store-relative reference (`funcref`, `externref`, struct/array/exception
 references), memory, table or global crosses an interface; see
-`docs/projects/games.md`.
+`docs/projects/logic/games.md`.
 
 * `FnType` is a scalar function type `params → results`.
 * `fnSig ft` has as operations the argument lists typed by `ft.params`

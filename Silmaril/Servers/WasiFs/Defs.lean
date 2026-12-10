@@ -9,7 +9,7 @@ public import Silmaril.Wasi.Versions.FsMore.Defs
 /-!
 # A file-backed `wasi:http` store: state model (b) run as a WASI component
 
-See `docs/projects/http-servers.md` (section "State models"). State model (b)
+See `docs/projects/systems/http-servers.md` (section "State models"). State model (b)
 (`Silmaril.Servers.State.OwnedFs`) keeps the server's state in files, in the file model of the
 CLI work (`Silmaril.Cli.Fs`: rooted paths to contents). This module runs that model as a
 component of the `wasi:http` proxy world that also imports `wasi:filesystem` 0.2, and reads it

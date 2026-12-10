@@ -6,7 +6,7 @@ addresses one primary and supplies an already decoded `GET`, plain `SET`,
 `DEL`, `LPUSH` or count-free `LPOP`. Each primary uses the existing standalone
 store and handler for DB 0, with no expiry or background changes.
 [Release pins](../reference.json) · [Coverage shard](stable-cluster.toml) ·
-[Core contract](../../redis.md) · [DB 0 guard][db0]
+[Core contract](../../databases/redis.md) · [DB 0 guard][db0]
 
 `hashTag?` finds the first opening brace byte and the first closing brace byte
 after it. The bytes between them are used when the tag is nonempty. A missing

@@ -4,7 +4,7 @@ import Silmaril.Formats.Sqlite.DateTime.Effects.Defs
 meta import Silmaril.Formats.Sqlite.DateTime.Effects.Defs
 
 /-! Executable seam checks. The parity provider and matched C cases are
-described in `docs/projects/sqlite-datetime-effects.md`. -/
+described in `docs/projects/databases/sqlite-datetime-effects.md`. -/
 
 namespace Silmaril.Formats.Sqlite.DateTime.Effects
 

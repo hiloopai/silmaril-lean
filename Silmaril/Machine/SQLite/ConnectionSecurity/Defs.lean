@@ -5,7 +5,7 @@ module
 Line references `sqlite3.c:N` are to the tracked amalgamation
 `corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c`
 (SHA-256 `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52`).
-The source map is `docs/projects/sqlite-connection-security.md`.
+The source map is `docs/projects/databases/sqlite-connection-security.md`.
 
 The model has the connection flag bits read by the gates below, the client
 operations that write them, and one Boolean decision for each gate:

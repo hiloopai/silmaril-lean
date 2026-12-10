@@ -17,7 +17,7 @@ Non-call events (globals, memories) are answered by `M.base`. Its **denotation**
 set of handlers over `C` it allows (model (c)): reducts along `M.emb` of handlers that agree
 with `M.base` off free and specified functions and satisfy the body equations
 (`Completes`). Recursion makes the body equations a fixpoint condition; `den` may be empty,
-and then every sentence holds vacuously (stated, not hidden: see `docs/projects/logic-inst.md`).
+and then every sentence holds vacuously (stated, not hidden: see `docs/projects/logic/logic-inst.md`).
 
 The reduct of a partial model only changes the embedding, so `den` commutes with reducts
 (`PModel.den_reduct`), and every handler presentation `P : HPres` lifts to an institution of

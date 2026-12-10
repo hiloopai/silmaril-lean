@@ -114,6 +114,84 @@ discharges this obligation for replacing the fold with Lean's `List.length`.
 The [datatype equations](../../../Silmaril/Logic/Lem/Core/Library/Thms.lean)
 hold in the supplied models. A declaration's type alone imposes no such equations.
 
+## Simple inductive datatypes
+
+Import [`Silmaril.Logic.Lem.Core.Datatype`](../../../Silmaril/Logic/Lem/Core/Datatype.lean)
+to generate operators for the following subset of Lem
+[variant declarations](https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#type-definitions-1).
+The [working example](../../../Silmaril/Logic/Lem/Core/Datatype/Examples.lean)
+models this declaration.
+
+```text
+type tree 'a = Fork of tree 'a * tree 'a | Leaf of 'a
+```
+
+```lean
+import Silmaril.Logic.Lem.Core.Datatype
+
+open Silmaril.Logic.Lem.Core
+
+abbrev tree : Datatype.Decl :=
+  ⟨["Demo"], "tree", 1, [⟨"Fork", [], 2⟩, ⟨"Leaf", [0], 0⟩]⟩
+
+def checked : tree.Checked := tree.check?.get (by decide)
+
+local instance types : TypeModel := tree.install checked.base TypeModel.unit
+
+def treeModel : Model tree.fragment :=
+  (tree.realizes_install checked.base TypeModel.unit).model
+```
+
+### Admission and linking
+
+1. Build a [declaration](../../../Silmaril/Logic/Lem/Core/Datatype/Defs.lean)
+   with one constructor per clause. A constructor has a local name, a list
+   of parameter indices for its fields and a count of recursive children.
+   Each child has the same type and parameters as the parent. The source
+   elaborator must check these restrictions, ensure freshness of the
+   qualified type name and track any permutation to fields-first order.
+2. Call `D.check?`. [`Decl.check_iff`](../../../Silmaril/Logic/Lem/Core/Datatype/Thms.lean)
+   proves success exactly when constructor names are distinct and the
+   carrier is nonempty. A childless constructor suffices because parameters
+   are pointed. If every constructor requires children, induction excludes
+   every finite tree. The check also rejects an empty constructor list.
+3. `D.install checked.base I` binds `D.head` to a Mathlib W type. A label
+   records the constructor index and its parameter values. The children are
+   indexed by the declared recursive positions. `realizes_install` proves
+   carrier equality. `Realizes.bind_other` preserves that equality through
+   an update to a different head.
+4. With this type table fixed, append `D.fragment` by disjoint sum and
+   combine the term models with `Model.sum`. `Term.eval_left` and
+   `Term.eval_right` give preservation for both inclusions. Existing term
+   models must be supplied over the chosen type table. The example installs
+   a second type and wraps a tree value in it.
+
+### Generated operators
+
+The [schemes](../../../Silmaril/Logic/Lem/Core/Datatype/Operators/Defs.lean)
+and [computation laws](../../../Silmaril/Logic/Lem/Core/Datatype/Operators/Thms.lean)
+use ordinary core references. `ctorRef args i` selects constructor `i`.
+`caseRef args result` and `foldRef args result` quantify the result type
+first. Both accept curried branches in declaration order, then the value
+to inspect. Branches take the payload fields followed by the recursive
+positions. Case analysis supplies the original children. A fold supplies
+one recursively computed result per child.
+
+The three `*_type` lemmas justify `ctorTerm`, `caseTerm` and `foldTerm`.
+`Ref.erase_term` recovers the same linked reference.
+[`Term.eval_apps`](../../../Silmaril/Logic/Lem/Core/Curried/Thms.lean)
+interprets a finite sequence of applications. The `Realizes.eval_*Term`
+laws identify the instantiated values up to transport between equal types.
+`construct_inj`, `construct_disjoint`, `inductionOn`, `case_construct` and
+`fold_construct` hold for the generated model. `Decl.fold_unique` determines
+the fold on the tree carrier by its equations. No datatype law is assumed
+of arbitrary globals with the same schemes.
+
+The binary-tree example proves the result of a linked disjunction fold for
+all Boolean payloads, including evaluation in the induced internal HOL model.
+It also checks case analysis and rejects a recursive-only declaration and
+duplicate names.
+
 ## Assertions and internal HOL
 
 The [institution](../../../Silmaril/Logic/Lem/Core/Institution/Defs.lean) uses
@@ -155,8 +233,9 @@ of arbitrary HOL models, and no external HOL4 or Isabelle/HOL comorphism.
   class dictionaries and type instantiation (§§7.4, 7.8, 9). Lem inline
   expansion (§6.2.3) additionally needs capture-avoiding substitution and
   a denotation law for expanded bodies. The Lean macros take core terms only.
-- Lists use structural recursion through a total fold. User datatypes need
-  formation, nonemptiness, constructors, eliminators and their equations.
+- Lists and direct recursive datatypes support structural folds. General
+  payload type expressions, numeric parameters on inductive declarations,
+  nested or mutual recursion, and dependent indices remain open.
   Recursive groups need termination or a justified alternative semantics
   before admission to this total fragment (§§6.2.4–6.3, 7.7).
 - Target selection and `target_rep` (§§6.2.2, 7.13, 8) require evidence
@@ -167,6 +246,6 @@ of arbitrary HOL models, and no external HOL4 or Isabelle/HOL comorphism.
 ## Build
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Core.Examples +Silmaril.Logic.Lem.Core.Families.Examples
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Core.Examples +Silmaril.Logic.Lem.Core.Families.Examples'
+lake build --wfail +Silmaril.Logic.Lem.Core.Examples +Silmaril.Logic.Lem.Core.Families.Examples +Silmaril.Logic.Lem.Core.Datatype.Examples
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Core.Examples +Silmaril.Logic.Lem.Core.Families.Examples +Silmaril.Logic.Lem.Core.Datatype.Examples'
 ```
