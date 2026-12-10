@@ -68,6 +68,38 @@ imports remain obligations and introduce no semantic symbols.
   bodies to modular conversion. `signedWord`, `wordDivision` and
   `toNum_eq` give the signed view, unsigned division and decimal equations.
 
+## Changing word width
+
+The ordinary [Num conversions][conversions] take a signed reading at
+the old width, then convert its magnitude and restore the sign.
+[Conversions.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Conversions/Thms.lean)
+proves this formula equals `BitVec.signExtend`. For positive width
+`w`, the signed reading of a converted integer is exact if and only
+if it lies in `[-2^(w-1), 2^(w-1))`. Widening followed by narrowing
+always returns the input. Narrowing followed by widening does so
+exactly when the original signed value fits in the smaller interval.
+
+The signed test and modular negation in `int32Abs` and `int64Abs`
+give the magnitude modulo the word size. At positive widths the
+signed reading of the result agrees with the integer magnitude
+exactly away from the minimum signed value.
+
+- `abs_wide_iff` shows that for strictly increasing positive widths
+  the operations commute except at the minimum. At −2147483648
+  the 32-bit absolute value stays negative. Widening first gives
+  a 64-bit absolute value of 2147483648.
+- `abs_narrow_iff` shows that at decreasing or equal widths they
+  commute exactly when the sign bit is unchanged or the narrowed
+  result is zero or the minimum. Those two values are their own
+  negations. Narrowing 2147483649 to 32 bits changes its sign and
+  gives neither exception.
+
+The Lean proofs here use the operation formulas. The mathematical
+source replay below tests the imported definitions at boundaries.
+The native suites prove the signed-cast equation for all word
+widths (`sw2sw` and `scast`), the absolute value formulas for
+both generated functions, and the example at −2147483648.
+
 ## Signed conversion and word division
 
 [Division.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Division/Thms.lean)
@@ -314,6 +346,7 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests +Silmaril.Logic.Lem
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Sites.Tests +Silmaril.Logic.Lem.Standard.Defs
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Extra +Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Conversions.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
@@ -477,6 +510,7 @@ the compiler or equate its printer choices with the ordinary source bodies.
 [lemhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/hol-lib/lemScript.sml#L275-L280
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
+[conversions]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2226-L2328
 [genpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L381
 [ratpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1505-L1520
 [realpow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1686-L1703

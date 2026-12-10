@@ -16,6 +16,22 @@ def moduleGroup (ns : Namespace) : (ps : List Surface.Path) →
     let ⟨ms, hs⟩ ← moduleGroup ns ps
     return ⟨m :: ms, .cons h hs⟩
 
+/-- A whole RHS can justify an unsigned export. This freezes only
+grouping metadata. The declaration still has to lower in its original
+scope and a signed job retains the key from its preceding val. -/
+def Shape.ascribedKey (fuel : Nat) (s : Scope) (x : String) (e : Surface.ExprNode) :
+    Option {k // s.pending.lookup x = none ∧ Shape.Ascribed s.visible e k} :=
+  match h : ascription e with
+  | none => none
+  | some t =>
+    if bare : s.pending.lookup x = none then do
+      let ps := annotationParams e
+      let ⟨a, _⟩ ← (lowerTypeIn s.visible ps fuel t).toOption
+      guard (!TupleShape.clear a)
+      let ⟨k, hk⟩ ← annotation s.visible ps fuel t a
+      return ⟨⟨⟨ps.length, a⟩, k⟩, bare, t, a, h, k, hk, rfl⟩
+    else none
+
 def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
     (d : Surface.DeclNode) : Check {r : Scope × List Job // Action t s d r.1 r.2} :=
   match h : active t d with
@@ -64,7 +80,8 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
           if ok : x.val ∉ s.aliases then do
             if let some ty := s.pendingTypes.lookup x.val then checkTupleShape fuel ty rhs
             let job := Job.definition (s.key x.val) s.visible (s.pending.lookup x.val) rhs
-            .ok ⟨(s.bind x.val, [job]), .value ht hb fresh ok⟩
+            let shape := Shape.ascribedKey fuel s x.val rhs.val
+            .ok ⟨(_, [job]), .value ht hb fresh ok shape⟩
           else reject x.span "definition clashes with an ASCII alias"
         else reject x.span s!"duplicate active definition of {repr x.val}"
     | .claim k _ x e, ht =>

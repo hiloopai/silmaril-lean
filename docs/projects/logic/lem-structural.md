@@ -36,6 +36,15 @@ multiple witnesses give Nothing. `Description.installed` transports
 the meaning to the final world if no other policy can install at that
 site. There is no executable search of arbitrary function spaces.
 
+[Description.adapterWith](../../../Silmaril/Logic/Lem/Library/Structural/Logical.lean)
+takes an `Operator` certified equal to the classical `unique` function.
+Use `full` for the canonical operator. A checker can carry the operator
+without evaluating predicates. `frame_eq` proves equality of the entire
+installed frame with that of the classical adapter. The optional generic
+model for other type tables defaults to the carrier point. It has no
+effect on the designated runtime. `realizedWith` identifies the
+installed meaning there.
+
 [FunctionExtra](../../../Silmaril/Logic/Lem/Library/Structural/FunctionExtra.lean)
 links the actual specification, imports and printer sites, with the
 nominal Maybe declaration and four module headers as dependencies.
@@ -46,7 +55,8 @@ of the entire dependent structures. This permits kernel replay even
 when the vectors agree only extensionally.
 
 `Description.Source.equation` identifies the export with `meaning`.
-`spec` and `missing` specialize the two laws above. They use
+`spec` and `missing` specialize the two laws above. `empty` covers the
+constant-false predicate and `multiple` covers any two distinct witnesses. They use
 `Maybe.Source.check.law` or any realization of that same schema.
 `isabelle_eval` evaluates the
 [checked Isabelle/HOL term](../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean)
@@ -59,8 +69,27 @@ The interpretation follows [Isabelle's The_opt][theopt]. The HOL printer
 spells this `$THE`. At the [HOL4 pin][holthe], `option$THE` takes an
 option and returns its payload. It cannot implement that predicate
 scheme. The separate HOL4 `some` tests existence, which also differs
-on multiple solutions. No agreement with a HOL4 unique-choice
-constant is asserted.
+on multiple solutions. A well-typed alternative in HOL4 is
+`some z. p z /\ !y. p y ==> z = y`.
+
+[Description.HOL4.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Description/HOL4/Thms.lean)
+uses the existing named option signature. The following names are
+relative to `HOL4.FromLem.Datatype.Maybe`.
+
+* `descriptionT` expands [some_def][holsome] and [COND_DEF][holcond]
+  into equality and Hilbert choice. `parsed_description` identifies
+  its value with the parsed export, mapping the option result through
+  the two target constructors. It uses the full target payload carrier
+  and an allocated source group. It needs no case equation.
+* `description_iff` proves the specification at every predicate and
+  payload exactly when SOME is injective and distinct from NONE.
+  Singleton and empty predicates force the two conditions.
+  `description_lower` gives the entailment in sorted HOL.
+  `description_model` and `available` witness the constructor laws
+  simultaneously at every type.
+* The HOL4 kernel also proves the filtered choice law and distinguishes
+  it from ordinary lifted choice on the constantly true Boolean
+  predicate. These separate checks leave the emitted `$THE` unchanged.
 
 [Maybe_extra.fromJust][selector] uses the payload selector on Just.
 Its Nothing branch calls `Assert_extra.failwith`. The [designated
@@ -200,7 +229,7 @@ emitted backend code.
 
 ```sh
 base=Silmaril.Logic.Lem.Library.Structural
-make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.DefaultTests +$base.Maybe.HOL4 +$base.Maybe.Operations.Thms +$base.Maybe.Tags.Thms +$base.Maybe.Selector +$base.Equality.Thms +$base.FunctionExtra"
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.DefaultTests +$base.Maybe.HOL4 +$base.Maybe.Operations.Thms +$base.Maybe.Tags.Thms +$base.Maybe.Selector +$base.Equality.Thms +$base.Description.HOL4.Thms"
 python3 tests/lem/structural.py --report /tmp/structural.json
 ```
 
@@ -334,3 +363,5 @@ separately printed operation to that theorem requires its three equations.
 [selector]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe_extra.lem#L14-L20
 [map-bind]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L159-L194
 [from]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L137-L144
+[holsome]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L794-L802
+[holcond]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/bool/boolScript.sml#L148-L151

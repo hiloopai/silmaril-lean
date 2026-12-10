@@ -43,8 +43,21 @@ definitions against the [kernel certificate][backend] for the logical
 profile. `Backend.linked_ok` proves that both link with the supplied
 natural numeral instance and comparison. `Backend.image` and
 `Backend.universal` project the exports at `set (set nat * nat)` and
-`bool`. This certificate checks their types. The value theorems below
-concern separate, parameterized definitions.
+`bool`. [`Backend.contains_iff` and `Backend.universal_false`][logicalthms]
+give the values of the **original** exports. The first theorem quantifies
+over arbitrary characteristic predicates and natural numbers. The second
+uses 5 from the last inner set as a counterexample. The
+[proofs of the numeric operations][numericproof] establish that the
+payload survives the change of carriers and that the installed
+`natFromNumeral` and `natLess` denote identity and strict comparison.
+The kernel reduces the dictionary calls in these bodies.
+
+[`Elaboration.checkAscription_eq`][ascription] proves equality with
+the previous use of `requireType`, including its error. The checker
+moves the annotation proof to the synthesized type. The original
+term can then reduce even when a nominal type's argument functions
+are equal only pointwise. A second regression specializes a two-slot
+map type in a quantified source definition.
 
 ## File linker
 
@@ -350,6 +363,8 @@ or acceptance by every [external backend][targets].
 [shallow]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
 [logical]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Defs.lean
 [logicalthms]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Thms.lean
+[ascription]: ../../../Silmaril/Logic/Lem/Elaboration/Expression/Check.lean
+[numericproof]: ../../../Silmaril/Proofs/Logic/Lem/Sugar/Standard/Naturals.lean
 [backend]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Backend.lean
 [maybe]: ../../../Silmaril/Logic/Lem/Sugar/MaybeBlock/Thms.lean
 [proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean

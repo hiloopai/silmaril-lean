@@ -295,11 +295,23 @@ carrier. The fold theorems concern representation only.
 
 The [annotation reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Annotation.lean)
 records the grouping of an ordinary signed declaration at its `val`.
+For an unsigned declaration, an ascription of the entire RHS can
+supply a key in the incoming scope. Parentheses and blocks preserve
+this evidence. An annotation on an argument or inside a lambda
+cannot stand for the type of the entire definition.
 `Namespace.schemeKey` looks up that key by canonical name and exact
 scheme, including through module and ASCII aliases. The key contains
 proofs of validity and equality of its lowering with the Core carrier.
 For example, `bool * bool * bool` has three immediate components,
 whereas `bool * (bool * bool)` has two. No tag enters the runtime type.
+
+This distinction survives a resolved nominal head such as
+[`maybe (nat * nat * nat)`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem#L44-L53).
+The checker keeps the declared argument order, specializes fixed lengths
+and substitutes grouped type arguments into the frozen template. An
+abbreviation can repeat or reorder these arguments. If the template
+itself has lost a tuple boundary, this rule declines. The expression
+under an ascription still needs to check at the requested grouping.
 
 The [expression reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean)
 is optional. In `Hooks.expressionKeys w hr hd ns ps go ls Γ δ e hint`,
@@ -329,6 +341,11 @@ give the following guarantees.
 - `Shape.TypeOf.lowers` derives `TypeIn` for the lowered key from any
   annotation derivation. `Action.promised_shape` identifies the source
   type and checking namespace of an ordinary specification with a key.
+  `Action.ascribed_shape` recovers the preceding scope and written
+  ascription from an unsigned job and its exported slot.
+- For a table application with a visible binding and ambiguous key,
+  `TypeOf.binding_iff` recovers the checked profile, original slot
+  derivations and equality of their lowerings to the ordinary arguments.
 - For a key whose grouping cannot be read from the carrier alone,
   `TypeOf.tuple_iff` and `Grouping.tuple_iff` require evidence at every
   original position. `Grouping.local_iff` and `Grouping.global_iff`
@@ -338,6 +355,12 @@ give the following guarantees.
 - `Grouping.typed_iff` requires the same ambiguous key for the original
   expression and its annotation. `Grouping.list_iff` requires all
   elements of a nonempty list at the same ambiguous element key.
+  `synthGroup_list_agreement` gives this evidence directly from a
+  successful check of two or more elements with an ambiguous element
+  carrier and no expected key. It permits any hook and carrier hint.
+  Empty literals can accept a key supplied by an enclosing type or
+  another element. Only written elements enter the recursive checker.
+  Intrinsic list suffixes introduce no new hook calls.
 - `Locals.forward_self` and `Locals.forward_push` characterize legacy
   callbacks. `Hooks.runExpression_orElse`, `runGroup_orElse` and
   `runInstallKeys_orElse` preserve component order, including a first

@@ -1,9 +1,10 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
+public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Lookup
+import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Lists
 
 /-! # Exact lookup and shadowing of source type keys -/
 
@@ -44,12 +45,12 @@ theorem Scope.specify_promisedKey (s : Scope) (x : String) (a : Option String) (
     (s.specify x a sig t b).promisedKey x = b :=
   Shape.Proofs.specified s x a sig t b
 
-/-- Only the pending local promise can supply evidence at an ordinary
-definition. A fresh binding masks any earlier key even in imports. -/
+/-- Binding without additional evidence masks earlier entries and
+preserves only a pending local promise. -/
 theorem Scope.bind_slot (s : Scope) (x : String) :
     (s.bind x).exports.schemeSlot (s.key x) = some (s.promisedKey x) ∧
     (s.bind x).visible.schemeSlot (s.key x) = some (s.promisedKey x) := by
-  simp [bind, publish, Namespace.overlay, Namespace.schemeSlot, Namespace.symbols]
+  simp [bind, bindKey, publish, Namespace.overlay, Namespace.schemeSlot, Namespace.symbols]
 
 /-- An ordinary val job freezes a key justified by the original signature
 in the scope accepted by the corresponding type rule. -/
@@ -59,6 +60,14 @@ theorem Action.promised_shape {t s out x ascii src b}
       ∃ key : Shape.Scheme sig.scheme, Shape.TypeOf env sig.params src.body.val key.val ∧ b = ⟨sig.scheme, key⟩ :=
   Shape.Proofs.promised h hk
 
+/-- A key exported by an unsigned ordinary job comes from an ascription
+of that whole RHS in the incoming namespace. -/
+theorem Action.ascribed_shape {t s out d jobs name env rhs b}
+    (step : Action t s d out jobs) (job : Job.definition name env none rhs ∈ jobs)
+    (slot : out.exports.schemeSlot name = some (some b)) :
+    env = s.visible ∧ Shape.Ascribed env rhs.val b :=
+  Shape.Proofs.ascribed step job slot
+
 variable {w : World} {ns : Namespace} {ps ls : List String} {ctx : Ctx ps.length ls.length}
   {δ : Shape.Locals ctx} {k : Ty ps.length}
 
@@ -67,6 +76,22 @@ lowers to a derivation of its ordinary type. -/
 theorem Shape.TypeOf.lowers {t} (h : Shape.TypeOf ns ps t k) :
     TypeIn ns ps t (TupleShape.lower k) :=
   Shape.Proofs.lower h
+
+namespace Shape
+
+/-- For an ambiguous application with a visible binding, recover every
+ordinary slot, the lengths and the original specialized template. -/
+theorem TypeOf.binding_iff {p ts e} (table : tableType p ts) (found : ns.typeBindingAt (components p) = some e)
+    (amb : ¬ TupleShape.clear k) :
+    TypeOf ns ps (.app p ts) k ↔
+      ∃ args, TypeArgs ns ps ts args ∧ ∃ (ok : Datatype.Source.Arg.Fits args e.params)
+        (width : e.params.types.length = (slots ts).length) (ks : Fin e.params.types.length → Ty ps.length),
+        TupleShape.clear (template e args ok) ∧ k = (template e args ok).subst ks ∧
+        (∀ i, TypeOf ns ps ((slots ts).get (i.cast width)).val (ks i)) ∧
+        (∀ i, TupleShape.lower (ks i) = actual e args ok i) :=
+  Proofs.bound_key table found amb
+
+end Shape
 
 theorem Shape.TypeOf.tuple_iff {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
     Shape.TypeOf ns ps (.tuple ts) k ↔
@@ -103,6 +128,17 @@ theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
       Shape.originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
       x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
   Shape.Proofs.global_instance free amb h
+
+/-- With no expected key, successful checking of two or more
+ambiguous elements supplies a common source key for *every* element.
+This holds for any composed hook and any proposed carrier. -/
+theorem synthGroup_list_agreement {hook : GroupExpressionHook w} {fuel hint span x y xs}
+    {a : Ty ps.length} {c : Checked w ns ps ls ctx (.list (x :: y :: xs)) (.list a)}
+    (ok : synthGroup w hook ns ps fuel ls ctx δ ⟨span, .list (x :: y :: xs)⟩ hint none = .ok ⟨.list a, c⟩)
+    (amb : ¬ TupleShape.clear a) :
+    ∃ item : TupleShape.Key a, Shape.Grouping w ns ps ls ctx δ x.val item.val ∧
+      ∀ i, Shape.Grouping w ns ps ls ctx δ ((y :: xs).get i).val item.val :=
+  Shape.Proofs.listAgreement ok amb
 
 theorem Shape.Locals.forward_self : δ.forward (ls := ls) ls ctx = δ :=
   Shape.Proofs.forward_self

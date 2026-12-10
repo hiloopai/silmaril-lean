@@ -44,3 +44,10 @@ val {Thy,Name,Ty} = dest_thy_const ``$THE``
 val _ = if (Thy,Name) = ("option","THE") then () else raise Fail "THE resolved elsewhere"
 val _ = ignore (Type.match_type Ty ``:'a option -> 'a``)
 val _ = ignore (Type.match_type ``:'a option -> 'a`` Ty)
+val _ = verify "unique_choice"
+  ``!p x. ((some z. p z /\ !y. p y ==> z = y) = SOME x) <=>
+    (p x /\ !y. p y ==> x = y)``
+  (rpt gen_tac >> DEEP_INTRO_TAC optionTheory.some_intro >> simp [] >> metis_tac [])
+val _ = verify "multiple"
+  ``(some z:bool. T /\ !y. T ==> z = y) = NONE /\ (some z:bool. T) <> NONE``
+  (simp [optionTheory.some_def, boolTheory.FORALL_BOOL])

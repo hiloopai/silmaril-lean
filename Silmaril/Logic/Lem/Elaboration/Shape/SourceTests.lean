@@ -113,6 +113,23 @@ private def observed := "val f : bool * bool * bool -> bool
 #guard run (installer.orElse (lambdas.orElse (watch 2))) observed == "wrong width"
 #guard run (installer.orElse (watch 3)) outer == "ok"
 
+-- A callback may reject a written empty list. The implicit suffix of
+-- a nonempty literal never passes through that callback.
+private def noEmpty : H where
+  expression _ _ _ _ _ _ _ _ e _ :=
+    if e.val matches .list [] then some (reject e.span "written nil") else none
+
+#guard run noEmpty "let z = [watched]" == "ok"
+#guard run noEmpty "let z = ([] : list bool)" == "written nil"
+#guard run {} "let xs = [source; (true,false,true)]" == "ok"
+#guard run {} "let xs = [source; (true,(false,true))]" != "ok"
+#guard run {} "let xs = [(true,false,true); (true,(false,true))]" != "ok"
+#guard run {} "let f x = let xs = [(x,x,x); (x,(x,x))] in true" != "ok"
+#guard run {} "let f x = [(x,x,x); (x,x,x)]" == "ok"
+#guard run {} "let xs = [[];[source]]" == "ok"
+#guard run {} "let xs = [[source];[]]" == "ok"
+#guard run {} "let xs = [[];[source];[(true,(false,true))]]" != "ok"
+
 private def lists : H where
   expressionKeys _ _ _ _ _ go ls Γ δ e hint :=
     match e with
@@ -126,6 +143,39 @@ private def lists : H where
 
 #guard run lists "let z = begin [watched; (true,false,true)] end" == "ok"
 #guard run lists "let z = begin [watched; (true,(false,true))] end" != "ok"
-#guard run lists "let unknown = source let z = begin [unknown; watched] end" == "list has no evidence"
+#guard run lists "let unknown = source let z = begin [unknown; watched] end" == "unknown or conflicting list element grouping"
+
+private abbrev unary : Datatype.Source.Profile := ⟨[.ty], ["a"], []⟩
+private def mixed : Datatype.Source.Profile := ⟨[.ty,.length,.ty], ["a","b"], ["n"]⟩
+private def heads (t : Surface.Target) : Rules where
+  target := t
+  builtins := [⟨[], "map", 2, 0⟩, unary.head [] "maybe", mixed.head [] "sized"]
+  typeBindings := [("maybe", unary.nominal [] "maybe"), ("sized", mixed.nominal [] "sized"),
+    ("copies", ⟨unary, .prod (.param (0 : Fin 1)) (.param (0 : Fin 1))⟩),
+    ("lost", ⟨unary, .prod (.param (0 : Fin 1)) (.prod .bool .bool)⟩)]
+
+-- Both the target of the alias and the client's signed reference use
+-- the same erased carrier, even for the deliberately conflicting case.
+private def importsAt (t : Surface.Target) (written want : String) : String :=
+  match linkSourcesWith (heads t) .unit {} [
+    ("a.lem", s!"module N = struct let id x = x let keep = (id : {written} -> {written}) end"),
+    ("b.lem", s!"import A module M = A.N val run : {want} -> {want} let run = M.keep")] with
+  | .ok _ => "ok"
+  | .error d => d.message
+
+private def nominalCases := [
+  ("maybe (nat * nat * nat)", "maybe (nat * (nat * nat))"),
+  ("map bool (bool * bool * bool)", "map bool (bool * (bool * bool))"),
+  ("sized (bool * bool * bool) (1 + 2) nat", "sized (bool * (bool * bool)) 3 nat"),
+  ("copies (bool * bool * bool)", "copies (bool * (bool * bool))")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  nominalCases.all fun (x,y) => importsAt t x x == "ok" && importsAt t y y == "ok" &&
+    importsAt t x y == "conflicting source tuple grouping" && importsAt t y x == "conflicting source tuple grouping"
+
+#guard importsAt .hol "maybe ('a * 'a * 'a)" "maybe (nat * nat * nat)" == "ok"
+#guard importsAt .hol "maybe ('a * 'a * 'a)" "maybe (nat * (nat * nat))" != "ok"
+#guard importsAt .hol "lost bool" "lost bool" == "unknown tuple grouping in annotation"
+#guard importsAt .hol "sized bool nat 3" "sized bool 3 nat" != "ok"
 
 end Silmaril.Logic.Lem.Elaboration.Shape

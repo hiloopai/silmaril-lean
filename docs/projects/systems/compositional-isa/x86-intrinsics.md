@@ -31,6 +31,26 @@ independently of encoding legality.
 | EVEX variants of these V-prefixed families | AVX512F, add AVX512VL for packed XMM/YMM | same entries |
 | PH/SH versions of the EVEX families above | AVX512_FP16, add AVX512VL for packed XMM/YMM, alternating forms packed only | same entries |
 
+### Inventory by operand form
+
+Counts use distinct XED iforms with ISA-set prefixes SSE, SSSE and AVX
+and the F16C, FMA, GFNI, PCLMULQDQ and VPCLMULQDQ sets. They exclude
+SSE4a, AES, AVX10 and forms whose only feature group is AVX10.
+The state column includes MXCSR memory operands. MASKMOV with an
+implicit address belongs in the memory column.
+
+| XED ISA set group | Deterministic register profile | Conditional estimate | Memory | State |
+| --- | ---: | ---: | ---: | ---: |
+| SSE, SSSE | 282 | 4 | 290 | 5 |
+| AVX except AVX512, F16C, FMA | 626 | 6 | 668 | 4 |
+| AVX512 | 1,596 | 34 | 1,668 | 0 |
+| GFNI, PCLMULQDQ, VPCLMULQDQ | 5 | 0 | 5 | 0 |
+| Total | 2,509 | 44 | 2,631 | 9 |
+
+A register entry maps a form to a mathematical family and its
+parameters. These counts describe the inventory. They do not certify
+each encoding or every exceptional result.
+
 ### Other families
 
 | Domain | Register work outside the arithmetic table | Memory or state only, excluded |
@@ -43,9 +63,22 @@ independently of encoding legality.
 | AVX512 extensions | IFMA, VBMI/2, BITALG, VNNI, VPOPCNTDQ, VP2INTERSECT, BF16, FP16 complex, ER estimates | PF prefetch, 4FMAPS and 4VNNIW require memory |
 
 AES, SHA and AMX are separate projects. XOP, FMA4, SSE4a, AVX10 and MMX
-execution are outside this Intel SSE/AVX profile. Exact division or square root
-does not specify a processor's reciprocal estimates. Numerical enclosures
-belong to [Approx.Ball](../../../../Silmaril/Numeric/Approx/Ball/Binary/Thms.lean).
+execution are outside this Intel SSE/AVX profile. SSE forms with MM operands
+use 64-bit images. Companion guides give the entries, proofs, checks
+and limits for the remaining register families.
+
+* [Transfers, bit selection, conflict and intersection](x86-register-transfers.md)
+* [Carry-less products, GFNI and CRC32C](x86-polynomial.md)
+* [Range, exponent, scale, reduction and fixup](x86-fp-transforms.md)
+* [BF16 and complex FP16](x86-short-fp.md)
+* [SSE4.2 packed strings](x86-packed-strings.md)
+* [MM operands and additional VNNI signedness variants](x86-register-variants.md)
+* [Reciprocal, inverse root and exponential estimates](x86-estimates.md)
+
+In particular, the SCALEF equivalence theorem bounds the exponent by
+4096 in magnitude. VPDPWUUDS follows the unsigned operation listing
+where Intel's prose disagrees. Estimate enclosures require a relative
+error premise for the delivered value.
 
 ## Arithmetic contract
 
@@ -214,7 +247,7 @@ and MPSADBW SSE4.1. VEX XMM/YMM use AVX/AVX2. EVEX uses F for
 dword multiplication and BW for word multiply-add and byte distances.
 The accumulating forms require AVX512_VNNI or AVX512_IFMA (plus VL
 for shorter vectors), or their respective AVX_VNNI and AVX_IFMA
-VEX extensions. Extra VNNI signedness variants are outside this table.
+VEX extensions. See the [additional VNNI variants](x86-register-variants.md).
 
 ```sh
 lake build --wfail +Silmaril.X86.Intrinsics.Products.Examples
@@ -248,7 +281,7 @@ VPERM2I128 and whole-YMM D/PS and immediate Q/PD. EVEX forms use
 AVX512F or BW by element width, with VBMI for whole-register byte
 permutation and VBMI2 for byte/word compression and expansion.
 Add VL for shorter packed forms. Use the SDM tables for the specific
-broadcast source width and feature. This profile excludes the MMX shuffles.
+broadcast source width and feature. See the [64-bit shuffles](x86-register-variants.md).
 
 [Permute.Thms](../../../../Silmaril/X86/Intrinsics/Permute/Thms.lean)
 proves lane selection, PSHUFB block confinement and the
@@ -290,7 +323,7 @@ and half/single forms require F16C. EVEX DQ integer conversions and
 half/single conversions use AVX512F. Packed QQ conversions use DQ
 except for half precision. SH/PH extensions use FP16. EVEX PACK
 requires BW. Check the opcode table for VL and narrowing variants.
-PI (MMX) and BF16 conversions are outside this table.
+See the [PI](x86-register-variants.md) and [BF16](x86-short-fp.md) conversions.
 
 [Convert.Thms](../../../../Silmaril/X86/Intrinsics/Convert/Thms.lean)
 proves active-value and flag projection, inactive suppression, unconditional
@@ -334,4 +367,42 @@ sequential sum nor an FMA chain is substituted for the specified reduction.
 ```sh
 lake build --wfail +Silmaril.X86.Intrinsics.Horizontal.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Horizontal.Examples
+```
+
+### Scalar reduction sequences
+
+[Reduction.Defs](../../../../Silmaril/X86/Intrinsics/Reduction/Defs.lean)
+models the 124 `reduce_*` sequences in the
+[Intel Intrinsics Guide 3.6.9](https://www.intel.com/content/dam/develop/public/us/en/include/intrinsics-guide/data-latest.xml)
+(SHA-256 `6762a50652a35ef663fd532ed83b789d19bbc2ac7e94b1771f19d666d96c2c30`).
+The iform count excludes these multi-instruction sequences.
+
+| Elements | Width and Guide prerequisite | Operations |
+| --- | --- | --- |
+| epi8/16, epu8/16 | XMM/YMM, AVX512BW + VL | `words` add, mul, and, or, signed/unsigned min/max |
+| epi32/64, epu32/64 | ZMM, AVX512F | Same |
+| PS/PD | ZMM, AVX512F | `fp` add, mul, min, max |
+| PH | AVX512_FP16, add VL for XMM/YMM | Same, unmasked |
+
+Each stage pairs corresponding slots of the low and high halves using
+`Vec.gather` and `zipWith`. The low half comes first. For four inputs
+the order is (0 op 2) op (1 op 3). Integer arithmetic wraps. FP rounds
+at each node, uses x86 second-operand extrema and accumulates flags.
+This specifies the Guide's tree and a scalar flag profile. Compiler
+implementations can differ, especially on rounding order and NaNs.
+
+An inactive leaf contributes the operation's fill regardless of mask
+mode. Add and OR use zero, multiply uses one and AND uses all ones.
+Minimum uses the largest value and maximum the smallest. For PS/PD
+these are **finite** extrema in the pinned operation listings. This
+choice matters for infinities and empty masks. Integer min/max choose
+the extrema of the indicated signedness.
+
+[Reduction.Thms](../../../../Silmaril/X86/Intrinsics/Reduction/Thms.lean)
+projects each stage, proves the slot counts are powers of two and
+shows that changing inactive inputs preserves the scalar and its flags.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Reduction.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Reduction.Examples
 ```
