@@ -31,6 +31,27 @@ theorem toNum_eq (s : List UInt8) :
     toNum s = (s.reverse.map unhex).foldr (fun d k => d % 10 + 10 * k) 0 := by
   rw [List.foldr_map, List.foldr_reverse]; rfl
 
+/-- The formula in the ordinary int32FromInteger and int64FromInteger
+bodies agrees with modular word_of_int at every width. -/
+theorem signedMagnitude (w : Nat) (i : Int) :
+    (if i < 0 then -BitVec.ofNat w i.natAbs else BitVec.ofNat w i.natAbs) = BitVec.ofInt w i := by
+  split
+  · rw [← BitVec.ofInt_natCast, ← BitVec.ofInt_neg, show -(i.natAbs : Int) = i by omega]
+  · rw [← BitVec.ofInt_natCast, Int.ofNat_natAbs_of_nonneg (by omega)]
+
+/-- The signed view used by the comparison and conversion primitives. -/
+theorem signedWord (w k : Nat) :
+    (BitVec.ofNat w k).toInt =
+      let r := k % 2^w
+      if 2 * r < 2^w then (r : Int) else (r : Int) - (2^w : Nat) := by
+  rw [BitVec.toInt_eq_toNat_cond, BitVec.toNat_ofNat]
+
+/-- DIV and MOD act on unsigned representatives and include the
+zero-divisor cases of HOL4 and Isabelle. -/
+theorem wordDivision {w} (x y : BitVec w) :
+    (x.udiv y).toNat = x.toNat / y.toNat ∧ (x.umod y).toNat = x.toNat % y.toNat :=
+  ⟨BitVec.toNat_udiv, BitVec.toNat_umod⟩
+
 variable {D : TypeModel} {C : Catalogue D} {e : Op D}
 
 theorem Op.Realized.map {w v : World} (h : e.Realized w.frame) (f : Extension w v) :

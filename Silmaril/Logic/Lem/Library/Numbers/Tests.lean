@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Library.Numbers.Thms
+import Silmaril.Logic.Lem.Classes.Adapter.Defs
+meta import Silmaril.Logic.Lem.Classes.Adapter.Defs
 import all Silmaril.Logic.Lem.Shallow.Notation
 meta import Silmaril.Logic.Lem.Library.Numbers.Defs
 meta import Silmaril.Logic.Lem.Shallow.Defs
@@ -117,5 +119,40 @@ private def rejects (p : Profile) (ss : Sources) : Bool :=
 #guard rejects .isabelle [("num.lem", "type int64 val int64Greater : int64 -> int64 -> bool")]
 #guard rejects hol [("num.lem", "type int32 val int32Abs : int32 -> int32")]
 #guard rejects hol [("num.lem", "type int32 val int32FromNat : nat -> int32 let bad = int32FromNat 1")]
+
+-- The class layer resolves the canonical method and checks its actual
+-- instance. A numeral payload alone grants no dictionary.
+private def classes (p : Profile) (text : String) : Check (List Bool) :=
+  let num := rules p .unit
+  let cls := Classes.Adapter.rules p.target
+  let scalar := Adapter.rules p.target (FixedTypes.extend .unit)
+  let a := (Classes.Adapter.adapter p.target D).combine (Adapter.adapter p.target (FixedTypes.extend .unit)) rfl
+  let full := (adapter p .unit).combine a rfl
+  let both := Component.right (D := D) (a := num) (b := cls.union scalar rfl) rfl
+  let clsIn := (Component.left (a := cls) (b := scalar) rfl).trans both
+  let scalarIn := (Component.right (a := cls) (b := scalar) rfl).trans both
+  let hooks := (Classes.Adapter.numerals clsIn scalarIn rfl).orElse full.hooks
+  (linkSourcesWith _ D hooks [("num.lem", text)]).map fun b => b.development.claims.map Claim.run
+
+private def wordClass := "
+class inline ( Numeral 'a ) val fromNumeral : numeral -> 'a end
+class ( NumNegate 'a ) val ~ [`numNegate`] : 'a -> 'a end
+class ( NumIntegerDivision 'a ) val (div) [`numIntegerDivision`] : 'a -> 'a -> 'a end
+type int32
+val int32FromNumeral : numeral -> int32
+instance (Numeral int32) let fromNumeral n = int32FromNumeral n end
+val int32Negate : int32 -> int32
+instance (NumNegate int32) let ~ = int32Negate end
+val int32Div : int32 -> int32 -> int32
+instance ( NumIntegerDivision int32 ) let (div) = int32Div end
+val int32Less : int32 -> int32 -> bool
+assert highBit : int32Less 2147483648 0
+assert wrap : int32Less 4294967296 1
+assert negative : int32Less (~1) 0
+assert unsigned : int32Less ((~1) div 2) 0"
+
+#guard (classes hol wordClass).toOption == some [true, true, true, false]
+#guard (classes .isabelle wordClass).toOption == some [true, true, true, false]
+#guard !(classes hol (wordClass.replace "instance (NumNegate int32) let ~ = int32Negate end" "")).isOk
 
 end Silmaril.Logic.Lem.Library.Numbers.Tests

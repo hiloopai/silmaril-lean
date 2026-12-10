@@ -1,0 +1,98 @@
+# Lem number primitives
+
+Import `Silmaril.Logic.Lem.Library.Numbers.Thms`. The namespace is
+`Silmaril.Logic.Lem.Library.Numbers`. The [Lem sources][lem] are pinned at
+`3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`.
+
+## Source and target operations
+
+The executable catalogue extends [Scalar](../../../Silmaril/Logic/Lem/Library/Scalar/Defs.lean)
+on the shared [FixedTypes](../../../Silmaril/Logic/Lem/Library/Numbers/FixedTypes.lean)
+table. Source types remain distinct even when they use the same Lean carrier.
+
+| Source keys | HOL4 | Isabelle2026 |
+| --- | --- | --- |
+| `nat`, `natural` powers, division and remainder | Natural numbers. At zero the quotient is zero and the remainder is the dividend. | Same |
+| `int`, `integer` powers, absolute value and division | Unbounded integers. Floor quotient. Unspecified at zero. | Floor quotient. At zero the quotient is zero and the remainder is the dividend. |
+| Conversions among the four types | Embedding, identity, or absolute magnitude for `natFromInt` and `naturalFromInteger` | Same |
+| `int32`, `int64` | Modular arithmetic, signed ordering and conversion to integer, unsigned quotient and remainder | Same |
+| Word power and greater-than | Ordinary power body, primitive greater-than | Primitive power, ordinary greater-than bodies |
+| `Num_extra.integerDiv_t`, `integerRem_t`, `integerRem_f` | Floor quotient and divisor-signed remainder, including both names ending in `_t` | No representation or body |
+| `Num_extra.naturalOfString` | `toNum` | No representation or body |
+
+[Num][num] warns about negative inputs to magnitude conversions, but its
+prover mappings explicitly take the absolute value. [Num_extra][extra] labels
+two operations as truncating. Its HOL4 mappings give −7 divided by 3 a
+quotient of −3 and a remainder of 2. HOL4 parses decimal strings by mapping
+bytes through `UNHEX` and reducing each digit modulo ten. Consequently
+`"f?A1"` gives 5001. The ordinary signed string parser and its recursive
+helper are outside the primitive catalogue.
+
+The reference equations are in HOL4's [arithmetic][nat], [integer][int],
+[words][word], [integer_word][intword], [ASCIInumbers][ascii] and
+[numposrep][digits] theories. See also Isabelle2026's
+[Euclidean_Rings][idiv] and [Word][iword].
+
+## Using the policy
+
+Choose `Profile.isabelle` or `Profile.hol divZero modZero` before linking.
+The latter takes two functions from integers to integers. HOL4's
+`int_div_exists0` and `int_mod_exists0` constrain only nonzero divisors.
+All aliases share the same two functions. There is no default for them.
+
+`adapter p base` uses `rules p base` and `types base`. Compose it with
+`Library.Adapter.adapter p.target (FixedTypes.extend base)`. For a
+prepared table `D`, use `adapterAt p kept` when `Scalar.Realizes D` and
+`FixedTypes.Realizes D` hold. The [tests][tests] also compose with the
+directive and class adapters. Overloaded literals require an actual
+`Num.Numeral` instance. Unary `~` needs its own dictionary.
+
+The installer checks the local qualified key, scoped signature, exact
+scheme, publication and freshness. It adds a definition over an unnamed
+basis. It only publishes word types at their opaque declarations. Theory
+imports remain obligations and introduce no semantic symbols.
+
+- `installed` recovers the source specification and exact runtime value
+  from a recorded job and a catalogue lookup. `installedIn` also requires
+  that the other component cannot install that publication at that node.
+  `scalar_excludes` proves this from disjoint keys for a plain specification.
+- `Op.Realized.map` preserves the equation under any later linker extension.
+  `Op.shallow_eq` identifies a public projection by its canonical key.
+- `Op.hol4_iff` and `Op.isabelle_iff` characterize satisfaction of an
+  arbitrary closed Boolean observation of that symbol in the induced models.
+  They use the realized equation and the actual lookup. These theorems do
+  not certify backend text or execution in an external prover.
+- `Profile.division_iff` proves both directions of the quotient equation
+  with signed remainder bounds when the divisor is nonzero.
+  `signedMagnitude` relates the formula in the ordinary integer-to-word
+  bodies to modular conversion. `signedWord`, `wordDivision` and
+  `toNum_eq` give the signed view, unsigned division and decimal equations.
+
+## Replay
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Tests
+lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
+```
+
+The replay hashes and parses both original files, rejects overlapping
+keys and selected ordinary definitions, and links a slice of specifications,
+opaque declarations and theory imports. It checks 55 HOL4 and 49 Isabelle
+exports beyond Scalar. The regression module also checks ordinary consumers,
+the class-dependent interpretation of negative word literals and a
+kernel-checked re-export. These are slices. Rational and real primitives,
+unresolved float representations, ordinary recursive bodies, class
+dependencies and assertions require further work for whole-module linking.
+
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
+[extra]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem
+[nat]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/num/theories/arithmeticScript.sml
+[int]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/integer/integerScript.sml
+[word]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/wordsScript.sml
+[intword]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/integer/integer_wordScript.sml
+[ascii]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/ASCIInumbersScript.sml
+[digits]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/list/src/numposrepScript.sml
+[idiv]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Euclidean_Rings.thy
+[iword]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/Library/Word.thy
+[tests]: ../../../Silmaril/Logic/Lem/Library/Numbers/Tests.lean

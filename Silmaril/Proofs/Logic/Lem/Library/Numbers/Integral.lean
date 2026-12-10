@@ -6,7 +6,7 @@ public section
 namespace Silmaril.Logic.Lem.Library.Numbers.Proofs
 
 /-- Characterization by the signed remainder bounds of HOL4 INT_DIVISION
-and Isabelle's divmod_int_rel, independent of the quotient algorithm. -/
+and Isabelle's int_div_pos_eq and int_div_neg_eq, independent of the quotient algorithm. -/
 theorem floor_iff (x y q r : Int) (hy : y ≠ 0) :
     (x.fdiv y = q ∧ x.fmod y = r) ↔
       x = q * y + r ∧ (if 0 < y then 0 ≤ r ∧ r < y else y < r ∧ r ≤ 0) := by
