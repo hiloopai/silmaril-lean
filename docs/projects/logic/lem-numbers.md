@@ -90,8 +90,13 @@ There is also a semantic difference at a zero denominator. HOL4's
 `rat_cons_def` passes the pair (0,0) to `abs_frac`, just as `rat_minv 0`
 does. Thus the `rat_cons` printer for `rationalFromFrac n 0` gives `z`.
 The ordinary Lem body divides two embedded integers and gives `n * z`.
-For example, at `n = 0` these disagree whenever `z ≠ 0`. The linker
-keeps the ordinary definition.
+`Rational.hol_fraction_iff` proves that its division formula agrees
+with the interpretation of the signed pair in `rat_cons_def` exactly
+when `d ≠ 0`, `z = 0` or `n = 1`. `Rational.isabelle_fraction`
+gives unconditional agreement with Isabelle's `Fract_of_int_quotient`.
+The pinned replay executes the ordinary body with its `NumDivision`
+instance and original printers. With `z = 3`, the linked value of
+`rationalFromFrac 5 0` is 15. Its HOL4 printer would give 3.
 
 Import `Numbers.Fields.Thms` for `Fields.catalogue p z empty base`.
 It includes the rational catalogue and adds 13 operations on mathematical
@@ -110,8 +115,9 @@ prints unresolved `XXX` and `???` for those heads.
   unique nonnegative square root on nonnegative inputs.
 - [HOL4 flr and clg][floor] resolve to integer floor and ceiling at the
   stated result types. [Fields.Examples][roots] links all real primitive
-  specifications and the ordinary `integerSqrt` and `realFromFrac` bodies
-  with symbolic choices for both targets. `root_iff` proves the square
+  specifications, their printers and the ordinary `integerSqrt` and
+  `realFromFrac` bodies with symbolic choices for both targets.
+  `root_iff` proves the square
   bounds for nonnegative input and candidate. `root_five` proves the value
   in Num's `integer_test29`. The two ordinary functions currently use
   inferred types checked at export because a separate nominal `val` can
@@ -156,7 +162,9 @@ keys and selected ordinary definitions, and links a slice of specifications,
 printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
-the four unmapped Isabelle declarations. The standard linker then checks
+the four unmapped Isabelle declarations. It compares the source text
+of every declaration in the real slice against its original source span.
+The standard linker then checks
 slices of 605 HOL4 and 615 Isabelle declarations, including target annotations, classes,
 instances, overloaded negations, and ordinary successors and conversions.
 These counts include source nodes inactive at the selected target.
@@ -165,6 +173,23 @@ ordinary consumers, the class-dependent interpretation of negative word literals
 kernel-checked re-export. These are slices. Unresolved backend
 representations, ordinary recursive bodies, class
 dependencies and assertions require further work for whole-module linking.
+
+### Native prover checks
+
+The [standalone tests](../../../tests/lem/library/numbers/) check signed
+division, fixed-width words and fractions against the reference
+theories. HOL4's `fraction_agrees_iff` quantifies over all integer
+numerators and denominators. Isabelle checks `Fract` and the root
+convention. Run these separately from the Lean replay with Isabelle2026
+and a configured [HOL4 checkout][rat] at
+`b92a6db59ff2b41870fb3481adec0323bdb8803f`.
+
+```sh
+isabelle build -d tests/lem/library/numbers Lem_Numbers_Check
+out=$(mktemp -d)
+cp tests/lem/library/numbers/Holmakefile tests/lem/library/numbers/NumbersCheckScript.sml "$out/"
+(cd "$out" && "$HOLDIR/bin/Holmake" NumbersCheckTheory.uo)
+```
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem

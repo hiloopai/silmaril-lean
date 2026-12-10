@@ -39,6 +39,11 @@ def divide : (p : Profile) → p.choice Rat → Rat → Rat → Rat
   | .hol .., z => fun x y => if y = 0 then x * z else x / y
   | .isabelle, _ => (· / ·)
 
+/-- Interpretation of HOL4's rat_cons_def on reduced fractions.
+This printer for rationalFromFrac must never replace its source body. -/
+def holCons (z : Rat) (n d : Int) : Rat :=
+  if d = 0 then z else Rat.divInt (n.sign * d.sign * (n.natAbs : Int)) (d.natAbs : Int)
+
 def operations (p : Profile) (z : p.choice Rat) (base : TypeModel) : List (Op (types base)) :=
   [⟨"Num", "rationalFromNumeral", .arr Scalar.numeral ty, fun (n : Nat) => Rat.ofInt (.ofNat n)⟩,
    ⟨"Num", "rationalFromInt", .arr Scalar.int ty, Rat.ofInt⟩,

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Numeric.Ieee754.Std.Encoding
+public import Silmaril.Numeric.Ieee754.Std.Isa
 
 /-!
 # Concrete binary floating-point values
@@ -205,6 +205,78 @@ def copySign (x y : Binary F) : Binary F :=
   if x.fields.sign = y.fields.sign then x else -x
 
 def abs (x : Binary F) : Binary F := if x.fields.sign then -x else x
+
+/-! ## Adjacent values and ordering -/
+
+/-- Index in the signless encoding space. Infinities separate the finite range from NaNs. -/
+def magnitudeIndex (x : Binary F) : ℕ := x.fields.exp * 2 ^ F.t + x.fields.frac
+
+def infinityIndex (F : Std.Interchange) : ℕ := F.expMax * 2 ^ F.t
+
+/-- The index must be less than `2^(F.w + F.t)` for lossless packing. -/
+def ofMagnitudeIndex (F : Std.Interchange) (neg : Bool) (i : ℕ) : Binary F :=
+  ofFields F ⟨neg, i / 2 ^ F.t, i % 2 ^ F.t⟩
+
+/-- Signed encoding index, identifying the two zeros. Numeric order only applies to non-NaNs. -/
+def numericRank (x : Binary F) : ℤ :=
+  if x.fields.sign then -(x.magnitudeIndex : ℤ) else x.magnitudeIndex
+
+/-- Separate the zeros and reverse the encoding order for negative values, including NaNs. -/
+def orderKey (x : Binary F) : ℤ :=
+  if x.fields.sign then -(x.magnitudeIndex : ℤ) - 1 else x.magnitudeIndex
+
+def totalOrder (x y : Binary F) : Bool := decide (x.orderKey ≤ y.orderKey)
+
+def totalOrderMag (x y : Binary F) : Bool := decide (x.magnitudeIndex ≤ y.magnitudeIndex)
+
+/-- Move toward the selected infinity. The step across zero keeps the sign
+of the nonzero input. From either zero, step to the least subnormal of
+the selected sign. Only signaling NaNs raise a flag. -/
+def nextResult (negative : Bool) (x : Binary F) : Result (Binary F) :=
+  let i := x.magnitudeIndex
+  if infinityIndex F < i then
+    deliver F .nearestTiesToEven (.nan (!F.isQuiet x.fields))
+  else if i = 0 then
+    .pure (ofMagnitudeIndex F negative 1)
+  else
+    let j := if x.fields.sign = negative then min (i + 1) (infinityIndex F) else i - 1
+    .pure (ofMagnitudeIndex F x.fields.sign j)
+
+def nextUp (x : Binary F) : Binary F := (nextResult false x).value
+def nextDown (x : Binary F) : Binary F := (nextResult true x).value
+
+/-- IEEE 754-2019 §9.6. Number variants prefer a number to a NaN.
+Magnitude variants break ties by the corresponding signed extremum. -/
+inductive Extremum where
+  | minimum | maximum | minimumNumber | maximumNumber
+  | minimumMagnitude | maximumMagnitude | minimumMagnitudeNumber | maximumMagnitudeNumber
+  deriving DecidableEq, Repr
+
+def Extremum.isMax : Extremum → Bool
+  | .maximum | .maximumNumber | .maximumMagnitude | .maximumMagnitudeNumber => true
+  | _ => false
+
+def Extremum.byMagnitude : Extremum → Bool
+  | .minimumMagnitude | .maximumMagnitude | .minimumMagnitudeNumber | .maximumMagnitudeNumber => true
+  | _ => false
+
+def Extremum.rule : Extremum → Std.MinMaxRule
+  | .minimumNumber | .maximumNumber | .minimumMagnitudeNumber | .maximumMagnitudeNumber =>
+    .minimumNumber2019
+  | _ => .minimum2019
+
+/-- Use the core's 2019 rules for NaNs, signed order and ties. Only the
+unequal-magnitude numeric branch needs a separate choice. -/
+def extremumResult (op : Extremum) (x y : Binary F) : Result (Binary F) :=
+  if op.byMagnitude && !F.isNaN x.fields && !F.isNaN y.fields &&
+      x.magnitudeIndex != y.magnitudeIndex then
+    .pure (if decide (x.magnitudeIndex < y.magnitudeIndex) == op.isMax then y else x)
+  else
+    let p := Std.minMax F.encoding (fun _ => F.encoding.defaultNaN false)
+      op.rule op.isMax x.fields y.fields
+    ⟨ofFields F p.1, p.2⟩
+
+def extremum (op : Extremum) (x y : Binary F) : Binary F := (extremumResult op x y).value
 
 end Binary
 end Silmaril.Numeric.Ieee754

@@ -191,6 +191,38 @@ positive subnormal input. The only possible flag on positive finite
 inputs is inexact, precisely when the square of the delivered value
 differs from the operand. The same cohort law as for addition applies.
 
+### Quantization and scaling
+
+`quantizeWith mode x y p` rounds to a **required** exponent. For
+finite inputs it takes the sign and magnitude from `x` and only the
+exponent from `y`. It rounds the exact magnitude divided by the
+requested quantum to an integer. If that coefficient would have too
+many digits the result is an invalid quiet NaN. Two infinities give
+the first infinity. One infinity and a finite operand signal invalid.
+NaN operands follow the ordinary policy. A successful quantization
+can raise inexact, even on a signed zero or subnormal result, but
+never underflow or overflow.
+
+`sameQuantum x y` tests equal finite exponents, two infinities or
+two NaNs. It is quiet even on signaling NaNs.
+`quantizeWith_spec` identifies the chosen multiple, sign, quantum
+and flags or the exceptional result. `quantizeWith_same` proves
+preservation of the original finite representation at the same
+exponent. `quantizeWith_flags` rules out both range flags and
+division by zero on all inputs.
+
+`scaleBWith mode x k p` multiplies by the exact power `10^k` with
+preferred exponent `a + k`. Here `k` is an unbounded Lean integer.
+The usual decimal delivery rules apply, including tininess, overflow,
+clamping of signed zero, unchanged infinities and quieting of NaNs.
+`scaleBWith_spec` proves the delivery contract. `scaleBWith_fits`
+proves that when the shifted exponent fits, the sign and coefficient
+survive unchanged with empty flags. Large powers can be expensive.
+
+`quantize` and `scaleB` are nearest-even, value-only defaults.
+See [the proofs][quantum], [IEEE 754-2019][ieee] §§5.3 and 5.7
+and the [decimal quantize examples][gdaquant].
+
 ## What is proved and tested
 
 For every nonnegative rational magnitude, [the proof][proof] finds the greatest
@@ -242,8 +274,8 @@ or decimal arithmetic.
 The proofs establish agreement with the stated decimal model. External
 decimal arithmetic validation and bit encoding are outside their scope.
 
-1. Extend the representation-level operations.
-   Quantize, same-quantum tests and total order need representation-level laws.
+1. Adjacent values, total ordering and other representation-level operations
+   need separate contracts.
 2. Independently define raw words for binary integer decimal (BID) and densely
    packed decimal (DPD). Specify sign, combination field, exponent bias,
    specials, payload and noncanonical inputs. Prove BID coefficient bounds and
@@ -278,3 +310,5 @@ decimal arithmetic validation and bit encoding are outside their scope.
 [integral]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Integral.lean
 [sqrtproof]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Sqrt.lean
 [gdasqrt]: https://speleotrove.com/decimal/daops.html#refsqrt
+[quantum]: ../../../Silmaril/Proofs/Numeric/Ieee754/Decimal/Quantum.lean
+[gdaquant]: https://speleotrove.com/decimal/daops.html#refquant

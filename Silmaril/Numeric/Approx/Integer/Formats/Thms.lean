@@ -22,6 +22,12 @@ variable {α : Type*} [GeneralView α] [HasFormat α] [LawfulFormat α] {f : Flo
 theorem exactInt_iff_contains (z : ℤ) : ExactInt α z ↔ (format α).Contains z :=
   Proofs.Numeric.Approx.Integer.exactInt_iff_contains z
 
+/-- Lawful carriers of the same grid have the same integer image. Their
+encodings and conversion policies need not agree. -/
+theorem exactInt_iff_of_format_eq {β : Type*} [GeneralView β] [HasFormat β] [LawfulFormat β]
+    (h : format α = format β) (z : ℤ) : ExactInt α z ↔ ExactInt β z := by
+  rw [exactInt_iff_contains, exactInt_iff_contains, h]
+
 /-- If exponent zero fits, integer magnitudes need only nonnegative exponents.
 The upper exponent bound still applies, even far beyond the contiguous range. -/
 theorem floating_exactInt_iff (hf : format α = .floating f)
@@ -81,6 +87,44 @@ theorem binary_unique_radius (he : F.fmt.prec ≤ F.fmt.emax) (r : ℕ) :
   Proofs.Numeric.Approx.Integer.binary_unique_radius F he r
 
 end Binary
+
+section Carriers
+
+theorem f32_exactInt_iff (z : ℤ) : ExactInt F32 z ↔ BinFormat.binary32.IntegerExact z :=
+  (exactInt_iff_of_format_eq (α := F32) (β := Binary32) rfl z).trans
+    (binary_exactInt_iff .binary32 z)
+
+theorem f64_exactInt_iff (z : ℤ) : ExactInt F64 z ↔ BinFormat.binary64.IntegerExact z :=
+  (exactInt_iff_of_format_eq (α := F64) (β := Binary64) rfl z).trans
+    (binary_exactInt_iff .binary64 z)
+
+/-- The auxiliary interchange grid has precision 64 and emax 16383.
+Only the finite image transfers. x87 stores the leading bit explicitly. -/
+theorem supported80_exactInt_iff (z : ℤ) :
+    ExactInt Supported80 z ↔ BinFormat.x87Extended.IntegerExact z := by
+  let F : Interchange := { w := 15, t := 63 }
+  exact (exactInt_iff_of_format_eq (α := Supported80) (β := Binary F) rfl z).trans
+    (binary_exactInt_iff F z)
+
+theorem f32_exactIntRange : ExactIntRange F32 (2 ^ 24 : ℕ) (2 ^ 24 : ℕ) :=
+  floating_exactIntRange (f := .binary .binary32) rfl (by decide) (by decide)
+
+theorem f64_exactIntRange : ExactIntRange F64 (2 ^ 53 : ℕ) (2 ^ 53 : ℕ) :=
+  floating_exactIntRange (f := .binary .binary64) rfl (by decide) (by decide)
+
+theorem supported80_exactIntRange : ExactIntRange Supported80 (2 ^ 64 : ℕ) (2 ^ 64 : ℕ) :=
+  floating_exactIntRange (f := .binary .x87Extended) rfl (by decide) (by decide)
+
+theorem f32_neighborExact_iff (z : ℤ) : NeighborExact F32 z ↔ z.natAbs < 2 ^ 24 :=
+  floating_neighborExact_iff (f := .binary .binary32) rfl (by decide) (by decide) z
+
+theorem f64_neighborExact_iff (z : ℤ) : NeighborExact F64 z ↔ z.natAbs < 2 ^ 53 :=
+  floating_neighborExact_iff (f := .binary .binary64) rfl (by decide) (by decide) z
+
+theorem supported80_neighborExact_iff (z : ℤ) : NeighborExact Supported80 z ↔ z.natAbs < 2 ^ 64 :=
+  floating_neighborExact_iff (f := .binary .x87Extended) rfl (by decide) (by decide) z
+
+end Carriers
 
 section Decimal
 

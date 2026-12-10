@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Lists.Defs
 public import Silmaril.Logic.Lem.Library.Lists.Equality.Thms
+public import Silmaril.Logic.Lem.Library.Lists.Equations.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Extra.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Fold.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Sorting.Thms

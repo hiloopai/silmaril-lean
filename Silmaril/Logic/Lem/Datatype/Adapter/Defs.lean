@@ -14,7 +14,7 @@ open Core Elaboration
 
 def Runtime.expression {P : Prepared} {w : World} (C : Runtime P w) : ExpressionHook w
   | ns, ps, go, ls, Γ, ⟨span, node⟩, hint =>
-    match project ns ls node with
+    match eq : project ns ls node with
     | some ⟨body, h⟩ => some <| do
       let e := {span, val := body : Surface.Expr}
       let ⟨a, u⟩ ← go ls Γ e hint
@@ -22,7 +22,7 @@ def Runtime.expression {P : Prepared} {w : World} (C : Runtime P w) : Expression
       return ⟨a, C.checked u.term [premise child]
         (Step.split (w := w.frame) (ps := ps) (ls := ls) child h) (Runtime.lowerOne e u)⟩
     | none => match node with
-      | .field e p => some (C.selectField go e p)
+      | .field e p => some (C.selectTerminal go e p (Projects.terminal eq))
       | .record base fs => some (C.recordExpr go Γ span base fs hint)
       | .ident p =>
         if !ls.contains p.root.val && P.sized ns p then some (C.constructor Γ p hint) else none

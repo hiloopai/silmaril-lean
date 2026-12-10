@@ -106,3 +106,48 @@ for the additional displacement when the computed center is rounded.
 ```sh
 lake build --wfail +Silmaril.Proofs.Numeric.Approx.Complex.Bounds.Error +Silmaril.Numeric.Approx.Complex.Bounds.Checks
 ```
+
+## Exceptional values and branch cuts
+
+Import `Silmaril.Numeric.Approx.Complex.Profiles.Thms`. Select the
+observation and operation explicitly. There is no default complex
+floating-point multiplication or division instance.
+
+| API | What it computes |
+| --- | --- |
+| `components` | Independent scalar observations. A NaN on one axis leaves the other visible. |
+| `scalarMul`, `scalarDiv` | The ordinary rectangular formulas with a packed nearest-even operation at each step, without FMA or exceptional recovery. |
+| `sphere` | One infinity if either axis is infinite, even alongside NaN. Otherwise a finite rational pair or an unordered result. |
+| `Sphere.mul`, `Sphere.div` | Exact finite arithmetic and the infinity properties of C11 Annex G.5.1 ¶4. Apply `Sphere.round` for final scalar rounding and reclassification. |
+| `cproj` | Packed C11 projection. Infinity becomes positive real infinity and imaginary zero with the original imaginary sign bit. All other pairs are bitwise unchanged. |
+| `axisSqrt?` | Square root on the finite real axis. Rejects nonzero imaginary parts and nonfinite inputs. |
+
+[IEEE 754-2019](https://doi.org/10.1109/IEEESTD.2019.8766229) §§4–7
+applies to the scalar operations. The straight-line formulas are a
+comparison algorithm. They can lose residuals or overflow internally.
+`scalarMul_agrees` requires the four cross products on the scalar grid.
+`scalarDiv_agrees` also requires both squares, their sum, and both
+numerators on the grid and a nonzero divisor. The conclusions compare
+both component observations with the single-rounding reference. They
+allow rounding of the final result and ignore flags and zero signs.
+
+[ISO/IEC 9899:2011, public draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf)
+§§7.3.3, 7.3.8.3, 7.3.9.5 and Annex G.3, G.5.1, G.6, G.6.4.2
+describe the C conventions used here. Before rounding, finite
+division by infinity gives zero, and nonzero finite division by zero gives infinity.
+The sphere model chooses an unordered result for zero times infinity,
+zero divided by zero, infinity divided by infinity and unordered operands.
+This policy discards direction, zero signs, NaN details and exceptions.
+It does not model a full C implementation, floating environment or
+`CX_LIMITED_RANGE` pragma. The choice of finite rounding is explicit.
+
+Keep the original words for branch cuts. For `-a ± i0` with positive
+`a`, `cutRoot_sq` and `cutRoot_ne` establish distinct square roots
+of the same complex value. `cut_delivery` connects the packed result,
+after undoing the imaginary sign, to the scalar nearest-even specification
+for √a. At the origin the real zero is positive and the imaginary zero
+keeps its sign. No off-axis transcendental accuracy is claimed.
+
+```sh
+lake build --wfail +Silmaril.Proofs.Numeric.Approx.Complex.Profiles.Agreement +Silmaril.Proofs.Numeric.Approx.Complex.Profiles.Values +Silmaril.Numeric.Approx.Complex.Profiles.Checks
+```

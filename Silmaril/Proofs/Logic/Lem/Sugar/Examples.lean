@@ -118,4 +118,14 @@ public theorem bounded :
   refine ⟨visits, bounded_value, fun a b p => ?_⟩
   cases ha : p a <;> cases hb : p b <;> simp [visits, ha, hb]
 
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 2000000 in
+public theorem pairs :
+    ∃ seq, linkedPairs = .ok seq ∧ ∀ f b, seq f b = [f [] b, f [] false, f [] b] := by
+  refine ⟨fun f b => [f [] b, f [] false, f [] b], ?_, fun _ _ => rfl⟩
+  have parsed : parseSources pairSources = parseSources pairSources := rfl
+  conv at parsed => rhs; cbv
+  rw [linkedPairs, observe fileHooks readPairs parsed]
+  run_tac kernelRefl
+
 end Silmaril.Logic.Lem.Sugar.Examples.Proofs

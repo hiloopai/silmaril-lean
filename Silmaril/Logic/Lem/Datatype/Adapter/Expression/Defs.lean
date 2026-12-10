@@ -88,7 +88,7 @@ inductive Step (P : Prepared) (w : Frame) (ns : Namespace) (ps ls : List String)
       Step P w ns ps ls Γ (.ident p) _ t []
   | get (R : Record P w.types ps.length) (j : R.branch.Slot) {p}
       (child : Child w.frag Γ R.branch.self) (t : Term w.frag Γ (R.branch.arg j)) :
-      fieldKey ns p = some (R.key j) →
+      fieldKey ns p = some (R.key j) ∧ Projects.Terminal ns ls (.field child.1 p) →
       (letI := w.types; ∀ δ ρ, t.eval w.runtime δ ρ = R.branch.project δ (child.2.eval w.runtime δ ρ) j) →
       Step P w ns ps ls Γ (.field child.1 p) _ t [premise child]
   | record (R : Record P w.types ps.length) {fs base} (xs : Inputs R ns fs base)

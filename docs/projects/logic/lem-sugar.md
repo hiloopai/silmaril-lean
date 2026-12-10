@@ -15,11 +15,18 @@ Boolean signatures and conjunction. Its [fixture][fixture] interprets
 numerals only at a checked `nat` type and instantiates the unused binder
 in `test58` at `bool`. Twelve claims and sixteen membership probes check
 the designated Core runtime for each of the HOL and Isabelle targets.
-The replay also links the original module and first three definitions from
-[`do_notation.lem`][blocks] on both targets. It supplies the `maybe`
-datatype in place of the full `Pervasives_extra` library and specializes
-the two ambiguous results to `maybe nat`. The three values are `Just 4`,
-`Nothing` and `Nothing`.
+On both targets, the [standard file linker][unified] also runs the original
+module and tests 1–4 and 6 from [`do_notation.lem`][blocks]. The fixture
+supplies a `maybe` declaration, `Num.Numeral` and `Num.NumAdd` instances at
+`nat`, and signatures for tests 2, 3, 4 and 6. The first four results are
+`Just 4`, `Nothing`, `Nothing` and `Just 3`. Test 6 applied to `M.return`
+and 3 gives `Just 10`. The original test 5 is rejected. Annotating its
+two overloaded numerals exposes a refutable pattern. Replacing that
+pattern with a wildcard gives `Just (1,1,1)`. Three further claims check
+constructor patterns over empty and inhabited domains after a typed import.
+A list monad test infers the types of unannotated numerals in a pair
+from the result. It shadows a Boolean with a natural number and checks
+the list `[1,3,1,2,2,2]`.
 
 ## File linker
 
@@ -40,6 +47,15 @@ They also prove that the exported definition `every p = forall n. p n` returns
 true exactly when `p n` is true for every natural number. In the executable
 component, `Examples.bounded` proves that a parsed `forall (x IN {a;b;a}). p x`
 holds exactly when `p a` and `p b` hold, for arbitrary naturals and predicates.
+`Examples.pairs` proves that the following definition links and returns
+`[f [] b, f [] false, f [] b]` for arbitrary `f` and `b`. The element
+determines the type of the empty lists. Occurrences of `b` in the domain
+refer to the outer parameter. The inner `b` ranges over the second components.
+
+```text
+let seq (f:list nat -> bool -> nat) (b:bool) =
+  [f xs b | forall ((xs,b) MEM [([],b);([],false);([],b)]) | true]
+```
 
 * [`Sugar.Adapter.standard` and `logical`][standard] are
   `Elaboration.Adapter` components. Use `Adapter.combine` at a common target
@@ -65,9 +81,12 @@ holds exactly when `p a` and `p b` hold, for arbitrary naturals and predicates.
   A combined policy can fix extra constructor evidence in `Profile.views`.
   Its `hooks` provider can populate `Kit.views?` and the shared pattern
   observations alongside the ordinary `worldKit` inclusions.
-  `Profile.hints` supplements constraints inferred over simple binders.
-  Domains are resolved in successive scopes. The normal child checker
-  verifies the expressions at the proposed monotypes.
+  `Profile.hints` can supply monotypes by name and location. The
+  [inference pass][hints] reserves a variable for each whole domain element
+  or action payload in source order. Tuple, alias, list and constructor
+  patterns relate component types to that variable. Domains are resolved
+  in successive scopes. The normal child checker and pattern resolver
+  verify each proposed monotype. Unsolved variables are never defaulted.
 * Do modules must export a unary type `t`. The default checks `t 'a`
   with the common signature checker in the module's own namespace.
   A custom `Profile.monadType?` must provide the same `TypeIn` evidence.
@@ -77,9 +96,8 @@ holds exactly when `p a` and `p b` hold, for arbitrary naturals and predicates.
   regressions][tests] compose the datatype, pattern and sugar components.
   They define list and Maybe monads in source, import them through aliases
   and check that later shadowing cannot change an earlier type expansion.
-  For simple do patterns, uses in later actions and in the result can
-  determine an earlier payload. Each occurrence of a shadowed name has
-  its own inference variable.
+  Uses in later actions and in the result can determine an earlier
+  payload. Each occurrence of a shadowed name has its own slot.
 
 ## Correctness across files
 
@@ -115,8 +133,10 @@ values, failed patterns, arbitrary guards and dependent inner domains.
 ## Single-expression API
 
 * `Sugar.Source.handles` identifies the supported forms. `Source.synth`
-  accepts an optional type hint. `Source.check` enforces the result type.
-  Both return a resolved expression and a derivation of `Source.From`.
+  accepts an optional result hint. `Source.synthWith` also accepts a list
+  of optional input monotypes in binder order. `Source.check` enforces
+  the result type. All return a derivation of `Source.From`, whose rules
+  are independent of the hints.
 * `Sugar.lower` returns a typed term with `Source.Implements`. Its witness
   connects the original syntax and the independent value relation.
 * `Source.linkedRecur` adapts the recursive linker callback to nearest-first
@@ -172,9 +192,11 @@ and type information. Its default predicate representation erases the
 distinction between sets and functions. Choose `.nominal` to retain that
 distinction, as the file adapter does. Lem's [`SetType`][setclass] has an
 element comparison method for OCaml and Coq. These logical rules make
-no claim about that method or external instance selection. More complex
-patterns or expressions outside the solver fragment can require hints. A
-monad must supply unary `t` and the full schemes of `return` and `bind`.
+no claim about that method or external instance selection. The hint pass
+does not infer through record or vector patterns. A polymorphic application
+with an overloaded argument can require an annotation even when its
+result type is known. A monad must supply unary `t` and the full schemes
+of `return` and `bind`.
 The [datatype adapter][types] publishes checked declarations and transparent
 aliases for signatures. Both bind parameter orders are checked. An undetermined
 payload or a refutable do pattern is rejected. No monad laws are assumed.
@@ -196,6 +218,8 @@ or acceptance by every [external backend][targets].
 [blocks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
 [proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean
 [standard]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Standard.lean
+[unified]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
+[hints]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Hints.lean
 [tests]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Tests.lean
 [types]: ../../../Silmaril/Logic/Lem/Datatype/Adapter/Defs.lean
 [rules]: ../../../Silmaril/Logic/Lem/Sugar/Source/Defs.lean

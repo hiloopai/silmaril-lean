@@ -3,7 +3,9 @@
 Import [Integer.Thms](../../../../Silmaril/Numeric/Approx/Integer/Thms.lean)
 for the generic laws and exact roots, or
 [Integer.Formats.Thms](../../../../Silmaril/Numeric/Approx/Integer/Formats/Thms.lean)
-for floating-point and Q formats. Open `Silmaril.Numeric.Approx`.
+for floating-point and Q formats. For 2022 posits use
+[Integer.Posit.Thms](../../../../Silmaril/Numeric/Approx/Integer/Posit/Thms.lean).
+Open `Silmaril.Numeric.Approx`.
 
 ## Storage and conversion
 
@@ -50,11 +52,24 @@ at `b^p`. Exact neighbors exist precisely in the strict interior.
 
 | Carrier | Inclusive exact run | First positive gap | Later exact example |
 | --- | --- | --- | --- |
-| binary64 | ±2⁵³ | 2⁵³ + 1 | 2⁵³ + 2 |
+| binary32 / F32 | ±2²⁴ | 2²⁴ + 1 | 2²⁴ + 2 |
+| binary64 / F64 | ±2⁵³ | 2⁵³ + 1 | 2⁵³ + 2 |
+| x87 Supported80 | ±2⁶⁴ | 2⁶⁴ + 1 | 2⁶⁴ + 2 |
 | decimal32 | ±10⁷ | 10⁷ + 1 | 10⁷ + 10 |
 | decimal64 / decimal128 | ±10¹⁶ / ±10³⁴ | 10ᵖ + 1 | 10ᵖ + 10 |
+| posit8 (2022) | ±16 | 17 | 20 |
 | signed Q4.4 | −8 through 7 | 8 | none |
 | unsigned Q0.8 | 0 only | 1 | none |
+
+The `f32_exactInt_iff`, `f64_exactInt_iff` and `supported80_exactInt_iff`
+laws give the full standard binary integer predicates on these carriers,
+including their finite cutoffs. Each has an `_exactIntRange` certificate and
+a `_neighborExact_iff` law. `exactInt_iff_of_format_eq` transfers the image
+between lawful carriers sharing a numerical grid. For full-precision x87 the
+grid has 64 significand bits and maximum exponent 16383. The result concerns
+`Formats.Supported80`, including supported pseudo-denormals. It makes no
+claim about interchange bit layout, unsupported words or reduced-precision
+arithmetic.
 
 ## Choosing a policy
 
@@ -80,11 +95,26 @@ at `b^p`. Exact neighbors exist precisely in the strict interior.
   collision-free. Either endpoint lacks an exact neighbor. Wrapping and
   saturating conversions have different policies.
 
+## Tapered precision in posits
+
+For the [2022 posit](unum-type-iii.md) of width `n ≥ 2`, `posit_checked`
+reduces exactness to success of `Posit.ofRat?`. Checked conversion is
+collision-free exactly on this image. `positInt` uses `Posit.roundRat`
+with the standard's decision threshold. It round-trips exactly the same
+integers. The threshold need not be an arithmetic midpoint.
+
+The integer image is symmetric and bounded in magnitude by `2^(4(n−2))`.
+For eight bits, `posit8_exactIntRange` certifies the maximal run from −16
+through 16. Threshold rounding sends 17 to 16, while checked conversion
+rejects 17. The values ±20 and 2²⁴ are exact. A single uniform precision
+would miss the change in spacing at 16.
+
 ## Check the proofs
 
 From the repository root, build the [examples](../../../../Silmaril/Numeric/Approx/Integer/Tests.lean)
-and their proof dependencies with the pinned toolchain.
+and [posit examples](../../../../Silmaril/Numeric/Approx/Integer/Posit/Tests.lean)
+with their proof dependencies using the pinned toolchain.
 
 ```sh
-lake build --wfail +Silmaril.Numeric.Approx.Integer.Tests
+lake build --wfail +Silmaril.Numeric.Approx.Integer.Tests +Silmaril.Numeric.Approx.Integer.Posit.Tests
 ```

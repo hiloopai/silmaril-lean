@@ -29,7 +29,8 @@ not establish its contents.
 ## Reproduction
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Lists.Tests +Silmaril.Logic.Lem.Library.Lists.Thms +Silmaril.Logic.Lem.Library.Lists.Fold.Tests +Silmaril.Logic.Lem.Library.Lists.Extra.Tests +Silmaril.Logic.Lem.Library.Lists.Sorting.Tests'
+root=Silmaril.Logic.Lem.Library.Lists
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Extra.Tests +$root.Sorting.Tests"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -72,6 +73,23 @@ source checks with a proof-producing checker. The mathematical results
 apply to the typed certificate, independent of the parser. The HOL4
 FOLDR order is `f b l`. [Isabelle][ilist] takes `f l b`. The inventory
 checks precisely that permutation.
+
+For a kernel-checked instance, import
+[Library.Lists.Fold.Literal.Thms][literal]. The [literal][source]
+contains both specifications, both bindings and all four printers.
+The two type arguments inferred for each recursive reference equal
+the identity assignment by function extensionality. After this rewrite,
+the ordinary compiler and certificate checks compute in the kernel.
+`Literal.certified` proves existence for each fold. `recorded` checks
+the selected printer in the scope extended by the definition.
+`compiled_value`, `after` and `targets_iff` give the actual polymorphic
+values, preservation through checked imports and characterization by
+the translated equations. Each unguarded binding is elaborated in
+isolation. This is a proof about the excerpt and its typed equations.
+It does not require success of the full library link.
+
+[literal]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Literal/Thms.lean
+[source]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Literal/Defs.lean
 
 ## Partial list operations
 
@@ -144,3 +162,32 @@ arbitrary source text with the algorithms.
 [sortTests]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Tests.lean
 [hs]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/sort/sortingScript.sml#L564-L755
 [is]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy
+
+## Other ordinary definitions
+
+The [list equations][equations] apply directly to a function at a
+fixed carrier assignment. Supply the displayed nil and cons equations,
+or the zero and successor equations, for an implementation. They
+determine its value on every input. Arithmetic on lengths and indices
+uses the standard natural number operations.
+
+| Source | Target interpretation |
+|---|---|
+| null, length, append, snoc, reverseAppend, reverse | Emptiness, length, concatenation, and reversed input followed by the accumulator |
+| map | The two loops agree with map at every counter. Below 5000 the counter increases, otherwise the tail uses map_tr. The reverse accumulator is prepended in forward order. |
+| concat, all, any, filter | Flattening, universal and existential tests over list members, and order-preserving filtering |
+| partition, reversePartition | Two stable filters. HOL4 PARTITION reverses their order of elements. The HOL inline reverses the input to compensate. |
+| splitAt, take, drop | The initial reversed accumulator is empty. Splitting beyond the length returns the entire input and an empty suffix. |
+| genlist, replicate, update | Mapping over the range from zero, repetition, and replacement at a zero-based position. Out-of-range update leaves the input unchanged. |
+| index, find | Optional indexing and first matching value. `index_maybe` specializes the option isomorphism to the allocated Maybe datatype. |
+| findIndices, findIndex | The increasing counter equals an offset added to all indices in Isabelle's successor-map recursion. Membership and the first match are characterized separately. |
+| zip, unzip | Truncating zip and the pair of maps in [list_unzip][unzip] |
+
+`map_solution` and `split_solution` exhibit solutions of both systems
+of accumulator equations. Outside the literal fold results, using these
+uniqueness theorems for an arbitrary linked body still requires
+identifying its operational equations. The exact printer inventory
+does not supply that evidence.
+
+[equations]: ../../../Silmaril/Logic/Lem/Library/Lists/Equations/Thms.lean
+[unzip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/Lem.thy#L79

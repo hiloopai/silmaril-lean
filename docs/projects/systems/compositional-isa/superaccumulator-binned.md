@@ -91,6 +91,8 @@ integer path.
   successful decompositions. `accumulate_finite` recovers the exact map
   returned by `sum?` or `dot?` on success. `accumulate_bounds` gives
   the same per-bin storage guarantees when specials occur.
+  `accumulate_bin_capacity` uses the input length to size both the
+  signed coefficient and the unsigned count at every occupied key.
 - `sparse_assoc`, `sparse_comm`, `sparse_empty`, `accumulate_append`
   and `accumulate_perm` provide equality of the entire sparse state.
 - `push_dense`, `merge_dense`, `accumulate_dense` and
@@ -99,8 +101,10 @@ integer path.
   `accumulate_capacity` and `accumulate_word` transfer the dense bound
   and signed word round trip to the final integer.
 - `sumWith_dense` and `dotWith_dense` give equality of packed bits and
-  all flags in every rounding direction. `sumWith_spec` and
-  `dotWith_spec` relate delivery to the reference on decoded operands.
+  all flags in every rounding direction. `sumWith_eq` and `dotWith_eq`
+  give the same equality with one delivery of the decoded reference,
+  including exceptional outcomes. `sumWith_spec` and `dotWith_spec`
+  establish the IEEE delivery relation for that reference.
 
 `Sparse.finish` expands the map once through `Sparse.toDense` and calls
 the shared finalizer. Its rational rounding and exceptional-value policy
@@ -129,6 +133,11 @@ on individual bins.
 ## Verification
 
 The repository's Numeric module globs include all three kernel test modules.
+The [delivery tests](../../../../Silmaril/Numeric/Superaccumulator/Binned/Delivery/Tests.lean)
+evaluate sparse, dense and decoded results directly across all five rounding
+directions. They compare partitioned sparse reductions with reordered
+sequential inputs, including cancellation of oversized products and an
+invalid sum of opposite infinities in the presence of a quiet NaN.
 From the project root run
 
 ```sh
