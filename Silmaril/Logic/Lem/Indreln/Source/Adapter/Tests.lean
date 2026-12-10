@@ -1,9 +1,9 @@
 module
 
 import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
-import Silmaril.Logic.Lem.Elaboration.Defs
+import Silmaril.Logic.Lem.Recursion.Source.Hooks
 meta import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
-meta import Silmaril.Logic.Lem.Elaboration.Defs
+meta import Silmaril.Logic.Lem.Recursion.Source.Hooks
 
 /-! # Execute assertions over imported inductive predicates -/
 
@@ -69,9 +69,7 @@ private def read {D : Core.TypeModel} (w : World) (ht : w.types = D)
 
 private def exercise : Except String Bool := do
   let a := adapter .hol layouts.types layouts.realize
-  let empty : Rules := {target := .hol}
-  let plain : Elaboration.Adapter empty layouts.types := fun _ _ => {}
-  let h := (plain.combine a rfl).hooks
+  let h := ((Recursion.Source.adapter .hol layouts.types).combine a rfl).hooks
   let build := linkSourcesWith _ _ h [("b.lem", client), ("a.lem", generatedSource)]
   let .ok d := build | throw (match build with | .error e => toString e | _ => "")
   let w := d.development.world
@@ -217,5 +215,27 @@ private def exerciseGuarded : Except String Bool := do
 #guard rejects "val tc2 : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool
   indreln [tc2 : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> bool ]
   call : forall x r . r x x ==> tc2 r x x" "equality"
+
+-- The shared policy preserves indreln ownership. The recursive function
+-- rule and the termination directive require different source nodes.
+private theorem recursion_owns (t : Surface.Target) : OwnsRelations (Recursion.Source.policy t) := by
+  rintro _ _ _ _ _ _ _ _ (⟨_, _, _, _, _, _, eq, _⟩ | ⟨_, _, _, _, _, _, eq, _⟩) <;> cases eq
+
+example (t : Surface.Target) : OwnsRelations ((Recursion.Source.policy t).union (policy t) rfl) :=
+  (recursion_owns t).union (policy_owns t) rfl
+
+private def mixed (t : Surface.Target) : Check (List Bool) := do
+  let files ← parseSources [
+    ("helpers.lem", "val all : list bool -> bool
+      let rec all [] = true and all (x :: xs) = if x then all xs else false"),
+    ("client.lem", "import Helpers
+      indreln [Good : list bool -> bool witness type W; check valid;]
+      rule : forall xs. Helpers.all xs ==> Good xs
+      assert yes : Good [true; true] assert no : Good [true; false]")]
+  let ls ← Layouts.prepare t files
+  let a := (Recursion.Source.adapter t ls.types).combine (adapter t ls.types ls.realize) rfl
+  (linkFilesWith _ _ a.hooks files).map fun d => d.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle, .ocaml].all fun t => (mixed t).toOption == some [true, false]
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests
