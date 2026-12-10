@@ -23,15 +23,19 @@ private def rightStart : P Bool := do
 
 def exprStart : P Bool := do return (← fieldStart) || (← rightStart)
 
+private def binderTest : P Bool := do return (← nameStart) || (← atSym "(")
+
+private def binderItem (full : P Expr) : P (Binder Expr) := do
+  if ← nameStart then return .name (← name)
+  expect "("
+  let p ← pat
+  let setDomain ← eitherSym "IN" "MEM"
+  let e ← full
+  expect ")"
+  return if setDomain then .set p e else .list p e
+
 private def binders (full : P Expr) : P (List (Binder Expr)) :=
-  someItems (do return (← nameStart) || (← atSym "(")) do
-    if ← nameStart then return .name (← name)
-    expect "("
-    let p ← pat
-    let setDomain ← eitherSym "IN" "MEM"
-    let e ← full
-    expect ")"
-    return if setDomain then .set p e else .list p e
+  someItems binderTest (binderItem full)
 
 private def rightExpr (full : P Expr) : P Expr := located do
   match ← peek with
@@ -95,12 +99,21 @@ private def recordExpr (readExpr : ReadExpr) : P ExprNode := do
   expect "|>"
   return .record none ((id,rhs) :: fields)
 
+private def armItem (p : P Expr) : P (Pattern × Expr) := do
+  let x ← pat
+  expect "->"
+  return (x,← p)
+
+private def doItem (p : P Expr) : P (Pattern × Expr) := do
+  let x ← pat
+  expect "<-"
+  let e ← p
+  expect ";"
+  return (x,e)
+
 private def arms (full : P Expr) : P (List (Pattern × Expr)) := do
   let _ ← accept "|"
-  let branches ← sepBy1 "|" do
-    let p ← pat
-    expect "->"
-    return (p, ← full)
+  let branches ← sepBy1 "|" (armItem full)
   expect "end"
   return branches
 
@@ -143,12 +156,7 @@ private def atomExpr (readExpr : ReadExpr) : P Expr := located do
   | .sym "do" =>
     next
     let monad ← path
-    let bs ← many patternStart do
-      let p ← pat
-      expect "<-"
-      let e ← full
-      expect ";"
-      return (p,e)
+    let bs ← many patternStart (doItem full)
     expect "in"
     let result ← full
     expect "end"
@@ -188,7 +196,9 @@ private def infixTail (readExpr : ReadExpr) (prec : Nat) (allowRight : Bool)
       else .binop left ⟨t.span,op⟩ right
     infixTail readExpr prec allowRight ⟨⟨left.span.start,right.span.stop⟩,node⟩ n
 
-private def exprP : Nat → ReadExpr
+/-- Explicit nesting budget, minimum infix tier and permission for a bare
+right-extending form. `expr` uses the remaining input size, tier 1 and `true`. -/
+def exprP : Nat → Nat → Bool → P Expr
   | 0, _, _ => exhausted
   | n+1, prec, allowRight => do
     if allowRight && (← rightStart) then return ← rightExpr (exprP n 1 true)
