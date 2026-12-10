@@ -159,7 +159,8 @@ jq -r '.roots[] | select(.group=="library") |
 
 ## Measured baseline
 
-Counts below are per root. The two numbers in each cell are HOL4 / Isabelle.
+Counts below are per root for the standard policy with numerical
+printers and projected collection methods. Each pair is HOL4 / Isabelle.
 The parser replay separately checks 7,213 declarations and all 369 reachable
 source productions. This table measures file checking.
 
@@ -183,9 +184,10 @@ The full [Bool][upbool] (38 jobs), [Debug][debug] (3) and
 27 library roots the executable standard policy stops while planning
 the [explicitly undefined comparator][defaults] at line 173 / 174.
 The [Eq class][basic] prefix through line 25 links, including both ASCII aliases
-and the HOL4 theory import. Adding the structural equality specification
-and its replacements through line 60 exposes an earlier missing
-interpretation. The reference checks both prefixes but cannot emit them
+and the HOL4 theory import. Extending the prefix through line 60 exposes
+a second blocker at line 55. The executable policy lacks the full
+predicate interpretation needed for structural equality at arbitrary
+types. The reference checks both prefixes but cannot emit them
 without the instances later in the file.
 
 The raw inventory of library roots contains 253 / 249 candidate bodyless
@@ -231,7 +233,9 @@ replacements separately from foreign obligations. These additional experiments h
   string helpers and to independently computed expectations. Inputs stay
   within the machine integer range. These slices omit other declarations
   and ordinary Lem imports. They retain the selected HOL4 and Isabelle
-  theory imports. The original inline Numeral class and four instances
+  theory imports. This gives 39 / 38 foreign sites, including the two
+  signed HOL4 negations handled by the [number printer policy](lem-numbers.md).
+  The original inline Numeral class and four instances
   additionally interpret eight typed number literals in four comparisons.
   The tests check their shallow results against compiled OCaml.
 - `failure` uses unmodified Assert_extra at two result types. The
