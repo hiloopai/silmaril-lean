@@ -20,7 +20,22 @@ The executable API keeps three outcomes separate:
 A freelist reader refusal is not reclassified as corruption here. It means the
 bounded reader did not produce freelist evidence (for example bad links, cycles
 or a header count mismatch). Corruption diagnostics are reserved for concrete
-claim conflicts or omissions reported by the ownership checker. -/
+claim conflicts or omissions reported by the ownership checker.
+
+Namespace seam: shared freelist evidence lives here and shared page-role
+exactness remains in `Integrity.Ownership`. Other readers should either expose
+`File.Image`/page bytes only, or adapt their local traversal into
+`Ownership.TreeClaim`/`Ownership.ChainClaim`/`Ownership.FreelistClaim`. This
+module intentionally introduces no second page-role lattice.
+
+Exactness context: `Ownership.classify` covers every unreserved page in
+`1..pageCount`, including the schema root and any index/overflow pages the
+caller claims, while excluding reserved lock-byte and pointer-map pages. A
+VACUUM leaf-only adapter that accounts only non-schema live roots plus the
+freelist has a narrower local accounting statement; it should either include
+schema/index/overflow claims before using the exactness functions here, or keep
+that root-only accounting as a caller-side adapter rather than a replacement
+page-role rule. -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Integrity.Freelist
 
@@ -54,6 +69,14 @@ only supplies the freelist claim. -/
 def claimsWith (e : Evidence) (trees : List Ownership.TreeClaim)
     (chains : List Ownership.ChainClaim) : Ownership.Claims :=
   { trees, chains, freelist := e.claim }
+
+/-- Convenience adapter for leaf-only callers whose root pages have no extra
+b-tree pages and whose payloads do not spill to overflow chains. This still
+feeds the global ownership checker, so `roots` must include every non-freelist
+unreserved page that should be owned in the exactness context (including page 1
+when checking whole-file ownership). -/
+def claimsWithLeafRoots (e : Evidence) (roots : List Nat) : Ownership.Claims :=
+  e.claimsWith (roots.map fun root => ⟨root, []⟩) []
 
 end Evidence
 
@@ -115,6 +138,12 @@ def checkImage (image : File.Image) (trees : List Ownership.TreeClaim)
     | .unsupported gap => .unsupported gap
     | .invalid diagnostics => .corrupt diagnostics
 
+/-- Whole-file ownership validation for leaf-root callers. See
+`Evidence.claimsWithLeafRoots` for the exactness context: this is not merely a
+non-schema root accounting check. -/
+def checkImageLeafRoots (image : File.Image) (roots : List Nat) : CheckStatus :=
+  checkImage image (roots.map fun root => ⟨root, []⟩) []
+
 /-- Validate caller-supplied tree/overflow claims with freelist evidence read
 from bytes. -/
 def checkBytes (source : Bytes) (trees : List Ownership.TreeClaim)
@@ -122,5 +151,12 @@ def checkBytes (source : Bytes) (trees : List Ownership.TreeClaim)
   match File.parse? source with
   | none => .refused .image
   | some image => checkImage image trees chains
+
+/-- Whole-file ownership validation for leaf-root callers, reading the image
+and freelist from bytes. -/
+def checkBytesLeafRoots (source : Bytes) (roots : List Nat) : CheckStatus :=
+  match File.parse? source with
+  | none => .refused .image
+  | some image => checkImageLeafRoots image roots
 
 end Silmaril.Formats.Sqlite.Integrity.Freelist
