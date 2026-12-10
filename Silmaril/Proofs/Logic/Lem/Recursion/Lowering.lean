@@ -40,6 +40,19 @@ open ToHOL
 
 variable (g : Group F S)
 
+theorem core_equation_iff (i : Fin k) (c : Clause F S (S.dom i) (S.cod i))
+    (hc : c ∈ (g.rules i).clauses) (ρ : Env δ c.ctx) :
+    let x : Key S δ := ⟨i, c.pattern.eval builtinModel δ ρ⟩
+    let f := S.table (N.reduct Hom.right) δ
+    (c.lhs i).eval (N.sum builtinModel) δ ρ = c.body.lower.eval (N.sum builtinModel) δ ρ ↔
+      g.step (N.reduct Hom.left) f x = f x := by
+  dsimp only
+  unfold Group.step Group.frame
+  rw [select_pattern _ δ c hc ρ]
+  change _ ↔ c.body.run _ _ ρ = _
+  rw [← eval_lower N, ← eval_lhs N]
+  exact eq_comm
+
 theorem equation_iff (i : Fin k) (c : Clause F S (S.dom i) (S.cod i))
     (hc : c ∈ (g.rules i).clauses) (ρ : Env δ c.ctx) (free : @HOL.FreeEnv _ (families (target F S) δ)) :
     let x : Key S δ := ⟨i, c.pattern.eval builtinModel δ ρ⟩
@@ -50,18 +63,15 @@ theorem equation_iff (i : Fin k) (c : Clause F S (S.dom i) (S.cod i))
   let _ := families (target F S) δ
   let _ := primitives (N.sum builtinModel) δ
   dsimp only
-  unfold Group.step Group.frame
-  rw [select_pattern _ δ c hc ρ]
-  change _ ↔ c.body.run _ _ ρ = _
-  rw [← eval_lower N, ← eval_lhs N]
+  refine Iff.trans ?_ (core_equation_iff N δ g i c hc ρ)
   constructor
   · intro h
     obtain ⟨l, r, hl, hr, e⟩ := HOL.Eval.eq_true_inv h
     rw [(eval_iff _ δ free (c.lhs i) ρ l).mp hl, (eval_iff _ δ free c.body.lower ρ r).mp hr] at e
-    simpa only [encode, cast_inj] using e.symm
+    simpa only [encode, cast_inj] using e
   · intro h
     exact .eqTrue (kinded _ _) ((eval_iff _ δ free (c.lhs i) ρ _).mpr rfl)
-      ((eval_iff _ δ free c.body.lower ρ _).mpr rfl) (congrArg (encode _ δ _) h.symm)
+      ((eval_iff _ δ free c.body.lower ρ _).mpr rfl) (congrArg (encode _ δ _) h)
 
 theorem valid_iff : g.Valid N ↔ ∀ δ, g.Solves (N.reduct Hom.left) (S.table (N.reduct Hom.right) δ) := by
   constructor

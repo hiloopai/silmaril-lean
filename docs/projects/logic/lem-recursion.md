@@ -88,8 +88,33 @@ sides in the same context.
   when the group terminates in every interpretation of the old premises.
   Both the type model and the old term model may vary.
 
-These are semantic results for Core's induced models. External target names,
-representation laws and target kernel derivations need separate evidence.
+### Equations in the target institutions
+
+Import [`Recursion.Targets.Thms`][targets] to use the existing
+[HOL4](logic-hol4.md) and [Isabelle/HOL](lem-isabelle.md) translations.
+`Group.core_equation_iff` relates equality of the two Core values to one
+shallow unfolding. Neither target uses a user-defined equality comparator.
+
+- `hol4Equations` universally closes each equality and takes all ground
+  type instances. A `FromLem.Link` checks scheme coverage and qualified
+  lookup for the old, recursive and generated symbols. Given `g.Valid M`,
+  `Valid.hol4_sat` works in standard target models that agree with the
+  extended table and generated builtins. `hol4_realize` **constructs** such
+  a model when type operator names are separated and the symbol names are
+  injective. `hol4_reflect` uses fresh type operators for the conclusion.
+- `isabelleEquations` allocates both sides in a common finite signature,
+  wraps HOL equality in `Trueprop` and closes the local variables in Pure.
+  `isabelle_iff` characterizes validity exactly in the coherent specialization
+  of the extended table with the generated builtins fixed. `Valid.isabelle_at`
+  also works in a larger shared frame, for use with `holds_of_derives`.
+
+The two `Valid.*_reflect` theorems transfer target consequence from the
+equations and translated premises to truth in the chosen interpretation,
+provided it satisfies the source premises. The [examples][targetexamples]
+obtain validity from termination certificates and rule out an Isabelle
+interpretation of the growing loop over the specified scalar model.
+These results concern the embedded logics. They do not certify an external
+name table, termination tactic, printer or prover kernel.
 
 ## What the Lem backends request
 
@@ -149,7 +174,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 ```
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion +Silmaril.Logic.Lem.Recursion.Examples'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples'
 ```
 
 To inspect the upstream output, build `bin/lem` at the revision above
@@ -193,6 +218,8 @@ This replay inspects generated scripts without running either prover.
 [wfthms]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Thms.lean
 [tail]: ../../../Silmaril/Logic/Lem/Recursion/Tail/Thms.lean
 [lower]: ../../../Silmaril/Logic/Lem/Recursion/Lowering/Thms.lean
+[targets]: ../../../Silmaril/Logic/Lem/Recursion/Targets/Thms.lean
+[targetexamples]: ../../../Silmaril/Logic/Lem/Recursion/Targets/Examples.lean
 [checked]: ../../../Silmaril/Logic/Lem/Recursion/Thms.lean
 [examples]: ../../../Silmaril/Logic/Lem/Recursion/Examples.lean
 [manual]: https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#recursive-definitions
