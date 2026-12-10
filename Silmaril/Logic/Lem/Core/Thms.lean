@@ -19,6 +19,18 @@ theorem Ty.subst_comp {m k : Nat} (a : Ty m) (σ : Fin m → Ty n) (τ : Fin n �
     (a.subst σ).subst τ = a.subst (fun i => (σ i).subst τ) := by
   induction a <;> simp only [Ty.subst, *]
 
+/-- Every slot counts, including parameters ignored by an implementation. -/
+theorem Ty.named_eq_iff (c : TypeCtor) (xs ys : Fin c.numArity → Nat)
+    (as bs : Fin c.arity → Ty n) :
+    Ty.named c xs as = Ty.named c ys bs ↔ xs = ys ∧ as = bs := by
+  simp only [Ty.named.injEq, heq_eq_eq, true_and]
+
+theorem Ty.specialize_subst {k l : Nat} (c : TypeCtor) (sizes : Fin c.numArity → NumExpr k)
+    (σ : Fin k → NumExpr l) (ν : Fin l → Nat) (args : Fin c.arity → Ty n) :
+    Ty.specialize c (fun i => (sizes i).subst σ) ν args =
+      Ty.specialize c sizes (fun i => (σ i).eval ν) args := by
+  simp only [Ty.specialize, NumExpr.eval_subst]
+
 theorem Term.erase_typed (t : Term F Γ a) : HasType F Γ t.erase a :=
   Proofs.erase_typed t
 
@@ -98,6 +110,8 @@ theorem Term.map_injective (f : Hom F G) (hf : ∀ s, Function.Injective (f s)) 
   intro t u h
   refine Term.erase_injective (Linked.map_injective f hf ?_)
   simpa only [Term.erase_map] using congrArg Term.erase h
+
+variable [TypeModel]
 
 theorem Term.eval_map (f : Hom F G) (M : Model G) (δ : TyEnv n) (t : Term F Γ a) (ρ : Env δ Γ) :
     (t.map f).eval M δ ρ = t.eval (M.reduct f) δ ρ :=

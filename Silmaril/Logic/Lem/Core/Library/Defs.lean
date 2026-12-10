@@ -29,7 +29,7 @@ inductive Sym : Scheme → Type where
 
 def fragment : Fragment := ⟨Sym⟩
 
-def model : Model fragment
+def model [TypeModel] : Model fragment
   | _, .numeral k, _ => k
   | _, .succ, _ => Nat.succ
   | _, .cond, _ => fun (b : Bool) x y => if b then x else y
@@ -66,7 +66,7 @@ inductive Sym : Scheme → Type where
 
 def fragment : Fragment := ⟨Sym⟩
 
-def model : Model fragment
+def model [TypeModel] : Model fragment
   | _, .nil, _ => []
   | _, .cons, _ => List.cons
   | _, .foldr, _ => List.foldr

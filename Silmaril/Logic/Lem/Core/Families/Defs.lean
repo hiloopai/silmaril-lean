@@ -51,6 +51,11 @@ and their reducts. The point witnesses nonemptiness at every instance. -/
 class TypeModel where
   interpret : (c : TypeCtor) → c.Meaning
 
+/-- A starting interpretation for a client using only built-in types.
+This is deliberately not a global instance. -/
+@[instance_reducible] def TypeModel.unit : TypeModel :=
+  ⟨fun _ _ _ => ⟨Unit, ()⟩⟩
+
 /-- Replace exactly one operator's interpretation. -/
 @[instance_reducible] def TypeModel.bind (M : TypeModel) (c : TypeCtor)
     (f : c.Meaning) : TypeModel where

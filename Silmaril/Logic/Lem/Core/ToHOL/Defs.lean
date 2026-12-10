@@ -1,11 +1,13 @@
 module
 
 public import Silmaril.Logic.Lem.Core.Defs
+public import Silmaril.Logic.Lem.Core.ToHOL.Application.Defs
+import Silmaril.Proofs.Logic.Lem.Core.Application
 
 /-!
 # Representation in Silmaril's sorted HOL
 
-Type parameters become fresh base symbols. Products and lists are genuine
+Type parameters become fresh base symbols. Nominal operators, products and lists are
 type families. Each explicit instance of a global becomes a term primitive.
 Neither the representation nor its image uses HOL subtypes or choice.
 -/
@@ -17,6 +19,7 @@ namespace Silmaril.Logic.Lem.Core.ToHOL
 inductive Family (n : Nat) : HOL.Kind → Type where
   | param (i : Fin n) : Family n .star
   | nat : Family n .star
+  | named (c : TypeCtor) (sizes : Fin c.numArity → Nat) : Family n (HOL4.kind c.arity)
   | list : Family n (.arr .star .star)
   | prod : Family n (.arr .star (.arr .star .star))
 
@@ -27,6 +30,8 @@ def sig (F : Fragment) (n : Nat) : HOL.Signature
 variable {n d : Nat} {F : Fragment}
 
 def ty (F : Fragment) : Ty n → HOL.Ty (sig F n)
+  | .named c sizes args =>
+      applyArgs c.arity (.primFam (Family.named c sizes)) (fun i => ty F (args i))
   | .param i => .primFam (Family.param i)
   | .bool => .boolTy
   | .nat => .primFam Family.nat
@@ -51,7 +56,10 @@ def term {d : Nat} : Linked F n d → HOL.Tm (sig F n) d
   | .lam a t => .lam (ty F a) (term t)
   | .app t u => .app (term t) (term u)
 
+variable [TypeModel]
+
 def family (δ : TyEnv n) : {k : HOL.Kind} → Family n k → HOL.DenoteKind k
+  | _, .named c sizes => curry c.arity (TypeModel.interpret c sizes)
   | _, .param i => δ i
   | _, .nat => ⟨Nat, 0⟩
   | _, .list => listCarrier
@@ -60,6 +68,15 @@ def family (δ : TyEnv n) : {k : HOL.Kind} → Family n k → HOL.DenoteKind k
 @[instance_reducible] def families (F : Fragment) (δ : TyEnv n) : HOL.FamilyModel (sig F n) :=
   ⟨family δ⟩
 
+private theorem denote_named (F : Fragment) (δ : TyEnv n) (c : TypeCtor)
+    (sizes : Fin c.numArity → Nat) (xs : Fin c.arity → HOL.Ty (sig F n)) :
+    @HOL.DenoteFam _ (families F δ) .star (applyArgs c.arity (.primFam (Family.named c sizes)) xs) =
+      TypeModel.interpret c sizes (fun i => @HOL.DenoteFam _ (families F δ) .star (xs i)) := by
+  letI := families F δ
+  apply Proofs.denote_applyArgs
+  exact HOL.DenoteFam.eq_1 (Sig := sig F n) (HOL4.kind c.arity) (Family.named c sizes)
+
+omit [TypeModel] in
 private theorem denoteFam_arr {S : HOL.Signature} [HOL.FamilyModel S] (a b : HOL.Ty S) :
     HOL.DenoteFam (.arr a b) = arrCarrier (HOL.DenoteFam a) (HOL.DenoteFam b) := by
   rw [HOL.DenoteFam]; rfl
@@ -67,14 +84,12 @@ private theorem denoteFam_arr {S : HOL.Signature} [HOL.FamilyModel S] (a b : HOL
 theorem denoteFam_ty (F : Fragment) (δ : TyEnv n) (a : Ty n) :
     @HOL.DenoteFam _ (families F δ) .star (ty F a) = a.denote δ := by
   induction a <;>
-    simp only [ty, HOL.DenoteFam.eq_1, HOL.DenoteFam.eq_4, denoteFam_arr, Ty.denote, *] <;> rfl
+    simp only [ty, HOL.DenoteFam.eq_4, denote_named, denoteFam_arr, Ty.denote, *] <;> rfl
 
 theorem denoteTy_ty (F : Fragment) (δ : TyEnv n) (a : Ty n) :
     @HOL.DenoteTy _ (families F δ) (ty F a) = Val δ a := by
-  induction a <;> try rfl
-  case arr a b ha hb => exact congr (congrArg (fun (X Y : Type) => X → Y) ha) hb
-  case list a _ => exact congrArg HOL.Pointed.carrier (denoteFam_ty F δ (.list a))
-  case prod a b _ _ => exact congrArg HOL.Pointed.carrier (denoteFam_ty F δ (.prod a b))
+  letI := families F δ
+  exact (Proofs.denoteTy_carrier _).trans (congrArg HOL.Pointed.carrier (denoteFam_ty F δ a))
 
 def encode (F : Fragment) (δ : TyEnv n) (a : Ty n) (x : Val δ a) :
     @HOL.DenoteTy _ (families F δ) (ty F a) :=

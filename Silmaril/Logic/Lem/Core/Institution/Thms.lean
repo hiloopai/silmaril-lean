@@ -19,7 +19,7 @@ theorem ToHOL.entails_of_proves {ps : List (Term F Γ .bool)} {q : Term F Γ .bo
     (proof : HOL.Proves (ctx F Γ) (ps.map fun p => term p.erase) (term q.erase)) :
     Silmaril.Inst.Institution.Entails institution (S := F)
       {p | p ∈ ps.map Term.close} q.close := by
-  intro M h δ ρ
+  rintro ⟨I, M⟩ h δ ρ
   apply ToHOL.sound proof M δ ρ
   exact fun p hp => h p.close (List.mem_map_of_mem hp) δ ρ
 
@@ -29,8 +29,8 @@ theorem entails_left_iff (G : Fragment) (ps : Set (Sentence F)) (q : Sentence F)
     Silmaril.Inst.Institution.Entails institution (S := F) ps q ↔
     Silmaril.Inst.Institution.Entails institution (S := F.sum G)
       (Sentence.map Hom.left '' ps) (q.map Hom.left) := by
-  let N : Model G := fun s _ δ => (s.body.denote δ).point
-  exact (plain.corridor (Hom.left (F := F) (G := G))).entails_map_iff
-    (fun M => ⟨Model.sum M N, rfl⟩) ps q
+  apply (plain.corridor (Hom.left (F := F) (G := G))).entails_map_iff
+  rintro ⟨I, M⟩
+  exact ⟨⟨I, Model.sum M (fun s _ δ => (s.body.denote δ).point)⟩, rfl⟩
 
 end Silmaril.Logic.Lem.Core

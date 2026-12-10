@@ -44,6 +44,37 @@ result type. `Term.erase` forgets intrinsic indices while retaining lambda
 domains and global instances. `HasType.recover` runs the checker with a typing
 proof. `HasType.erase_recover` and `Term.recover_erase` give both round trips.
 
+## Nominal operators and numeric arguments
+
+A resolved [`TypeCtor`](../../../Silmaril/Logic/Lem/Core/Families/Defs.lean)
+records a module path, local name, type arity and numeric arity.
+`Ty.named c sizes args` is saturated. Its vectors have types
+`Fin c.numArity → Nat` and `Fin c.arity → Ty n`. The linker must enforce
+one profile per qualified name, check declaration visibility, expand type
+aliases and partition mixed arguments by sort in source order. The core
+compares identities and all arguments, including phantom parameters. For
+example, `User.id` and `Item.id` remain distinct even if both denote `Nat`.
+
+The manual describes type applications and schemes in §§7.3, 7.7–7.8.
+The pinned Lem [parser grammar](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L235-L311)
+also distinguishes numeric variables and type variables. `NumExpr k` covers
+scoped numeric variables, natural literals, addition and multiplication.
+`Ty.specialize` evaluates expressions at an explicit length assignment.
+`Ty.specialize_subst` proves agreement with simultaneous numeric substitution.
+A numerically parameterized declaration is a family of core schemes or
+terms indexed by the chosen naturals. Type arguments can remain polymorphic.
+Open arithmetic equality, inference of lengths and the grammar's
+[range constraints](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L834-L855)
+remain elaborator obligations.
+
+Typing and erasure need no interpretation. To evaluate expressions, provide
+a local `TypeModel` assigning each operator a pointed carrier as a function
+of the sizes and interpreted type arguments. `TypeModel.bind` installs a
+meaning at exactly one head. `TypeModel.unit` is an explicit starting table
+for clients using only built-ins. There is no global instance. An
+interpretation is total and supplies no evidence of declaration visibility.
+See the [sized vector and ID examples](../../../Silmaril/Logic/Lem/Core/Families/Examples.lean).
+
 ## Shallow definitions and fragments
 
 The [example](../../../Silmaril/Logic/Lem/Core/Examples.lean) combines
@@ -56,6 +87,8 @@ curried applications and expose closed terms as Lean values.
 import Silmaril.Logic.Lem.Core.Examples
 
 open Silmaril.Logic.Lem.Core
+
+local instance : TypeModel := TypeModel.unit
 
 def boolLength : List Bool → Nat :=
   lem_value% Examples.model [⟨Bool, false⟩] Examples.lengthBody
@@ -86,7 +119,8 @@ hold in the supplied models. A declaration's type alone imposes no such equation
 The [institution](../../../Silmaril/Logic/Lem/Core/Institution/Defs.lean) uses
 `Silmaril.Inst.Plain`. A sentence is the universal closure of a Boolean
 term over its type assignments and local environments (§6.4). Models interpret
-global symbols and have only equality arrows. `Sentence.holds_map` is the
+type operators and global symbols together in `Interpretation F`.
+Reducts keep the type model fixed. Model arrows are equalities. `Sentence.holds_map` is the
 satisfaction condition. `entails_left_iff` applies the existing borrowing
 lemma to disjoint extension by unconstrained symbols. Every source model
 expands because each additional result type has a point.
@@ -98,6 +132,9 @@ expands because each additional result type has a point.
 - `ToHOL.typed` translates a typing derivation. `ToHOL.checked` produces a
   kernel-typed term. The signature has type symbols for parameters and naturals,
   families for lists and products, and one primitive per global instance.
+  Each numeric specialization of a nominal head becomes a kinded HOL operator
+  applied to the translated type arguments. `ToHOL.named_head_inj` recovers
+  the identity and numeric arguments from equality of translated types.
 - `ToHOL.eval_iff` characterizes the unique HOL result in the **induced**
   family and term models. `ToHOL.entails_iff` compares open sequents at each
   type assignment, quantifying over all bound environments. Every HOL bound
@@ -130,6 +167,6 @@ of arbitrary HOL models, and no external HOL4 or Isabelle/HOL comorphism.
 ## Build
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Core +Silmaril.Logic.Lem.Core.Examples
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Core +Silmaril.Logic.Lem.Core.Examples'
+lake build --wfail +Silmaril.Logic.Lem.Core.Examples +Silmaril.Logic.Lem.Core.Families.Examples
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Core.Examples +Silmaril.Logic.Lem.Core.Families.Examples'
 ```
