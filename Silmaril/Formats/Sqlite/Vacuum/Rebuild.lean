@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Read
-public import Silmaril.Formats.Sqlite.BTree.Rowid.Write.Defs
+public import Silmaril.Formats.Sqlite.BTree.Index.Write.Defs
 public import Silmaril.Formats.Sqlite.Record.Write.Defs
 
 /-! # Pure VACUUM rebuild plan
@@ -41,8 +41,11 @@ def remapRoot? (row : SchemaRow) (root : Nat) : Option Bytes := do
   pure (Bytes.ofList ((Varint.encode (UInt64.ofNat size)).toList ++ serials ++ body))
 
 def planTree (pageSize root : Nat) (tree : Tree) : Except Error BTree.Rowid.Write.Plan :=
-  let cells := tree.rows.map fun (key, payload) => { key, payload }
-  mapWriter (BTree.Rowid.Write.encode pageSize root (root + 1) [] cells)
+  match tree.contents with
+  | .table rows =>
+      let cells := rows.map fun (key, payload) => { key, payload }
+      mapWriter (BTree.Rowid.Write.encode pageSize root (root + 1) [] cells)
+  | .index records => mapWriter (BTree.Index.Write.encode pageSize root records)
 
 def normalizedHeader (db : Supported) (pageCount : Nat) : List UInt8 :=
   let header := db.headerPrefix.toList

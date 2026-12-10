@@ -71,14 +71,17 @@ def offsets : Nat → List (List UInt8) → List Nat
   | _, [] => []
   | start, cell :: cells => start :: offsets (start + cell.length) cells
 
-def layoutLeafBytes (pageSize number : Nat) (leading : List UInt8)
+/-- Packed page framing shared by table and index writers. -/
+def layoutPage (pageSize number : Nat) (leading : List UInt8)
+    (kind : UInt8) (right? : Option Nat)
     (cellBytes : List (List UInt8)) : Except Error Page := do
   let contents := cellBytes.flatten
   let start := pageSize - contents.length
-  let used := leading.length + 8 + 2 * cellBytes.length
+  let right := right?.toList.flatMap (be 4)
+  let used := leading.length + 8 + right.length + 2 * cellBytes.length
   if used + contents.length ≤ pageSize then
-    pure ⟨number, leading ++ [13, 0, 0] ++ be 2 cellBytes.length ++ be 2 (contentField pageSize start) ++ [0] ++
-      (offsets start cellBytes).flatMap (be 2) ++ List.replicate (start - used) 0 ++ contents⟩
+    pure ⟨number, leading ++ [kind, 0, 0] ++ be 2 cellBytes.length ++ be 2 (contentField pageSize start) ++ [0] ++
+      right ++ (offsets start cellBytes).flatMap (be 2) ++ List.replicate (start - used) 0 ++ contents⟩
   else
     throw (.pageFull number)
 
@@ -134,7 +137,7 @@ partial def serializeCells (pageSize : Nat) : Nat → List Cell → Except Error
 def layoutLeaf (pageSize number : Nat) (leading : List UInt8) (next : Nat)
     (cells : List Cell) : Except Error (Page × List Page × Nat) := do
   let (cellBytes, overflow, next) ← serializeCells pageSize next cells
-  let page ← layoutLeafBytes pageSize number leading cellBytes
+  let page ← layoutPage pageSize number leading 13 none cellBytes
   pure (page, overflow, next)
 
 /-- A table-interior cell: left-child pointer and the maximum rowid accepted by
@@ -149,16 +152,9 @@ def layoutInterior (pageSize number : Nat) (leading : List UInt8)
   | (rightChild, _) :: leftRev =>
       let left := leftRev.reverse
       let cellBytes := left.map fun entry => interiorCellBytes entry.1 entry.2
-      let contents := cellBytes.flatten
-      let start := pageSize - contents.length
-      let used := leading.length + 12 + 2 * cellBytes.length
-      if cellBytes.length > 0xffff then throw .tooManyLeaves
-      else if used + contents.length ≤ pageSize then
-        pure ⟨number, leading ++ [5, 0, 0] ++ be 2 cellBytes.length ++ be 2 (contentField pageSize start) ++ [0] ++
-          be 4 rightChild ++ (offsets start cellBytes).flatMap (be 2) ++
-          List.replicate (start - used) 0 ++ contents⟩
-      else
-        throw .tooManyLeaves
+      match layoutPage pageSize number leading 5 (some rightChild) cellBytes with
+      | .ok p => pure p
+      | .error _ => throw .tooManyLeaves
 
 def lastKey? : List Cell → Option Int64
   | [] => none
