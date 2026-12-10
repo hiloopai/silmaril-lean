@@ -29,11 +29,19 @@ theorem assertion_iff (std : Standard B N.families) (globals : Agrees L M N)
       ∀ ρ, p.body.eval M (params N.families σ) ρ = true :=
   assertion_uses std p σ (globals.uses σ p.body)
 
+/-- Leave every theory outside the builtins and two auxiliary namespaces
+available for explicit nominal type representations. -/
+theorem exists_library_fresh (n : Nat) :
+    ∃ (O : TypeOps) (B : Library O), B.Separated ∧ Nonempty (Parameters B n) ∧
+      ∀ q, q.thy ∉ ["LemTypes", "LemParameters", "num", "list", "pair"] → O q = none :=
+  Proofs.Logic.HOL4.FromLem.exists_library_fresh n
+
 /-- Mathematical supply of fresh names for a model argument. This does
 not compute names for export to an SML script. -/
 theorem exists_library (n : Nat) :
-    ∃ (O : TypeOps) (B : Library O), B.Separated ∧ Nonempty (Parameters B n) :=
-  Proofs.Logic.HOL4.FromLem.exists_library n
+    ∃ (O : TypeOps) (B : Library O), B.Separated ∧ Nonempty (Parameters B n) := by
+  obtain ⟨O, B, sep, ps, _⟩ := exists_library_fresh n
+  exact ⟨O, B, sep, ps⟩
 
 /-- There is no fixed type-model assumption in the borrowing theorem. -/
 theorem realize_types (sep : B.Separated) (T : Core.TypeModel) :

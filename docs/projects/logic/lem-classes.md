@@ -181,6 +181,88 @@ apply at arbitrary type assignments and supplied dictionary values.
 There is no model of unconstrained source methods in these theorems. Even
 at a single carrier two supplied dictionaries may give different answers.
 
+## Standard file linker
+
+[Hooks](../../../Silmaril/Logic/Lem/Classes/Adapter/Defs.lean) ·
+[Installation rules](../../../Silmaril/Logic/Lem/Classes/Adapter/Declaration.lean) ·
+[Theorems](../../../Silmaril/Logic/Lem/Classes/Adapter/Thms.lean) ·
+[File tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Tests.lean) ·
+[Library integration](../../../Silmaril/Logic/Lem/Classes/Adapter/Integration.lean)
+
+Use `Classes.Adapter.rules t` and `Classes.Adapter.adapter t D` at the
+target and type interpretation of the other components. The adapter works
+with `Elaboration.Adapter.combine` and `Elaboration.linkAfter`.
+`Classes.Adapter.hooks inc` takes a component with the rule inclusion and
+typed note projection. No prepass, extra primitive or class model is needed.
+
+```lean
+import Silmaril.Logic.Lem.Classes.Adapter.Defs
+import Silmaril.Logic.Lem.Elaboration.Defs
+open Silmaril.Logic.Lem
+
+def sample : Elaboration.Sources := [("sample.lem", "
+  class (Keep 'a) val keep : 'a -> 'a end
+  instance (Keep bool) let keep x = x end
+  val again : forall 'a. Keep 'a => 'a -> 'a
+  let again x = keep x
+  assert use : again true")]
+
+#eval ((Elaboration.linkSourcesWith _ Core.TypeModel.unit
+  (Classes.Adapter.adapter .ocaml Core.TypeModel.unit).hooks sample).toOption.map
+  fun b => b.development.claims.map Elaboration.Claim.run)
+-- some [true]
+```
+
+A class reserves a type name. Each active method has one Core selector
+and optional ASCII spelling of the same canonical key. The dictionary
+contains all declared fields. An instance checks each field at its
+specialized type in the preceding scope and defines a private factory.
+A constrained `val` registers the **lowered** pending signature and a
+typed note retaining the original scheme, parameter names and requirements.
+Planning uses source scopes. Installation rechecks the proposal against the
+class descriptors frozen at their declarations. A missing definition or
+a mismatch, including one caused by shadowing during planning, is an error.
+
+Abstract goals need supplied dictionaries. Rigid goals use the factories
+in the current file and reachable imports, newest registration first.
+The [reference](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3348-L3372)
+checks for an override and generates an instance module name from the
+class and type head. The adapter checks collisions with earlier instances
+and module names in the same scope. `Classes.Adapter.overrides` reads
+warnings from `inc.readNotes`. Each associates the new factory key with
+the previously selected ordinary profile. The factory itself is private.
+
+### What a successful link guarantees
+
+- `declared` covers every class, instance and explicitly constrained
+  specification in the original files, including nested modules.
+  `declaredIn` for a shared policy requires `Governed` on that node.
+  Competing direct or premise-bearing rules must imply the class rule.
+  `reachedIn` covers individual installation jobs, including value bindings.
+  `discharged` gives final lookup at the lowered type of a registered spec.
+- `Installs.read_step` says the installing component recovers the new
+  note followed by exactly its previous notes. The policy rules quantify
+  over a recovering embedding into the actual log. The concrete hooks
+  use the same component throughout. `Installed.unique` and `Reports.unique`
+  fix the symbol table and override report for a given inventory.
+- `Projections.lookup_eval`, `Defines.installed_denotes` and
+  `Constructs.installed_denotes` relate the actual symbols to their field,
+  source body or source method after any later linker extension.
+  `Expression.denotes` identifies evaluation with `Denotes` for arbitrary
+  locals. All use the standard data interpretation certified by the linker.
+  These theorems impose no algebraic law on a class.
+
+Explicit signatures and instance methods use the shared typed checker
+for source annotations. Implicit constraint generalization uses the
+annotation-free resolver. In ordinary expressions a mixed application
+can obtain an argument from another component and use its type to check
+an overloaded head. The library test exercises this path on UTF-8 strings
+at both prover targets. Qualified bodies and factories currently use the
+built-in checker in the tagged source view. Syntax requiring another
+component there, recursive constrained definitions, numeric constraints
+and backend-specific method replacements are outside this implementation.
+The adapter inserts dictionaries eagerly, as described below.
+
 ## Examples
 
 `Examples.runEq` accepts the parsed [Eq class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22),
@@ -227,5 +309,5 @@ of equivalence with every target's whole-file pass.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```

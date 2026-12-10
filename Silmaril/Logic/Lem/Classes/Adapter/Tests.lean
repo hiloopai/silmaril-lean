@@ -1,0 +1,147 @@
+module
+
+import Silmaril.Logic.Lem.Classes.Adapter.Thms
+import Silmaril.Logic.Lem.Elaboration.Defs
+meta import Silmaril.Logic.Lem.Classes.Adapter.Defs
+meta import Silmaril.Logic.Lem.Elaboration.Defs
+
+namespace Silmaril.Logic.Lem.Classes.Adapter.Tests
+open Core
+
+private def policy := rules .ocaml
+private def hs := (adapter .ocaml TypeModel.unit).hooks
+
+private def values (files : Elaboration.Sources) :=
+  (Elaboration.linkSourcesWith policy TypeModel.unit hs files).map fun d =>
+    d.development.claims.map Elaboration.Claim.run
+
+private def basic : String × String := ("basic.lem", "
+let not b = if b then false else true
+let equiv x y = if x then y else not y
+class (Eq 'a)
+  val (=) [`isEqual`] : 'a -> 'a -> bool
+  val (<>) [`isInequal`] : 'a -> 'a -> bool
+end
+instance (Eq bool)
+  let (<>) x y = not (equiv x y)
+  let (=) = equiv
+end
+val same [`alsoSame`] : forall 'a. Eq 'a => 'a -> 'a -> bool
+let same x y = x = y
+let different x y = not (same x y)
+assert laws : same false false
+")
+
+private def other : String × String := ("other.lem", "
+import Basic
+module B = Basic
+class (Flip 'a) val flip : 'a -> 'a -> bool end
+instance (Flip bool)
+  let flip = B.isInequal
+end
+assert old : flip true true
+default_instance forall 'a. B.Eq 'a => (Flip 'a)
+  let flip = B.isEqual
+end
+assert newer : flip true true
+assert qualified : B.alsoSame false true
+assert inferred : B.different false true
+assert typed : B.isEqual (true : bool) true
+")
+
+#guard (values [other, basic]).toOption == some [true, false, true, false, true, true]
+
+private def imported : Bool := Id.run do
+  let .ok seed := Elaboration.linkSourcesWith policy TypeModel.unit hs [basic] | return false
+  let .ok fs := Elaboration.parseSources [other] | return false
+  let .ok b := Elaboration.linkAfter hs seed.development fs | return false
+  return b.claims.map Elaboration.Claim.run == [true, false, true, false, true, true]
+
+#guard imported
+
+/-- Two distinct classes have definitionally identical dictionary types.
+The reversed prefix must still determine which value goes into each slot. -/
+private def twins := ("twins.lem", "
+class (Pos 'a) val pos : 'a -> bool end
+class (Neg 'a) val neg : 'a -> bool end
+instance (Pos bool) let pos x = x end
+instance (Neg bool) let neg x = if x then false else true end
+val pick : forall 'x. Neg 'x, Pos 'x => 'x -> bool
+let pick x = if pos x then neg x else true
+assert a : pick true
+assert b : pick false
+")
+
+#guard (values [twins]).toOption == some [false, true]
+
+/-- A checked file that was never imported cannot supply an instance. -/
+private def hidden := ("hidden.lem", "open import Basic
+instance (Eq bool) let (=) = isInequal let (<>) = isEqual end")
+
+#guard (values [basic, hidden, ("use.lem", "import Basic assert a : Basic.isEqual true true")]).toOption ==
+  some [true, true]
+#guard (values [basic, hidden, ("use.lem", "import Hidden assert a : Basic.isEqual true true")]).toOption ==
+  some [true, false]
+
+/-- Under a union even identical note types occupy different summands.
+Only the component that installed the jobs sees their override warning. -/
+private def combined : Bool := Id.run do
+  let a := adapter .ocaml TypeModel.unit
+  let h := (a.combine a rfl).hooks
+  let .ok b := Elaboration.linkSourcesWith _ _ h [basic, hidden] | return false
+  let .ok fs := Elaboration.parseSources [("use.lem", "import Hidden assert a : Basic.same true true")]
+    | return false
+  let .ok dev := Elaboration.linkAfter h b.development fs | return false
+  let part := Elaboration.Component.left (D := TypeModel.unit) (a := policy) (b := policy) rfl
+  let otherPart := Elaboration.Component.right (D := TypeModel.unit) (a := policy) (b := policy) rfl
+  let notes := part.readNotes (w := dev.world) dev.files.extension.rules_eq
+  let warnings := (overrides notes).map fun (k, p) => (k.dropLast, p.cls.path)
+  return dev.claims.map Elaboration.Claim.run == [true, false] &&
+    (otherPart.readNotes (w := dev.world) dev.files.extension.rules_eq).isEmpty &&
+    warnings == [(["Hidden"], ["Basic", "Eq"])]
+
+#guard combined
+
+private def fails (src : String) : Bool :=
+  match Elaboration.parseSources [basic, ("use.lem", src)] with
+  | .error _ => false
+  | .ok fs => !(Elaboration.linkFilesWith policy TypeModel.unit hs fs).isOk
+
+#guard fails "assert bad : Basic.same true true"
+#guard fails "open import Basic assert bad : same [true] [false]"
+#guard fails "open import Basic instance (Eq bool) let (=) = equiv end"
+#guard fails "open import Basic instance (Eq bool) let (=) = true let (<>) = equiv end"
+#guard fails "open import Basic default_instance (Eq bool) let (=) = equiv let (<>) = equiv end"
+#guard fails "open import Basic val absent : forall 'a. Eq 'a => 'a -> bool"
+#guard fails "open import Basic val bad : forall 'a. 'a -> bool let bad x = x = x"
+#guard fails "class (Bad 'a) val m [`n`] : 'a val n : 'a end"
+
+#guard fails "class (C 'a) val foo : 'a -> bool val bar : 'a -> bool end
+  instance (C bool) let foo x = x let bar x = foo x end"
+#guard fails "class (C 'a) val foo : 'a -> bool end
+  instance (C bool) let foo x = x end
+  instance (C bool) let foo x = false end"
+
+/-- Method and value annotations refer to their own quantified parameter
+names. Even a redundant result annotation must be checked. -/
+private def typed := ("typed.lem", "
+class (C 'a) val keep : 'a -> 'a end
+instance (C bool) let keep (x : bool) : bool = x end
+instance forall 'x. (C (list 'x)) let keep xs = (xs : list 'x) end
+val echo : forall 'q. C 'q => 'q -> 'q
+let echo (x : 'q) : 'q = keep (x : 'q)
+assert yes : echo true
+assert scoped : let keep = false in keep
+let shadow keep = keep
+assert local : shadow true
+let mono = echo (false : bool)
+assert other : mono
+")
+
+#guard (values [typed]).toOption == some [true, false, true, false]
+
+#guard fails "class (C 'a) val f : 'a -> bool end instance (C bool) let f (x : nat) = true end"
+#guard fails "open import Basic val bad : forall 'a. Eq 'a => 'a -> bool let bad x = (isEqual x x : nat)"
+#guard fails "open import Basic val bad : forall 'a. Eq 'a => 'a -> bool let bad (x : 'b) = isEqual x x"
+
+end Silmaril.Logic.Lem.Classes.Adapter.Tests

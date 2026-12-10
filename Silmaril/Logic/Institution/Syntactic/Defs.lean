@@ -20,7 +20,7 @@ namespace Silmaril.Logic.Institution.Syntactic
 open CategoryTheory Silmaril.Logic.Institution
 open Silmaril.Logic.Institution.Metatheory
 
-universe w
+universe w m n
 
 noncomputable section
 
@@ -69,12 +69,12 @@ def toRooms : ER.{w} ⥤ Room.{w,w,w} where
     · rfl
 
 /-- A room, viewed as a one-signature institution. -/
-def oneSignature (R : Room.{w,w,w}) : Inst.{0,0,w,w,w} where
+def oneSignature (R : Room.{w,m,n}) : Inst.{0,0,w,m,n} where
   Sign := Discrete Unit
   I := (Functor.const (Discrete Unit)).obj R
 
 /-- A corridor induces an actual institution comorphism. -/
-def oneSignatureMap {R S : Room.{w,w,w}} (f : R ⟶ S) :
+def oneSignatureMap {R S : Room.{w,m,n}} (f : R ⟶ S) :
     Inst.CoHom (oneSignature R) (oneSignature S) where
   Φ := 𝟭 (Discrete Unit)
   ρ :=
@@ -82,7 +82,7 @@ def oneSignatureMap {R S : Room.{w,w,w}} (f : R ⟶ S) :
       naturality := by intro a b σ; change 𝟙 R ≫ f = f ≫ 𝟙 S; simp }
 
 /-- Map rooms and corridors functorially into the category of institutions. -/
-def roomsToInstitutions : Room.{w,w,w} ⥤ CoIns.{0,0,w,w,w} where
+def roomsToInstitutions : Room.{w,m,n} ⥤ CoIns.{0,0,w,m,n} where
   obj := oneSignature
   map := oneSignatureMap
   map_id R := by

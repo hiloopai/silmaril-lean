@@ -30,8 +30,9 @@ private theorem slot_inj (thy : String) : Function.Injective (slot thy) := by
   have := congrArg (fun q => q.name.toList.length) eq
   simpa [slot] using this
 
-theorem exists_library (n : Nat) :
-    ∃ (O : TypeOps) (B : Library O), B.Separated ∧ Nonempty (Parameters B n) := by
+theorem exists_library_fresh (n : Nat) :
+    ∃ (O : TypeOps) (B : Library O), B.Separated ∧ Nonempty (Parameters B n) ∧
+      ∀ q, q.thy ∉ ["LemTypes", "LemParameters", "num", "list", "pair"] → O q = none := by
   let _ := countable_heads
   obtain ⟨code, inj⟩ := exists_injective_nat Nominal
   let key := slot "LemTypes" ∘ code
@@ -46,7 +47,7 @@ theorem exists_library (n : Nat) :
     { num := rfl, list := rfl, prod := rfl, name := key,
       arity := fun x => hk.extend_apply (fun y => some y.1.arity) (fun _ => none) x,
       external := fun _ => (by decide : "LemTypes" ≠ "min") }
-  refine ⟨O, B, ⟨hk, ?_, ?_, ?_⟩, ⟨?_⟩⟩
+  refine ⟨O, B, ⟨hk, ?_, ?_, ?_⟩, ⟨?_⟩, ?_⟩
   · exact fun _ h => (by decide : "LemTypes" ≠ "num") (congrArg QName.thy h)
   · exact fun _ h => (by decide : "LemTypes" ≠ "list") (congrArg QName.thy h)
   · exact fun _ h => (by decide : "LemTypes" ≠ "pair") (congrArg QName.thy h)
@@ -57,5 +58,8 @@ theorem exists_library (n : Nat) :
       notNum := fun _ h => (by decide : "LemParameters" ≠ "num") (congrArg QName.thy h)
       notNamed := fun _ _ h => (by decide : "LemParameters" ≠ "LemTypes") (congrArg QName.thy h)
       injective := fun _ _ h => Fin.ext (slot_inj _ h) }
+  · rintro ⟨thy, name⟩ h
+    simp only [List.mem_cons, not_or] at h
+    simp [O, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1]
 
 end Silmaril.Proofs.Logic.HOL4.FromLem
