@@ -84,16 +84,64 @@ validity includes all full models, so both equations and refinements
 compose. A compiler using a coarser quotient needs a separate proof of
 compatibility with its calling convention.
 
-## Effectful interpretations
+## From open programs to interpreted effects
 
-`Programs.interpret` constructs a functor from an interpretation of commands
-in any category, given the empty-command and sequencing laws. For a monadic
-interpretation the target can be a Kleisli category. A separate route to
-the institution is to prove that allowed returns of an open interaction
-tree or observations of a monadic result agree with `denote_iff_runs`.
-Then every view sees the same pairs. Lifting a richer semantics through a
-finite-outcome quotient requires proving that it respects the quotient
-equations.
+The [Elgot interpretation](../../../Silmaril/Calculi/ForspElgot/Kleisli/Defs.lean)
+instantiates `Programs.interpret` in Mathlib's `KleisliCat m`. For any
+[Forsp carriers](../../../Silmaril/Calculi/Forsp/Defs.lean), storage
+operations, lawful complete Elgot monad and primitive handler, a command
+maps a live or exceptional input to a monadic outcome. A live input runs
+the body. An exceptional input is returned by `pure`. Identity and
+composition use the [Elgot sequencing laws](../../../Silmaril/Calculi/ForspElgot/Thms.lean).
+
+On list stores, `Model.elgotFunctor` interprets public programs by first
+realizing their names. Reduct precomposes this functor by renaming.
+`Model.elgotFunctor_value` recovers the untyped value computation by
+extracting the stack top only after the command finishes. A successful
+return with an empty stack becomes underflow.
+
+`ForspElgot.openTree` reifies every request in the
+[weak interaction tree](../../../Silmaril/Calculi/ForspITree/Thms.lean).
+The following are equalities of functors on balanced programs.
+
+| Theorem | Routes that agree |
+| --- | --- |
+| [Interpretation.map_semantics](../../../Silmaril/Calculi/ForspElgot/Kleisli/Thms.lean) | Change the effects of the semantic arrows by an iteration morphism, or change the primitive handler by it. |
+| [Interpretation.fold_semantics](../../../Silmaril/Calculi/ForspElgot/Kleisli/Thms.lean) | Fold the open tree arrows with a handler to get its direct Elgot functor. This holds before observing finite returns. |
+| [treeSemantics_observed](../../../Silmaril/Calculi/ForspCategory/Observation/Thms.lean) | Follow the open functor by `treeRelations spec` to obtain `semantics rules spec` by permitted replies. |
+| [setSemantics_observed](../../../Silmaril/Calculi/ForspCategory/Observation/Thms.lean) | Answer requests in `SetM` by the same specification and take set membership. The result is again `semantics rules spec`. |
+
+`elgotSemantics_observed` extends the last row to any handler with an
+iteration-preserving morphism to `SetM` whose action on primitive requests
+gives exactly the required reply sets. For every model, including every
+calling convention, `Model.sat_iff_tree`, `sat_iff_set` and
+`sat_iff_elgot` express the corresponding equivalences of satisfaction
+for both equations and refinements.
+
+## What holds before interpreting primitives?
+
+[openInstitution](../../../Silmaril/Calculi/ForspCategory/TreeInstitution/Defs.lean)
+reuses the sentence and model functors of `institution`. It reads an
+equation as equality of the entire weak-tree arrows. Refinement means
+[trace inclusion](../../../Silmaril/Semantics/ITree/Trace/Thms.lean)
+at each input. The interpretation of names and allocation rules matters
+here. The primitive specification and view are used only for the subsequent
+finite observations.
+
+[The open laws](../../../Silmaril/Calculi/ForspCategory/TreeInstitution/Thms.lean)
+show that these judgments compose and that every permitted return follows
+the same replies in the larger tree. Hence `Model.sat_of_open` transfers
+both judgments to the finite-outcome institution. The converse can fail.
+Even on arbitrary trees tested with every primitive specification, a pending
+request followed by silent divergence and immediate silent divergence have
+identical finite returns but distinct traces.
+
+`Model.elgot_of_open_eq` transfers an open equation to arbitrary lawful
+Elgot handlers on the same list carriers. `open_eq_iff_all_handlers`
+proves the converse when quantifying over monads `Type → Type 1`, which
+include the request trees themselves. There is no assumed order on
+arbitrary monads. Lifting a richer semantics through a finite-outcome
+quotient requires a proof that it respects the quotient equations.
 
 ## Check the examples
 
@@ -107,4 +155,14 @@ request. They also exhibit a projected equation broken by a common suffix.
 lake build --wfail +Silmaril.Calculi.ForspCategory.Examples.Thms
 lake env leanchecker --fresh Silmaril.Calculi.ForspCategory.Examples.Thms
 make check CHECK_TARGETS=+Silmaril.Calculi.ForspCategory.Examples.Thms
+```
+
+[The effectful examples](../../../Silmaril/Calculi/ForspCategory/TreeInstitution/Examples.lean)
+prove the literal equation on open trees, recover the two finite branches
+of the dynamic example and exhibit the limits of observation.
+
+```sh
+lake build --wfail +Silmaril.Calculi.ForspCategory.TreeInstitution.Examples
+lake env leanchecker --fresh Silmaril.Calculi.ForspCategory.TreeInstitution.Examples
+make check CHECK_TARGETS=+Silmaril.Calculi.ForspCategory.TreeInstitution.Examples
 ```
