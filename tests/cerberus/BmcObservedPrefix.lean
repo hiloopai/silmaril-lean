@@ -1,6 +1,6 @@
 module
 
-meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Thms
+meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Relations.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Model.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Observed.Projection.Thms
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded.Calls.Thms
@@ -579,7 +579,7 @@ private def printerForms (name : String) : IO (List SE) := do
   return xs
 
 open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet in
-private def queueSample (m : Observed.Projection.Model.Sample) : IO Unit := do
+private def queueSample (fs : Table) (m : Observed.Projection.Model.Sample) : IO Unit := do
   -- The observer's scoped Event result is resolved in its own carrier.
   -- Compare via evaluated aids, independently of constructor order.
   let sample ← m.rows.mapM fun r => do
@@ -593,14 +593,14 @@ private def queueSample (m : Observed.Projection.Model.Sample) : IO Unit := do
             pure (some (Int.ofNat w.aid))
         pure (some (⟨c.prov,c.index,c.offset,c.base,c.last,writer⟩ : Cell))
     return (⟨r.aid,r.tid,r.read,r.clock,cell⟩ : Packet.Row)
-  let some view := readout table chosen | throw (IO.userError "printed readout")
-  unless sample.Perm view && view == observed && readout table counter == some view do
+  let some view := readout fs chosen | throw (IO.userError "printed readout")
+  unless sample.Perm view && view == observed && readout fs counter == some view do
     throw (IO.userError "Event readout or inactive selector")
   let mut matrix := []
   let live := (events.zip view).filter (·.2.cell.isSome)
   for (i,a) in live do
     for (j,b) in live do
-      let some sameLoc := value table chosen .bool (loc (ev i) (ev j)) |
+      let some sameLoc := value fs chosen .bool (loc (ev i) (ev j)) |
         throw (IO.userError "location application")
       let rf := (b.cell.bind Cell.writer) == some a.aid
       matrix := ((a.aid,b.aid),sameLoc,rf) :: matrix
@@ -659,6 +659,55 @@ private def queueTests (ins gen defs : List Silmaril.Logic.Smt.SE) : IO Unit := 
     if (attach ins gen (defs.set 0 (onEvent name "Int" (.atom "0")))).isSome then
       throw (IO.userError "missing declaration or constructor collision")
 
+open Skeleton.Installed Skeleton.Installed.Queue Skeleton.Installed.Queue.Packet
+  Skeleton.Installed.Queue.Relations in
+open Silmaril.Logic.Smt (SE) in
+private def relationTests (ins gen defs : List SE) : IO Unit := do
+  unless extended.length == 47 && check extended chosen combined &&
+      (combined.filter fun r => !checkRoot extended counter r.2).map Prod.fst == [490,497] do
+    throw (IO.userError "extended completion")
+  -- Keep the streams synchronized across both candidate/complement cuts.
+  for i in [1234,1294] do
+    let some x := ins[i]? | throw (IO.userError "candidate")
+    let some y := ins[i+1]? | throw (IO.userError "complement")
+    let j := i - 179
+    for (a,b) in [(y,x),(x,x)] do
+      if (link ((ins.set i a).set (i+1) b) ((gen.set j a).set (j+1) b) defs).isSome then
+        throw (IO.userError "swapped or duplicated relation")
+  if (link (ins.eraseIdx 1710) (gen.dropLast) defs).isSome ||
+      (link ins (gen.set 531 (bit true)) defs).isSome then
+    throw (IO.userError "truncated or stale Generic block")
+  let replace := fun (i : Nat) (r : SE) => link (ins.set i r) (gen.set (i-179) r) defs
+  -- Dropping the initial edge to inactive E4 still yields a true equation.
+  let x := ev .e0
+  let y := ev .e4
+  let lost := eqn (sb x y) (guarded x y (disj [bin "po!152" x y,bit false]))
+  unless checkRoot extended chosen lost && (replace 1657 lost).isNone do
+    throw (IO.userError "lost inactive operand")
+  let some (SE.list [op,SE.list (rhs :: rest),body]) := ins[927]? | throw (IO.userError "psc form")
+  let .list [n,_] := rhs | throw (IO.userError "first let binding")
+  let change := fun (v : SE) => SE.list [op,.list (.list [n,v] :: rest),body]
+  let captured := change a2
+  let masked := change (bit false)
+  if (formula extended captured).isSome || (replace 927 captured).isSome ||
+      !checkRoot extended chosen masked || (replace 927 masked).isSome then
+    throw (IO.userError "captured peer or changed inner disjunction")
+  -- The two hb bodies agree at all pairs but list their cases differently.
+  let some (SE.list [_,_,_,_,other]) := defs[122]? | throw (IO.userError "builtin hb")
+  let reordered := relation "hb!177" other
+  let alter := fun i d => interpret (bodies.map fun (j,r) => (j,if i == j then d else r))
+  let some permuted := alter 116 reordered | throw (IO.userError "reordered hb body")
+  unless grid.all (fun (i,j) =>
+      let app := hb (ev i) (ev j)
+      (value extended chosen .bool app).any fun v => value permuted chosen .bool app == some v) &&
+      (link ins gen (defs.set 116 reordered)).isNone do
+    throw (IO.userError "hb case order")
+  let falseMo := relation "mo!176" (bit false)
+  let some wrong := alter 128 falseMo | throw (IO.userError "typed alternative mo")
+  if check wrong chosen modification || (link ins gen (defs.set 128 falseMo)).isSome ||
+      (alter 122 reordered).isSome || (alter 128 (onEvent "mo!176" "Bool" (bit false))).isSome then
+    throw (IO.userError "false mo, aliased hb or wrong arity")
+
 open Skeleton.Installed Observed.Projection.Model in
 private def installedTests (m : Sample) : IO Unit := do
   let ins ← printerForms "installed"
@@ -666,15 +715,17 @@ private def installedTests (m : Sample) : IO Unit := do
   let defs ← printerForms "interpretation"
   unless m.session == "0114c17a-09a0-40c5-954c-c77d76dd4ea2" && m.count == ins.length do
     throw (IO.userError "installed scope")
-  let t ← match ok : Queue.Packet.attach ins gen defs with
+  let t ← match ok : Queue.Relations.link ins gen defs with
     | none => throw (IO.userError "ordered installed packet")
     | some t =>
-      have h := (connected (Queue.accepted ok).earlier).1
+      have h := (connected (Queue.Relations.linked ok).earlier.earlier).1
       have _ := base_iff h
       have _ := max_iff h
       pure t
   queueTests ins gen defs
-  queueSample m
+  relationTests ins gen defs
+  queueSample Queue.Packet.table m
+  queueSample Queue.Relations.extended m
   let some r490 := ins[490]? | throw (IO.userError "short installed")
   let some r497 := ins[497]? | throw (IO.userError "short installed")
   let some f96 := defs[96]? | throw (IO.userError "short display")

@@ -53,7 +53,7 @@ tools/cerberus-bmc/capture-prefix.sh /tmp/cerb-pin /tmp/prefix-observed --model
 T=Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Bounded
 lake build --wfail +$T.Observed.Projection.Model.Audits +$T.Observed.Projection.Audits +$T.Observed.Audits +$T.Calls.Thms
 I=Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed
-lake build --wfail +$I.Audits +$I.Queue.Audits +tests.cerberus.BmcObservedPrefix
+lake build --wfail +$I.Audits +$I.Queue.Audits +$I.Queue.Relations.Audits +tests.cerberus.BmcObservedPrefix
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/cerberus/BmcObservedPrefix.lean
 ```
 
@@ -75,7 +75,7 @@ about uniqueness or the status of the final non-SAT check follows.
 * The gzip files preserve the observer's raw text dumps of the Generic
   assertion list, the 1714 installed solver assertions and the model.
   The [manifest][hash] covers uncompressed bytes. These are Z3 printer
-  outputs. The [ordered certificate](#ordered-certificate-for-525-assertions)
+  outputs. The [ordered certificate](#ordered-relation-certificate-for-1526-assertions)
   interprets a slice of these dumps. Queue installation remains an observation.
 * The [input hashes][inputs] cover C, CAT and the executable. The observer
   has a [separate digest][patchhash]. The [original manifests][base]
@@ -220,9 +220,8 @@ the other 1,189 indices form its complement in the 1,714 installed positions.
 | 1711–1713 | 3 | alignment and bounds |
 
 Slots 490 and 497 are evaluated again using the same PNVI completion and
-counted once. Open positions are 0–178 (scalar prefix), 424–425 (RF
-payload implications), 507–513 (loaded values) and 710–1710 (relation
-checks and matrices). No truth claim extends to these positions.
+counted once. The [relation certificate](#ordered-relation-certificate-for-1526-assertions)
+extends this result to 710–1710.
 
 ### Signature, interpretation and proof
 
@@ -240,7 +239,7 @@ limits are 24 for roots and 40 for bodies.
 
 The selected [display][display] indices are 4, 7, 8, 34, 37, 38, 40, 53,
 81, 93–96, 102–105, 112, 114, 119, 123, 126, 129 and 131–134, 137.
-The other 110 bodies stay outside this signature. Calls retain the
+This first table omits the other 110 bodies. Calls retain the
 elaborated body with a fresh argument frame. `preserves` proves lookup
 and application agree with body denotation at every declared tuple.
 `Term.eval` interprets the sorted syntax independently of the truth check.
@@ -282,6 +281,99 @@ to the kernel readout proof. Loaded payloads and the returned integer
 remain outside the ordered certificate. This gives no full-queue, native
 solver, scheduling or arbitrary-model guarantee.
 
+## Ordered relation certificate for 1,526 assertions
+
+[Relations.certified][relations] extends the 525-position certificate by
+exactly 1,001 installed occurrences from the same packet. It interprets
+46 complete printed bodies together with one SC clock. Every selected
+root elaborates and evaluates to true under the unchanged `Queue.chosen`.
+[Relations.coverage][relations] proves equality of the union as indexed
+trees, the exact increasing sequence 179–423, 426–506 and 514–1713,
+and its **188-position complement**. The scalar prefix 0–178, RF
+payload implications 424–425 and loaded values 507–513 remain open.
+
+### Printed dependencies
+
+The [new display rows][relation-defs] have two Event arguments and
+Boolean result. No new sort, primitive or unprinted choice is needed.
+The table below lists all 18 additions by original display index.
+Case lists retain their printed order and fallback.
+
+| Display indices and symbols | Printed bodies |
+|---|---|
+| 97 conflict!166 | 17 false cases, otherwise true |
+| 108 fr!175, 111 eco!174, 116 hb!177, 121 rfstar!182 | 1, 15, 15 and 8 true cases respectively, otherwise false |
+| 122 hb!145, 125 scb!170, 128 mo!176 | 15, 15 and 6 true cases respectively, otherwise false |
+| 98 hbf!172, 101 psc_f!168, 110 rs_prime!181, 113 sw_prime!179, 118 sw!178 | constant false |
+| 120 fhb!173, 124 race!165, 127 rs!180, 130 sb_neq_loc!171, 136 psc_base!169 | constant false |
+
+The new roots also call ten earlier definitions at 93, 94, 103, 112,
+114, 129, 131, 132, 134 and 137. All 28 original bodies remain in
+the enlarged table. The other 92 printer definitions are outside this
+proof. `Preserves` covers all tuples of each selected declaration, even
+pairs that the assertions never demand.
+
+[The extension proof][agreement] traces each earlier lookup to its
+defining row or the single SC binding. `extension` proves lookup agreement
+for included displays that decode successfully and introduce no numeral
+names. `weaken` transfers successful reification with exactly the same
+typed term, by induction on fuel and under arbitrary local scopes. In
+particular, simultaneous right-hand sides keep their outer environment.
+Numeric names must stay free because atom lookup precedes the numeral
+fallback. `conservative` instantiates both facts for this packet. The
+earlier truth proof therefore transfers without evaluating those roots
+again in the kernel.
+
+### Order and semantics
+
+The [five kernel checks][grids] use the existing typed interpreter and
+`Queue.sound` on complete trees. [Composition][relation-proof] joins
+their results with the old roots, inserting them before the trailer.
+
+| Installed slots | Content in printer order |
+|---|---|
+| 710–926 | Three groups of seven negations, then race, conflict, psc and psc_f |
+| 927–975 | psc_base |
+| 976–1024 | scb |
+| 1025–1318 | sb_neq_loc, hbf, fhb, eco, fr and mo |
+| 1319–1710 | hb!177, sw, sw_prime, rs, rs_prime, rfstar, sb and hb!145 |
+
+Each of the twenty grids contains 49 ordered pairs. Eighteen use
+descending coordinates. In the [candidate split][candidates], fr starts
+with 14 pairs headed by E6 and E3. The mo grid starts with the 25 pairs
+over E5, E4, E2, E1 and E0. Each appends the remaining pairs equated
+to false. E4 stays in the static writer domain. In the sb equations,
+E0 has an explicit initial-to-noninitial disjunct even for inactive E4.
+The [last grid][assembly] relates the distinct hb symbols. Their case
+lists differ despite agreeing on every pair. Self-applications in the
+hb!177 and rfstar equations use fixed displayed functions. No least
+fixed point or scheduler property follows from these equations.
+
+`linked` attaches installed slot i to Generic slot i−179 throughout the
+new block, using the earlier full Generic equality. It retains all earlier
+attachments, including the repeated scalar syntax. The [packet test][test]
+compares complete S-expressions before let elimination. It rejects
+synchronized swaps and duplicates, truncation, peer capture, a changed
+inner disjunction, loss of the inactive initial edge, a reordered hb
+body and a false mo interpretation. The decimal reader permits leading
+zeros. Exact tree comparison still distinguishes changed token spellings.
+
+`observations` checks both null choices against the seven rows and
+retains the failing field block for the alternative. The executable
+compares the two readouts and active matrices to the scoped sample and
+finds exactly slots 490 and 497 false with the alternative. The kernel
+proof starts from the reified trees. Gzip, file parsing, comparison to
+the recorded bytes and native process provenance stay external. This
+one completion gives no recovery of hidden solver values, native encoder
+correctness, arbitrary-model result or full-queue satisfaction.
+
+[relations]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Thms.lean
+[relation-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Defs.lean
+[agreement]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Agreement.lean
+[grids]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Grids.lean
+[relation-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Relations/Certificate.lean
+[candidates]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L2385-L2402
+[assembly]: https://github.com/rems-project/cerberus/blob/b3e11ea334e95359907d4abf9194f0e7fedc6c6a/backend/bmc/bmc_conc.ml#L2488-L2499
 [queue-defs]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Defs.lean
 [queue-packet]: ../../Silmaril/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue/Packet.lean
 [queue-proof]: ../../Silmaril/Proofs/Cerberus/Bmc/GlobalScalarInit/TypedBranch/Skeleton/Installed/Queue.lean

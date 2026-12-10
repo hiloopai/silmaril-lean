@@ -207,6 +207,10 @@ def signature : String → Option (Arity × Ty)
   | "etype!161" => some (.one,.kind)
   | "asw!151" | "crit!146" | "ctrl_dep!147" | "data_dep!148" | "psc!167"
   | "addr_dep!149" | "sb!183" | "same_loc!154" | "po!152" => some (.two,.bool)
+  | "conflict!166" | "hbf!172" | "psc_f!168" | "fr!175" | "rs_prime!181"
+  | "eco!174" | "sw_prime!179" | "hb!177" | "sw!178" | "fhb!173" | "rfstar!182"
+  | "hb!145" | "race!165" | "scb!170" | "rs!180" | "mo!176" | "sb_neq_loc!171"
+  | "psc_base!169" => some (.two,.bool)
   | _ => none
 
 /-- The supported model bodies are independent. They see their own
