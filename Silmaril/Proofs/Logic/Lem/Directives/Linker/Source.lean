@@ -35,6 +35,7 @@ theorem realized (e : Extension w u) (f : Extension u v)
 theorem preserves_not_template {a y : Frame} (h : Preserves t a s d p y) :
     isTemplate t d.val = false := by
   cases h
+  case spec plans => generalize d.val = node at *; cases plans; rfl
   case ignore plans => generalize d.val = node at *; cases plans; rfl
   case typeRep plans =>
     generalize d.val = node at *
@@ -111,7 +112,7 @@ theorem no_backend_import {D : TypeModel} {inputs : List Surface.File} {k act ts
   obtain ⟨s, span, p, _, _, h⟩ := linked_effect b src on rfl
   rcases h with ⟨a, h⟩ | ⟨_, _, _, _, origin, _⟩
   · cases h with
-    | ignore plans | metadata plans _ _ => cases plans
+    | spec plans | ignore plans | metadata plans _ _ => cases plans
     | typeRep plans => cases plans with | typeRep r => cases r
   · cases origin with | binding h => cases h
 

@@ -99,10 +99,11 @@ def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Ve
 def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
     (verify : Verifier) (go : Bodies w s.visible) :
     (cmd : Command) → Plans t s d.val cmd → Check (CheckedInstallation w s d cmd.publication)
+  | .spec .., h => .ok (preserve inc.rules hr (.spec h))
   | .ignore, h => .ok (preserve inc.rules hr (.ignore h))
   | .typeRep _, h => .ok (preserve inc.rules hr (.typeRep h))
   | .admin sym _, h =>
-    if known : known w.frame sym then
+    if known : known w.frame s sym then
       if free : renameFree t s d.val sym then .ok (preserve inc.rules hr (.metadata h known free))
       else reject d.span "duplicate module rename"
     else reject d.span "directive has no preceding linked subject"

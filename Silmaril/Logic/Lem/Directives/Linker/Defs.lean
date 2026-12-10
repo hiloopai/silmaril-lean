@@ -8,11 +8,11 @@ public import Silmaril.Logic.Lem.Directives.Linker.Declaration
 namespace Silmaril.Logic.Lem.Directives.Linker
 open Elaboration
 
-/-- A value subject must already have a linked interpretation. Module and
-type subjects have separate lexical witnesses in `Address`. -/
-def known (w : Frame) (sym : Subject) : Bool :=
+/-- Administrative settings may precede the definition of a specified
+local value. The canonical key must match that pending signature. -/
+def known (w : Frame) (s : Scope) (sym : Subject) : Bool :=
   match sym.kind with
-  | .function => (w.lookup sym.key).isSome
+  | .function => (w.lookup sym.key).isSome || s.pending.any fun (x, _) => s.key x == sym.key
   | .ty | .mod => true
   | .field => false
 
@@ -30,9 +30,10 @@ def renameFree (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) (sym : Su
 /-- Administrative jobs and checked type representations must preserve the frame. -/
 inductive Preserves (t : Surface.Target) (w : Frame) (s : Scope) (d : Surface.Decl) :
     Publication → Frame → Prop where
+  | spec {x y sig} : Plans t s d.val (.spec x y sig) → Preserves t w s d (specPub x y sig) w
   | typeRep {k} : Plans t s d.val (.typeRep k) → Preserves t w s d (annotateKey k) w
   | ignore : Plans t s d.val .ignore → Preserves t w s d {} w
-  | metadata {sym op} : Plans t s d.val (.admin sym op) → known w sym →
+  | metadata {sym op} : Plans t s d.val (.admin sym op) → known w s sym →
       renameFree t s d.val sym → Preserves t w s d (adminPub sym op) w
 
 /-- A stored symbol in the resulting frame must mean the value of the

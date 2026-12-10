@@ -95,8 +95,9 @@ private def replay (file : File) (ds : List (Key × Decl)) (rows : List (List Ev
   if file.filename == "library/function.lem" then
     checkConst file slots
     let block := String.intercalate "\n" (((file.source.splitOn "\n").drop 6).take 70)
-    unless ← checked (Directives.Linker.Tests.checkFunction block) do
-      throw <| IO.userError "Function.lem lines 7–76 failed through the common linker"
+    for target in [Target.hol, .isabelle] do
+      unless ← checked (Directives.Linker.Tests.checkFunction target block) do
+        throw <| IO.userError s!"Function.lem lines 7–76 failed through the linker for {repr target}"
   return installed
 
 private def inspect (directory : System.FilePath) (path : String)

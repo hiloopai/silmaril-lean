@@ -24,12 +24,14 @@ theorem Metadata.operation {s d sym op} (h : Metadata s d sym op) :
 /-- Rows in one namespace are newest first. Different components can
 share a spelling. Restrict both the target and the component. -/
 def operations (ns : Namespace) (t : Surface.Target) (sym : Subject) : List Admin :=
-  (annotations ns sym.key).filterMap fun node => do
-    let .directive d := node | none
-    guard (installs t d)
-    let (k, op) ← operation d
-    guard (k == sym.kind)
-    return op
+  (annotations ns sym.key).filterMap fun
+    | .spec _ (some name) _ => if sym.kind == .function then some (.ascii name true) else none
+    | .directive d => do
+      guard (installs t d)
+      let (k, op) ← operation d
+      guard (k == sym.kind)
+      return op
+    | _ => none
 
 /-- Query a file's or nested module's exports, or a visible lexical
 scope. Overlay can repeat the same module, so read the latest value

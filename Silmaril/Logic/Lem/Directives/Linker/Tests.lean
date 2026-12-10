@@ -76,6 +76,14 @@ private def choices := "let inline {hol} select x = x
   let inline {isabelle} select x = false
   assert p : select true"
 
+#guard results "let lem_transform f x = x declare ascii_rep function f = `g`
+  declare rename module = trans assert {lem} p : g true" .lem == some [true]
+#guard results "val f : bool -> bool declare {hol} ascii_rep function f = `g`
+  let inline f x = x assert p : f true" == some [true]
+#guard match link [("a.lem", "val f [`name`] : bool let name = true")] with
+  | .error _ => false
+  | .ok d => (d.development.exports.lookup "A").any fun m =>
+    (presentation m.exports .hol ⟨.function, ["A", "f"]⟩).ascii == some "name"
 #guard results choices == some [true]
 #guard results choices .isabelle == some [false]
 #guard results "let lem_transform id x = x let inline wrap x = id x assert one : wrap true" == some [true]
@@ -121,13 +129,13 @@ private def overrideUsed : Bool := Id.run do
 #guard fails "declare hol target_rep type bool = nat" "carrier"
 #guard fails "declare hol target_rep type bool = `Bool`" "carrier"
 
-private def holPolicy := (rules .hol).union Examples.combinators rfl
+private def policy (t : Surface.Target) := (rules t).union (Examples.combinators t) rfl
 
-private def withCombinators : Hooks (some holPolicy) TypeModel.unit :=
-  ((adapter .hol TypeModel.unit).combine (Examples.quotations TypeModel.unit) rfl).hooks
+private def withCombinators (t : Surface.Target) : Hooks (some (policy t)) TypeModel.unit :=
+  ((adapter t TypeModel.unit).combine (Examples.quotations t TypeModel.unit) rfl).hooks
 
 -- A recognized token of the right type is still insufficient.
-#guard match linkSourcesWith holPolicy TypeModel.unit withCombinators
+#guard match linkSourcesWith (policy .hol) TypeModel.unit (withCombinators .hol)
     [("test.lem", "val project : forall 'a. 'a -> 'a -> 'a let project x y = y
       declare hol target_rep function project = `K`")] with
   | .ok _ => false
@@ -135,7 +143,7 @@ private def withCombinators : Hooks (some holPolicy) TypeModel.unit :=
 
 /-- Called on the original Function.lem text by the pinned replay. The input
 is a contiguous declaration block, without imports or the uncurry pattern. -/
-public def checkFunction (block : String) : Check Bool := do
+public def checkFunction (t : Surface.Target) (block : String) : Check Bool := do
   let use := ("client.lem", "open import Function
     val captured : bool -> bool -> bool
     let captured x = const x
@@ -145,23 +153,29 @@ public def checkFunction (block : String) : Check Bool := do
     assert d : apply id false
     assert e : rev_apply true id")
   let ss := [use, ("function.lem", block)]
-  (linkSourcesWith holPolicy TypeModel.unit withCombinators ss).map fun b =>
+  (linkSourcesWith (policy t) TypeModel.unit (withCombinators t) ss).map fun b =>
     let values := b.development.claims.map (·.run)
     let expanded := (b.development.claims.drop 1).all fun c => (ToHOL.refs c.term).isEmpty
-    values == [true, false, true, false, true] && expanded && !(link ss).isOk
+    values == [true, false, true, false, true] && expanded && !(link ss t).isOk
 
-#guard (checkFunction "val const : forall 'a 'b. 'a -> 'b -> 'a
+private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
   let inline const x y = x
   declare hol target_rep function const = `K`
   let id x = x
   declare hol target_rep function id = `I`
+  declare isabelle target_rep function id = `id`
   let comb f g x = f (g x)
   declare hol target_rep function comb = infix `o`
+  declare isabelle target_rep function comb = infix `o`
   let flip f x y = f y x
   declare hol target_rep function flip = `combin$C`
+  let inline {isabelle} flip f x y = f y x
   val ($) [`apply`] : forall 'a 'b. ('a -> 'b) -> ('a -> 'b)
   let apply f = (fun x -> f x)
   let inline {isabelle;ocaml;hol} apply f x = f x
-  let inline rev_apply x f = f x").toOption == some true
+  let inline rev_apply x f = f x"
+
+#guard (checkFunction .hol combinatorBlock).toOption == some true
+#guard (checkFunction .isabelle combinatorBlock).toOption == some true
 
 end Silmaril.Logic.Lem.Directives.Linker.Tests
