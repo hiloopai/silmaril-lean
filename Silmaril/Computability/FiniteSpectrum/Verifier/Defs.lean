@@ -6,7 +6,7 @@ public import Silmaril.Computability.FiniteSpectrum.CertificateBounds.Defs
 # Counted verification of binary finite-model spectra
 
 The signature and closed sentence are fixed program data. The two inputs are read-only bit
-strings with an end marker. See the verifier contract in `docs/projects/finite-spectrum-verifier.md`
+strings with an end marker. See the verifier contract in `docs/projects/computability/finite-spectrum-verifier.md`
 for the word operations and the correspondence between cursor scans and the list recursions.
 -/
 

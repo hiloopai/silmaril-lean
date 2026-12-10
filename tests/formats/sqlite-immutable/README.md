@@ -39,7 +39,7 @@ names and root bounds. It does not validate all schema SQL, tree ownership or
 the rest of the file.
 
 A table SELECT binds the complete stored CREATE before scanning its root.
-The [session SELECT grammar](../../../docs/projects/sqlite-shell.md#accepted-sql)
+The [session SELECT grammar](../../../docs/projects/databases/sqlite-shell.md#accepted-sql)
 allows projection, integer key equality and key ordering. The immutable reader
 recognizes `rowid`, `_rowid_`, `oid` and the INTEGER PRIMARY KEY alias.
 It materializes the whole scanned table even for a key lookup. Errors anywhere

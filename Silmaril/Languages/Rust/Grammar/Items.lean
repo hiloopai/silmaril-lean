@@ -15,7 +15,7 @@ import Silmaril.Languages.Rust.Grammar.SimplePath
 
 /-! # General file items over grouped Rust tokens
 
-See [the general items contract](../../../../docs/projects/rust-general-items.md)
+See [the general items contract](../../../../docs/projects/compilers/rust-general-items.md)
 for the admitted source forms. Prefix entry points use the source guarantees of
 `TokenStream` and preserve the unconsumed sibling trees.
 -/

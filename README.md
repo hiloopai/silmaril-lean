@@ -53,9 +53,9 @@ sil wasm opt input.wasm --dce -o output.wasm
 | `sil wasm ctor-eval` / `wasm-ctor-eval` | Precompute a supported constructor |
 | `sil wasm metadce` / `wasm-metadce` | Remove unused exports and unreachable functions using a graph |
 
-The tools use Binaryen-style names and flags. The [Wasm guide](docs/projects/wasm.md)
+The tools use Binaryen-style names and flags. The [Wasm guide](docs/projects/wasm/wasm.md)
 lists supported inputs, passes and proof contracts. The
-[benchmark guide](docs/projects/wasm-benchmarks.md) gives reproducible comparisons
+[benchmark guide](docs/projects/wasm/wasm-benchmarks.md) gives reproducible comparisons
 with Binaryen 133, including acceptance counts, timings and output sizes.
 
 ## Silmaril projects
@@ -64,7 +64,7 @@ A Lean project can declare its artifacts (files, by content hash), the values re
 under formats, the problems about them, their proofs and the DAG that groups them, in TOML
 records and Lean attributes (`Silmaril.Project`). `sil project` (`make project-tool`) checks
 them, writes a canonical SQLite database and a static page that explores it. The
-[projects guide](docs/projects/silmaril-projects.md) starts with a quick start. The explorer of
+[projects guide](docs/projects/tools/silmaril-projects.md) starts with a quick start. The explorer of
 silmaril's own project is published from `main` to Hosted CAS at
 <https://silmaril.autoresearch.inc/> (`.github/workflows/pages.yml`).
 
@@ -75,7 +75,7 @@ MIME content trees and verified mailbox queries.
 
 `make check` compiles every included Lean library module, builds the tools and
 correctness theorem modules, and runs the native regression suites. The semantic
-proofs cover pure toolkit functions; the [Wasm guide](docs/projects/wasm.md#what-the-proofs-mean)
+proofs cover pure toolkit functions; the [Wasm guide](docs/projects/wasm/wasm.md#what-the-proofs-mean)
 explains their execution models and assumptions.
 
 The library and tools share one Lake project. Compiler contracts and verified
@@ -87,20 +87,20 @@ Browse the [documentation home](docs/README.md) for setup and reference material
 or find a development in the [project index by topic](docs/projects/README.md).
 Some starting points are listed below.
 
-- [Wasm catalogue](docs/projects/wasm-catalog.md): semantic models, verified checkers and binaries, emulators, tools and bridges
-- [Wasm tools and demo walkthrough](docs/projects/wasm.md)
+- [Wasm catalogue](docs/projects/wasm/wasm-catalog.md): semantic models, verified checkers and binaries, emulators, tools and bridges
+- [Wasm tools and demo walkthrough](docs/projects/wasm/wasm.md)
 - [WAT quotations in Lean](docs/projects/wasm-wat.md): `wat1!`, `watLime!`, `wat3!` and expression forms
 - [Maurer computers and machines](docs/maurer-machines.md): memory regions, named actions, replies and execution categories.
 - [Versioned Wasm execution models](docs/projects/wasm-semantics.md)
-- [Compiler and pass APIs](docs/projects/compilers.md)
+- [Compiler and pass APIs](docs/projects/compilers/compilers.md)
 - [Open the compiler explorer locally](docs/projects/compiler-explorer.md#open-the-explorer): browse the checked fixtures, source fragments and target bytes
-- [Institutions and logics](docs/projects/logic.md): HOL, Metamath, ZF/ZFC,
+- [Institutions and logics](docs/projects/logic/logic.md): HOL, Metamath, ZF/ZFC,
   arithmetic and Hets-style development graphs
-- [Lambda cube and parametricity](docs/projects/lambda-cube.md): all eight pure type systems,
+- [Lambda cube and parametricity](docs/projects/logic/lambda-cube.md): all eight pure type systems,
   System F/Fω models, free theorems and institution graphs
 - [Cambridge courses](docs/courses/cambridge.md): operational semantics, domains and PCF,
   optimising compilers and exercises
-- [Linux process promotion](docs/projects/process.md): LPS syscall semantics,
+- [Linux process promotion](docs/projects/systems/process.md): LPS syscall semantics,
   ELF/musl launch models, x86/RV64 slices and probe provenance
 - [SHA-256 process demos](docs/projects/sha256sum.md): the freestanding
   `sha256-cli` filter and `sha256sum-min`, a libc-free reimplementation of GNU
@@ -111,10 +111,10 @@ Some starting points are listed below.
 
 ## Coming next
 
-Wasm led the first release. The guides for [game semantics](docs/projects/games.md),
-[x86 and RISC-V](docs/projects/topics/systems.md#instruction-sets-and-processes)
-and [C semantics and compilers](docs/projects/topics/compilers.md) track current
-coverage and plans for further releases. The [x86 roadmap](docs/projects/x86.md)
+Wasm led the first release. The guides for [game semantics](docs/projects/logic/games.md),
+[x86 and RISC-V](docs/projects/systems/README.md#instruction-sets-and-processes)
+and [C semantics and compilers](docs/projects/compilers/README.md) track current
+coverage and plans for further releases. The [x86 roadmap](docs/projects/systems/x86.md)
 describes the path from assembly proofs to whole-program input/output specifications.
 
 Original contributions use [MIT](LICENSE). Upstream-derived material retains

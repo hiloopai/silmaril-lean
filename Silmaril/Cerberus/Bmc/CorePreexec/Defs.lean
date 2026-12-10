@@ -4,7 +4,7 @@ public import Silmaril.Cerberus.Bmc.Preexec.Source.Defs
 
 /-! Finite post-inlining/post-SSA Core body fragment for guarded pre-execution.
 The source constructor correspondence and supplied lowering facts are in
-`docs/projects/cerberus-bmc-core-preexec.md`. -/
+`docs/projects/compilers/cerberus-bmc-core-preexec.md`. -/
 
 @[expose] public section
 

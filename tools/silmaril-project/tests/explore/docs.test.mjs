@@ -41,51 +41,51 @@ Duplicate heading gets -1 suffix.
 
 Acceptor WIT carrier section.
 `;
-  const html = Docs.renderMarkdown(md, "projects/rvsdg/overview.md", { repoFile: mockRepoFile });
+  const html = Docs.renderMarkdown(md, "projects/compilers/rvsdg/overview.md", { repoFile: mockRepoFile });
   assert.match(html, /id="regionalized-value-state-dependence-graphs"/);
   assert.match(html, /id="legacy-target" data-doc-anchor="legacy-target"/);
   assert.match(html, /id="numbered-γθ-liveness"/);
   assert.match(html, /id="numbered-γθ-liveness-1"/);
   assert.match(html, /id="word-carriers-listlists32-and-zero-terminated-lists32"/);
-  assert.match(html, /href="#\/docs\/projects\/rvsdg\/overview\.md#%s"|href="#\/docs\/projects\/rvsdg\/overview\.md#numbered-%CE%B3%CE%B8-liveness"/);
+  assert.match(html, /href="#\/docs\/projects\/compilers\/rvsdg\/overview\.md#%s"|href="#\/docs\/projects\/compilers\/rvsdg\/overview\.md#numbered-%CE%B3%CE%B8-liveness"/);
 });
 
 test("reference-style links, relative cross-doc links, repo source links and external links", () => {
   const md = `
-- [RVSDG overview](rvsdg/overview.md#coloured-firing-semantics)
+- [RVSDG overview](../rvsdg/overview.md#coloured-firing-semantics)
 - [Parent SSA](../ssa.md#the-calculi-and-translations)
 - [Lean header][rvsdg-thms]
 - [Worked example][son-pure]
-- [Tool README](../../../tools/c-tv/README.md#usage)
+- [Tool README](../../../../tools/c-tv/README.md#usage)
 - [External](https://example.org/spec)
 
-[rvsdg-thms]: ../../../Silmaril/SSA/RVSDG/Thms.lean#L12
+[rvsdg-thms]: ../../../../Silmaril/SSA/RVSDG/Thms.lean#L12
 [son-pure]: sea-of-nodes-pure.md
 `;
-  const html = Docs.renderMarkdown(md, "projects/sea-of-nodes/README.md", { repoFile: mockRepoFile });
-  assert.match(html, /href="#\/docs\/projects\/sea-of-nodes\/rvsdg\/overview\.md#coloured-firing-semantics"/);
-  assert.match(html, /href="#\/docs\/projects\/ssa\.md#the-calculi-and-translations"/);
+  const html = Docs.renderMarkdown(md, "projects/compilers/sea-of-nodes/README.md", { repoFile: mockRepoFile });
+  assert.match(html, /href="#\/docs\/projects\/compilers\/rvsdg\/overview\.md#coloured-firing-semantics"/);
+  assert.match(html, /href="#\/docs\/projects\/compilers\/ssa\.md#the-calculi-and-translations"/);
   assert.match(html, /href="https:\/\/github\.com\/hiloopai\/silmaril-lean\/blob\/0123456789abcdef\/Silmaril\/SSA\/RVSDG\/Thms\.lean#L12"/);
-  assert.match(html, /href="#\/docs\/projects\/sea-of-nodes\/sea-of-nodes-pure\.md"/);
+  assert.match(html, /href="#\/docs\/projects\/compilers\/sea-of-nodes\/sea-of-nodes-pure\.md"/);
   assert.match(html, /href="https:\/\/github\.com\/hiloopai\/silmaril-lean\/blob\/0123456789abcdef\/tools\/c-tv\/README\.md#usage"/);
   assert.match(html, /href="https:\/\/example\.org\/spec" target="_blank" rel="noopener noreferrer"/);
 });
 
 test("Sea of Nodes coverage reference links and acceptor-checklist fragment link resolve", () => {
-  const covPath = path.join(repoRoot, "docs/projects/sea-of-nodes/coverage.md");
+  const covPath = path.join(repoRoot, "docs/projects/compilers/sea-of-nodes/coverage.md");
   const covMd = fs.readFileSync(covPath, "utf8");
-  const covHtml = Docs.renderMarkdown(covMd, "projects/sea-of-nodes/coverage.md", { repoFile: mockRepoFile });
-  assert.match(covHtml, /href="#\/docs\/projects\/sea-of-nodes\/sea-of-nodes-pure\.md"/);
+  const covHtml = Docs.renderMarkdown(covMd, "projects/compilers/sea-of-nodes/coverage.md", { repoFile: mockRepoFile });
+  assert.match(covHtml, /href="#\/docs\/projects\/compilers\/sea-of-nodes\/sea-of-nodes-pure\.md"/);
   assert.match(covHtml, /href="https:\/\/github\.com\/hiloopai\/silmaril-lean\/blob\/0123456789abcdef\/Silmaril\/SSA\/SeaOfNodes\/Pure\/Thms\.lean"/);
 
-  const accPath = path.join(repoRoot, "docs/projects/acceptor-checklist.md");
+  const accPath = path.join(repoRoot, "docs/projects/wasm/acceptor-checklist.md");
   const accMd = fs.readFileSync(accPath, "utf8");
-  const accHtml = Docs.renderMarkdown(accMd, "projects/acceptor-checklist.md", { repoFile: mockRepoFile });
-  assert.match(accHtml, /href="#\/docs\/projects\/consequence\.md#word-carriers-listlists32-and-zero-terminated-lists32"/);
+  const accHtml = Docs.renderMarkdown(accMd, "projects/wasm/acceptor-checklist.md", { repoFile: mockRepoFile });
+  assert.match(accHtml, /href="#\/docs\/projects\/logic\/consequence\.md#word-carriers-listlists32-and-zero-terminated-lists32"/);
 
-  const consPath = path.join(repoRoot, "docs/projects/consequence.md");
+  const consPath = path.join(repoRoot, "docs/projects/logic/consequence.md");
   const consMd = fs.readFileSync(consPath, "utf8");
-  const consHtml = Docs.renderMarkdown(consMd, "projects/consequence.md", { repoFile: mockRepoFile });
+  const consHtml = Docs.renderMarkdown(consMd, "projects/logic/consequence.md", { repoFile: mockRepoFile });
   assert.match(consHtml, /id="word-carriers-listlists32-and-zero-terminated-lists32"/);
 });
 
@@ -93,7 +93,7 @@ test("tables, raster images, details and code blocks", () => {
   const md = `
 | Piece | Where |
 | --- | --- |
-| \`sil project\` | [Guide](silmaril-projects.md) |
+| \`sil project\` | [Guide](tools/silmaril-projects.md) |
 
 ![Architecture diagram](diagrams/arch.png)
 ![Raw SVG blocked](diagrams/raw.svg)

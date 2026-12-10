@@ -1,4 +1,4 @@
-// The Containers view (docs/projects/containers-examples.md, experimental API): the worked
+// The Containers view (docs/projects/systems/containers-examples.md, experimental API): the worked
 // container examples, each a registered problem of the group `containers.examples`.
 //   #/containers               every example: what runs, under which profile, the registry's verdict
 //   #/container/<problem>      one example: image, shape, digests, runtime, machine, clone policy,

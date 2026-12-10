@@ -8,7 +8,7 @@ The mathematical formulas use unbounded integers. The fixed-width models
 spell unsigned C++ arithmetic as reduction modulo the word size and interpret
 signed conversions as two's complement. Checked entry points guard dates or
 day counts before evaluating the source expressions. See
-`docs/projects/gregorian-date-conversion-references.md` for source pins.
+`docs/projects/numerics/gregorian-date-conversion-references.md` for source pins.
 -/
 
 @[expose] public section

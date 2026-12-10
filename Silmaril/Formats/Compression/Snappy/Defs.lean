@@ -7,7 +7,7 @@ public import Silmaril.Prelude.Bytes.Digits.Defs
 /-! # Raw Snappy blocks
 
 The Parquet payload is a uint32 varint length followed by literal and copy tags.
-See `docs/projects/parquet-raw-snappy.md` for the wire and API contracts.
+See `docs/projects/databases/parquet-raw-snappy.md` for the wire and API contracts.
 -/
 
 @[expose] public section

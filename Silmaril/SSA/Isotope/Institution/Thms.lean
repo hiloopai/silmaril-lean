@@ -65,7 +65,7 @@ Public entry point for the let-family institutions. Checked results, by name:
   (`entails_base_iff`, `entails_theory_iff`).
 * Native LetParIter observation institution `Silmaril.Isotope.LetParIter.Institution.inst`
   compares exact term derivations in lawful Elgot models with parallel pairing.
-  See `docs/projects/letpariter-institution.md`.
+  See `docs/projects/logic/letpariter-institution.md`.
 * Comorphisms (and their adjoint morphisms) along the inclusions let-seq ⊆ let-case ⊆ let-iter:
   `seqCaseCoHom`, `caseIterCoHom`, `seqCaseHom`, `caseIterHom`; **borrowing** of consequence
   unconditionally: `seqCase_entails_iff_of_any`, `caseIter_entails_iff_of_any`.

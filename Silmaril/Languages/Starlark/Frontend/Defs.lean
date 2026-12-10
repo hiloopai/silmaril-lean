@@ -6,7 +6,7 @@ public import Silmaril.Languages.Starlark.Lists.Defs
 
 /-! # Scalar Starlark source text
 
-See `docs/projects/starlark-frontend.md` for the admitted grammar and diagnostics.
+See `docs/projects/compilers/starlark-frontend.md` for the admitted grammar and diagnostics.
 Resolution and denotation operate on the lowered `SourceStmt`.
 -/
 

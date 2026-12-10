@@ -8,7 +8,7 @@ public import Silmaril.Computability.FiniteSpectrum.Verifier.Defs
 The fixed program first runs the counted binary scan and layout arithmetic. On success it
 fills a writable bit bank, from right to left, with one binary choice per cell. It then calls
 the counted verifier with the bank as its read-only certificate input. The model and its
-instruction charges are specified in `docs/projects/finite-spectrum-nondeterministic.md`.
+instruction charges are specified in `docs/projects/computability/finite-spectrum-nondeterministic.md`.
 -/
 
 @[expose] public section

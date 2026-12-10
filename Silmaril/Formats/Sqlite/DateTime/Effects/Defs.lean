@@ -3,7 +3,7 @@ module
 public import Silmaril.Formats.Sqlite.DateTime.Effects.Interaction.Defs
 
 /-! # SQLite 3.54.1 datetime effects
-See `docs/projects/sqlite-datetime-effects.md` for the pin and the C profile. -/
+See `docs/projects/databases/sqlite-datetime-effects.md` for the pin and the C profile. -/
 
 @[expose] public section
 
