@@ -53,7 +53,4 @@ private theorem imported {ss t} (files : Shallow.Parsed ss) (hit : ∀ q, observ
   | ok b =>
     rw [result] at ok
     refine ⟨⟨b.1, files.val, files.property, b.2⟩, ?_, equation _ ok⟩
-    unfold Standard.linkSources
-    split
-    · rename_i e eq; cases eq.symm.trans files.property
-    · rename_i fs eq; cases Except.ok.inj (eq.symm.trans files.property); rw [result]; rfl
+    exact Standard.linkSources_of_files files.property result

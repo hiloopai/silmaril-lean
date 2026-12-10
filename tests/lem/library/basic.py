@@ -66,8 +66,10 @@ def signatures(printed):
     return result
 
 
-def check_slice(result, target, printed):
-    sites = [s for s in result["installations"] if s["file"] == SLICE]
+def check_sites(result, target, path, printed):
+    if result["phase"] != "ok":
+        raise SystemExit(f"failed {target} link for {path}: {result}")
+    sites = [s for s in result["installations"] if s["file"] == path]
     recorded = []
     confirmed = []
     for site in sites:
@@ -86,7 +88,7 @@ def check_slice(result, target, printed):
     if (recorded != expected or confirmed != directives or not result["separated"]
             or not {263, 267}.issubset(s["line"] for s in sites)
             or ["Basic_classes", "genericCompare"] not in result["definitions"]):
-        raise SystemExit(f"incomplete Basic_classes slice on {target}")
+        raise SystemExit(f"incomplete Basic_classes sites at {path} on {target}")
 
 
 def verify(row, target):
@@ -107,9 +109,14 @@ def verify(row, target):
         raise SystemExit(f"unexpected reference availability of {row['path']} on {target}")
     if active and data["standard"]["phase"] == "ok":
         raise SystemExit(f"standard linker exported unavailable {case} on {target}")
-    if row["group"] != "basic_slice":
-        return  # A failed dependency does not test the call site.
-    result = data["standard"]
+    # On the original library only the logical policy reaches the call.
+    # Test both policies on the slice, where no full quantifier is necessary.
+    for mode in (("logical", "standard") if row["group"] == "basic_slice" else ("logical",)):
+        verify_use(row, target, data[mode], active)
+
+
+def verify_use(row, target, result, active):
+    case = row["case"]
     if active:
         name = PAIR if case == ALIAS else case
         if (result.get("file") != row["path"] or result.get("line") != 2
@@ -118,11 +125,13 @@ def verify(row, target):
     elif result["phase"] != "ok":
         raise SystemExit(f"failed {target} link for {case}: {result}")
     elif case == "slice":
-        check_slice(result, target, ref["signatures"])
+        check_sites(result, target, SLICE, row[target]["upstream"]["signatures"])
     elif case == "facade":
         aliases = [alias for s in result["installations"] for alias in s["unavailableAliases"]]
         if aliases != [[ALIAS, ["Basic_classes", PAIR]]] or not result["separated"]:
             raise SystemExit(f"missing canonical re-export on {target}")
+    elif case == "functions" and ["Functions", "same"] not in result["definitions"]:
+        raise SystemExit(f"missing equality on functions in {target} client")
     elif case == "inactive" and result["rootJobs"] != 0:
         raise SystemExit(f"unexpected live binding in excluded {target} client")
 

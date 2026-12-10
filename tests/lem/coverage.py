@@ -116,7 +116,7 @@ def reference(src, name, target):
         result = dict(phase=phase, message=message)
     else:
         raise SystemExit(f"unexpected compiler exit {r.returncode}: {name} {target} {message}")
-    if name == basic.SLICE and modules:
+    if name in (basic.ORIGINAL, basic.SLICE) and modules:
         result["signatures"] = basic.signatures(r.stdout)
     return result, r.stdout if name in ("library/num.lem", "library/string.lem") else ""
 
@@ -144,6 +144,10 @@ def check_obligations(data, target):
             or result["claims"] != [[["Refutable", "observation"], False]]
             or len(result["openClaims"]) != 1):
         raise SystemExit(f"lost or misclassified a claim on {target}")
+    logical = data["logical"]
+    if (logical["phase"] != "ok" or "claims" in logical or logical["openClaims"] != result["openClaims"]
+            or [c["key"] for c in logical["closedClaims"]] != [["Refutable", "observation"]]):
+        raise SystemExit(f"lost or evaluated a logical obligation on {target}")
     claim, = result["openClaims"]
     param, = claim["params"]
     if (claim["key"] != ["Refutable", "test"] or claim["kind"] != "lemma"
@@ -188,11 +192,14 @@ def summarize(rows):
             counts["roots"] += 1
             counts["upstream-" + data["upstream"]["phase"]] += 1
             counts["backend-failure"] += data["upstream"].get("emitted") is False
-            for mode in ("plain", "library", "standard"):
+            for mode in ("plain", "library", "standard", "logical"):
                 result = data[mode]
                 counts[mode + "-" + result["phase"]] += 1
                 if result["phase"] == "ok":
-                    jobs = sum(len(result[k]) for k in ("definitions", "installations", "claims", "openClaims"))
+                    if mode in ("standard", "logical") and not result["separated"]:
+                        raise SystemExit(f"runtime value at an unavailable key in {row['path']} on {target}")
+                    closed = "closedClaims" if mode == "logical" else "claims"
+                    jobs = sum(len(result[k]) for k in ("definitions", "installations", closed, "openClaims"))
                     if jobs != result["jobs"]:
                         raise SystemExit(f"unreported job for {row['path']} on {target} with {mode}")
                     if result["openClaims"]:
@@ -210,14 +217,17 @@ def summarize(rows):
     return {group + "/" + t: dict(c) for (group, t), c in sorted(totals.items())}
 
 
-def datatype_libraries():
-    """Load the expensive record-type checker and its dependencies in Lake's order."""
-    root = "Silmaril.Logic.Lem.Datatype.Source.Types.Check"
-    imports = json.loads(run("lake", "-q", "query", "--json", f"+{root}:transImports"))
-    targets = [f"+{name}:dynlib" for name in (*imports, root)]
+def compiled_libraries():
+    """Load the carrier planner and file checker in Lake's dependency order."""
+    modules = {}
+    for name in ("Datatype.Source.Types.Check", "Elaboration.Defs"):
+        root = "Silmaril.Logic.Lem." + name
+        imports = json.loads(run("lake", "-q", "query", "--json", f"+{root}:transImports"))
+        modules.update(dict.fromkeys([*imports, root]))
+    targets = [f"+{name}:dynlib" for name in modules]
     paths = run("lake", "-q", "--wfail", "query", "--json", *targets).splitlines()
     if len(paths) != len(targets):
-        raise SystemExit("incomplete datatype build")
+        raise SystemExit("incomplete checker build")
     return ["--load-dynlib=" + json.loads(path) for path in paths]
 
 
@@ -225,7 +235,7 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
     revision = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
     roots = inputs(src, work)
-    libraries = datatype_libraries() if compiled else []
+    libraries = compiled_libraries() if compiled else []
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *libraries,
                  "--run", HERE / "Coverage.lean", src, *roots)
     catalog, *rows = map(json.loads, output.splitlines())
@@ -254,6 +264,8 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
         for t in TARGETS:
             if row["group"] == "obligations":
                 check_obligations(row[t], t)
+            if name == basic.ORIGINAL:
+                basic.check_sites(row[t]["logical"], t, name, row[t]["upstream"]["signatures"])
             if row["group"] in ("availability", "basic_slice"):
                 basic.verify(row, t)
             if row.get("lastLine") == 25:
@@ -281,7 +293,7 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
     clients = replay(src, work, rows, TARGETS, catalog)
     if revision != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril revision changed during the audit")
-    return dict(schema=2, lem=REV, manual=MANUAL_SHA, silmaril=revision,
+    return dict(schema=3, lem=REV, manual=MANUAL_SHA, silmaril=revision,
                 dirty=dirty or bool(run("git", "status", "--porcelain")),
                 summary=summarize(rows), roots=rows, clients=clients)
 
@@ -291,7 +303,7 @@ if __name__ == "__main__":
     parser.add_argument("repository", nargs="?", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--compiled", action="store_true", help="Load Lake-compiled datatype modules")
+    parser.add_argument("--compiled", action="store_true", help="Load Lake-compiled datatype and file checkers")
     parser.add_argument("--logical-prefix", action="store_true",
                         help="Also prove the Basic_classes equality import in the full predicate model")
     args = parser.parse_args()

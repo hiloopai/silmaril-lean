@@ -99,32 +99,59 @@ private def openClaim {w} (o : Obligation w) : Option Json :=
       ("file", toJson o.source.span.start.file), ("line", toJson o.source.span.start.line),
       ("params", toJson ds.params), ("binders", toJson (ls.zip types))]
 
-private def outcome {t reg w inputs} (root : String) (r : Check (Build t reg w inputs)) : Json :=
+private def closedClaim {w} (c : Claim w) : Json :=
+  Json.mkObj [("key", toJson c.key), ("kind", toJson (kind c.kind)),
+    ("file", toJson c.source.span.start.file), ("line", toJson c.source.span.start.line)]
+
+private def outcome {t reg w inputs} (root : String) (r : Check (Build t reg w inputs))
+    (observe := true) : Json :=
   match r with
   | .error e => failure "link" e
   | .ok b => Json.mkObj [("phase", toJson "ok"), ("order", toJson (b.order.map (·.filename))),
       ("rootJobs", toJson (b.files.jobs.countP fun j => jobFile j == root)),
       ("definitions", toJson (b.files.jobs.filterMap definition)),
-      ("separated", toJson b.separated), ("jobs", toJson b.files.jobs.length), ("claims", toJson (values b.claims)),
+      ("separated", toJson b.separated), ("jobs", toJson b.files.jobs.length),
+      if observe then ("claims", toJson (values b.claims))
+        else ("closedClaims", toJson (b.claims.map closedClaim)),
       ("openClaims", toJson (b.obligations.filterMap openClaim)),
       ("installations", toJson (b.files.jobs.filterMap installation))]
 
--- Tag the stage without re-running carrier allocation on every rejected root.
+-- No runtime evaluator is supplied for full quantification. If linking
+-- ever forces this function, the interpreter fails. In particular the
+-- logical report inspects claim keys and types without calling Claim.run.
+open Classical in
+@[extern "lem_audit_no_predicate_evaluator"]
+private def universal {α : Type} (f : α → Bool) : Bool := decide (∀ x, f x = true)
+
+private def quantifier (D : Core.TypeModel) : @Core.Model D ⟨Indreln.Compile.Quantifier⟩
+  | _, .all, _ => universal
+
+private abbrev Full := (D : Core.TypeModel) → Standard.Predicates D
+
+private def predicates : Full :=
+  fun D => ⟨quantifier D, by funext _ op; cases op; rfl⟩
+
+-- Allocate the carriers once. Both developments retain the same parse.
 private def staged (t : Surface.Target) (fs : List Surface.File) :
-    String × Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs) :=
+    String × (Option Full → Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types fs)) :=
   let plan := Standard.prepare t fs
-  (if plan.isOk then "link" else "prepare", do
-    let p ← plan
+  (if plan.isOk then "link" else "prepare", fun q => do
+    let original ← plan
+    let p := original.withPredicates q
     return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩)
 
--- Includes the diagnostic on failure and the full development on success.
-private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) :
-    (staged t fs).2 = Standard.linkFiles t fs := rfl
+private theorem staged_eq (t : Surface.Target) (fs : List Surface.File) (q : Option Full) :
+    (staged t fs).2 q = Standard.linkFiles t fs q := rfl
+
+private theorem logical_eq (t : Surface.Target) (fs : List Surface.File) :
+    (staged t fs).2 (some predicates) = Standard.linkFiles t fs (some Standard.fullPredicates) := by
+  have eq : predicates = Standard.fullPredicates := funext fun D => Subtype.ext (predicates D).property
+  rw [eq, staged_eq]
 
 private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String) : Json := Id.run do
   let blocked := fun phase err =>
     let diagnostic := failure phase err
-    Json.mkObj [("plain", diagnostic), ("library", diagnostic), ("standard", diagnostic)]
+    Json.mkObj [("plain", diagnostic), ("library", diagnostic), ("standard", diagnostic), ("logical", diagnostic)]
   let mut files := []
   for path in paths do
     match corpus.lookup path with
@@ -132,15 +159,15 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
     | some (.error e) => return blocked "parse" e
     | some (.ok f) => files := f :: files
   files := files.reverse
-  let (stage, checked) := staged target files
-  let standard := match checked with
+  let (stage, check) := staged target files
+  let report := fun q => match check q with
     | .error e => failure stage e
-    | .ok ⟨_, b⟩ => outcome root (.ok b)
+    | .ok ⟨_, b⟩ => outcome root (.ok b) q.isNone
+  let standard := Json.mkObj [("standard", report none), ("logical", report (some predicates))]
   if let .error e := validateInputs files then
-    return (blocked "inputs" e).mergeObj (Json.mkObj [("standard", standard)])
-  return Json.mkObj [
+    return (blocked "inputs" e).mergeObj standard
+  return standard.mergeObj <| Json.mkObj [
     ("plain", outcome root (linkFiles target files)),
-    ("standard", standard),
     ("library", outcome root (linkFilesWith (Library.Adapter.rules target .unit)
       (Scalar.types .unit) (Library.Adapter.standard target .unit) files))]
 
