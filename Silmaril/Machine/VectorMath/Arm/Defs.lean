@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.VectorMath.Element.Defs
+public import Silmaril.Numeric.Vec.Defs
 
 /-! # AArch64 integer vector values and logical predicates -/
 
@@ -11,9 +12,9 @@ namespace Neon
 
 /-- AdvSIMD Q vectors. D vectors and scalar forms are outside this profile. -/
 def lanes (e : Element) := 128 / e.bits
-abbrev Data (e : Element) := Fin (lanes e) → BitVec e.bits
+abbrev Data (e : Element) := Numeric.Vec (BitVec e.bits) (lanes e)
 
-def add {e : Element} (x y : Data e) : Data e := fun i => x i + y i
+def add {e : Element} (x y : Data e) : Data e := Numeric.Vec.zipWith (· + ·) x y
 
 /-- CMEQ returns a whole lane of ones for true. -/
 def cmeq {e : Element} (x y : Data e) : Data e :=
@@ -31,17 +32,17 @@ structure Shape where
 
 def Shape.bits (s : Shape) := 128 * s.quads
 def Shape.lanes (s : Shape) := s.bits / s.element.bits
-abbrev Data (s : Shape) := Fin s.lanes → BitVec s.element.bits
+abbrev Data (s : Shape) := Numeric.Vec (BitVec s.element.bits) s.lanes
 /-- One predicate value per logical element, already projected at this granularity. -/
-abbrev Pred (s : Shape) := Fin s.lanes → Bool
+abbrev Pred (s : Shape) := Numeric.Vec.Mask s.lanes
 
 /-- Supply the first operand for ACLE merging, all zeros for zeroing.
 For don't-care results only enabled lanes are specified. -/
 def select {s : Shape} (pg : Pred s) (on off : Data s) : Data s :=
-  fun i => if pg i then on i else off i
+  Numeric.Vec.select pg on off
 
 def add {s : Shape} (pg : Pred s) (off x y : Data s) : Data s :=
-  select pg (fun i => x i + y i) off
+  select pg (Numeric.Vec.zipWith (· + ·) x y) off
 
 /-- SVE comparisons clear inactive predicate elements. -/
 def cmpeq {s : Shape} (pg : Pred s) (x y : Data s) : Pred s :=
