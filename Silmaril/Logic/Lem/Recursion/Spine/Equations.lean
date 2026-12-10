@@ -83,7 +83,7 @@ def Origin.Forms (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme) :
 def Realized (s : Elaboration.Scope) (bs : List Source.Binding) (after : Elaboration.Frame) : Prop :=
   ∃ (w : Elaboration.World) (b : Source.Binding) (o : Origin w s b)
     (u : Elaboration.Body w.frag o.sig.scheme), bs = [b] ∧ after = (o.world u).frame ∧
-    o.Forms u ∧ o.arms.Implements w.data w.lists u ∧
+    o.Forms u ∧ Nonempty (Compiled o.arms) ∧ o.arms.Implements w.data w.lists u ∧
     letI := w.types
     o.arms.Valid (o.world u).runtime ∧ o.arms.Targets w.lists (o.world u).runtime
 

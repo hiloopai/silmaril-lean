@@ -62,14 +62,14 @@ structure Origin (w : World) (s : Scope) (b : Source.Binding) where
 def Origin.world (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme) :=
   w.extend (s.key (Source.name b)) o.sig.scheme u
 
-/-- Semantic installation rule. No particular compilation algorithm
-or structural test occurs here. -/
+/-- Semantic installation rule. The inductive use rule certifies every
+recursive reference. No success premise about the checker occurs here. -/
 def Declares (t : Surface.Target) (before : Elaboration.Frame) (s : Scope)
     (d : Surface.Decl) (p : Publication) (after : Elaboration.Frame) : Prop :=
   ∃ (w : World) (ts : Surface.Targets) (b : Source.Binding) (o : Origin w s b)
     (u : Elaboration.Body w.frag o.sig.scheme), w.frame = before ∧
     d.val = .value (.recursive ts [b]) ∧ Elaboration.selected t ts = true ∧
-    p = {values := [Source.name b]} ∧ o.arms.Implements w.data w.lists u ∧
+    p = {values := [Source.name b]} ∧ Nonempty (Compiled o.arms) ∧ o.arms.Implements w.data w.lists u ∧
     after = (o.world u).frame
 
 end Silmaril.Logic.Lem.Recursion.Spine

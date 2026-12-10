@@ -73,6 +73,16 @@ def policy (target : Surface.Target) : Elaboration.Rules :=
   {target, declaration := fun w s d p v =>
     Declares target w s d p v ∨ Requested target w s d p v ∨ Spine.Cons.Imports w s d p v}
 
+/-- Stable inversion on syntax for composed declaration policies. -/
+inductive Form : Surface.DeclNode → Prop where
+  | recursive {ts bs} : Form (.value (.recursive ts bs))
+  | termination {ts path auto} : Form (.directive (.termination ts path auto))
+  | spec {x ty} : Form (.spec x none ty)
+
+theorem policy_form {t w s d p v} (h : (policy t).declaration w s d p v) : Form d.val := by
+  rcases h with (⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, _, e, _⟩) |
+    ⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, e, _⟩ <;> rw [e] <;> constructor
+
 /-- Under a shared policy, unrelated declaration rules must not provide
 another interpretation of this particular node. -/
 def Governed (r : Elaboration.Rules) (d : Surface.DeclNode) : Prop :=
@@ -105,7 +115,7 @@ def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy
         return ← (Spine.lower w s fuel b).bind fun ⟨o, q⟩ =>
           let u := q.body w.data w.lists
           .ok ⟨o.world u, .add w _ o.sig.scheme u o.fresh, r, hr, inc.2.2.1 _ _ _ _ _
-            (.inl (.inr ⟨w, ts, b, o, u, rfl, src, ok.1, ok.2, q.implements _ _, rfl⟩))⟩
+            (.inl (.inr ⟨w, ts, b, o, u, rfl, src, ok.1, ok.2, ⟨q⟩, q.implements _ _, rfl⟩))⟩
       else Elaboration.reject d.span "inactive or mismatched recursive publication"
   | _ => pure PUnit.unit
   (check w s t fuel d).bind fun x => do
