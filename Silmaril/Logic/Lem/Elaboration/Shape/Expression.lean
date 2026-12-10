@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
+public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
 public import Silmaril.Logic.Lem.Elaboration.Shape.Result
 public import Silmaril.Logic.Lem.Elaboration.Shape.Instance.Thms
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
@@ -11,11 +11,6 @@ public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 namespace Silmaril.Logic.Lem.Elaboration.Shape
 open Core (Ctx Ty)
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
-
-/-- A missing scheme key can be recovered only when the entire
-unspecialized scheme has unique grouping. -/
-def originalScheme (ns : Namespace) (k : Key) (s : Core.Scheme) : Option (Scheme s) :=
-  ns.schemeKey k s <|> recover s.body
 
 /-- This records grouping at an independently checked carrier.
 Local binders shadow canonical keys. All occurrences of a scheme
@@ -215,12 +210,6 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
 def read (fuel : Nat) : Reader w ns ps ls Γ (Of w ns ps ls Γ) :=
   fun δ e a _ => readNode w ns ps ls Γ δ fuel e a
 
-/-- The immediate components of a source tuple key. -/
-def parts {n} : Ty n → Option (List (Ty n))
-  | .prod a b => some [a, b]
-  | .named c _ ts => if TupleShape.tagged c then some (List.ofFn ts) else none
-  | _ => none
-
 /-- Grouping of the next argument of a checked function. -/
 def operand {f a b} (fuel : Nat) (δ : Locals Γ) (fn : Checked w ns ps ls Γ f (.arr a b)) :
     Option (Ty ps.length) := do
@@ -228,19 +217,6 @@ def operand {f a b} (fuel : Nat) (δ : Locals Γ) (fn : Checked w ns ps ls Γ f 
   let k ← fn.shape (read fuel) δ
   let .arr u _ := k.val.val | none
   return u
-
-/-- A legacy recursive hook may add locals. Preserve a key only for
-an unchanged trailing environment and recheck each requested carrier.
-New locals never inherit the key of a shadowed spelling. -/
-def Locals.forward {n} {ls : List String} {Γ : Ctx n ls.length} (δ : Locals Γ)
-    (names : List String) (ctx : Ctx n names.length) : Locals ctx := fun i => do
-  let extra := names.length - ls.length
-  guard (extra ≤ i.val && names.drop extra == ls)
-  if ok : i.val - extra < ls.length then
-    let j : Fin ls.length := ⟨i.val - extra, ok⟩
-    let k ← δ j
-    if h : Γ j = ctx i then return ⟨k.val, k.property.1, k.property.2.trans h⟩ else none
-  else none
 
 /-- A parameter can carry grouping from its own annotation or the
 enclosing arrow. Conflicting written groupings are an error. -/
