@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.ForspMeta.Program
+public import Silmaril.Calculi.ForspMeta.Spec
 public import Silmaril.Calculi.Forsp.Thms
 import Silmaril.Proofs.Calculi.ForspMeta.Dispatch
 
@@ -12,34 +12,76 @@ open Forsp
 
 variable {S D P W : Type} [DecidableEq S] (g : Rules S W) (h : ListHandler S D P W)
 
-private def self : Val S D P W := .closure Program.loop.object bindings
+variable (rel : PrimSpec S D P W)
 
-private theorem loopFinishes (n : Nat) (c : ListConfig S D P W) :
-    Finishes g h Program.loop.object (input n c self) (answer (run g h n c))
-      ((n + 1) * Program.loop.cost) := by
+private theorem loopMatches (n : Nat) (c : ListConfig S D P W) (out : HResult S D P W) :
+    Matches g rel Program.loop.object (input n c self) ((n + 1) * Program.loop.cost) out
+      (∃ r, Within g rel n c r ∧ returned r = out) := by
   induction n generalizing c with
   | zero =>
-    have hw : walk g h Program.loop (input 0 c self) = some (.ret (answer (.more c))) := rfl
-    exact (executes (m := 0) hw rfl).mono (by simp)
+    have hf : Follows g rel 0 out (walk g Program.loop (input 0 c self))
+        (∃ r, Within g rel 0 c r ∧ returned r = out) := by
+      simp only [within_zero, exists_eq_left']
+      exact Iff.rfl
+    simpa using executes hf
   | succ n ih =>
-    have hw := dispatches (step_iff.mpr (rfl : step g h c = _)) n self
-    have hf : Follows g h (expect n self (step g h c)) (answer (run g h (n + 1) c))
-        ((n + 1) * Program.loop.cost) := by
-      rw [run]
-      cases step g h c with
-      | done | error => rfl
+    have follow (t : ListResult S D P W) :
+        Follows g rel ((n + 1) * Program.loop.cost) out (expect n self t)
+          (∃ r, continues g rel n t r ∧ returned r = out) := by
+      cases t with
+      | done | error =>
+        simp only [continues, exists_eq_left']
+        exact Iff.rfl
       | more d => exact ⟨_, _, rfl, ih d⟩
-    exact (executes hw hf).mono (by simp only [Nat.succ_mul]; omega)
+    have hf : Follows g rel ((n + 1) * Program.loop.cost) out
+        (walk g Program.loop (input (n + 1) c self))
+        (∃ r, Within g rel (n + 1) c r ∧ returned r = out) := by
+      rw [dispatches]
+      simp only [unfoldWithin]
+      cases dispatch g c with
+      | inl r => exact follow r
+      | inr req =>
+        obtain ⟨p, rest⟩ := req
+        refine ⟨_, fun a _ => follow (resume rest c.kont a), ?_⟩
+        constructor
+        · rintro ⟨a, ha, r, hr, he⟩
+          exact ⟨r, ⟨a, ha, hr⟩, he⟩
+        · rintro ⟨r, ⟨a, ha, hr⟩, he⟩
+          exact ⟨a, ha, r, hr, he⟩
+    rw [Nat.succ_mul, Nat.add_comm _ Program.loop.cost]
+    exact executes hf
+
+theorem hostIff (n : Nat) (c : ListConfig S D P W)
+    (out : ListResult Name (Cell S D P W) Op Unit) {m : Nat} (hm : budget n ≤ m) :
+    Within rules (liftPrim g rel) m (start n c) out ↔
+      ∃ r, Within g rel n c r ∧ returned r = out := by
+  have pre : quiet g 12 (start n c) = some (atBlock Program.loop.object (input n c self) []) :=
+    rfl
+  change 13 + (n + 1) * Program.loop.cost ≤ m at hm
+  obtain ⟨i, rfl⟩ : ∃ i, m = i + 12 := ⟨m - 12, by omega⟩
+  rw [afterQuiet pre]
+  exact loopMatches g rel n c out [] i (by simp only [List.length_nil]; omega)
+
+theorem realizesRel : Realizes (Within g rel) rules (liftPrim g rel)
+    start (fun st => decode (.done st)) budget := by
+  intro n m c r hm
+  constructor
+  · intro hr
+    exact ⟨_, (hostIff g rel n c (returned r) hm).mpr ⟨r, hr, rfl⟩, rfl⟩
+  · rintro ⟨st, hs, he⟩
+    obtain ⟨t, ht, hu⟩ := (hostIff g rel n c (.done st) hm).mp hs
+    have eq : some t = some r := (congrArg decode hu).trans he
+    cases Option.some.inj eq
+    exact ht
 
 theorem simulation (n : Nat) (c : ListConfig S D P W) :
     ∃ i st, i ≤ budget n ∧ Runs rules (graph (handler g h)) i (start n c) (.done st) ∧
       st.stack = [.data (.result (run g h n c))] := by
-  let xs := [self, .data (.num n), .data (.result (.more c))]
-  have pre : Runs rules (graph (handler g h)) 3 (start n c)
-      (.more (.start Program.entry.object bindings xs ())) := run_more_iff.mpr rfl
-  have hw : walk g h Program.entry xs = some (.call (self :: input n c self)) := rfl
-  obtain ⟨i, st, hi, hr, hs⟩ := executes hw ⟨_, _, rfl, loopFinishes g h n c⟩
-  exact ⟨3 + i, st, by unfold budget; omega, pre.append hr, hs⟩
+  have hr := (hostIff g (graph h) n c (returned (run g h n c)) (Nat.le_refl _)).mpr
+    ⟨_, run_iff.mpr rfl, rfl⟩
+  rw [liftGraph] at hr
+  obtain ⟨i, hi, he, _⟩ := hr
+  exact ⟨i, _, hi, he, rfl⟩
 
 theorem observation (n : Nat) (c : ListConfig S D P W) {m : Nat} (hm : budget n ≤ m) :
     decode (run rules (handler g h) m (start n c)) = some (run g h n c) := by
@@ -50,17 +92,8 @@ theorem observation (n : Nat) (c : ListConfig S D P W) {m : Nat} (hm : budget n 
 
 theorem realizes : Realizes (Within g (graph h)) rules (graph (handler g h))
     start (fun st => decode (.done st)) budget := by
-  intro n m c r hm
-  constructor
-  · intro hr
-    obtain ⟨i, ⟨e, xs, u⟩, hi, he, hs⟩ := simulation g h n c
-    rw [run_iff.mp hr] at hs
-    cases hs
-    exact ⟨_, ⟨i, Nat.le_trans hi hm, he, .inr trivial⟩, rfl⟩
-  · rintro ⟨st, hr, hd⟩
-    have ho := observation g h n c hm
-    rw [run_iff.mp hr] at ho
-    exact run_iff.mpr (Option.some.inj (ho.symm.trans hd))
+  rw [← liftGraph]
+  exact realizesRel g (graph h)
 
 theorem finiteIff {c : ListConfig S D P W} {r : ListResult S D P W} (hr : r.terminal) :
     (∃ i, Runs g (graph h) i c r) ↔ ∃ n, interpret g h n c = some r := by
@@ -80,6 +113,15 @@ theorem dataOnly (p : Op) (st : State S D P W) :
   | pop => simp only [handler, popName]; split <;> simp
   | select => simp only [handler]; split <;> simp
   | word w => simp only [handler]; split <;> simp
+
+theorem liftDataOnly {op : Op} {st : State S D P W} {a}
+    (ha : liftPrim g rel op st a) : a.1 = .next ∨ ∃ e, a.1 = .fail e := by
+  unfold liftPrim at ha
+  split at ha
+  · obtain ⟨_, _, rfl⟩ := ha
+    exact .inl rfl
+  · rw [← ha]
+    exact dataOnly _ _ _ _
 
 variable {X Y S' D' P' W' : Type} [DecidableEq S']
 variable {guest : Nat → X → Y → Prop} {a : Rules S W} {p : PrimSpec S D P W}

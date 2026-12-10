@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Defs
 
 /-! # Typed definition chains and named Boolean claims -/
 
@@ -8,17 +9,25 @@ public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
-/-- Without an explicit specification, accept only monomorphic definitions. -/
+/-- Signature agreement for the explicit or monomorphic checker. -/
 def Agrees : Option Signature → Signature → Prop
   | some required, actual => required = actual
   | none, actual => actual.params = []
 
+/-- A missing signature may also be discharged by a principal
+generalization of this specific resolved right-hand side. -/
+def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
+    (spec : Option Signature) (sig : Signature) (b : Body w.frag sig.scheme) : Prop :=
+  Agrees spec sig ∨ (spec = none ∧ Principal w ns e sig.scheme b)
+
 /-- A typed program indexed by its exact source obligations and endpoints. -/
 inductive Code : World → List Job → World → Type 1 where
+  | install {w v s d p jobs} (i : Installation w s d p) (ok : p.provided s w i.world)
+      (rest : Code i.world jobs v) : Code w (.install s d p :: jobs) v
   | done (w) : Code w [] w
   | defn {w v k ns spec e jobs} (sig : Signature)
       (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
-      (agreement : Agrees spec sig) (fresh : w.lookup k = none)
+      (agreement : Admitted w ns e.val spec sig term.term) (fresh : w.lookup k = none)
       (rest : Code (w.extend k sig.scheme term.term) jobs v) :
       Code w (.definition k ns spec e :: jobs) v
   | claim {w v k ns kind e jobs} (term : Checked w ns [] [] Fin.elim0 e.val .bool)
@@ -27,6 +36,7 @@ inductive Code : World → List Job → World → Type 1 where
 variable {w v u : World} {jobs : List Job}
 
 def Code.extension {w v : World} {jobs : List Job} : Code w jobs v → Extension w v
+  | .install i _ rest => i.extension.comp rest.extension
   | .done _ => .id _
   | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh) rest.extension
   | .claim _ rest => rest.extension
@@ -45,16 +55,21 @@ def Claim.job (c : Claim w) : Job := .claim c.key c.scope c.kind c.source
 
 def Job.isClaim : Job → Bool
   | .claim .. => true
-  | .definition .. => false
+  | .definition .. | .install .. => false
 
 def Claim.term (c : Claim w) : ClosedBool w.frag := c.checked.term.map c.extension.hom
 
 def Claim.value [TypeModel] (c : Claim w) : Bool := c.term.value w.model Fin.elim0
 
+/-- Use the certified, target-specific interpretation, including named carriers. -/
+def Claim.run (c : Claim w) : Bool :=
+  @Term.value _ w.types _ _ w.runtime c.term Fin.elim0
+
 def Claim.map (f : Extension w v) (c : Claim w) : Claim v :=
   {c with extension := c.extension.comp f}
 
 def Code.claims {w v : World} {jobs : List Job} : Code w jobs v → List (Claim v)
+  | .install _ _ rest => rest.claims
   | .done _ => []
   | .defn _ _ _ _ rest => rest.claims
   | .claim (k := k) (ns := ns) (kind := kind) (e := e) t rest =>
@@ -67,12 +82,25 @@ def Defines (v : World) (key : Key) (ns : Namespace) (spec : Option Signature)
     (e : Surface.Expr) : Prop :=
   ∃ (sig : Signature) (w : World) (b : Body w.frag sig.scheme)
     (f : Extension w v) (c : v.frag.Const sig.scheme),
-    Agrees spec sig ∧ w.lookup key = none ∧
+    Admitted w ns e.val spec sig b ∧ w.lookup key = none ∧
     Lowers w ns sig.params [] Fin.elim0 e.val sig.result b.erase ∧
     Lowers v ns sig.params [] Fin.elim0 e.val sig.result (b.map f.hom).erase ∧
     v.lookup key = some ⟨sig.scheme, c⟩ ∧
+    (∀ δ, v.runtimeAt f.types_eq sig.scheme c δ = @Term.value _ w.types _ _ w.runtime b δ) ∧
     ∀ (D : TypeModel) (δ : TyEnv sig.scheme.arity),
       letI := D
       v.model sig.scheme c δ = b.value w.model δ
+
+/-- The actual installation satisfies its policy. Every advertised value
+survives subsequent files at the pending signature, when there was one. -/
+def Installed (v : World) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
+  ∃ (w : World) (i : Installation w s d p) (f : Extension i.world v),
+    ∀ x ∈ p.values, w.lookup (s.key x) = none ∧ ∃ c, i.world.lookup (s.key x) = some c ∧
+      v.lookup (s.key x) = some (c.map f.hom) ∧ ∀ sig ∈ s.pending.lookup x, sig.scheme = c.1
+
+/-- A source occurrence handled by the policy, including its publication
+and the evidence for the resulting typed world. -/
+def Adapted (v : World) (k : Key) (d : Surface.DeclNode) : Prop :=
+  ∃ s span p, s.path = k ∧ p.valid s ∧ Installed v s ⟨span, d⟩ p
 
 end Silmaril.Logic.Lem.Elaboration
