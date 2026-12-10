@@ -76,6 +76,10 @@ theorem case_bot (d e : Term) (p l : Body) (c : Term) :
 theorem fix_unfold (b : Body) (e : Term) : Equiv (.fix b e) (b.call e (.fix b e)) :=
   app_beta (.subst b .env (.app .x .x) (.app .x .x)) e _
 
+/-- Self-application computes the least pre-fixed point of an executable context. -/
+theorem fix_le (b : Body) (e u : Term) (h : Below (b.call e u) u) : Below (.fix b e) u :=
+  Proofs.Logic.Isabelle.Logics.CCL.fix_le b e u h
+
 theorem Matches.mono {R S : Term → Term → Prop} (h : ∀ x y, R x y → S x y)
     (m : Matches R v w) : Matches S v w :=
   Proofs.Logic.Isabelle.Logics.CCL.matches_mono h m

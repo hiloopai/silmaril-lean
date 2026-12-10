@@ -69,6 +69,28 @@ cut. In the additive natural-number model `tokens`, atom 1 costs one unit of res
 `cannot_duplicate` and `cannot_discard` distinguish one copy from two.
 `bang_duplicates` and `bang_promotes` build explicit rule trees.
 
+## Writing judgments in Lean
+
+Import [ILL.Quotation.Defs](../../../Silmaril/Logic/Isabelle/Logics/ILL/Quotation/Defs.lean)
+to expand formulas and all three judgment forms into inspectable constructors.
+
+```lean
+open Silmaril.Logic.Isabelle.Logics.ILL
+open scoped Silmaril.Logic.Isabelle.Logics.ILL.Quotation
+
+example (p q : Formula) : isa_ill%[p >< !q] = .tens p (.bang q) := rfl
+example (G : Context) (p : Formula) :
+    isa_ill_seq%[p, $G, p ⊢ p] = .seq (p :: (G ++ [p])) p := rfl
+example (p : Formula) : isa_ill_seq%[p :=: !p] = .ctx [p] [.bang p] := rfl
+example (p : Formula) : isa_ill_seq%[promaux{ || !p || p}] = .prom [] [.bang p] p := rfl
+```
+
+The [sequence expansion](../../../Silmaril/Logic/Isabelle/Logics/Sequents/Quotation/Defs.lean)
+is shared with LK. It retains the order and multiplicity of every entry.
+Use `‹…›` to splice a Lean expression. The binary operators associate to the
+right. `-o` and `o-o` bind more tightly than `><`, `&&` and `++`.
+Apply `sentence` to quote a whole judgment into Pure.
+
 ## Exact decision criteria
 
 In the release, [`Inventory.check_iff_pure`](../../../Silmaril/Logic/Isabelle/Logics/ILL/Inventory/Thms.lean)
@@ -97,6 +119,17 @@ atom cost one and every other atom cost zero. A difference in counts refutes
 the sequent. For example `P >< Q, P ⊢ Q >< (P >< P)` is provable. Replacing the
 conclusion by `P >< (Q >< Q)` fails for distinct atoms, despite identical lengths
 and identical sets of atoms.
+
+## Why resource completeness stops short of the full language
+
+The resource interpretation validates both `⊢ I` and `⊢ 1` in every model.
+Neither has a proof in the restricted calculus. The
+[substitution theorems](../../../Silmaril/Logic/Isabelle/Logics/ILL/Substitution/Thms.lean)
+allow uniform replacement of each constant by an arbitrary formula. Replacing
+both by zero would turn either proof into a proof of `⊢ 0`.
+`Restricted.countermodel` expands the resulting interpretation of the token
+model into an admitted Pure model. `outside_resource_image` proves that its
+observations disagree with those of every resource model.
 
 ## Scope of the equivalences
 

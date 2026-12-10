@@ -19,6 +19,10 @@ private inductive H : Term → Term → Prop where
   | cases {x d e p l c x' d' e' c' t} : H x x' → H d d' → H e e' → H c c' →
       Below (.cases x' d' e' p l c') t → H (.cases x d e p l c) t
 
+  -- The recursive call is compared with a pre-fixed point. In the key lemma,
+  -- beta reduction exposes a strictly smaller evaluation to which induction applies.
+  | loop {b e u t} : Below (b.call e u) u → Below u t → H (.fix b e) t
+
 private theorem H.tail (a : H s t) (b : Below t u) : H s u := by
   cases a with
   | bit h => exact .bit (trans h b)
@@ -26,6 +30,7 @@ private theorem H.tail (a : H s t) (b : Below t u) : H s u := by
   | lam c h => exact .lam c (trans h b)
   | app x y h => exact .app x y (trans h b)
   | cases x d e c h => exact .cases x d e c (trans h b)
+  | loop k h => exact .loop k (trans h b)
 
 private theorem self (t : Term) : H t t := by
   induction t with
@@ -86,7 +91,12 @@ private theorem key (e : Eval s v) (h : H s t) : ∃ w, Eval t w ∧ Strong v w 
     | pair x y k => exact follow k (.pair _ _) (.pair x y)
   | lam => cases h with
     | lam c k => exact follow k (.lam _ _) (.lam (.lam c (refl _)) (fun _ _ a => run _ c a a))
-  | app _ _ ih ih' => cases h with
+  | app e _ ih ih' => cases h with
+    | @loop b c u t k l =>
+      cases e
+      have recCall := H.loop k (refl u)
+      obtain ⟨w, ev, m⟩ := ih' (run b (self _) recCall recCall)
+      exact follow (trans k l) ev m
     | app f x k =>
       obtain ⟨w, e, a⟩ := ih f
       cases a with
@@ -108,6 +118,9 @@ private theorem H.sim (h : H s t) : Below s t := by
   | bit => rfl
   | pair a b => exact ⟨a, b⟩
   | lam _ g => exact fun x => g x x (self x)
+
+theorem fix_le (b : Body) (c u : Term) (k : Below (b.call c u) u) : Below (.fix b c) u :=
+  (H.loop k (refl u)).sim
 
 theorem compatible (b : Body) {c c' x x' y y' : Term}
     (hc : Below c c') (hx : Below x x') (hy : Below y y') :

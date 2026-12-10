@@ -141,12 +141,28 @@ On `.error f` it reports `.fault f` without a successor.
 | Opcodes | The [canonical codec][codec] and [executor][exec] also cover `FXCH ST(i)` (`D9 C8+i`). Only FCHS has a fragment and a fetched-step proof here. No claim for alternative encodings or other x86 machines. |
 | Stack and tags | With x87 enabled, ES clear and ST(0) occupied, `step_neg` gives the exact `writeSt`, `raise`, `setC1` update. TOP and the control word are preserved. `fchsX87_regs` preserves every other physical register. The written tag is recomputed, so an inconsistent input tag need not survive. [FIP, FDP and FOP are absent][state]. |
 | Status and exceptions | With x87 enabled, ES set gives `#MF` with the original status. With ES clear and ST(0) empty, masked invalid delivers the indefinite. Unmasked invalid holds the destination and sets ES for a later waiting instruction. Both retire with IE and SF set. `raise` also checks pre-existing exception flags against the masks. |
-| Extended format and NaNs | In `step_neg`, bit 79 flips. `fields_flip` preserves the exponent and full significand, including J, the quiet bit and payload. `decode_flip` gives [`Datum.neg`][datum] under [`Std.X87.decode .hardware`][encoding] for every image. That reading maps unsupported images to signaling NaNs. The value theorem alone does not track NaN sign or payload. |
+| Extended format and NaNs | In `step_neg`, bit 79 flips. `fields_flip` preserves the exponent and full significand, including J, the quiet bit and payload. `decode_flip` gives [`Datum.neg`][datum] under [`Std.X87.decode .hardware`][encoding] for every image. The datum forgets NaN sign and payload and uses a signaling-NaN marker for unsupported encodings. |
 | Rounding and arithmetic | FCHS needs no rounding or precision assumption. The [arithmetic lane][arith] has separate rounding and NaN rules. The [executor][exec] leaves reserved precision on operations requiring it and biased results of unmasked register overflow/underflow unmodeled. No x87 arithmetic, exception-flag or NaN-selection equivalence to [`Std.Isa.x87`][isa] or `ProfileBridge` follows. |
 
+[`Fchs.step_extended80`][typed] reads ST(0) before and after retirement with
+[`X87Extended80.ofBits`](x87-extended80.md), under the same hypotheses as
+`step_neg`. For input `a` and output `b` it proves
+
+```lean
+b = { a with signExp := a.signExp ^^^ 0x8000 } ∧
+  b.classify = a.classify ∧ b.datum = a.datum.neg
+```
+
+The `UInt16` word changes only in its sign bit. The whole `UInt64` significand
+survives, even for pseudo-denormals and unsupported images. No canonicalization
+is applied. The mathematical format has 64 bits of precision and maximum
+exponent 16383. The ISA's 24-, 53- and 64-bit precision settings, rounding
+direction and exception masks are separate controls. FCHS does no rounding.
+
 The [kernel examples and axiom checks][checks] cover a signaling NaN at TOP = 3,
-retagging a signed zero, both empty-stack responses, pending `#MF` and
-feature-check precedence at the end of an executable region. Run them with
+signed zeros, a pseudo-denormal, a pseudo-NaN, retagging, both empty-stack
+responses, pending `#MF` and feature-check precedence at the end of an
+executable region. Run them with
 
 ```sh
 lake build --wfail +Silmaril.Machine.ArchFragment.X86.Fchs.Examples
@@ -174,6 +190,7 @@ A next register-only slice can reuse the `x87` key and `Fpu.step_ext` for
   (`ArchFragment.X86.retire`) or `Ext.Compute.step`, outside the footprints.
 
 [bridge]: ../../../../Silmaril/Machine/ArchFragment/X86/Fchs/Thms.lean
+[typed]: ../../../../Silmaril/Machine/ArchFragment/X86/Fchs/Extended80/Thms.lean
 [proof]: ../../../../Silmaril/Proofs/Machine/ArchFragment/X86/Fchs.lean
 [checks]: ../../../../Silmaril/Machine/ArchFragment/X86/Fchs/Examples.lean
 [x86-laws]: ../../../../Silmaril/Machine/ArchFragment/X86/Thms.lean
