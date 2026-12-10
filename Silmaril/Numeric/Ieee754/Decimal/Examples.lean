@@ -87,3 +87,17 @@ example : (Decimal.ofNumberWith .nearestTiesToAway false ⟨5, -6177⟩ : Result
     ⟨1e-6176, { underflow := true, inexact := true }⟩ := by decide +kernel
 example : (Decimal.ofNumberWith .towardNegative true ⟨1, 6145⟩ : Result Decimal128) =
     ⟨.inf true, { overflow := true, inexact := true }⟩ := by decide +kernel
+
+-- The exponent sign and the operand sign are separate. Round the signed input directly.
+example : (Decimal.ofScientificWith .towardNegative true 1 true 102 : Result Decimal32) =
+    ⟨-1e-101, { inexact := true, underflow := true }⟩ := by decide +kernel
+example : (Decimal.ofScientificWith .towardPositive true 1 true 102 : Result Decimal32) =
+    ⟨-0e-101, { inexact := true, underflow := true }⟩ := by decide +kernel
+example : (Decimal.ofScientificWith .towardPositive true 0 false 120 : Result Decimal32) =
+    .pure (-0e90) := by decide +kernel
+
+-- The public theorem applies even at a midpoint below the least positive subnormal.
+example : ∃ r, (-5e-102 : Decimal32).datum = .fin true r ∧ 0 ≤ r ∧
+    |-r - -(5 * 10 ^ (-102 : Int))| ≤ Decimal.power (-101) / 2 := by
+  rw [← show Decimal.qexp .decimal32 (5 * 10 ^ (-102 : Int)) = -101 by decide +kernel]
+  exact Decimal.neg_ofScientific_error (F := .decimal32) 5 true 102 (by decide +kernel)

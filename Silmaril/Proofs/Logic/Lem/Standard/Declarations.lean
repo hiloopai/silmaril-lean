@@ -72,6 +72,7 @@ private theorem classes (h : Classes.Adapter.DeclarationRule t w s d p v) : owne
     cases inst with
     | cls _ eq _ _ _ => simpa [owner, eq] using orig
     | instanceDef _ _ e _ _ _ _ => cases d; cases e; exact orig
+    | inactive _ e _ _ _ _ _ => cases d; cases e; exact orig
     | specification _ _ _ _ eq => simp [owner, eq, Classes.Adapter.signatureNames]
     | replacement _ _ _ _ _ eq _ _ _ _ =>
       unfold Classes.Adapter.replacement at eq
@@ -87,6 +88,7 @@ private theorem mixed {cs} (h : Classes.Adapter.StepRule w s d p v cs) :
   | mk _ _ _ _ inst =>
     cases inst with
     | factory _ _ _ e _ _ _ _ => cases d; cases e; exact orig
+    | inactive _ _ _ e _ _ _ _ _ => cases d; cases e; exact orig
     | value _ dest _ _ _ =>
       cases dest with
       | replacement _ _ _ _ eq _ _ =>
@@ -100,8 +102,8 @@ private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
     (temp : ∀ k x n e, cmd = .template k x n e →
       match cs with
       | none => False
-      | some xs => Directives.Linker.Installs t w s d cmd.publication v xs) :
-    owner a w s d cmd.publication v cs := by
+      | some xs => Directives.Linker.Installs t w s d (cmd.publication s) v xs) :
+    owner a w s d (cmd.publication s) v cs := by
   cases d
   cases h <;> try trivial
   case spec => exact fun ne => (ne rfl).elim
