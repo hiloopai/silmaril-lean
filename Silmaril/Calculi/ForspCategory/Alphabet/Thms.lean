@@ -26,4 +26,13 @@ theorem rename_body (σ : A ⟶ B) (p : A.Code) :
     (rename σ p).body = σ.map.obj p.body :=
   (σ.map.obj_list p.val).symm
 
+theorem renamingFunctor_id (A : Signature) : renamingFunctor (𝟙 A) = 𝟭 A.programs := by
+  apply Functor.hext
+  · rintro ⟨⟩; rfl
+  · rintro ⟨⟩ ⟨⟩ f; exact heq_of_eq (rename_id f)
+
+theorem renamingFunctor_comp (σ : A ⟶ B) (τ : B ⟶ C) :
+    renamingFunctor (σ ≫ τ) = renamingFunctor σ ⋙ renamingFunctor τ :=
+  Functor.hext (fun _ => rfl) (fun _ _ p => heq_of_eq (rename_comp σ τ p))
+
 end Silmaril.Calculi.ForspCategory
