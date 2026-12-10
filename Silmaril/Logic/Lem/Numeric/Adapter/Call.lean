@@ -100,26 +100,29 @@ def callee : Surface.ExprNode → Option Surface.Path
 
 /-- Recursion is confined to the function spine. Every argument goes
 through the common checker, including hooks of other components. -/
-def Calls.apply (c : Calls w r) (go : Recur w ns ps) (ls : List String)
-    (Γ : Ctx ps.length ls.length) :
+def application (go : Recur w ns ps)
+    (name : (p : Surface.Path) → Source.Expected (Ty ps.length 0) → Check (Synth w ns ps ls Γ (.ident p))) :
     (e : Surface.ExprNode) → Source.Expected (Ty ps.length 0) → Check (Synth w ns ps ls Γ e)
-  | .ident p, ex => c.reference p ex
+  | .ident p, ex => name p ex
   | .paren f, ex => do
-    let ⟨a, t, h⟩ ← c.apply go ls Γ f.val ex
+    let ⟨a, t, h⟩ ← application go name f.val ex
     return ⟨a, t, .paren h⟩
   | .block f, ex => do
-    let ⟨a, t, h⟩ ← c.apply go ls Γ f.val ex
+    let ⟨a, t, h⟩ ← application go name f.val ex
     return ⟨a, t, .block h⟩
   | .app f x, ex => do
     let arg := (go ls Γ x none).toOption
     let actual := arg.map fun v => Ty.ofCore .param v.1
-    let ⟨.arr a b, u⟩ ← c.apply go ls Γ f.val {ex with args := actual :: ex.args}
+    let ⟨.arr a b, u⟩ ← application go name f.val {ex with args := actual :: ex.args}
       | reject f.span "applied a non-function"
     let v ← match arg with
       | some v => requireType x.span a v
       | none => requireType x.span a (← go ls Γ x (some a))
     return ⟨b, .app u.term v.term, .app u.lowers v.lowers⟩
   | _, _ => reject default "expected a numeric application spine"
+
+def Calls.apply (c : Calls w r) (go : Recur w ns ps) (ls : List String) (Γ : Ctx ps.length ls.length) :=
+  application go (c.reference (ls := ls) (Γ := Γ))
 
 def Calls.hook (c : Calls w r) : ExpressionHook w := fun ns _ go ls Γ e hint => do
   let p ← callee e.val

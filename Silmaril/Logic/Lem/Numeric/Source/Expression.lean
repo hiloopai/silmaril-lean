@@ -35,9 +35,12 @@ candidate search. A single spelling can have several admitted instances. -/
 structure Resolution (F : Core.Fragment) (s : Signature) where
   ns : Elaboration.Namespace
   valid : Surface.Path → Global F s.params.types.length s.scheme.ranges → Prop
+  /-- Some references need arguments from the lexical context, such as a dictionary. -/
+  inserted : (ls : Locals s) → Surface.Path → (a : s.params.Ty) →
+    Expr F s.scheme.ranges (ctx ls) a → Prop := fun _ _ _ _ => False
 
 def Globals.resolution (gs : Globals F s) : Resolution F s :=
-  ⟨initial, fun p g => gs p = some g⟩
+  { ns := initial, valid := fun p g => gs p = some g }
 
 def DomainIn (ns : Elaboration.Namespace) (ps : Params) (p : Surface.Pattern)
     (x : String) (a : ps.Ty) : Prop :=
@@ -55,6 +58,8 @@ inductive LowersIn (gs : Resolution F s) :
       LowersIn gs ls (.ident p) (Source.var ls i)
   | global {ls p g} : ls.findFinIdx? (fun x => x.1 == p.root.val) = none →
       gs.valid p g → LowersIn gs ls (.ident p) g.expr
+  | inserted {ls p a t} : ls.findFinIdx? (fun x => x.1 == p.root.val) = none →
+      gs.inserted ls p a t → LowersIn gs ls (.ident p) t
   | bool {ls b} : LowersIn gs ls (.lit (.bool b)) (.leaf (a := .bool) fun _ _ => .bool b)
   | bit {ls b} : LowersIn gs ls (.lit (.bit b)) (.bit b)
   | size {ls x w} : LengthOf s.params.sizes (.var x) w → LowersIn gs ls (.lengthVar x) (.size w)

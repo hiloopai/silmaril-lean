@@ -176,6 +176,69 @@ at the exact arguments in the typed import.
 the induced environments. Heterogeneous equality accounts for the
 transport between Core's instantiated and substituted carriers.
 
+## Class constraints on symbolic families
+
+```lem
+open import Basic_classes
+val firstEq : forall 'a ''n. Eq 'a; ''n >= 1 => vector 'a ''n -> 'a -> bool
+let firstEq xs x = xs.[0] = x
+```
+
+Import [`Numeric.Adapter.Constrained.Thms`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Thms.lean)
+to use both kinds of constraint. The following entry point includes
+the numeric and [class](lem-classes.md) adapters.
+
+```lean
+module
+import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
+
+open Silmaril.Logic.Lem
+
+def checkQualifiedVectors (t : Surface.Target) (ss : Elaboration.Sources) :=
+  Elaboration.linkSourcesWith _ (Numeric.Vector.types .unit)
+    (Numeric.Adapter.Constrained.adapter t .unit).hooks ss
+```
+
+For a larger policy, [`Constrained.extend`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Defs.lean)
+takes the existing adapter, its numeric and class components and the equality
+`D = Vector.types T`. It adds the mixed declaration and expression rules.
+If all three components are already in the policy, prepend `Constrained.hooks`
+to ordinary dispatch. The class and mixed components project their own
+typed notes. The numeric component supplies the vector primitives. Keep
+these projections when calling `linkAfter`. The
+[integration test](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Integration.lean)
+extends `Standard.Prepared.expressions` on the prepared datatype carriers.
+The default `Standard.linkSources` policy needs a corresponding extension
+and a case for the new declaration rule in its family ownership theorem.
+
+The lexical `val` fixes the class identities, parameter order, ranges and
+symbolic type. The public family takes dictionaries in the written order.
+Application infers the instance from the plain type, then uses the class
+adapter's visible factories in order. An explicit
+[`Constrained.specialize`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Import.lean)
+accepts the class and mixed components, the development, path, sizes, types
+and expected *plain* type. Its `Imported` result contains the canonical
+callee, the exact lists as assignments, the checked term and an `Applies`
+derivation. It handles size parameters absent from the type.
+
+| Law in `Constrained` | Hypotheses and conclusion |
+| --- | --- |
+| `Signature.specializes` | Given signature formation, specialization returns exactly the class adapter's lowered scheme iff the named ranges hold. |
+| `linked_spec`, `linked_definition` | In the three-component policy, a class-qualified family specification survives at its exact profile. For a family installation with the corresponding lexical signature and binding, recover the source and a realization in the final world. |
+| `binding_of_classes`, `Defines.later` | In a larger policy, first attribute the binding to one of the two numeric rules. A nonempty class prefix selects the mixed rule. A conservative extension preserves its realization. |
+| `Body.eval` | For that realization, every admitted size, type environment and ordered dictionary tuple gives the direct symbolic value of the body after uncurrying the installed symbol. |
+| `AtUse.denotes`, `Applies.denotes` | At a checked symbolic occurrence or ordinary call, the independent class semantics specifies exactly the evaluated value. This uses the adapted world's data law, the visible factory table and the lexical dictionaries. |
+
+Dictionary search inside a symbolic body can use a sample assignment only
+after proving that the wanted type agrees at **every** admitted assignment.
+For a varying sized nominal head, [`default_priority`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Default.lean)
+proves that no ordinary flat instance can match. The checker accepts the
+first default for that class if it has no prerequisites. It rejects a
+default with prerequisites and varying sizes nested under other heads.
+An overload in a symbolic body currently needs an explicit numeric
+signature. Class parameters must be types. Dictionary insertion alone
+does not prove algebraic laws for a user-defined instance.
+
 ## Standalone checking
 
 1. After layout and target selection, use [Source.signature](../../../Silmaril/Logic/Lem/Numeric/Source/Defs.lean)
@@ -207,7 +270,7 @@ transport between Core's instantiated and substituted carriers.
 
 The adapter uses `Source.checkIn` with a checked, scope-dependent resolver.
 In a symbolic body, constructor patterns, record operations, recursion and
-mixed class and numeric constraints require further elaboration. Unsupported
+overloaded numerals require further elaboration. Unsupported
 forms fail explicitly. [Rank-one inference](lem-inference.md) can check
 ordinary instances after specialization.
 
@@ -260,8 +323,10 @@ upstream acceptance or generated target code.
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Numeric +Silmaril.Logic.Lem.Numeric.Adapter.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Examples'
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Tests
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests +Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Examples
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 python3 -B tests/lem/numeric.py
 ```
 
@@ -290,8 +355,21 @@ that failure and the difference between passing endpoint 2 and count 1.
 These observations cover the given fixtures. They do not certify the parser,
 the other backends or an external prover.
 
+The same replay runs all 22 assertions in [`Bool`][bool] and imports the
+[`Eq` declaration and Boolean instance][basic] from `Basic_classes`
+on both prover targets. It checks the quoted declaration bodies against
+the pin and compares [six clients](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Tests.lean)
+with Lem's identity backend using its complete library. Four decisions
+agree. Lem accepts the unsafe weak index bound and rejects forwarding
+the slice `v.[1 .. 2]` under a width of at least two. The embedded replay
+selects lines 5, 22–25 and 275–278 of `Basic_classes.lem`. It exercises
+defaults and target replacements separately. It does not realize that
+file's structural comparator or undefined foreign orderings.
+
 | Reference file | SHA-256 |
 | --- | --- |
+| [`library/basic_classes.lem`][basic] | `5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79` |
+| [`library/bool.lem`][bool] | `f24f9e77794238ec8c37323348810fdb1c5e6aa87a9131e8f5912320af7e35db` |
 | [`src/initial_env.ml`][initial] | `f5f8ef9131b7233a9b8c349d90a3e2c4b0fb6d9afe5bb988583e70f56e87f4b8` |
 | [`language/lem.ott`][ott] | `63772b4c842d34e76cffb76b9a27ea75afe6605f163187db5977a13a66bdde43` |
 | [`src/typecheck.ml`][checker] | `c47e5d1b50a4cd1765178f307405144eb3be8ddb03d23b8cd044e0085ea00ff0` |
@@ -304,6 +382,8 @@ the other backends or an external prover.
 | [`tests/ident_backend/basic_type.lem`][fixture] | `a14179d262ccd3defc471f4bbc223a52ef3060a24eae31e28f391c14b27ed96e` |
 
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem
+[bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
 [initial]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/initial_env.ml#L67-L87
 [ott]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/language/lem.ott#L2105-L2120
 [checker]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1355-L1382

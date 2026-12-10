@@ -42,7 +42,8 @@ def defineFamily (i : Component (rules target T) r (Vector.types T))
     Check (Installation w s d p) :=
   let key := s.key x
   if fresh : s.visible.constructorAt [x] = none ∧ w.lookup key = none ∧ w.familyAt key = none then
-    match checkBody w.frame s.visible rhs (s.familySpecs.lookup x) (4 * d.span.stop.offset + 1) with
+    let reserved := fun path => r.reserved s.visible (.ident path)
+    match checkBody w.frame s.visible rhs (s.familySpecs.lookup x) (4 * d.span.stop.offset + 1) reserved with
     | .error err => .error err
     | .ok b =>
       if agree : agreesWithSpec s x b.sig then
@@ -51,13 +52,8 @@ def defineFamily (i : Component (rules target T) r (Vector.types T))
         let V := (operations i hr hd).vec
         let symbols := batch hd D V b.sig.scheme b.checked.term key
         let v := w.install symbols
-        let interp : Realization (w.runtimeAt hd) b.sig.scheme b.checked.term (v.runtimeAt hd) :=
-          ⟨Core.Hom.right, batch_correct hd D V _ _ key⟩
-        have found : v.familyAt key = some interp.family :=
-          World.install_family symbols fresh.2.2 (a := ⟨_, _, b.sig.scheme, Core.Hom.id _⟩)
-            (by simp [symbols, batch])
         have meaning : Defines T w.frame s x rhs v.frame :=
-          ⟨fresh.1, fresh.2.1, fresh.2.2, b, hd, hd, agree, interp, found⟩
+          ⟨fresh.1, fresh.2.1, fresh.2.2, b, hd, hd, agree, realizes_batch hd D V _ _ key fresh.2.2⟩
         .ok ⟨v, .install w symbols (by simp [hr]), r, hr, i.rules.2.2.1 _ _ _ _ _ (shape _ meaning)⟩
       else reject d.span "numeric signature changed after declaration"
   else reject d.span "conflicting numeric definition or constructor pattern"

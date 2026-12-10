@@ -18,6 +18,28 @@ meta import Silmaril.Logic.Lem.Numeric.Adapter.Tests
 #eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Adapter.Tests.referenceCases).compress
 """
 
+CLASSES = r"""
+module
+meta import Lean.Data.Json
+import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests
+import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
+open Silmaril.Logic.Lem Numeric.Adapter.Constrained
+#eval show IO Unit from do
+  let some dir ← IO.getEnv "LEMLIB" | throw (IO.userError "missing LEMLIB")
+  let bool ← IO.FS.readFile (dir ++ "/bool.lem")
+  let basic := (← IO.FS.readFile (dir ++ "/basic_classes.lem")).splitOn "\n"
+  let lines := [(5,5), (22,25), (275,278)].flatMap fun (a,b) => (basic.drop (a-1)).take (b+1-a)
+  let ss := [("bool.lem", bool), ("basic_classes.lem", String.intercalate "\n" lines)]
+  for target in [Surface.Target.hol, .isabelle] do
+    for (name, text, _, expected) in Tests.comparisons do
+      let result := Integration.run target (("client.lem", text) :: ss)
+      unless result.toOption == expected.map (List.replicate 22 true ++ ·) do
+        throw (IO.userError s!"unexpected {repr target} result for {name}: {repr result}")
+  IO.println (Lean.toJson (Tests.extracts, Tests.comparisons)).compress
+"""
+
 PROBE = """
 let xs = Vector.make_vector [true; false; true] 3
 let () =
@@ -27,6 +49,31 @@ let () =
   assert (converted = [|false|]);
   assert (try ignore (Vector.vector_access 3 xs); false with Invalid_argument _ -> true)
 """
+
+
+def check_classes(src, work, translate):
+    module = "+Silmaril.Logic.Lem.Numeric.Adapter.Constrained"
+    run("lake", "build", "--wfail", module + ".Tests", module + ".Integration")
+    extracts, cases = json.loads(
+        run("lake", "env", "lean", "--stdin", input=CLASSES.encode(),
+            env=dict(os.environ, LEMLIB=str(src / "library")))
+    )
+    bools = (src / "library/bool.lem").read_text().splitlines()
+    basic = (src / "library/basic_classes.lem").read_text().splitlines()
+    pinned = [bools[14:19] + bools[104:110], basic[21:25], basic[274:278]]
+    if extracts != ["\n".join(line.rstrip() for line in part) for part in pinned]:
+        raise SystemExit("the class fixtures differ from pinned Bool or Basic_classes")
+    differences = set()
+    for name, (text, (upstream, expected)) in cases:
+        (work / "demo.lem").write_text(text, encoding="utf-8")
+        result = translate("-ident")
+        if result.returncode != int(not upstream) or (not upstream and "Type error" not in result.stderr):
+            raise SystemExit(f"{name} unexpected Lem result\n{result.stderr}")
+        if upstream != (expected is not None):
+            differences.add(name)
+    if differences != {"weakIndex", "sliceCall"}:
+        raise SystemExit(f"unexpected class acceptance differences {sorted(differences)}")
+    print(f"{len(cases)} class clients, {len(differences)} expected differences, 22 Bool assertions on both targets")
 
 
 def check(work, remote):
@@ -74,6 +121,7 @@ def check(work, remote):
         "probe.ml", cwd=lib)
     run(lib / "probe", cwd=lib)
     print(f"{len(cases)} cases, {len(differences)} expected acceptance differences, OCaml probes passed")
+    check_classes(src, work, translate)
 
 
 if __name__ == "__main__":

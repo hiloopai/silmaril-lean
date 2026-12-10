@@ -101,4 +101,12 @@ theorem batch_correct (key : Elaboration.Key) :
     @Model.reduct (Vector.types T) _ _ Hom.right (v.runtimeAt hd) = meaning (w.runtimeAt hd) s body :=
   (transported hd w.runtime _).trans (model_eq_meaning D V s body)
 
+/-- The same publication law applies with or without a dictionary prefix. -/
+theorem realizes_batch (key : Elaboration.Key) (fresh : w.familyAt key = none) :
+    let v := w.install (batch hd D V s body key)
+    ∃ i : Realization (w.runtimeAt hd) s body (v.runtimeAt hd), v.familyAt key = some i.family := by
+  letI := Vector.types T
+  refine ⟨⟨Hom.right, batch_correct hd D V s body key⟩, ?_⟩
+  exact World.install_family (batch hd D V s body key) fresh (a := ⟨_, _, s, Hom.id _⟩) (by simp [batch])
+
 end Silmaril.Logic.Lem.Numeric.Adapter
