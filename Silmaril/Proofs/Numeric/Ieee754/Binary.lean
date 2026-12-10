@@ -116,14 +116,14 @@ theorem deliver_spec (mode : RoundingMode) (e : Exact ℚ) :
       (Binary.deliver F mode e).flags :=
   packed_spec F (deliverQ_spec F.fmt .afterRounding mode e)
 
-private theorem sqrt_delivered (mode : RoundingMode) (x : Binary F) :
+private theorem sqrt_delivered {G : Interchange} (mode : RoundingMode) (x : Binary G) :
     Deliver F.fmt .afterRounding mode (exactSqrt x.datum)
       (sqrtQ F.fmt .afterRounding mode x.datum).1 (sqrtQ F.fmt .afterRounding mode x.datum).2 :=
-  sqrtQ_spec _ _ _ _ (F.encoding.decode_nonneg x.fields)
+  sqrtQ_spec _ _ _ _ (G.encoding.decode_nonneg x.fields)
 
-theorem sqrtWith_spec (mode : RoundingMode) (x : Binary F) :
+theorem sqrtTo_spec {G : Interchange} (mode : RoundingMode) (x : Binary G) :
     Deliver F.fmt .afterRounding mode (exactSqrt x.datum)
-      (Binary.sqrtWith mode x).value.datum (Binary.sqrtWith mode x).flags :=
+      (Binary.sqrtTo F x mode).value.datum (Binary.sqrtTo F x mode).flags :=
   packed_spec F (sqrt_delivered F mode x)
 
 /-- For the positive canonical policy, encoding the delivered datum also gives
@@ -153,10 +153,10 @@ theorem deliver_opSpec_iff (mode : RoundingMode) (ins : List Fields) (e : Exact 
       ((Binary.deliver F mode e).value.fields, (Binary.deliver F mode e).flags) = (out, fl) :=
   packed_opSpec_iff F (deliverQ_spec F.fmt .afterRounding mode e) ins out fl
 
-theorem sqrtWith_opSpec_iff (mode : RoundingMode) (x : Binary F) (out : Fields) (fl : Flags) :
+theorem sqrtTo_opSpec_iff {G : Interchange} (mode : RoundingMode) (x : Binary G) (out : Fields) (fl : Flags) :
     OpSpec F.encoding (NaNSpec.ofFun (fun _ => F.encoding.defaultNaN false))
       .afterRounding mode [x.fields] (exactSqrt x.datum) out fl ↔
-      ((Binary.sqrtWith mode x).value.fields, (Binary.sqrtWith mode x).flags) = (out, fl) :=
+      ((Binary.sqrtTo F x mode).value.fields, (Binary.sqrtTo F x mode).flags) = (out, fl) :=
   packed_opSpec_iff F (sqrt_delivered F mode x) [x.fields] out fl
 
 theorem in_range {neg : Bool} {q : ℚ} {mode : RoundingMode} {res : Datum} {fl : Flags}
@@ -196,5 +196,17 @@ theorem directed_bounds {q : ℚ} {lo hi : Datum} {fl fu : Flags}
     · simp [Std.signed, hn, abs_of_neg hn]
     · simp [Std.signed, hn, abs_of_nonneg (le_of_not_gt hn)]
   simpa only [h] using signed_bounds F hq hl hu
+
+theorem logBInt_valid (policy : IntOverflowPolicy) (t : IntFormat) (x : Binary F) :
+    (Binary.logBInt policy t x).flags.invalidOperation = false ↔
+      ∃ s m, x.datum = .fin s m ∧ 0 < m ∧ t.lo ≤ Int.log 2 m ∧ Int.log 2 m ≤ t.hi := by
+  cases hd : x.datum with
+  | nan _ | inf _ => simp [Binary.logBInt, hd]
+  | fin s m =>
+    have hm := F.encoding.decode_nonneg _ _ _ hd
+    rcases hm.eq_or_lt with rfl | hp
+    · simp [Binary.logBInt, hd]
+    · simp only [Binary.logBInt, hd, ite_eq_right hp.ne', Grid.floorLog2_eq hp]
+      split_ifs <;> simp_all [Result.pure, Flags.empty]
 
 end Silmaril.Proofs.Numeric.Ieee754.Binary

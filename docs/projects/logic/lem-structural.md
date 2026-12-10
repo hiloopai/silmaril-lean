@@ -50,6 +50,47 @@ the carrier point. The HOL4 selector equation only determines the
 Just case. Target code can also abort. Total equality of the two
 functions would require agreement on the missing branch.
 
+## Equations on the allocated variants
+
+Import [Maybe.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Thms.lean)
+or [Either.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Either/Thms.lean).
+Each `Source.files` records the selected declaration lines at the pin.
+`Source.dev h` links them under HOL selection. Under Isabelle selection
+the same source branches underlie the case operators.
+
+* `Source.profile` checks equality of the entire parsed group with
+  the corresponding variant. `Structural.Source.shape_injective` proves
+  that listing all names and ordered fields reflects group equality,
+  including equality of functions indexed by field position.
+* `Source.check.law` witnesses `h` using the allocator's own model.
+  `Source.check.plan_law` identifies that instance with the original
+  preparation. Other models must realize the same group over the
+  allocator's preceding scalar table.
+* `Source.cases_code` identifies the definition at its public scheme
+  with the generated guards, payload selectors and fallback.
+  `Source.rep h δ` is a bijection. `Source.cases_rep` gives the ordinary
+  Option or Sum eliminator on every such input. Payload and result
+  types can be function spaces. The missing-tag fallback is unreachable.
+* `Maybe.Source.from_inline` proves the defaulting match agrees with
+  `maybe d id`. `just_iff` and `nothing_iff` justify the Isabelle tag
+  tests by equality to Nothing even when payload equality is undecidable.
+  `Either.Source.isLeft_rep` and `isRight_rep` cover both inline tests.
+
+[Maybe.Selector](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Selector.lean)
+links the original `fromJust` match and failure specification.
+`Maybe.Source.Selector.selected` proves the designated runtime equation.
+`completion_iff` gives the necessary and sufficient condition on the
+missing value stated above. `witness` supplies a compatible model
+and a Boolean example exhibits disagreement.
+
+[Maybe.HOL4](../../../Silmaril/Logic/Lem/Library/Structural/Maybe/HOL4.lean)
+uses the [named HOL4 option interpretation](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Maybe/Thms.lean).
+`HOL4.FromLem.Datatype.Maybe.parsed_eliminator` identifies the native
+term and the parsed function up to re-encoding the scrutinee.
+It needs a standard interpretation, constructor agreement and both
+case equations at the given types. The existing `available` and
+`exists_model` supply these hypotheses. No new HOL4 axiom is required.
+
 ## Function and Tuple equations
 
 The optional [Combinators](../../../Silmaril/Logic/Lem/Library/Structural/Combinators.lean)
@@ -75,7 +116,7 @@ apply to represented pairs.
 
 ```sh
 base=Silmaril.Logic.Lem.Library.Structural
-make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product"
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Selector +$base.Either.Thms"
 ```
 
 The component test exercises two targets, actual matches and higher-order

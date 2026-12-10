@@ -189,7 +189,7 @@ theorem fmaWith_spec (mode : RoundingMode) (x y z : Binary F) :
 theorem sqrtWith_spec (mode : RoundingMode) (x : Binary F) :
     Std.Deliver F.fmt .afterRounding mode (Std.exactSqrt x.datum)
       (sqrtWith mode x).value.datum (sqrtWith mode x).flags :=
-  Proofs.Numeric.Ieee754.Binary.sqrtWith_spec F mode x
+  Proofs.Numeric.Ieee754.Binary.sqrtTo_spec F mode x
 
 theorem convertWith_spec {G : Std.Interchange} (mode : RoundingMode) (x : Binary F) :
     Std.Deliver G.fmt .afterRounding mode (Std.exactConvert x.datum)
@@ -209,7 +209,7 @@ theorem sqrtWith_opSpec_iff (mode : RoundingMode) (x : Binary F) (out : Std.Fiel
     Std.OpSpec F.encoding (Std.NaNSpec.ofFun (fun _ => F.encoding.defaultNaN false))
       .afterRounding mode [x.fields] (Std.exactSqrt x.datum) out fl ↔
       ((sqrtWith mode x).value.fields, (sqrtWith mode x).flags) = (out, fl) :=
-  Proofs.Numeric.Ieee754.Binary.sqrtWith_opSpec_iff F mode x out fl
+  Proofs.Numeric.Ieee754.Binary.sqrtTo_opSpec_iff F mode x out fl
 
 /-- Agreement with the Std profile on fields and flags, independent of register or CSR state. -/
 theorem fmaWith_riscv (mode : RoundingMode) (x y z : Binary F) :
@@ -229,9 +229,75 @@ theorem convertWith_riscv {G : Std.Interchange} (mode : RoundingMode) (x : Binar
   (deliver_opSpec_iff mode _ _ _ _).mp
     (Std.Isa.riscv.convert_spec F.encoding G.encoding mode x.fields)
 
+/-! ## Direct delivery to a designated destination -/
+
+theorem addTo_spec {G : Std.Interchange} (D : Std.Interchange) (mode : RoundingMode)
+    (x : Binary F) (y : Binary G) :
+    let r := addTo D x y mode
+    Std.Deliver D.fmt .afterRounding mode (Std.exactAdd mode x.datum y.datum) r.value.datum r.flags :=
+  deliver_spec mode _
+
+@[simp] theorem addTo_same (mode : RoundingMode) (x y : Binary F) :
+    addTo F x y mode = addWith mode x y := rfl
+
+theorem subTo_spec {G : Std.Interchange} (D : Std.Interchange) (mode : RoundingMode)
+    (x : Binary F) (y : Binary G) :
+    let r := subTo D x y mode
+    Std.Deliver D.fmt .afterRounding mode (Std.exactSub mode x.datum y.datum) r.value.datum r.flags :=
+  deliver_spec mode _
+
+@[simp] theorem subTo_same (mode : RoundingMode) (x y : Binary F) :
+    subTo F x y mode = subWith mode x y := rfl
+
+theorem mulTo_spec {G : Std.Interchange} (D : Std.Interchange) (mode : RoundingMode)
+    (x : Binary F) (y : Binary G) :
+    let r := mulTo D x y mode
+    Std.Deliver D.fmt .afterRounding mode (Std.exactMul x.datum y.datum) r.value.datum r.flags :=
+  deliver_spec mode _
+
+@[simp] theorem mulTo_same (mode : RoundingMode) (x y : Binary F) :
+    mulTo F x y mode = mulWith mode x y := rfl
+
+theorem divTo_spec {G : Std.Interchange} (D : Std.Interchange) (mode : RoundingMode)
+    (x : Binary F) (y : Binary G) :
+    let r := divTo D x y mode
+    Std.Deliver D.fmt .afterRounding mode (Std.exactDiv x.datum y.datum) r.value.datum r.flags :=
+  deliver_spec mode _
+
+@[simp] theorem divTo_same (mode : RoundingMode) (x y : Binary F) :
+    divTo F x y mode = divWith mode x y := rfl
+
+theorem fmaTo_spec {G H : Std.Interchange} (D : Std.Interchange) (mode : RoundingMode)
+    (x : Binary F) (y : Binary G) (z : Binary H) :
+    let r := fmaTo D x y z mode
+    Std.Deliver D.fmt .afterRounding mode (Std.exactFma true mode x.datum y.datum z.datum)
+      r.value.datum r.flags :=
+  deliver_spec mode _
+
+@[simp] theorem fmaTo_same (mode : RoundingMode) (x y z : Binary F) :
+    fmaTo F x y z mode = fmaWith mode x y z := rfl
+
+theorem sqrtTo_spec (D : Std.Interchange) (mode : RoundingMode)
+    (x : Binary F) :
+    let r := sqrtTo D x mode
+    Std.Deliver D.fmt .afterRounding mode (Std.exactSqrt x.datum) r.value.datum r.flags :=
+  Proofs.Numeric.Ieee754.Binary.sqrtTo_spec D mode x
+
+@[simp] theorem sqrtTo_same (mode : RoundingMode) (x : Binary F) :
+    sqrtTo F x mode = sqrtWith mode x := rfl
+
+/-- The source supplies nonnegativity of decoded magnitudes. Delivery and
+the NaN encoding both use the destination. -/
+theorem sqrtTo_opSpec_iff (D : Std.Interchange) (mode : RoundingMode)
+    (x : Binary F) (out : Std.Fields) (fl : Flags) :
+    Std.OpSpec D.encoding (Std.NaNSpec.ofFun (fun _ => D.encoding.defaultNaN false))
+      .afterRounding mode [x.fields] (Std.exactSqrt x.datum) out fl ↔
+      ((sqrtTo D x mode).value.fields, (sqrtTo D x mode).flags) = (out, fl) :=
+  Proofs.Numeric.Ieee754.Binary.sqrtTo_opSpec_iff D mode x out fl
+
 /-- Check a closed canonical, after-rounding `Std.OpSpec` by reducing its executable side. -/
 scoped macro "binary_verify" : tactic =>
-  `(tactic| (first | rw [sqrtWith_opSpec_iff] | rw [deliver_opSpec_iff]) <;> decide +kernel)
+  `(tactic| (first | rw [sqrtTo_opSpec_iff] | rw [deliver_opSpec_iff]) <;> decide +kernel)
 
 /-! ## Same-format operations and integers -/
 
@@ -334,6 +400,19 @@ theorem logBResult_fin {x : Binary F} {s : Bool} {m : ℚ}
     (hd : x.datum = .fin s m) (hm : 0 < m) :
     logBResult x = ofIntWith .nearestTiesToEven (Int.log 2 m) := by
   simp only [logBResult, hd, exactLogB, ite_eq_right hm.ne', Std.Grid.floorLog2_eq hm, ofIntWith]
+
+/-- A representable integer exponent is delivered exactly with no flags. -/
+theorem logBInt_fin (policy : Std.IntOverflowPolicy) (t : Std.IntFormat) {x : Binary F}
+    {s : Bool} {m : ℚ} (hd : x.datum = .fin s m) (hm : 0 < m)
+    (hl : t.lo ≤ Int.log 2 m) (hu : Int.log 2 m ≤ t.hi) :
+    logBInt policy t x = Result.pure (Int.log 2 m) := by
+  simp [logBInt, hd, hm.ne', Std.Grid.floorLog2_eq hm, not_lt.mpr hl, not_lt.mpr hu]
+
+/-- The invalid flag is independent of the policy's returned integer. -/
+theorem logBInt_valid (policy : Std.IntOverflowPolicy) (t : Std.IntFormat) (x : Binary F) :
+    (logBInt policy t x).flags.invalidOperation = false ↔
+      ∃ s m, x.datum = .fin s m ∧ 0 < m ∧ t.lo ≤ Int.log 2 m ∧ Int.log 2 m ≤ t.hi :=
+  Proofs.Numeric.Ieee754.Binary.logBInt_valid F policy t x
 
 theorem compareOp_spec (signaling : Bool) (x y : Binary F) :
     ((compareOp signaling x y).value, (compareOp signaling x y).flags) =

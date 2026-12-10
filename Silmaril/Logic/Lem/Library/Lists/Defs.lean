@@ -13,6 +13,8 @@ def imports (t : Surface.Target) (k : Key) : List (List String) :=
   match t, k with
   | .hol, ["List"] => [["lemTheory", "listTheory", "rich_listTheory", "sortingTheory"]]
   | .isabelle, ["List"] => [["$LIB_DIR/Lem"]]
+  | .hol, ["String_extra"] => [["stringLib"], ["ASCIInumbersTheory"]]
+  | .hol, ["Show"] => [["lemTheory"]]
   | .hol, ["Sorting"] => [["sortingTheory", "permLib"]]
   | .isabelle, ["Sorting"] => [["HOL-Combinatorics.List_Permutation"], ["$LIB_DIR/Lem"]]
   | _, _ => []
@@ -39,6 +41,8 @@ def Printer.accepts (p : Printer) (names : List String) (rhs : Surface.TermRep) 
   | .call xs h args, ys, .replacement e => xs == ys && applied h args.reverse e
   | .zipPair, ["l1", "l2"], .replacement ⟨_, .app f ⟨_, .tuple [x, y]⟩⟩ =>
     applied "ZIP" [] f && localName x "l1" && localName y "l2"
+  | .subPair, ["l", "n"], .replacement ⟨_, .app f ⟨_, .tuple [x, y]⟩⟩ =>
+    applied "SUB" [] f && localName x "l" && localName y "n"
   | .member, ["e", "l"], .replacement ⟨_, .app f s⟩ =>
     applied "Set.member" ["e"] f && listSet s
   | .quantify u, ["P", "l"],
@@ -64,10 +68,16 @@ def matchesSite (t : Surface.Target) (s : Scope) (id : Surface.Path) (xs : List 
     (!(e.printer matches .quantify _) || (s.visible.constructorAt ["x"]).isNone) &&
     e.printer.accepts (xs.map (·.val)) rhs
 
+def typePublication (name : String) : Publication := {metadata := ["target_rep type " ++ name]}
+
 inductive Records (t : Surface.Target) (w : Frame) (s : Scope) :
     Surface.DeclNode → Publication → Prop where
   | imports {ts ns} : selected t ts → ns ∈ imports t s.path →
       Records t w s (.backendModules .openImport ts ns) (importPub ns)
+  | stringType {dst x span} : (t == dst) → (t == .hol || t == .isabelle) →
+      s.path = ["String"] → x.val ∈ ["char", "string"] →
+      TypeIn s.visible [] (.app ⟨x, []⟩ []) (Scalar.atom [] x.val) →
+      Records t w s (.directive (.typeRep dst ⟨x, []⟩ [] ⟨span, .backend x.val []⟩)) (typePublication x.val)
   | rep {dst id xs rhs k e} : (t == dst) → s.visible.Resolves (components id) k →
       site? t k = some e → matchesSite t s id xs rhs k e →
       (w.lookup k).map Sigma.fst = some e.scheme →
@@ -83,6 +93,9 @@ def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option (Check Pub
   | .backendModules .openImport _ ns =>
     guard ((imports t s.path).contains ns)
     return .ok (importPub ns)
+  | .directive (.typeRep _ ⟨x, []⟩ [] ⟨_, .backend _ []⟩) =>
+    guard (s.path == ["String"] && ["char", "string"].contains x.val)
+    return .ok (typePublication x.val)
   | .directive (.termRep _ .function id xs rhs) =>
     let k ← (s.visible.resolve d.span (components id)).toOption
     let e ← site? t k.val
@@ -96,6 +109,15 @@ def check (t : Surface.Target) (w : Frame) (s : Scope) (p : Publication) :
     if h : selected t ts = true ∧ ns ∈ imports t s.path ∧ p = importPub ns then
       .ok ⟨h.2.2.symm ▸ .imports h.1 h.2.1⟩
     else reject l "unexpected list theory import"
+  | ⟨l, .directive (.typeRep dst ⟨x, []⟩ [] ⟨span, .backend name []⟩)⟩ => do
+    let ⟨a, ha⟩ ← lowerTypeIn s.visible [] 2 ⟨x.span, .app ⟨x, []⟩ []⟩
+    if ok : (t == dst) = true ∧ (t == .hol || t == .isabelle) = true ∧
+        s.path = ["String"] ∧ x.val ∈ ["char", "string"] ∧
+        a = Scalar.atom [] x.val ∧ name = x.val ∧ p = typePublication x.val then
+      return ⟨by
+        obtain ⟨on, prover, owner, member, ty, rfl, rfl⟩ := ok
+        exact .stringType on prover owner member (ty ▸ ha)⟩
+    else reject l "invalid string type representation"
   | ⟨l, .directive (.termRep dst .function id xs rhs)⟩ => do
     let ⟨k, resolves⟩ ← s.visible.resolve l (components id)
     match found : site? t k with

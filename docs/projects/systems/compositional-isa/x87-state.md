@@ -26,6 +26,14 @@ including inconsistent tags, and identify the complete physical image and each
 environment word. Installation preserves the whole integer core (including
 RIP and flags), ZMM, opmask and MXCSR. Retirement is a separate operation.
 
+The [structural stack laws][slots] describe the unique physical tag affected
+by a logical write, push or pop. A pushed image occupies ST(0). A pop leaves
+ST(7) empty. With no assumptions about tag consistency or TOP, `push_shift`
+and `pop_shift` track both the image and emptiness of each surviving logical
+position. `pop_push_frame` covers positions 0 through 6. The old ST(7) was
+overwritten, so a push followed by a pop need not restore its bits, even if
+it was initially empty.
+
 ## State-local instructions
 
 [PureOp][pure] has no CPU or memory parameter. `eval` returns either the
@@ -124,9 +132,12 @@ From the repository root with the pinned Lean toolchain, run
 
 ```sh
 m=Silmaril.Machine.ArchFragment.X86.X87State
-lake build --wfail +$m.Checks +$m.Pure.Checks +$m.Memory.Checks
-lake env leanchecker Silmaril.Machine.ArchFragment.X87State "$m" \
-  Silmaril.Proofs.Machine.ArchFragment.X86.X87State
+lake build --wfail +$m.Checks +$m.Stack.Checks +$m.Pure.Checks +$m.Memory.Checks
+git ls-files 'Silmaril/Machine/ArchFragment/X87State/*.lean' \
+  'Silmaril/Machine/ArchFragment/X86/X87State/*.lean' \
+  'Silmaril/Proofs/Machine/ArchFragment/X86/X87State/*.lean' |
+  sed -e 's/\.lean$//' -e 's|/|.|g' |
+  lake env xargs -n 1 -P 4 leanchecker --verbose
 ```
 
 The [kernel examples][checks] exercise both directions of TOP wraparound and
@@ -157,3 +168,4 @@ restore layout. The instruction checks pin the axioms of the bridge theorems.
 [codec]: ../../../../Silmaril/X86/Features/Ext/X87/Encoding.lean
 [pure-checks]: ../../../../Silmaril/Machine/ArchFragment/X86/X87State/Pure/Checks.lean
 [mem-checks]: ../../../../Silmaril/Machine/ArchFragment/X86/X87State/Memory/Checks.lean
+[slots]: ../../../../Silmaril/Machine/ArchFragment/X86/X87State/Stack/Thms.lean

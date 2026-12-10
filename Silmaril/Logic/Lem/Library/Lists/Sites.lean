@@ -1,9 +1,10 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Defs
+public import Silmaril.Logic.Lem.Library.Strings.Defs
 public import Silmaril.Logic.Lem.Recursion.Spine.Import
 
-/-! # Selected printer sites of List, List_extra and Sorting at Lem 3802cb0 -/
+/-! # Selected printer sites of lists and byte strings at Lem 3802cb0 -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Library.Lists
@@ -20,6 +21,7 @@ inductive Printer where
   | op (name : String)
   | call (formals : List String) (head : String) (args : List String)
   | zipPair
+  | subPair
   | member
   | quantify (universal : Bool)
   deriving DecidableEq, Repr
@@ -29,9 +31,21 @@ structure Site where
   printer : Printer
   deriving DecidableEq
 
+/-- String's three pre-existing external values are installed and checked by
+the scalar policy. Restrict that policy's foreign text to these exact printers. -/
+def scalarPrinter? : Surface.Target → Key → Option Printer
+  | .hol, ["String", "toCharList"] => some (.token "EXPLODE")
+  | .hol, ["String", "toString"] => some (.token "IMPLODE")
+  | .hol, ["String", "stringLength"] => some (.token "STRLEN")
+  | .isabelle, ["String", "toCharList"] | .isabelle, ["String", "toString"] =>
+    some (.call ["s"] "" ["s"])
+  | .isabelle, ["String", "stringLength"] => some (.token "List.length")
+  | _, _ => none
+
 def sourceName (k : Key) : String :=
   if k = Recursion.Spine.Cons.key then "cons"
-  else if k = ["List", "++"] then "append" else k.getLastD ""
+  else if k = ["List", "++"] then "append"
+  else if k = ["String", "^"] then "stringAppend" else k.getLastD ""
 
 /-- Look up the **canonical** value, after ASCII alias resolution. Only
 actual term representations have entries. In particular, an inline source
@@ -103,6 +117,22 @@ def site? (t : Surface.Target) (k : Key) : Option Site :=
   | ["Sorting", "insertBy"] => isa (one ((comparison a).arr (a.arr (l.arr l)))) "insert_sort_insert_by"
   | ["Sorting", "insertSortBy"] => isa (one ((comparison a).arr (l.arr l))) "insert_sort_by"
   | ["Sorting", "sortBy"] => both (one ((comparison a).arr (l.arr l))) "QSORT" "sort_by"
+  | ["String", "makeString"] => both ⟨0, .arr .nat (.arr Scalar.char Scalar.string)⟩
+      "REPLICATE" "List.replicate"
+  | ["String", "^"] => select ⟨0, .arr Scalar.string (.arr Scalar.string Scalar.string)⟩
+      (some (.token "STRCAT")) (some (.op "@"))
+  | ["String", "string_case"] =>
+      select (one (.arr Scalar.string (a.arr ((Scalar.char.arr (Scalar.string.arr a)).arr a))))
+        (some (.token "list_CASE")) (some (.call ["s", "c_e", "c_c"] "case_list" ["c_e", "c_c", "s"]))
+  | ["String", "cons_string"] => select ⟨0, .arr Scalar.char (.arr Scalar.string Scalar.string)⟩
+      (some (.token "STRING")) (some (.op "#"))
+  | ["String_extra", "ord"] => both (Strings.ord .unit).scheme "ORD" "of_char"
+  | ["String_extra", "chr"] => both (Strings.chr .unit).scheme "CHR" "(%n. char_of (n::nat))"
+  | ["String_extra", "stringFromNat"] => hol (Strings.fromNat .unit).scheme "num_to_dec_string"
+  | ["String_extra", "stringFromNatural"] => hol (Strings.fromNatural .unit).scheme "num_to_dec_string"
+  | ["String_extra", "nth"] => select ⟨0, .arr Scalar.string (.arr .nat Scalar.char)⟩
+      (some .subPair) none
+  | ["String_extra", "stringConcat"] => hol ⟨0, .arr (.list Scalar.string) Scalar.string⟩ "CONCAT"
   | _ => none
 
 end Silmaril.Logic.Lem.Library.Lists

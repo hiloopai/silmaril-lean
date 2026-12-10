@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Numbers.Words
+public import Silmaril.Logic.Lem.Library.Strings.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Defs
 
 /-! # Scoped installation of Lem number primitives -/
@@ -18,6 +19,7 @@ structure Catalogue (D : TypeModel) where
 
 def catalogue (p : Profile) (base : TypeModel) : Catalogue (types base) :=
   ⟨p.target, FixedTypes.heads.map TypeCtor.name,
+    Strings.operations (FixedTypes.extend base) p ++
     integral p (FixedTypes.extend base) ++ extra p (FixedTypes.extend base) ++ words p base⟩
 
 variable {D : TypeModel}

@@ -43,7 +43,8 @@ one claim and failure of entailment for the other in both target rooms.
 | `Standard.prepare target files` | A carrier table, policy and hooks for all files in the batch. |
 | `prepared.start sources` | Link a dependency-closed prefix on that table. |
 | `Standard.linkAfter linked more` | Link only the new files. The result certifies the concatenation of the original named inputs and the new ones. |
-| `linked.specialize path sizes args expected` | A typed import of a public numeric family, including a size absent from the result type. Both arities, constraints and the closed type must agree. |
+| `linked.specialize path sizes args expected` | A typed import of an unqualified numeric family, including sizes absent from the result type. Both arities, constraints and the closed type must agree. |
+| `linked.specializeQualified path sizes args expected` | A typed import at the source type of a class-qualified numeric family. The final inventory supplies the dictionaries in declaration order. |
 | `linked.signature` | The [pinned development](lem-development.md) used by both target institutions. |
 
 The [shallow Lean macros](lem-shallow.md) `lem_standard%`, `lem_prepare%`,
@@ -116,8 +117,11 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   use the same [constructor, field and vector views][views].
 - [Recursion](lem-recursion.md), [inductive relations](lem-indreln.md) and
   [classes](lem-classes.md) install checked bodies or packages. Their
-  specialized body languages have limits. In particular, size-polymorphic
-  bodies cannot call overloads through the internal dictionary parameter.
+  specialized body languages have limits. Symbolic overloads need an explicit
+  signature. [Class-qualified families](lem-numeric.md#class-constraints-on-symbolic-families)
+  resolve overloads before ordinary numeric calls. A varying class goal
+  needs a sized nominal head and an unconditional first default. A source
+  alias cannot bypass dictionary insertion or supply a hidden argument.
 - [Directives](lem-directives.md) check inline equations and interpreted
   Boolean, function and HOL ordering tokens. Ordering needs the declared
   Basic_classes variant and its actual constructor keys. A recognized
@@ -136,6 +140,10 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
 `Prepared.external_iff` and `Prepared.cataloguePart` show that this
 restriction preserves the catalogue derivations. An external printer
 therefore cannot account for a source pattern binding.
+`Prepared.importReference` and `Prepared.importBinding` give the
+free global and named binding conditions for the wider import policy.
+The record and pattern inversions use these facts and the absence of
+premise-based import rules, independently of the number of catalogues.
 
 The executable relation handler needs a finite or decreasing implementation.
 `Prepared.logicalHooks` offers full-space semantics for plain predicates via
@@ -168,9 +176,14 @@ See the [public statements][thms] for the precise hypotheses.
   `Linked.collection` uses a specification job and the operation's
   canonical key. It identifies the checked source profile, supplied value
   and dictionary-application equation in the extended world.
-  `Linked.numeric` needs a plain binding job publishing
-  a family. These conclusions concern the final runtime, including all
-  admitted size assignments. `Linked.datatypes` needs a source occurrence
+  `Linked.numeric` needs a plain binding job publishing a family. It
+  recovers either an ordinary or a dictionary-passing body realization.
+  `Linked.qualifiedNumeric` selects the second if the binding has the
+  supplied right-hand side and its preceding specification has class
+  predicates. Use `Numeric.Adapter.Constrained.Body.eval` with the
+  recovered realization and `Applies.denotes` with an explicit
+  import's `applies` proof. These conclusions concern the final runtime
+  at all admitted sizes. `Linked.datatypes` needs a source occurrence
   outside the three opaque scalar declarations in Num and the opaque
   Machine_word heads recognized by the selected profile. The result gives
   the allocation and constructor equations in the final runtime.
