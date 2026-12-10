@@ -33,3 +33,31 @@ shuffle with repeated indices.
 lake build --wfail +Silmaril.Numeric.Vec.Examples
 lake env leanchecker --fresh Silmaril.Numeric.Vec.Examples
 ```
+
+## IEEE results
+
+Import [Vec.IEEE.Defs](../../../../Silmaril/Numeric/Vec/IEEE/Defs.lean)
+for `Vec.IEEE.add`, `sub`, `mul` and `div`. Each takes an explicit
+`Ieee754.RoundingMode` and two tuples of `Ieee754.Binary F` (including
+`Binary32` and `Binary64`). Each lane returns the scalar `Ieee754.Result`,
+with the encoding and all five flags. The [scalar contract](floating-point.md)
+includes gradual underflow, tininess after rounding and canonical arithmetic
+NaNs. `values` and `flags` project the two tuples. Retain both if the next
+operation uses the values and the earlier exceptions are observable.
+
+`masked mask results passthrough` selects the entire active result or the
+unchanged inactive value with empty flags. It promises no suppression of
+evaluation. For an inactive lane that should retain *previous* flags, use
+`Vec.select` with two result tuples. No flags are combined across lanes or
+steps. A caller can request an explicit `reduce Flags.union Flags.empty`.
+
+[IEEE.Thms](../../../../Silmaril/Numeric/Vec/IEEE/Thms.lean) extends
+`devectorize` and proves the scalar delivery specification for every lane.
+[Examples](../../../../Silmaril/Numeric/Vec/IEEE/Examples.lean) test directed
+rounding at a binary32 midpoint, binary64 division by zero and preservation
+of an inactive signaling NaN payload.
+
+```sh
+lake build --wfail +Silmaril.Numeric.Vec.IEEE.Examples
+lake env leanchecker --fresh Silmaril.Numeric.Vec.IEEE.Examples
+```
