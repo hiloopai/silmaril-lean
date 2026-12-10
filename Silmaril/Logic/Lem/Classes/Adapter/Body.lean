@@ -56,6 +56,15 @@ def Defines (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
     B.data = w.data ∧ Installed w ctx.factories B.instances ∧ q.Valid ∧
     Admitted w ctx ns rhs spec B q t ∧ Inserts B q t u ∧ abstractArgs (q.domains Ty.param) u = out.2
 
+/-- Only a signed binding can supply an expected grouping. A signed,
+ambiguous type without its original key cannot authorize a body. -/
+def expectedKey (ns : Namespace) (k : Option Elaboration.Key) (s : Scheme) (span : Surface.Span) :
+    Check (Option (Elaboration.Shape.Scheme s)) := do
+  let some name := k | return none
+  if TupleShape.clear s.body then return none
+  let some key := ns.schemeKey name s | reject span "unknown tuple grouping for signed overload"
+  return some key
+
 def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
     (spec : Option Spec) (fuel : Nat) (name : Option Elaboration.Key := none) :
     Check {out // Defines w ctx ns rhs spec out} := do
@@ -65,7 +74,7 @@ def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
   match hs : spec with
   | some (ps, q) =>
     if hv : q.Valid then do
-      let key := if TupleShape.clear q.plain.body then none else name.bind (ns.schemeKey · q.plain)
+      let key ← expectedKey ns name q.plain rhs.span
       let ⟨t, ht⟩ ← checkAt v ns ps rhs fuel q.plain.body key
       let ⟨hc⟩ ← requireClear rhs.span (clearUses t)
       match h : B.body q t with

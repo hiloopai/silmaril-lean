@@ -150,19 +150,4 @@ def keyedApp (ctx : Context) (go : Recur w ns ps) (read : Reader w ns ps ls Γ R
       return ⟨args.type, Elaboration.Checked.adaptStep out.val args.children hr rule args.lowers⟩
   else none
 
-/-- The literal reader is independent of the local environment. -/
-def Literal (Γ : Ctx n d) : Judgment Γ := fun _ e {a} k => Grouping.Marks e a k.val
-
-def literalReader (fuel : Nat) : Reader w ns ps ls Γ (Literal Γ) := fun _ {e a} _ => do
-  let ⟨v, marked⟩ ← Grouping.read fuel e a
-  return ⟨⟨v, marked.carrier⟩, marked⟩
-
-def Input (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) : Judgment Γ :=
-  fun δ e _ k => Elaboration.Shape.Of w ns ps ls Γ δ e k ∨ Literal Γ δ e k
-
-def inputReader (fuel : Nat) : Reader w ns ps ls Γ (Input w ns ps ls Γ) :=
-  fun δ {_ _} c =>
-    ((c.shape (Elaboration.Shape.read fuel) δ).map fun k => ⟨k.val, .inl k.property⟩) <|>
-      ((c.shape (literalReader fuel) δ).map fun k => ⟨k.val, .inr k.property⟩)
-
 end Silmaril.Logic.Lem.Classes.Adapter
