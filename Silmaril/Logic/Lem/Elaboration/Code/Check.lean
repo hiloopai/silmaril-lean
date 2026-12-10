@@ -100,18 +100,31 @@ def universalClaimKeys? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) 
       else some (reject body.span "duplicate or constructor name in universal claim")
 
 /-- After the original policy declines the application, supply the
-constructor's proposed type to both children of the ordinary app rule. -/
+nullary argument's proposed type to both children of the ordinary app rule. -/
 def clauseHookKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) : GroupExpressionHook w :=
   fun ns ps go ls Γ δ e hint group => hook ns ps go ls Γ δ e hint group <|> do
     guard (ls.all dictionaryInput)
     match (dependent := true) e with
     | ⟨span, .app f x⟩ =>
-      let c ← constructorInput w ns fuel ⟨span, .app f x⟩
-      let [a] ← c.embed span ps | none
+      let c ← nullaryInput w ns fuel ⟨span, .app f x⟩
+      let [a, b] ← c.embed span ps | none
       return do
-        let fn ← requireType f.span (.arr a .bool) (← go ls Γ δ f (some (.arr a .bool)) none)
+        let fn ← requireType f.span (.arr a b) (← go ls Γ δ f (some (.arr a b)) none)
         let arg ← requireType x.span a (← go ls Γ δ x (some a) none)
-        return ⟨.bool, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+        return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+    | ⟨_, .binop l op r⟩ =>
+      let (s, c) ← observedInput w ns fuel l r <|> observedInput w ns fuel r l
+      let [_, b] ← c.embed s ps | none
+      -- Check the operator and both original operands individually. A
+      -- joint solve of the partial application would lose the payload.
+      let f : Surface.Expr := ⟨op.span, .ident ⟨op, []⟩⟩
+      let a := b.arr (b.arr .bool)
+      return do
+        let fn ← requireType op.span a (← go ls Γ δ f (some a) none)
+        let x ← requireType l.span b (← go ls Γ δ l (some b) none)
+        let y ← requireType r.span b (← go ls Γ δ r (some b) none)
+        return ⟨.bool, .app (.app fn.term x.term) y.term,
+          .binop (.app (.app fn.lowers x.lowers) y.lowers)⟩
     | _ => none
 
 def checkClaimKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w)

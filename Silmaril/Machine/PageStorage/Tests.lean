@@ -38,6 +38,11 @@ example : StoragePage.chunk tree 2 = StoragePage.chunk lanes 2 ∧
     StoragePage.chunk lanes 3 = ChunkPage.chunk (StoragePage.ofListLE data) 3 := by
   decide +kernel
 
+-- Sector lookup through the `ChunkPage` conversion is the corresponding 4 KiB byte lookup.
+example : ((StoragePage.convert ChunkPage tree).sector ⟨3, by decide⟩).getByte ⟨17, by decide⟩ =
+    tree.readFin ⟨512 * 3 + 17, by decide⟩ := by
+  decide +kernel
+
 -- A constant page is one `uniform` node; conversion keeps the bytes.
 example : (StoragePage.ofListLE (List.replicate 4096 7) : Page 12).nodeCount = 1 ∧
     getByte (convert (Page 12) lanes) 2048 = 2 ∧

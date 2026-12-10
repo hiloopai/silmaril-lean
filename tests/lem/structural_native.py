@@ -13,6 +13,7 @@ from structural import ROOTS
 
 HOL_REV = "b92a6db59ff2b41870fb3481adec0323bdb8803f"
 ISA_REV = "096842708b28"
+DEPS = {"bool": 22, "basic_classes": 9}
 
 
 def emit(src, dest, flag, modules, level="all"):
@@ -26,6 +27,14 @@ def inventory(src, name, labels, expected):
     if len(labels) != expected or len(set(labels)) != expected or not set(assertions) <= set(labels):
         raise SystemExit(f"incomplete emitted propositions for {name}: {labels}")
     return len(assertions)
+
+
+def report_imports(assertions):
+    closure = {**DEPS, "function": 0, "maybe": 23}
+    if any(assertions[name] != count for name, count in closure.items()):
+        raise SystemExit("unexpected Maybe import inventory")
+    print(f"Proved all {sum(closure.values())} emitted assertions of the Maybe import closure. "
+          f"That includes {sum(DEPS.values())} additional assertions from Bool and Basic_classes.")
 
 
 ISA_PROOFS = {
@@ -87,23 +96,28 @@ def isabelle(src, work):
         raise SystemExit("expected Isabelle2026")
     out = work / "isa"
     out.mkdir()
-    emit(src, out, "-isa", ["basic_classes", *ROOTS])
+    emit(src, out, "-isa", ROOTS)
+    for dep in DEPS:
+        emit(src, out, "-isa", [dep], "auto")
     shutil.copy(src / "isabelle-lib/LemExtraDefs.thy", out)
     basic = (out / "Lem_basic_classes.thy").read_text()
-    ordering, = re.findall("^datatype ordering .*$", basic, re.M)
+    ordering = basic[basic.index("datatype ordering "):].split(r"\<comment>", 1)[0]
     record = basic[basic.index("record 'a Ord_class"):].split(r"\<comment>", 1)[0]
     (out / "Basis.thy").write_text(f"theory Basis imports LemExtraDefs begin\n{ordering}\n{record}\nend\n")
 
     counts = dict(function=5, maybe=33, maybe_extra=1, function_extra=13, either=25, tuple=13)
-    checked = assertions = 0
-    for name in ROOTS:
-        # Use all emitted declarations. Only the imports and proofs of the
+    checked = 0
+    assertions = {}
+    for name, count in (counts | DEPS).items():
+        # Use all emitted root declarations. Only the imports and proofs of the
         # new checking theory are local. Never rewrite an emitted proposition.
         text = (out / f"Lem_{name}.thy").read_text()
         body = text.split("\nbegin", 1)[1].rsplit("\nend", 1)[0]
+        if name == "basic_classes":
+            body = ""  # Basis already contains the generated ordering type and case functions.
         aux = (out / f"Lem_{name}Auxiliary.thy").read_text()
         goals = list(re.finditer(r'^lemma (\w+)\s*:\s*"([^"]*)"', aux, re.M))
-        assertions += inventory(src, name, [m[1] for m in goals], counts[name])
+        assertions[name] = inventory(src, name, [m[1] for m in goals], count)
         labels = []
         for match in goals:
             label = match[1]
@@ -111,21 +125,23 @@ def isabelle(src, work):
                 body += (r"ML_val \<open> if can (Syntax.read_prop @{context}) \<^verbatim>\<open>"
                          + match[2] + r'\<close> then error "expected syntax rejection" else () \<close>' + "\n")
             elif label != "fromJust_def_lemma":
-                body += "\n" + match[0] + "\n" + ISA_PROOFS.get(label, "by auto") + "\n"
+                default = "by (auto simp: ordering_cases_def)" if name == "basic_classes" else "by auto"
+                body += "\n" + match[0] + "\n" + ISA_PROOFS.get(label, default) + "\n"
                 labels.append(label)
-        checked += len(labels)
+        checked += len(labels) if name in ROOTS else 0
         extra = ISA_EXTRA.get(name, "")
         labels.extend(re.findall(r"^lemma (\w+):", extra, re.M))
         body += extra + ISA_AUDIT.replace("CHECKS", " ".join(labels))
         (out / f"Check_{name}.thy").write_text(f"theory Check_{name} imports Basis begin\n{body}\nend\n")
 
-    theories = " ".join("Check_" + name for name in ROOTS)
+    theories = " ".join("Check_" + name for name in [*ROOTS, *DEPS])
     (out / "ROOT").write_text('session LemStructural = HOL +\n  sessions "HOL-Combinatorics" "HOL-Library"\n'
                               + "  theories " + theories + "\n")
     run("isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
     print(f"Isabelle {ISA_REV} proved {checked}/{sum(counts.values())} emitted propositions, "
-          f"including {assertions} assertions. Rejected isJust_def_lemma syntax. "
+          f"including {sum(assertions[m] for m in ROOTS)} assertions. Rejected isJust_def_lemma syntax. "
           "Checked selector_iff separately from fromJust_def_lemma.")
+    report_imports(assertions)
 
 
 HOL_PROOFS = {
@@ -146,7 +162,8 @@ def hol4(src, work, hol):
         raise SystemExit("expected the pinned HOL4 checkout")
     out = work / "hol"
     out.mkdir()
-    emit(src, out, "-hol", ("bool", "basic_classes"), "none")
+    for dep in DEPS:
+        emit(src, out, "-hol", [dep], "auto")
     emit(src, out, "-hol", ROOTS)
     # Holmake builds the emitted Bool, Basic_classes, Function, Tuple and
     # Maybe scripts. Either uses no imported List operations in its three
@@ -160,25 +177,29 @@ def hol4(src, work, hol):
     script = template.read_text().replace("(* INSERT_DECLARATIONS *)", "\n".join([*decls, failure]))
 
     counts = dict(function=5, maybe=33, maybe_extra=1, function_extra=13, either=24, tuple=13)
-    checked = assertions = 0
-    for name in ROOTS:
+    checked = 0
+    assertions = {}
+    for name, count in (counts | DEPS).items():
         aux = (out / f"lem_{name}AuxiliaryScript.sml").read_text()
         goals = re.findall(r'(?:lem_assertion |store_thm\()"(\w+)",?\s*(``[^`]*``)', aux)
-        assertions += inventory(src, name, [label for label, _ in goals], counts[name])
+        assertions[name] = inventory(src, name, [label for label, _ in goals], count)
         for label, prop in goals:
             if label in ("THE_spec", "eitherEqual_def_lemma"):
                 script += (f'val _ = ((ignore ({prop}); raise Fail "{label} was accepted")\n'
                            f'  handle HOL_ERR _ => print "{label} rejected\\n")\n')
             elif label != "fromJust_def_lemma":
                 tac = HOL_PROOFS.get(label, "simp [partition_eq, pairTheory.SWAP_def, combinTheory.C_DEF, combinTheory.o_DEF]")
+                if name == "basic_classes":
+                    tac = "simp [ordering_cases_def, orderingIsLess_def, orderingIsEqual_def]"
                 script += f'val _ = verify "{label}" {prop} ({tac})\n'
-                checked += 1
+                checked += int(name in ROOTS)
 
     (out / "StructuralScript.sml").write_text(script + "val _ = export_theory ()\n")
     run(hol / "bin/Holmake", "-I", hol / "src/sort", "-I", hol / "src/string", "StructuralTheory.uo", cwd=out)
     print(f"HOL4 {HOL_REV} proved {checked}/{sum(counts.values())} emitted propositions, "
-          f"including {assertions} assertions. Rejected THE_spec and eitherEqual_def_lemma. "
+          f"including {sum(assertions[m] for m in ROOTS)} assertions. Rejected THE_spec and eitherEqual_def_lemma. "
           "Checked selector_iff separately from fromJust_def_lemma.")
+    report_imports(assertions)
 
 
 if __name__ == "__main__":

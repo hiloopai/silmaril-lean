@@ -108,7 +108,9 @@ val unbox : maybe bool -> maybe bool
 let unbox x = x
 let someValues = mapMaybe unbox [Just false; Nothing; Just true]
 let pairs = unzip [(true, [false]); (false, [true])]
-let both = partitionEither [Left true; Right [false]; Right [true]; Left false]
+let items = [Left true; Right [false]; Right [true]; Left false]
+let both = partitionEither items
+let repeats = partitionEither (items ++ items)
 val seen : list bool -> bool
 let seen xs = match find id xs with Nothing -> false | Just b -> b end
 assert absent : seen [false]
@@ -124,9 +126,11 @@ private def checks {t reg w fs} (b : Elaboration.Build t reg w fs) : Check Bool 
   let (kept : List Bool) ← read "someValues" L
   let (pairs : List Bool × List (List Bool)) ← read "pairs" (.prod L (.list L))
   let (parts : List Bool × List (List Bool)) ← read "both" (.prod L (.list L))
+  let (twice : List Bool × List (List Bool)) ← read "repeats" (.prod L (.list L))
   return r == [[true], [false], [true]] && s == r &&
     left == ([true], [false, true]) && right == ([true, false, true], [false, true]) &&
     kept == [false, true] && pairs == parts && parts == ([true, false], [[false], [true]]) &&
+    twice == (parts.1 ++ parts.1, parts.2 ++ parts.2) &&
     b.claims.map (·.run) == [false, true] &&
     ["count_map", "splitWhile_tr", "mapMaybe", "find", "unzip"].all (fun x => (b.world.bodyAt ["List", x]).isSome) &&
     (b.world.bodyAt ["Either", "partitionEither"]).isSome

@@ -213,9 +213,8 @@ private def checkDefaults (t : Target) (basic : String) (num : Surface.File) :
   let fs ← Elaboration.parseSources [("basic_classes.lem", bs)]
   let more ← Elaboration.parseSources [("use.lem", client), ("num.lem", cmp)]
   (Standard.prepare t fs).bind fun p =>
-    let hooks := ((Linker.Fallback.adapter t p.types).combine p.adapter rfl).hooks
-    (Elaboration.linkFilesWith _ p.types hooks fs).bind fun base =>
-      (Elaboration.linkAfter hooks base more).map fun b =>
+    (Elaboration.linkFilesWith _ p.types p.hooks fs).bind fun base =>
+      (Elaboration.linkAfter p.hooks base more).map fun b =>
         let test (name : String) := do
           let g ← Shallow.value? b ["Use", name] ⟨0, .arr .nat (.arr .nat .bool)⟩
           let f : Nat → Nat → Bool := g.apply Fin.elim0
