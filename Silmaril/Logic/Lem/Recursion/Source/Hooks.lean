@@ -33,10 +33,7 @@ def Accepted.primitives (q : Accepted w s bs) : Elaboration.Primitives w :=
       (g.evalStructural_eq q.checked w.runtime δ).trans (g.evalWF_eq _ δ _ _).symm)
     abstractModel := fun [_] => S.model (g.evalStructural q.checked w.model) }
 
-theorem Accepted.install_eq (q : Accepted w s bs) : w.install q.primitives = q.world := by
-  unfold Elaboration.World.install Accepted.world Accepted.primitives Header.declarations
-  congr 1
-  funext k; dsimp only; split <;> simp_all
+theorem Accepted.install_eq (q : Accepted w s bs) : w.install q.primitives = q.world := rfl
 
 /-- Semantic policy independent of the recognizer and termination checker.
 The installed table is the unique total solution of the *least* partial
@@ -49,7 +46,7 @@ def Declares (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
     ∃ total : ∀ δ, g.Total w.runtime δ,
-      after = {h.declarations.frame with runtime := g.extend w.runtime total}
+      after = h.interpreted (g.extend w.runtime total)
 
 /-- A request refers to an existing function. It installs no symbols,
 equations or termination evidence and preserves the entire runtime. -/
@@ -70,7 +67,7 @@ def policy (target : Surface.Target) : Elaboration.Rules :=
 /-- Under a shared policy, unrelated declaration rules must not provide
 another interpretation of this particular node. -/
 def Governed (r : Elaboration.Rules) (d : Surface.DeclNode) : Prop :=
-  ∀ w s span p v, r.declaration w s ⟨span, d⟩ p v →
+  ∀ w s span p v, (r.declaration w s ⟨span, d⟩ p v ∨ ∃ cs, r.declarationStep w s ⟨span, d⟩ p v cs) →
     (policy r.target).declaration w s ⟨span, d⟩ p v
 
 theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
@@ -78,7 +75,7 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     Declares t w.frame s d p x.accepted.world.frame := by
   let _ := w.types
   exact ⟨w, _, _, _, _, rfl, x.source, x.active, hp, x.lists, x.accepted.source, _,
-    congrArg (fun N => {x.accepted.header.declarations.frame with runtime := N})
+    congrArg x.accepted.header.interpreted
       (x.accepted.group.checkedExtend_eq x.accepted.checked w.runtime)⟩
 
 /-- Components may be combined using `Rules.Included` and `Hooks.orElse`.

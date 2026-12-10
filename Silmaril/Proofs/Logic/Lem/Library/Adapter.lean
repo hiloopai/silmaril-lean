@@ -25,10 +25,9 @@ theorem installed {t inputs s d p} (b : DevelopmentWith (rules t base) (Scalar.t
     (job : Job.install s d p ∈ b.files.jobs) (namedValue : p.values ≠ []) :
     ∃ before e, Origin t before s d e ∧ p = e.publication ∧ e.Realized base b.world.frame := by
   obtain ⟨w, i, tail, _⟩ := b.installed job
-  obtain ⟨r, hr, proof⟩ := i.justified
-  have same : some r = some (rules t base) :=
-    hr.symm.trans ((i.extension.comp tail).rules_eq.symm.trans b.files.extension.rules_eq)
-  cases Option.some.inj same
+  have hr : w.rules = some (rules t base) :=
+    (i.extension.comp tail).rules_eq.symm.trans b.files.extension.rules_eq
+  have proof := i.direct hr (fun _ h => h)
   obtain ⟨e, source, pub, value⟩ := named proof.2 namedValue
   exact ⟨_, e, source, pub, realized tail value⟩
 

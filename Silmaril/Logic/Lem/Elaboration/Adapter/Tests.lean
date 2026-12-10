@@ -68,7 +68,7 @@ private def typeAdapter : Adapter variants TypeModel.unit := fun r i => {
           let a := primitive w (s.key c) (scheme s t) fresh
           let e := Extension.install w a (by simp [hr])
           return ⟨_, e, r, hr, i.rules.2.2.1 _ _ _ _ _ ⟨t, c, shape, hp, hd, .inr .fresh,
-            by simp [World.frame, World.install, a, primitive, Entry.map, Hom.right],
+            by simp [World.frame, World.install, World.batch, a, primitive, Entry.map, Hom.right],
             fun _ => rfl⟩⟩
         else reject d.span "duplicate constructor"
       else reject d.span "incorrect singleton publication"}
@@ -209,9 +209,9 @@ private def allHooks := ((typeAdapter.combine caseAdapter rfl).combine unitAdapt
 
 #guard fails "module N = struct type char = | Other end" "publication"
 #guard fails "let u = ()" "unsupported literal"
-#guard !(linkSourcesWith {units with builtins := scalarTypes ++ scalarTypes}
+#guard !(linkSourcesWith {target := .hol, builtins := scalarTypes ++ scalarTypes}
   TypeModel.unit {} []).isOk
-#guard !(linkSourcesWith {units with builtins := [⟨["A"], "unit", 0, 0⟩]}
+#guard !(linkSourcesWith {target := .hol, builtins := [⟨["A"], "unit", 0, 0⟩]}
   TypeModel.unit {} []).isOk
 
 end Silmaril.Logic.Lem.Elaboration.AdapterTests

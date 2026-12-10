@@ -1,15 +1,85 @@
 # Higher Lem expressions
 
-[The public API](../../../Silmaril/Logic/Lem/Sugar.lean) lowers one parsed expression
-to the existing rank-one Core. Import `Silmaril.Logic.Lem.Sugar` and open
-`Silmaril.Logic.Lem`. [Examples](../../../Silmaril/Logic/Lem/Sugar/Examples/Defs.lean)
-use the file linker's actual child checker and define the list monad by Core terms.
+[The public API](../../../Silmaril/Logic/Lem/Sugar.lean) lowers higher Lem
+expressions into the existing rank-one Core. Import `Silmaril.Logic.Lem.Sugar`
+and open `Silmaril.Logic.Lem`.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Lem.Sugar +Silmaril.Logic.Lem.Sugar.Tests +Silmaril.Logic.Lem.Sugar.Examples.Thms"
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Sugar +Silmaril.Logic.Lem.Sugar.Tests +Silmaril.Logic.Lem.Sugar.Adapter.Tests +Silmaril.Logic.Lem.Sugar.Examples.Thms"
+python3 -B tests/lem/sugar.py
 ```
 
-## Entry points
+The optional [pinned replay][replay] takes ten original definitions from
+[`basic_exprs.lem`][basic]. It supplies Boolean signatures where needed,
+a conjunction and eleven observations. It checks their values with the HOL
+and Isabelle target selections in the designated Core runtime.
+
+## File linker
+
+```lean
+import Silmaril.Logic.Lem.Sugar
+open Silmaril.Logic.Lem
+
+def collections := Sugar.Adapter.standard .hol (Sugar.Sets.realizes_bind Core.TypeModel.unit)
+def inputs : Elaboration.Sources :=
+  [("b.lem", "import A assert p : exists (x IN A.s). x"), ("a.lem", "let s = {true}")]
+
+def checkInputs := (Elaboration.linkSourcesWith _ _ collections.hooks inputs).map
+  fun d => d.development.claims.map Elaboration.Claim.run
+```
+
+The [kernel-checked examples][proof] prove success and `[true]` for these files.
+They also prove that the exported definition `every p = forall n. p n` returns
+true exactly when `p n` is true for every natural number.
+
+* [`Sugar.Adapter.standard` and `logical`][standard] are
+  `Elaboration.Adapter` components. Use `Adapter.combine` at a common target
+  and type model, or supply a `Component` with `Rules.Included` and a faithful
+  inclusion of the seed. `linkAfter` continues from checked imports.
+* Use `I.bind Sugar.Sets.head Sugar.Sets.meaning` with
+  `Sugar.Sets.realizes_bind I`, or supply `Sugar.Sets.Realizes D` for a shared
+  carrier model. The linker exposes the nominal type `set a`. A certified
+  codec converts between this type and the internal predicate `a → bool`.
+  Function application to a set and an `IN` restriction over a function both
+  fail. The adapter uses the world's existing data and list operators.
+* `standard` executes list iteration at any element type. It supports sets
+  and unrestricted quantification over Booleans and products of Booleans. `logical` adds full quantification
+  at arbitrary types. It is noncomputable. Both preserve the actual linked
+  definition of an ordinary Boolean call. Jointly inferable list literals
+  can use the native rules, including generalization of `[]`.
+* `Profile.resolver` supplies the pattern resolver. The default supports
+  built-in patterns and rejects constructors without a certified view.
+  A combined policy can fix extra constructor evidence in `Profile.views`.
+  Its `hooks` provider can populate `Kit.views?` and the shared pattern
+  observations alongside the ordinary `worldKit` inclusions.
+  `Profile.hints` supplements constraints inferred over simple binders.
+  Domains are resolved in successive scopes. The normal child checker
+  verifies the expressions at the proposed monotypes.
+* Do modules need a published unary type `t`. `Profile.monadType?` can
+  supply its expansion from a declaration-time alias environment. The
+  default handles nominal heads and aliases expressed in rigid built-ins.
+  `Profile.exports` identifies the two actual published values and their
+  schemes. The [file regressions][tests] use a test-only declaration
+  component for `type t 'a = list 'a`. The source defines both operations
+  and imports the monad through a module alias.
+
+## Correctness across files
+
+The [source rules][rules] require each child in its actual lexical context.
+`Sugar.Adapter.Used` records its syntax, ordered names, types and term.
+`Checked.meaning` proves that all those premises have linker derivations
+and that the term's entire evaluation graph agrees with `Expr.Denotes`.
+The rule-level version is `Step.meaning`. Neither theorem assumes the
+adapter returns a particular result.
+
+For sets, comprehensions, quantifiers and do, `Sugar.Adapter.origin`
+inverts any ordinary `Elaboration.Lowers` derivation under the standalone
+policy with any primitive basis. It recovers the original world, value
+relation and premises in the final world. `Meaning.transport` gives the
+same graph after any checked world extension, both in the designated
+runtime and in its induced sorted HOL model. See the [theorem headers][thms].
+
+## Single-expression API
 
 * `Sugar.Source.handles` identifies the supported forms. `Source.synth`
   accepts an optional type hint. `Source.check` enforces the result type.
@@ -57,17 +127,21 @@ The model must agree with the linked Core data and list operations. Pattern
 tests and selectors carry the existing resolver's laws. The general predicate
 representation uses the full universal quantifier from `Indreln.Compile`.
 Equality in singleton sets follows by quantifying over Boolean predicates.
-On Booleans both operations have executable truth tables. List iteration
+On Booleans both operations have executable truth tables. Products iterate
+over each component and compare both projections. List iteration
 requires no classical quantifier. The [unbounded example][proof] proves
 successful parsing and lowering and membership of every natural number.
 
-The source caller supplies name resolution, type and class information and
-the judgment for child expressions. A set is represented by `a → bool`.
-That representation alone cannot distinguish a source set from a function.
-The caller must enforce Lem's source types and set-class obligations before
-erasure. More complex unrestricted names need inferred type hints. A
+The single-expression caller supplies the child judgment, name resolution
+and type information. Its default predicate representation erases the
+distinction between sets and functions. Choose `.nominal` to retain that
+distinction, as the file adapter does. Lem's [`SetType`][setclass] has an
+element comparison method for OCaml and Coq. These logical rules make
+no claim about that method or external instance selection. More complex
+patterns or expressions outside the solver fragment can require hints. A
 monad must supply unary `t` and the full schemes of `return` and `bind`.
-Both orders of the bind type parameters are checked. An undetermined
+General type declarations and aliases in signatures need the corresponding
+declaration adapter. Both bind parameter orders are checked. An undetermined
 payload or a refutable do pattern is rejected. No monad laws are assumed.
 
 The proofs concern total values in the indicated models. They do not
@@ -86,3 +160,10 @@ or acceptance by every [external backend][targets].
 [collections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L54-L79
 [blocks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
 [proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean
+[standard]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Standard.lean
+[tests]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Tests.lean
+[rules]: ../../../Silmaril/Logic/Lem/Sugar/Source/Defs.lean
+[thms]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Thms.lean
+[setclass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L258-L269
+[replay]: ../../../tests/lem/sugar.py
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L86-L103

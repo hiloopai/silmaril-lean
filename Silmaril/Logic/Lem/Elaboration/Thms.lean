@@ -33,6 +33,8 @@ def Extension.moveKey (e : Extension w v) (ids : w.Identities) (s : Scheme) (c :
 
 def Extension.trackKeys {w v : World} : Extension w v → w.Identities → v.Identities
   | .id _, ids => ids
+  | .note _ _, ids => ids
+  | .replace _ _ _, ids => ids
   | .comp f g, ids => g.trackKeys (f.trackKeys ids)
   | .add w k s t fresh, ids =>
       fun
@@ -109,6 +111,13 @@ theorem DevelopmentWith.key_injective {r} (b : DevelopmentWith r D inputs)
 
 theorem Build.installed (b : Build t reg w inputs) {s d p}
     (h : Job.install s d p ∈ b.files.jobs) : Installed b.world s d p := Proofs.installs b.files h
+
+/-- A signature registered by an adapter must be discharged in the
+same lexical block and survive linking at its exact lowered scheme. -/
+theorem Build.pending (b : Build t reg w inputs) {s d p x ascii sig}
+    (h : Job.install s d p ∈ b.files.jobs) (pending : p.pending = some (x, ascii, sig)) :
+    ∃ c, b.world.lookup (s.key x) = some ⟨sig.scheme, c⟩ :=
+  Proofs.adapter_pending b h pending
 
 /-- Active declarations from extension-only families reach a justified installation. -/
 theorem Build.adapted (b : Build t reg w inputs) {k d} (h : InSources inputs k d)

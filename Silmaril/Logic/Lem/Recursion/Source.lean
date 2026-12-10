@@ -29,7 +29,7 @@ theorem declaredIn {path ts bs}
     ∃ (s : Elaboration.Scope) (span : Surface.Span) (p : Elaboration.Publication)
       (w v : World) (f : Extension v b.world), s.path = path ∧ Standard w.frame ∧
       Declares r.target w.frame s ⟨span, .value (.recursive ts bs)⟩ p
-        {v.frame with runtime := @Core.Model.reduct v.types _ _ f.hom (b.world.runtimeAt f.types_eq)} :=
+        f.reductFrame :=
   Proofs.declaredIn b only ho ht
 
 /-- Active termination directives resolve against previous declarations.
@@ -41,7 +41,7 @@ theorem requestedIn {path ts name auto}
     ∃ (s : Elaboration.Scope) (span : Surface.Span) (p : Elaboration.Publication)
       (w v : World) (f : Extension v b.world), s.path = path ∧
       Requested r.target w.frame s ⟨span, .directive (.termination ts name auto)⟩ p
-        {v.frame with runtime := @Core.Model.reduct v.types _ _ f.hom (b.world.runtimeAt f.types_eq)} :=
+        f.reductFrame :=
   Proofs.requestedIn b only ho ht
 
 variable {t : Surface.Target} (b : DevelopmentWith (policy t) D inputs)
@@ -52,8 +52,8 @@ theorem declared {path ts bs}
     ∃ (s : Elaboration.Scope) (span : Surface.Span) (p : Elaboration.Publication)
       (w v : World) (f : Extension v b.world), s.path = path ∧ Standard w.frame ∧
       Declares t w.frame s ⟨span, .value (.recursive ts bs)⟩ p
-        {v.frame with runtime := @Core.Model.reduct v.types _ _ f.hom (b.world.runtimeAt f.types_eq)} :=
-  declaredIn b (fun _ _ _ _ _ h => h) ho ht
+        f.reductFrame :=
+  declaredIn b (fun _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad) ho ht
 
 theorem requested {path ts name auto}
     (ho : Elaboration.InSources inputs path (.directive (.termination ts name auto)))
@@ -61,7 +61,7 @@ theorem requested {path ts name auto}
     ∃ (s : Elaboration.Scope) (span : Surface.Span) (p : Elaboration.Publication)
       (w v : World) (f : Extension v b.world), s.path = path ∧
       Requested t w.frame s ⟨span, .directive (.termination ts name auto)⟩ p
-        {v.frame with runtime := @Core.Model.reduct v.types _ _ f.hom (b.world.runtimeAt f.types_eq)} :=
-  requestedIn b (fun _ _ _ _ _ h => h) ho ht
+        f.reductFrame :=
+  requestedIn b (fun _ _ _ _ _ h => h.resolve_right fun ⟨_, bad⟩ => bad) ho ht
 
 end Silmaril.Logic.Lem.Recursion.Source
