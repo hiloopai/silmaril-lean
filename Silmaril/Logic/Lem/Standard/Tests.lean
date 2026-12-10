@@ -212,6 +212,28 @@ private def action : Sources := [("action.lem", "
 #guard !(run .hol [("num.lem", "val natFromNumeral : numeral -> nat
   declare hol target_rep function natFromNumeral x = (``x : bool)")]).isOk
 
+-- Count bytes with a scalar, divide through the Num catalogue and
+-- compare signed words. Isabelle supplies the greater-than body in source.
+private def arithmetic : Sources := [
+  ("test.lem", "open import Num String
+    let a = stringLength \"abcdef\"
+    let b = stringLength \"é\"
+    assert yes : int64Greater (int64FromNat (natDiv a b)) (int64FromNat b)
+    assert no : int64Greater (int64FromNat b) (int64FromNat (natDiv a b))"),
+  ("string.lem", "val stringLength : string -> nat"),
+  ("num.lem", "type int64
+    val natDiv : nat -> nat -> nat
+    val int64FromNat : nat -> int64
+    val int64Less : int64 -> int64 -> bool
+    val int64Greater : int64 -> int64 -> bool
+    let inline {isabelle} int64Greater x y = int64Less y x")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t arithmetic).toOption == some [true, false]
+
+#guard rejects "num" "val natDiv : bool -> bool let natDiv x = x" "duplicate active"
+#guard rejects "num" "type int32 val int32FromNat : nat -> bool" "numeric specification"
+
 -- Only the owning module can bring a protected opaque type into scope.
 private def protectedTypes : Sources := [
   ("store.lem", "import Num Map

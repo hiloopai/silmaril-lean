@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Numbers.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Recursion.Source
@@ -66,6 +67,15 @@ theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.
     (∃ w, Library.Adapter.Origin t w s ⟨l, .spec x ascii ty⟩ e) ∧
       e.Realized d.prepared.types d.development.world.frame :=
   Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
+
+/-- A published number operation denotes its selected catalogue value even
+after other imports. The catalogue keys exclude all competing installations. -/
+theorem Linked.number (d : Linked t ss) {s l x ty e}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
+    (found : d.prepared.numbers.lookup (s.key x.val) = some e) :
+    Library.Numbers.Specifies d.prepared.numbers s e (.spec x none ty) ∧
+      e.Realized d.development.world.frame :=
+  Proofs.number d job found
 
 /-- Except for the explicit opaque Num heads, every source group allocates
 its declared types and exports its constructors. The tail extension transports

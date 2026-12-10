@@ -26,12 +26,14 @@ def Prepared.termRules (p : Prepared t) :=
 
 /-- A recognized form commits, including on an error. Library checks
 precede general jobs. Patterns and collections share constructor views. -/
-def Prepared.rules (p : Prepared t) : Rules :=
+def Prepared.sourceRules (p : Prepared t) : Rules :=
   let tokens := (Directives.Linker.BooleanTokens.rules t).union (Directives.Linker.Examples.combinators t) rfl
   let sites := (Directives.Linker.OrderingTokens.rules t).union (Directives.Linker.rules t) rfl
   let directives := sites.union tokens rfl
   let declarations := (Indreln.Source.Adapter.policy t).union directives rfl
   (p.coreRules.union p.termRules rfl).union declarations rfl
+
+def Prepared.rules (p : Prepared t) := p.numbers.rules.union p.sourceRules rfl
 
 /-- Numerals require the scalar payload and the class inventory in the
 same world. Both inclusions follow the ones used by the installers. -/
@@ -56,7 +58,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
   let sites := (Directives.Linker.OrderingTokens.adapter t p.types).combine (Directives.Linker.adapter t p.types) rfl
   let directives := sites.combine tokens rfl
   let declarations := relations.combine directives rfl
-  p.expressions.combine declarations rfl
+  p.numberAdapter.combine (p.expressions.combine declarations rfl) rfl
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
   p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
@@ -82,7 +84,7 @@ abbrev Linked.development (d : Linked t ss) := d.source.development
 def Linked.foreignSites (d : Linked t ss) := d.development.files.jobs.filter foreignSite
 
 theorem Prepared.includesNumeric (p : Prepared t) : (Numeric.Adapter.rules t p.types).Included p.rules := by
-  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inl (.inr (.inl (.inl (.inl (.inr (by assumption))))))
+  refine ⟨rfl, ?_, ?_, ?_⟩ <;> intros <;> exact .inr (.inl (.inr (.inl (.inl (.inl (.inr (by assumption)))))))
 
 /-- Resolve a public family even when a size cannot be inferred from its type. -/
 def Linked.specialize (d : Linked t ss) (path : Surface.Path) (sizes : List Nat) (args : List (Ty 0))

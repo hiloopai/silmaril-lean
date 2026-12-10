@@ -6,6 +6,8 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Development.Continuation.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Thms
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Numbers.Thms
+public import Silmaril.Logic.Lem.Library.Boolean.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 
 /-! # Inverting standard installations and retaining their model contract -/
@@ -19,7 +21,7 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
     (p : Publication) (v : Frame) (cs : Option (List (DeclPremise w.frag))) : Prop :=
   match d.val with
   | .spec .. => p.values ≠ [] → (∀ x ∈ p.values, s.key x ≠ Recursion.Spine.Cons.key) →
-    (Library.Adapter.rules t a.types).declaration w s d p v
+    (Library.Adapter.rules t a.types).declaration w s d p v ∨ a.numbers.rules.declaration w s d p v
   | .types ds => (∀ x c, ds = [x] → ¬ Library.Scalar.Declares s.path x c) →
     Datatype.Adapter.Declaration a.groups w s d p v
   | .directive (.termRep ..) => p.metadata = [] → match cs with
@@ -45,7 +47,7 @@ private theorem lib (h : (Library.Adapter.rules t a.types).declaration w s d p v
   case opaqueType decl => exact fun ex => (ex _ _ rfl decl).elim
   case symbol =>
     cases ‹Library.Adapter.Origin ..› with
-    | external eq _ => cases d; cases eq; exact fun _ _ => orig
+    | external eq _ => cases d; cases eq; exact fun _ _ => .inl orig
     | boolean eq _ _ _ _ =>
       unfold Library.Boolean.binding? at eq
       split at eq <;> simp_all [owner, Library.Adapter.Symbol.publication]
@@ -118,7 +120,12 @@ private theorem template {cs} (h : Directives.Linker.Installs t w s d p v cs) :
 
 private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     owner a w s d p v none := by
-  rcases h with ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with arith | ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  · have orig := arith
+    cases d; cases arith with
+    | symbol spec _ _ => cases spec; exact fun _ _ => .inr orig
+    | opaqueType _ name => exact (List.not_mem_nil name).elim
+    | imports => trivial
   · exact lib l
   · exact recurs r
   · have orig : Datatype.Adapter.Declaration a.groups w s d p v := dt
@@ -141,7 +148,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
 
 private theorem step (a : Prepared t) {cs} (h : a.rules.declarationStep w s d p v cs) :
     owner a w s d p v (some cs) := by
-  rcases h with ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with arith | ((l | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   all_goals try contradiction
   · obtain ⟨_, _, _, _, _, _, eq, _, _, _, _, _, _, _, pub, _⟩ := pat
     unfold Pattern.Linker.lhs? at eq
@@ -161,12 +168,67 @@ private theorem separate (e : Library.Adapter.Symbol) : e.key ≠ Recursion.Spin
   | boolean o => simp [Library.Adapter.Symbol.key, Library.Boolean.Op.key, Recursion.Spine.Cons.key]
   | failwith => decide
 
+private def otherKeys := Recursion.Spine.Cons.key :: Library.Adapter.symbols.map Library.Adapter.Symbol.key
+
+private theorem symbolKey (e : Library.Adapter.Symbol) : e.key ∈ otherKeys := by
+  apply List.mem_cons_of_mem
+  apply List.mem_map_of_mem
+  cases e with
+  | boolean op => exact List.mem_append_right _ (List.mem_map_of_mem op.mem_ops)
+  | failwith => exact List.mem_append_left _ (List.mem_cons_self ..)
+  | scalar e =>
+    apply List.mem_append_left
+    apply List.mem_cons_of_mem
+    apply List.mem_map_of_mem
+    cases e <;> try decide
+    case fromNumeral k => cases k <;> decide
+    case arithmetic k o => cases k <;> cases o <;> decide
+    case comparison k o => cases k <;> cases o <;> decide
+
+/-- Check the finite naming tables, independent of the allocated carriers. -/
+private def apart (p : Library.Numbers.Profile) (D : Core.TypeModel) :=
+  ((Library.Numbers.catalogue p D).operations.map Library.Numbers.Op.key).all fun k => !otherKeys.contains k
+
+set_option maxRecDepth 4096 in
+private theorem tables (p : Library.Numbers.Profile) (D : Core.TypeModel) : apart p D := by
+  have digits : toString (32 : Nat) = "32" ∧ toString (64 : Nat) = "64" := by
+    constructor <;> cbv <;> rw [Nat.repr_of_ge (by decide), Nat.repr_of_lt (by decide)]
+    all_goals simp only [String.singleton_eq_ofList, ← String.ofList_append]; congr 1; simp
+  cases p
+  · change apart holNumbers .unit = true
+    simp only [apart, Library.Numbers.catalogue, Library.Numbers.words, Library.Numbers.wordOps, digits.1, digits.2]
+    decide +kernel
+  · change apart .isabelle .unit = true
+    simp only [apart, Library.Numbers.catalogue, Library.Numbers.words, Library.Numbers.wordOps, digits.1, digits.2]
+    decide +kernel
+
+private theorem numberKey (a : Prepared t) {k e} (found : a.numbers.lookup k = some e) :
+    k ∉ otherKeys := by
+  have test : (a.numbers.operations.map Library.Numbers.Op.key).all fun k => !otherKeys.contains k := by
+    cases t <;> first | rfl | exact tables holNumbers _ | exact tables .isabelle _
+  have mem := List.mem_of_find?_eq_some found
+  have matchKey := List.find?_some found
+  have eq : e.key = k := eq_of_beq matchKey
+  have h := List.all_eq_true.mp test e.key (List.mem_map_of_mem mem)
+  simpa [eq] using h
+
 public theorem spec (a : Prepared t) {l x y ty} {e : Library.Adapter.Symbol} (key : s.key e.name = e.key) :
     Library.Adapter.Governed a.rules a.types s ⟨l, .spec x y ty⟩ e.publication := by
   intro _ _ h
   obtain ⟨_, law⟩ := dispatch a h
-  apply law (List.cons_ne_nil _ _)
-  simpa only [Library.Adapter.Symbol.publication, List.forall_mem_singleton, key] using separate e
+  have diff : ∀ x ∈ e.publication.values, s.key x ≠ Recursion.Spine.Cons.key := by
+    simpa only [Library.Adapter.Symbol.publication, List.forall_mem_singleton, key] using separate e
+  rcases law (List.cons_ne_nil _ _) diff with scalar | arith
+  · exact scalar
+  · generalize hp : e.publication = pub at arith
+    cases arith with
+    | symbol spec _ _ =>
+      cases spec with
+      | intro found eq _ _ _ =>
+        have name := congrArg (fun k : Key => k.getLastD "") eq
+        simp [Scope.key, Library.Numbers.Op.key] at name
+        have same := (List.cons.inj (congrArg Publication.values hp)).1
+        exact (numberKey a found (by rw [name, ← same, key]; exact symbolKey e)).elim
 
 private theorem installed {ss} (b : Linked t ss) (h : Installed b.development.world s d p) :
     ∃ (w v : World) (_ : Extension v b.development.world), ∃ cs, owner b.prepared w.frame s d p v.frame cs := by
@@ -176,6 +238,35 @@ private theorem installed {ss} (b : Linked t ss) (h : Installed b.development.wo
   obtain ⟨_, reg, law⟩ := i.justified
   cases Option.some.inj (reg.symm.trans hr)
   exact ⟨before, i.world, tail, dispatch b.prepared (law.imp_right fun ⟨cs, step, _⟩ => ⟨cs, step⟩)⟩
+
+public theorem number {ss} (d : Linked t ss) {s l x ty e}
+    (job : Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
+    (found : d.prepared.numbers.lookup (s.key x.val) = some e) :
+    Library.Numbers.Specifies d.prepared.numbers s e (.spec x none ty) ∧
+      e.Realized d.development.world.frame := by
+  have different := numberKey d.prepared found
+  have matchKey := List.find?_some found
+  have eq : e.key = s.key x.val := eq_of_beq matchKey
+  have name := congrArg (fun k : Key => k.getLastD "") eq
+  simp [Scope.key, Library.Numbers.Op.key] at name
+  obtain ⟨w, v, tail, _, rule⟩ := installed d (d.development.installed job)
+  have diff : ∀ z ∈ e.publication.values, s.key z ≠ Recursion.Spine.Cons.key := by
+    simp only [Library.Numbers.Op.publication, List.forall_mem_singleton, name]
+    exact fun bad => different (bad ▸ List.mem_cons_self ..)
+  rcases rule (List.cons_ne_nil _ _) diff with scalar | arith
+  · have ex : s.key x.val ∉ Library.Adapter.externals.map Library.Adapter.Symbol.key := by
+      rintro mem
+      obtain ⟨u, _, eq⟩ := List.mem_map.mp mem
+      exact different (eq ▸ symbolKey u)
+    exact ((Library.Numbers.scalar_excludes ex _ _).1 scalar).elim
+  · generalize hp : e.publication = pub at arith
+    cases arith with
+    | symbol spec _ real =>
+      have src := spec
+      cases spec with
+      | intro key _ _ _ _ =>
+        cases Option.some.inj (key.symm.trans found)
+        exact ⟨src, real.map tail⟩
 
 public theorem numeric {ss} (d : Linked t ss) {s l ts b p}
     (job : Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)

@@ -78,6 +78,12 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   Uninterpreted opaque heads are rejected. [Numeral conversion](lem-classes.md)
   requires the visible inline Num class, a determined type and a selected
   dictionary. There is no default numeric type.
+- [Integer and word operations](lem-numbers.md) use the target-specific
+  Num and Num_extra catalogues. The HOL4 profile chooses quotient zero and
+  remainder equal to the dividend for signed division by zero. This pins
+  one completion of the unspecified HOL4 operations. Isabelle fixes those
+  same zero-divisor values. The word operations use signed comparisons
+  and unsigned division.
 - [Datatypes](lem-datatypes.md) and [numeric families](lem-numeric.md) share
   the ordered vector profile. Sized constructors have no ordinary entry at a
   sample width. [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
@@ -117,7 +123,10 @@ See the [public statements][thms] for the precise hypotheses.
   development before either lowering. Different selections can give different
   source meanings.
 - `Linked.external` needs a specification job with the symbol's publication
-  and canonical key. `Linked.numeric` needs a plain binding job publishing
+  and canonical key. `Linked.number` needs a specification job and a
+  successful number catalogue lookup. The catalogue keys are provably
+  disjoint from the scalar, Boolean and list constructor keys.
+  `Linked.numeric` needs a plain binding job publishing
   a family. These conclusions concern the final runtime, including all
   admitted size assignments. `Linked.datatypes` needs a source occurrence
   outside the three opaque scalar declarations in Num. The result gives

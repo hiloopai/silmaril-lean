@@ -6,7 +6,7 @@ public import Silmaril.Logic.Lem.Directives.Linker.Hooks
 public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 public import Silmaril.Logic.Lem.Directives.Linker.BooleanTokens
 public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Defs
-public import Silmaril.Logic.Lem.Library.Adapter.Defs
+public import Silmaril.Logic.Lem.Library.Numbers.Defs
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 
 /-! # Shared carriers and precedence of typed replacements over printer metadata -/
@@ -33,6 +33,22 @@ def atCarriers {D E : TypeModel} {a : Rules} (f : Adapter a D) (h : D = E) :
 def Prepared.library (p : Prepared t) :
     {a : Adapter (Library.Adapter.rules t p.types) p.types // a = Library.Adapter.adapterAt t p.scalars} :=
   atCarriers (Library.Adapter.adapter t p.types) p.scalars.eq_types
+
+/-- HOL4 leaves signed division at zero unspecified. Pin one admissible
+completion, with quotient zero and remainder equal to the dividend. -/
+def holNumbers := Library.Numbers.Profile.hol (fun _ => 0) id
+
+/-- Use the published operation lists. Allocation of the opaque word heads
+belongs to the datatype pass, so this catalogue makes no type proposals. -/
+def Prepared.numbers (p : Prepared t) : Library.Numbers.Catalogue (Library.Numbers.types p.types) :=
+  { target := t, opaqueNames := []
+    operations := match t with
+      | .hol => (Library.Numbers.catalogue holNumbers p.types).operations
+      | .isabelle => (Library.Numbers.catalogue .isabelle p.types).operations
+      | _ => [] }
+
+def Prepared.numberAdapter (p : Prepared t) : Adapter p.numbers.rules p.types :=
+  (atCarriers p.numbers.adapter (p.words.eq_types p.scalars)).val
 
 def Prepared.numeric (p : Prepared t) :
     {a : Adapter (Numeric.Adapter.rules t p.types) p.types // a = Numeric.Adapter.adapterAt t p.types p.vectors} :=
