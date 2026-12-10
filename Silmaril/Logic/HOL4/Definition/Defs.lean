@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.HOL4.Theory.Thms
+public import Silmaril.Logic.HOL4.Declaration.Thms
 
 @[expose] public section
 
@@ -25,19 +25,13 @@ namespace Definition
 
 variable (d : Definition S)
 
-def target : Signature O where
-  lookup q := if q = d.key then some d.scheme else S.lookup q
-  external q s h := by
-    by_cases eq : q = d.key
-    · exact eq.symm ▸ d.external
-    · exact S.external q s (by simpa [eq] using h)
+def name : FreshName S := ⟨d.key, d.external, d.fresh⟩
 
-theorem declared : d.target.lookup d.key = some d.scheme := by simp [target]
+def target : Signature O := d.name.declare d.scheme
 
-theorem inclusion : S ≤ d.target := by
-  intro q s h
-  have ne : q ≠ d.key := by rintro rfl; simp [d.fresh] at h
-  simpa [target, ne] using h
+theorem declared : d.target.lookup d.key = some d.scheme := d.name.declared _
+
+theorem inclusion : S ≤ d.target := d.name.inclusion _
 
 def ref {n : Nat} {Γ : List (Ty O n)} (σ : Fin d.scheme.params → Ty O n) :
     Term d.target Γ (d.scheme.type.subst σ) :=
@@ -58,13 +52,8 @@ noncomputable def meaning (M : Model S) : d.scheme.Meaning M.families :=
   fun σ => (d.rhs.subst σ).closed M
 
 /-- Interpret the new symbol by its right-hand side, leaving all others intact. -/
-noncomputable def expand (M : Model S) : Model d.target where
-  families := M.families
-  value q s h :=
-    if eq : q = d.key then
-      have same : d.scheme = s := Option.some.inj (d.declared.symm.trans (eq ▸ h))
-      same ▸ d.meaning M
-    else M.value q s (by simpa [target, eq] using h)
+noncomputable def expand (M : Model S) : Model d.target :=
+  d.name.assign d.scheme M (d.meaning M)
 
 end Definition
 end Silmaril.Logic.HOL4

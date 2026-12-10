@@ -1,0 +1,212 @@
+module
+
+public import Silmaril.Logic.Lem.Directives.Elaborate
+public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
+public import Silmaril.Logic.Lem.Recursion.Source.Thms
+public import Silmaril.Logic.Lem.Recursion.Ranked.Elaborate
+public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
+public import Silmaril.Logic.Lem.Recursion.Spine.Import
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Check
+
+/-! # Atomic publication of terminating recursive function groups -/
+
+@[expose] public section
+
+namespace Silmaril.Logic.Lem.Recursion.Source
+
+open Core
+open Elaboration (World Scope Publication)
+
+variable {w : World} {s : Scope} {bs : List Binding}
+
+/-- The reference executes well-founded recursion. The implementation
+uses bounded evaluation. Both agree with the least partial graph. -/
+def Accepted.primitives (q : Accepted w s bs) : Elaboration.Primitives w :=
+  letI := w.types
+  let g := q.group
+  let S := q.header.sig
+  let order := fun δ => measure (g.height (δ := δ))
+  let dec := fun δ => g.ranked_decreases w.runtime δ q.checked
+  { frag := S.fragment
+    names := q.header.lookup
+    fresh := q.header.fresh
+    unique := q.header.unique_key
+    reference := S.model fun δ => g.evalWF w.runtime δ (order δ).wf (dec δ)
+    implementation := S.model (q.eval w.runtime)
+    correct := congrArg S.model (funext fun δ =>
+      (q.eval_eq w.runtime δ).trans (g.evalWF_eq _ δ _ _).symm)
+    abstractModel := fun [_] => S.model (q.eval w.model) }
+
+theorem Accepted.install_eq (q : Accepted w s bs) : w.install q.primitives = q.world := rfl
+
+/-- Semantic policy independent of the recognizer and termination checker.
+The installed table is the unique total solution of the *least* partial
+semantics. Clause correspondence includes ordinary expression formation. -/
+def GroupDeclares (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
+    (d : Surface.Decl) (p : Publication) (after : Elaboration.Frame) : Prop :=
+  ∃ (w : World) (ts : Surface.Targets) (bs : List Binding) (h : Header w s bs) (g : Group w.frag h.sig),
+    w.frame = before ∧ d.val = .value (.recursive ts bs) ∧ Elaboration.selected target ts = true ∧
+    p = {values := h.names} ∧ (∀ i, isList (h.sig.dom i) = true) ∧
+    (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
+    letI := w.types
+    ∃ total : ∀ δ, g.Total w.runtime δ,
+      after = h.interpreted (g.extend w.runtime total)
+
+/-- A request refers to an existing function. It installs no symbols,
+equations or termination evidence and preserves the entire runtime. -/
+def Requested (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
+    (d : Surface.Decl) (p : Publication) (after : Elaboration.Frame) : Prop :=
+  ∃ w : World, ∃ ts path auto info, w.frame = before ∧
+    d.val = .directive (.termination ts path auto) ∧ Elaboration.selected target ts = true ∧
+    Directives.resolver w s.visible .function (Elaboration.components path) = some info ∧
+    info.arity > 0 ∧ p = {} ∧ after = before
+
+def Standard (w : Elaboration.Frame) : Prop :=
+  @Model.reduct w.types _ _ w.data w.runtime = @Data.model w.types ∧
+  @Model.reduct w.types _ _ w.lists w.runtime = @Lists.model w.types
+
+/-- Distinguish least-graph groups from closed definitions of curried
+functions. All rules require the original source equations. -/
+def Declares (target : Surface.Target) (w : World) (s : Scope)
+    (d : Surface.Decl) (p : Publication) (v : Elaboration.Frame) : Prop :=
+  GroupDeclares target w.frame s d p v ∨ Spine.Declares target w s d p v ∨
+    Spine.Ordered.Declares target w s d p v ∨ Ranked.Declares target w s d p v
+
+/-- Definitionally exclude unrelated declarations for composed policies. -/
+def Step (target : Surface.Target) (w : Elaboration.Frame) (s : Scope) (d : Surface.Decl)
+    (p : Publication) (v : Elaboration.Frame) (cs : List (Elaboration.DeclPremise w.frag)) : Prop :=
+  match d.val with
+  | .value (.recursive ..) => Spine.Step target w s d p v cs ∨ Spine.Ordered.Step target w s d p v cs ∨
+    Ranked.Step target w s d p v cs
+  | _ => False
+
+theorem step_iff {t w s d p v cs ts bs} (eq : d.val = .value (.recursive ts bs)) :
+    Step t w s d p v cs ↔ Spine.Step t w s d p v cs ∨ Spine.Ordered.Step t w s d p v cs ∨
+      Ranked.Step t w s d p v cs := by
+  unfold Step
+  rw [eq]
+
+def policy (target : Surface.Target) : Elaboration.Rules :=
+  { target
+    declarationStep := Step target
+    declaration := fun w s d p v =>
+      GroupDeclares target w s d p v ∨ Requested target w s d p v ∨ Spine.Cons.Imports w s d p v }
+
+/-- Stable inversion on syntax for composed declaration policies. -/
+inductive Form : Surface.DeclNode → Prop where
+  | recursive {ts bs} : Form (.value (.recursive ts bs))
+  | termination {ts path auto} : Form (.directive (.termination ts path auto))
+  | spec {x ty} : Form (.spec x none ty)
+
+theorem policy_form {t w s d p v} (h : (policy t).declaration w s d p v) : Form d.val := by
+  rcases h with ⟨_, _, _, _, _, _, e, _⟩ |
+    ⟨_, _, _, _, _, _, e, _⟩ | ⟨_, _, _, _, _, e, _⟩ <;> rw [e] <;> constructor
+
+theorem step_form {t w s d p v cs} (h : (policy t).declarationStep w s d p v cs) :
+    ∃ ts bs, d.val = .value (.recursive ts bs) := by
+  simp only [policy, Step] at h
+  split at h <;> aesop
+
+/-- Under a shared policy, unrelated declaration rules must not provide
+another interpretation of this particular node. -/
+def Governed (r : Elaboration.Rules) (d : Surface.DeclNode) : Prop :=
+  (∀ w s span p v, r.declaration w s ⟨span, d⟩ p v →
+    (policy r.target).declaration w s ⟨span, d⟩ p v) ∧
+  (∀ w s span p v cs, r.declarationStep w s ⟨span, d⟩ p v cs →
+    (policy r.target).declarationStep w s ⟨span, d⟩ p v cs)
+
+theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
+    (hp : p = {values := x.accepted.header.names}) :
+    GroupDeclares t w.frame s d p x.accepted.world.frame := by
+  let _ := w.types
+  exact ⟨w, _, _, _, _, rfl, x.source, x.active, hp, x.lists, x.accepted.source, _,
+    congrArg x.accepted.header.interpreted
+      (x.accepted.expand_eq w.runtime)⟩
+
+/-- Select the premise-bearing rules for a singleton with type parameters,
+extra arguments or patterns on the heads of a list. -/
+def curried (s : Scope) (b : Binding) : Bool :=
+  (b.head matches .function _ (_ :: _ :: _)) ||
+    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty) ||
+    match b.body.val with
+    | .cases (some _) (_ :: (⟨_, .cons h _⟩, _) :: rest) =>
+      !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+    | _ => false
+
+def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
+    (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl) (p : Publication) :
+    Elaboration.Check (Elaboration.Installation w s d p) := do
+  let fuel := 4 * (d.span.stop.offset - d.span.start.offset) + 1
+  (check w s t fuel d).bind fun x => do
+    if hp : p = {values := x.accepted.header.names} then
+      return ⟨w.install x.accepted.primitives, .install w _ (by simp [hr]), r, hr, by
+        rw [x.accepted.install_eq]
+        exact inc.2.2.1 _ _ _ _ _ (.inl (x.declares hp))⟩
+    else Elaboration.reject d.span "recursive publication does not match group names"
+
+/-- Components may be combined using `Rules.Included` and `Hooks.orElse`.
+Use the full adapter below for declarations with expression premises. -/
+def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
+    (D : TypeModel) : Elaboration.Hooks (some r) D where
+  plan target s d := match d.val with
+    | .spec x .. => if s.key x.val = Spine.Cons.key then some (.ok {values := [x.val]}) else none
+    | .value (.recursive ts clauses) =>
+      if Elaboration.selected target ts then some (.ok {values := (clauses.map name).eraseDups})
+      else none
+    | .directive (.termination ts ..) =>
+      if Elaboration.selected target ts then some (.ok {}) else none
+    | _ => none
+  install w hr _ s d p _ := match src : d.val with
+    | .spec x .. =>
+      if s.key x.val = Spine.Cons.key then
+        some (Spine.Cons.install w hr s d p (fun v h => inc.2.2.1 _ _ _ _ v (.inr (.inr h))))
+      else none
+    | .value (.recursive ..) => some (installRecursive t r inc w hr s d p)
+    | .directive (.termination ts path auto) => some <|
+      match found : Directives.resolver w s.visible .function (Elaboration.components path) with
+      | none => Elaboration.reject d.span "unknown function in termination directive"
+      | some info =>
+        if ok : Elaboration.selected t ts = true ∧ info.arity > 0 ∧ p = {} then
+          .ok ⟨w, .id w, r, hr, inc.2.2.1 _ _ _ _ _
+            (.inr (.inl ⟨w, ts, path, auto, info, rfl, src, ok.1, found, ok.2.1, ok.2.2, rfl⟩))⟩
+        else Elaboration.reject d.span "invalid termination directive"
+    | _ => none
+
+/-- Component for the standard file compiler. No additional primitive basis is required. -/
+def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t) D :=
+  fun r component => { hooksIn t r component.rules D with
+    installStep w hr _ s d p go := match src : d.val with
+      | .value (.recursive ts [b]) =>
+        if !(curried s b) then none else some <|
+          if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
+            if b.body.val matches .ite .. then
+              Ranked.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
+                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr h)))
+            else if Spine.Ordered.handles b then
+              (Spine.Ordered.lowerWith w s go b).bind fun x =>
+                let ⟨u, implements⟩ := x.plan.code.body x.compiled
+                let f := Elaboration.Extension.add w _ x.plan.sig.scheme u x.plan.fresh
+                let cs := x.plan.code.premises
+                have step : Spine.Ordered.Step t w.frame s d p (x.plan.output u) cs :=
+                  ⟨ts, b, x.plan, u, src, ok.1, ok.2, rfl, ⟨x.compiled⟩, implements, rfl⟩
+                .ok (Elaboration.Installation.step f hr cs
+                  (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inr (.inl step)))) x.children)
+            else
+              (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
+                let u := q.body w.data w.lists
+                let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
+                let cs := [o.nil, o.cons]
+                have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
+                  unfold Spine.Step
+                  rw [src]
+                  exact ⟨b, o.toPlan, u, rfl, ok.1, ok.2, rfl, ⟨q⟩, q.implements _ _, rfl⟩
+                .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inl step)))
+                  (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
+                    (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
+          else Elaboration.reject d.span "inactive or mismatched recursive publication"
+      | _ => none }
+
+def hooks (t : Surface.Target) (D : TypeModel) : Elaboration.Hooks (some (policy t)) D :=
+  (adapter t D).hooks
+
+end Silmaril.Logic.Lem.Recursion.Source

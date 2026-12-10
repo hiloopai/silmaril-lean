@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Compare symbolic vector cases with pinned Lem and probe its OCaml slice helper."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from check import URL, fetch, run
+
+CASES = b"""
+module
+meta import Lean.Data.Json
+import Silmaril.Logic.Lem.Numeric.Adapter.Tests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Tests
+import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
+open Silmaril.Logic.Lem.Numeric.Adapter
+#eval IO.println (Lean.toJson (Tests.referenceCases ++ Standard.Tests.referenceCases, Standard.Tests.productCases)).compress
+"""
+
+CLASSES = r"""
+module
+meta import Lean.Data.Json
+import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Tests
+import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
+open Silmaril.Logic.Lem Numeric.Adapter.Constrained
+#eval show IO Unit from do
+  let some dir ← IO.getEnv "LEMLIB" | throw (IO.userError "missing LEMLIB")
+  let bool ← IO.FS.readFile (dir ++ "/bool.lem")
+  let basic := (← IO.FS.readFile (dir ++ "/basic_classes.lem")).splitOn "\n"
+  let lines := [(5,5), (22,25), (275,278)].flatMap fun (a,b) => (basic.drop (a-1)).take (b+1-a)
+  let ss := [("bool.lem", bool), ("basic_classes.lem", String.intercalate "\n" lines)]
+  for target in [Surface.Target.hol, .isabelle] do
+    let .ok seed := Standard.linkSources target ss
+      | throw (IO.userError s!"could not link the equality declarations for {repr target}")
+    let clients := Tests.comparisons.map fun (name, text, _, expected) => (name, text, expected)
+    for (name, text, expected) in ("rowEq", Tests.rowEq, some [true, false]) :: clients do
+      let client := [("client.lem", text)]
+      let batch := Integration.run target (client ++ ss)
+      let later := (Standard.linkAfter seed client).map fun d => d.development.claims.map Elaboration.Claim.run
+      let values := expected.map (List.replicate 22 true ++ ·)
+      unless batch.toOption == values && later.toOption == values do
+        throw (IO.userError s!"unexpected {repr target} results for {name}: {repr batch}, {repr later}")
+  IO.println (Lean.toJson (Tests.extracts, Tests.comparisons, Tests.rowEq)).compress
+"""
+
+PROBE = """
+let xs = Vector.make_vector [true; false; true] 3
+let () =
+  let Vector.Vector supplied = Vector.vector_slice 1 2 xs in
+  let Vector.Vector converted = Vector.vector_slice 1 (2 - 1) xs in
+  assert (supplied = [|false; true|]);
+  assert (converted = [|false|]);
+  assert (try ignore (Vector.vector_access 3 xs); false with Invalid_argument _ -> true)
+"""
+
+
+def check_product(name, text, work, translate):
+    # The pinned normalizer aborts on a product of variables before a typing decision.
+    (work / "demo.lem").write_text(text, encoding="utf-8")
+    result = translate("-ident")
+    if (result.returncode != 2 or 'types.ml", line 1163' not in result.stderr
+            or "Assertion failed" not in result.stderr):
+        raise SystemExit(f"{name} unexpected nonlinear Lem result\n{result.stderr}")
+
+
+def check_classes(src, work, translate):
+    module = "+Silmaril.Logic.Lem.Numeric.Adapter.Constrained"
+    run("lake", "build", "--wfail", module + ".Tests", module + ".Integration")
+    extracts, (cases, row_eq) = json.loads(
+        run("lake", "env", "lean", "--stdin", input=CLASSES.encode(),
+            env=dict(os.environ, LEMLIB=str(src / "library")))
+    )
+    bools = (src / "library/bool.lem").read_text().splitlines()
+    basic = (src / "library/basic_classes.lem").read_text().splitlines()
+    pinned = [bools[14:19] + bools[104:110], basic[21:25], basic[274:278]]
+    if extracts != ["\n".join(line.rstrip() for line in part) for part in pinned]:
+        raise SystemExit("the class fixtures differ from pinned Bool or Basic_classes")
+    differences = set()
+    for name, (text, (upstream, expected)) in cases:
+        (work / "demo.lem").write_text(text, encoding="utf-8")
+        result = translate("-ident")
+        if result.returncode != int(not upstream) or (not upstream and "Type error" not in result.stderr):
+            raise SystemExit(f"{name} unexpected Lem result\n{result.stderr}")
+        if upstream != (expected is not None):
+            differences.add(name)
+    if differences != {"weakIndex", "sliceCall"}:
+        raise SystemExit(f"unexpected class acceptance differences {sorted(differences)}")
+    check_product("rowEq", row_eq, work, translate)
+    print(f"{len(cases)} class comparisons, {len(differences)} expected differences, "
+          "rowEq checked separately (pinned normalization abort), "
+          "22 Bool assertions on both targets with Standard.linkSources and linkAfter")
+
+
+def check(work, remote):
+    src = fetch(work, remote)
+    run("make", "bin/lem", cwd=src)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Adapter.Tests",
+        "+Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests")
+    cases, products = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
+    original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
+    differences = set()
+
+    def translate(target):
+        return subprocess.run(
+            [src / "bin/lem", target, "-wl", "ign", "demo.lem"], cwd=work,
+            env=dict(os.environ, LEMLIB=str(src / "library")), timeout=60,
+            capture_output=True, text=True,
+        )
+
+    for name, (text, (upstream, embedded)) in cases:
+        if name in ("implicit", "annotated"):
+            bindings = ("test11", "test14", "test15", "test16", "test19")
+        elif name in ("test11", "test19"):
+            bindings = (name,)
+        else:
+            bindings = ()
+        for ident in bindings:
+            binding = next(line for line in original if line.startswith(f"let {ident} "))
+            if binding.rstrip() not in text.splitlines():
+                raise SystemExit(f"{ident} differs from the pinned binding in {name}")
+        (work / "demo.lem").write_text(text, encoding="utf-8")
+        result = translate("-ident")
+        if result.returncode != int(not upstream) or (not upstream and "Type error" not in result.stderr):
+            raise SystemExit(f"{name} unexpected Lem result\n{result.stderr}")
+        if upstream != embedded:
+            differences.add(name)
+        if name == "middle":
+            result = translate("-ocaml")
+            if result.returncode != 1 or "does not contain constant 'Vector.vector_slice'" not in result.stderr:
+                raise SystemExit(f"unexpected OCaml translation result\n{result.stderr}")
+    if differences != {"atEnd", "nth", "cut", "pick", "test19", "annotated",
+                        "sumIndex", "sumSlice", "sumCall", "scaledIndex"}:
+        raise SystemExit(f"unexpected acceptance differences {sorted(differences)}")
+
+    accepted = 0
+    for name, (text, embedded) in products:
+        check_product(name, text, work, translate)
+        accepted += embedded
+    print(f"{len(products)} product cases abort in pinned normalization, "
+          f"Standard accepts {accepted} and rejects {len(products) - accepted}")
+
+    lib = src / "ocaml-lib"
+    (lib / "probe.ml").write_text(PROBE, encoding="utf-8")
+    run("ocamlc", "-o", "probe", "nat_num.mli", "nat_num.ml", "vector.mli", "vector.ml",
+        "probe.ml", cwd=lib)
+    run(lib / "probe", cwd=lib)
+    print(f"{len(cases)} cases, {len(differences)} expected acceptance differences, OCaml probes passed")
+    check_classes(src, work, translate)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2:
+        raise SystemExit("usage: python3 tests/lem/numeric.py [LEM_GIT_REPOSITORY]")
+    with tempfile.TemporaryDirectory() as tmp:
+        check(Path(tmp), str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL)

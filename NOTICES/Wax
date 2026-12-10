@@ -1,4 +1,4 @@
-The Wax formalization (Silmaril/Wasm/Wax, tools/wax, tests/wax, docs/projects/wasm-wax.md)
+The Wax formalization (Silmaril/Wasm/Wax, tools/wax, tests/wax, docs/projects/wasm/wasm-wax.md)
 transcribes the grammar, abstract syntax and lowering rules of Wax, and its test inputs
 include examples from the Wax README and documentation, from
 

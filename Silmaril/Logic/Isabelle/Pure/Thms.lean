@@ -14,6 +14,21 @@ universe u
 
 variable {S T : HolSig} {Γ : List Ty} {p : Formula}
 
+/-- Substitute object terms for the ambient indices, lifting at every binder. -/
+theorem Formula.WellFormed.subst {Δ : List Ty} (hp : p.WellFormed S Γ) (σ : Nat → Tm)
+    (hσ : ∀ i B, Γ[i]? = some B → B.WellFormed S.sig.tyOps → HasType S.sig Δ (σ i) B) :
+    (p.subst σ).WellFormed S Δ :=
+  Proofs.Logic.Isabelle.Pure.subst_wellFormed hp σ hσ
+
+/-- Substitution preserves satisfaction when the replacements realize the source valuation. -/
+theorem holds_subst_iff {Δ : List Ty} {M : Model.{u} S} {ρ : TypeValuation.{u}}
+    {ν : FreeEnv M.object ρ} {π : Nat → Prop} (hp : p.WellFormed S Γ) (σ : Nat → Tm)
+    (η : BoundEnv M.object ρ Γ) (ξ : BoundEnv M.object ρ Δ)
+    (hs : ∀ i B (hi : Γ[i]? = some B), B.WellFormed S.sig.tyOps →
+      Eval M.object ρ ν ξ (σ i) B (η i B hi)) :
+    Holds M ρ ν π ξ (p.subst σ) ↔ Holds M ρ ν π η p :=
+  Proofs.Logic.Isabelle.Pure.holds_subst_iff hp σ η ξ hs
+
 theorem Formula.WellFormed.of_le (h : S ≤ T) (hp : p.WellFormed S Γ) :
     p.WellFormed T Γ :=
   Proofs.Logic.Isabelle.Pure.wellFormed_of_le h hp
@@ -54,12 +69,21 @@ theorem Derives.map_cut (d : Derives E Γ H p) (h : S ≤ T) {F : Set (Sentence 
     (he : ∀ φ ∈ E, Derives F [] [] φ.val) : Derives F Γ H p :=
   Proofs.Logic.Isabelle.Pure.map_cut h he d
 
+/-- Rules can change the bound environment but keep all free parameters fixed.
+For this valuation, global leaves only need to hold in the empty bound environment. -/
+theorem Derives.sound_at (d : Derives E Γ H p) (M : Model.{u} S)
+    (ρ : TypeValuation.{u}) (ν : FreeEnv M.object ρ) (π : Nat → Prop)
+    (hE : ∀ φ ∈ E, Holds M ρ ν π BoundEnv.empty φ.val)
+    (η : BoundEnv M.object ρ Γ) (hH : ∀ q ∈ H, Holds M ρ ν π η q) :
+    Holds M ρ ν π η p :=
+  Proofs.Logic.Isabelle.Pure.sound_at d M ρ ν π hE η hH
+
 /-- The model validates the global axioms at all valuations. Local hypotheses
 need hold only at the valuation of the conclusion. -/
 theorem Derives.sound (d : Derives E Γ H p) (M : Model.{u} S)
     (hM : ∀ φ ∈ E, Valid M φ) (ρ : TypeValuation.{u}) (ν : FreeEnv M.object ρ)
     (π : Nat → Prop) (η : BoundEnv M.object ρ Γ) (hH : ∀ q ∈ H, Holds M ρ ν π η q) :
     Holds M ρ ν π η p :=
-  Proofs.Logic.Isabelle.Pure.sound d M hM ρ ν π η hH
+  d.sound_at M ρ ν π (fun φ he => hM φ he ρ ν π) η hH
 
 end Silmaril.Logic.Isabelle.Pure

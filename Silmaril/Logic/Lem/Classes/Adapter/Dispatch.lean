@@ -1,0 +1,143 @@
+module
+
+public import Silmaril.Logic.Lem.Classes.Adapter.Context
+
+/-! # Class names, active methods and overload dispatch in a Lem scope -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Classes.Adapter
+open Elaboration (Namespace Key)
+
+/-- Only the class parameter ranges over types. A class name is never
+introduced as a Core type constructor. -/
+def classKey (ns : Namespace) : Key → Option Key
+  | [] => none
+  | [x] => ns.symbols.sources.findSome? fun (key, d) => do
+      let .classDef _ name _ _ := d | none
+      guard (name.val == x && key.getLast? == some x)
+      return key
+  | x :: y :: xs => (ns.modules.lookup x).bind (fun m => classKey m (y :: xs))
+
+mutual
+
+/-- Search only namespaces reachable from the current file. Structural
+recursion keeps global-name dispatch reducible in the kernel. -/
+def hasMetadata (k : Key) : Namespace → Bool
+  | .table _ _ mods info => (info.sources.lookup k).isSome || hasMetadata.modules k mods
+
+def hasMetadata.modules (k : Key) : List (String × Namespace) → Bool
+  | [] => false
+  | (_, m) :: rest => hasMetadata k m || hasMetadata.modules k rest
+
+end
+
+/-- An import need not be opened to make its instances available. -/
+theorem hasMetadata_table (k path : Key) (vs : List (String × Key))
+    (mods : List (String × Namespace)) (info : Elaboration.Symbols) :
+    hasMetadata k (.table path vs mods info) =
+      ((info.sources.lookup k).isSome || mods.any fun m => hasMetadata k m.2) := by
+  have same : hasMetadata.modules k mods = mods.any (fun m => hasMetadata k m.2) := by
+    induction mods with | nil => rfl | cons m ms ih => cases m; simp [hasMetadata.modules, ih]
+  rw [hasMetadata, same]
+
+-- Kernel conversion follows an unopened import without inspecting the declaration.
+example (d : Surface.DeclNode) :
+    let a := Namespace.table ["A"] [] [] {sources := [(["A", "x"], d)]}
+    let ns := Namespace.mk [] [] [("A", a)]
+    hasMetadata ["A", "x"] ns = true ∧ hasMetadata ["A.x"] ns = false := ⟨rfl, rfl⟩
+
+def lookupClass (ns : Namespace) (cs : List Class) : Source.Lookup := fun path => do
+  let k ← classKey ns (Elaboration.components path)
+  cs.find? (fun c => c.path == k)
+
+/-- Factory identities are private. The declaration offset distinguishes
+even overlapping instances of the same class in one file. -/
+def factoryName (span : Surface.Span) : String := "#instance:" ++ toString span.start.offset
+
+def activeFields (target : Surface.Target) (d : Surface.DeclNode) (c : Class) : List c.Field :=
+  (List.finRange c.methods.length).filter fun i => Source.visible d target (c.methods.get i).1 i.val
+
+/-- These keys exist only in the checking view of an inactive field.
+They have no publication or runtime symbol. -/
+def inactiveKey (c : Class) (i : c.Field) : Key := "#inactive" :: c.path ++ [(c.methods.get i).1]
+
+mutual
+
+def Context.inactiveScope (ctx : Context) : Namespace → Namespace
+  | .table path vs mods info =>
+    let hidden := ctx.inactive.flatMap fun (k, ⟨c, i⟩) =>
+      match info.sources.lookup c.path with
+      | some (.classDef _ _ _ ms) =>
+        match ms[i.val]? with
+        | some m => (m.name.val :: m.ascii.toList).map fun x => (x, k)
+        | none => []
+      | _ => []
+    .table path (vs ++ hidden) (ctx.inactiveModules mods) info
+
+def Context.inactiveModules (ctx : Context) : List (String × Namespace) → List (String × Namespace)
+  | [] => []
+  | (x, ns) :: ms => (x, ctx.inactiveScope ns) :: ctx.inactiveModules ms
+
+end
+
+def Context.fieldScope (ctx : Context) (ns : Namespace) (c : Class) (i : c.Field) : Namespace :=
+  if (ctx.inactive.lookup (inactiveKey c i)).isSome then ctx.inactiveScope ns else ns
+
+def Context.fieldView (ctx : Context) (w : Elaboration.World) (c : Class) (i : c.Field) : Elaboration.World :=
+  let hidden := (ctx.inactive.lookup (inactiveKey c i)).isSome
+  Link.view w fun k =>
+    if hidden then
+      match ctx.inactive.lookup k with
+      | some ⟨d, j⟩ => some ⟨_, .method d j⟩
+      | none => ctx.names w k
+    else ctx.names w k
+
+def qualifiedTag (name : String) := "#qualified:" ++ name
+
+/-- Reserve both primary and alternate spellings by their canonical
+subject. Looking up qualified spellings follows the ordinary precedence
+of local values over module prefixes. -/
+def overloaded (ns : Namespace) (xs : Key) : Bool :=
+  ((ns.resolve default xs).toOption).any fun k =>
+    hasMetadata (k.val.dropLast ++ [qualifiedTag (k.val.getLast?.getD "")]) ns
+
+def reserved (ns : Namespace) : Surface.ExprNode → Bool
+  | .ident p => overloaded ns (Elaboration.components p)
+  | _ => false
+
+/-- Split flat tuple formals for the ordinary inference engine. The
+mixed rule checks the original patterns using the shared checker. -/
+def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
+  let xs := match p.val with
+    | .tuple xs => xs
+    | .paren ⟨_, .tuple xs⟩ => xs
+    | _ => [p]
+  guard (!xs.isEmpty && xs.all fun x => (Elaboration.simple x).any fun arg => arg.2.isNone)
+  return xs
+
+/-- Plan implicit generalization only for annotation-free definitions that
+may need dictionaries. The shared resolver checks the actual occurrences
+and all shadowing at installation time. Other forms stay with the linker. -/
+def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool
+  | 0, _ => none
+  | n+1, t =>
+    let go := implicitUse ns n
+    let group := fun (es : List Surface.Expr) => (es.mapM go).map (·.any id)
+    match t.val with
+    | .ident _ => some (reserved ns t.val)
+    | .lit (.bool _) => some false
+    | .paren e | .block e => go e
+    | .app f x => group [f, x]
+    | .binop a op b => go ⟨t.span, Elaboration.operatorApp a op b⟩
+    | .cons a b => go ⟨t.span, Elaboration.operatorApp a ⟨t.span, "::"⟩ b⟩
+    | .lambda ps body => do
+      guard (ps.all fun p => (formalGroup p).isSome)
+      go body
+    | .letIn b body => do
+      let (_, rhs) ← Elaboration.bindingRhs b
+      group [rhs, body]
+    | .tuple es | .list es => group es
+    | .ite c a b => group [c, a, b]
+    | _ => none
+
+end Silmaril.Logic.Lem.Classes.Adapter

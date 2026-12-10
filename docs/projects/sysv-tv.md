@@ -38,7 +38,7 @@ structure Meaning.Refines (lo hi : Meaning sig) : Prop where   -- lo refines hi
 Meanings come from three places:
 
 - **C** (`C.CFn.meaning`): the Cerberus meaning. It runs the Core procedure that the Lean port of
-  Cerberus's elaborator gives for the function's typed Ail ([Cerberus guide](cerberus.md)),
+  Cerberus's elaborator gives for the function's typed Ail ([Cerberus guide](compilers/cerberus.md)),
   as the whole program: the procedure frame sits on the empty caller continuation. Core runs on
   in the caller's continuation after a return, so a meaning quantified over continuations would
   be safe nowhere (some continuation goes wrong after the return,
@@ -208,6 +208,6 @@ make project-tool && make project-check     # sil project lint, dump, check, sql
 The generic cut-point simulation (`Silmaril.Compiler.CompilesTo.Sim`) and the C function data
 (`CFn`, `ElabAil`, `ElaboratesTo`) follow an earlier design for statements of the form "this C
 compiles to this x86 code". The shapes are new. The C side uses the Lean port of
-Cerberus ([Cerberus guide](cerberus.md), `NOTICES/Cerberus`). The example's objects are gcc
+Cerberus ([Cerberus guide](compilers/cerberus.md), `NOTICES/Cerberus`). The example's objects are gcc
 output for the example's own source, built from the `gcc:14.2.0` image pinned in `build.sh`.
 They contain no library code (`-ffreestanding`, no linking).

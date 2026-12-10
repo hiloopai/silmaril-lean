@@ -7,7 +7,7 @@ module
 
 The source strings use the wiki's model-specific syntax. FRACTRAN literals
 store the ordered numerator and denominator pairs. Model conventions and
-sources are given in `docs/projects/bbchallenge-cryptids.md`.
+sources are given in `docs/projects/computability/bbchallenge-cryptids.md`.
 -/
 
 namespace Silmaril.Computability.BusyBeaver.Cryptids

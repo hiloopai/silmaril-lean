@@ -5,7 +5,7 @@ public import Silmaril.Proofs.Wasm.SpecTec.Sim20.Bridge
 /-!
 # The 2.0 whole-step bridge: what is proved
 
-Namespace `Silmaril.Wasm.SpecTec.Sim20.Whole`; see `docs/projects/wasm-spec-bridge.md`.
+Namespace `Silmaril.Wasm.SpecTec.Sim20.Whole`; see `docs/projects/wasm/wasm-spec-bridge.md`.
 
 * **`not_wholeStepBwd`**: `Sim20.Task.wholeStepBwd` (the backward half at any builtins, from a
   typed image) is false: `memory.grow-fail` fires without a memory at every builtins, where V2

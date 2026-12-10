@@ -4,7 +4,7 @@ public import Silmaril.Numeric.Gregorian.Defs
 
 /-! # A text profile of POSIX.1-2024 `strftime`
 
-See `docs/projects/posix-strftime.md` for the source pins and domains.
+See `docs/projects/numerics/posix-strftime.md` for the source pins and domains.
 -/
 
 @[expose] public section

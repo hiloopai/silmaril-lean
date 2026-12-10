@@ -1,0 +1,574 @@
+# Isabelle/HOL object logic and Lem library primitives
+
+The [native theory](../../../Silmaril/Logic/Isabelle/HOL/Native/Defs.lean)
+interprets Isabelle object operations in the shared HOL term language.
+The [Boolean compiler](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Inline.lean)
+uses these terms to eliminate resolved Lem primitives. Its output can
+be proved in the initial HOL signature, which has no user constants.
+
+## A parsed Boolean proof
+
+```lem
+open import Bool
+let by_eq (p : bool) (q : bool) = imp (equiv p q) (imp p q)
+assert equality_use : by_eq true (not false)
+```
+
+[The Lean example](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Example.lean)
+compiles the open function body. The two innermost variables become
+free HOL names 0 for `q` and 1 for `p`. The canonical keys are
+`["Bool", "<->"]` and `["Bool", "-->"]`. The resulting judgment is
+`Trueprop ((p = q) ⟶ (p ⟶ q))`.
+
+1. Assume `Trueprop (p = q)` and `Trueprop p` locally.
+2. Use `eq_reflection` to obtain Pure equality `p ≡ q`. Substitute
+   in the context `Trueprop □` to get `Trueprop q`.
+3. Discharge both assumptions by Pure and object implication introduction.
+
+[The proof tree](../../../Silmaril/Logic/Isabelle/HOL/Native/Derivation.lean)
+works already in the four-rule presentation. There are no global premises.
+`by_eq` transfers the result for all Boolean arguments. The example uses
+`True` and `¬False`, so both premises hold. `inequivalent` rules out a
+premise-free proof of the compiled comparison of true with false.
+
+[`Example.verified`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Parsed.lean)
+checks parsing and linking of the displayed client in the canonical Bool
+scope using [`lem_files%` and `lem_claim%`](../../../Silmaril/Logic/Lem/Shallow/Notation.lean).
+It identifies the actual typed definition, assertion, and their
+qualified keys. The assertion holds in the designated runtime, at every
+abstract type interpretation, and under the general Isabelle translation.
+`verified_import` specializes this result to the exports of **any**
+successful `Library.Boolean.Import .isabelle empty ops ds`. The Lean
+theorem contains the client text. Loading the complete upstream library
+file is a separate executable check.
+
+## Write a checked object judgment
+
+The [Isabelle quotation interface](isabelle-quotations.md) accepts typed
+binders and named variables. For example,
+`isa%[S; p :: bool := 1, q :: bool := 0 | Trueprop (p = q ⟶ p ⟶ q)]`
+builds the same certificate as `transport` below. The individual
+constructors remain useful when composing existing certificates.
+
+```lean
+module
+import Silmaril.Logic.Isabelle.HOL.Native.Derivation
+
+open Silmaril.Logic
+open scoped Silmaril.Logic.Isabelle.HOL.Native Silmaril.Logic.Isabelle.HOL.Shallow
+
+noncomputable def transport (S : Institution.Metatheory.HolSig) :=
+  let wf : HOLLight.Ty.bool.WellFormed S.sig.tyOps := trivial
+  let p := HOLLight.Shallow.Quote.fvar.{0} (sig := S.sig) (Γ := []) 1 wf
+  let q := HOLLight.Shallow.Quote.fvar.{0} (sig := S.sig) (Γ := []) 0 wf
+  isa_prop% ((p =ᵢ q) ⟶ᵢ (p ⟶ᵢ q))
+
+example (S : Institution.Metatheory.HolSig) :
+    Isabelle.Derivation.Proof (Isabelle.HOL.Native.theory.obj S) ∅ [] [] (transport S).formula :=
+  Isabelle.HOL.Native.transport Isabelle.HOL.Native.includes (S := S)
+    (HOLLight.HasType.fvar 1 (A := .bool) trivial) (HOLLight.HasType.fvar 0 (A := .bool) trivial)
+```
+
+The scoped `⟶ᵢ` builds a HOL Boolean. `⟹ᵢ` builds a Pure implication.
+`isa_forall%` and `isa_exists%` bind the nearest object index in a
+Boolean quotation. `isa_all%` binds an index in a Pure quotation.
+`Native.atomize_all` proves the pointwise correspondence under Trueprop.
+[An example with two binders](../../../Silmaril/Logic/Isabelle/HOL/Native/Examples.lean)
+proves validity of `∀p. ∃q. q = (if p then False else True) ∧ q = (¬p)`
+in every standard model. `Native.sound` interprets a Pure derivation of
+a quotation when its global premises are valid and its local hypotheses
+hold at the valuation of the conclusion.
+
+## What the theory presents
+
+[HOL.thy][hol] declares Trueprop, implication, equality and definite
+description. Equality here is actual carrier equality. Implication uses
+the shared equality-based encoding and satisfies `impI` and `mp`.
+After this interpretation, use the shared terms for True, All, Ex,
+False, Not and disjunction. `⟷` abbreviates equality at type bool.
+
+* `andTerm` expands Isabelle's `∀R. (P ⟶ Q ⟶ R) ⟶ R`.
+  `conj_eq` proves agreement with HOL Light's distinct conjunction term.
+  `andQuote` therefore exposes the shared Boolean semantics.
+* `ifTerm` uses the predicate
+  `(P = True ⟶ z = x) ∧ (P = False ⟶ z = y)`.
+  `branches_iff` characterizes its unique solution. By
+  `description_if`, **any** interpretation of `The` satisfying
+  `the_eq_trivial` must return that solution. The term uses shared
+  Hilbert selection. No equality between `THE` and `SOME` on
+  non-unique predicates is needed.
+
+`Native.theory` joins the [four schemas](isabelle-institutions.md) with
+Pure universal closures of eta-expanded `ext`, `the_eq_trivial`,
+`True_or_False` and [`someI` from Hilbert_Choice.thy][choice].
+Each has a [typed quotation](../../../Silmaril/Logic/Isabelle/HOL/Native/Rules.lean).
+`selection` specializes the choice rule twice and derives the object
+implication. `subst` derives substitution by reflection for typed,
+locally closed operands in a judgment context with one hole.
+
+[`models_iff`, `inclusion_isIso` and `entails_iff`](../../../Silmaril/Logic/Isabelle/HOL/Native/Thms.lean)
+use the existing Pure axiom functor. In arbitrary model universes the
+inclusion preserves the model class, induces an institutional
+isomorphism and leaves semantic consequence unchanged for the same
+premises. This uses nonempty carriers, two-valued Booleans, full
+function spaces and classical selection. It gives no proof of
+deductive conservativity or completeness.
+
+## Primitive and operand obligations
+
+| Entry point | What is checked |
+| --- | --- |
+| [`primitive_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Primitives.lean) | The whole curried function of a resolved Bool reference agrees under the shared structural carrier encoding. No target slot equation is required. |
+| [`Boolean.installed_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Adapter.lean) | For the general library linker, use the actual key and scheme, designated carriers, and the symbol realization supplied by [`Library.Adapter.installed`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean). The same curried term denotes the encoded runtime reference. |
+| [`inline?`, `Inlined.eval_iff`](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Thms.lean) | The executable pass accepts Boolean literals, Boolean locals, saturated applications of the six Bool symbols and the Boolean instance of the data conditional. Erasure identifies the original source term. Corresponding locals give equal values, including false. |
+| `Inlined.valid_iff`, `compare`, `extended_iff`, `runtime_iff` | Both directions hold for validity, the generic linked compiler, and transport through checked world extensions. The runtime comparison uses the original designated carriers. |
+| `Inlined.transfer` | A proof tree and validity of its additional global premises in one expanded model imply the source conclusion for every local assignment. |
+| `conditional_eval` | For an arbitrary result type, supply an equivalence at this assignment and evaluations of the guard and two arms. |
+| [`all_eval`, `every_eval`, `someWhere_eval`, `singleton_eval_of_embedding`](../../../Silmaril/Logic/Lem/ToIsabelle/Quantifiers.lean) | Unbounded quantification uses a carrier bijection and pointwise predicate agreement. Singleton membership needs only an injection and a [source equality test](lem-sugar.md) certified by `Sugar.EqualityAt`. |
+
+[Bool's source checker][checker] verifies selected equations.
+`Import.source`, `Import.resolves` and `Op.lookup` pin the definitions,
+aliases and resolved symbols. `Equation.realizes` and `applied_iff`
+characterize source and target results by the same truth table. The
+[original library][bool] maps five operations to Isabelle syntax and
+defines xor inline by negated equivalence. The [Eq bool instance][eq]
+uses `equiv`. An arbitrary overloaded comparator still needs its own
+equality law. No spelling or backend quotation proves that law.
+
+The executable Boolean pass handles the monomorphic Bool world. It rejects
+partial applications, other references and wrong instances. Curried
+quotations and the quantifier laws are separate compositional APIs.
+The [general compiler](lem-isabelle.md) still handles remaining primitives
+through checked linkage. Ground equivalences can vary with nominal
+arguments and type assignments.
+
+## Equality and products
+
+[Basic_classes][basic] selects structural equality for `(=)`, `pairEqual`
+and the tuple equalities on Isabelle. Structural inequality negates this
+equality. There are two distinct reasons to reject a direct use of other
+externals.
+
+| Source names | Pinned Isabelle backend |
+| --- | --- |
+| `defaultCompare`, `defaultLess`, `defaultLessEq`, `defaultGreater`, `defaultGreaterEq` | Explicitly undefined. These declarations do not denote Isabelle's `undefined` or specify an order. |
+| `pairEqualBy` | Unavailable for Isabelle. Only the OCaml and Coq targets have replacements. |
+
+Both kinds of signature remain available to the type checker.
+[Library.Basic.unavailableImport](../../../Silmaril/Logic/Lem/Library/Basic/Thms.lean)
+excludes a shallow value at any spelling that resolves to the key,
+provided the final runtime and the type-only registry are disjoint.
+
+[The equality bridge](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Equality.lean)
+proves an exact criterion for replacing a *curried* comparator by HOL
+equality. At the chosen type assignment, it must return true exactly on
+equal inputs. `selected_iff` applies this test to the dictionary selected
+by the [class compiler](lem-classes.md), assuming the standard data
+operations. A method's spelling does not imply this law. For a lawful
+comparator, `compare_iff` compares the original translation with the
+equation compiled in a frame containing only the two operands' references.
+
+For `Basic_classes.unsafe_structural_equality` the
+[library](../../../Silmaril/Logic/Lem/Library/Basic/Operations.lean)
+proves the law by quantifying over all Boolean predicates. In particular
+the predicate recognizing the first operand distinguishes it from every
+unequal second operand. This is classical at function types.
+[`Basic.installed_eval`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Adapter.lean)
+takes the realization and lookup at the canonical key and scheme. It
+transports the entire function to the object equality constant under a
+carrier bijection at the chosen assignment. `installed_compare` removes
+the outer comparison's slot and preserves the family judgment at all
+assignments. The operands can still contain linked references.
+[Inlining](#inlining-a-resolved-equality-instance) also handles partial
+applications and uses inside other expressions.
+
+Isabelle defines [`Pair_Rep a b`][product] by
+`λx y. x = a ∧ y = b`. The [object quotations](../../../Silmaril/Logic/Isabelle/HOL/Native/Product/Defs.lean)
+include that term, its range predicate and two choice-based projections.
+The [product laws](../../../Silmaril/Logic/Isabelle/HOL/Native/Product/Thms.lean)
+give a bijection with the shared HOL predicate carrier. Under that
+bijection the constructor is `Abs_prod (Pair_Rep a b)`. Both projections
+recover their input coordinate. This interprets the typedef semantically.
+The projections agree with Isabelle's selectors on pairs.
+
+[Pair construction and projection](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Product.lean)
+commute with injective encodings of the components. Product equality can
+therefore use equality at a function type. The constantly false predicate
+lies outside the representing subset, so unrestricted quantification over
+that function type would be unsound. The general compiler continues to
+represent each fully instantiated product by a ground type operator.
+`Product.all_iff` and `Product.ex_iff` justify restricting each quantifier
+to the range using the quoted domain predicate.
+
+[`pairByQuote`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/PairBy.lean)
+implements the [componentwise algorithm][pairby] explicitly. On represented
+pairs it agrees with object equality for all inputs **if and only if**
+both supplied comparators are equality. Necessity uses nonemptiness of
+both factors. `Basic.pairBy_eval` proves agreement with the separate
+Core algorithm on encoded pairs even for arbitrary component comparisons.
+It requires the supplied HOL functions to implement those comparisons
+on the images of the injections. The [prover policy](../../../Silmaril/Logic/Lem/Library/Basic/Thms.lean)
+records the specification of `pairEqualBy` without publishing a symbol.
+
+[The congruence proof](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Congruence.lean)
+uses HOL type variables for the two components. Its one local premise
+is `Trueprop (y = z)`. Apply `Native.argCong` to `Pair_Rep x` to
+derive `Trueprop (Pair_Rep x y = Pair_Rep x z)`. Reflexivity, equality
+reflection and Pure substitution suffice. `result_iff` identifies the
+conclusion at each assignment with equality of the two pairs.
+
+The [rule quotations](../../../Silmaril/Logic/Isabelle/HOL/Native/Rules.lean),
+product quotations, `pairByQuote` and this proof tree are executable. Their
+runtime data are terms, formulas and inference steps. The
+[audit](../../../Silmaril/Logic/Lem/ToIsabelle/Audits.lean) builds the
+tree and checks its substitution step and exact conclusion, including the
+indices under the four lambdas. No carrier, equality test or choice
+procedure is needed to construct them.
+
+### Transfer to parsed library clients
+
+The [linked example](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Parsed.lean)
+checks selected Eq declarations, Isabelle infix directives, both class
+overrides and the unavailable pair specification. The small Bool import
+uses a conditional for `not`. `not_eq` proves agreement with the shared
+Bool operation. The example omits the default instance and tuple factories.
+`Example.Checked.imported`, `products` and `via` check linkage with
+the type table and primitive basis left abstract. They take a
+`Sugar.Full` inclusion in that basis. Its symbol map builds the body and
+its proof requires agreement with full predicate quantification. The
+specialized example supplies `Indreln.Compile.quantifierModel` afterwards.
+Applying the resulting equality to arbitrary functions is noncomputable.
+One client includes the following declarations.
+
+```lem
+open import Basic_classes
+val sameRight : forall 'a 'b. 'a -> 'b -> 'b -> bool
+let sameRight x y z = unsafe_structural_equality (x,y) (x,z)
+assert ext_test : sameRight false (fun (b : bool) -> if b then true else false) (fun (b : bool) -> b)
+```
+
+The [transfer theorems](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Thms.lean)
+identify the resolved symbol with the compiled Leibniz body.
+`sameRight_iff` compares the linked result with the Pure judgment at
+the two given carriers. `sameRight_of_eq` applies the congruence proof.
+For `ext_test`, function extensionality and two Boolean cases discharge
+its premise. `methods_eval` lowers the parsed constrained methods
+`viaEq` and `viaNe` to equality and its negation for **any** dictionary
+contents. This follows from the selected inline overrides.
+
+```lean
+module
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Thms
+
+open Silmaril.Logic.Lem.ToIsabelle.Basic.Example
+
+example : extTest.Holds := extTest_holds
+
+example (f g : Bool → Bool → Bool) (tag : Bool) :
+    viaEq bit f g tag false true = false :=
+  Bool.eq_false_iff.mpr (mt (viaEq_iff bit false f g tag true).mp Bool.false_ne_true)
+```
+
+`extTest_compare` equates the native judgment at the two functions with
+consequence from no premises for the translated named claim in
+`Development.isabelle`. The source contract admits the designated runtime.
+`counter_invalid` refutes the corresponding claim for unequal pairs.
+These results concern the checked definitions and that model class.
+The native proof has one local premise and no global premises.
+
+For external replay, generate Bool and Basic_classes in separate Lem
+invocations with auxiliary levels `all` and `auto` respectively.
+At `all` the generated Basic_classes inequality lemma contains a malformed
+chain of equalities. Isabelle2026 checked the generated client definitions
+and the two product assertions. On that release the generated
+`by ((auto; fail) | normalization)` uses the
+`normalization_by_evaluation` oracle for both product assertions and
+`ordering_cases_0` through `ordering_cases_2`. Disabling `quick_and_dirty`
+and `skip_proofs` does not exclude this oracle. In a separate session
+with the same definitions and statements, use
+`by (simp add: sameRight_def fun_eq_iff)` for the product claims and
+`by (simp add: ordering_cases_def)` for the ordering claims.
+`thm_oracles` then lists no dependencies. The `QualifiedAuxiliary` proof of the
+deliberately false `counter` fails with the remaining goal `False`.
+
+## Function equality in a linked definition
+
+[HOL.thy][hol] states `ext` with pointwise equality as its premise and
+equality of two lambda abstractions as its conclusion. The
+[client](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Functions/Defs.lean)
+compares exactly those abstractions.
+
+```lem
+open import Basic_classes
+val coincides : forall 'a 'b. ('a -> 'b) -> ('a -> 'b) -> bool
+let coincides f g = unsafe_structural_equality (fun x -> f x) (fun y -> g y)
+assert diagonal : coincides (fun (b : bool) -> if b then (true,b) else (false,b)) (fun (b : bool) -> (b,b))
+assert fails : coincides (fun (b : bool) -> (b,false)) (fun (b : bool) -> (b,b))
+```
+
+The Lean import selects the structural specification and Isabelle infix
+from [Basic_classes][basic]. `Functions.linked_ok` certifies the source
+link with the basis and quantifier map still abstract. The
+[shared compiler](lem-verified-targets.md) unfolds `coincides` up to the
+resolved printer sites. `syntax_eq` checks the entire typed body with
+`World.symbolEq`, including the type arguments.
+`retained` identifies the sole remaining reference, and `emitted`
+gives the checked HOL syntax including every binder index.
+
+The [Pure proof](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Extensionality.lean)
+uses one global premise. At a ground function type `C` it equates
+HOL equality with the retained constant at `C → C → bool`.
+`extProof` substitutes through the two function binders of `ext`.
+The pointwise premise remains inside the implication. This premise
+requires equality at every input, even when the domain is infinite.
+
+The [model checks](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Slots.lean)
+justify the global premise. They require the library realization, the
+lookup of the canonical key and an exact match of the instantiated
+reference in the frame. `equation_iff` checks a single constant in an
+independent model. `equation_valid` shows that **every** representation
+satisfies the equation. Given bijections for the ground carriers,
+`Functions.independent` makes its validity necessary and sufficient for a
+representation of this definition. Other frames may need more equations.
+The bijections can vary with the assignment. Surjectivity on the domain
+lets the source pointwise hypothesis cover every target input.
+
+The [transfer](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Functions/Thms.lean)
+gets the equality law from the actual installation. A model exists at
+every assignment. `coincides_iff` transfers the Pure conclusion and
+uses the law for the converse. The diagonal claim follows by Boolean
+cases. The other claim fails at `true` in the second component of the
+pair. `outcomes` gives both results in the pinned Isabelle room.
+
+### Inlining a resolved equality instance
+
+To compile a term `t` using HOL equality directly, call
+[`Basic.Inline.checked w.symbolEq c A t`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Inline/Defs.lean)
+with the linked world `w`, its structural comparator `c` and the chosen
+Core type `A`. `Inline.sentence` wraps a Boolean result in `Trueprop`.
+The original locals become free names. Validity quantifies over them.
+
+The pass uses `sameRef` to compare the scheme, symbol and type arguments
+of each occurrence. It abstracts confirmed matches as a single local,
+compiles the abstraction with the ordinary HOL compiler, then substitutes
+the native equality constant for the bound variable. `residual` proves
+that the resulting binding keeps precisely the unmatched occurrences
+in order. This includes other instances of `c` and symbols the checker
+cannot compare. The pass uses no decision procedure for equality of
+the values in the program.
+
+The [correctness theorems](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Inline/Thms.lean)
+require a realization of `Op.structural` and lookup of `c` at its canonical
+key. For a [standard logical link](lem-standard.md) `d`,
+[`Basic.structural? d`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Standard.lean)
+returns the symbol with both proofs. It checks the specification job and
+its scope, then uses `Standard.Linked.structural`. An optional public
+spelling may resolve through a re-export. A missing installation, wrong
+key or wrong scheme yields `none`. The [audit](../../../Silmaril/Logic/Lem/ToIsabelle/Audits.lean)
+checks the standard link and comparator lookup on the same two files for
+any certified full predicate interpretation.
+
+`denote` preserves the whole value in any representation of the
+remaining slots. `valid_iff` reflects and preserves Boolean judgments,
+and `compare` relates the two translations at every type assignment.
+`named` first unfolds a linked claim up to the chosen references.
+`of_proof` transfers a native Isabelle derivation given its extra
+premises in the expansion of the residual binding.
+
+For [`coincides`](../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Functions/Inline.lean),
+`Functions.emitted_native` gives the two outer lambdas and the equality
+of the two inner abstractions. `native_value` needs only bijections for
+the ground carriers. The binding has no user constants.
+
+```lean
+module
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Functions.Inline
+
+open Silmaril.Logic.Lem.ToIsabelle.Basic
+
+example : (Functions.nativeBinding Example.basis Example.full).refs = [] :=
+  Functions.noSlots _ _
+
+example : (Functions.diagonal Example.basis Example.full).Holds :=
+  Functions.diagonal_holds _ _
+
+example : ¬ (Functions.fails Example.basis Example.full).Holds :=
+  Functions.fails_false _ _
+```
+
+For an independent replay, save the client as `eta.lem` and generate its
+theory with `lem -isa -auxiliary_level auto eta.lem`. Use the complete
+Bool and Basic_classes imports as above. Isabelle2026 simplifies
+`coincides_def` to `coincides ?f ?g = (?f = ?g)`. The generated proof of
+`fails` leaves the goal `False`. In a separate theory importing `Eta`,
+the following proofs have no transitive oracle dependencies. The
+generated `diagonal` proof uses `normalization_by_evaluation`. Its
+`Thm.full_prop_of` is identical to that of the independent proof.
+
+```isabelle
+lemma definition_native:
+  "coincides = (\<lambda>(f :: 'a \<Rightarrow> 'b) g. (\<lambda>x. f x) = (\<lambda>y. g y))"
+  by (rule ext, rule ext, simp only: coincides_def)
+
+lemma comparison: "coincides f g \<longleftrightarrow> (\<forall>x. f x = g x)"
+  by (simp add: coincides_def fun_eq_iff)
+
+lemma applied: "(\<And>x. f x = g x) \<Longrightarrow> coincides f g"
+  unfolding coincides_def by (rule ext) simp
+
+lemma diagonal:
+  "coincides (\<lambda>b::bool. if b then (True,b) else (False,b)) (\<lambda>b. (b,b))"
+  by (rule applied) auto
+
+lemma failed:
+  "\<not> coincides (\<lambda>b::bool. (b, False)) (\<lambda>b. (b, b))"
+  by (simp add: comparison) (rule exI[of _ True], simp)
+
+thm_oracles coincides_def definition_native comparison applied diagonal failed
+```
+
+Isabelle prints `definition_native` as `coincides = (=)`. Before eta
+contraction, the typed right-hand side from `Eta.thy`, abstracted over
+`f` and `g`, agrees up to bound names with the binders and `HOL.eq`
+in `Functions.nativeSyntax`.
+The Lean proof covers the checked definition and the linked judgments.
+It does not verify printing, Isabelle's tactic implementations or the
+full library in Lean.
+
+## Optional results and partial maps
+
+[Isabelle's Option.thy][option] declares a datatype. In the checked HOL
+term language, [`Native.Optional`][optional] represents `None` by the empty
+predicate and `Some x` by the singleton predicate of `x`. This is an
+injective implementation of the constructor and case equations. It
+doesn't replay the Isabelle datatype package. A predicate true at two
+distinct points is outside the image. Quantification over options would
+have to exclude such predicates.
+
+| Isabelle operation | Executable quotation | Agreement |
+| --- | --- | --- |
+| `None`, `Some` | `noneQuote`, `justQuote` | `Maybe.nothing_eval`, `Maybe.just_eval` compose the checked nominal layout with an injection of payloads. |
+| `case_option d f o` | `caseQuote` | `cases_rep` gives the two branches. `cases_map` and `cases_bind` give the corresponding map and bind equations. |
+| `Option.the` | object selection | `selector_some` recovers the payload. No equation on `None` is used. |
+| [`Function_extra.THE`][the] | `uniqueQuote` | `theOpt_rep` implements [`The_opt`][description] for every description operator with the singleton law. |
+| [`Map.lookup` and `Map.union`][map-lem] | application and `addQuote` | Lookup applies the map to the key. Addition uses the second map on a conflict, as in [Map.thy][maps]. |
+
+The [parsed client][parsed-maybe] relinks the shared, unmodified
+[Maybe declaration pairs][maybe-slices] with Isabelle selected, using
+the checked allocation and pattern linker. `cases_eq`, `isJust_eq` and
+`isNothing_eq` identify the entire functions with the previously checked
+HOL-selected exports. The three evaluation theorems justify
+`case_option`, inequality with `None` and equality with `None` for
+arbitrary payloads. They require only agreement of the case function
+on the encoded inputs. This link covers a source slice.
+
+### Unique description
+
+[`Maybe.installed_eval`][maybe-native] uses a realized declaration and
+canonical symbol lookup. Its target term represents the set of unique
+witnesses. This set is empty when there are no witnesses or several.
+For a proper embedding of the input type, the predicate must agree on
+the image and every target witness must be in that image. A bijection
+discharges the second condition. `Maybe.extra_witness` shows why
+agreement alone fails for the constantly true predicates on unit and
+bool. No search or decidable equality on the payload type is required.
+
+### Linked map operations
+
+[`Maps.table`][map-native] represents a partial function by its graph.
+The key representation is a bijection and the value representation an
+injection, chosen per type assignment. `table_injective` also lets
+`Basic.equal_eval` compare entire maps extensionally.
+
+[`Client.lookup_realized`][collection-client] supplies the actual option
+codec and realization from a Standard job check. `Maps.lookup_eval`
+identifies the result of the resolved export after applying its dictionary
+and decoding the option. `Maps.union_eval` takes the checked installation
+and canonical key of the export directly in any Standard Isabelle link.
+Both proofs use operand evaluations. Neither grants arbitrary printer
+text a meaning. These are pointwise semantic comparisons. They do not
+generate Pure derivations or assert successful linkage of a whole library.
+
+### Independent Isabelle check
+
+With [Lem at the pinned revision][maybe-lem] and Isabelle2026 on PATH, run
+
+```sh
+sh tests/isabelle/lem-options/replay.sh /path/to/lem
+```
+
+The [test][option-test] imports the unchanged LemExtraDefs theory and
+checks the option representation, choice on a singleton, map addition
+on overlapping domains and the three cases of unique description. It
+checks all 15 theorem objects for premises, hidden hypotheses, extra
+sorts, pending unification pairs and transitive oracles, and prints
+the full typed propositions. The script verifies the helper's hash and
+release revision and disables quick mode and proof skipping. It needs
+no AFP session. This replay supplies independent evidence for the
+equations. The Lean and Isabelle kernels are separate.
+
+[optional]: ../../../Silmaril/Logic/Isabelle/HOL/Native/Optional/Thms.lean
+[maybe-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean
+[map-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maps.lean
+[parsed-maybe]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe/Parsed.lean
+[maybe-slices]: ../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Defs.lean
+[collection-client]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Thms.lean
+[option-test]: ../../../tests/isabelle/lem-options/OptionWitness.thy
+[option]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Option.thy
+[maps]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Map.thy
+[maybe-lem]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem
+[map-lem]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
+[the]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L38-L44
+[description]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L1115-L1143
+
+## Reproduce the checks
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic +Silmaril.Logic.Lem.ToIsabelle.Audits'
+lake env leanchecker --fresh Silmaril.Logic.Lem.ToIsabelle.Audits
+```
+
+For external corroboration use Lem at [3802cb04][bool] and Isabelle2026.
+Save the client above as `transport.lem` in an empty directory, set
+`LEMLIB` to the absolute path of Lem's library, and run the following.
+
+```sh
+mkdir LEM
+lem -isa -auxiliary_level all -outdir LEM "$LEMLIB/bool.lem"
+lem -isa -auxiliary_level all transport.lem
+cat > ROOT <<'ROOT'
+session LEM in LEM = HOL +
+  theories Lem_bool Lem_boolAuxiliary
+session TransportCheck = HOL +
+  sessions LEM
+  theories TransportAuxiliary Check
+ROOT
+cat > Check.thy <<'THY'
+theory Check imports Transport begin
+lemma transport_all: "by_eq p q"
+  unfolding by_eq_def by (intro impI, erule subst, assumption)
+lemma transport_premises: "(True = (\<not> False)) \<and> True" by simp
+lemma conditional_choice: "(SOME z. (b = True \<longrightarrow> z = x) \<and> (b = False \<longrightarrow> z = y)) = (if b then x else y)"
+  by (cases b) simp_all
+end
+THY
+isabelle build -D . -o quick_and_dirty=false -o skip_proofs=false
+```
+
+Isabelle checked the unedited generated theories, including the 22 Bool
+assertions and the client assertion. The [backend][backend] emits an
+auxiliary proof attempt for each assertion. The Lean proof uses explicit
+rules and does not trust that tactic, Lem's printer or Isabelle's kernel.
+The source checker records five term replacements and the module rename.
+There is no verification here of the directive language, arbitrary
+generated theories, Pure conversion, sorts or Isabelle proof-term replay.
+
+[hol]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/HOL.thy
+[choice]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Hilbert_Choice.thy
+[bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
+[eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L275-L278
+[backend]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3052-L3068
+[checker]: ../../../Silmaril/Logic/Lem/Library/Boolean/Thms.lean
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem
+[product]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Product_Type.thy
+[pairby]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/ocaml-lib/lem.ml#L6-L7

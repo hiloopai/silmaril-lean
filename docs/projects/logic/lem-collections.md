@@ -1,0 +1,416 @@
+# Lem library collections
+
+## The opaque map type
+
+Import [`Library.Collections.Types.Defs`](../../../Silmaril/Logic/Lem/Library/Collections/Types/Defs.lean)
+to protect the two-parameter nominal head `Map.map`. Bind `mapHead` to
+`mapMeaning` in the initial model, then include the head in the protected
+list passed to `Datatype.Adapter.prepareOver`. `Maps D` says that the final
+type table retains this interpretation. `Maps.carrier` identifies each
+instance with a partial function `K → Option V`.
+
+Protection confers no lexical visibility. The ordinary datatype component
+handles [`type map 'k 'v`][map] and qualified imports. The
+[regression](../../../Silmaril/Logic/Lem/Library/Collections/Map/Tests.lean)
+passes an actual table through a monomorphic imported identity
+function for both prover targets. It rejects an absent or unary head.
+
+## Finite maps and the two unions
+
+[`Map.Thms`](../../../Silmaril/Logic/Lem/Library/Collections/Map/Thms.lean)
+specifies domain, graph and range. Given decidable key equality,
+`finite_domain_iff` shows that exactly the tables with finite domain
+are the observations of a unique Mathlib `Finmap`. The graph is finite
+exactly when the domain is finite. The domain equations prove closure
+under updates, deletions, union and value mapping. The observation
+theorems commute with empty, insertion, erasure and union on `Finmap`.
+No enumeration of the key or value type is required.
+
+The [pinned representation directives][union] select [HOL4 `FUNION`][hol]
+and [Isabelle `++`][isa]. `Map.prefer m n` looks in `m` first. The
+Isabelle operation looks in `n` first. `prefer_comm_iff` gives the
+necessary and sufficient condition for the two values to agree.
+The maps must agree on the intersection of their domains.
+
+The full carrier includes infinite maps. Only its finite-domain part
+represents HOL4 finite maps. These observations do not establish
+agreement of the external kernels or check foreign text.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Map.Tests'
+```
+
+[map]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L14-L18
+[union]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L275-L279
+[hol]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/finite_maps/finite_mapScript.sml#L849-L867
+[isa]: https://github.com/isabelle-prover/mirror-isabelle/blob/ad640156771c19de787b9931c865089f9e1fd340/src/HOL/Map.thy#L14-L27
+
+## Characteristic functions and partial operations
+
+[`Sets.Thms`](../../../Silmaril/Logic/Lem/Library/Collections/Sets/Thms.lean)
+proves the inverse laws between Boolean characteristics and Mathlib
+sets. Membership, union, intersection and difference can run directly.
+Insertion and list conversion use decidable element equality. Converting
+an arbitrary predicate to a characteristic uses classical decisions.
+
+* [Set.set_case][cases] dispatches on empty, singleton and all remaining
+  sets. [Set_extra.choose][choose] needs a nonempty set.
+* A list without duplicates containing exactly the members exists
+  precisely for finite sets. Its length is the cardinality. Sorting by
+  a transitive, total and antisymmetric Boolean relation gives a unique
+  ordered enumeration. HOL4's direct `toOrderedListBy` binding is
+  `ARB`. The [selected ordinary definitions][order] differ.
+* [Set_helpers.fold][fold] admits the results of folding an enumeration.
+  Commuting actions give uniqueness. [Map_extra.fromSet][fromSet] has
+  a pointwise lookup law for every traversal. For a table, enumerate
+  its graph under the finite-domain hypothesis.
+* [Relation.transitiveClosure][closure] contains the input and is the
+  least transitive superset. The empty relation has no positive paths.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Tests'
+```
+
+[cases]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L204-L220
+[choose]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L20-L33
+[order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L83-L112
+[fold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_helpers.lem#L25-L40
+[fromSet]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L35-L69
+[closure]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L620-L630
+
+## Scoped external specifications
+
+[`Catalog.Defs`](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Defs.lean)
+lists the declarations without selected source definitions. There are 55
+for HOL4 and 57 for Isabelle. HOL4 defines `Map.delete` and
+`Relation.relId` in Lem. In particular, this list excludes the ordinary
+`Set.map`, `Map.fromList`, `Map_extra.fromSet`, `Relation.relComp`
+and recursive definitions. The adapter never handles `let` jobs.
+
+Pass a `Supply D`, the existing adapter and its
+`Component (Classes.Adapter.rules t) policy D` to `Collections.over`.
+For finer composition use `rules` and `hooks`. The same class component
+reads the frozen signatures and records the qualified definition.
+`checkSource` checks the target, owner, spelling, ASCII alias, freshness,
+resolved type and exact ordered class requirements. It also checks
+the projected runtime dictionaries against the frozen inventory.
+SetType and MapKeyType have no active methods on either prover.
+Their class identities and positions remain distinct. Theory imports are
+scoped metadata. Backend replacement directives remain separate.
+
+`install` returns a derivation of the collection rule.
+[`named`, `Realized.map` and `Realized.shallow`](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Thms.lean)
+recover the qualified operation, preserve it through later definitions
+and apply it to any dictionary prefix. `installedOver` can invert a
+job of a combined policy when other rules cannot install that same
+specification and publication. `key_injective` proves unambiguous
+operation identity. No foreign implementation is inferred from a name,
+a quotation or a class instance.
+
+`Carriers.executable` provides membership and Boolean set operations,
+empty and universal sets, empty maps, target-specific union, domain and
+the two map images. Lookup needs a `Results` codec for `Maybe.maybe`.
+These are internal interpretations. In particular, the upstream
+`Map.mapi` warning still applies. Uninterpreted slots fail installation.
+A supplied abstract value has an import equation only. Prover
+interpretations use extensional sets and maps. Agreement with a custom
+comparison or equality dictionary needs a separate law for that dictionary.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests'
+```
+
+## Full characteristic interpretations
+
+Use [`Carriers.mathematical`](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Logical.lean)
+with explicit imports. It uses classical equality and proposition
+decisions. `Op.needs` identifies each remaining dependency.
+[`available`](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Thms.lean)
+gives the exact availability criterion and `extends_exec` preserves
+every executable value.
+
+`Supply.supplement base extra` preserves supplied values and reserves
+lookup for the base codec. `Carriers.supplement_mathematical` proves
+that supplementing the executable supply with the mathematical one
+gives exactly the mathematical supply for the same carriers, target
+and codec. With a common base, `Supply.supplement_eq_iff` requires
+equal optional interpretations at each missing slot other than
+lookup. Two imports with the same name and type can still differ.
+
+* Internal operations include insertion, deletion, graph and range,
+  finite and inclusion tests, set cases, identity and positive closure.
+  `elts_encode` and `encode_elts` prove both directions of the
+  characteristic interpretation. The decoded equations compare sets
+  by membership and tables by lookup.
+* For choice the caller supplies behavior on empty sets. For size,
+  enumeration, fold, map entries and Isabelle ordered conversion the
+  caller supplies behavior on infinite inputs. No specified result
+  depends on that parameter. A concrete traversal of a finite set
+  witnesses `Folds`. Its result need not agree with a backend for
+  noncommuting actions. Ordered enumeration uses a lawful Boolean order.
+* `foreign_eq` preserves abstract interpretations unchanged. These
+  include the comparison-based declarations without prover bindings,
+  the [extrema][extrema] and HOL4's `ARB` for ordered conversion.
+  The source class prefix alone supplies no ordering or equality laws.
+  The model gives a mathematical keyed image on both targets and
+  swapped deletion on Isabelle even where no replacement is specified.
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Tests.lean)
+links every declaration of Set_helpers on both targets and
+re-exports `fold` through a second file. Its five dependencies are
+header slices. The client prepends the mathematical collection
+interpretation to the prepared Standard adapter, sharing its classes
+and carriers. Given commuting actions and an enumeration, the import
+equals the list fold for every off-domain interpretation.
+Applying the import to the [fromSet][fromSet] action yields each key's
+mapped value precisely on the input set, assuming finiteness and
+decidable key equality. This specialization does not link the
+`Map_extra.fromSet` body.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Catalog.Tests +Silmaril.Logic.Lem.Library.Collections.Adapter.Tests'
+```
+
+[extrema]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L571-L590
+
+## Target representation obligations
+
+Pass `(some ⟨p.maps⟩)` as the last argument of `over` or `hooks`
+to check the opaque map type directives. The adapter requires a local
+declaration, type formation of the two-parameter application, the
+actual carrier law, and the selected spelling `fmap` or `Map.map`.
+The recorded directive leaves the finite-domain restriction intact.
+
+The [printer table](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Printers.lean)
+recognizes 50 HOL4 and 57 Isabelle term representations. It reuses
+the list library's token, operator and application checks.
+[Additional signatures](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Sites.lean)
+guard directives on ordinary definitions. The subject must resolve
+locally with the selected lowered scheme. Formal operands, target
+syntax, locks and duplicates are checked. `Declaration.printer_preserves`
+and `Declaration.mapType_preserves` show that the runtime is unchanged.
+A checked printer is a retained obligation with no native correctness
+claim. In particular, the pinned [`Map.all` body][all] conjoins the
+predicate and lookup test under unrestricted quantification. Its
+printer alone cannot justify an equation with bounded quantification.
+
+[all]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L231-L243
+
+## Specifications without a prover implementation
+
+At the pinned revision 15 comparison-parameterized declarations in
+[Set][set-by], seven in [Map][map-by] and two in [Relation][closure]
+have neither a selected source body nor a HOL4 or Isabelle printer.
+These slots have no explicit empty replacement either.
+
+Compose `Collections.Unavailable.adapter t D lib` before the collection
+installer. Use the same supply for both. For absent slots it requests
+the common [type-only publication][unavailable]. The adapter checks the
+resolved scheme, owner, unaliased spelling and freshness. The linker
+retains the original type parameter names, locks the primary spelling
+and checks the exported signatures against both runtime tables. A
+qualified homonym from another module remains usable. The local name
+cannot fall back to that earlier import.
+
+[`eligible_iff` and `count`](../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Thms.lean)
+characterize the 24 slots on both targets. Extrema, ordered conversion,
+off-domain parameters and operations with internal meanings stay with
+the collection installer. `candidate_missing` excludes supplied imports.
+`checked` and `preserves` give lexical type formation, the common
+publication rule and an unchanged frame. `absent` uses the original
+job and `Build.separated` to rule out both a constant and a numeric
+family at its key in the final world and every preceding world.
+The common source and continuation checks establish separation.
+
+[unavailable]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Unavailable.Tests'
+```
+
+[set-by]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L48-L73
+[map-by]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L26-L32
+
+## Imports through Standard
+
+`Standard.linkSources` installs the executable supply and the map carrier
+on both targets. For a typed shallow import, check
+`d.development.files.jobs.any (Client.installs op)`. The test uses
+the signature job's key and publication. The
+[realization theorem](../../../Silmaril/Logic/Lem/Library/Collections/Client/Thms.lean)
+recovers the value from the Standard policy and the extension to the
+final world. `Client.lookup_realized` also recovers the selected
+optional-result codec. `Client.hasCodec` gives the presence proof for
+`Client.read`. With a canonical key and a lookup installation,
+`Client.read_eq` proves that decoding the imported value at any key
+returns the original table entry.
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Library/Collections/Client/Tests.lean)
+parses the Maybe datatype, map head, class, [lookup][lookup], union
+and the selected printers. It re-exports both operations from another
+module and reads the merged table through that lookup. For arbitrary
+keys, tables and dictionary prefixes, HOL4 prefers the first entry
+and Isabelle prefers the second. Both return absence exactly when
+both entries are missing. The unions agree exactly when the input
+tables agree on shared keys. The HOL4 finite-map comparison still
+requires finite domains.
+
+The [executable regression](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Tests.lean)
+uses `CrossTarget.linkSources` to check shared source identities and
+signatures before running [findWithDefault][default], [find][find] and both
+[relation conversions][convert]. It tests both branches of lookup
+through the declared Maybe constructors, uses find only on a present
+key and observes a directed relation at two different pairs.
+The sources are slices. In particular, Maybe uses its ordinary
+`fromMaybe` body without the later prover-specific replacement.
+These tests do not establish that the complete dependency files link.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests +Silmaril.Logic.Lem.Library.Collections.Client.Tests'
+```
+
+[lookup]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L117-L122
+[default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L138-L141
+[find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L17-L24
+[convert]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L32-L36
+
+## Transitive closure through the source linker
+
+[Client.Closure](../../../Silmaril/Logic/Lem/Library/Collections/Client/Closure.lean)
+links both aliases, the complete [closure specification block][closure]
+and a re-export. It shares Standard's class inventory and carriers.
+The mathematical supply gives positive reachability. No foreign
+values are supplied. `comparisons_unavailable` checks the signatures
+and runtime absence of both comparison variants.
+
+`linked_ok` certifies the source link. `applied` and `graph_eq` identify
+the qualified export and its decoded graph at every type assignment
+and dictionary prefix. `contains`, `transitive`, `least` and
+`fixed_iff` prove the four [graph laws][closure-laws] for this import.
+No finiteness or equality decision is required. For the two-edge
+example the graph includes the composite edge and no others.
+`Sets.closure_two` needs distinct endpoints to rule out a return
+edge at the middle vertex.
+
+The client uses class headers and the relation declarations only.
+The graph laws are Lean statements about the imported operation.
+The source predicates in the Lem claims, the assertions themselves
+and the native representations remain separate obligations.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Closure'
+```
+
+[closure-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L633-L641
+
+## Choice and enumeration through the source linker
+
+[Client.Enumeration](../../../Silmaril/Logic/Lem/Library/Collections/Client/Enumeration.lean)
+links the external specifications of Set_extra and [Set.size][size]
+with their warnings and target directives. It supplies the mathematical
+collection meanings over the prepared Standard adapter. The four
+fields of `Imports` parameterize results outside the specified domains.
+There is no canonical traversal order.
+
+* `choose_mem` requires a nonempty set. `choose_singleton` identifies
+  the result on every singleton. `universal_eq` includes every element.
+* `enumerates_iff` proves that the imported `toList` enumerates its input
+  without repetitions exactly when the set is finite. On this domain
+  `size_eq_length` holds for independent class arguments to both imports.
+* `ordered_unique` identifies Isabelle's internal `toOrderedListBy`
+  on finite sets for transitive, total and antisymmetric Boolean orders.
+  `ordered_hol` returns exactly the supplied interpretation of `ARB`,
+  even on finite sets. The [ordinary toOrderedList bodies][order]
+  choose different operations. Those bodies and the source claims are
+  outside this slice.
+
+The kernel regressions specialize the actual exports to choice on
+`{6}` and enumeration of `{6, 1, 2}` up to permutation. The proofs
+apply to every provision of the four inputs. The classical
+interpretations give no evaluator for infinite-set membership tests
+or arbitrary equality.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Enumeration'
+```
+
+[size]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L183-L188
+
+## Replaying the primitive declarations
+
+[`Client.Primitives.required`](../../../Silmaril/Logic/Lem/Library/Collections/Client/Primitives.lean)
+lists the eight parameters for the two mathematical profiles.
+`required_iff` characterizes the list by the selected source and
+representation sites. Pass `Primitives.imports i` to
+`Carriers.mathematical`. `coverage` proves that only the type-only
+comparisons and a lookup without a Maybe codec lack values.
+The [HOL4 printer for Map.insert][update] has three operand holes.
+`checkOperands` uses a kernel proof of that count to decide the
+existing operand rule on the literal template. The printer still
+checks the order of the formal arguments.
+
+The [replay](../../../tests/lem/collection_sites.py) fetches the
+[exact revision][collections-rev]. Its [selector](../../../tests/lem/library/Collections.lean)
+parses all six modules and the Basic_classes and Maybe headers.
+It checks which specifications lack selected bodies before consulting
+the catalogue. It also checks the types and shapes of all selected
+term printers, including those on ordinary definitions.
+
+The generated Lean clients reparse the original declaration spans.
+Dependencies supply class and type headers, with reduced imports.
+Each client includes a single module's primitive signatures and
+their selected printers. It checks installation jobs, canonical
+resolution and final schemes for callable names. Type-only
+signatures must be present and both runtime tables must be vacant at
+their keys. The proofs quantify over the eight inputs. No comparison
+or off-domain result is chosen by the test.
+
+| Target | Callable specifications | Type-only specifications | Term printers checked |
+| --- | ---: | ---: | ---: |
+| HOL4 | 31 | 24 | 50 |
+| Isabelle | 33 | 24 | 57 |
+
+This checks the primitive interface through the combined source
+linker. It excludes ordinary bodies, claims and native printer
+equations. To repeat the check, optionally pass a local upstream
+repository as the last argument.
+
+```sh
+python3 tests/lem/collection_sites.py
+```
+
+[update]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L71-L78
+[collections-rev]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+
+## Equality of partial maps
+
+[Client.Equality](../../../Silmaril/Logic/Lem/Library/Collections/Client/Equality.lean)
+links the [Set][set-eq] and [Map][map-eq] comparison blocks under
+`Standard.linkSources` with certified full predicate quantification.
+The original inline alternatives are present. Both targets select
+`unsafe_structural_equality`. The two comparison-parameterized
+specifications remain unavailable. The replay above checks the proof
+literal against the pinned sources with reduced imports and blank
+lines omitted.
+
+`mapScheme_eq` and `mapExport_key` identify the resolved scheme and
+canonical name. `map_applied` identifies the ordinary map body with
+the [structural equality import][basic-eq] in the same development.
+`mapEqual_iff` says that two partial maps compare equal exactly when
+all optional lookups agree. Absence differs from a stored false.
+`mapEqual_agree` permits independent dictionaries on the two
+targets. `finiteMapEqual_iff` specializes the law to Mathlib Finmap
+with decidable key equality.
+
+The unrestricted law uses full quantification over Boolean predicates.
+It gives no equality algorithm for infinite maps. This slice excludes
+the class instances, the denotation of the ordinary set comparison
+and the native equality implementations.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Equality'
+```
+
+[basic-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L60
+[map-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L26-L32
+[set-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L48-L54

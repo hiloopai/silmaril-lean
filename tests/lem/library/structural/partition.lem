@@ -1,0 +1,5 @@
+open import Bool Either
+let mixed = [Left true; Right false; Right false; Left false; Right true]
+assert left : (match lefts mixed with | [x;y] -> x && not y | _ -> false end)
+assert right : (match rights mixed with | [x;y;z] -> not x && not y && z | _ -> false end)
+assert zero : (match partitionEither ([]: list (either bool bool)) with ([], []) -> true | _ -> false end)

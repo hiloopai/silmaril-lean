@@ -4,7 +4,7 @@ module
 
 The data produced by `Silmaril.Formats.Xml.Parser` for a namespace-well-formed
 XML 1.0 (Fifth Edition) document under Namespaces in XML 1.0 (Third Edition);
-both are pinned in [docs/projects/xml-svg.md](../../../../docs/projects/xml-svg.md).
+both are pinned in [docs/projects/formats/xml-svg.md](../../../../docs/projects/formats/xml-svg.md).
 Production numbers `[n]` refer to XML 1.0, `NSC`/`[n]` with "NS" to Namespaces.
 
 * Character data is kept after line-end normalization (§2.11), with character

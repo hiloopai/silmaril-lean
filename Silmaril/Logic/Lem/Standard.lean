@@ -1,0 +1,11 @@
+module
+
+public import Silmaril.Logic.Lem.Standard.Thms
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Thms
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Thms
+
+/-! # Lem file linking, with the standard feature adapters and prover targets
+
+For just the executable client, import `Silmaril.Logic.Lem.Standard.Defs`.
+See [the standard linker guide](../../../docs/projects/logic/lem-standard.md).
+-/

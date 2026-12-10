@@ -8,7 +8,7 @@ public import Silmaril.Servers.Conn.Defs
 /-!
 # State histories read per connection
 
-See `docs/projects/http-servers.md` (sections "Server core" and "State models"). The state
+See `docs/projects/systems/http-servers.md` (sections "Server core" and "State models"). The state
 models' histories are core traces with one connection per request (`toTrace`,
 `Silmaril.Servers.State.Traces`). This module reads the core's per-connection notions
 (`Silmaril.Servers.Conn`: `Sen.perConn`, `Model.perConn`, `Sen.sc`) on those traces:

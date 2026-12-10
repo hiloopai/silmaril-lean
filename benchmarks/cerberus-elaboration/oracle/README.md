@@ -3,7 +3,7 @@
 Output of the upstream Cerberus C semantics at
 [`rems-project/cerberus@b3e11ea334e95359907d4abf9194f0e7fedc6c6a`](https://github.com/rems-project/cerberus/tree/b3e11ea334e95359907d4abf9194f0e7fedc6c6a)
 on 18 small C programs, used as oracles by the replay tests of the
-[Cerberus port](../../../docs/projects/cerberus.md). Cerberus is BSD 2-Clause (with exceptions);
+[Cerberus port](../../../docs/projects/compilers/cerberus.md). Cerberus is BSD 2-Clause (with exceptions);
 see [`NOTICES/Cerberus`](../../../NOTICES/Cerberus/README.md).
 
 Each directory is one program:

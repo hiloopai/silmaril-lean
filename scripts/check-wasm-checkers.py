@@ -3,7 +3,7 @@
 
 For each pair below, the `def bytes` literal of the Lean module (the bytes its theorems
 `encodeModule_eq` / `decode_bytes` are about) must equal the file, byte for byte. The Lean side is
-checked by the Lean build; this compares texts only (docs/projects/wasm-catalog.md, section 2).
+checked by the Lean build; this compares texts only (docs/projects/wasm/wasm-catalog.md, section 2).
 """
 from __future__ import annotations
 

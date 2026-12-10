@@ -49,7 +49,7 @@ No block evaluates nested structured code natively: every block step runs straig
 
 Theorems in `Silmaril.Wasm.Cfg.MachineL.Thms`; divergence and productive streams in
 `Silmaril.Wasm.Cfg.MachineLDiv`; the run-level projection to `MStepC` in
-`Silmaril.Wasm.Cfg.MachineLProj`. Not yet here (`docs/projects/wasm-cfg.md`): the stepwise typed
+`Silmaril.Wasm.Cfg.MachineLProj`. Not yet here (`docs/projects/wasm/wasm-cfg.md`): the stepwise typed
 projection to `MStepC` and the recursive closure.
 -/
 

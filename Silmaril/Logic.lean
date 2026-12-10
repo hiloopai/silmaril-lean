@@ -11,7 +11,11 @@ public import Silmaril.Logic.SetTheory.Thms
 public import Silmaril.Logic.Temporal.TLA.General.Institution.Thms
 public import Silmaril.Logic.HOL
 public import Silmaril.Logic.HOLLight
+public import Silmaril.Logic.Isabelle.Derivation
 public import Silmaril.Logic.Isabelle.Institution.Thms
+public import Silmaril.Logic.Isabelle.Institution.AxiomLattice.Thms
+public import Silmaril.Logic.Lem.Standard
+public import Silmaril.Logic.Lem.ToIsabelle.Thms
 public import Silmaril.Logic.Metamath
 public import Silmaril.Logic.ArithmeticToSecondOrder.Category
 public import Silmaril.Logic.Metamath.Verify.EndToEnd

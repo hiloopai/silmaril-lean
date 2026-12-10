@@ -1,0 +1,135 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
+
+/-! # Declaration checking and lexically scoped expression obligations -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Elaboration
+
+def moduleGroup (ns : Namespace) : (ps : List Surface.Path) →
+    Check {ms // ModuleGroup ns ps ms}
+  | [] => .ok ⟨[], .nil⟩
+  | p :: ps => do
+    let some ⟨m, h⟩ := ns.moduleAt (components p)
+      | reject p.root.span s!"unknown module {repr (components p)}"
+    let ⟨ms, hs⟩ ← moduleGroup ns ps
+    return ⟨m :: ms, .cons h hs⟩
+
+def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
+    (d : Surface.DeclNode) : Check {r : Scope × List Job // Action t s d r.1 r.2} :=
+  match h : active t d with
+  | false => match d, h with
+    | .value (.transform ..), _ => reject span "lem_transform does not permit target options"
+    | .claim _ _ x _, ht =>
+      if fresh : x.val ∉ s.labels then
+        .ok ⟨((s.advance {s with labels := x.val :: s.labels}), []), .inactiveClaim ht fresh⟩
+      else reject x.span s!"duplicate claim label {repr x.val}"
+    | d, ht =>
+      match hx : reservations s d with
+      | none => reject span "unsupported bindings in inactive declaration"
+      | some xs =>
+        if ok : xs.any s.aliases.contains = false then
+          .ok ⟨(s.advance (xs.foldl Scope.reserve s), []), .inactive ht hx ok⟩
+        else reject span "inactive binding clashes with an ASCII alias"
+  | true => match d, h with
+    | .modules a paths, _ => do
+      let ⟨ms, hm⟩ ← moduleGroup s.visible paths
+      return ⟨(s.useModules a ms, []), .modules hm⟩
+    | .moduleAlias x p, _ =>
+      if fresh : x.val ∉ s.modules then
+        match s.visible.moduleAt (components p) with
+        | some ⟨m, hm⟩ => .ok ⟨(s.putModule x.val m, []), .alias fresh hm⟩
+        | none => reject p.root.span s!"unknown module {repr (components p)}"
+      else reject x.span s!"duplicate module {repr x.val}"
+    | .spec x ascii ty, _ =>
+      if fresh : s.available x.val then
+        if ok : s.validAlias x.val ascii then do
+          if enabled : s.adapted then
+            let ⟨sig, hs⟩ ← signatureIn s.visible fuel ty
+            let shape := Shape.specification fuel hs
+            let key := shape.map fun z => Shape.Binding.mk sig.scheme z.val
+            return ⟨(s.specify x.val ascii sig (some ty.body) key, []), .scopedSpec enabled fresh ok hs shape⟩
+          let ⟨sig, hs⟩ ← signature fuel ty
+          let shape := Shape.specification fuel hs
+          let key := shape.map fun z => Shape.Binding.mk sig.scheme z.val
+          return ⟨(s.specify x.val ascii sig (some ty.body) key, []), .spec fresh ok hs shape⟩
+        else reject x.span "invalid or conflicting ASCII alias"
+      else reject x.span s!"duplicate or late signature for {repr x.val}"
+    | .value (.plain _ b), ht =>
+      match hb : bindingRhs b with
+      | none => reject span "unsupported definition pattern"
+      | some (x, rhs) =>
+        if fresh : x.val ∉ s.defined then
+          if ok : x.val ∉ s.aliases then do
+            if let some ty := s.pendingTypes.lookup x.val then checkTupleShape fuel ty rhs
+            let job := Job.definition (s.key x.val) s.visible (s.pending.lookup x.val) rhs
+            .ok ⟨(s.bind x.val, [job]), .value ht hb fresh ok⟩
+          else reject x.span "definition clashes with an ASCII alias"
+        else reject x.span s!"duplicate active definition of {repr x.val}"
+    | .claim k _ x e, ht =>
+      if fresh : x.val ∉ s.labels then
+        let job := Job.claim (s.key x.val) s.visible k e
+        .ok ⟨((s.advance {s with labels := x.val :: s.labels}), [job]), .claim ht fresh⟩
+      else reject x.span s!"duplicate claim label {repr x.val}"
+    | .value _, _ => reject span "unsupported recursive, inline or transformation binding"
+    | .types _, _ => reject span "unsupported type declaration"
+    | .relations .., _ => reject span "unsupported inductive relation"
+    | .classDef .., _ | .instanceDef .., _ => reject span "unsupported class or instance"
+    | .directive _, _ | .backendModules .., _ => reject span "unsupported active backend directive or import"
+    | .moduleDef .., _ => reject span "expected an atomic declaration"
+
+local instance : DecidableEq Surface.Position := fun x y =>
+  decidable_of_iff (x.file = y.file ∧ x.offset = y.offset ∧ x.line = y.line ∧ x.column = y.column)
+    (by cases x; cases y; simp)
+
+local instance : DecidableEq Surface.Span := fun x y =>
+  decidable_of_iff (x.start = y.start ∧ x.stop = y.stop) (by cases x; cases y; simp)
+
+abbrev Planner := Surface.Target → Scope → Surface.Decl → Option (Check Publication)
+
+def actionWith (plan : Planner) (fuel : Nat) (t : Surface.Target) (s : Scope)
+    (d : Surface.Decl) : Check {r : Scope × List Job // Action t s d.val r.1 r.2} := do
+  if enabled : s.adapted then
+    if onTarget : active t d.val then
+      if eligible : adaptable d.val then
+        if let some result := plan t s d then
+          let p ← result
+          if valid : p.valid s then
+            if names : p.matchesSpec d.val then
+              let checked ← Unavailable.validate t s d p
+              if here : (s.remaining.head?.map (·.span)).getD d.span = d.span then
+                return ⟨(s.install p d.val, [.install s d p]), .install enabled onTarget eligible valid names checked.down here⟩
+              else reject d.span "adapter declaration outside its source position"
+            else reject d.span "pending signature changes a source name or ASCII spelling"
+          else reject d.span "conflicting or malformed adapter publication"
+  action fuel t s d.span d.val
+
+def layoutWith (plan : Planner) (target : Surface.Target) (origin : Surface.Span) :
+    Nat → (s : Scope) → (ds : List Surface.Decl) →
+    Check {r : Scope × List Job // Layout target s ds r.1 r.2}
+  | 0, _, _ => reject origin "declaration depth exhausted"
+  | _+1, s, [] =>
+    match h : s.pending with
+    | [] =>
+      match hf : s.pendingFamilies with
+      | [] =>
+        match hu : s.pendingUndefined with
+        | [] => .ok ⟨(s, []), .done h hf hu⟩
+        | (x, _) :: _ => reject origin s!"missing undefined representation for {repr (s.key x)}"
+      | (x, _) :: _ => reject origin s!"no active numeric family definition for {repr (s.key x)}"
+    | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
+  | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>
+    if fresh : x.val ∉ s.modules then do
+      let ⟨(inner, xs), hb⟩ ← layoutWith plan target x.span fuel (s.enter x.val body) body
+      let ⟨(out, ys), hr⟩ ← layoutWith plan target origin fuel (s.leave x.val inner) ds
+      return ⟨(out, xs ++ ys), .nest fresh hb hr⟩
+    else reject x.span s!"duplicate module {repr x.val}"
+  | fuel+1, s, d :: ds => do
+    let ⟨(mid, xs), hd⟩ ← actionWith plan fuel target s d
+    let ⟨(out, ys), hr⟩ ← layoutWith plan target origin fuel mid ds
+    return ⟨(out, xs ++ ys), .step hd hr⟩
+
+def layout := layoutWith (fun _ _ _ => none)
+
+end Silmaril.Logic.Lem.Elaboration

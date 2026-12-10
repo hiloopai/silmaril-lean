@@ -48,7 +48,7 @@ theorem boolSubst {p q : Tm} (hp : HasType S.sig [] p .bool) (hq : HasType S.sig
 
 def initial : HolSig := ⟨initialSignature⟩
 
-def truth : Pure.Sentence initial := ⟨.trueprop Tm.truth, HasType.truth⟩
+def truth : Pure.Sentence initial := HOL.truthTest initial
 def falsity : Pure.Sentence initial := ⟨.trueprop Tm.falsity, HasType.falsity⟩
 
 /-- A concrete strict increase in what is derivable, without collapsing the logic. -/

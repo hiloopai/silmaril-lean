@@ -1,0 +1,661 @@
+# Linking Lem source files
+
+[Elaboration.Defs][api] links a closed collection of named Lem files for one
+target. [Elaboration.Thms][laws] connects their original declarations to
+typed terms, a model of their definitions, and the [Lem institution](lem-core.md).
+A claim that computes to false is a valid linker output.
+
+```lean
+module
+import Silmaril.Logic.Lem.Elaboration.Examples.Thms
+meta import Silmaril.Logic.Lem.Elaboration.Examples.Defs
+
+open Silmaril.Logic.Lem Elaboration
+
+local instance : Core.TypeModel := Core.TypeModel.unit
+
+#eval (linkSources .hol Examples.sources).map fun d =>
+  d.development.claims.map fun c => (c.key, c.value)
+
+#check Examples.verified
+```
+
+The input is in reverse dependency order. File `a.lem` defines `let id y = y`
+and then `let x = id true`. Both signatures are inferred.
+File `b.lem` contains the following declarations.
+
+```lem
+import A
+assert p : A.x
+assert q : let y = A.x in y
+```
+
+[Examples.verified][example] has no hypotheses. It proves that `linkSources`
+succeeds and that the claims retrieved by the two full keys are assertions.
+The first computes to true. The second term is a local binding of the first
+with body variable zero. [Core.Examples.letProof][beta] supplies an internal
+HOL certificate for the sequent with premise `p` and conclusion `q`. Hence
+`q` follows from `p` in all interpretations, and both are true in the
+definition model for **every** interpretation of type families. The
+[proof][example-proof] reduces the parser by `cbv` and checks the subsequent
+link, lookups and term equalities in the kernel.
+
+## Interfaces and guarantees
+
+- `linkSources target sources` takes a list of filename/text pairs. Its
+  `SourceDevelopment` contains the parsed inputs, a proof of the parse result
+  and a `Development`. `linkFiles` starts with ASTs and makes no claim about
+  how their text was parsed. Both return `Except Surface.Diagnostic`.
+- A [TypedFile][file] records its fresh name, satisfied dependencies, final
+  scope, ordered expression obligations, a scope derivation and typed code
+  over the preceding files. The development stores the file chain, public
+  interfaces, final `World` and a permutation of the inputs. `ordered` proves
+  topological ordering and freshness using only source filenames and imports.
+- `Development.exported path type` checks a qualified public name at a
+  closed core type. Evaluate `r.term.value b.world.model Fin.elim0` on success
+  with result `r` to obtain a Lean value, including a function. `b.claim? key` retrieves
+  a claim by its lexical file and module path followed by its label.
+- [Specifies][sig], [Lowers][expr] and [Layout][layout] describe source
+  types, resolution, expressions and declaration effects independently of
+  checker success and fuel. `Lowers.hasType` derives core typing on erased
+  syntax. `Checked.check_erase` gives exact core checker recovery.
+- Given lexical occurrence `InSources`, `Development.specified` discharges
+  any `val`, including in a child module. `defined` needs a selected plain
+  binding. [Defines][code] gives agreement with the specification, a body
+  lowering before the key exists, its transported lowering, final lookup
+  and equality with the body's meaning at every type model and assignment.
+  `Extension.reduct` and `lookup` preserve earlier meanings and symbols.
+  `key_injective` rules out two canonical keys denoting the same typed symbol.
+- `claimed` takes an active claim occurrence. `obligation_origin` proves the
+  converse for a member of `obligations`. `obligations_eq` preserves the precise
+  sequence of claim obligations, including scope. `claims_eq` identifies
+  the concrete subset observed by `claim?`. `Claim.lowers` and
+  `value_origin` justify the final erasure and its value in the original scope.
+- `Certificate.entails` requires an internal `HOL.Proves` derivation for
+  the translated claim terms. `Certificate.sound` additionally requires all
+  premises to evaluate to true in the selected definition model. The kind
+  and label of an assertion, lemma or theorem supply no proof. These results
+  do not verify external prover output or the upstream compiler.
+
+## Files and scope
+
+The reference is [Lem at 3802cb0][lem], particularly the [dependency
+resolver][deps], [compiler driver][driver], [resolved imports][imports],
+[typechecker][checker] and [context updates][context]. See the
+[surface guide](lem-surface.md) for the manual, grammar and parser tests.
+
+1. Use a simple ASCII basename with the `.lem` extension and capitalize
+   its first letter. Directories confer no identity. Schedule on the
+   capitalized roots of top-level source imports. Missing files, duplicate
+   module names and cycles are errors. If the first file is blocked, move
+   its least missing dependency to the front. The [scheduling proofs](lem-coverage.md#scheduling-and-reordering-files)
+   give progress and the conditions for reordering a batch.
+2. As in the pinned driver, filter previously compiled files by **full**
+   import paths and the resolved transitive requirements of file modules.
+   `mem_startScope_iff` characterizes this filter. Thus `import A.N`
+   requests file `A` for scheduling but cannot alone put `A` in scope.
+   Use `import A` followed by `open A.N`, or make `A` visible via another
+   import. Nested import actions do not request additional files.
+3. Resolve every path of a grouped action in the same incoming environment.
+   Plain import checks the modules. Open adds their exports to local scope.
+   Include also re-exports them. Later names win. A nested module inherits
+   visible names and exports only what it publishes. An alias keeps the
+   original module identity, including for transitive import computation.
+4. Keep canonical names as lists of components. A dot inside one escaped
+   name cannot impersonate a module boundary. Locals shadow globals, and
+   a value prefix commits a dotted name to field selection. A pending
+   specification or an inactive binding can shadow an imported name.
+   A reference without a preceding active definition fails.
+
+## Signatures without a target implementation
+
+Compose [`Unavailable.adapter t D`][absent] and `Unavailable.rules t`
+before adapters for directives. The [five defaults in Basic_classes][defaults]
+have a `val` and an explicit empty function representation for HOL and Isabelle.
+Upstream [locks that slot][lock] and [errors on emitted references][emit].
+The linker can check such a signature and export it for checking inactive
+fields. It allocates no Core constant, numeric family or body.
+
+```lem
+val (++) [`add`] : forall 'a. 'a -> 'a -> bool
+declare ascii_rep function add = `alsoAdd`
+declare hol target_rep function alsoAdd =
+;;
+```
+
+The planner scans each lexical block for preceding local specifications
+and selected empty directives, following unrestricted ASCII spellings.
+This scan only suggests which obligations to open. Nothing enters scope
+before its `val`. The common source rules check the signature in the
+preceding type namespace and preserve the primary and ASCII names.
+`Scope.pendingUndefined` requires the later directive to resolve in the
+same block, have distinct formals within the arrow arity, and consume the
+obligation once. A different target can have an ordinary definition.
+An inactive definition at the local alias leaves the binding intact.
+
+After resolving a visible spelling, use `ns.unavailableAt key` for the
+frozen signature, or pass `ns.unavailable` to an inactive type checker.
+An unrestricted ASCII directive can re-export the key or repeat the same
+local alias. It cannot retarget a reserved spelling. The original val and
+subsequent directives remain in the declaration history. The separate
+`Publication.unavailableAliases` channel preserves the ordinary
+`Build.pendingAlias` guarantee of a runtime symbol or family.
+
+For a known target omission with no explicit empty directive, a separate
+policy can justify `Unavailable.specPub x ascii sig`. The common rule still
+checks the exact source val, both spellings and type formation. An arbitrary
+missing definition remains an error. Empty representations of imported
+or already implemented values, fields, constrained signatures and open
+numeric families are outside this adapter. An [overridable default
+inline in Num][overridden] needs its own directive rule and a checked
+replacement. An explicit empty directive cannot supply that replacement.
+
+The [public laws][absent-laws] apply to arbitrary policy compositions.
+`Unavailable.sites_module` gives the scope equation for a nested block.
+Its declarations start with fresh local spellings and the parent resumes
+with its own spellings. A [two-file kernel test][absent-kernel] reduces
+the parser with `cbv`, then checks linking, the imported alias, its scheme
+and the absence of a runtime implementation with `decide +kernel`.
+
+- `Build.unavailableSpec` and `Build.unavailableAlias` take an installation
+  job and its advertised entry. They recover the source form and typed
+  registry entry. `Build.install_origin` supplies lexical occurrence.
+- `Build.confirmedUndefined` requires the job to await a representation.
+  `Build.undefinedSource` works in reverse from a selected empty function
+  directive in the inputs to a preceding checked val at the resolved key.
+- Successful `linkSourcesWith` and `linkAfter` imply `Build.separated`.
+  Given this check, registry membership and any extension into the final
+  world, `Build.noImplementation` rules out ordinary and numeric lookup in
+  that earlier world. Use the identity extension for the final world.
+  The check covers hidden private symbols and every file in the registry.
+  It places no semantic restrictions on an arbitrary user-supplied rule
+  for unrelated syntax.
+
+The [regressions][absent-tests] cover shadowing, forged signatures and a
+private implementation injected by a later file. The [library replay][absent-run]
+uses all of Bool, the five defaults, the original inactive SetType field
+and the unoverridden Num inline. It checks the field with and without the
+type-only lookup. It does not require an interpretation of polymorphic
+equality or claim that either library closure is fully executable.
+
+```sh
+# LEM is a checkout of rems-project/lem
+test "$(git -C "$LEM" rev-parse HEAD)" = 3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+git -C "$LEM" diff --exit-code HEAD -- library/bool.lem library/basic_classes.lem library/num.lem
+lake build --wfail +Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Unavailable.Tests +Silmaril.Logic.Lem.Standard.Defs
+lake build --wfail +Silmaril.Logic.Lem.Elaboration.Unavailable.Kernel +Silmaril.Logic.Lem.Elaboration.Adapter.Tests
+lake env lean -DwarningAsError=true --run tests/lem/Unavailable.lean "$LEM/library"
+```
+
+[absent]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Defs.lean
+[absent-laws]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
+[absent-kernel]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Kernel.lean
+[absent-tests]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Tests.lean
+[absent-run]: ../../../tests/lem/Unavailable.lean
+[defaults]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L160-L196
+[lock]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2722-L2723
+[emit]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L493-L498
+[overridden]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L276-L278
+
+## Lowering coverage
+
+This table covers [source AST families][syntax] in the generic checker.
+Concrete policies can add forms in the last column. The parser's production
+coverage does not measure semantic coverage.
+
+| Form | Supported | Diagnosed or deferred |
+| --- | --- | --- |
+| Types and schemes | `bool`, `nat`, `list a`, products of two or more components, arrows, parentheses, rank-one parameters and scoped nominal or transparent profiles with interleaved types and closed sizes | Wildcards, backend types, free lengths, class and range constraints |
+| Signatures and instances | Rigid `val`, type-only specifications with the adapter above, implicit annotation parameters, optional ASCII alias, checked instances, principal inference for the implicit fragment, optional checked schemes for unsigned adapter forms | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
+| Bindings and patterns | Plain nonrecursive values and curried functions, bare or singly parenthesized variables, typed variables, function result annotations | Wildcards, destructuring, constructor, literal, alias and offset patterns, inline and transformation bindings, recursive groups |
+| Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, tuples, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
+| Declarations | Modules, aliases, all five source module actions, specifications, plain definitions, Boolean assertions, lemmas and theorems with [polymorphic closure](lem-shallow.md#polymorphic-claims) | Type groups, inductive relations, classes and instances, active backend directives and imports, free term variables and unresolved type constraints |
+| Targets | One of HOL, Isabelle, Coq or OCaml, explicit sets, complements and `non_exec` | Document output, simultaneous validation for several backends |
+
+[Resolution][implicit] fixes local indices and canonical global identities.
+In the annotation-free fragment, [rank-one inference](lem-inference.md)
+supplies missing lambda domains and fresh type arguments at every global
+use. It solves application, conditional, tuple, list and local-binding
+constraints together. At an unsigned declaration boundary, generalize in
+order of first occurrence in the result type. A phantom parameter or
+hidden variable absent from that type makes the declaration ambiguous.
+Local bindings remain monomorphic. Signed bodies and claims check at a
+rigid type. Fully determined atoms keep their explicit instances.
+
+[Resolved.lowers][infer-laws] proves that any well-typed reconstruction with
+the same erased, resolved tree lowers the source. `Principal.instance_iff`
+characterizes all result types in any parameter scope for that tree, and
+`Principal` also requires uniqueness at each type. `Admitted` accepts
+agreement with a supplied signature, monomorphic synthesis, principal
+generalization, rigid annotation parameters or a rechecked proposal. Principality concerns
+the fixed identities and binder structure. It does not assert uniqueness
+among interpretations of overloaded syntax.
+
+Annotations, reserved names and specialized forms interrupt joint inference.
+The bidirectional checker retains annotations, checks complete instances
+by substitution into the entire scheme and can infer smaller subtrees.
+It can constrain a polymorphic head with a checked argument. A typed
+function result binds inside its parameters. A mixed body may still need
+an explicit signature, including when unannotated parameters surround
+a specialized form. It is never generalized by discarding annotations.
+
+For an unsigned binding such as [`genericCompare`][generic],
+[`annotationParams`][annotations] collects the distinct ordinary type
+variables in the lowered binding's **source syntax**. Names are ordered
+by first occurrence in the traversal and shared across parameters,
+local lets, annotations and adapter children. Each definition starts
+a fresh scope. The checker passes these rigid names to the composed
+expression checker. A preceding `val` supplies its own parameter scope
+instead. Assertions have no parameters. The pinned checker likewise
+[checks free variables at the binding boundary][free].
+
+`Annotated` requires the exact list of names, no duplicates and an
+occurrence of every slot in the exported Core type. `Code.defn` also
+requires lowering at that signature. [`Annotated.unique_args`][laws]
+proves that two substitutions yielding the same type agree on every
+slot. This rule rejects hidden annotation variables. It does not
+generalize additional unknowns or establish principality for mixed forms.
+
+An expression adapter can supply [`Hooks.propose w hr hd ns rhs`][hooks]
+for forms such as the unsigned constructor matches in
+[`maybeCompare`][maybe-compare] and [`either_setElemCompare`][either-compare].
+The linker calls it only when resolution declines an unsigned definition
+with no type annotations anywhere in its body. The hook sees the preceding
+world and frozen namespace. `none` lets the next hook try. If all decline,
+monomorphic synthesis applies.
+
+The first `some scheme` commits to [`checkProposal`][body-check]. It
+allocates distinct rigid names, checks that every slot occurs in the
+result type and runs `checkBodyWith` on the original source using all
+composed expression hooks. Failure ends the job. Success certifies
+scheme equality and [`Proposed`][code], including the original lowering.
+[`Proposed.unique_args`][laws] gives uniqueness of the parameter
+substitution for a given instance. There is no promise of principality
+or completeness. The [adapter tests][adapters] instantiate a Boolean
+match at two types across imports and reject a bad branch, an unbound name
+and a scheme with an unused slot.
+
+The [type grammar][tuple-grammar] groups prefix application before
+products and products before right-associative arrows. For example,
+`list 'a * bool * 'b -> 'b` takes a triple as its single argument.
+[`TypeIn.tuple_iff` and `Resolved.tuple_iff`][infer-laws] identify
+the same Core type and resolved expression as a right fold of pairs,
+for any tuple of at least two components. The original tuple remains
+in the lowering derivation. Only actual components reach expression
+hooks or reservation checks.
+
+[Upstream compares tuple arities][tuple-arity]. The ordinary checker
+retains the source type of a pending `val` and checks visible tuple
+literals against it and local type annotations. It catches direct arity
+clashes, including within a list, a grouped component or a function
+result. A flat triple and a pair ending in a pair have the same Core
+carrier. The fold theorems concern representation only.
+
+#### Grouping across files and callbacks
+
+The [annotation reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Annotation.lean)
+records the grouping of an ordinary signed declaration at its `val`.
+`Namespace.schemeKey` looks up that key by canonical name and exact
+scheme, including through module and ASCII aliases. The key contains
+proofs of validity and equality of its lowering with the Core carrier.
+For example, `bool * bool * bool` has three immediate components,
+whereas `bool * (bool * bool)` has two. No tag enters the runtime type.
+
+The [expression reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean)
+is optional. In `Hooks.expressionKeys w hr hd ns ps go ls Γ δ e hint`,
+given a `Checked` term `c`, use `c.shape (Shape.read fuel) δ`. The
+result includes evidence about grouping at the original node. A binder
+inherits its key from the parameter annotation or the signed domain.
+A local binding uses its checked right-hand side. An unchanged suffix
+of the local names retains keys at matching carriers through `go`.
+A new binder shadows the old one even when both have the same carrier.
+
+Use `Hooks.expressionGroup w hr hd ns ps go ls Γ δ e hint group`
+to extend `δ` or forward a grouped result into children. Declaration
+hooks may use `Hooks.installKeys w hr hd s d p go` and call
+`go ps ls Γ δ rhs (some carrier) (some key.val)` on the original
+right-hand side. The recursive checker validates the key and its
+lowering to the synthesized carrier. The same lowering and installation
+premises apply to both kinds of hook.
+
+The ordinary checker compares known keys across parameters, arguments,
+branches, result annotations and tuple or list components. When an
+unsigned resolved tree contains a scheme with ambiguous products, the
+checker rechecks the body at the inferred scheme before admitting the
+principal Core witness. Adapter rules still need their own justification.
+The [source laws](../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean)
+give the following guarantees.
+
+- `Shape.TypeOf.lowers` derives `TypeIn` for the lowered key from any
+  annotation derivation. `Action.promised_shape` identifies the source
+  type and checking namespace of an ordinary specification with a key.
+- For a key whose grouping cannot be read from the carrier alone,
+  `TypeOf.tuple_iff` and `Grouping.tuple_iff` require evidence at every
+  original position. `Grouping.local_iff` and `Grouping.global_iff`
+  distinguish a bound spelling from a resolved canonical reference.
+  `Of.global_instance` relates the key substitution to the complete
+  Core type instance for an unshadowed path at an ambiguous carrier.
+- `Grouping.typed_iff` requires the same ambiguous key for the original
+  expression and its annotation. `Grouping.list_iff` requires all
+  elements of a nonempty list at the same ambiguous element key.
+- `Locals.forward_self` and `Locals.forward_push` characterize legacy
+  callbacks. `Hooks.runExpression_orElse`, `runGroup_orElse` and
+  `runInstallKeys_orElse` preserve component order, including a first
+  component's diagnostic.
+
+For a bare global, the entire expected key can determine a substitution
+into its original scheme. In a call, the reader gathers actual operand
+keys. [Rank-one specialization](../../../Silmaril/Logic/Lem/Elaboration/Shape/Instance/Thms.lean)
+solves their joint constraint without a result key hint. For example,
+`id nested` preserves the operand's grouping. An annotation cannot
+regroup its result or an unsigned export with missing evidence.
+
+When a signed result or an explicit type annotation requires ambiguous
+grouping, the checker requires independent evidence or an ordinary rule
+that checks the result positions recursively. A delegated lambda with
+grouped arguments and a uniquely grouped result leaves binder checking
+to the adapter. Ambiguous unsigned exports, type abbreviations without
+keys, unsupported adapter forms and undetermined type arguments can cause
+rejection of valid source. For instance, a triple constructor exported
+without a signature may need a `val` to pass its result to a signed
+consumer. There is no general source inference completeness or
+principality theorem for grouped types. The [hook regressions](../../../Silmaril/Logic/Lem/Elaboration/Shape/SourceTests.lean)
+cover checked installations, missing evidence, nested shadowing and
+competing callbacks.
+
+The parser fixes source grouping. Infix operators, including `::`, resolve
+as ordinary values applied twice. List literals use `Core.Lists` directly.
+An annotation such as `(17 : nat)` does not supply the `Num.Numeral`
+instance that upstream requires. The initial model gives no source names
+to its primitive symbols.
+
+Selection follows the [target sets][targets]. Only OCaml is executable.
+Unrestricted lemmas and theorems default to non-executable targets. Inactive
+bodies are parsed but do not generate typed obligations. Their claim labels
+and simple binding names are reserved. An inactive inline representation
+of a local ASCII alias preserves its existing canonical identity.
+Inactive bindings with unknown scope effects fail. Backend fixity declarations for other targets leave the
+source tree intact. Unlike the upstream multi-target checker, this profile
+does not check consistency of inactive bodies. It requires every `val`
+to have a definition on the selected target and rejects ASCII alias
+collisions.
+
+Adapted links additionally accept the Lem transformation target.
+[Upstream][checker] installs implicit `lem_transform` for Lem as well,
+and rejects target options on a transformation. Unrestricted source
+ASCII aliases still affect lookup there. Renames use the raw target
+selection from [Directives][directives]. Ordinary implicit bindings
+continue to exclude the Lem target. This profile checks selected
+obligations and has no document backend.
+
+Completeness, sufficiency of the input-derived recursion limits,
+and general agreement with upstream are unproved.
+
+## Extending the linker
+
+`linkSourcesWith rules carriers hooks sources` uses a fixed target, policy
+and type interpretation. `linkFilesWith` accepts parsed files. To continue
+from certified imports, pass a previous `DevelopmentWith` and new parsed
+files to `linkAfter`. It retains the typed file chain, declarations and
+claims of the initial development. An arbitrary pair of registry and model
+does not suffice. The ordinary entry points use no adapter policy.
+
+1. [Rules][world] describes the admissible source judgments. Its initial
+   type namespace defaults to unqualified `unit`, `bit`, `char`, `string`
+   and `numeral`. Initial types are visible without re-export. Their
+   names alone supply neither values nor instances. `Basis.on M` supplies
+   unnamed primitives interpreted by a specific model on its own carriers.
+2. [Hooks.plan][hooks] sees the active declaration and preceding scope.
+   Modules, target filtering and claims stay with the common linker.
+   A [Publication][scope] advertises fresh values, types, constructors
+   and source metadata. The typed installer must justify the same
+   declaration and publication against the policy and return an
+   `Extension`. The linker checks new symbols against pending signatures.
+3. Expression hooks use the bounded recursive checker in the requested
+   context. Return `none` to decline a node. A returned error commits to
+   that diagnostic. `Rules.reserved` prevents a surrounding joint solve
+   from consuming a form shared with the native fragment. `Checked.adapt`
+   admits a policy rule. `Checked.adaptStep` also requires independent
+   lowering derivations for every child judgment named by the rule.
+4. An `Adapter` accepts a `Component` into the combined policy. Compose
+   adapters with `Adapter.combine` at equal targets and carriers. Pass
+   the result's `.hooks` to `linkSourcesWith`. The leftmost accepting
+   hook wins. `part.includes hr hd` gives a `Pattern.Includes` for the
+   component's primitive model. For a fixed model use
+   `includeThrough (part.includes hr hd) (Basis.onSelf M)`. The same
+   recipe works for pattern primitives. `w.dataIncludes hr hd` and
+   `w.listsIncludes hr hd` cover syntax built into Core.
+
+The [adapter tests][adapters] combine a singleton datatype, exhaustive
+Boolean cases and a unit literal. They illustrate the common entry point.
+The library, datatype, pattern, class, recursion, relation and directive
+packages can contribute their own adapters to a standard policy without
+introducing another parser or scheduler. Those packages are not implicitly
+enabled by importing the linker.
+
+### Checked declarations and metadata
+
+A declaration hook can inspect [`s.sourceFile`, `s.block` and
+`s.remaining`][scope]. File checking sets these from the actual file,
+including during `linkAfter`. Nested modules start a new block and the
+parent resumes after the module. Every declaration advances the position
+once, including inactive declarations. Standalone scopes need not have
+an input file.
+
+Use the head and next element of `s.remaining` for adjacency. A
+preparation pass could have seen different text with identical spans.
+Given membership of an installation job in a completed build,
+[`Build.install_site`][laws] recovers the input file and a lexical
+`BlockIn` derivation. The block splits into a consumed prefix and
+`s.remaining`, whose head is the full job declaration including its
+span. The tail is checked from the post-installation scope and its jobs
+belong to the build. This distinguishes even duplicate occurrences in
+a supplied AST. A hook must still justify the semantics of any override.
+
+The [declaration example][jobs] checks a Boolean inline binding using a
+composed expression checker. It imports the result, adds an alternate
+spelling, shadows the original unqualified name and evaluates the saved
+expansion under its canonical key. The example policy is limited to
+regression tests.
+
+| Interface | Contract |
+| --- | --- |
+| `Publication.values` | Fresh local symbols. Each value must match any pending scheme. |
+| `Publication.aliases` | Pairs of fresh spellings and canonical keys. The target must already exist or be supplied by the same publication. The alias does not create a global identity. |
+| `Publication.pendingAliases` | Pairs of fresh spellings and local primary names. `Build.pendingAlias` recovers the preceding promise and its final exact scheme or numeric profile from the job. `Build.adaptedJob` locates a required job from its source occurrence. |
+| `Publication.pending` | Optional name, ASCII spelling and lowered signature. Registration calls `Scope.specify`. A later job in that lexical block must discharge it. |
+| `Publication.typeReservations` | Reserve class names against nominal types without creating nominal type constructors. |
+| `Publication.metadata`, `subjects` | Record the original declaration in `Symbols.sources`. Metadata names are relative to the declaring path. Subjects are already canonical, including imported and module keys. Empty keys and empty components are rejected. |
+| `Frame.bodyAt k`, `World.bodyAt k` | A `SavedBody` contains the scheme, symbol, lookup proof, closed expansion and its equality to the runtime symbol for every type assignment. Primitive slots have no automatic expansion. |
+
+For a preferred expansion, use `Extension.replace w k b` where
+`b : SavedBody w.runtime w.lookup k`. The preferred body is visible to
+hooks via `World.inlineAt`. Original expansions remain in `Frame.bodyAt`.
+`World.replace_frame` proves the entire frame stays equal.
+`Extension.inlineAt` gives exact transport when the extension does
+not replace that key. A different term must still agree with the
+same symbol at every type assignment.
+
+Use `Hooks.install` and `Rules.declaration` for direct judgments.
+For judgments using expressions, supply `Rules.declarationStep` and
+`Hooks.installStep`. The rule receives the predecessor frame, source
+scope, original declaration, promised publication, successor frame and
+a list of `DeclPremise` records. State the required scopes, types,
+syntax and term correspondence in the rule. Call the supplied recursive
+checker, take `Checked.declPremise` from each result, and return
+`Installation.step` with evidence that **each** child lowers in the
+predecessor world. This last premise is separate from the policy, so the
+rule cannot use its own successor to justify its children.
+`Hooks.runInstall` tries the step installer and then the direct installer
+within a component. Component precedence still applies to both.
+Proofs about an installation can use `i.direct hr (fun _ h => h)`
+when the known policy retains the default (impossible) step rule.
+
+Set `Rules.Note` to a payload type defined by the adapter. Construct
+`Extension.note w (part.note hr payload)` to prepend an entry without
+changing any symbols or meanings. Query `part.readNotes hr` for that
+component's newest-first history. `Frame.Note` and `Frame.notes` expose
+the typed history to independent predicates. A combined policy uses a
+disjoint sum. The projection of an injected entry recovers that entry.
+Notes persist globally. Check lexical visibility and canonical identity
+before using a note or publishing an alias. A note never grants visibility.
+
+`Build.pending` guarantees exact final scheme lookup for a registered
+signature. `World.saves` identifies a new expansion and `Extension.body`
+preserves it up to the symbol map. `Extension.notes_suffix` proves that
+subsequent installations retain every old entry in order.
+`Component.read_note` and `Component.read_suffix` give the corresponding
+laws after projection to one component.
+
+### Transparent types and numeric families
+
+The [mixed client][mixed] parses a specification with an ASCII spelling,
+checks a constrained length expression and imports it in a new file.
+The same `nat` result type serves two different assignments with
+different values. The test also exercises a transparent type with an
+interleaved length parameter, a local type with the same spelling,
+a renamed import and conflicting symbol tables.
+
+- Use `Publication.typeBindings` for named [datatype entries][profiles].
+  A transparent entry contains its expanded symbolic body. To expose a
+  nominal type, also supply the head in `types`. Validation checks that
+  the entry then denotes that exact head. Seed mixed built-ins with
+  `Rules.typeBindings` and `builtins`. `Namespace.typeBindingAt` follows
+  module paths and type shadowing independently of value shadowing.
+- `TypeIn.binding` checks the order and counts of both parameter kinds.
+  It specializes closed sizes and substitutes Core type arguments.
+  The checker expands the symbolic type first. `Arg.expand_erase`, from
+  `Numeric.Ty.erase_subst`, identifies the two results.
+- Register `Publication.pendingFamily` with the name, optional ASCII
+  spelling and `Numeric.Source.Signature`. The installer reads
+  `s.pendingFamilies.lookup x` and, for an actual `val`,
+  `s.familySpecs.lookup x`. The latter retains the source scheme and
+  the namespace at its declaration. `Build.familySpec k` retrieves that
+  pair by canonical key from the linked jobs.
+- Advertise the primary spelling in `Publication.families`. Supply
+  pairs of canonical keys and [numeric families][family] in
+  `Primitives.families`. Both `World.familyAt` and `Frame.familyAt`
+  return the family itself. An alternate spelling uses the same
+  `aliases` field as an ordinary value. Installations reject duplicate
+  family keys and overlap with ordinary values, even in private slots.
+
+`Build.pendingFamily` gives final lookup at the two exact arities,
+ranges and open body. `World.install_family` identifies a fresh batch
+entry. `Extension.family` preserves its map through any extension.
+`Extension.family_eval` preserves the runtime value for every assignment
+satisfying the ranges and every assignment of ordinary type parameters.
+`DevelopmentWith.validFamilies` and `family_key` prove that the keys
+are well formed, unique in the table and absent from ordinary lookup
+in every certified development. `Code.defn` requires freshness in both
+tables. An adapter can use `World.compatibleNames` to check an ordinary
+batch before choosing its interpretation. `World.batch_validFamilies`
+proves this suffices even for noncomputable predicate interpretations.
+
+`Build.install_origin` traces each installation to an active declaration
+at its lexical path, including inside nested modules. Pending registrations
+on a source `val` must preserve its primary and ASCII spellings.
+`Build.familySpec_origin` connects a successful metadata lookup to that
+source occurrence, its defining namespace, the actual installation job
+and the exact final family profile. This identifies the original declaration
+node and path. It makes no claim about uniqueness of source positions.
+
+The adapter still has to establish admission, instance selection, and
+the meaning of a definition. The generic linker neither solves ranges
+nor generates source meanings for arbitrary primitive families.
+
+### What the proofs require
+
+`Build.adapted` connects a selected extension-only declaration to a
+justified installation. `Build.specified` and `Build.defined` distinguish
+ordinary lowering from a policy derivation. `Build.installed` preserves
+each promised key and pending scheme through the tail of the file chain.
+The claim correspondence and ordering laws also apply to adapted files.
+
+[Extension.runtime_reduct][runtime] preserves the designated interpretation.
+`Extension.includes` transports an existing inclusion, and
+`Primitives.includes` gives one for an installed primitive batch.
+Implementations must equal their reference on all symbols and type
+assignments. Each policy must independently justify its reference and
+source translation, including any backend implementation or additional
+names it admits. A permissive policy supplies no such semantic guarantee.
+`Claim.run` uses the designated runtime. `Claim.value` uses the generic
+model, which may assign default values to external primitives.
+`Certificate.run_sound` needs an internal HOL certificate and true
+premises in the designated runtime.
+
+## Verification
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Elaboration.Thms +Silmaril.Logic.Lem.Elaboration.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Tests +Silmaril.Logic.Lem.Elaboration.Adapter.Jobs +Silmaril.Logic.Lem.Elaboration.Adapter.Families +Silmaril.Logic.Lem.Elaboration.Examples.Thms +Silmaril.Logic.Lem.Surface.Tests'
+python3 -B tests/lem/link.py
+```
+
+The [offline guards][tests] include shadowing, collisions, unavailable
+targets, source ranges, typed function and list evaluation, and failures.
+The [optional replay][replay] fetches the pinned revision into a temporary
+directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
+and Zarith. An optional local Git repository path replaces the remote.
+It compiles Lem's generated OCaml and compares **35 assertion values
+across 12 developments**, including false results, and checks **40 matching
+rejections** by the HOL-target compiler. This is a finite test of acceptance
+and computation. The HOL rejection test does not compare diagnostic text.
+
+The [pattern replay](../../../tests/lem/patterns.sh) checks all three
+branches of `genericCompare` on different argument types and runs
+45 lexicographic comparisons at arities two through six. The composed
+linker uses unmodified declarations selected from `basic_classes.lem`
+and the full `bool.lem`. The same client also runs against the pinned
+OCaml library. Neither replay runs a prover.
+
+Two developments extract `not` and its assertions from [bool.lem][bool]
+and `id`, `comb`, `flip` and `curry` from [function.lem][function].
+They retain or omit the four function signatures and use the test case
+adapter on a three-file client. Grouping of bare symbolic operators has
+separate Lean guards because the pinned OCaml backend emits invalid
+binding syntax for those unrenamed operators. See the [library audit](lem.md)
+for complete roots and first diagnostics. The stock linker currently
+stops at an active directive on all 30 HOL library closures.
+
+[implicit]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Defs.lean
+[infer-laws]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Thms.lean
+[world]: ../../../Silmaril/Logic/Lem/Elaboration/World/Defs.lean
+[runtime]: ../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean
+[hooks]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Defs.lean
+[scope]: ../../../Silmaril/Logic/Lem/Elaboration/Scope/Defs.lean
+[jobs]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Jobs.lean
+[adapters]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Tests.lean
+[bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
+[function]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem
+[api]: ../../../Silmaril/Logic/Lem/Elaboration/Defs.lean
+[laws]: ../../../Silmaril/Logic/Lem/Elaboration/Thms.lean
+[file]: ../../../Silmaril/Logic/Lem/Elaboration/File/Defs.lean
+[sig]: ../../../Silmaril/Logic/Lem/Elaboration/Signature/Defs.lean
+[expr]: ../../../Silmaril/Logic/Lem/Elaboration/Expression/Defs.lean
+[layout]: ../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean
+[code]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Defs.lean
+[tests]: ../../../Silmaril/Logic/Lem/Elaboration/Tests.lean
+[example]: ../../../Silmaril/Logic/Lem/Elaboration/Examples/Thms.lean
+[example-proof]: ../../../Silmaril/Proofs/Logic/Lem/Elaboration/Examples.lean
+[beta]: ../../../Silmaril/Logic/Lem/Core/Examples.lean
+[syntax]: ../../../Silmaril/Logic/Lem/Surface/Syntax/Defs.lean
+[replay]: ../../../tests/lem/link.py
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[deps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/module_dependencies.ml
+[driver]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L404-L455
+[imports]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L343-L354
+[checker]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml
+[context]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml
+[targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target.ml
+
+[directives]: ../../../Silmaril/Logic/Lem/Directives/Defs.lean
+[profiles]: ../../../Silmaril/Logic/Lem/Elaboration/Scope/Profiles.lean
+[family]: ../../../Silmaril/Logic/Lem/Numeric/Link/Family.lean
+[mixed]: ../../../Silmaril/Logic/Lem/Elaboration/Adapter/Families.lean
+[body-check]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean
+[maybe-compare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L65
+[either-compare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L65
+[annotations]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Annotations.lean
+[generic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
+[tuple-grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L273-L291
+[tuple-arity]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1477-L1481
+[free]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L721-L736

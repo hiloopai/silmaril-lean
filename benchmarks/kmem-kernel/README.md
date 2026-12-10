@@ -10,7 +10,7 @@
   engine `core3 neverFail`) by `decide +kernel`. The historical run predates `Memory.writeSlice`. It is a
   measurement, not a test, and CI does not run it.
 
-See `docs/projects/wasm-memrep.md` for what the checks prove.
+See `docs/projects/wasm/wasm-memrep.md` for what the checks prove.
 
 ## Provenance
 

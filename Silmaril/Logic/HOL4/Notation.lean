@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.HOL4.Definition.Thms
+public import Silmaril.Logic.HOL4.Connectives
 public meta import Lean.Elab.Command
 
 /-! # Scoped notation for typed HOL4 terms and certified Lean implementations -/
@@ -17,6 +18,9 @@ syntax:max "(" hol4Term ")" : hol4Term
 syntax:max "[" term "]" : hol4Term
 syntax:70 hol4Term:70 ppSpace hol4Term:71 : hol4Term
 syntax:50 hol4Term:51 " = " hol4Term:51 : hol4Term
+syntax:35 hol4Term:36 " ∧ " hol4Term:35 : hol4Term
+syntax:25 hol4Term:26 " → " hol4Term:25 : hol4Term
+syntax:lead "∃ " ident+ ", " hol4Term : hol4Term
 syntax:lead "fun " ident+ " => " hol4Term : hol4Term
 syntax:lead "∀ " ident+ ", " hol4Term : hol4Term
 
@@ -36,6 +40,16 @@ private partial def quoteTerm (ctx : List Name) (t : TSyntax `hol4Term) :
       `(Term.app $(← quoteTerm ctx f) $(← quoteTerm ctx x))
   | `(hol4Term| $x:hol4Term = $y:hol4Term) =>
       `(Term.eq $(← quoteTerm ctx x) $(← quoteTerm ctx y))
+  | `(hol4Term| $x:hol4Term ∧ $y:hol4Term) =>
+      `(Term.conj $(← quoteTerm ctx x) $(← quoteTerm ctx y))
+  | `(hol4Term| $x:hol4Term → $y:hol4Term) =>
+      `(Term.implies $(← quoteTerm ctx x) $(← quoteTerm ctx y))
+  | `(hol4Term| ∃ $xs:ident*, $body) =>
+      let names := xs.toList.reverse.map (·.getId)
+      let mut result ← quoteTerm (names ++ ctx) body
+      for _ in names do
+        result ← `(Term.ex _ $result)
+      return result
   | `(hol4Term| fun $xs:ident* => $body) =>
       let names := xs.toList.reverse.map (·.getId)
       let mut result ← quoteTerm (names ++ ctx) body
@@ -53,6 +67,10 @@ private partial def quoteTerm (ctx : List Name) (t : TSyntax `hol4Term) :
 /-- The expected HOL4 type supplies binder types. An identifier refers to
 the nearest binder. A splice must typecheck in the current context. -/
 scoped macro "hol4%[" t:hol4Term "]" : term => quoteTerm [] t
+
+/-- Name slots of an existing context in binder order (nearest last). -/
+scoped macro "hol4%[" xs:ident+ " ⊢ " t:hol4Term "]" : term =>
+  quoteTerm (xs.toList.reverse.map (·.getId)) t
 
 /-- For concrete names and signatures the elaborator checks freshness.
 Use the structure directly when these checks require explicit proofs. -/

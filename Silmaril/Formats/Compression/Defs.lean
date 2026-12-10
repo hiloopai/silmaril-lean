@@ -39,7 +39,7 @@ expose `ByteArray` interfaces relate them to these list-level decoders.
 The parameterised formats, the per-format capability claims (`Certified`) and
 whole-message transforms built on this vocabulary are in
 `Silmaril.Formats.Compression.Format` and `Silmaril.Formats.Compression.Transform`
-(docs/projects/compression-framework.md).
+(docs/projects/formats/compression-framework.md).
 
 Each format is a topic `Silmaril/Formats/Compression/<Format>/{Defs,Thms}.lean`
 that defines its member `Decoder` (and optionally an `Encoder`), and states the

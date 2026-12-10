@@ -1,0 +1,368 @@
+# Higher Lem expressions
+
+[The public API](../../../Silmaril/Logic/Lem/Sugar.lean) lowers higher Lem
+expressions into the existing rank-one Core. Import `Silmaril.Logic.Lem.Sugar`
+and open `Silmaril.Logic.Lem`.
+
+```sh
+s=Silmaril.Logic.Lem.Sugar
+make check CHECK_TARGETS="+$s +$s.Tests +$s.Adapter.Tests +$s.Examples.Thms +$s.Standard.Thms +$s.MaybeBlock.Thms +$s.Standard.Logical.Thms +$s.Standard.Logical.Backend"
+python3 -B tests/lem/sugar.py
+```
+
+The optional [pinned replay][replay] links all fifteen original definitions
+from `test48` through `test62` in [`basic_exprs.lem`][basic]. It supplies
+Boolean signatures and conjunction. Its [fixture][fixture] interprets
+numerals only at a checked `nat` type and instantiates the unused binder
+in `test58` at `bool`. Twelve claims and sixteen membership probes check
+the designated Core runtime for each of the HOL and Isabelle targets.
+On both targets, the [standard file linker][unified] also runs the original
+module and all six tests from [`do_notation.lem`][blocks]. The fixture
+supplies a `maybe` declaration, `Num.Numeral` and `Num.NumAdd` instances at
+`nat`, and signatures for tests 2, 3, 4 and 6. The first four results are
+`Just 4`, `Nothing`, `Nothing` and `Just 3`. Test 6 applied to `M.return`
+and 3 gives `Just 10`. Test 5 gives `Just (1,1,1)` with the optional
+case interpretation described below. Three further claims check
+constructor patterns over empty and inhabited domains after a typed import.
+A list monad test infers the types of unannotated numerals in a pair
+from the result. It shadows a Boolean with a natural number and checks
+the list `[1,3,1,2,2,2]`.
+
+The [backend collection examples][collections] add forty definitions.
+The replay links 38 original bodies in one file on each target.
+It uses the original datatype declarations, the catalogued `Set.union`,
+natural comparisons, ground instances and a signature for `test71`.
+It probes thirteen sets at 0 through 24, compares nine lists in full,
+checks fifteen Boolean results and applies `test71` to three nested
+lists. This covers dependent ranges, refutable constructor and list
+patterns, repeated outputs, and empty collections. The other two
+definitions, `test30` and `test38`, quantify over an inner `set nat`
+variable. The replay checks the specific rejection for missing full
+quantification in the executable profile. It also matches both source
+definitions against the [kernel certificate][backend] for the logical
+profile. `Backend.linked_ok` proves that both link with the supplied
+natural numeral instance and comparison. `Backend.image` and
+`Backend.universal` project the exports at `set (set nat * nat)` and
+`bool`. This certificate checks their types. The value theorems below
+concern separate, parameterized definitions.
+
+## File linker
+
+```lean
+import Silmaril.Logic.Lem.Sugar
+open Silmaril.Logic.Lem
+
+def collections := Sugar.Adapter.standard .hol (Sugar.Sets.realizes_bind Core.TypeModel.unit)
+def inputs : Elaboration.Sources :=
+  [("b.lem", "import A assert p : exists (x IN A.s). x"), ("a.lem", "let s = {true}")]
+
+def checkInputs := (Elaboration.linkSourcesWith _ _ collections.hooks inputs).map
+  fun d => d.development.claims.map Elaboration.Claim.run
+```
+
+The [kernel-checked examples][proof] prove success and `[true]` for these files.
+They also prove that the exported definition `every p = forall n. p n` returns
+true exactly when `p n` is true for every natural number. In the executable
+component, `Examples.bounded` proves that a parsed `forall (x IN {a;b;a}). p x`
+holds exactly when `p a` and `p b` hold, for arbitrary naturals and predicates.
+`Examples.pairs` proves that the following definition links and returns
+`[f [] b, f [] false, f [] b]` for arbitrary `f` and `b`. The element
+determines the type of the empty lists. Occurrences of `b` in the domain
+refer to the outer parameter. The inner `b` ranges over the second components.
+
+```text
+let seq (f:list nat -> bool -> nat) (b:bool) =
+  [f xs b | forall ((xs,b) MEM [([],b);([],false);([],b)]) | true]
+```
+
+* [`Sugar.Adapter.standard` and `logical`][standard] are
+  `Elaboration.Adapter` components. Use `Adapter.combine` at a common target
+  and type model, or supply a `Component` with `Rules.Included` and a faithful
+  inclusion of the seed. `linkAfter` continues from checked imports.
+* Use `I.bind Sugar.Sets.head Sugar.Sets.meaning` with
+  `Sugar.Sets.realizes_bind I`, or supply `Sugar.Sets.Realizes D` for a shared
+  carrier model. The linker exposes the nominal type `set a`. A certified
+  codec converts between this type and the internal predicate `a → bool`.
+  Function application to a set and an `IN` restriction over a function both
+  fail. The adapter uses the world's existing data and list operators.
+* `standard` iterates lists and inline set literals at any element type.
+  It builds first-class sets over `bool`, `nat` and their nested lists and
+  products. A typed empty set works at any type. Unrestricted quantification
+  and `IN` over a set variable require `bool` or a product of Booleans,
+  since a characteristic predicate carries no enumeration of its members.
+  `logical` adds full quantification and equality at arbitrary types. It is
+  noncomputable. Both preserve the linked definition of ordinary Boolean calls.
+  Jointly inferable lists can use the native rules, including generalization of
+  `[]`. A later element can constrain an earlier empty or overloaded element.
+* `Profile.resolver` supplies the pattern resolver. The default supports
+  built-in patterns and rejects constructors without a certified view.
+  A combined policy can fix extra constructor evidence in `Profile.views`.
+  Its `hooks` provider can populate `Kit.views?` and the shared pattern
+  observations alongside the ordinary `worldKit` inclusions.
+  `Profile.hints` can supply monotypes by name and location. The
+  [inference pass][hints] reserves a variable for each whole domain element
+  or action payload in source order. Tuple, alias, list and constructor
+  patterns relate component types to that variable. Domains are resolved
+  in successive scopes. Constraints from nested quantifiers and
+  comprehensions can determine outer types without exporting inner names.
+  `Adapter.localHint` also proposes a type for a local collection
+  from its uses. The initializer and body are checked in their own
+  scopes using the existing `Lowers.letIn` rule. A reserved class method
+  or constrained signature can contribute its public type if its
+  dictionary scheme agrees with the installed symbol at the resolved
+  key. The ordinary child checker still selects and checks the
+  dictionaries. Every proposed monotype is checked. This pass leaves
+  unsolved variables undetermined.
+* Do modules must export a unary type `t`. The default checks `t 'a`
+  with the common signature checker in the module's own namespace.
+  A custom `Profile.monadType?` must provide the same `TypeIn` evidence.
+  `Profile.exports` identifies both published operations and their schemes.
+  Inverting the source judgment with `Profile.fromDo` gives that evidence,
+  the result type and the ordered `Source.DoOf` derivation. The [file
+  regressions][tests] compose the datatype, pattern and sugar components.
+  They define list and Maybe monads in source, import them through aliases
+  and check that later shadowing cannot change an earlier type expansion.
+  Uses in later actions and in the result can determine an earlier
+  payload. Each occurrence of a shadowed name has its own slot.
+
+### Certifying a logical file
+
+[`Standard.linkSources`][unified] accepts an optional family `q` of
+predicate models. Each `q D` carries a proof of agreement with full
+universal quantification. Use `some Standard.fullPredicates` for the
+classical interpretation. Keep `q` abstract while checking a file to
+avoid evaluating a noncomputable quantifier.
+
+The [examples][logical] use `lem_files%` for a certified parse,
+[`Shallow.Parsed.standardWith`][shallow] with a kernel reduction of the AST
+checker, and `Shallow.Parsed.resume` for a client importing the first
+file. [`linked_ok` and `continued_ok`][logicalthms] prove success of
+both text entry points for either prover selection and every such
+`q`. The same interpretation persists across the import. The proofs
+of the linked values use the model's law.
+
+```lean
+import Silmaril.Logic.Lem.Sugar.Standard.Logical.Thms
+open Silmaril.Logic.Lem
+
+example : (Sugar.Standard.Logical.yes .hol (.inl rfl) Standard.fullPredicates).Holds :=
+  Sugar.Standard.Logical.proved .hol (.inl rfl) Standard.fullPredicates
+```
+
+* `covers_spec` identifies the imported polymorphic relation with
+  `∀ x, ∃ y, r x y = true` on arbitrary pointed carriers. `inside_spec`
+  identifies the universal over an implicit natural set with
+  `∀ n, p n = true → f n = true`.
+* `targets` proves validity of the positive assertion and refutes
+  validity of the negative assertion in both target rooms pinned to
+  this development, for every HOL4 supply.
+* `Rows.graph_spec` characterizes every pair in the comprehension below.
+  Membership requires a row `(true,a,b)`, a first component equal
+  extensionally to `{a;b}`, and a second component equal to `a` or
+  `b` satisfying `p`. `Rows.bound_spec` requires `p` at both numbers
+  in each matching row. Neither theorem requires distinct rows or
+  distinct numbers. The first pattern can fail, the second range
+  depends on the matched numbers and the third uses the bound set.
+
+```text
+let graph (p:nat -> bool) (rows:list (bool * nat * nat)) =
+  { (m,n) | forall ((true,a,b) MEM rows) (m IN {{a;b}}) (n IN m) | p n }
+```
+
+With OCaml, ocamlbuild, findlib and Zarith installed, run
+`python3 -B tests/lem/sugar.py --reference`. It builds the pinned Lem
+compiler and checks that the HOL4 and Isabelle printers make membership
+of `(true,a,b)` a premise of the universal. It also compiles and runs
+the OCaml output. In that run, `test30` contains exactly the four
+pairs `({1;2},1)`, `({1;2},2)`, `({3;4},3)` and `({3;4},4)`.
+`test38` is false, and all six Maybe results agree with the replay.
+
+The [OCaml quantifier expansion][iteration] passes the pattern directly
+to the iterator. For the first row `(false,7,8)` the generated
+comprehension skips the row, but the generated universal raises
+`Match_failure`. The reference test checks that distinction. Expect
+partial-match warnings from OCaml for the universal and the fifth do
+block. The logical value theorems concern the two prover selections.
+The reference test does not invoke either external prover.
+
+### Refutable do patterns
+
+Lem's [do expansion][do] constructs a continuation with a pattern
+parameter. In the pinned [target passes][targets], HOL4 expands the
+last continuation in `test5` to a case with just the `SUC 0` arm.
+The Isabelle printer retains the do block. Neither supplies a monadic
+failure operation. By contrast, restrictions use membership of the
+pattern instance. In a universal the membership premise implies the
+body. In an existential it is conjoined with the body. A list
+comprehension keeps the accumulator on a pattern miss.
+
+The default linker requires coverage of each do pattern. To interpret an
+incomplete case in a total model, import [`Sugar.Standard.Defs`][case]
+and pass `(Sugar.Standard.cases p choose).hooks` to
+`Elaboration.linkFilesWith` for a `Standard.Prepared` plan `p`.
+`choose` supplies one value at each pointed carrier. The only extra
+symbol has scheme `forall 'a. 'a`. It has no source name and is
+instantiated at the **whole monadic result type**. The original bind
+decides whether to observe the continuation. The component retains the
+standard rule predicates, constructor views and typed imports.
+`Sugar.Standard.governed` proves that the same inversion theorem applies.
+
+[`Expr.bindCase_of_support`][finite] gives agreement with any
+continuation satisfying the body on matches, if the actual bind on
+this action observes only those inputs. When bind selects one input,
+`Expr.bindCase_hit` and `Expr.bindCase_miss` characterize both cases.
+Without a support or selection hypothesis, `Expr.lower_iff` specifies
+the entire continuation including every mismatch. No monad laws are
+needed.
+
+[`MaybeBlock.verified`][maybe] checks the original ascribed body of
+`test5` with imported option operations and ground natural literals.
+It proves the triple for **every** `choose`. `MaybeBlock.onMismatch`
+proves that a separate reached Boolean mismatch yields the supplied
+option. The replay compares the kernel fixture with the pinned source
+and checks the module's own bind and return through Standard. It checks
+rejection without a completion, then changes `1 <-` to `2 <-` and
+observes the carrier point chosen for that run. These checks do not
+assign a specific value to an unspecified external prover case.
+
+## Correctness across files
+
+The [source rules][rules] require each child in its actual lexical context.
+`Sugar.Adapter.Used` records its syntax, ordered names, types and term.
+`Checked.meaning` proves that all those premises have linker derivations
+and that the term's entire evaluation graph agrees with `Expr.Denotes`.
+The rule-level version is `Step.meaning`. Neither theorem assumes the
+adapter returns a particular result.
+
+For sets, comprehensions, quantifiers and do, `Sugar.Adapter.origin`
+inverts any ordinary `Elaboration.Lowers` derivation under the standalone
+policy with any primitive basis. `origin_of_governed` gives the same result
+for a combined policy that admits only sugar steps on those four forms.
+Import `Silmaril.Logic.Lem.Sugar.Adapter.Composition.Thms` for
+[`Governed.withPatterns`][composition], which proves this condition for
+the datatype, pattern and sugar components used by the do regressions.
+`Governed.union` composes these proofs. Inversion recovers the original
+world, value relation and premises in the final world. `Meaning.transport` gives the
+same graph after any checked world extension, both in the designated
+runtime and in its induced sorted HOL model. See the [theorem headers][thms].
+
+An inline `IN {e₁; …; eₙ}` checks each element in the preceding scope.
+`Source.SetDisplay` permits parentheses, blocks and matching ascriptions.
+Each occurrence contributes its checked term. `Domain.finite` specifies
+membership by existence of such a term with the requested value. Its fold
+needs neither equality nor enumeration of the entire type.
+[`Expr.quant_finite_iff` and `Expr.image_finite_iff`][finite] identify the
+results with the independent quantifier and image rules on a characteristic
+set whenever that interpretation is available. They allow duplicate input
+values, failed patterns, arbitrary guards and dependent inner domains.
+
+## Single-expression API
+
+* `Sugar.Source.handles` identifies the supported forms. `Source.synth`
+  accepts an optional result hint. `Source.synthWith` also accepts a list
+  of optional input monotypes in binder order. `Source.check` enforces
+  the result type. All return a derivation of `Source.From`, whose rules
+  are independent of the hints.
+* `Sugar.lower` returns a typed term with `Source.Implements`. Its witness
+  connects the original syntax and the independent value relation.
+* `Source.linkedRecur` adapts the recursive linker callback to nearest-first
+  pattern locals, retaining the lowering derivation at each child. The
+  source rules are parameterized by that child judgment. `Source.lookupMonad`
+  resolves the module and its values using a supplied unary type table.
+* `Expr.lower_iff` relates Core evaluation to `Expr.Denotes` at **every**
+  parameter assignment and environment. `Expr.recheck_iff` characterizes
+  reconstruction through rank-one inference after erasing type arguments.
+  `Expr.hol_eval_iff`, `Expr.represents_eval_iff` and `Expr.isabelle_eval_iff`
+  transfer the graph to the existing induced interpretations. The latter
+  two use the respective layout and environment correspondences.
+
+## Semantics and scope
+
+The reference is [Lem at 3802cb04b53d][lem]. The [expression checker][check],
+[binder checker][binders] and [implicit name collector][names] distinguish
+the following forms.
+
+| Source | Meaning in the total logical model |
+| --- | --- |
+| `[x; y]` | A list in written order, including duplicates. |
+| `{x; y}` | The Boolean predicate true precisely at either value. |
+| `[e \| forall (p MEM xs) … \| g]` | Nested right folds, first binder outermost. Every occurrence contributes an ordered segment, empty on a pattern miss or false guard. |
+| `{e \| forall … \| g}` | Existential image over all matching assignments satisfying the guard. Ranges may mix `IN`, `MEM` and unrestricted names. |
+| `{e \| g}` | Bind distinct unshadowed syntactic candidates from **e** in lexical order. Predicate-only names cannot introduce bindings. A nested implicit set has its own names. |
+| `forall … . p`, `exists … . p` | All or some matching assignments satisfy the body. Empty ranges and failed matches use true for the universal and false for the existential. |
+| `do M p <- a; … in r end` | Apply `M.bind` to each action and the continuation over its pattern names. Return the last monadic expression unchanged. |
+| Standard [Bool calls][bool] | Saturated `not`, `&&`, `\|\|`, `-->`, `<->` and `xor` lower to conditionals when their resolved identities belong to the standard module. |
+
+A restriction or action sees earlier bindings and the enclosing scope. The
+element and guard see all bindings. Duplicate names within a quantifier or
+comprehension are errors. Successive do lines may shadow names. List
+comprehensions require explicit `MEM` binders. See the reference
+[fold][fold], [restriction][restr] and [do][do] translations, and the
+[dependent collections][collections] and [monad examples][blocks].
+
+## Hypotheses and limits
+
+The model must agree with the linked Core data and list operations. Pattern
+tests and selectors carry the existing resolver's laws. The general predicate
+representation uses the full universal quantifier from `Indreln.Compile`.
+In the full model, equality also follows by quantifying over Boolean predicates.
+`EqualityAt` can instead use a certified binary test. The nominal set model
+provides natural equality. Booleans have truth tables, products compare
+both projections and lists use the existing fold and selectors to compare
+successive heads and check both lengths. `eval_singleton` proves the test
+at every environment. The [unbounded example][proof] proves
+successful parsing and lowering and membership of every natural number.
+
+The single-expression caller supplies the child judgment, name resolution
+and type information. Its default predicate representation erases the
+distinction between sets and functions. Choose `.nominal` to retain that
+distinction, as the file adapter does. Lem's [`SetType`][setclass] has an
+element comparison method for OCaml and Coq. These logical rules make
+no claim about that method or external instance selection. The hint pass
+does not infer through record or vector patterns. An overloaded
+argument can require an annotation if the result and the head's
+scheme leave its type underdetermined. A monad must supply unary `t` and the full schemes
+of `return` and `bind`.
+The [datatype adapter][types] publishes checked declarations and transparent
+aliases for signatures. Both bind parameter orders are checked. An undetermined
+payload is rejected. The natural pattern in the replay uses the shared
+resolver's natural equality test. This does not simulate Lem's
+[overloaded numeric pattern constraints][literals] at other types.
+
+The proofs concern total values in the indicated models. They do not
+establish operational behavior of partial functions, compiler equivalence,
+or acceptance by every [external backend][targets].
+
+[lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[check]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1411-L1553
+[binders]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1557-L1613
+[names]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml#L62-L204
+[bool]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem
+[fold]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L252-L386
+[restr]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L677-L722
+[iteration]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L450-L474
+[do]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/trans.ml#L1099-L1115
+[targets]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/target_trans.ml
+[collections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L55-L98
+[blocks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
+[literals]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L915-L921
+[case]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Defs.lean
+[shallow]: ../../../Silmaril/Logic/Lem/Shallow/Standard.lean
+[logical]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Defs.lean
+[logicalthms]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Thms.lean
+[backend]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Backend.lean
+[maybe]: ../../../Silmaril/Logic/Lem/Sugar/MaybeBlock/Thms.lean
+[proof]: ../../../Silmaril/Logic/Lem/Sugar/Examples/Thms.lean
+[standard]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Standard.lean
+[unified]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
+[hints]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Hints.lean
+[tests]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Tests.lean
+[types]: ../../../Silmaril/Logic/Lem/Datatype/Adapter/Defs.lean
+[rules]: ../../../Silmaril/Logic/Lem/Sugar/Source/Defs.lean
+[thms]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Thms.lean
+[composition]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Composition/Thms.lean
+[finite]: ../../../Silmaril/Logic/Lem/Sugar/Thms.lean
+[setclass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L258-L269
+[replay]: ../../../tests/lem/sugar.py
+[fixture]: ../../../tests/lem/Sugar.lean
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L86-L103

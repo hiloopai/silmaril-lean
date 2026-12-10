@@ -1,0 +1,230 @@
+module
+
+public import Silmaril.Logic.Lem.Standard.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
+public import Silmaril.Logic.Lem.Classes.Adapter.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
+public import Silmaril.Logic.Lem.Library.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Basic.Thms
+public import Silmaril.Logic.Lem.Library.Collections.Adapter.Thms
+public import Silmaril.Logic.Lem.Library.Lists.Thms
+public import Silmaril.Logic.Lem.Library.Structural.Thms
+public import Silmaril.Logic.Lem.Library.Word.Correspondence
+public import Silmaril.Logic.Lem.Library.Numbers.Sites.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Thms
+public import Silmaril.Logic.Lem.Recursion.Source
+public import Silmaril.Logic.Lem.Sugar.Adapter.Thms
+public import Silmaril.Logic.Lem.Development.Continuation.Thms
+public import Silmaril.Logic.Lem.Development.Targets.Instances
+
+import Silmaril.Proofs.Logic.Lem.Standard.Declarations
+import Silmaril.Proofs.Logic.Lem.Standard.Expressions
+
+/-! # Recover dedicated source rules and transfer named results to the prover institutions -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Standard
+
+variable {t : Surface.Target} {ss : Elaboration.Sources}
+
+/-- Full-space semantics for plain predicates, under the very same rules.
+Generated witnesses and modes still need executable implementations. -/
+noncomputable def Prepared.logicalHooks (p : Prepared t) :=
+  (p.adapterWith (Indreln.Source.Adapter.logical t p.types p.realizer)).hooks
+
+/-- These inversion laws cover both direct and premise-based jobs.
+Use them with the individual adapters' whole-file soundness theorems. -/
+theorem Prepared.ownsRelations (p : Prepared t) : Indreln.Source.Adapter.OwnsRelations p.rules :=
+  Proofs.relations p
+
+theorem Prepared.governsRecursion (p : Prepared t) (ts bs) :
+    Recursion.Source.Governed p.rules (.value (.recursive ts bs)) :=
+  Proofs.recursion p ts bs
+
+theorem Prepared.governsClass (p : Prepared t) (flag x arg ms) :
+    Classes.Adapter.Governed p.rules (.classDef flag x arg ms) :=
+  Proofs.classDef p flag x arg ms
+
+theorem Prepared.governsInstance (p : Prepared t) (flag q c arg ds) :
+    Classes.Adapter.Governed p.rules (.instanceDef flag q c arg ds) :=
+  Proofs.instanceDef p flag q c arg ds
+
+/-- Sets, quantification, comprehensions and do blocks must use the collection
+rules. Ordinary list literals have more than one lowering. -/
+theorem Prepared.governsSugar (p : Prepared t) : Sugar.Adapter.Governed p.sugar p.rules :=
+  Proofs.sugar p
+
+/-- An actual lowering of a case or a non-simple binder retains the original
+first-match derivation and lowerings for every child in the final frame. -/
+theorem Prepared.patternOrigin (p : Prepared t) {v : Elaboration.World} {ns ps ls Γ e a code}
+    (hr : v.rules = some p.rules) (he : Pattern.Linker.needsStep e)
+    (h : Elaboration.Lowers v ns ps ls Γ e a code) :
+    Pattern.Linker.Origin p.patterns v ns ps ls Γ e a code :=
+  Proofs.pattern p hr he h
+
+/-- An immediately interpreted specification has an exact library meaning.
+Pending specifications alone do not establish this equation. -/
+theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.Symbol}
+    (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ e.publication ∈ d.development.files.jobs)
+    (owner : s.key e.name = e.key) :
+    (∃ w, Library.Adapter.Origin t w s ⟨l, .spec x ascii ty⟩ e) ∧
+      e.Realized d.prepared.types d.development.world.frame :=
+  Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
+
+/-- Structural equality in the final world characterizes Lean equality
+at every pointed carrier, including function spaces. -/
+theorem Linked.structural (d : Linked t ss) {s l x ascii ty}
+    (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ Library.Basic.structuralSite ∈ d.development.files.jobs)
+    (scope : s.path = ["Basic_classes"]) :
+    Library.Basic.Specifies s .structural (.spec x ascii ty) ∧
+      Library.Basic.Op.structural.Realized d.development.world.frame :=
+  (Library.Basic.installed d.development (Proofs.basic _ scope) job).2
+
+/-- A published number operation denotes its selected catalogue value even
+after other imports. The catalogue keys exclude all competing installations. -/
+theorem Linked.number (d : Linked t ss) {s l x ty e}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
+    (found : d.prepared.numbers.lookup (s.key x.val) = some e) :
+    Library.Numbers.Specifies d.prepared.numbers s e (.spec x none ty) ∧
+      e.Realized d.development.world.frame :=
+  Proofs.number d job found
+
+/-- The enabled word primitive retains its target-specific interpretation
+at every type assignment. -/
+theorem Linked.word (d : Linked t ss) {s l x ty e}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
+    (found : Library.Word.find? t (s.key x.val) = some e) :
+    Library.Word.Origin t s e (.spec x none ty) ∧
+      e.Realized d.prepared.backend (wordProfile d.prepared.size) d.prepared.types d.development.world.frame :=
+  Proofs.word d job found
+
+/-- The exact qualified collection profile and supplied function survive
+later imports. Apply `Library.Collections.Realized.shallow` to a dictionary. -/
+theorem Linked.collection (d : Linked t ss) {s l x ascii ty} {o : Library.Collections.Op}
+    (job : Elaboration.Job.install s ⟨l, .spec x ascii ty⟩ o.publication ∈ d.development.files.jobs)
+    (key : s.key x.val = o.slot.key) :
+    ∃ info f, Library.Collections.Origin t s info o (.spec x ascii ty) ∧
+      d.prepared.collections o = some f ∧ Library.Collections.Realized o f d.development.world.frame :=
+  Proofs.collection d job key
+
+/-- Except for the special Num and Machine_word opaque heads, every source group allocates
+its declared types and exports its constructors. The tail extension transports
+the equations to the final runtime, including all sizes of a family. -/
+theorem Linked.datatypes (d : Linked t ss) {k ds}
+    (src : Elaboration.InSources d.source.inputs k (.types ds))
+    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares k x c)
+    (localWord : k = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile d.prepared.size) x = none) :
+    Datatype.Adapter.Declared d.prepared.groups d.development.world k ds :=
+  Proofs.types d src localType localWord
+
+/-- All admitted instances still denote the same symbolic source body.
+A symbolic body can use either ordinary or dictionary-passing translation. -/
+theorem Linked.numeric (d : Linked t ss) {s l ts b p}
+    (job : Elaboration.Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
+    (family : p.families ≠ []) :
+    ∃ x rhs, Elaboration.bindingRhs b = some (x, rhs) ∧ p.families = [x.val] ∧
+      ((∃ before, Numeric.Adapter.Defines d.prepared.types before s x.val rhs d.development.world.frame) ∨
+       ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame) :=
+  Proofs.numeric d job family
+
+/-- A written class constraint forces the dictionary-passing realization.
+Apply `Numeric.Adapter.Constrained.Body.eval` at any admitted sizes and dictionary arguments. -/
+theorem Linked.qualifiedNumeric (d : Linked t ss) {s l ts b p x rhs ns ty}
+    (job : Elaboration.Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)
+    (family : p.families ≠ []) (shape : Elaboration.bindingRhs b = some (x, rhs))
+    (spec : s.familySpecs.lookup x.val = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
+    ∃ w i, Numeric.Adapter.Constrained.Defines (w := w) d.prepared.types i s x.val rhs d.development.world.frame :=
+  Proofs.qualifiedNumeric d job family shape spec needs
+
+/-- A foreign term site retains a checked library subject. For list sites
+apply `Library.Lists.Records.repAt` with the extension to the final world. -/
+theorem Linked.printer (d : Linked t ss) {s l dst kind path xs rep pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.foreignSites) :
+    ∃ w : Elaboration.World, Nonempty (Elaboration.Extension w d.development.world) ∧
+      d.prepared.Printer w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub :=
+  Proofs.printer d job
+
+/-- Every defined term representation outside the reported foreign sites
+has a lowering of the original replacement and an equation at every assignment. -/
+theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
+    (defined : rep ≠ .undefined)
+    (internal : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∉ d.foreignSites) :
+    Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
+  apply Proofs.replacement d job defined
+  simpa [Linked.foreignSites, job, foreignSite] using internal
+
+open Elaboration Directives.Linker in
+/-- An ordinary unrestricted reference either has a checked equation or
+defers to its selected sibling. The latter implements the full local
+promise. Coverage is required only at the actual installation jobs. -/
+theorem Linked.inlineDefault (b : Linked t ss) {s l p} {a : Fallback.Bare}
+    (job : Job.install s ⟨l, a.node⟩ p ∈ b.development.files.jobs)
+    (first : OrdinaryInline s a.node p)
+    (second : ∀ m o q, Fallback.Site t b.source.inputs s l a m o →
+      Job.install (s.install p a.node) ⟨m, o.node⟩ q ∈ b.development.files.jobs →
+      OrdinaryInline (s.install p a.node) o.node q) :
+    Realized t s a.node p b.development.world ∨ Fallback.Discharged b.development s l a p :=
+  Proofs.inlineDefault b job first second
+
+/-- An active relation group retains its least predicates and all requested
+generated meanings in the final runtime, even after unrelated installations. -/
+theorem Linked.relations (d : Linked t ss) {path ts rs rules}
+    (src : Elaboration.InSources d.source.inputs path (.relations ts rs rules))
+    (on : Elaboration.selected t ts) :
+    Indreln.Source.Adapter.Realized d.development.world path rs rules :=
+  Indreln.Source.Adapter.source_relations d.prepared.ownsRelations d.development src on
+
+def Linked.signature (d : Linked t ss) := Development.adapted d.development
+
+/-- One embedding preserves all old named claims and has bijective model reduct. -/
+theorem linkAfter_continues {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : linkAfter d more = .ok next) : Development.Continues d.development next.development :=
+  (Proofs.after ok).1
+
+/-- Replay a certified parse without reducing the lexer again. This keeps
+the predicate interpretation abstract and pins the complete named result. -/
+theorem linkSources_of_files {fs full batch rr} (parsed : Elaboration.parseSources ss = .ok fs)
+    (ok : linkFiles t fs full rr = .ok batch) :
+    linkSources t ss full rr = .ok ⟨batch.1, fs, parsed, batch.2⟩ := by
+  unfold linkSources; split
+  · rename_i _ h; cases h.symm.trans parsed
+  · rename_i _ h; cases Except.ok.inj (h.symm.trans parsed); rw [ok]; cases batch; rfl
+
+/-- Apply `Build.undefinedSource` and `Build.noImplementation` to a
+selected empty representation. Neither runtime table binds its canonical
+key, in the final world or in any preceding world. -/
+theorem linkSources_separated {q rr} {d : Linked t ss} (ok : linkSources t ss q rr = .ok d) :
+    d.development.separated :=
+  Proofs.sourcesSeparated ok
+
+theorem linkFiles_separated {fs p b q rr} (ok : linkFiles t fs q rr = .ok ⟨p, b⟩) : b.separated :=
+  Proofs.filesSeparated ok
+
+theorem Prepared.start_separated {p : Prepared t} {d : Linked t ss} (ok : p.start ss = .ok d) :
+    d.development.separated :=
+  Proofs.startSeparated ok
+
+theorem linkAfter_separated {more} {d : Linked t ss} {next : Linked t (ss ++ more)}
+    (ok : linkAfter d more = .ok next) : next.development.separated :=
+  (Proofs.after ok).2
+
+/-- Both rooms use the same source declaration and admit exactly the
+reducts of the pinned linked contract. A false observation refutes validity. -/
+theorem Linked.named_targets (d : Linked t ss) {key : Elaboration.Key} {b : Bool}
+    (h : (d.development.claims.map fun c => (c.key, c.run)).lookup key = some b) :
+    ∃ p, Development.named d.development key = some p ∧
+      ((Development.plain.room d.signature).Entails ∅ p ↔ b = true) ∧
+      (∀ V, ((Development.hol4 V).I.obj d.signature).Entails ∅
+        (HOL4.FromLem.Family.sentence V p) ↔ b = true) ∧
+      ((Development.isabelle.I.obj d.signature).Entails ∅ (ToIsabelle.translate p) ↔ b = true) := by
+  obtain ⟨p, found, valid⟩ := Development.named_result d.development h
+  exact ⟨p, found, valid, fun V => Set.image_empty _ ▸ (Development.hol4_entails d.signature ∅ p V).symm.trans valid,
+    Set.image_empty _ ▸ (Development.isabelle_entails d.signature ∅ p).symm.trans valid⟩
+
+end Silmaril.Logic.Lem.Standard

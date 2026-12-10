@@ -43,7 +43,7 @@ output against the resolved input, and a reference meaning for that input.
 `Thms` proves that a certified compiled formula is the reference formula in
 every interpretation. The parser, the resolver, the level check and the
 compiled lowering are outside the theorem. See
-`docs/projects/tla-pass-reference.md#safety-specifications`.
+`docs/projects/logic/tla-pass-reference.md#safety-specifications`.
 -/
 
 @[expose] public section

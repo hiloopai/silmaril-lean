@@ -17,7 +17,7 @@ The loader shares in-flight and successful reads for the lifetime of the default
 
 The app shell (`tools/silmaril-project/explore-app`) reads the manifest for its navigation (which
 views are listed, and their counts). It draws the views themselves from `explore-data/` (the exact
-results of their first renderings and the full problem index; docs/projects/silmaril-projects-explore.md),
+results of their first renderings and the full problem index; docs/projects/tools/silmaril-projects-explore.md),
 so nothing in the page paints these first viewports: they are for views and tools that want a
 collection's first rows without SQLite.
 
