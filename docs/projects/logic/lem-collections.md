@@ -212,3 +212,39 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Unavailable.Te
 
 [set-by]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L48-L73
 [map-by]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L26-L32
+
+## Imports through Standard
+
+`Standard.linkSources` installs the executable supply and the map carrier
+on both targets. For a typed shallow import, check
+`d.development.files.jobs.any (Client.installs op)`. The test uses
+the signature job's key and publication. The
+[realization theorem](../../../Silmaril/Logic/Lem/Library/Collections/Client/Thms.lean)
+recovers the value from the Standard policy and the extension to the
+final world. `Client.lookup_realized` also recovers the selected
+optional-result codec. Apply `Realized.shallow` and
+`Carriers.lookup_eq` to read the entry as an option.
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Library/Collections/Client/Tests.lean)
+parses the map head, class, union and both printers and re-exports the
+symbol from another module. `Client.merge_eq` applies to any arguments
+and dictionary prefix. The two imports agree exactly when their input
+tables agree on shared keys. The HOL4 finite-map comparison still
+requires finite domains.
+
+The [executable regression](../../../Silmaril/Logic/Lem/Library/Collections/Adapter/Tests.lean)
+also links [findWithDefault][default], [find][find] and both
+[relation conversions][convert]. It tests both branches of lookup
+through the declared Maybe constructors, uses find only on a present
+key and observes a directed relation at two different pairs.
+The sources are slices. In particular, Maybe uses its ordinary
+`fromMaybe` body without the later prover-specific replacement.
+These tests do not establish that the complete dependency files link.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests +Silmaril.Logic.Lem.Library.Collections.Client.Tests'
+```
+
+[default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L138-L141
+[find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L17-L24
+[convert]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L32-L36
