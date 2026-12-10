@@ -99,6 +99,7 @@ of a sequence of scalar operations.
   radius must have a finite exact rational view. Negative radii and
   nonfinite coordinates reject. Boundary points belong to the closed disk.
 
+Import `Mathlib.Analysis.Complex.Basic` for the complex normed field.
 Use `Ball.add_mem` and `Ball.mul_mem` on the interpreted complex disks
 to propagate uncertainty in the operands. `Ball.subset_recenter` pays
 for the additional displacement when the computed center is rounded.
@@ -150,4 +151,52 @@ keeps its sign. No off-axis transcendental accuracy is claimed.
 
 ```sh
 lake build --wfail +Silmaril.Proofs.Numeric.Approx.Complex.Profiles.Agreement +Silmaril.Proofs.Numeric.Approx.Complex.Profiles.Values +Silmaril.Numeric.Approx.Complex.Profiles.Checks
+```
+
+## Executable disk arithmetic and literal lifts
+
+Import `Silmaril.Numeric.Approx.Complex.Disks.Thms`. A `RatDisk` is a
+`Ball (Rect ℚ) ℚ`. Its `read` interpretation uses Euclidean distance.
+
+```lean
+open Silmaril.Numeric.Approx Silmaril.Numeric.Ieee754
+
+example : Option (Ball (Rect Binary32) ℚ) :=
+  RatDisk.round? .binary32 .nearestTiesToEven ⟨rect[0.1, -0.25], 0⟩
+```
+
+Here the digits denote exact rational components. The zero radius applies
+**before** conversion. `store?` adds the sum of the absolute component
+displacements to the input radius. It succeeds precisely for a nonnegative
+radius and a finite new center. `round?` selects that center by binary
+conversion. `recover?` reads a stored center back for further arithmetic.
+The subset theorems cover the entire source disk, including its boundary.
+
+To preserve literal zero signs, use `RatDisk.literal? Binary64 l` with a
+pair of [signed literal inputs](approximation-literals.md). This applies the
+carrier's scientific notation and negation on each axis. `literal?_axes`
+identifies the radius with the sum of the two scalar literal-ball radii.
+`literal?_sound` certifies the executable membership test on the exact input.
+The radius is rational and can exceed the Euclidean displacement.
+
+For disks centered at $u,v$ with radii $r,s ≥ 0$, write
+$U(z)=|\Re z|+|\Im z|$ and $L(z)=\max(|\Re z|,|\Im z|)$.
+`norm_bounds` proves $L(z) ≤ |z| ≤ U(z)$.
+
+* `add` and `sub` use radius $r+s$.
+* `mul` uses $U(u)s+rU(v)+rs$.
+* `div?` succeeds exactly when both radii are nonnegative and the
+  divisor disk excludes zero. The executable guard checks $s^2<|v|^2$.
+  For $q=u/v$, the radius is $(r+U(q)s)/g$, where
+  $$g=\max\!\left(L(v)-s,\frac{|v|^2-s^2}{U(v)+s}\right).$$
+  `gap_bound` gives $0<g≤|v|-s$. Rationalizing the difference avoids
+  computing a square root and admits disks that neither coordinate
+  alone separates from zero. `div?_mem` proves every divisor is nonzero
+  and every possible quotient lies in the result.
+
+These radii are sufficient bounds. Tightest enclosing disks and
+fixed-width radius arithmetic are outside this API.
+
+```sh
+lake build --wfail +Silmaril.Proofs.Numeric.Approx.Complex.Disks.Arithmetic +Silmaril.Numeric.Approx.Complex.Disks.Checks
 ```
