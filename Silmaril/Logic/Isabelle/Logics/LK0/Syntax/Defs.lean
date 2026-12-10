@@ -47,6 +47,7 @@ def ops (k : ℕ) : Ops (Formula k) := ⟨.bot, .neg, .conj, .disj, .imp⟩
 namespace Expr
 
 variable {t : Kind} {k m : ℕ}
+
 /-- Structural Gödel numbering. The arity is part of each symbol. -/
 def number : {t : Kind} → {k : ℕ} → Expr t k → ℕ
   | _, _, .var i => Nat.pair 0 i
@@ -63,7 +64,6 @@ def number : {t : Kind} → {k : ℕ} → Expr t k → ℕ
   | _, _, .imp p q => Nat.pair 9 (Nat.pair p.number q.number)
   | _, _, .all p => Nat.pair 10 p.number
   | _, _, .ex p => Nat.pair 11 p.number
-
 
 def rename : {t : Kind} → {k m : ℕ} → (Fin k → Fin m) → Expr t k → Expr t m
   | _, _, _, σ, .var i => .var (σ i)

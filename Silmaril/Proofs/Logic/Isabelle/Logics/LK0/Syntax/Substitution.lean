@@ -10,6 +10,7 @@ open Silmaril.Logic.Isabelle.Logics.LK0
 open Silmaril.Logic.Institution.Examples
 
 variable {t : Kind} {k m : ℕ} (M : Model)
+
 private theorem lifted_cancel (ρ : Fin k → Fin m) (σ : Fin m → Term k)
     (h : ∀ i, σ (ρ i) = .var i) (i : Fin (k + 1)) :
     Expr.lift σ (UFOL.liftRename ρ i) = .var i := by
@@ -24,7 +25,6 @@ private theorem cancel (e : Expr t k) (ρ : Fin k → Fin m) (σ : Fin m → Ter
 
 theorem inst_shift (e : Expr t k) (a : Term k) : e.shift.inst a = e :=
   cancel e Fin.succ (Fin.cases a Expr.var) (fun _ => rfl)
-
 
 private theorem lift_rename (σ : Fin k → Fin m) (ρ : Fin m → M.carrier) (x : M.carrier) :
     Fin.cons x ρ ∘ UFOL.liftRename σ = Fin.cons x (ρ ∘ σ) := by

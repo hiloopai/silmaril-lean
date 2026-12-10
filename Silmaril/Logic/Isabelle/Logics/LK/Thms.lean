@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Isabelle.Logics.FOL.Comparison.Thms
 public import Silmaril.Logic.Isabelle.Logics.LK.UFOL.Thms
 public import Silmaril.Logic.Isabelle.Logics.LK.Agreement.Thms
 import Silmaril.Proofs.Logic.Isabelle.Logics.LK.Boundary
@@ -26,6 +27,25 @@ theorem of_nd {γ : List (ND.Seq LK0.signature)} {j}
     (d : (ND.system LK0.signature).derives γ j) :
     system.derives (γ.map LK0.Native.judgment) (LK0.Native.judgment j) :=
   of_lk0 (LK0.of_nd d)
+
+/-- Exact recovery of UFOL syntax via the native Isabelle/FOL readback. -/
+theorem recover {k} (p : UFOL.Formula LK0.signature k) :
+    (FOL.Formula.toUFOL (LK0.Native.read (LK0.Native.formula p) (LK0.Native.ordinary_formula p))) = p := by
+  rw [LK0.Native.read_formula, FOL.to_ofUFOL]
+
+theorem of_fol {γ : List FOL.Seq} {j} (d : FOL.system.derives γ j) :
+    system.derives ((γ.map FOL.Seq.toUFOL).map LK0.Native.judgment)
+      (LK0.Native.judgment j.toUFOL) :=
+  of_nd (FOL.toUFOL_derives d)
+
+/-- Agreement of the two Pure presentations on the native Boolean basis. -/
+theorem fol_pure_iff {g : List Agreement.Sentence} {p : Agreement.Sentence}
+    (hg : ∀ a ∈ g, Agreement.Propositional a) (hp : Agreement.Propositional p) :
+    (logic.{0} FOL.axioms).Derives Ground.signature ∅
+      (FOL.sentence (FOL.Seq.ofUFOL ⟨0, g, p⟩)) ↔
+    (logic.{0} axioms).Derives Ground.signature ∅ (sentence (Agreement.translated g p)) :=
+  (Ground.derives_empty_iff FOL.system FOL.code _).symm.trans
+    ((FOL.derives_ofUFOL_iff [] _).trans (Agreement.nd_iff_pure hg hp))
 
 namespace Boundary
 

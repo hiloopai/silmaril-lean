@@ -60,5 +60,4 @@ def eval (M : Model) {k} (ρ : Fin k → M.carrier) : {t : Kind} → Object t k 
   | .term, a => FOL.eval (FOL.models M) ρ a
   | .form, p => FOL.holds (FOL.models M) ρ p
 
-
 end Silmaril.Logic.Isabelle.Logics.LK0.Native

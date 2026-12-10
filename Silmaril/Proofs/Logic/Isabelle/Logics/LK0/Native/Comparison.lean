@@ -11,7 +11,6 @@ open Silmaril.Logic.Isabelle.Logics.LK0
 open Silmaril.Logic.Isabelle.Logics.LK0.Native
 open Silmaril.Logic.Institution.Examples
 
-
 variable {k m : ℕ}
 
 theorem ordinary_term (a : UFOL.Term signature k) : ordinary (term a) := by
