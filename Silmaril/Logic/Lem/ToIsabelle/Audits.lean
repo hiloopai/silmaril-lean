@@ -3,6 +3,7 @@ module
 import Silmaril.Logic.Isabelle.HOL.Shallow.Examples
 import Silmaril.Logic.Lem.ToIsabelle.Examples
 import Silmaril.Logic.Lem.ToIsabelle.Parsed.Thms
+import Silmaril.Logic.Lem.ToIsabelle.ParsedRelation.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Groups
 meta import Lean.Util.CollectAxioms
 
@@ -29,7 +30,9 @@ run_elab do
     ``entails_of_sequent_proof, ``comparison_iff, ``clause_translation, ``recursive_extension,
     ``predicate_value, ``query_iff, ``Examples.parity_unique, ``Examples.parity_exists,
     ``Examples.nominal_nat, ``Examples.multiplication_iff, ``world_extend, ``claim_valid_iff,
-    ``claim_of_derives, ``Parsed.certificate, ``Parsed.verified]
+    ``claim_of_derives, ``Parsed.certificate, ``Parsed.verified, ``viaHOL_eq_lowerVia,
+    ``equation_compare, ``represented_valid, ``represented_equation, ``entails_of_realizable_proof,
+    ``check_query_iff, ``check_represented_iff, ``check_valid_iff, ``ParsedRelation.verified]
   for name in checked do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do

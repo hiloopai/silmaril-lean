@@ -108,6 +108,21 @@ comparison to the induced family. For a custom allocator, `validated_iff`
 takes a `Lem.ToHOL.Represents` derivation and context coverage.
 `entails_of_sequent_proof` also checks each premise against the same binding.
 
+`viaHOL_eq_lowerVia` identifies the composite with the generic
+representation-based `Lem.ToHOL.lowerVia`. For two terms of the same
+type, `pairFrame` uses `Lem.ToHOL.Equation.layout` and `binding`.
+`equation_compare` proves the corresponding validity equivalence in
+every Pure model, including for equations between functions.
+
+An **independent** Isabelle/HOL model can live in a larger universe
+than the source. `represented_valid` and `represented_equation` take
+a [`Representation`](../../../Silmaril/Logic/Lem/ToHOL/Representation/Defs.lean)
+at one assignment. It gives carrier bijections respecting Booleans and
+application, and checks the primitive at each linked slot. The four
+schemas fix the judgment. For `entails_of_realizable_proof`, every
+source model of the premises must have such a realization at each
+assignment satisfying all the additional HOL sequent premises together.
+
 For low-level clients, `term X k t` now takes the typed `Core.Term` directly.
 Construct a `Frame` from a layout and binding, or use `frame` and
 [`pairFrame`](../../../Silmaril/Logic/Lem/ToIsabelle/Equations.lean).
@@ -188,6 +203,28 @@ equality and substitutes in the judgment of true. The theorem gives
 the value of the source claim and validity of its translation for every
 nominal type interpretation. The claim label supplies no assumption.
 
+[`ParsedRelation.verified`](../../../Silmaril/Logic/Lem/ToIsabelle/ParsedRelation/Thms.lean)
+parses this file and links its sole declaration for Isabelle with
+`Indreln.Source.linkDecl`.
+
+```lem
+indreln [flip : bool -> bool -> bool]
+  seed : forall. true ==> flip false true
+  and step : forall x. flip false x ==> flip x false
+```
+
+The theorem checks `Pairs.flip` and its monomorphic, binary Boolean
+signature. Its inlined Isabelle judgment is valid at `(true, false)`
+and invalid at `(true, true)` in the induced model. The first query
+uses both clauses. Ground search succeeds on both queries with fuel
+two. The second result is empty. A search error cannot justify a
+negative answer. [`check_query_iff` and `check_valid_iff`](../../../Silmaril/Logic/Lem/ToIsabelle/Witness.lean)
+relate Trueprop to the existence of a finite checked witness for any
+linked block with decidable tuple equality. For a universally closed
+query, each assignment of the locals can have a different witness.
+`check_represented_iff` gives the same criterion in any fragment model
+whose reduct represents the primitives of the inlined body.
+
 The [group examples](../../../Silmaril/Logic/Lem/ToIsabelle/Groups.lean)
 start with typed groups constructed in Lean.
 
@@ -267,6 +304,21 @@ Isabelle2026 accepts `A.thy` and `Use.thy`. The generated `by auto` in
 `UseAuxiliary.thy` leaves `A.echo True` unproved. A theory importing `Use`
 proves it with `by (simp add: A.echo_def)`.
 
+For the `flip` example, save the source as `pairs.lem` and run
+`lem -isa -outdir . pairs.lem`. In a theory importing the unedited
+`Pairs.thy`, Isabelle2026 checks both queries.
+
+```isabelle
+lemma forward: "Pairs.flip True False"
+  by (rule flip.step, rule flip.seed)
+
+lemma distinct: "Pairs.flip x y \<Longrightarrow> x \<noteq> y"
+  by (induct rule: flip.induct) simp_all
+
+lemma negative: "\<not> Pairs.flip True True"
+  using distinct by blast
+```
+
 The same backend renames the declared type in
 [`indreln2.lem`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/indreln2.lem)
 to `nat0` and emits two `inductive` declarations. This spelling is
@@ -274,10 +326,11 @@ backend-specific. The Lean binding retains the qualified source identity.
 
 ## Fidelity limits
 
-The compiler starts with typed Core. The source example uses the linker's
-supported subset. The recursive and inductive examples do not establish
-end-to-end parsing of groups or verify Isabelle's function and inductive
-packages. Full overload resolution and Isar generation remain open.
+The compiler starts with typed Core. The two source examples use the
+file linker and the separate hook for inductive declarations. Parity and
+Peano multiplication start from typed groups. These examples do not
+verify Isabelle's function or inductive packages, the whole Lem front
+end or the Isar generator.
 Opaque types receive no Isabelle library laws. The symbol for choice and
 the encodings of Boolean operations come from the HOL Light object language.
 
