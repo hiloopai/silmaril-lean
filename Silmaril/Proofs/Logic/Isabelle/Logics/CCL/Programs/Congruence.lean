@@ -114,4 +114,9 @@ theorem compatible (b : Body) {c c' x x' y y' : Term}
     Below (b.run c x y) (b.run c' x' y') :=
   (run b ((self _).tail hc) ((self _).tail hx) ((self _).tail hy)).sim
 
+theorem cases_compatible (d e : Term) (p l : Body) {c c' : Term}
+    (hx : Below s t) (hc : Below c c') :
+    Below (.cases s d e p l c) (.cases t d e p l c') :=
+  (H.cases ((self _).tail hx) (self d) (self e) ((self _).tail hc) (refl _)).sim
+
 end Silmaril.Proofs.Logic.Isabelle.Logics.CCL

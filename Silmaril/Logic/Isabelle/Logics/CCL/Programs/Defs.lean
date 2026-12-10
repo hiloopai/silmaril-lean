@@ -60,6 +60,8 @@ def Term.fix (b : Body) (e : Term) : Term :=
   let d := Term.lam (.subst b .env (.app .x .x) (.app .x .x)) e
   .app d d
 
+def Term.applyDef (f x : Term) := Term.cases f .bot .bot .bot (.app .x .env) x
+
 def Term.cond (b t u : Term) := Term.cases b t u .bot .bot .tt
 def Term.split (t : Term) (f : Body) (e : Term) := Term.cases t .bot .bot f .bot e
 def Term.fst (t : Term) := t.split .x .tt

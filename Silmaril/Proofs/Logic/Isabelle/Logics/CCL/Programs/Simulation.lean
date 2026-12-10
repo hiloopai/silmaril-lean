@@ -118,4 +118,20 @@ theorem case_beta (v : Value) (d e : Term) (p l : Body) (c : Term) :
   cases h with
   | cases h k => cases deterministic (value_eval v) h; exact k
 
+theorem apply_iff (f x : Term) : Eval (.app f x) v ↔ Eval (f.applyDef x) v := by
+  constructor
+  · intro h
+    cases h with
+    | app hf k => exact .cases hf (.app (.lam _ _) k)
+  · intro h
+    cases h with
+    | @cases _ _ _ _ _ _ w _ hf k =>
+      cases w with
+      | bit b => cases b <;> exact (bot_diverges _ k).elim
+      | pair => exact (bot_diverges _ k).elim
+      | lam b c =>
+        change Eval (.app (.lam b c) x) v at k
+        cases k with
+        | app hg e => cases hg; exact .app hf e
+
 end Silmaril.Proofs.Logic.Isabelle.Logics.CCL

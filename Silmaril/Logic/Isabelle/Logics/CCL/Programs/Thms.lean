@@ -89,4 +89,12 @@ theorem Equiv.values (h : Equiv v.term w.term) : Matches Equiv v w := by
   obtain ⟨w', k, m⟩ := h.unfold v v.eval
   exact k.deterministic w.eval ▸ m
 
+theorem cases_compatible (d e : Term) (p l : Body) {c c' : Term}
+    (hx : Below s t) (hc : Below c c') :
+    Below (.cases s d e p l c) (.cases t d e p l c') :=
+  Proofs.Logic.Isabelle.Logics.CCL.cases_compatible d e p l hx hc
+
+theorem apply_iff (f x : Term) : Eval (.app f x) v ↔ Eval (f.applyDef x) v :=
+  Proofs.Logic.Isabelle.Logics.CCL.apply_iff f x
+
 end Silmaril.Logic.Isabelle.Logics.CCL
