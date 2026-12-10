@@ -119,15 +119,21 @@ def imports (i : Component (rulesWith P target D) r D) (hr : w.rules = some r) (
 
 def expressionHook (i : Component (rulesWith P target D) r D) (hr : w.rules = some r)
     (hd : w.types = D) (h : P.Evidence w.frame) : ExpressionHook w := fun ns ps go ls Γ e hint =>
-  if reserved ns e.val then some <| do
+  let required := reserved ns e.val
+  let guide := hint.isNone && (e.val matches .lambda ..)
+  if required || guide then do
     let lib := imports i hr hd
     let ⟨l, s⟩ := locals ls Γ
-    let v ← checkNode (P.resolver h lib ns ps) go l e.span hint e.val
-    let t := s.outward v.term
-    have rule : step P w.frame ns ps ls Γ e.val v.type t v.children :=
-      ⟨lib, h, l, s, (s.in_out v.term).symm ▸ v.denotes⟩
-    let ok := i.rules.2.2.2 _ _ _ _ _ _ _ _ _ rule
-    return ⟨v.type, Checked.adaptStep t v.children hr ok v.checked⟩
+    let R := P.resolver h lib ns ps
+    let guided := if guide then guided? R go l e.span e.val else none
+    let check ← guided <|> if required then some (checkNode R go l e.span hint e.val) else none
+    return do
+      let v ← check
+      let t := s.outward v.term
+      have rule : step P w.frame ns ps ls Γ e.val v.type t v.children :=
+        ⟨lib, h, l, s, (s.in_out v.term).symm ▸ v.denotes⟩
+      let ok := i.rules.2.2.2 _ _ _ _ _ _ _ _ _ rule
+      return ⟨v.type, Checked.adaptStep t v.children hr ok v.checked⟩
   else none
 
 def hooksWith (i : Component (rulesWith P target D) r D)

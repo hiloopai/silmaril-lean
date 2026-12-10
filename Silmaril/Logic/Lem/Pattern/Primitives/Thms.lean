@@ -103,6 +103,13 @@ def Pat.alias (p : Pat M a) (name : String) : Pat M a := .both p (.bind name)
 def Pat.pair (p : Pat M a) (q : Pat M b) : Pat M (.prod a b) :=
   .both (.via (Field.fst D a b).view p) (.via (Field.snd D a b).view q)
 
+theorem Pat.linear_pair_iff (p : Pat M a) (q : Pat M b) :
+    (Pat.pair D p q).Linear ↔ p.Linear ∧ q.Linear ∧
+      ∀ x ∈ (q.scope []).map Prod.fst, x ∉ (p.scope []).map Prod.fst := by
+  change ((q.scope (p.scope [])).map Prod.fst).Nodup ↔ _
+  rw [scope_eq, List.map_append, List.nodup_append, and_left_comm]
+  grind only [Linear]
+
 def Pat.cons (p : Pat M a) (q : Pat M (.list a)) : Pat M (.list a) :=
   .via (View.cons P a) (.pair D p q)
 
