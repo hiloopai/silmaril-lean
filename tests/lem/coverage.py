@@ -75,12 +75,19 @@ def inputs(src, work):
     # independently meaningful boundary. Never count these as full modules.
     original = "library/basic_classes.lem"
     lines = (src / original).read_bytes().splitlines(keepends=True)
-    for last in (25, 60):
+    for last in (25, 60, 73):
         name = f"prefix/{last}/basic_classes.lem"
         (src / name).parent.mkdir(parents=True)
         (src / name).write_bytes(b"".join(lines[:last]))
         roots[name] = dict(group="prefix", original=original, lastLine=last)
     roots.update(basic.clients(src))
+    # The first claim is refuted by a constantly false predicate. Neither
+    # typechecking nor successful emission should turn it into evidence.
+    path = "obligations/refutable.lem"
+    text = "lemma test : forall f x. f x\nassert observation : false\n"
+    (src / path).parent.mkdir()
+    (src / path).write_text(text, encoding="utf-8")
+    roots[path] = dict(group="obligations", source=text)
     return roots
 
 
@@ -109,6 +116,8 @@ def reference(src, name, target):
         result = dict(phase=phase, message=message)
     else:
         raise SystemExit(f"unexpected compiler exit {r.returncode}: {name} {target} {message}")
+    if name == basic.SLICE and modules:
+        result["signatures"] = basic.signatures(r.stdout)
     return result, r.stdout if name in ("library/num.lem", "library/string.lem") else ""
 
 
@@ -127,6 +136,19 @@ def scalar_bindings(name, data, printed, catalog):
             raise SystemExit(f"missing or mismatched external {key}: {actual} vs {ty}")
         values[key[1]] = dict(signature=ty, val=specs[0]["line"], representation=reps[0]["line"])
     return values
+
+
+def check_obligations(data, target):
+    result = data["standard"]
+    if (not data["upstream"].get("emitted") or result["phase"] != "ok"
+            or result["claims"] != [[["Refutable", "observation"], False]]
+            or len(result["openClaims"]) != 1):
+        raise SystemExit(f"lost or misclassified a claim on {target}")
+    claim, = result["openClaims"]
+    param, = claim["params"]
+    if (claim["key"] != ["Refutable", "test"] or claim["kind"] != "lemma"
+            or claim["binders"] != [["f", f"'{param} -> bool"], ["x", f"'{param}"]]):
+        raise SystemExit(f"incorrect open obligation on {target}")
 
 
 def replay_bool(src, work, row):
@@ -169,6 +191,12 @@ def summarize(rows):
             for mode in ("plain", "library", "standard"):
                 result = data[mode]
                 counts[mode + "-" + result["phase"]] += 1
+                if result["phase"] == "ok":
+                    jobs = sum(len(result[k]) for k in ("definitions", "installations", "claims", "openClaims"))
+                    if jobs != result["jobs"]:
+                        raise SystemExit(f"unreported job for {row['path']} on {target} with {mode}")
+                    if result["openClaims"]:
+                        counts[mode + "-with-open-claims"] += 1
                 if result.get("file") in row["closure"][1:]:
                     counts[mode + "-blocked-in-dependency"] += 1
                 if result.get("rootJobs") == 0:
@@ -182,11 +210,23 @@ def summarize(rows):
     return {group + "/" + t: dict(c) for (group, t), c in sorted(totals.items())}
 
 
-def audit(src, work, jobs):
+def datatype_libraries():
+    """Load the expensive record-type checker and its dependencies in Lake's order."""
+    root = "Silmaril.Logic.Lem.Datatype.Source.Types.Check"
+    imports = json.loads(run("lake", "-q", "query", "--json", f"+{root}:transImports"))
+    targets = [f"+{name}:dynlib" for name in (*imports, root)]
+    paths = run("lake", "-q", "--wfail", "query", "--json", *targets).splitlines()
+    if len(paths) != len(targets):
+        raise SystemExit("incomplete datatype build")
+    return ["--load-dynlib=" + json.loads(path) for path in paths]
+
+
+def audit(src, work, jobs, compiled=False, logical_prefix=False):
     revision = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
     roots = inputs(src, work)
-    output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+    libraries = datatype_libraries() if compiled else []
+    output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *libraries,
                  "--run", HERE / "Coverage.lean", src, *roots)
     catalog, *rows = map(json.loads, output.splitlines())
     if [r["path"] for r in rows] != list(roots) or len(catalog) != 37:
@@ -212,7 +252,9 @@ def audit(src, work, jobs):
         if name == "library/bool.lem":
             replay_bool(src, work, row)
         for t in TARGETS:
-            if row["group"] == "availability":
+            if row["group"] == "obligations":
+                check_obligations(row[t], t)
+            if row["group"] in ("availability", "basic_slice"):
                 basic.verify(row, t)
             if row.get("lastLine") == 25:
                 eq_sites = [s for s in row[t]["standard"].get("installations", []) if s["file"] == name]
@@ -232,6 +274,10 @@ def audit(src, work, jobs):
                 if site["kind"] in ("termRep", "typeRep"):
                     text = source[site["start"]:site["end"]].decode()
                     site["quoted"] = re.findall(r"`([^`]*)`", text)
+        if logical_prefix and row.get("lastLine") == 73:
+            basic.logical_prefix(src, work, row, TARGETS)
+        if row["group"] == "basic_slice" and row["case"] == "facade":
+            basic.replay_facade(src, work, row, TARGETS)
     clients = replay(src, work, rows, TARGETS, catalog)
     if revision != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril revision changed during the audit")
@@ -245,6 +291,9 @@ if __name__ == "__main__":
     parser.add_argument("repository", nargs="?", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--compiled", action="store_true", help="Load Lake-compiled datatype modules")
+    parser.add_argument("--logical-prefix", action="store_true",
+                        help="Also prove the Basic_classes equality import in the full predicate model")
     args = parser.parse_args()
     remote = str(args.repository.resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as tmp:
@@ -253,7 +302,7 @@ if __name__ == "__main__":
         run("make", "bin/lem", cwd=src)
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Tests",
             "+Silmaril.Logic.Lem.Library.Adapter.Tests", "+Silmaril.Logic.Lem.Library.Standard.Tests")
-        report = audit(src, work, args.jobs)
+        report = audit(src, work, args.jobs, args.compiled, args.logical_prefix)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for group, counts in report["summary"].items():
         print(group, counts)
