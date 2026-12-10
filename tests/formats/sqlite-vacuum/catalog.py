@@ -160,3 +160,41 @@ src = base / "codec.db"
 src.write_bytes(reserved)
 assert subprocess.run([native, "into", src, out], capture_output=True).returncode == 1
 assert not out.exists() and src.read_bytes() == reserved
+
+# SQLite's own insert/delete sequence leaves a four-byte gap between
+# index cells on page five. The fragment count there is five in total.
+compare("fragments", """
+    pragma page_size=512;
+    create table w(k integer primary key, b blob) without rowid;
+    with recursive r(i) as (values(1) union all select i+1 from r where i<67)
+    insert into w select i,zeroblob((i*28+10)%33+8) from r order by (i*28)%181;
+    delete from w where k%4=0;
+""", "select k,hex(b) from w order by k;", "select count(*) from w;")
+bad = bytearray((base / "fragments.db").read_bytes())
+assert bad[4 * 512 + 7] == 5
+bad[4 * 512 + 7] = 4
+src, out = base / "bad-fragments.db", base / "bad-fragments.out"
+src.write_bytes(bad)
+assert b"Fragmentation" in sql(src, "pragma integrity_check;")
+assert subprocess.run([native, "into", src, out], capture_output=True).returncode == 1
+assert not out.exists() and src.read_bytes() == bad
+
+# The same layout occurs on rowid leaves, with four bytes between
+# offsets 162 and 166 on page four.
+compare("row-fragments", """
+    pragma page_size=512;
+    create table w(k integer primary key, b blob);
+    with recursive r(i) as (values(1) union all select i+1 from r where i<73)
+    insert into w select i,zeroblob((i*53+11)%39+8) from r order by (i*35)%181;
+    delete from w where k%5=0;
+""", "select k,hex(b) from w order by k;", "select count(*) from w;")
+
+# A fragment can also precede the first freeblock. The minimum
+# four-byte separation in btreeComputeFreeSpace is between blocks.
+compare("first-block", """
+    pragma page_size=512;
+    create table w(k integer primary key, b blob) without rowid;
+    with recursive r(i) as (values(1) union all select i+1 from r where i<82)
+    insert into w select i,zeroblob((i*43+8)%48+8) from r order by (i*43)%181;
+    delete from w where k%4=0;
+""", "select k,hex(b) from w order by k;", "select count(*) from w;")
