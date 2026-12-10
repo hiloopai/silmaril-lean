@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Isabelle.Logics.LCF.Defs
+public import Silmaril.Logic.Isabelle.Logics.Ground.Translation.Thms
+public import Silmaril.Logic.Isabelle.Logics.LCF.Induction.Thms
 
 @[expose] public section
 namespace Silmaril.Logic.Isabelle.Logics.LCF
@@ -14,6 +15,15 @@ theorem derives_iff (Γ : List FOL.Seq) (j : FOL.Seq) :
   Ground.derives_iff system code Γ j
 
 theorem modelExpansive : fromNative.{u}.ModelExpansive := Ground.modelExpansive system code
+
+/-- The proof comparison commutes with inclusion of the FOL rules. -/
+theorem fromFOL_natural :
+    Ground.nativeMap.{u} inclusion ≫ fromNative = FOL.fromNative ≫ fromFOL :=
+  Ground.fromNative_natural inclusion (fun _ => rfl)
+
+/-- The entire unfolded institution has strictly more signatures. -/
+theorem not_iso_full : ¬ Nonempty (native.{u} ≅ inst.{u}) :=
+  Ground.not_iso_full system axioms
 
 /-- Closed theories and encoded judgments with their canonical models. -/
 noncomputable def fragmentIso : native.{u} ≅ Ground.fragment.{u} system code :=
@@ -33,11 +43,19 @@ theorem sat_ufol_iff (M : Model) (j : FOL.Seq) :
       j.toUFOL.ValidIn (FOL.models.symm (firstOrder M)) :=
   (sat_iff M j).trans (FOL.validIn_toUFOL (FOL.models.symm (firstOrder M)) j).symm
 
+private noncomputable def witness : FOL.Seq := judgment (.neg (.less (.bit true : Tm .void .tr) .uu))
+
+private theorem added : system.derives [] witness := (Law.not_less_uu true).derives
+
+private theorem refuted : ¬ witness.ValidIn Computational.constantModel :=
+  fun h => h (fun _ => false) (fun _ a => (List.not_mem_nil a).elim) trivial
+
 /-- The added theory has a theorem refuted by a nonempty FOL structure. -/
-theorem fol_lt : FOL.axioms < axioms :=
-  Computational.proper (judgment (.neg (.less (.bit true : Tm .void .tr) .uu)))
-    (Law.not_less_uu true).derives
-    (fun h => h (fun _ => false) (fun _ a => (List.not_mem_nil a).elim) trivial)
+theorem fol_lt : FOL.axioms < axioms := Computational.proper witness added refuted
+
+theorem fromFOL_not_isIso : ¬ IsIso fromFOL.{u} :=
+  Ground.not_isIso_of_new_theorem (j := witness) rfl
+    (fun d => refuted (FOL.sound d _ (by simp))) added
 
 theorem axioms_ne_bot : axioms ≠ ⊥ :=
   Ground.rules_ne_bot sentence (D := system) (.extra (.law (Law.minimal (.bit true : Tm .void .tr))

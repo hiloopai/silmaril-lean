@@ -5,11 +5,14 @@ total deterministic handler and separately defines a one-request transition
 for interleaving. [Byte][byte] uses the existing Sail V2 x86 commands for
 mapped byte RAM. [The bridge laws][byte-laws] compare individual byte
 accesses with SC and lift finite SC request schedules to x86-TSO.
-Instruction decoding, block and region equivalence, and general Sail
-lowering remain open. Run the [regressions][checks] with
+[Resumable regions][region-laws] compare certified block routing with
+instruction dispatch at every request cut. [Independent x86-TSO
+steps][independent-laws] allow a store to flush even after a fault.
+Run the [byte][checks] and [region][region-checks] regressions with
 
 ```sh
-lake build --wfail +Silmaril.Machine.MemInterface.Logged.Byte.Checks
+lake build --wfail +Silmaril.Machine.MemInterface.Logged.Byte.Checks \
+  +Silmaril.Machine.MemInterface.Logged.Regions.Checks
 ```
 
 ## Execution boundaries
@@ -25,6 +28,7 @@ The runners here use commands and replies in `Type`.
 | [`V2.Sail.MemStep cfg S`][interp] | `step c s : V2.Reply cfg c × S` | `FreeI.interp` in `StateM S` retains the successor even on abort. The checks apply erasure with `H := ⟨S, fun s c => step c s⟩`. |
 | [`Interleaving.Handler I Tid S`][logged] | `H t c s r s' : Prop` | `Step H` advances one thread by one reply. [`Trace.Runs`][runs] can end at any finite prefix. |
 | [`scHandler` / `xTsoHandler`][bridge] | x86 V2 relations on `Mem` / `XState Tid` | Successful TSO events may include finite silent flushes. A read abort leaves the state unchanged. |
+| [`Regions.X86.Independent`][independent] | `WithSilent issue XFlush` on pending trees and `XState Tid` | A request issues without flushing. Each FIFO drain is a separate silent step. |
 
 ## One thread with reads, writes and FAIL
 
@@ -138,47 +142,134 @@ trees, with `xembed` supplying empty buffers at the endpoints. The
 byte. The reader sees 0 then 7 under both handlers. [`of_sc_x`][tso-laws]
 is the separate inclusion for byte memory-event executions.
 
+**Independent flushes.** [`Regions.X86.issue`][independent] uses one
+`XStep` on success, with the same supported commands and hole-abort rule
+as `xTsoHandler`. `Independent` adds a choice of one `XFlush` at any
+cut. It emits no exchange and leaves every tree alone. `Weak` adds the
+same choice to `Step xTsoHandler`.
+
+- [`X86.runs_iff`][independent-laws] equates finite paths of `Independent`
+  and `Weak` for the same ordered exchanges, pending trees, shared memory
+  and buffers at both endpoints. Initial and final buffers are arbitrary.
+  A successful weak request expands into finite flushes, one reply and
+  finite flushes. A hole abort itself has no flushes. Independent flushes
+  on **both** sides account for empty traces and drains after a return.
+- `X86.of_sc` composes the existing SC lift with this expansion. All
+  buffers are empty at the compared SC cuts via `xembed`. An intermediate
+  store can be buffered until a separate flush. This is a one-way
+  inclusion. In a general TSO path a successful store exchange records
+  issue, and the byte may still be absent from shared memory at return.
+
 **Next steps for SC and TSO.**
 
 1. Relate complete single-thread `Byte.mapped` runs to SC paths after
    `Supported.translate` along `inclusion ordinary`. Require mapped
    stores at each reached state and prove the converse by uniqueness of
    SC replies and successors on this subset.
-2. For a single TSO thread with initially empty buffers, relate SC memory
-   to the buffered read view. Specify flush-only steps and a final drain
-   before comparing shared heaps. The request scheduler has no separate
-   flush transition. The finite inclusion proves neither equivalence nor
-   any property of arbitrary drain schedules, blocking or fairness.
+2. For a single TSO thread starting with empty buffers, compare the
+   buffered read view with SC throughout arbitrary flush schedules and the
+   shared heap after a final drain. No result here forces a drain.
 
 ## Memory along blocks and regions
 
-A control-flow region groups instruction paths. Ownership of an address
-range is a separate property. It needs permissions and a frame law for
-writes, including delayed TSO flushes. A set of observed locations alone
-grants no ownership or exclusivity.
+A **region of code** selects instruction starts and routes block entries.
+It grants no permissions over data addresses. Two regions may access the
+same byte. Address ownership would require a separate permission policy
+and frame laws covering stores and delayed flushes.
 
-The checked composition boundary is [`Trace.Runs.append`][runs] applied to
-`Step H`. Match the entire intermediate state (residual trees and handler
-state), concatenate the thread-labelled exchanges, then project effects by
-union. For selected byte exchanges, use `fun e => Byte.observe e.2` to
-collect locations across threads. Running a whole tree with `Supported.run`
-hides scheduling cuts. It is suitable for isolated sequential execution.
+### Certificate and comparison
 
-The following [block and region](blocks-and-regions.md) work remains open.
+[`Regions.Program`][region-defs] supplies a fixed decoded image, concrete
+PC, label, address arithmetic and a `FreeI` tree per instruction.
+The return value is the [block path outcome][paths], either a new local
+state or a tagged fault, stop or unsupported result. The shared handler
+state stays outside the tree. A request-free instruction can return
+directly. `resume` attaches the next computation only on success.
 
-1. Carry local registers and the PC in the thread computation. Embed a
-   request-free `localStep` using `ret` and prove agreement with
-   [`Arch.sem`](arch-fragments.md), with an empty log and untouched memory.
-   In [extended RV64][rv-ext], even a load into `x0` can fault.
-2. Wire instruction retirement and typed block exits into resumable
-   continuations. Prove expansion and contraction of paths at each
-   permitted scheduling cut, including within instructions and on early
-   failure. Preserve locked groups. A block must never introduce atomicity
-   by hiding an intervening writer or split a required atomic operation.
-3. Iterate internal transfers to first exit or halt. Prove that the wiring
-   preserves traces and handler states across entries. Join successful
-   observations over reachable prefixes using [region effect envelopes][effects],
-   including prefixes of divergence. Record reachable halts separately.
+`Program.isa` instantiates the existing [path semantics][paths] with
+`Branch`, the ordered exchanges and result along any typed reply branch.
+This overapproximates the replies of any particular handler. Certifying
+just the replies seen in an isolated run would miss interference.
+
+For each thread, `Entries.id` selects a `RegionId`. Its region routes
+entry labels to block IDs in the `BlockId` source table. The tree builders
+require decidable support. `Entries.Certified` requires all of the following.
+
+1. The initial local state is admitted.
+2. [`ISA.Wired`][paths] checks each admitted block. All source starts
+   are in support. At every reached instruction the label, decoded
+   opcode and positive length agree. Normal interior successors satisfy
+   concrete fallthrough. Normal internal block transfers renew admission
+   and strictly lower the entry rank. These checks cover **all** reply
+   branches, including branches infeasible under a given handler.
+3. Each block selected at an admitted entry has at most `width`
+   instructions.
+
+[`Program.routed_eq`][region-laws] compares two trees. Routing spends
+one unit of fuel per block. Dispatch uses only the actual PC and image
+and tests support per instruction. For block fuel `n > rank(entry)` and
+instruction fuel `m ≥ n * width`, the trees are equal even with different
+cutoff policies. Both check for exit before checking fuel. `Entries`
+chooses `n = rank(entry) + 1` and `m = n * width`. `Program.link_eq`
+allows a new region or other suffix at a normal exit if both continuations
+agree on every such first exit. Terminals skip the suffix.
+
+### Scheduler cuts and effects
+
+[`Entries.runs_iff`][region-laws] compares **all finite prefixes** with
+the same scheduler and initial shared state. Equality of the initial
+trees lets the very same `Trace.Runs` witness serve on both sides,
+including every intermediate configuration. Use `Interleaving.Step H`
+for one request and reply, or `WithSilent H silent` to allow independent
+handler steps. Neither instruction retirement nor block transfer creates
+an atomic scheduler step. The handler can be partial or nondeterministic.
+
+At any cut, [`Trace.Runs.append`][runs] joins paths with identical
+residual trees for **all** threads and identical handler state, including
+TSO buffers. `Entries.effects_iff` gives equal possible effect sets at
+each fixed cut for any observer of thread-labelled exchanges.
+`effects_append` gives union across the cut. A silent flush changes no
+exchange-based effect set.
+
+When a thread returns, `Entries.completed_step` or `Entries.completed`
+projects its ordered `localLog` to [`ISA.regions`][paths], even if other
+threads are still pending. [`ISA.regions_iff`][path-laws] then gives a
+first exit under PC dispatch. This projection is one-way. A local path
+by itself supplies no shared-state witness for the replies.
+
+### Two threads and a fault
+
+The [checked reader and writer][region-checks] start at different PCs.
+Bytes 1 and 2 initially hold zero. Byte 3 is a hole.
+
+| Order | Thread and block | Exchange |
+| --- | --- | --- |
+| 1 | Reader, copy | First read of byte 1 returns 0. |
+| 2 | Writer, writer | Store 7 to byte 1, then return. |
+| 3 | Reader, copy | Second read **of the same instruction** returns 7. |
+| 4 | Reader, copy | Save 7 to byte 2. |
+| 5 | Reader, check | Read byte 3, receive an abort and fault at PC 2. |
+
+The SC prefix ends after exchange 2 with the second read pending.
+Both programs admit the same suffix. The fault retains both register
+values, the earlier writes and the aborted exchange. The overwrite of
+byte 2 with 99 never issues. The successful effect set is exactly
+`{read 1, write 1, write 2}`.
+
+An independent TSO path has the same trace with the save still buffered
+after the fault. The reader's view of byte 2 is 7, the writer's view and
+shared memory still give 0, and the reader cannot issue an immediate
+`MFENCE`. One flush after both returns yields the SC heap and empty
+buffers without changing the trace.
+
+**Limits.** The comparison assumes the supplied instruction trees and
+fixed image. Byte decoding, ISA-specific retirement, locked groups,
+cyclic regions, progress, fairness, UB refinement and [effect envelopes
+for divergence][effects] need separate arguments. See the
+[block and region guide](blocks-and-regions.md) for adapter obligations.
+For a request-free fragment, prove agreement with
+[`Arch.sem`](arch-fragments.md) and that it leaves shared state alone.
+In [extended RV64][rv-ext], even a load into `x0` can fault.
 
 ## Lowering a supported part of Sail
 
@@ -229,6 +320,13 @@ and general Sail translation remain open.
 [byte]: ../../../../Silmaril/Machine/MemInterface/Logged/Byte/Defs.lean
 [byte-laws]: ../../../../Silmaril/Machine/MemInterface/Logged/Byte/Thms.lean
 [checks]: ../../../../Silmaril/Machine/MemInterface/Logged/Byte/Checks.lean
+[region-defs]: ../../../../Silmaril/Machine/MemInterface/Logged/Regions/Defs.lean
+[region-laws]: ../../../../Silmaril/Machine/MemInterface/Logged/Regions/Thms.lean
+[region-checks]: ../../../../Silmaril/Machine/MemInterface/Logged/Regions/Checks.lean
+[independent]: ../../../../Silmaril/Machine/MemInterface/Logged/Regions/X86/Defs.lean
+[independent-laws]: ../../../../Silmaril/Machine/MemInterface/Logged/Regions/X86/Thms.lean
+[paths]: ../../../../Silmaril/Machine/Block/Paths/Defs.lean
+[path-laws]: ../../../../Silmaril/Machine/Block/Paths/Thms.lean
 [runs]: ../../../../Silmaril/Machine/Trace.lean
 [ub]: ../../../../Silmaril/Machine/UBTrace/Thms.lean
 [partial-graph]: ../../../../Silmaril/Machine/MemInterface/PartialGraph/Thms.lean

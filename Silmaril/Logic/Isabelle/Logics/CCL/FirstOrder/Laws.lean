@@ -60,10 +60,31 @@ inductive Law : FOL.Formula 0 → Prop where
   | distinct (v : Value) : Law (equal v.term .bot).neg
   | minimal (t) : Law (po .bot t)
 
+/-- Set comprehension in an arbitrary scope. Equality of a free program or
+set variable uses just its own coordinate of the shared FOL carrier. -/
+inductive Collection {k : ℕ} : FOL.Formula k → Prop where
+  | project (x a) : Collection ((mem x a).iff (mem (CCL.project x) a))
+  | collect (x n) : Collection ((mem x (quoteSet (.collect n))).iff (pred (Symbol.test n) x))
+  | extension (a b) : Collection ((FOL.Formula.eq (mapSet .id a) (mapSet .id b)).iff
+      (.all ((mem (.var 0) a.shift).iff (mem (.var 0) b.shift))))
+  | empty (x) : Collection ((mem x (quoteSet .empty)).neg)
+  | singleton (x y) : Collection ((mem x (quoteSet (.singleton y))).iff (.eq (CCL.project x) (quote y)))
+  | cup (x a b) : Collection ((mem x (binary Symbol.cup a b)).iff (.disj (mem x a) (mem x b)))
+  | cap (x a b) : Collection ((mem x (binary Symbol.cap a b)).iff (.conj (mem x a) (mem x b)))
+  | compl (x a) : Collection ((mem x (mapSet .compl a)).iff (mem x a).neg)
+  | lfp (x f) : Collection ((mem x (quoteSet (.lfp f))).iff (.all
+      (.imp (subset (mapSet f (.var 0)) (.var 0)) (mem x.shift (.var 0)))))
+  | gfp (x f) : Collection ((mem x (quoteSet (.gfp f))).iff (.ex
+      (.conj (subset (.var 0) (mapSet f (.var 0))) (mem x.shift (.var 0)))))
+  | closure (x f a) : Collection ((mem x (quoteSet (.closure f a))).iff (.all
+      (.imp (subset (binary Symbol.cup (binary Symbol.cup (mapSet f (.var 0)) (quoteSet a))
+        (quoteSet (.gfp f))) (.var 0)) (mem x.shift (.var 0)))))
+
 /-- No rule infers an object equality from an evaluation. The four cases
 of `Value.select` implement the four caseV rules. -/
 inductive Extra : Rules where
   | law {p} : Law p → Extra [] (seq p)
+  | collection {k} {p : FOL.Formula k} : Collection p → Extra [] (seq p)
   | value (v : Value) : Extra [] (evaluation v.term v)
   | cases (t d e p l c v w) : Extra [evaluation t v, evaluation (v.select d e p l c) w]
       (evaluation (.cases t d e p l c) w)
