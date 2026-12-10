@@ -448,12 +448,51 @@ lowerer:
 the checked obligation holds, SIL-PAIRS's own guard holds at its recursive
 call.
 
-The precise limitation:
-- **What the bridge concludes:** only member guards (`MemberGuard`).
-- **SIL-PAIR's guard:** it is one clause of the source obligation
-  (`Guards.obligation`), checked at the source level. The lowered body and
-  the world carry no guard for it.
-- **No guard table:** worlds have none.
+#### Old calls
+
+The lowered IR keeps each old call as a typed `Term.app f args`, and keeps
+IF structure in `Term.ite` and `Body.ite`. So the same checked obligation
+also guards the old calls a lowered body reaches. The reached calls are
+defined by two predicates, which are not evaluators:
+- **`oldCallsSatisfy`** marks the `.app` nodes a term reaches. IF branches
+  count only under the test outcome that selects them.
+- **`bodyOldCallsSatisfy`** covers a body's tests, base terms and member-call
+  arguments on the taken branches.
+
+`OldGuard G f args` is the source guard table's guard of the same name, at
+the call's arguments.
+
+`lowerBodyWith_oldGuards`
+(`Proofs/Logic/ACL2/Translated/RecursiveLoweringOldGuards.lean`, with
+term-level `oldTermWith_guards` and `oldArgsWith_guards`) states the bridge:
+a successful lowering whose checked obligation holds satisfies `OldGuard`
+at every such reached call.
+- **What it uses:** the profile laws, `oldTermWith_sound` for test values and
+  call arguments, and the obligation's own guard check at each external
+  call.
+- **No new machinery:** no new evaluator and no guard table in the world.
+
+For SIL-PAIRS:
+- **`pair_guard_reached`:** on `(a . d)`, the reached `(sil-pair (car x))`
+  satisfies SIL-PAIR's source guard at `a`.
+- **`strong_rejected`:** with SIL-PAIR's guard strengthened to `(consp x)`,
+  the obligation is false at `(1)`. The obligation itself checks the
+  helper's guard on the taken branch.
+- **`untaken_branch`:** at NIL the obligation holds under the strengthened
+  guard, though that guard fails at `(car nil)`. A branch-insensitive claim
+  about every syntactic call would be false.
+
+#### Boundaries
+
+- **Contexts:** a context term of `Body.apply` is evaluated at the values of
+  recursive results. Its old calls are excluded from `bodyOldCallsSatisfy`.
+  Guarding them needs those values, that is the admitted recursion.
+- **BINARY-+ under `plus`:** the theorem assumes `P.plus = none`. Under
+  `plus`, BINARY-+ lowers to an old `.app`, but its guard is the primitive's
+  (`G.primitive`), not an `OldGuard`. That case covers `arithProfile`'s
+  context call too.
+- **Models and worlds:** the guard is a fact about the source guard table
+  and the source evaluation. Worlds still have no guard table.
 
 ### Still missing
 
