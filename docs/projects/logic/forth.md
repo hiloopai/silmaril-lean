@@ -6,6 +6,8 @@ sequences of words with a fixed dictionary. The
 a small Forth dialect to that machine. Both are pure Lean functions.
 The executable modules require only Lean. The category and order instances
 use the repository's pinned Mathlib.
+The [Forsp translations](forth-forsp.md) cover recursive dictionaries and
+stack-word closures under two primitive profiles.
 
 ## Run and check
 
