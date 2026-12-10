@@ -20,6 +20,9 @@ single room from consequence across coherent families of specializations.
 
 ## Two levels of proposition
 
+The [quotation guide](isabelle-quotations.md) shows how to write these
+judgments in Lean and obtain either checked syntax or its shallow meaning.
+
 [`Pure.Formula`](../../../Silmaril/Logic/Isabelle/Pure/Defs.lean) represents
 syntax of type `prop`. `Pure.Sentence S` requires a well-formed formula with
 no unbound de Bruijn indices. Free parameters are allowed.

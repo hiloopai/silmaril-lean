@@ -34,6 +34,9 @@ def Symbol.meaning (M : Model F) (δ : TyEnv n) : {s : Core.Scheme} → (u : Sym
   | _, .plain c, σ, _ => (Ref.mk _ c σ).eval M δ
   | _, .qualified q c, σ, ds => q.invoke M δ c σ ds
   | _, .method c i, σ, ds => c.field_at i σ ▸ Dictionary.get δ (ds (0 : Fin 1)) i
+  | _, .inlineMethod c i alt, σ, ds =>
+    if isParam (σ (0 : Fin 1)) then (c.signature i).invoke M δ alt σ ds
+    else c.field_at i σ ▸ Dictionary.get δ (ds (0 : Fin 1)) i
 
 /-- Realize an evidence tree directly, without generating terms. -/
 def Evidence.interpret (M : Model F) (δ : TyEnv n) (dicts : Values T δ) :
@@ -58,5 +61,15 @@ def Denotes (M : Model F) (rs : List (Entry F)) (δ : TyEnv n) (dicts : Values T
   | _, _, _, Term.lam t, ρ, f => ∀ x, Denotes M rs δ dicts t (ρ.push x) (f x)
   | _, _, _, Term.app t u, ρ, v =>
     ∃ f x, Denotes M rs δ dicts t ρ f ∧ Denotes M rs δ dicts u ρ x ∧ v = f x
+
+/-- The second table preserves the selected evidence at the specialized
+uses in this term. Unused entries may change arbitrarily. -/
+def Retains (rs ts : List (Entry F)) :
+    {d : Nat} → {Γ : Ctx n d} → {a : Ty n} → Term (source F) Γ a → Prop
+  | _, _, _, Term.var _ | _, _, _, Term.bool _ => True
+  | _, _, _, Term.global ⟨_, u, σ⟩ =>
+    ∀ i (p : Evidence F ((Symbol.signature u).goals σ i)), Selected rs p → Selected ts p
+  | _, _, _, Term.lam t => Retains rs ts t
+  | _, _, _, Term.app f x => Retains rs ts f ∧ Retains rs ts x
 
 end Silmaril.Logic.Lem.Classes

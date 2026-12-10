@@ -31,6 +31,13 @@ theorem eval_lower {s : Core.Scheme} (hm : M.reduct ops = Data.model) (c : Symbo
     unfold Symbol.lower Symbol.meaning
     erw [eval_cast, Dictionary.project_eval M δ ρ ops hm]
     rfl
+  | inlineMethod c i alt =>
+    by_cases hp : isParam (σ (0 : Fin 1))
+    · simp only [Symbol.lower, Symbol.meaning, hp, ↓reduceIte]
+      exact eval_invoke _ alt σ ds ρ
+    · simp only [Symbol.lower, Symbol.meaning, hp, Bool.false_eq_true, ↓reduceIte]
+      erw [eval_cast, Dictionary.project_eval M δ ρ ops hm]
+      rfl
 
 theorem interpret {g : Goal n} {p : Evidence F g} {t : Term F Γ g.dict} {env : Given F Γ}
     (h : Builds env p t) (ρ : Env δ Γ) :
@@ -96,6 +103,19 @@ theorem unique {dicts : Values T δ} {t : Term (source F) Γ a} {ρ : Env δ Γ}
     obtain ⟨f, a, h₁, h₂, rfl⟩ := hx
     obtain ⟨g, b, h₃, h₄, rfl⟩ := hy
     rw [hf h₁ h₃, ha h₂ h₄]
+
+theorem retain {r : Ren Γ Δ} {b : Bindings Δ} {t : Term (source F) Γ a} {u : Term F Δ a}
+    {ts : List (Entry F)} (h : Translates ops rs r b t u) (hs : Retains rs ts t) :
+    Translates ops ts r b t u := by
+  induction h with
+  | var r b i => exact .var r b i
+  | bool r b v => exact .bool r b v
+  | global r b c σ xs he =>
+    refine .global r b c σ xs fun i => ?_
+    obtain ⟨p, hp, hb⟩ := he i
+    exact ⟨p, hs i p hp, hb⟩
+  | lam _ ih => exact .lam (ih hs)
+  | app _ _ hf hx => exact .app (hf hs.1) (hx hs.2)
 
 variable {B : Backend F} {q : Qualified} {e : Inference.Expr (source F) 0}
 

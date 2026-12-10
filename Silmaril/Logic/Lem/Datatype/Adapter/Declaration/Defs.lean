@@ -1,0 +1,64 @@
+module
+
+public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Scope
+
+/-! # Independent obligations at a datatype declaration -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Datatype.Adapter
+open Core Elaboration
+
+/-- Lexical formation and the allocation agree on the *whole* schema. -/
+structure Allocation (P : Prepared) (s : Scope) (ds : List Surface.TypeDef) where
+  family : Family
+  allocated : family ∈ P.families
+  batch : Source.Batch s.path (environment family.before s.visible ds) ds
+  same : schema batch = family.schema
+  bindings : Matches P.ledger batch
+
+variable {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
+
+theorem Allocation.realizes (a : Allocation P s ds) : a.batch.group.Realizes P.types := by
+  change (schema a.batch).group.Realizes P.types
+  rw [a.same]; exact P.realizes _ a.allocated
+
+/-- Ordinary Core entries have a single numeric instance. Size-dependent
+identifiers are reserved for the hook, which takes their sizes from the type. -/
+def anchor {k : Nat} : Sizes k := fun _ => 0
+
+variable {H : Header} {G : Group H}
+
+def scheme (G : Group H) (i : H.Index) (c : G.Tag i) : Scheme :=
+  ⟨H.params, G.ctorTy anchor i c⟩
+
+/-- The actual lookup and runtime of *every* source constructor must give
+the tagged injection, on all type assignments and all ordered fields. -/
+def Exposes (v : Frame) (h : G.Realizes v.types) (i : H.Index) (c : G.Tag i) (x : String) : Prop :=
+  letI := v.types
+  ∃ z : v.frag.Const (scheme G i c), v.lookup (H.modulePath ++ [x]) = some ⟨_, z⟩ ∧
+    ∀ δ xs, Curried.uncurry δ _ _ (v.runtime _ z δ) xs = h.make anchor δ i c xs
+
+def Declaration (P : Prepared) (w : Frame) (s : Scope) (d : Surface.Decl)
+    (pub : Publication) (v : Frame) : Prop :=
+  w.types = P.types ∧ v.types = w.types ∧
+  ∃ ds, d.val = .types ds ∧ ∃ a : Allocation P s ds,
+    pub = publication a.batch ∧ ∃ h : a.batch.group.Realizes v.types,
+      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exposes v h i c x
+
+/-- Distinct exported identities also stay distinct as Core symbols. -/
+def named (G : Group H) : Fragment := ⟨fun t => Key × G.Sym t⟩
+
+def names (ks : List Key) (G : Group H) (k : Key) : Option (Entry (named G)) :=
+  if k ∈ ks then (G.constructor? k).map fun id =>
+    ⟨scheme G id.1 id.2, k, .op anchor id.1 id.2 .ctor⟩
+  else none
+
+def Presents (ks : List Key) (G : Group H) (i : H.Index) (c : G.Tag i) : Prop :=
+  match (G.body i).constructorName c with
+  | none => True
+  | some x => H.modulePath ++ [x] ∈ ks ∧ G.constructor? (H.modulePath ++ [x]) = some ⟨i, c⟩
+
+instance (ks : List Key) (G : Group H) (i : H.Index) (c : G.Tag i) :
+    Decidable (Presents ks G i c) := by unfold Presents; split <;> infer_instance
+
+end Silmaril.Logic.Lem.Datatype.Adapter

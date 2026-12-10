@@ -144,4 +144,65 @@ assert other : mono
 #guard fails "open import Basic val bad : forall 'a. Eq 'a => 'a -> bool let bad x = (isEqual x x : nat)"
 #guard fails "open import Basic val bad : forall 'a. Eq 'a => 'a -> bool let bad (x : 'b) = isEqual x x"
 
+/-- Compare eager installation with the final table without changing
+the lexical scope of the original job. -/
+private def timing (target : Surface.Target) (src : String) : Option (List Bool × Bool) := do
+  let a := adapter target TypeModel.unit
+  let .ok b := Elaboration.linkSourcesWith _ _ a.hooks [("example.lem", src)] | none
+  let dev := b.development
+  let notes := (Elaboration.Component.refl (D := TypeModel.unit) (rules target)).readNotes
+    (w := dev.world) dev.files.extension.rules_eq
+  let info := inventory notes (Elaboration.publicNames dev.exports)
+  let out : Backend.Declaration dev.world.frag ← dev.files.jobs.findSome? fun j => do
+    let .install s d _ := j | none
+    let (x, _) ← binding d.val
+    guard (x.val == "before")
+    let result ← (retranslate dev.world info s d).toOption
+    return result.val
+  if h : out.1.lower = ⟨0, .bool⟩ then
+    let t : Body dev.world.frag ⟨0, .bool⟩ := h ▸ out.2
+    return (dev.claims.map Elaboration.Claim.run, @Term.value _ dev.world.types _ _ dev.world.runtime t Fin.elim0)
+  else none
+
+private def mode := "
+class (Mode 'a) val mode [`method`] : 'a -> bool end
+instance (Mode bool) let mode x = false end
+"
+
+private def methodOverride := mode ++ "
+let before = method true
+let inline {hol;isabelle} mode x = true
+val generic : forall 'a. Mode 'a => 'a -> bool
+let generic x = method x
+assert early : before
+assert late : mode true
+assert indirect : generic true
+"
+
+private def valueOverride := mode ++ "
+val chosen [`pick`] : forall 'a. Mode 'a => 'a -> bool
+let chosen x = mode x
+let before = pick true
+let inline {hol;isabelle} chosen x = true
+assert early : before
+assert late : pick true
+"
+
+private def tableOverride := mode ++ "
+class (Pick 'a) val pick : 'a -> bool end
+instance (Pick bool) let pick x = true end
+let before = pick true
+default_instance forall 'a. Mode 'a => (Pick 'a) let pick = mode end
+assert early : before
+assert late : pick true
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  timing t methodOverride == some ([false, false, true], false) &&
+  timing t valueOverride == some ([false, true], true) &&
+  timing t tableOverride == some ([true, false], false)
+#guard timing .ocaml methodOverride == some ([false, false, false], false)
+#guard fails (mode ++ "let inline {ocaml} mode x = x")
+#guard fails (mode ++ "let inline {ocaml} mode x = false let inline {ocaml} method x = true")
+
 end Silmaril.Logic.Lem.Classes.Adapter.Tests

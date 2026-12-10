@@ -14,6 +14,21 @@ universe u
 
 variable {S T : HolSig} {Γ : List Ty} {p : Formula}
 
+/-- Substitute object terms for the ambient indices, lifting at every binder. -/
+theorem Formula.WellFormed.subst {Δ : List Ty} (hp : p.WellFormed S Γ) (σ : Nat → Tm)
+    (hσ : ∀ i B, Γ[i]? = some B → B.WellFormed S.sig.tyOps → HasType S.sig Δ (σ i) B) :
+    (p.subst σ).WellFormed S Δ :=
+  Proofs.Logic.Isabelle.Pure.subst_wellFormed hp σ hσ
+
+/-- Substitution preserves satisfaction when the replacements realize the source valuation. -/
+theorem holds_subst_iff {Δ : List Ty} {M : Model.{u} S} {ρ : TypeValuation.{u}}
+    {ν : FreeEnv M.object ρ} {π : Nat → Prop} (hp : p.WellFormed S Γ) (σ : Nat → Tm)
+    (η : BoundEnv M.object ρ Γ) (ξ : BoundEnv M.object ρ Δ)
+    (hs : ∀ i B (hi : Γ[i]? = some B), B.WellFormed S.sig.tyOps →
+      Eval M.object ρ ν ξ (σ i) B (η i B hi)) :
+    Holds M ρ ν π ξ (p.subst σ) ↔ Holds M ρ ν π η p :=
+  Proofs.Logic.Isabelle.Pure.holds_subst_iff hp σ η ξ hs
+
 theorem Formula.WellFormed.of_le (h : S ≤ T) (hp : p.WellFormed S Γ) :
     p.WellFormed T Γ :=
   Proofs.Logic.Isabelle.Pure.wellFormed_of_le h hp

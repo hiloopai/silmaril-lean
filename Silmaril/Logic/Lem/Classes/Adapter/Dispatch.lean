@@ -18,14 +18,33 @@ def classKey (ns : Namespace) : Key → Option Key
       return key
   | x :: y :: xs => (ns.modules.lookup x).bind (fun m => classKey m (y :: xs))
 
-/-- Search only namespaces reachable from the current file. An import
-need not be opened to make its instances available. -/
+mutual
+
+/-- Search only namespaces reachable from the current file. Structural
+recursion keeps global-name dispatch reducible in the kernel. -/
 def hasMetadata (k : Key) : Namespace → Bool
-  | .table _ _ mods info =>
-    (info.sources.lookup k).isSome || mods.any (fun m => hasMetadata k m.2)
-decreasing_by
-  have := List.sizeOf_lt_of_mem (show m ∈ mods by assumption)
-  cases m; simp_all; omega
+  | .table _ _ mods info => (info.sources.lookup k).isSome || hasMetadata.modules k mods
+
+def hasMetadata.modules (k : Key) : List (String × Namespace) → Bool
+  | [] => false
+  | (_, m) :: rest => hasMetadata k m || hasMetadata.modules k rest
+
+end
+
+/-- An import need not be opened to make its instances available. -/
+theorem hasMetadata_table (k path : Key) (vs : List (String × Key))
+    (mods : List (String × Namespace)) (info : Elaboration.Symbols) :
+    hasMetadata k (.table path vs mods info) =
+      ((info.sources.lookup k).isSome || mods.any fun m => hasMetadata k m.2) := by
+  have same : hasMetadata.modules k mods = mods.any (fun m => hasMetadata k m.2) := by
+    induction mods with | nil => rfl | cons m ms ih => cases m; simp [hasMetadata.modules, ih]
+  rw [hasMetadata, same]
+
+-- Kernel conversion follows an unopened import without inspecting the declaration.
+example (d : Surface.DeclNode) :
+    let a := Namespace.table ["A"] [] [] {sources := [(["A", "x"], d)]}
+    let ns := Namespace.mk [] [] [("A", a)]
+    hasMetadata ["A", "x"] ns = true ∧ hasMetadata ["A.x"] ns = false := ⟨rfl, rfl⟩
 
 def lookupClass (ns : Namespace) (cs : List Class) : Source.Lookup := fun path => do
   let k ← classKey ns (Elaboration.components path)

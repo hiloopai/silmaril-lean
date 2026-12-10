@@ -33,6 +33,16 @@ inductive SpecifiesExternal (ns : Namespace) (owner : Key) (e : Symbol) : Surfac
   | intro {x ty sig} : e ∈ externals → owner ++ [x.val] = e.key →
       SpecifiesIn ns ty sig → sig.scheme = e.scheme → SpecifiesExternal ns owner e (.spec x none ty)
 
+/-- A parsed nullary head and a scalar head can have propositionally
+equal argument vectors. Keep their equality proof out of the decision's
+data so kernel replay does not need to reduce a cast by funext. -/
+def sameScheme : DecidableEq Scheme
+  | ⟨n, a⟩, ⟨m, b⟩ =>
+    if h : n = m then by
+      subst m
+      exact decidable_of_iff (a = b) (by simp)
+    else isFalse (fun eq => h (congrArg Scheme.arity eq))
+
 def checkSpec (ns : Namespace) (owner : Key) (fuel : Nat) (d : Surface.Decl) :
     Check {e // SpecifiesExternal ns owner e d.val} :=
   match d with
@@ -40,6 +50,7 @@ def checkSpec (ns : Namespace) (owner : Key) (fuel : Nat) (d : Surface.Decl) :
     let ⟨sig, spec⟩ ← signatureIn ns fuel ty
     match found : externals.find? (fun e => e.key == owner ++ [x.val]) with
     | some e =>
+      letI := sameScheme
       if h : owner ++ [x.val] = e.key ∧ sig.scheme = e.scheme then
         return ⟨e, .intro (List.mem_of_find?_eq_some found) h.1 spec h.2⟩
       else reject x.span "no matching external library signature"

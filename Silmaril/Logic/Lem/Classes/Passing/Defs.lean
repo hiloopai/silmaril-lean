@@ -11,12 +11,17 @@ open Core Indreln.Binders
 
 variable {F G : Fragment} {n d k : Nat} {Γ : Ctx n d} {Δ : Ctx n k} {a : Ty n}
 
+def Class.signature (c : Class) (i : c.Field) : Qualified :=
+  ⟨⟨1, (c.methods.get i).2⟩, [⟨c, 0⟩]⟩
+
 /-- Source symbols carry their plain schemes during inference. No model
 of the source fragment at arbitrary unconstrained instances is assumed. -/
 inductive Symbol (F : Fragment) : Core.Scheme → Type where
   | plain {s} (c : F.Const s) : Symbol F s
   | qualified (q : Qualified) (c : F.Const q.lower) : Symbol F q.plain
   | method (c : Class) (i : c.Field) : Symbol F ⟨1, (c.methods.get i).2⟩
+  | inlineMethod (c : Class) (i : c.Field) (alt : F.Const (c.signature i).lower) :
+      Symbol F (c.signature i).plain
 
 def source (F : Fragment) : Fragment := ⟨Symbol F⟩
 
@@ -24,6 +29,7 @@ def Symbol.map (f : Hom F G) : Hom (source F) (source G)
   | _, .plain c => .plain (f _ c)
   | _, .qualified s c => .qualified s (f _ c)
   | _, .method c i => .method c i
+  | _, .inlineMethod c i alt => .inlineMethod c i (f _ alt)
 
 variable {s : Core.Scheme}
 
@@ -31,6 +37,7 @@ def Symbol.needs : {s : Core.Scheme} → Symbol F s → List (Requirement s.arit
   | _, .plain _ => []
   | _, .qualified q _ => q.needs
   | _, .method c _ => [⟨c, 0⟩]
+  | _, .inlineMethod c i _ => (c.signature i).needs
 
 def Symbol.signature (u : Symbol F s) : Qualified := ⟨s, u.needs⟩
 
@@ -47,6 +54,9 @@ def Symbol.lower (ops : Hom Data.fragment F) : {s : Core.Scheme} → (u : Symbol
   | _, .qualified q c, σ, xs => q.apply c σ xs
   | _, .method c i, σ, xs =>
       c.field_at i σ ▸ Dictionary.project ops (xs (0 : Fin 1)) i
+  | _, .inlineMethod c i alt, σ, xs =>
+    if isParam (σ (0 : Fin 1)) then (c.signature i).apply alt σ xs
+    else c.field_at i σ ▸ Dictionary.project ops (xs (0 : Fin 1)) i
 
 structure Backend (F : Fragment) where
   data : Hom Data.fragment F

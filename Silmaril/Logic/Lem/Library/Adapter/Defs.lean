@@ -70,6 +70,17 @@ def rules (target : Surface.Target) (base : TypeModel) : Rules where
     ∃ h : fr.types = Scalar.types base, Literal (fr.runtimeAt h) Γ node a b
   declaration w s d p v := prover target = true ∧ Declaration target base w s d p v
 
+/-- Invert a shared policy at one lexical installation. Check both kinds
+of rules, including rules with source-expression premises. -/
+def Governed (r : Rules) (base : TypeModel) (s : Scope) (d : Surface.Decl) (p : Publication) : Prop :=
+  ∀ w v, (r.declaration w s d p v ∨ ∃ cs, r.declarationStep w s d p v cs) →
+    (rules r.target base).declaration w s d p v
+
+/-- Every adapter rule applicable to this node respects the scalar equations. -/
+def GovernedLiteral (r : Rules) (base : TypeModel) (node : Surface.ExprNode) : Prop :=
+  ∀ w ns ps ls Γ a b, (r.expression w ns ps ls Γ node a b ∨ ∃ cs, r.step w ns ps ls Γ node a b cs) →
+    (rules r.target base).expression w ns ps ls Γ node a b
+
 /-- A combined policy must include both the permitted rules and the
 library interpretation. Rule inclusion alone supplies no symbol meanings. -/
 abbrev BasisIn (base : TypeModel) (r : Rules) :=

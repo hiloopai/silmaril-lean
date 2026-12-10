@@ -14,8 +14,8 @@ namespace Silmaril.Logic.Lem.Indreln.Source
 open Core
 open Elaboration (Scope World Key Entry)
 
-/-- The shared world has no symbol-kind or type-name ledger. A file
-compiler supplies earlier relation identities and occupied type spellings. -/
+/-- The linker derives earlier relation identities and occupied type
+spellings from its lexical scope. Standalone callers can supply both. -/
 structure Environment where
   types : Types := .initial
   relations : List Key := []
@@ -92,29 +92,30 @@ too, so a missing Core lowering cannot expose a shadowed import. -/
 def nextScope : Scope :=
   (List.ofFn b.block.names ++ extras rs b.block).foldl Scope.bind s
 
-def lookup (k : Key) : Option (Entry (w.frag.sum (declarations b.sig))) :=
-  match (List.finRange rs.length).find? (fun i => b.key i == k) with
-  | some i => some ⟨_, .inr (Symbol.rel i)⟩
-  | none => (w.lookup k).map (Entry.map Hom.left)
+def relationAt (k : Key) : Option (Entry (declarations b.sig)) :=
+  ((List.finRange rs.length).find? fun i => b.key i == k).map fun i => ⟨_, Symbol.rel i⟩
 
-/-- Separating the signature from its model allows further executable
-linking with a client implementation of the new symbols. -/
-def worldWith (impl : [TypeModel] → Model (declarations b.sig)) : World where
-  frag := w.frag.sum (declarations b.sig)
-  data := w.data.comp Hom.left
-  lists := w.lists.comp Hom.left
-  lookup := b.lookup
-  model := fun [_] => w.model.sum impl
+/-- The shared batch operation transports earlier definitions, inline
+expansions and typed notes to the extended signature. -/
+def worldWith (impl : [TypeModel] → Model (declarations b.sig))
+    (runtime : @Model w.types (declarations b.sig) := @impl w.types) : World :=
+  w.batch b.relationAt runtime impl
+
+/-- The names in a batch are independent of its model. Use the same
+projection as `world` so that lookup lemmas apply there definitionally. -/
+def lookup : Key → Option (Entry (w.frag.sum (declarations b.sig))) :=
+  (b.worldWith (fun [_] ty _ δ => (ty.body.denote δ).point)).lookup
 
 /-- This executable path needs no implementation hypothesis. Ground
 search, with a checked order or a proved measure, realizes the predicates. -/
 def executableWorld (plan : (T : TypeModel) → (m : @Model T w.frag) →
     Generation.GroundPlan m b.block) : World :=
-  b.worldWith fun [t : TypeModel] => (plan t w.model).model
+  b.worldWith (fun [t : TypeModel] => (plan t w.model).model) (plan w.types w.runtime).model
 
 /-- The full-predicate interpretation. -/
 noncomputable def world : World :=
-  b.worldWith fun [_] => (Compile.definitions b.block).model (Compile.model w.model)
+  b.worldWith (fun [_] => (Compile.definitions b.block).model (Compile.model w.model))
+    (@Definitions.model w.types _ _ (Compile.definitions b.block) (Compile.model w.runtime))
 
 /-- A name lookup returns a source index, never an independently
 constructed mode. All names are local to the declaration's scope. -/

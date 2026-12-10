@@ -49,13 +49,109 @@ hold. For example, `IFOL.all_ex_eq` proves ∀x ∃y. x = y by reflexivity,
 existential introduction and universal introduction. `IFOL.not_ex_all_eq`
 uses a two-element structure to refute ∃y ∀x. y = x even in classical FOL.
 
+## Unfolding into Isabelle/Pure
+
+`IFOL`, `FOL` and [ZF](../../../Silmaril/Logic/Isabelle/Logics/ZF/Thms.lean)
+each expose `axioms : Isabelle.Axioms`, `inst := Isabelle.family.obj axioms`,
+`fromNative`, `fragmentIso` and `derives_iff`. They use
+[Ground](../../../Silmaril/Logic/Isabelle/Logics/Ground/Thms.lean) with
+the same quotation `FOL.sentence j`. A rule instance is a curried Pure
+implication between typed applications of the judgment predicate to binary
+numerals. `IFOL.inclusion` and `ZF.inclusion` are the images of raw axiom
+inclusions under the Isabelle functor.
+
+There are two different comparisons.
+
+1. At `Ground.signature`, native tree derivability from any list of external
+   sequents is equivalent to derivability of their quotations in the embedded
+   Pure calculus. The native institution in `fromNative` uses deductively
+   closed sets of judgments. `fragmentIso` is a two-sided isomorphism with
+   their canonical expansions and the image sentences.
+2. `FOL.sat_expandUFOL` computes truth in the expansion of **each actual
+   UFOL structure** by ordinary natural deduction validity.
+   `FOL.ufolIso` compares the one-signature institutions of realized truth
+   sets and their canonical Pure expansions. Models agreeing on every
+   represented judgment give the same truth set. This forgets structure
+   homomorphisms and the rest of the signature category. These results do
+   not assert completeness for Tarski models or an isomorphism with all
+   models of the unfolded institution.
+
+## ZF
+
+The [schemes](../../../Silmaril/Logic/Isabelle/Logics/ZF/Defs.lean) represent
+extension, union, power, infinity, foundation and replacement from
+`ZF_Base`. The binary predicate 0 is membership. Operation symbols 0 and 1
+of arity zero denote the empty and infinite sets. Unary operations 2 and 3
+are power and union. The source defines unordered pairing by replacement
+over Pow(Pow(0)) and successor by pairing and union. `upair` and `succ`
+expand those definitions. `uniquePart` asks that a candidate output satisfy
+the predicate and every satisfying output equal it. This expresses the
+source's restriction to inputs with a unique output.
+
+For `P : FOL.Formula (l + 2)`, index 0 is the output, 1 the input, and the
+remaining indices are free parameters. `primReplace A P σ` takes A and all
+l parameter terms as arguments. `functional` demands **at most one** output
+on A. This is a premise of the inference, so a proof may use the current
+local context to establish it. `holds_functional` proves the exact predicate
+interpretation, including simultaneous substitution under the three binders.
+The family ranges over finite formulas, including nested replacement
+applications. It does not quantify over arbitrary Pure functions in the
+object language.
+
+### Why the model construction terminates
+
+The [operation number](../../../Silmaril/Logic/Isabelle/Logics/ZF/Expansion/Thms.lean)
+is injective for a fixed parameter count and strictly greater than every
+operation number in P. Arity records the count. Stage n assigns the
+interpretations of symbols below n. The interpretation assigned to P's
+operation uses the earlier stage to interpret P. `eval_primReplace` proves
+the resulting operation uses exactly the truth of P in the final model.
+Its input set and parameters may themselves be arbitrary terms.
+
+### Relationship to native set theory
+
+The repository's independent
+[set.mm semantics](../../../Silmaril/Logic/SetTheory/Axioms.lean) and
+[scoped membership calculus](../../../Silmaril/Logic/SetTheory/Inductive/ZF.lean)
+are the comparison targets.
+
+* `algebra_nonempty` constructs the operations from a nonempty membership
+  structure satisfying `SetTheory.ZF M (Fin 4)`. This is the **semantic**
+  version of the schemes, which permits arbitrary valuation predicates.
+  Separation sharpens the native power and union bounds to iff laws.
+  Restricting a relation to the input set makes native replacement applicable
+  to partial functions. The native `inf2` supplies the inductive set.
+* `mem_upair` and `mem_succ` prove the exact membership laws needed for
+  infinity. `locallySound` verifies every inference in the resulting model.
+* `NativeModel` uses the hypotheses of `SetTheory.Inductive.ZF.sound` at
+  all finite scopes. `standard` supplies a concrete witness on Mathlib's
+  `ZFSet`. `holds_translate` compares every scoped membership formula at
+  each valuation. `sat_expand` gives an iff on local sequents in the Pure
+  model. `sat_of_setTheory` carries native ZF derivations to truth in every
+  such expansion. `setTheoryIso` specializes the observational institution
+  isomorphism to native model expansions.
+
+The named operations are chosen noncomputably. The schemes leave the value
+of nonfunctional replacement unspecified. No choice axiom is added to
+the object logic. The results do not establish mutual simulation of the
+two different ZF proof calculi or completeness for membership structures.
+
+[Worked proofs](../../../Silmaril/Logic/Isabelle/Logics/ZF/Examples.lean)
+derive that Inf is inhabited and discharge the functionality premise to
+obtain the conditional replacement law. A one-element structure with empty
+membership refutes the first sequent in FOL, proving `fol_lt_axioms`.
+For the predicate y = y on Inf, omitting functionality would imply that
+the resulting set contains itself. `not_unguarded` refutes that instance
+using the standard model.
+
 ## Release sources and verification
 
 | Isabelle2026 source | SHA-256 |
 |---|---|
 | [IFOL.thy](https://isabelle.in.tum.de/repos/isabelle/raw-file/Isabelle2026/src/FOL/IFOL.thy), lines 28–103 | `8a2738c1dacac2116e0a167a67358a67158225174205fca1ba4deffec623773f` |
 | [FOL.thy](https://isabelle.in.tum.de/repos/isabelle/raw-file/Isabelle2026/src/FOL/FOL.thy), lines 18–27 | `0885d0a674807a8d77a8321ac4078f4428a6107bc76b57d8110a9a317871b633` |
+| [ZF_Base.thy](https://isabelle.in.tum.de/repos/isabelle/raw-file/Isabelle2026/src/ZF/ZF_Base.thy), lines 19–162 | `33693f4e5d03933f2a0d36ed8350c3e541286cee9889e48f9e39eff5a1e63401` |
 
 ```sh
-lake build --wfail +Silmaril.Logic.Isabelle.Logics.IFOL.Thms
+lake build --wfail +Silmaril.Logic.Isabelle.Logics.ZF.Audits
 ```

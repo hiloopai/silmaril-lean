@@ -26,6 +26,10 @@ theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payl
     a ∈ rows ↔ ∃ xs w, mode.project true xs = ys ∧ check M eqs w = some xs ∧ mode.pack xs w = a :=
   Proofs.answers_iff mode M eqs h a
 
+theorem answers_rowsAt (h : mode.answers M eqs B fuel ys = .ok rows) {d : Nat} (hd : fuel ≤ d) :
+    mode.rowsAt M B d ys = rows :=
+  Proofs.answers_rowsAt mode M eqs h hd
+
 theorem outputs_iff (hc : ∀ r ∈ B.rules, conjunctive r.premise = true)
     (h : mode.answers M eqs B fuel ys = .ok rows) (zs : mode.Tuple T δ false) :
     zs ∈ rows.map Prod.fst ↔
@@ -43,6 +47,11 @@ theorem answers_terminate (R : Ranking (δ := δ) M B) (hq : R.domain i (mode.in
   obtain ⟨ws, hw⟩ := terminates M eqs R fuel _ hq hf
   rw [answers, hw]
   exact ⟨_, rfl⟩
+
+theorem selection {α : Type} (b : Bool) (xs : List α) (c : Choice) {v : Result α c}
+    (h : select b xs c = .ok v) :
+    observe c v ⊆ xs ∧ (observe c v = [] ↔ xs = []) ∧ (c = .list → observe c v = xs) :=
+  Proofs.selection b xs c h
 
 theorem selected_rows {v : Result (mode.Payload T δ B) mode.choice}
     (h : mode.execute M eqs B fuel ys = .ok v) :

@@ -136,6 +136,15 @@ theorem native_iff {a : Elaboration.DevelopmentWith r I fs} {k : Key} (n : Shall
       (n.Holds ↔ (plain.room (adapted a)).Entails ∅ (assertion n.claim)) :=
   ⟨congrArg (Option.map assertion) n.found, (adapted_valid a n.claim).symm⟩
 
+/-- A native proof or refutation transfers to any room covering the pinned model. -/
+theorem native_target_iff {d : Elaboration.DevelopmentWith r I fs} {k : Key}
+    (n : Shallow.NamedClaim d k) {R : Institution.Room}
+    (c : Institution.Corridor (plain.room (adapted d)) R) (cover : c.ModelExpansive) :
+    n.Holds ↔ R.Entails ∅ (c.sen (assertion n.claim)) := by
+  have h := ((native_iff n).2).trans (c.entails_map_iff cover ∅ _)
+  rw [Set.image_empty] at h
+  exact h
+
 /-- A proved observation of the linker's own runtime decides validity at
 this key in the pinned model. In particular a false result refutes validity. -/
 theorem named_result (a : Elaboration.DevelopmentWith r I fs) {k : Key} {b : Bool}

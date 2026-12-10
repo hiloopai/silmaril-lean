@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Library.Adapter.Thms
+import all Silmaril.Logic.Lem.Shallow.Notation
+import Silmaril.Logic.Lem.Sugar.Adapter.Standard
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 
 /-! # Library rules in the common file linker and composed policies -/
@@ -107,5 +109,57 @@ private def checkPrepared (t : Surface.Target) (ss : Sources) : Check (List Bool
 
 #guard (checkPrepared .hol [strings, nums, client]).toOption == some [true, false]
 #guard (checkPrepared .isabelle [strings, nums, client]).toOption == some [true, false]
+
+-- The collection component has no declaration rule and only handles
+-- nonliteral nodes. Prove governance before using the actual import jobs.
+open scoped Shallow
+
+private abbrev table := TypeModel.unit.bind Sugar.Sets.head Sugar.Sets.meaning
+private theorem sets : Sugar.Sets.Realizes (Scalar.types table) := Sugar.Sets.realizes_bind .unit
+private def collection (t : Surface.Target) := Sugar.Adapter.standardRules t sets
+private def shared (t : Surface.Target) :=
+  (rules t table).union (collection t) rfl
+
+private def composed (t : Surface.Target) : Hooks (some (shared t)) (Scalar.types table) :=
+  ((adapter t table).combine (Sugar.Adapter.standard t sets) rfl).hooks
+
+private theorem libraryJobs {t s d p} : Governed (shared t) table s d p :=
+  Governed.union (b := collection t) Governed.self (fun _ _ h => h.elim False.elim fun ⟨_, bad⟩ => bad.elim) rfl
+
+example {t l} : GovernedLiteral (shared t) table (.lit l) := by
+  refine GovernedLiteral.union (b := collection t) GovernedLiteral.self ?_ rfl
+  rintro _ _ _ _ _ _ _ (bad | ⟨_, bad, _⟩) <;> cases bad
+
+-- The declaration is verbatim from rems-project/lem, library/string.lem
+-- at 3802cb04b53d5f1096a464e51ecbfb2a750a7ccd.
+private def library := lem_files% ["string.lem" => "val stringLength : string -> nat"]
+private def consumer := lem_files% ["use.lem" => "include import String"]
+private def loaded := lem_link% library with (shared .hol) (Scalar.types table) (composed .hol)
+private def continued := lem_after% loaded consumer (composed .hol)
+private abbrev lengthOp := Symbol.scalar .stringLength
+private def reexported := lem_export% continued.development ["Use", "stringLength"] lengthOp.scheme
+
+private def libFile := library.val.head (by intro h; cases h)
+private def spec := libFile.decls.head (by intro h; cases h)
+private def site := fileScope [] (.start (shared .hol) (Scalar.types table)) libFile "String"
+
+private theorem firstJob :
+    Job.install site spec lengthOp.publication ∈ continued.development.files.jobs :=
+  List.mem_cons_self ..
+
+example : reexported.apply Fin.elim0 = List.length (α := UInt8) :=
+  Symbol.shallow_eq reexported (by lem_rfl)
+    (installedSymbol (e := lengthOp) continued.development libraryJobs firstJob rfl).2 _
+
+-- Kernel replay of a function body calling the external in a second file.
+private def isaHooks := standard .isabelle .unit
+private def imported := lem_link% library with (rules .isabelle .unit) (Scalar.types .unit) isaHooks
+private def call := lem_files% ["use.lem" => "import String let len s = String.stringLength s"]
+private def used := lem_after% imported call isaHooks
+private def lenRef := lem_export% used.development ["Use", "len"] lengthOp.scheme
+private def len : List UInt8 → Nat := lem_at% lenRef []
+
+example (s : List UInt8) : len s = s.length := by lem_rfl
+example : len "é".toUTF8.data.toList = 2 := by lem_rfl
 
 end Silmaril.Logic.Lem.Library.Adapter.Tests
