@@ -66,9 +66,10 @@ link, lookups and term equalities in the kernel.
   and equality with the body's meaning at every type model and assignment.
   `Extension.reduct` and `lookup` preserve earlier meanings and symbols.
   `key_injective` rules out two canonical keys denoting the same typed symbol.
-- `claimed` takes an active claim occurrence. `claim_origin` proves the
-  converse for a member of the output. `claims_eq` preserves the precise
-  sequence of claim obligations, including scope. `Claim.lowers` and
+- `claimed` takes an active claim occurrence. `obligation_origin` proves the
+  converse for a member of `obligations`. `obligations_eq` preserves the precise
+  sequence of claim obligations, including scope. `claims_eq` identifies
+  the concrete subset observed by `claim?`. `Claim.lowers` and
   `value_origin` justify the final erasure and its value in the original scope.
 - `Certificate.entails` requires an internal `HOL.Proves` derivation for
   the translated claim terms. `Certificate.sound` additionally requires all
@@ -206,7 +207,7 @@ coverage does not measure semantic coverage.
 | Signatures and instances | Rigid `val`, type-only specifications with the adapter above, implicit annotation parameters, optional ASCII alias, checked instances, principal inference for the implicit fragment, optional checked schemes for unsigned adapter forms | Missing definition, duplicate, late or inconsistent specification, ambiguous instances, polymorphic local bindings |
 | Bindings and patterns | Plain nonrecursive values and curried functions, bare or singly parenthesized variables, typed variables, function result annotations | Wildcards, destructuring, constructor, literal, alias and offset patterns, inline and transformation bindings, recursive groups |
 | Expressions | Resolved identifiers, Boolean literals, grouping, blocks, annotations, application, infix, lambda, local let, conditional, tuples, list literals | Unit, character, string, bit and numeric literals, length variables, vectors and slices, records and fields, cases, quantifiers, sets, comprehensions, monadic and backend expressions |
-| Declarations | Modules, aliases, all five source module actions, specifications, plain definitions, closed Boolean assertions, lemmas and theorems | Type groups, inductive relations, classes and instances, active backend directives and imports, open or polymorphic claims |
+| Declarations | Modules, aliases, all five source module actions, specifications, plain definitions, Boolean assertions, lemmas and theorems with [polymorphic closure](lem-shallow.md#polymorphic-claims) | Type groups, inductive relations, classes and instances, active backend directives and imports, free term variables and unresolved type constraints |
 | Targets | One of HOL, Isabelle, Coq or OCaml, explicit sets, complements and `non_exec` | Document output, simultaneous validation for several backends |
 
 [Resolution][implicit] fixes local indices and canonical global identities.

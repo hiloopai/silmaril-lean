@@ -105,7 +105,7 @@ theorem Linked.publicKey (d : Linked ss manual) {xs k j} (h : (exports d.hol).Re
 theorem Linked.claimed (d : Linked ss manual) {k kind ts n e}
     (src : InSources d.hol.source.inputs k (.claim kind ts n e))
     (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts)) :
-    ∃ a ∈ d.hol.development.claims, ∃ b ∈ d.isa.development.claims,
+    ∃ a ∈ d.hol.development.obligations, ∃ b ∈ d.isa.development.obligations,
       a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
       a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope :=
   Proofs.claimed d src h i

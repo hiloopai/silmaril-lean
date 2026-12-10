@@ -184,7 +184,6 @@ public def rejected : List (Sources × String) := [
   (one "let k (x:'a) = if x then true else false", "type mismatch"),
   (one "let k = let xs = ([] : list 'a) in true", "ambiguous annotation"),
   (one "val k : forall 'a. 'a -> 'a let k (x:'b) = x", "unbound type variable"),
-  (one "assert bad : let xs = ([] : list 'a) in true", "unbound type variable"),
   (one "val k : bool * bool * bool let k = (true,(false,true))", "tuple arity mismatch"),
   (one "let k = ((true,false,true) : bool * (bool * bool))", "tuple arity mismatch"),
   (one "val f : bool -> list (bool * bool * bool) let f x = [(x,(x,x))]", "tuple arity mismatch"),
@@ -264,5 +263,37 @@ public def rejected : List (Sources × String) := [
   | .error e => e.span.start.file == "test.lem" && e.span.start.line == 2 &&
       e.span.start.column == 14 && e.span.stop.column == 18
   | .ok _ => false
+
+-- Each claim introduces a new rigid scope. Unrestricted leading
+-- universals of logical claims can also infer independent parameters.
+private def scopes := one "let ignore x y = true
+theorem distinct : forall x y. ignore x y
+lemma shared : (ignore : list 'a -> list 'a -> bool) ([] : list 'a) ([] : list 'a)
+lemma separate : (ignore : list 'b -> list 'a -> bool) ([] : list 'b) ([] : list 'a)
+assert concrete : true"
+
+#guard match linkSources .hol scopes with
+  | .error _ => false
+  | .ok b =>
+    let d := b.development
+    match d.obligations with
+    | [a, b, c, e] => a.body.params.length == 2 && a.body.locals == ["x", "y"] &&
+      b.body.params == ["a"] && c.body.params == ["b", "a"] && e.body.params.isEmpty &&
+      d.claims.map Claim.key == [["Test", "concrete"]]
+    | _ => false
+
+#guard ((linkSources .ocaml scopes).map fun b =>
+  b.development.obligations.map Obligation.key).toOption == some [["Test", "concrete"]]
+
+#guard ((linkSources .hol (one "assert p : let xs = ([] : list 'a) in true")).map fun b =>
+  b.development.obligations.map fun c => c.body.params).toOption == some [["a"]]
+
+#guard fails (one "lemma p : forall x x. true") "duplicate"
+#guard ["lemma p : forall x. missing x", "lemma p : forall x. [x]",
+        "lemma p : forall x. x x", "lemma p : (true : 'a)",
+        "let ignore x y = true lemma p : forall x. ignore x []",
+        "let ignore x = true lemma p : exists x. ignore x",
+        "let ignore x = true lemma p : forall (x MEM []). ignore x"].all
+  fun text => !(linkSources .hol (one text)).isOk
 
 end Silmaril.Logic.Lem.Elaboration.Tests

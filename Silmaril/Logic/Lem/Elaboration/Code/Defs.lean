@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
-public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
+public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
 /-! # Typed definition chains and named Boolean claims -/
 
@@ -40,7 +40,7 @@ inductive Code : World → List Job → World → Type 1 where
       (fresh : w.lookup k = none ∧ w.familyAt k = none)
       (rest : Code (w.extend k sig.scheme term.term) jobs v) :
       Code w (.definition k ns spec e :: jobs) v
-  | claim {w v k ns kind e jobs} (term : Checked w ns [] [] Fin.elim0 e.val .bool)
+  | claim {w v k ns kind e jobs} (term : ClaimBody w ns e.val)
       (rest : Code w jobs v) : Code w (.claim k ns kind e :: jobs) v
 
 variable {w v u : World} {jobs : List Job}
@@ -78,12 +78,39 @@ def Claim.run (c : Claim w) : Bool :=
 def Claim.map (f : Extension w v) (c : Claim w) : Claim v :=
   {c with extension := c.extension.comp f}
 
-def Code.claims {w v : World} {jobs : List Job} : Code w jobs v → List (Claim v)
-  | .install _ _ rest => rest.claims
+/-- All selected claims, including those requiring universal closure. -/
+structure Obligation (w : World) where
+  key : Key
+  kind : Surface.ClaimKind
+  source : Surface.Expr
+  scope : Namespace
+  origin : World
+  body : ClaimBody origin scope source.val
+  extension : Extension origin w
+
+def Obligation.job (c : Obligation w) : Job := .claim c.key c.scope c.kind c.source
+
+def Obligation.map (f : Extension w v) (c : Obligation w) : Obligation v :=
+  {c with extension := c.extension.comp f}
+
+def Claim.obligation (c : Claim w) : Obligation w :=
+  ⟨c.key, c.kind, c.source, c.scope, c.origin, .concrete c.checked, c.extension⟩
+
+def Obligation.concrete? (c : Obligation w) : Option (Claim w) :=
+  match c.body with
+  | .concrete t => some ⟨c.key, c.kind, c.source, c.scope, c.origin, t, c.extension⟩
+  | .schema .. => none
+
+def Code.obligations {w v : World} {jobs : List Job} : Code w jobs v → List (Obligation v)
+  | .install _ _ rest => rest.obligations
   | .done _ => []
-  | .defn _ _ _ _ rest => rest.claims
+  | .defn _ _ _ _ rest => rest.obligations
   | .claim (k := k) (ns := ns) (kind := kind) (e := e) t rest =>
-    ⟨k, kind, e, ns, _, t, rest.extension⟩ :: rest.claims
+    ⟨k, kind, e, ns, _, t, rest.extension⟩ :: rest.obligations
+
+/-- Concrete Boolean observations. A schema is never sampled at a default type. -/
+def Code.claims (code : Code w jobs v) : List (Claim v) :=
+  code.obligations.filterMap Obligation.concrete?
 
 /-- Extensional specification of a linked global. Its body lowers in a world
 where the key is still absent. The final symbol denotes that body's value at

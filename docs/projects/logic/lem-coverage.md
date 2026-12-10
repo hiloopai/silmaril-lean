@@ -156,10 +156,10 @@ give the same result.
 * **One implementation.** [`Shallow.NamedClaim.holds_iff`][shallow] uses
   the checked body in the declaration's runtime. `Claim.run` observes
   that runtime. `Claim.value` uses a generic interpretation. An
-  active assertion, lemma or theorem (§§6.4, 7.11) creates a closed
-  Boolean obligation in the linker. Extending this to polymorphic
-  source claims such as §6.4’s `append_empty` requires preserving
-  implicit type parameters as well as quantified variables.
+  active assertion, lemma or theorem (§§6.4, 7.11) creates a typed
+  obligation. The [polymorphic client](lem-shallow.md#polymorphic-claims)
+  proves §6.4’s `append_empty` for every type and list using the parsed
+  append equations and an explicit interpretation of equality.
   [`Standard.Examples.both_targets` and `refuted`][example] give a true and
   a false claim from the same successful link.
 * **A class of implementations.** A [Core sentence][sentence] closes over

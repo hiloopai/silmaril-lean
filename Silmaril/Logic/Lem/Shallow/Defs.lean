@@ -84,4 +84,13 @@ def namedClaim (b : Build t reg w fs) (key : Key) (h : (b.claim? key).isSome) :
 
 def NamedClaim.Holds (q : NamedClaim b path) : Prop := q.claim.run = true
 
+/-- Canonical lookup in the full list, independent of executability. -/
+structure NamedObligation (b : Build t reg w fs) (key : Key) where
+  claim : Obligation b.world
+  found : b.obligation? key = some claim
+
+def namedObligation (b : Build t reg w fs) (key : Key) (h : (b.obligation? key).isSome) :
+    NamedObligation b key :=
+  ⟨(b.obligation? key).get h, (Option.some_get h).symm⟩
+
 end Silmaril.Logic.Lem.Shallow

@@ -77,6 +77,22 @@ theorem Checked.check_erase (b : Checked w ns ps ls Γ e a) :
     b.term.erase.check Γ a = some b.term :=
   (Linked.check_eq_some_iff b.term).mpr rfl
 
+/-- A closed term has empty contexts. A schema closes over every
+pointed type assignment and every local environment. -/
+def ClaimBody.sentence : ClaimBody w ns e → Sentence w.frag
+  | .concrete t => t.term.close
+  | .schema _ _ _ _ t => t.term.close
+
+def Obligation.sentence (c : Obligation v) : Sentence v.frag :=
+  c.body.sentence.map c.extension.hom
+
+theorem Claim.obligation_sentence (c : Claim v) :
+    c.obligation.sentence = c.term.close := rfl
+
+theorem Obligation.sentence_map (c : Obligation w) (f : Extension w v) :
+    (c.map f).sentence = c.sentence.map f.hom := by
+  exact congrArg Term.close (Term.map_comp c.extension.hom f.hom c.body.sentence.body)
+
 theorem Claim.lowers (c : Claim v) :
     Lowers v c.scope [] [] Fin.elim0 c.source.val .bool c.term.erase := by
   rw [Claim.term, Term.erase_map]
@@ -221,13 +237,13 @@ theorem Development.defines (b : Development t inputs) {k : Key} {spec : Option 
     Defines b.world k ns spec rhs := Proofs.definitions b.files h
 
 /-- The exact list of claims, including labels, kinds, bodies, order and scope. -/
-theorem Build.claims_eq (b : Build t reg w inputs) :
-    b.claims.map Claim.job = b.files.jobs.filter Job.isClaim :=
-  Proofs.claims b.files
+theorem Build.obligations_eq (b : Build t reg w inputs) :
+    b.obligations.map Obligation.job = b.files.jobs.filter Job.isClaim :=
+  Proofs.obligations b.files
 
-theorem Development.claims_eq (b : Development t inputs) :
-    b.claims.map Claim.job = b.files.jobs.filter Job.isClaim :=
-  Proofs.claims b.files
+theorem Development.obligations_eq (b : Development t inputs) :
+    b.obligations.map Obligation.job = b.files.jobs.filter Job.isClaim :=
+  Proofs.obligations b.files
 
 /-- No specification can disappear, including one in a nested module. -/
 theorem Development.specified (b : Development t inputs) {k n ascii ty}
@@ -244,26 +260,38 @@ theorem Development.defined (b : Development t inputs) {k ts binding}
 /-- A selected source claim reaches the final fragment with its body intact. -/
 theorem Build.claimed (b : Build t reg w inputs) {k kind ts n e}
     (h : InSources inputs k (.claim kind ts n e)) (ht : selected t (claimTargets kind ts) = true) :
-    ∃ c ∈ b.claims, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e :=
+    ∃ c ∈ b.obligations, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e :=
   Proofs.source_claim b h ht
 
 theorem Development.claimed (b : Development t inputs) {k kind ts n e}
     (h : InSources inputs k (.claim kind ts n e)) (ht : selected t (claimTargets kind ts) = true) :
-    ∃ c ∈ b.claims, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e :=
+    ∃ c ∈ b.obligations, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e :=
   Proofs.source_claim b h ht
 
 /-- Conversely, every linked claim comes from an active source declaration. -/
+theorem Build.obligation_origin (b : Build t reg w inputs) {c : Obligation b.world}
+    (h : c ∈ b.obligations) :
+    ∃ path ts n, InSources inputs path (.claim c.kind ts n c.source) ∧
+      c.key = path ++ [n.val] ∧ selected t (claimTargets c.kind ts) = true :=
+  Proofs.obligation_origin b h
+
+theorem Build.claims_eq (b : Build t reg w inputs) :
+    b.claims = b.obligations.filterMap Obligation.concrete? := Proofs.concrete_claims b.files
+
+theorem Build.obligation_mem (b : Build t reg w inputs) {c : Claim b.world} (h : c ∈ b.claims) :
+    c.obligation ∈ b.obligations := Proofs.obligation_mem b.files h
+
 theorem Build.claim_origin (b : Build t reg w inputs) {c : Claim b.world}
     (h : c ∈ b.claims) :
     ∃ path ts n, InSources inputs path (.claim c.kind ts n c.source) ∧
       c.key = path ++ [n.val] ∧ selected t (claimTargets c.kind ts) = true :=
-  Proofs.claim_origin b h
+  Build.obligation_origin b (Build.obligation_mem b h)
 
 theorem Development.claim_origin (b : Development t inputs) {c : Claim b.world}
     (h : c ∈ b.claims) :
     ∃ path ts n, InSources inputs path (.claim c.kind ts n c.source) ∧
       c.key = path ++ [n.val] ∧ selected t (claimTargets c.kind ts) = true :=
-  Proofs.claim_origin b h
+  Build.obligation_origin b (Build.obligation_mem b h)
 
 theorem linkSources_ok {ss : Sources} {b : Development t inputs}
     (p : parseSources ss = .ok inputs) (h : linkFiles t inputs = .ok b) :
