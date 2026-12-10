@@ -52,7 +52,7 @@ continuity law for old primitives. They operate on defined values.
 | Any linked group | `unfold_denote` and `denote_le` characterize the least partial fixed point. `mem_denote_iff` says a result belongs to it exactly when some finite call depth returns that value. |
 | `Group.Completes` and domain membership for the input | `Completes.guarded` and `equation_of_dom` justify the equation at that input. `complete` preserves defined values with any fallback elsewhere. |
 | `Group.Total` | `solution` extracts the defined results. `Total.solves_iff` characterizes this table uniquely by the simultaneous equations. |
-| A well-founded relation and `Group.Decreases` | `total_of_decreases` proves totality. In the selected branch each call must decrease from the original caller, for every possible earlier call result. |
+| A well-founded relation and `Group.Decreases` | `total_of_decreases` proves totality and [`evalWF`][wf] executes the calls directly. Each call on the selected path must decrease from the original caller, for every possible earlier call result. |
 | `Group.structural = true` | `structural_total` works for every old model and type assignment. `evalStructural` computes the exact answer with a proved depth bound. |
 | [`Group.IsTail`][tail] | A fallback shared by result type yields a total solution. This gives neither a termination proof nor uniqueness. |
 
@@ -62,6 +62,11 @@ marked variable can be a call argument. This admits mutual calls and several
 calls on the same subterm. A decrease in a natural rank bounds **stack depth**,
 so each sibling gets the same remaining fuel. A failed check or an exhausted
 budget alone says nothing about divergence.
+
+For a general well-founded order, `Body.runOn` passes evidence of decrease
+to the recursive continuation at every call. `evalWF` uses Lean's
+`WellFounded.fix` without deciding the order or searching for fuel.
+[`evalWF_eq`][wfthms] proves agreement with the least partial semantics.
 
 ## Lowering and consequence
 
@@ -77,7 +82,8 @@ sides in the same context.
 - Given `∀ δ, g.Total M δ`, `extend_valid` constructs a validating extension
   over `M`. `reduct_extend` recovers `M` and `extend_unique` proves uniqueness.
   [`checkedExtend`][checked] is executable for a structurally admitted group
-  and equals this extension.
+  and equals this extension. [`extendWF`][wfthms] gives the same guarantee
+  from a well-founded order and decrease evidence at each type assignment.
 - `Group.entails_iff` preserves and reflects Core consequence on old sentences
   when the group terminates in every interpretation of the old premises.
   Both the type model and the old term model may vary.
@@ -99,6 +105,10 @@ directive itself carries no proof.
 | [HOL4][hol] | `Define` | `Hol_defn` or `Defn.Hol_multi_defns`, then `Defn.save_defn` with automatic computation import disabled. [HOL4's definition package][defn] distinguishes primitive definitions from definitions with termination conditions. The [auxiliary template][auxhol] contains `cheat` and must never serve as a certificate. |
 | [Isabelle/HOL][isa] | `fun` | `function (sequential,domintros)` and a pattern completeness proof. The [function package][functions] provides domain-conditional partial equations before termination. The [auxiliary script][auxisa] tries `lexicographic_order`. |
 
+The [HOL4 printer input][clausenames] contains one name per clause, including
+repetitions. A deferred definition with three clauses for a single function,
+such as Ackermann below, also takes the `Hol_multi_defns` path.
+
 Lem can [insert undefined values during pattern compilation][patterns].
 The printer maps [`L_undefined`][undef] to [`ARB`][arb] or
 [`undefined`][isaundef]. The separate `failwith` operation is [defined by
@@ -116,6 +126,27 @@ lexicographic recursion with Mathlib's `ack`. Both loop examples return zero
 at zero and have no result at any positive input. Forwarding the self-call
 admits distinct total interpretations. Applying successor to it makes every
 total expansion of the given scalar model impossible.
+
+`Ackermann.compute` evaluates a fresh Core global in the model constructed
+by `extendWF` using a lexicographic order on pairs of naturals. Its linked
+body uses explicit zero tests and predecessors for the following Lem clauses.
+
+```text
+open import Pervasives
+val ack : (nat * nat) -> nat
+let rec ack (0, n) = n + 1
+    and ack (m + 1, 0) = ack (m, 1)
+    and ack (m + 1, n + 1) = ack (m, ack (m + 1, n))
+```
+
+```lean
+import Silmaril.Logic.Lem.Recursion.Examples
+open Silmaril.Logic.Lem.Recursion.Examples
+
+#eval Ackermann.compute (2, 4)  -- 11
+example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
+  Ackermann.compute_eq m n
+```
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion +Silmaril.Logic.Lem.Recursion.Examples'
@@ -158,12 +189,15 @@ This replay inspects generated scripts without running either prover.
 [kleene]: ../../../Silmaril/Semantics/Domain/Kleene.lean
 [results]: ../../../Silmaril/Semantics/Domain/Parameterized/Indexed/Thms.lean
 [check]: ../../../Silmaril/Logic/Lem/Recursion/Structural/Defs.lean
+[wf]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Defs.lean
+[wfthms]: ../../../Silmaril/Logic/Lem/Recursion/WellFounded/Thms.lean
 [tail]: ../../../Silmaril/Logic/Lem/Recursion/Tail/Thms.lean
 [lower]: ../../../Silmaril/Logic/Lem/Recursion/Lowering/Thms.lean
 [checked]: ../../../Silmaril/Logic/Lem/Recursion/Thms.lean
 [examples]: ../../../Silmaril/Logic/Lem/Recursion/Examples.lean
 [manual]: https://www.cl.cam.ac.uk/~pes20/lem/built-doc/lem-manual.html#recursive-definitions
 [setting]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1217-L1240
+[clausenames]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3351-L3367
 [hol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1255-L1274
 [isa]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3815-L3827
 [auxhol]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3073-L3084

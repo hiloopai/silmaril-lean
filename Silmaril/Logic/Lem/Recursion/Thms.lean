@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Structural.Thms
 public import Silmaril.Logic.Lem.Recursion.Tail.Thms
+public import Silmaril.Logic.Lem.Recursion.WellFounded.Thms
 
 /-! # Checked admission of recursive definitions to the total Core -/
 

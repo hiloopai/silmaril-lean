@@ -63,7 +63,17 @@ theorem solution_eq (δ : TyEnv 0) :
     group.solution model δ (total δ) = fun x => ack x.2.1 x.2.2 :=
   ((total δ).solves_iff.mp (Proofs.ack_solves δ)).symm
 
-example : group.Valid (group.extend model total) := group.extend_valid model total
+/-- A client of the fresh Core symbol, executable with no call-depth bound. -/
+@[expose] def compute : Nat × Nat → Nat :=
+  ((sig.function 0).map Hom.right).value (group.extendWF model order decreases) Fin.elim0
+
+theorem compute_eq (m n : Nat) : compute (m, n) = ack m n := by
+  unfold compute
+  rw [Group.extendWF_eq _ _ _ _ total]
+  exact congrFun (solution_eq Fin.elim0) ⟨0, (m, n)⟩
+
+example : group.Valid (group.extendWF model order decreases) :=
+  group.extendWF_valid model order decreases
 
 end Ackermann
 
