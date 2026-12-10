@@ -245,3 +245,38 @@ tail clearing and block-local packing.
 lake build --wfail +Silmaril.X86.Intrinsics.Convert.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.Convert.Examples
 ```
+
+## Horizontal arithmetic and reductions
+
+[Horizontal.Defs](../../../../Silmaril/X86/Intrinsics/Horizontal/Defs.lean)
+specifies the following legacy XMM and VEX register forms.
+
+| Family | Features | Entry |
+| --- | --- | --- |
+| ADDSUBPS/PD, HADDPS/PD, HSUBPS/PD | SSE3, AVX XMM/YMM | `FP.addSub`, `FP.horizontal` |
+| DPPS, DPPD | SSE4.1, AVX XMM, AVX YMM for DPPS only | `FP.dot` |
+| PHADD/PHSUB W/D/SW | SSSE3, AVX XMM, AVX2 YMM | `Words.horizontal` |
+| PHMINPOSUW | SSE4.1, AVX XMM | `Words.minPos` |
+
+ADDSUB subtracts at even indices. Horizontal operations use adjacent
+pairs, even minus odd for subtraction. Each 128-bit block places
+results from the first source before results from the second.
+SW saturates signed words. MINPOS selects the first minimum.
+
+The dot-product high nibble gates the two or four products before
+multiplication, substituting positive zero. DPPS adds products 0 and 1,
+adds 2 and 3, then adds the sums. DPPD uses only the first pair.
+Every arithmetic stage rounds separately. The low nibble gates delivery
+of the block result. A zeroed output still observes the block's accumulated
+flags. This reporting convention exposes the same union even when every
+output bit is clear. NaNs follow the scalar profile in this tree order.
+Intel leaves horizontal NaN selection implementation-dependent.
+
+[Horizontal.Thms](../../../../Silmaril/X86/Intrinsics/Horizontal/Thms.lean)
+proves pair confinement, projection and flag accumulation. Neither a
+sequential sum nor an FMA chain is substituted for the specified reduction.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Horizontal.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Horizontal.Examples
+```
