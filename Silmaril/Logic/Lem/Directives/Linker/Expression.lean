@@ -28,7 +28,7 @@ def sources (ns : Namespace) (p : Surface.Path) (key : Key) : List Surface.DeclN
 def isTemplate (target : Surface.Target) : Surface.DeclNode → Bool
   | .value (.inline ts _) => selected target ts
   | .value (.transform .all _) => true
-  | .directive (.termRep dst .function ..) => target == dst
+  | .directive (.termRep dst .function _ _ rhs) => !(rhs matches .undefined) && target == dst
   | _ => false
 
 def marked (target : Surface.Target) (ns : Namespace) (p : Surface.Path) (key : Key) : Bool :=

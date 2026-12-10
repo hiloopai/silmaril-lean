@@ -50,6 +50,14 @@ def Calls.reference (c : Calls w r) (p : Surface.Path) (ex : Source.Expected (Ty
       return c.checked p f ν ok τ free hx h
   else reject p.root.span "shadowed numeric family"
 
+/-- A closed instance of the shared family profile. Size and type slots
+each keep their declared order, including slots absent from the body. -/
+def InstanceType (q : FamilyProfile) (sizes : List Nat) (args : List (Core.Ty 0)) (a : Core.Ty 0) : Prop :=
+  ∃ (hs : q.lengths = sizes.length) (ht : q.arity = args.length),
+    let ν := fun i => sizes.get (Fin.cast hs i)
+    let τ := fun i => args.get (Fin.cast ht i)
+    Satisfies q.scheme.ranges ν ∧ a = (q.scheme.body.erase ν).subst τ
+
 /-- Semantics of a closed import at the two ordered lists supplied by its client. -/
 def InstanceValue {D : Core.TypeModel} {F : Core.Fragment} (M : @Core.Model D F)
     (f : Family F) (sizes : List Nat) (args : List (Core.Ty 0))

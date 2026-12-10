@@ -10,6 +10,8 @@ import Silmaril.Logic.Lem.ToIsabelle.Examples
 import Silmaril.Logic.Lem.ToIsabelle.Parsed.Thms
 import Silmaril.Logic.Lem.ToIsabelle.ParsedRelation.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Groups
+import Silmaril.Logic.Lem.ToIsabelle.Maybe.Parsed
+import Silmaril.Logic.Lem.ToIsabelle.Maps
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Congruence
 meta import Lean.Util.CollectAxioms
 
@@ -83,7 +85,12 @@ run_elab do
     ``Basic.Example.pair_unavailable, ``Basic.Example.eq_realized, ``Basic.Example.eqRef_iff,
     ``Basic.Example.not_eq, ``Basic.Example.methods_eval, ``Basic.Example.sameRight_iff,
     ``Basic.Example.sameRight_of_eq, ``Basic.Example.pairTest_holds, ``Basic.Example.extTest_holds,
-    ``Basic.Example.extTest_compare, ``Basic.Example.counter_invalid]
+    ``Basic.Example.extTest_compare, ``Basic.Example.counter_invalid,
+    ``Isabelle.HOL.Native.Optional.rep_injective, ``Isabelle.HOL.Native.Optional.cases_rep, ``Isabelle.HOL.Native.Optional.cases_map,
+    ``Isabelle.HOL.Native.Optional.cases_bind, ``Isabelle.HOL.Native.Optional.selector_some, ``Isabelle.HOL.Native.Optional.theOpt_rep,
+    ``Maybe.nothing_eval, ``Maybe.just_eval, ``Maybe.case_eval, ``Maybe.installed_eval, ``Maybe.extra_witness,
+    ``Maybe.Parsed.cases_eval, ``Maybe.Parsed.isNothing_eval, ``Maybe.Parsed.isJust_eval,
+    ``Maps.table_injective, ``Maps.lookup_eval, ``Maps.union_eval]
   for name in checked do
     for ax in ← Lean.collectAxioms name do
       unless allowed.contains ax do

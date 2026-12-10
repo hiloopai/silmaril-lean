@@ -48,6 +48,21 @@ supply a proof for the actual candidate and resolved symbol at **every**
 type assignment of the scheme. Failure to prove equality is a diagnostic.
 The default adapter supplies no interpretations for foreign tokens.
 
+For fragments with recognizable globals, use
+[`compareBodiesWith cmp t u`](../../../Silmaril/Logic/Lem/Directives/Linker/Agreement.lean).
+`cmp : SymbolEq F` takes two symbols of one scheme and either proves
+their equality or declines. `sameRef` compares the schemes and every
+type argument, including unused parameters. `sameSyntaxWith` also
+checks the lambda domains, variable indices, literals and applications.
+[`compareBodiesWith_iff`](../../../Silmaril/Logic/Lem/Directives/Linker/Thms.lean)
+characterizes acceptance by equality after one beta pass and successful
+self-comparison of the symbols occurring in the result. The certificate
+equates the original bodies in **all** type models and interpretations.
+The [counterexample](../../../Silmaril/Logic/Lem/Directives/Linker/Tests.lean)
+uses one symbol of scheme `forall 'a. bool` whose value distinguishes
+singleton carriers. Comparing just the instantiated result types would
+accept an unsound equation.
+
 The [optional example policy](../../../Silmaril/Logic/Lem/Directives/Linker/Combinators.lean)
 interprets four HOL spellings and two Isabelle spellings in Function.lem as typed identity,
 constant, composition and argument exchange. Their lambda terms satisfy the
@@ -97,7 +112,7 @@ or independently verifying HOL's `ternaryComparisonsTheory` is separate.
 
 For the standalone policy, `linked_directive` accounts for every active
 directive in the original inputs. `linked_template` gives the checked
-source equation for every selected term representation, inline and
+source equation for every selected term template, inline and
 transformation. For a composed policy, `linked_template_of` needs
 `Accounts` for that source node. Each component must justify the
 directive rules for this node or exclude it. `Accounts.union` combines
@@ -124,6 +139,27 @@ The source alias is visible immediately, but using its value before
 the definition fails. Put numeric family definitions under the primary
 spelling. Their aliases can be used after discharge. A nested block
 cannot forward an unresolved promise from its parent.
+
+Compose [`Elaboration.Unavailable.adapter t D`](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Defs.lean)
+before the directive adapter to process a selected empty function
+representation. The common linker checks the preceding local signature
+and its spellings. `undefined_not_template` and `representation_locked`
+separate expansion from Lem's [override check](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L164-L182).
+An unavailable key can still have a rename, ASCII spelling, compile
+message and termination setting.
+
+`linked_ascii_or_unavailable` gives the ordinary `LinkedAlias` result
+or an `UnavailableAlias` with a checked signature, both lexical lookups
+and neither runtime lookup. It needs `Accounts` for the spelling in the
+remaining policy and registry separation, which the
+[source and continuation checks](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean)
+establish. `no_inline_of_no_symbol` rules out cached expansions without
+a symbol. `Accounts.unavailable` composes with the template inversion
+proof for nonempty sites. The corpus replay combines the ordering
+declaration with [all five defaults](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L166-L196)
+on HOL and Isabelle. The [import tests](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Tests.lean)
+use a second spelling before confirmation and a third in another file.
+Calling the latter fails on HOL and uses the selected body on Isabelle.
 
 The [use-site checker](../../../Silmaril/Logic/Lem/Directives/Linker/Use.lean)
 specializes the stored term without resolving its free globals again.
@@ -249,6 +285,7 @@ or `location_ocaml string`. The test checks both the stored RHS and
 the expansion of each saturated head against these exact choices.
 The remainder of Cmm.lem and the behavior of external backends are
 outside this test.
+
 ## Names and compile messages
 
 Use [`Directives.Linker.Output.ofBuild`](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean)

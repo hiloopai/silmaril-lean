@@ -171,7 +171,7 @@ theorem source_value (b : Development t inputs) {ts binding} (h : InSources inpu
 
 theorem source_claim (b : Build t reg w inputs) {kind ts n e} (h : InSources inputs k (.claim kind ts n e))
     (ht : selected t (claimTargets kind ts) = true) :
-    ∃ c ∈ b.claims, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e := by
+    ∃ c ∈ b.obligations, c.key = k ++ [n.val] ∧ c.kind = kind ∧ c.source = e := by
   obtain ⟨s, _, _, _, _, rfl, hm, block, sub⟩ := source_at b h
   cases block with
   | step hd _ =>
@@ -180,8 +180,8 @@ theorem source_claim (b : Build t reg w inputs) {kind ts n e} (h : InSources inp
     | inactive g | inactiveClaim g => cases ht.symm.trans g
     | claim =>
       let job := Job.claim (s.key n.val) s.visible kind e
-      have mem : job ∈ b.files.claims.map Claim.job := by
-        rw [claims]
+      have mem : job ∈ b.files.obligations.map Obligation.job := by
+        rw [obligations]
         exact List.mem_filter.mpr ⟨sub (List.mem_cons_self ..), rfl⟩
       obtain ⟨c, hc, eq⟩ := List.mem_map.mp mem
       obtain ⟨name, _, label, body⟩ := Job.claim.inj eq
@@ -317,11 +317,11 @@ private theorem files_origin {reg w fs out v} (files : Files t reg w fs out v)
     · obtain ⟨path, ts, n, ⟨f, hf, occ⟩, g⟩ := ih h
       exact ⟨path, ts, n, ⟨f, List.mem_cons_of_mem _ hf, occ⟩, g⟩
 
-theorem claim_origin (b : Build t reg w inputs) {c : Claim b.world} (h : c ∈ b.claims) :
+theorem obligation_origin (b : Build t reg w inputs) {c : Obligation b.world} (h : c ∈ b.obligations) :
     ∃ path ts n, InSources inputs path (.claim c.kind ts n c.source) ∧
       c.key = path ++ [n.val] ∧ selected t (claimTargets c.kind ts) = true := by
-  have mem : c.job ∈ b.files.claims.map Claim.job := List.mem_map_of_mem h
-  rw [claims] at mem
+  have mem : c.job ∈ b.files.obligations.map Obligation.job := List.mem_map_of_mem h
+  rw [obligations] at mem
   obtain ⟨path, ts, n, ⟨f, hf, occ⟩, g⟩ := files_origin b.files (List.mem_filter.mp mem).1
   exact ⟨path, ts, n, ⟨f, b.perm.mem_iff.mpr hf, occ⟩, g⟩
 

@@ -43,9 +43,10 @@ def formalsOK (ns : Namespace) (ps : List Surface.Pattern) : Bool :=
 /-- Specific representations lock their slot. An unrestricted inline is a
 fallback and can be overridden. Only visible metadata for this key counts. -/
 def locked (target : Surface.Target) (ns : Namespace) (p : Surface.Path) (k : Key) : Bool :=
-  (sources ns p k).any fun d => isTemplate target d && match d with
+  (sources ns p k).any fun d => match d with
+    | .directive (.termRep dst .function ..) => target == dst
     | .value (.inline .all _) | .value (.transform .all _) => false
-    | _ => true
+    | _ => isTemplate target d
 
 /-- Unqualified inline bindings normally introduce a local key. A local
 ASCII alias instead denotes the key of its specification or declaration. -/

@@ -132,6 +132,14 @@ def proposal (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option Public
   | .directive (.termRep _ .function p ..) => return repSite (← representation? s p)
   | _ => none
 
+def symbolDefinition (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :
+    (e : Symbol) → {u : Body w.frag e.scheme // e.Realized base (w.extend e.key e.scheme u).frame}
+  | .boolean o => ⟨(Symbol.booleanBody o).map w.data, Symbol.realizeBoolean w hr hd o⟩
+  | e =>
+    letI := Scalar.types base
+    let i := includeThrough (w.includes hr hd) basis
+    ⟨e.body.map i.hom, e.realize i⟩
+
 /-- Install by definition over the unnamed basis. Ordinary linker freshness
 and publication checks apply to every newly named symbol. -/
 def exportSymbol (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
@@ -142,11 +150,11 @@ def exportSymbol (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.type
     match fresh : w.lookup e.key with
     | some _ => reject d.span "duplicate library symbol"
     | none =>
-      let i := includeThrough (w.includes hr hd) basis
-      let u := e.body.map i.hom
+      let body := symbolDefinition basis w hr hd e
+      let u := body.val
       let v := w.extend e.key e.scheme u
       have law : Declaration t base w.frame s d p v.frame :=
-        pub.symm ▸ .symbol source fresh (e.realize i)
+        pub.symm ▸ .symbol source fresh body.property
       .ok ⟨v, .add w e.key e.scheme u fresh, r, hr, inc.2.2.1 _ _ _ _ _ ⟨ht, law⟩⟩
   else reject d.span "wrong library publication"
 

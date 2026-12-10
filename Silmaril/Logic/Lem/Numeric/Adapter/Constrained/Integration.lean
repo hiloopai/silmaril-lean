@@ -1,38 +1,16 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Defs
-import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Defs
-meta import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Defs
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Thms
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Qualified families on the standard linker's prepared datatype model -/
 
 namespace Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Integration
-open Elaboration (Component Check Sources)
-
-private def component {t} (p : Standard.Prepared t) :
-    Component (Adapter.rules t p.types) p.syntaxRules p.types :=
-  let h₁ : (p.groups.rules t).target = (Adapter.rules t p.types).target := rfl
-  let h₂ : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
-  let h₃ : (p.viewRules.union _ h₂).target = (Sugar.Adapter.standardRules t p.sets p.sugar).target := rfl
-  ((Component.right h₁).trans (.left h₂)).trans (.left h₃)
-
-/-- Extend the existing expression adapter, including its pattern views,
-class inventory and primitive interpretations. -/
-private def expressions {t} (p : Standard.Prepared t) :=
-  let h : p.syntaxRules.target = (Classes.Adapter.rules t).target := rfl
-  let hc : p.coreRules.target = p.termRules.target := rfl
-  let num := ((component p).trans (.left h)).trans (.right hc)
-  let cls := (Component.right (D := p.types) h).trans (.right hc)
-  extend p.expressions num cls p.vectors.symm
+open Elaboration (Check Sources)
 
 public def run (t : Surface.Target) (src : Sources) : Check (List Bool) :=
-  (Elaboration.parseSources src).bind fun fs => (Standard.prepare t fs).bind fun p =>
-    let directives := (Directives.Linker.adapter t p.types).combine
-      (Directives.Linker.BooleanTokens.adapter t p.types) rfl
-    let a := (expressions p).combine directives rfl
-    (Elaboration.linkFilesWith _ _ a.hooks fs).map fun dev => dev.claims.map Elaboration.Claim.run
+  (Standard.linkSources t src).map fun d => d.development.claims.map Elaboration.Claim.run
 
 private def nominal := "
   type box ''w 'a = Box of vector 'a ''w

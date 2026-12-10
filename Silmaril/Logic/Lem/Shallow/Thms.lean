@@ -65,4 +65,15 @@ theorem NamedClaim.holds_iff (q : NamedClaim b path) :
       q.claim.checked.term Fin.elim0 = true := by
   rw [Holds, Claim.run_origin]; rfl
 
+theorem NamedObligation.key_eq (q : NamedObligation b path) : q.claim.key = path :=
+  eq_of_beq (List.find?_some (p := fun c : Obligation b.world => c.key == path) q.found)
+
+theorem NamedObligation.origin (q : NamedObligation b path) :
+    ∃ k ts n, InSources fs k (.claim q.claim.kind ts n q.claim.source) ∧
+      path = k ++ [n.val] ∧ selected t (claimTargets q.claim.kind ts) = true := by
+  simpa only [q.key_eq] using b.obligation_origin (List.mem_of_find?_eq_some q.found)
+
+@[expose] def NamedObligation.Holds (q : NamedObligation b path) : Prop :=
+  q.claim.sentence.holds ⟨b.world.types, b.world.runtime⟩
+
 end Silmaril.Logic.Lem.Shallow

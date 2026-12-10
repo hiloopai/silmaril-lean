@@ -33,6 +33,21 @@ public def checkBlock (text : String) : Check Bool := do
     (linkFilesWith _ P.types a.hooks fs).map fun b =>
       b.files.extension.replaced == [Ordering.lt, .eq, .gt].map constructorKey
 
+/-- The five absent defaults refer to the preceding ordering type. -/
+public def checkDefaults (t : Surface.Target) (text : String) : Check Bool := do
+  let fs ← parseSources [("basic_classes.lem", text)]
+  (Datatype.Adapter.prepare t .unit fs).bind fun P =>
+    let sites := (OrderingTokens.adapter t P.types).combine (P.adapter t) rfl
+    let terms := (Unavailable.adapter t P.types).combine (Linker.adapter t P.types) rfl
+    let hooks := (sites.combine terms rfl).hooks
+    (linkFilesWith _ P.types hooks fs).map fun b =>
+      let ns := publicNames b.exports
+      ["defaultCompare", "defaultLess", "defaultLessEq", "defaultGreater", "defaultGreaterEq"].all fun x =>
+        let k := ["Basic_classes", x]
+        let p : Surface.Path := ⟨⟨default, "Basic_classes"⟩, [⟨default, x⟩]⟩
+        (ns.unavailableAt k).isSome && b.world.vacant k && (b.world.inlineAt k).isNone &&
+          locked t ns p k && !marked t ns p k
+
 private def decl := "type ordering = LT | EQ | GT "
 private def sites := "declare hol target_rep type ordering = `ordering`
 declare hol target_rep function LT = `LESS`

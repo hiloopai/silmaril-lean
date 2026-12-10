@@ -227,7 +227,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · exact lib l
   · have rep := ls.2.1
     cases d; cases ls.2.1 with
-    | imports | stringType => trivial
+    | imports | stringType | patterns => trivial
+    | missing => exact fun ne => (ne rfl).elim
     | rep => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inl rep)⟩
   · exact recurs r
   · have orig : Datatype.Adapter.Declaration a.groups w s d p v := dt

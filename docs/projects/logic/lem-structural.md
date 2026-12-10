@@ -112,11 +112,36 @@ transports these operations through any two coordinate embeddings to
 the existing Isabelle/HOL product representation. Its projection laws
 apply to represented pairs.
 
+## Payload comparisons and structural equality
+
+[Equality.Thms](../../../Silmaril/Logic/Lem/Library/Structural/Equality/Thms.lean)
+links the exact [maybeEqualBy][meq] and [eitherEqualBy][eeq] matches.
+In both `Maybe.Source` and `Either.Source`, `equal_rep` computes
+every tag pair for arbitrary supplied methods. Pair inference recovers
+the parameter vectors of both scrutinees. The proof identifies the
+checked pair constructor by uniqueness of elaboration and uses the
+world's data law to evaluate it. The generated guards and projections
+then reduce by the representation laws above.
+
+`structural_iff` proves that the parsed comparison recognizes
+mathematical equality on the whole nominal carrier exactly when each
+supplied payload method recognizes mathematical equality. Necessity
+follows by restricting to Just, or separately to Left and Right.
+`inline_iff` compares this function with the
+[Basic_classes full-predicate interpretation](../../../Silmaril/Logic/Lem/Library/Basic/Operations.lean)
+of `unsafe_structural_equality` used by both prover inlines.
+It requires a sugar library and full quantification in the comparison
+model. A method from an arbitrary Eq instance can violate the
+condition. A constant-true method identifies Just false with Just true.
+The result concerns the selected methods and the meanings of the two
+bodies. It does not assume correct dictionary selection or certify the
+emitted backend code.
+
 ## Checks
 
 ```sh
 base=Silmaril.Logic.Lem.Library.Structural
-make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Selector +$base.Either.Thms"
+make check CHECK_TARGETS="+$base.Tests +$base.Combinators +$base.Product +$base.Maybe.HOL4 +$base.Maybe.Selector +$base.Equality.Thms"
 ```
 
 The component test exercises two targets, actual matches and higher-order
@@ -125,6 +150,8 @@ scope, duplicate sites and mistyped subjects. It tests small inputs.
 It does not certify a link of the upstream library closure.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+[meq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L35-L52
+[eeq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L39-L57
 [the]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L36-L41
 [theopt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L1115-L1143
 [holthe]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/coretypes/optionScript.sml#L176-L180
